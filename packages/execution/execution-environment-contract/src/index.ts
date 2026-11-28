@@ -88,6 +88,7 @@ export { isProgramEntry, isProgramFailureName, programFacility } from './facilit
 export type {
   ProgramAnswer,
   ProgramCall,
+  ProgramDeterminism,
   ProgramFacility,
   ProgramLimitName,
   ProgramLimits,
