@@ -459,7 +459,7 @@ async function checkDeterministic(s: ProgramConformanceSubject): Promise<void> {
         try {
           live.answer(call.ordinal, echo(call), at)
         } catch (error) {
-          thrown.push(error instanceof RangeError)
+          thrown.push(error instanceof RangeError && error.message.includes(String(at)))
         }
       assert.equal(live.answer(call.ordinal, echo(call), STARTED_AT), 'delivered')
       return undefined
@@ -467,6 +467,13 @@ async function checkDeterministic(s: ProgramConformanceSubject): Promise<void> {
   })
   assert.equal(returned(late.outcome), 3)
   assert.deepEqual(thrown, [true, true, true])
+  for (const seed of [0, 0xffffffff]) {
+    const edge = await execute(s, 'await Twice({})\nreturn Date.now()', {
+      deterministic: { startedAt: 0, seed },
+      at: () => 0,
+    })
+    assert.equal(returned(edge.outcome), 0)
+  }
 
   const before = /* wall-clock: observation-time -- the real clock a free run reads */ Date.now()
   const free = await execute(s, 'return Date.now()')
