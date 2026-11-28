@@ -29,8 +29,14 @@ const asked = (tool: string, call = 2, args: LoopData = README): LoopRecordEntry
   target: { kind: 'tool', tool, action: `loop-call-${call}` as ActionId },
   request: { name: tool, arguments: args },
 })
+type Point = Extract<LoopRecordEntry, { kind: 'agent-pass' }>['point']
+const passed = (call: number, point: Point): LoopRecordEntry[] => [
+  { kind: 'agent-pass', call, point, chain: [] },
+  { kind: 'agent-passed', call, point, outcome: 'go', effect: null },
+]
 const issued = (tool: string, call = 2): LoopRecordEntry[] => [
   asked(tool, call),
+  ...passed(call, 'before_action'),
   { kind: 'issued', call, target: { kind: 'tool', tool, action: `loop-call-${call}` as ActionId } },
 ]
 const fedTool: LoopRecordEntry = {
@@ -150,7 +156,15 @@ describe('a wake replays the decider against its record', () => {
     expect(
       await woke(
         { acting },
-        [ADOPTED, ...taken, model, { ...model, kind: 'issued' }, fedModel, act],
+        [
+          ADOPTED,
+          ...taken,
+          model,
+          ...passed(2, 'before_model_call'),
+          { kind: 'issued', call: 2, target: { kind: 'model', action: 'loop-call-2' as ActionId } },
+          fedModel,
+          act,
+        ],
         'acting',
       ),
     ).toEqual({

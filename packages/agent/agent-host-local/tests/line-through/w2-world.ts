@@ -304,6 +304,7 @@ export type W2Options = Readonly<{
   receivedCommit?: (commit: (input: never) => Promise<unknown>, input: never) => Promise<unknown>
   loops?: LineWorldOptions['loops']
   wrapModels?: LineWorldOptions['wrapModels']
+  enabledExtensions?: Dependencies['enabledExtensions']
 }>
 
 const LONG_RUN_LIMITS = {
@@ -398,7 +399,17 @@ export async function openW2World(options: W2Options) {
     ...(options.wrapModels === undefined ? {} : { wrapModels: options.wrapModels }),
     ...(options.progression === undefined ? {} : { progression: options.progression }),
     storageLimits: { ...LONG_RUN_LIMITS, ...options.storageLimits },
-    hostPlugin: observedHost(options, toolRequestSource, observe, clockWatch),
+    hostPlugin: observedHost(
+      options,
+      {
+        toolRequests: toolRequestSource,
+        ...(options.enabledExtensions === undefined
+          ? {}
+          : { enabledExtensions: options.enabledExtensions }),
+      },
+      observe,
+      clockWatch,
+    ),
     ...(earlier === 'session' ? { holder: 'external' as const } : {}),
     sessionProvider: ObservedSession,
     contextPlugin: createAgentContextPlugin({ measure: observe }),
@@ -1027,7 +1038,7 @@ export async function openW2World(options: W2Options) {
 // dependency wrapper, and every host receiver kept. A run that waits on Session's history marks `watch`.
 function observedHost(
   options: Pick<W2Options, 'onHandoff' | 'wrapAgentDependencies'>,
-  toolRequests: NonNullable<Dependencies['toolRequests']>,
+  supplied: Pick<Dependencies, 'toolRequests' | 'enabledExtensions'>,
   observe: (event: unknown) => void,
   watch: { historyWait: boolean },
 ) {
@@ -1057,7 +1068,7 @@ function observedHost(
         },
       )
     },
-    { supplied: { toolRequests } },
+    { supplied },
   )
 }
 

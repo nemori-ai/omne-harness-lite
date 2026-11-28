@@ -51,8 +51,15 @@ async function taking(s: Scene, call: number): Promise<{ batch: InputBatch; writ
   }
 }
 
-const asking = (call: number, target: Extract<LoopRecordEntry, { kind: 'asked' }>['target']) =>
-  ({ kind: 'asked', call, target, request: { name: 'tool', arguments: null } }) as const
+// A call as the engine asks it: the request, then its before-call pass with no members.
+const asking = (
+  call: number,
+  target: Extract<LoopRecordEntry, { kind: 'asked' }>['target'],
+): LoopRecordEntry[] => [
+  { kind: 'asked', call, target, request: { name: 'tool', arguments: null } },
+  { kind: 'agent-pass', call, point: 'before_action', chain: [] },
+  { kind: 'agent-passed', call, point: 'before_action', outcome: 'go', effect: null },
+]
 
 const finishing = (call: number): LoopRecordEntry => ({
   kind: 'issued',
@@ -160,7 +167,7 @@ describe('a loop execution in the Session log', () => {
     expect(await append(s, 'unasked', { append: [issued], effects: [effect] })).toMatchObject({
       failure: { kind: 'invalid', field: 'append' },
     })
-    ok(await append(s, 'ask', { append: [asking(2, target)] }))
+    ok(await append(s, 'ask', { append: asking(2, target) }))
     expect(await append(s, 'bare-issue', { append: [issued] })).toMatchObject({
       failure: { kind: 'invalid', field: 'effects' },
     })
@@ -307,7 +314,7 @@ describe('what the writer refuses of a loop execution', () => {
     const target = { kind: 'tool' as const, tool: 'tool', action: tool.pending.action }
     ok(
       await append(s, 'issue', {
-        append: [asking(2, target), { kind: 'issued', call: 2, target }],
+        append: [...asking(2, target), { kind: 'issued', call: 2, target }],
         effects: [effect],
       }),
     )
@@ -315,7 +322,7 @@ describe('what the writer refuses of a loop execution', () => {
     const again = { ...target, action: 'loop-call-3' as never }
     expect(
       await append(s, 'again', {
-        append: [asking(3, again), { kind: 'issued', call: 3, target: again }],
+        append: [...asking(3, again), { kind: 'issued', call: 3, target: again }],
         effects: [other],
       }),
     ).toMatchObject({ failure: { kind: 'conflict' } })
@@ -346,7 +353,7 @@ describe('what the writer refuses of a loop execution', () => {
     const target = { kind: 'tool' as const, tool: 'tool', action: tool.pending.action }
     ok(
       await append(s, 'issue', {
-        append: [asking(2, target), { kind: 'issued', call: 2, target }],
+        append: [...asking(2, target), { kind: 'issued', call: 2, target }],
         effects: [issued],
       }),
     )

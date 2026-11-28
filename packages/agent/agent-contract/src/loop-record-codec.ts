@@ -6,15 +6,17 @@ import {
   decodeConsumptionId,
   decodeInputBatchId,
 } from './identity.ts'
-import type {
-  LoopAdoptionPin,
-  LoopAnswer,
-  LoopData,
-  LoopEffectTarget,
-  LoopFailure,
-  LoopFinishTarget,
-  LoopOutcome,
-  LoopRecordEntry,
+import {
+  AGENT_POINTS,
+  type AgentPoint,
+  type LoopAdoptionPin,
+  type LoopAnswer,
+  type LoopData,
+  type LoopEffectTarget,
+  type LoopFailure,
+  type LoopFinishTarget,
+  type LoopOutcome,
+  type LoopRecordEntry,
 } from './loop-record.ts'
 
 type Plain = Readonly<Record<string, unknown>>
@@ -247,6 +249,60 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
   ],
 }
 
+function agentPoint(value: unknown): Read<AgentPoint> {
+  return oneOf(value, AGENT_POINTS, 'the point')
+}
+
+const AGENT: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
+  'agent-pass': [
+    ['point', 'chain'],
+    (entry, call) => {
+      const point = agentPoint(entry['point'])
+      if (!('ok' in point)) return point
+      const chain = entry['chain']
+      if (!Array.isArray(chain) || !chain.every(item => 'ok' in text(item, 'a member')))
+        return fail('the chain is not a list of members')
+      return succeed({ kind: 'agent-pass', call, point: point.ok, chain: chain as string[] })
+    },
+  ],
+  'agent-member': [
+    ['point', 'index', 'conclusion'],
+    (entry, call) => {
+      const point = agentPoint(entry['point'])
+      if (!('ok' in point)) return point
+      const index = whole(entry['index'], 0, 'the member index')
+      if (!('ok' in index)) return index
+      const conclusion = data(entry['conclusion'], 'the conclusion')
+      if (!('ok' in conclusion)) return conclusion
+      return succeed({
+        kind: 'agent-member',
+        call,
+        point: point.ok,
+        index: index.ok,
+        conclusion: conclusion.ok,
+      })
+    },
+  ],
+  'agent-passed': [
+    ['point', 'outcome', 'effect'],
+    (entry, call) => {
+      const point = agentPoint(entry['point'])
+      if (!('ok' in point)) return point
+      const ended = oneOf(entry['outcome'], ['go', 'veto'] as const, 'the pass outcome')
+      if (!('ok' in ended)) return ended
+      const effect = data(entry['effect'], 'the pass effect')
+      if (!('ok' in effect)) return effect
+      return succeed({
+        kind: 'agent-passed',
+        call,
+        point: point.ok,
+        outcome: ended.ok,
+        effect: effect.ok,
+      })
+    },
+  ],
+}
+
 /** One stored entry of a loop execution record, read back by the rules it was written by. */
 export function decodeLoopRecordEntry(value: unknown): Read<LoopRecordEntry> {
   if (!isPlain(value)) return fail('the entry is not an object')
@@ -269,11 +325,12 @@ export function decodeLoopRecordEntry(value: unknown): Read<LoopRecordEntry> {
     const ends = outcome(value['outcome'], ['complete', 'cancelled', 'fail'])
     return 'ok' in ends ? succeed({ kind: 'finished', outcome: ends.ok }) : ends
   }
-  const known = typeof kind === 'string' ? CALLS[kind] : undefined
+  const agent = typeof kind === 'string' ? AGENT[kind] : undefined
+  const known = agent ?? (typeof kind === 'string' ? CALLS[kind] : undefined)
   if (known === undefined) return fail('the entry is of an unknown kind')
   const [keys, decode] = known
   const read = fields(value, ['kind', 'call', ...keys], 'the entry')
   if (!('ok' in read)) return read
-  const call = whole(value['call'], 1, 'the call')
+  const call = whole(value['call'], agent === undefined ? 1 : 0, 'the call')
   return 'ok' in call ? decode(read.ok, call.ok) : call
 }

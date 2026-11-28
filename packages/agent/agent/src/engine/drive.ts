@@ -32,8 +32,10 @@ import {
   type LoopRecordRead,
   type LoopRecordView,
   type PendingCall,
+  type AgentPoint,
   type Preparation,
   type ProducedResult,
+  type Subject,
   type ReceivedEntry,
 } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
@@ -53,7 +55,20 @@ import {
   type ModelPending,
   type ReadyRequest,
 } from './model-call.ts'
+import {
+  chainOf,
+  concludeMember,
+  conclusionsOf,
+  effectOf,
+  ended,
+  openChain,
+  rewrittenArguments,
+  vetoReason,
+  type PassAt,
+} from './passes.ts'
 import { loopAction, loopConsumer, loopToolCall } from './requests.ts'
+import type { PassEffect } from '../loop/extension-pass.ts'
+import { beforeModelCall, preparedBy } from '../loop/extension-positions.ts'
 
 export type LoopEnginePorts<P> = Readonly<{
   journal: AgentLoopJournal<P>
@@ -75,6 +90,10 @@ export type LoopEngineDependencies<P, B extends ContentBlock> = Pick<
   | 'selection'
   | 'requests'
   | 'models'
+  | 'adoptions'
+  | 'extensions'
+  | 'enabledExtensions'
+  | 'systemExtensions'
 > &
   Readonly<{ loops: LoopEnginePorts<P> }>
 
@@ -124,6 +143,9 @@ export class LoopDrive<P, B extends ContentBlock> {
   private readonly answers = new Map<number, LoopData>()
   private readonly modelRequests = new Map<number, ReadyRequest['request']>()
   private readonly acceptance = new Map<number, 'accepted' | 'unknown'>()
+  private readonly requested = new Set<string>()
+  private readonly assembled = new Map<number, Outcome<Preparation, Failure>>()
+  private signal: AbortSignal = new AbortController().signal
   private readonly deps: LoopEngineDependencies<P, B>
   private readonly access: Access<P>
   private readonly execution: AgentExecutionId
@@ -149,6 +171,7 @@ export class LoopDrive<P, B extends ContentBlock> {
 
   /** Drives the execution until its record ends or the advance is lost; the failure says why it stopped. */
   async run(signal: AbortSignal): Promise<Failure | null> {
+    this.signal = signal
     while (!signal.aborted) {
       const step = await this.step()
       if (step === 'ended') return null
@@ -245,6 +268,78 @@ export class LoopDrive<P, B extends ContentBlock> {
     }
   }
 
+  // One step of a pass at Agent's point: open it, conclude its next member, or give its effect once it ended.
+  private async pass(
+    read: LoopRecordRead,
+    call: number,
+    place: PassAt,
+    subject: Subject,
+  ): Promise<Readonly<{ effect: PassEffect }> | Step> {
+    const point = place.position as AgentPoint
+    const folded = foldLoopRecord(read.entries)
+    if (!('ok' in folded)) throw new TypeError(`the loop record breaks ${folded.failure.rule}`)
+    const recorded = folded.ok.passes.find(item => item.call === call && item.point === point)
+    const key = (ordinal: number) => `${call}/${point}/${ordinal}`
+    if (recorded === undefined) {
+      const chain = await openChain(this.deps, this.at(), read.definition, place)
+      if ('failure' in chain) return this.unless(chain.failure)
+      const members = chain.ok.members.map(member => JSON.stringify(member))
+      const opened: LoopRecordEntry = { kind: 'agent-pass', call, point, chain: members }
+      const passed: LoopRecordEntry = {
+        kind: 'agent-passed',
+        call,
+        point,
+        outcome: 'go',
+        effect: null,
+      }
+      if (members.length > 0) this.requested.add(key(0))
+      return this.commit(read, call, `${point}-open`, {
+        append: members.length === 0 ? [opened, passed] : [opened],
+      })
+    }
+    const conclusions = conclusionsOf(read.entries, recorded)
+    if (recorded.outcome !== null) return { effect: effectOf(subject, conclusions) }
+    const chain = chainOf(place, recorded)
+    const ordinal = conclusions.length
+    const fresh = this.requested.has(key(ordinal))
+    const at = this.at()
+    const concluded = await concludeMember(
+      this.deps,
+      at,
+      chain,
+      ordinal,
+      place.action,
+      subject,
+      conclusions,
+      fresh,
+      this.signal,
+    )
+    if ('failure' in concluded) return this.unless(concluded.failure)
+    if (concluded.ok.kind === 'unresolved') return 'idle'
+    if (concluded.ok.kind === 'ask')
+      return this.halt(
+        'rejected',
+        `call ${call}: a member at ${point} asks a person, which this engine does not present`,
+      )
+    const conclusion = JSON.parse(JSON.stringify(concluded.ok.conclusion)) as LoopData
+    const all = [...conclusions, concluded.ok.conclusion]
+    const member: LoopRecordEntry = {
+      kind: 'agent-member',
+      call,
+      point,
+      index: ordinal,
+      conclusion,
+    }
+    const done = ended(chain, all)
+    const outcome = effectOf(subject, all).route === 'vetoed' ? 'veto' : 'go'
+    if (!done) this.requested.add(key(ordinal + 1))
+    return this.commit(read, call, `${point}-${ordinal}`, {
+      append: done
+        ? [member, { kind: 'agent-passed', call, point, outcome, effect: null }]
+        : [member],
+    })
+  }
+
   private ask(read: LoopRecordRead, call: number, target: LoopEffectTarget, request: LoopData) {
     return this.commit(read, call, 'ask', { append: [{ kind: 'asked', call, target, request }] })
   }
@@ -304,8 +399,26 @@ export class LoopDrive<P, B extends ContentBlock> {
     if ('failure' in described) return { kind: 'lost', failure: described.failure }
     if (described.ok.kind === 'answered') return blocked('tool-requests', described.ok.text)
     const definition = described.ok.definition.adoption
+    const place = { id: `${action}/before_action`, action, position: 'before_action' as const }
+    const before = await this.pass(
+      read,
+      call,
+      { ...place, dimension: null, purpose: null },
+      {
+        action,
+        original: tool.original,
+        effectiveArguments: tool.effectiveArguments,
+        definition: described.ok.definition,
+        batch: [action],
+      },
+    )
+    if (typeof before !== 'object' || !('effect' in before)) return before
+    if (before.effect.route === 'vetoed')
+      return blocked('extension', vetoReason(before.effect), 'rule')
+    const effectiveArguments = rewrittenArguments(before.effect) ?? tool.effectiveArguments
     const admitted = await this.deps.admission.admit({
       ...input,
+      effectiveArguments,
       advance: this.authority,
       passage: minted(admissionPassageOf(action), action),
       definition,
@@ -318,7 +431,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (decision.kind === 'need-decision')
       return blocked('admission', 'the action needs a decision a person makes')
     if (decision.kind !== 'allow') return 'idle'
-    const prepared = await requests.prepare({ ...input, definition })
+    const prepared = await requests.prepare({ ...input, effectiveArguments, definition })
     if ('failure' in prepared) return { kind: 'lost', failure: prepared.failure }
     this.prepared.set(action, prepared.ok)
     const pending: PendingCall = {
@@ -358,21 +471,56 @@ export class LoopDrive<P, B extends ContentBlock> {
     }
     const selected = await this.deps.selection.select({ ...asking, scope: this.scope })
     if ('failure' in selected) return this.unless(selected.failure)
-    const prepare = (previous: Preparation | null) =>
+    const prepare = (
+      selection: typeof selected.ok,
+      previous: Preparation | null,
+      before: ReturnType<typeof beforeModelCall> | null,
+    ) =>
       this.deps.requests.prepare({
         ...asking,
         action: target.action,
         inputs,
         definition: read.definition,
-        selection: selected.ok,
+        selection,
         previous,
-        beforeModelCall: previous === null ? null : [],
+        alterations: before?.alterations ?? [],
+        beforeModelCall: before?.passages ?? null,
       })
-    const assembled = await prepare(null)
+    const assembled = this.assembled.get(call) ?? (await prepare(selected.ok, null, null))
     if ('failure' in assembled) return this.unless(assembled.failure)
     if (assembled.ok.kind !== 'assembled')
       return this.halt('rejected', `call ${call}: the model request is ${assembled.ok.kind}`)
-    const ready = await prepare(assembled.ok)
+    this.assembled.set(call, assembled)
+    const id = `${target.action}/before_model_call`
+    const place = { id, action: null, position: 'before_model_call', dimension: null } as const
+    const subject = { purpose: 'main' as const, preparation: assembled.ok }
+    const passed = await this.pass(read, call, { ...place, purpose: 'main' }, subject)
+    if (typeof passed !== 'object' || !('effect' in passed)) return passed
+    if (passed.effect.route === 'vetoed') {
+      const reason = vetoReason(passed.effect)
+      return this.commit(read, call, 'blocked', {
+        append: [
+          { kind: 'blocked', call, target, by: 'extension', reason },
+          {
+            kind: 'fed',
+            call,
+            answer: {
+              kind: 'inline',
+              value: { ok: false, blocked: 'extension', text: reason, actions: [] },
+            },
+          },
+        ],
+      })
+    }
+    const before = beforeModelCall(passed.effect)
+    const chosen = await this.deps.selection.select({
+      ...asking,
+      scope: this.scope,
+      alterations: before.selection,
+    })
+    if ('failure' in chosen) return this.unless(chosen.failure)
+    const previous = preparedBy(passed.effect, assembled.ok)
+    const ready = await prepare(chosen.ok, previous, before)
     if ('failure' in ready) return this.unless(ready.failure)
     if (ready.ok.kind !== 'ready')
       return this.halt('rejected', `call ${call}: the model request is ${ready.ok.kind}`)

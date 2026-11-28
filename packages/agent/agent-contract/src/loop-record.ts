@@ -45,6 +45,19 @@ export type LoopOutcome =
   | Readonly<{ kind: 'cancelled' }>
   | Readonly<{ kind: 'fail'; failure: LoopFailure }>
 
+/** Agent's points: a pass at one hangs under the call it serves (0 is the execution itself) and takes no call number. */
+export const AGENT_POINTS = [
+  'execution_started',
+  'before_model_call',
+  'after_model_call',
+  'before_action',
+  'after_action',
+  'before_terminal',
+  'after_terminal',
+] as const
+export type AgentPoint = (typeof AGENT_POINTS)[number]
+export type AgentPassOutcome = 'go' | 'veto'
+
 export type LoopRecordEntry =
   | Readonly<{ kind: 'adopted'; adoption: LoopAdoptionPin }>
   | Readonly<{ kind: 'taken'; call: CallNo; batch: InputBatchId }>
@@ -60,6 +73,21 @@ export type LoopRecordEntry =
     }>
   | Readonly<{ kind: 'pass-opened'; call: CallNo; point: string; chain: readonly string[] }>
   | Readonly<{ kind: 'member'; call: CallNo; index: number; conclusion: LoopData }>
+  | Readonly<{ kind: 'agent-pass'; call: number; point: AgentPoint; chain: readonly string[] }>
+  | Readonly<{
+      kind: 'agent-member'
+      call: number
+      point: AgentPoint
+      index: number
+      conclusion: LoopData
+    }>
+  | Readonly<{
+      kind: 'agent-passed'
+      call: number
+      point: AgentPoint
+      outcome: AgentPassOutcome
+      effect: LoopData
+    }>
   | Readonly<{ kind: 'fed'; call: CallNo; answer: LoopAnswer }>
   | Readonly<{ kind: 'custody'; call: CallNo; why: 'background' | 'cancel' }>
   | Readonly<{ kind: 'cancelled'; control: AgentOperationId }>
@@ -81,9 +109,19 @@ export type LoopRecordState =
   | Readonly<{ kind: 'cancelled'; control: AgentOperationId }>
   | Readonly<{ kind: 'finished'; outcome: LoopOutcome }>
 
+export type AgentPass = Readonly<{
+  call: number
+  point: AgentPoint
+  chain: readonly string[]
+  members: number
+  outcome: AgentPassOutcome | null
+  effect: LoopData | null
+}>
+
 export type LoopRecordView = Readonly<{
   adoption: LoopAdoptionPin
   calls: readonly LoopCall[]
+  passes: readonly AgentPass[]
   fed: readonly CallNo[]
   state: LoopRecordState
   length: number
@@ -98,6 +136,9 @@ export type LoopRecordRule =
   | 'unknown-call'
   | 'not-asked'
   | 'unanswered'
+  | 'pass-again'
+  | 'members-open'
+  | 'not-passed'
   | 'not-a-pass'
   | 'member-out-of-order'
   | 'settled'
@@ -114,6 +155,7 @@ export type LoopObligation = Readonly<{ call: CallNo; kind: 'model' | 'act' | 't
 type Draft = {
   adoption: LoopAdoptionPin
   calls: LoopCall[]
+  passes: AgentPass[]
   fed: CallNo[]
   state: LoopRecordState
   length: number
@@ -129,6 +171,7 @@ export function foldLoopRecord(
   const start: LoopRecordView = {
     adoption: first.adoption,
     calls: [],
+    passes: [],
     fed: [],
     state: { kind: 'open' },
     length: 1,
@@ -141,13 +184,25 @@ export function extendLoopRecord(
   view: LoopRecordView,
   entries: readonly LoopRecordEntry[],
 ): Outcome<LoopRecordView, LoopRecordBreak> {
-  const draft: Draft = { ...view, calls: [...view.calls], fed: [...view.fed] }
+  const draft: Draft = {
+    ...view,
+    calls: [...view.calls],
+    passes: [...view.passes],
+    fed: [...view.fed],
+  }
   for (const entry of entries) {
     const broken = apply(draft, entry)
     if (broken !== null) return fail({ at: draft.length, rule: broken })
     draft.length += 1
   }
-  return succeed(Object.freeze({ ...draft, calls: [...draft.calls], fed: [...draft.fed] }))
+  return succeed(
+    Object.freeze({
+      ...draft,
+      calls: [...draft.calls],
+      passes: [...draft.passes],
+      fed: [...draft.fed],
+    }),
+  )
 }
 
 /** The calls to the outside that are open: neither fed to the decider nor with the custodian. */
@@ -186,6 +241,11 @@ function apply(draft: Draft, entry: LoopRecordEntry): Step {
       })
     case 'member':
       return concluded(draft, entry.call, entry.index)
+    case 'agent-pass':
+      return agentPass(draft, entry)
+    case 'agent-member':
+    case 'agent-passed':
+      return agentSettled(draft, entry)
     case 'fed':
       return fedTo(draft, entry.call)
     case 'custody':
@@ -228,12 +288,48 @@ function answered(
   return settle(draft, entry.call, found => {
     if (found.kind !== 'asked' || found.fed || !sameTarget(found.target, entry.target))
       return 'not-asked'
+    const point = entry.target.kind === 'model' ? 'before_model_call' : 'before_action'
+    const before = draft.passes[passAt(draft, entry.call, point)]
+    if (entry.kind === 'issued' && before?.outcome !== 'go') return 'not-passed'
     return { ...entry, request: found.request, fed: false, held: false }
   })
 }
 
 const sameTarget = (left: LoopEffectTarget, right: LoopEffectTarget | LoopFinishTarget): boolean =>
   JSON.stringify(left) === JSON.stringify(right)
+
+const passAt = (draft: Draft, call: number, point: AgentPoint): number =>
+  draft.passes.findIndex(item => item.call === call && item.point === point)
+
+function agentPass(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'agent-pass' }>): Step {
+  if (draft.state.kind === 'cancelled') return 'after-cancel'
+  if (entry.call > draft.calls.length) return 'unknown-call'
+  if (passAt(draft, entry.call, entry.point) >= 0) return 'pass-again'
+  const { call, point, chain } = entry
+  draft.passes.push({ call, point, chain, members: 0, outcome: null, effect: null })
+  return null
+}
+
+// A member concludes in order within its chain; the pass ends go only once every member has.
+function agentSettled(
+  draft: Draft,
+  entry: Extract<LoopRecordEntry, { kind: 'agent-member' | 'agent-passed' }>,
+): Step {
+  const at = passAt(draft, entry.call, entry.point)
+  const found = draft.passes[at]
+  if (found === undefined) return 'not-a-pass'
+  if (found.outcome !== null) return 'settled'
+  if (entry.kind === 'agent-member') {
+    if (entry.index !== found.members || entry.index >= found.chain.length)
+      return 'member-out-of-order'
+    draft.passes[at] = { ...found, members: found.members + 1 }
+    return null
+  }
+  const done = entry.outcome === 'go' ? found.members === found.chain.length : found.members > 0
+  if (!done) return 'members-open'
+  draft.passes[at] = { ...found, outcome: entry.outcome, effect: entry.effect }
+  return null
+}
 
 function concluded(draft: Draft, call: CallNo, index: number): Step {
   return settle(draft, call, found => {
@@ -270,7 +366,8 @@ function finished(draft: Draft, outcome: LoopOutcome): Step {
   const cancelled = draft.state.kind === 'cancelled'
   if (cancelled !== (outcome.kind === 'cancelled')) return 'finish-outcome'
   if (outcome.kind === 'complete' && !draft.calls.some(finishCalled)) return 'finish-outcome'
-  if (loopObligations(draft).length > 0) return 'obligations-open'
+  if (loopObligations(draft).length > 0 || draft.passes.some(pass => pass.outcome === null))
+    return 'obligations-open'
   draft.state = { kind: 'finished', outcome }
   return null
 }

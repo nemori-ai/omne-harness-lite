@@ -14,9 +14,11 @@ import {
 } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import type { ToolDefinition } from '@omne-harness/tool-contract'
 import type { AgentDependencies } from './construction.ts'
 import { canonical } from './canonical.ts'
 import { askedAction } from './engine/model-call.ts'
+import { conclusionsOf, effectOf, rewrittenArguments } from './engine/passes.ts'
 import { loopConsumer, loopToolCall } from './engine/requests.ts'
 import { readBatchToolCalls } from './loop/action-source.ts'
 import { freshChain } from './loop/admission-chain.ts'
@@ -95,13 +97,13 @@ async function qualifyTool<P>(
   input: ActionQualificationRequest<P>,
   consumer: ConsumerRef,
   original: ActionToolCall,
-): Promise<Outcome<null, Failure>> {
+): Promise<Outcome<ToolDefinition, Failure>> {
   if (source === undefined) return unavailable()
   const described = await source.describe({ ...input, original, consumer })
   if ('failure' in described) return described
   if (described.ok.kind !== 'tool' || !same(described.ok.definition.adoption, input.definition))
     return denied()
-  return succeed(null)
+  return succeed(described.ok.definition)
 }
 
 type Fixed<P> = Omit<ActionQualificationRequest<P>, 'principal' | 'tenant'>
@@ -131,15 +133,25 @@ async function qualifyLoop<P>(
     asked.target.kind === 'act' ? await askedAction(sources, input, asked.request) : succeed(null)
   if ('failure' in proposed) return proposed
   const call = proposed.ok ?? loopToolCall(asked.call, asked.target, asked.request)
-  const { original, effectiveArguments } = fixed
-  if (
-    call === null ||
-    !same([call.original, call.effectiveArguments], [original, effectiveArguments])
-  )
-    return denied()
+  if (call === null || !same(call.original, fixed.original)) return denied()
   const consumer = loopConsumer(input.execution, input.action)
   const described = await qualifyTool(sources.toolRequests, input, consumer, call.original)
   if ('failure' in described) return described
+  // The arguments admission judges are the ones the before-call pass left: recomputed from its recorded conclusions.
+  const before = folded.ok.passes.find(
+    pass => pass.call === asked.call && pass.point === 'before_action',
+  )
+  if (before?.outcome !== 'go') return denied()
+  const subject = {
+    action: input.action,
+    original: call.original,
+    effectiveArguments: call.effectiveArguments,
+    definition: described.ok,
+    batch: [input.action],
+  }
+  const effect = effectOf(subject, conclusionsOf(read.ok.entries, before))
+  if ((rewrittenArguments(effect) ?? call.effectiveArguments) !== fixed.effectiveArguments)
+    return denied()
   return succeed({
     version: 1,
     request: { ...fixed, tenant: input.tenant },

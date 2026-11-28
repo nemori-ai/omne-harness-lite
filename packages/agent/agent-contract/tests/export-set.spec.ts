@@ -6,6 +6,7 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'ACTION_ADMISSION_DECLARATION',
     'ACTION_ADMISSION_IMPLEMENTATION',
     'AGENT_IDENTITY_MAX_LENGTH',
+    'AGENT_POINTS',
     'AGENT_TYPES',
     'ATTRIBUTE_ITEMS',
     'DECISION_CARD_DRAFT_SCHEMA',

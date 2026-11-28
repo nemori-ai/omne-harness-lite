@@ -63,7 +63,14 @@ describe('a loop execution on SQL storage', () => {
         }),
       )
     const request = { name: 'tool', arguments: null }
-    await commit('ask', { append: [{ kind: 'asked', call: 2, target, request }], effects: [] })
+    const passed = [
+      { kind: 'agent-pass', call: 2, point: 'before_action', chain: [] },
+      { kind: 'agent-passed', call: 2, point: 'before_action', outcome: 'go', effect: null },
+    ] as const
+    await commit('ask', {
+      append: [{ kind: 'asked', call: 2, target, request }, ...passed],
+      effects: [],
+    })
     await commit('issue', { append: [{ kind: 'issued', call: 2, target }], effects: [issued] })
     await commit('accepted', { append: [], effects: [{ ...issued, pending: tool.pending }] })
     const written = ok(await s.view.loopJournal.loadLoop(at))
@@ -78,6 +85,8 @@ describe('a loop execution on SQL storage', () => {
       'taken',
       'fed',
       'asked',
+      'agent-pass',
+      'agent-passed',
       'issued',
     ])
     expect(status.output.emittedThrough).not.toBeNull()

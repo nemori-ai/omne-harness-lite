@@ -34,8 +34,37 @@ const asked = (call: number, target: LoopEffectTarget = toolTarget(call)): LoopR
   target,
   request: { call },
 })
+type Point = Extract<LoopRecordEntry, { kind: 'agent-pass' }>['point']
+const agentPass = (call: number, point: Point, chain: string[] = []): LoopRecordEntry => ({
+  kind: 'agent-pass',
+  call,
+  point,
+  chain,
+})
+const agentPassed = (
+  call: number,
+  point: Point,
+  outcome: 'go' | 'veto' = 'go',
+): LoopRecordEntry => ({
+  kind: 'agent-passed',
+  call,
+  point,
+  outcome,
+  effect: null,
+})
+const agentMember = (call: number, point: Point, index: number): LoopRecordEntry => ({
+  kind: 'agent-member',
+  call,
+  point,
+  index,
+  conclusion: { output: 'observed' },
+})
+const beforeOf = (target: LoopEffectTarget): Point =>
+  target.kind === 'model' ? 'before_model_call' : 'before_action'
 const issued = (call: number, target: LoopEffectTarget): LoopRecordEntry[] => [
   asked(call, target),
+  agentPass(call, beforeOf(target)),
+  agentPassed(call, beforeOf(target)),
   { kind: 'issued', call, target },
 ]
 const model = (call: number) => issued(call, { kind: 'model', action: action(`model-${call}`) })
@@ -104,7 +133,7 @@ describe('folding a loop execution record', () => {
     ])
     expect(read.fed).toEqual([1, 3, 2])
     expect(read.state).toEqual({ kind: 'open' })
-    expect(read.length).toBe(9)
+    expect(read.length).toBe(13)
   })
 
   it('starts with the adoption and holds it once', () => {
@@ -115,7 +144,7 @@ describe('folding a loop execution record', () => {
 
   it('opens each call with the next number', () => {
     expect(breaks([ADOPTED, ...model(2)])).toEqual({ at: 1, rule: 'call-out-of-order' })
-    expect(breaks([ADOPTED, ...model(1), ...tool(1)])).toEqual({ at: 3, rule: 'call-out-of-order' })
+    expect(breaks([ADOPTED, ...model(1), ...tool(1)])).toEqual({ at: 5, rule: 'call-out-of-order' })
     for (const open of [[taken(2)], blocked(2), [pass(2)], [finishing(2)]])
       expect(breaks([ADOPTED, ...model(1), ...open])).toBeNull()
   })
@@ -132,7 +161,7 @@ describe('folding a loop execution record', () => {
     })
     expect(breaks([ADOPTED, answer(1)])).toEqual({ at: 1, rule: 'unknown-call' })
     expect(breaks([ADOPTED, taken(1), answer(1)])).toEqual({ at: 2, rule: 'not-asked' })
-    expect(breaks([ADOPTED, ...tool(1), answer(1)])).toEqual({ at: 3, rule: 'not-asked' })
+    expect(breaks([ADOPTED, ...tool(1), answer(1)])).toEqual({ at: 5, rule: 'not-asked' })
     expect(breaks([ADOPTED, asked(1, toolTarget(2)), answer(1)])).toEqual({
       at: 2,
       rule: 'not-asked',
@@ -164,14 +193,14 @@ describe('folding a loop execution record', () => {
       at: 3,
       rule: 'member-out-of-order',
     })
-    expect(breaks([ADOPTED, ...model(1), member(1, 0)])).toEqual({ at: 3, rule: 'not-a-pass' })
+    expect(breaks([ADOPTED, ...model(1), member(1, 0)])).toEqual({ at: 5, rule: 'not-a-pass' })
     expect(breaks([ADOPTED, member(1, 0)])).toEqual({ at: 1, rule: 'unknown-call' })
     expect(breaks([ADOPTED, pass(1), fed(1), member(1, 0)])).toEqual({ at: 3, rule: 'settled' })
   })
 
   it('feeds a call once, also one handed over to the background; after a cancel it still records an answer', () => {
     expect(breaks([ADOPTED, fed(1)])).toEqual({ at: 1, rule: 'unknown-call' })
-    expect(breaks([ADOPTED, ...model(1), fed(1), fed(1)])).toEqual({ at: 4, rule: 'settled' })
+    expect(breaks([ADOPTED, ...model(1), fed(1), fed(1)])).toEqual({ at: 6, rule: 'settled' })
     expect(view([ADOPTED, ...model(1), custody(1, 'background'), fed(1)]).calls[0]).toMatchObject({
       fed: true,
       held: true,
@@ -185,9 +214,9 @@ describe('folding a loop execution record', () => {
     expect(view([ADOPTED, pass(1), CANCELLED, custody(1, 'cancel')]).calls[0]?.held).toBe(true)
     expect(
       breaks([ADOPTED, ...tool(1), custody(1, 'background'), custody(1, 'background')]),
-    ).toEqual({ at: 4, rule: 'settled' })
+    ).toEqual({ at: 6, rule: 'settled' })
     expect(breaks([ADOPTED, ...tool(1), custody(1, 'cancel')])).toEqual({
-      at: 3,
+      at: 5,
       rule: 'custody-reason',
     })
     for (const own of [[taken(1)], [asked(1)], blocked(1), [finishing(1)]])
@@ -196,7 +225,7 @@ describe('folding a loop execution record', () => {
         rule: 'not-external',
       })
     expect(breaks([ADOPTED, ...tool(1), fed(1), custody(1, 'background')])).toEqual({
-      at: 4,
+      at: 6,
       rule: 'settled',
     })
   })
@@ -222,11 +251,11 @@ describe('folding a loop execution record', () => {
       rule: 'finish-outcome',
     })
     expect(breaks([ADOPTED, ...model(1), finishing(2), finished('complete')])).toEqual({
-      at: 4,
+      at: 6,
       rule: 'obligations-open',
     })
     expect(breaks([ADOPTED, ...model(1), CANCELLED, finished('cancelled')])).toEqual({
-      at: 4,
+      at: 6,
       rule: 'obligations-open',
     })
     expect(
@@ -250,12 +279,81 @@ describe('folding a loop execution record', () => {
     const extended = extendLoopRecord(base, [fed(1), ...tool(2)])
     expect('ok' in extended && extended.ok.calls.map(call => call.call)).toEqual([1, 2])
     expect(extendLoopRecord(base, tool(3))).toEqual({
-      failure: { at: 3, rule: 'call-out-of-order' },
+      failure: { at: 5, rule: 'call-out-of-order' },
     })
     expect(base.calls.map(call => call.fed)).toEqual([false])
     const fedBefore = view([ADOPTED, taken(1), fed(1)])
     const fedAfter = extendLoopRecord(fedBefore, [taken(2), fed(2)])
     expect('ok' in fedAfter && fedAfter.ok.fed).toEqual([1, 2])
+  })
+})
+
+describe("Agent's points on a loop execution record", () => {
+  const issue = (call: number): LoopRecordEntry => ({
+    kind: 'issued',
+    call,
+    target: toolTarget(call),
+  })
+  const block: LoopRecordEntry = {
+    kind: 'blocked',
+    call: 1,
+    target: toolTarget(1),
+    by: 'extension',
+    reason: 'vetoed',
+  }
+  const before = 'before_action' as const
+  const started = 'execution_started' as const
+
+  it('hang under the call they serve and take no call number', () => {
+    const read = view([ADOPTED, agentPass(0, started), agentPassed(0, started), taken(1)])
+    expect(read.calls.map(call => [call.call, call.kind])).toEqual([[1, 'taken']])
+    expect(read.passes).toEqual([
+      { call: 0, point: started, chain: [], members: 0, outcome: 'go', effect: null },
+    ])
+  })
+
+  it('let a call out only after its before-call pass went on with every member concluded', () => {
+    expect(breaks([ADOPTED, asked(1), issue(1)])).toEqual({ at: 2, rule: 'not-passed' })
+    const opened = [ADOPTED, asked(1), agentPass(1, before, ['m'])]
+    expect(breaks([...opened, agentPassed(1, before)])).toEqual({ at: 3, rule: 'members-open' })
+    expect(breaks([...opened, agentPassed(1, before, 'veto')])).toEqual({
+      at: 3,
+      rule: 'members-open',
+    })
+    const concluded = [...opened, agentMember(1, before, 0)]
+    expect(breaks([...concluded, agentPassed(1, before), issue(1)])).toBeNull()
+    expect(breaks([...concluded, agentPassed(1, before, 'veto'), issue(1)])).toEqual({
+      at: 5,
+      rule: 'not-passed',
+    })
+    expect(breaks([...concluded, agentPassed(1, before, 'veto'), block])).toBeNull()
+    const model = { kind: 'model' as const, action: action('model-1') }
+    const wrongPoint = [ADOPTED, asked(1, model), agentPass(1, before), agentPassed(1, before)]
+    expect(breaks([...wrongPoint, { kind: 'issued', call: 1, target: model }])).toEqual({
+      at: 4,
+      rule: 'not-passed',
+    })
+  })
+
+  it('open once per call and point, conclude in order, and keep the execution from ending while open', () => {
+    expect(breaks([ADOPTED, asked(1), agentPass(1, before), agentPass(1, before)])).toEqual({
+      at: 3,
+      rule: 'pass-again',
+    })
+    expect(breaks([ADOPTED, agentPass(1, before)])).toEqual({ at: 1, rule: 'unknown-call' })
+    expect(
+      breaks([ADOPTED, asked(1), agentPass(1, before, ['m']), agentMember(1, before, 1)]),
+    ).toEqual({ at: 3, rule: 'member-out-of-order' })
+    expect(breaks([ADOPTED, agentMember(0, started, 0)])).toEqual({ at: 1, rule: 'not-a-pass' })
+    const passed = [ADOPTED, agentPass(0, started), agentPassed(0, started)]
+    expect(breaks([...passed, agentPassed(0, started)])).toEqual({ at: 3, rule: 'settled' })
+    expect(breaks([ADOPTED, CANCELLED, agentPass(0, started)])).toEqual({
+      at: 2,
+      rule: 'after-cancel',
+    })
+    expect(
+      breaks([ADOPTED, agentPass(0, started, ['m']), finishing(1), finished('complete')]),
+    ).toEqual({ at: 3, rule: 'obligations-open' })
   })
 })
 
@@ -287,7 +385,7 @@ describe('the responsibilities a loop execution still holds', () => {
     const read = view([ADOPTED, ...model(1), CANCELLED])
     expect(loopObligations(read)).toEqual([{ call: 1, kind: 'model' }])
     expect(extendLoopRecord(read, [finished('cancelled')])).toEqual({
-      failure: { at: 4, rule: 'obligations-open' },
+      failure: { at: 6, rule: 'obligations-open' },
     })
   })
 })
@@ -306,6 +404,9 @@ describe('reading a stored entry', () => {
       { kind: 'fed', call: 4, answer: { kind: 'inline', value: { blocked: 'denied' } } },
       custody(2, 'background'),
       finishing(6),
+      agentPass(0, 'execution_started', ['m']),
+      agentMember(0, 'execution_started', 0),
+      agentPassed(6, 'before_terminal', 'veto'),
       CANCELLED,
       finished('fail'),
     ] satisfies LoopRecordEntry[]
@@ -323,6 +424,11 @@ describe('reading a stored entry', () => {
     [
       'a request it does not carry',
       { kind: 'asked', call: 1, target: { kind: 'act', action: 'a' } },
+    ],
+    ["a point that is not Agent's", { kind: 'agent-pass', call: 0, point: 'p.q', chain: [] }],
+    [
+      'an Agent pass outcome it does not know',
+      { kind: 'agent-passed', call: 0, point: 'after_action', outcome: 'maybe', effect: null },
     ],
     ['an unknown custody reason', { kind: 'custody', call: 1, why: 'later' }],
   ])('refuses %s', (_, value) => {

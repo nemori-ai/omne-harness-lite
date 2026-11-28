@@ -9,6 +9,7 @@
 - `ACTION_ADMISSION_DECLARATION` · `extensions.d.ts`
 - `ACTION_ADMISSION_IMPLEMENTATION` · `extensions.d.ts`
 - `AGENT_IDENTITY_MAX_LENGTH` · `identity.d.ts`
+- `AGENT_POINTS` · `loop-record.d.ts`
 - `AGENT_TYPES` · `definition.d.ts`
 - `ATTRIBUTE_ITEMS` · `definition.d.ts`
 - `AcceptedInput` · `execution.d.ts`
@@ -67,6 +68,9 @@
 - `AgentMaterials` · `passages.d.ts`
 - `AgentObservation` · `execution.d.ts`
 - `AgentOperationId` · `identity.d.ts`
+- `AgentPass` · `loop-record.d.ts`
+- `AgentPassOutcome` · `loop-record.d.ts`
+- `AgentPoint` · `loop-record.d.ts`
 - `AgentReceivedCommits` · `receiving.d.ts`
 - `AgentReceivedProvider` · `receiving.d.ts`
 - `AgentReceivedRecords` · `receiving.d.ts`
@@ -2754,7 +2758,7 @@ export type * from './loop-ports.ts';
 export type * from './loop-record.ts';
 export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
-export { extendLoopRecord, foldLoopRecord, loopObligations } from './loop-record.ts';
+export { AGENT_POINTS, extendLoopRecord, foldLoopRecord, loopObligations } from './loop-record.ts';
 export { decodeLoopRecordEntry } from './loop-record-codec.ts';
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts';
 export type * from './action-qualification.ts';
@@ -3295,7 +3299,7 @@ export interface LoopPrograms<P> {
 
 ```ts
 import { type Outcome } from '@omne-harness/operation-result';
-import type { LoopRecordEntry } from './loop-record.ts';
+import { type LoopRecordEntry } from './loop-record.ts';
 type Read<T> = Outcome<T, string>;
 export declare function decodeLoopRecordEntry(value: unknown): Read<LoopRecordEntry>;
 export {};
@@ -3358,6 +3362,17 @@ export type LoopOutcome = Readonly<{
     kind: 'fail';
     failure: LoopFailure;
 }>;
+export declare const AGENT_POINTS: readonly [
+    'execution_started',
+    'before_model_call',
+    'after_model_call',
+    'before_action',
+    'after_action',
+    'before_terminal',
+    'after_terminal'
+];
+export type AgentPoint = (typeof AGENT_POINTS)[number];
+export type AgentPassOutcome = 'go' | 'veto';
 export type LoopRecordEntry = Readonly<{
     kind: 'adopted';
     adoption: LoopAdoptionPin;
@@ -3390,6 +3405,23 @@ export type LoopRecordEntry = Readonly<{
     call: CallNo;
     index: number;
     conclusion: LoopData;
+}> | Readonly<{
+    kind: 'agent-pass';
+    call: number;
+    point: AgentPoint;
+    chain: readonly string[];
+}> | Readonly<{
+    kind: 'agent-member';
+    call: number;
+    point: AgentPoint;
+    index: number;
+    conclusion: LoopData;
+}> | Readonly<{
+    kind: 'agent-passed';
+    call: number;
+    point: AgentPoint;
+    outcome: AgentPassOutcome;
+    effect: LoopData;
 }> | Readonly<{
     kind: 'fed';
     call: CallNo;
@@ -3433,14 +3465,23 @@ export type LoopRecordState = Readonly<{
     kind: 'finished';
     outcome: LoopOutcome;
 }>;
+export type AgentPass = Readonly<{
+    call: number;
+    point: AgentPoint;
+    chain: readonly string[];
+    members: number;
+    outcome: AgentPassOutcome | null;
+    effect: LoopData | null;
+}>;
 export type LoopRecordView = Readonly<{
     adoption: LoopAdoptionPin;
     calls: readonly LoopCall[];
+    passes: readonly AgentPass[];
     fed: readonly CallNo[];
     state: LoopRecordState;
     length: number;
 }>;
-export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'not-asked' | 'unanswered' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open';
+export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'not-asked' | 'unanswered' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open';
 export type LoopRecordBreak = Readonly<{
     at: number;
     rule: LoopRecordRule;

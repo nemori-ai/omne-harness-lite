@@ -112,7 +112,7 @@ export type * from './loop-ports.ts'
 export type * from './loop-record.ts'
 export type * from './loop-journal.ts'
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts'
-export { extendLoopRecord, foldLoopRecord, loopObligations } from './loop-record.ts'
+export { AGENT_POINTS, extendLoopRecord, foldLoopRecord, loopObligations } from './loop-record.ts'
 export { decodeLoopRecordEntry } from './loop-record-codec.ts'
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts'
 

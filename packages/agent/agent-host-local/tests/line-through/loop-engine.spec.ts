@@ -1,7 +1,13 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
 import { createAgentActionQualification } from '@omne-harness/agent'
-import type { ActionAdmission, LoopData } from '@omne-harness/agent-contract'
+import type {
+  ActionAdmission,
+  ExtensionInput,
+  LoopData,
+  LoopExtensionDeclaration,
+} from '@omne-harness/agent-contract'
+import { succeed } from '@omne-harness/operation-result'
 import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
 import { testEvidence } from '@omne-harness/agent/testing'
 import {
@@ -38,12 +44,14 @@ async function openLooped(
   chosen: string,
   model: ModelScript = silent,
   wrapModels?: W2Options['wrapModels'],
+  enabledExtensions?: W2Options['enabledExtensions'],
 ) {
   const loops = scriptedLoops<unknown>(scripts)
   const w = await openW2World({
     reception: 'routed',
     model,
     ...(wrapModels === undefined ? {} : { wrapModels }),
+    ...(enabledExtensions === undefined ? {} : { enabledExtensions }),
     tool: slowRead,
     loops,
   })
@@ -56,6 +64,35 @@ async function recordOf(w: W2World) {
   const journal = w.ctx.get(agentLoopJournalKey)
   if (journal === undefined) throw new Error('no loop journal is assembled')
   return ok(await journal.loadLoop({ ...w.agentAccess, execution: await w.execution() }))
+}
+
+const GUARD: LoopExtensionDeclaration = {
+  name: 'guard',
+  position: 'before_action',
+  power: 'veto',
+  implementation: { kind: 'builtin', builtinName: 'guard' },
+}
+const GUARD_VERSION = { owner: 'test', name: 'guard', revision: '1', digest: 'test:guard' }
+
+/** The tenant has one extension enabled at before_action; the implementation answers as `answer` says. */
+async function guarded(w: W2World, answer: (input: ExtensionInput) => unknown) {
+  w.extensions.always(async () =>
+    succeed({
+      implementation: GUARD_VERSION,
+      invoke: async (input: ExtensionInput) => ({ kind: 'output' as const, value: answer(input) }),
+    }),
+  )
+}
+
+const enabledGuard: W2Options['enabledExtensions'] = {
+  async read(input) {
+    const members =
+      input.position === 'before_action'
+        ? [{ declaration: GUARD, implementation: GUARD_VERSION }]
+        : []
+    const basis = { owner: 'test', record: 'enabled/guard', revision: '1', digest: 'test:enabled' }
+    return succeed({ members, basis })
+  },
 }
 
 describe('a session that chose a loop', () => {
@@ -77,6 +114,8 @@ describe('a session that chose a loop', () => {
       'taken',
       'fed',
       'asked',
+      'agent-pass',
+      'agent-passed',
       'issued',
     ])
     expect(pending.entries[3]).toMatchObject({
@@ -143,7 +182,14 @@ describe('a session that chose a loop', () => {
     expect(await w.lastOutcome()).toBe('completed')
     expect(seen).toHaveLength(2)
     for (const at of seen) {
-      expect(at['kinds']).toEqual(['adopted', 'taken', 'fed', 'asked'])
+      expect(at['kinds']).toEqual([
+        'adopted',
+        'taken',
+        'fed',
+        'asked',
+        'agent-pass',
+        'agent-passed',
+      ])
       expect(at['asked']).toMatchObject({
         ok: { version: 1, agentDefinition: at['definition'], request: { action: 'loop-call-2' } },
       })
@@ -253,6 +299,42 @@ describe('a session that chose a loop', () => {
     expect(contacts[0]).toEqual({ ok: { kind: 'holding' } })
     expect(w.modelCalls).toHaveLength(1)
     expect(heard).toEqual([{ ok: true, text: 'it did arrive', actions: [] }])
+  })
+
+  it('runs before_action ahead of admission: a tenant extension that vetoes blocks the call, admission is not asked and the tool does not run', async () => {
+    const heard: LoopData[] = []
+    const reader: LoopScript = async call => {
+      heard.splice(0)
+      await call('take')
+      heard.push(await call('tool', { name: 'read_file', arguments: { path: 'README.md' } }))
+      return call('finish')
+    }
+    const w = await openLooped({ reader }, 'reader', silent, undefined, enabledGuard)
+    await guarded(w, () => ({ kind: 'veto', reason: 'not this file' }))
+    await w.createSession('loop-guarded')
+    await w.runRound(1, 'read the readme', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(heard).toEqual([{ ok: false, blocked: 'extension', text: 'not this file' }])
+    expect(w.admission.calls).toHaveLength(0)
+    expect(w.tools.invoke.calls).toHaveLength(0)
+  })
+
+  it('admission judges the arguments a before_action member rewrote', async () => {
+    const reader: LoopScript = async call => {
+      await call('take')
+      await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
+      return call('finish')
+    }
+    const w = await openLooped({ reader }, 'reader', silent, undefined, enabledGuard)
+    await guarded(w, input => ({
+      kind: 'rewrite',
+      subject: { ...(input.subject as object), effectiveArguments: '{"path":"LICENSE"}' },
+    }))
+    await w.createSession('loop-rewritten')
+    await w.runRound(1, 'read the readme', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(w.admission.calls.map(call => call.effectiveArguments)).toEqual(['{"path":"LICENSE"}'])
+    expect(w.tools.invoke.calls).toHaveLength(1)
   })
 
   it('stops at the call where a replay asks otherwise than the record holds', async () => {
