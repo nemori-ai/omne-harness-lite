@@ -127,6 +127,42 @@ describe('select-loop', () => {
     expect(await select(world, session, 'careful')).toEqual({ outcome: 'unknown' })
   })
 
+  it.each(['archived', 'frozen'] as const)(
+    'Session refusing the commit (%s) is answered as that refusal',
+    async kind => {
+      const world = createWorld()
+      const session = await created(world)
+      world.session.controls.failNext({ kind } as never)
+      expect(await select(world, session, 'careful')).toEqual({ outcome: kind, body: {} })
+    },
+  )
+
+  it('a login that cannot act for the tenant, or has no login fact, is answered before any read', async () => {
+    for (const fault of ['denied', 'undescribed'] as const) {
+      const world = createWorld()
+      const session = await created(world)
+      if (fault === 'denied') world.refuseTargets('denied')
+      else world.breakFacts('undescribed')
+      expect(await select(world, session, 'careful')).toEqual({
+        outcome: fault === 'denied' ? 'denied' : 'basis-unavailable',
+      })
+      expect(world.loopReads.calls()).toEqual([])
+      expect(changes(world)).toEqual([])
+    }
+  })
+
+  it('the selection it already has: a recall that cannot be read or is refused is passed on', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    world.loopReads.answer({ kind: 'read', loop: 'careful', revision: '4' })
+    world.session.controls.failQueryWith({ kind: 'archived' })
+    expect(await select(world, session, 'careful')).toEqual({ outcome: 'archived', body: {} })
+    world.session.controls.failQueryWith(undefined)
+    world.session.controls.throwOn('queryOperation', new Error('connection lost'))
+    expect(await select(world, session, 'careful')).toEqual({ outcome: 'basis-unavailable' })
+    expect(changes(world)).toEqual([])
+  })
+
   it('a session the login cannot reach is refused by its read, before any name is asked', async () => {
     const world = createWorld()
     await created(world)
@@ -162,5 +198,13 @@ describe('read-loop-selection', () => {
     expect(await read(world, session)).toEqual({ outcome: 'basis-unavailable' })
     world.loopReads.answer({ kind: 'refused', failure: { kind: 'not-found' } as never })
     expect((await read(world, session)).outcome).toBe('not-found')
+  })
+
+  it('a login that cannot act for the tenant is refused before the selection is read', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    world.refuseTargets('denied')
+    expect(await read(world, session)).toEqual({ outcome: 'denied' })
+    expect(world.loopReads.calls()).toEqual([])
   })
 })

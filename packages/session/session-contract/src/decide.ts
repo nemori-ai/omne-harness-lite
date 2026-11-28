@@ -12,7 +12,7 @@ import {
 import { decideTodos } from './decide-todos.ts'
 import { decideDelivery } from './decide-delivery.ts'
 import { requiredWorkEntries } from './work-entry-state.ts'
-import { decodeEntries } from './entries.ts'
+import { decodeEntries, type SessionEntry } from './entries.ts'
 import { validateFrontierBatch } from './frontier-state.ts'
 import { SessionValidationFailure } from './session-validation.ts'
 import { CallConflict } from './call-state.ts'
@@ -536,6 +536,20 @@ function modeRevisionRefusal(
     : { kind: 'rejected', failure: { kind: 'changed', revision: snapshot.revision } }
 }
 
+const DECLARED_ENTRY = {
+  model: 'session.model-selected',
+  loop: 'session.loop-selected',
+  'permission-mode': 'session.mode-changed',
+  'collaboration-mode': 'session.mode-changed',
+  'environment-mode': 'session.mode-changed',
+  'context-registration': 'session.context-registration-changed',
+  'context-step-commit': 'session.recovery-input-adopted',
+  'recovery-input': 'session.recovery-input-adopted',
+  'permission-assignment': 'session.declaration-adopted',
+  'authorization-expression': 'session.declaration-adopted',
+  declaration: 'session.declaration-adopted',
+} as const satisfies Record<Exclude<DeclarationChange['kind'], 'workspace'>, SessionEntry['kind']>
+
 function decideChange(
   snapshot: WorkSnapshot,
   command: Extract<SessionCommand, { kind: 'change' }>,
@@ -596,21 +610,12 @@ function decideChange(
         sessionOrigin(source),
       ),
     ])
-  const kind =
-    declaration.kind === 'model'
-      ? 'session.model-selected'
-      : declaration.kind === 'loop'
-        ? 'session.loop-selected'
-        : declaration.kind.endsWith('-mode')
-          ? 'session.mode-changed'
-          : declaration.kind === 'context-registration'
-            ? 'session.context-registration-changed'
-            : declaration.kind === 'context-step-commit' || declaration.kind === 'recovery-input'
-              ? 'session.recovery-input-adopted'
-              : 'session.declaration-adopted'
   const scope = snapshot.contextScopes?.at(-1)?.scope ?? null
   return entries([
-    encodeEntry({ kind, declaration, scope }, sessionOrigin(source)),
+    encodeEntry(
+      { kind: DECLARED_ENTRY[declaration.kind], declaration, scope },
+      sessionOrigin(source),
+    ),
     ...(declaration.kind === 'environment-mode'
       ? [
           encodeEntry(
