@@ -5,6 +5,7 @@ import { goalSqlMaterials } from '@omne-harness/goal-local'
 import { mcpSqlMaterials } from '@omne-harness/mcp-storage-sql'
 import { mediaSqlMaterials } from '@omne-harness/media-storage-sql'
 import { notificationSqlMaterials } from '@omne-harness/notification-local'
+import { pluginSqlMaterials } from '@omne-harness/plugin-storage-sql'
 import { workspaceSqlMaterials } from '@omne-harness/workspace-local'
 import { loadProductionRelease, type ToolRelease } from '../../entry/tool-release.ts'
 import { calendarStorageMaterials } from '../calendar/authority.ts'
@@ -28,6 +29,7 @@ export async function productionStorageCatalog(
     mcpSqlMaterials(),
     workspaceSqlMaterials(),
     canvasSqlMaterials(),
+    pluginSqlMaterials(),
   ]
   return {
     ...core,

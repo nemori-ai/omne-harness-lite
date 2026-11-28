@@ -33,7 +33,11 @@ afterAll(() => new Promise<void>(resolve => server.close(() => resolve())))
 
 const port = () => {
   const entry = webPortEntry(LIMITS)
-  const made = entry.item.make({ principal: 'alice-principal', tenant: 'alice' }) as {
+  const made = entry.item.make({
+    principal: 'alice-principal',
+    tenant: 'alice',
+    plugin: 'notes',
+  }) as {
     fetch(input: unknown): Promise<unknown>
   }
   return { entry, fetch: made.fetch }

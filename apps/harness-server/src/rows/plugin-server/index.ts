@@ -99,8 +99,8 @@ function pinned(ctx: Context, scope: Scope, binding: Binding) {
   }
 }
 
-/** Pins the ports a plugin of one tenant needs, in the scope of that tenant; each call opens them as its caller, for that tenant. */
-function needsOf(ctx: Context, tenant: string, names: readonly string[]): Needed {
+/** Pins the ports a plugin of one tenant needs, in the scope of that tenant; each call opens them as its caller, for that tenant and that plugin. */
+function needsOf(ctx: Context, tenant: string, plugin: string, names: readonly string[]): Needed {
   const registry = registryOf(ctx)
   if (registry === undefined) return { kind: 'missing', names }
   const scope = scopeOfLayer('tenant', tenant)
@@ -115,7 +115,7 @@ function needsOf(ctx: Context, tenant: string, names: readonly string[]): Needed
       binding === null ? [] : [[name, pinned(ctx, scope, binding)]],
     ),
   )
-  return { kind: 'adopted', bind: principal => bindPorts(factories, { principal, tenant }) }
+  return { kind: 'adopted', bind: principal => bindPorts(factories, { principal, tenant, plugin }) }
 }
 
 type Placing = Readonly<{
@@ -265,7 +265,7 @@ export const pluginServerRow = defineRow({
         scope: scopeOfLayer('tenant', tenant),
         point: name => serverPointOf(ctx, name, tenant, heldIn(held, wanted.name)),
         guestForm: point => guestFormOf(ctx, point),
-        needs: names => needsOf(ctx, tenant, names),
+        needs: names => needsOf(ctx, tenant, wanted.name, names),
         async load(file) {
           if (held === undefined) throw new Error('the tenant no longer holds this version')
           return loadHeldFile((await assetsOf(ctx)?.open(tenant))?.packages, held, file)
@@ -279,7 +279,7 @@ export const pluginServerRow = defineRow({
     const present = (tenant: string, lacks: readonly Absent[]): boolean =>
       lacks.every(({ kind, name }) =>
         kind === 'port'
-          ? needsOf(ctx, tenant, [name]).kind === 'adopted'
+          ? needsOf(ctx, tenant, '', [name]).kind === 'adopted'
           : serverPointOf(ctx, name, tenant) !== undefined,
       )
     const side = createServerSide({ floor, install, present })
