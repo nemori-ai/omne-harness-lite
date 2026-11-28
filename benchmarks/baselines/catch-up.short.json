@@ -5,13 +5,13 @@
   "tier": "short",
   "workload": "wl-ee16657eab14",
   "assembly": "asm-7c54f1b44799",
-  "commit": "67f77954f1bdb855f041e66e396cc952daf08ffa",
+  "commit": "3515069f9ce592caef565397d67baa78ffc4ea9c",
   "counts": {
     "commits of opening an observation": 0,
-    "request bytes after opening an observation at rounds before 16": 77601,
-    "request bytes after opening an observation at rounds before 2": 63564,
-    "request bytes after opening an observation at rounds before 4": 65566,
-    "request bytes after opening an observation at rounds before 8": 69577
+    "request bytes after opening an observation at rounds before 16": 77918,
+    "request bytes after opening an observation at rounds before 2": 63881,
+    "request bytes after opening an observation at rounds before 4": 65883,
+    "request bytes after opening an observation at rounds before 8": 69894
   },
   "digests": [
     "06f630d452eeaab1",

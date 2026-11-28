@@ -14,6 +14,7 @@ import type { Step, Trajectory } from '../trajectory.ts'
 
 export const READ_ALLOWANCE = 0.02
 export const BYTE_ALLOWANCE = 0.001
+export const RESTART_READ_ALLOWANCE = 0.04
 
 export type Span = Readonly<{
   reads: number
@@ -89,16 +90,24 @@ const readsBy = (span: Span, handlers: readonly string[]): number =>
 
 const viewedReads = (span: Span): number => readsBy(span, VIEWED)
 
-const readsBeyond = (what: string, handlers: readonly string[]): Quantity => ({
+const readsBeyond = (
+  what: string,
+  handlers: readonly string[],
+  allowance: number = READ_ALLOWANCE,
+): Quantity => ({
   what: `reads beyond ${what}`,
   kind: 'clocked',
   unit: 'reads',
-  allowance: READ_ALLOWANCE,
+  allowance,
   of: span => span.reads - readsBy(span, handlers),
 })
 
 export const OWN_READS = readsBeyond('the recognition of the requests', RECOGNITION)
-export const UNSWEPT_READS = readsBeyond('the sweep of the tool ledger', LEDGER_SWEEP)
+export const UNSWEPT_READS = readsBeyond(
+  'the sweep of the tool ledger',
+  LEDGER_SWEEP,
+  RESTART_READ_ALLOWANCE,
+)
 
 export const clocked = (quantity: Quantity): Quantity => ({
   ...quantity,

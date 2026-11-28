@@ -5,11 +5,11 @@
   "tier": "short",
   "workload": "wl-e4b21e89c3ac",
   "assembly": "asm-cf108f782f69",
-  "commit": "67f77954f1bdb855f041e66e396cc952daf08ffa",
+  "commit": "3515069f9ce592caef565397d67baa78ffc4ea9c",
   "counts": {
-    "request bytes after taking an input that compacts at compaction 1": 682513,
-    "request bytes after taking an input that compacts at compaction 2": 684051,
-    "request bytes after taking an input that compacts at compaction 4": 590285.5
+    "request bytes after taking an input that compacts at compaction 1": 682830,
+    "request bytes after taking an input that compacts at compaction 2": 684368,
+    "request bytes after taking an input that compacts at compaction 4": 590602.5
   },
   "digests": [
     "06f630d452eeaab1",

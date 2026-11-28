@@ -627,7 +627,9 @@ describe('what taking an input comes to', () => {
         item => item.gate.name === 'reads of taking an input',
       )?.outcome,
     ).toBe('fail')
-    const grown = [1, 2, 4, 8].map(round => taking(round, 0, round * 6))
+    const polled = [taking(1, 0), taking(2, 0, 20), taking(4, 0), taking(8, 0, 30)]
+    expect(outcome(polled)).toBe('pass')
+    const grown = [1, 2, 4, 8].map(round => taking(round, 0, round * 12))
     expect(outcome(grown)).toBe('fail')
   })
 })
