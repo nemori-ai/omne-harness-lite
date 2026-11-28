@@ -444,26 +444,33 @@ async function profile(setting: Setting, parsed: Parsed, io: Io): Promise<number
   )
   const into = join(out, 'profiles')
   mkdirSync(into, { recursive: true })
+  const verdict = await profiled(setting, one.tier, one.suite.profile, into)
+  if (verdict.state === 'blocked') {
+    io.err(`${one.suite.id}: ${verdict.reason}`)
+    return 2
+  }
+  const written = attributionReport(verdict)
+  writeFileSync(join(out, 'attribution.md'), `${written}\n`)
+  io.out(written)
+  io.out(`Profiles: ${into}`)
+  return 0
+}
+
+async function profiled(
+  setting: Setting,
+  tier: string,
+  run: NonNullable<Suite['profile']>,
+  into: string,
+): Promise<ReturnType<typeof attribute>> {
   mkdirSync(setting.scratch, { recursive: true })
   const dataDirectory = mkdtempSync(join(setting.scratch, 'perf-'))
   try {
-    const ran = await one.suite.profile(one.tier, { root: setting.root, dataDirectory }, into)
-    const threads = 'state' in ran ? [] : threadsOf(into)
-    const verdict: ReturnType<typeof attribute> =
-      'state' in ran
-        ? ran
-        : threads.length === 0
-          ? { state: 'blocked', reason: `the server left no profile in ${into}` }
-          : attribute({ root: setting.root, ...ran, threads })
-    if (verdict.state === 'blocked') {
-      io.err(`${one.suite.id}: ${verdict.reason}`)
-      return 2
-    }
-    const written = attributionReport(verdict)
-    writeFileSync(join(out, 'attribution.md'), `${written}\n`)
-    io.out(written)
-    io.out(`Profiles: ${into}`)
-    return 0
+    const ran = await run(tier, { root: setting.root, dataDirectory }, into)
+    if ('state' in ran) return ran
+    const threads = threadsOf(into)
+    return threads.length === 0
+      ? { state: 'blocked', reason: `the server left no profile in ${into}` }
+      : attribute({ root: setting.root, ...ran, threads })
   } finally {
     rmSync(dataDirectory, { recursive: true, force: true })
   }
@@ -491,21 +498,22 @@ export async function perf(args: readonly string[], setting: Setting, io: Io): P
     io.err(`${parsed}\n${USAGE}`)
     return 2
   }
-  switch (command) {
-    case 'env':
-      return env(setting, parsed, io)
-    case 'run':
-      return run(setting, parsed, io)
-    case 'compare':
-      return compare(setting, parsed, io)
-    case 'profile':
-      return profile(setting, parsed, io)
-    case 'affected':
-      return changedSince(setting, parsed, io)
-    case 'report':
-      return report(setting, parsed, io)
-    default:
-      io.err(`unknown command ${command}\n${USAGE}`)
-      return 2
+  const work = COMMANDS.get(command)
+  if (work === undefined) {
+    io.err(`unknown command ${command}\n${USAGE}`)
+    return 2
   }
+  return work(setting, parsed, io)
 }
+
+const COMMANDS: ReadonlyMap<
+  string,
+  (setting: Setting, parsed: Parsed, io: Io) => number | Promise<number>
+> = new Map([
+  ['env', env],
+  ['run', run],
+  ['compare', compare],
+  ['profile', profile],
+  ['affected', changedSince],
+  ['report', report],
+])

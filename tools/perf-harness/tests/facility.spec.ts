@@ -657,6 +657,14 @@ describe('the command line', () => {
     const one = setting([suiteOf('a', () => counts(10))])
     expect(await perf([], one, io)).toBe(2)
     expect(await perf(['help'], one, io)).toBe(0)
+    expect(lines[1]).toContain(
+      [
+        '  profile <suite> [--tier <tier>] [--out <directory>]',
+        '                                  run one suite with the processor profile of the server on, and',
+        '                                  print where its processor time grows from the early units of',
+        '                                  the run to the late ones; gates nothing',
+      ].join('\n'),
+    )
     for (const args of [
       ['run', 'nobody'],
       ['run', 'a', '--tier', 'huge'],
@@ -723,13 +731,21 @@ describe('the command line', () => {
       const out = join(scratch, 'out')
       const suite = profiled(into => {
         writeFileSync(join(into, 'CPU.20261128.1.77.0.001.cpuprofile'), JSON.stringify(growing))
+        writeFileSync(join(into, 'CPU.20261128.1.77.10.003.cpuprofile'), JSON.stringify(growing))
         writeFileSync(join(into, 'CPU.20261128.1.77.3.002.cpuprofile'), JSON.stringify(growing))
+        writeFileSync(join(into, 'CPU.20261128.1.77.4.004.cpuprofile.partial'), 'cut short')
         writeFileSync(join(into, 'notes.txt'), 'not a profile')
       })
       expect(await perf(['profile', 'a', '--out', out], setting([suite]), io)).toBe(0)
       expect(lines[0]).toContain('units 2-4 against units 6-8')
-      expect(lines[0]).toContain('| main | 3.0 | 7.0 | 4.0 |')
-      expect(lines[0]).toContain('| thread 3 | 3.0 | 7.0 | 4.0 |')
+      expect(lines[0]).toContain(
+        [
+          '| main | 3.0 | 7.0 | 4.0 |',
+          '| thread 3 | 3.0 | 7.0 | 4.0 |',
+          '| thread 10 | 3.0 | 7.0 | 4.0 |',
+          '',
+        ].join('\n'),
+      )
       expect(lines[0]).toContain('| packages/a/b | 3.0 | 7.0 | 4.0 | 100.0% |')
       expect(lines[1]).toBe(`Profiles: ${join(out, 'profiles')}`)
       expect(readFileSync(join(out, 'attribution.md'), 'utf8')).toBe(`${lines[0] ?? ''}\n`)

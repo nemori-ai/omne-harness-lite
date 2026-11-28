@@ -24,7 +24,6 @@
   "devDependencies": {
     "@omne-harness/repo-toolchain": "catalog:",
     "@types/node": "catalog:",
-    "fast-check": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

@@ -87,48 +87,47 @@ type Tree = Readonly<{
   namesOf: (id: number) => readonly string[]
 }>
 
+type Frame = ProfileNode['callFrame']
+
+const TOP: Frame = { functionName: '(root)', url: '' }
+
+function ownerOfFrame(frame: Frame, root: string): string | null {
+  if (!ofRuntime(frame.url)) return ownerOfFile(frame.url, root)
+  return frame.url === '' && APART.has(frame.functionName) ? frame.functionName : null
+}
+
+const nameOf = (frame: Frame, root: string): string =>
+  `${frame.functionName === '' ? '(anonymous)' : frame.functionName}@${fileOf(frame.url, root)}`
+
+function kept<T>(of: (id: number) => T): (id: number) => T {
+  const known = new Map<number, T>()
+  return id => {
+    if (!known.has(id)) known.set(id, of(id))
+    return known.get(id) as T
+  }
+}
+
 function treeOf(profile: CpuProfile, root: string): Tree {
-  const byId = new Map(profile.nodes.map(node => [node.id, node]))
+  const frames = new Map(profile.nodes.map(node => [node.id, node.callFrame]))
   const parent = new Map<number, number>()
   for (const node of profile.nodes)
     for (const child of node.children ?? []) parent.set(child, node.id)
-  const owners = new Map<number, string>()
-  const names = new Map<number, readonly string[]>()
-  const ownerOf = (id: number): string => {
-    const known = owners.get(id)
-    if (known !== undefined) return known
-    const frame = byId.get(id)?.callFrame
+  const frameOf = (id: number): Frame => frames.get(id) ?? TOP
+  const ownerOf = kept((id: number): string => {
+    const frame = frameOf(id)
     const above = parent.get(id)
-    let owner = UNPLACED
-    if (frame !== undefined && !ofRuntime(frame.url)) owner = ownerOfFile(frame.url, root)
-    else if (frame?.url === '' && APART.has(frame.functionName)) owner = frame.functionName
-    else if (above !== undefined) owner = ownerOf(above)
-    if (owner === UNPLACED && frame?.url.startsWith('node:') === true) owner = 'node'
-    owners.set(id, owner)
-    return owner
-  }
-  const namesOf = (id: number): readonly string[] => {
-    const known = names.get(id)
-    if (known !== undefined) return known
-    const frame = byId.get(id)?.callFrame
+    const passed = above === undefined ? UNPLACED : ownerOf(above)
+    const fromRuntime = passed === UNPLACED && frame.url.startsWith('node:') ? 'node' : passed
+    return ownerOfFrame(frame, root) ?? fromRuntime
+  })
+  const namesOf = kept((id: number): readonly string[] => {
     const above = parent.get(id)
-    const before = above === undefined ? [] : namesOf(above)
-    const name =
-      frame === undefined || above === undefined
-        ? null
-        : `${frame.functionName === '' ? '(anonymous)' : frame.functionName}@${fileOf(frame.url, root)}`
-    const all = name === null || before.includes(name) ? before : [...before, name]
-    names.set(id, all)
-    return all
-  }
-  return {
-    idle: id => {
-      const frame = byId.get(id)?.callFrame
-      return frame?.functionName === IDLE && frame.url === ''
-    },
-    ownerOf,
-    namesOf,
-  }
+    if (above === undefined) return []
+    const before = namesOf(above)
+    const name = nameOf(frameOf(id), root)
+    return before.includes(name) ? before : [...before, name]
+  })
+  return { idle: id => frameOf(id).functionName === IDLE, ownerOf, namesOf }
 }
 
 const add = (into: Map<string, Sides>, key: string, side: 0 | 1, micros: number): void => {
