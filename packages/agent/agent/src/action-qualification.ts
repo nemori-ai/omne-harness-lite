@@ -16,6 +16,7 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentDependencies } from './construction.ts'
 import { canonical } from './canonical.ts'
+import { askedAction } from './engine/model-call.ts'
 import { loopConsumer, loopToolCall } from './engine/requests.ts'
 import { readBatchToolCalls } from './loop/action-source.ts'
 import { freshChain } from './loop/admission-chain.ts'
@@ -126,10 +127,14 @@ async function qualifyLoop<P>(
     'ok' in passage &&
     passage.ok === input.passage
   if (!live || asked?.kind !== 'asked') return denied()
-  const call = loopToolCall(asked.call, asked.target, asked.request)
+  const proposed =
+    asked.target.kind === 'act' ? await askedAction(sources, input, asked.request) : succeed(null)
+  if ('failure' in proposed) return proposed
+  const call = proposed.ok ?? loopToolCall(asked.call, asked.target, asked.request)
+  const { original, effectiveArguments } = fixed
   if (
     call === null ||
-    !same(call, { original: fixed.original, effectiveArguments: fixed.effectiveArguments })
+    !same([call.original, call.effectiveArguments], [original, effectiveArguments])
   )
     return denied()
   const consumer = loopConsumer(input.execution, input.action)

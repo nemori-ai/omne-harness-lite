@@ -8,11 +8,12 @@ import { canonical } from '../canonical.ts'
 
 // What a decider may ask and how it reads against the record: one call per ordinal, one argument each.
 
-export const LOOP_ENTRIES = ['take', 'model', 'tool', 'finish', 'fail'] as const
+export const LOOP_ENTRIES = ['take', 'model', 'act', 'tool', 'finish', 'fail'] as const
 
 export type ScriptRequest =
   | Readonly<{ kind: 'take' }>
   | Readonly<{ kind: 'model' }>
+  | Readonly<{ kind: 'act'; id: string }>
   | Readonly<{ kind: 'tool'; tool: string; arguments: LoopData }>
   | Readonly<{ kind: 'finish'; reply: string | null }>
   | Readonly<{ kind: 'fail'; reason: string }>
@@ -28,6 +29,10 @@ export function requestOf(call: LoopProgramCall): ScriptRequest | string {
       return argument === null ? { kind: 'take' } : 'take() takes no argument'
     case 'model':
       return argument === null ? { kind: 'model' } : 'model() takes no argument'
+    case 'act':
+      return isRecord(argument) && typeof argument['id'] === 'string'
+        ? { kind: 'act', id: argument['id'] }
+        : 'act() takes an action the model proposed'
     case 'tool': {
       if (!isRecord(argument) || typeof argument['name'] !== 'string' || argument['name'] === '')
         return 'tool() takes { name, arguments }'
@@ -75,6 +80,13 @@ export function differs(request: ScriptRequest, recorded: LoopCall): string | nu
         recorded.target.kind === 'model'
         ? null
         : `the record has ${describe(recorded)}, not model()`
+    case 'act': {
+      const asked = recorded.kind !== 'taken' && recorded.kind !== 'pass' ? recorded : null
+      const proposed = asked?.request ?? null
+      return asked?.target.kind === 'act' && isRecord(proposed) && proposed['id'] === request.id
+        ? null
+        : `the record has ${describe(recorded)}, not act(${request.id})`
+    }
     case 'tool': {
       const asked =
         recorded.kind === 'asked' || recorded.kind === 'issued' || recorded.kind === 'blocked'

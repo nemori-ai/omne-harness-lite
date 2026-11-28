@@ -116,6 +116,50 @@ describe('a wake replays the decider against its record', () => {
     })
   })
 
+  it('reads model() and act() against the calls the record asked', async () => {
+    const model: LoopRecordEntry = {
+      kind: 'asked',
+      call: 2,
+      target: { kind: 'model', action: 'loop-call-2' as ActionId },
+      request: null,
+    }
+    const acting: LoopScript = async call => {
+      await call('take')
+      await call('model')
+      return call('act', { id: 'call-b', name: 'read_file', arguments: {} })
+    }
+    const fedModel: LoopRecordEntry = {
+      kind: 'fed',
+      call: 2,
+      answer: { kind: 'inline', value: { ok: true, text: '', actions: [] } },
+    }
+    const act: LoopRecordEntry = {
+      kind: 'asked',
+      call: 3,
+      target: { kind: 'act', action: 'step-2/tool/0' as ActionId },
+      request: { model: 2, id: 'call-a' },
+    }
+    expect(await woke({ reader }, [ADOPTED, ...taken, model])).toEqual({
+      kind: 'diverged',
+      call: 2,
+      reason: 'the record has asked model, not tool Files',
+    })
+    expect(await woke({ acting }, [ADOPTED, ...taken, model], 'acting')).toEqual({
+      kind: 'waiting',
+    })
+    expect(
+      await woke(
+        { acting },
+        [ADOPTED, ...taken, model, { ...model, kind: 'issued' }, fedModel, act],
+        'acting',
+      ),
+    ).toEqual({
+      kind: 'diverged',
+      call: 3,
+      reason: 'the record has asked act, not act(call-b)',
+    })
+  })
+
   it('diverges when the record feeds a call the decider never asks', async () => {
     const short: LoopScript = async call => {
       await call('take')

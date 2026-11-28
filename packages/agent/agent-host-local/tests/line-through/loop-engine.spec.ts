@@ -14,6 +14,7 @@ import { ok } from './world.ts'
 import {
   openW2World,
   replyText,
+  toolCallBlock,
   type ModelScript,
   type ToolScript,
   type W2Options,
@@ -153,6 +154,7 @@ describe('a session that chose a loop', () => {
   it('asks the model on the session history: its reply enters history and the decider hears its text', async () => {
     const heard: LoopData[] = []
     const talker: LoopScript = async call => {
+      heard.splice(0)
       await call('take')
       heard.push(await call('model'))
       return call('finish')
@@ -171,9 +173,53 @@ describe('a session that chose a loop', () => {
     expect(view.at(-1)?.blocks).toMatchObject([{ kind: 'text', text: 'hello back' }])
   })
 
+  it('acts the action the model proposed: the tool message pairs it in history and the model hears it next', async () => {
+    type Reply = Readonly<{ text: string; actions: readonly Readonly<{ id: string }>[] }>
+    const heard: LoopData[] = []
+    const worker: LoopScript = async call => {
+      heard.splice(0)
+      await call('take')
+      let reply = (await call('model')) as Reply
+      heard.push(reply)
+      while (reply.actions.length > 0) {
+        for (const action of reply.actions) heard.push(await call('act', action))
+        reply = (await call('model')) as Reply
+        heard.push(reply)
+      }
+      return call('finish')
+    }
+    let asked = 0
+    const w = await openLooped({ worker }, 'worker', () => {
+      asked += 1
+      return asked === 1
+        ? { parts: [toolCallBlock('call-read')], reason: 'tool-suggestions' }
+        : { parts: [replyText('said', 'the readme says hello')], reason: 'stop' }
+    })
+    await w.createSession('loop-worker')
+    await w.runRound(1, 'what does the readme say', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(w.modelCalls).toHaveLength(2)
+    expect(w.tools.invoke.calls).toHaveLength(1)
+    expect(heard).toMatchObject([
+      { ok: true, actions: [{ id: 'call-read', name: 'read_file' }] },
+      { ok: true, text: README },
+      { ok: true, text: 'the readme says hello', actions: [] },
+    ])
+    const view = await w.modelView()
+    expect(view.map(message => message.role).slice(-4)).toEqual([
+      'user',
+      'assistant',
+      'tool',
+      'assistant',
+    ])
+    expect(view.at(-3)?.blocks).toMatchObject([{ kind: 'tool_call', callId: 'call-read' }])
+    expect(view.at(-2)?.blocks[0]).toMatchObject({ kind: 'tool_result', callId: 'call-read' })
+  })
+
   it('a model call whose acceptance is not known is recognized by the original call, not asked again', async () => {
     const heard: LoopData[] = []
     const talker: LoopScript = async call => {
+      heard.splice(0)
       await call('take')
       heard.push(await call('model'))
       return call('finish')

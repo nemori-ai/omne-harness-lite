@@ -30,6 +30,20 @@ const file = read.ok && read.text.includes('name: echo') ? 'reads back' : 'does 
 return finish(\`you said: \${said}; the loop file \${file}\`)
 `
 
+const TALK = `---
+name: talk
+summary: Asks the model and acts what it proposes until it only talks.
+---
+`
+const TALK_SCRIPT = `await take()
+let reply = await model()
+while (reply.actions.length > 0) {
+  for (const action of reply.actions) await act(action)
+  reply = await model()
+}
+return finish()
+`
+
 async function ok(tree: ReleaseTree, args: readonly string[]) {
   const ran = await tree.cli(args)
   expect(ran.status, ran.stderr).toBe(0)
@@ -95,6 +109,67 @@ describe('a program loop on the release tree', () => {
           'you said: what was decided?; the loop file reads back',
         ])
         expect(tree.modelAuthorizations()).toHaveLength(asked)
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'a model loop acts the tool call the model proposed through admission; history pairs it',
+    { tags: ['slow'], timeout: 420_000 },
+    async () => {
+      const project = realpathSync(mkdtempSync(join(tmpdir(), 'loop-talk-')))
+      const options = { script: plannedModel, permission: 'bypass-permissions' }
+      const exitCode = await onReleaseTree(options, async tree => {
+        const { workspace, instance } = (await ok(tree, ['workspace', 'register', project])).body
+        const at = ['--workspace', String(workspace), '--instance', String(instance)]
+        const created = await ok(tree, ['create-session', '--definition', 'coding', ...at])
+        const session = String(created.body['session'])
+        const write = (path: string, text: string) =>
+          files('write', { path, text, mode: 'create', parents: true })
+        const asker = askerIn(tree)
+        const published = await asker(
+          session,
+          [write('loops/talk/LOOP.md', TALK)],
+          [write('loops/talk/loop.ts', TALK_SCRIPT)],
+          [
+            extensions('publish', {
+              id: 'op-loop-talk',
+              category: 'LoopDefinition',
+              name: 'talk',
+              dir: 'loops/talk',
+            }),
+          ],
+        )
+        expect(published).toContain('done OmneExtensions publish')
+        const tenant = tenantOf(savedTenant(tree.home))
+        expect(
+          await tree.clients.session['select-loop']({
+            tenant,
+            session,
+            controlId: 'c-talk',
+            loop: 'talk',
+          }),
+        ).toMatchObject({ outcome: 'succeeded' })
+
+        const asked = tree.modelAuthorizations().length
+        const read = await asker(session, [files('read', { path: 'loops/talk/LOOP.md' })])
+        expect(read).toContain('name: talk')
+        const entries = await historyOf(tree, session)
+        const ended = entries.filter(entry => entry.kind === 'run.terminal').at(-1)
+        expect(JSON.stringify(ended?.payload)).toContain('"completed"')
+        const last = entries.filter(entry => entry.kind.startsWith('message.')).slice(-4)
+        expect(last.map(entry => entry.kind)).toEqual([
+          'message.user',
+          'message.assistant',
+          'message.tool',
+          'message.assistant',
+        ])
+        const proposed = JSON.stringify(last[1]?.payload)
+        const callId = /"callId":"([^"]+)"/u.exec(proposed)?.[1]
+        expect(callId).toBeDefined()
+        expect(JSON.stringify(last[2]?.payload)).toContain(`"callId":"${callId}"`)
+        expect(tree.modelAuthorizations().length - asked).toBe(2)
       })
       expect(exitCode).toBe(0)
     },

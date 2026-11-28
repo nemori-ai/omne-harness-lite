@@ -232,8 +232,14 @@ function appendedOf<P>(
   if (!('ok' in effects)) return effects
   const unpaired = unpairedEffect(input, effects.ok.added)
   if (unpaired !== undefined) return fail(unpaired)
-  if (entries.ok.length === 0 && effects.ok.accepted.length === 0)
-    return fail(invalid('append', 'a commit appends entries or records that Tool accepted a call'))
+  const completes = input.caller.kind === 'processed'
+  if (entries.ok.length === 0 && effects.ok.accepted.length === 0 && !completes)
+    return fail(
+      invalid(
+        'append',
+        'a commit appends entries, records that Tool accepted a call or processes a result',
+      ),
+    )
   if (compacts(input.caller)) return fail(invalid('caller', 'a loop execution does not compact'))
   return succeed({ entries: entries.ok, extended: extended.ok, takes: takes.ok, ...effects.ok })
 }
