@@ -49,6 +49,7 @@ import {
   requestHandler,
 } from '../src/index.ts'
 import { createSendMirror } from '../src/coordinator.ts'
+import type { CallViewBounds } from '../src/call-view.ts'
 import { providerName } from './provider-name.ts'
 
 function rowsOf(db: DatabaseSync, sql: string, params: readonly SqlValue[]): QueryRows {
@@ -331,7 +332,12 @@ const storageOf = (provider: Provider) =>
   })
 
 function sqlAssembly(
-  settings: Readonly<{ provider?: Provider; mirrorBytes?: number; maxClaims?: number }> = {},
+  settings: Readonly<{
+    provider?: Provider
+    mirrorBytes?: number
+    maxClaims?: number
+    callView?: CallViewBounds
+  }> = {},
 ): Subject & Readonly<{ provider: Provider }> {
   const provider = settings.provider ?? sqliteStorage()
   const { commands, coordinator } = createSqlModelCommands<Principal>({
@@ -340,6 +346,7 @@ function sqlAssembly(
     domains: lookup,
     requestChunkBytes: 65536,
     combination: { combinationVersion: 'v1', manifestDigest: 'a'.repeat(64) },
+    ...(settings.callView === undefined ? {} : { callView: settings.callView }),
     send: {
       mirrorBytes: settings.mirrorBytes ?? 1 << 20,
       ...(settings.maxClaims === undefined ? {} : { maxClaims: settings.maxClaims }),
@@ -571,7 +578,8 @@ describe('a cold mirror', () => {
   })
 
   it('does not go back to a read that a later commit overtook', async () => {
-    const subject = sqlAssembly()
+    // The storage holds no call in its view here, so that the recovery read goes to the store and can be overtaken.
+    const subject = sqlAssembly({ callView: { calls: 0 } })
     const { demand } = await drive(subject, callId('stale'), 'prepared')
     let release = () => {}
     subject.provider.hooks.holdNextRead = new Promise<void>(resolve => {

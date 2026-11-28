@@ -22,6 +22,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   commitRejectionNature,
   type CommitRejectReason,
+  type CommitRequestV2,
   type CommitResultV2,
   type DomainRef,
   type JsonValue,
@@ -43,6 +44,7 @@ import {
   encodeOperationRow,
   encodePartRow,
   nextVersion,
+  parseCallRead,
   parseRow,
   sameStored,
   type CallRead,
@@ -51,9 +53,11 @@ import {
   type StoredPart,
 } from './documents.ts'
 import {
+  CALL_HANDLER,
   HELD_CALLS_SQL,
   domainOf,
   readCall,
+  readHandler,
   readPending,
   readRequestBody,
   REQUEST_READ_MAX_OUTPUT_BYTES,
@@ -62,6 +66,7 @@ import {
   type DomainOf,
   type PendingPage,
 } from './reads.ts'
+import { callKey, callViewOf, toldOf, type CallTold, type CallViewBounds } from './call-view.ts'
 import { requestChunks } from './request-body.ts'
 import { DISPATCH_FACT_KEPT_COLUMNS, dispatchFactRows } from './dispatch-facts.ts'
 import { DISPATCH_FACT_WRITTEN } from './fact-effort-schema.ts'
@@ -86,6 +91,7 @@ export type SqlModelStorageOptions = Readonly<{
   limits: ModelStorageLimits
   attemptLimit?: number
   unresolvedLimit?: number
+  callView?: CallViewBounds
 }>
 
 export type SqlModelStorage = ModelCommandStorage &
@@ -567,6 +573,7 @@ const done = <T>(outcome: Outcome<T, ModelFailure>): Settled<T> => ({ kind: 'don
 export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModelStorage {
   const { rounds, unresolved: unresolvedLimit } = checkOptions(options)
   const { storage, domains, combination, limits } = options
+  const view = callViewOf(storage, options.callView)
   const unresolved = new Unresolved(unresolvedLimit)
   const generations = new Generations()
   const swept = new Set<string>()
@@ -707,7 +714,10 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
             sweep: false,
           })
     if (step.kind !== 'done' || step.failure !== null)
-      await bodyCommit(domain, admitted.call, { intent: 'body-discard', ...refOf(admitted) })
+      await bodyCommit(domain, tenant, admitted.call, {
+        intent: 'body-discard',
+        ...refOf(admitted),
+      })
     return step
   }
 
@@ -723,7 +733,7 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     const first = identityFor(domain, tenant, staged)
     if ('kind' in first) return first
     for (let target = first; ;) {
-      const result = await storage.commit({
+      const result = await commitOf(domain, tenant, stagedCallId(staged), {
         identity: target.identity,
         ...combination,
         commands: [{ participant: MODEL_PARTICIPANT, facts: facts.ok }],
@@ -735,13 +745,58 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     }
   }
 
+  // A read of a call that binds no operation is answered from the view when it holds the call. The text is parsed anew each time: a run changes the documents it is handed.
+  async function readCallViewed(
+    domain: DomainOf,
+    input: CallReadInput,
+  ): Promise<Outcome<CallRead, ModelFailure>> {
+    if (domain.kind === 'unregistered') return readCall(storage, domain, input)
+    const key = callKey(domain.domain.transactionDomain, input.tenant, input.call)
+    let text = view.hit(key)
+    if (text === undefined) {
+      const begun = view.begin()
+      const output = await readHandler(storage, domain.domain, CALL_HANDLER, {
+        tenant: input.tenant,
+        call: input.call,
+        operation: null,
+      })
+      if ('failure' in output) return output
+      text = JSON.stringify(output.ok)
+      view.keep(key, text, begun)
+    }
+    const parsed = parseCallRead(JSON.parse(text) as JsonValue, input)
+    return 'failure' in parsed
+      ? fail(unavailable(`stored row ${parsed.failure.field}: ${parsed.failure.reason}`))
+      : parsed
+  }
+
+  // Every commit of this storage names one call and leaves by here: what the view holds of that call is not answered while the commit is on its way, and is let go once it applied.
+  async function commitOf(
+    domain: DomainRef,
+    tenant: string,
+    call: ModelCallId,
+    request: CommitRequestV2,
+  ): Promise<CommitResultV2> {
+    const key = callKey(domain.transactionDomain, tenant, call)
+    view.sent(key)
+    let told: CallTold = 'unknown'
+    try {
+      const result = await storage.commit(request)
+      told = toldOf(result)
+      return result
+    } finally {
+      view.told(key, told)
+    }
+  }
+
   async function bodyCommit(
     domain: DomainRef,
+    tenant: string,
     call: ModelCallId,
     facts: Readonly<Record<string, JsonValue>>,
   ): Promise<CommitResultV2> {
     const operation = `${call}#body`
-    return storage.commit({
+    return commitOf(domain, tenant, call, {
       identity: withoutReceipt(domain, operation, `${operation}@${randomUUID()}`),
       ...combination,
       commands: [{ participant: MODEL_PARTICIPANT, facts }],
@@ -755,7 +810,7 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     sweep: boolean,
   ): Promise<ModelFailure | null> {
     for (const [seq, text] of chunks.entries()) {
-      const result = await bodyCommit(domain, body.call, {
+      const result = await bodyCommit(domain, body.tenant, body.call, {
         intent: 'body-chunk',
         ...refOf(body),
         seq,
@@ -782,7 +837,10 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     const ready = domain.kind === 'ready' ? domain.domain : null
     if (ready !== null) await settleUnresolved(ready, scope)
     const input = { tenant: scope.tenant, call: scope.call, operation: scope.operation ?? null }
-    const read = await readCall(storage, domain, input)
+    const read =
+      scope.operation === undefined
+        ? await readCallViewed(domain, input)
+        : await readCall(storage, domain, input)
     if ('failure' in read) return done(read)
     if (read.ok.binding !== null) unresolved.remove(scope.tenant, read.ok.binding.operation)
     const face = new Attempt(scope, read.ok, unresolved.of(scope.tenant))
