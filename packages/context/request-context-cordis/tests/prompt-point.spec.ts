@@ -1,0 +1,117 @@
+import { Context } from '@deepseek-ai/cordis'
+import { describe, expect, it } from 'vitest'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import type { ScopeRef } from '@omne-harness/request-context-contract'
+import { createAssemblyFixture } from '@omne-harness/request-context-contract/testing'
+import {
+  RequestContextTrustService,
+  requestContextKey,
+} from '@omne-harness/request-context-cordis-contract/cordis'
+import { createScriptedRequestContextTrust } from '@omne-harness/request-context-cordis-contract/testing'
+import { PROMPT_POINT, RequestContextProvider } from '@omne-harness/request-context-cordis/cordis'
+
+const f = createAssemblyFixture()
+const trust = createScriptedRequestContextTrust<unknown>({ keys: [], grants: [] })
+class ProbeTrust extends RequestContextTrustService<unknown> {
+  readonly principalBinding = trust.principalBinding
+  readonly registrationAuthority = trust.registrationAuthority
+}
+
+const source = { owner: 'test', name: 'prompt', revision: '1', digest: 'd' }
+const variable = (name: string, value: string) => ({
+  kind: 'variable' as const,
+  name,
+  value,
+  volatility: 'stable' as const,
+  source,
+})
+const scope = f.target.scope
+/** The scope of the fixture is in tenant t1; no other scope is in a tenant. */
+const tenantOf = (asked: ScopeRef) => (asked.ref === scope.ref ? 't1' : undefined)
+
+async function tree() {
+  const ctx = new Context()
+  await ctx.plugin(DynamisService)
+  await ctx.plugin(ProbeTrust)
+  await ctx.plugin(RequestContextProvider, { policies: f.policies, tenantOf })
+  return ctx
+}
+
+const values = (ctx: Context, asked: ScopeRef | null) => {
+  const read = ctx.requestContext.contributions(asked)
+  if (read.kind !== 'current') throw new Error('closed')
+  return Object.fromEntries(
+    read.set.contributions.map(each => [each.name, each.kind === 'variable' ? each.value : null]),
+  )
+}
+
+/** What the loader of a tenant's plugin puts: a variable in the scope of that tenant. */
+function tenantPuts(name: string, item: object, tenant: string) {
+  return {
+    name,
+    inject: ['dynamis'],
+    apply(ctx: Context) {
+      const { name: key } = item as { name: string }
+      ctx.dynamis.put(by => [
+        { point: PROMPT_POINT, key, id: '', scope: ['tenant', tenant], rank: 0, digest: `${key}@${by.fiber}`, item },
+      ])
+    },
+  }
+}
+
+const contributing = (name: string, asked: ScopeRef | null, ...items: ReturnType<typeof variable>[]) => ({
+  name,
+  inject: { [requestContextKey]: { scope: asked } },
+  apply(c: Context) {
+    for (const item of items) c.requestContext.contributeVariable(item)
+  },
+})
+
+describe('the point request-context.prompt', () => {
+  it("a tenant's variable is read for a scope in that tenant, and for no other", async () => {
+    const ctx = await tree()
+    await ctx.plugin(tenantPuts('plugin notes', variable('notes', 'n'), 't1'))
+    expect(values(ctx, scope)).toEqual({ notes: 'n' })
+    expect(values(ctx, null)).toEqual({})
+  })
+
+  it("a variable of the deployment is locked against a tenant's of the same name", async () => {
+    const ctx = await tree()
+    await ctx.plugin(contributing('global', null, variable('name', 'global')))
+    await ctx.plugin(tenantPuts('plugin name', variable('name', 'mine'), 't1'))
+    expect(values(ctx, scope)).toEqual({ name: 'global' })
+  })
+
+  it('two contributors of one name in one place: neither is used; withdrawing one, the other is', async () => {
+    const ctx = await tree()
+    const first = await ctx.plugin(contributing('first', null, variable('name', 'one')))
+    await ctx.plugin(contributing('second', null, variable('name', 'two')))
+    expect(values(ctx, null)).toEqual({})
+    await first.dispose()
+    expect(values(ctx, null)).toEqual({ name: 'two' })
+  })
+
+  it("one contributor's second variable of a name in one place is refused, and the first stays", async () => {
+    const ctx = await tree()
+    let second: unknown
+    await ctx.plugin({
+      name: 'twice',
+      inject: { [requestContextKey]: { scope: null } },
+      apply(c: Context) {
+        c.requestContext.contributeVariable(variable('name', 'one'))
+        second = c.requestContext.contributeVariable(variable('name', 'two'))
+      },
+    })
+    expect(second).toMatchObject({ kind: 'rejected', reason: 'duplicate-name' })
+    expect(values(ctx, null)).toEqual({ name: 'one' })
+  })
+
+  it("a scope's own variable goes over the deployment's", async () => {
+    const ctx = await tree()
+    await ctx.plugin(contributing('global', null, variable('name', 'global')))
+    const local = await ctx.plugin(contributing('local', scope, variable('name', 'local')))
+    expect(values(ctx, scope)).toEqual({ name: 'local' })
+    await local.dispose()
+    expect(values(ctx, scope)).toEqual({ name: 'global' })
+  })
+})

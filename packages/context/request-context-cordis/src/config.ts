@@ -4,22 +4,14 @@ import {
   DEFAULT_COMPACTION_POLICY,
   DEFAULT_REPRESENTATION_CONFIG,
 } from '@omne-harness/request-context'
-import {
-  compactionPolicySchema,
-  representationPolicyConfigSchema,
-  standardSchema,
-  type AssemblyPolicies,
-  type CompactionPolicy,
-  type CompactionPolicyPort,
-  type Decoder,
-  type RepresentationPolicyConfig,
-  type RepresentationPolicyPort,
-} from '@omne-harness/request-context-contract'
+import { compactionPolicySchema, representationPolicyConfigSchema, standardSchema, type AssemblyPolicies, type CompactionPolicy, type CompactionPolicyPort, type Decoder, type RepresentationPolicyConfig, type RepresentationPolicyPort, type ScopeRef } from '@omne-harness/request-context-contract'
 import type { RequestContextPolicySelection } from '@omne-harness/request-context-cordis-contract/cordis'
 
 export type RequestContextProviderOptions = Readonly<{
   policies?: AssemblyPolicies
   selection?: RequestContextPolicySelection
+  /** The text of the tenant a scope is in, by its chain; undefined: the deployment's alone are read. */
+  tenantOf?: (scope: ScopeRef) => string | undefined
 }>
 
 export const DEFAULT_STRATEGY = 'default'

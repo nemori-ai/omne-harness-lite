@@ -566,7 +566,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'execution-host': { injects: ['executionEnvironment'] },
   'request-context': {
     provides: ['requestContext'],
-    injects: ['requestContextTrust'],
+    injects: ['requestContextTrust', 'dynamis'],
   },
   'agent-context': {
     provides: ['agentRequests'],
