@@ -1,10 +1,11 @@
 import { Context, type EffectMeta, type Plugin } from '@deepseek-ai/cordis'
-import {
-  createSettingsRegistry,
-  type SettingDefinitions,
-} from '@omne-harness/settings'
+import { createSettingsRegistry, type SettingDefinitions } from '@omne-harness/settings'
 import { independentSettingsKey } from '@omne-harness/assets-cordis-contract'
-import { INDEPENDENT_SETTINGS_POINT, IndependentSettingsService, independentSettingsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
+import {
+  INDEPENDENT_SETTINGS_POINT,
+  IndependentSettingsService,
+  independentSettingsPlugin,
+} from '@omne-harness/assets-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 
@@ -72,16 +73,15 @@ describe('the independent settings service on a real Cordis root', () => {
     expect(fiber.state).toBe(PENDING)
   })
 
-  it('a second plugin for the same version with another content fails to start, as the registry of settings refuses it, and the first one stays', async () => {
+  it('two plugins with one key and another content are both there and the key is left out; withdrawing one, the other is listed', async () => {
     const { root, service } = await settings()
-    await root.plugin(independentSettingsPlugin('first', declaration('calendar', '第一份')))
-    const second = root.plugin(
-      independentSettingsPlugin('second', declaration('calendar', '第二份')),
+    const first = await root.plugin(
+      independentSettingsPlugin('first', declaration('calendar', '第一份')),
     )
-    await expect(second.await()).rejects.toThrow(/not registered: conflict/)
-    expect(second.state).toBe(FAILED)
-    await second.dispose()
-    expect(service.view.list('t1')).toEqual([declaration('calendar', '第一份')])
+    await root.plugin(independentSettingsPlugin('second', declaration('calendar', '第二份')))
+    expect(service.view.list('t1')).toEqual([])
+    await first.dispose()
+    expect(service.view.list('t1')).toEqual([declaration('calendar', '第二份')])
   })
 
   it('gives readers a view that cannot contribute', async () => {
@@ -92,7 +92,9 @@ describe('the independent settings service on a real Cordis root', () => {
 
   it("a tenant's declaration on the point is opened for that tenant only; one of the deployment is locked against it", async () => {
     const { root, service } = await settings()
-    await root.plugin(independentSettingsPlugin('calendar-settings', declaration('calendar', '日历')))
+    await root.plugin(
+      independentSettingsPlugin('calendar-settings', declaration('calendar', '日历')),
+    )
     const mine = declaration('notes', '便签')
     await root.plugin({
       name: 'plugin notes',

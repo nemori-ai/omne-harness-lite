@@ -313,7 +313,12 @@ export class IndependentSettingsService extends Service {
     this.registry = registry
     this.view = Object.freeze({
       list(tenant: string) {
-        const read = list<SettingDefinitions>(tree.registry(), INDEPENDENT_SETTINGS_POINT, null, scopeOf(tenant))
+        const read = list<SettingDefinitions>(
+          tree.registry(),
+          INDEPENDENT_SETTINGS_POINT,
+          null,
+          scopeOf(tenant),
+        )
         return read.kind === 'read' ? onePerKey(read.items.map(({ entry }) => entry.item)) : []
       },
     })
@@ -324,8 +329,10 @@ export class IndependentSettingsService extends Service {
     const { tree, registry } = this
     this.ctx.effect(() => {
       const registered = registry.registerContribution(checked)
-      if (registered.kind !== 'registered')
-        throw new Error(`independent settings ${settingsKeyOf(checked)} not registered: ${registered.kind}`)
+      if (registered.kind !== 'registered' && registered.kind !== 'conflict')
+        throw new Error(
+          `independent settings ${settingsKeyOf(checked)} not registered: ${registered.kind}`,
+        )
       const key = settingsKeyOf(checked)
       const off = tree.put(by => [
         {
@@ -341,7 +348,8 @@ export class IndependentSettingsService extends Service {
       ])
       return () => {
         off()
-        registry.releaseContribution(registered.registrationId)
+        if (registered.kind === 'registered')
+          registry.releaseContribution(registered.registrationId)
       }
     }, 'independentSettings.contribute')
   }
