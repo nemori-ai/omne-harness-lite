@@ -99,8 +99,7 @@ describe('a loop execution that Session cancels', () => {
     const held = await recordUntilSettled(w, execution, 3000)
     const kinds = held.entries.map(entry => entry.kind)
     expect(held.settled).toBe(false)
-    expect(kinds).toContain('cancelled')
-    expect(kinds).not.toContain('custody')
-    expect(kinds).not.toContain('finished')
+    // Nothing follows the cancellation: no call issued, no pass opened, no custody, no end.
+    expect(kinds.slice(kinds.indexOf('cancelled'))).toEqual(['cancelled'])
   })
 })

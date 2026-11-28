@@ -287,7 +287,7 @@ export class ModelSteps<P, B extends ContentBlock> {
         : null
     if (failed !== null && !(typeof failed === 'object' && 'unformed' in failed)) return failed
     const message = result.ok.kind === 'reply' ? result.ok.reply : null
-    const presented = await this.host.present(
+    const presented = await this.host.results.present(
       read,
       call,
       entry.consumption,

@@ -471,6 +471,22 @@ export function loopOwedActions(view: ExecutionView): ReadonlySet<string> {
   return actions
 }
 
+export function loopUnprocessed(view: ExecutionView, consumption: string): boolean {
+  if (view.opened === null || !isLoopRecord(view.opened.schema)) return false
+  const fed = [...view.loop].some(
+    ({ entry }) =>
+      entry.kind === 'fed' &&
+      entry.answer.kind === 'received' &&
+      entry.answer.consumption === consumption,
+  )
+  if (!fed) return false
+  return ![...view.results.values()].some(
+    result =>
+      result.consumption === consumption &&
+      (result.stages.processed !== undefined || result.stages.custody !== undefined),
+  )
+}
+
 export const handoffKey = (reference: HandoffReference): string => canonical(reference)
 
 export const custodiesUnder = (reference: HandoffReference): string => `${handoffKey(reference)}/`

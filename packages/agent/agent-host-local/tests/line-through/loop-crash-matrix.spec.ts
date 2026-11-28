@@ -90,6 +90,7 @@ async function openProcess({ root, asked, lostContact }: Process) {
 type Commit = Readonly<{
   entries: readonly LoopRecordEntry[]
   consumptions: readonly ConsumptionId[]
+  processes: boolean
 }>
 
 const never = () => new Promise<never>(() => {})
@@ -118,6 +119,7 @@ function landedOn(w: W2World, freezeAfter = Infinity): Commit[] {
       commits.push({
         entries: [...input.append],
         consumptions: input.effects.map(effect => effect.pending.consumption),
+        processes: input.caller.kind === 'processed',
       })
     return answer
   }
@@ -159,6 +161,7 @@ async function straightRun() {
     commits: commits.length,
     models: asked.count,
     tools: w.tools.invoke.calls.length,
+    processed: commits.filter(commit => commit.processes).length,
   }
 }
 
@@ -195,12 +198,14 @@ async function lostAfter(freezeAfter: number) {
 describe('C7: a loop execution loses its live drive after any commit', () => {
   it('goes on from its record each time: the same record, each call asked once, the execution settles', async () => {
     const straight = await straightRun()
-    expect(straight).toMatchObject({ outcome: 'completed', models: 2, tools: 2 })
+    // Every result is processed once fed: two model replies, the acted tool's result, the program's own tool call.
+    expect(straight).toMatchObject({ outcome: 'completed', models: 2, tools: 2, processed: 4 })
     expect(straight.commits).toBeGreaterThan(8)
+    const { processed: _once, ...same } = straight
     for (let freezeAfter = 1; freezeAfter < straight.commits; freezeAfter += 1)
       expect({ freezeAfter, ...(await lostAfter(freezeAfter)) }).toEqual({
         freezeAfter,
-        ...straight,
+        ...same,
         settled: true,
       })
   }, 900_000)

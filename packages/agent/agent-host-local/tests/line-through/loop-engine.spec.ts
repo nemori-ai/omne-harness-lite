@@ -929,3 +929,78 @@ describe("Agent's points on the new loop", () => {
     expect(history[1]?.id).toBe(reminder.id)
   })
 })
+
+describe('what the new loop keeps across calls and runs', () => {
+  const textsOf = async (w: W2World) =>
+    (await w.modelView())
+      .filter(message => message.role === 'assistant')
+      .map(message =>
+        message.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join(''),
+      )
+
+  it('a call admission denies is answered blocked by admission, and Tool is not asked', async () => {
+    const heard: LoopData[] = []
+    const reader: LoopScript = async call => {
+      heard.splice(0)
+      await call('take')
+      heard.push(await call('tool', { name: 'read_file', arguments: { path: 'README.md' } }))
+      return call('finish', 'denied')
+    }
+    const w = await openLooped({ reader }, 'reader')
+    w.admission.once(async () => ({
+      ok: {
+        kind: 'deny',
+        category: 'rule',
+        reason: 'not this file',
+        evidence: testEvidence('admission/deny'),
+      },
+    }))
+    await w.createSession('loop-denied')
+    await w.runRound(1, 'read the readme', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(heard).toEqual([{ ok: false, blocked: 'admission', text: 'not this file' }])
+    expect(w.tools.invoke.calls).toHaveLength(0)
+  })
+
+  it('a session that chooses another loop mid-run: the execution under way keeps its loop, the next takes the new one', async () => {
+    const release = Promise.withResolvers<void>()
+    const saying =
+      (text: string): LoopScript =>
+      async call => {
+        await call('take')
+        await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
+        return call('finish', text)
+      }
+    const loops = scriptedLoops<unknown>({ first: saying('first'), second: saying('second') })
+    const w = await openW2World({
+      reception: 'routed',
+      model: silent,
+      tool: () => ({ content: [replyText('readme', README)], hold: release.promise }),
+      loops,
+    })
+    worlds.push(w)
+    loops.choose('first')
+    await w.createSession('loop-pinned')
+    await w.accept('in-1', 'read it')
+    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    loops.choose('second')
+    release.resolve()
+    await w.until(() => w.endedRuns().length === 1, 15_000)
+    await w.runRound(2, 'read it again', 30_000)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed', 'completed'])
+    expect(await textsOf(w)).toEqual(['first', 'second'])
+  })
+
+  it('words that come after an execution ended are taken by the next one', async () => {
+    const echo: LoopScript = async call => {
+      const taken = (await call('take')) as { inputs: readonly { text: string }[] }
+      return call('finish', taken.inputs.map(input => input.text).join(' '))
+    }
+    const w = await openLooped({ echo }, 'echo')
+    await w.createSession('loop-later')
+    await w.runRound(1, 'first words', 30_000)
+    await w.runRound(2, 'later words', 30_000)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed', 'completed'])
+    expect(await textsOf(w)).toEqual(['first words', 'later words'])
+  })
+})

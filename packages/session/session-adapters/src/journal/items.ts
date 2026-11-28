@@ -7,6 +7,7 @@ import {
   handoffKey,
   heldBatchOf,
   loopOwedActions,
+  loopUnprocessed,
   type CustodyView,
   type HandoffView,
   type HoldView,
@@ -142,7 +143,9 @@ export function held(view: ExecutionView, kind: HoldKind, id: string): boolean {
 }
 
 const intentHeld = (item: IntentView, view: ExecutionView): boolean =>
-  held(view, 'action', item.action) || loopOwedActions(view).has(item.action)
+  held(view, 'action', item.action) ||
+  loopOwedActions(view).has(item.action) ||
+  loopUnprocessed(view, item.pending.consumption)
 
 export const materialHeld = (item: MaterialView, view: ExecutionView, key: string): boolean =>
   held(view, 'material', materialHold(key)) || item.pub > view.holdsJudged
