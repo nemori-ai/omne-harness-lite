@@ -1,5 +1,5 @@
 // @module-tag slow
-// A source of Skills a tenant's plugin brings, on the release tree (C401, C404).
+// A source of Skills a tenant's plugin brings, on the release tree (C401, C404); a plugin name with a hyphen.
 import type { TenantId } from '@omne-harness/legal-identity'
 import {
   skillEntrySourcesKey,
@@ -21,11 +21,11 @@ import { endedRuns, sendInput } from '../authorization/release-flow-support.ts'
 
 const manifest = JSON.stringify({
   schema: 1,
-  name: 'notes',
+  name: 'desk-notes',
   summary: 'Brings the weekly notes Skill.',
   server: {
     members: [
-      { point: 'skill.entry-sources', key: 'notes__', module: 'skills.js', export: 'skills' },
+      { point: 'skill.entry-sources', key: 'desk-notes__', module: 'skills.js', export: 'skills' },
     ],
   },
 })
@@ -35,13 +35,13 @@ const label = "notes plugin"
 const page = ({ start, length }) => ({ ok: { text: text.slice(start, start + length), start, total: text.length, label } })
 export function skills() {
   return {
-    prefix: "notes__",
-    list: async () => ({ ok: [{ name: "notes__weekly", description: "Write the weekly notes.", label }] }),
-    read: async (asker, name, { range }) => (name === "notes__weekly" ? page(range) : { failure: "not-found" }),
+    prefix: "desk-notes__",
+    list: async () => ({ ok: [{ name: "desk-notes__weekly", description: "Write the weekly notes.", label }] }),
+    read: async (asker, name, { range }) => (name === "desk-notes__weekly" ? page(range) : { failure: "not-found" }),
     readFile: async (asker, name, path, { range }) =>
-      name !== "notes__weekly" ? { failure: "not-found" } : path === "SKILL.md" ? page(range) : { failure: "file-not-found" },
+      name !== "desk-notes__weekly" ? { failure: "not-found" } : path === "SKILL.md" ? page(range) : { failure: "file-not-found" },
     listFiles: async (asker, name) =>
-      name === "notes__weekly" ? { ok: { files: [{ path: "SKILL.md", size: text.length }], label } } : { failure: "not-found" },
+      name === "desk-notes__weekly" ? { ok: { files: [{ path: "SKILL.md", size: text.length }], label } } : { failure: "not-found" },
   }
 }
 `
@@ -54,8 +54,8 @@ const skillsCall = (id: string, command: string, params: unknown) => ({
 
 const ASKS: Readonly<Record<string, readonly [string, unknown]>> = {
   'find notes': ['search', { query: 'weekly notes' }],
-  'read notes': ['read', { skill: 'notes__weekly' }],
-  'list notes': ['list', { skill: 'notes__weekly' }],
+  'read notes': ['read', { skill: 'desk-notes__weekly' }],
+  'list notes': ['list', { skill: 'desk-notes__weekly' }],
 }
 
 const script = toolCallsByRequest(body => {
@@ -84,7 +84,7 @@ describe("a source of Skills a tenant's plugin brings, on the release tree", () 
           const alice = tenantOf(savedTenant(tree.home))
           const session = await tree.startSession('hello')
           await endedRuns(tree, session, 1)
-          const made = await uploadPlugin(tree.clients.assets, alice, 'notes', {
+          const made = await uploadPlugin(tree.clients.assets, alice, 'desk-notes', {
             'plugin.json': manifest,
             'skills.js': SKILLS,
           })
@@ -92,12 +92,12 @@ describe("a source of Skills a tenant's plugin brings, on the release tree", () 
           await pollUntil(
             'the plugin to be a Skill source of its tenant',
             () => Promise.resolve(prefixesFor(tree, alice)),
-            prefixes => prefixes.includes('notes__'),
+            prefixes => prefixes.includes('desk-notes__'),
           )
 
           await sendInput(tree, session, 'find notes')
           expect(await lastResult(tree, session, 2)).toContain(
-            'notes__weekly [from: notes plugin] - Write the weekly notes.',
+            'desk-notes__weekly [from: notes plugin] - Write the weekly notes.',
           )
 
           await sendInput(tree, session, 'read notes')
