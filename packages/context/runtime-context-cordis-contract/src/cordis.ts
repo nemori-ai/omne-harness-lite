@@ -11,7 +11,22 @@ import type {
   ScopeRef,
   ViewRevision,
 } from '@omne-harness/runtime-context-contract'
-import { createStaticRegistry } from './tenant-blocks.ts'
+import {
+  itemsOf,
+  placeOf,
+  registrationOf,
+  type TenantBlockItem,
+} from './tenant-blocks.ts'
+import {
+  declare,
+  deployment,
+  list,
+  type Contract,
+  type Entry,
+  type Scope,
+} from '@omne-harness/dynamis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import type { TenantId } from '@omne-harness/legal-identity'
 
 type Operation<P, O extends keyof RuntimeContextOperations<P>> = {
   args: Parameters<RuntimeContextOperations<P>[O]>
@@ -99,37 +114,73 @@ export abstract class RuntimeContextReaderEligibilityService<P = unknown>
 }
 export const runtimeContextReaderEligibilityKey = RuntimeContextReaderEligibilityService.provide
 
+export const TENANT_BLOCKS_POINT = 'runtime-context.tenant-blocks'
+
+const tenantBlocksContract: Contract = Object.freeze({
+  name: TENANT_BLOCKS_POINT,
+  title: '租户级作用域的块',
+  tree: 'server',
+  arity: 'keyed-list',
+  keyFrom: null,
+  key: 'the key of the block; a need binding is a second id under it, need:<name>',
+  gives: 'when a block is read: the scope, the tenant and the principal that reads',
+  item: Object.freeze({ kind: 'pure', fields: Object.freeze({ kind: 'string' }) }),
+  resolve: 'conflict',
+  binding: 'run',
+  onError:
+    'a block declared twice differently is left out with its bindings; a reader that needs it finds it missing, never empty',
+  version: 1,
+  revision: 1,
+  keys: 'private',
+  conformance: null,
+  summary:
+    'The blocks of the tenant-level scope and the needs bound to them. Read in the scope of the tenant whose scope is ensured; a block of the deployment is locked.',
+})
+
 /**
  * The registration surface `runtime-context.tenant-blocks`: the owner of a block contributes its
  * declaration, a reader contributes its need bindings. The holder of the tenant-level scope takes
- * the content at each ensure. A contribution grants nothing: no tenant, no eligibility.
+ * the content at each ensure, read for that tenant. A contribution grants nothing: no eligibility.
  * @owner packages/context/runtime-context-contract
  */
 export class RuntimeContextTenantBlocksService extends Service {
   static readonly provide = 'runtimeContextTenantBlocks'
-  private readonly registry = createStaticRegistry()
-  constructor(ctx: Context) {
+  protected readonly tree: DynamisService
+  private readonly scopeOf: (tenant: TenantId) => Scope
+  constructor(ctx: Context, scopeOf: (tenant: TenantId) => Scope) {
     super(ctx, RuntimeContextTenantBlocksService.provide)
+    this.tree = ctx.get(dynamisKey) as DynamisService
+    this.tree.put([declare(tenantBlocksContract)])
+    this.scopeOf = scopeOf
   }
 
-  /** Registration is an effect of the caller's fiber (IC-13). Another declaration of a key throws. */
+  /** Each block and binding goes on the point for the whole deployment, locked, an effect of the caller (IC-13). */
   register(contribution: StaticContribution): void {
-    this.ctx.effect(
-      () => this.registry.register(contribution),
-      'runtimeContextTenantBlocks.register',
-    )
+    const { tree } = this
+    const items = itemsOf(contribution)
+    const entries = (): Entry[] =>
+      items.map(item => {
+        const { key, id, digest } = placeOf(item)
+        return { point: TENANT_BLOCKS_POINT, key, id, scope: deployment, rank: 0, digest, item, lock: true }
+      })
+    this.ctx.effect(() => tree.put(entries), 'runtimeContextTenantBlocks.register')
   }
 
-  current(): StaticRegistration {
-    return this.registry.current()
+  current(tenant: TenantId): StaticRegistration {
+    const listing = list<TenantBlockItem>(this.tree.registry(), TENANT_BLOCKS_POINT, null, this.scopeOf(tenant))
+    if (listing.kind !== 'read') return { blocks: [], needs: [] }
+    const blocks = listing.conflicts.flatMap(each => each.filter(entry => entry.id === ''))
+    const conflicting = new Set(blocks.map(entry => entry.key as ContextBlockKey))
+    return registrationOf(listing.items.map(({ entry }) => entry.item), conflicting)
   }
 }
 export const runtimeContextTenantBlocksKey = RuntimeContextTenantBlocksService.provide
 
 export const runtimeContextTenantBlocksPlugin: Plugin.Object = {
   name: 'runtime-context-tenant-blocks',
-  apply(ctx: Context) {
-    new RuntimeContextTenantBlocksService(ctx)
+  inject: [dynamisKey],
+  apply(ctx: Context, config: Readonly<{ scopeOf: (tenant: TenantId) => Scope }>) {
+    new RuntimeContextTenantBlocksService(ctx, config.scopeOf)
   },
 }
 

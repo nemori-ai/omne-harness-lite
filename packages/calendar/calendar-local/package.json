@@ -42,6 +42,7 @@
     "@omne-harness/assets-cordis-contract": "workspace:*"
   },
   "devDependencies": {
+    "@omne-harness/dynamis-cordis": "workspace:*",
     "@omne-harness/identity": "workspace:*",
     "@omne-harness/identity-sql": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",

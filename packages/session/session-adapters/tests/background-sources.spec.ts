@@ -13,6 +13,7 @@ import {
   createBackgroundDerivedInputs,
   createSessionCallControlPlugin,
 } from '@omne-harness/session-adapters/cordis'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 
 const SESSION = { kind: 'system', component: BACKGROUND_CALLS_COMPONENT } as const
 
@@ -80,18 +81,19 @@ describe('the call control plugin registers the sources and provides their admis
 
   it('registers both sources while the point is there, and withdraws them when it unloads', async () => {
     const root = new Context()
-    await root.plugin(sessionInputSourcesPlugin)
+    await root.plugin(DynamisService)
+    await root.plugin(sessionInputSourcesPlugin, { scopeOf: () => ['tenant', 't'] })
     const fiber = await root.plugin(control())
     const sources = root.get(sessionInputSourcesKey)!
     for (const declared of [BACKGROUND_OUTCOME_SOURCE, BACKGROUND_STOP_SOURCE])
-      expect(sources.lookup(declared.name)).toEqual({ kind: 'registered', declaration: declared })
+      expect(sources.official(declared.name)).toEqual({ kind: 'registered', declaration: declared })
     expect(root.get(sessionDerivedInputsKey)?.admission('background-stop')).toEqual({
       declaration: BACKGROUND_STOP_SOURCE,
       subject: SESSION,
     })
     await fiber.dispose()
-    expect(sources.lookup(BACKGROUND_OUTCOME_SOURCE.name)).toEqual({ kind: 'absent' })
-    expect(sources.lookup(BACKGROUND_STOP_SOURCE.name)).toEqual({ kind: 'absent' })
+    expect(sources.official(BACKGROUND_OUTCOME_SOURCE.name)).toEqual({ kind: 'absent' })
+    expect(sources.official(BACKGROUND_STOP_SOURCE.name)).toEqual({ kind: 'absent' })
     expect(root.get(sessionDerivedInputsKey)).toBeUndefined()
   })
 
@@ -103,8 +105,9 @@ describe('the call control plugin registers the sources and provides their admis
 
   it('registers when the point comes later, and loses the admissions when the point goes', async () => {
     const root = new Context()
+    await root.plugin(DynamisService)
     await root.plugin(control())
-    const point = await root.plugin(sessionInputSourcesPlugin)
+    const point = await root.plugin(sessionInputSourcesPlugin, { scopeOf: () => ['tenant', 't'] })
     const derived = root.get(sessionDerivedInputsKey)!
     expect(derived.admission('background-outcome')).toMatchObject({ subject: SESSION })
     await point.dispose()

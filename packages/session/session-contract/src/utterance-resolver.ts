@@ -1,6 +1,7 @@
 import type { Message } from '@omne-harness/message'
 import type { InputId, SessionAccess, SessionOperationId } from './identity.ts'
 import type { InputSourceName } from './input-sources.ts'
+import type { TenantId } from '@omne-harness/legal-identity'
 
 /** What the sender was shown of its own words: the command at the head, if any, and the names it referenced. */
 export type SenderView = Readonly<{ command: string | null; references: readonly string[] }>
@@ -38,23 +39,27 @@ export type UtteranceResolver<P> = Readonly<{
   resolve(utterance: Utterance<P>): Promise<Resolution>
 }>
 
+/** `current` reads for the tenant whose input it is; two resolvers there answer null, as none. */
 export type UtteranceResolverRegistry<P> = Readonly<{
   register(resolver: UtteranceResolver<P>): () => void
-  current(): UtteranceResolver<P> | null
+  current(tenant: TenantId): UtteranceResolver<P> | null
 }>
 
+export function checkedResolver<P>(resolver: UtteranceResolver<P>): UtteranceResolver<P> {
+  if (typeof resolver?.resolve !== 'function') throw new TypeError('a resolver resolves')
+  return resolver
+}
+
 export function createUtteranceResolverRegistry<P>(): UtteranceResolverRegistry<P> {
-  let registered: UtteranceResolver<P> | null = null
+  let held: readonly Readonly<{ resolver: UtteranceResolver<P> }>[] = []
   return Object.freeze({
     register(resolver: UtteranceResolver<P>) {
-      if (typeof resolver?.resolve !== 'function') throw new TypeError('a resolver resolves')
-      if (registered !== null)
-        throw new Error(`a resolver is already registered: ${registered.name}`)
-      registered = resolver
+      const mine = { resolver: checkedResolver(resolver) }
+      held = [...held, mine]
       return () => {
-        if (registered === resolver) registered = null
+        held = held.filter(each => each !== mine)
       }
     },
-    current: () => registered,
+    current: () => (held.length === 1 ? held[0]!.resolver : null),
   })
 }

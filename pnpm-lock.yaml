@@ -2317,6 +2317,9 @@ importers:
         specifier: 'catalog:'
         version: 4.6.5
     devDependencies:
+      '@omne-harness/dynamis-cordis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis-cordis
       '@omne-harness/identity':
         specifier: workspace:*
         version: link:../../identity/identity
@@ -3223,6 +3226,12 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
         version: 4.1.0
+      '@omne-harness/dynamis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis
+      '@omne-harness/dynamis-cordis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis-cordis
       '@omne-harness/legal-identity':
         specifier: workspace:*
         version: link:../../common/legal-identity
@@ -3258,6 +3267,9 @@ importers:
         specifier: workspace:*
         version: link:../runtime-context-cordis-contract
     devDependencies:
+      '@omne-harness/dynamis-cordis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis-cordis
       '@omne-harness/runtime-context':
         specifier: workspace:*
         version: link:../runtime-context
@@ -7149,6 +7161,9 @@ importers:
       '@omne-harness/agent-context':
         specifier: workspace:*
         version: link:../../context/agent-context
+      '@omne-harness/dynamis-cordis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis-cordis
       '@omne-harness/request-context':
         specifier: workspace:*
         version: link:../../context/request-context
@@ -7232,6 +7247,9 @@ importers:
         specifier: workspace:*
         version: link:../session-search
     devDependencies:
+      '@omne-harness/dynamis-cordis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis-cordis
       '@omne-harness/session-storage-sql':
         specifier: workspace:*
         version: link:../session-storage-sql
@@ -7256,6 +7274,12 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
         version: 4.1.0
+      '@omne-harness/dynamis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis
+      '@omne-harness/dynamis-cordis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis-cordis
       '@omne-harness/legal-identity':
         specifier: workspace:*
         version: link:../../common/legal-identity

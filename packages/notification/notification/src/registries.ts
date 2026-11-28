@@ -44,7 +44,6 @@ function only<T>(all: readonly T[]): T | 'none' | 'two' {
 
 /** The sources held in memory, for a use without the registry: every tenant sees them all. */
 export function createSourceRegistry(onChange: () => void = () => {}): SourceRegistry {
-  // Each registration is its own: withdrawing one leaves another of the same declaration.
   let held: readonly Readonly<{ declaration: SourceDeclaration }>[] = []
   const named = (name: SourceName) => held.filter(({ declaration }) => declaration.name === name)
   return {

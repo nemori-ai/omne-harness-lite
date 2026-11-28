@@ -37,6 +37,7 @@
     "@omne-harness/runtime-context-cordis-contract": "workspace:*"
   },
   "devDependencies": {
+    "@omne-harness/dynamis-cordis": "workspace:*",
     "@omne-harness/runtime-context": "workspace:*",
     "@omne-harness/runtime-context-cordis": "workspace:*",
     "@types/node": "catalog:",

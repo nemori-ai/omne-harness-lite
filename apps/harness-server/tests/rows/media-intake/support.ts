@@ -78,5 +78,5 @@ export async function send(tree: ReleaseTree, session: string, input: string, bl
 export function processors(tree: ReleaseTree): readonly string[] {
   const point = tree.scope.get(sessionBeforeIntakeKey)
   if (point === undefined) throw new Error('no registration point session.before-intake')
-  return point.current().map(each => each.name)
+  return (point.current(tree.registrar().tenant) ?? []).map(each => each.name)
 }

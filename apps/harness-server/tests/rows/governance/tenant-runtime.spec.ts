@@ -128,6 +128,9 @@ import {
 import { COMBINATION_VERSION } from '../../../src/rows/agent-journal/config.ts'
 import { LOCAL_GOVERNANCE_OPENING } from '../../../src/local/operator-defaults.ts'
 
+/** The in-memory point shows every tenant the same; the text names no one. */
+const TENANT_TEXT = 'tenant'
+
 const cleanup: Array<() => unknown | Promise<unknown>> = []
 afterEach(async () => {
   for (const close of cleanup.splice(0).reverse()) await close()
@@ -769,7 +772,7 @@ async function installedWorld(extraParticipants: SqlMaterialCatalog['participant
   const warnings: string[] = []
   function prepare(
     organizationTargets = targets,
-    independentSettings: () => readonly SettingDefinitions[] = () => independent.list(),
+    independentSettings: () => readonly SettingDefinitions[] = () => independent.list(TENANT_TEXT),
     storage: SqlStorage = w.options.storage,
   ) {
     const prepared = prepareInstalledTenantGovernance({

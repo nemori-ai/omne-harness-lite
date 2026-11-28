@@ -9,7 +9,9 @@ import type {
 import {
   runtimeContextTenantBlocksKey,
   runtimeContextTenantBlocksPlugin,
+  TENANT_BLOCKS_POINT,
 } from '@omne-harness/runtime-context-cordis-contract/cordis'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 
 function block(key: string, required = true): StaticBlock {
   return {
@@ -49,14 +51,40 @@ function need(name: string, key: string): NeedBinding {
   }
 }
 
+const T1 = 't1' as never
+const T2 = 't2' as never
+const scopeOf = (tenant: unknown) => ['tenant', String(tenant)]
+
 async function tree() {
   const root = new Context()
-  await root.plugin(runtimeContextTenantBlocksPlugin)
+  await root.plugin(DynamisService)
+  await root.plugin(runtimeContextTenantBlocksPlugin, { scopeOf })
   return root
 }
 
-const keys = (root: Context) =>
-  root.runtimeContextTenantBlocks.current().blocks.map(item => item.declaration.key)
+const keys = (root: Context, tenant = T1) =>
+  root.runtimeContextTenantBlocks.current(tenant).blocks.map(item => item.declaration.key)
+
+/** What the loader of a tenant's plugin puts: a block in the scope of that tenant. */
+function tenantPuts(name: string, declared: StaticBlock, tenant: string) {
+  return {
+    name,
+    inject: ['dynamis'],
+    apply(ctx: Context) {
+      ctx.dynamis.put(by => [
+        {
+          point: TENANT_BLOCKS_POINT,
+          key: declared.declaration.key,
+          id: '',
+          scope: scopeOf(tenant),
+          rank: 0,
+          digest: `${declared.declaration.key}@${by.fiber}`,
+          item: { kind: 'block', block: declared },
+        },
+      ])
+    },
+  }
+}
 
 describe('the registration point runtime-context.tenant-blocks (IC-13)', () => {
   it('a contribution is there while its plugin is loaded and gone when it unloads', async () => {
@@ -76,14 +104,28 @@ describe('the registration point runtime-context.tenant-blocks (IC-13)', () => {
     expect(keys(root)).toEqual(['test.other'])
   })
 
-  it('a second declaration of a block key that differs fails its own contributor and keeps the first', async () => {
+  it('two declarations of a block key that differ leave it out, with its bindings; withdrawing one, the other stands', async () => {
     const root = await tree()
-    await root.plugin(contributor('first', block('test.budget')))
-    await expect(root.plugin(contributor('second', block('test.budget', false)))).rejects.toThrow(
-      /already contributed/u,
-    )
-    expect(root.runtimeContextTenantBlocks.current().blocks).toMatchObject([
-      { declaration: { required: true } },
+    const first = await root.plugin(contributor('first', block('test.budget')))
+    await root.plugin(contributor('second', block('test.budget', false)))
+    await root.plugin(contributing('reader', { needs: [need('budget-of-intake', 'test.budget')] }))
+    expect(root.runtimeContextTenantBlocks.current(T1)).toEqual({ blocks: [], needs: [] })
+    await first.dispose()
+    expect(root.runtimeContextTenantBlocks.current(T1).blocks).toMatchObject([
+      { declaration: { required: false } },
+    ])
+  })
+
+  it("a tenant's block is in that tenant's scope only; one of the deployment is locked against it", async () => {
+    const root = await tree()
+    await root.plugin(tenantPuts('plugin notes', block('notes.recent'), 't1'))
+    expect(keys(root, T1)).toEqual(['notes.recent'])
+    expect(keys(root, T2)).toEqual([])
+    await root.plugin(contributor('owner', block('test.budget')))
+    await root.plugin(tenantPuts('plugin budget', block('test.budget', false), 't1'))
+    expect(root.runtimeContextTenantBlocks.current(T1).blocks).toMatchObject([
+      { declaration: { key: 'notes.recent' } },
+      { declaration: { key: 'test.budget', required: true } },
     ])
   })
 
@@ -100,9 +142,9 @@ describe('the registration point runtime-context.tenant-blocks (IC-13)', () => {
     await root.plugin(contributor('owner', block('test.budget')))
     const wanted = need('budget-of-intake', 'test.budget')
     const reader = await root.plugin(contributing('reader', { needs: [wanted] }))
-    expect(root.runtimeContextTenantBlocks.current()).toMatchObject({ needs: [wanted] })
+    expect(root.runtimeContextTenantBlocks.current(T1)).toMatchObject({ needs: [wanted] })
     await reader.dispose()
-    expect(root.runtimeContextTenantBlocks.current().needs).toEqual([])
+    expect(root.runtimeContextTenantBlocks.current(T1).needs).toEqual([])
     expect(keys(root)).toEqual(['test.budget'])
   })
 
@@ -116,7 +158,8 @@ describe('the registration point runtime-context.tenant-blocks (IC-13)', () => {
 
   it('the service going away takes every contribution with it', async () => {
     const root = new Context()
-    const service = await root.plugin(runtimeContextTenantBlocksPlugin)
+    await root.plugin(DynamisService)
+    const service = await root.plugin(runtimeContextTenantBlocksPlugin, { scopeOf })
     await root.plugin(contributor('owner', block('test.budget')))
     await service.dispose()
     expect(root.get(runtimeContextTenantBlocksKey)).toBeUndefined()

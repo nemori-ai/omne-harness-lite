@@ -27,13 +27,18 @@ import {
   type Contract,
   type Entry,
   type Instance,
+  list,
   type Registry,
+  type Scope,
 } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
-import type {
-  IndependentSettingsPoint,
-  IndependentSettingsView,
-  SettingDefinitions,
+import {
+  independentDefinition,
+  onePerKey,
+  settingsKeyOf,
+  type createSettingsRegistry,
+  type IndependentSettingsView,
+  type SettingDefinitions,
 } from '@omne-harness/settings'
 import {
   ASSET_CATEGORIES_POINT,
@@ -264,19 +269,81 @@ export class AssetChangesService extends Service implements AssetChanges {
   }
 }
 
+export const INDEPENDENT_SETTINGS_POINT = 'settings.independent'
+
+const independentContract: Contract = Object.freeze({
+  name: INDEPENDENT_SETTINGS_POINT,
+  title: '独立设置',
+  tree: 'server',
+  arity: 'keyed-one',
+  keyFrom: null,
+  key: 'the provider and the definition, as a JSON pair',
+  gives: 'nothing: the item is a declaration of settings, without governance or secret items',
+  item: Object.freeze({
+    kind: 'data',
+    fields: Object.freeze({ providerId: 'string', definitionId: 'string', items: 'array' }),
+  }),
+  resolve: 'conflict',
+  binding: 'run',
+  onError: 'a key with two declarations is not opened for the tenant; the other keys are',
+  version: 1,
+  revision: 1,
+  keys: 'private',
+  conformance: null,
+  summary:
+    'The settings a domain brings outside any asset. Read in the scope of the tenant whose settings are opened; a declaration of the deployment is locked.',
+})
+
+type SettingsRegistry = Pick<
+  ReturnType<typeof createSettingsRegistry>,
+  'registerContribution' | 'releaseContribution'
+>
+
 /** @owner packages/assets/assets-cordis-contract */
 export class IndependentSettingsService extends Service {
   static readonly provide = independentSettingsKey
   readonly view: IndependentSettingsView
-  protected readonly point: IndependentSettingsPoint
-  constructor(ctx: Context, point: IndependentSettingsPoint) {
+  protected readonly tree: DynamisService
+  protected readonly registry: SettingsRegistry
+  constructor(ctx: Context, registry: SettingsRegistry, scopeOf: (tenant: string) => Scope) {
     super(ctx, IndependentSettingsService.provide)
-    this.point = point
-    this.view = Object.freeze({ list: point.list })
+    const tree = ctx.get(dynamisKey) as DynamisService
+    tree.put([declare(independentContract)])
+    this.tree = tree
+    this.registry = registry
+    this.view = Object.freeze({
+      list(tenant: string) {
+        const read = list<SettingDefinitions>(tree.registry(), INDEPENDENT_SETTINGS_POINT, null, scopeOf(tenant))
+        return read.kind === 'read' ? onePerKey(read.items.map(({ entry }) => entry.item)) : []
+      },
+    })
   }
 
   contribute(definition: SettingDefinitions): void {
-    this.ctx.effect(() => this.point.contribute(definition), 'independentSettings.contribute')
+    const checked = independentDefinition(definition)
+    const { tree, registry } = this
+    this.ctx.effect(() => {
+      const registered = registry.registerContribution(checked)
+      if (registered.kind !== 'registered')
+        throw new Error(`independent settings ${settingsKeyOf(checked)} not registered: ${registered.kind}`)
+      const key = settingsKeyOf(checked)
+      const off = tree.put(by => [
+        {
+          point: INDEPENDENT_SETTINGS_POINT,
+          key,
+          id: '',
+          scope: deployment,
+          rank: 0,
+          digest: `${key}@${by.fiber}#${by.generation}`,
+          item: checked,
+          lock: true,
+        },
+      ])
+      return () => {
+        off()
+        registry.releaseContribution(registered.registrationId)
+      }
+    }, 'independentSettings.contribute')
   }
 }
 

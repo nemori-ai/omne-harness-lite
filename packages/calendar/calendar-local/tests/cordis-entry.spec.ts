@@ -5,8 +5,9 @@ import {
   CalendarSupplyService,
 } from '@omne-harness/calendar-cordis-contract/cordis'
 import { IndependentSettingsService } from '@omne-harness/assets-cordis-contract/cordis'
-import { createIndependentSettingsPoint, createSettingsRegistry } from '@omne-harness/settings'
+import { createSettingsRegistry } from '@omne-harness/settings'
 import { calendarEnvironmentSettings } from '@omne-harness/calendar-local'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 
 it('exports local providers inheriting the unique calendar service definitions', async () => {
   const cordis = await import('@omne-harness/calendar-local/cordis')
@@ -22,16 +23,18 @@ it('exports local providers inheriting the unique calendar service definitions',
 it('brings its own environment settings to the independent settings point', async () => {
   const { calendarEnvironmentSettingsPlugin } = await import('@omne-harness/calendar-local/cordis')
   const root = new Context()
+  await root.plugin(DynamisService)
   await root.plugin({
     name: 'independent-settings',
+    inject: ['dynamis'],
     apply(ctx: Context) {
-      const point = createIndependentSettingsPoint(createSettingsRegistry({ capacity: 4 }))
-      new IndependentSettingsService(ctx, point)
+      const registry = createSettingsRegistry({ capacity: 4 })
+      new IndependentSettingsService(ctx, registry, tenant => ['tenant', tenant])
     },
   } satisfies Plugin.Object)
   const fiber = root.plugin(calendarEnvironmentSettingsPlugin)
   await fiber.await()
-  expect(root.independentSettings.view.list()).toEqual([calendarEnvironmentSettings])
+  expect(root.independentSettings.view.list('t1')).toEqual([calendarEnvironmentSettings])
   await fiber.dispose()
-  expect(root.independentSettings.view.list()).toEqual([])
+  expect(root.independentSettings.view.list('t1')).toEqual([])
 })

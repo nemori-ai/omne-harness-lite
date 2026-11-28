@@ -53,7 +53,7 @@ export function createBackgroundDerivedInputs(
 ): SessionDerivedInputs {
   return Object.freeze({
     admission(kind: DerivedInputKind): DerivedAdmission | null {
-      const found = sources()?.lookup(DECLARED[kind].name)
+      const found = sources()?.official(DECLARED[kind].name)
       return found?.kind === 'registered'
         ? { declaration: found.declaration, subject: SESSION }
         : null

@@ -52,6 +52,9 @@ export {
 } from './registry.ts'
 export {
   createIndependentSettingsPoint,
+  independentDefinition,
+  onePerKey,
+  settingsKeyOf,
   type IndependentSettingsPoint,
   type IndependentSettingsView,
 } from './independent-point.ts'

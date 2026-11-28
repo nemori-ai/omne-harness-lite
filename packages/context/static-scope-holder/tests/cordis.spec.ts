@@ -10,6 +10,7 @@ import { createRuntimeContextPlugin } from '@omne-harness/runtime-context-cordis
 import { TENANT_SCOPE_KIND, tenantScopePlugin } from '@omne-harness/static-scope-holder/cordis'
 import { staticScopeOf } from '@omne-harness/static-scope-holder'
 import { block, supplied, supplyOf, tenantA, trustOf } from './support.ts'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 
 const BUDGET = block('test.budget')
 const KEY = BUDGET.declaration.key
@@ -36,7 +37,10 @@ async function tree() {
   const root = new Context()
   await root.plugin(trustService())
   const runtime = await root.plugin(createRuntimeContextPlugin())
-  await root.plugin(runtimeContextTenantBlocksPlugin)
+  await root.plugin(DynamisService)
+  await root.plugin(runtimeContextTenantBlocksPlugin, {
+    scopeOf: (tenant: unknown) => ['tenant', JSON.stringify(tenant)],
+  })
   await root.plugin(tenantScopePlugin)
   return { root, runtime }
 }

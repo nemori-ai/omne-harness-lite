@@ -30,8 +30,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
     ],
     injects: ['tenantStanding', 'principalVerifier', 'identityClock', 'identityGovernance'],
   },
-  'session-input-sources': { provides: ['sessionInputSources'] },
-  'session-before-intake': { provides: ['sessionBeforeIntake', 'sessionUtteranceResolver'] },
+  'session-input-sources': { provides: ['sessionInputSources'], injects: ['dynamis'] },
+  'session-before-intake': {
+    provides: ['sessionBeforeIntake', 'sessionUtteranceResolver'],
+    injects: ['dynamis'],
+  },
   'session-history-index': { provides: ['sessionHistoryIndex'], phase: 'composition' },
   'session-search': {
     provides: ['sessionSearch'],
@@ -44,7 +47,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   },
   'runtime-context-tenant-scope': {
     provides: ['runtimeContextTenantBlocks', 'runtimeContextTenantScope'],
-    injects: ['runtimeContext'],
+    injects: ['runtimeContext', 'dynamis'],
   },
   'calendar-notification': {
     provides: [],
