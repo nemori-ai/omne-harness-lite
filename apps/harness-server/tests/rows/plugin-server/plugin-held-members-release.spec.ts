@@ -61,11 +61,11 @@ describe("a plugin's members on the categories of the release", () => {
           for (let turn = 0; turn < 8 && !held.includes('plugin:counter@'); turn += 1)
             held = await ask([points('show', { name: 'tool.tools' })])
           expect(linesOf(held, 'counter')).toMatch(
-            /^\s+wordcount\s+plugin:counter@\S+ this tenant\s+\[in effect\]$/mu,
+            /^\s+工具「wordcount」\s+plugin:counter@\S+ this tenant\s+\[in effect\]$/mu,
           )
           const endpoints = await ask([points('show', { name: 'mcp.endpoints' })])
           expect(linesOf(endpoints, 'counter')).toMatch(
-            /^\s+shop\s+plugin:counter@\S+ this tenant\s+\[in effect\]$/mu,
+            /^\s+MCP「shop」\s+plugin:counter@\S+ this tenant\s+\[in effect\]$/mu,
           )
           // Read as the category reads it: the held item names the member's data, and that data is its body.
           const layers = await askerLayersOf(tree.scope, 'mcp')({ tenant: tree.registrar().tenant })

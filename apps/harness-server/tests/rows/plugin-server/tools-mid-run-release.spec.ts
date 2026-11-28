@@ -18,7 +18,7 @@ import { endedRuns, sendInput } from '../authorization/release-flow-support.ts'
 
 const handbook = OFFICIAL_SKILLS.find(skill => skill.name === 'extending-the-app')?.directory ?? ''
 const READER = join(handbook, 'examples', 'page-reader')
-const HELD = /^\s+reader__\s+plugin:page-reader@\S+ this tenant\s+\[in effect\]$/mu
+const HELD = /^\s+工具的条目来源「reader__」\s+plugin:page-reader@\S+ this tenant\s+\[in effect\]$/mu
 
 const textOf = (content: unknown): string =>
   typeof content === 'string'
