@@ -8,7 +8,6 @@ export type CallViewBounds = Readonly<{ calls?: number; bytes?: number; callByte
 
 export type CallTold = 'decided' | 'unknown'
 
-/** What the only writer of the call records holds of them: the text of a call as the store last answered it. */
 export type CallView = Readonly<{
   hit(key: string): string | undefined
   begin(): number
@@ -69,7 +68,6 @@ export function createCallView(bounds: CallViewBounds = {}): CallView {
       const left = (onTheWay.get(key) ?? 1) - 1
       if (left === 0) onTheWay.delete(key)
       else onTheWay.set(key, left)
-      // A write that did not apply was often refused by the version of the row: the store holds another version than the one read, so what is held is let go whatever the outcome.
       drop(key)
       if (outcome === 'unknown') doubted.add(key)
       else epoch += 1

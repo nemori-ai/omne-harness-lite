@@ -214,7 +214,6 @@ const within = (landings: ReadonlySet<Promise<void>>, ms: number): Promise<void>
     })
   })
 
-// A read that finds commits of its own session not yet landed waits for them: the writer is about to know the answer, the store need not be asked. It waits once, for those that had not landed when it came, and no longer than the bound: a commit that is slow, or that itself waits for this read, sends the read to the store.
 async function viewed(cache: WorkCache, key: string, writer: Writer): Promise<Entry | undefined> {
   const held = answerable(cache, key, writer)
   if (held !== undefined || writer.doubted) return held
@@ -721,7 +720,6 @@ export async function refreshWorkIndex(
       return
     }
     if (count(published) <= count(held.version.published)) {
-      // The index held was read after this publication: nothing is left to read, and what was current before it still is.
       trust(cache, key, held, stamp)
       counts.skipped += 1
       return
