@@ -133,6 +133,16 @@ function suiteOf(definition: Definition): Suite {
       }
     },
     sample: async (name, place) => sampleOf(await run(tierOf(name), place)),
+    profile: async (name, place, into) => {
+      const tier = tierOf(name)
+      if ((tier.setup?.restartBefore ?? []).length > 0)
+        return {
+          state: 'blocked',
+          reason: `${definition.id} restarts the server within a run: one profile does not hold it`,
+        }
+      const { profiled } = await runRounds(place, tier.rounds, { ...tier.setup, profileTo: into })
+      return profiled ?? { state: 'blocked', reason: 'the run left no marks' }
+    },
   }
 }
 

@@ -1,9 +1,18 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { join, resolve } from 'node:path'
 import { besideOf, checkoutOf, watch } from './environment/collect.ts'
 import type { Sources } from './environment/field.ts'
 import type { CommitSettings, Probe } from './environment/probes.ts'
 import { fitnessOf, idsOf, type Environment } from './environment/record.ts'
+import { attribute, attributionReport, type CpuProfile } from './judgment/attribution.ts'
 import type { Blocked } from './judgment/growth.ts'
 import type { PairedVerdict } from './judgment/paired.ts'
 import {
@@ -51,6 +60,10 @@ const USAGE = [
   '                                  two commits: run both and compare the counts item by item, then',
   '                                  time them in rounds of base, base again, candidate.',
   '                                  two result directories: compare their counts',
+  '  profile <suite> [--tier <tier>] [--out <directory>]',
+  '                                  run one suite with the processor profile of the server on, and',
+  '                                  print where its processor time grows from the early units of',
+  '                                  the run to the late ones; gates nothing',
   '  affected --base <commit>        list the suites the changes since a commit may move',
   '  report <result directory>       print the report of a result again',
   'Exit: 0 pass; 1 a gate failed, counts differ or the candidate is slower; 2 blocked or wrong use.',
@@ -397,6 +410,65 @@ function changedSince(setting: Setting, parsed: Parsed, io: Io): number {
   return 0
 }
 
+const PROFILE = /\.(\d+)\.\d+\.cpuprofile$/u
+
+function threadsOf(directory: string): { name: string; profile: CpuProfile }[] {
+  return readdirSync(directory)
+    .map(file => ({ file, thread: PROFILE.exec(file)?.[1] }))
+    .filter((one): one is { file: string; thread: string } => one.thread !== undefined)
+    .sort((left, right) => Number(left.thread) - Number(right.thread))
+    .map(({ file, thread }) => ({
+      name: thread === '0' ? 'main' : `thread ${thread}`,
+      profile: JSON.parse(readFileSync(join(directory, file), 'utf8')) as CpuProfile,
+    }))
+}
+
+async function profile(setting: Setting, parsed: Parsed, io: Io): Promise<number> {
+  if (parsed.names.length !== 1) {
+    io.err('profile takes one suite')
+    return 2
+  }
+  const chosen = choose(setting, parsed.names, parsed.options)
+  if (typeof chosen === 'string') {
+    io.err(chosen)
+    return 2
+  }
+  const one = chosen[0]
+  if (one?.suite.profile === undefined) {
+    io.err(`${parsed.names[0] ?? ''} has no way to run with a profile`)
+    return 2
+  }
+  const out = resolve(
+    text(parsed.options, '--out') ??
+      join(setting.results, stamp(setting.now()), `${one.suite.id}.${one.tier}.profile`),
+  )
+  const into = join(out, 'profiles')
+  mkdirSync(into, { recursive: true })
+  mkdirSync(setting.scratch, { recursive: true })
+  const dataDirectory = mkdtempSync(join(setting.scratch, 'perf-'))
+  try {
+    const ran = await one.suite.profile(one.tier, { root: setting.root, dataDirectory }, into)
+    const threads = 'state' in ran ? [] : threadsOf(into)
+    const verdict: ReturnType<typeof attribute> =
+      'state' in ran
+        ? ran
+        : threads.length === 0
+          ? { state: 'blocked', reason: `the server left no profile in ${into}` }
+          : attribute({ root: setting.root, ...ran, threads })
+    if (verdict.state === 'blocked') {
+      io.err(`${one.suite.id}: ${verdict.reason}`)
+      return 2
+    }
+    const written = attributionReport(verdict)
+    writeFileSync(join(out, 'attribution.md'), `${written}\n`)
+    io.out(written)
+    io.out(`Profiles: ${into}`)
+    return 0
+  } finally {
+    rmSync(dataDirectory, { recursive: true, force: true })
+  }
+}
+
 function report(setting: Setting, parsed: Parsed, io: Io): number {
   const result = parsed.names[0] === undefined ? undefined : readResult(parsed.names[0])
   if (result === undefined || 'state' in result) {
@@ -426,6 +498,8 @@ export async function perf(args: readonly string[], setting: Setting, io: Io): P
       return run(setting, parsed, io)
     case 'compare':
       return compare(setting, parsed, io)
+    case 'profile':
+      return profile(setting, parsed, io)
     case 'affected':
       return changedSince(setting, parsed, io)
     case 'report':

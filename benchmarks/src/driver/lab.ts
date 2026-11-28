@@ -48,6 +48,7 @@ export type Lab = Readonly<{
   processorMs: () => number | null
   residentBytes: () => number | null
   stateBytes: () => number
+  startedMs: number
   stop: () => Promise<void>
 }>
 
@@ -55,6 +56,8 @@ type Line = Readonly<Record<string, unknown>>
 
 const START_MS = 120_000
 const STOP_MS = 30_000
+const PROFILED_STOP_MS = 600_000
+const PROFILE_INTERVAL_MICROS = 4000
 
 const PORT_FILE = 'port'
 
@@ -110,6 +113,7 @@ export async function startLab(
     script: object
     files?: Readonly<Record<string, number>>
     compactionTrigger?: string
+    profileTo?: string
   }>,
 ): Promise<Lab> {
   const home = join(input.directory, 'server')
@@ -137,9 +141,19 @@ export async function startLab(
     )
     if (setup.status !== 0) throw new Error(`the lab did not set up: ${setup.stderr.trim()}`)
   })
+  const startedMs = Date.now()
   const child = spawn(
     process.execPath,
     [
+      ...(input.profileTo === undefined
+        ? []
+        : [
+            '--cpu-prof',
+            '--cpu-prof-dir',
+            input.profileTo,
+            '--cpu-prof-interval',
+            String(PROFILE_INTERVAL_MICROS),
+          ]),
       labBin(input.root),
       'serve',
       '--stop-on-stdin-close',
@@ -203,9 +217,13 @@ export async function startLab(
     processorMs: () => processorMsOf(child.pid),
     residentBytes: () => residentBytesOf(child.pid),
     stateBytes: () => bytesUnder(home),
+    startedMs,
     stop: async () => {
       child.stdin.end()
-      const timer = setTimeout(() => child.kill('SIGKILL'), STOP_MS)
+      const timer = setTimeout(
+        () => child.kill('SIGKILL'),
+        input.profileTo === undefined ? STOP_MS : PROFILED_STOP_MS,
+      )
       await ended(child)
       clearTimeout(timer)
     },

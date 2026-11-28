@@ -4,7 +4,7 @@ import { perf } from '@omne-harness/perf-harness'
 import { ROOT, settingOf } from './setting.ts'
 import { SUITES } from './suites.ts'
 
-const HEAVY = new Set(['run', 'compare'])
+const HEAVY = new Set(['run', 'compare', 'profile'])
 
 const given = process.argv.slice(2)
 const args = given[0] === '--' ? given.slice(1) : given

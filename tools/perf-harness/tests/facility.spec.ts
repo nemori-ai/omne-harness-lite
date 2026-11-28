@@ -689,4 +689,97 @@ describe('the command line', () => {
     expect(lines[0]).toContain('# b (short): pass')
     expect(readFileSync(join(out, 'b.short', 'result.json'), 'utf8')).not.toContain(scratch)
   })
+
+  describe('profile', () => {
+    const UNITS = 8
+    const growing = {
+      nodes: [
+        { id: 1, callFrame: { functionName: '(root)', url: '' }, children: [2, 3] },
+        {
+          id: 2,
+          callFrame: { functionName: 'work', url: 'file:///checkout/packages/a/b/dist/w.js' },
+        },
+        { id: 3, callFrame: { functionName: '(idle)', url: '' } },
+      ],
+      startTime: 0,
+      endTime: UNITS * 100_000,
+      samples: Array.from({ length: UNITS }, () => [2, 3]).flat(),
+      timeDeltas: Array.from({ length: UNITS }, (_, unit) => [
+        unit === 0 ? 0 : 100_000 - unit * 1000,
+        (unit + 1) * 1000,
+      ]).flat(),
+    }
+    const marks = Array.from({ length: UNITS + 1 }, (_, unit) => 5000 + unit * 100)
+    const profiled = (write: (into: string) => void): Suite => ({
+      ...suiteOf('a', () => counts(10)),
+      profile: (_tier, place, into) => {
+        expect(existsSync(place.dataDirectory)).toBe(true)
+        write(into)
+        return Promise.resolve({ startedMs: 5000, marks })
+      },
+    })
+
+    it('runs the suite with a place for the profiles, prints where the time grows and keeps the table beside them', async () => {
+      const out = join(scratch, 'out')
+      const suite = profiled(into => {
+        writeFileSync(join(into, 'CPU.20261128.1.77.0.001.cpuprofile'), JSON.stringify(growing))
+        writeFileSync(join(into, 'CPU.20261128.1.77.3.002.cpuprofile'), JSON.stringify(growing))
+        writeFileSync(join(into, 'notes.txt'), 'not a profile')
+      })
+      expect(await perf(['profile', 'a', '--out', out], setting([suite]), io)).toBe(0)
+      expect(lines[0]).toContain('units 2-4 against units 6-8')
+      expect(lines[0]).toContain('| main | 3.0 | 7.0 | 4.0 |')
+      expect(lines[0]).toContain('| thread 3 | 3.0 | 7.0 | 4.0 |')
+      expect(lines[0]).toContain('| packages/a/b | 3.0 | 7.0 | 4.0 | 100.0% |')
+      expect(lines[1]).toBe(`Profiles: ${join(out, 'profiles')}`)
+      expect(readFileSync(join(out, 'attribution.md'), 'utf8')).toBe(`${lines[0] ?? ''}\n`)
+      expect(readdirSync(join(scratch, 'data'))).toEqual([])
+    })
+
+    it('puts the profiles under the results when no place is named', async () => {
+      const suite = profiled(into =>
+        writeFileSync(join(into, 'CPU.1.1.77.0.001.cpuprofile'), JSON.stringify(growing)),
+      )
+      expect(await perf(['profile', 'a', '--tier', 'full'], setting([suite]), io)).toBe(0)
+      expect(lines[1]).toBe(
+        `Profiles: ${join(scratch, 'results', '2026-11-27T12-00-00-000Z', 'a.full.profile', 'profiles')}`,
+      )
+    })
+
+    it('is blocked, with the reason, when the suite says so, leaves no profile, or the profile does not reach the run', async () => {
+      const refusing: Suite = {
+        ...suiteOf('a', () => counts(10)),
+        profile: () => Promise.resolve({ state: 'blocked', reason: 'it restarts the server' }),
+      }
+      expect(await perf(['profile', 'a'], setting([refusing]), io)).toBe(2)
+      const out = join(scratch, 'out')
+      expect(await perf(['profile', 'a', '--out', out], setting([profiled(() => {})]), io)).toBe(2)
+      const short = profiled(into =>
+        writeFileSync(
+          join(into, 'CPU.1.1.77.0.001.cpuprofile'),
+          JSON.stringify({ ...growing, endTime: 100_000 }),
+        ),
+      )
+      expect(await perf(['profile', 'a'], setting([short]), io)).toBe(2)
+      expect(errors).toEqual([
+        'a: it restarts the server',
+        `a: the server left no profile in ${join(out, 'profiles')}`,
+        'a: no profile reaches both windows',
+      ])
+    })
+
+    it('takes exactly one suite that can run with a profile', async () => {
+      const plain = suiteOf('a', () => counts(10))
+      expect(await perf(['profile'], setting([plain]), io)).toBe(2)
+      expect(await perf(['profile', 'a', 'b'], setting([plain]), io)).toBe(2)
+      expect(await perf(['profile', 'a'], setting([plain]), io)).toBe(2)
+      expect(await perf(['profile', 'z'], setting([plain]), io)).toBe(2)
+      expect(errors).toEqual([
+        'profile takes one suite',
+        'profile takes one suite',
+        'a has no way to run with a profile',
+        'no suite named z; there are: a',
+      ])
+    })
+  })
 })

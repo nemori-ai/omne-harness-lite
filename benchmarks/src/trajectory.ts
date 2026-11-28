@@ -49,7 +49,10 @@ export type Trajectory = Readonly<{
   wallMs: number
   processorMs: number | null
   requests: number
+  profiled?: Profiled
 }>
+
+export type Profiled = Readonly<{ startedMs: number; marks: readonly number[] }>
 
 const TENANT = /^tenant\/[^/]+\/[^/]+$/u
 
@@ -190,6 +193,7 @@ export type Setup = Readonly<{
   rules?: readonly object[]
   restartBefore?: readonly number[]
   watchAfter?: readonly number[]
+  profileTo?: string
 }>
 
 export type Watching = Readonly<{
@@ -308,8 +312,11 @@ export async function runRounds(
       ...(setup.compactionTrigger === undefined
         ? {}
         : { compactionTrigger: setup.compactionTrigger }),
+      ...(setup.profileTo === undefined ? {} : { profileTo: setup.profileTo }),
     })
   let lab = await start()
+  const startedMs = lab.startedMs
+  const marks: number[] = []
   const steps: Step[] = []
   const openings: Opening[] = []
   const ends: RoundEnd[] = []
@@ -354,6 +361,7 @@ export async function runRounds(
           ? round
           : round - 1
       const sent = process.hrtime.bigint()
+      marks.push(Date.now())
       await client.send(session, inputOf(round, shape), attachmentOf(place, round, shape))
       history = await roundEnded(round, ended, () => current.steps().length, client, session)
       ends.push({
@@ -371,6 +379,7 @@ export async function runRounds(
         )
     }
     const wallMs = Number(process.hrtime.bigint() - from) / 1e6
+    marks.push(Date.now())
     const entryKinds = await lab.entryKinds()
     await close()
     const expected = rounds.reduce((sum, shape) => sum + shape.steps.length, 0)
@@ -388,6 +397,7 @@ export async function runRounds(
       wallMs,
       processorMs,
       requests,
+      ...(setup.profileTo === undefined ? {} : { profiled: { startedMs, marks } }),
     }
   } catch (error) {
     await lab.stop()
