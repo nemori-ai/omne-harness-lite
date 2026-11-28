@@ -231,7 +231,7 @@ export function loopObligations(view: LoopRecordView): readonly LoopObligation[]
 }
 
 function apply(draft: Draft, entry: LoopRecordEntry): Step {
-  if (draft.state.kind === 'finished') return 'after-finish'
+  if (draft.state.kind === 'finished') return observed(draft, entry)
   switch (entry.kind) {
     case 'adopted':
       return 'adopted-again'
@@ -348,6 +348,16 @@ function agentSettled(
   return null
 }
 
+const passOpenAtEnd = (pass: AgentPass): boolean =>
+  pass.outcome === null && pass.point !== 'after_terminal'
+
+function observed(draft: Draft, entry: LoopRecordEntry): Step {
+  const observes =
+    (entry.kind === 'agent-member' || entry.kind === 'agent-passed') &&
+    entry.point === 'after_terminal'
+  return observes ? agentSettled(draft, entry) : 'after-finish'
+}
+
 function reminded(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'reminded' }>): Step {
   const at = passAt(draft, entry.call, entry.point)
   const found = draft.passes[at]
@@ -393,7 +403,7 @@ function finished(draft: Draft, outcome: LoopOutcome): Step {
   const cancelled = draft.state.kind === 'cancelled'
   if (cancelled !== (outcome.kind === 'cancelled')) return 'finish-outcome'
   if (outcome.kind === 'complete' && !draft.calls.some(finishCalled)) return 'finish-outcome'
-  if (loopObligations(draft).length > 0 || draft.passes.some(pass => pass.outcome === null))
+  if (loopObligations(draft).length > 0 || draft.passes.some(passOpenAtEnd))
     return 'obligations-open'
   draft.state = { kind: 'finished', outcome }
   return null

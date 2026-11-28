@@ -27,6 +27,7 @@ import {
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { FactBody } from '../journal/facts.ts'
+import { canonical } from './canonical.ts'
 import type { ExecutionView } from '../journal/view.ts'
 import { eventFacts, intendedFacts } from './commit-steps.ts'
 import { loopStep } from './execution-progress.ts'
@@ -220,6 +221,21 @@ function closesCancel<P>(execution: LoopExecution, input: LoopJournalCommit<P>):
   })
 }
 
+function observesEnd<P>(input: LoopJournalCommit<P>): boolean {
+  if (input.append.length === 0 || input.events.length > 0 || input.effects.length > 0) return false
+  return (
+    input.caller.kind === 'none' &&
+    input.append.every(
+      entry =>
+        (entry.kind === 'agent-member' || entry.kind === 'agent-passed') &&
+        entry.point === 'after_terminal',
+    )
+  )
+}
+
+const observationId = (call: number): string =>
+  canonical(['terminal-observation', `${call}/after_terminal`])
+
 // Whether the commit stands where the execution is: its own events, its authority (or the cancel it closes out), its revision.
 function standing<P>(
   hooks: LoopHooks<P>,
@@ -234,10 +250,11 @@ function standing<P>(
     return refusal(invalid('events', `the Journal allocates the ${allocated.kind} event body`))
   const original = hooks.recognized<CommandReceipt>(input, key)
   if (original !== undefined) return { kind: 'answer', value: original }
-  if (!hooks.holds(execution, input.authority) && !closesCancel(execution, input))
+  const observes = observesEnd(input)
+  if (execution.state.kind === 'ended' && !observes) return refusal({ kind: 'terminal' })
+  if (!hooks.holds(execution, input.authority) && !closesCancel(execution, input) && !observes)
     return refusal({ kind: 'stale-advance' })
-  if (execution.state.kind === 'ended') return refusal({ kind: 'terminal' })
-  return input.expected === revisionOf(execution.revision)
+  return observes || input.expected === revisionOf(execution.revision)
     ? undefined
     : refusal({ kind: 'changed' })
 }
@@ -313,7 +330,19 @@ function batched<P>(
       values: item.values,
     })),
   ]
-  const finished = judge.extended.state.kind === 'finished' ? judge.extended.state.outcome : null
+  for (const entry of judge.entries)
+    if (
+      (entry.kind === 'agent-pass' || entry.kind === 'agent-passed') &&
+      entry.point === 'after_terminal'
+    )
+      facts.push({
+        kind: 'finish.obligation',
+        id: observationId(entry.call),
+        category: 'terminal-observation',
+        item: null,
+        settled: entry.kind === 'agent-passed',
+      })
+  const finished = judge.entries.find(entry => entry.kind === 'finished')?.outcome ?? null
   const disposition = hooks.plannedReceipt(execution, input.operation, key).evidence
   const conclusion = finished === null ? null : conclusionOf(finished, evidence)
   if (conclusion !== null)

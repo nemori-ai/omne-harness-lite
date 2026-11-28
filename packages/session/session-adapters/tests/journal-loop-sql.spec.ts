@@ -124,4 +124,65 @@ describe('a loop execution on SQL storage', () => {
     const directory = work.historyIndex?.inputs.find(item => item.input === String(s.initial.id))
     expect(directory?.members.map(member => member.execution)).toEqual([String(s.execution)])
   })
+
+  it('settles an execution whose end has observers only once they concluded', async () => {
+    const s = await sqlScene('loop-sql-observed')
+    scenes.push(s)
+    const { checkpoint: _opening, ...looped } = s.openInput
+    const receipt = ok(await s.view.loopJournal.openLoop({ ...looped, adoption: LOOP_ADOPTION }))
+    ok(await handed(s, String(s.initial.id), receipt.receipt.evidence))
+    const at = { ...s.access, execution: s.execution }
+    const failure = {
+      category: 'rejected' as const,
+      failureKind: 'invalid' as const,
+      diagnostic: 'the loop gave up',
+      at: '2026-11-28T09:00:00.000Z',
+    }
+    const outcome = { kind: 'fail' as const, failure }
+    const end: LoopJournalCommit<string> = {
+      ...at,
+      operation: operation('fail'),
+      authority: receipt.authority,
+      expected: ok(await s.view.loopJournal.loadLoop(at)).revision,
+      events: [],
+      effects: [],
+      caller: { kind: 'none' },
+      append: [
+        { kind: 'issued', call: 1, target: { kind: 'finish', outcome } },
+        { kind: 'agent-pass', call: 1, point: 'after_terminal', chain: ['witness'] },
+        { kind: 'finished', outcome },
+      ],
+    }
+    ok(await s.view.loopJournal.appendLoop(end))
+    const head = () =>
+      s.controls?.select(
+        `SELECT settled, emitted_through FROM er_execution WHERE execution = '${s.execution}'`,
+      ).rows[0]
+    ok(
+      await s.view.journal.acknowledge({
+        ...at,
+        operation: operation('acknowledge'),
+        through: String(head()?.[1]),
+        receipt: null,
+      }),
+    )
+    expect(head()?.[0]).toBeNull()
+    ok(
+      await s.view.loopJournal.appendLoop({
+        ...end,
+        operation: operation('observed'),
+        append: [
+          {
+            kind: 'agent-member',
+            call: 1,
+            point: 'after_terminal',
+            index: 0,
+            conclusion: { output: { kind: 'observed' } },
+          },
+          { kind: 'agent-passed', call: 1, point: 'after_terminal', outcome: 'go', effect: null },
+        ],
+      }),
+    )
+    expect(head()?.[0]).not.toBeNull()
+  })
 })

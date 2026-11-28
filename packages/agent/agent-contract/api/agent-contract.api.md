@@ -3225,7 +3225,7 @@ export {};
 
 ```ts
 import type { InputBatch, Reply } from './evaluation.ts';
-import type { AgentEventBody, CommandReceipt, ExecutionMutation } from './execution.ts';
+import type { AgentEventBody, CommandReceipt, ControlRecord, ExecutionMutation } from './execution.ts';
 import type { Access, Adoption, AgentExecutionId, Authority, DurableEvidence, ExecutionRevision } from './identity.ts';
 import type { CallerCommit, EffectIntent, OriginalInputAcceptance } from './journal.ts';
 import type { LoopAdoptionPin, LoopRecordEntry } from './loop-record.ts';
@@ -3258,6 +3258,7 @@ export type LoopRecordRead = Readonly<{
     executionAttachment: Authority | null;
     definition: Adoption;
     inputBatch: InputBatch | null;
+    controls: readonly ControlRecord[];
 }>;
 export interface AgentLoopJournal<P> {
     openLoop(input: LoopJournalOpen<P>): Reply<Readonly<{

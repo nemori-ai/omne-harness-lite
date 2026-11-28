@@ -260,6 +260,71 @@ describe('a loop execution in the Session log', () => {
   })
 })
 
+describe("the observers of a loop execution's end", () => {
+  it('owe the end: after it the record takes what they concluded, at whatever revision, and nothing else', async () => {
+    const s = await loopScene('loop-observed')
+    ok(await append(s, 'take', (await taking(s, 1)).write))
+    const failure = {
+      category: 'rejected' as const,
+      failureKind: 'invalid' as const,
+      diagnostic: 'the loop gave up',
+      at: '2026-11-28T09:00:00.000Z',
+    }
+    const outcome = { kind: 'fail' as const, failure }
+    const ended = await commitOf(s, 'fail', {
+      append: [
+        { kind: 'issued', call: 2, target: { kind: 'finish', outcome } },
+        { kind: 'agent-pass', call: 2, point: 'after_terminal', chain: ['witness'] },
+        { kind: 'finished', outcome },
+      ],
+    })
+    ok(await s.view.loopJournal.appendLoop(ended))
+    const events = ok(await s.view.journal.output.read({ ...at(s), after: null, limit: 10 }))
+    if (events.kind !== 'page') throw new Error('the events are unavailable')
+    for (const event of events.events)
+      ok(
+        await s.backend.controls.interpret({
+          ...at(s),
+          sequence: event.sequence,
+          operation: operationId(`interpret-${event.sequence}`),
+        }),
+      )
+    const last = events.events.at(-1)?.sequence
+    if (last === undefined) throw new Error('the end emitted no event')
+    ok(
+      await s.view.journal.acknowledge({
+        ...at(s),
+        operation: operation('acknowledge'),
+        through: last,
+        receipt: null,
+      }),
+    )
+    const kept = await read(s)
+    expect(kept.entries.at(-1)).toEqual({ kind: 'finished', outcome })
+    expect(await append(s, 'late', (await taking(s, 3)).write)).toEqual({
+      failure: { kind: 'terminal' },
+    })
+    ok(
+      await s.view.loopJournal.appendLoop({
+        ...ended,
+        operation: operation('observed'),
+        expected: ended.expected,
+        append: [
+          {
+            kind: 'agent-member',
+            call: 2,
+            point: 'after_terminal',
+            index: 0,
+            conclusion: { output: { kind: 'observed' } },
+          },
+          { kind: 'agent-passed', call: 2, point: 'after_terminal', outcome: 'go', effect: null },
+        ],
+      }),
+    )
+    expect((await read(s)).entries.at(-1)).toMatchObject({ kind: 'agent-passed', outcome: 'go' })
+  })
+})
+
 describe('what the writer refuses of a loop execution', () => {
   it('opens once: the same open is recognized, another under its operation conflicts', async () => {
     const s = await loopScene('loop-open-again')

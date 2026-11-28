@@ -1,5 +1,5 @@
 import type { ContentBlock } from '@omne-harness/content-block'
-import { judgeMessage, type Message } from '@omne-harness/message'
+import type { Message } from '@omne-harness/message'
 import { resolveToolInvocationRef, type ToolInvokeRequest } from '@omne-harness/tool-contract'
 import {
   admissionPassageOf,
@@ -58,6 +58,7 @@ import {
   type PassAt,
 } from './passes.ts'
 import { ControlSteps } from './control-steps.ts'
+import { EndSteps } from './end-steps.ts'
 import { ModelSteps } from './model-steps.ts'
 import { PointSteps } from './point-steps.ts'
 import {
@@ -124,10 +125,11 @@ export type DriveFor<P> = Readonly<{
 export class LoopDrive<P, B extends ContentBlock> {
   private readonly prepared = new Map<ActionId, ToolInvokeRequest>()
   private readonly answers = new Map<number, LoopData>()
-  private readonly requested = new Set<string>()
+  readonly requested = new Set<string>()
   private readonly models = new ModelSteps<P, B>(this)
   private readonly points = new PointSteps<P, B>(this)
   private readonly controls = new ControlSteps<P, B>(this)
+  private readonly ends = new EndSteps<P, B>(this)
   signal: AbortSignal = new AbortController().signal
   readonly deps: LoopEngineDependencies<P, B>
   readonly access: Access<P>
@@ -173,7 +175,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (!('ok' in folded))
       throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
     const view = folded.ok
-    if (view.state.kind === 'finished') return 'ended'
+    if (view.state.kind === 'finished') return this.ends.observe(read.ok, view)
     const forwarded = await this.controls.forward(read.ok)
     if (forwarded !== null) return forwarded
     const { state } = view
@@ -206,7 +208,7 @@ export class LoopDrive<P, B extends ContentBlock> {
       if (aside !== null) return this.halt(aside.category, aside.reason)
     }
     if (this.stopped !== null)
-      return this.end(read.ok, view, { kind: 'fail', failure: this.stopped })
+      return this.ends.end(read.ok, view, { kind: 'fail', failure: this.stopped })
     const started = await this.started(read.ok, view)
     if (started !== null) return started
     const passing = view.calls.find(call => call.kind === 'pass' && !call.fed && !call.held)
@@ -218,7 +220,7 @@ export class LoopDrive<P, B extends ContentBlock> {
         : this.admit(read.ok, pending)
     const asked = view.calls.find(isAskedEnd)
     if (asked !== undefined && loopObligations(view).length === 0)
-      return this.close(read.ok, asked.call)
+      return this.ends.close(read.ok, asked.call)
     const answers = await this.answersOf(read.ok.entries)
     if ('failure' in answers) return { kind: 'lost', failure: answers.failure }
     const woke = await wake(this.deps.loops.programs, {
@@ -269,11 +271,11 @@ export class LoopDrive<P, B extends ContentBlock> {
       case 'extend':
         return this.points.open(read, call, request.point, request.object)
       case 'finish':
-        return this.end(read, view, { kind: 'complete' }, call, request.reply)
+        return this.ends.end(read, view, { kind: 'complete' }, call, request.reply)
       case 'fail': {
         const failure = await this.failure('exception', request.reason)
         if ('failure' in failure) return { kind: 'lost', failure: failure.failure }
-        return this.end(read, view, { kind: 'fail', failure: failure.ok }, call)
+        return this.ends.end(read, view, { kind: 'fail', failure: failure.ok }, call)
       }
     }
   }
@@ -343,10 +345,16 @@ export class LoopDrive<P, B extends ContentBlock> {
     const done = ended(chain, all)
     const outcome = effectOf(subject, all).route === 'vetoed' ? 'veto' : 'go'
     if (!done) this.requested.add(key(ordinal + 1))
-    return this.commit(read, call, `${point}-${ordinal}`, {
-      append: done
-        ? [member, { kind: 'agent-passed', call, point, outcome, effect: null }]
-        : [member],
+    const append: LoopRecordEntry[] = done
+      ? [member, { kind: 'agent-passed', call, point, outcome, effect: null }]
+      : [member]
+    return this.keep(read, call, `${point}-${ordinal}`, current => {
+      const folded = foldLoopRecord(current.entries)
+      const now =
+        'ok' in folded
+          ? folded.ok.passes.find(item => item.call === call && item.point === point)
+          : undefined
+      return now?.outcome === null && now.members === ordinal ? { append } : null
     })
   }
 
@@ -680,24 +688,37 @@ export class LoopDrive<P, B extends ContentBlock> {
     return this.keepAssociation(read, call, accepted, open)
   }
 
-  private async keepAssociation(
+  private keepAssociation(
     read: LoopRecordRead,
     call: number,
     accepted: EffectIntent,
     open: ReadonlySet<ActionId>,
   ): Promise<Step> {
+    return this.keep(read, call, 'accepted', current => {
+      const now = current.effects.find(item => item.action === accepted.action)?.pending
+      if (now?.kind !== 'tool' || now.association !== 'intent') return null
+      const waits = this.waitsOf(current, open, accepted)
+      return { effects: [accepted], events: [{ kind: 'waiting', waits }] }
+    })
+  }
+
+  // What already happened (Tool took a call, a member concluded) is written again as it was when another commit came
+  // in between: asking again would mint another fact under the same operation.
+  async keep(
+    read: LoopRecordRead,
+    call: number,
+    phase: string,
+    change: (current: LoopRecordRead) => Commit | null,
+  ): Promise<Step> {
     let current = read
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      const written = await this.write(current, call, 'accepted', {
-        effects: [accepted],
-        events: [{ kind: 'waiting', waits: this.waitsOf(current, open, accepted) }],
-      })
+      const commit = change(current)
+      if (commit === null) return 'progress'
+      const written = await this.write(current, call, phase, commit)
       if (written !== 'changed') return written
       const again = await this.deps.loops.journal.loadLoop(this.at())
       if ('failure' in again) return this.unless(again.failure)
       current = again.ok
-      const now = current.effects.find(item => item.action === accepted.action)?.pending
-      if (now?.kind !== 'tool' || now.association !== 'intent') return 'progress'
     }
     return 'idle'
   }
@@ -718,64 +739,6 @@ export class LoopDrive<P, B extends ContentBlock> {
     )
   }
 
-  private async end(
-    read: LoopRecordRead,
-    view: LoopRecordView,
-    outcome: Extract<LoopRecordEntry, { kind: 'finished' }>['outcome'],
-    call?: number,
-    reply: string | null = null,
-  ): Promise<Step> {
-    if (loopObligations(view).length > 0) return 'idle'
-    const finished: LoopRecordEntry = { kind: 'finished', outcome }
-    if (call === undefined) return this.commit(read, 0, 'stopped', { append: [finished] })
-    const issued: LoopRecordEntry = {
-      kind: 'issued',
-      call,
-      target: { kind: 'finish', outcome: outcome.kind === 'fail' ? outcome : { kind: 'complete' } },
-    }
-    // The reply enters history by its own Session participation; the end is asked next.
-    if (reply !== null) {
-      const said = this.reply(call, reply)
-      return this.commit(read, call, 'reply', {
-        append: [issued],
-        events: [{ kind: 'message', message: said.message, source: said.source }],
-        caller: {
-          kind: 'message',
-          message: said.message,
-          source: said.source,
-          admission: said.source,
-        },
-      })
-    }
-    if (outcome.kind === 'complete') return this.commit(read, call, 'ask-end', { append: [issued] })
-    const step = await this.write(read, call, 'finish', { append: [issued, finished] })
-    return step === 'changed' ? 'idle' : step
-  }
-
-  // A complete end asked and not answered yet: it passes before_terminal, then is written once Session lets the run end.
-  private async close(read: LoopRecordRead, call: number): Promise<Step> {
-    const id = `${loopAction(call)}/before_terminal`
-    const place = {
-      id,
-      action: null,
-      position: 'before_terminal',
-      dimension: null,
-    } as const
-    const basis = agentEvidence(`${this.execution}/loop/call-${call}/finish`)
-    const subject = { proposed: { kind: 'complete' } as const, basis }
-    const passed = await this.pass(read, call, { ...place, purpose: null }, subject)
-    if (typeof passed !== 'object' || !('effect' in passed)) return passed
-    if (passed.effect.route === 'vetoed') {
-      const veto = vetoReason(passed.effect)
-      return this.commit(read, call, 'vetoed', {
-        append: [{ kind: 'fed', call, answer: { kind: 'inline', value: { veto } } }],
-      })
-    }
-    const finished: LoopRecordEntry = { kind: 'finished', outcome: { kind: 'complete' } }
-    const step = await this.write(read, call, 'finish', { append: [finished] })
-    return step === 'changed' ? this.refused(read, call, []) : step
-  }
-
   // The veto a finish of this call was answered with, when the decider ended without asking anything after it.
   private unTakenVeto(view: LoopRecordView, call: number): string | null {
     const recorded = view.calls[call - 1]
@@ -785,54 +748,12 @@ export class LoopDrive<P, B extends ContentBlock> {
     return typeof answer?.veto === 'string' ? answer.veto : null
   }
 
-  // Session keeps an end it cannot take now (an input not taken): the decider hears the veto.
-  private async refused(
-    read: LoopRecordRead,
-    call: number,
-    before: readonly LoopRecordEntry[],
-  ): Promise<Step> {
-    const again = await this.deps.loops.journal.loadLoop(this.at())
-    if ('failure' in again || again.ok.revision !== read.revision) return 'progress'
-    return this.commit(read, call, 'vetoed', {
-      append: [
-        ...before,
-        {
-          kind: 'fed',
-          call,
-          answer: { kind: 'inline', value: { veto: 'the session holds input not taken' } },
-        },
-      ],
-    })
-  }
-
-  private reply(call: number, text: string) {
-    const body = agentEvidence(`${this.execution}/loop/${call}`).digest.slice(7, 47)
-    const judged = judgeMessage({
-      id: `msg_${body}_loop${call}`,
-      role: 'assistant',
-      blocks: [
-        {
-          kind: 'text',
-          id: `blk_${body}_loop${call}`,
-          text,
-          visibility: { toHuman: true, toModel: true },
-        },
-      ],
-    })
-    if (!('ok' in judged))
-      throw new TypeError(`the reply of call ${call} is not a message: ${judged.rejected}`)
-    return {
-      message: judged.ok,
-      source: agentEvidence(`${this.execution}/loop/call-${call}/reply`, judged.ok),
-    }
-  }
-
   async commit(read: LoopRecordRead, call: number, phase: string, change: Commit): Promise<Step> {
     const committed = await this.write(read, call, phase, change)
     return committed === 'changed' ? 'idle' : committed
   }
 
-  private async write(
+  async write(
     read: LoopRecordRead,
     call: number,
     phase: string,

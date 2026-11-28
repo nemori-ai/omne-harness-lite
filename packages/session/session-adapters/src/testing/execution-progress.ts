@@ -6,6 +6,7 @@ import {
   type Failure,
   type InputBatch,
   type StepId,
+  type LoopJournalCommit,
 } from '@omne-harness/agent-contract'
 import {
   cancellationDriveOf,
@@ -49,10 +50,12 @@ export function askedEnd<P>(
     }
   }
   if (method !== 'appendLoop') return null
+  const { append } = input as LoopJournalCommit<P>
+  const ends = append.find(entry => entry.kind === 'finished')
+  if (ends?.kind !== 'finished') return null
+  const { outcome } = ends
   const loop = [...executions].find(item => item.id === input.execution)?.loop
-  if (loop == null || loop.view.state.kind !== 'finished') return null
-  const { outcome } = loop.view.state
-  const cancelled = loop.entries.find(entry => entry.kind === 'cancelled')
+  const cancelled = [...(loop?.entries ?? []), ...append].find(entry => entry.kind === 'cancelled')
   return {
     conclusion: outcome.kind === 'fail' ? 'failed' : outcome.kind,
     control: cancelled?.kind === 'cancelled' ? String(cancelled.control) : null,

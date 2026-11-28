@@ -9,6 +9,8 @@ import type {
   LoopPointDeclaration,
   LoopPointInput,
   LoopPointPosition,
+  LoopRecordEntry,
+  AgentLoopJournal,
 } from '@omne-harness/agent-contract'
 import { succeed } from '@omne-harness/operation-result'
 import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
@@ -442,6 +444,75 @@ describe('a session that chose a loop', () => {
     expect(
       replies.map(message => message.blocks.map(block => (block as { text?: string }).text)),
     ).toEqual([['first try'], ['second try']])
+  })
+
+  it('runs the observers of the end after it: the Run is over, the record is kept until they concluded', async () => {
+    const closer: LoopScript = async call => {
+      await call('take')
+      return call('finish', 'done')
+    }
+    const WITNESS = {
+      ...GUARD,
+      name: 'witness',
+      position: 'after_terminal' as const,
+      power: 'observe' as const,
+    }
+    const atEnd: W2Options['enabledExtensions'] = {
+      async read(input) {
+        const members =
+          input.position === 'after_terminal'
+            ? [{ declaration: WITNESS, implementation: GUARD_VERSION }]
+            : []
+        return succeed({
+          members,
+          basis: { owner: 'test', record: 'r', revision: '1', digest: 'test:r' },
+        })
+      },
+    }
+    const w = await openLooped({ closer }, 'closer', silent, undefined, atEnd)
+    const release = Promise.withResolvers<void>()
+    const heard: ExtensionInput[] = []
+    w.extensions.always(async () =>
+      succeed({
+        implementation: GUARD_VERSION,
+        invoke: async (input: ExtensionInput) => {
+          heard.push(input)
+          await release.promise
+          return { kind: 'output' as const, value: { kind: 'observed' } }
+        },
+      }),
+    )
+    await w.createSession('loop-witness')
+    await w.runRound(1, 'wrap up', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    await w.until(() => heard.length > 0, 15_000)
+    expect(heard[0]?.subject).toMatchObject({ terminal: { kind: 'complete' } })
+    const execution = await w.execution()
+    const kept = await recordOf(w)
+    expect(kept.entries.slice(-2).map(entry => entry.kind)).toEqual(['agent-pass', 'finished'])
+    const journal = w.ctx.get(agentLoopJournalKey) as
+      | {
+          appendLoop: AgentLoopJournal<unknown>['appendLoop']
+          loadLoop: AgentLoopJournal<unknown>['loadLoop']
+        }
+      | undefined
+    if (journal === undefined) throw new Error('no loop journal is assembled')
+    const landed: LoopRecordEntry[] = []
+    const append = journal.appendLoop.bind(journal)
+    journal.appendLoop = async input => {
+      const answer = await append(input)
+      if ('ok' in answer) landed.push(...input.append)
+      return answer
+    }
+    release.resolve()
+    await w.until(async () => {
+      const read = await journal.loadLoop({ ...w.agentAccess, execution })
+      return 'failure' in read && read.failure.kind === 'terminal'
+    }, 15_000)
+    expect(landed).toMatchObject([
+      { kind: 'agent-member', point: 'after_terminal', index: 0 },
+      { kind: 'agent-passed', point: 'after_terminal', outcome: 'go' },
+    ])
   })
 
   it('a return vetoed before_terminal ends the execution failed, saying the loop did not take the veto', async () => {

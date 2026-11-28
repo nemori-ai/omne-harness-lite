@@ -378,6 +378,24 @@ describe("Agent's points on a loop execution record", () => {
       breaks([ADOPTED, agentPass(0, started, ['m']), finishing(1), finished('complete')]),
     ).toEqual({ at: 3, rule: 'obligations-open' })
   })
+
+  it('let the observers of the end conclude after it, and nothing else', () => {
+    const after = 'after_terminal' as const
+    const ended = [ADOPTED, finishing(1), agentPass(1, after, ['m', 'n']), finished('complete')]
+    expect(view(ended).state).toEqual({ kind: 'finished', outcome: { kind: 'complete' } })
+    const observed = [...ended, agentMember(1, after, 0), agentMember(1, after, 1)]
+    expect(breaks([...observed, agentPassed(1, after)])).toBeNull()
+    expect(view([...observed, agentPassed(1, after)]).passes.at(-1)?.outcome).toBe('go')
+    expect(breaks([...ended, agentPassed(1, after)])).toEqual({ at: 4, rule: 'members-open' })
+    expect(breaks([...ended, agentPass(1, after)])).toEqual({ at: 4, rule: 'after-finish' })
+    expect(breaks([...ended, agentMember(1, 'before_terminal', 0)])).toEqual({
+      at: 4,
+      rule: 'after-finish',
+    })
+    expect(breaks([...ended, taken(2)])).toEqual({ at: 4, rule: 'after-finish' })
+    const awaited = [ADOPTED, finishing(1), agentPass(1, 'before_terminal', ['m'])]
+    expect(breaks([...awaited, finished('complete')])).toEqual({ at: 3, rule: 'obligations-open' })
+  })
 })
 
 describe('the responsibilities a loop execution still holds', () => {

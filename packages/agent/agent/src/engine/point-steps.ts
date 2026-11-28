@@ -1,5 +1,6 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
+  foldLoopRecord,
   loopPointPosition,
   pointObjectProblem,
   type EnabledExtension,
@@ -205,10 +206,13 @@ export class PointSteps<P, B extends ContentBlock> {
     }
     if (!done) this.requested.add(`${call}/${ordinal + 1}`)
     const answer = answerOf(pass.object, all)
-    return this.host.commit(read, call, `pass-${ordinal}`, {
-      append: done
-        ? [member, { kind: 'fed', call, answer: { kind: 'inline', value: answer } }]
-        : [member],
+    const append: LoopRecordEntry[] = done
+      ? [member, { kind: 'fed', call, answer: { kind: 'inline', value: answer } }]
+      : [member]
+    return this.host.keep(read, call, `pass-${ordinal}`, current => {
+      const folded = foldLoopRecord(current.entries)
+      const now = 'ok' in folded ? folded.ok.calls[call - 1] : undefined
+      return now?.kind === 'pass' && !now.fed && now.members === ordinal ? { append } : null
     })
   }
 
