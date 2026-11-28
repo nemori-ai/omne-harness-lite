@@ -205,8 +205,14 @@ export class LoopDrive<P, B extends ContentBlock> {
           : await this.settle(read.ok, item, open)
       if (settled !== 'idle') return settled
     }
+    if (this.stopped === null) {
+      const aside = asideOf(read.ok.entries)
+      if (aside !== null) return this.halt(aside.category, aside.reason)
+    }
     if (this.stopped !== null)
       return this.end(read.ok, view, { kind: 'fail', failure: this.stopped })
+    const started = await this.started(read.ok, view)
+    if (started !== null) return started
     const pending = view.calls.find(call => call.kind === 'asked')
     if (pending?.kind === 'asked')
       return pending.target.kind === 'model'
@@ -599,9 +605,44 @@ export class LoopDrive<P, B extends ContentBlock> {
     return 'progress'
   }
 
+  // The execution_started pass runs once, before the decider's first call.
+  private async started(read: LoopRecordRead, view: LoopRecordView): Promise<Step | null> {
+    const recorded = view.passes.find(item => item.call === 0 && item.point === 'execution_started')
+    if (recorded !== undefined && recorded.outcome !== null) return null
+    const advance = this.authority
+    const conditions = await this.deps.conditions.read({ ...this.access, advance, previous: null })
+    if ('failure' in conditions) return this.unless(conditions.failure)
+    const id = `${this.execution}/execution_started`
+    const place = { id, action: null, position: 'execution_started', dimension: null } as const
+    const subject = { execution: this.execution, conditions: conditions.ok.source }
+    const passed = await this.pass(read, 0, { ...place, purpose: null }, subject)
+    return typeof passed === 'object' && 'effect' in passed ? null : passed
+  }
+
   private async feedModel(read: LoopRecordRead, call: number, entry: ReceivedEntry): Promise<Step> {
     const result = await modelResultOf(this.deps, this.at(), call, entry)
     if ('failure' in result) return { kind: 'lost', failure: result.failure }
+    const { producer } = result.ok.produced
+    if (result.ok.kind === 'reply' && producer.kind === 'model') {
+      const model = producer.call
+      const place = {
+        id: `${loopAction(call)}/after_model_call`,
+        action: null,
+        position: 'after_model_call',
+        dimension: { ending: 'complete_reply' },
+        purpose: 'main',
+      } as const
+      const subject = {
+        purpose: 'main' as const,
+        call: model,
+        result: result.ok.produced,
+        reply: result.ok.reply,
+        termination: result.ok.settlement.termination,
+        account: null,
+      }
+      const passed = await this.pass(read, call, place, subject)
+      if (typeof passed !== 'object' || !('effect' in passed)) return passed
+    }
     const message = result.ok.kind === 'reply' ? result.ok.reply : null
     return this.present(read, call, entry.consumption, result.ok.produced, message)
   }
@@ -696,8 +737,20 @@ export class LoopDrive<P, B extends ContentBlock> {
       const proposed = await askedAction(this.deps, this.at(), issued.request ?? null)
       if ('failure' in proposed) return { kind: 'lost', failure: proposed.failure }
       if (proposed.ok === null) throw new TypeError(`call ${call} acts no action a model proposed`)
-      const message = toolResultCandidate(this.execution, proposed.ok.act, delivery.value.content)
-      return this.present(read, call, entry.consumption, result, message)
+      const { act } = proposed.ok
+      const candidate = toolResultCandidate(this.execution, act, delivery.value.content)
+      const place = {
+        id: `${act.id}/after_action`,
+        action: act.id,
+        position: 'after_action',
+      } as const
+      const executed = { kind: 'executed' as const, result, terminal: delivery.terminal }
+      const subject = { action: act.id, candidate, outcome: executed }
+      const each = { ...place, dimension: { scope: 'each' as const }, purpose: null }
+      const passed = await this.pass(read, call, each, subject)
+      if (typeof passed !== 'object' || !('effect' in passed)) return passed
+      const rewritten = (passed.effect.subject as Readonly<{ candidate?: Message }>).candidate
+      return this.present(read, call, entry.consumption, result, rewritten ?? candidate)
     }
     if (pending.association === 'intent') return this.handOver(read, call, effect, open)
     return 'idle'
@@ -956,3 +1009,26 @@ export class LoopDrive<P, B extends ContentBlock> {
 
 const sameTarget = (left: LoopEffectTarget | LoopFinishTarget, right: LoopEffectTarget): boolean =>
   JSON.stringify(left) === JSON.stringify(right)
+
+// A stop ends the execution; an injected reminder is not delivered by this engine yet, so it ends it too, saying so.
+function asideOf(
+  entries: readonly LoopRecordEntry[],
+): Readonly<{ category: LoopFailure['category']; reason: string }> | null {
+  for (const entry of entries) {
+    if (entry.kind !== 'agent-member') continue
+    const output = (
+      entry.conclusion as Readonly<{ output?: Readonly<{ kind?: unknown; reason?: unknown }> }>
+    ).output
+    if (output?.kind === 'stop')
+      return {
+        category: 'exception',
+        reason: `${entry.point}: an extension stopped the execution: ${String(output.reason ?? 'no reason')}`,
+      }
+    if (output?.kind === 'inject')
+      return {
+        category: 'rejected',
+        reason: `${entry.point}: an extension injects a reminder, which this engine does not deliver yet`,
+      }
+  }
+  return null
+}

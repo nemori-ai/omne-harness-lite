@@ -111,6 +111,8 @@ describe('a session that chose a loop', () => {
     const pending = await recordOf(w)
     expect(pending.entries.map(entry => entry.kind)).toEqual([
       'adopted',
+      'agent-pass',
+      'agent-passed',
       'taken',
       'fed',
       'asked',
@@ -118,7 +120,7 @@ describe('a session that chose a loop', () => {
       'agent-passed',
       'issued',
     ])
-    expect(pending.entries[3]).toMatchObject({
+    expect(pending.entries[5]).toMatchObject({
       call: 2,
       target: { kind: 'tool', tool: 'read_file', action: 'loop-call-2' },
       request: { name: 'read_file', arguments: { path: 'README.md' } },
@@ -184,6 +186,8 @@ describe('a session that chose a loop', () => {
     for (const at of seen) {
       expect(at['kinds']).toEqual([
         'adopted',
+        'agent-pass',
+        'agent-passed',
         'taken',
         'fed',
         'asked',
