@@ -45,6 +45,7 @@ async function openLooped(
   model: ModelScript = silent,
   wrapModels?: W2Options['wrapModels'],
   enabledExtensions?: W2Options['enabledExtensions'],
+  systemExtensions?: W2Options['systemExtensions'],
 ) {
   const loops = scriptedLoops<unknown>(scripts)
   const w = await openW2World({
@@ -52,6 +53,7 @@ async function openLooped(
     model,
     ...(wrapModels === undefined ? {} : { wrapModels }),
     ...(enabledExtensions === undefined ? {} : { enabledExtensions }),
+    ...(systemExtensions === undefined ? {} : { systemExtensions }),
     tool: slowRead,
     loops,
   })
@@ -339,6 +341,45 @@ describe('a session that chose a loop', () => {
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.admission.calls.map(call => call.effectiveArguments)).toEqual(['{"path":"LICENSE"}'])
     expect(w.tools.invoke.calls).toHaveLength(1)
+  })
+
+  it('runs the members of a pass in chain order: the tenant member rewrites, the system member after it hears that and admission judges the rewrite', async () => {
+    const reader: LoopScript = async call => {
+      await call('take')
+      await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
+      return call('finish')
+    }
+    const WARDEN: LoopExtensionDeclaration = { ...GUARD, name: 'warden', power: 'observe' }
+    const WARDEN_VERSION = { ...GUARD_VERSION, name: 'warden', digest: 'test:warden' }
+    const heardEarlier: unknown[] = []
+    const system: NonNullable<W2Options['systemExtensions']> = {
+      async read(input) {
+        const members =
+          input.position === 'before_action'
+            ? [{ declaration: WARDEN, implementation: WARDEN_VERSION }]
+            : []
+        return succeed(members)
+      },
+      async resolve() {
+        return succeed({
+          implementation: WARDEN_VERSION,
+          invoke: async (input: ExtensionInput) => {
+            heardEarlier.push(input.earlier.map(item => item.output?.kind))
+            return { kind: 'output' as const, value: { kind: 'observed' } }
+          },
+        })
+      },
+    }
+    const w = await openLooped({ reader }, 'reader', silent, undefined, enabledGuard, system)
+    await guarded(w, input => ({
+      kind: 'rewrite',
+      subject: { ...(input.subject as object), effectiveArguments: '{"path":"LICENSE"}' },
+    }))
+    await w.createSession('loop-ordered')
+    await w.runRound(1, 'read the readme', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(heardEarlier.at(-1)).toEqual(['rewrite'])
+    expect(w.admission.calls.map(call => call.effectiveArguments)).toEqual(['{"path":"LICENSE"}'])
   })
 
   it('stops at the call where a replay asks otherwise than the record holds', async () => {

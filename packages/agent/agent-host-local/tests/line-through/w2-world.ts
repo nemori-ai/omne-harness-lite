@@ -305,6 +305,7 @@ export type W2Options = Readonly<{
   loops?: LineWorldOptions['loops']
   wrapModels?: LineWorldOptions['wrapModels']
   enabledExtensions?: Dependencies['enabledExtensions']
+  systemExtensions?: Dependencies['systemExtensions']
 }>
 
 const LONG_RUN_LIMITS = {
@@ -406,6 +407,9 @@ export async function openW2World(options: W2Options) {
         ...(options.enabledExtensions === undefined
           ? {}
           : { enabledExtensions: options.enabledExtensions }),
+        ...(options.systemExtensions === undefined
+          ? {}
+          : { systemExtensions: options.systemExtensions }),
       },
       observe,
       clockWatch,
@@ -1038,7 +1042,7 @@ export async function openW2World(options: W2Options) {
 // dependency wrapper, and every host receiver kept. A run that waits on Session's history marks `watch`.
 function observedHost(
   options: Pick<W2Options, 'onHandoff' | 'wrapAgentDependencies'>,
-  supplied: Pick<Dependencies, 'toolRequests' | 'enabledExtensions'>,
+  supplied: Pick<Dependencies, 'toolRequests' | 'enabledExtensions' | 'systemExtensions'>,
   observe: (event: unknown) => void,
   watch: { historyWait: boolean },
 ) {

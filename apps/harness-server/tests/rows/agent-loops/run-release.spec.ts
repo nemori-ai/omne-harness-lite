@@ -5,7 +5,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
+import type { LoopExtensionDeclaration } from '@omne-harness/agent-contract'
+import type { BuiltinExtensions } from '@omne-harness/loop-extension-contract'
 import { askerIn, extensions, files, plannedModel } from '../../support/planned-calls.ts'
+import { tenantOf as publishingTenantOf } from '../loop-extension/support.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
@@ -43,6 +46,13 @@ while (reply.actions.length > 0) {
 }
 return finish()
 `
+
+const GUARD: LoopExtensionDeclaration = {
+  name: 'guard',
+  position: 'before_action',
+  power: 'veto',
+  implementation: { kind: 'builtin', builtinName: 'guard' },
+}
 
 async function ok(tree: ReleaseTree, args: readonly string[]) {
   const ran = await tree.cli(args)
@@ -109,6 +119,27 @@ describe('a program loop on the release tree', () => {
           'you said: what was decided?; the loop file reads back',
         ])
         expect(tree.modelAuthorizations()).toHaveLength(asked)
+
+        // C9: a tenant extension that vetoes at before_action blocks the program's own tool call.
+        const builtins = tree.scope.get('loopExtensionBuiltins') as BuiltinExtensions
+        builtins.register('guard', async () => ({
+          kind: 'output',
+          value: { kind: 'veto', reason: 'the guard does not let this file be read' },
+        }))
+        const publisher = await publishingTenantOf(tree)
+        await publisher.publish(GUARD)
+        await publisher.run('guard', true)
+        const again = await tree.cli(['send-input', '--session', session, '--text', 'once more'])
+        expect(again.status, again.stderr).toBe(0)
+        const guarded = await pollUntil(
+          'the guarded loop run to end',
+          () => historyOf(tree, session),
+          seen => seen.filter(entry => entry.kind === 'run.terminal').length >= 3,
+        )
+        const blocked = guarded.filter(entry => entry.kind === 'message.assistant').at(-1)
+        expect(textsOf(blocked?.payload)).toEqual([
+          'you said: once more; the loop file does not read: the guard does not let this file be read',
+        ])
       })
       expect(exitCode).toBe(0)
     },
