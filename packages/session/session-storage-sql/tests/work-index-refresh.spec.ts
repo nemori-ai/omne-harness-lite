@@ -9,7 +9,7 @@ import type { DomainRef, ReceiptV2, SqlStorage } from '@omne-harness/sql-contrac
 import { describe, expect, it } from 'vitest'
 import { canonicalText, encodeValue } from '../src/codec.ts'
 import { createSessionStorage } from '../src/index.ts'
-import { afterSessionCommit } from '../src/participants.ts'
+import { heardOf, land } from './fixtures/landing.ts'
 import { workFoldCounts, type WorkFoldCounts } from '../src/work-cache.ts'
 import { app, textOf, TENANT_A, type App } from './fixtures/app.ts'
 import {
@@ -96,17 +96,13 @@ function publishedOf(a: App): string {
 }
 
 const register = (storage: SqlStorage, published: string): Promise<void> =>
-  afterSessionCommit({
-    storage,
-    domain: DOMAIN,
-    tenant: textOf(TENANT_A),
-    session: SESSION,
-    answer: {
-      receipt: { kind: 'committed', responses: [] } as unknown as ReceiptV2,
-      recalled: false,
-    },
-    journal: { published },
-  })
+  land(
+    { storage, domain: DOMAIN, tenant: textOf(TENANT_A), session: SESSION },
+    heardOf(
+      { receipt: { kind: 'committed', responses: [] } as unknown as ReceiptV2, recalled: false },
+      { published },
+    ),
+  )
 
 async function scene() {
   const a = await app()

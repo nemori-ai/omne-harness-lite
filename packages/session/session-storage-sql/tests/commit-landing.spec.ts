@@ -9,7 +9,6 @@ import {
 import type { DomainRef, JsonValue, ReceiptV2, SqlStorage } from '@omne-harness/sql-contract'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  afterSessionCommit,
   decodeSessionReply,
   executionRecordFacts,
   registerSessionNotifier,
@@ -19,6 +18,7 @@ import {
 import { workFoldCounts } from '../src/work-cache.ts'
 import { createSessionStorage } from '../src/index.ts'
 import { app, textOf, TENANT_A, type App } from './fixtures/app.ts'
+import { heardOf, land as landed } from './fixtures/landing.ts'
 import { identityOf, jointWrite } from './fixtures/real-provider.ts'
 
 type Notice = Parameters<SessionNotifier['committed']>[0]
@@ -96,14 +96,10 @@ async function land(
       },
     }),
   )
-  await afterSessionCommit({
-    storage,
-    domain: DOMAIN,
-    tenant: textOf(TENANT_A),
-    session: 'session-1',
-    answer,
-    ...(journal === undefined ? {} : { journal }),
-  })
+  await landed(
+    { storage, domain: DOMAIN, tenant: textOf(TENANT_A), session: 'session-1' },
+    heardOf(answer, journal),
+  )
   await new Promise(resolve => setTimeout(resolve, 0))
   const counts = workFoldCounts(storage)
   return { notices, tried: Object.values(counts).reduce((sum, value) => sum + value, 0) }
@@ -239,14 +235,15 @@ describe('the landing on a real store', () => {
       }),
     )
     const before = workFoldCounts(a.provider.storage)
-    await afterSessionCommit({
-      storage: a.provider.storage,
-      domain: DOMAIN,
-      tenant: textOf(TENANT_A),
-      session: 'session-1',
-      answer: { receipt: result, recalled: false },
-      journal: { published: '1' },
-    })
+    await landed(
+      {
+        storage: a.provider.storage,
+        domain: DOMAIN,
+        tenant: textOf(TENANT_A),
+        session: 'session-1',
+      },
+      heardOf({ receipt: result, recalled: false }, { published: '1' }),
+    )
     expect(workFoldCounts(a.provider.storage).folded - before.folded).toBe(1)
     const from = a.provider.calls.length
     const after = okOf<WorkSnapshot>(await a.port.readWork(access))

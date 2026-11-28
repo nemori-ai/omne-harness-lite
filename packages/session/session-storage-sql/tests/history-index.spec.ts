@@ -1,4 +1,5 @@
-import { sessionCommitCommands } from '../src/participants.ts'
+import { sessionCommitCommands, throughSessionLog } from '../src/participants.ts'
+import { heardOf } from '../src/committed.ts'
 import { afterEach, describe, expect, it } from 'vitest'
 import type {
   CommitReceipt,
@@ -310,45 +311,55 @@ describe('the Agent rows of a decision in its own transaction', () => {
     const s = await created()
     const run = await open(s, 1)
     const event = eventOf(run, 1, [registrationOf(run.attempt, 1)], 'log-joint')
-    const result = await s.a.provider.storage.commit({
-      identity: identityOf(TENANT_A, 'dom_0', 'aop_joint_log'),
-      combinationVersion: 'c1',
-      manifestDigest: 'a'.repeat(64),
-      commands: sessionCommitCommands([
-        executionRecordFacts({
-          tenant: TENANT_A,
-          session: sessionId(SESSION),
-          execution: run.execution,
-          settledBy: null,
-          expected: null,
-          revision: '1',
-          published: '0',
-          operation: 'aop_joint_log',
-          digest: 'sha256:joint-log',
-          blobs: [],
-          items: [],
-          boundaries: [
-            {
+    const result = await throughSessionLog(
+      {
+        storage: s.a.provider.storage,
+        domain: { scope: { kind: 'tenant', tenant: textOf(TENANT_A) }, transactionDomain: 'dom_0' },
+        tenant: textOf(TENANT_A),
+        session: SESSION,
+      },
+      () =>
+        s.a.provider.storage.commit({
+          identity: identityOf(TENANT_A, 'dom_0', 'aop_joint_log'),
+          combinationVersion: 'c1',
+          manifestDigest: 'a'.repeat(64),
+          commands: sessionCommitCommands([
+            executionRecordFacts({
+              tenant: TENANT_A,
+              session: sessionId(SESSION),
               execution: run.execution,
+              settledBy: null,
+              expected: null,
               revision: '1',
-              receipt: event.executionEvidence,
-              emittedThrough: '1',
-              acknowledged: '0',
-              ended: null,
-            },
-          ],
-          facts: [
-            {
-              kind: 'event',
-              event: { sequence: '1', source: event.source, kinds: ['call-registration'] },
-              body: { joint: true },
-            },
-          ],
-          admissions: [],
+              published: '0',
+              operation: 'aop_joint_log',
+              digest: 'sha256:joint-log',
+              blobs: [],
+              items: [],
+              boundaries: [
+                {
+                  execution: run.execution,
+                  revision: '1',
+                  receipt: event.executionEvidence,
+                  emittedThrough: '1',
+                  acknowledged: '0',
+                  ended: null,
+                },
+              ],
+              facts: [
+                {
+                  kind: 'event',
+                  event: { sequence: '1', source: event.source, kinds: ['call-registration'] },
+                  body: { joint: true },
+                },
+              ],
+              admissions: [],
+            }),
+            { participant: 'session', facts: { intent: 'log', observation: encodeValue(event) } },
+          ]),
         }),
-        { participant: 'session', facts: { intent: 'log', observation: encodeValue(event) } },
-      ]),
-    })
+      heardOf,
+    )
     expect(result.kind).toBe('committed')
     const work = await workOf(s.a)
     expect(work.run.kind === 'active' ? work.run.execution.readThrough : null).toBe('1')

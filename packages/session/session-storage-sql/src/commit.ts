@@ -34,7 +34,7 @@ import {
 import { canonicalText, decodeValue, encodeValue } from './codec.ts'
 import { OWNER } from './cursor.ts'
 import { SESSION_PARTICIPANT, decodeSessionReply, sessionCommandFacts } from './participants.ts'
-import { afterSessionCommit } from './committed.ts'
+import { heardOf, throughSessionLog } from './committed.ts'
 import {
   domainOf,
   failure,
@@ -317,20 +317,22 @@ export async function commitFacts<P>(
       identity = slot.identity
       submission = asked.ok
     }
-    const result = await storage.commit({ identity, ...submission })
+    const result = await throughSessionLog(
+      {
+        storage,
+        domain: domain.domain,
+        tenant: domain.text,
+        session,
+        ...(context.options.workCache === undefined ? {} : { bounds: context.options.workCache }),
+      },
+      () => storage.commit({ identity, ...submission }),
+      heardOf,
+    )
     if (result.kind === 'committed' || result.kind === 'rolled_back')
       saw(generations, key, attempt, result.kind)
     else if (result.kind === 'identity_conflict')
       saw(generations, key, attempt, result.existing.kind)
     const settled = fromResult(result, expected, mark)
-    await afterSessionCommit({
-      storage,
-      domain: domain.domain,
-      tenant: domain.text,
-      session,
-      answer: result.kind === 'committed' ? { receipt: result, recalled: result.recalled } : null,
-      ...(context.options.workCache === undefined ? {} : { bounds: context.options.workCache }),
-    })
     if (settled !== 'next-attempt') return settled
   }
 }

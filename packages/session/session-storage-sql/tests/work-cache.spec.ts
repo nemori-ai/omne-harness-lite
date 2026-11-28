@@ -15,6 +15,7 @@ import { workKey } from '../src/work-cache.ts'
 import readWorkVersion from '../src/worker/read-work-version.ts'
 import { app, TENANT_A, TENANT_B, textOf, type App } from './fixtures/app.ts'
 import { activeRun, agentPublisher, startRun } from './fixtures/real-provider.ts'
+import { land } from './fixtures/landing.ts'
 import { unpacked } from './fixtures/packed.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
 
@@ -45,6 +46,18 @@ function otherInstance(a: App) {
   return createSessionStorage<string>({ ...a.storageOptions, storage })
 }
 
+// A commit of this session whose outcome stayed unknown: from here on the view of the tenant is in doubt, and every read asks the store.
+const doubt = (a: App): Promise<void> =>
+  land(
+    {
+      storage: a.provider.storage,
+      domain: { scope: { kind: 'tenant', tenant: textOf(TENANT_A) }, transactionDomain: 'dom_0' },
+      tenant: textOf(TENANT_A),
+      session: 'session-1',
+    },
+    { kind: 'unknown' },
+  )
+
 const accept = (a: App, port: App['port'], name: string) =>
   port.commit({
     access: a.access(TENANT_A),
@@ -61,9 +74,21 @@ const accept = (a: App, port: App['port'], name: string) =>
   })
 
 describe('readWork at one version', () => {
-  it('reads the whole snapshot once and the version on every read', async () => {
+  it('reads the whole snapshot and the version once, however often it is asked', async () => {
     const a = await app()
     await a.create(TENANT_A)
+    const from = a.provider.calls.length
+    const first = okOf(await a.port.readWork(a.access(TENANT_A)))
+    const reads = 10
+    for (let read = 1; read < reads; read += 1)
+      expect(okOf(await a.port.readWork(a.access(TENANT_A)))).toEqual(first)
+    expect([readsOf(a, WHOLE, from), readsOf(a, VERSION, from)]).toEqual([1, 1])
+  })
+
+  it('once the view is in doubt: the whole snapshot once and the version on every read', async () => {
+    const a = await app()
+    await a.create(TENANT_A)
+    await doubt(a)
     const from = a.provider.calls.length
     const first = okOf(await a.port.readWork(a.access(TENANT_A)))
     const reads = 10
@@ -82,7 +107,7 @@ describe('readWork at one version', () => {
       evidence: evidence('access/face/readWork'),
     })
     okOf(await view.readWork(a.access(TENANT_A)))
-    expect([readsOf(a, WHOLE, from), readsOf(a, VERSION, from)]).toEqual([0, 1])
+    expect([readsOf(a, WHOLE, from), readsOf(a, VERSION, from)]).toEqual([0, 0])
   })
 })
 
@@ -122,7 +147,7 @@ describe('one cache per database, never across databases', () => {
           a.access(TENANT_A),
         ),
       )
-    expect([readsOf(a, WHOLE, from), readsOf(a, VERSION, from)]).toEqual([0, 3])
+    expect([readsOf(a, WHOLE, from), readsOf(a, VERSION, from)]).toEqual([0, 0])
   })
 
   it('two databases with the same domain, tenant, session and version do not share an answer', async () => {
@@ -163,10 +188,11 @@ describe('readWork after a commit', () => {
     expect(readsOf(a, WHOLE, from)).toBe(0)
   })
 
-  it('a commit of another port instance on the same database: found by the version, read again', async () => {
+  it('once the view is in doubt, a commit that did not pass the exit of this database is found by the version, and read again', async () => {
     const a = await app()
     await a.create(TENANT_A)
     const before = okOf(await a.port.readWork(a.access(TENANT_A)))
+    await doubt(a)
     const other = otherInstance(a)
     expect(await accept(a, other, 'i-1')).toHaveProperty('ok')
     const after = okOf(await a.port.readWork(a.access(TENANT_A)))
@@ -348,12 +374,13 @@ describe('the bounds of the cache', () => {
   })
 })
 
-describe('a tail that moved backwards', () => {
+describe('a tail that moved backwards, seen once the view is in doubt', () => {
   it('answers unavailable, drops the entry, and the next read is whole', async () => {
     const a = await app()
     await a.create(TENANT_A)
     expect(await a.accept(TENANT_A, 'session-1', 'i-1')).toHaveProperty('ok')
     okOf(await a.port.readWork(a.access(TENANT_A)))
+    await doubt(a)
     a.provider.seed(
       'dom_0',
       'UPDATE sl_journal SET tail = tail - 1 WHERE tenant = ? AND session = ?',
@@ -373,11 +400,12 @@ describe('a tail that moved backwards', () => {
   })
 })
 
-describe('a snapshot row behind the tail', () => {
+describe('a snapshot row behind the tail, seen once the view is in doubt', () => {
   it('answers unavailable, never the cached snapshot of the earlier tail', async () => {
     const a = await app()
     await a.create(TENANT_A)
     okOf(await a.port.readWork(a.access(TENANT_A)))
+    await doubt(a)
     a.provider.seed(
       'dom_0',
       'UPDATE sl_journal SET tail = tail + 1 WHERE tenant = ? AND session = ?',
@@ -391,7 +419,7 @@ describe('a snapshot row behind the tail', () => {
   })
 })
 
-describe('a publication count that moved backwards while the tail moved on', () => {
+describe('a publication count that moved backwards while the tail moved on, seen once the view is in doubt', () => {
   it('answers unavailable with the backwards diagnostic, and the next read is whole', async () => {
     const a = await app()
     await a.create(TENANT_A)
@@ -404,6 +432,7 @@ describe('a publication count that moved backwards while the tail moved on', () 
     root(3n)
     okOf(await a.port.readWork(a.access(TENANT_A)))
     expect(await a.accept(TENANT_A, 'session-1', 'i-1')).toHaveProperty('ok')
+    await doubt(a)
     root(2n)
     const moved = await a.port.readWork(a.access(TENANT_A))
     expect('failure' in moved && moved.failure.kind).toBe('unavailable')
@@ -432,11 +461,12 @@ describe('the answer of a hit is frozen', () => {
   })
 })
 
-describe('the version is not known', () => {
+describe('the version is not known, once the view is in doubt', () => {
   it('a failed version read: the whole snapshot is read and answered, the cache is not used', async () => {
     const a = await app()
     await a.create(TENANT_A)
     const cached = okOf(await a.port.readWork(a.access(TENANT_A)))
+    await doubt(a)
     a.provider.failReads(VERSION)
     const from = a.provider.calls.length
     expect(okOf(await a.port.readWork(a.access(TENANT_A)))).toEqual(cached)
@@ -447,6 +477,7 @@ describe('the version is not known', () => {
     const a = await app()
     await a.create(TENANT_A)
     okOf(await a.port.readWork(a.access(TENANT_A)))
+    await doubt(a)
     expect(await accept(a, otherInstance(a), 'i-1')).toHaveProperty('ok')
     a.provider.failReads(WHOLE)
     const failed = await a.port.readWork(a.access(TENANT_A))
