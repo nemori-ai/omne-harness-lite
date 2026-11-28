@@ -32,11 +32,12 @@ async function described(command: string, params: unknown) {
   return checked.ok.rows
 }
 
-it('the release card is described for the writes and export alone', () => {
+it('the release card is described for the writes, export and the clear of data alone', () => {
   const describing = tool.registration.operations
     .filter(([, slot]) => slot.describeRelease !== null)
     .map(([name]) => name)
   expect(describing.sort()).toEqual([
+    'clear-data',
     'configure',
     'disable',
     'enable',
@@ -81,6 +82,14 @@ describe('what a write would do, shown on its release card', () => {
       { label: '动作', value: action },
       { label: '类别', value: 'note' },
       { label: '名字', value: 'a' },
+    ])
+  })
+
+  it('a clear of data names the action, the category and the plugin whose data goes', async () => {
+    expect(await described('clear-data', { category: 'plugin', name: 'keeper' })).toEqual([
+      { label: '动作', value: '删掉它存的东西' },
+      { label: '类别', value: 'plugin' },
+      { label: '名字', value: 'keeper' },
     ])
   })
 

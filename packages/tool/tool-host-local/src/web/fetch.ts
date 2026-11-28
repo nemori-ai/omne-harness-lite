@@ -1,6 +1,6 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { FetchedPage, WebFailure } from '@omne-harness/tool-definitions'
-import { Agent, fetch as undiciFetch } from 'undici'
+import { Agent, fetch as undiciFetch, type Response } from 'undici'
 import { classifyThrown, decodeText, parseContentType, readCapped } from './body.ts'
 import { htmlToMarkdown } from './markdown.ts'
 
@@ -25,6 +25,7 @@ const HEADERS = Object.freeze({
     'text/markdown, text/html, application/xhtml+xml, text/plain;q=0.9, application/json;q=0.8, application/xml;q=0.8, */*;q=0.1',
   'user-agent': 'omne-harness-web/0.0.0',
 })
+const BYTES_HEADERS = Object.freeze({ accept: '*/*', 'user-agent': HEADERS['user-agent'] })
 
 const isTextual = (mediaType: string): boolean =>
   mediaType.startsWith('text/') ||
@@ -49,11 +50,18 @@ function target(value: string): Outcome<URL, WebFailure> {
   return succeed(url)
 }
 
-export async function fetchPage(
+export type FetchedBytes = Readonly<{ finalUrl: string; mediaType: string; bytes: Uint8Array }>
+
+type Landed = Readonly<{ url: URL; response: Response }>
+
+/** One GET with redirects followed, every target checked, under the limits of Web; `take` reads the 2xx answer it lands on. */
+async function landed<T>(
   input: Readonly<{ url: string }>,
   options: WebFetchOptions,
   signal: AbortSignal,
-): Promise<Outcome<FetchedPage, WebFailure>> {
+  headers: Readonly<Record<string, string>>,
+  take: (at: Landed) => Promise<Outcome<T, WebFailure>>,
+): Promise<Outcome<T, WebFailure>> {
   const first = target(input.url)
   if ('failure' in first) return first
   const timer = Math.max(options.timeoutMs, MIN_TIMER_MS)
@@ -68,7 +76,7 @@ export async function fetchPage(
         redirect: 'manual',
         dispatcher: agent,
         signal: combined,
-        headers: HEADERS,
+        headers,
       })
       if (REDIRECT_STATUSES.has(response.status)) {
         const location = response.headers.get('location')
@@ -90,27 +98,50 @@ export async function fetchPage(
         await response.body?.cancel()
         return fail({ kind: 'upstream', status: response.status })
       }
-      const contentType = parseContentType(response.headers.get('content-type'))
-      if (!isTextual(contentType.mediaType)) {
-        await response.body?.cancel()
-        return fail({ kind: 'not-text', mediaType: contentType.mediaType })
-      }
-      const body = await readCapped(response.body, options.maxBodyBytes)
-      const text = decodeText(body, contentType)
-      if ('failure' in text) return text
-      const markdown = HTML_TYPES.has(contentType.mediaType)
-        ? htmlToMarkdown(text.ok).markdown
-        : text.ok
-      return succeed({
-        finalUrl: current.href,
-        mediaType: contentType.mediaType,
-        markdown,
-        truncated: body.truncated,
-      })
+      return await take({ url: current, response })
     }
   } catch (error) {
     return fail(classifyThrown(error, signal, total))
   } finally {
     await agent.destroy()
   }
+}
+
+export function fetchPage(
+  input: Readonly<{ url: string }>,
+  options: WebFetchOptions,
+  signal: AbortSignal,
+): Promise<Outcome<FetchedPage, WebFailure>> {
+  return landed(input, options, signal, HEADERS, async ({ url, response }) => {
+    const contentType = parseContentType(response.headers.get('content-type'))
+    if (!isTextual(contentType.mediaType)) {
+      await response.body?.cancel()
+      return fail({ kind: 'not-text', mediaType: contentType.mediaType })
+    }
+    const body = await readCapped(response.body, options.maxBodyBytes)
+    const text = decodeText(body, contentType)
+    if ('failure' in text) return text
+    const markdown = HTML_TYPES.has(contentType.mediaType)
+      ? htmlToMarkdown(text.ok).markdown
+      : text.ok
+    return succeed({
+      finalUrl: url.href,
+      mediaType: contentType.mediaType,
+      markdown,
+      truncated: body.truncated,
+    })
+  })
+}
+
+/** The whole body of one address, of any media type: never cut, whatever `maxBodyBytes` says. */
+export function fetchBytes(
+  input: Readonly<{ url: string }>,
+  options: WebFetchOptions,
+  signal: AbortSignal,
+): Promise<Outcome<FetchedBytes, WebFailure>> {
+  return landed(input, options, signal, BYTES_HEADERS, async ({ url, response }) => {
+    const { mediaType } = parseContentType(response.headers.get('content-type'))
+    const body = await readCapped(response.body, Number.POSITIVE_INFINITY)
+    return succeed({ finalUrl: url.href, mediaType, bytes: body.bytes })
+  })
 }

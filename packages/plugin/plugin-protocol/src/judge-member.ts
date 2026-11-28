@@ -56,6 +56,7 @@ export function judgeMember(target: Target, member: Member): Judgment {
   if (rules.binding === 'build') return not({ kind: 'fixed' })
   if (rules.item.kind === 'data')
     return wayOf(member) === 'data' ? { kind: 'data' } : wrong('data', member)
+  if (form && wayOf(member) === 'data') return { kind: 'data' }
   if (!('module' in member)) return wrong('code', member)
   return { kind: 'code', form: form ? 'special' : 'generic' }
 }

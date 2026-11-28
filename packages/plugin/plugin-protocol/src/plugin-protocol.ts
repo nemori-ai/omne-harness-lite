@@ -168,6 +168,27 @@ export const pluginProtocol = defineProtocol({
         ),
       },
     },
+    'describe-data': {
+      ...read,
+      since: 5,
+      body: ruleCodec(object({ ...ofTenant, name: { rule: text } })),
+      outcomes: {
+        succeeded: ruleCodec(
+          object({
+            entries: { rule: count },
+            bytes: { rule: count },
+            updated: { rule: oneOf(count, nothing) },
+          }),
+        ),
+      },
+    },
+    'clear-data': {
+      ...read,
+      effect: 'commit',
+      since: 5,
+      body: ruleCodec(object({ ...ofTenant, name: { rule: text } })),
+      outcomes: { succeeded: ruleCodec(object({ deleted: { rule: count } })) },
+    },
   },
   observations: {
     'observe-wanted': {

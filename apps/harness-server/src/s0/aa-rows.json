@@ -128,7 +128,8 @@
     "plugin-access",
     "plugin-host",
     "plugin-notification",
-    "plugin-server"
+    "plugin-server",
+    "plugin-storage"
   ],
   "trusted": [
     {
@@ -449,6 +450,14 @@
     },
     {
       "row": "mcp-storage-sql",
+      "names": [
+        "storage",
+        "tenantDomainLookup",
+        "tenantDomainRegistration"
+      ]
+    },
+    {
+      "row": "plugin-storage",
       "names": [
         "storage",
         "tenantDomainLookup",

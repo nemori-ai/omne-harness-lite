@@ -52,6 +52,7 @@ function world(over: Partial<ExtensionsPorts> = {}) {
     standing: () => ({ kind: 'free' }),
     workingDirectory: async () => 'absent',
     settings: () => undefined,
+    pluginData: () => undefined,
     revision: () => 'abcd.3',
     ...over,
   }

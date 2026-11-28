@@ -140,6 +140,10 @@ const TABLE: Readonly<Record<string, Entry>> = {
     ],
     phase: 'business',
   },
+  'plugin-storage': {
+    provides: ['pluginData'],
+    injects: ['dynamis', 'storage', 'tenantDomainLookup'],
+  },
   'session-intake-budget': {
     provides: [],
     injects: ['runtimeContextTenantBlocks', 'tenantIndependentSettings'],

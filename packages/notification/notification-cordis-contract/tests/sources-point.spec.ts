@@ -92,10 +92,10 @@ describe('the point notification.sources', () => {
     const declared = list<Contract>(root.dynamis.registry(), CATALOG, null, [])
     if (declared.kind !== 'read') throw new Error('the catalog is not read')
     const point = declared.items.find(({ entry }) => entry.key === NOTIFICATION_SOURCES_POINT)
-    expect(point?.entry.item).toMatchObject({ tree: 'server', keys: 'public', revision: 2 })
+    expect(point?.entry.item).toMatchObject({ tree: 'server', keys: 'public', revision: 3 })
     expect(point?.entry.item).not.toHaveProperty('scopes')
     expect(point?.entry.item.item).toEqual({
-      kind: 'pure',
+      kind: 'data',
       fields: { name: 'string', label: 'string', types: 'array' },
     })
     expect(keysOn(root)).toEqual([])

@@ -5,6 +5,7 @@ import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import {
   declarationTarget,
   permissionDeclarationsContract,
+  pluginItemFault,
   registeredPermissionDeclarations,
   registerPermissionDeclaration,
   releasedDeclaration,
@@ -69,20 +70,65 @@ it('two declarations of one holding that differ give it none until one leaves', 
   expect(registeredPermissionDeclarations(root, 't1')).toEqual([held('t1', 'h1', 'two')])
 })
 
-it("reads a plugin's declaration for its own capability as its tenant's, and not one that is malformed or for another capability", async () => {
+const OWN = 'a plugin declares for its own tools alone: plugin/<its name>'
+const FIXED = 'the gates of the category plugin are fixed: invoke'
+const copied = JSON.parse(permissionDeclarationsContract.example ?? '{}') as {
+  key: string
+  id: string
+  data: { asset: { category: string; name: string }; gates: unknown[] }
+}
+
+it.each<[string, string, unknown, string | null]>([
+  ['the member to copy, in a plugin named notes', copied.key, copied.data, null],
+  [
+    'a default it writes, which is not read',
+    copied.key,
+    { ...copied.data, gates: [{ id: 'invoke', default: 'auto' }] },
+    null,
+  ],
+  [
+    'another plugin',
+    'plugin/other',
+    { ...copied.data, asset: { category: 'plugin', name: 'other' } },
+    OWN,
+  ],
+  [
+    'a tool of the release',
+    'tool/Shell',
+    { ...copied.data, asset: { category: 'tool', name: 'Shell' } },
+    OWN,
+  ],
+  ['its asset under another key', 'plugin/other', copied.data, OWN],
+  ['no asset', copied.key, { gates: copied.data.gates }, OWN],
+  ['a gate of its own', copied.key, { ...copied.data, gates: [{ id: 'write' }] }, FIXED],
+  [
+    'a gate more',
+    copied.key,
+    { ...copied.data, gates: [{ id: 'invoke' }, { id: 'write' }] },
+    FIXED,
+  ],
+  ['no gates', copied.key, { asset: copied.data.asset }, FIXED],
+])("a plugin notes's item: %s", (_case, key, item, fault) => {
+  expect(pluginItemFault(key, item, 'notes')).toBe(fault)
+})
+
+it("adds no declaration for an item a plugin put, right or wrong: its tools keep the one the category's template gives", async () => {
   const root = new Context()
   await root.plugin(DynamisService)
   root.dynamis.put([declare(permissionDeclarationsContract)])
-  const copied = JSON.parse(permissionDeclarationsContract.example ?? '{}') as {
-    key: string
-    id: string
-    data: { asset: { name: string }; holdingRef: string }
-  }
-  const other = { ...copied.data, asset: { category: 'plugin', name: 'other' } }
+  const governed = {
+    asset: copied.data.asset,
+    definition: null,
+    governance: { declaration: { gates: 'one' }, interpretations: [] },
+    holdingRef: 'asset-notes',
+    tenantRef: 't1',
+  } as never
+  registerPermissionDeclaration(root, governed)
   const putting: [string, string, unknown][] = [
     [copied.key, copied.id, copied.data],
-    ['plugin/other', copied.id, other],
-    [copied.key, 'broken', { ...copied.data, holdingRef: 'broken', governance: {} }],
+    [copied.key, 'more', { ...copied.data, gates: [{ id: 'write' }] }],
+    ['plugin/other', copied.id, { ...copied.data, asset: { category: 'plugin', name: 'other' } }],
+    ['mcp/shop', 'h1', held('t1', 'h1')],
   ]
   await root.plugin({
     name: `plugin:${copied.data.asset.name}@v1`,
@@ -95,8 +141,6 @@ it("reads a plugin's declaration for its own capability as its tenant's, and not
         }),
       ),
   })
-  expect(registeredPermissionDeclarations(root, 't1')).toEqual([
-    { ...copied.data, definition: null, tenantRef: 't1' },
-  ])
+  expect(registeredPermissionDeclarations(root, 't1')).toEqual([governed])
   expect(registeredPermissionDeclarations(root, 't2')).toEqual([])
 })

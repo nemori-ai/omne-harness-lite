@@ -39,6 +39,10 @@ async function assemble() {
         subscribe: () => () => undefined,
       }),
       reports: () => createPluginReports({ perTenant: 8 }),
+      data: () => ({
+        describe: async () => ({ kind: 'unavailable' }),
+        clear: async () => ({ kind: 'unavailable' }),
+      }),
     }),
   )
   const registry = root.get('accessRegistry') as unknown as RecordingRegistry

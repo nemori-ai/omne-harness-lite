@@ -75,6 +75,30 @@ describe('the points of the server tree, as a plugin member is checked against t
     ])
   })
 
+  it('a point that takes code tells whether a guest form takes the data of a member too', () => {
+    const made = install(empty, { fiber: 'host', generation: 1 }, [
+      declare(contract('notes.blocks', 'pure', 'run')),
+      declare(contract('notes.cards', 'pure', 'run')),
+      declare(contract('plugin.guest-forms', 'pure', 'build')),
+      {
+        point: 'plugin.guest-forms',
+        key: 'notes.blocks',
+        id: '',
+        scope: [],
+        rank: 0,
+        digest: 'form',
+        item: { form: () => ({}), gives: 'g', example: 'e' },
+      },
+    ])
+    if (made.kind !== 'installed') throw new Error(JSON.stringify(made))
+    const told = serverPointsOf(made.registry, undefined, 'tenant-1')
+    expect(told.find(point => point.name === 'notes.blocks')).toMatchObject({
+      takes: 'code',
+      form: true,
+    })
+    expect(told.find(point => point.name === 'notes.cards')).not.toHaveProperty('form')
+  })
+
   it('gives none when the tree is not there', () => {
     expect(serverPointsOf(undefined, categories, 'tenant-1')).toEqual([])
   })

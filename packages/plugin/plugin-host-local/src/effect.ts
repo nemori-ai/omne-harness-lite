@@ -13,6 +13,7 @@ export type KnownPoint = Readonly<{
   name: string
   side: SideName
   takes: 'data' | 'directory' | 'code' | null
+  form?: true
   when: 'running' | 'build' | null
   /** The names the data of a member may use, where the point lists them; absent when any name may be used. */
   dataKeys?: readonly string[]
@@ -45,6 +46,12 @@ const wayOf = (member: Member): 'data' | 'directory' | 'code' =>
   'module' in member ? 'code' : 'directory' in member ? 'directory' : 'data'
 const said = (way: 'data' | 'directory' | 'code'): string =>
   way === 'directory' ? WAYS.directory : way
+function wrongWay(point: KnownPoint, member: Member): string | undefined {
+  const { takes, name } = point
+  const way = wayOf(member)
+  if (takes === null || takes === way || (way === 'data' && point.form === true)) return undefined
+  return `→ ${name} takes ${said(takes)}; this member gives ${said(way)}. OmneExtensionPoints show ${name} says what a member must give.`
+}
 
 export const placedOf = (manifest: PluginManifest): readonly Placed[] =>
   membersOf(manifest).map(({ side, member }) => ({ side, member }))
@@ -166,12 +173,8 @@ function arriving(input: PluginImpactInput, placed: Placed): Told {
       '!',
       `→ ${reasonText({ kind: 'closed', ...point.closed }).replace(/\.$/u, '')}. It would not be in effect.`,
     )
-  const way = wayOf(member)
-  if (point.takes !== null && point.takes !== way)
-    return one(
-      '!',
-      `→ ${point.name} takes ${said(point.takes)}; this member gives ${said(way)}. OmneExtensionPoints show ${point.name} says what a member must give.`,
-    )
+  const wrong = wrongWay(point, member)
+  if (wrong !== undefined) return one('!', wrong)
   if (point.when === 'build')
     return one('!', '→ late: this point is fixed when the app is built. It would not show.')
   const stray = strayName(member, point)

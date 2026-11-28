@@ -26,6 +26,7 @@ import {
 } from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { followWanted, type Sleep } from './follow.ts'
+import { keptDataOf } from './view/kept-data.ts'
 import { handedNames, installOn, presentIn, type Code } from './install.ts'
 import { createWear, memoryLookStore, type LookStore, type Wear } from './looks.ts'
 import { createRefusals, systemClock, troublesOf, type Clock } from './refusals.ts'
@@ -250,7 +251,10 @@ export type PluginViewOptions = Readonly<{
 export function createPluginViewModule({ page, governance, target }: PluginViewOptions) {
   return defineUiModule({
     name: 'plugin-ui.view',
-    needs: { governance: needPoint(governance) },
+    needs: {
+      governance: needPoint(governance),
+      plugin: needProtocol<ClientOf<PluginProtocol>>(pluginProtocol),
+    },
     apply(shell, bound) {
       const port = bound.governance.get()
       if (port === undefined) return
@@ -270,6 +274,7 @@ export function createPluginViewModule({ page, governance, target }: PluginViewO
                 tenant: scope,
                 pointAt: subject.asset,
                 go,
+                data: keptDataOf(bound.plugin, scope),
               }),
       })
     },

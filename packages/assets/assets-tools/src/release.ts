@@ -8,6 +8,7 @@ const ACTIONS = {
   remove: '移除',
   export: '取到工作区',
   configure: '改设置',
+  'clear-data': '删掉它存的东西',
 } as const
 const VALUE_SHOWN_MAX = 400
 type Writing = keyof typeof ACTIONS

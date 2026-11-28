@@ -33,6 +33,8 @@ const BODIES = {
     ],
   },
   'list-reports': { tenant: ALICE.tenant },
+  'describe-data': { tenant: ALICE.tenant, name: 'notes' },
+  'clear-data': { tenant: ALICE.tenant, name: 'notes' },
 } as const
 const { plugins: PLUGINS, points: POINTS, parts: PARTS } = BODIES['report-loaded']
 const TREE = { points: POINTS, parts: PARTS }
@@ -65,11 +67,12 @@ describe('every operation of plugin/v1', () => {
     const world = serving()
     world.refuseTargets('denied')
     expect(await call(world, name)).toEqual({ outcome: 'denied' })
-    expect([world.lists, world.reads, world.reports.reportsOf(ALICE.tenantText)]).toEqual([
-      [],
-      [],
-      [],
-    ])
+    expect([
+      world.lists,
+      world.reads,
+      world.reports.reportsOf(ALICE.tenantText),
+      world.dataAsked,
+    ]).toEqual([[], [], [], []])
   })
 
   it.each(NAMES)(
@@ -418,5 +421,37 @@ describe('the reports kept in the process', () => {
     world.reports.record('t', 'a', { plugins: [], points: [], parts: [] })
     ;(world.reports.reportsOf('t') as unknown[]).length = 0
     expect(world.reports.reportsOf('t')).toHaveLength(1)
+  })
+})
+
+describe('the data a plugin keeps', () => {
+  const asker = {
+    principal: { account: ALICE.account, tenant: ALICE.tenantText },
+    tenant: ALICE.tenantText,
+  }
+
+  it('describe-data asks the data for this tenant and this name, and answers how much it keeps', async () => {
+    const world = serving()
+    expect(await call(world, 'describe-data')).toEqual({
+      outcome: 'succeeded',
+      body: { entries: 2, bytes: 30, updated: 7 },
+    })
+    expect(world.dataAsked).toEqual([['describe', asker, 'notes']])
+    world.answerKept({ kind: 'unavailable' })
+    expect(await call(world, 'describe-data')).toEqual({ outcome: 'basis-unavailable' })
+  })
+
+  it('clear-data answers what was deleted; a clear not known to have happened is unknown, never done', async () => {
+    const world = serving()
+    expect(await call(world, 'clear-data')).toEqual({ outcome: 'succeeded', body: { deleted: 2 } })
+    expect(world.dataAsked).toEqual([['clear', asker, 'notes']])
+    world.answerClear({ kind: 'unknown' })
+    expect(await call(world, 'clear-data')).toEqual({ outcome: 'unknown' })
+    world.answerClear(() => {
+      throw new Error('the storage went away')
+    })
+    expect(await call(world, 'clear-data')).toEqual({ outcome: 'unknown' })
+    world.answerClear({ kind: 'unavailable' })
+    expect(await call(world, 'clear-data')).toEqual({ outcome: 'basis-unavailable' })
   })
 })

@@ -38,6 +38,8 @@ describe('the bodies of plugin/v1 go to the wire and back unchanged', () => {
     ['report-loaded', { tenant, client: 'desktop-1', plugins: [], points: [], parts: [] }],
     ['report-loaded', { tenant, client: 'desktop-1', ...reported }],
     ['list-reports', { tenant }],
+    ['describe-data', { tenant, name: 'notes' }],
+    ['clear-data', { tenant, name: 'notes' }],
   ] as const)('%s %j', (name, body) => {
     expectRoundTrip(operations[name].body, body)
   })
@@ -76,6 +78,8 @@ describe('the bodies of plugin/v1 go to the wire and back unchanged', () => {
       { tenant, client: 'desktop-1', ...reported, points: [{ name: 'notes.card' }] },
     ],
     ['list-reports', {}],
+    ['describe-data', { tenant }],
+    ['clear-data', { name: 'notes' }],
   ] as const)('%s refuses %j', (name, body) => {
     expect(readSample(operations[name].body, body).ok).toBe(false)
   })
@@ -91,6 +95,9 @@ describe('the outcomes of plugin/v1 go to the wire and back unchanged', () => {
     ['read-file', 'not-found', { reason: 'file' }],
     ['read-file', 'limited', {}],
     ['report-loaded', 'succeeded', {}],
+    ['describe-data', 'succeeded', { entries: 3, bytes: 120, updated: 1_700_000_000_000 }],
+    ['describe-data', 'succeeded', { entries: 0, bytes: 0, updated: null }],
+    ['clear-data', 'succeeded', { deleted: 3 }],
   ] as const)('%s %s %j', (name, outcome, body) => {
     const outcomes = operations[name].outcomes as Record<string, unknown>
     expectRoundTrip(outcomes[outcome] as never, body)

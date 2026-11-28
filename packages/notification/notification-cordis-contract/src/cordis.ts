@@ -112,24 +112,8 @@ export const NOTIFICATION_SOURCES_POINT = 'notification.sources'
 
 export const NOTIFICATION_CHANNELS_POINT = 'notification.channels'
 
-const SOURCE_EXAMPLE = [
-  '{"point":"notification.sources","key":"notes.reminders","module":"source.js","export":"source"}',
-  'source.js:',
-  'const due = {',
-  '  name: "due",',
-  '  label: "A note is due",',
-  '  description: "A note the person asked to be reminded of is due.",',
-  '  kind: { kind: "event" },',
-  '  subject: { presence: "optional", hint: "the title of the note" },',
-  '  subscribable: ["person"],',
-  '  nameable: [],',
-  '  defaults: { person: "strong", agent: "off" },',
-  '  external: false,',
-  '}',
-  'export function source() {',
-  '  return { name: "notes.reminders", label: "Notes", types: [due] }',
-  '}',
-].join('\n')
+const SOURCE_EXAMPLE =
+  '{"point":"notification.sources","key":"notes.reminders","data":{"name":"notes.reminders","label":"Notes","types":[{"name":"due","label":"A note is due","description":"A note the person asked to be reminded of is due.","kind":{"kind":"event"},"subject":{"presence":"optional","hint":"the title of the note"},"subscribable":["person"],"nameable":[],"defaults":{"person":"strong","agent":"off"},"external":false}]}}'
 
 export const CHANNEL_EXAMPLE = [
   '{"point":"notification.channels","key":"notes-log","module":"channel.js","export":"channel"}',
@@ -155,7 +139,7 @@ const sourcesContract: Contract = Object.freeze({
   key: 'the name of the source',
   gives: 'nothing: the item is the declaration of the source',
   item: Object.freeze({
-    kind: 'pure',
+    kind: 'data',
     fields: Object.freeze({ name: 'string', label: 'string', types: 'array' }),
   }),
   resolve: 'conflict',
@@ -163,7 +147,7 @@ const sourcesContract: Contract = Object.freeze({
   onError:
     'a name with two declarations is no source the tenant can send as or subscribe to; nor is a declaration that does not hold or whose name is not its key',
   version: 1,
-  revision: 2,
+  revision: 3,
   keys: 'public',
   conformance: null,
   summary:

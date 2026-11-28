@@ -62,6 +62,7 @@ export type CategoryGovernance = Readonly<{
 export type GovernanceModel = Readonly<{
   open: (tenant: TenantId, category: string) => CategoryGovernance
   openAll: (tenant: TenantId) => CategoryGovernance
+  openIndependent: (tenant: TenantId, providerId: string) => CategoryGovernance
 }>
 
 export type GovernanceDeps = Readonly<{
@@ -93,6 +94,17 @@ function listedAssets(assets: AssetsState, holdings: readonly Holding[]): Catego
     action: assets.actions.get(row.name) ?? NO_ACTION,
   }))
   return { kind: 'read', entries, partial: listed.partial }
+}
+
+function independentOf(state: State, providerId: string): CategorySnapshot {
+  const list = state.list
+  if (list.kind === 'failed') return { kind: 'unreadable', notice: list.notice }
+  if (list.kind !== 'read') return READING
+  const rows = list.rows.filter(
+    row => row.view.owner.kind === 'independent' && row.view.owner.providerId === providerId,
+  )
+  const holdings = rows.length === 0 ? [] : [{ category: '', name: providerId, rows }]
+  return { kind: 'read', holdings, partial: list.partial, ...categoryParts(undefined, holdings) }
 }
 
 export function snapshotOf(
@@ -204,8 +216,10 @@ export function createGovernance(deps: GovernanceDeps): GovernanceModel {
   const settingsPool = sharing<SettingsDriver>()
   const assetsPool = sharing<AssetsDriver>()
 
-  function settingsOf(tenant: TenantId): Shared<SettingsDriver> {
-    const scope = { kind: 'asset' } as const
+  const independentPool = sharing<SettingsDriver>()
+
+  function settingsOf(tenant: TenantId, independent = false): Shared<SettingsDriver> {
+    const scope = independent ? ({ kind: 'independent' } as const) : ({ kind: 'asset' } as const)
     const driver = new SettingsDriver({ client: deps.client, tenant, scope, ...ids })
     driver.readList()
     return { driver, users: 0, release: changes.subscribe(tenant, () => driver.refresh()) }
@@ -260,8 +274,37 @@ export function createGovernance(deps: GovernanceDeps): GovernanceModel {
     }
   }
 
+  function independentView(tenant: TenantId, providerId: string): CategoryGovernance {
+    const tenantKey = encodeTenantText(tenant)
+    const settings = independentPool.take(tenantKey, () => settingsOf(tenant, true))
+    const driver = settings.driver
+    let seen: State | undefined
+    let snapshot = READING
+    return {
+      subscribe: listener => driver.subscribe(listener),
+      getSnapshot() {
+        const state = driver.getState()
+        if (seen !== state) {
+          seen = state
+          snapshot = independentOf(state, providerId)
+        }
+        return snapshot
+      },
+      read: () => driver.readList(),
+      set: (key, pick) => driver.set(key, pick),
+      setValue: (key, value) => driver.setValue(key, value),
+      setSecret: (key, secret) => driver.setSecret(key, secret),
+      clear: key => driver.clear(key),
+      confirm: key => driver.confirm(key),
+      retryRow: key => driver.retryRow(key),
+      close: () => independentPool.give(tenantKey, settings),
+      ...NO_ASSET_ACTIONS,
+    }
+  }
+
   return {
     open: (tenant, category) => view(tenant, category),
     openAll: tenant => view(tenant, null),
+    openIndependent: independentView,
   }
 }

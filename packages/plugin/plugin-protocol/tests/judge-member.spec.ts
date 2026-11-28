@@ -79,7 +79,7 @@ const TABLE: readonly (readonly [string, Target, unknown, unknown, unknown])[] =
   [
     '一项交函数，有专门的写法',
     { kind: 'point', rules: rules({ item: fn }), form: true },
-    wrong('code', 'data'),
+    { kind: 'data' },
     wrong('code', 'directory'),
     { kind: 'code', form: 'special' },
   ],

@@ -98,7 +98,7 @@ export declare class IndependentSettingsService extends Service {
     readonly view: IndependentSettingsView;
     protected readonly tree: DynamisService;
     protected readonly registry: SettingsRegistry;
-    constructor(ctx: Context, registry: SettingsRegistry, scopeOf: (tenant: string) => Scope);
+    constructor(ctx: Context, registry: SettingsRegistry, scopeOf: (tenant: string) => Scope, mayProvide?: (providerId: string, fibers: readonly string[]) => boolean);
     contribute(definition: SettingDefinitions): void;
 }
 declare module '@deepseek-ai/cordis' {

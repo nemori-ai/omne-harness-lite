@@ -50,8 +50,18 @@ async function asker(tree: ReleaseTree, session: string) {
 }
 
 /** One member of a plugin and its files, from a member to copy: the member's line, then each file under a line naming it. */
-function copied(example: readonly string[]): { member: object; files: Record<string, string> } {
-  const [first = '{}', ...rest] = example
+/** A member to copy is written for a plugin named notes; copied into another, notes. becomes its name, as a person does. */
+function copied(
+  example: readonly string[],
+  name: string,
+): { member: object; files: Record<string, string> } {
+  const renamed = example.map(line =>
+    line
+      .replaceAll('"notes.', `"${name}.`)
+      .replaceAll('plugin/notes"', `plugin/${name}"`)
+      .replaceAll('"name":"notes"', `"name":"${name}"`),
+  )
+  const [first = '{}', ...rest] = renamed
   const files: Record<string, string> = {}
   let at: string | undefined
   for (const line of rest) {
@@ -166,7 +176,7 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
         for (const point of copies)
           expect(verdicts.get(point)?.example.length, point).toBeGreaterThan(0)
         for (const point of copies) {
-          const { member, files } = copied(verdicts.get(point)?.example ?? [])
+          const { member, files } = copied(verdicts.get(point)?.example ?? [], copyOf(point))
           const made = await uploadPlugin(tree.clients.assets, tenant, copyOf(point), {
             'plugin.json': manifest(copyOf(point), member),
             ...files,

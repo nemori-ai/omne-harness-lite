@@ -22,6 +22,7 @@ import {
   createExtensionsAuthor,
   extensionsToolModule,
   type ExtensionsCallSource,
+  type KeptData,
   type HeldSetting,
   type HeldSettings,
   type Placed,
@@ -428,6 +429,7 @@ export type World = ReturnType<typeof services> & {
   place: ExtensionsCallSource['place']
   placeAsked: Readonly<{ dir: string; from: PackageReader }>[]
   settings: SettingsScript
+  kept: KeptScript
 }
 
 /** The settings of the held assets as the tenant layer answers them; a write changes the item it names. */
@@ -528,6 +530,7 @@ export function world(over: Partial<World> = {}): World {
     placement: { of: async () => PLACED },
     placeAsked,
     settings: { face: 'present', items: new Map(), written: [] },
+    kept: { face: 'present', amounts: new Map(), clear: 'done', cleared: [] },
     /** Writes into a fresh directory: as many files and bytes as the manifest says. */
     async place(dir, from) {
       placeAsked.push({ dir, from })
@@ -538,6 +541,34 @@ export function world(over: Partial<World> = {}): World {
       return { kind: 'written', files: entries.length, bytes } satisfies Placed
     },
     ...over,
+  }
+}
+
+/** What the data of the plugins answers: an amount by name, and how a clear ends. */
+export type KeptScript = {
+  face: 'present' | 'absent'
+  amounts: Map<
+    string,
+    Readonly<{ entries: number; bytes: number; updated: number | null }> | 'unavailable'
+  >
+  clear: 'done' | 'unavailable' | 'unknown' | 'throws'
+  cleared: string[]
+}
+
+function keptFace(kept: KeptScript): KeptData {
+  return {
+    async describe(name) {
+      const amount = kept.amounts.get(name) ?? { entries: 0, bytes: 0, updated: null }
+      return amount === 'unavailable' ? { kind: 'unavailable' } : { kind: 'done', ...amount }
+    },
+    async clear(name) {
+      if (kept.clear === 'throws') throw new Error('the storage went away')
+      if (kept.clear !== 'done') return { kind: kept.clear }
+      kept.cleared.push(name)
+      const deleted = (kept.amounts.get(name) as { entries?: number } | undefined)?.entries ?? 0
+      kept.amounts.delete(name)
+      return { kind: 'done', deleted }
+    },
   }
 }
 
@@ -563,6 +594,7 @@ export function bound(w: World) {
     placement: { of: input => w.placement.of(input) },
     place: (dir, from) => w.place(dir, from),
     settings: () => (w.settings.face === 'absent' ? undefined : settingsFace(w.settings)),
+    pluginData: () => (w.kept.face === 'absent' ? undefined : keptFace(w.kept)),
     revision: () => w.revision,
   }
   const execution = attachExtensionsSource(scope(), source)

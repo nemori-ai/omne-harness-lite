@@ -1331,6 +1331,11 @@
       "id": "plugin-server",
       "plugin": "pluginServerRow",
       "config": {}
+    },
+    {
+      "id": "plugin-storage",
+      "plugin": "pluginStorageRow",
+      "config": {}
     }
   ]
 }

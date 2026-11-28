@@ -3,11 +3,12 @@
     "1": "sha256:28f8cf5b53ab1565931b205ac8bd2a69243532cf4038c58413dcd82f4d57f166",
     "2": "sha256:50827a1b22293c70fe46b64b2cf4768f4ae7effeb5ff40c142c194ba1ba3ab3e",
     "3": "sha256:2822e85a47c5cb1ab293949b38475980b37473627bfe8ea49369a7e10770241f",
-    "4": "sha256:ae4e522a9b7224a18fad48a6940fedeea4d4f56f0735223f38b8eac4daa2522b"
+    "4": "sha256:ae4e522a9b7224a18fad48a6940fedeea4d4f56f0735223f38b8eac4daa2522b",
+    "5": "sha256:ff07a15c77871b73d46751471bebc2131bb0489a8a2c4fd541fd32931152b6a1"
   },
   "major": 1,
   "name": "plugin",
-  "revision": 4,
+  "revision": 5,
   "rules": {
     "observations": {
       "observe-wanted": {
@@ -53,6 +54,99 @@
       }
     },
     "operations": {
+      "clear-data": {
+        "body": {
+          "fields": {
+            "name": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "deleted": {
+                "rule": {
+                  "kind": "count"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "unknown": true
+        },
+        "since": 5
+      },
+      "describe-data": {
+        "body": {
+          "fields": {
+            "name": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "bytes": {
+                "rule": {
+                  "kind": "count"
+                }
+              },
+              "entries": {
+                "rule": {
+                  "kind": "count"
+                }
+              },
+              "updated": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "count"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 5
+      },
       "list-reports": {
         "body": {
           "fields": {

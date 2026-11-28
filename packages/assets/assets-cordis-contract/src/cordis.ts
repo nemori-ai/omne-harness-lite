@@ -352,9 +352,9 @@ export const INDEPENDENT_SETTINGS_POINT = 'settings.independent'
 
 const INDEPENDENT_EXAMPLE = JSON.stringify({
   point: INDEPENDENT_SETTINGS_POINT,
-  key: '["notes","display"]',
+  key: '["plugin:notes","display"]',
   data: {
-    providerId: 'notes',
+    providerId: 'plugin:notes',
     definitionId: 'display',
     version: '1',
     groups: [
@@ -396,7 +396,7 @@ const independentContract: Contract = Object.freeze({
   resolve: 'conflict',
   binding: 'run',
   onError:
-    "a key with two declarations is not opened for the tenant; the other keys are. A tenant's declaration that is not one, is under another key, or carries a governance or secret item is not opened",
+    "a key with two declarations is not opened for the tenant; the other keys are. A tenant's declaration that is not one, is under another key, carries a governance or secret item, or names a provider other than the one that put it (a plugin is plugin:<its name>) is not opened",
   version: 1,
   revision: 1,
   keys: 'private',
@@ -435,7 +435,12 @@ export class IndependentSettingsService extends Service {
   readonly view: IndependentSettingsView
   protected readonly tree: DynamisService
   protected readonly registry: SettingsRegistry
-  constructor(ctx: Context, registry: SettingsRegistry, scopeOf: (tenant: string) => Scope) {
+  constructor(
+    ctx: Context,
+    registry: SettingsRegistry,
+    scopeOf: (tenant: string) => Scope,
+    mayProvide?: (providerId: string, fibers: readonly string[]) => boolean,
+  ) {
     super(ctx, IndependentSettingsService.provide)
     const tree = ctx.get(dynamisKey) as DynamisService
     tree.put([declare(independentContract)])
@@ -451,9 +456,14 @@ export class IndependentSettingsService extends Service {
         )
         if (read.kind !== 'read') return []
         return onePerKey(
-          read.items.flatMap(({ entry }) =>
-            entry.scope.length === 0 ? entry.item : (tenantDeclaration(entry) ?? []),
-          ),
+          read.items.flatMap(({ entry, holders }) => {
+            if (entry.scope.length === 0) return entry.item
+            const taken = tenantDeclaration(entry)
+            const fibers = holders.map(holder => holder.fiber)
+            return taken !== undefined && (mayProvide?.(taken.providerId, fibers) ?? true)
+              ? taken
+              : []
+          }),
         )
       },
     })
