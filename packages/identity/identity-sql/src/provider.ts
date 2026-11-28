@@ -83,6 +83,7 @@ import {
   type LoginByProofOutput,
   type StandingOutput,
 } from './worker/schema.ts'
+import { throughView, writerViewOf } from './writer-view.ts'
 
 export const LOGIN_IDENTIFIER_UTF8_LIMIT = 1024
 export const CREDENTIAL_UTF8_LIMIT = 4096
@@ -283,7 +284,9 @@ function coordinationCommit(
 }
 
 export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
-  const { storage, clock, terms, invitationTerms, scrypt, decoyMaterial } = input
+  const { clock, terms, invitationTerms, scrypt, decoyMaterial } = input
+  const standings = writerViewOf<TenantStandingReading>(input.storage)
+  const storage = throughView(input.storage, standings)
   const identifiers = input.identifiers ?? randomIdentifiers()
   const combination = identitySqlCombination()
   let stopped = false
@@ -508,13 +511,20 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
       evidence: Object.freeze({ record, revision: '0' }),
     })
     if (!encoded.ok) return notMember
+    const held = standings.hit(tenantText)
+    if (held !== undefined) return held
+    const begun = standings.begin()
+    const kept = (reading: TenantStandingReading): TenantStandingReading => {
+      standings.keep(tenantText, reading, begun)
+      return reading
+    }
     const found = await read(HANDLERS.standing, { tenantText })
     if (found.kind !== 'read')
       return { kind: 'unavailable', diagnostic: `membership-unavailable:${readReason(found)}` }
     const output = parseStanding(found.output)
     if (output === undefined) return { kind: 'unavailable', diagnostic: 'membership-malformed' }
     if (output.membership === null || output.membership.state !== MEMBERSHIP_ACTIVE)
-      return notMember
+      return kept(notMember)
     const role: RoleRef = {
       model: { model: output.membership.roleModel, revision: output.membership.roleModelRevision },
       role: output.membership.role,
@@ -522,12 +532,14 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     const resolved = qualificationsOf(DEFAULT_TEAM_ROLE_MAPPING, role)
     if ('failure' in resolved)
       return { kind: 'unavailable', diagnostic: `role-mapping:${resolved.failure.reason}` }
-    return Object.freeze({
-      kind: 'member',
-      role,
-      qualifications: resolved.ok,
-      evidence: Object.freeze({ record, revision: output.membership.revision }),
-    })
+    return kept(
+      Object.freeze({
+        kind: 'member',
+        role,
+        qualifications: resolved.ok,
+        evidence: Object.freeze({ record, revision: output.membership.revision }),
+      }),
+    )
   }
 
   const coordination = coordinationOver({
