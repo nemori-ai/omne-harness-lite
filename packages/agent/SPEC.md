@@ -350,7 +350,7 @@ Agent 拥有消费契约，具体服务经 Cordis 装配注入。契约与领域
 
 **不支持的控制。** 插队释放前台、重装交接、挂起，新机制答 `unsupported`。
 
-**环定义。** 环定义是一个资产类别，类别名 `LoopDefinition`。一份是一个目录，根下 `LOOP.md` 与 `loop.ts`：`LOOP.md` 的头部写名字、说明与点的声明，正文是给人与 agent 看的说明；`loop.ts` 是脚本。头部的规矩与读法由 `agent-contract` 给出。这一类的定义放在点 `agent.loops` 上，键是名字。判断只核结构与大小；脚本读不懂的，在第一次跑的时候以失败收尾。
+**环定义。** 环定义是一个资产类别，类别名 `LoopDefinition`。一份是一个目录，根下 `LOOP.md` 与 `loop.ts`：`LOOP.md` 的头部写名字、说明与点的声明，正文是给人与 agent 看的说明；`loop.ts` 是脚本。头部的规矩与读法由 `agent-contract` 给出。这一类的定义放在点 `agent.loops` 上，键是名字；名字不能是 `default`，系统命令 `/loop default` 用它清掉选择。判断只核结构与大小；脚本读不懂的，在第一次跑的时候以失败收尾。
 
 ### 宿主
 

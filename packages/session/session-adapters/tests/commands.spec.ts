@@ -22,6 +22,8 @@ function source(
     },
     models: async () => succeed([]),
     selectedModel: async () => fail('unavailable'),
+    loops: async () => succeed([]),
+    selectedLoop: async () => fail('unavailable'),
     ...more,
   })
   const take = (name: string, args = '') =>
@@ -30,7 +32,7 @@ function source(
 }
 
 describe('the commands the session brings', () => {
-  it('are five in the reserved space, each saying its arguments, what it does while a run goes on and when it takes effect', async () => {
+  it('are six in the reserved space, each saying its arguments, what it does while a run goes on and when it takes effect', async () => {
     const { commands } = source()
     expect(commands.space).toBe('omne-official')
     expect(commands.name).toBe('session-commands')
@@ -49,8 +51,28 @@ describe('the commands the session brings', () => {
       ['permission', 'system', [{ name: '模式', candidates: true }], 'now', 'now'],
       ['archive', 'system', undefined, 'now', 'now'],
       ['reload', 'system', undefined, 'now', 'next-request'],
+      ['loop', 'system', [{ name: '名字', candidates: true }], 'now', 'next-run'],
       ['effort', 'system', [{ name: '档位', candidates: true }], 'now', 'next-request'],
     ])
+  })
+
+  it('/loop names one loop for the next runs, or default to go back to the current loop', async () => {
+    const { take } = source()
+    const target = { tenant, session: 's-1' }
+    const selecting = (loop: string | null) => ({
+      ok: {
+        kind: 'operation',
+        protocol: SESSION,
+        operation: 'select-loop',
+        fields: { ...target, controlId: 'command:accept-op-1', loop },
+      },
+    })
+    expect(await take('loop', ' careful ')).toEqual(selecting('careful'))
+    expect(await take('loop', 'default')).toEqual(selecting(null))
+    for (const args of ['', '  ', 'two words'])
+      expect(await take('loop', args)).toEqual({
+        ok: { kind: 'invalid', reason: 'name one loop, or default' },
+      })
   })
 
   it('reads the arguments into the fields of the session operation, targeting the asker and with a control identity from the request', async () => {
@@ -182,6 +204,34 @@ describe('the commands the session brings', () => {
   describe('the candidates of an argument', () => {
     const offered = (name: string, param: number, more: Partial<Ports> = {}) =>
       source(succeed('7'), more).commands.candidates!(asker, name, param, signal)
+
+    it('of /loop are the loops the asker can select and default, marking the one in use', async () => {
+      const loops = async () =>
+        succeed([
+          { name: 'careful', summary: 'Reviews before it replies.' },
+          { name: 'broken', unavailable: '两份同名' },
+        ])
+      const offer = (more: Partial<Ports>) => offered('loop', 0, { loops, ...more })
+      expect(await offer({ selectedLoop: async () => succeed('careful') })).toEqual({
+        ok: [
+          { value: 'careful', title: 'Reviews before it replies.', current: true },
+          { value: 'broken', unavailable: '两份同名' },
+          { value: 'default', title: '不选，回到现行的环' },
+        ],
+      })
+      expect(await offer({ selectedLoop: async () => succeed(null) })).toEqual({
+        ok: [
+          { value: 'careful', title: 'Reviews before it replies.' },
+          { value: 'broken', unavailable: '两份同名' },
+          { value: 'default', title: '不选，回到现行的环', current: true },
+        ],
+      })
+      const unread = await offer({})
+      expect('ok' in unread && unread.ok.some(each => 'current' in each)).toBe(false)
+      expect(await offer({ loops: async () => fail('unavailable') })).toEqual({
+        failure: 'unavailable',
+      })
+    })
 
     it('of /model are the models the owner lists for the asker, the one in use marked', async () => {
       const models = async () =>

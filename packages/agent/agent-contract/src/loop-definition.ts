@@ -1,4 +1,4 @@
-import { readSnapshot, type CategoryDisplay, type JudgeContext } from '@omne-harness/assets'
+import { type CategoryDisplay, type JsonValue, type JudgeContext } from '@omne-harness/assets'
 import { writeJsonText } from '@omne-harness/json-text'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { summaryProblem } from './judge-definition.ts'
@@ -41,6 +41,7 @@ const POINT_KEYS = ['name', 'side', 'shape', 'allows', 'rewritable']
 const LOOP_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/u
 const POINT_NAME = /^[a-z][a-z0-9_]{0,63}$/u
 const MAX_POINTS = 32
+const RESERVED_NAME = 'default'
 
 type Plain = Readonly<Record<string, unknown>>
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>
@@ -170,6 +171,11 @@ function nameOf(value: unknown, context?: JudgeContext): Decoded<string> {
       'invalid-name',
       `name ${JSON.stringify(value)} is not letters, digits, - and _ starting with a letter; the points of the loop are written <name>.<point>`,
     )
+  if (value === RESERVED_NAME)
+    return problem(
+      'invalid-name',
+      `name ${RESERVED_NAME} is the word /loop uses to go back to the current loop; name the loop otherwise`,
+    )
   return context?.capabilityName === undefined || value === context.capabilityName
     ? succeed(value)
     : problem('name-mismatch', `name is ${value}, not the name it is published under`)
@@ -195,14 +201,23 @@ function sourceOf(value: unknown): Decoded<string> {
     : problem('invalid-source', `${LOOP_SCRIPT} is empty`)
 }
 
+/** A body as plain data: a JSON tree read here or kept in storage; anything else is none. */
+function plainOf(body: unknown): Plain | undefined {
+  try {
+    const plain: unknown = JSON.parse(writeJsonText(body as JsonValue))
+    return isPlain(plain) ? plain : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** The definition a loop definition body holds, by the rules its package was read by. */
 export function decodeLoopDefinition(
   body: unknown,
   context?: JudgeContext,
 ): Decoded<LoopDefinition> {
-  const node = readSnapshot(body)
-  if (node?.kind !== 'object') return problem('unknown-field', 'the body is not an object')
-  const plain = JSON.parse(writeJsonText(node)) as Plain
+  const plain = plainOf(body)
+  if (plain === undefined) return problem('unknown-field', 'the body is not an object')
   const extra = unread(plain, BODY_KEYS)
   if (extra !== undefined) return problem('unknown-field', `the body has the field "${extra}"`)
   const name = nameOf(plain['name'], context)

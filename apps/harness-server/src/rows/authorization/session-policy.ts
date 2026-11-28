@@ -15,6 +15,7 @@ const LOGIN_DECLARATIONS = [
   'environment-mode',
   'workspace',
   'model',
+  'loop',
   'declaration',
   'context-registration',
   'context-step-commit',
@@ -120,7 +121,7 @@ export const SESSION_POLICY = Object.freeze({
   ),
   change: row(
     member(
-      'SS:609「本会话租户」，SS:89，SW:129、253 三个模式，SW:61 模型。逐权限配值还需具名登录写资格，见会话逐权限配值的直接登录政策。授权表达不在内：它只由人在卡上的答复产生',
+      'SS:609「本会话租户」，SS:89，SW:129、253 三个模式，SW:61 模型，packages/session/SPEC.md「模型与环的选择」的选环。逐权限配值还需具名登录写资格，见会话逐权限配值的直接登录政策。授权表达不在内：它只由人在卡上的答复产生',
       { kind: 'declaration', kinds: LOGIN_DECLARATIONS },
     ),
     member(

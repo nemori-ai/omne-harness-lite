@@ -30,6 +30,8 @@ import type {
   ModelTargets,
   WorkspaceSelections,
   WorkspaceTargets,
+  LoopSelections,
+  LoopTargets,
   RunFailureCauses,
   SessionAccessFaces,
   SessionAccessSettings,
@@ -55,6 +57,10 @@ export type SessionAccessPluginInput<S = SessionAccessSettings> = Readonly<{
   workspaceTargets?: (ctx: Context) => WorkspaceTargets | undefined
   /** The workspace a session stands at and its working directory; the release reads them. */
   workspaceSelections?: (ctx: Context) => WorkspaceSelections | undefined
+  /** Whether a name is a loop definition the tenant can select now; the release asks Agent's assets. */
+  loopTargets?: (ctx: Context) => LoopTargets | undefined
+  /** The loop a session has selected; the release reads it from the work. */
+  loopSelections?: (ctx: Context) => LoopSelections | undefined
   permissionModes?: (ctx: Context) => SessionPermissionModes | undefined
   prepareCreation?: (input: SessionCreateInput) => SessionCreateInput
 }>
@@ -141,6 +147,8 @@ export function createSessionAccessPlugin<S extends SessionAccessSettings>(
               modelTargets: () => input.modelTargets?.(ctx),
               workspaceTargets: () => input.workspaceTargets?.(ctx),
               workspaceSelections: () => input.workspaceSelections?.(ctx),
+              loopTargets: () => input.loopTargets?.(ctx),
+              loopSelections: () => input.loopSelections?.(ctx),
               permissionModes: () => input.permissionModes?.(ctx),
               principals,
               facts: input.facts,

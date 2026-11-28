@@ -486,6 +486,13 @@
       ]
     },
     {
+      "row": "agent-loops",
+      "names": [
+        "storage",
+        "tenantDomainLookup"
+      ]
+    },
+    {
       "row": "request-context",
       "names": [
         "requestContextTrust",

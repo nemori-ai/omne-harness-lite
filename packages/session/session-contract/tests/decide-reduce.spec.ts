@@ -20,6 +20,7 @@ import {
   openWork,
   reduce,
   workspaceSelection,
+  loopSelection,
   resolveCascade,
   resolveControlScope,
   runCancelledBy,
@@ -469,6 +470,53 @@ describe('the workspace selection: a sixth-family WorkspaceId with its attachmen
       expect(decisionOf(legal, created)).toMatchObject({
         kind: 'entries',
       })
+  })
+})
+
+const changeLoop = (name: unknown, authorization: unknown = evidence('loop')): SessionCommand =>
+  ({
+    kind: 'change',
+    input: {
+      ...base,
+      operation: operationId(`change-loop-${String(name)}`),
+      declaration: { kind: 'loop', name, authorization },
+    },
+  }) as SessionCommand
+
+describe('the loop a session has selected', () => {
+  it('is none until one is selected, then the last selection; default clears it', () => {
+    const created = commit(null, createCommand())
+    expect(loopSelection(created)).toBeNull()
+    const chosen = commit(created, changeLoop('careful'))
+    expect(loopSelection(chosen)).toBe('careful')
+    const again = commit(chosen, changeLoop('planner'))
+    expect(loopSelection(again)).toBe('planner')
+    expect(loopSelection(commit(again, changeLoop(null)))).toBeNull()
+  })
+
+  it('is written as its own entry, and leaves the declarations revision alone', () => {
+    const created = commit(null, createCommand())
+    const decision = decisionOf(changeLoop('careful'), created)
+    if (decision.kind !== 'entries') throw new Error(JSON.stringify(decision))
+    expect(decision.entries.map(entry => entry.kind)).toEqual(['session.loop-selected'])
+    expect(commit(created, changeLoop('careful')).revisions.declarations).toBe(
+      created.revisions.declarations,
+    )
+  })
+
+  it('refuses an empty name or a choice without evidence, and keeps the selection', () => {
+    const chosen = commit(commit(null, createCommand()), changeLoop('careful'))
+    expect(decisionOf(changeLoop(''), chosen)).toMatchObject({
+      kind: 'rejected',
+      failure: { kind: 'invalid', field: 'declaration.name' },
+    })
+    expect(
+      decisionOf(changeLoop('planner', { ...evidence('loop'), digest: '' }), chosen),
+    ).toMatchObject({
+      kind: 'rejected',
+      failure: { kind: 'invalid', field: 'declaration' },
+    })
+    expect(loopSelection(chosen)).toBe('careful')
   })
 })
 

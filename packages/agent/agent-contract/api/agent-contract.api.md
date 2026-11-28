@@ -220,6 +220,7 @@
 - `LOOP_SCRIPT` · `loop-definition.d.ts`
 - `LegacyF2Entry` · `finishing.d.ts`
 - `LegacyInvocationReturn` · `finishing.d.ts`
+- `LoopChoice` · `loop-ports.d.ts`
 - `LoopDefinition` · `loop-definition.d.ts`
 - `LoopDefinitionProblem` · `loop-definition.d.ts`
 - `LoopDefinitionRefusal` · `loop-definition.d.ts`
@@ -228,6 +229,7 @@
 - `LoopFacts` · `evaluation.d.ts`
 - `LoopPointAllow` · `loop-definition.d.ts`
 - `LoopPointDeclaration` · `loop-definition.d.ts`
+- `LoopSelection` · `loop-ports.d.ts`
 - `Material` · `passages.d.ts`
 - `MaterialDescription` · `passages.d.ts`
 - `MaterialReaders` · `passages.d.ts`
@@ -2715,6 +2717,7 @@ export type * from './journal.ts';
 export type * from './passages.ts';
 export type * from './receiving.ts';
 export type * from './request.ts';
+export type * from './loop-ports.ts';
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts';
 export type * from './action-qualification.ts';
 export { definitionImpact, definitionPlaces, type DefinitionFacts, type ResidentTool, } from './effect.ts';
@@ -3136,6 +3139,24 @@ export {};
 import { type BodyContract, type PackageLayout } from '@omne-harness/assets';
 export declare const loopDefinitionLayout: PackageLayout;
 export declare function loopBodyContract(): BodyContract;
+```
+
+## 声明文件 `loop-ports.d.ts`
+
+```ts
+import type { Reply } from './evaluation.ts';
+import type { Access, AgentExecutionId } from './identity.ts';
+export type LoopChoice = Readonly<{
+    kind: 'none';
+}> | Readonly<{
+    kind: 'named';
+    name: string;
+}>;
+export interface LoopSelection<P> {
+    read(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+    }>): Reply<LoopChoice>;
+}
 ```
 
 ## 声明文件 `passages.d.ts`

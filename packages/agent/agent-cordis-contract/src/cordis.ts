@@ -31,6 +31,7 @@ import {
   type MessageHandoff,
   type ModelReceptionTargets,
   type ToolReceptionTargets,
+  type LoopSelection,
   type ModelSelection,
   type NestedActionAdmission,
   type RegisteredReads,
@@ -108,6 +109,16 @@ export abstract class ModelSelectionService<P> extends Service implements ModelS
   abstract readonly select: ModelSelection<P>['select']
 }
 export const agentModelSelectionKey = ModelSelectionService.provide
+
+/** @owner packages/agent/agent-cordis-contract */
+export abstract class LoopSelectionService<P> extends Service implements LoopSelection<P> {
+  static readonly provide = 'agentLoopSelection'
+  constructor(ctx: Context) {
+    super(ctx, LoopSelectionService.provide)
+  }
+  abstract readonly read: LoopSelection<P>['read']
+}
+export const agentLoopSelectionKey = LoopSelectionService.provide
 
 /** @owner packages/agent/agent-cordis-contract */
 export abstract class ActionAdmissionService<P> extends Service implements ActionAdmission<P> {
@@ -851,6 +862,7 @@ declare module '@deepseek-ai/cordis' {
     agentJournal: AgentJournalService<unknown>
     agentAccessCheck: AgentAccessCheckService<unknown>
     agentModelSelection: ModelSelectionService<unknown>
+    agentLoopSelection: LoopSelectionService<unknown>
     agentActionAdmission: ActionAdmissionService<unknown>
     agentDecisionCards: DecisionCardsService<unknown>
     agentMessageHandoff: MessageHandoffService<unknown>

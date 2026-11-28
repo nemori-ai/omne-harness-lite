@@ -551,6 +551,8 @@ function decideChange(
   const moved =
     declaration.kind === 'permission-mode' ? modeRevisionRefusal(snapshot, declaration) : null
   if (moved !== null) return moved
+  if (declaration.kind === 'loop' && declaration.name === '')
+    return invalid('declaration.name', 'empty loop selection')
   if (declaration.kind === 'model') {
     if (!declaration.name) return invalid('declaration.name', 'empty model selection')
     if (!validSelectionEffort(declaration.reasoningEffort))
@@ -597,13 +599,15 @@ function decideChange(
   const kind =
     declaration.kind === 'model'
       ? 'session.model-selected'
-      : declaration.kind.endsWith('-mode')
-        ? 'session.mode-changed'
-        : declaration.kind === 'context-registration'
-          ? 'session.context-registration-changed'
-          : declaration.kind === 'context-step-commit' || declaration.kind === 'recovery-input'
-            ? 'session.recovery-input-adopted'
-            : 'session.declaration-adopted'
+      : declaration.kind === 'loop'
+        ? 'session.loop-selected'
+        : declaration.kind.endsWith('-mode')
+          ? 'session.mode-changed'
+          : declaration.kind === 'context-registration'
+            ? 'session.context-registration-changed'
+            : declaration.kind === 'context-step-commit' || declaration.kind === 'recovery-input'
+              ? 'session.recovery-input-adopted'
+              : 'session.declaration-adopted'
   const scope = snapshot.contextScopes?.at(-1)?.scope ?? null
   return entries([
     encodeEntry({ kind, declaration, scope }, sessionOrigin(source)),

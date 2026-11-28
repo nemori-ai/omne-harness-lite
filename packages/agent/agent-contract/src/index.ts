@@ -108,6 +108,7 @@ export type * from './journal.ts'
 export type * from './passages.ts'
 export type * from './receiving.ts'
 export type * from './request.ts'
+export type * from './loop-ports.ts'
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts'
 
 export type * from './action-qualification.ts'

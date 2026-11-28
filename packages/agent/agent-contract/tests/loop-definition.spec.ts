@@ -289,6 +289,12 @@ describe('the loop definition body', () => {
     ],
   }
 
+  it('decodes a body kept in storage too, not only one read here', () => {
+    const stored = JSON.parse(JSON.stringify(body(whole))) as JsonValue
+    expect(decodeLoopDefinition(stored)).toEqual({ ok: { ...whole, description: '' } })
+    expect(loopBodyContract().judge(stored)).toEqual({ ok: true })
+  })
+
   it('decodes into the definition the engine runs, frozen', () => {
     const decoded = decodeLoopDefinition(body(whole))
     expect(decoded).toEqual({ ok: { ...whole, description: '' } })
@@ -317,6 +323,7 @@ describe('the loop definition body', () => {
     const refused = (value: Record<string, unknown>) => contract.judge(body({ ...whole, ...value }))
     expect(refused({ name: 'a.b' })).toEqual({ ok: false, rejected: 'invalid-name' })
     expect(refused({ name: 5 })).toEqual({ ok: false, rejected: 'invalid-name' })
+    expect(refused({ name: 'default' })).toEqual({ ok: false, rejected: 'invalid-name' })
     expect(refused({ summary: '  ' })).toEqual({ ok: false, rejected: 'invalid-summary' })
     expect(refused({ summary: 5 })).toEqual({ ok: false, rejected: 'invalid-summary' })
     expect(refused({ description: 5 })).toEqual({ ok: false, rejected: 'invalid-description' })

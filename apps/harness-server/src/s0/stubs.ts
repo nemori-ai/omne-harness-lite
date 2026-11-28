@@ -389,7 +389,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'agent-adoptions': {
     provides: ['agentAdoptions', 'definitionMappings', 'agentDefinitionCatalog'],
   },
-  'agent-loops': { provides: [] },
+  'agent-loops': { provides: ['agentLoopSelection'] },
   'adoption-sources': {
     provides: ['sessionAdoptionSource'],
     injects: ['definitionMappings', 'sessionWorkPrincipals'],

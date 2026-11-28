@@ -143,6 +143,30 @@ export type WorkspaceSelections = Readonly<{
   read(access: SessionAccess<Principal>): Promise<WorkspaceSelectionReading>
 }>
 
+export type LoopTargetCheck =
+  | Readonly<{ kind: 'selectable' }>
+  | Readonly<{
+      kind: 'refused'
+      reason: 'unknown-name' | 'disabled'
+      detail: string | null
+    }>
+  | Readonly<{ kind: 'unavailable' }>
+
+export type LoopTargets = Readonly<{
+  check(
+    input: Readonly<{ principal: Principal; tenant: TenantId; name: string }>,
+  ): Promise<LoopTargetCheck>
+}>
+
+export type LoopSelectionReading =
+  | Readonly<{ kind: 'read'; loop: string | null; revision: string }>
+  | Readonly<{ kind: 'refused'; failure: SessionFailure }>
+  | Readonly<{ kind: 'unavailable' }>
+
+export type LoopSelections = Readonly<{
+  read(access: SessionAccess<Principal>): Promise<LoopSelectionReading>
+}>
+
 export type RunFailureFault = Readonly<{
   cause: string
   upstreamStatus: string | null

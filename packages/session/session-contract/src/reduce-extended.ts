@@ -70,6 +70,7 @@ function applyDeclaration(
       kind:
         | 'session.mode-changed'
         | 'session.model-selected'
+        | 'session.loop-selected'
         | 'session.declaration-adopted'
         | 'session.context-registration-changed'
         | 'session.recovery-input-adopted'
@@ -373,6 +374,7 @@ export function applyExtended(
       return applySegmentAdmitted(draft, entry)
     case 'session.mode-changed':
     case 'session.model-selected':
+    case 'session.loop-selected':
     case 'session.declaration-adopted':
     case 'session.context-registration-changed':
     case 'session.recovery-input-adopted':

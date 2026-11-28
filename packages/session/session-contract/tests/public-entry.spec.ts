@@ -90,6 +90,7 @@ it('exports exactly the declared root runtime surface', () => {
     'judgeWaiting',
     'keepsTheWords',
     'lendCalls',
+    'loopSelection',
     'mutationAccessRequest',
     'onceAuthorizationOf',
     'openWork',

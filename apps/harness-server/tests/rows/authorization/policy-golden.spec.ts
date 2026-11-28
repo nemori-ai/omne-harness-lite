@@ -42,7 +42,7 @@ const SESSION_GOLDEN = {
   create: [M, D, 'matrix session-create'],
   completeInitialization: NOT_MEMBER_ROW,
   change: [
-    'member [declaration permission-assignment|permission-mode|collaboration-mode|environment-mode|workspace|model|declaration|context-registration|context-step-commit|recovery-input]',
+    'member [declaration permission-assignment|permission-mode|collaboration-mode|environment-mode|workspace|model|loop|declaration|context-registration|context-step-commit|recovery-input]',
     'member [declaration authorization-expression|workspace]',
     D,
   ],
