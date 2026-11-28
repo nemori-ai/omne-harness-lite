@@ -215,11 +215,19 @@
 - `JournalEntryRecord` · `receiving.d.ts`
 - `JournalSubmitLineage` · `journal.d.ts`
 - `Judgment` · `judgment.d.ts`
+- `LOOP_FILE` · `loop-definition.d.ts`
+- `LOOP_POINT_ALLOWS` · `loop-definition.d.ts`
+- `LOOP_SCRIPT` · `loop-definition.d.ts`
 - `LegacyF2Entry` · `finishing.d.ts`
 - `LegacyInvocationReturn` · `finishing.d.ts`
+- `LoopDefinition` · `loop-definition.d.ts`
+- `LoopDefinitionProblem` · `loop-definition.d.ts`
+- `LoopDefinitionRefusal` · `loop-definition.d.ts`
 - `LoopExtensionDeclaration` · `extensions.d.ts`
 - `LoopExtensionImplementation` · `extensions.d.ts`
 - `LoopFacts` · `evaluation.d.ts`
+- `LoopPointAllow` · `loop-definition.d.ts`
+- `LoopPointDeclaration` · `loop-definition.d.ts`
 - `Material` · `passages.d.ts`
 - `MaterialDescription` · `passages.d.ts`
 - `MaterialReaders` · `passages.d.ts`
@@ -349,6 +357,7 @@
 - `decodeExecutionRevision` · `identity.d.ts`
 - `decodeInputBatchId` · `identity.d.ts`
 - `decodeInputId` · `identity.d.ts`
+- `decodeLoopDefinition` · `loop-definition.d.ts`
 - `decodePassageId` · `identity.d.ts`
 - `decodeReplyAdmissionPageCursor` · `identity.d.ts`
 - `decodeReplyAdmissionSequence` · `identity.d.ts`
@@ -370,6 +379,9 @@
 - `judgeHandoffPrepare` · `judge-handoff.d.ts`
 - `judgeInputOrigin` · `judge-handoff.d.ts`
 - `judgeLoopExtensions` · `judge-extensions.d.ts`
+- `loopBodyContract` · `loop-package.d.ts`
+- `loopDefinitionCategoryDisplay` · `loop-definition.d.ts`
+- `loopDefinitionLayout` · `loop-package.d.ts`
 - `nestedActionOf` · `identity.d.ts`
 - `nestedPositionOf` · `identity.d.ts`
 - `obligationCategoryOf` · `finishing.d.ts`
@@ -2565,6 +2577,22 @@ export type SettlementResult = Readonly<{
 export {};
 ```
 
+## 声明文件 `frontmatter.d.ts`
+
+```ts
+import { type PackageManifestEntry, type PackageReader, type PackageRejection } from '@omne-harness/assets';
+import { type Outcome } from '@omne-harness/operation-result';
+export type Read<Value> = Outcome<Value, PackageRejection>;
+export type Fields = Readonly<Record<string, unknown>>;
+export declare const said: (reason: string) => Read<never>;
+export declare function entryText(pkg: PackageReader, entry: PackageManifestEntry): Promise<Read<string>>;
+export declare function splitFrontmatter(text: string): Readonly<{
+    yaml: string;
+    rest: string;
+}> | undefined;
+export declare function frontmatterFields(file: string, yaml: string, known: readonly string[]): Read<Fields>;
+```
+
 ## 声明文件 `identity.d.ts`
 
 ```ts
@@ -2661,6 +2689,9 @@ export declare function judgeAuthority(value: unknown): Outcome<Authority, Struc
 
 ```ts
 export { agentBodyContract, agentDefinitionCategoryDisplay } from './body-contract.ts';
+export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_SCRIPT, decodeLoopDefinition, loopDefinitionCategoryDisplay, } from './loop-definition.ts';
+export type { LoopDefinition, LoopDefinitionProblem, LoopDefinitionRefusal, LoopPointAllow, LoopPointDeclaration, } from './loop-definition.ts';
+export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts';
 export { endsWithUntakenInput, obligationCategoryOf } from './finishing.ts';
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
 export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POSITIONS, POWERS, } from './extensions.ts';
@@ -3059,6 +3090,52 @@ export declare function refused<T>(reason: RefusalReason, detail?: string): Judg
 import { type PackageLayout } from '@omne-harness/assets';
 export declare const AGENT_FILE = "AGENT.md";
 export declare const agentDefinitionLayout: PackageLayout;
+```
+
+## 声明文件 `loop-definition.d.ts`
+
+```ts
+import { type CategoryDisplay, type JudgeContext } from '@omne-harness/assets';
+import { type Outcome } from '@omne-harness/operation-result';
+export declare const LOOP_FILE = "LOOP.md";
+export declare const LOOP_SCRIPT = "loop.ts";
+export declare const LOOP_POINT_ALLOWS: readonly [
+    'rewrite',
+    'veto',
+    'ask'
+];
+export type LoopPointAllow = (typeof LOOP_POINT_ALLOWS)[number];
+export type LoopPointDeclaration = Readonly<{
+    name: string;
+    side: 'before' | 'after';
+    shape: Readonly<Record<string, unknown>>;
+    allows: readonly LoopPointAllow[];
+    rewritable: readonly (readonly string[])[];
+}>;
+export type LoopDefinition = Readonly<{
+    name: string;
+    summary: string;
+    description: string;
+    source: string;
+    points: readonly LoopPointDeclaration[];
+}>;
+export type LoopDefinitionRefusal = 'invalid-name' | 'name-mismatch' | 'invalid-summary' | 'invalid-description' | 'invalid-source' | 'invalid-points' | 'unknown-field';
+export type LoopDefinitionProblem = Readonly<{
+    code: LoopDefinitionRefusal;
+    reason: string;
+}>;
+type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>;
+export declare function decodeLoopDefinition(body: unknown, context?: JudgeContext): Decoded<LoopDefinition>;
+export declare const loopDefinitionCategoryDisplay: CategoryDisplay;
+export {};
+```
+
+## 声明文件 `loop-package.d.ts`
+
+```ts
+import { type BodyContract, type PackageLayout } from '@omne-harness/assets';
+export declare const loopDefinitionLayout: PackageLayout;
+export declare function loopBodyContract(): BodyContract;
 ```
 
 ## 声明文件 `passages.d.ts`

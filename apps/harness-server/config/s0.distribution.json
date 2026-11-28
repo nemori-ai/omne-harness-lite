@@ -241,6 +241,11 @@
       "config": {}
     },
     {
+      "id": "agent-loops",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "adoption-sources",
       "plugin": "stubPlugin",
       "config": {}

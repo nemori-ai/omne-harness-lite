@@ -7,6 +7,7 @@ it('exports the agent-host plugin with its static inject list', async () => {
     'agentDefinitionCategoryPlugin',
     'agentHostPlugin',
     'createAgentHostLocalPlugin',
+    'loopDefinitionCategoryPlugin',
   ])
   const plugin = cordis.agentHostPlugin as { name: string; inject: readonly string[] }
   expect(plugin.name).toBe('agent-host')

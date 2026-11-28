@@ -1,4 +1,19 @@
 export { agentBodyContract, agentDefinitionCategoryDisplay } from './body-contract.ts'
+export {
+  LOOP_FILE,
+  LOOP_POINT_ALLOWS,
+  LOOP_SCRIPT,
+  decodeLoopDefinition,
+  loopDefinitionCategoryDisplay,
+} from './loop-definition.ts'
+export type {
+  LoopDefinition,
+  LoopDefinitionProblem,
+  LoopDefinitionRefusal,
+  LoopPointAllow,
+  LoopPointDeclaration,
+} from './loop-definition.ts'
+export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts'
 export { endsWithUntakenInput, obligationCategoryOf } from './finishing.ts'
 export {
   AGENT_TYPES,

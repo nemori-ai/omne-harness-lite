@@ -81,7 +81,11 @@ describe('service keys', () => {
     expect(new Set(serviceClasses.map(([, type]) => type.provide)).size).toBe(27)
     for (const [name] of serviceClasses) expect(name).toMatch(/^[A-Z][A-Za-z]+Service$/u)
     const others = exported.map(([name]) => name).filter(name => !/(Service|Key)$/u.test(name))
-    expect(others.sort()).toEqual(['agentDefinitionsPoint', 'agentInstancesPlugin'])
+    expect(others.sort()).toEqual([
+      'agentDefinitionsPoint',
+      'agentInstancesPlugin',
+      'agentLoopsPoint',
+    ])
   })
 })
 

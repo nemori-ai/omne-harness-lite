@@ -49,7 +49,7 @@ export function impactBody(
 type Asset = Extract<ManagedAsset, Readonly<{ kind: 'asset' }>>
 type Placed = Awaited<ReturnType<Placement['of']>>
 
-/** The head of one held extension: name, version, enabled, origin; its summary under it. */
+/** The head of one held extension: name, version, enabled, origin; its summary and its facts under it. */
 export function assetHead(asset: Asset): string[] {
   const { capability, version, enabled, origin, summary } = asset.row
   const head = [
@@ -59,7 +59,8 @@ export function assetHead(asset: Asset): string[] {
     origin === 'customized' ? 'held by this tenant' : 'installed with the deployment',
   ].join('   ')
   const said = summary === null ? '' : summary.description || summary.title
-  return said === '' ? [head] : [head, said]
+  const facts = (summary?.facts ?? []).map(fact => `  ${fact.name}: ${fact.text}`)
+  return said === '' ? [head, ...facts] : [head, said, ...facts]
 }
 
 /** Where it is placed and how each client loaded it; a port that cannot answer says so, and the rest still shows. */

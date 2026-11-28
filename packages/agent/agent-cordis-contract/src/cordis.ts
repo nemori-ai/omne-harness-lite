@@ -902,3 +902,9 @@ export const agentDefinitionsPoint = heldPoint({
   key: 'the definition name',
   summary: 'The Agent definitions each layer holds, by name.',
 })
+
+export const agentLoopsPoint = heldPoint({
+  name: 'agent.loops',
+  key: 'the loop definition name',
+  summary: 'The loop definitions each layer holds, by name.',
+})

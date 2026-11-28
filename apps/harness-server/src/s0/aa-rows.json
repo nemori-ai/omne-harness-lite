@@ -49,6 +49,7 @@
     "session-conditions",
     "agent-journal",
     "agent-adoptions",
+    "agent-loops",
     "adoption-sources",
     "agent-model-selection",
     "agent-cards",

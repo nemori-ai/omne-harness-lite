@@ -63,6 +63,7 @@
 - `agentInstancesPlugin` · `cordis.d.ts`
 - `agentJournalEntriesKey` · `cordis.d.ts`
 - `agentJournalKey` · `cordis.d.ts`
+- `agentLoopsPoint` · `cordis.d.ts`
 - `agentMaterialsKey` · `cordis.d.ts`
 - `agentMessageHandoffKey` · `cordis.d.ts`
 - `agentModelReceptionTargetsKey` · `cordis.d.ts`
@@ -372,6 +373,26 @@ declare module '@deepseek-ai/cordis' {
     }
 }
 export declare const agentDefinitionsPoint: Readonly<{
+    name: string;
+    tree: 'server';
+    arity: 'keyed-one';
+    keyFrom: null;
+    key: string;
+    gives: string;
+    item: Readonly<{
+        kind: 'data';
+        fields: Readonly<Record<Exclude<keyof import("@omne-harness/assets").HeldItem, 'within' | 'valueAt' | 'from'>, 'string' | 'boolean'>>;
+    }>;
+    resolve: 'most-specific';
+    binding: 'run';
+    onError: string;
+    version: number;
+    revision: number;
+    keys: 'private' | 'public';
+    conformance: null;
+    summary: string;
+}>;
+export declare const agentLoopsPoint: Readonly<{
     name: string;
     tree: 'server';
     arity: 'keyed-one';

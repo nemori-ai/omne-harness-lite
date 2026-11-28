@@ -866,6 +866,11 @@
       }
     },
     {
+      "id": "agent-loops",
+      "plugin": "agentLoopsRow",
+      "config": {}
+    },
+    {
       "id": "adoption-sources",
       "plugin": "adoptionSourcesRow",
       "config": {}
