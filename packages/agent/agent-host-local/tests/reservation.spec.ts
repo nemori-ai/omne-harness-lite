@@ -178,7 +178,13 @@ async function loopHost(entries: readonly LoopRecordEntry[]) {
       }) as never,
     appendLoop: async () => fail({ kind: 'unavailable', owner: 'test-loops', diagnostic: 'none' }),
     loadLoop: async () =>
-      succeed({ revision: '1', entries, inputWatermark: evidence, effects: [] }) as never,
+      succeed({
+        revision: '1',
+        entries,
+        inputWatermark: evidence,
+        effects: [],
+        controls: [],
+      }) as never,
   }
   const host = await openWorld({ loops: { ...loops, journal } })
   opened.push(host)

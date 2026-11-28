@@ -197,7 +197,30 @@ const refusal = (failure: Failure): Attempt<CommandReceipt> => ({
   value: fail(failure),
 })
 
-// Whether the commit stands where the execution is: its own events, its authority, its revision.
+function closesCancel<P>(execution: LoopExecution, input: LoopJournalCommit<P>): boolean {
+  const cancels = new Set(
+    execution.controls.flatMap(control =>
+      control.command.kind === 'cancel' ? [control.operation] : [],
+    ),
+  )
+  if (cancels.size === 0 || input.append.length === 0) return false
+  if (input.events.length > 0 || input.effects.length > 0 || input.caller.kind !== 'none')
+    return false
+  return input.append.every(entry => {
+    switch (entry.kind) {
+      case 'cancelled':
+        return cancels.has(entry.control)
+      case 'custody':
+        return entry.why === 'cancel'
+      case 'finished':
+        return entry.outcome.kind === 'cancelled'
+      default:
+        return false
+    }
+  })
+}
+
+// Whether the commit stands where the execution is: its own events, its authority (or the cancel it closes out), its revision.
 function standing<P>(
   hooks: LoopHooks<P>,
   input: LoopJournalCommit<P>,
@@ -211,7 +234,8 @@ function standing<P>(
     return refusal(invalid('events', `the Journal allocates the ${allocated.kind} event body`))
   const original = hooks.recognized<CommandReceipt>(input, key)
   if (original !== undefined) return { kind: 'answer', value: original }
-  if (!hooks.holds(execution, input.authority)) return refusal({ kind: 'stale-advance' })
+  if (!hooks.holds(execution, input.authority) && !closesCancel(execution, input))
+    return refusal({ kind: 'stale-advance' })
   if (execution.state.kind === 'ended') return refusal({ kind: 'terminal' })
   return input.expected === revisionOf(execution.revision)
     ? undefined
@@ -458,6 +482,7 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
         ...hooks.standingOf(execution),
         definition: copy(execution.loop.definition),
         inputBatch: copy(execution.loop.inputBatch),
+        controls: copy(execution.controls),
       })
     },
   }

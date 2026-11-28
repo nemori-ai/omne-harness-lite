@@ -52,6 +52,7 @@ import {
   vetoReason,
   type PassAt,
 } from './passes.ts'
+import { CancelSteps } from './cancel-steps.ts'
 import { ModelSteps } from './model-steps.ts'
 import { PointSteps } from './point-steps.ts'
 import {
@@ -121,6 +122,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   private readonly requested = new Set<string>()
   private readonly models = new ModelSteps<P, B>(this)
   private readonly points = new PointSteps<P, B>(this)
+  private readonly cancels = new CancelSteps<P, B>(this)
   signal: AbortSignal = new AbortController().signal
   readonly deps: LoopEngineDependencies<P, B>
   readonly access: Access<P>
@@ -166,7 +168,16 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (!('ok' in folded))
       throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
     const view = folded.ok
-    if (view.state.kind !== 'open') return 'ended'
+    if (view.state.kind === 'finished') return 'ended'
+    const { state } = view
+    const cancel = read.ok.controls.find(control =>
+      state.kind === 'cancelled'
+        ? control.operation === state.control
+        : control.command.kind === 'cancel',
+    )
+    if (cancel !== undefined) return this.cancels.step(read.ok, view, cancel)
+    if (state.kind === 'cancelled')
+      throw new TypeError(`the record is cancelled by ${state.control}, a control it does not hold`)
     const owed = view.calls.flatMap(call =>
       call.kind === 'issued' && call.target.kind !== 'finish' && !call.fed && !call.held
         ? [{ ...call, target: call.target }]
@@ -623,10 +634,29 @@ export class LoopDrive<P, B extends ContentBlock> {
         acceptance: invoked.kind === 'accepted' ? 'accepted' : 'unknown',
       },
     }
-    return this.commit(read, call, 'accepted', {
-      effects: [accepted],
-      events: [{ kind: 'waiting', waits: this.waitsOf(read, open, accepted) }],
-    })
+    return this.keepAssociation(read, call, accepted, open)
+  }
+
+  private async keepAssociation(
+    read: LoopRecordRead,
+    call: number,
+    accepted: EffectIntent,
+    open: ReadonlySet<ActionId>,
+  ): Promise<Step> {
+    let current = read
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const written = await this.write(current, call, 'accepted', {
+        effects: [accepted],
+        events: [{ kind: 'waiting', waits: this.waitsOf(current, open, accepted) }],
+      })
+      if (written !== 'changed') return written
+      const again = await this.deps.loops.journal.loadLoop(this.at())
+      if ('failure' in again) return this.unless(again.failure)
+      current = again.ok
+      const now = current.effects.find(item => item.action === accepted.action)?.pending
+      if (now?.kind !== 'tool' || now.association !== 'intent') return 'progress'
+    }
+    return 'idle'
   }
 
   waitsOf(

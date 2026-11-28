@@ -62,7 +62,7 @@ import { recoveryEntry } from './recovery-entry.ts'
 import { deadlineOf, nestedEntry } from './nested-entry.ts'
 import { stagePort } from './stage-ports.ts'
 import { failureText } from './failure-text.ts'
-import { withLoops } from './loop-routing.ts'
+import { heldByLoop, withLoops } from './loop-routing.ts'
 
 export type RuntimeFactory = (
   dependencies: AgentDependencies<unknown, ContentBlock>,
@@ -855,7 +855,7 @@ export function createHost(input: HostInput): Host {
     const access: Access<unknown> = { principal: request.principal, tenant: request.tenant }
     try {
       const loaded = await statics.journal.load({ ...access, execution: request.execution })
-      if ('failure' in loaded) return loaded
+      if ('failure' in loaded) return await heldByLoop(statics.loops, request, loaded)
       const attachment = loaded.ok.executionAttachment
       const entry =
         attachment === null ? undefined : liveRuntimeOf(request.tenant, attachment.instance)

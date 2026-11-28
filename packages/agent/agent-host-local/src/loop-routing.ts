@@ -18,6 +18,19 @@ export type RoutingHold = Readonly<{
   warn(line: string): void
 }>
 
+type LoopAt = Parameters<HostLoops['journal']['loadLoop']>[0]
+
+/** A control the host cannot advance on a checkpoint is done when the execution keeps a loop record: its engine reads controls off the record. */
+export async function heldByLoop<F>(
+  loops: HostLoops,
+  { principal, tenant, execution }: LoopAt,
+  failure: Readonly<{ failure: F }>,
+): Promise<Readonly<{ ok: undefined }> | Readonly<{ failure: F }>> {
+  return 'ok' in (await loops.journal.loadLoop({ principal, tenant, execution }))
+    ? { ok: undefined }
+    : failure
+}
+
 /** The one place executions split: an invoke goes to the loop the session chose, else to the current loop. */
 export function withLoops(
   current: AgentProvider<unknown>,

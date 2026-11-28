@@ -1,5 +1,10 @@
 import type { InputBatch, Reply } from './evaluation.ts'
-import type { AgentEventBody, CommandReceipt, ExecutionMutation } from './execution.ts'
+import type {
+  AgentEventBody,
+  CommandReceipt,
+  ControlRecord,
+  ExecutionMutation,
+} from './execution.ts'
 import type {
   Access,
   Adoption,
@@ -49,6 +54,8 @@ export type LoopRecordRead = Readonly<{
   definition: Adoption
   /** The batch the latest take took, or null before the first. */
   inputBatch: InputBatch | null
+  /** The controls the Journal accepted for this execution, with the stages each reached. */
+  controls: readonly ControlRecord[]
 }>
 
 export interface AgentLoopJournal<P> {
