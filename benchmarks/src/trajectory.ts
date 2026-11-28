@@ -163,7 +163,8 @@ async function roundEnded(
   requests: () => number,
   client: ReturnType<typeof clientOf>,
   session: string,
-): Promise<string> {
+  input: string,
+): Promise<void> {
   let seen = requests()
   let moved = Date.now()
   await until(
@@ -184,7 +185,7 @@ async function roundEnded(
     `the last request of round ${String(round)}`,
     ROUND_MS,
   )
-  return client.runsEnded(session, round, ROUND_MS)
+  await client.answered(session, input, ROUND_MS)
 }
 
 export type Setup = Readonly<{
@@ -343,7 +344,6 @@ export async function runRounds(
     })
     const session = await client.session()
     const from = process.hrtime.bigint()
-    let history = ''
     for (const [index, shape] of rounds.entries()) {
       const round = index + 1
       const cold = setup.restartBefore?.includes(round) === true
@@ -362,8 +362,12 @@ export async function runRounds(
           : round - 1
       const sent = process.hrtime.bigint()
       marks.push(Date.now())
-      await client.send(session, inputOf(round, shape), attachmentOf(place, round, shape))
-      history = await roundEnded(round, ended, () => current.steps().length, client, session)
+      const input = await client.send(
+        session,
+        inputOf(round, shape),
+        attachmentOf(place, round, shape),
+      )
+      await roundEnded(round, ended, () => current.steps().length, client, session, input)
       ends.push({
         round,
         wallMs: Number(process.hrtime.bigint() - sent) / 1e6,
@@ -380,6 +384,7 @@ export async function runRounds(
     }
     const wallMs = Number(process.hrtime.bigint() - from) / 1e6
     marks.push(Date.now())
+    const history = await client.history(session)
     const entryKinds = await lab.entryKinds()
     await close()
     const expected = rounds.reduce((sum, shape) => sum + shape.steps.length, 0)
