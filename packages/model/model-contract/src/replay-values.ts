@@ -174,19 +174,27 @@ function canonical(value: unknown): string {
   return value === undefined ? 'null' : JSON.stringify(value)
 }
 
+const WORD = 0x1_0000_0000
+const PRIME_LOW = 0x1b3
+const PRIME_HIGH_SHIFT = 8
+
+// One FNV-1a 64-bit pass, the state held as two 32-bit words: the prime is 2^40 + 0x1b3.
+function fnv1a(text: string, highWord: number, lowWord: number, added: number): string {
+  let high = highWord
+  let low = lowWord
+  for (let index = 0; index < text.length; index += 1) {
+    low = (low ^ (text.charCodeAt(index) + added)) >>> 0
+    const product = low * PRIME_LOW
+    high = (high * PRIME_LOW + Math.floor(product / WORD) + ((low << PRIME_HIGH_SHIFT) >>> 0)) >>> 0
+    low = product >>> 0
+  }
+  return high.toString(16).padStart(8, '0') + low.toString(16).padStart(8, '0')
+}
+
 // Two FNV-1a 64-bit passes with different offsets: equality of prefixes only, no secret in them.
 function digest(value: unknown): string {
   const text = canonical(value)
-  const prime = 0x100000001b3n
-  const mask = 0xffffffffffffffffn
-  let a = 0xcbf29ce484222325n
-  let b = 0x84222325cbf29ce4n
-  for (let index = 0; index < text.length; index += 1) {
-    const code = BigInt(text.charCodeAt(index))
-    a = ((a ^ code) * prime) & mask
-    b = ((b ^ (code + 0x9en)) * prime) & mask
-  }
-  return a.toString(16).padStart(16, '0') + b.toString(16).padStart(16, '0')
+  return fnv1a(text, 0xcbf29ce4, 0x84222325, 0) + fnv1a(text, 0x84222325, 0xcbf29ce4, 0x9e)
 }
 
 function treat(
