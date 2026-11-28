@@ -71,9 +71,10 @@ async function endpoint(tree: ReleaseTree, name: string, target: string) {
   ] as const) {
     const read = await settled(
       tree,
-      `the setting ${item} of ${name} to be read`,
+      `the setting ${item} of ${name} to be read as ${value.kind}`,
       () => setting(item),
-      answer => answer.outcome === 'succeeded',
+      // The gate turns into a permission item only once the category's capabilities are adopted.
+      answer => answer.outcome === 'succeeded' && answer.body.item.kind === value.kind,
     )
     if (read.outcome !== 'succeeded') throw new Error('unreachable')
     const written = await assets['set-setting']({
