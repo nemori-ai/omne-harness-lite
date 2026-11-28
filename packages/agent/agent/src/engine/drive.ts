@@ -24,6 +24,7 @@ import {
   type LoopDefinitions,
   type LoopCall,
   type LoopEffectTarget,
+  type LoopFinishTarget,
   type LoopFailure,
   type LoopJournalCommit,
   type LoopPrograms,
@@ -219,31 +220,20 @@ export class LoopDrive<P, B extends ContentBlock> {
     switch (request.kind) {
       case 'take':
         return this.take(read, call)
-      case 'model': {
-        const target = { kind: 'model' as const, action: loopAction(call) }
-        return this.commit(read, call, 'ask', {
-          append: [{ kind: 'asked', call, target, request: null }],
-        })
-      }
+      case 'model':
+        return this.ask(read, call, { kind: 'model', action: loopAction(call) }, null)
       case 'act': {
         const proposal = this.proposalOf(view, request.id)
         if (proposal === null)
           return this.halt('invariant', `call ${call}: act(${request.id}) is no proposed action`)
         const target = { kind: 'act' as const, action: proposal.action }
-        if (view.calls.some(item => 'target' in item && canonicalTarget(item.target, target)))
+        if (view.calls.some(item => 'target' in item && sameTarget(item.target, target)))
           return this.halt('invariant', `call ${call}: act(${request.id}) is asked again`)
-        return this.commit(read, call, 'ask', {
-          append: [
-            { kind: 'asked', call, target, request: { model: proposal.model, id: request.id } },
-          ],
-        })
+        return this.ask(read, call, target, { model: proposal.model, id: request.id })
       }
       case 'tool': {
         const target = { kind: 'tool' as const, tool: request.tool, action: loopAction(call) }
-        const argument = { name: request.tool, arguments: request.arguments }
-        return this.commit(read, call, 'ask', {
-          append: [{ kind: 'asked', call, target, request: argument }],
-        })
+        return this.ask(read, call, target, { name: request.tool, arguments: request.arguments })
       }
       case 'finish':
         return this.end(read, view, { kind: 'complete' }, call, request.reply)
@@ -253,6 +243,10 @@ export class LoopDrive<P, B extends ContentBlock> {
         return this.end(read, view, { kind: 'fail', failure: failure.ok }, call)
       }
     }
+  }
+
+  private ask(read: LoopRecordRead, call: number, target: LoopEffectTarget, request: LoopData) {
+    return this.commit(read, call, 'ask', { append: [{ kind: 'asked', call, target, request }] })
   }
 
   private async take(read: LoopRecordRead, call: number): Promise<Step> {
@@ -812,5 +806,5 @@ export class LoopDrive<P, B extends ContentBlock> {
   }
 }
 
-const canonicalTarget = (left: unknown, right: unknown): boolean =>
+const sameTarget = (left: LoopEffectTarget | LoopFinishTarget, right: LoopEffectTarget): boolean =>
   JSON.stringify(left) === JSON.stringify(right)
