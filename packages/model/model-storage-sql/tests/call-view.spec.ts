@@ -158,8 +158,8 @@ describe('the records of a call, answered from the view of the writer of the mod
 describe('the view of the call records', () => {
   type Commit = Readonly<{ told: CallTold; applies: boolean }>
   const COMMITS: readonly Commit[] = [
-    { told: 'applied', applies: true },
-    { told: 'not-applied', applies: false },
+    { told: 'decided', applies: true },
+    { told: 'decided', applies: false },
     { told: 'unknown', applies: true },
     { told: 'unknown', applies: false },
   ]
@@ -233,11 +233,11 @@ describe('the view of the call records', () => {
     )
   })
 
-  it('does not keep an answer asked before a write of any call was told applied and arrived after it', () => {
+  it('does not keep an answer asked before a write of any call was decided and arrived after it', () => {
     const view = createCallView()
     const begun = view.begin()
     view.sent('b')
-    view.told('b', 'applied')
+    view.told('b', 'decided')
     view.keep('a', '0', begun)
     expect(view.hit('a')).toBeUndefined()
   })
@@ -249,18 +249,21 @@ describe('the view of the call records', () => {
     view.sent('a')
     view.sent('a')
     expect([view.hit('a'), view.hit('b')]).toEqual([undefined, '2'])
-    view.told('a', 'not-applied')
+    view.keep('a', '3', view.begin())
+    view.told('a', 'decided')
+    view.keep('a', '4', view.begin())
     expect(view.hit('a')).toBeUndefined()
-    view.told('a', 'not-applied')
-    expect(view.hit('a')).toBe('1')
+    view.told('a', 'decided')
+    view.keep('a', '5', view.begin())
+    expect(view.hit('a')).toBe('5')
   })
 
-  it('lets go of a call whose write applied, and never holds again a call whose write stayed unknown', () => {
+  it('lets go of a call whose write was decided either way, and never holds again a call whose write stayed unknown', () => {
     const view = createCallView()
     view.keep('a', '1', view.begin())
     view.keep('b', '2', view.begin())
     view.sent('a')
-    view.told('a', 'applied')
+    view.told('a', 'decided')
     expect([view.hit('a'), view.hit('b')]).toEqual([undefined, '2'])
     view.keep('a', '3', view.begin())
     expect(view.hit('a')).toBe('3')

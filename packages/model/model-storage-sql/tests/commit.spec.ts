@@ -51,6 +51,7 @@ import {
   type SqlModelStorageOptions,
 } from '@omne-harness/model-storage-sql'
 import participant from '../src/commit.ts'
+import { columnNames } from '../src/rows.ts'
 import { providerName } from './provider-name.ts'
 
 function isObject(value: JsonValue | undefined): value is { readonly [key: string]: JsonValue } {
@@ -1318,6 +1319,224 @@ describe('pending flag', () => {
     expect(await store.readPending({ tenant: A, after: null, limit: 10 })).toEqual({
       ok: { calls: [callId('m2'), callId('m3')], next: null },
     })
+  })
+})
+
+describe('a write after the admission', () => {
+  type Sent = Readonly<{
+    row: Record<string, unknown> | null
+    dispatches: Record<string, unknown>[]
+    dispatchChanges: Record<string, unknown>[]
+    bytes: number
+  }>
+
+  function capturing() {
+    const provider = sqliteStorage()
+    const sent: Sent[] = []
+    const storage: SqlStorage = {
+      ...provider.storage,
+      commit: (request, options) => {
+        const facts = request.commands[0]?.facts as Record<string, unknown> | undefined
+        if (facts?.['intent'] === 'write')
+          sent.push({
+            row: (facts['row'] ?? null) as Sent['row'],
+            dispatches: (facts['dispatches'] ?? []) as Sent['dispatches'],
+            dispatchChanges: (facts['dispatchChanges'] ?? []) as Sent['dispatchChanges'],
+            bytes: Buffer.byteLength(JSON.stringify(facts)),
+          })
+        return provider.storage.commit(request, options)
+      },
+    }
+    return { store: createSqlModelStorage(options(storage)), sent }
+  }
+
+  const KEYS = ['call', 'row_version', 'tenant']
+
+  it('sends of the call row only its key, its version and the cells that changed', async () => {
+    const { store, sent } = capturing()
+    const call = callId('delta')
+    await write(store, call, opId('admit'), () => admitted(call, opId('admit')))
+    await write(
+      store,
+      call,
+      opId('fail'),
+      edit(doc => (doc.cleanupFailure = 'x')),
+    )
+    const [first, second] = sent
+    expect(Object.keys(first?.row ?? {}).sort()).toEqual([...columnNames(TABLES.call)].sort())
+    expect(Object.keys(second?.row ?? {}).sort()).toEqual([...KEYS, 'cleanup_failure'].sort())
+    expect((await stored(store, call)).record?.document).toMatchObject({
+      cleanupFailure: 'x',
+      request: requestHead(REQUEST),
+      admission: opId('admit'),
+    })
+  })
+
+  it('writes as many bytes whatever the size of the request the call holds', async () => {
+    const bytesOf = async (messages: number): Promise<number> => {
+      const { store, sent } = capturing()
+      const call = callId(`sized-${String(messages).padStart(3, '0')}`)
+      const held = {
+        ...requestHead(REQUEST),
+        messages: Array.from({ length: messages }, (_, at) => `msg_${String(at).padStart(8, '0')}`),
+      } as unknown as CallDocument['request']
+      await write(store, call, opId('admit'), () => ({
+        ...admitted(call, opId('admit')),
+        request: held,
+      }))
+      await write(
+        store,
+        call,
+        opId('fail'),
+        edit(doc => (doc.cleanupFailure = 'x')),
+      )
+      expect((await stored(store, call)).record?.document.request).toEqual(held)
+      return sent[1]?.bytes ?? Number.NaN
+    }
+    expect(await bytesOf(400)).toBe(await bytesOf(4))
+  })
+
+  it('sends of a dispatch that changed only its key and the cells that changed, and of a new one the whole row', async () => {
+    const { store, sent } = capturing()
+    const call = callId('dispatch-delta')
+    await write(store, call, opId('admit'), () => admitted(call, opId('admit')))
+    await write(
+      store,
+      call,
+      opId('send'),
+      edit(doc => {
+        doc.dispatches.push(dispatchOf(0, opId('send')))
+      }),
+    )
+    await write(
+      store,
+      call,
+      opId('started'),
+      edit(doc => {
+        const dispatch = doc.dispatches[0]
+        if (dispatch === undefined) throw new Error('no dispatch')
+        dispatch.record = { ...dispatch.record, send: 'started' }
+      }),
+    )
+    const [, opened, changed] = sent
+    expect(opened?.dispatches.map(row => Object.keys(row).sort())).toEqual([
+      [...columnNames(TABLES.dispatch)].sort(),
+    ])
+    expect(opened?.dispatchChanges).toEqual([])
+    expect(changed?.dispatches).toEqual([])
+    expect(changed?.dispatchChanges).toHaveLength(1)
+    const cells = Object.keys(changed?.dispatchChanges[0] ?? {})
+    expect(cells).toEqual(expect.arrayContaining(['tenant', 'call', 'seq']))
+    expect(cells.length).toBeLessThan(columnNames(TABLES.dispatch).length)
+    expect((await stored(store, call)).record?.document.dispatches[0]?.record.send).toBe('started')
+  })
+
+  async function recorded() {
+    const sqlite = sqliteStorage()
+    const seen: Readonly<Record<string, JsonValue>>[] = []
+    const store = createSqlModelStorage(
+      options({
+        ...sqlite.storage,
+        commit(request) {
+          const facts = request.commands[0]?.facts
+          if (facts !== undefined) seen.push(facts)
+          return sqlite.storage.commit(request)
+        },
+      }),
+    )
+    const call = callId('raw')
+    await write(store, call, opId('admit'), () => admitted(call, opId('admit')))
+    await write(
+      store,
+      call,
+      opId('send'),
+      edit(doc => {
+        doc.dispatches.push(dispatchOf(0, opId('send')))
+      }),
+    )
+    await write(
+      store,
+      call,
+      opId('started'),
+      edit(doc => {
+        const dispatch = doc.dispatches[0]
+        if (dispatch === undefined) throw new Error('no dispatch')
+        dispatch.record = { ...dispatch.record, send: 'started' }
+      }),
+    )
+    const last = seen.at(-1)
+    const row = last?.['row']
+    const bound = last?.['binding']
+    const changes = last?.['dispatchChanges']
+    if (last === undefined || !isObject(row) || !isObject(bound) || !Array.isArray(changes))
+      throw new Error('no facts')
+    const [change] = changes
+    if (!isObject(change)) throw new Error('no dispatch change')
+    let serial = 0
+    const replay = async (over: Readonly<Record<string, JsonValue>>) => {
+      serial += 1
+      const operation = `mop_replay_${String(serial)}`
+      const result = await sqlite.storage.commit({
+        identity: {
+          scope: { kind: 'tenant', tenant: A },
+          transactionDomain: 'domain-a',
+          operation,
+          protocolVersion: '2',
+          operationKey: `${operation}#1`,
+        },
+        combinationVersion: 'v1',
+        manifestDigest: DIGEST,
+        commands: [
+          {
+            participant: 'model',
+            facts: {
+              ...last,
+              expected: 3,
+              row: { ...row, row_version: 4 },
+              binding: { ...bound, operation },
+              dispatchFacts: [],
+              ...over,
+            },
+          },
+        ],
+      })
+      return result.kind === 'rolled_back' ? result.responses.at(-1)?.reply : result.kind
+    }
+    return { sqlite, row, change, replay }
+  }
+
+  it('refuses a row of changes that names a column the table has not, leaves out its key, or carries another version', async () => {
+    const { row, replay } = await recorded()
+    const { tenant: _tenant, ...keyless } = row
+    for (const changed of [
+      { ...row, row_version: 4, nonesuch: 'x' },
+      { ...keyless, row_version: 4 },
+    ])
+      expect(await replay({ row: changed })).toMatchObject({ kind: 'unsupported' })
+    expect(await replay({ row: { ...row, row_version: 9 } })).toMatchObject({ kind: 'unsupported' })
+  })
+
+  it('refuses a change of a dispatch that names a column the table has not, or leaves out its key', async () => {
+    const { change, replay } = await recorded()
+    const { seq: _seq, ...keyless } = change
+    for (const changed of [{ ...change, nonesuch: 'x' }, keyless])
+      expect(await replay({ dispatchChanges: [changed] })).toMatchObject({ kind: 'unsupported' })
+  })
+
+  it('stops a change of a dispatch row that is not stored, and writes nothing of that commit', async () => {
+    const { sqlite, change, replay } = await recorded()
+    expect(await replay({ dispatchChanges: [{ ...change, seq: 7 }] })).toEqual({
+      kind: 'conflict',
+      basis: { reason: 'dispatch-missing' },
+    })
+    expect(sqlite.rows('domain-a', 'SELECT row_version FROM md_call')).toEqual([[3n]])
+  })
+
+  it('applies a row of changes that carries nothing but its key and version', async () => {
+    const { sqlite, row, replay } = await recorded()
+    const bare = { tenant: row['tenant'] ?? null, call: row['call'] ?? null, row_version: 4 }
+    expect(await replay({ row: bare, dispatchChanges: [] })).toBe('committed')
+    expect(sqlite.rows('domain-a', 'SELECT row_version FROM md_call')).toEqual([[4n]])
   })
 })
 

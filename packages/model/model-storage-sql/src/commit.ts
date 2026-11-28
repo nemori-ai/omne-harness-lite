@@ -44,7 +44,9 @@ import {
   encodeOperationRow,
   encodePartRow,
   nextVersion,
+  changedCells,
   parseCallRead,
+  parseCells,
   parseRow,
   sameStored,
   type CallRead,
@@ -70,7 +72,7 @@ import { callKey, callViewOf, toldOf, type CallTold, type CallViewBounds } from 
 import { requestChunks } from './request-body.ts'
 import { DISPATCH_FACT_KEPT_COLUMNS, dispatchFactRows } from './dispatch-facts.ts'
 import { DISPATCH_FACT_WRITTEN } from './fact-effort-schema.ts'
-import { columnNames, cellValue, insert, upsertRows } from './rows.ts'
+import { cellValue, insert, upsertRows } from './rows.ts'
 import { MODEL_PARTICIPANT, PROTOCOL, TABLES, type Table } from './schema.ts'
 
 export const BODY_READ_RESERVE_BYTES = 64 * 1024
@@ -374,18 +376,41 @@ function must<T>(result: Outcome<T, RowFailure>): T {
   return result.ok
 }
 
+type DispatchWrites = Readonly<{ whole: Row[]; changes: Row[]; touched: Row[] }>
+
+// A dispatch the store does not hold is written whole; one it holds is written as its key and the cells that differ.
 function changedDispatches(
   tenant: string,
   call: ModelCallId,
   before: readonly DispatchDocument[],
   after: readonly DispatchDocument[],
-): Row[] {
-  return after.flatMap((dispatch, seq) => {
+): DispatchWrites {
+  const writes: DispatchWrites = { whole: [], changes: [], touched: [] }
+  after.forEach((dispatch, seq) => {
     const next = must(encodeDispatchRow(tenant, call, seq, dispatch))
     const prior = before[seq]
     const old = prior === undefined ? null : encodeDispatchRow(tenant, call, seq, prior)
-    return old !== null && 'ok' in old && sameStored(old.ok, next) ? [] : [next]
+    if (old !== null && 'ok' in old) {
+      if (sameStored(old.ok, next)) return
+      writes.changes.push(changedCells(TABLES.dispatch, old.ok, next))
+    } else writes.whole.push(next)
+    writes.touched.push(next)
   })
+  return writes
+}
+
+// The row of a call the store holds is written as its key, its next version and the cells that differ from the stored ones.
+function callRowOf(
+  tenant: string,
+  expected: number | null,
+  call: CallDocument,
+  read: CallRead,
+): Row {
+  const next = must(encodeCallRow(tenant, nextVersion(expected), call, hasRecoveryWork(call)))
+  const stored = read.record?.document
+  if (expected === null || stored === undefined) return next
+  const prior = encodeCallRow(tenant, expected, stored, hasRecoveryWork(stored))
+  return 'ok' in prior ? changedCells(TABLES.call, prior.ok, next) : next
 }
 
 type BodyManifest = Readonly<{
@@ -413,12 +438,10 @@ function factsOf(
     tenant,
     call: callId,
     expected,
-    row:
-      call === undefined
-        ? null
-        : must(encodeCallRow(tenant, nextVersion(expected), call, hasRecoveryWork(call))),
-    dispatches,
-    dispatchFacts: dispatchFactRows(tenant, call, dispatches),
+    row: call === undefined ? null : callRowOf(tenant, expected, call, read),
+    dispatches: dispatches.whole,
+    dispatchChanges: dispatches.changes,
+    dispatchFacts: dispatchFactRows(tenant, call, dispatches.touched),
     removeParts: plan.remove.map(part => ({
       seq: part.seq,
       block: part.position,
@@ -919,6 +942,42 @@ function checkedRow(table: Table, raw: unknown, tenant: string, call: string): R
   return row.ok
 }
 
+function checkedCells(table: Table, raw: unknown, tenant: string, call: string): Row {
+  const row = parseCells(table, raw)
+  if ('failure' in row) throw new FactError(`${table.name} cells`)
+  if (row.ok['tenant'] !== tenant || row.ok['call'] !== call)
+    throw new FactError(`${table.name} scope`)
+  return row.ok
+}
+
+function cellsList(raw: JsonValue | undefined, table: Table, tenant: string, call: string): Row[] {
+  if (!Array.isArray(raw)) throw new FactError(`${table.name} changes`)
+  return raw.map(item => {
+    const row = checkedCells(table, item, tenant, call)
+    if (Object.keys(row).length <= table.primaryKey.length)
+      throw new FactError(`${table.name} change without a cell`)
+    return row
+  })
+}
+
+// Sets the cells a row of changes carries on the stored row of its key; `guard` narrows the row further.
+function updateCells(
+  port: ParticipantPort,
+  table: Table,
+  row: Row,
+  guard: string,
+  values: readonly (bigint | number | string | null)[],
+): bigint {
+  const names = Object.keys(row).filter(name => !table.primaryKey.includes(name))
+  const set = names.map(name => `${name} = ?`).join(', ')
+  const where = table.primaryKey.map(name => `${name} = ?`).join(' AND ')
+  return port.execute(`UPDATE ${table.name} SET ${set} WHERE ${where}${guard}`, [
+    ...names.map(name => cellValue(table, row, name)),
+    ...table.primaryKey.map(name => cellValue(table, row, name)),
+    ...values,
+  ]).changes
+}
+
 function rowList(raw: JsonValue | undefined, table: Table, tenant: string, call: string): Row[] {
   if (!Array.isArray(raw)) throw new FactError(`${table.name} rows`)
   return raw.map(item => checkedRow(table, item, tenant, call))
@@ -979,7 +1038,12 @@ function writeFacts(facts: Readonly<Record<string, JsonValue>>) {
     !(typeof expected === 'number' && Number.isSafeInteger(expected) && expected >= 1)
   )
     throw new FactError('expected')
-  const row = facts['row'] === null ? null : checkedRow(TABLES.call, facts['row'], tenant, call)
+  const row =
+    facts['row'] === null
+      ? null
+      : expected === null
+        ? checkedRow(TABLES.call, facts['row'], tenant, call)
+        : checkedCells(TABLES.call, facts['row'], tenant, call)
   if (row !== null && row['row_version'] !== nextVersion(expected))
     throw new FactError('row_version')
   const binding =
@@ -992,6 +1056,7 @@ function writeFacts(facts: Readonly<Record<string, JsonValue>>) {
     row,
     binding,
     dispatches: rowList(facts['dispatches'], TABLES.dispatch, tenant, call),
+    dispatchChanges: cellsList(facts['dispatchChanges'], TABLES.dispatch, tenant, call),
     dispatchFacts: rowList(facts['dispatchFacts'], DISPATCH_FACT_WRITTEN, tenant, call),
     removeParts: partKeys(facts['removeParts']),
     parts: rowList(facts['parts'], TABLES.part, tenant, call),
@@ -1012,24 +1077,22 @@ function overShare(port: ParticipantPort, tenant: string, share: number): boolea
 type WriteFacts = ReturnType<typeof writeFacts>
 
 function writeCall(port: ParticipantPort, facts: WriteFacts): string | null {
-  const { tenant, call, expected, row } = facts
+  const { expected, row } = facts
   if (row === null) return null
   if (expected === null)
     return insert(port, TABLES.call, row, 'ON CONFLICT (tenant, call) DO NOTHING') === 1n
       ? null
       : 'call-exists'
-  const names = columnNames(TABLES.call).filter(name => name !== 'tenant' && name !== 'call')
-  const updated = port.execute(
-    `UPDATE md_call SET ${names.map(name => `${name} = ?`).join(', ')}
-      WHERE tenant = ? AND call = ? AND row_version = ?`,
-    [...names.map(name => cellValue(TABLES.call, row, name)), tenant, call, BigInt(expected)],
-  )
-  return updated.changes === 1n ? null : 'version'
+  return updateCells(port, TABLES.call, row, ' AND row_version = ?', [BigInt(expected)]) === 1n
+    ? null
+    : 'version'
 }
 
-function writeChildren(port: ParticipantPort, facts: WriteFacts): void {
+function writeChildren(port: ParticipantPort, facts: WriteFacts): string | null {
   const { tenant, call } = facts
   upsertRows(port, TABLES.dispatch, facts.dispatches)
+  for (const change of facts.dispatchChanges)
+    if (updateCells(port, TABLES.dispatch, change, '', []) !== 1n) return 'dispatch-missing'
   upsertRows(port, DISPATCH_FACT_WRITTEN, facts.dispatchFacts, DISPATCH_FACT_KEPT_COLUMNS)
   for (const key of facts.removeParts)
     port.execute(
@@ -1037,6 +1100,7 @@ function writeChildren(port: ParticipantPort, facts: WriteFacts): void {
       [tenant, call, BigInt(key.seq), BigInt(key.block), BigInt(key.part)],
     )
   for (const item of facts.parts) insert(port, TABLES.part, item, '')
+  return null
 }
 
 function bodyWhole(port: ParticipantPort, facts: WriteFacts, body: BodyManifest): boolean {
@@ -1080,7 +1144,8 @@ function write(port: ParticipantPort, facts: WriteFacts): ParticipantReply {
   if (!bound) return stop('operation-bound')
   const refused = writeCall(port, facts)
   if (refused !== null) return stop(refused)
-  writeChildren(port, facts)
+  const missing = writeChildren(port, facts)
+  if (missing !== null) return stop(missing)
   const body = writeBody(port, facts)
   if (body !== null) return stop(body)
   if (facts.share !== null && overShare(port, facts.tenant, facts.share)) return stop('share-full')

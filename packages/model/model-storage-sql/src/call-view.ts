@@ -6,7 +6,7 @@ export const CALL_VIEW_CALL_BYTES = 256 * 1024
 
 export type CallViewBounds = Readonly<{ calls?: number; bytes?: number; callBytes?: number }>
 
-export type CallTold = 'applied' | 'not-applied' | 'unknown'
+export type CallTold = 'decided' | 'unknown'
 
 /** What the only writer of the call records holds of them: the text of a call as the store last answered it. */
 export type CallView = Readonly<{
@@ -69,7 +69,7 @@ export function createCallView(bounds: CallViewBounds = {}): CallView {
       const left = (onTheWay.get(key) ?? 1) - 1
       if (left === 0) onTheWay.delete(key)
       else onTheWay.set(key, left)
-      if (outcome === 'not-applied') return
+      // A write that did not apply was often refused by the version of the row: the store holds another version than the one read, so what is held is let go whatever the outcome.
       drop(key)
       if (outcome === 'unknown') doubted.add(key)
       else epoch += 1
@@ -84,17 +84,10 @@ export function createCallView(bounds: CallViewBounds = {}): CallView {
 }
 
 export function toldOf(result: CommitResultV2): CallTold {
-  switch (result.kind) {
-    case 'committed':
-      return 'applied'
-    case 'rolled_back':
-    case 'identity_conflict':
-      return 'not-applied'
-    case 'rejected_before_accept':
-      return result.reason === 'writer_not_current' ? 'unknown' : 'not-applied'
-    case 'unknown':
-      return 'unknown'
-  }
+  if (result.kind === 'unknown') return 'unknown'
+  return result.kind === 'rejected_before_accept' && result.reason === 'writer_not_current'
+    ? 'unknown'
+    : 'decided'
 }
 
 const views = new WeakMap<object, CallView>()
