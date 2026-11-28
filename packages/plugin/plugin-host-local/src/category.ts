@@ -97,8 +97,11 @@ async function judgeDirectory(
     : { unfit: `the category ${contract.category} says ${said(failure)}` }
 }
 
+/** The body a member's data is to the contract of its category, read within the limits of a body. */
+export const dataBody = (data: unknown) => readBodyText(JSON.stringify(data), BODY_LIMITS)
+
 function judgeData(contract: BodyContract, data: unknown, key: string): Verdict {
-  const read = readBodyText(JSON.stringify(data), BODY_LIMITS)
+  const read = dataBody(data)
   if (read.kind !== 'ok') return { unfit: `the category ${contract.category} says ${read.kind}` }
   const judged = contract.judge(read.value, { capabilityName: key })
   return judged.ok ? FIT : { unfit: `the category ${contract.category} says ${judged.rejected}` }

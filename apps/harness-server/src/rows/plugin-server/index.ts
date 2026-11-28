@@ -47,6 +47,7 @@ import { tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { LAST_FALL_KEY, type Fall } from '../../process-fall.ts'
 import { defineRow } from '../../row.ts'
+import { memberSettings } from './member-settings.ts'
 import { heldPluginPorts } from '../plugin-host/held-ports.ts'
 import { openRegisteredTenants } from '../registered-tenants.ts'
 import { tenantAssetsKey, type TenantAssetsService } from '../tenant-assets/service.ts'
@@ -117,7 +118,11 @@ function needsOf(ctx: Context, tenant: string, names: readonly string[]): Needed
   return { kind: 'adopted', bind: principal => bindPorts(factories, { principal, tenant }) }
 }
 
-type Placing = Readonly<{ directory(at: string): unknown; data(at: string): unknown }>
+type Placing = Readonly<{
+  directory(at: string): unknown
+  data(at: string): unknown
+  from?: string
+}>
 
 const nowhere = (): never => {
   throw new Error('nothing is placed here')
@@ -138,7 +143,11 @@ function heldIn(held: HeldRef | undefined, plugin: string): Placing {
       ...where,
     }
   }
-  return { directory: within => item({ within }), data: valueAt => item({ valueAt }) }
+  return {
+    directory: within => item({ within }),
+    data: valueAt => item({ valueAt }),
+    from: `${PLUGIN_CATEGORY}:${plugin}`,
+  }
 }
 
 export function serverPointOf(
@@ -157,8 +166,21 @@ export function serverPointOf(
   const named = category.category
   if (why !== undefined)
     return { kind: 'category', category: named, takes: 'none', why, place: () => undefined }
-  if (made === 'data')
-    return { kind: 'category', category: named, takes: 'data', place: at => placing.data(at) }
+  if (made === 'data') {
+    const { from } = placing
+    const contract = () => ctx.get(assetCategoriesKey)?.view.lookup(named, tenant)
+    return {
+      kind: 'category',
+      category: named,
+      takes: 'data',
+      place: at => placing.data(at),
+      ...(from === undefined
+        ? {}
+        : {
+            alongside: (key: string, data: unknown) => memberSettings(contract(), from, key, data),
+          }),
+    }
+  }
   return {
     kind: 'category',
     category: named,

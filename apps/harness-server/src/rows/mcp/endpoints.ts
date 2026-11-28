@@ -1,4 +1,4 @@
-import { capabilityId, MAX_ASSET_PAGE } from '@omne-harness/assets'
+import { capabilityId, MAX_ASSET_PAGE, type JsonValue } from '@omne-harness/assets'
 import type { AssetsHoldingResult, AssetsLocal } from '@omne-harness/assets-local'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import {
@@ -36,8 +36,18 @@ export type EndpointSettingRead =
 
 export type CredentialPresence = Readonly<{ bound: boolean; revision: string }>
 
+/** An endpoint a plugin of the tenant put on the point and in effect for it; it is the plugin and the key, `plugin:<name>/<key>`. */
+export type PlacedEndpoint = Readonly<{
+  name: string
+  holding: string
+  enabled: boolean
+  revision: string
+  body: JsonValue
+}>
+
 /** What the release knows of a tenant's endpoints. All are facts of the tenant: nobody is asked who reads. */
 export type EndpointFacts = Readonly<{
+  placed(tenant: TenantId): Promise<Outcome<readonly PlacedEndpoint[], 'unknown'>>
   /** The assets of the tenant; undefined when they cannot be had. */
   assets(
     tenantRef: string,
@@ -88,14 +98,31 @@ async function heldOf(
   return succeed(read.holding.state === 'held' ? read : 'absent')
 }
 
-/** The endpoints a tenant holds now, enabled or not: the candidates MCP is then asked about one by one. */
+const isPlaced = (holding: string) => holding.startsWith('plugin:')
+
+async function placedOf(
+  facts: Pick<EndpointFacts, 'placed'>,
+  tenant: TenantId,
+  ref: EndpointRef,
+): Promise<Outcome<PlacedEndpoint | 'absent', 'unknown'>> {
+  const placed = await facts.placed(tenant)
+  if ('failure' in placed) return placed
+  return succeed(
+    placed.ok.find(each => each.holding === ref.holding && each.name === ref.name) ?? 'absent',
+  )
+}
+
+/** The endpoints a tenant holds now, enabled or not, and those its plugins put: the candidates MCP is then asked about one by one. */
 export async function heldEndpointRefs(
-  facts: Pick<EndpointFacts, 'assets'>,
+  facts: Pick<EndpointFacts, 'assets' | 'placed'>,
   tenant: TenantId,
 ): Promise<Outcome<readonly EndpointRef[], 'unknown'>> {
   const assets = await assetsOf(facts, tenant)
-  if (assets === undefined) return fail('unknown')
-  const found: EndpointRef[] = []
+  const placed = await facts.placed(tenant)
+  if (assets === undefined || 'failure' in placed) return fail('unknown')
+  const found: EndpointRef[] = placed.ok.flatMap(({ name, holding }) =>
+    isEndpointName(name) && isEndpointHolding(holding) ? [{ name, holding }] : [],
+  )
   let after: string | null = null
   do {
     const page = await assets.listHeld({ category: MCP_CATEGORY, after, limit: MAX_ASSET_PAGE })
@@ -155,6 +182,68 @@ async function settingsOf(
   })
 }
 
+const STATIC_IN_PLUGIN =
+  "a plugin's endpoint cannot hold a static credential: its settings are the plugin's, which carry no secret"
+
+/** The settings of an endpoint a plugin put: the plugin's declaration for it, keyed by its identity; no secret among them. */
+async function placedSettings(
+  facts: EndpointFacts,
+  tenant: TenantId,
+  placed: PlacedEndpoint,
+): Promise<
+  Outcome<Readonly<{ settings: EndpointSettings; revisions: readonly string[] }>, 'unknown'>
+> {
+  const { name, holding } = placed
+  const body = parseEndpointBody(placed.body, name)
+  const auth = 'ok' in body ? body.ok.auth : undefined
+  const items = await facts.settings(tenant, holding)
+  if (items === 'unknown' || auth === undefined) return fail('unknown')
+  const target = items.get('target')
+  const timeout = items.get('connect-timeout')
+  const clientId = auth === 'oauth' ? items.get(CLIENT_ID_ITEM) : undefined
+  if (target === undefined || target.kind === 'secret') return fail('unknown')
+  if (timeout === undefined || timeout.kind === 'secret') return fail('unknown')
+  if (clientId?.kind === 'secret') return fail('unknown')
+  const binding = auth === 'oauth' ? credentialBinding(holding, name, 'oauth') : undefined
+  const credential: EndpointSettings['credential'] =
+    auth === 'static'
+      ? { kind: 'invalid', text: STATIC_IN_PLUGIN }
+      : binding === undefined
+        ? UNSET
+        : { kind: 'value', value: binding }
+  return succeed({
+    settings: {
+      target: valueOf(target, isConnectionTarget),
+      connectTimeout: valueOf(timeout, isMillis),
+      credential,
+      ...(clientId === undefined ? {} : { clientId: valueOf(clientId, isClientId) }),
+    },
+    revisions: [target.revision, timeout.revision, clientId?.revision ?? ''],
+  })
+}
+
+async function adoptedOfPlaced(
+  facts: EndpointFacts,
+  tenant: TenantId,
+  placed: PlacedEndpoint,
+): Promise<Outcome<AdoptedEndpoint, 'unknown'>> {
+  const read = await placedSettings(facts, tenant, placed)
+  if ('failure' in read) return read
+  const revision = canonicalDigest({
+    placed: [placed.revision, placed.enabled],
+    settings: read.ok.revisions,
+  })
+  const { name, holding } = placed
+  if (!isAdoptionRevision(revision) || !isEndpointName(name) || !isEndpointHolding(holding))
+    return fail('unknown')
+  return succeed({
+    ref: { name, holding },
+    revision,
+    body: placed.body,
+    settings: read.ok.settings,
+  })
+}
+
 export async function programCallsOpen(
   facts: Pick<EndpointFacts, 'settings'>,
   tenant: TenantId,
@@ -196,6 +285,13 @@ export function createEndpointAdoption(facts: EndpointFacts): AdoptionView<unkno
     tenant: TenantId,
     ref: EndpointRef,
   ): Promise<Outcome<AdoptedEndpoint | 'not-adopted', 'unknown'>> {
+    if (isPlaced(ref.holding)) {
+      const placed = await placedOf(facts, tenant, ref)
+      if ('failure' in placed) return placed
+      return placed.ok === 'absent'
+        ? succeed('not-adopted')
+        : adoptedOfPlaced(facts, tenant, placed.ok)
+    }
     const held = await heldOf(facts, tenant, ref.name)
     if ('failure' in held) return held
     if (held.ok === 'absent' || held.ok.holding.holdingRef !== ref.holding)
@@ -224,13 +320,19 @@ const NOT_ELIGIBLE: EligibilityVerdict = { kind: 'refused', reason: 'not-eligibl
 
 /** Who may use an endpoint: a login or a session's work of the tenant that holds it, while it is enabled. */
 export function createEndpointEligibility(
-  facts: Pick<EndpointFacts, 'assets'>,
+  facts: Pick<EndpointFacts, 'assets' | 'placed'>,
 ): UseEligibility<unknown> {
   return {
     async check(asker, endpoint) {
       const who = classify(asker.principal)
       if (who === null || who.column === 'system') return NOT_ELIGIBLE
       if (!tenantEquals(who.principal.tenant, asker.tenant)) return NOT_ELIGIBLE
+      if (isPlaced(endpoint.holding)) {
+        const placed = await placedOf(facts, asker.tenant, endpoint)
+        if ('failure' in placed) return { kind: 'unknown' }
+        if (placed.ok === 'absent') return NOT_ELIGIBLE
+        return placed.ok.enabled ? { kind: 'granted' } : { kind: 'refused', reason: 'disabled' }
+      }
       const held = await heldOf(facts, asker.tenant, endpoint.name)
       if ('failure' in held) return { kind: 'unknown' }
       if (held.ok === 'absent' || held.ok.holding.holdingRef !== endpoint.holding)

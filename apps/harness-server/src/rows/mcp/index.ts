@@ -69,6 +69,8 @@ import {
   type EndpointSettingRead,
 } from './endpoints.ts'
 import { keptAdoption, keptSettings, type AdoptionStamp, type HeldRefs } from './kept-adoption.ts'
+import { placedEndpoints, placedSettingsKey } from './placed.ts'
+import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { createOutputCheck } from './output-check.ts'
 import { mcpPersonAsk } from './person.ts'
 import { mountMcpOAuth } from './oauth.ts'
@@ -111,18 +113,26 @@ const UNKNOWN = { kind: 'unknown' } as const
 
 // The settings of all MCP endpoints of a tenant are one read, shared by every endpoint until the stamp moves.
 function factsOf(ctx: Context, stamp: AdoptionStamp): EndpointFacts {
+  const layersOf = askerLayersOf(ctx, MCP_CATEGORY)
   return {
     assets: async tenantRef => ctx.get(tenantAssetsKey, false)?.open(tenantRef),
+    placed: tenant => placedEndpoints(ctx, layersOf, tenant),
     settings: keptSettings(async tenant => {
-      const views = await ctx
-        .get(tenantAssetSettingsKey, false)
-        ?.items({ tenant, category: MCP_CATEGORY })
-      if (views === undefined || views === 'unknown') return 'unknown'
+      const service = ctx.get(tenantAssetSettingsKey, false)
+      const [held, placed] = await Promise.all([
+        service?.items({ tenant, category: MCP_CATEGORY }),
+        service?.items({ tenant, independent: true }),
+      ])
+      if (held === undefined || held === 'unknown') return 'unknown'
+      if (placed === undefined || placed === 'unknown') return 'unknown'
       const byEndpoint = new Map<string, Map<string, EndpointSettingRead>>()
-      for (const view of views) {
-        if (view.owner.kind !== 'asset') continue
-        const items = byEndpoint.get(view.owner.name) ?? new Map<string, EndpointSettingRead>()
-        byEndpoint.set(view.owner.name, items)
+      const keyed = [...held, ...placed].flatMap(view => {
+        const key = view.owner.kind === 'asset' ? view.owner.name : placedSettingsKey(view.owner)
+        return key === undefined ? [] : [[key, view] as const]
+      })
+      for (const [key, view] of keyed) {
+        const items = byEndpoint.get(key) ?? new Map<string, EndpointSettingRead>()
+        byEndpoint.set(key, items)
         for (const [item, read] of readOf(view)) items.set(item, read)
       }
       return byEndpoint

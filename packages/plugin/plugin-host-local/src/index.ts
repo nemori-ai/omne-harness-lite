@@ -1,4 +1,5 @@
 export {
+  dataBody,
   noMemberOf,
   PLUGIN_CATEGORY,
   PLUGIN_PACKAGE_LIMITS,
@@ -38,6 +39,7 @@ export {
 } from './placement.ts'
 export {
   serverInstall,
+  type Alongside,
   type GuestContext,
   type GuestForm,
   type Needed,

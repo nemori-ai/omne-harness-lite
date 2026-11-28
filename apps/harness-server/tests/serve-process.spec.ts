@@ -209,10 +209,12 @@ describe('serve process', () => {
     expect(startup.stuck).toEqual(
       [...states].filter(([, state]) => state === 'LOADING').map(([id]) => id),
     )
-    expect(startup.stuck).toEqual(expect.arrayContaining(['tool-instances', 'tool-environments']))
+    expect(startup.stuck).toEqual(
+      expect.arrayContaining(['tool-instances', 'execution-environment']),
+    )
     expect(out.records.at(-1)?.kind).toBe('shutdown-result')
     expect(out.stderr).toMatch(
-      /root disposal did not settle within 1500 ms; the process ends without it; stuck rows: .*tool-environments/,
+      /root disposal did not settle within 1500 ms; the process ends without it; stuck rows: .*execution-environment/,
     )
   })
 
