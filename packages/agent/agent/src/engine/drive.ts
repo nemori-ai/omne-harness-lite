@@ -967,11 +967,16 @@ export class LoopDrive<P, B extends ContentBlock> {
         after: this.cursor,
         signal: wait.signal,
       })
+      let heard = false
       for await (const page of pages) {
         if (!('ok' in page) || page.ok.kind !== 'page') break
         this.cursor = page.ok.next
-        if (page.ok.events.length > 0) break
+        heard = page.ok.events.length > 0
+        if (heard) break
       }
+      // No news from the stream: wait out the interval, a poke or the end, rather than step again at once.
+      if (!heard && !wait.signal.aborted)
+        await new Promise(resolve => wait.signal.addEventListener('abort', resolve, { once: true }))
     } catch (error) {
       if (!wait.signal.aborted) throw error
     } finally {
