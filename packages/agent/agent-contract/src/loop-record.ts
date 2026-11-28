@@ -196,11 +196,15 @@ function open(draft: Draft, call: CallNo, opened: LoopCall): Step {
   return null
 }
 
-function settle(draft: Draft, call: CallNo, change: (found: LoopCall) => LoopCall | Step): Step {
+function settle(
+  draft: Draft,
+  call: CallNo,
+  change: (found: LoopCall) => LoopCall | LoopRecordRule,
+): Step {
   const found = draft.calls[call - 1]
   if (found === undefined) return 'unknown-call'
   const changed = change(found)
-  if (changed === null || typeof changed === 'string') return changed
+  if (typeof changed === 'string') return changed
   draft.calls[call - 1] = changed
   return null
 }
@@ -215,9 +219,11 @@ function concluded(draft: Draft, call: CallNo, index: number): Step {
 }
 
 function fedTo(draft: Draft, call: CallNo): Step {
-  const step = settle(draft, call, found => (found.fed ? 'settled' : { ...found, fed: true }))
-  if (step === null) draft.fed.push(call)
-  return step
+  return settle(draft, call, found => {
+    if (found.fed) return 'settled'
+    draft.fed.push(call)
+    return { ...found, fed: true }
+  })
 }
 
 function external(call: LoopCall): boolean {

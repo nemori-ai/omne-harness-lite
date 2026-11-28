@@ -67,20 +67,15 @@ const custody = (call: number, why: 'background' | 'cancel'): LoopRecordEntry =>
   why,
 })
 const CANCELLED: LoopRecordEntry = { kind: 'cancelled', control: 'op-cancel' as AgentOperationId }
+const FAILURE = {
+  category: 'rejected',
+  failureKind: 'invalid',
+  diagnostic: 'x',
+  at: '2026-11-28T09:00:00.000Z',
+} as const
 const finished = (outcome: 'complete' | 'cancelled' | 'fail'): LoopRecordEntry => ({
   kind: 'finished',
-  outcome:
-    outcome === 'fail'
-      ? {
-          kind: 'fail',
-          failure: {
-            category: 'rejected',
-            failureKind: 'invalid',
-            diagnostic: 'x',
-            at: '2026-11-28T09:00:00.000Z',
-          },
-        }
-      : { kind: outcome },
+  outcome: outcome === 'fail' ? { kind: 'fail', failure: FAILURE } : { kind: outcome },
 })
 
 const view = (entries: readonly LoopRecordEntry[]): LoopRecordView => {
@@ -207,6 +202,15 @@ describe('folding a loop execution record', () => {
       breaks([ADOPTED, model(1), CANCELLED, custody(1, 'cancel'), finished('cancelled')]),
     ).toBeNull()
     expect(breaks([ADOPTED, finished('fail')])).toBeNull()
+    const failing: LoopRecordEntry = {
+      kind: 'issued',
+      call: 1,
+      target: { kind: 'finish', outcome: { kind: 'fail', failure: FAILURE } },
+    }
+    expect(breaks([ADOPTED, failing, finished('complete')])).toEqual({
+      at: 2,
+      rule: 'finish-outcome',
+    })
   })
 
   it('extends a folded record with the same rules, counting entries from where it stands', () => {
@@ -217,6 +221,9 @@ describe('folding a loop execution record', () => {
       failure: { at: 2, rule: 'call-out-of-order' },
     })
     expect(base.calls.map(call => call.fed)).toEqual([false])
+    const fedBefore = view([ADOPTED, taken(1), fed(1)])
+    const fedAfter = extendLoopRecord(fedBefore, [taken(2), fed(2)])
+    expect('ok' in fedAfter && fedAfter.ok.fed).toEqual([1, 2])
   })
 })
 
