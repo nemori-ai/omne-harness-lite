@@ -72,17 +72,20 @@ export function ClearPanel(props: ClearPanelProps): JSX.Element {
   const { open, onOpenChange, title, name, amount, data, onCleared } = props
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | undefined>(undefined)
+  const [asked, setAsked] = useState<Amount>(amount)
   useEffect(() => {
-    if (open) setError(undefined)
-  }, [open])
+    if (!open) return
+    setError(undefined)
+    setAsked(amount)
+  }, [open, amount])
   return (
     <ImpactPanel
       open={open}
       onOpenChange={onOpenChange}
       title={`删掉「${title}」存的东西`}
       affected={
-        amount.kind === 'read' ? (
-          <p>{amountText(amount)}，全部删掉，删了找不回来。</p>
+        asked.kind === 'read' ? (
+          <p>{amountText(asked)}，全部删掉，删了找不回来。</p>
         ) : (
           <p>它存的全部东西，删了找不回来。</p>
         )
@@ -100,8 +103,8 @@ export function ClearPanel(props: ClearPanelProps): JSX.Element {
         void data.clear(name).then(cleared => {
           setPending(false)
           if (cleared.kind === 'done') {
-            onCleared()
             onOpenChange(false)
+            onCleared()
           } else if (cleared.kind === 'unknown')
             setError('不知道删掉了没有。再删一次是安全的，删过的不会再删一遍。')
           else setError(REFUSED[cleared.outcome] ?? '没有删成。什么都没删。')
