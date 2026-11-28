@@ -4,6 +4,7 @@ import type {
   LoopProgramCall,
   LoopProgramOutcome,
 } from '@omne-harness/agent-contract'
+import { canonical } from '../canonical.ts'
 
 // What a decider may ask and how it reads against the record: one call per ordinal, one argument each.
 
@@ -65,12 +66,16 @@ export function differs(request: ScriptRequest, recorded: LoopCall): string | nu
   switch (request.kind) {
     case 'take':
       return recorded.kind === 'taken' ? null : `the record has ${describe(recorded)}, not take()`
-    case 'tool':
-      return recorded.kind === 'issued' || recorded.kind === 'blocked'
-        ? recorded.target.kind === 'tool' && recorded.target.tool === request.tool
-          ? null
-          : `the record has ${describe(recorded)}, not tool ${request.tool}`
-        : `the record has ${describe(recorded)}, not tool ${request.tool}`
+    case 'tool': {
+      const asked =
+        recorded.kind === 'asked' || recorded.kind === 'issued' || recorded.kind === 'blocked'
+      if (!asked || recorded.target.kind !== 'tool' || recorded.target.tool !== request.tool)
+        return `the record has ${describe(recorded)}, not tool ${request.tool}`
+      const argument = { name: request.tool, arguments: request.arguments }
+      return canonical(recorded.request) === canonical(argument)
+        ? null
+        : `the record asked tool ${request.tool} with other arguments`
+    }
     case 'finish':
     case 'fail': {
       const outcome = request.kind === 'finish' ? 'complete' : 'fail'

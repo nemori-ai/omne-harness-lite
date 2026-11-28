@@ -171,6 +171,21 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
       return 'ok' in batch ? succeed({ kind: 'taken', call, batch: batch.ok }) : batch
     },
   ],
+  asked: [
+    ['target', 'request'],
+    (entry, call) => {
+      const aimed = target(entry['target'], false)
+      if (!('ok' in aimed)) return aimed
+      const request = data(entry['request'], 'the request')
+      if (!('ok' in request)) return request
+      return succeed({
+        kind: 'asked',
+        call,
+        target: aimed.ok as LoopEffectTarget,
+        request: request.ok,
+      })
+    },
+  ],
   issued: [
     ['target'],
     (entry, call) => {

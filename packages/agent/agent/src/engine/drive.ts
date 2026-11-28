@@ -1,4 +1,4 @@
-import type { BlockId, ContentBlock } from '@omne-harness/content-block'
+import type { ContentBlock } from '@omne-harness/content-block'
 import { judgeMessage, type Message } from '@omne-harness/message'
 import {
   resolveToolInvocationRef,
@@ -6,14 +6,12 @@ import {
   type ToolInvokeRequest,
 } from '@omne-harness/tool-contract'
 import {
-  decodeActionId,
+  admissionPassageOf,
   decodeAgentOperationId,
-  decodePassageId,
   foldLoopRecord,
   loopObligations,
   type Access,
   type ActionId,
-  type ActionToolCall,
   type AgentExecutionId,
   type AgentLoopJournal,
   type Authority,
@@ -32,10 +30,10 @@ import {
 } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentDependencies } from '../construction.ts'
-import { AGENT_OWNER, agentEvidence, toolConsumption } from '../loop/identities.ts'
+import { agentEvidence, toolConsumption } from '../loop/identities.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import { wake, type AskedCall } from './replay.ts'
-import type { ScriptRequest } from './script.ts'
+import { loopAction, loopConsumer, loopToolCall } from './requests.ts'
 
 export type LoopEnginePorts<P> = Readonly<{
   journal: AgentLoopJournal<P>
@@ -52,6 +50,7 @@ export type LoopEngineDependencies<P, B extends ContentBlock> = Pick<
 type Step = 'progress' | 'idle' | 'ended' | Readonly<{ kind: 'lost'; failure: Failure }>
 type Committed = Step | 'changed'
 type Commit = Partial<Pick<LoopJournalCommit<unknown>, 'append' | 'events' | 'effects' | 'caller'>>
+type AskedEntry = Extract<LoopRecordEntry, { kind: 'asked' }>
 
 const WAKE_INTERVAL_MS = 5_000
 
@@ -65,23 +64,6 @@ const isAskedEnd = (call: LoopCall): boolean =>
   !call.fed &&
   call.target.kind === 'finish' &&
   call.target.outcome.kind === 'complete'
-
-export const loopAction = (call: number): ActionId =>
-  minted(decodeActionId(`loop-call-${call}`), `loop-call-${call}`)
-
-type JsonTree = ActionToolCall['arguments']
-
-function treeOf(value: LoopData): JsonTree {
-  if (value === null) return { kind: 'null' }
-  if (typeof value === 'boolean') return { kind: 'boolean', value }
-  if (typeof value === 'string') return { kind: 'string', value }
-  if (typeof value === 'number') return { kind: 'number', lexeme: JSON.stringify(value) }
-  if (Array.isArray(value)) return { kind: 'array', items: value.map(treeOf) }
-  return {
-    kind: 'object',
-    entries: Object.entries(value).map(([key, item]) => ({ key, value: treeOf(item) })),
-  }
-}
 
 const textOf = (message: Message): string =>
   message.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n')
@@ -162,6 +144,8 @@ export class LoopDrive<P, B extends ContentBlock> {
     }
     if (this.stopped !== null)
       return this.end(read.ok, view, { kind: 'fail', failure: this.stopped })
+    const pending = view.calls.find(call => call.kind === 'asked')
+    if (pending?.kind === 'asked') return this.admit(read.ok, pending)
     const asked = view.calls.find(isAskedEnd)
     if (asked !== undefined && loopObligations(view).length === 0)
       return this.close(read.ok, asked.call)
@@ -197,8 +181,13 @@ export class LoopDrive<P, B extends ContentBlock> {
     switch (request.kind) {
       case 'take':
         return this.take(read, call)
-      case 'tool':
-        return this.tool(read, call, request)
+      case 'tool': {
+        const target = { kind: 'tool' as const, tool: request.tool, action: loopAction(call) }
+        const argument = { name: request.tool, arguments: request.arguments }
+        return this.commit(read, call, 'ask', {
+          append: [{ kind: 'asked', call, target, request: argument }],
+        })
+      }
       case 'finish':
         return this.end(read, view, { kind: 'complete' }, call, request.reply)
       case 'fail': {
@@ -227,13 +216,8 @@ export class LoopDrive<P, B extends ContentBlock> {
     })
   }
 
-  private async tool(
-    read: LoopRecordRead,
-    call: number,
-    request: Extract<ScriptRequest, { kind: 'tool' }>,
-  ): Promise<Step> {
-    const action = loopAction(call)
-    const target = { kind: 'tool' as const, tool: request.tool, action }
+  private async admit(read: LoopRecordRead, asked: AskedEntry): Promise<Step> {
+    const { call, target } = asked
     const blocked = (by: string, reason: string) =>
       this.commit(read, call, 'blocked', {
         append: [
@@ -245,29 +229,14 @@ export class LoopDrive<P, B extends ContentBlock> {
           },
         ],
       })
+    const tool = loopToolCall(call, target, asked.request)
+    if (tool === null) throw new TypeError(`call ${call} records a request the engine cannot ask`)
     const requests = this.deps.toolRequests
     if (requests === undefined)
       return blocked('assembly', 'no trusted Tool request source is assembled')
-    const consumer = {
-      owner: AGENT_OWNER,
-      work: this.execution,
-      position: action,
-      purpose: 'action' as const,
-    }
-    const input = {
-      ...this.at(),
-      action,
-      original: {
-        kind: 'tool_call' as const,
-        id: `loop-call-${call}` as BlockId,
-        visibility: { toHuman: false, toModel: false },
-        callId: `loop-call-${call}`,
-        name: request.tool,
-        arguments: treeOf(request.arguments),
-      },
-      effectiveArguments: JSON.stringify(request.arguments),
-      consumer,
-    }
+    const { action } = target
+    const consumer = loopConsumer(this.execution, action)
+    const input = { ...this.at(), action, ...tool, consumer }
     const described = await requests.describe(input)
     if ('failure' in described) return { kind: 'lost', failure: described.failure }
     if (described.ok.kind === 'answered') return blocked('tool-requests', described.ok.text)
@@ -275,7 +244,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     const admitted = await this.deps.admission.admit({
       ...input,
       advance: this.authority,
-      passage: minted(decodePassageId(`${action}/before_action`), action),
+      passage: minted(admissionPassageOf(action), action),
       definition,
       permissions: [],
       decision: null,

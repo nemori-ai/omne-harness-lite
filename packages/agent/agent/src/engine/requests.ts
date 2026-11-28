@@ -1,0 +1,66 @@
+import type { BlockId } from '@omne-harness/content-block'
+import {
+  decodeActionId,
+  type ActionId,
+  type ActionToolCall,
+  type AgentExecutionId,
+  type ConsumerRef,
+  type LoopData,
+  type LoopEffectTarget,
+} from '@omne-harness/agent-contract'
+import { AGENT_OWNER } from '../loop/identities.ts'
+import { requestOf } from './script.ts'
+
+// A program's call to the outside as Agent asks it, read from the recorded request: the engine asks admission with it, the qualification checks it.
+
+export type LoopToolCall = Readonly<{ original: ActionToolCall; effectiveArguments: string }>
+
+type JsonTree = ActionToolCall['arguments']
+
+export function loopAction(call: number): ActionId {
+  const action = decodeActionId(`loop-call-${call}`)
+  if (!('ok' in action)) throw new TypeError(`loop-call-${call} is not an action id`)
+  return action.ok
+}
+
+export const loopConsumer = (execution: AgentExecutionId, action: ActionId): ConsumerRef => ({
+  owner: AGENT_OWNER,
+  work: execution,
+  position: action,
+  purpose: 'action',
+})
+
+function treeOf(value: LoopData): JsonTree {
+  if (value === null) return { kind: 'null' }
+  if (typeof value === 'boolean') return { kind: 'boolean', value }
+  if (typeof value === 'string') return { kind: 'string', value }
+  if (typeof value === 'number') return { kind: 'number', lexeme: JSON.stringify(value) }
+  if (Array.isArray(value)) return { kind: 'array', items: value.map(treeOf) }
+  return {
+    kind: 'object',
+    entries: Object.entries(value).map(([key, item]) => ({ key, value: treeOf(item) })),
+  }
+}
+
+/** The tool call a recorded request amounts to, or null when the record does not hold one for this target. */
+export function loopToolCall(
+  call: number,
+  target: LoopEffectTarget,
+  request: LoopData,
+): LoopToolCall | null {
+  const asked = requestOf({ ordinal: call, entry: 'tool', argument: request })
+  if (typeof asked === 'string' || asked.kind !== 'tool') return null
+  if (target.kind !== 'tool' || target.tool !== asked.tool || target.action !== loopAction(call))
+    return null
+  return {
+    original: {
+      kind: 'tool_call',
+      id: `loop-call-${call}` as BlockId,
+      visibility: { toHuman: false, toModel: false },
+      callId: `loop-call-${call}`,
+      name: asked.tool,
+      arguments: treeOf(asked.arguments),
+    },
+    effectiveArguments: JSON.stringify(asked.arguments),
+  }
+}

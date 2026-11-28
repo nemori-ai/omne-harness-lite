@@ -716,6 +716,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
   const conditions = createTableConditions<unknown>()
   const selection = createScriptedModelSelection<unknown>()
   const loops = options.loops ?? unchosenLoops<unknown>()
+  const admission = createScriptedActionAdmission<unknown>()
   const scriptedHandoff: readonly (readonly [unknown, object, string])[] =
     options.handoff === 'external' ? [] : [[MessageHandoffService, handoff.port, 'MessageHandoff']]
   for (const [Base, port, name] of [
@@ -730,7 +731,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     [LoopProgramsService, loops.programs, 'LoopPrograms'],
     [ExtensionImplementationsService, createScriptedExtensions<unknown>().port, 'Extensions'],
     [DecisionCardsService, createScriptedDecisionCards<unknown>().port, 'DecisionCards'],
-    [ActionAdmissionService, createScriptedActionAdmission<unknown>().port, 'ActionAdmission'],
+    [ActionAdmissionService, admission.port, 'ActionAdmission'],
     [RegisteredReadsService, createScriptedReads<unknown>().port, 'Reads'],
   ] as const)
     await mount(serviceOf(Base as unknown as AbstractService, port as object, name))
@@ -1131,6 +1132,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     sessionLog,
     receivedProvider,
     access,
+    admission: admission.admit,
     tools,
     scripted,
     pusher,

@@ -62,6 +62,8 @@ describe('a loop execution on SQL storage', () => {
           ...change,
         }),
       )
+    const request = { name: 'tool', arguments: null }
+    await commit('ask', { append: [{ kind: 'asked', call: 2, target, request }], effects: [] })
     await commit('issue', { append: [{ kind: 'issued', call: 2, target }], effects: [issued] })
     await commit('accepted', { append: [], effects: [{ ...issued, pending: tool.pending }] })
     const written = ok(await s.view.loopJournal.loadLoop(at))
@@ -71,7 +73,13 @@ describe('a loop execution on SQL storage', () => {
     const next = s.fresh()
     expect(ok(await next.loopJournal.loadLoop(at))).toEqual(written)
     expect(ok(await next.status(at))).toEqual(status)
-    expect(written.entries.map(entry => entry.kind)).toEqual(['adopted', 'taken', 'fed', 'issued'])
+    expect(written.entries.map(entry => entry.kind)).toEqual([
+      'adopted',
+      'taken',
+      'fed',
+      'asked',
+      'issued',
+    ])
     expect(status.output.emittedThrough).not.toBeNull()
   })
 

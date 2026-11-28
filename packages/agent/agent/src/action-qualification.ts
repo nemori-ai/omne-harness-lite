@@ -1,11 +1,14 @@
 import {
   admissionPassageOf,
+  foldLoopRecord,
   nestedPositionOf,
   type Action,
   type ActionToolCall,
   type ActionQualification,
   type ActionQualificationRequest,
   type AgentActionQualification,
+  type AgentLoopJournal,
+  type ConsumerRef,
   type ExecutionSnapshot,
   type Failure,
 } from '@omne-harness/agent-contract'
@@ -13,6 +16,7 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentDependencies } from './construction.ts'
 import { canonical } from './canonical.ts'
+import { loopConsumer, loopToolCall } from './engine/requests.ts'
 import { readBatchToolCalls } from './loop/action-source.ts'
 import { freshChain } from './loop/admission-chain.ts'
 import { nestedVerdict, parentWaits } from './loop/nested.ts'
@@ -24,6 +28,7 @@ export type AgentActionQualificationSources<P> = Readonly<{
   entries: Pick<Dependencies<P>['entries'], 'receivedOf'>
   materials: Pick<Dependencies<P>['materials'], 'read'>
   toolRequests?: Pick<NonNullable<Dependencies<P>['toolRequests']>, 'describe'> | undefined
+  loops?: Pick<AgentLoopJournal<P>, 'loadLoop'> | undefined
 }>
 const unavailable = (): Outcome<never, Failure> =>
   fail({
@@ -87,20 +92,60 @@ function currentAction<P>(
 async function qualifyTool<P>(
   source: AgentActionQualificationSources<P>['toolRequests'],
   input: ActionQualificationRequest<P>,
-  action: Action,
+  consumer: ConsumerRef,
   original: ActionToolCall,
 ): Promise<Outcome<null, Failure>> {
   if (source === undefined) return unavailable()
-  const described = await source.describe({
-    ...input,
-    original,
-    consumer: toolConsumer(input.execution, action),
-  })
+  const described = await source.describe({ ...input, original, consumer })
   if ('failure' in described) return described
   if (described.ok.kind !== 'tool' || !same(described.ok.definition.adoption, input.definition))
     return denied()
   return succeed(null)
 }
+
+type Fixed<P> = Omit<ActionQualificationRequest<P>, 'principal' | 'tenant'>
+
+// A loop execution keeps no checkpoint: the action is the call its record asked and admission has not answered yet.
+async function qualifyLoop<P>(
+  sources: AgentActionQualificationSources<P>,
+  input: ActionQualificationRequest<P>,
+  fixed: Fixed<P>,
+): Promise<Outcome<ActionQualification, Failure>> {
+  if (sources.loops === undefined) return unavailable()
+  const read = await sources.loops.loadLoop(input)
+  if ('failure' in read) return read
+  const folded = foldLoopRecord(read.ok.entries)
+  if (!('ok' in folded)) return unavailable()
+  const asked = folded.ok.calls.find(
+    call => call.kind === 'asked' && call.target.action === input.action,
+  )
+  const passage = admissionPassageOf(input.action)
+  const live =
+    folded.ok.state.kind === 'open' &&
+    same(read.ok.executionAttachment, input.advance) &&
+    'ok' in passage &&
+    passage.ok === input.passage
+  if (!live || asked?.kind !== 'asked') return denied()
+  const call = loopToolCall(asked.call, asked.target, asked.request)
+  if (
+    call === null ||
+    !same(call, { original: fixed.original, effectiveArguments: fixed.effectiveArguments })
+  )
+    return denied()
+  const consumer = loopConsumer(input.execution, input.action)
+  const described = await qualifyTool(sources.toolRequests, input, consumer, call.original)
+  if ('failure' in described) return described
+  return succeed({
+    version: 1,
+    request: { ...fixed, tenant: input.tenant },
+    agentDefinition: structuredClone(read.ok.definition),
+    revision: read.ok.revision,
+    history: structuredClone(read.ok.history),
+  })
+}
+
+const keepsNoCheckpoint = (failure: Failure): boolean =>
+  failure.kind === 'invalid' && 'field' in failure && failure.field === 'execution'
 
 export function createAgentActionQualification<P>(
   sources: AgentActionQualificationSources<P>,
@@ -130,7 +175,8 @@ export function createAgentActionQualification<P>(
         })
         const input = { ...fixed, principal, tenant }
         const loaded = await sources.journal.load(input)
-        if ('failure' in loaded) return loaded
+        if ('failure' in loaded)
+          return keepsNoCheckpoint(loaded.failure) ? qualifyLoop(sources, input, fixed) : loaded
         const place = nestedPositionOf(action)
         const current =
           place === null
@@ -146,7 +192,8 @@ export function createAgentActionQualification<P>(
         if ('failure' in restored) return restored
         const call = restored.ok.get(current.original.callId)
         if (call === undefined || !same(call, fixed.original)) return denied()
-        const described = await qualifyTool(sources.toolRequests, input, current, call)
+        const consumer = toolConsumer(execution, current)
+        const described = await qualifyTool(sources.toolRequests, input, consumer, call)
         if ('failure' in described) return described
         const observation: ActionQualification = {
           version: 1,

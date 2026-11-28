@@ -22,11 +22,17 @@ const taken: LoopRecordEntry[] = [
     answer: { kind: 'inline', value: { inputs: [{ id: 'in-1', text: 'hi' }] } },
   },
 ]
-const issued = (tool: string, call = 2): LoopRecordEntry => ({
-  kind: 'issued',
+const README = { path: 'README.md' }
+const asked = (tool: string, call = 2, args: LoopData = README): LoopRecordEntry => ({
+  kind: 'asked',
   call,
   target: { kind: 'tool', tool, action: `loop-call-${call}` as ActionId },
+  request: { name: tool, arguments: args },
 })
+const issued = (tool: string, call = 2): LoopRecordEntry[] => [
+  asked(tool, call),
+  { kind: 'issued', call, target: { kind: 'tool', tool, action: `loop-call-${call}` as ActionId } },
+]
 const fedTool: LoopRecordEntry = {
   kind: 'fed',
   call: 2,
@@ -35,7 +41,7 @@ const fedTool: LoopRecordEntry = {
 
 const reader: LoopScript = async call => {
   const batch = (await call('take')) as { inputs: { text: string }[] }
-  const read = (await call('tool', { name: 'Files', arguments: { path: 'README.md' } })) as {
+  const read = (await call('tool', { name: 'Files', arguments: README })) as {
     text: string
   }
   return call('finish', `${batch.inputs[0]?.text ?? ''}: ${read.text}`)
@@ -75,28 +81,35 @@ describe('a wake replays the decider against its record', () => {
   it('answers the same for the same record, every time it is computed', async () => {
     for (const record of [
       [ADOPTED, ...taken],
-      [ADOPTED, ...taken, issued('Files')],
-      [ADOPTED, ...taken, issued('Files'), fedTool],
+      [ADOPTED, ...taken, asked('Files')],
+      [ADOPTED, ...taken, ...issued('Files')],
+      [ADOPTED, ...taken, ...issued('Files'), fedTool],
     ]) {
       const first = await woke({ reader }, record)
       expect(await woke({ reader }, record)).toEqual(first)
     }
-    expect(await woke({ reader }, [ADOPTED, ...taken, issued('Files')])).toEqual({
-      kind: 'waiting',
-    })
-    expect(await woke({ reader }, [ADOPTED, ...taken, issued('Files'), fedTool])).toEqual({
+    for (const waits of [[asked('Files')], issued('Files')])
+      expect(await woke({ reader }, [ADOPTED, ...taken, ...waits])).toEqual({ kind: 'waiting' })
+    expect(await woke({ reader }, [ADOPTED, ...taken, ...issued('Files'), fedTool])).toEqual({
       kind: 'asked',
       calls: [{ call: 3, request: { kind: 'finish', reply: 'hi: read' } }],
     })
   })
 
   it('diverges at the call k where the decider asks otherwise than the record holds', async () => {
-    expect(await woke({ reader }, [ADOPTED, ...taken, issued('Shell')])).toEqual({
+    expect(await woke({ reader }, [ADOPTED, ...taken, ...issued('Shell')])).toEqual({
       kind: 'diverged',
       call: 2,
       reason: 'the record has tool Shell, not tool Files',
     })
-    expect(await woke({ reader }, [ADOPTED, issued('Files', 1)])).toEqual({
+    expect(
+      await woke({ reader }, [ADOPTED, ...taken, asked('Files', 2, { path: 'LICENSE' })]),
+    ).toEqual({
+      kind: 'diverged',
+      call: 2,
+      reason: 'the record asked tool Files with other arguments',
+    })
+    expect(await woke({ reader }, [ADOPTED, ...issued('Files', 1)])).toEqual({
       kind: 'diverged',
       call: 1,
       reason: 'the record has tool Files, not take()',
@@ -109,7 +122,7 @@ describe('a wake replays the decider against its record', () => {
       return 'done early'
     }
     expect(
-      await woke({ short }, [ADOPTED, ...taken, issued('Files'), fedTool], 'short'),
+      await woke({ short }, [ADOPTED, ...taken, ...issued('Files'), fedTool], 'short'),
     ).toMatchObject({
       kind: 'diverged',
       call: 2,

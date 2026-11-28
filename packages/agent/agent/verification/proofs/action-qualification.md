@@ -16,6 +16,14 @@
 
 Q(x) 按顺序读取原来源。读取失败保留原失败；位置错配返回 denied；缺少描述或外部异常返回 unavailable；仅当 P、O、T 同时成立时返回观察 (x,r,h)。输入定位在首个 await 前复制，因此调用方随后修改原对象不会改变本次 Q 的 x。Q 不写入许可或业务状态。Q 的结果覆盖已校验契约输入和依赖失败；它不承诺无响应的依赖一定结束。
 
+## 环执行
+
+环执行没有检查点：原 Journal 的 load 对它答 `invalid`（`execution`），Q 只在这时读同一 execution 的执行记录 L：条目 E、修订 r、历史依据 h、推进资格 g、Agent 采用 a。读失败保留原失败；E 折叠不出来答 unavailable。
+
+定义 P'(L,x)：E 折叠后状态为 open；g 与 x 的 attachment 相同；passage 是 action 的准入经过；E 里有一个已请求、还没被答复的调用，其目标的 action 等于 x 的 action。定义 O'(L,x)：用引擎问准入时同一个合成函数，从这条已请求的请求算出原调用与有效参数，与 x 的完全相同。Q 仅当 P'、O'、T 同时成立时返回观察 (x,a,r,h)，a 取自 L。
+
+E 的折叠只让「已发出」与「被拦下」答复同一编号、同一目标、还没答复的已请求调用，所以 Q 放行的只能是引擎记下的那一个请求；调用方带来的副本只用于比较。
+
 ## 安全性论证
 
 1. 不混用动作。唯一成功出口在 P、O、T 之后。action、passage、attachment、有效参数、原调用或采用任一不匹配都会在成功出口之前退出。
@@ -36,5 +44,6 @@ Q(x) 按顺序读取原来源。读取失败保留原失败；位置错配返回
 - `tests/action-qualification.spec.ts` 使用真实 Agent loop 和内存原 Journal，覆盖有效待判、位置及调用错配、原访问拒绝、材料异常、描述缺席、跨 await 输入变化及判断结束后的拒绝。身份及 Tool 描述是测试替身。
 - 应用 `tests/rows/authorization/agent-action-qualification-sql.spec.ts` 使用实际 Session Journal 与 SQLite Worker，提交原 received/material 和待判动作，验证新 Journal 实例重读及参数变更后的拒绝与修订变化。外部 Model、Session 访问和 Tool 描述为具名夹具；它不验证 capture、完整宿主重启或实际 Tool 发起。
 - 原 `loop-tools.spec.ts` 保持共享读取器在 coordinator 的行为回归。
+- `agent-host-local` 的 `tests/line-through/loop-engine.spec.ts` 在真实 Session 日志上跑一个选了环的会话：准入被问时记录里已有这条已请求，Q 对它答得出，对改了有效参数的同一动作答 denied；准入第一次答不可用后，引擎照记录再问，没有再记一次请求。
 
 运行：`pnpm --filter @omne-harness/agent exec vitest run tests/action-qualification.spec.ts tests/loop-tools.spec.ts --mode fast --typecheck.enabled=false`；应用运行上述 SQL 文件。单次输出留任务 tmp。

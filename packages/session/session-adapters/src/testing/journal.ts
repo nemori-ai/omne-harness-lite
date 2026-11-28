@@ -143,6 +143,8 @@ import {
   semanticKey,
   sequenceOf,
   JOURNAL_OWNER,
+  activeAttachment,
+  latestAttachment,
 } from './journal-values.ts'
 import {
   advances,
@@ -422,7 +424,7 @@ export type SessionReplyAdmissionControls = Readonly<{
   ): boolean
 }>
 
-type Attachment = {
+export type Attachment = {
   authority: Authority
   grant: DurableEvidence | null
   status: 'active' | 'detached' | 'superseded'
@@ -984,15 +986,6 @@ export function createJournal<P>(
       evidence,
       state,
     }
-  }
-
-  function latestAttachment(execution: Execution): Attachment | undefined {
-    return execution.attachments.at(-1)
-  }
-
-  function activeAttachment(execution: Execution): Attachment | undefined {
-    const latest = latestAttachment(execution)
-    return latest?.status === 'active' ? latest : undefined
   }
 
   function holds(execution: Execution, authority: Authority): boolean {
@@ -3918,6 +3911,10 @@ export function createJournal<P>(
     plannedReceipt,
     appendEvents,
     watermarkOf: execution => ranges.watermarkOf(execution),
+    standingOf: execution => ({
+      history: journalEvidence(`${cell.namespace}/${execution.id}/history`, execution.revision),
+      executionAttachment: activeAttachment(execution)?.authority ?? null,
+    }),
     participation: kind => participation(responses, kind),
     participates: kind => participants.has(kind),
     newBindings: receiving.newBindings,

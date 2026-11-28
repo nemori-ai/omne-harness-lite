@@ -48,6 +48,8 @@ export type LoopOutcome =
 export type LoopRecordEntry =
   | Readonly<{ kind: 'adopted'; adoption: LoopAdoptionPin }>
   | Readonly<{ kind: 'taken'; call: CallNo; batch: InputBatchId }>
+  /** A call to the outside as the decider asked it, written before admission is asked. */
+  | Readonly<{ kind: 'asked'; call: CallNo; target: LoopEffectTarget; request: LoopData }>
   | Readonly<{ kind: 'issued'; call: CallNo; target: LoopEffectTarget | LoopFinishTarget }>
   | Readonly<{
       kind: 'blocked'
@@ -63,7 +65,9 @@ export type LoopRecordEntry =
   | Readonly<{ kind: 'cancelled'; control: AgentOperationId }>
   | Readonly<{ kind: 'finished'; outcome: LoopOutcome }>
 
-type CallOpening = Extract<LoopRecordEntry, { kind: 'taken' | 'issued' | 'blocked' }>
+type CallOpening =
+  | Extract<LoopRecordEntry, { kind: 'taken' | 'asked' }>
+  | (Extract<LoopRecordEntry, { kind: 'issued' | 'blocked' }> & Readonly<{ request?: LoopData }>)
 type CallSettling = Readonly<{ fed: boolean; held: boolean }>
 
 export type LoopCall =
@@ -92,6 +96,8 @@ export type LoopRecordRule =
   | 'after-cancel'
   | 'after-finish'
   | 'unknown-call'
+  | 'not-asked'
+  | 'unanswered'
   | 'not-a-pass'
   | 'member-out-of-order'
   | 'settled'
@@ -161,9 +167,13 @@ function apply(draft: Draft, entry: LoopRecordEntry): Step {
     case 'adopted':
       return 'adopted-again'
     case 'taken':
+    case 'asked':
+      return open(draft, entry.call, { ...entry, fed: false, held: false })
     case 'issued':
     case 'blocked':
-      return open(draft, entry.call, { ...entry, fed: false, held: false })
+      return entry.target.kind === 'finish'
+        ? open(draft, entry.call, { ...entry, fed: false, held: false })
+        : answered(draft, entry)
     case 'pass-opened':
       return open(draft, entry.call, {
         kind: 'pass',
@@ -209,6 +219,22 @@ function settle(
   return null
 }
 
+// Admission answered an asked call: it is issued or blocked as it was asked, under the same number.
+function answered(
+  draft: Draft,
+  entry: Extract<LoopRecordEntry, { kind: 'issued' | 'blocked' }>,
+): Step {
+  if (draft.state.kind === 'cancelled') return 'after-cancel'
+  return settle(draft, entry.call, found => {
+    if (found.kind !== 'asked' || found.fed || !sameTarget(found.target, entry.target))
+      return 'not-asked'
+    return { ...entry, request: found.request, fed: false, held: false }
+  })
+}
+
+const sameTarget = (left: LoopEffectTarget, right: LoopEffectTarget | LoopFinishTarget): boolean =>
+  JSON.stringify(left) === JSON.stringify(right)
+
 function concluded(draft: Draft, call: CallNo, index: number): Step {
   return settle(draft, call, found => {
     if (found.kind !== 'pass') return 'not-a-pass'
@@ -220,6 +246,7 @@ function concluded(draft: Draft, call: CallNo, index: number): Step {
 
 function fedTo(draft: Draft, call: CallNo): Step {
   return settle(draft, call, found => {
+    if (found.kind === 'asked') return 'unanswered'
     if (found.fed) return 'settled'
     draft.fed.push(call)
     return { ...found, fed: true }

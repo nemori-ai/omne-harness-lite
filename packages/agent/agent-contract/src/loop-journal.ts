@@ -12,7 +12,7 @@ import type { CallerCommit, EffectIntent, OriginalInputAcceptance } from './jour
 import type { LoopAdoptionPin, LoopRecordEntry } from './loop-record.ts'
 import type { InvokeRuntimeContext } from './passages.ts'
 
-/** The format of a loop execution record: an execution opened with it keeps no checkpoint. */
+/** The format of a loop execution record: an execution opened with it keeps no checkpoint, and `load` answers `invalid` on `execution` for it. */
 export const LOOP_RECORD_SCHEMA: Adoption = Object.freeze({
   owner: 'packages/agent/agent-contract',
   name: 'loop-record',
@@ -44,6 +44,9 @@ export type LoopRecordRead = Readonly<{
   inputWatermark: DurableEvidence
   /** The effects as the Journal holds them: one still `intent` was not yet handed to its callee. */
   effects: readonly EffectIntent[]
+  history: DurableEvidence
+  executionAttachment: Authority | null
+  definition: Adoption
 }>
 
 export interface AgentLoopJournal<P> {
@@ -51,5 +54,6 @@ export interface AgentLoopJournal<P> {
     input: LoopJournalOpen<P>,
   ): Reply<Readonly<{ receipt: CommandReceipt; authority: Authority }>>
   appendLoop(input: LoopJournalCommit<P>): Reply<CommandReceipt>
+  /** A checkpoint execution keeps no loop record: it answers `invalid` on `execution`. */
   loadLoop(input: Access<P> & Readonly<{ execution: AgentExecutionId }>): Reply<LoopRecordRead>
 }

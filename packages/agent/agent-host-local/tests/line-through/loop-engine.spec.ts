@@ -1,8 +1,15 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
-import type { LoopData } from '@omne-harness/agent-contract'
+import { createAgentActionQualification } from '@omne-harness/agent'
+import type { ActionAdmission, LoopData } from '@omne-harness/agent-contract'
 import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
-import { agentLoopJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
+import { testEvidence } from '@omne-harness/agent/testing'
+import {
+  agentJournalEntriesKey,
+  agentJournalKey,
+  agentLoopJournalKey,
+  agentMaterialsKey,
+} from '@omne-harness/agent-cordis-contract/cordis'
 import { ok } from './world.ts'
 import { openW2World, replyText, type ToolScript, type W2World } from './w2-world.ts'
 
@@ -49,7 +56,18 @@ describe('a session that chose a loop', () => {
     const round = w.runRound(1, 'read the readme', 30_000)
     await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
     const pending = await recordOf(w)
-    expect(pending.entries.map(entry => entry.kind)).toEqual(['adopted', 'taken', 'fed', 'issued'])
+    expect(pending.entries.map(entry => entry.kind)).toEqual([
+      'adopted',
+      'taken',
+      'fed',
+      'asked',
+      'issued',
+    ])
+    expect(pending.entries[3]).toMatchObject({
+      call: 2,
+      target: { kind: 'tool', tool: 'read_file', action: 'loop-call-2' },
+      request: { name: 'read_file', arguments: { path: 'README.md' } },
+    })
     expect(pending.entries[0]).toMatchObject({
       kind: 'adopted',
       adoption: { name: 'reader', version: '1' },
@@ -64,6 +82,57 @@ describe('a session that chose a loop', () => {
     ])
     const replies = (await w.modelView()).filter(message => message.role === 'assistant')
     expect(replies.at(-1)?.blocks).toMatchObject([{ kind: 'text', text: `read: ${README}` }])
+  })
+
+  it('asks admission only for the request its record holds, and asks again by the record when admission could not answer', async () => {
+    const reader: LoopScript = async call => {
+      await call('take')
+      await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
+      return call('finish', 'read')
+    }
+    const w = await openLooped({ reader }, 'reader')
+    const present = <T>(value: T | undefined): T => {
+      if (value === undefined) throw new Error('a port the qualification reads is not assembled')
+      return value
+    }
+    type Admit = Parameters<ActionAdmission<unknown>['admit']>[0]
+    const seen: Record<string, unknown>[] = []
+    async function observe(input: Admit) {
+      const record = await recordOf(w)
+      const qualifier = createAgentActionQualification({
+        journal: present(w.ctx.get(agentJournalKey)),
+        entries: present(w.ctx.get(agentJournalEntriesKey)),
+        materials: present(w.ctx.get(agentMaterialsKey)),
+        loops: present(w.ctx.get(agentLoopJournalKey)),
+        toolRequests: w.toolRequestSource,
+      })
+      const other = JSON.stringify({ path: 'LICENSE' })
+      seen.push({
+        kinds: record.entries.map(entry => entry.kind),
+        definition: record.definition,
+        asked: await qualifier.qualify(input),
+        other: await qualifier.qualify({ ...input, effectiveArguments: other }),
+      })
+    }
+    w.admission.once(async input => {
+      await observe(input)
+      return { ok: { kind: 'unavailable', diagnostic: 'the policy is not readable now' } }
+    })
+    w.admission.once(async input => {
+      await observe(input)
+      return { ok: { kind: 'allow', evidence: testEvidence('admission/loop-call-2') } }
+    })
+    await w.createSession('loop-asked')
+    await w.runRound(1, 'read the readme', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(seen).toHaveLength(2)
+    for (const at of seen) {
+      expect(at['kinds']).toEqual(['adopted', 'taken', 'fed', 'asked'])
+      expect(at['asked']).toMatchObject({
+        ok: { version: 1, agentDefinition: at['definition'], request: { action: 'loop-call-2' } },
+      })
+      expect(at['other']).toEqual({ failure: { kind: 'denied', action: 'qualify-action' } })
+    }
   })
 
   it('stops at the call where a replay asks otherwise than the record holds', async () => {

@@ -1001,6 +1001,7 @@ export async function openW2World(options: W2Options) {
     counters,
     replies,
     toolRequests,
+    toolRequestSource,
     modelCalls,
     receivedFailures,
     receivedEntries,

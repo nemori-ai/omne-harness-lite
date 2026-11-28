@@ -13,6 +13,7 @@ import {
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Outcome } from '@omne-harness/operation-result'
 import { canonical } from './canonical.ts'
+import type { Attachment, MemoryExecution } from './journal.ts'
 
 export const JOURNAL_OWNER = 'session-memory-journal'
 export const RECEIVED_MATERIAL = 'received-material'
@@ -141,4 +142,12 @@ export function operationText(
   operation: AgentOperationId,
 ): string {
   return JSON.stringify([tenant, execution, operation])
+}
+
+export const latestAttachment = (execution: MemoryExecution): Attachment | undefined =>
+  execution.attachments.at(-1)
+
+export function activeAttachment(execution: MemoryExecution): Attachment | undefined {
+  const latest = execution.attachments.at(-1)
+  return latest?.status === 'active' ? latest : undefined
 }

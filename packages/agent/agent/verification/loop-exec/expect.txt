@@ -8,3 +8,4 @@ bad-empty-unrecorded.cfg Justified
 bad-finish-unrecorded.cfg Justified
 bad-bypass.cfg NoBypass
 bad-direct-effect.cfg NoDup
+bad-unasked.cfg AskedFirst

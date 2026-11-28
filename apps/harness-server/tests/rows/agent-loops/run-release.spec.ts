@@ -1,5 +1,5 @@
 // @module-tag slow
-// Starts the release tree: a session that chose a published program loop is driven by it to a reply.
+// Starts the release tree: a session that chose a published program loop is driven by it to a reply, through a tool call admission lets out.
 import { mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -21,7 +21,13 @@ summary: Says back what it was asked.
 ---
 `
 const SCRIPT = `const taken = await take()
-return finish(\`you said: \${taken.inputs.map(input => input.text).join(' ')}\`)
+const read = await tool({
+  name: 'Files',
+  arguments: { command: 'read', intent: 'check the loop file', params: { path: 'loops/echo/LOOP.md' } },
+})
+const said = taken.inputs.map(input => input.text).join(' ')
+const file = read.ok && read.text.includes('name: echo') ? 'reads back' : 'does not read: ' + read.text
+return finish(\`you said: \${said}; the loop file \${file}\`)
 `
 
 async function ok(tree: ReleaseTree, args: readonly string[]) {
@@ -32,7 +38,7 @@ async function ok(tree: ReleaseTree, args: readonly string[]) {
 
 describe('a program loop on the release tree', () => {
   it(
-    'a session that chose it takes the input and replies from the script, with the model asked nothing',
+    'a session that chose it takes the input, reads a file through admission and replies from the script, with the model asked nothing',
     { tags: ['slow'], timeout: 420_000 },
     async () => {
       const project = realpathSync(mkdtempSync(join(tmpdir(), 'loop-run-')))
@@ -85,7 +91,9 @@ describe('a program loop on the release tree', () => {
         const ended = entries.filter(entry => entry.kind === 'run.terminal').at(-1)
         expect(JSON.stringify(ended?.payload)).toContain('"completed"')
         const reply = entries.filter(entry => entry.kind === 'message.assistant').at(-1)
-        expect(textsOf(reply?.payload)).toEqual(['you said: what was decided?'])
+        expect(textsOf(reply?.payload)).toEqual([
+          'you said: what was decided?; the loop file reads back',
+        ])
         expect(tree.modelAuthorizations()).toHaveLength(asked)
       })
       expect(exitCode).toBe(0)

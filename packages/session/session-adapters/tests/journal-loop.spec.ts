@@ -51,6 +51,9 @@ async function taking(s: Scene, call: number): Promise<{ batch: InputBatch; writ
   }
 }
 
+const asking = (call: number, target: Extract<LoopRecordEntry, { kind: 'asked' }>['target']) =>
+  ({ kind: 'asked', call, target, request: { name: 'tool', arguments: null } }) as const
+
 const finishing = (call: number): LoopRecordEntry => ({
   kind: 'issued',
   call,
@@ -63,6 +66,9 @@ describe('a loop execution in the Session log', () => {
     const loaded = await read(s)
     expect(loaded.entries).toEqual([{ kind: 'adopted', adoption: LOOP_ADOPTION }])
     expect(loaded.revision).toBe(s.opened.receipt.revision)
+    expect(loaded.definition).toEqual(s.input.runtime.definition)
+    expect(loaded.executionAttachment).toEqual(s.opened.authority)
+    expect(loaded.history.revision).toBe(loaded.revision)
     expect(await s.view.journal.load(at(s))).toMatchObject({
       failure: { kind: 'invalid', field: 'execution' },
     })
@@ -151,6 +157,10 @@ describe('a loop execution in the Session log', () => {
     }
     const target = { kind: 'tool' as const, tool: 'tool', action: tool.pending.action }
     const issued: LoopRecordEntry = { kind: 'issued', call: 2, target }
+    expect(await append(s, 'unasked', { append: [issued], effects: [effect] })).toMatchObject({
+      failure: { kind: 'invalid', field: 'append' },
+    })
+    ok(await append(s, 'ask', { append: [asking(2, target)] }))
     expect(await append(s, 'bare-issue', { append: [issued] })).toMatchObject({
       failure: { kind: 'invalid', field: 'effects' },
     })
@@ -297,13 +307,17 @@ describe('what the writer refuses of a loop execution', () => {
     const target = { kind: 'tool' as const, tool: 'tool', action: tool.pending.action }
     ok(
       await append(s, 'issue', {
-        append: [{ kind: 'issued', call: 2, target }],
+        append: [asking(2, target), { kind: 'issued', call: 2, target }],
         effects: [effect],
       }),
     )
     const other = { ...effect, authority: { ...effect.authority, generation: '9' } }
+    const again = { ...target, action: 'loop-call-3' as never }
     expect(
-      await append(s, 'again', { append: [{ kind: 'issued', call: 3, target }], effects: [other] }),
+      await append(s, 'again', {
+        append: [asking(3, again), { kind: 'issued', call: 3, target: again }],
+        effects: [other],
+      }),
     ).toMatchObject({ failure: { kind: 'conflict' } })
   })
 
@@ -332,7 +346,7 @@ describe('what the writer refuses of a loop execution', () => {
     const target = { kind: 'tool' as const, tool: 'tool', action: tool.pending.action }
     ok(
       await append(s, 'issue', {
-        append: [{ kind: 'issued', call: 2, target }],
+        append: [asking(2, target), { kind: 'issued', call: 2, target }],
         effects: [issued],
       }),
     )

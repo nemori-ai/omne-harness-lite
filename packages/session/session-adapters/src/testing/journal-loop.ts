@@ -88,6 +88,9 @@ export type LoopHooks<P> = Readonly<{
     cause: DurableEvidence,
   ): void
   watermarkOf(execution: MemoryExecution): DurableEvidence
+  standingOf(
+    execution: MemoryExecution,
+  ): Readonly<{ history: DurableEvidence; executionAttachment: Authority | null }>
   participation(kind: JointCommitKind): Attempt<CommandReceipt> | undefined
   participates(kind: JointCommitKind): boolean
   newBindings(execution: MemoryExecution, instance: Authority['instance']): NewBindings
@@ -443,6 +446,8 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
         entries: copy(execution.loop.entries),
         inputWatermark: hooks.watermarkOf(execution),
         effects: copy(execution.effects),
+        ...hooks.standingOf(execution),
+        definition: copy(execution.loop.definition),
       })
     },
   }

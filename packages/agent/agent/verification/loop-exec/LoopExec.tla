@@ -10,7 +10,7 @@
    Bad* 开关各破坏一条规则，用来证明对应的性质真的会红。 *)
 EXTENDS Naturals, Sequences
 
-CONSTANTS MaxCrash, BadEmptyUnrecorded, BadFinishUnrecorded, BadBypass, BadDirectEffect
+CONSTANTS MaxCrash, BadEmptyUnrecorded, BadFinishUnrecorded, BadBypass, BadDirectEffect, BadUnasked
 
 VARIABLES rec, mem, tenant, effects, capEffects, cancelled, crashes, ended
 
@@ -30,7 +30,7 @@ Known == rec \o mem
 Answered(s, p) ==
   \/ Has(s, "reply", p) \/ Has(s, "blocked", p) \/ Has(s, "verdict", p) \/ Has(s, "terminal", p)
 
-Started(s, p) == Has(s, "issued", p) \/ Has(s, "chain", p)
+Started(s, p) == Has(s, "asked", p) \/ Has(s, "issued", p) \/ Has(s, "chain", p)
 
 Arg3(s) == IF Has(s, "verdict", 2) /\ ValOf(s, "verdict", 2) = "go" THEN "main" ELSE "alt"
 
@@ -58,17 +58,39 @@ Init ==
   /\ effects = [p \in EffectPositions |-> 0] /\ capEffects = 0
   /\ cancelled = FALSE /\ crashes = 0 /\ ended = FALSE
 
-\* 发一个模型或工具调用：Agent 先走「调用之前」，再按生效参数问准入。
-Issue ==
+\* 决定者要发一个模型或工具调用：Agent 先把请求记下（「调用之前」的经过与请求同一次提交），
+\* 治理只认记下的请求。坏的实现不记就去问准入（BadUnasked）。
+Ask ==
   LET w == Want(Known) IN
-  /\ ~ended /\ ~cancelled /\ w.k = "call"
-  /\ \/ /\ BadBypass /\ w.p = 3 /\ w.v = "main"      \* 坏：环的点说了 go，就当放行
-        /\ rec' = rec \o Flush \o <<E("issued", w.p, w.v, FALSE)>>
-        /\ effects' = [effects EXCEPT ![w.p] = @ + 1]
-     \/ /\ rec' = rec \o Flush \o <<E("issued", w.p, w.v, TRUE)>>
-        /\ effects' = [effects EXCEPT ![w.p] = @ + 1]
-     \/ /\ rec' = rec \o Flush \o <<E("blocked", w.p, w.v, FALSE)>>   \* 被拦下：确定没发出
-        /\ UNCHANGED effects
+  /\ ~ended /\ ~cancelled /\ w.k = "call" /\ ~BadUnasked
+  /\ rec' = rec \o Flush \o <<E("asked", w.p, w.v, FALSE)>>
+  /\ mem' = KeepMem
+  /\ UNCHANGED <<tenant, effects, capEffects, cancelled, crashes, ended>>
+
+Pending(p) == Has(rec, "asked", p) /\ ~Has(rec, "issued", p) /\ ~Has(rec, "blocked", p)
+
+\* 按记下的请求与生效参数问准入：放行就发出（效果），拦下就确定没发出。
+Issue ==
+  /\ ~ended /\ ~cancelled
+  /\ \E p \in EffectPositions :
+       /\ Pending(p)
+       /\ LET v == ValOf(rec, "asked", p) IN
+          \/ /\ BadBypass /\ p = 3 /\ v = "main"      \* 坏：环的点说了 go，就当放行
+             /\ rec' = rec \o Flush \o <<E("issued", p, v, FALSE)>>
+             /\ effects' = [effects EXCEPT ![p] = @ + 1]
+          \/ /\ rec' = rec \o Flush \o <<E("issued", p, v, TRUE)>>
+             /\ effects' = [effects EXCEPT ![p] = @ + 1]
+          \/ /\ rec' = rec \o Flush \o <<E("blocked", p, v, FALSE)>>   \* 被拦下：确定没发出
+             /\ UNCHANGED effects
+  /\ mem' = KeepMem
+  /\ UNCHANGED <<tenant, capEffects, cancelled, crashes, ended>>
+
+\* 坏：没有记下请求就问准入并发出。
+IssueUnasked ==
+  LET w == Want(Known) IN
+  /\ BadUnasked /\ ~ended /\ ~cancelled /\ w.k = "call"
+  /\ rec' = rec \o Flush \o <<E("issued", w.p, w.v, TRUE)>>
+  /\ effects' = [effects EXCEPT ![w.p] = @ + 1]
   /\ mem' = KeepMem
   /\ UNCHANGED <<tenant, capEffects, cancelled, crashes, ended>>
 
@@ -126,7 +148,7 @@ Cancel ==
   /\ cancelled' = TRUE
   /\ UNCHANGED <<rec, mem, tenant, effects, capEffects, crashes, ended>>
 
-Engine == Issue \/ StartPass \/ MemberEffect \/ MemberConclude \/ Finish \/ \E p \in EffectPositions : Reply(p)
+Engine == Ask \/ Issue \/ IssueUnasked \/ StartPass \/ MemberEffect \/ MemberConclude \/ Finish \/ \E p \in EffectPositions : Reply(p)
 
 Next == Engine \/ Crash \/ Toggle \/ Cancel
 
@@ -136,11 +158,11 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Engine)
 \* R1：记录里每个由决定者发起的调用，都能由它之前的记录算出来；决定依据都在记录里。
 Justified ==
   /\ \A i \in 1..Len(rec) :
-       (rec[i].t \in {"issued", "blocked"} /\ rec[i].p = 3) =>
+       (rec[i].t \in {"asked", "issued", "blocked"} /\ rec[i].p = 3) =>
          \E j \in 1..(i - 1) : rec[j].t = "verdict" /\ rec[j].p = 2
                                /\ rec[i].v = (IF rec[j].v = "go" THEN "main" ELSE "alt")
   /\ \A i \in 1..Len(rec) :
-       (rec[i].t \in {"issued", "blocked"} /\ rec[i].p = 5) =>
+       (rec[i].t \in {"asked", "issued", "blocked"} /\ rec[i].p = 5) =>
          \E j \in 1..(i - 1) : rec[j].t = "reply" /\ rec[j].p = 4 /\ rec[j].v = "veto"
   /\ \A i, j \in 1..Len(rec) :
        (rec[i].t = "verdict" /\ rec[j].t = "verdict" /\ rec[i].p = rec[j].p) => i = j
@@ -150,6 +172,12 @@ NoDup == (\A p \in EffectPositions : effects[p] <= 1) /\ capEffects <= 1
 
 \* 不绕过：每个发出去的效果调用都过了「调用之前」与准入。
 NoBypass == \A i \in 1..Len(rec) : rec[i].t = "issued" => rec[i].a
+
+\* 治理只认记下的事实：每个发出或拦下的效果调用，之前都记下了同一个请求。
+AskedFirst ==
+  \A i \in 1..Len(rec) :
+    (rec[i].t \in {"issued", "blocked"} /\ rec[i].p \in EffectPositions) =>
+      \E j \in 1..(i - 1) : rec[j].t = "asked" /\ rec[j].p = rec[i].p /\ rec[j].v = rec[i].v
 
 NeverLoopVeto   == ~(\E i \in 1..Len(rec) : rec[i].t = "verdict" /\ rec[i].v = "veto")
 NeverFinishVeto == ~Has(rec, "reply", 4)
