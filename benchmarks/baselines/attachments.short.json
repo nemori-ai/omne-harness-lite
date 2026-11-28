@@ -5,12 +5,12 @@
   "tier": "short",
   "workload": "wl-f2546d6623b9",
   "assembly": "asm-7c54f1b44799",
-  "commit": "3515069f9ce592caef565397d67baa78ffc4ea9c",
+  "commit": "9bfe8ac262beac1c01292888f994eebd2b94df05",
   "counts": {
-    "request bytes after taking an input at attached KiB 128": 70700,
-    "request bytes after taking an input at attached KiB 256": 69622,
-    "request bytes after taking an input at attached KiB 512": 68544,
-    "request bytes after taking an input at attached KiB 64": 71778
+    "request bytes after taking an input at attached KiB 128": 71244,
+    "request bytes after taking an input at attached KiB 256": 70166,
+    "request bytes after taking an input at attached KiB 512": 69088,
+    "request bytes after taking an input at attached KiB 64": 72322
   },
   "digests": [
     "06f630d452eeaab1",
