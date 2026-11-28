@@ -3174,7 +3174,7 @@ export {};
 ## 声明文件 `loop-journal.d.ts`
 
 ```ts
-import type { Reply } from './evaluation.ts';
+import type { InputBatch, Reply } from './evaluation.ts';
 import type { AgentEventBody, CommandReceipt, ExecutionMutation } from './execution.ts';
 import type { Access, Adoption, AgentExecutionId, Authority, DurableEvidence, ExecutionRevision } from './identity.ts';
 import type { CallerCommit, EffectIntent, OriginalInputAcceptance } from './journal.ts';
@@ -3204,6 +3204,10 @@ export type LoopRecordRead = Readonly<{
     entries: readonly LoopRecordEntry[];
     inputWatermark: DurableEvidence;
     effects: readonly EffectIntent[];
+    history: DurableEvidence;
+    executionAttachment: Authority | null;
+    definition: Adoption;
+    inputBatch: InputBatch | null;
 }>;
 export interface AgentLoopJournal<P> {
     openLoop(input: LoopJournalOpen<P>): Reply<Readonly<{
@@ -3362,6 +3366,11 @@ export type LoopRecordEntry = Readonly<{
     call: CallNo;
     batch: InputBatchId;
 }> | Readonly<{
+    kind: 'asked';
+    call: CallNo;
+    target: LoopEffectTarget;
+    request: LoopData;
+}> | Readonly<{
     kind: 'issued';
     call: CallNo;
     target: LoopEffectTarget | LoopFinishTarget;
@@ -3397,8 +3406,12 @@ export type LoopRecordEntry = Readonly<{
     outcome: LoopOutcome;
 }>;
 type CallOpening = Extract<LoopRecordEntry, {
-    kind: 'taken' | 'issued' | 'blocked';
-}>;
+    kind: 'taken' | 'asked';
+}> | (Extract<LoopRecordEntry, {
+    kind: 'issued' | 'blocked';
+}> & Readonly<{
+    request?: LoopData;
+}>);
 type CallSettling = Readonly<{
     fed: boolean;
     held: boolean;
@@ -3427,7 +3440,7 @@ export type LoopRecordView = Readonly<{
     state: LoopRecordState;
     length: number;
 }>;
-export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open';
+export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'not-asked' | 'unanswered' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open';
 export type LoopRecordBreak = Readonly<{
     at: number;
     rule: LoopRecordRule;

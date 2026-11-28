@@ -303,6 +303,7 @@ export type W2Options = Readonly<{
   wrapStorage?: NonNullable<LineWorldOptions['wrapStorage']>
   receivedCommit?: (commit: (input: never) => Promise<unknown>, input: never) => Promise<unknown>
   loops?: LineWorldOptions['loops']
+  wrapModels?: LineWorldOptions['wrapModels']
 }>
 
 const LONG_RUN_LIMITS = {
@@ -394,6 +395,7 @@ export async function openW2World(options: W2Options) {
     ...(options.receiverRecords === undefined ? {} : { receiverRecords: options.receiverRecords }),
     ...(options.root === undefined ? {} : { root: options.root }),
     ...(options.loops === undefined ? {} : { loops: options.loops }),
+    ...(options.wrapModels === undefined ? {} : { wrapModels: options.wrapModels }),
     ...(options.progression === undefined ? {} : { progression: options.progression }),
     storageLimits: { ...LONG_RUN_LIMITS, ...options.storageLimits },
     hostPlugin: observedHost(options, toolRequestSource, observe, clockWatch),

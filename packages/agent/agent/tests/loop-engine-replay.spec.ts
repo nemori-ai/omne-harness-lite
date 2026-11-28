@@ -146,7 +146,7 @@ describe('a wake replays the decider against its record', () => {
 
   it('diverges on a call the vocabulary has no request for', async () => {
     const nameless: LoopScript = async call => call('tool', { arguments: {} })
-    const unknown: LoopScript = async call => call('model')
+    const unknown: LoopScript = async call => call('sleep')
     expect(await woke({ nameless }, [ADOPTED], 'nameless')).toEqual({
       kind: 'diverged',
       call: 1,
@@ -155,7 +155,7 @@ describe('a wake replays the decider against its record', () => {
     expect(await woke({ unknown }, [ADOPTED], 'unknown')).toEqual({
       kind: 'diverged',
       call: 1,
-      reason: 'model is not a call a loop can make',
+      reason: 'sleep is not a call a loop can make',
     })
   })
 })

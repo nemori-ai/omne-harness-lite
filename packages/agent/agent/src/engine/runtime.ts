@@ -33,6 +33,12 @@ export type LoopRuntime<P> = Readonly<{
 export type LoopRuntimeDependencies<P, B extends ContentBlock> = LoopEngineDependencies<P, B> &
   Pick<AgentDependencies<P, B>, 'access'>
 
+const foreign: Failure = {
+  kind: 'invalid',
+  field: 'execution',
+  reason: 'not the execution of this handle',
+}
+
 export function createLoopRuntime<P, B extends ContentBlock>(
   deps: LoopRuntimeDependencies<P, B>,
   options: AgentRuntimeOptions,
@@ -41,11 +47,6 @@ export function createLoopRuntime<P, B extends ContentBlock>(
   const { binding } = options
   const guard = accessGuard<P>(binding.tenant, deps.access)
   const drives = new Map<AgentExecutionId, LoopDrive<P, B>>()
-  const foreign: Failure = {
-    kind: 'invalid',
-    field: 'execution',
-    reason: 'not the execution of this handle',
-  }
 
   const ended: Ended<P> = async at => {
     const read = await deps.loops.journal.loadLoop(at)
@@ -164,6 +165,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
         access: { principal, tenant },
         execution,
         authority: opened.ok.authority,
+        scope: binding.scope,
         source: resolved.ok.definition.source,
       })
       drives.set(execution, drive)

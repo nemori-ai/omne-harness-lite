@@ -448,6 +448,7 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
         effects: copy(execution.effects),
         ...hooks.standingOf(execution),
         definition: copy(execution.loop.definition),
+        inputBatch: copy(execution.loop.inputBatch),
       })
     },
   }

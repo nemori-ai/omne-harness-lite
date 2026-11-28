@@ -1,4 +1,4 @@
-import type { Reply } from './evaluation.ts'
+import type { InputBatch, Reply } from './evaluation.ts'
 import type { AgentEventBody, CommandReceipt, ExecutionMutation } from './execution.ts'
 import type {
   Access,
@@ -47,6 +47,8 @@ export type LoopRecordRead = Readonly<{
   history: DurableEvidence
   executionAttachment: Authority | null
   definition: Adoption
+  /** The batch the latest take took, or null before the first. */
+  inputBatch: InputBatch | null
 }>
 
 export interface AgentLoopJournal<P> {

@@ -435,6 +435,7 @@ export type LineWorldOptions = Readonly<{
   plugins?: readonly PluginMount[] | ((world: PluginWorld) => readonly PluginMount[])
   wrapTransactions?: (port: SessionTransactionPort<string>) => SessionTransactionPort<string>
   wrapProvider?: <T extends object>(provider: T) => T
+  wrapModels?: (models: ModelRuntime<unknown>) => ModelRuntime<unknown>
   wrapModelReceiver?: (receiver: AgentModelReceiver<unknown>) => AgentModelReceiver<unknown>
   // 'routed': the receivers find their targets and write their results through the Cordis-routed journal, as agent-host does in production.
   reception?: 'routed'
@@ -1052,7 +1053,9 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
       },
     },
   }
-  await mount(serviceOf(ModelRuntimeService, models, 'ModelRuntime'))
+  await mount(
+    serviceOf(ModelRuntimeService, options.wrapModels?.(models) ?? models, 'ModelRuntime'),
+  )
   // These lines never reach the compaction budget; a scripted provider answers unavailable.
   await mount(
     serviceOf(

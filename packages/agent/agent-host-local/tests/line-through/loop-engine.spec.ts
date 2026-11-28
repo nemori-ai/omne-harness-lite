@@ -11,7 +11,14 @@ import {
   agentMaterialsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import { ok } from './world.ts'
-import { openW2World, replyText, type ToolScript, type W2World } from './w2-world.ts'
+import {
+  openW2World,
+  replyText,
+  type ModelScript,
+  type ToolScript,
+  type W2Options,
+  type W2World,
+} from './w2-world.ts'
 
 const worlds: W2World[] = []
 afterEach(async () => {
@@ -21,13 +28,21 @@ afterEach(async () => {
 const README = 'the readme says hello'
 const slowRead: ToolScript = () => ({ content: [replyText('readme', README)], delayMs: 800 })
 
-async function openLooped(scripts: Readonly<Record<string, LoopScript>>, chosen: string) {
+const silent: ModelScript = () => {
+  throw new Error('a session that chose a loop asks the Model nothing here')
+}
+
+async function openLooped(
+  scripts: Readonly<Record<string, LoopScript>>,
+  chosen: string,
+  model: ModelScript = silent,
+  wrapModels?: W2Options['wrapModels'],
+) {
   const loops = scriptedLoops<unknown>(scripts)
   const w = await openW2World({
     reception: 'routed',
-    model: () => {
-      throw new Error('a session that chose a loop asks the Model nothing here')
-    },
+    model,
+    ...(wrapModels === undefined ? {} : { wrapModels }),
     tool: slowRead,
     loops,
   })
@@ -133,6 +148,65 @@ describe('a session that chose a loop', () => {
       })
       expect(at['other']).toEqual({ failure: { kind: 'denied', action: 'qualify-action' } })
     }
+  })
+
+  it('asks the model on the session history: its reply enters history and the decider hears its text', async () => {
+    const heard: LoopData[] = []
+    const talker: LoopScript = async call => {
+      await call('take')
+      heard.push(await call('model'))
+      return call('finish')
+    }
+    const w = await openLooped({ talker }, 'talker', () => ({
+      parts: [replyText('hello', 'hello back')],
+      reason: 'stop',
+    }))
+    await w.createSession('loop-talker')
+    await w.runRound(1, 'hello there', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(w.modelCalls).toHaveLength(1)
+    expect(heard).toEqual([{ ok: true, text: 'hello back', actions: [] }])
+    const view = await w.modelView()
+    expect(view.map(message => message.role).slice(-2)).toEqual(['user', 'assistant'])
+    expect(view.at(-1)?.blocks).toMatchObject([{ kind: 'text', text: 'hello back' }])
+  })
+
+  it('a model call whose acceptance is not known is recognized by the original call, not asked again', async () => {
+    const heard: LoopData[] = []
+    const talker: LoopScript = async call => {
+      await call('take')
+      heard.push(await call('model'))
+      return call('finish')
+    }
+    const admits: unknown[] = []
+    const contacts: unknown[] = []
+    const w = await openLooped(
+      { talker },
+      'talker',
+      () => ({ parts: [replyText('late', 'it did arrive')], reason: 'stop', delayMs: 800 }),
+      models => ({
+        ...models,
+        calls: {
+          ...models.calls,
+          async admit(input) {
+            admits.push(await models.calls.admit(input))
+            throw new Error('the answer of admission was lost on the way back')
+          },
+          async contact(input) {
+            const answer = await models.calls.contact(input)
+            contacts.push(answer)
+            return answer
+          },
+        },
+      }),
+    )
+    await w.createSession('loop-unknown')
+    await w.runRound(1, 'are you there', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(admits).toHaveLength(1)
+    expect(contacts[0]).toEqual({ ok: { kind: 'holding' } })
+    expect(w.modelCalls).toHaveLength(1)
+    expect(heard).toEqual([{ ok: true, text: 'it did arrive', actions: [] }])
   })
 
   it('stops at the call where a replay asks otherwise than the record holds', async () => {

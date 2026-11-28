@@ -15,6 +15,7 @@ import {
   type AgentExecutionId,
   type AgentLoopJournal,
   type Authority,
+  type DurableEvidence,
   type EffectIntent,
   type Failure,
   type LoopData,
@@ -27,12 +28,25 @@ import {
   type LoopRecordRead,
   type LoopRecordView,
   type PendingCall,
+  type Preparation,
+  type ReceivedEntry,
 } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
+import { canonical } from '../canonical.ts'
 import type { AgentDependencies } from '../construction.ts'
-import { agentEvidence, toolConsumption } from '../loop/identities.ts'
+import { contactMainCall } from '../loop/contact.ts'
+import { agentEvidence, invocationParts, stepOf, toolConsumption } from '../loop/identities.ts'
+import { consumeModelResult, type ModelResult } from '../loop/model-result.ts'
+import { readModelDeliveryMaterial } from '../receiving-material.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import { wake, type AskedCall } from './replay.ts'
+import {
+  modelAnswer,
+  modelPending,
+  modelPosition,
+  type ModelPending,
+  type ReadyRequest,
+} from './model-call.ts'
 import { loopAction, loopConsumer, loopToolCall } from './requests.ts'
 
 export type LoopEnginePorts<P> = Readonly<{
@@ -43,7 +57,18 @@ export type LoopEnginePorts<P> = Readonly<{
 
 export type LoopEngineDependencies<P, B extends ContentBlock> = Pick<
   AgentDependencies<P, B>,
-  'journal' | 'entries' | 'materials' | 'tools' | 'toolRequests' | 'admission' | 'handoff' | 'clock'
+  | 'journal'
+  | 'entries'
+  | 'materials'
+  | 'tools'
+  | 'toolRequests'
+  | 'admission'
+  | 'handoff'
+  | 'clock'
+  | 'conditions'
+  | 'selection'
+  | 'requests'
+  | 'models'
 > &
   Readonly<{ loops: LoopEnginePorts<P> }>
 
@@ -84,16 +109,20 @@ export type DriveFor<P> = Readonly<{
   access: Access<P>
   execution: AgentExecutionId
   authority: Authority
+  scope: DurableEvidence
   source: string
 }>
 
 export class LoopDrive<P, B extends ContentBlock> {
   private readonly prepared = new Map<ActionId, ToolInvokeRequest>()
   private readonly answers = new Map<number, LoopData>()
+  private readonly modelRequests = new Map<number, ReadyRequest['request']>()
+  private readonly acceptance = new Map<number, 'accepted' | 'unknown'>()
   private readonly deps: LoopEngineDependencies<P, B>
   private readonly access: Access<P>
   private readonly execution: AgentExecutionId
   private readonly authority: Authority
+  private readonly scope: DurableEvidence
   private readonly source: string
   private stopped: LoopFailure | null = null
   private cursor: string | null = null
@@ -104,6 +133,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.access = of.access
     this.execution = of.execution
     this.authority = of.authority
+    this.scope = of.scope
     this.source = of.source
   }
 
@@ -133,19 +163,25 @@ export class LoopDrive<P, B extends ContentBlock> {
     const view = folded.ok
     if (view.state.kind !== 'open') return 'ended'
     const owed = view.calls.flatMap(call =>
-      call.kind === 'issued' && call.target.kind === 'tool' && !call.fed && !call.held
-        ? [{ call: call.call, action: call.target.action }]
+      call.kind === 'issued' && call.target.kind !== 'finish' && !call.fed && !call.held
+        ? [{ call: call.call, target: call.target }]
         : [],
     )
-    const open = new Set(owed.map(item => item.action))
-    for (const item of owed) {
-      const settled = await this.settle(read.ok, item.call, item.action, open)
+    const open = new Set(owed.map(item => item.target.action))
+    for (const { call, target } of owed) {
+      const settled =
+        target.kind === 'model'
+          ? await this.settleModel(read.ok, call, target.action)
+          : await this.settle(read.ok, call, target.action, open)
       if (settled !== 'idle') return settled
     }
     if (this.stopped !== null)
       return this.end(read.ok, view, { kind: 'fail', failure: this.stopped })
     const pending = view.calls.find(call => call.kind === 'asked')
-    if (pending?.kind === 'asked') return this.admit(read.ok, pending)
+    if (pending?.kind === 'asked')
+      return pending.target.kind === 'model'
+        ? this.issueModel(read.ok, pending, open)
+        : this.admit(read.ok, pending)
     const asked = view.calls.find(isAskedEnd)
     if (asked !== undefined && loopObligations(view).length === 0)
       return this.close(read.ok, asked.call)
@@ -161,12 +197,8 @@ export class LoopDrive<P, B extends ContentBlock> {
     switch (woke.ok.kind) {
       case 'waiting':
         return 'idle'
-      case 'diverged': {
-        const stopped = await this.failure('invariant', `call ${woke.ok.call}: ${woke.ok.reason}`)
-        if ('failure' in stopped) return { kind: 'lost', failure: stopped.failure }
-        this.stopped = stopped.ok
-        return 'progress'
-      }
+      case 'diverged':
+        return this.halt('invariant', `call ${woke.ok.call}: ${woke.ok.reason}`)
       case 'asked':
         return this.perform(read.ok, view, woke.ok.calls[0]!)
     }
@@ -181,6 +213,12 @@ export class LoopDrive<P, B extends ContentBlock> {
     switch (request.kind) {
       case 'take':
         return this.take(read, call)
+      case 'model': {
+        const target = { kind: 'model' as const, action: loopAction(call) }
+        return this.commit(read, call, 'ask', {
+          append: [{ kind: 'asked', call, target, request: null }],
+        })
+      }
       case 'tool': {
         const target = { kind: 'tool' as const, tool: request.tool, action: loopAction(call) }
         const argument = { name: request.tool, arguments: request.arguments }
@@ -273,6 +311,177 @@ export class LoopDrive<P, B extends ContentBlock> {
     })
   }
 
+  private async issueModel(
+    read: LoopRecordRead,
+    asked: AskedEntry,
+    open: ReadonlySet<ActionId>,
+  ): Promise<Step> {
+    const { call, target } = asked
+    const inputs = read.inputBatch
+    if (inputs === null) return this.halt('invariant', `call ${call}: model() before any take()`)
+    const advance = this.authority
+    const conditions = await this.deps.conditions.read({ ...this.access, advance, previous: null })
+    if ('failure' in conditions) return this.unless(conditions.failure)
+    const asking = {
+      ...this.access,
+      advance,
+      purpose: 'main' as const,
+      position: modelPosition(this.execution, call),
+      history: read.history,
+      conditions: conditions.ok,
+      alterations: [],
+    }
+    const selected = await this.deps.selection.select({ ...asking, scope: this.scope })
+    if ('failure' in selected) return this.unless(selected.failure)
+    const prepare = (previous: Preparation | null) =>
+      this.deps.requests.prepare({
+        ...asking,
+        action: target.action,
+        inputs,
+        definition: read.definition,
+        selection: selected.ok,
+        previous,
+        beforeModelCall: previous === null ? null : [],
+      })
+    const assembled = await prepare(null)
+    if ('failure' in assembled) return this.unless(assembled.failure)
+    if (assembled.ok.kind !== 'assembled')
+      return this.halt('rejected', `call ${call}: the model request is ${assembled.ok.kind}`)
+    const ready = await prepare(assembled.ok)
+    if ('failure' in ready) return this.unless(ready.failure)
+    if (ready.ok.kind !== 'ready')
+      return this.halt('rejected', `call ${call}: the model request is ${ready.ok.kind}`)
+    const pending = modelPending(this.access.tenant, this.execution, call, target.action, ready.ok)
+    const effect = { action: target.action, pending, authority: advance }
+    this.modelRequests.set(call, ready.ok.request)
+    const waits = this.waitsOf(read, new Set([...open, target.action]), effect)
+    return this.commit(read, call, 'issue', {
+      append: [{ kind: 'issued', call, target }],
+      effects: [effect],
+      events: [{ kind: 'waiting', waits }],
+    })
+  }
+
+  private async settleModel(read: LoopRecordRead, call: number, action: ActionId): Promise<Step> {
+    const effect = read.effects.find(item => item.action === action)
+    if (effect?.pending.kind !== 'model')
+      throw new TypeError(`call ${call} was issued without its model effect`)
+    const pending = effect.pending
+    const received = await this.modelReceived(pending)
+    if ('failure' in received) return { kind: 'lost', failure: received.failure }
+    if (received.ok !== null) return this.feedModel(read, call, received.ok)
+    const request = this.modelRequests.get(call)
+    const known = this.acceptance.get(call)
+    if (request !== undefined && known === undefined) return this.admitModel(call, pending, request)
+    if (known === 'accepted') return 'idle'
+    const contact = await contactMainCall(this.deps, this.access, pending, () =>
+      this.modelReceived(pending),
+    )
+    switch (contact.kind) {
+      case 'journal-failed':
+        return { kind: 'lost', failure: contact.failure }
+      case 'received':
+        return 'progress'
+      case 'holding':
+      case 'settled':
+        this.acceptance.set(call, 'accepted')
+        return 'idle'
+      case 'lost':
+      case 'not-accepted': {
+        const text = contact.kind === 'lost' ? 'the model call was lost' : 'the model took no call'
+        return this.commit(read, call, contact.kind, {
+          append: [
+            {
+              kind: 'fed',
+              call,
+              answer: { kind: 'inline', value: { ok: false, text, actions: [] } },
+            },
+          ],
+        })
+      }
+      case 'unknown':
+      case 'model-failed':
+        return 'idle'
+    }
+  }
+
+  private async admitModel(
+    call: number,
+    pending: ModelPending,
+    request: ReadyRequest['request'],
+  ): Promise<Step> {
+    const { call: model, admission } = invocationParts(pending.reference, this.access.tenant)
+    this.acceptance.set(call, 'unknown')
+    const admitted = await this.deps.models.calls
+      .admit({
+        ...this.access,
+        call: model,
+        operation: admission,
+        request,
+        consumer: pending.position,
+      })
+      .catch(() => null)
+    if (admitted !== null && 'ok' in admitted && admitted.ok.reference === pending.reference)
+      this.acceptance.set(call, 'accepted')
+    return 'progress'
+  }
+
+  private async modelReceived(
+    pending: ModelPending,
+  ): Promise<Outcome<ReceivedEntry | null, Failure>> {
+    const { consumption } = pending
+    const received = await this.deps.entries.receivedOf({ ...this.at(), consumption })
+    if ('failure' in received) return received
+    const found = received.ok.find(
+      entry =>
+        entry.delivery.producer === 'model' &&
+        entry.delivery.key.kind === 'result' &&
+        entry.delivery.key.reference === pending.reference &&
+        canonical(entry.consumer) === canonical(pending.position),
+    )
+    return succeed(found ?? null)
+  }
+
+  private async modelResult(
+    call: number,
+    entry: ReceivedEntry,
+  ): Promise<Outcome<ModelResult, Failure>> {
+    const { material: source, ...expected } = entry
+    const material = await this.deps.materials.read({ ...this.access, source })
+    if ('failure' in material) return material
+    const delivery = readModelDeliveryMaterial(this.access, material.ok, expected)
+    if (delivery?.kind !== 'result')
+      throw new TypeError(`the model result of call ${call} is not readable`)
+    const { call: model } = invocationParts(delivery.key.reference, this.access.tenant)
+    return consumeModelResult([this.execution, stepOf(call)], {
+      produced: {
+        producer: { kind: 'model', call: model },
+        version: delivery.key.result,
+        delivery: null,
+        source: delivery.settlement.source,
+      },
+      settlement: delivery.settlement,
+      parts: delivery.parts,
+    })
+  }
+
+  private async feedModel(read: LoopRecordRead, call: number, entry: ReceivedEntry): Promise<Step> {
+    const result = await this.modelResult(call, entry)
+    if ('failure' in result) return { kind: 'lost', failure: result.failure }
+    const { consumption } = entry
+    const fed: LoopRecordEntry = { kind: 'fed', call, answer: { kind: 'received', consumption } }
+    const producer = { kind: 'producer' as const, result: result.ok.produced, consumption }
+    if (result.ok.kind !== 'reply')
+      return this.commit(read, call, 'fed', { append: [fed], events: [producer] })
+    const message = result.ok.reply
+    const source = agentEvidence(`${this.execution}/loop/call-${call}/reply`, message)
+    return this.commit(read, call, 'fed', {
+      append: [fed],
+      events: [producer, { kind: 'message', message, source }],
+      caller: { kind: 'message', message, source, admission: source },
+    })
+  }
+
   private async settle(
     read: LoopRecordRead,
     call: number,
@@ -353,19 +562,23 @@ export class LoopDrive<P, B extends ContentBlock> {
         acceptance: invoked.kind === 'accepted' ? 'accepted' : 'unknown',
       },
     }
-    // The waits Session registers the calls by: every call with Tool whose answer is still owed.
-    const waits = read.effects.flatMap(item => {
-      const held = item.action === accepted.action ? accepted : item
-      return open.has(held.action) &&
-        held.pending.kind === 'tool' &&
-        held.pending.association === 'associated'
-        ? [{ kind: 'producer' as const, pending: held.pending }]
-        : []
-    })
     return this.commit(read, call, 'accepted', {
       effects: [accepted],
-      events: [{ kind: 'waiting', waits }],
+      events: [{ kind: 'waiting', waits: this.waitsOf(read, open, accepted) }],
     })
+  }
+
+  // The waits Session registers the calls by: every call whose answer is still owed.
+  private waitsOf(read: LoopRecordRead, open: ReadonlySet<ActionId>, changed: EffectIntent) {
+    const known = read.effects.some(item => item.action === changed.action)
+    const effects = known
+      ? read.effects.map(item => (item.action === changed.action ? changed : item))
+      : [...read.effects, changed]
+    return effects.flatMap(({ action, pending }) =>
+      open.has(action) && (pending.kind === 'model' || pending.association === 'associated')
+        ? [{ kind: 'producer' as const, pending }]
+        : [],
+    )
   }
 
   private async end(
@@ -494,7 +707,7 @@ export class LoopDrive<P, B extends ContentBlock> {
         this.answers.set(entry.call, entry.answer.value)
         continue
       }
-      const value = await this.received(entry.answer.consumption)
+      const value = await this.received(entry.call, entry.answer.consumption)
       if ('failure' in value) return value
       this.answers.set(entry.call, value.ok)
     }
@@ -502,6 +715,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   }
 
   private async received(
+    call: number,
     consumption: PendingCall['consumption'],
   ): Promise<Outcome<LoopData, Failure>> {
     const received = await this.deps.entries.receivedOf({ ...this.at(), consumption })
@@ -509,6 +723,10 @@ export class LoopDrive<P, B extends ContentBlock> {
     const entry = received.ok.find(item => item.delivery.key.kind === 'result')
     if (entry === undefined)
       throw new TypeError(`the record feeds ${consumption}, which was not received`)
+    if (entry.delivery.producer === 'model') {
+      const result = await this.modelResult(call, entry)
+      return 'failure' in result ? result : succeed(modelAnswer(result.ok))
+    }
     const { material: source, ...expected } = entry
     const material = await this.deps.materials.read({ ...this.access, source })
     if ('failure' in material) return material
@@ -516,6 +734,17 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (delivery?.kind !== 'result')
       throw new TypeError(`the result fed as ${consumption} is not readable`)
     return succeed(toolAnswer(delivery))
+  }
+
+  private unless(failure: Failure): Step {
+    return failure.kind === 'unavailable' ? 'idle' : { kind: 'lost', failure }
+  }
+
+  private async halt(category: LoopFailure['category'], diagnostic: string): Promise<Step> {
+    const stopped = await this.failure(category, diagnostic)
+    if ('failure' in stopped) return { kind: 'lost', failure: stopped.failure }
+    this.stopped = stopped.ok
+    return 'progress'
   }
 
   private async failure(
