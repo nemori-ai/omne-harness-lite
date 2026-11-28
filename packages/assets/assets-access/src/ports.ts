@@ -1,12 +1,29 @@
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
-import type { CategoryView, TenantManagement } from '@omne-harness/assets'
-import type { TenantId } from '@omne-harness/legal-identity'
+import type { CategoryAsker, CategoryView, TenantManagement } from '@omne-harness/assets'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 
 export interface TargetTenantPrincipals {
   actingFor(
     login: LoginIdentity,
     tenant: string,
   ): Promise<{ readonly ok: Principal } | { readonly refused: 'denied' | 'basis-unavailable' }>
+}
+
+/** Who asks for the categories: the tenant the login acts for, checked; with no tenant given, the deployment. */
+export async function categoryAsker(
+  principals: TargetTenantPrincipals,
+  login: LoginIdentity,
+  tenant: TenantId | undefined,
+): Promise<CategoryAsker | 'denied' | 'basis-unavailable'> {
+  if (tenant === undefined) return null
+  const text = tenantCodec.encode(tenant)
+  if (!text.ok) throw new TypeError('assets-access: tenant is not a minted TenantId')
+  try {
+    const issued = await principals.actingFor(login, text.value)
+    return 'refused' in issued ? issued.refused : text.value
+  } catch {
+    return 'basis-unavailable'
+  }
 }
 
 export type SettingJson =

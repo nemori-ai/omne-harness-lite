@@ -22,6 +22,7 @@
 
 ```ts
 import { type Context, type Plugin, Service } from '@deepseek-ai/cordis';
+import { type Scope } from '@omne-harness/dynamis';
 import { type DynamisService } from '@omne-harness/dynamis-cordis/cordis';
 import { type CommandCatalog, type EntrySource, type EntrySourceSlot } from '@omne-harness/slash-command-contract';
 export declare class CommandEntrySourcesService<P> extends Service {
@@ -30,7 +31,7 @@ export declare class CommandEntrySourcesService<P> extends Service {
     private readonly inflight;
     private readonly idle;
     constructor(ctx: Context);
-    sources(): readonly EntrySourceSlot<P>[];
+    sources(asker: Scope): readonly EntrySourceSlot<P>[];
     hold(name: string): () => void;
     contribute(source: EntrySource<P>, options?: Readonly<{
         official: boolean;

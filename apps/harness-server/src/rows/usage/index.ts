@@ -2,13 +2,15 @@
 // model and tool sources and give a session's consumer scopes. Taking both away leaves the core as it was.
 import type { Context } from '@deepseek-ai/cordis'
 import { DEFAULT_COMPACTION_CONSUMER } from '@omne-harness/context-compaction'
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { createUsageAdaptersPlugin } from '@omne-harness/usage-adapters/cordis'
 import {
+  UsageSourcesService,
   usageKey,
   usageSessionScopeKey,
   usageSourcesKey,
 } from '@omne-harness/usage-cordis-contract/cordis'
-import { createUsagePlugin, UsageSourcesProvider } from '@omne-harness/usage/cordis'
+import { createUsagePlugin } from '@omne-harness/usage/cordis'
 import { defineRow } from '../../row.ts'
 
 /** The agent's consumer owner; the same text as the owner the agent loop writes into its calls. */
@@ -18,12 +20,17 @@ export const USAGE_LIMITS = { page: 200, pages: 2000, buckets: 1000 } as const
 export const usageRow = defineRow({
   row: 'usage',
   implementation: 'real',
-  manifest: { provides: [usageKey, usageSourcesKey], injects: [], sameProviderGroup: null },
+  manifest: {
+    provides: [usageKey, usageSourcesKey],
+    injects: [dynamisKey],
+    sameProviderGroup: null,
+  },
   lifecycle: { kind: 'none' },
   plugin: {
     name: 'usage',
+    inject: [dynamisKey],
     apply(ctx: Context) {
-      ctx.plugin(UsageSourcesProvider)
+      ctx.plugin(UsageSourcesService)
       ctx.plugin(createUsagePlugin({ limits: USAGE_LIMITS }))
     },
   },

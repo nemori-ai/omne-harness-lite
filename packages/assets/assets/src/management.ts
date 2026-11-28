@@ -1,4 +1,4 @@
-import type { CategoryView } from './category-point.ts'
+import { contractsFor, type CategoryView } from './category-point.ts'
 import { evaluate, type Evaluation } from './evaluate.ts'
 import type { CapabilityId, JsonValue } from './identity.ts'
 import { collectCandidates, type AssetEntry, type AssetLayerSource } from './layers.ts'
@@ -384,7 +384,7 @@ async function list<P>(
 ): Promise<ManagedList> {
   const store = await storeFor(input)
   if ('kind' in store) return store
-  const listing = ports.categories.describe(input.category)
+  const listing = ports.categories.describe(input.category, input.tenant)
   if (listing === undefined) return { kind: 'unknown-category' }
   if ('unusable' in listing) return UNAVAILABLE
   if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > MAX_ASSET_PAGE)
@@ -415,7 +415,7 @@ async function officialPage<P>(
     const held = await store.held(asset.capability)
     if (held.kind === 'unavailable') return UNAVAILABLE
     if (held.kind === 'held' && held.row.origin === 'official') continue
-    rows.push(officialRow(ports.categories, asset))
+    rows.push(officialRow(contractsFor(ports.categories, null), asset))
   }
   if (rows.length > limit) {
     const kept = rows.slice(0, limit)
@@ -473,11 +473,11 @@ async function describeOfficial<P>(
   const layers = await collectCandidates(store.layers, capability)
   return {
     kind: 'asset',
-    row: officialRow(ports.categories, asset),
+    row: officialRow(contractsFor(ports.categories, null), asset),
     revision: 0,
     content: { kind: 'data', body: asset.body },
     standing: standingOf(evaluate({ layers, eligible: () => 'yes' }), asset),
-    settings: officialSettings(ports.categories, asset),
+    settings: officialSettings(contractsFor(ports.categories, null), asset),
   }
 }
 
@@ -549,7 +549,7 @@ async function beginUpload<P>(
 ): Promise<UploadBegin> {
   const store = await storeFor(input)
   if ('kind' in store) return store
-  const listing = categories.describe(input.capability.category)
+  const listing = categories.describe(input.capability.category, input.tenant)
   if (listing === undefined) return { kind: 'unknown-category' }
   if ('unusable' in listing) return UNAVAILABLE
   const refused = creationRefusal(listing.creation, 'directory')

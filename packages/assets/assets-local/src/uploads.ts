@@ -16,7 +16,7 @@ import {
   declarationRejection,
   digestBytes,
   type CapabilityId,
-  type CategoryView,
+  type CategoryContracts,
   type PackageManifest,
   type PackageReader,
   type PackageRejection,
@@ -144,7 +144,7 @@ function stagedReader(files: string, manifest: PackageManifest): PackageReader {
 
 type Staging = Readonly<{
   base: string
-  categories: Pick<CategoryView, 'lookup'>
+  categories: CategoryContracts
   policy: UploadPolicy
   clock: () => number
   queue: ReturnType<typeof serialized>
@@ -325,7 +325,7 @@ const UNAVAILABLE = Object.freeze({ kind: 'unavailable' } as const)
 
 export function createLocalUploads(input: {
   root: string | undefined
-  categories: Pick<CategoryView, 'lookup'>
+  categories: CategoryContracts
   policy: UploadPolicy
   clock?: (() => number) | undefined
 }): LocalUploads {

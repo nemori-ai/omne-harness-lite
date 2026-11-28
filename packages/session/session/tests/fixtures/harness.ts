@@ -256,7 +256,10 @@ export async function harness(options: HarnessOptions) {
     callStates: { current: () => callStates.port },
     principals: { coordinator: 'system:coordinator', maintainer: 'system:maintainer' },
     admission: { current: () => admission },
-    sources: { current: () => (sources === null ? null : { lookup: () => sources! }) },
+    sources: {
+      current: () =>
+        sources === null ? null : { lookup: () => sources!, official: () => sources! },
+    },
     ...(options.resolver === undefined
       ? {}
       : { resolver: { current: () => options.resolver ?? null } }),

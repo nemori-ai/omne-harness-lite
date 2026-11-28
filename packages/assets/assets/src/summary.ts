@@ -1,5 +1,5 @@
 import type { PinnedBody } from './adoption.ts'
-import type { CategoryView } from './category-point.ts'
+import type { CategoryContracts } from './category-point.ts'
 
 export type AssetSummaryFact = Readonly<{ name: string; text: string }>
 
@@ -49,7 +49,7 @@ export function admitSummary(value: unknown): AssetSummary | null {
 
 /** The summary a version gets when it is published; a failing `summarize` never blocks the publish. */
 export function summarizeVersion(
-  categories: Pick<CategoryView, 'lookup'>,
+  categories: CategoryContracts,
   pinned: PinnedBody,
 ): AssetSummary | null {
   const contract = categories.lookup(pinned.identity.category)

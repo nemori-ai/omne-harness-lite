@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { Service, type Context } from '@deepseek-ai/cordis'
 import { createContextSourceRegistry } from '@omne-harness/request-context'
 import {
@@ -21,6 +22,16 @@ import {
   type RequestContextIntercept,
 } from '@omne-harness/request-context-cordis-contract/cordis'
 import {
+  declare,
+  deployment,
+  list,
+  type Contract,
+  type Entry,
+  type Instance,
+  type Placed,
+} from '@omne-harness/dynamis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import {
   requestContextProviderConfig,
   selectPolicies,
   type RequestContextProviderOptions,
@@ -28,21 +39,92 @@ import {
 
 export type { RequestContextProviderOptions } from './config.ts'
 
+export const PROMPT_POINT = 'request-context.prompt'
+
+const PROMPT_EXAMPLE =
+  '{"point":"request-context.prompt","key":"notes-tone","data":{"kind":"variable","name":"notes-tone","value":"Keep each note short.","source":{"owner":"plugin","name":"notes","revision":"1","digest":"notes-tone-1"}}}'
+
+const hashOf = (text: string): string => createHash('sha256').update(text).digest('hex')
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+const isText = (value: unknown): value is string => typeof value === 'string'
+const SOURCE = ['owner', 'name', 'revision', 'digest'] as const
+
+function isContribution(key: string, item: unknown): item is PromptContribution {
+  if (!isRecord(item) || item['name'] !== key || 'scope' in item || 'revision' in item) return false
+  const { source } = item
+  if (!isRecord(source) || !SOURCE.every(field => isText(source[field]))) return false
+  if (item['kind'] === 'variable') return isText(item['value'])
+  const { uses } = item
+  return (
+    item['kind'] === 'section' &&
+    isText(item['order']) &&
+    isText(item['template']) &&
+    Array.isArray(uses) &&
+    uses.every(isText)
+  )
+}
+
+/** A tenant's section or variable counts when it is one under its own name; a section, when what it uses is a variable here. */
+const shaped = (entry: Placed<PromptContribution>): boolean =>
+  entry.scope.length === 0 || isContribution(entry.key, entry.item)
+
+function withVariables(entries: readonly Placed<PromptContribution>[]) {
+  const variables = new Set(
+    entries.flatMap(({ item }) => (item.kind === 'variable' ? [item.name] : [])),
+  )
+  return entries.filter(({ scope, item }) => {
+    if (scope.length === 0 || item.kind !== 'section') return true
+    const named = [...item.template.matchAll(/\{\{([^{}]+)\}\}/gu)].map(match => match[1] ?? '')
+    return (
+      item.uses.every(name => variables.has(name)) && named.every(name => item.uses.includes(name))
+    )
+  })
+}
+
+const promptContract: Contract = Object.freeze({
+  name: PROMPT_POINT,
+  title: '系统提示词的段与变量',
+  tree: 'server',
+  arity: 'keyed-list',
+  keyFrom: null,
+  key: 'the name of the section or variable; the id is the scope it is local to, empty for every scope',
+  gives: 'nothing: the item is data, a section with its template or a variable with its value',
+  item: Object.freeze({
+    kind: 'data',
+    fields: Object.freeze({ kind: 'string', name: 'string', source: 'object' }),
+  }),
+  resolve: 'conflict',
+  binding: 'run',
+  onError: 'a name put twice differently in one place is used neither time; the others are',
+  version: 1,
+  revision: 1,
+  keys: 'private',
+  conformance: null,
+  summary:
+    "The sections and variables of the system prompt. Read for the scope a request is assembled in and the tenant that scope is in; the deployment's are locked, and a scope's own goes over the deployment's.",
+  example: PROMPT_EXAMPLE,
+})
+
 export class RequestContextProvider extends RequestContextService<unknown> {
-  static readonly inject = [requestContextTrustKey]
+  static readonly inject = [requestContextTrustKey, dynamisKey]
   static readonly Config = requestContextProviderConfig
   readonly generation: string
   private static generations = 0
   private closed = false
   private readonly registry: ContextSourceRegistry<unknown>
   private readonly targets = new Map<RegistrationRef, ContextTarget>()
-  private readonly layers = new Map<string | null, Map<string, PromptContribution>>()
   private readonly revisions = new Map<string | null, number>()
+  private readonly tree: DynamisService
+  private readonly tenantOf: (scope: ScopeRef) => string | undefined
   readonly listenerErrors: unknown[] = []
   settled: Promise<unknown> = Promise.resolve()
 
   constructor(ctx: Context, options: RequestContextProviderOptions) {
     super(ctx)
+    this.tree = ctx.get(dynamisKey) as DynamisService
+    this.tree.put([declare(promptContract)])
+    this.tenantOf = options.tenantOf ?? (() => undefined)
     this.generation = String(++RequestContextProvider.generations)
     const trust = ctx.requestContextTrust
     this.registry = createContextSourceRegistry<unknown>({
@@ -86,22 +168,32 @@ export class RequestContextProvider extends RequestContextService<unknown> {
       return { kind: 'rejected', reason: 'no-scope', name: input.name }
     const scope = config.scope
     const key = scope?.ref ?? null
-    const layer = this.layers.get(key) ?? new Map<string, PromptContribution>()
-    if (layer.has(input.name))
-      return { kind: 'rejected', reason: 'duplicate-name', name: input.name }
     const revision = String((this.revisions.get(key) ?? 0) + 1)
     const contribution = { ...input, scope, revision }
-    const dispose = this.ctx.effect(() => {
-      this.layers.set(key, layer)
-      layer.set(input.name, contribution)
-      this.changed(scope)
-      return () => {
-        if (layer.get(input.name) === contribution) {
-          layer.delete(input.name)
+    const { tree } = this
+    const entry = (by: Instance): Entry => ({
+      point: PROMPT_POINT,
+      key: input.name,
+      id: key ?? '',
+      scope: deployment,
+      rank: 0,
+      digest: `${input.name}@${by.fiber}#${by.generation}:${revision}`,
+      item: contribution,
+      lock: true,
+    })
+    let dispose: () => void
+    try {
+      dispose = this.ctx.effect(() => {
+        const off = tree.put(by => [entry(by)])
+        this.changed(scope)
+        return () => {
+          off()
           this.changed(scope)
         }
-      }
-    })
+      })
+    } catch {
+      return { kind: 'rejected', reason: 'duplicate-name', name: input.name }
+    }
     return { kind: 'registered', name: input.name, scope, revision, dispose }
   }
   contributeSection(
@@ -124,20 +216,27 @@ export class RequestContextProvider extends RequestContextService<unknown> {
   ): ContributionResult {
     return this.add(input)
   }
+  /** The deployment's contributions and the scope's own, with the tenant's that the scope is in; a name put twice in one place is neither. */
   contributions(scope: ScopeRef | null): ContributionsResult {
     if (this.closed) return { kind: 'rejected', reason: 'closed' }
-    const global = this.layers.get(null) ?? new Map<string, PromptContribution>()
-    const local = scope === null ? [] : [...(this.layers.get(scope.ref)?.values() ?? [])]
-    const merged = new Map([...global.values(), ...local].map(item => [item.name, item]))
+    const tenant = scope === null ? undefined : this.tenantOf(scope)
+    const asker = tenant === undefined ? deployment : ['tenant', tenant]
+    const read = list<PromptContribution>(this.tree.registry(), PROMPT_POINT, null, asker)
+    if (read.kind !== 'read') return { kind: 'rejected', reason: 'closed' }
+    const own = (id: string) => read.items.filter(({ entry }) => entry.id === id && shaped(entry))
+    const placed = [...own(''), ...(scope === null ? [] : own(scope.ref))]
+    const merged = new Map(placed.map(({ entry }) => [entry.key, entry]))
+    const entries = withVariables([...merged.values()])
     return {
       kind: 'current',
       set: {
-        contributions: [...merged.values()],
+        contributions: entries.map(({ item, digest }) => ({
+          ...item,
+          scope: item.scope ?? null,
+          revision: item.revision ?? hashOf(digest),
+        })),
         generation: this.generation,
-        digest: JSON.stringify([
-          this.revisions.get(null) ?? 0,
-          scope === null ? null : (this.revisions.get(scope.ref) ?? 0),
-        ]),
+        digest: hashOf(JSON.stringify(entries.map(({ key, digest }) => [key, digest]))),
       },
     }
   }

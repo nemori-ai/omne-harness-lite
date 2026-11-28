@@ -18,7 +18,8 @@ import { staticScopeOf } from './scope-ref.ts'
 export type StaticScopeHolderDeps<P> = Readonly<{
   kind: string
   runtime: RuntimeContextOperations<P>
-  registration: () => StaticRegistration<P>
+  /** What is registered for this tenant now: the deployment's blocks and its own. */
+  registration: (tenant: TenantId) => StaticRegistration<P>
   /** Binds a reader as a consumer of its class, where the mechanism asks the caller to say it. */
   bindAs?: (consumer: ConsumerClass, eligibility: EligibilityId) => Promise<BindResult>
 }>
@@ -52,7 +53,7 @@ export function createStaticScopeHolder<P>(deps: StaticScopeHolderDeps<P>): Stat
     if (!text.ok) return fail(DENIED)
     const scope = staticScopeOf(kind, tenant)
     const task = async (): Promise<Outcome<Ensured, StaticScopeFailure>> => {
-      const content = contentOf(deps.registration() as StaticRegistration)
+      const content = contentOf(deps.registration(tenant) as StaticRegistration)
       if ('failure' in content) return unavailable(content.failure)
       const state = held.get(text.value) ?? newHeld()
       held.set(text.value, state)

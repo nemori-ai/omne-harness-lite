@@ -452,7 +452,9 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     cursorSigning: lateBoundCursorSigning(ctx),
     // Both are taken at each commit: while one is away, the intake that needs it is unavailable.
     sources: {
-      lookup: name => ctx.get(sessionInputSourcesKey)?.lookup(name) ?? { kind: 'absent' },
+      lookup: (name, tenant) =>
+        ctx.get(sessionInputSourcesKey)?.lookup(name, tenant) ?? { kind: 'absent' },
+      official: name => ctx.get(sessionInputSourcesKey)?.official(name) ?? { kind: 'absent' },
     },
     derived: {
       admission: kind => ctx.get(sessionDerivedInputsKey)?.admission(kind) ?? null,

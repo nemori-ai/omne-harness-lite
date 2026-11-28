@@ -11,9 +11,9 @@ it('contributes the mcp category with its own name and withdraws it on unload', 
   await root.plugin(assetCategoriesPlugin)
   const fiber = root.plugin(mcpCategoryPlugin)
   await fiber.await()
-  expect(root.assetCategories.view.list()).toEqual([
+  expect(root.assetCategories.view.list(null)).toEqual([
     { category: 'mcp', display: mcpCategoryDisplay, creation: 'data', point: 'mcp.endpoints' },
   ])
   await fiber.dispose()
-  expect(root.assetCategories.view.list()).toEqual([])
+  expect(root.assetCategories.view.list(null)).toEqual([])
 })

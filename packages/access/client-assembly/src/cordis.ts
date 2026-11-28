@@ -24,7 +24,7 @@ import {
   type ServedProtocol,
 } from './protocols-point.ts'
 import { guarded } from './guarded.ts'
-import { scopedProtocolsPlugin } from './scoped-protocols.ts'
+import { createTenantKeys, scopedProtocolsPlugin, type TenantKeys } from './scoped-protocols.ts'
 
 export type LoginState = 'signed-out' | 'signing-in' | 'signed-in' | 'signing-out'
 
@@ -262,30 +262,48 @@ export function connectionPlugin(options: ConnectionOptions): Plugin.Object {
   return {
     name: 'connection-host',
     apply(ctx: Context) {
+      const tenantKeys = createTenantKeys()
       ctx.plugin(ConnectionService, options)
-      ctx.plugin(protocolsPointPlugin)
+      ctx.plugin(protocolsPointPlugin(tenantKeys))
       ctx.plugin(
-        scopedProtocolsPlugin(options.backoff ?? defaultBackoff, options.sleep ?? timerSleep),
+        scopedProtocolsPlugin(
+          options.backoff ?? defaultBackoff,
+          options.sleep ?? timerSleep,
+          tenantKeys,
+        ),
       )
     },
   }
 }
 
-const protocolsPointPlugin: Plugin.Object = {
+const protocolsPointPlugin = (tenantKeys: TenantKeys): Plugin.Object => ({
   name: 'connection-protocols',
   inject: ['dynamis', 'connection'],
   apply(ctx: Context) {
     const { availability } = ctx.connection
+    const keys = (point: string): readonly string[] | undefined => {
+      const shared = availability.keys(point)
+      const own = tenantKeys.keys(point)
+      if (shared === undefined || own.length === 0) return shared
+      return [...new Set([...shared, ...own])].sort()
+    }
     ctx.get('dynamis')?.put([
       declare(protocolsContract),
       declare(serverPointsContract),
       serverPointsEntry({
-        keys: point => availability.keys(point),
-        subscribe: listener => availability.subscribe(() => listener()),
+        keys,
+        subscribe(listener) {
+          const unfollow = availability.subscribe(() => listener())
+          const unkeys = tenantKeys.subscribe(listener)
+          return () => {
+            unfollow()
+            unkeys()
+          }
+        },
       }),
     ])
   },
-}
+})
 
 export const protocolServiceName = (key: ProtocolKey): string => `protocol:${keyText(key)}`
 

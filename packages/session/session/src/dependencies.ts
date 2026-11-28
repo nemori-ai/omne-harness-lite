@@ -17,8 +17,11 @@ import type {
   SessionTransactionPort,
   SessionWorkPrincipals,
 } from '@omne-harness/session-contract'
+import type { TenantId } from '@omne-harness/legal-identity'
 
 export type Current<T> = Readonly<{ current(): T | null }>
+/** Read for the tenant whose input it is: what that tenant sees now. */
+export type CurrentFor<T> = Readonly<{ current(tenant: TenantId): T | null }>
 
 export type SessionDependencies<P> = Readonly<{
   accessCheck: SessionAccessCheck<P>
@@ -36,10 +39,10 @@ export type SessionDependencies<P> = Readonly<{
   callStates: Current<SessionCallStates>
   principals: SessionInternalPrincipals<P>
   /** The processors before intake, read at every intake; null: no list and none declared. */
-  admission: Current<readonly IntakeProcessor<P>[]>
+  admission: CurrentFor<readonly IntakeProcessor<P>[]>
   sources: Current<InputSources>
   /** The resolver of a member's words; absent here or declared 'none': no resolving. */
-  resolver?: Current<UtteranceResolver<P> | 'none'>
+  resolver?: CurrentFor<UtteranceResolver<P> | 'none'>
 }>
 
 export class SessionDependencyError extends Error {

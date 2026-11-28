@@ -21,6 +21,14 @@ import {
   DEFAULT_REPRESENTATION_CONFIG,
 } from '@omne-harness/request-context'
 import { RequestContextProvider } from '@omne-harness/request-context-cordis/cordis'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+
+/** A root with the registry of the tree, where the provider declares its point. */
+async function rooted(): Promise<Context> {
+  const ctx = new Context()
+  await ctx.plugin(DynamisService)
+  return ctx
+}
 
 const f = createAssemblyFixture({
   preparation: {
@@ -122,7 +130,7 @@ describe('the configuration schema', () => {
 
 describe('loading with a configuration', () => {
   async function load(options: unknown) {
-    const ctx = new Context()
+    const ctx = await rooted()
     await ctx.plugin(ProbeTrust)
     const fiber = ctx.plugin(RequestContextProvider, options as never)
     await Promise.resolve(fiber).catch(() => undefined)

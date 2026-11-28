@@ -207,6 +207,38 @@ describe('the members a plugin writes for the server, put by the loader', () => 
     ])
   })
 
+  it('puts what the category makes alongside a member of data with it, in the same batch, so they come and go together', async () => {
+    const endpoints = POINTS['mcp.endpoints'] as Extract<ServerPoint, { kind: 'category' }>
+    const alongside = (key: string, data: unknown) => [
+      { point: 'settings.independent', key: `plugin/${key}`, id: '', item: { of: data } },
+    ]
+    const w = world({
+      point: name => (name === 'mcp.endpoints' ? { ...endpoints, alongside } : POINTS[name]),
+    })
+    const shop: Member = { point: 'mcp.endpoints', key: 'shop', data: { name: 'shop' } }
+    expect((await w.install(wanted(shop))).kind).toBe('installed')
+    expect(w.placed).toHaveLength(1)
+    expect(w.placed[0]?.map(entry => [entry.point, entry.key, entry.scope, entry.item])).toEqual([
+      ['mcp.endpoints', 'shop', SCOPE, { valueAt: 'plugin.json#/server/members/0/data' }],
+      ['settings.independent', 'plugin/shop', SCOPE, { of: { name: 'shop' } }],
+    ])
+  })
+
+  it('a category that cannot make what goes alongside a member fails the plugin, with what it said', async () => {
+    const endpoints = POINTS['mcp.endpoints'] as Extract<ServerPoint, { kind: 'category' }>
+    const alongside = () => {
+      throw new Error('its settings carry no address')
+    }
+    const w = world({
+      point: name => (name === 'mcp.endpoints' ? { ...endpoints, alongside } : POINTS[name]),
+    })
+    const shop: Member = { point: 'mcp.endpoints', key: 'shop', data: { name: 'shop' } }
+    expect(await reasonOf(w, shop)).toBe(
+      'member 1 (mcp.endpoints shop): its settings carry no address',
+    )
+    expect(w.placed).toEqual([])
+  })
+
   it('a category that cannot make an item of the directory fails the plugin, with what it said', async () => {
     const w = world({
       point: name =>

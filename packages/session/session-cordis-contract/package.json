@@ -36,6 +36,8 @@
   },
   "dependencies": {
     "@deepseek-ai/cordis": "catalog:",
+    "@omne-harness/dynamis": "workspace:*",
+    "@omne-harness/dynamis-cordis": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",
     "@omne-harness/runtime-context-contract": "workspace:*",
     "@omne-harness/session-contract": "workspace:*",

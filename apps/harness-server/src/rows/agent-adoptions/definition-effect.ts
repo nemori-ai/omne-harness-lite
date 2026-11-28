@@ -101,7 +101,7 @@ export function definitionEffectOf(
     return { ...none, refused: null, residents }
   }
   async function bodyIn(name: string, content: PublishContent): Promise<JsonValue | string> {
-    const contract = ctx.get(assetCategoriesKey)?.view.lookup(DEFINITION_CATEGORY)
+    const contract = ctx.get(assetCategoriesKey)?.view.lookup(DEFINITION_CATEGORY, null)
     if (contract === undefined) return 'the definition category is not there now'
     if (content.kind !== 'directory') return NOT_A_DIRECTORY
     const judged = await judgePackageContent(contract, content.from, name)

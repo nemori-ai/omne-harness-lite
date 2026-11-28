@@ -45,6 +45,9 @@ import { productionStorageCatalog } from '../../../dist/rows/storage/production-
 import { releaseIdentityConfig } from '../identity/fixtures.ts'
 import { providerConfig, textOf } from '../storage/fixtures/tree.ts'
 
+/** The in-memory point shows every tenant the same; the text names no one. */
+const TENANT_TEXT = 'tenant'
+
 const cleanup: Array<() => unknown> = []
 afterEach(async () => {
   for (const close of cleanup.splice(0).reverse()) await close()
@@ -129,7 +132,7 @@ async function governedTenant() {
     domain,
     scope,
     catalogPrincipal: principal,
-    capture: governedCapture(categories),
+    capture: governedCapture(categories, null),
     destination: 'harness.governance',
     identity: {
       verifier: authority.verifier,
@@ -183,7 +186,7 @@ async function governedTenant() {
       organizationTargets: sources.targets,
       categories,
       tenantAssets,
-      independentSettings: () => independent.list(),
+      independentSettings: () => independent.list(TENANT_TEXT),
       warn: message => warnings.push(message),
       registry,
       clock: { now: () => 1794096000000 },

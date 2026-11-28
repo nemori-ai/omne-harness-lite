@@ -6,9 +6,9 @@ import {
   readBodyText,
   projectAssetSettings,
   type BodyContract,
-  type CategoryView,
 } from '../src/index.ts'
 import { defineSettings } from '@omne-harness/settings'
+import { contractsFor, type CategoryContracts } from '@omne-harness/assets'
 const body = readBodyText('{"enabled":true}', {
   maxBytes: 1000,
   maxDepth: 8,
@@ -69,7 +69,7 @@ function category(settings?: BodyContract['settings']): BodyContract {
     ...(settings ? { settings } : {}),
   }
 }
-function only(contract: BodyContract): Pick<CategoryView, 'lookup'> {
+function only(contract: BodyContract): CategoryContracts {
   return { lookup: name => (name === contract.category ? contract : undefined) }
 }
 it('derives settings from the selected fixed body and preserves concrete asset identity', () => {
@@ -101,7 +101,12 @@ it('allows categories without settings and does not create a holding', () => {
   expect(projectAssetSettings(registry, { assetRef: 'asset-a', pinned })).toEqual({ kind: 'none' })
 })
 it('distinguishes absent category, invalid body and unavailable declaration provider', () => {
-  expect(projectAssetSettings(createCategoryPoint(), { assetRef: 'asset-a', pinned })).toEqual({
+  expect(
+    projectAssetSettings(contractsFor(createCategoryPoint(), null), {
+      assetRef: 'asset-a',
+      pinned,
+    }),
+  ).toEqual({
     kind: 'rejected',
     reason: 'unknown_category',
   })

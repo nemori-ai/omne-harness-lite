@@ -110,9 +110,29 @@ export function scopedOn(registry: Registry, asker: Scope): readonly ScopedProto
   })
 }
 
-export function scopedSignature(registry: Registry): string {
+export type ScopedKeys = Readonly<{ name: string; keys: readonly string[] }>
+
+export function scopedKeysOn(
+  registry: Registry,
+  asker: Scope,
+  open: ReadonlySet<string>,
+): readonly ScopedKeys[] | undefined {
+  const told: ScopedKeys[] = []
+  for (const name of [...open].sort()) {
+    const listing = list(registry, name, null, asker)
+    if (listing.kind !== 'read') return undefined
+    const own = listing.items.filter(({ entry }) => entry.scope.length > 0)
+    const keys = [...new Set(own.map(({ entry }) => entry.key))].sort()
+    if (keys.length > 0) told.push({ name, keys })
+  }
+  return told
+}
+
+export function scopedSignature(registry: Registry, open: ReadonlySet<string>): string {
   return registry.placed
-    .filter(placed => placed.point === PROTOCOLS && placed.scope.length > 0)
+    .filter(
+      placed => (placed.point === PROTOCOLS || open.has(placed.point)) && placed.scope.length > 0,
+    )
     .map(placed =>
       [placed.scope.join('/'), placed.key, placed.digest, standing(registry, placed.instance)].join(
         '|',

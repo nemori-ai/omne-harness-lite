@@ -39,6 +39,7 @@
     "@omne-harness/workspace-cordis-contract": "workspace:*"
   },
   "devDependencies": {
+    "@omne-harness/dynamis-cordis": "workspace:*",
     "@omne-harness/sqlite-provider": "workspace:*",
     "@omne-harness/workspace-filesystem": "workspace:*",
     "@types/node": "catalog:",

@@ -1,4 +1,5 @@
 import type {
+  AskedCategories,
   CategoryView,
   ChangeImpact,
   PackageReader,
@@ -13,6 +14,9 @@ export type ExtensionsFaces = Readonly<{
   management: TenantManagement<unknown>
   publishing: TenantPublishing<unknown>
 }>
+
+export type CallFaces = Omit<ExtensionsFaces, 'categories'> &
+  Readonly<{ categories: AskedCategories }>
 
 export type Placed =
   | Readonly<{ kind: 'written'; files: number; bytes: number }>

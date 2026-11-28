@@ -14,7 +14,7 @@ it('contributes the loop extension category with its own name and withdraws it o
   await root.plugin(assetCategoriesPlugin)
   const fiber = root.plugin(loopExtensionCategoryPlugin)
   await fiber.await()
-  expect(root.assetCategories.view.list()).toEqual([
+  expect(root.assetCategories.view.list(null)).toEqual([
     {
       category: LOOP_EXTENSION_CATEGORY,
       display: loopExtensionCategoryDisplay,
@@ -22,9 +22,9 @@ it('contributes the loop extension category with its own name and withdraws it o
       point: 'loop-extension.extensions',
     },
   ])
-  const contract = root.assetCategories.view.lookup(LOOP_EXTENSION_CATEGORY)
+  const contract = root.assetCategories.view.lookup(LOOP_EXTENSION_CATEGORY, null)
   expect(contract?.layout?.namespace).toBe('loop-extensions')
   expect(contract?.settings).toBeTypeOf('function')
   await fiber.dispose()
-  expect(root.assetCategories.view.list()).toEqual([])
+  expect(root.assetCategories.view.list(null)).toEqual([])
 })

@@ -47,6 +47,7 @@ import { tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { LAST_FALL_KEY, type Fall } from '../../process-fall.ts'
 import { defineRow } from '../../row.ts'
+import { memberSettings } from './member-settings.ts'
 import { heldPluginPorts } from '../plugin-host/held-ports.ts'
 import { openRegisteredTenants } from '../registered-tenants.ts'
 import { tenantAssetsKey, type TenantAssetsService } from '../tenant-assets/service.ts'
@@ -117,7 +118,11 @@ function needsOf(ctx: Context, tenant: string, names: readonly string[]): Needed
   return { kind: 'adopted', bind: principal => bindPorts(factories, { principal, tenant }) }
 }
 
-type Placing = Readonly<{ directory(at: string): unknown; data(at: string): unknown }>
+type Placing = Readonly<{
+  directory(at: string): unknown
+  data(at: string): unknown
+  from?: string
+}>
 
 const nowhere = (): never => {
   throw new Error('nothing is placed here')
@@ -138,26 +143,44 @@ function heldIn(held: HeldRef | undefined, plugin: string): Placing {
       ...where,
     }
   }
-  return { directory: within => item({ within }), data: valueAt => item({ valueAt }) }
+  return {
+    directory: within => item({ within }),
+    data: valueAt => item({ valueAt }),
+    from: `${PLUGIN_CATEGORY}:${plugin}`,
+  }
 }
 
 export function serverPointOf(
   ctx: Context,
   name: string,
+  tenant: string,
   placing: Placing = NOWHERE,
 ): ServerPoint | undefined {
   const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()
   const declared = registry === undefined ? undefined : standingOf(registry, name, [])
   if (declared?.kind !== 'declared') return undefined
-  const category = ctx.get(assetCategoriesKey)?.view.atPoint(name)
+  const category = ctx.get(assetCategoriesKey)?.view.atPoint(name, tenant)
   if (category === undefined) return { kind: 'point', rules: declared.contract }
   const made = 'creation' in category ? category.creation : 'none'
   const why = noMemberOf(category.category, made)
   const named = category.category
   if (why !== undefined)
     return { kind: 'category', category: named, takes: 'none', why, place: () => undefined }
-  if (made === 'data')
-    return { kind: 'category', category: named, takes: 'data', place: at => placing.data(at) }
+  if (made === 'data') {
+    const { from } = placing
+    const contract = () => ctx.get(assetCategoriesKey)?.view.lookup(named, tenant)
+    return {
+      kind: 'category',
+      category: named,
+      takes: 'data',
+      place: at => placing.data(at),
+      ...(from === undefined
+        ? {}
+        : {
+            alongside: (key: string, data: unknown) => memberSettings(contract(), from, key, data),
+          }),
+    }
+  }
   return {
     kind: 'category',
     category: named,
@@ -170,8 +193,13 @@ export function serverPointOf(
 export const pluginParent = (ctx: Context): Context =>
   ctx.isolate(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY)
 
-/** Puts the entries of one plugin as a fiber of its own; disposing the fiber takes them back. */
-async function putAs(
+// An item a host's form holds (an engine, a channel) closes: it lends no more and settles when what it lent is back.
+const closerOf = (item: unknown): readonly (() => Promise<unknown>)[] => {
+  const close = typeof item === 'object' && item !== null ? Reflect.get(item, 'close') : undefined
+  return typeof close === 'function' ? [() => Promise.resolve(close.call(item))] : []
+}
+
+export async function putAs(
   parent: Context,
   name: string,
   entries: readonly ServerEntry[],
@@ -181,7 +209,9 @@ async function putAs(
     name,
     inject: [dynamisKey],
     apply(inner: Context) {
-      ;(inner.get(dynamisKey) as DynamisService).put(entries)
+      const closers = entries.flatMap(({ item }) => closerOf(item))
+      const drain = () => Promise.all(closers.map(close => close())).then(() => undefined)
+      ;(inner.get(dynamisKey) as DynamisService).put(entries, closers.length === 0 ? {} : { drain })
       put = true
     },
   })
@@ -233,7 +263,7 @@ export const pluginServerRow = defineRow({
       membersOf.set(fiberOf(wanted.name, wanted.version), wanted.members)
       return serverInstall({
         scope: scopeOfLayer('tenant', tenant),
-        point: name => serverPointOf(ctx, name, heldIn(held, wanted.name)),
+        point: name => serverPointOf(ctx, name, tenant, heldIn(held, wanted.name)),
         guestForm: point => guestFormOf(ctx, point),
         needs: names => needsOf(ctx, tenant, names),
         async load(file) {
@@ -250,7 +280,7 @@ export const pluginServerRow = defineRow({
       lacks.every(({ kind, name }) =>
         kind === 'port'
           ? needsOf(ctx, tenant, [name]).kind === 'adopted'
-          : serverPointOf(ctx, name) !== undefined,
+          : serverPointOf(ctx, name, tenant) !== undefined,
       )
     const side = createServerSide({ floor, install, present })
     providePluginServer(

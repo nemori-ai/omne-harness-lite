@@ -17,12 +17,15 @@ import { heldPluginPorts } from './held-ports.ts'
 export function serverPointsOf(
   registry: Registry | undefined,
   categories: Pick<CategoryView, 'atPoint'> | undefined,
+  tenant: string,
 ): readonly KnownPoint[] {
-  const declared = registry === undefined ? undefined : list<Contract>(registry, CATALOG, null, [])
+  const asker = scopeOfLayer('tenant', tenant)
+  const declared =
+    registry === undefined ? undefined : list<Contract>(registry, CATALOG, null, asker)
   if (declared?.kind !== 'read') return []
   return declared.items.map(({ entry }): KnownPoint => {
     const { name, item, binding, scopes, title } = entry.item
-    const category = categories?.atPoint(name)
+    const category = categories?.atPoint(name, tenant)
     const made = category !== undefined && 'creation' in category ? category.creation : 'none'
     const takes = made === 'none' ? (item.kind === 'data' ? 'data' : 'code') : made
     const shut = made === 'none' && scopes !== undefined && scopes !== 'all'
@@ -42,10 +45,11 @@ export function pluginEffectPorts(ctx: Context): PluginEffectPorts {
       if (held === undefined) return { kind: 'unavailable' }
       return listedPlugins(heldPluginPorts(held), tenant)
     },
-    serverPoints: () =>
+    serverPoints: tenant =>
       serverPointsOf(
         (ctx.get(dynamisKey) as DynamisService | undefined)?.registry(),
         ctx.get(assetCategoriesKey)?.view,
+        tenant,
       ),
     clients: tenant =>
       (ctx.get(pluginReportsKey) as PluginReportsService | undefined)?.reportsOf(tenant),

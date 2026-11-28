@@ -31,7 +31,7 @@ function shapeOf(ctx: Context): ExtensionShape | undefined {
   const points = declared.items.filter(({ entry }) => entry.item.tree === 'server')
   return {
     points: new Map(points.map(({ entry }) => [entry.item.name, entry.item.summary])),
-    categories: new Map(view.list().map(each => [each.category, each.display.summary])),
+    categories: new Map(view.list(null).map(each => [each.category, each.display.summary])),
   }
 }
 

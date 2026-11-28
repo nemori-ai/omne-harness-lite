@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { scopeOfLayer } from '@omne-harness/assets'
 import { canvasAppKind, tenantIdSchema, type TenantId } from '@omne-harness/canvas-contract'
 import { canvasChangesKey, canvasKey, putKind } from '@omne-harness/canvas-cordis-contract/cordis'
 import { canvasPersistenceParticipant, canvasPolicySchema } from '@omne-harness/canvas-local'
@@ -65,7 +66,11 @@ export const canvasRow = defineRow({
     const provider = ctx.plugin(createCanvasLocalPlugin(), {
       policy,
       sql: bindings,
-      ports: { authority: createCanvasAuthority(), movers: canvasMovers(liveCallOrigin(ctx)) },
+      ports: {
+        authority: createCanvasAuthority(),
+        movers: canvasMovers(liveCallOrigin(ctx)),
+        scopeOf: tenant => scopeOfLayer('tenant', tenant),
+      },
     })
     await provider.await()
     // The canvas's own kind goes on canvas.kinds like anyone else's, without admit.

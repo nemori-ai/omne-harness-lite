@@ -55,6 +55,8 @@ export { isReadBody, readBodyText, readSnapshot } from './read-body.ts'
 export {
   admitCategory,
   categoryViewOf,
+  askedBy,
+  contractsFor,
   createCategoryPoint,
   unknownCategory,
   type CategoryContribution,
@@ -63,6 +65,9 @@ export {
   type CategoryPoint,
   type CategoryReading,
   type CategoryUnusable,
+  type AskedCategories,
+  type CategoryAsker,
+  type CategoryContracts,
   type CategoryView,
   type CreationMode,
 } from './category-point.ts'

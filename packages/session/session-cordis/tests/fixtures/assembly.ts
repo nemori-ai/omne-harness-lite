@@ -22,6 +22,7 @@ import {
   SessionTransactionPortService,
   SessionWorkPrincipalsService,
   sessionInputSourcesKey,
+  sessionBeforeIntakePlugin,
   sessionInputSourcesPlugin,
   type SessionService,
 } from '@omne-harness/session-cordis-contract/cordis'
@@ -52,6 +53,7 @@ import {
 import { createSessionCommitNotifier, SessionProvider } from '../../src/cordis.ts'
 import { memoryBackend, type Backend, type BackendFactory } from './backends.ts'
 import { policy, prefixOf, TENANT_A } from './tenants.ts'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 
 export const LIFECYCLE_KEY = 's0.assemblyLifecycle'
 
@@ -152,6 +154,9 @@ export type AssemblyOptions = Readonly<{
   plugin?: typeof SessionProvider
   notices?: boolean
 }>
+
+/** The registration points read the tenant of an input in its own layer, as the server's assembly does. */
+const POINTS = { scopeOf: (tenant: unknown) => ['tenant', JSON.stringify(tenant)] }
 
 export async function assemble(options: AssemblyOptions = {}) {
   const ctx = new Context()
@@ -299,7 +304,8 @@ export async function assemble(options: AssemblyOptions = {}) {
     config?: unknown,
   ) => Fiber & PromiseLike<Fiber>
   const mount = async (plugin: unknown): Promise<Fiber> => {
-    const fiber = await plug(plugin)
+    const points = plugin === sessionInputSourcesPlugin || plugin === sessionBeforeIntakePlugin
+    const fiber = await (points ? plug(plugin, POINTS) : plug(plugin))
     mounted.push(fiber)
     return fiber
   }
@@ -314,6 +320,7 @@ export async function assemble(options: AssemblyOptions = {}) {
     delete fibers[name]
   }
 
+  await plug(DynamisService)
   const sources = await mount(sessionInputSourcesPlugin)
   await mount({
     name: 'testing-input-sources',

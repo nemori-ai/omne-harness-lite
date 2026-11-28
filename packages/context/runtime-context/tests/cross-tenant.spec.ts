@@ -120,4 +120,32 @@ describe('cross-tenant access', () => {
     })
     expect(issued).toEqual({ kind: 'refused', reason: 'unauthorized' })
   })
+
+  it("a block key declared differently by two tenants is each tenant's own; one tenant declaring it again differently is refused", async () => {
+    const h = harness()
+    const a = scope('tenant-a/session/4')
+    const b = scope('tenant-b/session/4')
+    await open(h, a, tenantA)
+    await open(h, b, tenantB)
+    const mine = await producer(h, tenantA, 'notes.count')
+    const declaration = supplied('notes.count', { carriesPrevious: false, consumers: ['model'] })
+    const theirs = await producer(h, tenantB, 'notes.count', { declaration })
+    await register(h, a, tenantA, 'notes.count')
+    await register(h, b, tenantB, 'notes.count')
+    await mine.publish({ scope: a, tenant: tenantA, value: 1 })
+    await theirs.publish({ scope: b, tenant: tenantB, value: 2 })
+    const read = async (target: typeof a, tenant: typeof tenantA) =>
+      firstBlock(await reader(h, await issue(h, target, tenant, ['notes.count'])))
+    expect(await read(a, tenantA)).toEqual({ kind: 'value', value: 1 })
+    expect(await read(b, tenantB)).toEqual({ kind: 'value', value: 2 })
+    const again = await h.rc.registerProducer('producer', {
+      key: 'notes.count',
+      tenant: tenantA,
+      producer: { producer: 'producer' },
+      declaration,
+      scoped: true,
+    })
+    expect(again).toEqual({ kind: 'rejected', reason: 'declaration-mismatch' })
+    expect(await read(a, tenantA)).toEqual({ kind: 'value', value: 1 })
+  })
 })

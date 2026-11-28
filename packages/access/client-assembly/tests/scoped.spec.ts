@@ -9,13 +9,14 @@ import {
 } from '../src/scoped.ts'
 
 const TABLE = [{ name: 'weather', major: 1, contract: { kind: 'null' } as const }]
+const KEYS = [{ name: 'assets.categories', keys: ['notes'] }]
 
 const READING: ScopedState = { kind: 'reading', again: false, failures: 0 }
 const FOLLOWING: ScopedState = { kind: 'following' }
 
 const EVENTS: Readonly<Record<string, ScopedEvent>> = {
   'signed-in': { kind: 'signed-in' },
-  read: { kind: 'read', protocols: TABLE },
+  read: { kind: 'read', protocols: TABLE, keys: KEYS },
   unreadable: { kind: 'unreadable' },
   'scoped-changed': { kind: 'scoped-changed' },
   switched: { kind: 'switched' },
@@ -41,7 +42,7 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, ScopedStep>>>> =
   },
   reading: {
     'signed-in': still(READING),
-    read: { state: FOLLOWING, effects: [{ kind: 'place', protocols: TABLE }] },
+    read: { state: FOLLOWING, effects: [{ kind: 'place', protocols: TABLE, keys: KEYS }] },
     unreadable: {
       state: { kind: 'reading', again: false, failures: 1 },
       effects: [{ kind: 'read', failures: 1 }],
@@ -78,7 +79,7 @@ describe('the connection following scoped, three states by six events (AC-11)', 
     expect(stepScoped(marked.state, EVENTS['read']!)).toEqual({
       state: READING,
       effects: [
-        { kind: 'place', protocols: TABLE },
+        { kind: 'place', protocols: TABLE, keys: KEYS },
         { kind: 'read', failures: 0 },
       ],
     })

@@ -25,6 +25,8 @@ export type ServerEntry = Readonly<{
   item: unknown
 }>
 
+export type Alongside = Readonly<{ point: string; key: string; id: string; item: unknown }>
+
 /** What a point of the server tree is to a plugin: how a member of it is written and when, or that a category owns it. */
 export type ServerPoint =
   | Readonly<{ kind: 'point'; rules: PointRules }>
@@ -32,6 +34,7 @@ export type ServerPoint =
       kind: 'category'
       category: string
       place(at: string): unknown
+      alongside?(key: string, data: unknown): readonly Alongside[]
     }> &
       (Readonly<{ takes: 'data' | 'directory' }> | Readonly<{ takes: 'none'; why: string }>))
 
@@ -74,7 +77,7 @@ type Pending = Readonly<{
 }>
 
 type Step =
-  | Readonly<{ kind: 'item'; item: unknown }>
+  | Readonly<{ kind: 'item'; item: unknown; also?: readonly Alongside[] }>
   | Readonly<{ kind: 'code'; pending: Pending }>
   | Readonly<{ kind: 'absent'; absent: Absent }>
   | Readonly<{ kind: 'refused'; reason: string }>
@@ -116,8 +119,15 @@ function stepOf(
     return judged.reason.kind === 'absent'
       ? { kind: 'absent', absent: judged.reason.absent }
       : refused(reasonText(judged.reason))
-  if (point?.kind === 'category')
-    return placed(point.place, 'directory' in member ? member.directory : dataAt(index))
+  if (point?.kind === 'category') {
+    const step = placed(point.place, 'directory' in member ? member.directory : dataAt(index))
+    if (step.kind !== 'item' || !('data' in member) || point.alongside === undefined) return step
+    try {
+      return { ...step, also: point.alongside(member.key, member.data) }
+    } catch (error) {
+      return refused(reasonOf(error))
+    }
+  }
   if (point === undefined || !('module' in member))
     return { kind: 'item', item: 'data' in member ? member.data : undefined }
   const file = files.find(each => each.path === member.module)
@@ -206,15 +216,18 @@ export function serverInstall(ports: ServerInstallPorts): (wanted: Wanted) => Pr
           ? step
           : await madeBy(ports, step.pending, needed.bind, name).then(item => ({ item }), reasonOf)
       if (typeof made === 'string') return failed(`${label}: ${made}`)
+      const digest = memberDigest(member, files)
       entries.push({
         point: member.point,
         key: member.key,
         id: member.id ?? '',
         scope: ports.scope,
         rank: member.rank ?? 0,
-        digest: memberDigest(member, files),
+        digest,
         item: made.item,
       })
+      for (const also of step.kind === 'item' ? (step.also ?? []) : [])
+        entries.push({ ...also, scope: ports.scope, rank: 0, digest: `${digest}#${also.point}` })
     }
     if (entries.length === 0) return { kind: 'installed', remove: () => undefined }
     try {

@@ -55,11 +55,11 @@ export function createExtensionsSource(
   const effectOf = (category: string): CategoryEffect | undefined => {
     const faces = ports.faces()
     if (faces === undefined) return undefined
-    const told = faces.categories.effectOf(category)
+    const told = faces.categories.effectOf(category, tenant)
     if (told !== undefined) return told
     return heldEffect({
       point(named) {
-        const listing = faces.categories.describe(named)
+        const listing = faces.categories.describe(named, tenant)
         return listing !== undefined && 'point' in listing ? listing.point : undefined
       },
       async standing(capability) {
@@ -77,7 +77,7 @@ export function createExtensionsSource(
         kind: 'unavailable',
         reason: 'whether a wider layer holds this name cannot be read now',
       } as const
-    const listing = ports.faces()?.categories.describe(capability.category)
+    const listing = ports.faces()?.categories.describe(capability.category, tenant)
     const point = listing !== undefined && 'point' in listing ? listing.point : capability.category
     const says = `→ would be refused: ${refused.reason}`
     const line = { mark: '!', of: null, point, key: capability.name, says } as const

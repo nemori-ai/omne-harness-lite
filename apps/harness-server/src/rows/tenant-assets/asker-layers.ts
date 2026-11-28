@@ -25,7 +25,7 @@ export function askerLayersOf(
 ): (asker: LayerAsker) => Promise<AssetLayers | undefined> {
   const workspace: WorkspaceLayerPorts = {
     sources: () => ctx.get(workspaceSourcesKey),
-    contractOf: name => ctx.get(assetCategoriesKey)?.view.lookup(name),
+    contractOf: (name, asker) => ctx.get(assetCategoriesKey)?.view.lookup(name, asker),
   }
   return async ({ tenant, turn }) => {
     const encoded = tenantCodec.encode(tenant)
@@ -37,7 +37,7 @@ export function askerLayersOf(
     const held = tenantLayers(
       assets,
       service.layerSources(encoded.value),
-      () => workspace.contractOf(category),
+      () => workspace.contractOf(category, encoded.value),
       service.official,
     )
     if (turn === undefined || (await relationEnded(ctx, turn))) return held

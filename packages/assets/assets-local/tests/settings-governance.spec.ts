@@ -11,6 +11,7 @@ import {
   createAssetsLocal,
 } from '../src/index.ts'
 import { categories, pinned, definition, definitionRef } from './world.ts'
+import { contractsFor } from '@omne-harness/assets'
 const opened: Awaited<ReturnType<typeof open>>[] = []
 /** `registry`: the target's definition comes from the settings registry, as a release tool's does. */
 async function open(options: { registry?: boolean } = {}) {
@@ -22,7 +23,10 @@ async function open(options: { registry?: boolean } = {}) {
     },
     registryTargets: () => registryTargets,
   })
-  const assets = createAssetsLocal({ ...w.terminalOptions, categories })
+  const assets = createAssetsLocal({
+    ...w.terminalOptions,
+    categories: contractsFor(categories, null),
+  })
   expect(
     await assets.publish({
       operationId: 'publish',

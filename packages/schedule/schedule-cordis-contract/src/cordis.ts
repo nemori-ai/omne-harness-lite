@@ -1,4 +1,14 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
+import {
+  declare,
+  deployment,
+  list,
+  type Contract,
+  type Entry,
+  type Instance,
+  type Scope,
+} from '@omne-harness/dynamis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type {
   ScheduleCommands,
   ScheduleJobExecutor,
@@ -62,45 +72,190 @@ export abstract class ScheduleJobsService extends Service implements ScheduleJob
 }
 export const scheduleJobsKey = ScheduleJobsService.provide
 
-/** @owner packages/schedule/schedule-cordis-contract
- * The programs program work can name: a row registers one and withdraws only its own. */
-export abstract class ScheduleProgramsService extends Service {
-  static readonly provide = 'schedulePrograms'
+/** The scope a point is read in for the tenant a Job belongs to, by the text of the tenant. */
+export type ScheduleTenantScope = (tenant: string) => Scope
 
-  constructor(ctx: Context) {
-    super(ctx, ScheduleProgramsService.provide)
+export const SCHEDULE_PROGRAMS_POINT = 'schedule.programs'
+export const SCHEDULE_EXECUTORS_POINT = 'schedule.executors'
+export const SCHEDULE_CARRIERS_POINT = 'schedule.carriers'
+
+const common = {
+  tree: 'server',
+  arity: 'keyed-one',
+  keyFrom: null,
+  resolve: 'conflict',
+  binding: 'run',
+  version: 1,
+  revision: 1,
+  keys: 'private',
+  conformance: null,
+} as const
+
+const PROGRAM_EXAMPLE = [
+  '{"point":"schedule.programs","key":"notes-tidy","module":"program.js","export":"program"}',
+  'program.js:',
+  'export function program() {',
+  '  return {',
+  '    name: "notes-tidy",',
+  '    run: async (input, { signal, jobId }) => ({ result: !signal.aborted }),',
+  '  }',
+  '}',
+].join('\n')
+
+const programsContract: Contract = Object.freeze({
+  ...common,
+  name: SCHEDULE_PROGRAMS_POINT,
+  title: '日程的程序',
+  key: 'the name of the program, as program work names it',
+  gives: 'the input fixed with the Job, its signal to stop and the Job',
+  item: Object.freeze({
+    kind: 'effect',
+    fields: Object.freeze({ name: 'string', run: 'function' }),
+  }),
+  onError:
+    'a name with two programs has none, nor has a name whose program is under another name: its work is blocked as missing the program',
+  summary:
+    'The programs program work can name. Read in the scope of the tenant whose Job it is; a program of the deployment is locked.',
+  example: PROGRAM_EXAMPLE,
+})
+
+const executorsContract: Contract = Object.freeze({
+  ...common,
+  name: SCHEDULE_EXECUTORS_POINT,
+  title: '日程的执行方',
+  key: 'the path of the work: program, agent.new or agent.existing',
+  gives:
+    'one Job: its owner, the work fixed when it was accepted, and the execution an earlier start made',
+  item: Object.freeze({
+    kind: 'effect',
+    fields: Object.freeze({
+      check: 'function',
+      start: 'function',
+      inspect: 'function',
+      requestStop: 'function',
+    }),
+  }),
+  onError: 'a path with two executors has none: its work is blocked as missing its executor',
+  scopes: Object.freeze({
+    only: 'deployment',
+    why: 'grants-itself',
+    note: 'An executor decides as whom the work of a Job runs; a tenant cannot put one.',
+  }),
+  summary: 'The executors of Jobs, one per path of work. Read for the whole deployment.',
+})
+
+const carriersContract: Contract = Object.freeze({
+  ...common,
+  name: SCHEDULE_CARRIERS_POINT,
+  title: '日程的成果与通知承接者',
+  key: 'the carrier: its kind, then :ref when it names one',
+  gives: 'nothing: the item says that the carrier is here',
+  item: Object.freeze({ kind: 'data', fields: Object.freeze({ kind: 'string' }) }),
+  onError: 'a carrier put twice is not here: work that selects it is blocked as missing it',
+  scopes: Object.freeze({
+    only: 'deployment',
+    why: 'grants-itself',
+    note: 'A carrier takes what the work of a Job delivers for its owner; a tenant cannot put one.',
+  }),
+  summary: 'The carriers of what Jobs deliver and of their notices. Read for the whole deployment.',
+})
+
+/** A point of schedule: what the service puts is for the whole deployment, an effect of the caller. */
+abstract class DeploymentPoint extends Service {
+  protected readonly tree: DynamisService
+  protected constructor(ctx: Context, provide: string, contract: Contract) {
+    super(ctx, provide)
+    this.tree = ctx.get(dynamisKey) as DynamisService
+    this.tree.put([declare(contract)])
   }
 
-  abstract register(program: ScheduleProgram): () => void
-  abstract get(name: string): ScheduleProgram | undefined
+  protected putItem(point: string, key: string, item: object, lock?: true): void {
+    const { tree } = this
+    const placed = (by: Instance): Entry => ({
+      point,
+      key,
+      id: '',
+      scope: deployment,
+      rank: 0,
+      digest: `${key}@${by.fiber}#${by.generation}`,
+      item,
+      ...(lock === undefined ? {} : { lock }),
+    })
+    this.ctx.effect(() => tree.put(by => [placed(by)]), `${point}.register`)
+  }
+
+  protected one<I>(point: string, key: string, scope: Scope = deployment): I | undefined {
+    const listing = list<I>(this.tree.registry(), point, key, scope)
+    const [only] = listing.kind === 'read' && listing.conflicts.length === 0 ? listing.items : []
+    return only?.entry.item
+  }
+}
+
+/** @owner packages/schedule/schedule-cordis-contract
+ * The point `schedule.programs`, read for the tenant a Job belongs to; a program put here is locked. */
+export class ScheduleProgramsService extends DeploymentPoint {
+  static readonly provide = 'schedulePrograms'
+  private readonly scopeOf: ScheduleTenantScope
+
+  constructor(ctx: Context, scopeOf: ScheduleTenantScope) {
+    super(ctx, ScheduleProgramsService.provide, programsContract)
+    this.scopeOf = scopeOf
+  }
+
+  register(program: ScheduleProgram): void {
+    this.putItem(SCHEDULE_PROGRAMS_POINT, program.name, program, true)
+  }
+
+  /** The program of this name for a Job of this tenant; null reads the deployment's only. One under another name is not it. */
+  get(name: string, tenant: string | null): ScheduleProgram | undefined {
+    const scope = tenant === null ? deployment : this.scopeOf(tenant)
+    const program = this.one<ScheduleProgram>(SCHEDULE_PROGRAMS_POINT, name, scope)
+    return program?.name === name ? program : undefined
+  }
 }
 export const scheduleProgramsKey = ScheduleProgramsService.provide
 
 /** @owner packages/schedule/schedule-cordis-contract
- * The executors, one per path of work; a row registers one and withdraws only its own. */
-export abstract class ScheduleExecutorsService extends Service {
+ * The point `schedule.executors`: one executor per path of work, for the whole deployment. */
+export class ScheduleExecutorsService extends DeploymentPoint {
   static readonly provide = 'scheduleExecutors'
+  static readonly inject = [dynamisKey]
 
   constructor(ctx: Context) {
-    super(ctx, ScheduleExecutorsService.provide)
+    super(ctx, ScheduleExecutorsService.provide, executorsContract)
   }
 
-  abstract register(path: ScheduleWorkPath, executor: ScheduleJobExecutor): () => void
-  abstract get(path: ScheduleWorkPath): ScheduleJobExecutor | undefined
+  register(path: ScheduleWorkPath, executor: ScheduleJobExecutor): void {
+    this.putItem(SCHEDULE_EXECUTORS_POINT, path, executor)
+  }
+
+  get(path: ScheduleWorkPath): ScheduleJobExecutor | undefined {
+    return this.one<ScheduleJobExecutor>(SCHEDULE_EXECUTORS_POINT, path)
+  }
 }
 export const scheduleExecutorsKey = ScheduleExecutorsService.provide
 
+const carrierKey = (carrier: ScheduleResultCarrier): string =>
+  carrier.ref === null ? carrier.kind : `${carrier.kind}:${carrier.ref}`
+
 /** @owner packages/schedule/schedule-cordis-contract
- * The carriers of results and notices; a row registers one and withdraws only its own. */
-export abstract class ScheduleCarriersService extends Service {
+ * The point `schedule.carriers`: the carriers of results and notices, for the whole deployment. */
+export class ScheduleCarriersService extends DeploymentPoint {
   static readonly provide = 'scheduleCarriers'
+  static readonly inject = [dynamisKey]
 
   constructor(ctx: Context) {
-    super(ctx, ScheduleCarriersService.provide)
+    super(ctx, ScheduleCarriersService.provide, carriersContract)
   }
 
-  abstract register(carrier: ScheduleResultCarrier): () => void
-  abstract has(carrier: ScheduleResultCarrier): boolean
+  register(carrier: ScheduleResultCarrier): void {
+    const { kind, ref } = carrier
+    this.putItem(SCHEDULE_CARRIERS_POINT, carrierKey(carrier), { kind, ref })
+  }
+
+  has(carrier: ScheduleResultCarrier): boolean {
+    return this.one(SCHEDULE_CARRIERS_POINT, carrierKey(carrier)) !== undefined
+  }
 }
 export const scheduleCarriersKey = ScheduleCarriersService.provide
 

@@ -1,10 +1,15 @@
 import { catalogSearch, fixedCatalogView } from '../catalog-view-fixture.ts'
 import { Context } from '@deepseek-ai/cordis'
+import { list } from '@omne-harness/dynamis'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail } from '@omne-harness/operation-result'
 import { createMemoryToolStartAuthority } from '@omne-harness/tool-contract/testing'
 import type { ToolAuthority, ToolContribution } from '@omne-harness/tool-contract/provider'
-import { ToolContributionAuthorityService } from '@omne-harness/tool-cordis-contract/cordis'
+import {
+  TOOL_BINDINGS_POINT,
+  ToolContributionAuthorityService,
+} from '@omne-harness/tool-cordis-contract/cordis'
 import { createMemoryToolBindingRegistry } from '@omne-harness/tool-cordis-contract/testing'
 import { createLocalToolBindingsPlugin } from '@omne-harness/tool-host-local/cordis'
 import { describe, expect, it } from 'vitest'
@@ -13,6 +18,7 @@ import { authorityFor, loadedFor, scriptedVerifier } from '../binding-values.ts'
 
 async function assembly(grants: readonly ToolAuthority[]) {
   const root = new Context()
+  await root.plugin(DynamisService)
   const verifier = createMemoryToolBindingRegistry(
     grants.map(authority => ({ authority, registrants: null })),
   )
@@ -149,6 +155,76 @@ describe('production Cordis bindings', () => {
       ).toHaveProperty('failure.kind', 'unavailable')
       expect(old.snapshot({ scope: 'system' })).toHaveProperty('failure.kind', 'unavailable')
       expect(root.get('toolCatalog')).toBeUndefined()
+    } finally {
+      await root.fiber.dispose()
+    }
+  })
+})
+
+describe('the point tool.bindings', () => {
+  const registering = (name: string, digest: string) => ({
+    name,
+    inject: ['toolBindings'],
+    apply(ctx: Context) {
+      const loaded = loadedFor(authorAuthority, digest)
+      unbox(ctx.toolBindings.register({ ...authorAccess, authority: authorAuthority, loaded }))
+    },
+  })
+  const digests = (root: Context) =>
+    unbox(root.toolBindings.snapshot({ scope: 'system' })).map(row => row.digest)
+
+  it('binds a key two plugins put with two executors to neither; withdrawing one, the other binds it', async () => {
+    const { root } = await assembly([authorAuthority])
+    try {
+      const first = await root.plugin(registering('first', 'digest-1'))
+      await root.plugin(registering('second', 'digest-2'))
+      expect(digests(root)).toEqual([])
+      await first.dispose()
+      expect(digests(root)).toEqual(['digest-2'])
+    } finally {
+      await root.fiber.dispose()
+    }
+  })
+
+  it('is closed: a row a tenant puts is out for the reason of the rules, and binds nothing', async () => {
+    const { root } = await assembly([authorAuthority])
+    try {
+      await root.plugin({
+        inject: ['dynamis'],
+        apply(ctx: Context) {
+          ctx.dynamis.put([
+            {
+              point: TOOL_BINDINGS_POINT,
+              key: 'k',
+              id: '',
+              scope: ['tenant', 't1'],
+              rank: 0,
+              digest: 'd',
+              item: {},
+            },
+          ])
+        },
+      })
+      const read = list(root.dynamis.registry(), TOOL_BINDINGS_POINT, null, ['tenant', 't1'])
+      expect(read.kind === 'read' ? read.filtered.map(({ reason }) => reason) : read).toEqual([
+        'closed',
+      ])
+      expect(digests(root)).toEqual([])
+    } finally {
+      await root.fiber.dispose()
+    }
+  })
+
+  it('tells each change of a binding: registered, draining and released', async () => {
+    const { root } = await assembly([authorAuthority])
+    const changes: string[] = []
+    root.on('tool-cordis-contract/binding-changed', (_key, change) => void changes.push(change))
+    try {
+      const author = await root.plugin(registering('author', 'digest-1'))
+      unbox(root.toolBindings.close({ layer: authorAuthority.layer, asset: authorAuthority.asset }))
+      await author.dispose()
+      await Promise.resolve()
+      expect(changes).toEqual(['registered', 'draining', 'released'])
     } finally {
       await root.fiber.dispose()
     }

@@ -91,7 +91,8 @@ export type InputSourceLookup =
   | Readonly<{ kind: 'absent' }>
 
 export interface InputSources {
-  lookup(name: InputSourceName): InputSourceLookup
+  lookup(name: InputSourceName, tenant: TenantId): InputSourceLookup
+  official(name: InputSourceName): InputSourceLookup
 }
 
 export type InputSourceRegistry = InputSources &
@@ -110,7 +111,7 @@ function checkedAccepts(
   return Object.freeze({ subject: 'system', component, screened: screened === true })
 }
 
-function checkedDeclaration(declaration: InputSourceDeclaration): InputSourceDeclaration {
+export function checkedDeclaration(declaration: InputSourceDeclaration): InputSourceDeclaration {
   const name = inputSourceName(declaration.name)
   const { label, wake } = declaration
   if (typeof label !== 'string' || label.trim() === '')
@@ -121,21 +122,21 @@ function checkedDeclaration(declaration: InputSourceDeclaration): InputSourceDec
 }
 
 export function createInputSourceRegistry(): InputSourceRegistry {
-  const declared = new Map<InputSourceName, InputSourceDeclaration>()
+  let held: readonly Readonly<{ declaration: InputSourceDeclaration }>[] = []
+  const find = (name: InputSourceName): InputSourceLookup => {
+    const named = held.filter(({ declaration }) => declaration.name === name)
+    return named.length === 1 ? { kind: 'registered', ...named[0]! } : { kind: 'absent' }
+  }
   return Object.freeze({
     register(declaration: InputSourceDeclaration) {
-      const checked = checkedDeclaration(declaration)
-      if (declared.has(checked.name))
-        throw new Error(`input source ${checked.name} is already registered`)
-      declared.set(checked.name, checked)
+      const mine = { declaration: checkedDeclaration(declaration) }
+      held = [...held, mine]
       return () => {
-        if (declared.get(checked.name) === checked) declared.delete(checked.name)
+        held = held.filter(each => each !== mine)
       }
     },
-    lookup(name: InputSourceName): InputSourceLookup {
-      const declaration = declared.get(name)
-      return declaration === undefined ? { kind: 'absent' } : { kind: 'registered', declaration }
-    },
+    lookup: find,
+    official: find,
   })
 }
 
@@ -194,10 +195,11 @@ function sourceTerms(
   input: Ordinary,
   subject: IntakeSubject | undefined,
   sources: InputSources | null,
+  tenant: TenantId,
 ): SourceTerms {
   if (subject === undefined) return { kind: 'unavailable', reason: 'subject-absent' }
   const name = parseInputSourceName(input.source)
-  const found = name === null || sources === null ? null : sources.lookup(name)
+  const found = name === null || sources === null ? null : sources.lookup(name, tenant)
   if (found === null || found.kind === 'absent')
     return { kind: 'unavailable', reason: 'source-absent' }
   const request = input.wake === undefined ? {} : { wake: input.wake }
@@ -253,7 +255,7 @@ export function prepareIntakeTerms(
 ): IntakeTerms | null {
   const input = commandInput(command)
   if (input !== null) {
-    const source = sourceTerms(input, basis.subject, basis.sources)
+    const source = sourceTerms(input, basis.subject, basis.sources, command.input.tenant)
     return basis.budget === undefined ? { source } : { source, budget: basis.budget }
   }
   if (command.kind !== 'stopCall') return null

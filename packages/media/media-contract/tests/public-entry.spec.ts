@@ -21,6 +21,7 @@ it('exports the pure functions of the contract', async () => {
     'definitionNamesOf',
     'digestText',
     'engineAccepts',
+    'holdEngine',
     'isDefinitionName',
     'isEngineName',
     'isInconvertibleReason',

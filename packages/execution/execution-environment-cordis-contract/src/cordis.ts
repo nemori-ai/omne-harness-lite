@@ -1,4 +1,5 @@
 import { type Context, Service } from '@deepseek-ai/cordis'
+import type { Contract, Scopes } from '@omne-harness/dynamis'
 import type { ScopeBindingSource } from '@omne-harness/runtime-context-contract'
 import type {
   EnvironmentAuthority,
@@ -250,3 +251,58 @@ declare module '@deepseek-ai/cordis' {
     executionScopeBinding: ExecutionScopeBindingService
   }
 }
+
+export const EXECUTION_PROVIDERS_POINT = 'execution.providers'
+export const EXECUTION_FACILITIES_POINT = 'execution.facilities'
+
+const JUDGES: Scopes = Object.freeze({
+  only: 'deployment',
+  why: 'judges-or-records',
+  note: 'Where an action runs and whether an environment admits it are where an action is allowed; a plugin cannot put them.',
+})
+
+const registration = {
+  tree: 'server',
+  arity: 'keyed-one',
+  keyFrom: null,
+  resolve: 'conflict',
+  binding: 'run',
+  version: 1,
+  revision: 1,
+  keys: 'private',
+  conformance: null,
+  scopes: JUDGES,
+} as const
+
+/** The providers of execution environments, by name and generation. */
+export const executionProvidersContract: Contract = Object.freeze({
+  ...registration,
+  name: EXECUTION_PROVIDERS_POINT,
+  title: '执行环境的提供者',
+  key: 'the name and the generation of the provider, <name>@<generation>',
+  gives: 'the placement, the scope and the access of an acquisition',
+  item: Object.freeze({
+    kind: 'effect',
+    fields: Object.freeze({ provider: 'object', identity: 'object' }),
+  }),
+  onError:
+    'a name and generation held twice serves no placement; the resources it already leased are recovered as usual',
+  summary:
+    'The providers an acquisition can be placed on. A provider being retired is no longer here, though its leased resources are still recovered through it.',
+})
+
+/** The facilities an environment offers, by key. */
+export const executionFacilitiesContract: Contract = Object.freeze({
+  ...registration,
+  name: EXECUTION_FACILITIES_POINT,
+  title: '执行环境的设施',
+  key: 'the key of the facility, for example command or files',
+  gives: 'nothing: the item declares the operations of the facility',
+  item: Object.freeze({
+    kind: 'data',
+    fields: Object.freeze({ key: 'string', operations: 'array', guarded: 'array' }),
+  }),
+  onError: 'a facility declared twice is offered by no provider',
+  summary:
+    'The facilities a placement can require, each with its operations and which of them are guarded.',
+})

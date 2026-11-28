@@ -49,7 +49,7 @@ async function listed() {
 describe('the assets driver', () => {
   it('starts by reading the category and the first page of its assets for this tenant', async () => {
     const { category, list, driver, told } = await started()
-    expect(category.body).toEqual({ category: 'skill' })
+    expect(category.body).toEqual({ category: 'skill', tenant: TENANT })
     expect(list.body).toEqual({ tenant: TENANT, category: 'skill', after: null, limit: 100 })
     category.answer({
       outcome: 'succeeded',

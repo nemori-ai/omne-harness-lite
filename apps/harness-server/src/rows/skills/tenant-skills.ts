@@ -33,6 +33,7 @@ import {
   workspaceLayer,
   type WorkspaceLayerPorts,
 } from '../tenant-assets/layers.ts'
+import { tenantText } from '../../entry/tenant-scope.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import type { SessionSkillsService } from './session-skills.ts'
 
@@ -83,7 +84,7 @@ export function tenantSkills(
   official: OfficialSkillPorts,
   held: (category: string) => HeldNames | undefined,
 ): TenantSkills {
-  const contract = () => workspace.contractOf(SKILL)
+  const contract = () => workspace.contractOf(SKILL, tenantText(tenant))
   const tenantLayer = tenantLayers(assets, sources, contract, official.assets)
   const layers = (access: Access<unknown>, scope: unknown) =>
     turnLayers(tenantLayer, workspace, access, turnKeyOf(scope))

@@ -2,6 +2,7 @@ import {
   permissionDeclarationsOf,
   registerPermissionDeclaration,
   registeredPermissionDeclarations,
+  permissionDeclarationsContract,
   type PermissionDeclaration,
 } from '../../entry/permission-declarations.ts'
 import type { Context } from '@deepseek-ai/cordis'
@@ -26,7 +27,7 @@ import {
 } from '@omne-harness/assets-cordis-contract'
 import { IndependentSettingsService } from '@omne-harness/assets-cordis-contract/cordis'
 import { toolCategoryDisplay } from '@omne-harness/tool-contract'
-import { createIndependentSettingsPoint, createSettingsRegistry } from '@omne-harness/settings'
+import { createSettingsRegistry } from '@omne-harness/settings'
 import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
 import { toolToolsPoint } from '@omne-harness/tool-cordis-contract/cordis'
 import { toolEffectOf } from '../tool-host/tool-effect.ts'
@@ -72,6 +73,9 @@ import { provideExtensionSources } from './extension-sources.ts'
 import { loopExtensionSourcesKey } from '@omne-harness/loop-extension-cordis-contract/cordis'
 import { isHitlReservation } from '../tool-hitl/host.ts'
 import { toolHitlHolder } from '../tool-hitl/holder.ts'
+import { scopeOfLayer } from '@omne-harness/assets'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { declare } from '@omne-harness/dynamis'
 
 const configSchema = z.strictObject({
   deploymentId: GovernanceIdSchema,
@@ -165,6 +169,7 @@ export const governanceRow = defineRow({
       assetCategoriesKey,
       tenantAssetsKey,
       assetChangesKey,
+      dynamisKey,
     ],
     sameProviderGroup: null,
   },
@@ -174,6 +179,7 @@ export const governanceRow = defineRow({
     const release = releaseOf(ctx)
     const materials = await productionStorageCatalog(async () => release)
     if (release.kind !== 'trusted') throw new Error('governance Tool release unavailable')
+    ;(ctx.get(dynamisKey) as DynamisService).put([declare(permissionDeclarationsContract)])
     ctx.assetCategories.contribute(
       {
         contract: createToolAssetCategory(release),
@@ -197,8 +203,9 @@ export const governanceRow = defineRow({
       for (const definition of entry.governance.declaration.settings)
         if (registry.registerContribution(definition).kind !== 'registered')
           throw new Error('governance Settings definition registration failed')
-    const independent = createIndependentSettingsPoint(registry)
-    new IndependentSettingsService(ctx, independent)
+    const independent = new IndependentSettingsService(ctx, registry, tenant =>
+      scopeOfLayer('tenant', tenant),
+    )
     const identity = {
       verifier: ctx.principalVerifier,
       standing: ctx.tenantStanding,
@@ -240,7 +247,7 @@ export const governanceRow = defineRow({
           installationConcurrency: config.installationConcurrency,
           categories,
           tenantAssets: () => ctx.tenantAssets.open(tenantRef),
-          independentSettings: () => independent.list(),
+          independentSettings: () => independent.view.list(tenantRef),
           warn: message => ctx.logger('governance').warn(message),
           permissionOrigins: () => permissionOriginsOf(ctx),
           ...governedOf(ctx, tenantRef),

@@ -52,7 +52,7 @@ describe('the two rows of the processing before intake', () => {
       sessionBeforeIntakeRow,
       'session-before-intake',
       ['sessionBeforeIntake', 'sessionUtteranceResolver'],
-      [],
+      ['dynamis'],
     ],
     [mediaIntakeRow, 'media-intake', [], ['media', 'sessionBeforeIntake']],
   ] as const)(

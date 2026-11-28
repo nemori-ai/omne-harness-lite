@@ -37,6 +37,7 @@ type Kept = {
   waiting: Set<string>
   stale: boolean
   names: Map<string, HeldNames>
+  points: string
 }
 
 /** A definition a plugin placed for this tenant, a directory or a value of the plugin's package, as the ledger would list it. */
@@ -82,7 +83,6 @@ export function heldOnRegistry(
   registry: () => Registry | undefined = () => undefined,
 ): HeldOnRegistry {
   const kept = new Map<string, Kept>()
-  let points = ''
   const tell = (tenant: string, state: Kept, holdings: readonly HeldHolding[]): void => {
     state.stale = true
     state.waiting.clear()
@@ -101,15 +101,16 @@ export function heldOnRegistry(
   }
   const pointOf = (
     category: string,
+    tenant: string,
   ): Readonly<{ registry: Registry; point: string }> | undefined => {
-    const listing = categories().view.describe(category)
+    const listing = categories().view.describe(category, tenant)
     const now = registry()
     return now === undefined || listing === undefined || !('point' in listing)
       ? undefined
       : { registry: now, point: listing.point }
   }
   const placedOf = (category: string, ref: string): readonly AssetEntry[] => {
-    const at = pointOf(category)
+    const at = pointOf(category, ref)
     if (at === undefined) return []
     const read = list<HeldItem>(at.registry, at.point, null, scopeOfLayer('tenant', ref))
     if (read.kind !== 'read') return []
@@ -127,6 +128,7 @@ export function heldOnRegistry(
         waiting: new Set(),
         stale: true,
         names: new Map(),
+        points: '',
       }
       kept.set(tenant, state)
       return {
@@ -154,7 +156,7 @@ export function heldOnRegistry(
       ),
     namesOf(tenant, category) {
       const state = toldOf(tenant, category)
-      const at = pointOf(category)
+      const at = pointOf(category, tenant)
       if (state === undefined || at === undefined) return undefined
       const last = state.names.get(category)
       if (last?.at === at.registry) return last
@@ -166,14 +168,14 @@ export function heldOnRegistry(
       return named
     },
     registryChanged() {
-      const now = JSON.stringify(
-        categories()
-          .view.list()
-          .map(({ category, point }) => [category, point]),
-      )
-      if (now === points) return
-      points = now
       for (const [tenant, state] of kept) {
+        const now = JSON.stringify(
+          categories()
+            .view.list(tenant)
+            .map(({ category, point }) => [category, point]),
+        )
+        if (now === state.points) continue
+        state.points = now
         if (state.last === undefined) continue
         try {
           tell(tenant, state, state.last)

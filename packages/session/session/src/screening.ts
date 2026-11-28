@@ -17,6 +17,7 @@ import {
 } from '@omne-harness/session-contract'
 import type { SessionDependencies } from './dependencies.ts'
 import { messageOf, OWNERS, unavailable } from './failures.ts'
+import type { TenantId } from '@omne-harness/legal-identity'
 
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 type Message = Ordinary['message']
@@ -46,13 +47,13 @@ function current<T>(
   }
 }
 
-function acceptsOf<P>(dependencies: Sources<P>, input: Ordinary) {
+function acceptsOf<P>(dependencies: Sources<P>, input: Ordinary, tenant: TenantId) {
   const sources = current('sources', 'the registry of input sources', () =>
     dependencies.sources.current(),
   )
   if ('failure' in sources) return sources
   const name = parseInputSourceName(input.source)
-  const found = name === null ? null : sources.ok.lookup(name)
+  const found = name === null ? null : sources.ok.lookup(name, tenant)
   if (found === null || found.kind === 'absent')
     return fail(unavailable(OWNERS.sources, `the input source ${input.source} is not registered`))
   return succeed(found.declaration.accepts)
@@ -62,13 +63,14 @@ function acceptsOf<P>(dependencies: Sources<P>, input: Ordinary) {
 function processorsOf<P>(
   dependencies: Sources<P>,
   input: Ordinary,
+  tenant: TenantId,
 ): Outcome<readonly IntakeProcessor<P>[], SessionFailure> {
   const processors = current('admission', 'the list of processors before intake', () =>
-    dependencies.admission.current(),
+    dependencies.admission.current(tenant),
   )
   // With nothing to run the source need not be known here: the commit judges it.
   if ('ok' in processors && processors.ok.length === 0) return processors
-  const accepts = acceptsOf(dependencies, input)
+  const accepts = acceptsOf(dependencies, input, tenant)
   if ('failure' in accepts) return accepts
   return accepts.ok.subject !== 'member' && !accepts.ok.screened ? succeed([]) : processors
 }
@@ -82,7 +84,7 @@ async function processed<P>(
   field: string,
   start: Message,
 ): Promise<Outcome<Message, SessionFailure>> {
-  const processors = processorsOf(dependencies, input)
+  const processors = processorsOf(dependencies, input, access.tenant)
   if ('failure' in processors) return processors
   const original = originalContent(input.message)
   const screened = await screenInput({
@@ -144,12 +146,13 @@ function outcomeOf(
 function resolverFor<P>(
   dependencies: Sources<P>,
   input: Ordinary,
+  tenant: TenantId,
 ): Outcome<Resolver<P> | null, SessionFailure> {
   const declared = dependencies.resolver
   if (declared === undefined) return MEMBER_ONLY
-  const resolver = current('resolver', 'the utterance resolver', () => declared.current())
+  const resolver = current('resolver', 'the utterance resolver', () => declared.current(tenant))
   if ('ok' in resolver && resolver.ok === 'none') return MEMBER_ONLY
-  const accepts = acceptsOf(dependencies, input)
+  const accepts = acceptsOf(dependencies, input, tenant)
   if ('failure' in accepts) return accepts
   if (accepts.ok.subject !== 'member') return MEMBER_ONLY
   if ('failure' in resolver) return resolver
@@ -164,7 +167,7 @@ async function resolved<P>(
   input: Ordinary,
   field: string,
 ): Promise<Outcome<Message | null, SessionFailure>> {
-  const found = resolverFor(dependencies, input)
+  const found = resolverFor(dependencies, input, access.tenant)
   if ('failure' in found) return found
   const resolver = found.ok
   if (resolver === null) return MEMBER_ONLY

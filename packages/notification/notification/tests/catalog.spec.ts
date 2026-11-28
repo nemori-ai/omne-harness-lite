@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { tenantIdSchema } from '@omne-harness/notification-contract'
 import { createCatalog, type NotificationSources } from '@omne-harness/notification'
 import { fakeChannel } from '@omne-harness/notification/testing'
 import { agent, declaration, declared, person, request, source, world } from './world.ts'
+
+const ANY_TENANT = tenantIdSchema.parse('tenant-1')
 
 const unavailable = { kind: 'basis-unavailable' }
 const denied = { kind: 'refused', reason: 'not-permitted' }
@@ -75,7 +78,7 @@ describe('the catalogue', () => {
     w.authority.answer(() => 'allowed')
     const broken: NotificationSources = {
       ...w.sources,
-      list: () => [...w.sources.list(), { kind: 'unreadable' }],
+      list: () => [...w.sources.list(ANY_TENANT), { kind: 'unreadable' }],
     }
     const catalog = createCatalog({ authority: w.authority, sources: broken, channels: w.channels })
     expect(await catalog.sources(w.ctx)).toEqual(unavailable)

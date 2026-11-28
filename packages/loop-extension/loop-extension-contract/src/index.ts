@@ -8,6 +8,7 @@ export {
 export type {
   BuiltinExtension,
   BuiltinExtensions,
+  BuiltinLookup,
   EnabledExtensionsRead,
   EnabledExtensionsViews,
   ExtensionSources,

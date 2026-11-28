@@ -87,11 +87,11 @@ describe('the two categories of Plugin', () => {
   it('are directory categories, each with a point and a namespace of its own', () => {
     const { categories, contracts } = world()
     expect([PLUGIN_CATEGORY, SKIN_CATEGORY]).toEqual(['plugin', 'skin'])
-    expect(categories.describe('skin')).toMatchObject({
+    expect(categories.describe('skin', null)).toMatchObject({
       creation: 'directory',
       point: 'plugin.skins',
     })
-    expect(categories.describe('plugin')).toMatchObject({ point: 'plugin.plugins' })
+    expect(categories.describe('plugin', null)).toMatchObject({ point: 'plugin.plugins' })
     expect(contracts.skin.layout?.namespace).toBe('skins')
     expect(contracts.plugin.layout?.namespace).toBe('plugins')
   })

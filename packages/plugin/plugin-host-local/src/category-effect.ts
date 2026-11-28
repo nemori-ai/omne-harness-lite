@@ -36,7 +36,7 @@ export type ToldByClient = Readonly<{
 
 export type PluginEffectPorts = Readonly<{
   listed(tenant: string): Promise<ListedPlugins>
-  serverPoints(): readonly KnownPoint[]
+  serverPoints(tenant: string): readonly KnownPoint[]
   /** The connected clients of one tenant; undefined when they cannot be read now. */
   clients(tenant: string): readonly ToldByClient[] | undefined
   /** How the server stands with each plugin of one tenant, by name; null when this tree loads no plugin on the server. */
@@ -161,7 +161,7 @@ export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
           change,
           manifest,
           held: sameLayer(manifest, capability.name, holding.plugins),
-          points: [...ports.serverPoints(), ...clientPoints(clients)],
+          points: [...ports.serverPoints(tenant), ...clientPoints(clients)],
           unknownSides: clients.length === 0 ? ['client'] : [],
           serverLoads: ports.server(tenant) !== null,
           ...(ports.lockedBy === undefined
@@ -195,7 +195,7 @@ export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
           clients: clients === undefined ? null : toldOf(clients, mine.name, mine.held.version),
           server: server === null ? null : serverTold(server.get(mine.name), mine.held.version),
           points: [
-            ...ports.serverPoints(),
+            ...ports.serverPoints(tenant),
             ...(clients === undefined ? [] : clientPoints(clients)),
           ],
         })

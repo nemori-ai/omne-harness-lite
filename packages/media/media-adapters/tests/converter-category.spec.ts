@@ -132,10 +132,10 @@ describe('the converter category', () => {
     await scope
     expect(
       root.assetCategories.view
-        .list()
+        .list(null)
         .map(item => [item.category, item.display.title, item.creation]),
     ).toEqual([['converter', '转换件', 'data']])
     await scope.dispose()
-    expect(root.assetCategories.view.list()).toEqual([])
+    expect(root.assetCategories.view.list(null)).toEqual([])
   })
 })

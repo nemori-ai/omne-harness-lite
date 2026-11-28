@@ -406,6 +406,7 @@ export const assetsProtocol = defineProtocol({
         object({
           after: { rule: nullable(text) },
           limit: { rule: { kind: 'page-limit' } },
+          tenant: { rule: tenant, optional: true, since: 4 },
         }),
       ),
       outcomes: {
@@ -419,7 +420,12 @@ export const assetsProtocol = defineProtocol({
     },
     'describe-category': {
       ...assetRead,
-      body: ruleCodec(object({ category: { rule: text } })),
+      body: ruleCodec(
+        object({
+          category: { rule: text },
+          tenant: { rule: tenant, optional: true, since: 4 },
+        }),
+      ),
       outcomes: {
         succeeded: ruleCodec(
           object({

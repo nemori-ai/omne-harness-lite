@@ -1,4 +1,5 @@
 import type { AssetsProtocol } from '@omne-harness/assets-protocol'
+import type { TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { notice } from './assets-machine.ts'
 import type { Notice } from './settings-machine.ts'
@@ -9,7 +10,8 @@ export type CategoriesRead =
   | Readonly<{ kind: 'failed'; notice: Notice }>
 
 export type CategoryNames = Readonly<{
-  read(): Promise<CategoriesRead>
+  /** The categories this tenant sees: the deployment's and its own. */
+  read(tenant: TenantId): Promise<CategoriesRead>
   /** Calls the listener when the server's categories changed; absent when nothing can tell. */
   changed?: (listener: () => void) => () => void
 }>
@@ -44,12 +46,12 @@ export function createCategoryNames(
 ): CategoryNames {
   return Object.freeze({
     ...(source !== undefined && { changed: following(source) }),
-    async read(): Promise<CategoriesRead> {
+    async read(tenant): Promise<CategoriesRead> {
       const names = new Map<string, string>()
       let after: string | null = null
       try {
         do {
-          const answer = await client['list-categories']({ after, limit: PAGE_LIMIT })
+          const answer = await client['list-categories']({ after, limit: PAGE_LIMIT, tenant })
           if (answer.outcome !== 'succeeded')
             return { kind: 'failed', notice: notice(answer.outcome) }
           for (const item of answer.body.items) names.set(item.category, item.title)

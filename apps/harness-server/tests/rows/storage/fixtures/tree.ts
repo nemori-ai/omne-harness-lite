@@ -1,9 +1,13 @@
-import { Context, type Plugin } from '@deepseek-ai/cordis'
+import { Context, Service, type Plugin } from '@deepseek-ai/cordis'
 import { existsSync } from 'node:fs'
 import { inProcessPrincipalAuthority } from '@omne-harness/identity'
 import { PrincipalVerifierService, principalVerifierKey } from '@omne-harness/identity/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import type { SessionAccessCheck, SessionCommand } from '@omne-harness/session-contract'
+import type {
+  InputSources,
+  SessionAccessCheck,
+  SessionCommand,
+} from '@omne-harness/session-contract'
 import {
   adoptedInitializationFixture,
   createPolicySessionAccessCheck,
@@ -13,8 +17,8 @@ import {
   initializationFixtureGuard,
   operationId,
   sessionId,
-  TESTING_DECLARATIONS,
   testingDerivedInputs,
+  testingInputSources,
   testingTenant,
   withMemberSubject,
   type ScriptedSessionAccessCheck,
@@ -22,7 +26,6 @@ import {
 import {
   SessionAccessCheckService,
   SessionDerivedInputsService,
-  SessionInputSourcesService,
   sessionAccessCheckKey,
   sessionDerivedInputsKey,
   sessionInputSourcesKey,
@@ -158,6 +161,15 @@ export function accessPolicyRow(
   class PolicyAccessCheck extends SessionAccessCheckService<string> {
     readonly check: SessionAccessCheck<string>['check'] = request => admitting.check(request)
   }
+  /** The testing sources in memory: this tree has no registry, and every tenant sees them all. */
+  class TestingInputSources extends Service {
+    private readonly registry = testingInputSources()
+    constructor(ctx: Context) {
+      super(ctx, sessionInputSourcesKey)
+    }
+    lookup: InputSources['lookup'] = (name, tenant) => this.registry.lookup(name, tenant)
+    official: InputSources['official'] = name => this.registry.official(name)
+  }
   class TestingDerivedInputs extends SessionDerivedInputsService {
     private readonly inputs = testingDerivedInputs()
     admission(kind: Parameters<SessionDerivedInputsService['admission']>[0]) {
@@ -182,8 +194,7 @@ export function accessPolicyRow(
       name: 'policy-access-check',
       apply(ctx: Context) {
         new PolicyAccessCheck(ctx)
-        const sources = new SessionInputSourcesService(ctx)
-        for (const declaration of TESTING_DECLARATIONS) sources.register(declaration)
+        new TestingInputSources(ctx)
         new TestingDerivedInputs(ctx)
         if (includePrincipalVerifier) new Verifier(ctx)
       },

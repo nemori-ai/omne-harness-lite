@@ -95,17 +95,17 @@ describe('the developer handbook the release brings (extending-the-app)', () => 
           for (let turn = 0; turn < 8 && !shown.includes('plugin:notes-page@'); turn += 1)
             shown = await ask('show access.protocols')
           expect(shown).toMatch(
-            /^\s+weather\/v1\s+plugin:weather-protocol@\S+ this tenant\s+\[in effect\]$/mu,
+            /^\s+对客户端开放的协议「weather\/v1」\s+plugin:weather-protocol@\S+ this tenant\s+\[in effect\]$/mu,
           )
           expect(shown).toMatch(
-            /^\s+notes\/v1\s+plugin:notes-page@\S+ this tenant\s+\[in effect\]$/mu,
+            /^\s+对客户端开放的协议「notes\/v1」\s+plugin:notes-page@\S+ this tenant\s+\[in effect\]$/mu,
           )
 
           let sources = ''
           for (let turn = 0; turn < 8 && !sources.includes('plugin:page-reader@'); turn += 1)
             sources = await ask('show tool.entry-sources')
           expect(sources).toMatch(
-            /^\s+reader__\s+plugin:page-reader@\S+ this tenant\s+\[in effect\]$/mu,
+            /^\s+工具的条目来源「reader__」\s+plugin:page-reader@\S+ this tenant\s+\[in effect\]$/mu,
           )
 
           // The tool example in a session: the first call asks the person, then the page comes back through web.
