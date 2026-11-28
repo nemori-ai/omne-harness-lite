@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { judgeCount, judgeScale, type Expectation } from '../src/index.ts'
+import { judgeBudget, judgeCount, judgeScale, type Expectation } from '../src/index.ts'
 
 const rungs = (values: readonly number[], first = 25): { scale: number; value: number }[] =>
   values.map((value, index) => ({ scale: first * 2 ** index, value }))
@@ -110,5 +110,38 @@ describe('a count a step decides', () => {
       state: 'blocked',
       reason: 'the count was not measured',
     })
+  })
+})
+
+describe('a reading a design budget bounds', () => {
+  it('passes at the budget and under it', () => {
+    expect(judgeBudget(350, 350)).toEqual({ state: 'pass', measured: 350, budget: 350 })
+    expect(judgeBudget(0, 350)).toEqual({ state: 'pass', measured: 0, budget: 350 })
+  })
+
+  it('fails one above the budget, and says by how much', () => {
+    expect(judgeBudget(351, 350)).toEqual({
+      state: 'fail',
+      measured: 351,
+      budget: 350,
+      reason: 'measured 351, 1 above the design budget 350',
+    })
+  })
+
+  it('lets a budget of zero pass only nothing', () => {
+    expect(judgeBudget(0, 0)).toMatchObject({ state: 'pass' })
+    expect(judgeBudget(0.5, 0)).toMatchObject({ state: 'fail' })
+  })
+
+  it('blocks when nothing was measured', () => {
+    expect(judgeBudget(Number.NaN, 350)).toEqual({
+      state: 'blocked',
+      reason: 'the reading was not measured',
+    })
+  })
+
+  it('refuses a budget that is not a count', () => {
+    expect(() => judgeBudget(1, -1)).toThrow('budget must be a finite number, zero or more')
+    expect(() => judgeBudget(1, Number.POSITIVE_INFINITY)).toThrow()
   })
 })

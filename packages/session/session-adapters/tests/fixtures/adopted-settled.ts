@@ -85,20 +85,23 @@ export async function endAndSettle(s: SqlScene, journal: AgentJournal<string>, o
   await settleEnded(s, journal)
 }
 
-/** Acknowledges all an ended execution emitted: the Agent side settles it. */
+/** Acknowledges all an ended execution emitted: the Agent side settles it, unless a mounted interpretation already did. */
 export async function settleEnded(s: SqlScene, journal: AgentJournal<string>) {
-  const through = ok(await journal.load({ ...s.access, execution: s.execution })).output
-    .emittedThrough
-  if (through === null) throw new Error('the ended execution emitted nothing')
-  ok(
-    await journal.acknowledge({
+  const settledAlready = (answer: object): boolean =>
+    'failure' in answer && (answer.failure as { kind?: string }).kind === 'terminal'
+  const loaded = await journal.load({ ...s.access, execution: s.execution })
+  if (!settledAlready(loaded)) {
+    const through = ok(loaded).output.emittedThrough
+    if (through === null) throw new Error('the ended execution emitted nothing')
+    const acknowledged = await journal.acknowledge({
       ...s.access,
       execution: s.execution,
       operation: operation('acknowledge-all'),
       through,
       receipt: null,
-    }),
-  )
+    })
+    if (!settledAlready(acknowledged)) ok(acknowledged)
+  }
   const settled = s.controls?.select(
     `SELECT settled FROM er_execution WHERE execution = '${s.execution}'`,
   ).rows[0]?.[0]

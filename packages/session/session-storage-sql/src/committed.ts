@@ -1,7 +1,7 @@
 import type { SessionNotifier } from '@omne-harness/session-contract'
-import type { DomainRef, ReceiptV2, SqlStorage } from '@omne-harness/sql-contract'
+import type { CommitResultV2, DomainRef, ReceiptV2, SqlStorage } from '@omne-harness/sql-contract'
 import { SESSION_PARTICIPANT, writtenOf, type SessionCommittedBatch } from './session-reply.ts'
-import { foldCommitted, refreshWorkIndex, type WorkCacheBounds } from './work-cache.ts'
+import { foldCommitted, refreshWorkIndex, sendWork, type WorkCacheBounds } from './work-cache.ts'
 
 const registered = new WeakMap<object, Set<Readonly<{ notifier: SessionNotifier }>>>()
 
@@ -29,15 +29,21 @@ function tell(storage: SqlStorage, batch: SessionCommittedBatch): void {
       .catch(() => undefined)
 }
 
-export type SessionCommitAnswer = Readonly<{ receipt: ReceiptV2; recalled: boolean }> | null
+export type SessionCommitHeard =
+  | Readonly<{
+      kind: 'applied'
+      receipt: ReceiptV2
+      recalled: boolean
+      journal?: Readonly<{ published: string | null }>
+    }>
+  | Readonly<{ kind: 'not-applied' }>
+  | Readonly<{ kind: 'unknown' }>
 
-export type SessionCommitLanding = Readonly<{
+export type SessionLogAt = Readonly<{
   storage: SqlStorage
   domain: DomainRef
   tenant: string
   session: string
-  answer: SessionCommitAnswer
-  journal?: Readonly<{ published: string | null }>
   bounds?: WorkCacheBounds
 }>
 
@@ -48,23 +54,60 @@ function writtenIn(receipt: ReceiptV2): Written {
   return (entry === undefined ? null : writtenOf(entry.reply)) ?? {}
 }
 
-function fold(input: SessionCommitLanding, work: Written['work']): Promise<void> {
-  const { storage, domain, tenant, session, journal, bounds } = input
-  const reach = { storage, domain, tenant, session, ...(bounds === undefined ? {} : { bounds }) }
+function fold(
+  at: SessionLogAt,
+  heard: Extract<SessionCommitHeard, { kind: 'applied' }>,
+  work: Written['work'],
+  stamp: number,
+): Promise<void> {
+  const { journal } = heard
   if (journal === undefined)
-    return work === undefined ? Promise.resolve() : foldCommitted(reach, work)
+    return work === undefined ? Promise.resolve() : foldCommitted(at, work, 'same', stamp)
   if (journal.published === null) return Promise.resolve()
   return work === undefined
-    ? refreshWorkIndex(reach, journal.published)
-    : foldCommitted(reach, work, 'next')
+    ? refreshWorkIndex(at, journal.published, stamp)
+    : foldCommitted(at, work, 'next', stamp)
 }
 
-export async function afterSessionCommit(input: SessionCommitLanding): Promise<void> {
-  const { answer } = input
-  if (answer === null || answer.recalled) return
+async function landed(at: SessionLogAt, heard: SessionCommitHeard, stamp: number): Promise<void> {
+  if (heard.kind !== 'applied' || heard.recalled) return
   try {
-    const written = writtenIn(answer.receipt)
-    await fold(input, written.work)
-    if (written.batch !== undefined) tell(input.storage, written.batch)
+    const written = writtenIn(heard.receipt)
+    await fold(at, heard, written.work, stamp)
+    if (written.batch !== undefined) tell(at.storage, written.batch)
   } catch {}
+}
+
+export function heardOf(result: CommitResultV2): SessionCommitHeard {
+  switch (result.kind) {
+    case 'committed':
+      return { kind: 'applied', receipt: result, recalled: result.recalled }
+    case 'rolled_back':
+    case 'identity_conflict':
+      return { kind: 'not-applied' }
+    case 'rejected_before_accept':
+      return { kind: result.reason === 'writer_not_current' ? 'unknown' : 'not-applied' }
+    case 'unknown':
+      return { kind: 'unknown' }
+  }
+}
+
+export async function throughSessionLog<R>(
+  at: SessionLogAt,
+  send: () => Promise<R>,
+  hear: (result: R) => SessionCommitHeard,
+): Promise<R> {
+  const flight = sendWork(at)
+  let heard: SessionCommitHeard = { kind: 'unknown' }
+  try {
+    const result = await send()
+    heard = hear(result)
+    return result
+  } finally {
+    try {
+      await landed(at, heard, flight.told(heard.kind))
+    } finally {
+      flight.landed()
+    }
+  }
 }

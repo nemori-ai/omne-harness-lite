@@ -75,3 +75,22 @@ export function judgeCount(measured: number, expectation: Expectation | undefine
     reason: `measured ${String(measured)}, expected ${String(expected)} (${expectation.from})`,
   }
 }
+
+export type BudgetVerdict =
+  | Blocked
+  | Readonly<{ state: 'pass'; measured: number; budget: number }>
+  | Readonly<{ state: 'fail'; measured: number; budget: number; reason: string }>
+
+export function judgeBudget(measured: number, budget: number): BudgetVerdict {
+  if (!Number.isFinite(budget) || budget < 0)
+    throw new Error('budget must be a finite number, zero or more')
+  if (!Number.isFinite(measured))
+    return { state: 'blocked', reason: 'the reading was not measured' }
+  if (measured <= budget) return { state: 'pass', measured, budget }
+  return {
+    state: 'fail',
+    measured,
+    budget,
+    reason: `measured ${String(measured)}, ${String(measured - budget)} above the design budget ${String(budget)}`,
+  }
+}

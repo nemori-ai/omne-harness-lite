@@ -95,7 +95,6 @@ describe('the ./participants entry', () => {
       'SESSION_WORK_HANDLER',
       'SessionCommitBasisSchema',
       'admittedMessageDigest',
-      'afterSessionCommit',
       'blobDigest',
       'decodeExecutionBlobsReply',
       'decodeExecutionRecordBlob',
@@ -136,6 +135,7 @@ describe('the ./participants entry', () => {
       'sessionCommitCommands',
       'sessionCommitDigest',
       'sessionPermissionGuardFacts',
+      'throughSessionLog',
     ])
     expect(entry['SESSION_LOG_PARTICIPANTS']).toEqual([
       'execution-record',

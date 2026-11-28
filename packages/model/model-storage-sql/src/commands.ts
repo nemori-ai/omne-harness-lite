@@ -17,6 +17,7 @@ import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
 import { createSqlModelStorage, type SqlModelStorage } from './commit.ts'
 import { createSendMirror, type SendMirrorOptions } from './coordinator.ts'
 import { PENDING_PAGE_MAX } from './reads.ts'
+import type { CallViewBounds } from './call-view.ts'
 
 export type SqlModelCommandsOptions<P> = ModelCommandsCoreOptions<P> &
   Readonly<{
@@ -26,6 +27,7 @@ export type SqlModelCommandsOptions<P> = ModelCommandsCoreOptions<P> &
     requestChunkBytes: number
     attemptLimit?: number
     unresolvedLimit?: number
+    callView?: CallViewBounds
     send?: SendMirrorOptions & Readonly<{ sources: readonly ModelSendSource<P>[] }>
     observation?: Readonly<{ limits: ModelObservationLimits; timing: ModelObservationTiming }>
     reportConfirmation?(event: ModelConfirmationDiagnostic): void
@@ -58,6 +60,7 @@ function createStorage<P>(options: SqlModelCommandsOptions<P>): SqlModelStorage 
     },
     ...(options.attemptLimit === undefined ? {} : { attemptLimit: options.attemptLimit }),
     ...(options.unresolvedLimit === undefined ? {} : { unresolvedLimit: options.unresolvedLimit }),
+    ...(options.callView === undefined ? {} : { callView: options.callView }),
   })
 }
 

@@ -1,4 +1,5 @@
 import type { Failure } from '@omne-harness/agent-contract'
+import type { SessionCommitHeard } from '@omne-harness/session-storage-sql/participants'
 import {
   commitRejectionNature,
   type CommitRejectReason,
@@ -33,6 +34,20 @@ export const refusalFailure = ({ reason, said }: Pick<Refused, 'reason' | 'said'
   UNSUPPORTED.has(reason)
     ? { kind: 'unsupported' }
     : { kind: 'invalid', field: 'storage', reason: said, disclosed: said }
+
+export function heardJournal(
+  outcome: JournalCommitResult,
+  published: number | null,
+): SessionCommitHeard {
+  if (outcome.kind === 'unknown') return { kind: 'unknown' }
+  if (outcome.kind !== 'committed') return { kind: 'not-applied' }
+  return {
+    kind: 'applied',
+    receipt: outcome.receipt,
+    recalled: outcome.recalled,
+    journal: { published: published === null ? null : String(published) },
+  }
+}
 
 export type JournalRecall = SqlIdentity['recall']
 
