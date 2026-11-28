@@ -31,7 +31,7 @@ export type ExtensionSightPorts = Readonly<{
   onChanged(listener: (registry: Registry) => void): () => void
   /** What names this process in a revision. */
   process: string
-  admission?: ExtensionSight['admission']
+  admission?: (tenant: string) => NonNullable<ExtensionSight['admission']>
   membersOf?: (fiber: string) => readonly Member[] | undefined
 }>
 
@@ -64,7 +64,7 @@ export function createExtensionSights(ports: ExtensionSightPorts): ExtensionSigh
         server: () => ports.registry() ?? 'unavailable',
         clients: () => ports.reportsOf(tenant) ?? 'unavailable',
         revisions,
-        ...(ports.admission !== undefined && { admission: ports.admission }),
+        ...(ports.admission !== undefined && { admission: ports.admission(tenant) }),
         protocol: (name, major) => protocolOf(ports.registry(), name, major, scope),
         protocols: () => protocolKeys(ports.registry(), scope),
         ...(ports.membersOf !== undefined && {
@@ -92,9 +92,9 @@ const judgedRules = (rules: PointRules) => ({
   ...(rules.scopes !== undefined && { scopes: rules.scopes }),
 })
 
-function admissionOf(ctx: Context): NonNullable<ExtensionSight['admission']> {
-  return (side, name, rules, form): Admission => {
-    const point = side === 'server' ? serverPointOf(ctx, name) : undefined
+function admissionOf(ctx: Context): NonNullable<ExtensionSightPorts['admission']> {
+  return tenant => (side, name, rules, form): Admission => {
+    const point = side === 'server' ? serverPointOf(ctx, name, tenant) : undefined
     if (side === 'server' && point === undefined)
       return { open: false, reason: `${name} is not a point now` }
     const target: Target =

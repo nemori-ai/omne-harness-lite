@@ -1,8 +1,8 @@
 import {
   capabilityId,
   digestBytes,
+  type AskedCategories,
   type CapabilityId,
-  type CategoryView,
   type HeldFiles,
   type HoldingOutcome,
   type JsonValue,
@@ -14,7 +14,7 @@ import {
 } from '@omne-harness/assets'
 import { readJsonText, writeJsonText } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { ExtensionsCallSource, ExtensionsFaces, Placed } from './port.ts'
+import type { CallFaces, ExtensionsCallSource, Placed } from './port.ts'
 import { limits, type ArgumentsOf, type ExtensionsCommandName } from './protocol.ts'
 import { configure, settings } from './settings-commands.ts'
 import {
@@ -46,7 +46,7 @@ type Asset = Extract<ManagedAsset, Readonly<{ kind: 'asset' }>>
 /** What one call has: the source the binding gave, and the faces of the assets read at this call. */
 export type Ready = Readonly<{
   source: ExtensionsCallSource
-  faces: ExtensionsFaces
+  faces: CallFaces
   scope: Readonly<{ tenant: string; principal: unknown }>
 }>
 
@@ -328,7 +328,7 @@ async function earlier(
 const receipt = (value: Readonly<Record<string, unknown>>) => JSON.stringify(value)
 
 /** Where the layout of a category is said, when its owner says it; said after a problem with what was written. */
-function layoutPointer(listing: ReturnType<CategoryView['describe']>, category: string): string {
+function layoutPointer(listing: ReturnType<AskedCategories['describe']>, category: string): string {
   const said = listing !== undefined && 'display' in listing && listing.display.authoring
   return said
     ? `. For how a ${category} is written: help with name publish and category ${category}.`
@@ -336,7 +336,7 @@ function layoutPointer(listing: ReturnType<CategoryView['describe']>, category: 
 }
 
 function refusedPublish(
-  faces: ExtensionsFaces,
+  faces: CallFaces,
   params: ArgumentsOf<'publish'>['params'],
   outcome: Exclude<TenantPublishOutcome, Readonly<{ kind: 'published' }>>,
 ): Answer {
@@ -362,7 +362,7 @@ function refusedPublish(
 }
 
 /** The general entry's own refusals say how this category is made; the category's refusals pass as it wrote them. */
-function publishRefusal(categories: CategoryView, category: string, reason: string): string {
+function publishRefusal(categories: AskedCategories, category: string, reason: string): string {
   switch (reason) {
     case 'creation-closed':
       return `category ${category} is not made through here; nothing was changed. categories says how each is made.`

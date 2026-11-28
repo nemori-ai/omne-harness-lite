@@ -3,7 +3,7 @@
 import { Context } from '@deepseek-ai/cordis'
 import { expect, it } from 'vitest'
 import { context, fakeAuthority, fakeMovers } from '@omne-harness/canvas/testing'
-import { canvasAppKind } from '@omne-harness/canvas-contract'
+import { canvasAppKind, type TenantId } from '@omne-harness/canvas-contract'
 import {
   canvasChangesKey,
   canvasKey,
@@ -17,6 +17,8 @@ import type { SqlStorage } from '@omne-harness/sql-contract'
 import { StorageService } from '@omne-harness/sql-contract/cordis'
 import { POLICY } from './fixture.ts'
 import { openSqlWorld, type SqlWorld } from './storage/world.ts'
+
+const scopeOf = (tenant: TenantId) => ['tenant', tenant]
 
 class FixtureStorage extends StorageService {
   readonly registerCombination: SqlStorage['registerCombination']
@@ -38,7 +40,7 @@ function configuration(world: SqlWorld, policy: unknown) {
   return {
     policy,
     sql: { bind: world.bind },
-    ports: { authority: fakeAuthority(), movers: fakeMovers() },
+    ports: { authority: fakeAuthority(), movers: fakeMovers(), scopeOf },
   }
 }
 
@@ -98,7 +100,9 @@ it('starts when the storage and the registry are there, reads the canvas over SQ
     expect(heard).toEqual(['changed main', 'closed'])
     expect(root.get(canvasKey)).toBeUndefined()
     expect(root.get(canvasChangesKey)).toBeUndefined()
-    expect(kindsOn(root.get(dynamisKey) as DynamisService).read()).toEqual({ kind: 'unavailable' })
+    expect(kindsOn(root.get(dynamisKey) as DynamisService, scopeOf).read(context().tenant)).toEqual({
+      kind: 'unavailable',
+    })
   } finally {
     await world.close()
   }

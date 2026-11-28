@@ -1,6 +1,6 @@
 import type {
+  AskedCategories,
   CategoryListing,
-  CategoryView,
   ImpactLine,
   ManagedAsset,
   Placement,
@@ -18,7 +18,7 @@ export const HOW: Readonly<Record<CategoryListing['creation'], string>> = {
 }
 
 /** Why a category is not there, with the categories that are there now. */
-export function noCategory(categories: CategoryView, asked: string): string {
+export function noCategory(categories: AskedCategories, asked: string): string {
   const now = categories.list().map(listing => listing.category)
   return `there is no category "${asked}" now. ${
     now.length === 0 ? 'No category exists now.' : `Categories now: ${now.join(', ')}.`

@@ -174,7 +174,7 @@ describe('the body contract applies the same instruction rules', () => {
       display: agentDefinitionCategoryDisplay,
       point: 'agent.definitions',
     })
-    const contract = registry.lookup('AgentDefinition')
+    const contract = registry.lookup('AgentDefinition', null)
     const read = readBodyText(JSON.stringify(content), limits)
     if (contract === undefined || read.kind !== 'ok') throw new Error('fixture')
     return contract.judge(read.value)

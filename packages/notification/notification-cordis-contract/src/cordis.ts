@@ -2,26 +2,30 @@ import { Service, type Context } from '@deepseek-ai/cordis'
 import {
   declare,
   deployment,
+  list,
   type Contract,
   type Entry,
   type Instance,
+  type Scope,
 } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
-import type {
-  ChannelContribution,
-  ChannelLookup,
-  ChannelName,
-  NotificationCatalog,
-  NotificationChangeFeed,
-  NotificationDestinations,
-  NotificationInbox,
-  NotificationSending,
-  NotificationSubscriptions,
-  SourceDeclaration,
-  SourceLookup,
-  SourceName,
-  StandingRead,
-  TenantId,
+import {
+  admitSource,
+  holdChannel,
+  type ChannelContribution,
+  type ChannelLookup,
+  type ChannelName,
+  type NotificationCatalog,
+  type NotificationChangeFeed,
+  type NotificationDestinations,
+  type NotificationInbox,
+  type NotificationSending,
+  type NotificationSubscriptions,
+  type SourceDeclaration,
+  type SourceLookup,
+  type SourceName,
+  type StandingRead,
+  type TenantId,
 } from '@omne-harness/notification-contract'
 
 /** @owner packages/notification/notification-cordis-contract */
@@ -101,8 +105,10 @@ export abstract class NotificationCatalogService extends Service implements Noti
 }
 export const notificationCatalogKey = NotificationCatalogService.provide
 
-/** The point on the server's tree whose keys are the names of the registered sources; its keys are public. */
+/** The point on the server's tree where a source is declared; its keys are public. */
 export const NOTIFICATION_SOURCES_POINT = 'notification.sources'
+
+export const NOTIFICATION_CHANNELS_POINT = 'notification.channels'
 
 const sourcesContract: Contract = Object.freeze({
   name: NOTIFICATION_SOURCES_POINT,
@@ -111,33 +117,146 @@ const sourcesContract: Contract = Object.freeze({
   arity: 'keyed-one',
   keyFrom: null,
   key: 'the name of the source',
-  gives: 'nothing: the item is data',
-  item: Object.freeze({ kind: 'data', fields: Object.freeze({ source: 'string' }) }),
+  gives: 'nothing: the item is the declaration of the source',
+  item: Object.freeze({
+    kind: 'pure',
+    fields: Object.freeze({ name: 'string', label: 'string', types: 'array' }),
+  }),
   resolve: 'conflict',
   binding: 'run',
-  onError: 'a name put twice is not the name of a source',
+  onError: 'a name with two declarations is no source the tenant can send as or subscribe to',
   version: 1,
-  revision: 1,
+  revision: 2,
   keys: 'public',
   conformance: null,
-  scopes: {
-    only: 'deployment',
-    why: 'one-per-process',
-    note: 'The notification sources are read for the whole deployment, not for the tenant who asks, so a source a tenant put here would not be known.',
-  } as const,
-  summary: 'The notification sources now registered: each key is the name of one.',
+  summary:
+    'The notification sources: each item is the declaration of one, its event types and who may be named. Read in the scope of the tenant who sends or subscribes; a source of the deployment is locked.',
 })
 
-function registered(source: SourceName, by: Instance): Entry {
+const channelsContract: Contract = Object.freeze({
+  name: NOTIFICATION_CHANNELS_POINT,
+  title: '投递渠道',
+  tree: 'server',
+  arity: 'keyed-one',
+  keyFrom: null,
+  key: 'the name of the channel',
+  gives: 'when a delivery is due: the tenant, the recipient, the address and the unit',
+  item: Object.freeze({
+    kind: 'effect',
+    fields: Object.freeze({
+      name: 'string',
+      label: 'string',
+      address: 'object',
+      leavesSystem: 'boolean',
+      defaultMinIntervalMs: 'number',
+      deliver: 'function',
+    }),
+  }),
+  resolve: 'conflict',
+  binding: 'run',
+  onError:
+    'a deliver that throws or fails is a failed delivery, retried by the rules of the tenant; a name with two channels is absent',
+  version: 1,
+  revision: 1,
+  keys: 'private',
+  conformance: null,
+  summary:
+    'The channels deliveries go through: each item is one channel. Read in the scope of the tenant whose delivery is due; a channel of the deployment is locked; withdrawing waits for the deliveries in flight.',
+})
+
+function entryOf(point: string, key: string, item: object, by: Instance): Entry {
   return {
-    point: NOTIFICATION_SOURCES_POINT,
-    key: source,
+    point,
+    key,
     id: '',
     scope: deployment,
     rank: 0,
-    digest: `${source}@${by.fiber}#${by.generation}`,
-    item: Object.freeze({ source }),
+    digest: `${key}@${by.fiber}#${by.generation}`,
+    item,
+    lock: true,
   }
+}
+
+export type ScopeOf = (tenant: TenantId) => Scope
+
+function single<I>(
+  tree: Pick<DynamisService, 'registry'>,
+  point: string,
+  key: string,
+  scope: Scope,
+): I | 'none' | 'two' | 'unread' {
+  const listing = list<I>(tree.registry(), point, key, scope)
+  if (listing.kind !== 'read') return 'unread'
+  if (listing.conflicts.length > 0) return 'two'
+  return listing.items[0]?.entry.item ?? 'none'
+}
+
+export function sourcesOn(tree: Pick<DynamisService, 'registry'>, scopeOf: ScopeOf) {
+  return {
+    lookup(name: SourceName, tenant: TenantId): SourceLookup {
+      const one = single<SourceDeclaration>(tree, NOTIFICATION_SOURCES_POINT, name, scopeOf(tenant))
+      if (one === 'none') return { kind: 'absent' }
+      return one === 'two' || one === 'unread'
+        ? { kind: 'unreadable' }
+        : { kind: 'registered', declaration: one }
+    },
+    list(tenant: TenantId): readonly SourceLookup[] {
+      const listing = list<SourceDeclaration>(
+        tree.registry(),
+        NOTIFICATION_SOURCES_POINT,
+        null,
+        scopeOf(tenant),
+      )
+      if (listing.kind !== 'read') return [{ kind: 'unreadable' }]
+      return listing.items.map(({ entry }) => ({ kind: 'registered', declaration: entry.item }))
+    },
+  }
+}
+
+export function channelsOn(tree: Pick<DynamisService, 'registry'>, scopeOf: ScopeOf) {
+  return {
+    lookup(name: ChannelName, tenant: TenantId): ChannelLookup {
+      const one = single<ChannelContribution>(
+        tree,
+        NOTIFICATION_CHANNELS_POINT,
+        name,
+        scopeOf(tenant),
+      )
+      return typeof one === 'string' ? { kind: 'absent' } : { kind: 'registered', channel: one }
+    },
+    list(tenant: TenantId): readonly ChannelContribution[] {
+      const listing = list<ChannelContribution>(
+        tree.registry(),
+        NOTIFICATION_CHANNELS_POINT,
+        null,
+        scopeOf(tenant),
+      )
+      return listing.kind === 'read' ? listing.items.map(({ entry }) => entry.item) : []
+    },
+  }
+}
+
+/** Puts a source on the point for the whole deployment, locked, as an effect of the caller: it leaves with the caller's scope. */
+export function putSource(ctx: Context, declaration: SourceDeclaration): void {
+  const admitted = admitSource(declaration)
+  const tree = ctx.get(dynamisKey) as DynamisService
+  ctx.effect(
+    () => tree.put(by => [entryOf(NOTIFICATION_SOURCES_POINT, admitted.name, admitted, by)]),
+    'notificationSources.register',
+  )
+}
+
+/** Puts a channel on the point for the whole deployment, locked, as an effect of the caller; it leaves once the deliveries in flight settle. */
+export function putChannel(ctx: Context, channel: ChannelContribution): void {
+  const held = holdChannel(channel)
+  const tree = ctx.get(dynamisKey) as DynamisService
+  ctx.effect(
+    () =>
+      tree.put(by => [entryOf(NOTIFICATION_CHANNELS_POINT, channel.name, held.offered, by)], {
+        drain: held.close,
+      }),
+    'notificationChannels.register',
+  )
 }
 
 /** The extension point `notification.sources`. Registering is the effect of the caller (IC-13). */
@@ -152,38 +271,31 @@ export abstract class NotificationSourcesService extends Service {
     this.tree = tree
   }
 
-  /** A source and its name on the tree go together: the name is a key for as long as the source is registered. */
   register(declaration: SourceDeclaration): void {
-    const { tree } = this
-    this.ctx.effect(() => {
-      const withdraw = this.contribute(declaration)
-      const take = tree.put(by => [registered(declaration.name, by)])
-      return () => {
-        withdraw()
-        return take()
-      }
-    }, 'notificationSources.register')
+    putSource(this.ctx, declaration)
   }
 
-  protected abstract contribute(declaration: SourceDeclaration): () => void
-  abstract lookup(name: SourceName): SourceLookup
+  abstract lookup(name: SourceName, tenant: TenantId): SourceLookup
 }
 export const notificationSourcesKey = NotificationSourcesService.provide
 
 /** The extension point `notification.channels`. Withdrawing ends when no delivery is in flight. */
 export abstract class NotificationChannelsService extends Service {
   static readonly provide = 'notificationChannels'
+  protected readonly tree: DynamisService
 
   constructor(ctx: Context) {
     super(ctx, NotificationChannelsService.provide)
+    const tree = ctx.get(dynamisKey) as DynamisService
+    tree.put([declare(channelsContract)])
+    this.tree = tree
   }
 
   register(channel: ChannelContribution): void {
-    this.ctx.effect(() => this.contribute(channel), 'notificationChannels.register')
+    putChannel(this.ctx, channel)
   }
 
-  protected abstract contribute(channel: ChannelContribution): () => Promise<void>
-  abstract lookup(name: ChannelName): ChannelLookup
+  abstract lookup(name: ChannelName, tenant: TenantId): ChannelLookup
 }
 export const notificationChannelsKey = NotificationChannelsService.provide
 

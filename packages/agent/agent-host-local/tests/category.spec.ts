@@ -11,7 +11,7 @@ it('contributes the agent definition category with its own name and withdraws it
   await root.plugin(assetCategoriesPlugin)
   const fiber = root.plugin(agentDefinitionCategoryPlugin)
   await fiber.await()
-  expect(root.assetCategories.view.list()).toEqual([
+  expect(root.assetCategories.view.list(null)).toEqual([
     {
       category: 'AgentDefinition',
       display: agentDefinitionCategoryDisplay,
@@ -20,5 +20,5 @@ it('contributes the agent definition category with its own name and withdraws it
     },
   ])
   await fiber.dispose()
-  expect(root.assetCategories.view.list()).toEqual([])
+  expect(root.assetCategories.view.list(null)).toEqual([])
 })

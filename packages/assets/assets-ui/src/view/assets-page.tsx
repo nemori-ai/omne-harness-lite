@@ -33,30 +33,36 @@ type Categories = Readonly<{ kind: 'reading' }> | CategoriesRead
 const READING: Categories = { kind: 'reading' }
 const NONE: Categories = { kind: 'read', names: new Map() }
 
-function useCategories(source: CategoryNames | undefined): [Categories, () => void] {
-  const [categories, setCategories] = useState<Categories>(source === undefined ? NONE : READING)
+function useCategories(
+  source: CategoryNames | undefined,
+  tenant: TenantId | undefined,
+): [Categories, () => void] {
+  const [held, setHeld] = useState<Readonly<{ tenant?: TenantId; read: Categories }>>({
+    read: source === undefined ? NONE : READING,
+  })
   const [round, setRound] = useState(0)
   useEffect(() => {
-    if (source === undefined) {
-      setCategories(NONE)
+    if (source === undefined || tenant === undefined) {
+      setHeld({ ...(tenant !== undefined && { tenant }), read: NONE })
       return
     }
     // Every read takes a turn; only the answer of the last turn is shown.
     let turn = 0
     const read = (): void => {
       const mine = ++turn
-      void source.read().then(found => {
-        if (mine === turn) setCategories(found)
+      void source.read(tenant).then(found => {
+        if (mine === turn) setHeld({ tenant, read: found })
       })
     }
-    setCategories(READING)
+    setHeld({ tenant, read: READING })
     read()
     const stop = source.changed?.(read)
     return () => {
       turn = -1
       stop?.()
     }
-  }, [source, round])
+  }, [source, tenant, round])
+  const categories = source === undefined ? NONE : held.tenant === tenant ? held.read : READING
   return [categories, () => setRound(count => count + 1)]
 }
 
@@ -70,7 +76,7 @@ function useTenantHold(governance: GovernanceModel, tenant: TenantId | undefined
 
 export function AssetsPage(props: AssetsPageProps): JSX.Element {
   const tenant = useMemo(() => readTenantText(props.tenant), [props.tenant])
-  const [categories, retry] = useCategories(props.categoryNames)
+  const [categories, retry] = useCategories(props.categoryNames, tenant)
   useTenantHold(props.governance, tenant)
   if (tenant === undefined)
     return (

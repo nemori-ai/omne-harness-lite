@@ -129,7 +129,7 @@ async function governedTenant() {
     domain,
     scope,
     catalogPrincipal: principal,
-    capture: governedCapture(categories),
+    capture: governedCapture(categories, null),
     destination: 'harness.governance',
     identity: {
       verifier: authority.verifier,

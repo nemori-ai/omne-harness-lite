@@ -1,11 +1,4 @@
-import {
-  capabilityId,
-  createCategoryPoint,
-  pinBody,
-  projectAssetSettings,
-  readBodyText,
-  type JsonValue,
-} from '@omne-harness/assets'
+import { capabilityId, contractsFor, createCategoryPoint, pinBody, projectAssetSettings, readBodyText, type JsonValue } from '@omne-harness/assets'
 import {
   MODEL_PROVIDER_CATEGORY,
   modelProviderBodyContract,
@@ -339,7 +332,7 @@ describe('modelProviderBodyContract: settings through projectAssetSettings', () 
       source: 'official',
       body: body(plain),
     })
-    return projectAssetSettings(registry, {
+    return projectAssetSettings(contractsFor(registry, null), {
       assetRef: 'official/model-provider/test-gateway',
       pinned,
     })
@@ -534,7 +527,7 @@ describe('the provider model catalog (C1, C2)', () => {
           display: modelProviderCategoryDisplay,
           point: 'model.providers',
         })
-        return point
+        return contractsFor(point, null)
       })(),
       {
         assetRef: 'official/model-provider/test-gateway',

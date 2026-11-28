@@ -18,7 +18,7 @@ it('contributes its two categories, each with its point, and withdraws them on u
   const fiber = root.plugin(pluginCategory())
   await fiber.await()
   const { view } = root.assetCategories
-  expect(view.list()).toEqual([
+  expect(view.list(null)).toEqual([
     {
       category: 'plugin',
       display: pluginCategoryDisplay,
@@ -32,14 +32,14 @@ it('contributes its two categories, each with its point, and withdraws them on u
       point: 'plugin.skins',
     },
   ])
-  expect(view.atPoint('plugin.plugins')).toBe(view.describe('plugin'))
-  expect(view.atPoint('plugin.skins')).toBe(view.describe('skin'))
-  expect(view.lookup('plugin')?.layout?.namespace).toBe('plugins')
-  expect(view.lookup('skin')?.layout?.namespace).toBe('skins')
+  expect(view.atPoint('plugin.plugins', null)).toBe(view.describe('plugin', null))
+  expect(view.atPoint('plugin.skins', null)).toBe(view.describe('skin', null))
+  expect(view.lookup('plugin', null)?.layout?.namespace).toBe('plugins')
+  expect(view.lookup('skin', null)?.layout?.namespace).toBe('skins')
   await fiber.dispose()
-  expect(view.list()).toEqual([])
-  expect(view.atPoint('plugin.plugins')).toBeUndefined()
-  expect(view.atPoint('plugin.skins')).toBeUndefined()
+  expect(view.list(null)).toEqual([])
+  expect(view.atPoint('plugin.plugins', null)).toBeUndefined()
+  expect(view.atPoint('plugin.skins', null)).toBeUndefined()
 })
 
 it('tells of its own only when given the ports: what the tenant holds is asked through them', async () => {
@@ -48,7 +48,7 @@ it('tells of its own only when given the ports: what the tenant holds is asked t
   await root.plugin(assetCategoriesPlugin)
   const bare = root.plugin(pluginCategory())
   await bare.await()
-  expect(root.assetCategories.view.effectOf('plugin')).toBeUndefined()
+  expect(root.assetCategories.view.effectOf('plugin', null)).toBeUndefined()
   await bare.dispose()
   const asked: string[] = []
   await root
@@ -63,7 +63,7 @@ it('tells of its own only when given the ports: what the tenant holds is asked t
     .await()
   const made = capabilityId('plugin', 'tidy')
   if (!made.ok) throw new Error('capability')
-  const effect = root.assetCategories.view.effectOf('plugin')
+  const effect = root.assetCategories.view.effectOf('plugin', null)
   expect(await effect?.placement.of({ tenant: 'alice', capability: made.id })).toEqual({
     kind: 'unavailable',
     reason: 'what the tenant holds cannot be read now',
@@ -90,7 +90,7 @@ it('asks the categories as they stand when a package is judged, not as they stoo
       }) as const,
     open: async () => ({ ok: bytes }) as const,
   }
-  const inspect = root.assetCategories.view.lookup('plugin')!.layout!.inspect
+  const inspect = root.assetCategories.view.lookup('plugin', null)!.layout!.inspect
   expect('ok' in (await inspect(pkg))).toBe(true)
   root.assetCategories.contribute(
     {

@@ -1,13 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import {
-  capabilityId,
-  createCategoryPoint,
-  createHeldBook,
-  createTenantPublishing,
-  heldLayerSource,
-  type CapabilityId,
-} from '@omne-harness/assets'
+import { capabilityId, contractsFor, createCategoryPoint, createHeldBook, createTenantPublishing, heldLayerSource, type CapabilityId } from '@omne-harness/assets'
 import {
   assetsSqlMaterials,
   createAssetsLocal,
@@ -150,7 +143,7 @@ export async function runPublishJourney(options: PublishJourneyOptions): Promise
     domain: opened.domain,
     combinationVersion: opened.combination.combinationVersion,
     manifestDigest: opened.combination.manifestDigest,
-    categories,
+    categories: contractsFor(categories, tenantRef),
     packageRoot: join(options.stateDir, 'packages'),
     held: book,
   })

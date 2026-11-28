@@ -144,12 +144,13 @@ function heldIn(held: HeldRef | undefined, plugin: string): Placing {
 export function serverPointOf(
   ctx: Context,
   name: string,
+  tenant: string,
   placing: Placing = NOWHERE,
 ): ServerPoint | undefined {
   const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()
   const declared = registry === undefined ? undefined : standingOf(registry, name, [])
   if (declared?.kind !== 'declared') return undefined
-  const category = ctx.get(assetCategoriesKey)?.view.atPoint(name)
+  const category = ctx.get(assetCategoriesKey)?.view.atPoint(name, tenant)
   if (category === undefined) return { kind: 'point', rules: declared.contract }
   const made = 'creation' in category ? category.creation : 'none'
   const why = noMemberOf(category.category, made)
@@ -233,7 +234,7 @@ export const pluginServerRow = defineRow({
       membersOf.set(fiberOf(wanted.name, wanted.version), wanted.members)
       return serverInstall({
         scope: scopeOfLayer('tenant', tenant),
-        point: name => serverPointOf(ctx, name, heldIn(held, wanted.name)),
+        point: name => serverPointOf(ctx, name, tenant, heldIn(held, wanted.name)),
         guestForm: point => guestFormOf(ctx, point),
         needs: names => needsOf(ctx, tenant, names),
         async load(file) {
@@ -250,7 +251,7 @@ export const pluginServerRow = defineRow({
       lacks.every(({ kind, name }) =>
         kind === 'port'
           ? needsOf(ctx, tenant, [name]).kind === 'adopted'
-          : serverPointOf(ctx, name) !== undefined,
+          : serverPointOf(ctx, name, tenant) !== undefined,
       )
     const side = createServerSide({ floor, install, present })
     providePluginServer(

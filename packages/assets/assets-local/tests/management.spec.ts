@@ -2,20 +2,7 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import {
-  capabilityId,
-  createCategoryPoint,
-  createTenantManagement,
-  createTenantPublishing,
-  digestBytes,
-  pinBody,
-  readBodyText,
-  type BodyContract,
-  type CapabilityId,
-  type JsonValue,
-  type PackageReader,
-  type TenantActing,
-} from '@omne-harness/assets'
+import { capabilityId, contractsFor, createCategoryPoint, createTenantManagement, createTenantPublishing, digestBytes, pinBody, readBodyText, type BodyContract, type CapabilityId, type JsonValue, type PackageReader, type TenantActing } from '@omne-harness/assets'
 import { createTenantLayerStore } from '../src/layer-store.ts'
 import { createTenantPublisher } from '../src/tenant-publisher.ts'
 import { openWorld, type World } from './world.ts'
@@ -125,7 +112,12 @@ async function world() {
     official: () => [],
     storeOf: async tenant =>
       tenant === 'tenant-a'
-        ? createTenantLayerStore(opened.owner, 'tenant-a', categories, [opened.tenantLayer])
+        ? createTenantLayerStore(
+            opened.owner,
+            'tenant-a',
+            contractsFor(categories, null),
+            [opened.tenantLayer],
+          )
         : undefined,
   })
   async function publish(

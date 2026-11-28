@@ -1,24 +1,4 @@
-import {
-  decideSubscription,
-  findEventType,
-  parseWith,
-  recipientRefSchema,
-  sameRecipient,
-  subscriptionChangeSchema,
-  subscriptionKeySchema,
-  type Beat,
-  type CallContext,
-  type Creator,
-  type EventTypeDeclaration,
-  type NotificationSubscriptions,
-  type ParseRefusal,
-  type RecipientRef,
-  type Subscription,
-  type SubscriptionChange,
-  type SubscriptionDecision,
-  type SubscriptionKey,
-  type BeatRefusal,
-} from '@omne-harness/notification-contract'
+import { decideSubscription, findEventType, parseWith, recipientRefSchema, sameRecipient, subscriptionChangeSchema, subscriptionKeySchema, type Beat, type BeatRefusal, type CallContext, type Creator, type EventTypeDeclaration, type NotificationSubscriptions, type ParseRefusal, type RecipientRef, type Subscription, type SubscriptionChange, type SubscriptionDecision, type SubscriptionKey, type TenantId } from '@omne-harness/notification-contract'
 import { ask, type Clock, type NotificationAuthority, type SubscriptionCreators } from './ports.ts'
 import type { NotificationSources } from './registries.ts'
 import type { NotificationStore } from './store.ts'
@@ -42,9 +22,10 @@ type Blocked = typeof UNAVAILABLE | ReturnType<typeof refuse<'not-permitted'>>
 function declaredType(
   sources: NotificationSources,
   key: SubscriptionKey,
+  tenant: TenantId,
 ): EventTypeDeclaration | null {
   try {
-    const source = sources.lookup(key.source)
+    const source = sources.lookup(key.source, tenant)
     return source.kind === 'registered' ? findEventType(source.declaration, key.type) : null
   } catch {
     return null
@@ -79,7 +60,7 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
     current: Subscription | null,
     creator: Creator,
   ): SubscriptionDecision | null {
-    const declared = declaredType(deps.sources, change)
+    const declared = declaredType(deps.sources, change, ctx.tenant)
     const { actor } = ctx
     if (declared === null || actor.kind === 'system') return null
     try {

@@ -10,6 +10,7 @@ import {
   type KindEntry,
   type KindListing,
   type KindName,
+  type TenantId,
 } from '@omne-harness/canvas-contract'
 import {
   declare,
@@ -18,6 +19,7 @@ import {
   type Contract,
   type Entry,
   type Instance,
+  type Scope,
 } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 
@@ -47,16 +49,11 @@ export const canvasKindsContract: Contract = Object.freeze({
   onError:
     'an admit that throws or passes the time limit makes place answer an unavailable basis; one that answers unknown makes it answer unknown; neither puts a record on the canvas',
   version: 1,
-  revision: 1,
+  revision: 2,
   keys: 'public',
   conformance: null,
-  scopes: {
-    only: 'deployment',
-    why: 'one-per-process',
-    note: 'The canvas asks this point for the whole deployment, not for the tenant who draws, so a kind a tenant put here would not be drawn.',
-  } as const,
   summary:
-    'The kinds that may be put on the canvas: each item is the one declaration of a kind, with an optional admit asked before a reference of it is put on.',
+    'The kinds that may be put on the canvas: each item is the one declaration of a kind, with an optional admit asked before a reference of it is put on. Read in the scope of the tenant who draws.',
 })
 
 /** @owner packages/canvas/canvas-cordis-contract */
@@ -108,13 +105,14 @@ function entryOf(item: Held, by: Instance): Entry<Held> {
     rank: 0,
     digest: `${item.name}@${by.fiber}#${by.generation}`,
     item,
+    lock: true,
   }
 }
 
 const NOT_TAKEN: Admission = Object.freeze({ kind: 'basis-unavailable' })
 
-/** Puts one declaration as an effect of the caller. Its batch drains: once it leaves no place takes it and no admit
- * goes to the owner; it goes when the places that took it have their outcome, a time limit passed included. */
+/** Puts one declaration as an effect of the caller, for the deployment and locked. Its batch drains: once it leaves no place
+ * takes it and no admit goes to the owner; it goes when the places that took it have their outcome, a time limit included. */
 export function putKind(ctx: Context, declaration: KindDeclaration): () => unknown {
   if (!kindNameSchema.safeParse(declaration.name).success)
     throw new TypeError(`${JSON.stringify(declaration.name)} is not the name of a kind`)
@@ -156,10 +154,13 @@ export function putKind(ctx: Context, declaration: KindDeclaration): () => unkno
 const byName = (left: KindListing, right: KindListing) =>
   left.name < right.name ? -1 : left.name > right.name ? 1 : 0
 
-export function kindsOn(tree: Pick<DynamisService, 'registry'>): CanvasKinds {
+export function kindsOn(
+  tree: Pick<DynamisService, 'registry'>,
+  scopeOf: (tenant: TenantId) => Scope,
+): CanvasKinds {
   return {
-    read() {
-      const listing = list<KindDeclaration>(tree.registry(), CANVAS_KINDS_POINT, null, deployment)
+    read(tenant) {
+      const listing = list<KindDeclaration>(tree.registry(), CANVAS_KINDS_POINT, null, scopeOf(tenant))
       if (listing.kind !== 'read') return { kind: 'unavailable' }
       const declared = listing.items.map(({ entry }): KindListing => {
         const { label, summary, reference } = entry.item
@@ -172,8 +173,8 @@ export function kindsOn(tree: Pick<DynamisService, 'registry'>): CanvasKinds {
       return { kind: 'read', kinds: [...declared, ...conflicts].sort(byName) }
     },
 
-    enter(name): KindEntry {
-      const read = () => list<Held>(tree.registry(), CANVAS_KINDS_POINT, name, deployment)
+    enter(name, tenant): KindEntry {
+      const read = () => list<Held>(tree.registry(), CANVAS_KINDS_POINT, name, scopeOf(tenant))
       const listing = read()
       if (listing.kind !== 'read') return { kind: 'unavailable' }
       const [conflict] = listing.conflicts

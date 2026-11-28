@@ -140,10 +140,10 @@ async function judgeMember(
   placed: PlacedMember,
   pkg: PackageReader,
 ): Promise<Verdict> {
-  const standing = categories.atPoint(placed.member.point)
+  const standing = categories.atPoint(placed.member.point, null)
   if (standing === undefined) return FIT
   if ('unusable' in standing) return { unavailable: true }
-  const contract = categories.lookup(standing.category)
+  const contract = categories.lookup(standing.category, null)
   return contract === undefined
     ? { unavailable: true }
     : judgeByCategory(standing, contract, placed, pkg)

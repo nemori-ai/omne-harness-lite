@@ -61,13 +61,7 @@ import {
   type ReleaseSettingsRebaseDecision,
 } from '../../../src/rows/governance/tenant-settings-write.ts'
 import { releaseRebaseAssignments } from '../../../src/rows/governance/tool-settings-rebase.ts'
-import {
-  capabilityId,
-  createCategoryPoint,
-  pinBody,
-  readBodyText,
-  type BodyContract,
-} from '@omne-harness/assets'
+import { capabilityId, contractsFor, createCategoryPoint, pinBody, readBodyText, type BodyContract } from '@omne-harness/assets'
 import { toolCategoryDisplay } from '@omne-harness/tool-contract'
 import { createAssetsLocal, createTenantPublisher } from '@omne-harness/assets-local'
 import { createToolAssetCategory } from '../../../src/rows/governance/tool-assets.ts'
@@ -248,7 +242,7 @@ async function world(extraParticipants: SqlMaterialCatalog['participants'] = [])
     domain,
     scope,
     catalogPrincipal: principal,
-    capture: governedCapture(toolCategory),
+    capture: governedCapture(toolCategory, null),
     destination: 'harness.governance',
     identity: {
       verifier: authority.verifier,
@@ -1002,7 +996,7 @@ it.each([false, true])(
       ...governanceStorageCombinations(w.options.materials).assets,
       domain: w.options.domain,
       storage: w.options.storage,
-      categories,
+      categories: contractsFor(categories, null),
     })
     cleanup.push(assets.close)
     const organization = organizationCodec.encode(w.principal.tenant.organization)
@@ -2075,7 +2069,7 @@ it('lists the settings of a holding whose category exists only in this test, bes
     ...governanceStorageCombinations(w.options.materials).assets,
     domain: w.options.domain,
     storage: w.options.storage,
-    categories,
+    categories: contractsFor(categories, null),
   })
   cleanup.push(assets.close)
   const identity = capabilityId('gadget', 'one')
@@ -2272,7 +2266,7 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
     ...governanceStorageCombinations(w.options.materials).assets,
     domain: w.options.domain,
     storage: base,
-    categories,
+    categories: contractsFor(categories, null),
   })
   cleanup.push(assets.close)
   const tenantRef = w.options.scope.tenantRef

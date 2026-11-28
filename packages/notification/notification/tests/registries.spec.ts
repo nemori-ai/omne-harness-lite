@@ -5,30 +5,35 @@ import {
   NotificationRegistrationError,
 } from '@omne-harness/notification'
 import { fakeChannel } from '@omne-harness/notification/testing'
+import { tenantIdSchema } from '@omne-harness/notification-contract'
 import { declaration, declared, source } from './world.ts'
+
+const ANY_TENANT = tenantIdSchema.parse('tenant-1')
 
 describe('the source registry', () => {
   it('registers, looks up, lists and undoes a registration', () => {
     const changes: number[] = []
     const registry = createSourceRegistry(() => changes.push(1))
-    expect(registry.lookup(source)).toEqual({ kind: 'absent' })
+    expect(registry.lookup(source, ANY_TENANT)).toEqual({ kind: 'absent' })
     const undo = registry.register(declaration())
-    expect(registry.lookup(source)).toEqual({ kind: 'registered', declaration: declaration() })
-    expect(registry.list()).toHaveLength(1)
+    expect(registry.lookup(source, ANY_TENANT)).toEqual({ kind: 'registered', declaration: declaration() })
+    expect(registry.list(ANY_TENANT)).toHaveLength(1)
     undo()
     undo()
-    expect(registry.lookup(source)).toEqual({ kind: 'absent' })
+    expect(registry.lookup(source, ANY_TENANT)).toEqual({ kind: 'absent' })
     expect(changes).toHaveLength(2)
   })
 
-  it('fails on a second registration of the same name and keeps the first', () => {
+  it('two declarations of one name are both there and the name answers unreadable; withdrawing one, the other stands', () => {
     const registry = createSourceRegistry()
     const first = declaration()
-    registry.register(first)
-    expect(() => registry.register(declaration(declared({ label: 'Other' })))).toThrow(
-      NotificationRegistrationError,
-    )
-    expect(registry.lookup(source)).toEqual({ kind: 'registered', declaration: first })
+    const undoFirst = registry.register(first)
+    const second = declaration(declared({ label: 'Other' }))
+    registry.register(second)
+    expect(registry.lookup(source, ANY_TENANT)).toEqual({ kind: 'unreadable' })
+    expect(registry.list(ANY_TENANT)).toEqual([])
+    undoFirst()
+    expect(registry.lookup(source, ANY_TENANT)).toEqual({ kind: 'registered', declaration: second })
   })
 
   it('does not let the undo of a replaced registration remove its successor', () => {
@@ -37,7 +42,7 @@ describe('the source registry', () => {
     undoFirst()
     registry.register(declaration())
     undoFirst()
-    expect(registry.lookup(source).kind).toBe('registered')
+    expect(registry.lookup(source, ANY_TENANT).kind).toBe('registered')
   })
 
   it.each([
@@ -59,7 +64,7 @@ describe('a registration that fails says what is wrong', () => {
     throw new Error('expected the registration to fail')
   }
 
-  it('for a source: its name, a repeated or invalid event type, a name that is taken', () => {
+  it('for a source: its name, a repeated or invalid event type', () => {
     const registry = createSourceRegistry()
     const badName = failure(() =>
       registry.register({ ...declaration(), name: 'Bad Name' as never }),
@@ -74,13 +79,9 @@ describe('a registration that fails says what is wrong', () => {
       registry.register(declaration(declared({ name: 'Bad Type' as never }))),
     )
     expect(badType.message).toBe('invalid or repeated event type in demo.things: Bad Type')
-    registry.register(declaration())
-    expect(failure(() => registry.register(declaration())).message).toBe(
-      'source already registered: demo.things',
-    )
   })
 
-  it('for a channel: its name, a name that is taken', () => {
+  it('for a channel: its name', () => {
     const registry = createChannelRegistry()
     const mail = fakeChannel('mail')
     const badName = failure(() => registry.register({ ...mail, name: 'Bad Name' as never }))
@@ -88,9 +89,5 @@ describe('a registration that fails says what is wrong', () => {
       'NotificationRegistrationError',
       'invalid channel name: Bad Name',
     ])
-    registry.register(mail)
-    expect(failure(() => registry.register(fakeChannel('mail'))).message).toBe(
-      'channel already registered: mail',
-    )
   })
 })

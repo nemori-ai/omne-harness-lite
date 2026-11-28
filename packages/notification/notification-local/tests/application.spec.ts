@@ -10,7 +10,6 @@ import {
 } from '@omne-harness/notification-local'
 import type { RecipientRef } from '@omne-harness/notification-contract'
 import {
-  builds,
   MINUTE,
   openApplication,
   owner,
@@ -144,14 +143,13 @@ describe('on real storage', () => {
       ...app.local,
       sql: { ...app.local.sql, bind: async () => null },
     })
-    unbound.sources.register(builds)
     expect(await unbound.sending.send(owner(), request('b1'))).toEqual(unavailable)
     await unbound.close()
   })
 })
 
 describe('the builtin source, channel and standing items', () => {
-  it('come through the same registries as anybody else', async () => {
+  it('come through the same registries as anybody else: a second of one name makes both unusable', async () => {
     const app = await open({ channel: null })
     const sources = await app.application.catalog.sources(owner())
     expect(sources.kind === 'done' && sources.value.map(entry => entry.name)).toEqual([
@@ -161,10 +159,14 @@ describe('the builtin source, channel and standing items', () => {
     ])
     const channels = await app.application.catalog.channels(owner())
     expect(channels.kind === 'done' && channels.value.map(entry => entry.name)).toEqual([IN_APP])
-    expect(() => app.application.sources.register(AGENT_POSTS)).toThrow(/already registered/)
-    expect(() => app.application.channels.register(fakeChannel('in-app'))).toThrow(
-      /already registered/,
-    )
+    const again = app.sources.register(AGENT_POSTS)
+    expect(app.application.sources.lookup(AGENT_POSTS.name, T1)).toEqual({ kind: 'unreadable' })
+    again()
+    expect(app.application.sources.lookup(AGENT_POSTS.name, T1)).toMatchObject({
+      kind: 'registered',
+    })
+    void app.channels.register(fakeChannel('in-app'))
+    expect(app.application.channels.lookup(IN_APP, T1)).toEqual({ kind: 'absent' })
   })
 
   it('lets an agent post reach the person through the in-app channel', async () => {
@@ -190,7 +192,7 @@ describe('the builtin source, channel and standing items', () => {
   it('tells the observers that the catalogue may have changed', async () => {
     const app = await open()
     app.changes.length = 0
-    const undo = app.application.channels.register(fakeChannel('mail'))
+    const undo = app.channels.register(fakeChannel('mail'))
     undo()
     expect(app.changes).toEqual([{ kind: 'catalog' }, { kind: 'catalog' }])
   })
@@ -307,8 +309,8 @@ describe('withdrawing', () => {
     release?.()
     await closing
     expect(app.probe.deliveries).toHaveLength(1)
-    expect(app.application.sources.lookup(AGENT_POSTS.name)).toEqual({ kind: 'absent' })
-    expect(app.application.channels.lookup(IN_APP)).toEqual({ kind: 'absent' })
+    expect(app.application.sources.lookup(AGENT_POSTS.name, T1)).toEqual({ kind: 'absent' })
+    expect(app.application.channels.lookup(IN_APP, T1)).toEqual({ kind: 'absent' })
     expect(app.manual.pending.size).toBe(0)
     expect(app.changes.filter(change => change === 'closed')).toHaveLength(1)
     await app.application.close()

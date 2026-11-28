@@ -13,6 +13,7 @@ import {
   type HeldPoint,
   type HeldReading,
   type CategoryReading,
+  type CategoryAsker,
   type CategoryView,
   type TenantManagement,
   type TenantPublishing,
@@ -66,15 +67,11 @@ const categoriesContract: Contract = Object.freeze({
   binding: 'run',
   onError: 'a category with two contributions gives no contract, and neither is called',
   version: 1,
-  revision: 1,
+  revision: 2,
   keys: 'public',
   conformance: null,
-  scopes: {
-    only: 'deployment',
-    why: 'one-per-process',
-    note: 'The table of categories is read for the whole deployment, not for the tenant who asks, so a category a tenant put here would not be listed.',
-  } as const,
-  summary: 'The asset categories now registered: each item is the contribution of one category.',
+  summary:
+    'The asset categories now registered: each item is the contribution of one category. Read in the scope of the tenant who asks; a category of the deployment is locked.',
 })
 
 const UNREAD: HeldReading = Object.freeze({ kind: 'unavailable' })
@@ -112,11 +109,15 @@ function contributed(contribution: CategoryContribution, by: Instance): Entry<Co
     rank: 0,
     digest: `${category}@${by.fiber}#${by.generation}`,
     item: Object.freeze({ ...contribution, category }),
+    lock: true,
   }
 }
 
-function readingOf(registry: Registry): CategoryReading {
-  const read = candidates<Contributed>(registry, ASSET_CATEGORIES_POINT, null, deployment)
+const askerScope = (asker: CategoryAsker) =>
+  asker === null ? deployment : scopeOfLayer('tenant', asker)
+
+function readingOf(registry: Registry, asker: CategoryAsker): CategoryReading {
+  const read = candidates<Contributed>(registry, ASSET_CATEGORIES_POINT, null, askerScope(asker))
   if (read.kind !== 'read') return { kind: 'unavailable', detail: read.detail }
   return { kind: 'read', contributions: read.entries.map(entry => entry.item) }
 }
@@ -137,10 +138,10 @@ export class AssetCategoriesService extends Service {
     const tree = ctx.get(dynamisKey) as DynamisService
     tree.put([declare(categoriesContract)])
     this.tree = tree
-    const view = categoryViewOf(() => readingOf(tree.registry()))
+    const view = categoryViewOf(asker => readingOf(tree.registry(), asker))
     this.view = view
     this.held = ({ category, name }, tenant) => {
-      const listing = view.describe(category)
+      const listing = view.describe(category, tenant)
       if (listing === undefined || !('point' in listing)) return UNREAD
       const asker = scopeOfLayer('tenant', tenant)
       const read = candidates<HeldItem>(tree.registry(), listing.point, name, asker)
@@ -148,7 +149,7 @@ export class AssetCategoriesService extends Service {
     }
   }
 
-  /** A category and its point go on the tree together, put as the one who contributes, for as long as its scope lives. */
+  /** A category and its point go on the tree together, for the whole deployment and locked, put as the one who contributes, for as long as its scope lives. */
   contribute(category: Omit<CategoryContribution, 'point'>, point: HeldPoint): void {
     const admitted = admitCategory({ ...category, point: point.name })
     // Read from `this`, not captured: Cordis gives the caller its own view, so the items are put as the caller.
@@ -172,7 +173,7 @@ export class AssetCategoriesService extends Service {
     return createHeldSync({
       put: entry => tree.put([entry]),
       pointOf(category) {
-        const listing = view.describe(category)
+        const listing = view.describe(category, tenant)
         return listing !== undefined && 'point' in listing ? listing.point : undefined
       },
       scope: scopeOfLayer('tenant', tenant),
@@ -199,7 +200,7 @@ export class AssetCategoriesService extends Service {
   official(): readonly OfficialAsset[] | 'unavailable' {
     const registry = this.tree.registry()
     const found: OfficialAsset[] = []
-    for (const { category, point } of this.view.list()) {
+    for (const { category, point } of this.view.list(null)) {
       const read = candidates<HeldItem>(registry, point, null, scopeOfLayer('official'))
       if (read.kind !== 'read') return 'unavailable'
       const entries = [...read.entries].sort((left, right) => (left.key < right.key ? -1 : 1))

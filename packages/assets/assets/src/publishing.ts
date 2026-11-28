@@ -122,7 +122,7 @@ export function createTenantPublishing<P>(ports: {
     async publish(request: TenantPublishRequest<P>): Promise<TenantPublishOutcome> {
       const answer = await admitted(request)
       if (answer !== 'admitted') return { kind: answer }
-      const listing = ports.categories.describe(request.capability.category)
+      const listing = ports.categories.describe(request.capability.category, request.tenant)
       if (listing === undefined) return { kind: 'unknown-category' }
       if ('unusable' in listing) return UNAVAILABLE
       const refused = creationRefusal(listing.creation, request.content.kind)

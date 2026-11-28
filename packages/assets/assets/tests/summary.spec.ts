@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  SUMMARY_LIMITS,
-  admitSummary,
-  capabilityId,
-  createCategoryPoint,
-  pinBody,
-  readBodyText,
-  summarizeVersion,
-  type BodyContract,
-  type JsonValue,
-} from '@omne-harness/assets'
+import { SUMMARY_LIMITS, admitSummary, capabilityId, contractsFor, createCategoryPoint, pinBody, readBodyText, summarizeVersion, type BodyContract, type JsonValue } from '@omne-harness/assets'
 
 function body(text: string): JsonValue {
   const read = readBodyText(text, {
@@ -94,7 +84,7 @@ describe('summarizeVersion', () => {
       display: { title: 'Note', summary: 'Notes.' },
       point: 'note.items',
     })
-    expect(summarizeVersion(point, pinned('note'))).toEqual({
+    expect(summarizeVersion(contractsFor(point, null), pinned('note'))).toEqual({
       title: 'Note',
       description: 'A note.',
       facts: [],
@@ -109,8 +99,8 @@ describe('summarizeVersion', () => {
       display: { title: 'Note', summary: 'Notes.' },
       point: 'note.items',
     })
-    expect(summarizeVersion(point, pinned('note'))).toBeNull()
-    expect(summarizeVersion(point, pinned('nobody'))).toBeNull()
+    expect(summarizeVersion(contractsFor(point, null), pinned('note'))).toBeNull()
+    expect(summarizeVersion(contractsFor(point, null), pinned('nobody'))).toBeNull()
   })
 
   it('answers no summary when summarize throws or returns a wrong shape', () => {
@@ -127,7 +117,7 @@ describe('summarizeVersion', () => {
       display: { title: 'S', summary: 'S.' },
       point: 'shapeless.items',
     })
-    expect(summarizeVersion(point, pinned('thrower'))).toBeNull()
-    expect(summarizeVersion(point, pinned('shapeless'))).toBeNull()
+    expect(summarizeVersion(contractsFor(point, null), pinned('thrower'))).toBeNull()
+    expect(summarizeVersion(contractsFor(point, null), pinned('shapeless'))).toBeNull()
   })
 })

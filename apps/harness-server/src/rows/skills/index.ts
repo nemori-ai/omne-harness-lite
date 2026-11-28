@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
+import type { CategoryAsker } from '@omne-harness/assets'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
 import { broughtDefinitionsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
@@ -80,7 +81,8 @@ export const skillsRow = defineRow({
     const official = officialSkillPorts(brought, () => ctx.tenantAssets.official())
     const workspace = {
       sources: () => ctx.get(workspaceSourcesKey),
-      contractOf: (category: string) => ctx.assetCategories.view.lookup(category),
+      contractOf: (category: string, asker: CategoryAsker) =>
+        ctx.assetCategories.view.lookup(category, asker),
     }
     const host = new TenantSkillsHost({
       async open(tenant, tenantRef) {

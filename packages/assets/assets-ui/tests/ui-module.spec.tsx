@@ -201,7 +201,7 @@ it('U10 the page follows what the connection tells of the categories point: a ch
   })
   await act(async () => keys.set('assets.categories', ['tool']))
   const again = await fake.next('list-categories')
-  expect(again.body).toEqual({ after: null, limit: 100 })
+  expect(again.body).toEqual({ after: null, limit: 100, tenant: readTenantText(TENANT) })
 })
 
 it('U11 a tree without the connection: the module is not adopted, it lacks what the server tells of its points', async () => {

@@ -55,7 +55,7 @@ describe('the points of the server tree, as a plugin member is checked against t
   }
 
   it('the point of a category takes what the category is made from; another takes data or code as declared', () => {
-    expect(serverPointsOf(registry, categories)).toEqual([
+    expect(serverPointsOf(registry, categories, 'tenant-1')).toEqual([
       {
         name: 'agent.agents',
         side: 'server',
@@ -76,6 +76,6 @@ describe('the points of the server tree, as a plugin member is checked against t
   })
 
   it('gives none when the tree is not there', () => {
-    expect(serverPointsOf(undefined, categories)).toEqual([])
+    expect(serverPointsOf(undefined, categories, 'tenant-1')).toEqual([])
   })
 })

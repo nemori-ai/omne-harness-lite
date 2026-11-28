@@ -405,7 +405,7 @@ describe('the display of a category says how to make one', () => {
       point: 'bundle.items',
     })
     categories.contribute({ contract: contract('note', false), display, point: 'note.items' })
-    expect(categories.list()).toEqual([
+    expect(categories.list(null)).toEqual([
       {
         category: 'bundle',
         display: { ...display, creation: 'A directory with a README at its root.' },

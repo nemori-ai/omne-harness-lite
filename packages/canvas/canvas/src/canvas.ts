@@ -28,6 +28,7 @@ import {
   type Sheet,
   type Size,
   type SizeRange,
+  type TenantId,
 } from '@omne-harness/canvas-contract'
 import type { CanvasStore, ChangeResult, PlaceResult, Rules, StoreAnswer } from './store.ts'
 
@@ -131,10 +132,10 @@ async function admitted(
 type Entered = Extract<ReturnType<CanvasKinds['enter']>, { kind: 'declared' }>
 
 /** `Start`: takes the kind of the reference and holds its batch; any other answer is the reply of place. */
-function enterKind(kinds: CanvasKinds, name: string): Entered | PlaceAnswer {
+function enterKind(kinds: CanvasKinds, name: string, tenant: TenantId): Entered | PlaceAnswer {
   let entry: ReturnType<CanvasKinds['enter']>
   try {
-    entry = kinds.enter(name)
+    entry = kinds.enter(name, tenant)
   } catch {
     return UNAVAILABLE
   }
@@ -238,7 +239,7 @@ export function createCanvas(ports: CanvasPorts): CanvasOperations {
       if (refused !== null) return refused
       let read: ReturnType<CanvasKinds['read']>
       try {
-        read = kinds.read()
+        read = kinds.read(ctx.tenant)
       } catch {
         return UNAVAILABLE
       }
@@ -253,7 +254,7 @@ export function createCanvas(ports: CanvasPorts): CanvasOperations {
       const placing = await reading(() => store.placing(ctx.tenant, canvas, reference))
       if (placing?.kind !== 'read') return UNAVAILABLE
       if (placing.value.item?.state === 'on') return { kind: 'no-change', item: placing.value.item }
-      const entry = enterKind(kinds, reference.kind)
+      const entry = enterKind(kinds, reference.kind, ctx.tenant)
       if (entry.kind !== 'declared') return entry
       try {
         if (placing.value.placed >= config.limits.placed)

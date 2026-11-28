@@ -16,6 +16,7 @@ import {
   stepScoped,
   type ScopedEffect,
   type ScopedEvent,
+  type ScopedKeys,
   type ScopedProtocol,
 } from './scoped.ts'
 
@@ -24,6 +25,31 @@ type Made = Readonly<{ contract: ProtocolContract; data: string }>
 type Put = Readonly<{ data: string; revoke: AbortController; take: () => unknown }>
 
 const ACCESS = { name: 'access', major: 1 } as const
+
+/** What the tenant's own entries put on the points with public keys, as the last read told; empty while none is told. */
+export type TenantKeys = Readonly<{
+  keys(point: string): readonly string[]
+  tell(told: readonly ScopedKeys[]): void
+  subscribe(listener: () => void): () => void
+}>
+
+export function createTenantKeys(): TenantKeys {
+  let now = new Map<string, readonly string[]>()
+  const listeners = new Set<() => void>()
+  return {
+    keys: point => now.get(point) ?? [],
+    tell(told) {
+      const next = new Map(told.map(({ name, keys }) => [name, keys]))
+      if (JSON.stringify([...next]) === JSON.stringify([...now])) return
+      now = next
+      for (const listener of listeners) listener()
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
+  }
+}
 
 /** What a read told, by key: a contract the client cannot make is not put. */
 function madeOf(protocols: readonly ScopedProtocol[]): ReadonlyMap<string, Made> {
@@ -40,7 +66,11 @@ function madeOf(protocols: readonly ScopedProtocol[]): ReadonlyMap<string, Made>
 }
 
 /** Puts the protocols of the tenant the login acts for on `connection.protocols`, at the layer of the whole deployment: this tree serves one login at a time. */
-export function scopedProtocolsPlugin(backoff: Backoff, sleep: Sleep): Plugin.Object {
+export function scopedProtocolsPlugin(
+  backoff: Backoff,
+  sleep: Sleep,
+  tenantKeys: TenantKeys = createTenantKeys(),
+): Plugin.Object {
   return {
     name: 'connection-scoped',
     inject: ['dynamis', 'connection'],
@@ -88,7 +118,7 @@ export function scopedProtocolsPlugin(backoff: Backoff, sleep: Sleep): Plugin.Ob
         const event = await access.scoped({}, { signal: mine.signal }).then(
           (answer): ScopedEvent =>
             answer.outcome === 'succeeded'
-              ? { kind: 'read', protocols: answer.body.protocols }
+              ? { kind: 'read', protocols: answer.body.protocols, keys: answer.body.points ?? [] }
               : { kind: 'unreadable' },
           (): ScopedEvent => ({ kind: 'unreadable' }),
         )
@@ -98,10 +128,14 @@ export function scopedProtocolsPlugin(backoff: Backoff, sleep: Sleep): Plugin.Ob
       }
 
       function run(effect: ScopedEffect): void {
-        if (effect.kind === 'place') return place(effect.protocols)
+        if (effect.kind === 'place') {
+          tenantKeys.tell(effect.keys)
+          return place(effect.protocols)
+        }
         if (effect.kind === 'read') return void read(effect.failures)
         reading?.abort()
         reading = undefined
+        tenantKeys.tell([])
         for (const key of placed.keys()) void take(key)
       }
 
@@ -132,6 +166,7 @@ export function scopedProtocolsPlugin(backoff: Backoff, sleep: Sleep): Plugin.Ob
           unfollow()
           unlogin()
           reading?.abort()
+          tenantKeys.tell([])
           await Promise.all([...placed.keys()].map(take))
         }
       }, 'connection-scoped')

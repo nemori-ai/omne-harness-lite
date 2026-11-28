@@ -52,8 +52,8 @@ export type KindEntry =
   | Readonly<{ kind: 'unavailable' }>
 
 export interface CanvasKinds {
-  read(): KindsRead
-  enter(name: string): KindEntry
+  read(tenant: TenantId): KindsRead
+  enter(name: string, tenant: TenantId): KindEntry
 }
 
 /** The canvas's own kind: a small app a plugin brings, by its name on `canvas.app-render`. */

@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
-import { createTenantManagement, createTenantPublishing } from '@omne-harness/assets'
+import { contractsFor, createTenantManagement, createTenantPublishing } from '@omne-harness/assets'
 import {
   createTenantLayerStore,
   createTenantPublisher,
@@ -127,8 +127,12 @@ export const tenantAssetsRow = defineRow({
     const layerStoreOf = (tenant: string, assets: AssetsLocal | undefined) =>
       assets === undefined
         ? undefined
-        : createTenantLayerStore(assets, tenant, categories, layerSources(tenant), category =>
-            held.placed(category, tenant),
+        : createTenantLayerStore(
+            assets,
+            tenant,
+            contractsFor(categories, tenant),
+            layerSources(tenant),
+            category => held.placed(category, tenant),
           )
     const acting = publishActing({ verifier: ctx.principalVerifier, standing: ctx.tenantStanding })
     const publishing = createTenantPublishing({

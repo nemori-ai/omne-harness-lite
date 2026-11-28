@@ -173,7 +173,7 @@ export function services(categories = createCategoryPoint()) {
       const { tenant, principal, operationId, capability, content } = request
       calls.push({ method: 'publish', tenant, principal, operationId })
       if (!admitted(request)) return { kind: 'denied' }
-      const listing = categories.describe(capability.category)
+      const listing = categories.describe(capability.category, null)
       if (listing === undefined) return { kind: 'unknown-category' }
       if ('unusable' in listing) return { kind: 'unavailable' }
       const body = content.kind === 'data' ? writeJsonText(content.body) : 'directory'
@@ -188,7 +188,7 @@ export function services(categories = createCategoryPoint()) {
         return { kind: 'invalid', reason: 'not-a-directory-category' }
       if (listing.creation === 'directory' && content.kind === 'data')
         return { kind: 'invalid', reason: 'a-directory-category' }
-      const contract = categories.lookup(capability.category)
+      const contract = categories.lookup(capability.category, null)
       if (content.kind === 'data') {
         const judged = contract?.judge(content.body)
         if (judged !== undefined && !judged.ok) return { kind: 'invalid', reason: judged.rejected }
@@ -278,7 +278,7 @@ export function services(categories = createCategoryPoint()) {
     async list(input) {
       calls.push({ method: 'list', tenant: input.tenant, principal: input.principal })
       if (!admitted(input)) return { kind: 'denied' }
-      if (categories.describe(input.category) === undefined) return { kind: 'unknown-category' }
+      if (categories.describe(input.category, null) === undefined) return { kind: 'unknown-category' }
       const rows = [...holdings.values()]
         .filter(one => !one.removed && one.capability.category === input.category)
         .sort((left, right) => (left.capability.name < right.capability.name ? -1 : 1))

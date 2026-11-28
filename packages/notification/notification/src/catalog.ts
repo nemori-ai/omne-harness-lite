@@ -1,11 +1,4 @@
-import type {
-  CallContext,
-  CatalogEventType,
-  CatalogSource,
-  EventTypeDeclaration,
-  NotificationCatalog,
-  SourceDeclaration,
-} from '@omne-harness/notification-contract'
+import type { CallContext, CatalogEventType, CatalogSource, EventTypeDeclaration, NotificationCatalog, SourceDeclaration, TenantId } from '@omne-harness/notification-contract'
 import { ask, type NotificationAuthority } from './ports.ts'
 import type { NotificationChannels, NotificationSources } from './registries.ts'
 
@@ -49,10 +42,10 @@ export function createCatalog(deps: CatalogDependencies): NotificationCatalog {
   }
 
   /** The declarations registered now. Null: one of them cannot be read, so the list would be short. */
-  function declarations(): readonly SourceDeclaration[] | null {
+  function declarations(tenant: TenantId): readonly SourceDeclaration[] | null {
     const read: SourceDeclaration[] = []
     try {
-      for (const entry of deps.sources.list()) {
+      for (const entry of deps.sources.list(tenant)) {
         if (entry.kind !== 'registered') return null
         read.push(entry.declaration)
       }
@@ -66,7 +59,7 @@ export function createCatalog(deps: CatalogDependencies): NotificationCatalog {
     async sources(ctx) {
       const blocked = await gate(ctx)
       if (blocked !== null) return blocked
-      const all = declarations()
+      const all = declarations(ctx.tenant)
       if (all === null) return UNAVAILABLE
       const known: CatalogSource[] = []
       for (const declaration of all) {
@@ -83,7 +76,7 @@ export function createCatalog(deps: CatalogDependencies): NotificationCatalog {
     async channels(ctx) {
       const blocked = await gate(ctx)
       if (blocked !== null) return blocked
-      const value = deps.channels.list().map(({ name, label, leavesSystem, address }) => ({
+      const value = deps.channels.list(ctx.tenant).map(({ name, label, leavesSystem, address }) => ({
         name,
         label,
         leavesSystem,

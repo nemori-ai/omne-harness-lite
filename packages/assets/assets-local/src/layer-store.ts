@@ -3,7 +3,7 @@ import {
   type AssetContent,
   type AssetLayerSource,
   type AssetRow,
-  type CategoryView,
+  type CategoryContracts,
   type JsonValue,
   type StoreChange,
   type StoreOperation,
@@ -158,7 +158,7 @@ function broughtRow(entry: AssetEntry, from: string): AssetRow {
 export function createTenantLayerStore(
   local: AssetsLocal,
   tenantRef: string,
-  categories: Pick<CategoryView, 'lookup'>,
+  categories: CategoryContracts,
   layers: readonly AssetLayerSource[],
   placed: (category: string) => readonly AssetEntry[] = () => [],
 ): TenantLayerStore {

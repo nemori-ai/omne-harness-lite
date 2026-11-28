@@ -91,7 +91,7 @@ export class AssetsDriver {
         return
       }
       case 'category':
-        void notSent(() => client['describe-category']({ category })).then(answer =>
+        void notSent(() => client['describe-category']({ category, tenant })).then(answer =>
           this.dispatch({ kind: 'category-answered', answer }),
         )
         return

@@ -11,7 +11,7 @@ it('contributes the skill category with its own name and withdraws it on unload'
   await root.plugin(assetCategoriesPlugin)
   const fiber = root.plugin(skillCategoryPlugin)
   await fiber.await()
-  expect(root.assetCategories.view.list()).toEqual([
+  expect(root.assetCategories.view.list(null)).toEqual([
     {
       category: 'skill',
       display: skillCategoryDisplay,
@@ -19,7 +19,7 @@ it('contributes the skill category with its own name and withdraws it on unload'
       point: 'skill.skills',
     },
   ])
-  expect(root.assetCategories.view.lookup('skill')?.layout?.namespace).toBe('skills')
+  expect(root.assetCategories.view.lookup('skill', null)?.layout?.namespace).toBe('skills')
   await fiber.dispose()
-  expect(root.assetCategories.view.list()).toEqual([])
+  expect(root.assetCategories.view.list(null)).toEqual([])
 })

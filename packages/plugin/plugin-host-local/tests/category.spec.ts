@@ -135,7 +135,7 @@ describe('the category', () => {
   it('is a directory category named plugin, with its own point', () => {
     const { categories } = world()
     expect(PLUGIN_CATEGORY).toBe('plugin')
-    expect(categories.describe('plugin')).toMatchObject({
+    expect(categories.describe('plugin', null)).toMatchObject({
       creation: 'directory',
       point: 'plugin.plugins',
     })

@@ -11,7 +11,7 @@ it('contributes the model provider category with its own name and withdraws it o
   await root.plugin(assetCategoriesPlugin)
   const fiber = root.plugin(modelProviderCategoryPlugin)
   await fiber.await()
-  expect(root.assetCategories.view.list()).toEqual([
+  expect(root.assetCategories.view.list(null)).toEqual([
     {
       category: 'model-provider',
       display: modelProviderCategoryDisplay,
@@ -20,5 +20,5 @@ it('contributes the model provider category with its own name and withdraws it o
     },
   ])
   await fiber.dispose()
-  expect(root.assetCategories.view.list()).toEqual([])
+  expect(root.assetCategories.view.list(null)).toEqual([])
 })

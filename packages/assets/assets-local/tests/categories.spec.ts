@@ -1,4 +1,4 @@
-import { createCategoryPoint } from '@omne-harness/assets'
+import { contractsFor, createCategoryPoint } from '@omne-harness/assets'
 import { afterEach, expect, it } from 'vitest'
 import {
   assetsSettingsProjectionCommand,
@@ -24,7 +24,7 @@ async function open() {
       command: binding => assetsSettingsProjectionCommand(binding, { excluded: [] }),
     },
   })
-  const assets = createAssetsLocal({ ...w.terminalOptions, categories })
+  const assets = createAssetsLocal({ ...w.terminalOptions, categories: contractsFor(categories, null) })
   closing.push(async () => {
     await assets.close()
     await w.close()

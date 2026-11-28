@@ -2,13 +2,7 @@ import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import {
-  capabilityId,
-  createCategoryPoint,
-  digestBytes,
-  type CapabilityId,
-  type CategoryContribution,
-} from '@omne-harness/assets'
+import { capabilityId, contractsFor, createCategoryPoint, digestBytes, type CapabilityId, type CategoryContribution } from '@omne-harness/assets'
 import { createLocalUploads, type UploadPolicy } from '../src/uploads.ts'
 
 const encoder = new TextEncoder()
@@ -56,7 +50,7 @@ function world(policy: Partial<UploadPolicy> = {}) {
   const clock = { now: 1_000_000 }
   const uploads = createLocalUploads({
     root,
-    categories,
+    categories: contractsFor(categories, null),
     policy: { idleMs: 60_000, maxOpen: 2, partBytes: 4, ...policy },
     clock: () => clock.now,
   })
@@ -178,7 +172,7 @@ describe('begin (table one, first row)', () => {
     categories.contribute(bundle)
     const uploads = createLocalUploads({
       root: undefined,
-      categories,
+      categories: contractsFor(categories, null),
       policy: { idleMs: 1, maxOpen: 1, partBytes: 1 },
     })
     expect(

@@ -142,7 +142,7 @@ function passOf(
 
 /** Who a standing item is for. Null: it cannot be decided now. */
 async function addressees(deps: DeliveryDependencies, pass: Pass, item: StandingItem) {
-  const source = deps.sources.lookup(item.source)
+  const source = deps.sources.lookup(item.source, pass.tenant)
   const declared =
     source.kind === 'registered' ? findEventType(source.declaration, item.type) : null
   if (declared?.kind.kind !== 'standing') return []
@@ -194,7 +194,7 @@ export function createDelivery(deps: DeliveryDependencies): NotificationDelivery
       await record({ kind: 'failed', reason: 'destination-removed', retryable: false })
       return
     }
-    const channel = channels.lookup(destination.channel)
+    const channel = channels.lookup(destination.channel, pass.tenant)
     if (!destination.enabled || channel.kind !== 'registered') return
     const { recipient, address } = destination
     const delivery = { tenant: pass.tenant, recipient, address, unit }
@@ -276,7 +276,7 @@ export function createDelivery(deps: DeliveryDependencies): NotificationDelivery
     for (const due of read.value.due) await deliver(pass, unitOf(due))
     const standing = await readStanding(deps, pass)
     for (const destination of pass.destinations) {
-      const channel = channels.lookup(destination.channel)
+      const channel = channels.lookup(destination.channel, tenant)
       if (!destination.enabled || channel.kind !== 'registered') continue
       await strong(pass, destination, channel.channel)
       await beat(pass, destination, standing)

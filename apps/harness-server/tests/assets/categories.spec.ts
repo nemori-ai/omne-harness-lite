@@ -31,7 +31,7 @@ it('six domains contribute into one extension point, each with the name it decla
   )
   expect(
     root.assetCategories.view
-      .list()
+      .list(null)
       .map(listing => [listing.category, listing.display.title, listing.creation]),
   ).toEqual([
     ['AgentDefinition', '智能体', 'directory'],
@@ -41,6 +41,6 @@ it('six domains contribute into one extension point, each with the name it decla
     ['skill', '技能', 'directory'],
     ['tool', '工具', 'none'],
   ])
-  for (const listing of root.assetCategories.view.list())
-    expect(root.assetCategories.view.lookup(listing.category)?.category).toBe(listing.category)
+  for (const listing of root.assetCategories.view.list(null))
+    expect(root.assetCategories.view.lookup(listing.category, null)?.category).toBe(listing.category)
 })

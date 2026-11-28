@@ -1,5 +1,5 @@
 import { Context } from '@deepseek-ai/cordis'
-import { standingOf } from '@omne-harness/dynamis'
+import { deployment, standingOf } from '@omne-harness/dynamis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { fail } from '@omne-harness/operation-result'
 import { ENTRY_SOURCES_POINT, type EntrySource } from '@omne-harness/slash-command-contract'
@@ -34,7 +34,8 @@ async function tree() {
   return { root, service: root.get(commandEntrySourcesKey) as Sources }
 }
 
-const names = (service: Sources) => service.sources().map(slot => [slot.source.name, slot.official])
+const names = (service: Sources) =>
+  service.sources(deployment).map(slot => [slot.source.name, slot.official])
 const tick = () => new Promise<void>(resolve => setTimeout(resolve, 5))
 
 describe('the command entry sources on a real Cordis root', () => {
@@ -107,5 +108,59 @@ describe('the command entry sources on a real Cordis root', () => {
     done()
     await leaving
     expect(root.dynamis.registry().retiring).toEqual([])
+  })
+})
+
+/** A plugin of a tenant puts a source as a plugin member does: in its tenant's scope, as data it wrote. */
+const tenantBringing = (
+  name: string,
+  tenant: string,
+  given: EntrySource<string>,
+  official = false,
+) => ({
+  name,
+  inject: ['dynamis'],
+  apply(ctx: Context) {
+    ctx.dynamis.put(by => [
+      {
+        point: ENTRY_SOURCES_POINT,
+        key: given.name,
+        id: '',
+        scope: ['tenant', tenant],
+        rank: 0,
+        digest: `${given.name}@${by.fiber}#${by.generation}`,
+        item: { ...given, official },
+      },
+    ])
+  },
+})
+
+describe('the point is open: a tenant puts a source of its own', () => {
+  const as = (service: Sources, tenant: string) =>
+    service.sources(['tenant', tenant]).map(slot => [slot.source.name, slot.official])
+
+  it('a tenant sees the sources of the deployment and its own, another tenant only those of the deployment', async () => {
+    const { root, service } = await tree()
+    await root.plugin(bringing('system', source('system', 'omne-official'), true)).await()
+    await root.plugin(tenantBringing('notes-plugin', 't1', source('notes'))).await()
+    expect(as(service, 't1').sort()).toEqual([
+      ['notes', false],
+      ['system', true],
+    ])
+    expect(as(service, 't2')).toEqual([['system', true]])
+  })
+
+  it('a source the tenant writes as official is not official, and an official one is not taken over', async () => {
+    const { root, service } = await tree()
+    await root.plugin(bringing('system', source('system', 'omne-official'), true)).await()
+    await root.plugin(tenantBringing('claims', 't1', source('claims'), true)).await()
+    await root.plugin(tenantBringing('takeover', 't1', source('system', 'mine'))).await()
+    expect(as(service, 't1').sort()).toEqual([
+      ['claims', false],
+      ['system', true],
+    ])
+    expect(
+      service.sources(['tenant', 't1']).find(slot => slot.source.name === 'system')?.source.space,
+    ).toBe('omne-official')
   })
 })

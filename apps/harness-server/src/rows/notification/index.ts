@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
+import { scopeOfLayer } from '@omne-harness/assets'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { instantSchema, type Instant } from '@omne-harness/notification-contract'
 import {
@@ -119,6 +120,7 @@ export const notificationRow = defineRow({
       clock: { now: nowOf(ctx) },
       timers: runTimeOf(ctx),
       report: error => logger.warn('notification work failed: %s', String(error)),
+      scopeOf: tenant => scopeOfLayer('tenant', tenant),
     })
     await provider.await()
     ctx.inject([notificationSourcesKey], child => {

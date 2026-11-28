@@ -294,13 +294,13 @@ describe('agentBodyContract registration', () => {
       display: agentDefinitionCategoryDisplay,
       point: 'agent.definitions',
     })
-    const found = registry.lookup('AgentDefinition')
+    const found = registry.lookup('AgentDefinition', null)
     expect(found).toBeDefined()
     expect(found?.category).toBe('AgentDefinition')
     expect(found?.judge).toBe(contract.judge)
     expect(found?.deriveDeclarations).toBe(contract.deriveDeclarations)
     expect(found?.references).toBe(contract.references)
-    expect(registry.lookup('agent-definition')).toBeUndefined()
+    expect(registry.lookup('agent-definition', null)).toBeUndefined()
   })
 
   it('describes the body as a read JSON document without making it a checker', () => {
@@ -325,10 +325,10 @@ describe('agentBodyContract registration', () => {
       display: agentDefinitionCategoryDisplay,
       point: 'agent.definitions',
     })
-    expect(registry.lookup('AgentDefinition')).toBeUndefined()
-    expect(registry.describe('AgentDefinition')).toMatchObject({ unusable: 'conflict' })
+    expect(registry.lookup('AgentDefinition', null)).toBeUndefined()
+    expect(registry.describe('AgentDefinition', null)).toMatchObject({ unusable: 'conflict' })
     withdraw()
-    expect(registry.lookup('AgentDefinition')?.category).toBe('AgentDefinition')
+    expect(registry.lookup('AgentDefinition', null)?.category).toBe('AgentDefinition')
   })
 })
 
@@ -340,7 +340,7 @@ describe('judge agrees with judgeAgentDefinition', () => {
       display: agentDefinitionCategoryDisplay,
       point: 'agent.definitions',
     })
-    const contract = registry.lookup('AgentDefinition')
+    const contract = registry.lookup('AgentDefinition', null)
     if (contract === undefined) throw new Error('contract missing')
 
     const bodyJudgment = contract.judge(bodyOf(content))

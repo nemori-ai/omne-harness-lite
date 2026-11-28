@@ -1,5 +1,5 @@
 import { type Context, type Plugin, Service } from '@deepseek-ai/cordis'
-import { type Contract, declare, deployment, list } from '@omne-harness/dynamis'
+import { type Contract, declare, deployment, list, type Scope } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import {
   type CommandCatalog,
@@ -32,16 +32,11 @@ const entrySourcesContract: Contract = Object.freeze({
   onError:
     'a source whose listing throws, times out or names an entry outside its namespace is marked missing; the other sources answer as usual',
   version: 1,
-  revision: 1,
+  revision: 2,
   keys: 'public',
   conformance: null,
-  scopes: {
-    only: 'deployment',
-    why: 'one-per-process',
-    note: 'The command catalog asks this point for the whole deployment, not for the tenant who asks, so a source a tenant put here would not be seen.',
-  } as const,
   summary:
-    'The sources of command entries: each lists and hands over the entries of one namespace.',
+    'The sources of command entries: each lists and hands over the entries of one namespace. Read in the scope of the tenant who asks; an official source is locked, and only one put for the whole deployment is official.',
 })
 
 type Item<P> = EntrySource<P> & Readonly<{ official: boolean }>
@@ -59,11 +54,14 @@ export class CommandEntrySourcesService<P> extends Service {
     this.tree = tree
   }
 
-  /** The sources now in service. A name with two sources has none; a point that cannot be read gives none. */
-  sources(): readonly EntrySourceSlot<P>[] {
-    const read = list<Item<P>>(this.tree.registry(), ENTRY_SOURCES_POINT, null, deployment)
+  /** The sources in service for the one who asks. A name with two sources has none; a point that cannot be read gives none. */
+  sources(asker: Scope): readonly EntrySourceSlot<P>[] {
+    const read = list<Item<P>>(this.tree.registry(), ENTRY_SOURCES_POINT, null, asker)
     if (read.kind !== 'read') return []
-    return read.items.map(({ entry }) => ({ source: entry.item, official: entry.item.official }))
+    return read.items.map(({ entry }) => ({
+      source: entry.item,
+      official: entry.item.official === true && entry.scope.length === 0,
+    }))
   }
 
   /** One taking from this source is in flight until the returned function is called. */
@@ -109,6 +107,7 @@ export class CommandEntrySourcesService<P> extends Service {
               rank: 0,
               digest: `${source.name}@${by.fiber}#${by.generation}`,
               item,
+              ...(options.official && { lock: true as const }),
             },
           ],
           { drain: drained },

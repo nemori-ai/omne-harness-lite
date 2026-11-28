@@ -4,16 +4,7 @@ import { mkdtempSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import canonicalize from 'canonicalize'
-import {
-  capabilityId,
-  createCategoryPoint,
-  createHeldBook,
-  heldLayerSource,
-  pinBody,
-  readBodyText,
-  type CategoryContribution,
-  type CategoryView,
-} from '@omne-harness/assets'
+import { capabilityId, contractsFor, createCategoryPoint, createHeldBook, heldLayerSource, pinBody, readBodyText, type CategoryContracts, type CategoryContribution, type CategoryPoint } from '@omne-harness/assets'
 import { SettingDefinitionsSchema } from '@omne-harness/settings'
 import { settingsSqlMaterials, type SettingsProjectionBinding } from '@omne-harness/settings-local'
 import { SETTINGS_RECOVERY_PARTICIPANTS } from '@omne-harness/settings-local/preparation'
@@ -85,6 +76,10 @@ export const service: CategoryContribution = {
   },
   point: 'service.items',
 }
+/** The categories a test gives, as the tenant of the test sees them; an in-memory point shows every asker the same. */
+const contractsOf = (given: CategoryContracts | CategoryPoint): CategoryContracts =>
+  'contribute' in given ? contractsFor(given, null) : given
+
 export const categories = createCategoryPoint()
 categories.contribute(service)
 export function pinned(version = '1', enabled = false, name = 'example') {
@@ -132,7 +127,7 @@ export const grants = [
 ]
 export async function openWorld(
   options: {
-    categories?: Pick<CategoryView, 'lookup'>
+    categories?: CategoryContracts | CategoryPoint
     config?: Partial<import('@omne-harness/sqlite-provider').SqliteStorageConfig>
     root?: string
     ownerWrap?: (storage: SqlStorage) => SqlStorage
@@ -191,7 +186,7 @@ export async function openWorld(
     ...combination,
     domain,
     storage: options.ownerWrap?.(storage) ?? storage,
-    categories: options.categories ?? categories,
+    categories: contractsOf(options.categories ?? categories),
     ...(options.packageRoot === undefined ? {} : { packageRoot: options.packageRoot }),
     ...(options.afterPackageStep === undefined
       ? {}

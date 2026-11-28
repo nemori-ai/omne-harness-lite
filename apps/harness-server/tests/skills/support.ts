@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { capabilityId, createCategoryPoint, type PackageReader } from '@omne-harness/assets'
+import { capabilityId, contractsFor, createCategoryPoint, type PackageReader } from '@omne-harness/assets'
 import { createAssetsLocal } from '@omne-harness/assets-local'
 import { succeed } from '@omne-harness/operation-result'
 import type { WorkSnapshot } from '@omne-harness/session-contract'
@@ -100,7 +100,7 @@ export async function openSkillPublisher(place: PublishPlace): Promise<SkillPubl
     ...combination,
     domain: place.domain,
     storage: place.storage,
-    categories: skillCategories(),
+    categories: contractsFor(skillCategories(), null),
     packageRoot: domainRoot(place.packageRoot, place.domain),
   })
   const tenant = place.domain.scope.kind === 'tenant' ? place.domain.scope.tenant : 'system'

@@ -1,11 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import {
-  capabilityId,
-  createCategoryPoint,
-  createHeldBook,
-  heldLayerSource,
-} from '@omne-harness/assets'
+import { capabilityId, contractsFor, createCategoryPoint, createHeldBook, heldLayerSource } from '@omne-harness/assets'
 import { createAssetsLocal, tenantListing, type AssetsLocal } from '@omne-harness/assets-local'
 import type { Access, TenantId } from '@omne-harness/legal-identity'
 import { skillBodyContract, skillCategoryDisplay } from '@omne-harness/skill-contract'
@@ -125,7 +120,7 @@ export async function runListJourney(options: ListJourneyOptions): Promise<ListJ
     domain: opened.domain,
     combinationVersion: opened.combination.combinationVersion,
     manifestDigest: opened.combination.manifestDigest,
-    categories,
+    categories: contractsFor(categories, tenantRef),
     packageRoot: join(options.stateDir, 'packages'),
     held: book,
   })

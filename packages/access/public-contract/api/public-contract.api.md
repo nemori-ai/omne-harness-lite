@@ -305,6 +305,10 @@ export declare const accessProtocol: {
         readonly scoped: {
             readonly outcomes: {
                 readonly succeeded: import("./rule-codec.ts").Codec<{
+                    readonly points?: readonly {
+                        readonly keys: readonly string[];
+                        readonly name: string;
+                    }[];
                     readonly protocols: readonly {
                         readonly contract: import("@omne-harness/json-text").JsonValue;
                         readonly major: number;

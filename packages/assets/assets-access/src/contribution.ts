@@ -10,17 +10,18 @@ import type { JsonValue } from '@omne-harness/json-text'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { createAssetOperations } from './asset-operations.ts'
 import { createAssetsObservation } from './observe-assets.ts'
-import type {
-  CategoriesPort,
-  ChangesPort,
-  ManagementPort,
-  ReadRefusal,
-  SettingInput,
-  SettingJson,
-  SettingView,
-  TargetTenantPrincipals,
-  TenantSettingsPort,
-  WriteOutcome,
+import {
+  categoryAsker,
+  type CategoriesPort,
+  type ChangesPort,
+  type ManagementPort,
+  type ReadRefusal,
+  type SettingInput,
+  type SettingJson,
+  type SettingView,
+  type TargetTenantPrincipals,
+  type TenantSettingsPort,
+  type WriteOutcome,
 } from './ports.ts'
 
 export type AssetsContributionInput = Readonly<{
@@ -310,10 +311,12 @@ export function createAssetsContribution(
           ),
         )
       },
-      async 'list-categories'(_call, body) {
+      async 'list-categories'(call, body) {
+        const asker = await categoryAsker(principals, call.principal, body.tenant)
+        if (asker === 'denied') return DENIED
         const categories = input.categories()
-        if (categories === undefined) return UNAVAILABLE
-        const listed = await read(async () => categories.list())
+        if (categories === undefined || asker === 'basis-unavailable') return UNAVAILABLE
+        const listed = await read(async () => categories.list(asker))
         if ('outcome' in listed) return listed
         const after = body.after
         const rest = after === null ? listed : listed.filter(entry => entry.category > after)

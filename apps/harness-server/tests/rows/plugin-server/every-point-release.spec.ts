@@ -118,11 +118,7 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
             [...verdicts].filter(([, v]) => !v.open).map(([point, v]) => [point, why(v.said)]),
           ),
         ).toEqual({
-          'assets.categories': 'one-per-process',
-          'canvas.kinds': 'one-per-process',
           'dynamis.points': 'one-per-process',
-          'notification.sources': 'one-per-process',
-          'slash-command.entry-sources': 'one-per-process',
           'plugin.guest-forms': 'grants-itself',
           'plugin.ports': 'grants-itself',
           'model.providers': 'the category model-provider is not created through the general entry',
