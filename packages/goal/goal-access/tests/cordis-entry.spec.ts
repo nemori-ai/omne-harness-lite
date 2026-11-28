@@ -32,6 +32,8 @@ it('mounts goal/v1 on the registry, and takes the goals at each call: the protoc
               },
               write: async () => ({ kind: 'unknown' }),
               command: async () => ({ kind: 'unknown' }),
+              judgeOf: async () => ({ kind: 'unknown' }),
+              chooseJudge: async () => ({ kind: 'unknown' }),
             }
           : undefined,
       entrance: () => ({

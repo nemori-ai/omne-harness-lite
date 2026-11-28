@@ -169,7 +169,7 @@ describe('what a draft may write about evidence', () => {
   })
 
   it('the goal of a job writes only the evidence that waits which the settings of its tenant let it: an examination costs model calls, a run again does not', () => {
-    const job = (allowed: BodyContext['job']): BodyContext => ({
+    const job = (allowed: NonNullable<BodyContext['job']>): BodyContext => ({
       attendance: 'unattended',
       job: allowed,
     })

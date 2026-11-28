@@ -5,7 +5,13 @@ import {
   type ExtensionInput,
   type ExtensionInvocationResult,
 } from '@omne-harness/agent-contract'
-import type { CheckAnswer, GoalChecking, GoalRefusal, Outcome } from '@omne-harness/goal-contract'
+import type {
+  CheckAnswer,
+  CriterionId,
+  GoalChecking,
+  GoalRefusal,
+  Outcome,
+} from '@omne-harness/goal-contract'
 import { accountCodec, organizationCodec, tenant, tenantCodec } from '@omne-harness/legal-identity'
 import { createGoalCheck, GOAL_CHECK_MEMBERS, GOAL_CHECK_OWNER } from '../src/index.ts'
 
@@ -38,12 +44,20 @@ function world() {
     session: 'session-1' as string | null | 'unavailable',
     observe: done<CheckAnswer>({ kind: 'pass' }) as Outcome<CheckAnswer, GoalRefusal>,
     compacted: done<string | null>(null) as Outcome<string | null, GoalRefusal>,
+    reran: done({ examine: [] }) as Outcome<
+      Readonly<{ examine: readonly CriterionId[] }>,
+      GoalRefusal
+    >,
   }
   const observed: unknown[][] = []
   const checking: GoalChecking = {
     async observe(...args) {
       observed.push(args)
       return state.observe
+    },
+    async reran(...args) {
+      observed.push(args)
+      return state.reran
     },
     async compacted(...args) {
       observed.push(args)
