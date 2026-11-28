@@ -69,17 +69,20 @@ describe('the gates of an axis', () => {
 
   it('fail the commit bytes of a step that grow with the steps before it', () => {
     const grown = round(at => ({ commitBytes: 1_000_000 + at * 4000 }))
-    expect(stateOf(grown, 'commit bytes of a step')?.outcome).toBe('fail')
+    expect(stateOf(grown, 'commit bytes beyond the request of a step')?.outcome).toBe('fail')
     expect(stateOf(grown, 'commits of a step')?.outcome).toBe('pass')
   })
 
   it('let the commit bytes of a step move by the few bytes the clock writes, and fail them beyond that', () => {
-    const wobbling = round(at => ({ commitBytes: at === 4 ? 1_000_002 : 1_000_000 }))
-    expect(stateOf(wobbling, 'commit bytes of a step')?.outcome).toBe('pass')
-    const beyond = round(at => ({
-      commitBytes: at > 8 ? 1_000_000 * (1 + BYTE_ALLOWANCE * 2) : 1_000_000,
+    const request = (at: number): number => 60_000 + 700 * (100 + at)
+    const wobbling = round(at => ({
+      commitBytes: request(at) + (at === 4 ? 1_000_002 : 1_000_000),
     }))
-    expect(stateOf(beyond, 'commit bytes of a step')?.outcome).toBe('fail')
+    expect(stateOf(wobbling, 'commit bytes beyond the request of a step')?.outcome).toBe('pass')
+    const beyond = round(at => ({
+      commitBytes: request(at) + (at > 8 ? 1_000_000 * (1 + BYTE_ALLOWANCE * 2) : 1_000_000),
+    }))
+    expect(stateOf(beyond, 'commit bytes beyond the request of a step')?.outcome).toBe('fail')
   })
 
   it('let the reads of a step move inside the allowance, and fail them beyond it', () => {
@@ -114,13 +117,19 @@ describe('the gates of an axis', () => {
   })
 
   it('let a failure that was accepted stand, with the card and the reason', () => {
-    const known = { 'commit bytes of a step': { card: '#1', reason: 'the next run' } }
+    const known = {
+      'commit bytes beyond the request of a step': { card: '#1', reason: 'the next run' },
+    }
     const grown = round(at => ({ commitBytes: 1_000_000 + at * 4000 }))
-    expect(stateOf(grown, 'commit bytes of a step', { ...AXIS, known })).toMatchObject({
+    expect(
+      stateOf(grown, 'commit bytes beyond the request of a step', { ...AXIS, known }),
+    ).toMatchObject({
       outcome: 'pass',
       note: expect.stringMatching(/^known failure, accepted in #1: the next run \(values /u),
     })
-    expect(stateOf(round(), 'commit bytes of a step', { ...AXIS, known })?.outcome).toBe('fail')
+    expect(
+      stateOf(round(), 'commit bytes beyond the request of a step', { ...AXIS, known })?.outcome,
+    ).toBe('fail')
   })
 
   it('hold only the quantities an axis names, each with its two samples', () => {
@@ -130,6 +139,86 @@ describe('the gates of an axis', () => {
       ['reads of a step', 'fail'],
       ['reads of a step', 'pass'],
     ])
+  })
+
+  it('take one request out of the commit bytes: bytes that grow as the request grows pass', () => {
+    const carried = round(at => ({ commitBytes: 1_000_000 + 60_000 + 700 * (100 + at) }))
+    expect(stateOf(carried, 'commit bytes beyond the request of a step')?.outcome).toBe('pass')
+    const twice = round(at => ({ commitBytes: 1_000_000 + 2 * (60_000 + 700 * (100 + at)) }))
+    expect(stateOf(twice, 'commit bytes beyond the request of a step')?.outcome).toBe('fail')
+  })
+
+  describe('with a design budget for the reads', () => {
+    const WITHIN = 'reads of a step within the design budget'
+    const VIEWED = 'reads of a step that a view of the writer answers'
+    const bounded: Axis = { ...AXIS, budget: { reads: 350, from: 'the budget of the test' } }
+    const lean = (
+      reads: number,
+      byHandler: Step['byHandler'] = { 'tenant-1/session.history': 30 },
+    ) => round(() => ({ reads, byHandler }))
+
+    it('add nothing to an axis without one', () => {
+      expect(gatesOf(round(), AXIS).gates.map(gate => gate.name)).not.toContain(WITHIN)
+    })
+
+    it('pass the reads of the top rung at the budget, and fail them one above', () => {
+      expect(stateOf(lean(350), WITHIN, bounded)).toMatchObject({
+        outcome: 'pass',
+        gate: { from: 'the budget of the test', detail: 'measured 350, budget 350' },
+      })
+      expect(stateOf(lean(351), WITHIN, bounded)).toMatchObject({
+        outcome: 'fail',
+        gate: { detail: 'measured 351, 1 above the design budget 350' },
+      })
+    })
+
+    it('judge the top rung only: a step of an earlier rung above the budget does not fail it', () => {
+      const early = round(at => ({ reads: at <= 8 ? 900 : 300, byHandler: {} }))
+      expect(stateOf(early, WITHIN, bounded)?.outcome).toBe('pass')
+    })
+
+    it('fail a single read of the standing of the account or of the version of the work', () => {
+      expect(stateOf(lean(300), VIEWED, bounded)?.outcome).toBe('pass')
+      for (const name of ['system.identity/identity.standing', 'tenant-1/session.work-version'])
+        expect(stateOf(lean(300, { [name]: 1 }), VIEWED, bounded)).toMatchObject({
+          outcome: 'fail',
+          gate: { detail: 'measured 1, 1 above the design budget 0' },
+        })
+    })
+
+    it('add the two up, and count no handler whose name only starts or ends alike', () => {
+      const both = lean(300, {
+        'system.identity/identity.standing': 2,
+        'tenant-1/session.work-version': 3,
+      })
+      expect(stateOf(both, VIEWED, bounded)?.gate.detail).toBe(
+        'measured 5, 5 above the design budget 0',
+      )
+      const alike = lean(300, {
+        'tenant-1/session.work': 4,
+        'tenant-1/session.work-version-of': 4,
+        'tenant-1/not-identity.standing': 4,
+      })
+      expect(stateOf(alike, VIEWED, bounded)?.outcome).toBe('pass')
+    })
+
+    it('carry a sample that must fail and one that must pass for each of the two', () => {
+      const controls = gatesOf(lean(300), bounded).controls.filter(
+        control => control.gate === WITHIN || control.gate === VIEWED,
+      )
+      expect(controls.map(control => [control.gate, control.expected, control.state])).toEqual([
+        [WITHIN, 'fail', 'fail'],
+        [WITHIN, 'pass', 'pass'],
+        [VIEWED, 'fail', 'fail'],
+        [VIEWED, 'pass', 'pass'],
+      ])
+    })
+
+    it('are blocked when the top rung has no step', () => {
+      const short = round().slice(0, 8)
+      expect(stateOf(short, WITHIN, bounded)?.outcome).toBe('blocked')
+      expect(stateOf(short, VIEWED, bounded)?.outcome).toBe('blocked')
+    })
   })
 
   it('put a step in the rung above half its scale and up to it', () => {

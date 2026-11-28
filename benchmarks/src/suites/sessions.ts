@@ -23,6 +23,8 @@ import {
   COMMITS,
   floorOf,
   gatesOf,
+  OWN_BYTES,
+  READ_BUDGET,
   READS,
   readingsOf,
   sampleOf,
@@ -153,7 +155,7 @@ export function measuredOf(
   }
 }
 
-const TAKEN = [clocked(COMMITS), COMMIT_BYTES, READS]
+const TAKEN = [clocked(COMMITS), COMMIT_BYTES, OWN_BYTES, READS]
 
 export function takenMeasured(
   trajectory: Trajectory,
@@ -174,6 +176,11 @@ const accepted = (reason: string): Acceptance => ({
   card: '#1752',
   reason: `${reason}; ${NEXT_RUN}`,
 })
+
+const BUDGET = {
+  reads: READ_BUDGET,
+  from: 'the cost model: what a step reads once the writer answers the standing of the account and the version of the work from its own view',
+}
 
 const SMALL_TOOL =
   'The tool is the listing of a directory with one file: large results, background calls and attachments are in their own suites.'
@@ -197,11 +204,8 @@ export const MULTI_STEP = suiteOf({
       from: 'multi-step: a step reads and commits the same whichever step of the round it is',
       scales: tier.scales,
       placeOf: step => step.step,
-      known: {
-        'commit bytes of a step': accepted(
-          'a step commits a few kilobytes more with every step before it',
-        ),
-      },
+      budget: BUDGET,
+      known: {},
     }),
 })
 
@@ -232,15 +236,8 @@ export const MULTI_ROUND = suiteOf({
         from: 'multi-round: a step reads and commits the same however many rounds came before',
         scales: tier.scales,
         placeOf: step => step.round,
-        known: {
-          'commit bytes of a step': accepted(
-            'a step commits a few kilobytes more with every round before it',
-          ),
-          'reads of a step': accepted(
-            'the reads of the model call records and of the standing of the account rise with every round',
-          ),
-          ...tier.known,
-        },
+        budget: BUDGET,
+        known: { ...tier.known },
       },
       tier.known ?? {},
     ),
@@ -402,11 +399,7 @@ export const COMPACTION = suiteOf({
         what: 'the number of the compaction, which doubles',
         of: opening => opening.round,
       },
-      known: {
-        'reads of taking an input that compacts': accepted(
-          'a compaction reads a few hundred times more than the one before it',
-        ),
-      },
+      known: {},
     }
     return takenMeasured(trajectory, compactions, axis)
   },
@@ -446,15 +439,8 @@ export const COLD_OPEN = suiteOf({
         from: 'cold-open: the first input after a restart costs the same however long the session is',
         scales: tier.scales,
         placeOf: opening => opening.round - 1,
-        gated: [clocked(COMMIT_BYTES), READS],
-        known: {
-          'commit bytes of taking the first input after a restart': accepted(
-            'the first input after a restart commits more bytes the longer the session is',
-          ),
-          'reads of taking the first input after a restart': accepted(
-            'the first input after a restart reads more often the longer the session is',
-          ),
-        },
+        gated: [clocked(OWN_BYTES), READS],
+        known: {},
       },
     ),
 })

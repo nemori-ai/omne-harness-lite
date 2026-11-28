@@ -1,7 +1,9 @@
 import {
+  judgeBudget,
   judgeScale,
   median,
   type Acceptance,
+  type BudgetVerdict,
   type Control,
   type Gate,
   type Measured,
@@ -63,7 +65,25 @@ export const READS: Quantity = {
   allowance: READ_ALLOWANCE,
   of: span => span.reads,
 }
-export const QUANTITIES = [COMMITS, COMMIT_BYTES, READS] as const
+export const OWN_BYTES: Quantity = {
+  what: 'commit bytes beyond the request',
+  kind: 'clocked',
+  unit: 'bytes',
+  allowance: BYTE_ALLOWANCE,
+  of: span => span.commitBytes - span.requestBytes,
+}
+export const QUANTITIES = [COMMITS, COMMIT_BYTES, OWN_BYTES, READS] as const
+const GATED = [COMMITS, OWN_BYTES, READS] as const
+
+export const READ_BUDGET = 350
+const VIEWED = ['identity.standing', 'session.work-version']
+
+const viewedReads = (span: Span): number =>
+  Object.entries(span.byHandler ?? {}).reduce(
+    (sum, [name, reads]) =>
+      VIEWED.some(handler => name.endsWith(`/${handler}`)) ? sum + reads : sum,
+    0,
+  )
 
 export const clocked = (quantity: Quantity): Quantity => ({
   ...quantity,
@@ -101,6 +121,7 @@ export type Axis<T extends Span = Step> = Readonly<{
   gated?: readonly Quantity[]
   read?: readonly Quantity[]
   mustFail?: Readonly<{ what: string; of: (span: T) => number }>
+  budget?: Readonly<{ reads: number; from: string }>
 }>
 
 const spanOf = (axis: Readonly<{ span?: string }>): string => axis.span ?? 'a step'
@@ -121,7 +142,7 @@ export function gatesOf<T extends Span>(
   const failing = axis.mustFail ?? GROWING
   const gates: Gate[] = []
   const controls: Control[] = []
-  for (const quantity of axis.gated ?? QUANTITIES) {
+  for (const quantity of axis.gated ?? GATED) {
     const name = nameOf(quantity, axis)
     const verdict = judgeScale(points(rungs, quantity.of), quantity.allowance)
     const known = axis.known[name]
@@ -152,7 +173,61 @@ export function gatesOf<T extends Span>(
       },
     )
   }
-  return { gates, controls }
+  const bounded = budgetGatesOf(rungs.at(-1), axis)
+  return { gates: [...gates, ...bounded.gates], controls: [...controls, ...bounded.controls] }
+}
+
+const budgetDetail = (verdict: BudgetVerdict): string =>
+  verdict.state === 'pass'
+    ? `measured ${shown(verdict.measured)}, budget ${String(verdict.budget)}`
+    : verdict.reason
+
+function budgetGatesOf<T extends Span>(
+  top: Rung<T> | undefined,
+  axis: Axis<T>,
+): Pick<Measured, 'gates' | 'controls'> {
+  if (axis.budget === undefined || top === undefined) return { gates: [], controls: [] }
+  const { reads, from } = axis.budget
+  const at = (of: (span: T) => number): number => valueOf(top, of)
+  const within = `${nameOf(READS, axis)} within the design budget`
+  const viewed = `${nameOf(READS, axis)} that a view of the writer answers`
+  const total = judgeBudget(at(READS.of), reads)
+  const asked = judgeBudget(at(viewedReads), 0)
+  return {
+    gates: [
+      { name: within, from, state: total.state, detail: budgetDetail(total) },
+      { name: viewed, from, state: asked.state, detail: budgetDetail(asked) },
+    ],
+    controls: [
+      {
+        gate: within,
+        expected: 'fail',
+        state: judgeBudget(at(COMMIT_BYTES.of), reads).state,
+        detail: 'the bytes the same step commits, far above the budget',
+      },
+      {
+        gate: within,
+        expected: 'pass',
+        state: judgeBudget(at(COMMITS.of), reads).state,
+        detail: 'the commits of the same step, under the budget',
+      },
+      {
+        gate: viewed,
+        expected: 'fail',
+        state: judgeBudget(at(COMMITS.of), 0).state,
+        detail: 'the commits of the same step, which are not zero',
+      },
+      {
+        gate: viewed,
+        expected: 'pass',
+        state: judgeBudget(
+          at(() => 0),
+          0,
+        ).state,
+        detail: 'a count that is zero',
+      },
+    ],
+  }
 }
 
 const REQUEST_BYTES: Quantity = {
