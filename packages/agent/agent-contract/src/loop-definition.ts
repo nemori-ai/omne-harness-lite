@@ -91,11 +91,11 @@ function rewritableOf(at: string, value: unknown): Decoded<readonly (readonly st
       )
 }
 
-function pointOf(index: number, value: unknown): Decoded<LoopPointDeclaration> {
-  if (!isPlain(value)) return problem('invalid-points', `points[${String(index)}] is not a mapping`)
+type PointHead = Pick<LoopPointDeclaration, 'name' | 'side' | 'shape'>
+type PointPowers = Pick<LoopPointDeclaration, 'allows' | 'rewritable'>
+
+function pointHeadOf(at: string, value: Plain): Decoded<PointHead> {
   const { name, side, shape } = value
-  const at =
-    typeof name === 'string' ? `the point ${JSON.stringify(name)}` : `points[${String(index)}]`
   const extra = unread(value, POINT_KEYS)
   if (extra !== undefined)
     return problem(
@@ -112,23 +112,38 @@ function pointOf(index: number, value: unknown): Decoded<LoopPointDeclaration> {
       'invalid-points',
       `${at}: side is ${JSON.stringify(side)}; it is before or after`,
     )
-  if (!isPlain(shape) || shape['type'] !== 'object')
-    return problem(
-      'invalid-points',
-      `${at}: shape is not the JSON Schema of an object, {type: object, ...}`,
-    )
+  return isPlain(shape) && shape['type'] === 'object'
+    ? succeed({ name, side, shape })
+    : problem(
+        'invalid-points',
+        `${at}: shape is not the JSON Schema of an object, {type: object, ...}`,
+      )
+}
+
+function pointPowersOf(at: string, side: PointHead['side'], value: Plain): Decoded<PointPowers> {
   const allows = allowsOf(at, value['allows'])
   if (!('ok' in allows)) return allows
   if (side === 'after' && allows.ok.includes('veto'))
     return problem('invalid-points', `${at} is after: it cannot allow veto`)
   const rewritable = rewritableOf(at, value['rewritable'])
   if (!('ok' in rewritable)) return rewritable
-  if (allows.ok.includes('rewrite') !== rewritable.ok.length > 0)
-    return problem(
-      'invalid-points',
-      `${at}: rewritable lists the fields rewrite may change; give it when allows has rewrite, and only then`,
-    )
-  return succeed({ name, side, shape, allows: allows.ok, rewritable: rewritable.ok })
+  return allows.ok.includes('rewrite') === rewritable.ok.length > 0
+    ? succeed({ allows: allows.ok, rewritable: rewritable.ok })
+    : problem(
+        'invalid-points',
+        `${at}: rewritable lists the fields rewrite may change; give it when allows has rewrite, and only then`,
+      )
+}
+
+function pointOf(index: number, value: unknown): Decoded<LoopPointDeclaration> {
+  if (!isPlain(value)) return problem('invalid-points', `points[${String(index)}] is not a mapping`)
+  const { name } = value
+  const at =
+    typeof name === 'string' ? `the point ${JSON.stringify(name)}` : `points[${String(index)}]`
+  const head = pointHeadOf(at, value)
+  if (!('ok' in head)) return head
+  const powers = pointPowersOf(at, head.ok.side, value)
+  return 'ok' in powers ? succeed({ ...head.ok, ...powers.ok }) : powers
 }
 
 function pointsOf(value: unknown): Decoded<readonly LoopPointDeclaration[]> {
@@ -149,6 +164,37 @@ function pointsOf(value: unknown): Decoded<readonly LoopPointDeclaration[]> {
   return succeed(points)
 }
 
+function nameOf(value: unknown, context?: JudgeContext): Decoded<string> {
+  if (typeof value !== 'string' || !LOOP_NAME.test(value))
+    return problem(
+      'invalid-name',
+      `name ${JSON.stringify(value)} is not letters, digits, - and _ starting with a letter; the points of the loop are written <name>.<point>`,
+    )
+  return context?.capabilityName === undefined || value === context.capabilityName
+    ? succeed(value)
+    : problem('name-mismatch', `name is ${value}, not the name it is published under`)
+}
+
+function summaryOf(value: unknown): Decoded<string> {
+  if (typeof value !== 'string')
+    return problem('invalid-summary', 'summary is missing or is not text')
+  const said = summaryProblem(value)
+  return said === undefined ? succeed(value) : problem('invalid-summary', said)
+}
+
+function descriptionOf(value: unknown): Decoded<string> {
+  if (value === undefined) return succeed('')
+  return typeof value === 'string'
+    ? succeed(value)
+    : problem('invalid-description', 'the description is not text')
+}
+
+function sourceOf(value: unknown): Decoded<string> {
+  return typeof value === 'string' && value.trim() !== ''
+    ? succeed(value)
+    : problem('invalid-source', `${LOOP_SCRIPT} is empty`)
+}
+
 /** The definition a loop definition body holds, by the rules its package was read by. */
 export function decodeLoopDefinition(
   body: unknown,
@@ -159,26 +205,25 @@ export function decodeLoopDefinition(
   const plain = JSON.parse(writeJsonText(node)) as Plain
   const extra = unread(plain, BODY_KEYS)
   if (extra !== undefined) return problem('unknown-field', `the body has the field "${extra}"`)
-  const { name, summary, source } = plain
-  const description = plain['description'] ?? ''
-  if (typeof name !== 'string' || !LOOP_NAME.test(name))
-    return problem(
-      'invalid-name',
-      `name ${JSON.stringify(name)} is not letters, digits, - and _ starting with a letter; the points of the loop are written <name>.<point>`,
-    )
-  if (context?.capabilityName !== undefined && name !== context.capabilityName)
-    return problem('name-mismatch', `name is ${name}, not the name it is published under`)
-  const said =
-    typeof summary === 'string' ? summaryProblem(summary) : 'summary is missing or is not text'
-  if (said !== undefined || typeof summary !== 'string')
-    return problem('invalid-summary', said ?? '')
-  if (typeof description !== 'string')
-    return problem('invalid-description', 'the description is not text')
-  if (typeof source !== 'string' || source.trim() === '')
-    return problem('invalid-source', `${LOOP_SCRIPT} is empty`)
+  const name = nameOf(plain['name'], context)
+  if (!('ok' in name)) return name
+  const summary = summaryOf(plain['summary'])
+  if (!('ok' in summary)) return summary
+  const description = descriptionOf(plain['description'])
+  if (!('ok' in description)) return description
+  const source = sourceOf(plain['source'])
+  if (!('ok' in source)) return source
   const points = pointsOf(plain['points'])
   if (!('ok' in points)) return points
-  return succeed(freezeDeep({ name, summary, description, source, points: points.ok }))
+  return succeed(
+    freezeDeep({
+      name: name.ok,
+      summary: summary.ok,
+      description: description.ok,
+      source: source.ok,
+      points: points.ok,
+    }),
+  )
 }
 
 export const loopDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({

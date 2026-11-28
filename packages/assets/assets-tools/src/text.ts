@@ -58,8 +58,9 @@ export function assetHead(asset: Asset): string[] {
     enabled ? 'enabled' : 'disabled',
     origin === 'customized' ? 'held by this tenant' : 'installed with the deployment',
   ].join('   ')
-  const said = summary === null ? '' : summary.description || summary.title
-  const facts = (summary?.facts ?? []).map(fact => `  ${fact.name}: ${fact.text}`)
+  if (summary === null) return [head]
+  const said = summary.description || summary.title
+  const facts = summary.facts.map(fact => `  ${fact.name}: ${fact.text}`)
   return said === '' ? [head, ...facts] : [head, said, ...facts]
 }
 

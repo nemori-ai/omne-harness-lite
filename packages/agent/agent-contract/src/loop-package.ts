@@ -6,10 +6,18 @@ import {
   type JudgeContext,
   type Judgment,
   type PackageLayout,
+  type PackageManifestEntry,
   type PackageReader,
 } from '@omne-harness/assets'
 import { fail, succeed } from '@omne-harness/operation-result'
-import { entryText, frontmatterFields, said, splitFrontmatter, type Read } from './frontmatter.ts'
+import {
+  entryText,
+  frontmatterFields,
+  said,
+  splitFrontmatter,
+  type Fields,
+  type Read,
+} from './frontmatter.ts'
 import {
   LOOP_FILE,
   LOOP_SCRIPT,
@@ -28,19 +36,50 @@ const BODY_LIMITS = Object.freeze({
   maxNumberLength: 32,
 })
 
-async function inspect(pkg: PackageReader): Promise<Read<JsonValue>> {
-  const manifest = await pkg.manifest()
-  if (!('ok' in manifest)) return fail({ kind: 'source-failed', failure: manifest.failure })
-  const { entries } = manifest.ok
+const TOO_LARGE = `${LOOP_FILE}: the definition is too large or too deep to keep`
+
+/** The two files a loop definition is, and nothing else. */
+function filesOf(
+  entries: readonly PackageManifestEntry[],
+): Read<readonly [PackageManifestEntry, PackageManifestEntry]> {
   const declared = entries.find(each => each.path === LOOP_FILE)
   const script = entries.find(each => each.path === LOOP_SCRIPT)
   if (declared === undefined) return said(`the directory has no ${LOOP_FILE} at its root`)
   if (script === undefined) return said(`the directory has no ${LOOP_SCRIPT} at its root`)
   const other = entries.find(each => each !== declared && each !== script)
-  if (other !== undefined)
-    return said(
-      `a loop definition is ${LOOP_FILE} and ${LOOP_SCRIPT}; the directory also has ${other.path}`,
-    )
+  return other === undefined
+    ? succeed([declared, script])
+    : said(
+        `a loop definition is ${LOOP_FILE} and ${LOOP_SCRIPT}; the directory also has ${other.path}`,
+      )
+}
+
+/** The body kept for a definition: the decoded one, defaults filled, with no description when none was given. */
+function canonicalBody(fields: Fields, description: string, source: string): Read<JsonValue> {
+  const read = readBodyText(
+    JSON.stringify({ ...fields, description, source, points: fields['points'] ?? [] }),
+    BODY_LIMITS,
+  )
+  if (read.kind !== 'ok') return said(TOO_LARGE)
+  const decoded = decodeLoopDefinition(read.value)
+  if (!('ok' in decoded)) {
+    const { code, reason } = decoded.failure
+    return said(code === 'invalid-source' ? reason : `${LOOP_FILE}: ${reason}`)
+  }
+  const { description: kept, ...rest } = decoded.ok
+  const canonical = readBodyText(
+    JSON.stringify(kept === '' ? rest : { ...rest, description: kept }),
+    BODY_LIMITS,
+  )
+  return canonical.kind === 'ok' ? succeed(canonical.value) : said(TOO_LARGE)
+}
+
+async function inspect(pkg: PackageReader): Promise<Read<JsonValue>> {
+  const manifest = await pkg.manifest()
+  if (!('ok' in manifest)) return fail({ kind: 'source-failed', failure: manifest.failure })
+  const files = filesOf(manifest.ok.entries)
+  if (!('ok' in files)) return files
+  const [declared, script] = files.ok
   const text = await entryText(pkg, declared)
   if (!('ok' in text)) return text
   const source = await entryText(pkg, script)
@@ -51,33 +90,7 @@ async function inspect(pkg: PackageReader): Promise<Read<JsonValue>> {
       `${LOOP_FILE} has no frontmatter: it starts with a line of three dashes, then the fields, then a line of three dashes`,
     )
   const fields = frontmatterFields(LOOP_FILE, parts.yaml, FIELDS)
-  if (!('ok' in fields)) return fields
-  const description = parts.rest.trim()
-  const body = readBodyText(
-    JSON.stringify({
-      name: fields.ok['name'],
-      summary: fields.ok['summary'],
-      ...(description === '' ? {} : { description }),
-      source: source.ok,
-      points: fields.ok['points'] ?? [],
-    }),
-    BODY_LIMITS,
-  )
-  if (body.kind !== 'ok')
-    return said(`${LOOP_FILE}: the definition is too large or too deep to keep`)
-  const decoded = decodeLoopDefinition(body.value)
-  if (!('ok' in decoded)) {
-    const { code, reason } = decoded.failure
-    return said(code === 'invalid-source' ? reason : `${LOOP_FILE}: ${reason}`)
-  }
-  const { description: kept, ...rest } = decoded.ok
-  const canonical = readBodyText(
-    JSON.stringify(kept === '' ? rest : { ...rest, description: kept }),
-    BODY_LIMITS,
-  )
-  return canonical.kind === 'ok'
-    ? succeed(canonical.value)
-    : said(`${LOOP_FILE}: the definition is too large or too deep to keep`)
+  return 'ok' in fields ? canonicalBody(fields.ok, parts.rest.trim(), source.ok) : fields
 }
 
 export const loopDefinitionLayout: PackageLayout = Object.freeze({
