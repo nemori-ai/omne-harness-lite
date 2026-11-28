@@ -85,11 +85,6 @@ export const catalogContract: Contract = Object.freeze({
   conformance: null,
   summary: 'The catalog: one item declares one extension point and carries its contract.',
   title: '拓展点的目录',
-  scopes: Object.freeze({
-    only: 'deployment',
-    why: 'one-per-process',
-    note: 'The hosts read the declarations of the whole deployment: a point is declared by the code of its host.',
-  }),
 })
 
 export type PointStanding =
@@ -137,7 +132,11 @@ const canonical = (value: unknown): string =>
       : inner,
   )
 
-export function declare(contract: Contract, scope: Scope = []): Entry<Contract> {
+export function declare(
+  contract: Contract,
+  scope: Scope = [],
+  { lock = scope.length === 0 }: Readonly<{ lock?: boolean }> = {},
+): Entry<Contract> {
   return {
     point: CATALOG,
     key: contract.name,
@@ -146,6 +145,7 @@ export function declare(contract: Contract, scope: Scope = []): Entry<Contract> 
     rank: 0,
     digest: canonical(contract),
     item: contract,
+    ...(lock && { lock: true as const }),
   }
 }
 
@@ -303,9 +303,11 @@ export function standingOf(registry: Registry, point: string, asker: Scope): Poi
   if (point === CATALOG) return { kind: 'declared', contract: catalogContract, holders: [] }
   const source = unreadSource(registry, CATALOG, asker)
   if (source !== undefined) return { kind: 'unreadable', source }
-  const valid = reading(registry, CATALOG, asker).filter(
-    placed => placed.key === point && declarationProblem(placed) === null,
-  )
+  const valid = unlocked(
+    reading(registry, CATALOG, asker).filter(
+      placed => placed.key === point && declarationProblem(placed) === null,
+    ),
+  ).entries
   const [first] = valid
   if (first === undefined) return { kind: 'undeclared' }
   const holders = valid.map(placed => placed.instance).sort(byInstance)

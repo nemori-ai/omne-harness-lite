@@ -1,5 +1,6 @@
 import type { AccessContribution } from '@omne-harness/access-cordis-contract'
 import {
+  CATALOG,
   admit,
   ask,
   finish,
@@ -112,13 +113,23 @@ export function scopedOn(registry: Registry, asker: Scope): readonly ScopedProto
 
 export type ScopedKeys = Readonly<{ name: string; keys: readonly string[] }>
 
+const isPublic = (item: unknown): boolean =>
+  typeof item === 'object' && item !== null && Reflect.get(item, 'keys') === 'public'
+
+function publicFor(registry: Registry, asker: Scope, open: ReadonlySet<string>): string[] {
+  const read = list<Contract>(registry, CATALOG, null, asker)
+  const items = read.kind === 'read' ? read.items : []
+  const deeper = items.filter(({ entry }) => entry.scope.length > 0 && isPublic(entry.item))
+  return [...new Set([...open, ...deeper.map(({ entry }) => entry.key)])].sort()
+}
+
 export function scopedKeysOn(
   registry: Registry,
   asker: Scope,
   open: ReadonlySet<string>,
 ): readonly ScopedKeys[] | undefined {
   const told: ScopedKeys[] = []
-  for (const name of [...open].sort()) {
+  for (const name of publicFor(registry, asker, open)) {
     const listing = list(registry, name, null, asker)
     if (listing.kind !== 'read') return undefined
     const own = listing.items.filter(({ entry }) => entry.scope.length > 0)
@@ -129,9 +140,14 @@ export function scopedKeysOn(
 }
 
 export function scopedSignature(registry: Registry, open: ReadonlySet<string>): string {
+  const declared = registry.placed.filter(
+    placed => placed.point === CATALOG && placed.scope.length > 0 && isPublic(placed.item),
+  )
+  const counted = new Set([...open, ...declared.map(placed => placed.key)])
   return registry.placed
     .filter(
-      placed => (placed.point === PROTOCOLS || open.has(placed.point)) && placed.scope.length > 0,
+      placed =>
+        (placed.point === PROTOCOLS || counted.has(placed.point)) && placed.scope.length > 0,
     )
     .map(placed =>
       [placed.scope.join('/'), placed.key, placed.digest, standing(registry, placed.instance)].join(

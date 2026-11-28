@@ -196,3 +196,48 @@ describe('a waiting plugin is loaded again when what it lacks is there', () => {
     expect(log.filter(line => line.startsWith('install'))).toHaveLength(3)
   })
 })
+
+describe('a loaded plugin whose point is gone waits for it', () => {
+  it('asks of the points its members stand on; one gone unloads it and it waits, the point back loads the same version', async () => {
+    const standing = (name: string): Wanted => ({
+      ...wanted(name),
+      members: [
+        { point: 'skins.sources', key: 'park', data: {} },
+        { point: 'skins.sources', key: 'pier', data: {} },
+        { point: 'notification.sources', key: `${name}.news`, data: {} },
+      ],
+    })
+    let gone = false
+    const asked: string[] = []
+    const { side, log } = world({
+      gone: (tenant, points) => {
+        asked.push(`${tenant} ${lacksText(points)}`)
+        return gone ? points.filter(point => point.name === 'skins.sources') : []
+      },
+      present: () => !gone,
+    })
+    side.converge('alice', [standing('more'), wanted('bare')])
+    await side.idle()
+    side.recheck()
+    await side.idle()
+    expect(asked).toEqual(['alice point skins.sources, point notification.sources', 'alice '])
+    expect(kinds(side.states('alice'))).toEqual({ more: 'loaded', bare: 'loaded' })
+
+    gone = true
+    side.recheck()
+    await side.idle()
+    expect(side.states('alice')?.get('more')).toEqual({
+      kind: 'waiting',
+      version: 'v1',
+      lacks: [{ kind: 'point', name: 'skins.sources' }],
+    })
+    expect(log).toContain('remove alice more@v1')
+    expect(log).toContain(`unwant alice ${fiberOf('more', 'v1')}`)
+
+    gone = false
+    side.recheck()
+    await side.idle()
+    expect(kinds(side.states('alice'))).toEqual({ more: 'loaded', bare: 'loaded' })
+    expect(log.filter(line => line === 'install alice more@v1')).toHaveLength(2)
+  })
+})

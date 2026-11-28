@@ -1,10 +1,13 @@
+import { declare, empty, install, type Contract } from '@omne-harness/dynamis'
 import { sendRequestSchema, sourceNameSchema } from '@omne-harness/notification-contract'
 import { describe, expect, it } from 'vitest'
 import {
   CATEGORY_ADDED,
+  NOTHING,
   POINT_ADDED,
   arrivalRequest,
   arrivals,
+  tenantPointsOf,
   type ExtensionShape,
 } from '../../../src/rows/plugin-notification/arrivals.ts'
 
@@ -52,5 +55,42 @@ describe('what the extensions tell as one-time events', () => {
       body: 'Notes.',
       locator: null,
     })
+  })
+})
+
+const point = (name: string, summary: string): Contract => ({
+  name,
+  title: name,
+  tree: 'server',
+  arity: 'keyed-one',
+  keyFrom: null,
+  key: 'a name',
+  gives: 'nothing',
+  item: { kind: 'data', fields: {} },
+  resolve: 'conflict',
+  binding: 'run',
+  onError: 'nothing',
+  version: 1,
+  revision: 1,
+  keys: 'private',
+  conformance: null,
+  summary,
+})
+
+describe('a point a plugin of a tenant declared is told to that tenant alone (C25)', () => {
+  it('each tenant sees the points its plugins declared, none of the deployment and none of another', () => {
+    const made = install(empty, { fiber: 'plugin:dream@v1', generation: 1 }, [
+      declare(point('skill.skills', 'Skills.')),
+      declare(point('dream.sources', 'Where skins come from.'), ['tenant', 'alice']),
+      declare(point('skill.skills', 'A rival.'), ['tenant', 'bob']),
+    ])
+    if (made.kind !== 'installed') throw new Error(JSON.stringify(made))
+    const told = tenantPointsOf(made.registry)
+    expect([...told.keys()].sort()).toEqual(['alice', 'bob'])
+    expect(arrivals(NOTHING, told.get('alice') ?? NOTHING)).toEqual([
+      { type: POINT_ADDED, name: 'dream.sources', says: 'Where skins come from.' },
+    ])
+    expect(arrivals(NOTHING, told.get('bob') ?? NOTHING)).toEqual([])
+    expect(tenantPointsOf(undefined)).toEqual(new Map())
   })
 })

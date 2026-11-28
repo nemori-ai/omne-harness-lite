@@ -57,6 +57,13 @@ describe('the points of the server tree, as a plugin member is checked against t
   it('the point of a category takes what the category is made from; another takes data or code as declared', () => {
     expect(serverPointsOf(registry, categories, 'tenant-1')).toEqual([
       {
+        name: 'dynamis.points',
+        side: 'server',
+        takes: 'data',
+        when: 'running',
+        title: '拓展点的目录',
+      },
+      {
         name: 'agent.agents',
         side: 'server',
         takes: 'data',
@@ -97,6 +104,18 @@ describe('the points of the server tree, as a plugin member is checked against t
       form: true,
     })
     expect(told.find(point => point.name === 'notes.cards')).not.toHaveProperty('form')
+  })
+
+  it('a point a plugin of one tenant declared is a point for that tenant alone (C25)', () => {
+    const made = install(registry, { fiber: 'plugin:dream@v1', generation: 1 }, [
+      declare(contract('dream.sources', 'data', 'run'), ['tenant', 'tenant-1']),
+    ])
+    if (made.kind !== 'installed') throw new Error(JSON.stringify(made))
+    const names = (tenant: string) =>
+      serverPointsOf(made.registry, undefined, tenant).map(point => point.name)
+    expect(names('tenant-1')).toContain('dream.sources')
+    expect(names('tenant-2')).not.toContain('dream.sources')
+    expect(names('tenant-2')).toContain('dynamis.points')
   })
 
   it('gives none when the tree is not there', () => {

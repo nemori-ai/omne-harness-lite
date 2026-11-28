@@ -1,7 +1,16 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { scopeOfLayer, type CategoryView } from '@omne-harness/assets'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
-import { CATALOG, ask, list, lockOver, type Contract, type Registry } from '@omne-harness/dynamis'
+import {
+  CATALOG,
+  ask,
+  catalogContract,
+  list,
+  lockOver,
+  type Contract,
+  type Registry,
+  type Scope,
+} from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import {
   GUEST_FORMS_POINT,
@@ -15,14 +24,14 @@ import { tenantAssetsKey, type TenantAssetsService } from '../tenant-assets/serv
 import { heldPluginPorts } from './held-ports.ts'
 
 // A point of no category whose host gave a guest form takes the data of a member too.
-const formOf = (registry: Registry | undefined, name: string, made: string) =>
+const formOf = (registry: Registry | undefined, name: string, made: string, asker: Scope) =>
   made === 'none' &&
   registry !== undefined &&
-  ask(registry, GUEST_FORMS_POINT, name, []).kind === 'one'
+  ask(registry, GUEST_FORMS_POINT, name, asker).kind === 'one'
     ? { form: true as const }
     : {}
 
-/** The points of the server tree: a category's point takes what the category is made from, another what it declared. */
+/** The points of the server tree, the catalog first: a category's point takes what the category is made from, another what it declared. */
 export function serverPointsOf(
   registry: Registry | undefined,
   categories: Pick<CategoryView, 'atPoint'> | undefined,
@@ -32,15 +41,17 @@ export function serverPointsOf(
   const declared =
     registry === undefined ? undefined : list<Contract>(registry, CATALOG, null, asker)
   if (declared?.kind !== 'read') return []
-  return declared.items.map(({ entry }): KnownPoint => {
-    const { name, item, binding, scopes, title } = entry.item
+  const contracts = [catalogContract, ...declared.items.map(({ entry }) => entry.item)]
+  return contracts.map((contract): KnownPoint => {
+    const { name, item, binding, scopes, title } = contract
     const category = categories?.atPoint(name, tenant)
     const made = category !== undefined && 'creation' in category ? category.creation : 'none'
     const takes = made === 'none' ? (item.kind === 'data' ? 'data' : 'code') : made
     const shut = made === 'none' && scopes !== undefined && scopes !== 'all'
     const closed = shut ? { closed: { why: scopes.why, note: scopes.note } } : {}
     const when = binding === 'run' ? 'running' : 'build'
-    return { name, side: 'server', takes, when, title, ...closed, ...formOf(registry, name, made) }
+    const form = formOf(registry, name, made, asker)
+    return { name, side: 'server', takes, when, title, ...closed, ...form }
   })
 }
 

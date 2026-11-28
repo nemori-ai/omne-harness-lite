@@ -79,10 +79,19 @@ const lockedBy = (
 ): string | undefined =>
   registry === undefined ? undefined : lockOver(registry, point, key, id, scope)?.fiber
 
-function guestFormOf(ctx: Context, point: string): GuestForm | undefined {
+function guestFormOf(ctx: Context, point: string, tenant: string): GuestForm | undefined {
   const registry = registryOf(ctx)
-  const answer = registry && ask<GuestFormItem>(registry, GUEST_FORMS_POINT, point, [])
+  const scope = scopeOfLayer('tenant', tenant)
+  const answer = registry && ask<GuestFormItem>(registry, GUEST_FORMS_POINT, point, scope)
   return answer?.kind === 'one' ? answer.entry.item.form : undefined
+}
+
+function goneOf(ctx: Context, tenant: string, points: readonly Absent[]): readonly Absent[] {
+  const registry = registryOf(ctx)
+  const scope = scopeOfLayer('tenant', tenant)
+  return registry === undefined
+    ? []
+    : points.filter(({ name }) => standingOf(registry, name, scope).kind === 'undeclared')
 }
 
 /** The port a plugin was loaded with: an owner that left lends nothing; a later generation of the same owner is pinned anew. */
@@ -156,8 +165,9 @@ export function serverPointOf(
   tenant: string,
   placing: Placing = NOWHERE,
 ): ServerPoint | undefined {
-  const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()
-  const declared = registry === undefined ? undefined : standingOf(registry, name, [])
+  const registry = registryOf(ctx)
+  const scope = scopeOfLayer('tenant', tenant)
+  const declared = registry === undefined ? undefined : standingOf(registry, name, scope)
   if (declared?.kind !== 'declared') return undefined
   const category = ctx.get(assetCategoriesKey)?.view.atPoint(name, tenant)
   if (category === undefined) return { kind: 'point', rules: declared.contract }
@@ -264,7 +274,7 @@ export const pluginServerRow = defineRow({
       return serverInstall({
         scope: scopeOfLayer('tenant', tenant),
         point: name => serverPointOf(ctx, name, tenant, heldIn(held, wanted.name)),
-        guestForm: point => guestFormOf(ctx, point),
+        guestForm: point => guestFormOf(ctx, point, tenant),
         needs: names => needsOf(ctx, tenant, wanted.name, names),
         async load(file) {
           if (held === undefined) throw new Error('the tenant no longer holds this version')
@@ -282,7 +292,8 @@ export const pluginServerRow = defineRow({
           ? needsOf(ctx, tenant, '', [name]).kind === 'adopted'
           : serverPointOf(ctx, name, tenant) !== undefined,
       )
-    const side = createServerSide({ floor, install, present })
+    const gone = (tenant: string, points: readonly Absent[]) => goneOf(ctx, tenant, points)
+    const side = createServerSide({ floor, install, present, gone })
     providePluginServer(
       ctx,
       tenant => side.states(tenant),
