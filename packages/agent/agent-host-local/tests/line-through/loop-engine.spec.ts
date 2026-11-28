@@ -382,6 +382,79 @@ describe('a session that chose a loop', () => {
     expect(w.admission.calls.map(call => call.effectiveArguments)).toEqual(['{"path":"LICENSE"}'])
   })
 
+  it('a finish vetoed before_terminal is answered to the script, which goes on and finishes again', async () => {
+    const heard: LoopData[] = []
+    const closer: LoopScript = async call => {
+      heard.splice(0)
+      await call('take')
+      heard.push(await call('finish', 'first try'))
+      return call('finish', 'second try')
+    }
+    let asked = 0
+    const atTerminal: W2Options['enabledExtensions'] = {
+      async read(input) {
+        const members =
+          input.position === 'before_terminal'
+            ? [
+                {
+                  declaration: { ...GUARD, position: 'before_terminal' as const },
+                  implementation: GUARD_VERSION,
+                },
+              ]
+            : []
+        return succeed({
+          members,
+          basis: { owner: 'test', record: 'r', revision: '1', digest: 'test:r' },
+        })
+      },
+    }
+    const w = await openLooped({ closer }, 'closer', silent, undefined, atTerminal)
+    await guarded(w, () => {
+      asked += 1
+      return asked === 1 ? { kind: 'veto', reason: 'not done yet' } : { kind: 'observed' }
+    })
+    await w.createSession('loop-closer')
+    await w.runRound(1, 'wrap up', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(heard).toMatchObject([{ veto: 'not done yet' }])
+    const replies = (await w.modelView()).filter(message => message.role === 'assistant')
+    expect(
+      replies.map(message => message.blocks.map(block => (block as { text?: string }).text)),
+    ).toEqual([['first try'], ['second try']])
+  })
+
+  it('a return vetoed before_terminal ends the execution failed, saying the loop did not take the veto', async () => {
+    const returner: LoopScript = async call => {
+      await call('take')
+      return 'done'
+    }
+    const atTerminal: W2Options['enabledExtensions'] = {
+      async read(input) {
+        const members =
+          input.position === 'before_terminal'
+            ? [
+                {
+                  declaration: { ...GUARD, position: 'before_terminal' as const },
+                  implementation: GUARD_VERSION,
+                },
+              ]
+            : []
+        return succeed({
+          members,
+          basis: { owner: 'test', record: 'r', revision: '1', digest: 'test:r' },
+        })
+      },
+    }
+    const w = await openLooped({ returner }, 'returner', silent, undefined, atTerminal)
+    await guarded(w, () => ({ kind: 'veto', reason: 'not done yet' }))
+    await w.createSession('loop-returner')
+    await w.runRound(1, 'wrap up', 30_000)
+    expect(await w.lastOutcome()).toBe('failed')
+    const [ended] = w.endedRuns()
+    if (ended === undefined) throw new Error('the Run did not end')
+    expect(JSON.stringify(await w.runEnd(ended.run))).toContain('did not take the veto')
+  })
+
   it('stops at the call where a replay asks otherwise than the record holds', async () => {
     let runs = 0
     const drifting: LoopScript = async call => {
