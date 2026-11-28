@@ -25,6 +25,7 @@ import {
   gatesOf,
   OWN_BYTES,
   OWN_READS,
+  UNSWEPT_READS,
   READ_BUDGET,
   READS,
   readingsOf,
@@ -156,7 +157,7 @@ export function measuredOf(
   }
 }
 
-const TAKEN = [clocked(COMMITS), COMMIT_BYTES, OWN_BYTES, READS, OWN_READS]
+const TAKEN = [clocked(COMMITS), COMMIT_BYTES, OWN_BYTES, READS, OWN_READS, UNSWEPT_READS]
 
 export function takenMeasured(
   trajectory: Trajectory,
@@ -427,7 +428,8 @@ export const COLD_OPEN = suiteOf({
   limits: [
     'The session is opened by its next input. A client that only reads or watches the session after the restart is the catch-up suite.',
     'No compaction happens in this workload: the whole history is the current view.',
-    'A restart recovers on its own clock. The commits of this span come in steps of five and move by one or two steps from run to run at equal work, so they are read and not held; the reads are held with their allowance. The bytes beyond the request rise by one to two percent for each doubling of the session, more than that clock moves them (about half a percent): they are held with the allowance of the bytes, and fail by a known cause.',
+    'The scripted model reports no usage, so no preparation finds an anchor to continue from and each one judges the output of every call the request cites: after a restart the first preparation reads each of them once, one for every round before. On the short tier that rise stays within the allowance of the reads.',
+    'A restart recovers on its own clock. The commits of this span come in steps of five and move by one or two steps from run to run at equal work, so they are read and not held. The sweep of the tool ledger runs on that clock too and reads nothing or some twenty times within the span: the reads are held without it, with their allowance. The bytes beyond the request rise by one to two percent for each doubling of the session, more than that clock moves them (about half a percent): they are held with the allowance of the bytes, and fail by a known cause.',
     SMALL_TOOL,
   ],
   tiers: {
@@ -452,7 +454,7 @@ export const COLD_OPEN = suiteOf({
         from: 'cold-open: the first input after a restart costs the same however long the session is',
         scales: tier.scales,
         placeOf: opening => opening.round - 1,
-        gated: [OWN_BYTES, READS],
+        gated: [OWN_BYTES, UNSWEPT_READS],
         known: {
           'commit bytes beyond the request of taking the first input after a restart':
             REQUEST_NAMED,

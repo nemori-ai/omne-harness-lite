@@ -78,6 +78,7 @@ const GATED = [COMMITS, OWN_BYTES, READS] as const
 export const READ_BUDGET = 350
 const VIEWED = ['identity.standing', 'session.work-version']
 const RECOGNITION = ['identity.login-by-proof', 'identity.governance']
+const LEDGER_SWEEP = ['tool.due.read', 'tool.ledger.read']
 
 const readsBy = (span: Span, handlers: readonly string[]): number =>
   Object.entries(span.byHandler ?? {}).reduce(
@@ -88,13 +89,16 @@ const readsBy = (span: Span, handlers: readonly string[]): number =>
 
 const viewedReads = (span: Span): number => readsBy(span, VIEWED)
 
-export const OWN_READS: Quantity = {
-  what: 'reads beyond the recognition of the requests',
+const readsBeyond = (what: string, handlers: readonly string[]): Quantity => ({
+  what: `reads beyond ${what}`,
   kind: 'clocked',
   unit: 'reads',
   allowance: READ_ALLOWANCE,
-  of: span => span.reads - readsBy(span, RECOGNITION),
-}
+  of: span => span.reads - readsBy(span, handlers),
+})
+
+export const OWN_READS = readsBeyond('the recognition of the requests', RECOGNITION)
+export const UNSWEPT_READS = readsBeyond('the sweep of the tool ledger', LEDGER_SWEEP)
 
 export const clocked = (quantity: Quantity): Quantity => ({
   ...quantity,

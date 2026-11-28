@@ -19,6 +19,7 @@ import {
   READS,
   rungsOf,
   sampleOf,
+  UNSWEPT_READS,
   type Axis,
 } from '../src/suites/scale.ts'
 import { digestsOf, stepsOf, type Step, type Trajectory } from '../src/trajectory.ts'
@@ -601,6 +602,32 @@ describe('what taking an input comes to', () => {
       ),
     ).toMatchObject({ kind: 'clocked', value: 130 })
     const grown = [1, 2, 4, 8].map(round => taking(round, 5, round * 3))
+    expect(outcome(grown)).toBe('fail')
+  })
+
+  it('takes the sweep of the tool ledger out of the reads: a sweep that falls in the span or does not is not a read that grew', () => {
+    const NAME = 'reads beyond the sweep of the tool ledger of taking an input'
+    const taking = (round: number, swept: number, other = 0) => ({
+      ...opening(round, 30),
+      reads: 1070 + swept + other,
+      byHandler: {
+        'tenant-1/tool.due.read': swept === 0 ? 0 : 4,
+        'tenant-1/tool.ledger.read': swept === 0 ? 0 : swept - 4,
+        'tenant-1/tool.ledger.pending': 3,
+        'tenant-1/session.history': 17 + other,
+      },
+    })
+    const held = { ...axis, scales: [1, 2, 4, 8], gated: [UNSWEPT_READS] }
+    const outcome = (openings: ReturnType<typeof taking>[]) =>
+      judged(gatesOf(openings, held)).find(item => item.gate.name === NAME)?.outcome
+    const sweptOnce = [taking(1, 0), taking(2, 22), taking(4, 0), taking(8, 0)]
+    expect(outcome(sweptOnce)).toBe('pass')
+    expect(
+      judged(gatesOf(sweptOnce, { ...held, gated: [READS] })).find(
+        item => item.gate.name === 'reads of taking an input',
+      )?.outcome,
+    ).toBe('fail')
+    const grown = [1, 2, 4, 8].map(round => taking(round, 0, round * 6))
     expect(outcome(grown)).toBe('fail')
   })
 })
