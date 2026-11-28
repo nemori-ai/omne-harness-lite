@@ -243,7 +243,7 @@
       },
       "packages/context/runtime-context/src/reader.ts": {
         "count": 2,
-        "longest": 459
+        "longest": 457
       },
       "packages/context/runtime-context/src/replay.ts": {
         "count": 1,
@@ -251,7 +251,7 @@
       },
       "packages/context/runtime-context/src/world.ts": {
         "count": 1,
-        "longest": 218
+        "longest": 194
       },
       "packages/execution/execution-environment-contract/src/testing/doubles.ts": {
         "count": 1,

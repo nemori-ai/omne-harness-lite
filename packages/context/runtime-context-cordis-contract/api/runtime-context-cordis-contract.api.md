@@ -170,6 +170,16 @@ export declare function placeOf(item: TenantBlockItem): Readonly<{
     id: string;
     digest: string;
 }>;
+export declare function counts(entry: Readonly<{
+    key: string;
+    id: string;
+    scope: readonly string[];
+    item: unknown;
+}>): boolean;
+export declare function withJudgedBindings(registration: StaticRegistration, entries: readonly Readonly<{
+    scope: readonly string[];
+    item: TenantBlockItem;
+}>[]): StaticRegistration;
 export declare const itemsOf: (contribution: StaticContribution) => readonly TenantBlockItem[];
 export declare function registrationOf(items: readonly TenantBlockItem[], conflicting: ReadonlySet<ContextBlockKey>): StaticRegistration;
 export interface StaticRegistry {

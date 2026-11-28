@@ -40,6 +40,25 @@ const common = {
   conformance: null,
 } as const
 
+const SOURCE_EXAMPLE =
+  '{"point":"session.input-sources","key":"notes.saved","data":{"name":"notes.saved","label":"Saved notes","accepts":{"subject":"member"},"wake":"as-requested"}}'
+
+const PROCESSOR_EXAMPLE = [
+  '{"point":"session.before-intake","key":"notes.pass","module":"intake.js","export":"processor"}',
+  'intake.js:',
+  'export function processor() {',
+  '  return { name: "notes.pass", run: async screening => ({ kind: "pass" }) }',
+  '}',
+].join('\n')
+
+const RESOLVER_EXAMPLE = [
+  '{"point":"session.utterance-resolver","key":"","module":"resolver.js","export":"resolver"}',
+  'resolver.js:',
+  'export function resolver() {',
+  '  return { name: "notes.plain", resolve: async utterance => ({ kind: "input", effective: utterance.original }) }',
+  '}',
+].join('\n')
+
 const inputSourcesContract: Contract = Object.freeze({
   ...common,
   name: SESSION_INPUT_SOURCES_POINT,
@@ -54,6 +73,7 @@ const inputSourcesContract: Contract = Object.freeze({
   onError: 'a name with two declarations is no source: an input that names it is unavailable',
   summary:
     'The sources an input of a session may come from: who may send as each and whether its inputs wake. Read in the scope of the tenant whose session takes the input; a source of the deployment is locked.',
+  example: SOURCE_EXAMPLE,
 })
 
 const beforeIntakeContract: Contract = Object.freeze({
@@ -72,6 +92,7 @@ const beforeIntakeContract: Contract = Object.freeze({
     'a processor that throws or answers unavailable makes the intake unavailable; a name with two processors makes every screened intake of the tenant unavailable',
   summary:
     'The processors an input of a screened source goes through before it is accepted, in the order of their names. Read in the scope of the tenant whose session takes the input; a processor of the deployment is locked.',
+  example: PROCESSOR_EXAMPLE,
 })
 
 const resolverContract: Contract = Object.freeze({
@@ -88,7 +109,24 @@ const resolverContract: Contract = Object.freeze({
   onError: 'a resolver that throws makes the intake unavailable; two resolvers are none',
   summary:
     "The one resolver of a member's words: what the words mean before they are queued. Read in the scope of the tenant whose session takes them; the resolver of the deployment is locked.",
+  example: RESOLVER_EXAMPLE,
 })
+
+/** An item a tenant put counts when the check of its domain takes it; one of the deployment was checked when it was put. */
+function counted<I>(entry: Entry<I>, check: (item: I) => I): I | null {
+  if (entry.scope.length === 0) return entry.item
+  try {
+    return check(entry.item)
+  } catch {
+    return null
+  }
+}
+
+function tenantSource(declaration: InputSourceDeclaration): InputSourceDeclaration {
+  const checked = checkedDeclaration(declaration)
+  if (checked.accepts.subject !== 'member') throw new TypeError('a plugin has no system subject')
+  return checked
+}
 
 function entryOf(point: string, key: string, item: object, by: Instance): Entry {
   const digest = `${key}@${by.fiber}#${by.generation}`
@@ -140,9 +178,10 @@ export class SessionInputSourcesService extends PointService implements InputSou
       scope,
     )
     const [one] = listing.kind === 'read' && listing.conflicts.length === 0 ? listing.items : []
-    return one === undefined
+    const declaration = one === undefined ? null : counted(one.entry, tenantSource)
+    return declaration === null || declaration.name !== one?.entry.key
       ? { kind: 'absent' }
-      : { kind: 'registered', declaration: one.entry.item }
+      : { kind: 'registered', declaration }
   }
 }
 export const sessionInputSourcesKey = SessionInputSourcesService.provide
@@ -168,7 +207,12 @@ export class SessionBeforeIntakeService extends PointService {
       scope,
     )
     if (listing.kind !== 'read' || listing.conflicts.length > 0) return null
-    return listing.items.map(({ entry }) => entry.item).sort((a, b) => (a.name < b.name ? -1 : 1))
+    return listing.items
+      .flatMap(({ entry }) => {
+        const processor = counted(entry, checkedProcessor)
+        return processor?.name === entry.key ? [processor] : []
+      })
+      .sort((a, b) => (a.name < b.name ? -1 : 1))
   }
 }
 export const sessionBeforeIntakeKey = SessionBeforeIntakeService.provide
@@ -193,7 +237,8 @@ export class SessionUtteranceResolverService extends PointService {
       scope,
     )
     if (listing.kind !== 'read' || listing.conflicts.length > 0) return null
-    return listing.items.length === 1 ? listing.items[0]!.entry.item : null
+    const [one, ...more] = listing.items
+    return one === undefined || more.length > 0 ? null : counted(one.entry, checkedResolver)
   }
 }
 export const sessionUtteranceResolverKey = SessionUtteranceResolverService.provide

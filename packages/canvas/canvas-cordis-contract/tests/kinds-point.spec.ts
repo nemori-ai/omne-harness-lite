@@ -519,4 +519,31 @@ describe('canvas.kinds in the scope of the tenant who draws', () => {
       kinds: [{ kind: 'declared', name: 'notes.card', label: 'two' }],
     })
   })
+
+  it("does not list or enter a tenant's kind under another key, not named as a kind, without a label, or with an admit that is no function", async () => {
+    const { root, tree } = await world()
+    const putting: [string, KindDeclaration][] = [
+      ['notes.other', kind('notes.card')],
+      ['Notes', kind('Notes')],
+      ['notes.blank', kind('notes.blank', '')],
+      ['notes.admit', { ...kind('notes.admit'), admit: 'yes' as never }],
+      ['notes.fine', kind('notes.fine')],
+    ]
+    await root.plugin({
+      name: 'plugin of t1',
+      inject: [dynamisKey],
+      apply(ctx: Context) {
+        ;(ctx.get(dynamisKey) as DynamisService).put(by =>
+          putting.map(([key, item]) => {
+            const at = { point: CANVAS_KINDS_POINT, key, id: '', rank: 0, item }
+            return { ...at, scope: scopeOf(T1), digest: `${key}@${by.fiber}` }
+          }),
+        )
+      },
+    })
+    const read = readerFor(tree, T1).read()
+    expect(read.kind === 'read' && read.kinds.map(listing => listing.name)).toEqual(['notes.fine'])
+    const entered = putting.map(([key]) => readerFor(tree, T1).enter(key).kind)
+    expect(entered).toEqual(['undeclared', 'undeclared', 'undeclared', 'undeclared', 'declared'])
+  })
 })

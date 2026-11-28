@@ -48,6 +48,7 @@
   },
   "devDependencies": {
     "@omne-harness/call-account": "workspace:*",
+    "@omne-harness/dynamis-cordis": "workspace:*",
     "@omne-harness/request-context-cordis": "workspace:*",
     "@omne-harness/runtime-context": "workspace:*",
     "@omne-harness/runtime-context-cordis": "workspace:*",

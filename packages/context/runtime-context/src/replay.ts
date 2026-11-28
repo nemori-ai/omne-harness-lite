@@ -184,10 +184,10 @@ export function createReplay<P>(world: World<P>) {
         return { kind: 'invalid', reason: 'malformed-input' }
       if (change.basedOn !== staged.revision)
         return { kind: 'invalid', reason: 'replay-incomplete' }
-      if (change.kind === 'add' && change.declaration && !world.descriptors.has(change.key))
-        world.declare(change.key, change.declaration)
+      if (change.kind === 'add' && change.declaration && !world.descriptor(s, change.key))
+        world.declare(s, change.key, change.declaration)
       const judged = judgeRegistration(change, {
-        descriptors: world.catalog,
+        descriptors: world.catalogOf(s),
         scopeTenant: s.tenant,
         existing: staged.registrations.get(change.key) ?? null,
         creating: change.creating,
@@ -225,7 +225,7 @@ export function createReplay<P>(world: World<P>) {
         return { kind: 'invalid', reason: 'malformed-input' }
       steps.set(group.commit.commit, group.step.step)
       for (const block of group.blocks) {
-        const d = world.descriptors.get(block.key)
+        const d = world.descriptor(s, block.key)
         if (
           staged.values.has(block.key) ||
           !staged.registrations.has(block.key) ||
@@ -284,7 +284,7 @@ export function createReplay<P>(world: World<P>) {
     else {
       s.fence = 'open'
       for (const key of s.registrations.keys())
-        if (world.descriptors.get(key)?.kind !== 'stateful') s.needsSupply.set(key, s.replayEpoch)
+        if (world.descriptor(s, key)?.kind !== 'stateful') s.needsSupply.set(key, s.replayEpoch)
     }
     if (changed) world.changed(s, null)
     const result: FinishReplayResult = {

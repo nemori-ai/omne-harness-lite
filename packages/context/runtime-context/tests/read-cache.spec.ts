@@ -200,14 +200,15 @@ describe('projection version advances on every change that alters a filtered rea
     expect(await firstBlock(r)).toEqual({ kind: 'none' })
   })
 
-  it('a declaration that arrives from another tenant makes the next read of tenant A a miss', async () => {
+  it('a declaration of another tenant leaves the cached read of tenant A as it was', async () => {
     const { h, r } = await setup()
     await r.snapshot()
     await r.snapshot()
     expect(cacheCount(h, 'miss')).toBe(1)
-    await producer(h, tenantB, 'test.value', { declaration: supplied('test.value') })
+    const other = supplied('test.value', { carriesPrevious: false })
+    await producer(h, tenantB, 'test.value', { declaration: other })
     await r.snapshot()
-    expect(cacheCount(h, 'miss')).toBe(2)
+    expect(cacheCount(h, 'miss')).toBe(1)
   })
 
   it('a declaration that makes a registration incompatible turns the block missing for that scope', async () => {
@@ -227,6 +228,8 @@ describe('projection version advances on every change that alters a filtered rea
     await open(h, b, tenantB)
     await register(h, b, tenantB, 'test.param', 0, { parameters: 'bad' })
     await producer(h, tenantA, 'test.param', { declaration })
+    expect(h.diagnostics.some(d => d.kind === 'incompatible-registration')).toBe(false)
+    await producer(h, tenantB, 'test.param', { declaration })
     const rb = await reader(h, await issue(h, b, tenantB, ['test.param']))
     await rb.snapshot()
     await rb.snapshot()

@@ -68,3 +68,35 @@ it('two declarations of one holding that differ give it none until one leaves', 
   await first.dispose()
   expect(registeredPermissionDeclarations(root, 't1')).toEqual([held('t1', 'h1', 'two')])
 })
+
+it("reads a plugin's declaration for its own capability as its tenant's, and not one that is malformed or for another capability", async () => {
+  const root = new Context()
+  await root.plugin(DynamisService)
+  root.dynamis.put([declare(permissionDeclarationsContract)])
+  const copied = JSON.parse(permissionDeclarationsContract.example ?? '{}') as {
+    key: string
+    id: string
+    data: { asset: { name: string }; holdingRef: string }
+  }
+  const other = { ...copied.data, asset: { category: 'plugin', name: 'other' } }
+  const putting: [string, string, unknown][] = [
+    [copied.key, copied.id, copied.data],
+    ['plugin/other', copied.id, other],
+    [copied.key, 'broken', { ...copied.data, holdingRef: 'broken', governance: {} }],
+  ]
+  await root.plugin({
+    name: `plugin:${copied.data.asset.name}@v1`,
+    inject: ['dynamis'],
+    apply: (ctx: Context) =>
+      void ctx.dynamis.put(by =>
+        putting.map(([key, id, item]) => {
+          const at = { point: permissionDeclarationsContract.name, key, id, rank: 0, item }
+          return { ...at, scope: ['tenant', 't1'], digest: `${key}#${id}@${by.fiber}` }
+        }),
+      ),
+  })
+  expect(registeredPermissionDeclarations(root, 't1')).toEqual([
+    { ...copied.data, definition: null, tenantRef: 't1' },
+  ])
+  expect(registeredPermissionDeclarations(root, 't2')).toEqual([])
+})

@@ -170,6 +170,32 @@ describe('the point notification.sources', () => {
       declaration: source('notes.saved', 'two'),
     })
   })
+
+  it('a source a tenant put that does not hold, or is under another name, is not there for it; the others stand', async () => {
+    const { registering, tenantPuts, sources } = await world()
+    await registering('posts-row', source('owner.posts')).await()
+    const typed = { ...source('notes.due'), types: [{ name: 'due', label: 'Due' }] }
+    await tenantPuts('typed', NOTIFICATION_SOURCES_POINT, 'notes.due', typed, T1).await()
+    await tenantPuts(
+      'moved',
+      NOTIFICATION_SOURCES_POINT,
+      'notes.moved',
+      source('notes.other'),
+      T1,
+    ).await()
+    await tenantPuts(
+      'fine',
+      NOTIFICATION_SOURCES_POINT,
+      'notes.fine',
+      source('notes.fine'),
+      T1,
+    ).await()
+    expect(sources.lookup(source('notes.due').name, T1)).toEqual({ kind: 'absent' })
+    expect(sources.lookup(source('notes.moved').name, T1)).toEqual({ kind: 'absent' })
+    expect(
+      sources.list(T1).map(each => each.kind === 'registered' && each.declaration.name),
+    ).toEqual(['notes.fine', 'owner.posts'])
+  })
 })
 
 describe('the point notification.channels', () => {
@@ -222,5 +248,30 @@ describe('the point notification.channels', () => {
     expect(channels.lookup(mine.name, T1)).toMatchObject({ kind: 'registered' })
     expect(channels.lookup(mine.name, T2)).toEqual({ kind: 'absent' })
     expect(channels.list(T2)).toEqual([])
+  })
+
+  it('a channel a tenant put that does not hold, or is under another name, is not there for it', async () => {
+    const { root, tenantPuts } = await world()
+    const deliver = async () => ({ kind: 'delivered' }) as never
+    const blind = { ...channel('blind', deliver), address: { hint: 'an address' } }
+    await tenantPuts('blind', NOTIFICATION_CHANNELS_POINT, 'blind', blind, T1).await()
+    await tenantPuts(
+      'moved',
+      NOTIFICATION_CHANNELS_POINT,
+      'moved',
+      channel('other', deliver),
+      T1,
+    ).await()
+    await tenantPuts(
+      'hook',
+      NOTIFICATION_CHANNELS_POINT,
+      'hook',
+      channel('hook', deliver),
+      T1,
+    ).await()
+    const channels = channelsOn(root.dynamis, scopeOf)
+    expect(channels.lookup(blind.name, T1)).toEqual({ kind: 'absent' })
+    expect(channels.lookup(channel('moved', deliver).name, T1)).toEqual({ kind: 'absent' })
+    expect(channels.list(T1).map(each => each.name)).toEqual(['hook'])
   })
 })

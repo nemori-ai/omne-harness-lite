@@ -25,7 +25,6 @@ export type ServerEntry = Readonly<{
   item: unknown
 }>
 
-/** An entry the owner of a category puts with a member of it, made from the member's data: it comes and goes with the member. */
 export type Alongside = Readonly<{ point: string; key: string; id: string; item: unknown }>
 
 /** What a point of the server tree is to a plugin: how a member of it is written and when, or that a category owns it. */

@@ -5,6 +5,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import * as host from '@omne-harness/execution-environment-host-local'
 import { ExecutionEnvironmentRegistry } from '@omne-harness/execution-environment-host-local/cordis'
 import { executionEnvironmentKey } from '@omne-harness/execution-environment-cordis-contract/cordis'
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
+import { dynamisRow } from '../../../src/rows/dynamis/index.ts'
 import { defineRow } from '../../../src/row.ts'
 import { runServe, type RunServeOptions, type S0Record } from '../../../src/run.ts'
 import { stopAfterStartup } from '../../support/stop-after-startup.ts'
@@ -25,8 +27,13 @@ it('creates a separate entry-owned domain before loading each run and clears its
     row: 'execution-environment',
     implementation: 'real',
     lifecycle: { kind: 'none' },
-    manifest: { provides: [executionEnvironmentKey], injects: [], sameProviderGroup: null },
+    manifest: {
+      provides: [executionEnvironmentKey],
+      injects: [dynamisKey],
+      sameProviderGroup: null,
+    },
     plugin: {
+      inject: [dynamisKey],
       apply(ctx: ConstructorParameters<typeof ExecutionEnvironmentRegistry>[0]) {
         expect(made).toHaveBeenCalledTimes(++bodies)
         new ExecutionEnvironmentRegistry(ctx)
@@ -37,6 +44,7 @@ it('creates a separate entry-owned domain before loading each run and clears its
     const options = (): RunServeOptions => ({
       distribution: {
         rows: [
+          { id: 'dynamis', plugin: 'dynamis', config: {} },
           { id: 'execution-environment', plugin: 'registry', config: {} },
           {
             id: 'execution-host',
@@ -45,7 +53,7 @@ it('creates a separate entry-owned domain before loading each run and clears its
           },
         ],
       },
-      plugins: { registry },
+      plugins: { registry, dynamis: dynamisRow },
       entryObjects: [],
       readinessTimeoutMs: 30,
       shutdownDeadlineMs: 100,
@@ -117,7 +125,11 @@ it('clears the periodic timer when a business start fails after the host row loa
     row: 'execution-environment',
     implementation: 'real',
     lifecycle: { kind: 'none' },
-    manifest: { provides: [executionEnvironmentKey], injects: [], sameProviderGroup: null },
+    manifest: {
+      provides: [executionEnvironmentKey],
+      injects: [dynamisKey],
+      sameProviderGroup: null,
+    },
     plugin: ExecutionEnvironmentRegistry,
   })
   const failing = defineRow({
@@ -136,6 +148,7 @@ it('clears the periodic timer when a business start fails after the host row loa
     const result = await runServe({
       distribution: {
         rows: [
+          { id: 'dynamis', plugin: 'dynamis', config: {} },
           { id: 'execution-environment', plugin: 'registry', config: {} },
           {
             id: 'execution-host',
@@ -145,7 +158,7 @@ it('clears the periodic timer when a business start fails after the host row loa
           { id: 'failing', plugin: 'failing', config: {} },
         ],
       },
-      plugins: { registry, failing },
+      plugins: { registry, failing, dynamis: dynamisRow },
       entryObjects: [],
       readinessTimeoutMs: 30,
       shutdownDeadlineMs: 100,

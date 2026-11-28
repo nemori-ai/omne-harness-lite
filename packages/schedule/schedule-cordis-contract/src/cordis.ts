@@ -91,6 +91,17 @@ const common = {
   conformance: null,
 } as const
 
+const PROGRAM_EXAMPLE = [
+  '{"point":"schedule.programs","key":"notes-tidy","module":"program.js","export":"program"}',
+  'program.js:',
+  'export function program() {',
+  '  return {',
+  '    name: "notes-tidy",',
+  '    run: async (input, { signal, jobId }) => ({ result: !signal.aborted }),',
+  '  }',
+  '}',
+].join('\n')
+
 const programsContract: Contract = Object.freeze({
   ...common,
   name: SCHEDULE_PROGRAMS_POINT,
@@ -101,9 +112,11 @@ const programsContract: Contract = Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ name: 'string', run: 'function' }),
   }),
-  onError: 'a name with two programs has none: its work is blocked as missing the program',
+  onError:
+    'a name with two programs has none, nor has a name whose program is under another name: its work is blocked as missing the program',
   summary:
     'The programs program work can name. Read in the scope of the tenant whose Job it is; a program of the deployment is locked.',
+  example: PROGRAM_EXAMPLE,
 })
 
 const executorsContract: Contract = Object.freeze({
@@ -193,10 +206,11 @@ export class ScheduleProgramsService extends DeploymentPoint {
     this.putItem(SCHEDULE_PROGRAMS_POINT, program.name, program, true)
   }
 
-  /** The program of this name for a Job of this tenant; null reads the deployment's only. */
+  /** The program of this name for a Job of this tenant; null reads the deployment's only. One under another name is not it. */
   get(name: string, tenant: string | null): ScheduleProgram | undefined {
     const scope = tenant === null ? deployment : this.scopeOf(tenant)
-    return this.one<ScheduleProgram>(SCHEDULE_PROGRAMS_POINT, name, scope)
+    const program = this.one<ScheduleProgram>(SCHEDULE_PROGRAMS_POINT, name, scope)
+    return program?.name === name ? program : undefined
   }
 }
 export const scheduleProgramsKey = ScheduleProgramsService.provide

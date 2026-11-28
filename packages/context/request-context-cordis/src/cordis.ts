@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { Service, type Context } from '@deepseek-ai/cordis'
 import { createContextSourceRegistry } from '@omne-harness/request-context'
 import {
@@ -27,6 +28,7 @@ import {
   type Contract,
   type Entry,
   type Instance,
+  type Placed,
 } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import {
@@ -38,6 +40,47 @@ import {
 export type { RequestContextProviderOptions } from './config.ts'
 
 export const PROMPT_POINT = 'request-context.prompt'
+
+const PROMPT_EXAMPLE =
+  '{"point":"request-context.prompt","key":"notes-tone","data":{"kind":"variable","name":"notes-tone","value":"Keep each note short.","source":{"owner":"plugin","name":"notes","revision":"1","digest":"notes-tone-1"}}}'
+
+const hashOf = (text: string): string => createHash('sha256').update(text).digest('hex')
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+const isText = (value: unknown): value is string => typeof value === 'string'
+const SOURCE = ['owner', 'name', 'revision', 'digest'] as const
+
+function isContribution(key: string, item: unknown): item is PromptContribution {
+  if (!isRecord(item) || item['name'] !== key || 'scope' in item || 'revision' in item) return false
+  const { source } = item
+  if (!isRecord(source) || !SOURCE.every(field => isText(source[field]))) return false
+  if (item['kind'] === 'variable') return isText(item['value'])
+  const { uses } = item
+  return (
+    item['kind'] === 'section' &&
+    isText(item['order']) &&
+    isText(item['template']) &&
+    Array.isArray(uses) &&
+    uses.every(isText)
+  )
+}
+
+/** A tenant's section or variable counts when it is one under its own name; a section, when what it uses is a variable here. */
+const shaped = (entry: Placed<PromptContribution>): boolean =>
+  entry.scope.length === 0 || isContribution(entry.key, entry.item)
+
+function withVariables(entries: readonly Placed<PromptContribution>[]) {
+  const variables = new Set(
+    entries.flatMap(({ item }) => (item.kind === 'variable' ? [item.name] : [])),
+  )
+  return entries.filter(({ scope, item }) => {
+    if (scope.length === 0 || item.kind !== 'section') return true
+    const named = [...item.template.matchAll(/\{\{([^{}]+)\}\}/gu)].map(match => match[1] ?? '')
+    return (
+      item.uses.every(name => variables.has(name)) && named.every(name => item.uses.includes(name))
+    )
+  })
+}
 
 const promptContract: Contract = Object.freeze({
   name: PROMPT_POINT,
@@ -60,6 +103,7 @@ const promptContract: Contract = Object.freeze({
   conformance: null,
   summary:
     "The sections and variables of the system prompt. Read for the scope a request is assembled in and the tenant that scope is in; the deployment's are locked, and a scope's own goes over the deployment's.",
+  example: PROMPT_EXAMPLE,
 })
 
 export class RequestContextProvider extends RequestContextService<unknown> {
@@ -179,20 +223,20 @@ export class RequestContextProvider extends RequestContextService<unknown> {
     const asker = tenant === undefined ? deployment : ['tenant', tenant]
     const read = list<PromptContribution>(this.tree.registry(), PROMPT_POINT, null, asker)
     if (read.kind !== 'read') return { kind: 'rejected', reason: 'closed' }
-    const own = (id: string) => read.items.filter(({ entry }) => entry.id === id)
+    const own = (id: string) => read.items.filter(({ entry }) => entry.id === id && shaped(entry))
     const placed = [...own(''), ...(scope === null ? [] : own(scope.ref))]
     const merged = new Map(placed.map(({ entry }) => [entry.key, entry]))
-    const entries = [...merged.values()]
+    const entries = withVariables([...merged.values()])
     return {
       kind: 'current',
       set: {
         contributions: entries.map(({ item, digest }) => ({
           ...item,
           scope: item.scope ?? null,
-          revision: item.revision ?? digest,
+          revision: item.revision ?? hashOf(digest),
         })),
         generation: this.generation,
-        digest: JSON.stringify(entries.map(({ key, digest }) => [key, digest])),
+        digest: hashOf(JSON.stringify(entries.map(({ key, digest }) => [key, digest]))),
       },
     }
   }

@@ -11,7 +11,9 @@ import {
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import {
   admitSource,
+  channelProblem,
   holdChannel,
+  sourceProblem,
   type ChannelContribution,
   type ChannelLookup,
   type ChannelName,
@@ -110,6 +112,40 @@ export const NOTIFICATION_SOURCES_POINT = 'notification.sources'
 
 export const NOTIFICATION_CHANNELS_POINT = 'notification.channels'
 
+const SOURCE_EXAMPLE = [
+  '{"point":"notification.sources","key":"notes.reminders","module":"source.js","export":"source"}',
+  'source.js:',
+  'const due = {',
+  '  name: "due",',
+  '  label: "A note is due",',
+  '  description: "A note the person asked to be reminded of is due.",',
+  '  kind: { kind: "event" },',
+  '  subject: { presence: "optional", hint: "the title of the note" },',
+  '  subscribable: ["person"],',
+  '  nameable: [],',
+  '  defaults: { person: "strong", agent: "off" },',
+  '  external: false,',
+  '}',
+  'export function source() {',
+  '  return { name: "notes.reminders", label: "Notes", types: [due] }',
+  '}',
+].join('\n')
+
+export const CHANNEL_EXAMPLE = [
+  '{"point":"notification.channels","key":"notes-log","module":"channel.js","export":"channel"}',
+  'channel.js:',
+  'export function channel() {',
+  '  return {',
+  '    name: "notes-log",',
+  '    label: "Notes log",',
+  '    address: { hint: "a name for the log", accepts: address => address.length > 0 },',
+  '    leavesSystem: false,',
+  '    defaultMinIntervalMs: 0,',
+  '    deliver: async ({ unit }) => ({ kind: "delivered" }),',
+  '  }',
+  '}',
+].join('\n')
+
 const sourcesContract: Contract = Object.freeze({
   name: NOTIFICATION_SOURCES_POINT,
   title: '通知来源',
@@ -124,13 +160,15 @@ const sourcesContract: Contract = Object.freeze({
   }),
   resolve: 'conflict',
   binding: 'run',
-  onError: 'a name with two declarations is no source the tenant can send as or subscribe to',
+  onError:
+    'a name with two declarations is no source the tenant can send as or subscribe to; nor is a declaration that does not hold or whose name is not its key',
   version: 1,
   revision: 2,
   keys: 'public',
   conformance: null,
   summary:
     'The notification sources: each item is the declaration of one, its event types and who may be named. Read in the scope of the tenant who sends or subscribes; a source of the deployment is locked.',
+  example: SOURCE_EXAMPLE,
 })
 
 const channelsContract: Contract = Object.freeze({
@@ -155,13 +193,14 @@ const channelsContract: Contract = Object.freeze({
   resolve: 'conflict',
   binding: 'run',
   onError:
-    'a deliver that throws or fails is a failed delivery, retried by the rules of the tenant; a name with two channels is absent',
+    'a deliver that throws or fails is a failed delivery, retried by the rules of the tenant; a name with two channels is absent, and so is a channel that does not hold or whose name is not its key',
   version: 1,
   revision: 1,
   keys: 'private',
   conformance: null,
   summary:
     'The channels deliveries go through: each item is one channel. Read in the scope of the tenant whose delivery is due; a channel of the deployment is locked; withdrawing waits for the deliveries in flight.',
+  example: CHANNEL_EXAMPLE,
 })
 
 function entryOf(point: string, key: string, item: object, by: Instance): Entry {
@@ -179,36 +218,56 @@ function entryOf(point: string, key: string, item: object, by: Instance): Entry 
 
 export type ScopeOf = (tenant: TenantId) => Scope
 
+type Problem = (item: unknown) => string | null
+const problems = new WeakMap<object, string | null>()
+
+function holds(problem: Problem, key: string, item: unknown): boolean {
+  if (typeof item !== 'object' || item === null) return false
+  if (!problems.has(item)) problems.set(item, problem(item))
+  return problems.get(item) === null && (item as { name?: unknown }).name === key
+}
+
 function single<I>(
   tree: Pick<DynamisService, 'registry'>,
-  point: string,
+  [point, problem]: readonly [string, Problem],
   key: string,
   scope: Scope,
 ): I | 'none' | 'two' | 'unread' {
   const listing = list<I>(tree.registry(), point, key, scope)
   if (listing.kind !== 'read') return 'unread'
   if (listing.conflicts.length > 0) return 'two'
-  return listing.items[0]?.entry.item ?? 'none'
+  const [one] = listing.items
+  return one !== undefined && holds(problem, key, one.entry.item) ? one.entry.item : 'none'
 }
+
+function held<I>(
+  tree: Pick<DynamisService, 'registry'>,
+  [point, problem]: readonly [string, Problem],
+  scope: Scope,
+) {
+  const listing = list<I>(tree.registry(), point, null, scope)
+  if (listing.kind !== 'read') return undefined
+  return listing.items.flatMap(({ entry }) =>
+    holds(problem, entry.key, entry.item) ? [entry.item] : [],
+  )
+}
+
+const SOURCES = [NOTIFICATION_SOURCES_POINT, sourceProblem] as const
+const CHANNELS = [NOTIFICATION_CHANNELS_POINT, channelProblem] as const
 
 export function sourcesOn(tree: Pick<DynamisService, 'registry'>, scopeOf: ScopeOf) {
   return {
     lookup(name: SourceName, tenant: TenantId): SourceLookup {
-      const one = single<SourceDeclaration>(tree, NOTIFICATION_SOURCES_POINT, name, scopeOf(tenant))
+      const one = single<SourceDeclaration>(tree, SOURCES, name, scopeOf(tenant))
       if (one === 'none') return { kind: 'absent' }
       return one === 'two' || one === 'unread'
         ? { kind: 'unreadable' }
         : { kind: 'registered', declaration: one }
     },
     list(tenant: TenantId): readonly SourceLookup[] {
-      const listing = list<SourceDeclaration>(
-        tree.registry(),
-        NOTIFICATION_SOURCES_POINT,
-        null,
-        scopeOf(tenant),
-      )
-      if (listing.kind !== 'read') return [{ kind: 'unreadable' }]
-      return listing.items.map(({ entry }) => ({ kind: 'registered', declaration: entry.item }))
+      const read = held<SourceDeclaration>(tree, SOURCES, scopeOf(tenant))
+      if (read === undefined) return [{ kind: 'unreadable' }]
+      return read.map(declaration => ({ kind: 'registered', declaration }))
     },
   }
 }
@@ -216,22 +275,11 @@ export function sourcesOn(tree: Pick<DynamisService, 'registry'>, scopeOf: Scope
 export function channelsOn(tree: Pick<DynamisService, 'registry'>, scopeOf: ScopeOf) {
   return {
     lookup(name: ChannelName, tenant: TenantId): ChannelLookup {
-      const one = single<ChannelContribution>(
-        tree,
-        NOTIFICATION_CHANNELS_POINT,
-        name,
-        scopeOf(tenant),
-      )
+      const one = single<ChannelContribution>(tree, CHANNELS, name, scopeOf(tenant))
       return typeof one === 'string' ? { kind: 'absent' } : { kind: 'registered', channel: one }
     },
     list(tenant: TenantId): readonly ChannelContribution[] {
-      const listing = list<ChannelContribution>(
-        tree.registry(),
-        NOTIFICATION_CHANNELS_POINT,
-        null,
-        scopeOf(tenant),
-      )
-      return listing.kind === 'read' ? listing.items.map(({ entry }) => entry.item) : []
+      return held<ChannelContribution>(tree, CHANNELS, scopeOf(tenant)) ?? []
     },
   }
 }

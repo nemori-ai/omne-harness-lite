@@ -8,6 +8,7 @@ import {
 } from '@omne-harness/assets-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { standingOf } from '@omne-harness/dynamis'
 
 const ACTIVE = 2
 const PENDING = 0
@@ -20,6 +21,23 @@ function declaration(providerId: string, title: string): SettingDefinitions {
     groups: [{ id: 'general', parentId: null, title, description: `${title}。`, order: 0 }],
     items: [],
   }
+}
+
+const secretItem = {
+  id: 'token',
+  groupId: 'general',
+  category: 'preference',
+  presentation: {
+    title: '令牌',
+    description: '一个令牌。',
+    impact: '下一次读起照新值。',
+    clear: '清掉令牌。',
+    adoption: 'next-read',
+  },
+  valueSchema: { type: 'string' },
+  default: { kind: 'absent' },
+  merge: 'override',
+  sensitivity: 'ordinary',
 }
 
 function labels(effects: readonly EffectMeta[]): string[] {
@@ -114,5 +132,36 @@ describe('the independent settings service on a real Cordis root', () => {
     })
     expect(service.view.list('t1').map(each => each.providerId)).toEqual(['calendar', 'notes'])
     expect(service.view.list('t2').map(each => each.providerId)).toEqual(['calendar'])
+  })
+
+  it("opens the tenant's declaration the point's member to copy gives, and not one that is no declaration, is under another key, or carries a secret", async () => {
+    const { root, service } = await settings()
+    const point = standingOf(root.dynamis.registry(), INDEPENDENT_SETTINGS_POINT, [])
+    if (point.kind !== 'declared') throw new Error(point.kind)
+    const copied = JSON.parse(point.contract.example?.split('\n')[0] ?? '{}') as {
+      key: string
+      data: SettingDefinitions
+    }
+    const secret = { ...secretItem, sensitivity: 'secret', default: { kind: 'absent' } }
+    const putting: [string, unknown][] = [
+      [copied.key, copied.data],
+      ['["broken","x"]', { providerId: 'broken', definitionId: 'x' }],
+      ['["other","key"]', declaration('elsewhere', '别处')],
+      ['["keys","environment"]', { ...declaration('keys', '钥匙'), items: [secret] }],
+    ]
+    await root.plugin({
+      name: 'plugin of t1',
+      inject: ['dynamis'],
+      apply(ctx: Context) {
+        ctx.dynamis.put(by =>
+          putting.map(([key, item]) => {
+            const at = { point: INDEPENDENT_SETTINGS_POINT, key, id: '', rank: 0, item }
+            return { ...at, scope: scopeOf('t1'), digest: `${key}@${by.fiber}` }
+          }),
+        )
+      },
+    })
+    expect(service.view.list('t1')).toEqual([copied.data])
+    expect(service.view.list('t2')).toEqual([])
   })
 })

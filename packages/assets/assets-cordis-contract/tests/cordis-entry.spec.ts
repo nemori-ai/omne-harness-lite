@@ -616,4 +616,51 @@ describe('the categories in the scope of the tenant who asks', () => {
     await first.dispose()
     expect(service.view.describe('notes', 't1')).toMatchObject({ display: { title: 'two' } })
   })
+
+  it('takes the category the code of its member to copy gives, for the tenant that put it', async () => {
+    const { root, service } = await categories()
+    const point = standingOf(root.dynamis.registry(), ASSET_CATEGORIES_POINT, [])
+    if (point.kind !== 'declared') throw new Error(point.kind)
+    const [line = '{}', , ...code] = point.contract.example?.split('\n') ?? []
+    const { key, export: name } = JSON.parse(line) as { key: string; export: string }
+    const url = `data:text/javascript,${encodeURIComponent(code.join('\n'))}`
+    const made = ((await import(url)) as Record<string, () => CategoryContribution>)[name]!()
+    await tenantCategory(root, 'plugin note', made, 't1').await()
+    expect(service.view.list('t1').map(each => each.category)).toEqual([key])
+    const judged = service.view.lookup(key, 't1')?.judge({ kind: 'string', value: 'milk' })
+    expect(judged).toEqual({ ok: true })
+    expect(service.view.list('t2')).toEqual([])
+  })
+
+  it("leaves out a tenant's category that is not one, and one that takes the point or namespace of the deployment's, which stays usable", async () => {
+    const { root, service } = await categories()
+    const spaced = (category: string, namespace: string): CategoryContribution => {
+      const layout = { namespace, limits: { files: 1, fileBytes: 1, totalBytes: 1 } }
+      const inspect = async () => ({ failure: { kind: 'no-body' } }) as never
+      const given = contribution(category, category)
+      return { ...given, contract: { ...given.contract, layout: { ...layout, inspect } } }
+    }
+    await root.plugin(contributionPlugin('gadget-row', spaced('gadget', 'gadgets'))).await()
+    const judgeless = contribution('nojudge', 'x')
+    await root.plugin({
+      name: 'wrong-key',
+      inject: ['dynamis'],
+      apply(ctx: Context) {
+        const item = { ...contribution('theirs', 'x'), category: 'theirs' }
+        const at = { point: ASSET_CATEGORIES_POINT, key: 'mine', id: '', rank: 0, item }
+        ctx.dynamis.put(by => [{ ...at, scope: ['tenant', 't1'], digest: `mine@${by.fiber}` }])
+      },
+    })
+    const putting = [
+      ['no-judge', { ...judgeless, contract: { ...judgeless.contract, judge: 'yes' as never } }],
+      ['untitled', { ...contribution('untitled', 'x'), display: { summary: 's' } as never }],
+      ['their-point', { ...contribution('pointy', 'x'), point: 'gadget.items' }],
+      ['their-space', spaced('spacey', 'gadgets')],
+      ['fine', contribution('notes', '便签')],
+    ] as const
+    for (const [name, given] of putting) await tenantCategory(root, name, given, 't1').await()
+    expect(service.view.list('t1').map(each => each.category)).toEqual(['gadget', 'notes'])
+    expect(service.view.describe('gadget', 't1')).toMatchObject({ creation: 'directory' })
+    expect(service.view.atPoint('gadget.items', 't1')).toMatchObject({ category: 'gadget' })
+  })
 })

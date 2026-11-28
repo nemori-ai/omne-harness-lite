@@ -1,7 +1,13 @@
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
+import { standingOf } from '@omne-harness/dynamis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
-import type { IntakeProcessor, UtteranceResolver } from '@omne-harness/session-contract'
+import {
+  inputSourceName,
+  screenInput,
+  type IntakeProcessor,
+  type UtteranceResolver,
+} from '@omne-harness/session-contract'
 import {
   SESSION_BEFORE_INTAKE_POINT,
   SESSION_UTTERANCE_RESOLVER_POINT,
@@ -48,6 +54,19 @@ function tenantPuts(name: string, point: string, key: string, item: object, tena
 
 const names = (root: Context, tenant = T1) =>
   root.sessionBeforeIntake.current(tenant)?.map(each => each.name) ?? null
+
+/** The member to copy of a point, made as the loader makes a code member: its export called once. */
+async function copied(root: Context, point: string): Promise<{ key: string; item: object }> {
+  const standing = standingOf(root.dynamis.registry(), point, [])
+  const example = standing.kind === 'declared' ? (standing.contract.example ?? '') : ''
+  const [first = '{}', , ...file] = example.split('\n')
+  const member = JSON.parse(first) as { key: string; export: string }
+  const code = `data:text/javascript,${encodeURIComponent(file.join('\n'))}`
+  const module = (await import(/* @vite-ignore */ code)) as Record<string, (host: object) => object>
+  return { key: member.key, item: module[member.export]!({ ports: {} }) }
+}
+
+const words = { role: 'user', blocks: [] } as never
 
 async function tree() {
   const root = new Context()
@@ -105,6 +124,33 @@ describe('the registration point session.before-intake (IC-13)', () => {
     expect(root.sessionBeforeIntake.current(T1)).toEqual([two])
   })
 
+  it("a tenant's processor that cannot run or is under another key is not run; the others of the tenant are", async () => {
+    const root = await tree()
+    const put = (key: string, item: object) =>
+      root.plugin(tenantPuts(key, SESSION_BEFORE_INTAKE_POINT, key, item, 't1'))
+    await put('notes.idle', { name: 'notes.idle', run: 'not a function' })
+    await put('notes.posing', processor('notes.other'))
+    await put('notes.Bad', processor('notes.Bad'))
+    await put('notes.tags', processor('notes.tags'))
+    expect(names(root, T1)).toEqual(['notes.tags'])
+  })
+
+  it('the member to copy runs for its tenant alone, lets the input pass and changes nothing', async () => {
+    const root = await tree()
+    const { key, item } = await copied(root, SESSION_BEFORE_INTAKE_POINT)
+    await root.plugin(tenantPuts('copy', SESSION_BEFORE_INTAKE_POINT, key, item, 't1'))
+    expect(names(root, T1)).toEqual([key])
+    expect(names(root, T2)).toEqual([])
+    const screened = await screenInput({
+      processors: root.sessionBeforeIntake.current(T1) ?? [],
+      original: words,
+      source: inputSourceName('session.member'),
+      request: { input: 'i1', operation: 'o1' } as never,
+      access: { principal: null, tenant: T1, session: 's1' } as never,
+    })
+    expect(screened).toEqual({ kind: 'screened', effective: words })
+  })
+
   it('refuses a processor that is not one: its contributor fails and nothing is put', async () => {
     const root = await tree()
     await expect(root.plugin(contributor('bad', processor('Bad Name')))).rejects.toThrow(
@@ -141,6 +187,25 @@ describe('the registration point session.utterance-resolver', () => {
       tenantPuts('plugin', SESSION_UTTERANCE_RESOLVER_POINT, '', resolver('mine'), 't1'),
     )
     expect(root.sessionUtteranceResolver.current(T1)).toBe(official)
+  })
+
+  it('the member to copy, without one of the deployment, keeps the words of its tenant alone', async () => {
+    const root = await tree()
+    const { key, item } = await copied(root, SESSION_UTTERANCE_RESOLVER_POINT)
+    await root.plugin(tenantPuts('copy', SESSION_UTTERANCE_RESOLVER_POINT, key, item, 't1'))
+    expect(root.sessionUtteranceResolver.current(T2)).toBeNull()
+    const resolved = await root.sessionUtteranceResolver.current(T1)?.resolve({
+      original: words,
+    } as never)
+    expect(resolved).toEqual({ kind: 'input', effective: words })
+  })
+
+  it("a tenant's resolver that does not resolve is none", async () => {
+    const root = await tree()
+    await root.plugin(
+      tenantPuts('idle', SESSION_UTTERANCE_RESOLVER_POINT, '', { name: 'idle', resolve: 1 }, 't1'),
+    )
+    expect(root.sessionUtteranceResolver.current(T1)).toBeNull()
   })
 
   it("without one of the deployment, a tenant's resolver is that tenant's alone; two of them are none", async () => {

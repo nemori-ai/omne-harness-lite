@@ -36,7 +36,6 @@ export type EndpointSettingRead =
 
 export type CredentialPresence = Readonly<{ bound: boolean; revision: string }>
 
-/** An endpoint a plugin of the tenant put on the point and in effect for it; it is the plugin and the key, `plugin:<name>/<key>`. */
 export type PlacedEndpoint = Readonly<{
   name: string
   holding: string
@@ -185,7 +184,6 @@ async function settingsOf(
 const STATIC_IN_PLUGIN =
   "a plugin's endpoint cannot hold a static credential: its settings are the plugin's, which carry no secret"
 
-/** The settings of an endpoint a plugin put: the plugin's declaration for it, keyed by its identity; no secret among them. */
 async function placedSettings(
   facts: EndpointFacts,
   tenant: TenantId,

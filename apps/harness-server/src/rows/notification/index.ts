@@ -1,9 +1,11 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 import { scopeOfLayer } from '@omne-harness/assets'
-import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { instantSchema, type Instant } from '@omne-harness/notification-contract'
 import {
+  CHANNEL_EXAMPLE,
+  NOTIFICATION_CHANNELS_POINT,
   notificationCatalogKey,
   notificationChangesKey,
   notificationChannelsKey,
@@ -16,6 +18,8 @@ import {
 } from '@omne-harness/notification-cordis-contract/cordis'
 import { notificationPolicySchema } from '@omne-harness/notification-local'
 import { createNotificationLocalPlugin } from '@omne-harness/notification-local/cordis'
+import { GUEST_FORMS_POINT } from '@omne-harness/plugin-host-local'
+import { CHANNELS_GIVES, channelGuestForm } from './guest-channel.ts'
 import {
   combinationManifest,
   manifestDigest,
@@ -126,6 +130,17 @@ export const notificationRow = defineRow({
     ctx.inject([notificationSourcesKey], child => {
       child.notificationSources.register(OWNER_POSTS)
     })
+    ;(ctx.get(dynamisKey) as DynamisService).put([
+      {
+        point: GUEST_FORMS_POINT,
+        key: NOTIFICATION_CHANNELS_POINT,
+        id: '',
+        scope: [],
+        rank: 0,
+        digest: `${NOTIFICATION_CHANNELS_POINT}@notification`,
+        item: { form: channelGuestForm, gives: CHANNELS_GIVES, example: CHANNEL_EXAMPLE },
+      },
+    ])
     ctx.inject([runtimeContextTenantBlocksKey, notificationStandingKey], child => {
       const blocked = child[notificationStandingKey].blocked
       child[runtimeContextTenantBlocksKey].register(standingContribution(blocked))

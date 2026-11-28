@@ -59,6 +59,7 @@ import type {
 } from '@omne-harness/session-cordis-contract'
 import { sessionAdoptedRequestsKey, sessionKey } from '@omne-harness/session-cordis-contract/cordis'
 import { canonical } from '../testing/canonical.ts'
+import { under, type ParentScope } from './context-scope-readers.ts'
 
 const LOGGER = 'session-adapters/history-source'
 const SCOPE_INDEX_ENTRIES = 4096
@@ -80,6 +81,7 @@ export type SessionHistorySourceInput = Readonly<{
   heads: SessionHistoryHeads
   scopeIndexEntries?: number
   pageBytes?: number
+  parentScope?: ParentScope
 }>
 
 const ADOPTED_AUTHORITY: AdoptedRequestSource<unknown>['authority'] = {
@@ -892,7 +894,7 @@ class SessionHolderSources extends ContextHolderSourcesService<unknown> {
     const scope = decoded.ok
     this.remember(indexKey(headTenant, scope), head)
     if (current.ended !== null) return unavailable('the context scope of the session has ended')
-    return { scope }
+    return { scope: under(this.shared.input.parentScope, scope, session.tenant) }
   }
 
   private remember(key: string, head: SessionHistoryHead): void {

@@ -11,7 +11,14 @@ import type {
   ScopeRef,
   ViewRevision,
 } from '@omne-harness/runtime-context-contract'
-import { itemsOf, placeOf, registrationOf, type TenantBlockItem } from './tenant-blocks.ts'
+import {
+  counts,
+  itemsOf,
+  placeOf,
+  registrationOf,
+  withJudgedBindings,
+  type TenantBlockItem,
+} from './tenant-blocks.ts'
 import {
   declare,
   deployment,
@@ -111,6 +118,17 @@ export const runtimeContextReaderEligibilityKey = RuntimeContextReaderEligibilit
 
 export const TENANT_BLOCKS_POINT = 'runtime-context.tenant-blocks'
 
+const BLOCK_EXAMPLE = [
+  '{"point":"runtime-context.tenant-blocks","key":"notes.count","module":"block.js","export":"block"}',
+  'block.js:',
+  'const any = { "~standard": { version: 1, vendor: "notes", validate: value => ({ value }) } }',
+  'const declaration = { key: "notes.count", kind: "supplied", schema: any, consumers: ["coordinator"], required: false,',
+  '  disclosure: "plain", carriesPrevious: false, volatility: "per-read", recovery: "reread" }',
+  'export function block() {',
+  '  return { kind: "block", block: { declaration, supply: async () => ({ kind: "value", value: 3 }) } }',
+  '}',
+].join('\n')
+
 const tenantBlocksContract: Contract = Object.freeze({
   name: TENANT_BLOCKS_POINT,
   title: '租户级作用域的块',
@@ -130,6 +148,7 @@ const tenantBlocksContract: Contract = Object.freeze({
   conformance: null,
   summary:
     'The blocks of the tenant-level scope and the needs bound to them. Read in the scope of the tenant whose scope is ensured; a block of the deployment is locked.',
+  example: BLOCK_EXAMPLE,
 })
 
 /**
@@ -180,9 +199,13 @@ export class RuntimeContextTenantBlocksService extends Service {
     if (listing.kind !== 'read') return { blocks: [], needs: [] }
     const blocks = listing.conflicts.flatMap(each => each.filter(entry => entry.id === ''))
     const conflicting = new Set(blocks.map(entry => entry.key as ContextBlockKey))
-    return registrationOf(
-      listing.items.map(({ entry }) => entry.item),
-      conflicting,
+    const counted = listing.items.flatMap(({ entry }) => (counts(entry) ? [entry] : []))
+    return withJudgedBindings(
+      registrationOf(
+        counted.map(entry => entry.item),
+        conflicting,
+      ),
+      counted,
     )
   }
 }

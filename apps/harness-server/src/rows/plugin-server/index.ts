@@ -193,8 +193,13 @@ export function serverPointOf(
 export const pluginParent = (ctx: Context): Context =>
   ctx.isolate(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY)
 
-/** Puts the entries of one plugin as a fiber of its own; disposing the fiber takes them back. */
-async function putAs(
+// An item a host's form holds (an engine, a channel) closes: it lends no more and settles when what it lent is back.
+const closerOf = (item: unknown): readonly (() => Promise<unknown>)[] => {
+  const close = typeof item === 'object' && item !== null ? Reflect.get(item, 'close') : undefined
+  return typeof close === 'function' ? [() => Promise.resolve(close.call(item))] : []
+}
+
+export async function putAs(
   parent: Context,
   name: string,
   entries: readonly ServerEntry[],
@@ -204,7 +209,9 @@ async function putAs(
     name,
     inject: [dynamisKey],
     apply(inner: Context) {
-      ;(inner.get(dynamisKey) as DynamisService).put(entries)
+      const closers = entries.flatMap(({ item }) => closerOf(item))
+      const drain = () => Promise.all(closers.map(close => close())).then(() => undefined)
+      ;(inner.get(dynamisKey) as DynamisService).put(entries, closers.length === 0 ? {} : { drain })
       put = true
     },
   })

@@ -163,4 +163,33 @@ describe('the point is open: a tenant puts a source of its own', () => {
       service.sources(['tenant', 't1']).find(slot => slot.source.name === 'system')?.source.space,
     ).toBe('omne-official')
   })
+
+  it("leaves out a tenant's source whose name is not its key or not a name, whose namespace is not a name, or that answers with what is not a function", async () => {
+    const { root, service } = await tree()
+    await root.plugin(bringing('system', source('system', 'omne-official'), true)).await()
+    const putting: [string, EntrySource<string>][] = [
+      ['elsewhere', source('notes-two')],
+      ['Bad', source('Bad', 'bad')],
+      ['spaced', source('spaced', 'a b')],
+      ['watching', { ...source('watching'), watch: 'yes' as never }],
+      ['notes', source('notes')],
+    ]
+    await root.plugin({
+      name: 'plugin of t1',
+      inject: ['dynamis'],
+      apply(ctx: Context) {
+        ctx.dynamis.put(by =>
+          putting.map(([key, given]) => {
+            const at = { point: ENTRY_SOURCES_POINT, key, id: '', rank: 0 }
+            const item = { ...given, official: false }
+            return { ...at, item, scope: ['tenant', 't1'], digest: `${key}@${by.fiber}` }
+          }),
+        )
+      },
+    })
+    expect(as(service, 't1').sort()).toEqual([
+      ['notes', false],
+      ['system', true],
+    ])
+  })
 })

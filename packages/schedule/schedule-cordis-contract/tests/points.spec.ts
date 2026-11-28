@@ -147,18 +147,18 @@ describe('the registration point schedule.programs', () => {
     inject: [scheduleProgramsKey],
     apply: (ctx: Context) => ctx.schedulePrograms.register(given),
   })
-  const tenantProgram = (tenant: string, given: ScheduleProgram) => ({
+  const tenantProgram = (tenant: string, given: ScheduleProgram, key = given.name) => ({
     name: `plugin of ${tenant}`,
     inject: ['dynamis'],
     apply(ctx: Context) {
       ctx.dynamis.put(by => [
         {
           point: SCHEDULE_PROGRAMS_POINT,
-          key: given.name,
+          key,
           id: '',
           scope: scopeOf(tenant),
           rank: 0,
-          digest: `${given.name}@${by.fiber}`,
+          digest: `${key}@${by.fiber}`,
           item: given,
         },
       ])
@@ -182,6 +182,12 @@ describe('the registration point schedule.programs', () => {
     expect(root.schedulePrograms.get('notes.digest', 't1')).toBe(mine)
     expect(root.schedulePrograms.get('notes.digest', 't2')).toBeUndefined()
     expect(root.schedulePrograms.get('notes.digest', null)).toBeUndefined()
+  })
+
+  it('a program a tenant put under another name is not the program of that name', async () => {
+    const { root } = await withPrograms()
+    await root.plugin(tenantProgram('t1', program('notes.other'), 'notes.digest'))
+    expect(root.schedulePrograms.get('notes.digest', 't1')).toBeUndefined()
   })
 
   it("a program of the deployment is there for every tenant and locked against a tenant's of its name", async () => {

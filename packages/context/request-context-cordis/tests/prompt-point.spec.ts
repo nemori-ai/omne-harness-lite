@@ -1,7 +1,8 @@
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
+import { standingOf } from '@omne-harness/dynamis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
-import type { ScopeRef } from '@omne-harness/request-context-contract'
+import { decodeGroupToken, type ScopeRef } from '@omne-harness/request-context-contract'
 import { createAssemblyFixture } from '@omne-harness/request-context-contract/testing'
 import {
   RequestContextTrustService,
@@ -46,7 +47,7 @@ const values = (ctx: Context, asked: ScopeRef | null) => {
 }
 
 /** What the loader of a tenant's plugin puts: a variable in the scope of that tenant. */
-function tenantPuts(name: string, item: object, tenant: string) {
+function tenantPuts(name: string, item: object, tenant: string, digest?: string) {
   return {
     name,
     inject: ['dynamis'],
@@ -59,7 +60,7 @@ function tenantPuts(name: string, item: object, tenant: string) {
           id: '',
           scope: ['tenant', tenant],
           rank: 0,
-          digest: `${key}@${by.fiber}`,
+          digest: digest ?? `${key}@${by.fiber}`,
           item,
         },
       ])
@@ -85,6 +86,44 @@ describe('the point request-context.prompt', () => {
     await ctx.plugin(tenantPuts('plugin notes', variable('notes', 'n'), 't1'))
     expect(values(ctx, scope)).toEqual({ notes: 'n' })
     expect(values(ctx, null)).toEqual({})
+  })
+
+  it("a tenant's item that is no section or variable under its own name, or a section without its variables, is not used; the member to copy is", async () => {
+    const ctx = await tree()
+    const section = (name: string, template: string, uses: string[]) => ({
+      kind: 'section',
+      name,
+      order: '1',
+      template,
+      uses,
+      source,
+    })
+    await ctx.plugin(tenantPuts('no value', { ...variable('bare', 'b'), value: 3 }, 't1'))
+    await ctx.plugin(tenantPuts('no source', { ...variable('lost', 'l'), source: 'me' }, 't1'))
+    await ctx.plugin(tenantPuts('scoped', { ...variable('far', 'f'), scope: { ref: 'x' } }, 't1'))
+    await ctx.plugin(tenantPuts('notes', variable('notes', 'n'), 't1'))
+    await ctx.plugin(tenantPuts('uses', section('uses', '{{notes}}', ['notes']), 't1'))
+    await ctx.plugin(tenantPuts('missing', section('missing', '{{gone}}', ['gone']), 't1'))
+    await ctx.plugin(tenantPuts('unnamed', section('unnamed', '{{notes}}', []), 't1'))
+    expect(values(ctx, scope)).toEqual({ notes: 'n', uses: null })
+    const standing = standingOf(ctx.dynamis.registry(), PROMPT_POINT, [])
+    const example = standing.kind === 'declared' ? (standing.contract.example ?? '') : ''
+    const copy = JSON.parse(example) as { key: string; data: { name: string; value: string } }
+    await ctx.plugin(tenantPuts('copy', copy.data, 't1'))
+    expect(values(ctx, scope)[copy.key]).toBe(copy.data.value)
+    expect(values(ctx, null)).toEqual({})
+  })
+
+  it("a tenant's items with the long digests of plugin members still give a group token a request can carry", async () => {
+    const ctx = await tree()
+    const long = (name: string) =>
+      JSON.stringify([{ point: PROMPT_POINT, key: name, data: 'x'.repeat(300) }, []])
+    await ctx.plugin(tenantPuts('notes', variable('notes', 'n'), 't1', long('notes')))
+    await ctx.plugin(tenantPuts('tone', variable('tone', 't'), 't1', long('tone')))
+    const read = ctx.requestContext.contributions(scope)
+    if (read.kind !== 'current') throw new Error('closed')
+    expect(read.set.contributions.map(each => each.revision.length <= 64)).toEqual([true, true])
+    expect(decodeGroupToken(`12_${read.set.generation}_${read.set.digest}`)).toHaveProperty('ok')
   })
 
   it("a variable of the deployment is locked against a tenant's of the same name", async () => {
