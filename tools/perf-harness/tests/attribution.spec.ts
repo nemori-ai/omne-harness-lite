@@ -412,6 +412,7 @@ describe('where the processor time of a run grows, unit by unit', () => {
         { name: 'quiet', profile: profileOf(quiet.samples, quiet.endMs) },
         { name: 'partly', profile: profileOf(partly.samples, partly.endMs) },
         { name: 'cut', profile: profileOf([{ stack: A, atMs: 0 }], 300) },
+        { name: 'cut too', profile: profileOf([{ stack: A, atMs: 0 }], 400) },
       ]),
     )
     expect(attributionReport(verdict)).toBe(
@@ -450,9 +451,26 @@ describe('where the processor time of a run grows, unit by unit', () => {
         '| --- | --- | --- | --- | --- |',
         '| growing@packages/session/session-adapters/dist/journal.js | 0.2 | 1.9 | 1.7 | 100.0% |',
         '',
-        'Threads whose profile does not reach both windows: cut.',
+        'Threads whose profile does not reach both windows: cut, cut too.',
       ].join('\n'),
     )
+  })
+
+  it('shows an owner for how much it grows or for how much it takes in either window, and folds the rest', () => {
+    const in_ = (member: string): Stack => [['f', inPackage(member, 'f.js')]]
+    const made = unitsOf(40, () => 200, [
+      { stack: in_('a/steady'), ms: () => 30 },
+      { stack: in_('b/grower'), ms: unit => (unit > 20 ? 0.3 : 0) },
+      { stack: in_('c/fading'), ms: unit => (unit > 20 ? 0.306 : 0.309) },
+      { stack: in_('d/small'), ms: () => 0.21 },
+    ])
+    const text = attributionReport(attributed(runOf(made)))
+    expect(text).toContain('| main | 30.5 | 30.8 | 0.3 |')
+    expect(text).toContain('| packages/b/grower | 0.0 | 0.3 | 0.3 |')
+    expect(text).toContain('| packages/a/steady | 30.0 | 30.0 | 0.0 |')
+    expect(text).toContain('| packages/c/fading | 0.3 | 0.3 | -0.0 |')
+    expect(text).toContain('| (1 other) | 0.2 | 0.2 | 0.0 |')
+    expect(text).not.toContain('| packages/d/small |')
   })
 
   it('prints one other as one, a thread that does not grow without a share, and no line about threads when all reach', () => {

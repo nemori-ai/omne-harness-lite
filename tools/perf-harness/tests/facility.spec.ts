@@ -681,6 +681,9 @@ describe('the command line', () => {
       expect(await perf(args, one, io), args.join(' ')).toBe(2)
     expect(await perf(['run'], setting([]), io)).toBe(2)
     expect(errors).toContain('no suite named nobody; there are: a')
+    expect(
+      errors.some(error => error.startsWith('unknown command fly\nUsage: perf <command>')),
+    ).toBe(true)
     expect(errors).toContain('a has the tiers short, full')
     expect(errors).toContain('two commits cannot be compared here: nothing prepares a checkout')
     expect(errors).toContain('no suite is registered')
