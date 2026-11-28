@@ -184,6 +184,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'assetCategories',
       'tenantAssets',
       'assetChanges',
+      'dynamis',
     ],
     phase: 'composition',
   },
