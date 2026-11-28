@@ -10,7 +10,8 @@
    Bad* 开关各破坏一条规则，用来证明对应的性质真的会红。 *)
 EXTENDS Naturals, Sequences
 
-CONSTANTS MaxCrash, BadEmptyUnrecorded, BadFinishUnrecorded, BadBypass, BadDirectEffect, BadUnasked
+CONSTANTS MaxCrash, BadEmptyUnrecorded, BadFinishUnrecorded, BadBypass, BadDirectEffect, BadUnasked,
+          BadSkipBefore
 
 VARIABLES rec, mem, tenant, effects, capEffects, cancelled, crashes, ended
 
@@ -69,16 +70,31 @@ Ask ==
 
 Pending(p) == Has(rec, "asked", p) /\ ~Has(rec, "issued", p) /\ ~Has(rec, "blocked", p)
 
+\* Agent 的「调用之前」：挂在调用 p 下，不另占位置。此刻读一次租户启用的成员；
+\* 没有成员时答「原样通过」，结论写进记录，不晚于发出。
+BeforePass ==
+  /\ ~ended /\ ~cancelled
+  /\ \E p \in EffectPositions :
+       /\ Pending(p) /\ ~Has(rec, "before", p)
+       /\ \E v \in (IF tenant = {} THEN {"go"} ELSE {"go", "veto"}) :
+            rec' = rec \o Flush \o <<E("before", p, v, FALSE)>>
+  /\ mem' = KeepMem
+  /\ UNCHANGED <<tenant, effects, capEffects, cancelled, crashes, ended>>
+
+Before(p) == IF Has(rec, "before", p) THEN ValOf(rec, "before", p) ELSE "go"
+
 \* 按记下的请求与生效参数问准入：放行就发出（效果），拦下就确定没发出。
 Issue ==
   /\ ~ended /\ ~cancelled
   /\ \E p \in EffectPositions :
        /\ Pending(p)
+       /\ Has(rec, "before", p) \/ BadSkipBefore        \* 坏：不过「调用之前」就问准入
        /\ LET v == ValOf(rec, "asked", p) IN
-          \/ /\ BadBypass /\ p = 3 /\ v = "main"      \* 坏：环的点说了 go，就当放行
+          \/ /\ BadBypass /\ p = 3 /\ v = "main" /\ Before(p) = "go"   \* 坏：环的点说了 go，就当放行
              /\ rec' = rec \o Flush \o <<E("issued", p, v, FALSE)>>
              /\ effects' = [effects EXCEPT ![p] = @ + 1]
-          \/ /\ rec' = rec \o Flush \o <<E("issued", p, v, TRUE)>>
+          \/ /\ Before(p) = "go"
+             /\ rec' = rec \o Flush \o <<E("issued", p, v, TRUE)>>
              /\ effects' = [effects EXCEPT ![p] = @ + 1]
           \/ /\ rec' = rec \o Flush \o <<E("blocked", p, v, FALSE)>>   \* 被拦下：确定没发出
              /\ UNCHANGED effects
@@ -148,7 +164,7 @@ Cancel ==
   /\ cancelled' = TRUE
   /\ UNCHANGED <<rec, mem, tenant, effects, capEffects, crashes, ended>>
 
-Engine == Ask \/ Issue \/ IssueUnasked \/ StartPass \/ MemberEffect \/ MemberConclude \/ Finish \/ \E p \in EffectPositions : Reply(p)
+Engine == Ask \/ BeforePass \/ Issue \/ IssueUnasked \/ StartPass \/ MemberEffect \/ MemberConclude \/ Finish \/ \E p \in EffectPositions : Reply(p)
 
 Next == Engine \/ Crash \/ Toggle \/ Cancel
 
@@ -171,7 +187,11 @@ Justified ==
 NoDup == (\A p \in EffectPositions : effects[p] <= 1) /\ capEffects <= 1
 
 \* 不绕过：每个发出去的效果调用都过了「调用之前」与准入。
-NoBypass == \A i \in 1..Len(rec) : rec[i].t = "issued" => rec[i].a
+NoBypass ==
+  \A i \in 1..Len(rec) :
+    (rec[i].t = "issued" /\ rec[i].p \in EffectPositions) =>
+      /\ rec[i].a
+      /\ \E j \in 1..(i - 1) : rec[j].t = "before" /\ rec[j].p = rec[i].p /\ rec[j].v = "go"
 
 \* 治理只认记下的事实：每个发出或拦下的效果调用，之前都记下了同一个请求。
 AskedFirst ==
@@ -179,6 +199,7 @@ AskedFirst ==
     (rec[i].t \in {"issued", "blocked"} /\ rec[i].p \in EffectPositions) =>
       \E j \in 1..(i - 1) : rec[j].t = "asked" /\ rec[j].p = rec[i].p /\ rec[j].v = rec[i].v
 
+NeverBeforeVeto == ~(\E i \in 1..Len(rec) : rec[i].t = "before" /\ rec[i].v = "veto")
 NeverLoopVeto   == ~(\E i \in 1..Len(rec) : rec[i].t = "verdict" /\ rec[i].v = "veto")
 NeverFinishVeto == ~Has(rec, "reply", 4)
 NeverBlocked    == ~(\E i \in 1..Len(rec) : rec[i].t = "blocked")
