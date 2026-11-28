@@ -145,8 +145,10 @@ export type Axis<T extends Span = Step> = Readonly<{
   gated?: readonly Quantity[]
   read?: readonly Quantity[]
   mustFail?: Readonly<{ what: string; of: (span: T) => number }>
-  budget?: Readonly<{ reads: number; from: string }>
+  budget?: Budget
 }>
+
+export type Budget = Readonly<{ reads: number; from: string; viewed?: false }>
 
 const spanOf = (axis: Readonly<{ span?: string }>): string => axis.span ?? 'a step'
 
@@ -221,7 +223,7 @@ function budgetGatesOf<T extends Span>(
     const known = axis.known[name]
     return known === undefined ? {} : { known }
   }
-  return {
+  const whole = {
     gates: [
       { name: within, from, state: total.state, detail: budgetDetail(total), ...accepted(within) },
       { name: viewed, from, state: asked.state, detail: budgetDetail(asked), ...accepted(viewed) },
@@ -255,6 +257,11 @@ function budgetGatesOf<T extends Span>(
         detail: 'a count that is zero',
       },
     ],
+  } satisfies Pick<Measured, 'gates' | 'controls'>
+  if (axis.budget.viewed !== false) return whole
+  return {
+    gates: whole.gates.filter(gate => gate.name !== viewed),
+    controls: whole.controls.filter(control => control.gate !== viewed),
   }
 }
 

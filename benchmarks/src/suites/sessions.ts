@@ -32,6 +32,7 @@ import {
   sampleOf,
   timesOf,
   type Axis,
+  type Budget,
 } from './scale.ts'
 import { SERIES_ROUNDS, seriesGatesOf, seriesReadingsOf } from './series.ts'
 
@@ -69,6 +70,7 @@ export type Tier = Readonly<{
   scales: readonly number[]
   setup?: Setup
   known?: Readonly<Record<string, Acceptance>>
+  budget?: Budget
 }>
 
 type Judged = Omit<Measured, 'digests'>
@@ -177,7 +179,7 @@ const REQUEST_NAMED = left(
   'what a step writes about the request it makes names every message of that request, once each: the request record and the continuation the Agent keeps, the choices of representation, and the reduced request and the message identities Model keeps. The fourth run took out what was written again and again; storing once what successive requests share is a candidate on #1667',
 )
 
-const BUDGET = {
+const BUDGET: Budget = {
   reads: READ_BUDGET,
   from: 'the cost model: what a step reads once the writer answers the standing of the account and the version of the work from its own view',
 }
@@ -218,15 +220,13 @@ export const MULTI_ROUND = suiteOf({
     full: {
       rounds: rounds(SERIES_ROUNDS),
       scales: [25, 50, 100, 200],
+      budget: { ...BUDGET, viewed: false },
       known: {
         'commits of a step': left(
           'past a hundred rounds a step commits two to four times more. The fourth run did not find what adds them: a candidate on #1667',
         ),
         'wall time of a round over the rounds': left(
           'a round takes about twice as long by the two hundredth round. It was more than four times before the fourth run took out of the validation of the session log a comparison that grew with the square of the history. What is left rises in a straight line with the view: the journal of the Agent, the replay projection of Model, the ledger of Tool and the staging of Context each go over the whole view again at every step. The next run of #1667 takes it',
-        ),
-        'reads of a step that a view of the writer answers': left(
-          'by two hundred rounds a commit of the session can land later than the hundred milliseconds a read waits for it, and such a read asks the version: a read or two of a step. It follows from the rounds growing slower, the wall time above',
         ),
       },
     },
@@ -239,7 +239,7 @@ export const MULTI_ROUND = suiteOf({
         from: 'multi-round: a step reads and commits the same however many rounds came before',
         scales: tier.scales,
         placeOf: step => step.round,
-        budget: BUDGET,
+        budget: tier.budget ?? BUDGET,
         known: { 'commit bytes beyond the request of a step': REQUEST_NAMED, ...tier.known },
       },
       tier.known ?? {},

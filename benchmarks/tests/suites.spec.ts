@@ -186,6 +186,17 @@ describe('the gates of an axis', () => {
       expect(stateOf(lean(300, asking), VIEWED, bounded)).toMatchObject({ outcome: 'fail' })
     })
 
+    it('leave the reads a view answers out of the gates of a tier that only reads them', () => {
+      const reading: Axis = {
+        ...AXIS,
+        budget: { reads: 350, from: 'the budget of the test', viewed: false },
+      }
+      const { gates, controls } = gatesOf(lean(300), reading)
+      expect(gates.map(gate => gate.name)).toContain(WITHIN)
+      expect(gates.map(gate => gate.name)).not.toContain(VIEWED)
+      expect(controls.map(control => control.gate)).not.toContain(VIEWED)
+    })
+
     it('judge the top rung only: a step of an earlier rung above the budget does not fail it', () => {
       const early = round(at => ({ reads: at <= 8 ? 900 : 300, byHandler: {} }))
       expect(stateOf(early, WITHIN, bounded)?.outcome).toBe('pass')
