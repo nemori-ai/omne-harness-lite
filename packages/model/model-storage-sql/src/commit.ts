@@ -378,7 +378,6 @@ function must<T>(result: Outcome<T, RowFailure>): T {
 
 type DispatchWrites = Readonly<{ whole: Row[]; changes: Row[]; touched: Row[] }>
 
-// A dispatch the store does not hold is written whole; one it holds is written as its key and the cells that differ.
 function changedDispatches(
   tenant: string,
   call: ModelCallId,
@@ -399,7 +398,6 @@ function changedDispatches(
   return writes
 }
 
-// The row of a call the store holds is written as its key, its next version and the cells that differ from the stored ones.
 function callRowOf(
   tenant: string,
   expected: number | null,
@@ -768,7 +766,6 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     }
   }
 
-  // A read of a call that binds no operation is answered from the view when it holds the call. The text is parsed anew each time: a run changes the documents it is handed.
   async function readCallViewed(
     domain: DomainOf,
     input: CallReadInput,
@@ -793,7 +790,6 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
       : parsed
   }
 
-  // Every commit of this storage names one call and leaves by here: what the view holds of that call is not answered while the commit is on its way, and is let go once it applied.
   async function commitOf(
     domain: DomainRef,
     tenant: string,
@@ -963,7 +959,6 @@ function cellsList(raw: JsonValue | undefined, table: Table, tenant: string, cal
   })
 }
 
-// Sets the cells a row of changes carries on the stored row of its key; `guard` narrows the row further.
 function updateCells(
   port: ParticipantPort,
   table: Table,

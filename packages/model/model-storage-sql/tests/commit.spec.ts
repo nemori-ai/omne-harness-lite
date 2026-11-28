@@ -1538,6 +1538,99 @@ describe('a write after the admission', () => {
     expect(await replay({ row: bare, dispatchChanges: [] })).toBe('committed')
     expect(sqlite.rows('domain-a', 'SELECT row_version FROM md_call')).toEqual([[4n]])
   })
+
+  it('refuses a row of changes that names another call, changes that are no list, a change that carries no cell, and an expected version below one', async () => {
+    const { sqlite, row, change, replay } = await recorded()
+    const keyOnly = {
+      tenant: change['tenant'] ?? null,
+      call: change['call'] ?? null,
+      seq: change['seq'] ?? null,
+    }
+    for (const over of [
+      { row: { ...row, call: 'mcall_another', row_version: 4 } },
+      { dispatchChanges: 'none' },
+      { dispatchChanges: [keyOnly] },
+      { expected: 0, row: { ...row, row_version: 1 } },
+    ])
+      expect(await replay(over), JSON.stringify(over)).toMatchObject({ kind: 'unsupported' })
+    expect(sqlite.rows('domain-a', 'SELECT row_version FROM md_call')).toEqual([[3n]])
+  })
+})
+
+describe('a read of a call beside a write of it', () => {
+  function gated() {
+    const provider = sqliteStorage()
+    const gate = {
+      hold: false,
+      held: Promise.withResolvers<void>(),
+      go: Promise.withResolvers<void>(),
+    }
+    const fail = { next: false }
+    let reads = 0
+    const storage: SqlStorage = {
+      ...provider.storage,
+      read(request, options) {
+        if (request.handler === 'model.call') reads += 1
+        return provider.storage.read(request, options)
+      },
+      async commit(request, options) {
+        if (fail.next) {
+          fail.next = false
+          throw new Error('the connection broke')
+        }
+        if (gate.hold) {
+          gate.hold = false
+          gate.held.resolve()
+          await gate.go.promise
+        }
+        return provider.storage.commit(request, options)
+      },
+    }
+    const store = createSqlModelStorage(options(storage))
+    const seen = async (call: ModelCallId): Promise<number> => {
+      const before = reads
+      await store.run(() => ({ ok: store.documents(A).calls.has(call) }), { tenant: A, call })
+      return reads - before
+    }
+    const send = (call: ModelCallId) =>
+      write(
+        store,
+        call,
+        opId('send'),
+        edit(doc => {
+          doc.dispatches.push(dispatchOf(0, opId('send')))
+        }),
+      )
+    return { store, gate, fail, seen, send }
+  }
+
+  it('asks the store while the write is on its way, and answers from what it holds before and after', async () => {
+    const { store, gate, seen, send } = gated()
+    const call = callId('beside')
+    await write(store, call, opId('admit'), () => admitted(call, opId('admit')))
+    await seen(call)
+    expect(await seen(call)).toBe(0)
+    gate.hold = true
+    const writing = send(call)
+    await gate.held.promise
+    expect(await seen(call)).toBeGreaterThanOrEqual(1)
+    gate.go.resolve()
+    expect(await writing).toEqual({ ok: 'written' })
+    await seen(call)
+    expect(await seen(call)).toBe(0)
+  })
+
+  it('asks the store every time once a commit of the call threw', async () => {
+    const { store, fail, seen, send } = gated()
+    const call = callId('threw')
+    await write(store, call, opId('admit'), () => admitted(call, opId('admit')))
+    await seen(call)
+    expect(await seen(call)).toBe(0)
+    fail.next = true
+    await send(call).catch(() => undefined)
+    expect(await seen(call)).toBeGreaterThanOrEqual(1)
+    expect(await seen(call)).toBeGreaterThanOrEqual(1)
+  })
 })
 
 describe('parts', () => {

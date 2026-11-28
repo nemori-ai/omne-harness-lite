@@ -1,8 +1,8 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import type { ModelCallId } from '@omne-harness/model-contract'
-import type { SqlStorage } from '@omne-harness/sql-contract'
-import { createCallView, type CallTold } from '../src/call-view.ts'
+import type { CommitResultV2, SqlStorage } from '@omne-harness/sql-contract'
+import { callViewOf, createCallView, toldOf, type CallTold } from '../src/call-view.ts'
 import { createSqlModelCommands } from '../src/index.ts'
 import {
   callId,
@@ -295,5 +295,62 @@ describe('the view of the call records', () => {
     expect(() => createCallView({ calls: -1 })).toThrow(RangeError)
     expect(() => createCallView({ bytes: 1.5 })).toThrow(RangeError)
     expect(() => createCallView({ callBytes: Number.NaN })).toThrow(RangeError)
+  })
+
+  it('names the bound it refuses', () => {
+    expect(() => createCallView({ calls: -1 })).toThrow(
+      'callView.calls must be a whole number >= 0, got -1',
+    )
+    expect(() => createCallView({ bytes: 1.5 })).toThrow(
+      'callView.bytes must be a whole number >= 0, got 1.5',
+    )
+    expect(() => createCallView({ callBytes: -2 })).toThrow(
+      'callView.callBytes must be a whole number >= 0, got -2',
+    )
+  })
+
+  it('lets calls go by the bytes alone when the count allows more, and holds exactly its bounds', () => {
+    const view = createCallView({ calls: 10, bytes: 10, callBytes: 6 })
+    view.keep('a', 'aaaaa', view.begin())
+    view.keep('b', 'bbbbb', view.begin())
+    expect([view.size, view.bytes]).toEqual([2, 10])
+    view.keep('c', 'cccccc', view.begin())
+    expect([view.hit('a'), view.hit('b'), view.hit('c')]).toEqual([undefined, undefined, 'cccccc'])
+    expect([view.size, view.bytes]).toEqual([1, 6])
+  })
+})
+
+describe('what the view is told of a commit', () => {
+  const result = (value: object): CommitResultV2 => value as CommitResultV2
+
+  it.each([
+    ['committed', { kind: 'committed', recalled: false }, 'decided'],
+    ['rolled back', { kind: 'rolled_back' }, 'decided'],
+    ['refused for its identity', { kind: 'identity_conflict' }, 'decided'],
+    ['refused before it ran', { kind: 'rejected_before_accept', reason: 'closing' }, 'decided'],
+    [
+      'refused because another writer is the current one',
+      { kind: 'rejected_before_accept', reason: 'writer_not_current' },
+      'unknown',
+    ],
+    ['of unknown outcome', { kind: 'unknown' }, 'unknown'],
+    [
+      'of unknown outcome that names a reason of a refusal',
+      { kind: 'unknown', reason: 'writer_not_current' },
+      'unknown',
+    ],
+  ] as const)('a commit %s is told as %s', (_name, told, expected) => {
+    expect(toldOf(result(told))).toBe(expected)
+  })
+})
+
+describe('the view of a database', () => {
+  const storageOn = (database: object): SqlStorage => ({ database }) as unknown as SqlStorage
+
+  it('is one view for every storage on that database, and another for another database', () => {
+    const database = {}
+    const view = callViewOf(storageOn(database))
+    expect(callViewOf(storageOn(database))).toBe(view)
+    expect(callViewOf(storageOn({}))).not.toBe(view)
   })
 })

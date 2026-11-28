@@ -584,7 +584,6 @@ export function parseRow(table: Table, raw: unknown): Outcome<Row, RowFailure> {
   return guarded(() => cellsOf(table, raw))
 }
 
-/** Some cells of one stored row: its key, and the cells a write changes. */
 export function parseCells(table: Table, raw: unknown): Outcome<Row, RowFailure> {
   return guarded(() => {
     if (!isRecord(raw)) throw new RowError(table.name, 'not-a-row')
@@ -600,7 +599,6 @@ export function parseCells(table: Table, raw: unknown): Outcome<Row, RowFailure>
   })
 }
 
-/** The key of a row and the cells of `next` that differ from those of `prior`. */
 export function changedCells(table: Table, prior: Row, next: Row): Row {
   return Object.fromEntries(
     Object.entries(next).filter(

@@ -7,9 +7,11 @@ import {
   sessionId,
 } from '@omne-harness/session-contract/testing'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { SqlStorage } from '@omne-harness/sql-contract'
+import type { CommitResultV2, SqlStorage } from '@omne-harness/sql-contract'
 import { describe, expect, it } from 'vitest'
+import { heardOf } from '../src/committed.ts'
 import { createSessionStorage } from '../src/index.ts'
+import { workCacheOf } from '../src/work-cache.ts'
 import { app, TENANT_A, TENANT_B, type App } from './fixtures/app.ts'
 
 type Port = App['port']
@@ -413,4 +415,77 @@ describe('the work of a session, answered from the view of its writer', () => {
         expect(answers[at]).toEqual(okOf(await fromTheStore(a, TENANT_A, name)))
     },
   )
+})
+
+describe('what the view of the work hears of a commit', () => {
+  const result = (value: object): CommitResultV2 => value as CommitResultV2
+
+  it.each([
+    ['rolled back', { kind: 'rolled_back' }, 'not-applied'],
+    ['refused for its identity', { kind: 'identity_conflict' }, 'not-applied'],
+    ['refused before it ran', { kind: 'rejected_before_accept', reason: 'closing' }, 'not-applied'],
+    [
+      'refused because another writer is the current one',
+      { kind: 'rejected_before_accept', reason: 'writer_not_current' },
+      'unknown',
+    ],
+    ['of unknown outcome', { kind: 'unknown' }, 'unknown'],
+  ] as const)('a commit %s is heard as %s, and as nothing else', (_name, told, expected) => {
+    expect(heardOf(result(told))).toEqual({ kind: expected })
+  })
+
+  it('a commit that applied is heard with its receipt and whether it was recalled', () => {
+    const receipt = result({ kind: 'committed', recalled: true, responses: [] })
+    expect(heardOf(receipt)).toEqual({ kind: 'applied', receipt, recalled: true })
+  })
+
+  it('a commit that throws leaves every read of the tenant asking the version, and the error reaches the caller', async () => {
+    const a = await app()
+    expect(await a.create(TENANT_A)).toHaveProperty('ok')
+    const inner = a.provider.storage
+    const port = createSessionStorage<string>({
+      ...a.storageOptions,
+      storage: {
+        database: inner.database,
+        registerCombination: input => inner.registerCombination(input),
+        query: identity => inner.query(identity),
+        read: (request, options) => inner.read(request, options),
+        commit: () => Promise.reject(new Error('the connection broke')),
+      },
+    })
+    const access = a.access(TENANT_A)
+    okOf(await port.readWork(access))
+    const settled = a.provider.calls.length
+    okOf(await port.readWork(access))
+    expect(readsOf(a, VERSION, settled)).toBe(0)
+    await expect(accept(a, port, TENANT_A, 'session-1', 'broken')).rejects.toThrow(
+      'the connection broke',
+    )
+    const from = a.provider.calls.length
+    okOf(await port.readWork(access))
+    okOf(await port.readWork(access))
+    expect(readsOf(a, VERSION, from)).toBe(2)
+  })
+
+  it('a read that waits for a commit of its session is woken when the commit lands, long before the bound', async () => {
+    const a = await app({ workCache: { landingWaitMs: 60_000 } })
+    expect(await a.create(TENANT_A)).toHaveProperty('ok')
+    const probe = probed(a)
+    const access = a.access(TENANT_A)
+    const before = okOf(await probe.port.readWork(access))
+    const held = probe.hold('after-the-store')
+    const accepting = accept(a, probe.port, TENANT_A, 'session-1', 'held')
+    await held.reached
+    const from = a.provider.calls.length
+    const reading = probe.port.readWork(access)
+    held.release()
+    expect(await accepting).toHaveProperty('ok')
+    const after = okOf(await reading)
+    expect(BigInt(after.revision)).toBe(BigInt(before.revision) + 1n)
+    expect([readsOf(a, VERSION, from), readsOf(a, WHOLE, from)]).toEqual([0, 0])
+    const waitedFor = [...workCacheOf(a.provider.storage).writers.values()].map(
+      writer => writer.landings.size,
+    )
+    expect(waitedFor).toEqual([0])
+  })
 })
