@@ -27,6 +27,8 @@ import type {
   PluginView,
   TakenBack,
 } from './plugin-port.ts'
+import type { KeptDataFace } from './kept-data.ts'
+import { ClearPanel, KeptSection, useKept } from './kept-section.tsx'
 
 export const PLUGIN_CATEGORY = 'plugin'
 
@@ -37,6 +39,7 @@ type PluginPageProps = Readonly<{
   tenant: string
   pointAt: string | undefined
   go: Go
+  data?: KeptDataFace | undefined
 }>
 
 /** The page of the plugins: each one's home, where it is enabled, disabled and removed whole, and its settings changed. */
@@ -45,6 +48,7 @@ export function PluginPage({
   tenant,
   pointAt,
   go,
+  data,
 }: PluginPageProps): JSX.Element | null {
   const [view, setView] = useState<PluginView | null>(null)
   useEffect(() => {
@@ -52,14 +56,17 @@ export function PluginPage({
     setView(opened)
     return opened.close
   }, [governance, tenant])
-  return view === null ? null : <PluginBody view={view} pointAt={pointAt} go={go} />
+  return view === null ? null : <PluginBody view={view} pointAt={pointAt} go={go} data={data} />
 }
 
-function PluginBody({
-  view,
-  pointAt,
-  go,
-}: Readonly<{ view: PluginView; pointAt: string | undefined; go: Go }>): JSX.Element {
+type BodyProps = Readonly<{
+  view: PluginView
+  pointAt: string | undefined
+  go: Go
+  data: KeptDataFace | undefined
+}>
+
+function PluginBody({ view, pointAt, go, data }: BodyProps): JSX.Element {
   const snapshot = useSyncExternalStore(view.subscribe, view.getSnapshot)
   const [shown, setShown] = useState<string | null>(pointAt ?? null)
   useEffect(() => {
@@ -78,7 +85,9 @@ function PluginBody({
   if (assets.kind === 'unreadable') return <Notice text={assets.notice.text} retry={view.read} />
   const entry = shown === null ? undefined : assets.entries.find(each => each.row.name === shown)
   if (entry !== undefined)
-    return <PluginReading entry={entry} view={view} go={go} onBack={() => setShown(null)} />
+    return (
+      <PluginReading entry={entry} view={view} go={go} data={data} onBack={() => setShown(null)} />
+    )
   if (assets.entries.length === 0) return <EmptyState title="还没有 Plugin。" />
   return (
     <ul className="plugin-view-list" aria-label="Plugin">
@@ -134,13 +143,18 @@ const toldOf = ({ detail }: PluginEntry): Told => {
 
 type Asking = 'disable' | 'remove' | null
 
-function PluginReading({
-  entry,
-  view,
-  go,
-  onBack,
-}: Readonly<{ entry: PluginEntry; view: PluginView; go: Go; onBack: () => void }>): JSX.Element {
+type ReadingProps = Readonly<{
+  entry: PluginEntry
+  view: PluginView
+  go: Go
+  data: KeptDataFace | undefined
+  onBack: () => void
+}>
+
+function PluginReading({ entry, view, go, data, onBack }: ReadingProps): JSX.Element {
   const { row, settings, action } = entry
+  const kept = useKept(data, row.name)
+  const [clearing, setClearing] = useState(false)
   const title = row.summary?.title ?? row.name
   const told = toldOf(entry)
   const effect = told.kind === 'told' ? told.effect : undefined
@@ -176,6 +190,7 @@ function PluginReading({
             </IconButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setClearing(true)}>删掉它存的东西…</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setAsking('remove')}>移除整份…</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -229,7 +244,17 @@ function PluginReading({
         ) : (
           settings.map(setting => <Row key={setting.key} rowKey={setting.key} />)
         )}
+        <KeptSection amount={kept.amount} />
       </ReadingDocument>
+      <ClearPanel
+        open={clearing}
+        onOpenChange={setClearing}
+        title={title}
+        name={row.name}
+        amount={kept.amount}
+        data={data}
+        onCleared={kept.reread}
+      />
       <ImpactPanel
         open={asking !== null}
         onOpenChange={open => {

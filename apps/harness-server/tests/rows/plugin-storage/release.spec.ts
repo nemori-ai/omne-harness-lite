@@ -4,14 +4,23 @@ import { mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ContentBlock } from '@omne-harness/content-block'
+import { pluginProtocol } from '@omne-harness/plugin-protocol'
+import { createClient } from '@omne-harness/sdk/core'
 import {
   toolEntrySourcesKey,
   type ToolEntrySourcesService,
 } from '@omne-harness/tool-cordis-contract/cordis'
 import { expect, it } from 'vitest'
 import { entrySourceScope } from '../../../src/entry/tool-entry-sources.ts'
+import { savedTenant } from '../../r9/support.ts'
 import { points, write } from '../../self-extension/support.ts'
 import { cliOk, extensions, planner, plannedModel } from '../../support/planned-model.ts'
+import {
+  originOf,
+  protocolTransport,
+  savedCredentials,
+  tenantOf,
+} from '../../support/protocol-clients.ts'
 import { onReleaseTreeRuns, pollUntil, type ReleaseTree } from '../../support/release-tree.ts'
 
 const manifest = (name: string) => ({
@@ -98,7 +107,7 @@ async function answers(ask: Ask, name: string, calls: readonly (readonly [string
 }
 
 it(
-  'a plugin keeps a value and bytes, reads them back, another plugin reads nothing under the same key, and after a restart they are there',
+  'a plugin keeps a value and bytes, reads them back, another plugin reads nothing under the same key; after a restart they are there, show and describe-data tell how much, and clear-data deletes them',
   { tags: ['slow'], timeout: 420_000 },
   async () => {
     const project = realpathSync(mkdtempSync(join(tmpdir(), 'plugin-storage-')))
@@ -159,6 +168,32 @@ it(
                 next: null,
               },
             },
+          ])
+          const client = createClient(
+            pluginProtocol,
+            protocolTransport(originOf(tree.port), savedCredentials(tree.home)),
+          )
+          const tenant = tenantOf(savedTenant(tree.home))
+          expect(await client['describe-data']({ tenant, name: 'keeper' })).toEqual({
+            outcome: 'succeeded',
+            body: { entries: 2, bytes: 11, updated: expect.any(Number) },
+          })
+          const shown = await ask([extensions('show', { category: 'plugin', name: 'keeper' })])
+          expect(shown).toContain('data: 2 keys, 11 bytes, last written')
+          const cleared = await ask([
+            extensions('clear-data', { category: 'plugin', name: 'keeper' }),
+          ])
+          expect(cleared).toContain('cleared: 2 keys that keeper kept in this tenant are gone')
+          expect(await client['describe-data']({ tenant, name: 'keeper' })).toEqual({
+            outcome: 'succeeded',
+            body: { entries: 0, bytes: 0, updated: null },
+          })
+          expect(await client['clear-data']({ tenant, name: 'keeper' })).toEqual({
+            outcome: 'succeeded',
+            body: { deleted: 0 },
+          })
+          expect(await answers(ask, 'keeper', [['get', { key: 'k' }]])).toEqual([
+            { outcome: 'done', value: { found: false } },
           ])
         },
       ],

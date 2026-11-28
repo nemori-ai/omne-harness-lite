@@ -78,3 +78,14 @@ export interface PluginReports {
   present(tenant: string, client: string): () => void
   reportsOf(tenant: string): readonly ReportedClient[]
 }
+
+export type KeptAmount = Readonly<{ entries: number; bytes: number; updated: number | null }>
+export type KeptAnswer<T> =
+  | Readonly<{ kind: 'done'; value: T }>
+  | Readonly<{ kind: 'unavailable' }>
+  | Readonly<{ kind: 'unknown' }>
+
+export interface KeptData {
+  describe(asker: Asker, name: string): Promise<KeptAnswer<KeptAmount>>
+  clear(asker: Asker, name: string): Promise<KeptAnswer<Readonly<{ deleted: number }>>>
+}

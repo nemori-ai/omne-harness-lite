@@ -16,6 +16,7 @@ import {
 import { createTenantBindings, type Combination } from '../media-storage-sql/binding.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { storagePortEntry } from './port.ts'
+import { pluginDataKey, providePluginData } from './service.ts'
 
 const PARTICIPANTS = [pluginStoreParticipant]
 
@@ -48,7 +49,7 @@ export const pluginStorageRow = defineRow({
   row: 'plugin-storage',
   implementation: 'real',
   manifest: {
-    provides: [],
+    provides: [pluginDataKey],
     injects: [dynamisKey, storageKey, tenantDomainLookupKey],
     sameProviderGroup: null,
   },
@@ -58,6 +59,7 @@ export const pluginStorageRow = defineRow({
     inject: [dynamisKey, storageKey, tenantDomainLookupKey],
     apply(ctx: Context) {
       const data = pluginData(ctx)
+      providePluginData(ctx, data)
       ;(ctx.get(dynamisKey) as DynamisService).put([storagePortEntry(() => data)])
     },
   },

@@ -73,6 +73,18 @@ export type HeldSettings = Readonly<{
   ): Promise<SettingWritten>
 }>
 
+export type KeptAmount =
+  | Readonly<{ kind: 'done'; entries: number; bytes: number; updated: number | null }>
+  | Readonly<{ kind: 'unavailable' }>
+export type KeptCleared =
+  | Readonly<{ kind: 'done'; deleted: number }>
+  | Readonly<{ kind: 'unavailable' }>
+  | Readonly<{ kind: 'unknown' }>
+export type KeptData = Readonly<{
+  describe(name: string): Promise<KeptAmount>
+  clear(name: string): Promise<KeptCleared>
+}>
+
 /** What one call needs, given by the binding. The tenant and the principal come from the call; the model cannot give them. */
 export type ExtensionsCallSource = Readonly<{
   tenant: string
@@ -86,6 +98,7 @@ export type ExtensionsCallSource = Readonly<{
   impact: ChangeImpact
   placement: Placement
   settings(): HeldSettings | undefined
+  pluginData(): KeptData | undefined
   /** The revision of the extension tree now; null when it cannot be read. */
   revision(): string | null
 }>

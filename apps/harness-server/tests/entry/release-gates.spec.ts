@@ -73,6 +73,7 @@ const EXPECTED: Readonly<
     ['change', 'auto', ['publish', 'enable', 'disable', 'remove']],
     ['export', 'auto', ['export']],
     ['configure', 'ask', ['configure']],
+    ['clear-data', 'ask', ['clear-data']],
   ],
   Screen: [
     ['read', 'auto', ['help']],

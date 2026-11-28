@@ -4,6 +4,7 @@ import { actingFor, tenantText } from './acting.ts'
 import { createWantedObservation } from './observe-wanted.ts'
 import type {
   Asker,
+  KeptData,
   PluginReports,
   PluginSource,
   SourcePlugin,
@@ -14,6 +15,7 @@ export type PluginContributionInput = Readonly<{
   principals: TargetTenantPrincipals
   source: PluginSource
   reports: PluginReports
+  data: KeptData
 }>
 
 type Answer<K extends keyof PluginProtocol['operations']> = AnswerOf<
@@ -25,6 +27,8 @@ const PART_BYTES = 720_000
 
 const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })
 const UNKNOWN = Object.freeze({ outcome: 'unknown' as const })
+const GONE = Object.freeze({ kind: 'unavailable' as const })
+const LOST = Object.freeze({ kind: 'unknown' as const })
 const notFound = (reason: 'plugin' | 'file') => ({
   outcome: 'not-found' as const,
   body: { reason },
@@ -41,7 +45,7 @@ function loadable(offered: readonly SourcePlugin[]): readonly SourcePlugin[] {
 export function createPluginContribution(
   input: PluginContributionInput,
 ): AccessContribution<PluginProtocol> {
-  const { principals, source, reports } = input
+  const { principals, source, reports, data } = input
   const listed = (asker: Asker) =>
     source.list(asker).catch(() => ({ kind: 'unavailable' as const }))
 
@@ -111,6 +115,21 @@ export function createPluginContribution(
         } catch {
           return UNAVAILABLE
         }
+      },
+      async 'describe-data'(call, body): Promise<Answer<'describe-data'>> {
+        const tenant = tenantText(body.tenant)
+        const principal = await actingFor(principals, call.principal, tenant)
+        if ('outcome' in principal) return principal
+        const kept = await data.describe({ principal, tenant }, body.name).catch(() => GONE)
+        return kept.kind === 'done' ? { outcome: 'succeeded', body: kept.value } : UNAVAILABLE
+      },
+      async 'clear-data'(call, body): Promise<Answer<'clear-data'>> {
+        const tenant = tenantText(body.tenant)
+        const principal = await actingFor(principals, call.principal, tenant)
+        if ('outcome' in principal) return principal
+        const done = await data.clear({ principal, tenant }, body.name).catch(() => LOST)
+        if (done.kind === 'done') return { outcome: 'succeeded', body: done.value }
+        return done.kind === 'unknown' ? UNKNOWN : UNAVAILABLE
       },
     },
     observations: { 'observe-wanted': createWantedObservation({ principals, source, reports }) },

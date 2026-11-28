@@ -139,11 +139,40 @@ const show: Handler<'show'> = async (ready, { category, name }) => {
     source.placement.of({ tenant: scope.tenant, capability }),
   )) ?? { kind: 'unavailable' as const, reason: 'the placement did not answer' }
   const creation = 'creation' in listing ? listing.creation : 'data'
+  const kept = category === PLUGIN ? await keptLines(ready, name) : []
   return done(
     'show',
-    [...assetHead(asset), ...placedLines(placed), ...sourceLines(asset, creation)],
+    [...assetHead(asset), ...placedLines(placed), ...kept, ...sourceLines(asset, creation)],
     revisionOf(source),
   )
+}
+
+const PLUGIN = 'plugin'
+const sizeOf = (bytes: number) =>
+  bytes < 1024 ? `${String(bytes)} bytes` : `${(bytes / 1024).toFixed(1)} KiB`
+
+async function keptLines(ready: Ready, name: string): Promise<readonly string[]> {
+  const data = ready.source.pluginData()
+  const kept = data === undefined ? undefined : await settle(() => data.describe(name))
+  if (kept === undefined || kept.kind !== 'done') return ['data: cannot be read now']
+  if (kept.entries === 0) return ['data: keeps nothing']
+  const last = kept.updated === null ? '' : `, last written ${new Date(kept.updated).toISOString()}`
+  return [`data: ${String(kept.entries)} keys, ${sizeOf(kept.bytes)}${last}`]
+}
+
+const clearData: Handler<'clear-data'> = async (ready, { category, name }) => {
+  if (category !== PLUGIN)
+    return invalid(
+      `clear-data is only for the category plugin; ${category} keeps no data of its own`,
+    )
+  const data = ready.source.pluginData()
+  if (data === undefined) return unavailable('clear-data')
+  const cleared = await settle(() => data.clear(name))
+  if (cleared === undefined) return unknown('clear-data')
+  if (cleared.kind === 'unavailable') return unavailable('clear-data')
+  if (cleared.kind === 'unknown') return unknown('clear-data')
+  const said = `cleared: ${String(cleared.deleted)} keys that ${name} kept in this tenant are gone; it starts again with nothing kept`
+  return done('clear-data', [said], revisionOf(ready.source))
 }
 
 const BODY_FILE = 'body.json'
@@ -578,4 +607,5 @@ export const HANDLERS: { readonly [K in Reaching]: Handler<K> } = {
   result,
   settings,
   configure,
+  'clear-data': clearData,
 }

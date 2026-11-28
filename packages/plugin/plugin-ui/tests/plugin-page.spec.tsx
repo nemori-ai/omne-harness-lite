@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { memberName } from '@omne-harness/plugin-protocol'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PluginPage } from '../src/view/plugin-page.tsx'
+import type { KeptAmount, KeptCleared, KeptDataFace } from '../src/view/kept-data.ts'
 import type {
   PluginDetail,
   PluginEffect,
@@ -171,5 +172,90 @@ describe('the page of one plugin', () => {
     expect(screen.getByText('没有生效')).toBeTruthy()
     expect(screen.getByText(/the server stopped loading it/u)).toBeTruthy()
     expect(screen.getByText('有一处没有生效，原因写在那一样下面。别的照常。')).toBeTruthy()
+  })
+})
+
+describe('what the plugin keeps', () => {
+  function keeping(amounts: KeptAmount[], cleared: KeptCleared = { kind: 'done', deleted: 2 }) {
+    const asked: string[] = []
+    const data: KeptDataFace = {
+      describe: async name => {
+        asked.push(`describe ${name}`)
+        return amounts.shift() ?? { kind: 'unavailable' }
+      },
+      clear: async name => {
+        asked.push(`clear ${name}`)
+        return cleared
+      },
+    }
+    const fake = viewOf({ kind: 'read', asset: { effect: EFFECT } }, true)
+    render(
+      <PluginPage
+        governance={fake.governance}
+        tenant="t"
+        pointAt="tool-kit"
+        go={() => undefined}
+        data={data}
+      />,
+    )
+    return asked
+  }
+  const openClear = async () => {
+    fireEvent.pointerDown(screen.getByRole('button', { name: '更多' }), {
+      button: 0,
+      ctrlKey: false,
+    })
+    const menu = await screen.findByRole('menu')
+    fireEvent.click(within(menu).getByRole('menuitem', { name: '删掉它存的东西…' }))
+    return screen.getByRole('dialog')
+  }
+  const read = (entries: number, bytes: number): KeptAmount => ({
+    kind: 'read',
+    entries,
+    bytes,
+    updated: null,
+  })
+
+  it('says how much it keeps, that it keeps nothing, or that this time it cannot be read; and that disabling or removing keeps it', async () => {
+    keeping([read(3, 2048)])
+    expect(await screen.findByText('3 条，共 2.0 KB。')).toBeTruthy()
+    expect(screen.getByText(/禁用或移除这份 Plugin 都不删这些/u)).toBeTruthy()
+    cleanup()
+    keeping([read(0, 0)])
+    expect(await screen.findByText('它没有存东西。')).toBeTruthy()
+    cleanup()
+    keeping([{ kind: 'unavailable' }])
+    expect(await screen.findByText('这一次读不到它存了什么。')).toBeTruthy()
+  })
+
+  it('deletes it only after the panel is confirmed, then reads it again', async () => {
+    const asked = keeping([read(2, 30), read(0, 0)])
+    await screen.findByText('2 条，共 30 字节。')
+    const panel = await openClear()
+    expect(panel.textContent).toContain('2 条，共 30 字节，全部删掉，删了找不回来。')
+    expect(asked).toEqual(['describe tool-kit'])
+    await act(async () => {
+      fireEvent.click(within(panel).getByRole('button', { name: '删掉' }))
+    })
+    expect(asked).toEqual(['describe tool-kit', 'clear tool-kit', 'describe tool-kit'])
+    expect(await screen.findByText('它没有存东西。')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it.each([
+    [{ kind: 'unknown' } as const, '不知道删掉了没有。再删一次是安全的，删过的不会再删一遍。'],
+    [{ kind: 'refused', outcome: 'denied' } as const, '你现在不能替这个租户删它存的东西。'],
+    [
+      { kind: 'refused', outcome: 'basis-unavailable' } as const,
+      '现在删不了：存储答不上来。什么都没删。',
+    ],
+  ])('a clear that ends %j keeps the panel open and says %s', async (cleared, said) => {
+    keeping([read(2, 30)], cleared)
+    await screen.findByText('2 条，共 30 字节。')
+    const panel = await openClear()
+    await act(async () => {
+      fireEvent.click(within(panel).getByRole('button', { name: '删掉' }))
+    })
+    expect(screen.getByRole('dialog').textContent).toContain(said)
   })
 })

@@ -141,7 +141,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     phase: 'business',
   },
   'plugin-storage': {
-    provides: [],
+    provides: ['pluginData'],
     injects: ['dynamis', 'storage', 'tenantDomainLookup'],
   },
   'session-intake-budget': {
