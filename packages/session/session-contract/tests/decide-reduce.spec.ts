@@ -483,6 +483,15 @@ const changeLoop = (name: unknown, authorization: unknown = evidence('loop')): S
     },
   }) as SessionCommand
 
+const changeModel = (name: string): SessionCommand => ({
+  kind: 'change',
+  input: {
+    ...base,
+    operation: operationId(`change-model-${name}`),
+    declaration: { kind: 'model', name, basis: evidence('model') },
+  },
+})
+
 describe('the loop a session has selected', () => {
   it('is none until one is selected, then the last selection; default clears it', () => {
     const created = commit(null, createCommand())
@@ -492,6 +501,13 @@ describe('the loop a session has selected', () => {
     const again = commit(chosen, changeLoop('planner'))
     expect(loopSelection(again)).toBe('planner')
     expect(loopSelection(commit(again, changeLoop(null)))).toBeNull()
+  })
+
+  it('is read from the loop changes alone, whatever else changed', () => {
+    const created = commit(null, createCommand())
+    expect(loopSelection(commit(created, changeModel('other-model')))).toBeNull()
+    const chosen = commit(created, changeLoop('careful'))
+    expect(loopSelection(commit(chosen, changeModel('other-model')))).toBe('careful')
   })
 
   it('is written as its own entry, and leaves the declarations revision alone', () => {
@@ -508,7 +524,10 @@ describe('the loop a session has selected', () => {
     const chosen = commit(commit(null, createCommand()), changeLoop('careful'))
     expect(decisionOf(changeLoop(''), chosen)).toMatchObject({
       kind: 'rejected',
-      failure: { kind: 'invalid', field: 'declaration.name' },
+      failure: { kind: 'invalid', field: 'declaration.name', reason: 'empty loop selection' },
+    })
+    expect(decisionOf(changeModel(''), chosen)).toMatchObject({
+      failure: { kind: 'invalid', field: 'declaration.name', reason: 'empty model selection' },
     })
     expect(
       decisionOf(changeLoop('planner', { ...evidence('loop'), digest: '' }), chosen),

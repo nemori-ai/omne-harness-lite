@@ -57,7 +57,12 @@ describe('the commands the session brings', () => {
   })
 
   it('/loop names one loop for the next runs, or default to go back to the current loop', async () => {
-    const { take } = source()
+    const { take, commands } = source()
+    const listed = await commands.list(asker, signal)
+    expect('ok' in listed && listed.ok.find(entry => entry.name === 'loop')).toMatchObject({
+      title: '换这段会话往后各轮用的环',
+      hint: '<名字 | default>',
+    })
     const target = { tenant, session: 's-1' }
     const selecting = (loop: string | null) => ({
       ok: {
@@ -212,14 +217,14 @@ describe('the commands the session brings', () => {
           { name: 'broken', unavailable: '两份同名' },
         ])
       const offer = (more: Partial<Ports>) => offered('loop', 0, { loops, ...more })
-      expect(await offer({ selectedLoop: async () => succeed('careful') })).toEqual({
+      expect(await offer({ selectedLoop: async () => succeed('careful') })).toStrictEqual({
         ok: [
           { value: 'careful', title: 'Reviews before it replies.', current: true },
           { value: 'broken', unavailable: '两份同名' },
           { value: 'default', title: '不选，回到现行的环' },
         ],
       })
-      expect(await offer({ selectedLoop: async () => succeed(null) })).toEqual({
+      expect(await offer({ selectedLoop: async () => succeed(null) })).toStrictEqual({
         ok: [
           { value: 'careful', title: 'Reviews before it replies.' },
           { value: 'broken', unavailable: '两份同名' },
