@@ -153,7 +153,10 @@ describe('the gates of an axis', () => {
   describe('with a design budget for the reads', () => {
     const WITHIN = 'reads of a step within the design budget'
     const VIEWED = 'reads of a step that a view of the writer answers'
-    const bounded: Axis = { ...AXIS, budget: { reads: 350, from: 'the budget of the test' } }
+    const bounded: Axis = {
+      ...AXIS,
+      budget: { reads: 350, viewed: 0, from: 'the budget of the test' },
+    }
     const lean = (
       reads: number,
       byHandler: Step['byHandler'] = { 'tenant-1/session.history': 30 },
@@ -186,15 +189,27 @@ describe('the gates of an axis', () => {
       expect(stateOf(lean(300, asking), VIEWED, bounded)).toMatchObject({ outcome: 'fail' })
     })
 
-    it('leave the reads a view answers out of the gates of a tier that only reads them', () => {
-      const reading: Axis = {
+    it('pass the reads a view answers at their own budget, and fail them one above', () => {
+      const waiting: Axis = {
         ...AXIS,
-        budget: { reads: 350, from: 'the budget of the test', viewed: false },
+        budget: { reads: 350, viewed: 10, from: 'the budget of the test' },
       }
-      const { gates, controls } = gatesOf(lean(300), reading)
-      expect(gates.map(gate => gate.name)).toContain(WITHIN)
-      expect(gates.map(gate => gate.name)).not.toContain(VIEWED)
-      expect(controls.map(control => control.gate)).not.toContain(VIEWED)
+      const asking = (count: number) => lean(300, { 'tenant-1/session.work-version': count })
+      expect(stateOf(asking(10), VIEWED, waiting)).toMatchObject({
+        outcome: 'pass',
+        gate: { detail: 'measured 10, budget 10' },
+      })
+      expect(stateOf(asking(11), VIEWED, waiting)).toMatchObject({
+        outcome: 'fail',
+        gate: { detail: 'measured 11, 1 above the design budget 10' },
+      })
+      const controls = gatesOf(asking(10), waiting).controls.filter(
+        control => control.gate === VIEWED,
+      )
+      expect(controls.map(control => [control.expected, control.state])).toEqual([
+        ['fail', 'fail'],
+        ['pass', 'pass'],
+      ])
     })
 
     it('judge the top rung only: a step of an earlier rung above the budget does not fail it', () => {

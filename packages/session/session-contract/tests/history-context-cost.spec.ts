@@ -119,6 +119,31 @@ describe('the records a history read hands back, held against the index of the s
     expect(idle.mock.calls.length).toBe(without)
   })
 
+  it('names the list and the reason when a record read is not an original, and the list of the index that holds a key twice', () => {
+    const attempts = [attemptOf(1), attemptOf(2)]
+    const taken = [takenOf(1), takenOf(2)]
+    const refusal = (
+      read: Parameters<typeof scene>[2],
+      held: readonly SessionTakenRecord[] = taken,
+    ): string => {
+      const { snapshot, reads } = scene(attempts, held, read)
+      return verdictOf(() => historyContext(snapshot, reads))
+    }
+    const reason = 'not an original snapshot record'
+    expect(
+      JSON.parse(refusal({ attempts: [{ ...attemptOf(1), ordinal: '2' }], taken: [] })),
+    ).toEqual({ kind: 'invalid', field: 'history.attempts', reason })
+    expect(
+      JSON.parse(refusal({ attempts: [], taken: [{ ...takenOf(1), commit: evidence('other') }] })),
+    ).toEqual({ kind: 'invalid', field: 'history.taken', reason })
+    expect(JSON.parse(refusal({ attempts: [], taken: [takenOf(1), takenOf(1)] }))).toMatchObject({
+      field: 'history.taken',
+    })
+    expect(
+      JSON.parse(refusal({ attempts: [], taken: [] }, [takenOf(1), takenOf(1)])),
+    ).toMatchObject({ field: 'historyIndex.taken' })
+  })
+
   it('holds or refuses exactly as a comparison of every record with every original does', () => {
     const changed = fc.constantFrom('none', 'attempt-field', 'attempt-unknown', 'taken-field')
     fc.assert(

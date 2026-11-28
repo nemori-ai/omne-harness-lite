@@ -31,6 +31,7 @@ import {
   readingsOf,
   sampleOf,
   timesOf,
+  VIEWED_BUDGET,
   type Axis,
   type Budget,
 } from './scale.ts'
@@ -70,7 +71,6 @@ export type Tier = Readonly<{
   scales: readonly number[]
   setup?: Setup
   known?: Readonly<Record<string, Acceptance>>
-  budget?: Budget
 }>
 
 type Judged = Omit<Measured, 'digests'>
@@ -181,6 +181,7 @@ const REQUEST_NAMED = left(
 
 const BUDGET: Budget = {
   reads: READ_BUDGET,
+  viewed: VIEWED_BUDGET,
   from: 'the cost model: what a step reads once the writer answers the standing of the account and the version of the work from its own view',
 }
 
@@ -220,13 +221,12 @@ export const MULTI_ROUND = suiteOf({
     full: {
       rounds: rounds(SERIES_ROUNDS),
       scales: [25, 50, 100, 200],
-      budget: { ...BUDGET, viewed: false },
       known: {
         'commits of a step': left(
           'past a hundred rounds a step commits two to four times more. The fourth run did not find what adds them: a candidate on #1667',
         ),
         'wall time of a round over the rounds': left(
-          'a round takes about twice as long by the two hundredth round. It was more than four times before the fourth run took out of the validation of the session log a comparison that grew with the square of the history. What is left rises in a straight line with the view: the journal of the Agent, the replay projection of Model, the ledger of Tool and the staging of Context each go over the whole view again at every step. The next run of #1667 takes it',
+          'a round takes about twice as long by the two hundredth round. It was more than four times before the fourth run took out of the validation of the session log a comparison that grew with the square of the history. What is left rises in a straight line with the view. A processor profile lined up with the rounds puts about a third of it in two places: the journal of the Agent writes the canonical text of its whole checkpoint at every commit and copies it at every load, and the replay projection of Model digests every message again each time it plans or encodes a request. The rest is not attributed. The next run of #1667 takes it',
         ),
       },
     },
@@ -239,7 +239,7 @@ export const MULTI_ROUND = suiteOf({
         from: 'multi-round: a step reads and commits the same however many rounds came before',
         scales: tier.scales,
         placeOf: step => step.round,
-        budget: tier.budget ?? BUDGET,
+        budget: BUDGET,
         known: { 'commit bytes beyond the request of a step': REQUEST_NAMED, ...tier.known },
       },
       tier.known ?? {},

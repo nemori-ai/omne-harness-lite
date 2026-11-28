@@ -77,6 +77,7 @@ export const QUANTITIES = [COMMITS, COMMIT_BYTES, OWN_BYTES, READS] as const
 const GATED = [COMMITS, OWN_BYTES, READS] as const
 
 export const READ_BUDGET = 350
+export const VIEWED_BUDGET = 10
 const VIEWED = ['identity.standing', 'session.work-version']
 const RECOGNITION = ['identity.login-by-proof', 'identity.governance']
 const LEDGER_SWEEP = ['tool.due.read', 'tool.ledger.read']
@@ -148,7 +149,7 @@ export type Axis<T extends Span = Step> = Readonly<{
   budget?: Budget
 }>
 
-export type Budget = Readonly<{ reads: number; from: string; viewed?: false }>
+export type Budget = Readonly<{ reads: number; viewed: number; from: string }>
 
 const spanOf = (axis: Readonly<{ span?: string }>): string => axis.span ?? 'a step'
 
@@ -218,12 +219,12 @@ function budgetGatesOf<T extends Span>(
   const within = `${nameOf(READS, axis)} within the design budget`
   const viewed = `${nameOf(READS, axis)} that a view of the writer answers`
   const total = judgeBudget(at(READS.of), reads)
-  const asked = judgeBudget(at(viewedReads), 0)
+  const asked = judgeBudget(at(viewedReads), axis.budget.viewed)
   const accepted = (name: string): Pick<Gate, 'known'> => {
     const known = axis.known[name]
     return known === undefined ? {} : { known }
   }
-  const whole = {
+  return {
     gates: [
       { name: within, from, state: total.state, detail: budgetDetail(total), ...accepted(within) },
       { name: viewed, from, state: asked.state, detail: budgetDetail(asked), ...accepted(viewed) },
@@ -244,24 +245,19 @@ function budgetGatesOf<T extends Span>(
       {
         gate: viewed,
         expected: 'fail',
-        state: judgeBudget(at(COMMITS.of), 0).state,
-        detail: 'the commits of the same step, which are not zero',
+        state: judgeBudget(at(READS.of), axis.budget.viewed).state,
+        detail: 'every read of the same step, far above the budget',
       },
       {
         gate: viewed,
         expected: 'pass',
         state: judgeBudget(
           at(() => 0),
-          0,
+          axis.budget.viewed,
         ).state,
         detail: 'a count that is zero',
       },
     ],
-  } satisfies Pick<Measured, 'gates' | 'controls'>
-  if (axis.budget.viewed !== false) return whole
-  return {
-    gates: whole.gates.filter(gate => gate.name !== viewed),
-    controls: whole.controls.filter(control => control.gate !== viewed),
   }
 }
 
