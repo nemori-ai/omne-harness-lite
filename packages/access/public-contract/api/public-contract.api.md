@@ -43,6 +43,7 @@
 - `guestContract` · `guest-contract.d.ts`
 - `guestContractData` · `guest-contract.d.ts`
 - `guestContractOfTree` · `guest-contract.d.ts`
+- `isAddressName` · `protocol.d.ts`
 - `livesAt` · `revision.d.ts`
 - `pathText` · `rule-codec.d.ts`
 - `projectRule` · `revision.d.ts`
@@ -438,7 +439,7 @@ export type { Codec, CodecResult, Rejection, RuleValue } from './rule-codec.ts';
 export { allowsOf, LEAF_ALLOWS } from './leaf-codec.ts';
 export type { FieldRule, LeafKind, Rule } from './rule.ts';
 export { livesAt, projectRule, revisionOf } from './revision.ts';
-export { defineProtocol } from './protocol.ts';
+export { defineProtocol, isAddressName } from './protocol.ts';
 export { accessProtocol } from './access-protocol.ts';
 export { guestContract, guestContractData, guestContractOfTree } from './guest-contract.ts';
 export type { GuestContractData, GuestContractRead, GuestOperationData } from './guest-contract.ts';
@@ -571,6 +572,7 @@ type ClosedOperation<O> = O extends {
     readonly outcomes: Only<R, Outcome>;
 } : O;
 declare const RESERVED_OPERATION_NAME = "observe";
+export declare function isAddressName(value: string): boolean;
 type Closed<P extends ProtocolContract> = Only<P, keyof ProtocolContract> & {
     readonly operations: {
         readonly [N in keyof P['operations']]: N extends typeof RESERVED_OPERATION_NAME ? never : ClosedOperation<P['operations'][N]>;

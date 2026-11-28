@@ -38,8 +38,10 @@ describe('one answer per step', () => {
   })
 
   it('step 1: a path off the grammar is 404, and the diagnostic names the path', async () => {
+    expectBare(await send(fixture.port, '/api/notes/v1/readNote', { body: '{}' }), 404)
     expectBare(await send(fixture.port, '/api/notes/v1/read-note/', { body: '{}' }), 404)
     expect(fixture.diagnostics).toEqual([
+      { code: 'access.path-rejected', path: '/api/notes/v1/readNote' },
       { code: 'access.path-rejected', path: '/api/notes/v1/read-note/' },
     ])
   })

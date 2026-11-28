@@ -43,15 +43,25 @@ function adopted(name: string, description: string): CatalogEntry {
 }
 
 describe('a name a source gives', () => {
-  it('is a prefix of lower-case letters and digits ending in two underscores, then more', () => {
-    expect(['mcp__docs__style', 'a1__x'].map(isSourcedSkillName)).toEqual([true, true])
-    expect(['mcp__', 'weekly-report', 'Mcp__x', '__x', 'mcp_x'].map(isSourcedSkillName)).toEqual([
-      false,
-      false,
-      false,
-      false,
-      false,
-    ])
+  it('is a source prefix, then more', () => {
+    const sourced = [
+      'mcp__docs__style',
+      'a1__x',
+      'desk-notes__weekly',
+      'omne-desktop-skins__gallery',
+    ]
+    expect(sourced.map(isSourcedSkillName)).toEqual(sourced.map(() => true))
+    const not = [
+      'mcp__',
+      'weekly-report',
+      'Mcp__x',
+      '__x',
+      'mcp_x',
+      'a-__x',
+      '-a__x',
+      'desk-notes__',
+    ]
+    expect(not.map(isSourcedSkillName)).toEqual(not.map(() => false))
   })
 
   it('belongs to the one source whose prefix starts it, and to none when two claim it', () => {

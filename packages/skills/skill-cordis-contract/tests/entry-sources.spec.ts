@@ -65,7 +65,7 @@ describe('the point skill.entry-sources (C401, C405)', () => {
     expect(service.sources([])).toEqual([other])
   })
 
-  it('gives no item whose prefix is not its key, as a plugin could put one', async () => {
+  it('gives no item whose prefix is not its key or not a prefix, as a plugin could put one', async () => {
     const { root, service } = await tree()
     const put = (key: string, item: unknown) =>
       root.dynamis.put([
@@ -73,9 +73,12 @@ describe('the point skill.entry-sources (C401, C405)', () => {
       ])
     put('x__', source('mcp__'))
     put('y__', { ...source('y__'), prefix: 'not a prefix' })
+    put('a-__', source('a-__'))
     const kept = source('web__')
     put('web__', kept)
-    expect(service.sources([])).toEqual([kept])
+    const hyphened = source('desk-notes__')
+    put('desk-notes__', hyphened)
+    expect(service.sources([])).toEqual([hyphened, kept])
   })
 
   it('refuses a source whose prefix is not one', async () => {

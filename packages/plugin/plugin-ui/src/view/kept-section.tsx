@@ -1,4 +1,4 @@
-import { ImpactPanel, LoadingState } from '@omne-harness/ui-kit'
+import { Ago, ImpactPanel, LoadingState } from '@omne-harness/ui-kit'
 import { useEffect, useState, type JSX } from 'react'
 import { sizeText, type KeptAmount, type KeptDataFace } from './kept-data.ts'
 
@@ -41,7 +41,11 @@ export function KeptSection({ amount }: Readonly<{ amount: Amount }>): JSX.Eleme
       ) : (
         <p className="plugin-view-description">
           {amountText(amount)}
-          {amount.updated !== null && `，最近一次写在 ${new Date(amount.updated).toLocaleString()}`}
+          {amount.updated !== null && (
+            <>
+              ，最近一次写在 <Ago at={new Date(amount.updated).toISOString()} />
+            </>
+          )}
           。
         </p>
       )}

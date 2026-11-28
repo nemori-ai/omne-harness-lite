@@ -39,12 +39,16 @@ it('exports only the public Cordis definitions', async () => {
     await import('@omne-harness/execution-environment-cordis-contract/cordis')
   expect(Object.keys(cordis).sort()).toEqual([
     'CallerClassMismatch',
+    'EXECUTION_FACILITIES_POINT',
+    'EXECUTION_PROVIDERS_POINT',
     'ExecutionEnvironmentAuthorityService',
     'ExecutionEnvironmentService',
     'ExecutionRecoveryAuthorityService',
     'ExecutionScopeBindingService',
     'executionEnvironmentAuthorityKey',
     'executionEnvironmentKey',
+    'executionFacilitiesContract',
+    'executionProvidersContract',
     'executionRecoveryAuthorityKey',
     'executionScopeBindingKey',
     'faceCallers',
