@@ -71,7 +71,13 @@ export type LoopRecordEntry =
       by: string
       reason: string
     }>
-  | Readonly<{ kind: 'pass-opened'; call: CallNo; point: string; chain: readonly string[] }>
+  | Readonly<{
+      kind: 'pass-opened'
+      call: CallNo
+      point: string
+      object: LoopData
+      chain: readonly string[]
+    }>
   | Readonly<{ kind: 'member'; call: CallNo; index: number; conclusion: LoopData }>
   | Readonly<{ kind: 'agent-pass'; call: number; point: AgentPoint; chain: readonly string[] }>
   | Readonly<{
@@ -100,7 +106,13 @@ type CallSettling = Readonly<{ fed: boolean; held: boolean }>
 
 export type LoopCall =
   | (CallOpening & CallSettling)
-  | (Readonly<{ kind: 'pass'; call: CallNo; point: string; chain: readonly string[] }> &
+  | (Readonly<{
+      kind: 'pass'
+      call: CallNo
+      point: string
+      object: LoopData
+      chain: readonly string[]
+    }> &
       CallSettling &
       Readonly<{ members: number }>)
 
@@ -234,6 +246,7 @@ function apply(draft: Draft, entry: LoopRecordEntry): Step {
         kind: 'pass',
         call: entry.call,
         point: entry.point,
+        object: entry.object,
         chain: entry.chain,
         members: 0,
         fed: false,

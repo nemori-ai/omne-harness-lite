@@ -17,6 +17,7 @@ import {
   type EffectIntent,
   type Failure,
   type LoopData,
+  type LoopDefinition,
   type LoopDefinitions,
   type LoopCall,
   type LoopEffectTarget,
@@ -51,6 +52,7 @@ import {
   type PassAt,
 } from './passes.ts'
 import { ModelSteps } from './model-steps.ts'
+import { PointSteps } from './point-steps.ts'
 import { asideOf, isAskedEnd, sameTarget, textOf, toolAnswer } from './reading.ts'
 import { loopAction, loopConsumer, loopToolCall } from './requests.ts'
 import type { PassEffect } from '../loop/extension-pass.ts'
@@ -101,7 +103,7 @@ export type DriveFor<P> = Readonly<{
   execution: AgentExecutionId
   authority: Authority
   scope: DurableEvidence
-  source: string
+  loop: LoopDefinition
 }>
 
 export class LoopDrive<P, B extends ContentBlock> {
@@ -109,13 +111,14 @@ export class LoopDrive<P, B extends ContentBlock> {
   private readonly answers = new Map<number, LoopData>()
   private readonly requested = new Set<string>()
   private readonly models = new ModelSteps<P, B>(this)
-  private signal: AbortSignal = new AbortController().signal
+  private readonly points = new PointSteps<P, B>(this)
+  signal: AbortSignal = new AbortController().signal
   readonly deps: LoopEngineDependencies<P, B>
   readonly access: Access<P>
   readonly execution: AgentExecutionId
   readonly authority: Authority
   readonly scope: DurableEvidence
-  private readonly source: string
+  readonly loop: LoopDefinition
   private stopped: LoopFailure | null = null
   private cursor: string | null = null
   private poked: (() => void) | null = null
@@ -126,7 +129,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.execution = of.execution
     this.authority = of.authority
     this.scope = of.scope
-    this.source = of.source
+    this.loop = of.loop
   }
 
   poke(): void {
@@ -177,6 +180,8 @@ export class LoopDrive<P, B extends ContentBlock> {
       return this.end(read.ok, view, { kind: 'fail', failure: this.stopped })
     const started = await this.started(read.ok, view)
     if (started !== null) return started
+    const passing = view.calls.find(call => call.kind === 'pass' && !call.fed && !call.held)
+    if (passing?.kind === 'pass') return this.points.next(read.ok, passing)
     const pending = view.calls.find(call => call.kind === 'asked')
     if (pending?.kind === 'asked')
       return pending.target.kind === 'model'
@@ -189,7 +194,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     if ('failure' in answers) return { kind: 'lost', failure: answers.failure }
     const woke = await wake(this.deps.loops.programs, {
       ...this.at(),
-      source: this.source,
+      source: this.loop.source,
       view,
       answers: answers.ok,
     })
@@ -232,6 +237,8 @@ export class LoopDrive<P, B extends ContentBlock> {
         const target = { kind: 'tool' as const, tool: request.tool, action: loopAction(call) }
         return this.ask(read, call, target, { name: request.tool, arguments: request.arguments })
       }
+      case 'extend':
+        return this.points.open(read, call, request.point, request.object)
       case 'finish':
         return this.end(read, view, { kind: 'complete' }, call, request.reply)
       case 'fail': {
@@ -582,7 +589,11 @@ export class LoopDrive<P, B extends ContentBlock> {
     })
   }
 
-  waitsOf(read: LoopRecordRead, open: ReadonlySet<ActionId>, changed: EffectIntent) {
+  waitsOf(
+    read: LoopRecordRead,
+    open: ReadonlySet<ActionId>,
+    changed: EffectIntent,
+  ): readonly Readonly<{ kind: 'producer'; pending: PendingCall }>[] {
     const known = read.effects.some(item => item.action === changed.action)
     const effects = known
       ? read.effects.map(item => (item.action === changed.action ? changed : item))

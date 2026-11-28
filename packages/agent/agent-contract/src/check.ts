@@ -3,6 +3,7 @@ import {
   close,
   createSchemaProvider,
   defineSchema,
+  jsonSchemaDefinition,
   validate,
   zodDefinition,
   type SchemaBudget,
@@ -243,6 +244,29 @@ export async function checkJson<T>(
   const owned = openCheckDomain()
   try {
     return await validatePlain(owned, id, schema, plain.value)
+  } finally {
+    closeCheckDomain(owned)
+  }
+}
+
+/** The value checked against a JSON Schema document in a domain of its own. */
+export async function checkJsonSchema(
+  id: string,
+  document: Readonly<Record<string, unknown>>,
+  value: unknown,
+): Promise<Checked<unknown>> {
+  const plain = copyPlain(value)
+  if (!plain.ok) return { kind: 'local-refusal', reason: plain.reason }
+  const read = readPlainDocument(plain.value, DECLARATION_LIMITS)
+  if (read === undefined || read.kind !== 'ok')
+    return { kind: 'local-refusal', reason: 'malformed' }
+  const ref = defineSchema({
+    id,
+    load: async () => jsonSchemaDefinition<unknown>({ document, numbers: 'exact-or-reject' }),
+  })
+  const owned = openCheckDomain()
+  try {
+    return settle(await validate<unknown>(owned, ref, read))
   } finally {
     closeCheckDomain(owned)
   }

@@ -1,4 +1,4 @@
-import type { LoopExtensionDeclaration } from '@omne-harness/agent-contract'
+import type { ExtensionPosition, LoopExtensionDeclaration } from '@omne-harness/agent-contract'
 import {
   MAX_ASSET_PAGE,
   collectCandidates,
@@ -16,7 +16,7 @@ import type { ExtensionFacts } from './view.ts'
 type Sources = Pick<TenantExtensionSources, 'layers' | 'body' | 'run'>
 
 /** How a version body gives its declaration; null when the body is not a declaration. */
-export type DeclarationRead = (body: unknown) => LoopExtensionDeclaration | null
+export type DeclarationRead = (body: unknown) => LoopExtensionDeclaration<ExtensionPosition> | null
 
 async function held(sources: Sources): Promise<readonly AssetEntry[] | 'unavailable'> {
   const entries: AssetEntry[] = []

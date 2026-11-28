@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
-import type { LoopExtensionDeclaration } from '@omne-harness/agent-contract'
+import type { LoopExtensionDeclaration, LoopPointPosition } from '@omne-harness/agent-contract'
 import type { BuiltinExtensions } from '@omne-harness/loop-extension-contract'
 import { askerIn, extensions, files, plannedModel } from '../../support/planned-calls.ts'
 import { tenantOf as publishingTenantOf } from '../loop-extension/support.ts'
@@ -52,6 +52,29 @@ const GUARD: LoopExtensionDeclaration = {
   position: 'before_action',
   power: 'veto',
   implementation: { kind: 'builtin', builtinName: 'guard' },
+}
+
+const CAREFUL = `---
+name: careful
+summary: Lets a review point stop a draft before it is given.
+points:
+  - name: review
+    side: before
+    shape: { type: object, properties: { text: { type: string } }, required: [text] }
+    allows: [veto]
+---
+`
+const CAREFUL_SCRIPT = `const taken = await take()
+const asked = taken.inputs.map(input => input.text).join(' ')
+const first = await extend({ point: 'review', object: { text: 'rough ' + asked } })
+const second = await extend({ point: 'review', object: { text: 'fair ' + asked } })
+return finish('first: ' + (first.veto ?? 'passed') + '; second: ' + (second.veto ?? second.object.text))
+`
+const CRITIC: LoopExtensionDeclaration<LoopPointPosition> = {
+  name: 'critic',
+  position: 'careful.review',
+  power: 'veto',
+  implementation: { kind: 'builtin', builtinName: 'critic' },
 }
 
 async function ok(tree: ReleaseTree, args: readonly string[]) {
@@ -140,6 +163,52 @@ describe('a program loop on the release tree', () => {
         expect(textsOf(blocked?.payload)).toEqual([
           'you said: once more; the loop file does not read: the guard does not let this file be read',
         ])
+
+        // C10: a point the loop declares; the critic put there vetoes the rough draft and the script takes the other branch.
+        await publisher.run('guard', false)
+        const careful = String(
+          (await ok(tree, ['create-session', '--definition', 'coding', ...at])).body['session'],
+        )
+        const wrote = await askerIn(tree)(
+          careful,
+          [write('loops/careful/LOOP.md', CAREFUL)],
+          [write('loops/careful/loop.ts', CAREFUL_SCRIPT)],
+          [
+            extensions('publish', {
+              id: 'op-loop-careful',
+              category: 'LoopDefinition',
+              name: 'careful',
+              dir: 'loops/careful',
+            }),
+          ],
+        )
+        expect(wrote).toContain('done OmneExtensions publish')
+        builtins.register('critic', async input => {
+          const text = String((input.subject as Readonly<{ text?: unknown }>).text)
+          const value = text.startsWith('rough')
+            ? { kind: 'veto', reason: 'too rough' }
+            : { kind: 'observed' }
+          return { kind: 'output', value }
+        })
+        await publisher.publish(CRITIC)
+        await publisher.run('critic', true)
+        expect(
+          await tree.clients.session['select-loop']({
+            tenant,
+            session: careful,
+            controlId: 'c-careful',
+            loop: 'careful',
+          }),
+        ).toMatchObject({ outcome: 'succeeded' })
+        const plan = await tree.cli(['send-input', '--session', careful, '--text', 'the plan'])
+        expect(plan.status, plan.stderr).toBe(0)
+        const reviewed = await pollUntil(
+          'the careful loop run to end',
+          () => historyOf(tree, careful),
+          seen => seen.filter(entry => entry.kind === 'run.terminal').length >= 2,
+        )
+        const answered = reviewed.filter(entry => entry.kind === 'message.assistant').at(-1)
+        expect(textsOf(answered?.payload)).toEqual(['first: too rough; second: fair the plan'])
       })
       expect(exitCode).toBe(0)
     },

@@ -1,7 +1,7 @@
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { Failure } from './evaluation.ts'
 import type { AgentLoopJournal } from './loop-journal.ts'
-import type { LoopDefinition } from './loop-definition.ts'
+import type { LoopDefinition, LoopPointDeclaration } from './loop-definition.ts'
 import type {
   LoopDefinitions,
   LoopProgramCall,
@@ -98,7 +98,10 @@ function runScript(
 }
 
 /** The loop ports of an assembly whose loops are scripts: a session chooses one by `choose`. */
-export function scriptedLoops<P>(scripts: Readonly<Record<string, LoopScript>>): Readonly<{
+export function scriptedLoops<P>(
+  scripts: Readonly<Record<string, LoopScript>>,
+  points: Readonly<Record<string, readonly LoopPointDeclaration[]>> = {},
+): Readonly<{
   selection: LoopSelection<P>
   definitions: LoopDefinitions<P>
   programs: LoopPrograms<P>
@@ -110,7 +113,7 @@ export function scriptedLoops<P>(scripts: Readonly<Record<string, LoopScript>>):
     summary: `The script ${name}.`,
     description: `The script ${name}.`,
     source: name,
-    points: [],
+    points: points[name] ?? [],
   })
   const known = (name: string) => Object.hasOwn(scripts, name)
   return {

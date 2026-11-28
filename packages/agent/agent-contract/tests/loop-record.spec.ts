@@ -82,6 +82,7 @@ const pass = (call: number, chain = ['a', 'b']): LoopRecordEntry => ({
   kind: 'pass-opened',
   call,
   point: 'careful.review',
+  object: { text: 'draft' },
   chain,
 })
 const member = (call: number, index: number): LoopRecordEntry => ({
@@ -196,6 +197,11 @@ describe('folding a loop execution record', () => {
     expect(breaks([ADOPTED, ...model(1), member(1, 0)])).toEqual({ at: 5, rule: 'not-a-pass' })
     expect(breaks([ADOPTED, member(1, 0)])).toEqual({ at: 1, rule: 'unknown-call' })
     expect(breaks([ADOPTED, pass(1), fed(1), member(1, 0)])).toEqual({ at: 3, rule: 'settled' })
+    expect(breaks([ADOPTED, pass(1, []), fed(1)])).toBeNull()
+    expect(breaks([ADOPTED, pass(1, []), member(1, 0)])).toEqual({
+      at: 2,
+      rule: 'member-out-of-order',
+    })
   })
 
   it('feeds a call once, also one handed over to the background; after a cancel it still records an answer', () => {
@@ -419,7 +425,10 @@ describe('reading a stored entry', () => {
     ['an unknown kind', { kind: 'later' }],
     ['a call that is not a positive whole number', { kind: 'fed', call: 0, answer: {} }],
     ['a field it does not know', { ...ADOPTED, extra: true }],
-    ['an empty chain', { kind: 'pass-opened', call: 1, point: 'p', chain: [] }],
+    [
+      'a pass without the object it was handed',
+      { kind: 'pass-opened', call: 1, point: 'p', chain: [] },
+    ],
     ['an unknown target', { kind: 'issued', call: 1, target: { kind: 'later' } }],
     [
       'a request it does not carry',

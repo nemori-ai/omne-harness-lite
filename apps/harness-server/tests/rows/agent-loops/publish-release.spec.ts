@@ -24,7 +24,7 @@ const SCRIPT = `await take()
 for (;;) {
   const reply = await model()
   if (reply.actions.length > 0) { await Promise.all(reply.actions.map(act)); continue }
-  const review = await extend('review', { text: reply.text })
+  const review = await extend({ point: 'review', object: { text: reply.text } })
   if (!review.veto) return finish(reply.text)
 }
 `

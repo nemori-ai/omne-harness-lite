@@ -1,6 +1,7 @@
 import type {
   ExtensionImplementations,
   Failure,
+  ExtensionPosition,
   LoopExtensionDeclaration,
   LoopExtensionImplementation,
   Reply,
@@ -25,7 +26,7 @@ export type CommandImplementations<P> = (
   input: Readonly<{
     access: Access<P>
     member: Member
-    declaration: LoopExtensionDeclaration
+    declaration: LoopExtensionDeclaration<ExtensionPosition>
   }>,
 ) => Reply<LoopExtensionImplementation['invoke']>
 

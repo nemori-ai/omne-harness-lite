@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { judgeAgentDefinition, judgeLoopExtensions } from '@omne-harness/agent-contract'
+import {
+  judgeAgentDefinition,
+  judgeExtensionDeclaration,
+  judgeLoopExtensions,
+  pointObjectProblem,
+  type LoopPointDeclaration,
+} from '@omne-harness/agent-contract'
 
 const definition = (extra: Record<string, unknown> = {}) => ({
   category: 'AgentDefinition',
@@ -185,5 +191,52 @@ describe('the text of a timeout', () => {
         index: 0,
       })
     }
+  })
+})
+
+describe('a declaration a package publishes on its own', () => {
+  it('may name a point a loop declares; a definition may not', async () => {
+    const atPoint = extension({ position: 'careful.review' })
+    expect(await judgeExtensionDeclaration(atPoint)).toMatchObject({
+      kind: 'accepted',
+      value: { position: 'careful.review' },
+    })
+    expect(await judgeExtensionDeclaration(extension())).toMatchObject({ kind: 'accepted' })
+    expect(await judgeLoopExtensions([atPoint])).toMatchObject({ reason: 'unknown-position' })
+  })
+
+  it.each([
+    ['a point name with capitals', 'careful.Review'],
+    ['three parts', 'careful.review.more'],
+    ['no loop', '.review'],
+  ])('refuses %s', async (_, position) => {
+    expect(await judgeExtensionDeclaration(extension({ position }))).toMatchObject({
+      kind: 'refused',
+      reason: 'unknown-position',
+    })
+  })
+
+  it('refuses a dimension at a loop point', async () => {
+    const dimension = { scope: 'each' }
+    expect(
+      await judgeExtensionDeclaration(extension({ position: 'careful.review', dimension })),
+    ).toMatchObject({ kind: 'refused', reason: 'dimension-not-allowed' })
+  })
+})
+
+describe('the object a loop hands a point', () => {
+  const review: LoopPointDeclaration = {
+    name: 'review',
+    side: 'before',
+    shape: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+    allows: ['veto'],
+    rewritable: [],
+  }
+
+  it('fits the shape the point declares, or says where it does not', async () => {
+    expect(await pointObjectProblem(review, { text: 'draft' })).toBeNull()
+    expect(await pointObjectProblem(review, { text: 3 })).toContain('/text')
+    expect(await pointObjectProblem(review, {})).toContain('does not fit')
+    expect(await pointObjectProblem(review, ['draft'])).toBe('the object is not a JSON object')
   })
 })

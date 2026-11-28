@@ -1,6 +1,8 @@
 import { type CategoryDisplay, type JsonValue, type JudgeContext } from '@omne-harness/assets'
 import { writeJsonText } from '@omne-harness/json-text'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { checkJsonSchema } from './check.ts'
+import type { LoopPointPosition } from './extensions.ts'
 import { summaryProblem } from './judge-definition.ts'
 
 export const LOOP_FILE = 'LOOP.md'
@@ -38,8 +40,12 @@ export type LoopDefinitionProblem = Readonly<{ code: LoopDefinitionRefusal; reas
 
 const BODY_KEYS = ['name', 'summary', 'description', 'source', 'points', 'manifest']
 const POINT_KEYS = ['name', 'side', 'shape', 'allows', 'rewritable']
-const LOOP_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/u
-const POINT_NAME = /^[a-z][a-z0-9_]{0,63}$/u
+const LOOP_NAME_TEXT = '[A-Za-z][A-Za-z0-9_-]{0,63}'
+const POINT_NAME_TEXT = '[a-z][a-z0-9_]{0,63}'
+const LOOP_NAME = new RegExp(`^${LOOP_NAME_TEXT}$`, 'u')
+const POINT_NAME = new RegExp(`^${POINT_NAME_TEXT}$`, 'u')
+/** <loop>.<point>, by the rules of both names. */
+export const LOOP_POINT_POSITION = new RegExp(`^${LOOP_NAME_TEXT}\\.${POINT_NAME_TEXT}$`, 'u')
 const MAX_POINTS = 32
 const RESERVED_NAME = 'default'
 
@@ -211,6 +217,32 @@ function plainOf(body: unknown): Plain | undefined {
   }
 }
 
+export const loopPointPosition = (loop: string, point: string): LoopPointPosition =>
+  `${loop}.${point}`
+
+/** Whether the text names a point a loop may declare: <loop>.<point> by the rules of both names. */
+export const isLoopPointPosition = (value: unknown): value is LoopPointPosition =>
+  typeof value === 'string' && LOOP_POINT_POSITION.test(value)
+
+/** Why the object a loop hands the point does not fit its shape; null when it fits. */
+export async function pointObjectProblem(
+  point: LoopPointDeclaration,
+  object: unknown,
+): Promise<string | null> {
+  if (!isPlain(object)) return 'the object is not a JSON object'
+  const checked = await checkJsonSchema(`agent.loop-point.${point.name}`, point.shape, object)
+  switch (checked.kind) {
+    case 'valid':
+      return null
+    case 'invalid': {
+      const [issue] = checked.issues
+      return `the object does not fit the shape at /${issue.path.join('/')}: ${issue.code}`
+    }
+    case 'local-refusal':
+      return `the object cannot be checked against the shape: ${checked.reason}`
+  }
+}
+
 /** The definition a loop definition body holds, by the rules its package was read by. */
 export function decodeLoopDefinition(
   body: unknown,
@@ -258,10 +290,10 @@ export const loopDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     'for (;;) {',
     '  const reply = await model()',
     '  if (reply.actions.length > 0) { await Promise.all(reply.actions.map(act)); continue }',
-    "  const review = await extend('review', { text: reply.text })",
+    "  const review = await extend({ point: 'review', object: { text: reply.text } })",
     '  if (!review.veto) return finish(reply.text)',
     '}',
-    `${LOOP_SCRIPT} decides what the run does next: take() takes the waiting input, model() asks the model with the conversation so far, act(action) runs an action the model asked for, tool(name, params) calls a tool for the script alone, extend(point, object) passes a declared point, finish(reply) and fail(reason) end the run. Each answers once and is kept, so the script runs again from the top with the same answers: it reads no clock, no random number, no file and no network.`,
+    `${LOOP_SCRIPT} decides what the run does next: take() takes the waiting input, model() asks the model with the conversation so far, act(action) runs an action the model asked for, tool({ name, arguments }) calls a tool for the script alone, extend({ point, object }) passes a declared point and answers { object } as the members left it or { veto: reason }, finish(reply) and fail(reason) end the run. Each answers once and is kept, so the script runs again from the top with the same answers: it reads no clock, no random number, no file and no network.`,
     'A point is {name, side: before|after, shape, allows?, rewritable?}. shape is the JSON Schema of the object extend gives; allows lists what an extension there may do beyond looking: rewrite (the fields in rewritable), veto (before only) and ask. Extensions are put on a point as <loop>.<point>.',
     'Published, a session takes it with /loop <name> or with Loops use; the run after that goes by it.',
   ].join('\n'),

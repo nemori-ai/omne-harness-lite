@@ -25,6 +25,7 @@ import {
   type PassEffect,
   type PassPlace,
 } from '../loop/extension-pass.ts'
+import { canonical } from '../canonical.ts'
 import { agentEvidence } from '../loop/identities.ts'
 
 // A pass at one of Agent's points, driven from the record: the chain read once as it opens, each member concluded in order.
@@ -36,6 +37,26 @@ export type PassPorts<P> = Pick<
 type At<P> = Access<P> & Readonly<{ execution: AgentExecutionId }>
 
 export type PassAt = PassPlace & Readonly<{ id: string; action: ActionId | null }>
+
+type Named = Readonly<{ declaration: Readonly<{ name: string }>; implementation: unknown }>
+
+/** One member for each extension given more than once alike; the first keeps its place in the chain. */
+export function distinct<M extends Named>(members: readonly M[]): readonly M[] {
+  const seen = new Set<string>()
+  return members.filter(member => {
+    const said = canonical([member.declaration, member.implementation])
+    if (seen.has(said)) return false
+    seen.add(said)
+    return true
+  })
+}
+
+/** Why member `ordinal` does not run: the chain holds the same extension from elsewhere with other content. */
+export function conflictOf(members: readonly Named[], ordinal: number): string | null {
+  const name = members[ordinal]?.declaration.name
+  const rival = members.some((other, at) => at !== ordinal && other.declaration.name === name)
+  return rival ? `conflict: ${name} is given more than once with different content` : null
+}
 
 /** Every member the definition, the tenant and the assembly give at this place, read once. */
 export async function openChain<P>(
@@ -57,14 +78,16 @@ export async function openChain<P>(
   const system =
     ports.systemExtensions === undefined ? succeed([]) : await ports.systemExtensions.read(where)
   if ('failure' in system) return system
-  const members = membersAt(pass, {
-    definition: (resolved.ok.extensions ?? []).map(declaration => ({
-      declaration,
-      implementation: definition,
-    })),
-    tenant: enabled.ok.members,
-    system: system.ok,
-  })
+  const members = distinct(
+    membersAt(pass, {
+      definition: (resolved.ok.extensions ?? []).map(declaration => ({
+        declaration,
+        implementation: definition,
+      })),
+      tenant: enabled.ok.members,
+      system: system.ok,
+    }),
+  )
   return succeed({ position, dimension, purpose, pass: pass.id, members, basis: enabled.ok.basis })
 }
 
@@ -105,6 +128,15 @@ export async function concludeMember<P>(
   const owner = system ? ports.systemExtensions : ports.extensions
   const instant = await ports.clock.now()
   if ('failure' in instant) return instant
+  const invocation = {
+    mode: fresh ? 'fresh' : 'replay',
+    subject,
+    trigger: null,
+    at: instant.ok,
+  } as const
+  const conflict = conflictOf(chain.members, ordinal)
+  if (conflict !== null)
+    return succeed(concludeCall(call, invocation, { kind: 'errored', error: conflict }))
   const resolved = await owner?.resolve({ principal, tenant, passage: call })
   const mode = fresh
     ? ({ kind: 'fresh' } as const)
@@ -118,7 +150,6 @@ export async function concludeMember<P>(
           signal,
           mode,
         )
-  const invocation = { mode: mode.kind, subject, trigger: null, at: instant.ok }
   return succeed(concludeCall(call, invocation, result))
 }
 

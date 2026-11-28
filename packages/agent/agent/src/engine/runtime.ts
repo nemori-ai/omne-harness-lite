@@ -166,7 +166,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
         execution,
         authority: opened.ok.authority,
         scope: binding.scope,
-        source: resolved.ok.definition.source,
+        loop: resolved.ok.definition,
       })
       drives.set(execution, drive)
       const controller = new AbortController()

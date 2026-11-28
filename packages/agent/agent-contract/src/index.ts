@@ -4,7 +4,10 @@ export {
   LOOP_POINT_ALLOWS,
   LOOP_SCRIPT,
   decodeLoopDefinition,
+  isLoopPointPosition,
   loopDefinitionCategoryDisplay,
+  loopPointPosition,
+  pointObjectProblem,
 } from './loop-definition.ts'
 export type {
   LoopDefinition,
@@ -29,7 +32,7 @@ export {
   POWERS,
 } from './extensions.ts'
 export { judgeAgentDefinition } from './judge-definition.ts'
-export { judgeLoopExtensions } from './judge-extensions.ts'
+export { judgeExtensionDeclaration, judgeLoopExtensions } from './judge-extensions.ts'
 export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts'
 export {
   DECISION_CARD_DRAFT_SCHEMA,

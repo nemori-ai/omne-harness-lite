@@ -8,13 +8,14 @@ import { canonical } from '../canonical.ts'
 
 // What a decider may ask and how it reads against the record: one call per ordinal, one argument each.
 
-export const LOOP_ENTRIES = ['take', 'model', 'act', 'tool', 'finish', 'fail'] as const
+export const LOOP_ENTRIES = ['take', 'model', 'act', 'tool', 'extend', 'finish', 'fail'] as const
 
 export type ScriptRequest =
   | Readonly<{ kind: 'take' }>
   | Readonly<{ kind: 'model' }>
   | Readonly<{ kind: 'act'; id: string }>
   | Readonly<{ kind: 'tool'; tool: string; arguments: LoopData }>
+  | Readonly<{ kind: 'extend'; point: string; object: LoopData }>
   | Readonly<{ kind: 'finish'; reply: string | null }>
   | Readonly<{ kind: 'fail'; reason: string }>
 
@@ -38,6 +39,10 @@ export function requestOf(call: LoopProgramCall): ScriptRequest | string {
         return 'tool() takes { name, arguments }'
       return { kind: 'tool', tool: argument['name'], arguments: argument['arguments'] ?? null }
     }
+    case 'extend':
+      return isRecord(argument) && typeof argument['point'] === 'string'
+        ? { kind: 'extend', point: argument['point'], object: argument['object'] ?? null }
+        : 'extend() takes { point, object }'
     case 'finish':
       return argument === null || typeof argument === 'string'
         ? { kind: 'finish', reply: argument }
@@ -97,6 +102,12 @@ export function differs(request: ScriptRequest, recorded: LoopCall): string | nu
         ? null
         : `the record asked tool ${request.tool} with other arguments`
     }
+    case 'extend':
+      if (recorded.kind !== 'pass' || recorded.point !== request.point)
+        return `the record has ${describe(recorded)}, not extend(${request.point})`
+      return canonical(recorded.object) === canonical(request.object)
+        ? null
+        : `the record passed ${request.point} another object`
     case 'finish':
     case 'fail': {
       const outcome = request.kind === 'finish' ? 'complete' : 'fail'

@@ -209,18 +209,17 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
     },
   ],
   'pass-opened': [
-    ['point', 'chain'],
+    ['point', 'object', 'chain'],
     (entry, call) => {
       const point = text(entry['point'], 'the point')
       if (!('ok' in point)) return point
+      const object = data(entry['object'], 'the object')
+      if (!('ok' in object)) return object
       const chain = entry['chain']
-      if (
-        !Array.isArray(chain) ||
-        chain.length === 0 ||
-        !chain.every(item => 'ok' in text(item, 'a member'))
-      )
+      if (!Array.isArray(chain) || !chain.every(item => 'ok' in text(item, 'a member')))
         return fail('the chain is not a list of members')
-      return succeed({ kind: 'pass-opened', call, point: point.ok, chain: chain as string[] })
+      const opened = { point: point.ok, object: object.ok, chain: chain as string[] }
+      return succeed({ kind: 'pass-opened', call, ...opened })
     },
   ],
   member: [
