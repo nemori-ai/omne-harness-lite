@@ -297,7 +297,17 @@ export async function readCachedWork(reach: WorkReach): Promise<WorkRead> {
   const key = workKey(reach.domain.transactionDomain, reach.tenant, reach.session)
   const writer = writerOf(cache, reach)
   const answered = await viewed(cache, key, writer)
-  if (answered !== undefined) return { kind: 'state', snapshot: answered.snapshot }
+  return answered === undefined
+    ? askedOfStore(reach, cache, key, writer)
+    : { kind: 'state', snapshot: answered.snapshot }
+}
+
+async function askedOfStore(
+  reach: WorkReach,
+  cache: WorkCache,
+  key: string,
+  writer: Writer,
+): Promise<WorkRead> {
   // Taken before the version read, so its version is no newer than the one read: a lower version then means the store went back, never a commit in between.
   const held = cache.get(key)
   const stamp = stampSince(writer, writer.epoch)

@@ -514,17 +514,23 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     const held = standings.hit(tenantText)
     if (held !== undefined) return held
     const begun = standings.begin()
-    const kept = (reading: TenantStandingReading): TenantStandingReading => {
-      standings.keep(tenantText, reading, begun)
-      return reading
-    }
+    const reading = await storedStanding(tenantText, record, notMember)
+    if (reading.kind !== 'unavailable') standings.keep(tenantText, reading, begun)
+    return reading
+  }
+
+  const storedStanding = async (
+    tenantText: string,
+    record: string,
+    notMember: TenantStandingReading,
+  ): Promise<TenantStandingReading> => {
     const found = await read(HANDLERS.standing, { tenantText })
     if (found.kind !== 'read')
       return { kind: 'unavailable', diagnostic: `membership-unavailable:${readReason(found)}` }
     const output = parseStanding(found.output)
     if (output === undefined) return { kind: 'unavailable', diagnostic: 'membership-malformed' }
     if (output.membership === null || output.membership.state !== MEMBERSHIP_ACTIVE)
-      return kept(notMember)
+      return notMember
     const role: RoleRef = {
       model: { model: output.membership.roleModel, revision: output.membership.roleModelRevision },
       role: output.membership.role,
@@ -532,14 +538,12 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     const resolved = qualificationsOf(DEFAULT_TEAM_ROLE_MAPPING, role)
     if ('failure' in resolved)
       return { kind: 'unavailable', diagnostic: `role-mapping:${resolved.failure.reason}` }
-    return kept(
-      Object.freeze({
-        kind: 'member',
-        role,
-        qualifications: resolved.ok,
-        evidence: Object.freeze({ record, revision: output.membership.revision }),
-      }),
-    )
+    return Object.freeze({
+      kind: 'member',
+      role,
+      qualifications: resolved.ok,
+      evidence: Object.freeze({ record, revision: output.membership.revision }),
+    })
   }
 
   const coordination = coordinationOver({

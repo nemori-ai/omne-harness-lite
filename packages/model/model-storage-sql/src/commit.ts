@@ -852,6 +852,13 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     return null
   }
 
+  const readForAttempt = (domain: DomainOf, scope: CallScope) => {
+    const input = { tenant: scope.tenant, call: scope.call, operation: scope.operation ?? null }
+    return scope.operation === undefined
+      ? readCallViewed(domain, input)
+      : readCall(storage, domain, input)
+  }
+
   async function attempt<T>(
     work: () => Outcome<T, ModelFailure>,
     scope: CallScope,
@@ -859,11 +866,7 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
   ): Promise<Settled<T>> {
     const ready = domain.kind === 'ready' ? domain.domain : null
     if (ready !== null) await settleUnresolved(ready, scope)
-    const input = { tenant: scope.tenant, call: scope.call, operation: scope.operation ?? null }
-    const read =
-      scope.operation === undefined
-        ? await readCallViewed(domain, input)
-        : await readCall(storage, domain, input)
+    const read = await readForAttempt(domain, scope)
     if ('failure' in read) return done(read)
     if (read.ok.binding !== null) unresolved.remove(scope.tenant, read.ok.binding.operation)
     const face = new Attempt(scope, read.ok, unresolved.of(scope.tenant))
@@ -1029,23 +1032,33 @@ function partKeys(raw: JsonValue | undefined): PartKeyCells[] {
   }))
 }
 
+function expectedVersion(raw: JsonValue | undefined): number | null {
+  if (raw === null) return null
+  if (typeof raw !== 'number' || !Number.isSafeInteger(raw) || raw < 1)
+    throw new FactError('expected')
+  return raw
+}
+
+function writtenCallRow(
+  raw: JsonValue | undefined,
+  expected: number | null,
+  tenant: string,
+  call: string,
+) {
+  if (raw === null) return null
+  const row =
+    expected === null
+      ? checkedRow(TABLES.call, raw, tenant, call)
+      : checkedCells(TABLES.call, raw, tenant, call)
+  if (row['row_version'] !== nextVersion(expected)) throw new FactError('row_version')
+  return row
+}
+
 function writeFacts(facts: Readonly<Record<string, JsonValue>>) {
   const tenant = text(facts['tenant'], 'tenant')
   const call = text(facts['call'], 'call')
-  const expected = facts['expected']
-  if (
-    expected !== null &&
-    !(typeof expected === 'number' && Number.isSafeInteger(expected) && expected >= 1)
-  )
-    throw new FactError('expected')
-  const row =
-    facts['row'] === null
-      ? null
-      : expected === null
-        ? checkedRow(TABLES.call, facts['row'], tenant, call)
-        : checkedCells(TABLES.call, facts['row'], tenant, call)
-  if (row !== null && row['row_version'] !== nextVersion(expected))
-    throw new FactError('row_version')
+  const expected = expectedVersion(facts['expected'])
+  const row = writtenCallRow(facts['row'], expected, tenant, call)
   const binding =
     facts['binding'] === null ? null : checkedRow(TABLES.operation, facts['binding'], tenant, call)
   if (row === null && (binding === null || expected !== null)) throw new FactError('shape')
