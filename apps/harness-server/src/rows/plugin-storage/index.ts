@@ -16,6 +16,7 @@ import {
 import { createTenantBindings, type Combination } from '../media-storage-sql/binding.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { blockFormEntry, valueRead } from './block-form.ts'
+import { declarationFormEntry, pointsPortEntry } from './points.ts'
 import { storagePortEntry } from './port.ts'
 import { pluginDataKey, providePluginData } from './service.ts'
 
@@ -45,7 +46,7 @@ function pluginData(ctx: Context) {
   return createSqlPluginData({ storage, bind })
 }
 
-/** The data of each plugin over the SQL storage of the tree, lent to plugins as the port `storage` and read by the blocks they place. */
+/** The data of each plugin over the SQL storage of the tree, lent to plugins as the port `storage` and read by the blocks they place; and the points a plugin declares, read through the port `points`. */
 export const pluginStorageRow = defineRow({
   row: 'plugin-storage',
   implementation: 'real',
@@ -61,9 +62,13 @@ export const pluginStorageRow = defineRow({
     apply(ctx: Context) {
       const data = pluginData(ctx)
       providePluginData(ctx, data)
-      ;(ctx.get(dynamisKey) as DynamisService).put([
+      const tree = ctx.get(dynamisKey) as DynamisService
+      const registry = () => tree.registry()
+      tree.put([
         storagePortEntry(() => data),
         blockFormEntry(valueRead(data)),
+        pointsPortEntry(registry),
+        declarationFormEntry(registry),
       ])
     },
   },

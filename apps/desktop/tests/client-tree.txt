@@ -1,7 +1,7 @@
 system
   server
     dynamis
-      dynamis.points  [keyed-one, closed: one-per-process]
+      dynamis.points  [keyed-one]
         assets.category
           assets-ui#1  [effective]
         assets.category-page

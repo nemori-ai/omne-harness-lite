@@ -233,6 +233,7 @@ export type Loader = Readonly<{
     states(): ReadonlyMap<string, Kept>;
     held(): ReadonlyMap<string, string>;
     appeared(name: string): void;
+    lost(name: string, lacks: readonly Absent[]): void;
     watch(listener: () => void): () => void;
     idle(): Promise<void>;
     stop(): Promise<void>;
@@ -995,6 +996,9 @@ export type SideEvent = Readonly<{
     lacks: readonly Absent[];
 }> | Readonly<{
     kind: 'appeared';
+}> | Readonly<{
+    kind: 'lost';
+    lacks: readonly Absent[];
 }> | Readonly<{
     kind: 'held';
 }>;

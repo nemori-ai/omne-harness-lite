@@ -130,7 +130,6 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
             [...verdicts].filter(([, v]) => !v.open).map(([point, v]) => [point, why(v.said)]),
           ),
         ).toEqual({
-          'dynamis.points': 'one-per-process',
           'execution.facilities': 'judges-or-records',
           'execution.providers': 'judges-or-records',
           'harness.system-extensions': 'judges-or-records',
