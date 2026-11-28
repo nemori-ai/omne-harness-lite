@@ -432,6 +432,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'model-host': {
     provides: [
       'modelRuntime',
+      'modelLiveCalls',
       'modelInstanceHost',
       'modelStreamReferences',
       'modelStreamObservation',
@@ -449,7 +450,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'model-profiles': { provides: ['modelProfiles'], injects: ['modelPreferences'] },
   'model-tokenizers': { provides: ['modelTokenizers'], phase: 'composition' },
   'model-request-preparation': {
-    provides: ['modelRequestPreparation', 'modelDecisionPreparation'],
+    provides: ['modelRequestPreparation', 'modelDecisionPreparation', 'modelLivePreparation'],
     injects: ['modelCommands', 'modelTokenizers'],
   },
   'model-credential': {
@@ -480,7 +481,16 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['dynamis', 'sessionUtteranceResolver'],
   },
   'mcp-storage-sql': {
-    provides: ['mcpCatalogStore', 'mcpContinuationRecords', 'mcpTaskRecords'],
+    provides: [
+      'mcpCatalogStore',
+      'mcpContinuationRecords',
+      'mcpTaskRecords',
+      'mcpAuthorizationRecords',
+      'mcpHoldingRows',
+      'mcpEventCatalogStore',
+      'mcpEventRecords',
+      'mcpSkillCatalogStore',
+    ],
     injects: ['storage', 'tenantDomainLookup'],
   },
   mcp: {
@@ -492,6 +502,9 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'mcpUseEligibility',
       'mcpCredentialUse',
       'mcpTaskWatch',
+      'mcpGrantConnector',
+      'mcpCallbackReceiver',
+      'mcpEndpointConnect',
       'residentEndpoints',
     ],
     injects: [
@@ -506,8 +519,8 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['toolContributionAuthority'],
   },
   skills: {
-    provides: ['skillCatalog', 'skillAccess', 'sessionSkills'],
-    injects: ['tenantAssets', 'assetCategories'],
+    provides: ['skillCatalog', 'skillAccess', 'sessionSkills', 'skillEntrySources'],
+    injects: ['tenantAssets', 'assetCategories', 'dynamis'],
     phase: 'composition',
   },
   'skill-command-source': { provides: [], injects: ['commandEntrySources'] },

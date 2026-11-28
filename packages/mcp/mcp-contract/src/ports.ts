@@ -2,6 +2,7 @@ import type { JsonValue } from '@omne-harness/json-text'
 import type { Access, TenantId } from '@omne-harness/legal-identity'
 import type { Ack, Outcome } from '@omne-harness/operation-result'
 import type {
+  CatalogRevision,
   AdoptionRevision,
   ConnectionTarget,
   CorrelationKey,
@@ -40,10 +41,15 @@ export interface UseEligibility<P> {
 
 export type HttpPurpose = Readonly<{ kind: 'http-authorization'; target: ConnectionTarget }>
 
+/** How the peer refused a credential it was shown: a 401, or a 403 that names the scopes it wants. */
+export type CredentialRefusal =
+  | Readonly<{ kind: 'unauthorized' }>
+  | Readonly<{ kind: 'insufficient-scope'; scopes: readonly string[] }>
+
 export interface HttpCredentialHandle {
   readonly purpose: 'http-authorization'
   authorize(headers: Headers): Promise<Ack<'rejected' | 'unknown'>>
-  reportRejection(): Promise<void>
+  reportRejection(refusal: CredentialRefusal): Promise<void>
   release(): Promise<void>
 }
 
@@ -113,11 +119,13 @@ export interface TaskRecords {
   ): Promise<Outcome<readonly Readonly<{ key: TaskRowKey; row: TaskRow }>[], 'unavailable'>>
 }
 
-export interface CatalogStore {
-  read(key: CatalogKey): Promise<Outcome<ActionCatalogRecord | 'absent', 'unavailable'>>
+export interface CatalogStore<
+  R extends Readonly<{ revision: CatalogRevision }> = ActionCatalogRecord,
+> {
+  read(key: CatalogKey): Promise<Outcome<R | 'absent', 'unavailable'>>
   write(
     key: CatalogKey,
-    record: ActionCatalogRecord,
+    record: R,
     expected: ExpectedRevision,
   ): Promise<Ack<'unavailable' | 'revision-conflict'>>
 }

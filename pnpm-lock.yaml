@@ -937,6 +937,9 @@ importers:
       '@omne-harness/mcp-access':
         specifier: workspace:*
         version: link:../../packages/mcp/mcp-access
+      '@omne-harness/mcp-authorization':
+        specifier: workspace:*
+        version: link:../../packages/mcp/mcp-authorization
       '@omne-harness/mcp-bridge':
         specifier: workspace:*
         version: link:../../packages/mcp/mcp-bridge
@@ -1039,6 +1042,9 @@ importers:
       '@omne-harness/pi-ai-glm':
         specifier: workspace:*
         version: link:../../packages/model/pi-ai-glm
+      '@omne-harness/pi-ai-jev':
+        specifier: workspace:*
+        version: link:../../packages/model/pi-ai-jev
       '@omne-harness/pi-ai-kimi':
         specifier: workspace:*
         version: link:../../packages/model/pi-ai-kimi
@@ -4900,6 +4906,9 @@ importers:
       '@omne-harness/operation-result':
         specifier: workspace:*
         version: link:../../common/operation-result
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -4931,6 +4940,9 @@ importers:
       '@omne-harness/mcp-protocol':
         specifier: workspace:*
         version: link:../mcp-protocol
+      '@omne-harness/utc-instant':
+        specifier: workspace:*
+        version: link:../../common/utc-instant
     devDependencies:
       '@omne-harness/identity':
         specifier: workspace:*
@@ -4941,6 +4953,28 @@ importers:
       '@omne-harness/operation-result':
         specifier: workspace:*
         version: link:../../common/operation-result
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/mcp/mcp-authorization:
+    dependencies:
+      '@omne-harness/mcp-contract':
+        specifier: workspace:*
+        version: link:../mcp-contract
+      '@omne-harness/operation-result':
+        specifier: workspace:*
+        version: link:../../common/operation-result
+    devDependencies:
+      '@omne-harness/legal-identity':
+        specifier: workspace:*
+        version: link:../../common/legal-identity
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
@@ -4971,6 +5005,9 @@ importers:
       '@omne-harness/schema-provider':
         specifier: workspace:*
         version: link:../../schema/schema-provider
+      '@omne-harness/skill-contract':
+        specifier: workspace:*
+        version: link:../../skills/skill-contract
       '@omne-harness/tool-contract':
         specifier: workspace:*
         version: link:../../tool/tool-contract
@@ -5735,6 +5772,9 @@ importers:
       '@omne-harness/pi-ai-glm':
         specifier: workspace:*
         version: link:../pi-ai-glm
+      '@omne-harness/pi-ai-jev':
+        specifier: workspace:*
+        version: link:../pi-ai-jev
       '@omne-harness/pi-ai-kimi':
         specifier: workspace:*
         version: link:../pi-ai-kimi
@@ -5997,6 +6037,25 @@ importers:
       '@omne-harness/pi-ai-openai':
         specifier: workspace:*
         version: link:../pi-ai-openai
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/model/pi-ai-jev:
+    dependencies:
+      '@omne-harness/model-contract':
+        specifier: workspace:*
+        version: link:../model-contract
+      '@omne-harness/pi-ai-transport':
+        specifier: workspace:*
+        version: link:../pi-ai-transport
+    devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
@@ -7615,6 +7674,12 @@ importers:
       '@omne-harness/assets':
         specifier: workspace:*
         version: link:../../assets/assets
+      '@omne-harness/dynamis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis
+      '@omne-harness/dynamis-cordis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis-cordis
       '@omne-harness/skill-contract':
         specifier: workspace:*
         version: link:../skill-contract
@@ -8234,6 +8299,9 @@ importers:
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../common/content-block
+      '@omne-harness/dynamis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis
       '@omne-harness/execution-environment-contract':
         specifier: workspace:*
         version: link:../../execution/execution-environment-contract

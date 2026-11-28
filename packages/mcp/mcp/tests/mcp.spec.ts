@@ -24,11 +24,14 @@ describe('createMcp', () => {
     adoptHttp(w, files, { auth: 'none' })
     const mcp = createMcp(w.ports, CONFIG)
     expect(Object.keys(mcp).sort()).toEqual([
+      'connect',
       'connections',
       'discovery',
       'inspection',
       'invoker',
+      'skills',
       'status',
+      'subscriptions',
     ])
     expect(await mcp.discovery.refresh(alice, { ref: files })).toEqual({
       ok: { kind: 'published', revision: 1 },

@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import type { EventCatalogRecord, SkillCatalogRecord } from '@omne-harness/mcp-contract'
 import {
   accountCodec,
   organizationCodec,
@@ -8,13 +9,19 @@ import {
   type TenantId,
 } from '@omne-harness/legal-identity'
 import type {
+  AuthorizationRecords,
   CatalogStore,
   ContinuationRecords,
+  EventRecords,
+  HoldingRows,
   TaskRecords,
 } from '@omne-harness/mcp-contract/provider'
 import {
+  createSqlAuthorizationRecords,
   createSqlCatalogStore,
   createSqlContinuationRecords,
+  createSqlEventRecords,
+  createSqlHoldingRows,
   createSqlTaskRecords,
   mcpSqlMaterials,
   type TenantBinding,
@@ -46,6 +53,11 @@ export type SqlWorld = Readonly<{
   store: CatalogStore
   continuations: ContinuationRecords
   tasks: TaskRecords
+  grants: AuthorizationRecords
+  events: CatalogStore<EventCatalogRecord>
+  skills: CatalogStore<SkillCatalogRecord>
+  subscriptions: EventRecords
+  holdings: HoldingRows
   /** From now on the tenants are not bound: every read and write meets no storage domain. */
   unbind(): void
   /** The next commit answers that its outcome is not known; `landed` says whether it committed first. */
@@ -116,6 +128,11 @@ export async function openSqlWorld(root = temporaryRoot()): Promise<SqlWorld> {
     store: createSqlCatalogStore({ storage, bind }),
     continuations: createSqlContinuationRecords({ storage, bind }),
     tasks: createSqlTaskRecords({ storage, bind }),
+    grants: createSqlAuthorizationRecords({ storage, bind }),
+    events: createSqlCatalogStore<EventCatalogRecord>({ storage, bind }, 'events'),
+    skills: createSqlCatalogStore<SkillCatalogRecord>({ storage, bind }, 'skills'),
+    subscriptions: createSqlEventRecords({ storage, bind }),
+    holdings: createSqlHoldingRows({ storage, bind }),
     unbind() {
       bound = false
     },

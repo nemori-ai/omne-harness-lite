@@ -44,6 +44,32 @@ export {
   type TaskRecordsFixture,
 } from './testing-tasks.ts'
 export {
+  createMemoryAuthorizationRecords,
+  createMemoryGrantSecrets,
+  mcpAuthorizationRecordsConformance,
+  sampleGrant,
+  samplePending,
+  type AuthorizationRecordsFixture,
+  type MemoryAuthorizationRecords,
+  type MemoryGrantSecrets,
+} from './testing-grants.ts'
+export {
+  createMemoryEventRecords,
+  mcpEventRecordsConformance,
+  occurrenceOf,
+  sampleSubscription,
+  subscriptionKeyOf,
+  type EventRecordsFixture,
+  type MemoryEventRecords,
+} from './testing-subscriptions.ts'
+export {
+  createMemoryEventConsumer,
+  mcpEventConsumerConformance,
+  subscriptionRefOf,
+  type EventConsumerFixture,
+  type MemoryEventConsumer,
+} from './testing-consumer.ts'
+export {
   actionNameOf,
   adoptionRevisionOf,
   connectionTargetOf,

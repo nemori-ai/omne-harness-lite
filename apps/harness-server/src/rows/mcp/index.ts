@@ -1,7 +1,6 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 import { assetCategoriesKey, assetChangesKey } from '@omne-harness/assets-cordis-contract'
-import { standingPrincipalRef } from '@omne-harness/identity'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { createMcpEntrySource } from '@omne-harness/mcp-bridge'
 import {
@@ -29,6 +28,10 @@ import {
   mcpEndpointsPoint,
   mcpEndpointStatusKey,
   mcpTaskWatchKey,
+  mcpGrantConnectorKey,
+  mcpCallbackReceiverKey,
+  mcpEndpointConnectKey,
+  mcpHoldingRowsKey,
   mcpUseEligibilityKey,
   UseEligibilityService,
 } from '@omne-harness/mcp-cordis-contract/cordis'
@@ -44,7 +47,6 @@ import {
 import { gatedCategoryContract } from '../../entry/category-gates.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { defineRow } from '../../row.ts'
-import { classify } from '../authorization/principals.ts'
 import { provideResidentEndpoints, residentEndpointsKey } from './resident-endpoints.ts'
 import {
   tenantAssetSettingsKey,
@@ -54,6 +56,8 @@ import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { settingsSecretItemsKey } from '../settings/index.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { createCredentialUse, credentialKey } from './credential.ts'
+import { principalKey } from './principal-key.ts'
+import { mcpSkillSourcePlugin } from './skill-source.ts'
 import {
   createEndpointAdoption,
   createEndpointEligibility,
@@ -66,6 +70,8 @@ import {
 import { keptAdoption, keptSettings, type AdoptionStamp, type HeldRefs } from './kept-adoption.ts'
 import { createOutputCheck } from './output-check.ts'
 import { mcpPersonAsk } from './person.ts'
+import { mountMcpOAuth } from './oauth.ts'
+import { sweepingRemoved } from './removed-holdings.ts'
 import { mountMcpTasks } from './tasks.ts'
 
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
@@ -77,7 +83,20 @@ export const mcpRowConfig = z.strictObject({
     instructionsByteLimit: positive,
     maxLongRequests: positive,
     taskWatch: z.strictObject({ pollFloorMs: positive, backoffCapMs: positive }),
+    events: z.strictObject({
+      maxEvents: positive,
+      maxAgeMs: positive,
+      pollFloorMs: positive,
+      backoffCapMs: positive,
+    }),
     clientInfo: z.strictObject({ name: z.string().min(1), version: z.string().min(1) }),
+  }),
+  oauth: z.strictObject({
+    callbackPort: z.number().int().min(1).max(65_535),
+    pendingMs: positive,
+    refreshLeadMs: positive,
+    requestMs: positive,
+    metadataDocument: z.string().url().nullable(),
   }),
   bridge: z.strictObject({
     acquireWaitMs: positive,
@@ -88,14 +107,6 @@ export const mcpRowConfig = z.strictObject({
 })
 
 const UNKNOWN = { kind: 'unknown' } as const
-
-function principalKey(principal: unknown): string {
-  const who = classify(principal)
-  if (who === null) throw new TypeError('MCP was asked by a principal the release does not know')
-  return who.column === 'system'
-    ? `system/${who.principal.component}`
-    : standingPrincipalRef(who.principal)
-}
 
 // The settings of all MCP endpoints of a tenant are one read, shared by every endpoint until the stamp moves.
 function factsOf(ctx: Context, stamp: AdoptionStamp): EndpointFacts {
@@ -259,14 +270,26 @@ const mcpPlugin: Plugin.Object = {
     )
     const stamp = stampOf(ctx)
     const facts = factsOf(ctx, stamp)
-    const held: HeldRefs = tenant => heldEndpointRefs(facts, tenant)
+    const grants = mountMcpOAuth(ctx, config.oauth)
+    const held: HeldRefs = sweepingRemoved(
+      tenant => heldEndpointRefs(facts, tenant),
+      () => ctx.get(mcpHoldingRowsKey, false),
+      key => grants.disconnect(key),
+    )
     new Adoption(ctx, keptAdoption(createEndpointAdoption(facts), held, stamp))
     new Eligibility(ctx, createEndpointEligibility(facts))
     new Credentials(
       ctx,
-      createCredentialUse(() => ctx.get(settingsSecretCustodyKey, false)),
+      createCredentialUse(
+        () => ctx.get(settingsSecretCustodyKey, false),
+        (key, target) => grants.acquire(key, target, AbortSignal.timeout(config.oauth.requestMs)),
+      ),
     )
-    ctx.plugin(createMcpPlugin({ principalKey, checkOutput: createOutputCheck() }), config.core)
+    const { pendingMs, requestMs, metadataDocument } = config.oauth
+    ctx.plugin(createMcpPlugin({ principalKey, checkOutput: createOutputCheck() }), {
+      ...config.core,
+      oauth: { pendingMs, requestMs, metadataDocument },
+    })
     const sources = ctx.get(toolEntrySourcesKey) as ToolEntrySourcesService<
       unknown,
       ToolMessageContentBlock
@@ -291,6 +314,13 @@ const mcpPlugin: Plugin.Object = {
       },
     })
     sources.contribute(source)
+    ctx.plugin(
+      mcpSkillSourcePlugin({
+        endpoints: asker => held(asker.tenant),
+        acquireWaitMs: config.bridge.acquireWaitMs,
+        connectBound: config.bridge.connectBoundMs as Millis,
+      }),
+    )
     provideResidentEndpoints(ctx, (access, name) => source.named(access, name))
     mountMcpTasks(ctx, config.bridge.connectBoundMs as Millis)
   },
@@ -309,6 +339,9 @@ export const mcpRow = defineRow({
       mcpUseEligibilityKey,
       mcpCredentialUseKey,
       mcpTaskWatchKey,
+      mcpGrantConnectorKey,
+      mcpCallbackReceiverKey,
+      mcpEndpointConnectKey,
       residentEndpointsKey,
     ],
     injects: [

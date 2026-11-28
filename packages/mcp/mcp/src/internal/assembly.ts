@@ -1,12 +1,16 @@
+import { createEventTypes } from '../event-types.ts'
+import { createPeerSkills } from '../peer-skills.ts'
 import type { McpClock, McpConfig, McpPorts, McpServices } from '@omne-harness/mcp-contract'
 import { createConnections } from '../connections.ts'
 import { createDiscovery } from '../discovery.ts'
 import { createInspection } from '../inspection.ts'
 import { createInvoker } from '../invoker.ts'
 import { createStatus } from '../status.ts'
+import { createEventSubscriptions } from '../subscriptions.ts'
 import { createTasks } from '../tasks.ts'
 import { createTaskWatch, type TaskTimer } from '../watch.ts'
 import { createChangeFeed } from './changes.ts'
+import { createConnect } from '../connect.ts'
 import { createFollowing, type Pause } from './follow.ts'
 import { InFlightCalls } from './in-flight.ts'
 import { createConnectionTable, type ConnectionTable, type TableRuntime } from './table.ts'
@@ -62,18 +66,25 @@ export function assemble<P, S>(
       ? undefined
       : createTaskWatch({ ports, config, clock, control: createTasks(deps), settings, timer })
   const connections = createConnections(deps)
+  const eventTypes = createEventTypes(deps)
+  const skills = createPeerSkills(deps)
+  const subscriptions = createEventSubscriptions({ ...deps, eventTypes, pause, timer })
   return {
     table,
     services: {
       inspection: createInspection(),
-      discovery: createDiscovery(deps),
+      discovery: createDiscovery({ ...deps, eventTypes, skills }),
       invoker,
       ...(watch === undefined ? {} : { tasks: watch }),
       status: createStatus(deps),
+      subscriptions,
+      connect: createConnect(deps),
+      skills: { read: skills.read },
       connections: {
         ...connections,
         closeAll: async () => {
           watch?.close()
+          subscriptions.close()
           return connections.closeAll()
         },
       },

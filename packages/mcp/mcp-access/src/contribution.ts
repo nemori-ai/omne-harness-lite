@@ -12,10 +12,18 @@ import {
   type TenantId,
 } from '@omne-harness/legal-identity'
 import { failureText } from '@omne-harness/mcp-bridge'
-import type { CatalogView, EndpointStatusView, RefreshResult } from '@omne-harness/mcp-contract'
+import type {
+  CatalogView,
+  EndpointStatusView,
+  RefreshResult,
+  SkillCatalogView,
+} from '@omne-harness/mcp-contract'
 import type { AdoptedEndpoint } from '@omne-harness/mcp-contract/provider'
 import type { McpProtocol } from '@omne-harness/mcp-protocol'
+import { beginOn, disconnectOn } from './connect.ts'
+import { eventTypesOn } from './events.ts'
 import { createEndpointObservation } from './observe-endpoints.ts'
+import { readEventsOn, subscribeOn, unsubscribeOn, type Named } from './subscriptions.ts'
 import type { McpAccessSettings, McpFaces, McpPrincipals } from './ports.ts'
 import {
   blockedText,
@@ -90,28 +98,43 @@ function catalogOf(
     : { kind: 'not-acquired', reason: notAcquiredText(adopted, status.connection) }
 }
 
-// A present credential the endpoint refused is rejected until the connection is ready again.
+// The field of revision 1 has no word for a grant that wants a new connection: there is one, so it is present.
+function credentialOf(status: EndpointStatusView): Endpoint['credential'] {
+  return status.credential === 'reconnect-required' ? 'present' : status.credential
+}
+
+// A present static credential the endpoint refused is rejected until the connection is ready again; an OAuth grant says how it stands itself.
 function credentialStateOf(status: EndpointStatusView): NonNullable<Endpoint['credentialState']> {
   const refused =
     status.connection.kind === 'lost' && status.connection.reason === 'credential-rejected'
-  return status.credential === 'present' && refused ? 'rejected' : status.credential
+  const oauth = status.connect !== undefined
+  return status.credential === 'present' && refused && !oauth ? 'rejected' : status.credential
+}
+
+function skillsOf(view: SkillCatalogView): NonNullable<Endpoint['skills']> {
+  if (view.kind === 'acquired')
+    return { kind: 'acquired', taken: view.skills.length, refused: view.refused.length }
+  return { kind: view.kind === 'not-declared' ? 'not-offered' : 'not-acquired' }
 }
 
 function endpointOf(
   adopted: AdoptedEndpoint,
   status: EndpointStatusView,
   catalog: Endpoint['catalog'],
+  skills: SkillCatalogView | null,
 ): Endpoint {
   return {
     name: adopted.ref.name,
     connection: { state: status.connection.kind, reason: connectionText(status.connection) },
-    credential: status.credential,
+    credential: credentialOf(status),
     credentialState: credentialStateOf(status),
+    ...(status.connect === undefined ? {} : { connect: status.connect }),
     use:
       status.use.kind === 'usable'
         ? { kind: 'usable' }
         : { kind: 'blocked', reason: blockedText(status.use) },
     catalog,
+    ...(skills === null ? {} : { skills: skillsOf(skills) }),
   }
 }
 
@@ -132,6 +155,46 @@ function refreshedOf(result: RefreshResult): Wire<'refresh-endpoint'> {
   if (reason.kind === 'superseded') return { refreshed: 'superseded', reason: null }
   if (reason.kind === 'cancelled') return { refreshed: 'cancelled', reason: null }
   return { refreshed: 'failed', reason: keptText(reason) }
+}
+
+type OnEndpoint = <A>(
+  call: Call,
+  body: BodyOf<Operations['read-endpoint']>,
+  commit: (stood: Known, adopted: AdoptedEndpoint) => Promise<A>,
+) => Promise<A | Refusal | typeof NOT_VISIBLE>
+
+function subscriptionOperations(
+  onEndpoint: OnEndpoint,
+  principals: McpPrincipals,
+  settings: McpAccessSettings,
+) {
+  const namedOf = (stood: Known, body: BodyOf<Operations['subscribe-events']>): Named => ({
+    event: body.event,
+    arguments: body.arguments,
+    subscriber: principals.subscriberOf(stood.access.principal),
+    connectBound: settings.refresh.connectBoundMs,
+  })
+  const subscribeEvents: Handlers['operations']['subscribe-events'] = (call, body) =>
+    onEndpoint(call, body, (stood, { ref }) =>
+      subscribeOn(stood.faces.subscriptions, stood.access, ref, namedOf(stood, body)),
+    )
+  const unsubscribeEvents: Handlers['operations']['unsubscribe-events'] = (call, body) =>
+    onEndpoint(call, body, (stood, { ref }) =>
+      unsubscribeOn(stood.faces.subscriptions, stood.access, ref, namedOf(stood, body)),
+    )
+  const readEvents: Handlers['operations']['read-events'] = (call, body) =>
+    onEndpoint(call, body, (stood, { ref }) =>
+      readEventsOn(stood.faces.subscriptions, stood.access, ref, {
+        ...namedOf(stood, body),
+        after: body.after,
+        limit: body.limit,
+      }),
+    )
+  return {
+    'subscribe-events': subscribeEvents,
+    'unsubscribe-events': unsubscribeEvents,
+    'read-events': readEvents,
+  }
 }
 
 export function createMcpContribution(input: McpContributionInput): Handlers {
@@ -174,8 +237,10 @@ export function createMcpContribution(input: McpContributionInput): Handlers {
       return status.failure.kind === 'not-available-to-you' ? 'not-visible' : 'basis-unavailable'
     const current = await readCall(() => faces.discovery.current(access, ref))
     if (current === 'basis-unavailable') return current
+    const skills = await readCall(() => faces.discovery.skills(access, ref))
+    const known = skills === 'basis-unavailable' || 'failure' in skills ? null : skills.ok
     return {
-      endpoint: endpointOf(adopted, status.ok, catalogOf(current, adopted, status.ok)),
+      endpoint: endpointOf(adopted, status.ok, catalogOf(current, adopted, status.ok), known),
       catalog: 'failure' in current ? null : current.ok,
     }
   }
@@ -207,14 +272,22 @@ export function createMcpContribution(input: McpContributionInput): Handlers {
     return { outcome: 'succeeded', body: { endpoint: view.endpoint, actions } }
   }
 
-  const refreshEndpoint: Handlers['operations']['refresh-endpoint'] = async (call, body) => {
+  // A commit on one endpoint the asker sees; when the endpoints cannot be read, it is unavailable.
+  async function onEndpoint<A>(
+    call: Call,
+    body: BodyOf<Operations['read-endpoint']>,
+    commit: (stood: Known, adopted: AdoptedEndpoint) => Promise<A>,
+  ): Promise<A | Refusal | typeof NOT_VISIBLE> {
     const stood = await known(call, body)
     if ('outcome' in stood) return stood
     const adopted = await adoptedOf(stood, body.name)
     if (adopted === 'not-visible') return NOT_VISIBLE
     if (adopted === 'basis-unavailable') return UNAVAILABLE
-    return refreshCall(stood, adopted)
+    return commit(stood, adopted)
   }
+
+  const refreshEndpoint: Handlers['operations']['refresh-endpoint'] = (call, body) =>
+    onEndpoint(call, body, refreshCall)
 
   async function refreshCall(stood: Known, { ref }: AdoptedEndpoint) {
     try {
@@ -235,11 +308,26 @@ export function createMcpContribution(input: McpContributionInput): Handlers {
     }
   }
 
+  const beginConnect: Handlers['operations']['begin-connect'] = (call, body) =>
+    onEndpoint(call, body, ({ faces, access }, { ref }) => beginOn(faces.connect, access, ref))
+
+  const disconnect: Handlers['operations']['disconnect'] = (call, body) =>
+    onEndpoint(call, body, ({ faces, access }, { ref }) => disconnectOn(faces.connect, access, ref))
+
+  const listEventTypes: Handlers['operations']['list-event-types'] = (call, body) =>
+    onEndpoint(call, body, ({ faces, access }, { ref }) =>
+      eventTypesOn(faces.discovery, access, ref),
+    )
+
   return {
     operations: {
       'list-endpoints': listEndpoints,
       'read-endpoint': readEndpoint,
       'refresh-endpoint': refreshEndpoint,
+      'begin-connect': beginConnect,
+      disconnect,
+      'list-event-types': listEventTypes,
+      ...subscriptionOperations(onEndpoint, principals, settings),
     },
     observations: { 'observe-endpoints': createEndpointObservation(input) },
   }

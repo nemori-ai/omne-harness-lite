@@ -1,7 +1,7 @@
 import type { McpProtocol } from '@omne-harness/mcp-protocol'
 import { readTenantText, type Codec } from '@omne-harness/public-contract'
 import { InlineNotice, LoadingIndicator, LoadingState } from '@omne-harness/ui-kit'
-import { useEffect, useState, type JSX } from 'react'
+import { useCallback, useEffect, useState, type JSX } from 'react'
 import { mcpEndpointActions, mcpEndpointStatus } from './parts.ts'
 import type { McpStatus } from './port.ts'
 
@@ -74,7 +74,7 @@ export function useEndpointState(
   tenant: string,
   name: string,
   changes = 0,
-): Readonly<{ state: EndpointState; refresh: () => void }> {
+): Readonly<{ state: EndpointState; refresh: () => void; reread: () => void }> {
   const [state, setState] = useState<EndpointState>({ kind: 'reading' })
   const [turn, setTurn] = useState(0)
   useEffect(() => {
@@ -108,7 +108,8 @@ export function useEndpointState(
       .catch(() => undefined)
       .finally(() => setTurn(count => count + 1))
   }
-  return { state, refresh }
+  const reread = useCallback(() => setTurn(count => count + 1), [])
+  return { state, refresh, reread }
 }
 
 const CREDENTIAL: Readonly<Partial<Record<NonNullable<Endpoint['credentialState']>, string>>> = {
@@ -118,12 +119,20 @@ const CREDENTIAL: Readonly<Partial<Record<NonNullable<Endpoint['credentialState'
   'reconnect-required': '要重新连接',
 }
 
-function statusText({ connection, credential, credentialState, use }: Endpoint): string {
+function skillsText(skills: Endpoint['skills']): string | undefined {
+  if (skills?.kind !== 'acquired' || skills.taken + skills.refused === 0) return undefined
+  const refused = skills.refused === 0 ? '' : `（${String(skills.refused)} 个没收）`
+  return `带 ${String(skills.taken)} 个技能${refused}`
+}
+
+function statusText({ connection, credential, credentialState, use, skills }: Endpoint): string {
   const said = CONNECTION[connection.state]
   const parts = [connection.reason === null ? said : `${said}：${connection.reason}`]
   const credentialSaid = CREDENTIAL[credentialState ?? credential]
   if (credentialSaid !== undefined) parts.push(credentialSaid)
   if (use.kind === 'blocked') parts.push(`不能用：${use.reason}`)
+  const skillsSaid = skillsText(skills)
+  if (skillsSaid !== undefined) parts.push(skillsSaid)
   return parts.join('；')
 }
 

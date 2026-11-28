@@ -4,6 +4,7 @@ import {
   NOT_SENT_FAILURE,
   OFFERED_LEGACY_VERSION,
   authorizationChallengeOf,
+  credentialRefusalOf,
   authorizationRequiredAnswerOf,
   credentialRejectedAnswerOf,
   callAnswerOf,
@@ -20,7 +21,13 @@ import {
   legacyIdentityOf,
   legacyInitializeParamsOf,
   lineGoneAnswerOf,
+  getSkillRequest,
   listActionsRequest,
+  listEventTypesRequest,
+  listSkillsRequest,
+  pollEventsRequest,
+  readResourceRequest,
+  eventStreamMessageOf,
   mcpRequestHeadersOf,
   notSentFailureOf,
   notificationTextOf,
@@ -60,6 +67,8 @@ import {
   type UnusableCause,
   type WireAnswer,
   type WireContext,
+  type ResourceContent,
+  type SkillListingPage,
   type WireEvent,
 } from '@omne-harness/mcp-contract'
 import type {
@@ -67,6 +76,10 @@ import type {
   ListenEnd,
   ListenEvent,
   ListenFilter,
+  EventListingPage,
+  EventPollAnswer,
+  EventRequest,
+  EventStreamMessage,
   ListingPage,
   McpTransport,
   SentCall,
@@ -94,7 +107,11 @@ type Connection =
 type Sending =
   | Readonly<{ kind: 'probe'; version: string; request: 'discover' | 'discover-retry' }>
   | Readonly<{ kind: 'legacy-initialize' }>
-  | Readonly<{ kind: 'operation'; values?: RequestValues }>
+  | Readonly<{
+      kind: 'operation'
+      values?: RequestValues
+      headers?: Readonly<Record<string, string>>
+    }>
   | Readonly<{
       kind: 'call'
       values: RequestValues
@@ -102,6 +119,13 @@ type Sending =
       observe?: (notification: PeerNotification) => void
     }>
   | Readonly<{ kind: 'listen'; signal: AbortSignal; listen: (event: ListenEvent) => void }>
+  | Readonly<{
+      kind: 'events'
+      signal: AbortSignal
+      stream: (method: string, params: JsonValue | undefined) => void
+      values: RequestValues
+      headers: Readonly<Record<string, string>>
+    }>
 
 type Refusal = Readonly<{ soFar(): AuthorizationDiscovery; done: Promise<AuthorizationDiscovery> }>
 
@@ -125,6 +149,7 @@ type Pending = {
   readonly depart: () => void
   readonly observe?: (notification: PeerNotification) => void
   readonly listen?: (event: ListenEvent) => void
+  readonly stream?: (method: string, params: JsonValue | undefined) => void
   phase: Phase
 }
 
@@ -389,6 +414,7 @@ export class Session implements McpTransport {
       case 'operation':
       case 'call':
       case 'listen':
+      case 'events':
         return this.connection.version ?? this.options.versions[0]
       default: {
         const exhaustive: never = sending
@@ -402,6 +428,7 @@ export class Session implements McpTransport {
     const departed = Promise.withResolvers<void>()
     const observe = sending.kind === 'call' ? sending.observe : undefined
     const listen = sending.kind === 'listen' ? sending.listen : undefined
+    const stream = sending.kind === 'events' ? sending.stream : undefined
     return {
       id,
       context,
@@ -412,6 +439,7 @@ export class Session implements McpTransport {
       depart: departed.resolve,
       ...(observe === undefined ? {} : { observe }),
       ...(listen === undefined ? {} : { listen }),
+      ...(stream === undefined ? {} : { stream }),
       phase: AUTHORIZING,
     }
   }
@@ -429,7 +457,8 @@ export class Session implements McpTransport {
     }
     const entry = this.makeEntry(id, context, sending)
     this.pending.set(id, entry)
-    if (sending.kind === 'call' || sending.kind === 'listen') this.wireSignal(entry, sending.signal)
+    if (sending.kind === 'call' || sending.kind === 'listen' || sending.kind === 'events')
+      this.wireSignal(entry, sending.signal)
     this.work(() => this.sendOut(entry, method, params, sending), entry)
     return entry
   }
@@ -452,8 +481,13 @@ export class Session implements McpTransport {
     if (!this.inFlight(entry)) return
     const version = this.versionOf(sending)
     this.setMcpHeaders(headers, method, params, version)
+    const extra =
+      sending.kind === 'operation' || sending.kind === 'events' ? sending.headers : undefined
+    for (const [name, value] of Object.entries(extra ?? {})) headers.set(name, value)
     const values =
-      sending.kind === 'operation' || sending.kind === 'call' ? sending.values : undefined
+      sending.kind === 'operation' || sending.kind === 'call' || sending.kind === 'events'
+        ? sending.values
+        : undefined
     const text = requestTextOf({
       id: entry.id,
       method,
@@ -547,7 +581,7 @@ export class Session implements McpTransport {
         return this.enterDiscovery(entry, headers)
       case 'credential-rejected':
         this.settle(entry, { wire: credentialRejectedAnswerOf(), headers })
-        return this.rejectCredential()
+        return this.rejectCredential(headers)
       default: {
         const exhaustive: never = conclusion
         return exhaustive
@@ -556,11 +590,12 @@ export class Session implements McpTransport {
   }
 
   // The peer refused the credential: the handle hears it once (V3), and the connection is not usable.
-  private rejectCredential(): void {
+  private rejectCredential(headers: AnswerHeaders): void {
     const credential = this.material.credential
     if (credential !== undefined && !this.rejectionReported) {
       this.rejectionReported = true
-      void this.callHandle(() => credential.reportRejection())
+      const refusal = credentialRefusalOf(headers['www-authenticate'])
+      void this.callHandle(() => credential.reportRejection(refusal))
     }
     this.die('credential-rejected')
   }
@@ -599,10 +634,11 @@ export class Session implements McpTransport {
   }
 
   private async perform<T>(composed: ComposedRequest<T>): Promise<Outcome<T, TransportFailure>> {
-    const sending: Sending =
-      composed.values === undefined
-        ? { kind: 'operation' }
-        : { kind: 'operation', values: composed.values }
+    const sending: Sending = {
+      kind: 'operation',
+      ...(composed.values === undefined ? {} : { values: composed.values }),
+      ...(composed.headers === undefined ? {} : { headers: composed.headers }),
+    }
     return composed.read((await this.request(composed.method, composed.params, sending)).wire)
   }
 
@@ -720,7 +756,7 @@ export class Session implements McpTransport {
     )
     if (conclusion.kind === 'settle') return { wire: conclusion.wire }
     if (conclusion.kind === 'credential-rejected') {
-      this.rejectCredential()
+      this.rejectCredential(opened.headers)
       return { wire: credentialRejectedAnswerOf() }
     }
     const refusal = this.refusalOf(this.material.target, opened.headers, this.teardown.signal)
@@ -744,6 +780,22 @@ export class Session implements McpTransport {
 
   listActions(cursor?: string): Promise<Outcome<ListingPage, TransportFailure>> {
     return this.perform(listActionsRequest(cursor, this.view))
+  }
+
+  listEventTypes(cursor?: string): Promise<Outcome<EventListingPage, TransportFailure>> {
+    return this.perform(listEventTypesRequest(cursor))
+  }
+
+  listSkills(cursor?: string): Promise<Outcome<SkillListingPage, TransportFailure>> {
+    return this.perform(listSkillsRequest(cursor))
+  }
+
+  getSkill(uri: string): Promise<Outcome<JsonValue, TransportFailure>> {
+    return this.perform(getSkillRequest(uri))
+  }
+
+  readResource(uri: string): Promise<Outcome<ResourceContent, TransportFailure>> {
+    return this.perform(readResourceRequest(uri))
   }
 
   async call(
@@ -792,11 +844,53 @@ export class Session implements McpTransport {
   private onListened(message: Extract<PeerMessage, { kind: 'notification' }>): void {
     const entry =
       message.subscriptionId === undefined ? undefined : this.pending.get(message.subscriptionId)
+    if (entry?.stream !== undefined) {
+      try {
+        entry.stream(message.method, message.params)
+      } catch {}
+      return
+    }
     const event = listenEventOf(message.method, message.params)
     if (entry?.listen === undefined || event === undefined) return
     try {
       entry.listen(event)
     } catch {}
+  }
+
+  pollEvents(request: EventRequest): Promise<Outcome<EventPollAnswer, TransportFailure>> {
+    return this.perform(pollEventsRequest(request))
+  }
+
+  // A stream of one subscription is a long request too: it counts against the same bound.
+  async streamEvents(
+    request: EventRequest,
+    signal: AbortSignal,
+    observe: (message: EventStreamMessage) => void,
+  ): Promise<ListenEnd> {
+    if (signal.aborted) return { kind: 'stopped' }
+    if (this.connection.kind !== 'modern' || this.listening >= (this.options.maxLongRequests ?? 0))
+      return { kind: 'refused', failure: NOT_SENT_FAILURE }
+    this.listening += 1
+    try {
+      const entry = this.begin(
+        'events/stream',
+        { name: request.name, cursor: request.cursor },
+        {
+          kind: 'events',
+          signal,
+          values: { arguments: request.arguments },
+          headers: request.headers,
+          stream: (method, params) => {
+            const message = eventStreamMessageOf(method, params)
+            if (message !== undefined) observe(message)
+          },
+        },
+      )
+      if (entry === undefined) return { kind: 'refused', failure: this.refused }
+      return listenEndOf((await entry.answered).wire)
+    } finally {
+      this.listening -= 1
+    }
   }
 
   cancelRequest(requestId: string): Promise<void> {

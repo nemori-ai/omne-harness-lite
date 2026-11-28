@@ -45,6 +45,7 @@ const docs = {
   credential: 'present',
   use: { kind: 'usable' },
   catalog: { kind: 'acquired', actions: 2 },
+  skills: { kind: 'acquired', taken: 3, refused: 1 },
 }
 const notes = {
   name: 'notes',
@@ -54,7 +55,7 @@ const notes = {
   catalog: { kind: 'not-acquired', reason: 'the address of the endpoint is not set' },
 }
 const REJECTED_TEXT =
-  'the credential of the endpoint was rejected by the endpoint; the person needs to set the right one'
+  'the credential of the endpoint was rejected by the endpoint; the person needs to set the right one, or connect again if the endpoint signs in with OAuth'
 const vault = {
   name: 'vault',
   connection: { state: 'lost', reason: REJECTED_TEXT },
@@ -62,6 +63,7 @@ const vault = {
   credentialState: 'rejected',
   use: { kind: 'usable' },
   catalog: { kind: 'not-acquired', reason: REJECTED_TEXT },
+  skills: { kind: 'not-acquired' },
 }
 const actions = [
   { name: 'search', summary: '[peer] Search the docs.', available: true, reason: null },
@@ -130,6 +132,13 @@ describe('mcp list', () => {
 })
 
 describe('mcp show', () => {
+  it('C406 writes how many skills an endpoint brings, that none were acquired, or that it offers none', async () => {
+    await loggedIn(answers)
+    expect((await cli(['mcp', 'show', 'vault'])).stdout).toContain('\nSkills: not acquired\n')
+    const offering = await cli(['mcp', 'show', 'docs'])
+    expect(offering.stdout).toContain('\nSkills: 3 (1 not taken)\n')
+  })
+
   it('writes each field and the actions, the unavailable one with its reason', async () => {
     const service = await loggedIn(answers)
     const shown = await cli(['mcp', 'show', 'docs'])
@@ -141,6 +150,7 @@ describe('mcp show', () => {
         'Credential: present',
         'Use: usable',
         'Catalog: 2 actions',
+        'Skills: 3 (1 not taken)',
         'Actions:',
         '  search  [peer] Search the docs.',
         '  fetch (unavailable: the credential of the endpoint is not usable)  The endpoint gave no description.',
@@ -160,6 +170,7 @@ describe('mcp show', () => {
       'Catalog: not acquired: the address of the endpoint is not set\n',
     )
     expect(shown.stdout).not.toContain('Actions:')
+    expect(shown.stdout).not.toContain('Skills:')
   })
 
   it('says the credential was rejected and how to set the right one (C101)', async () => {
@@ -232,5 +243,206 @@ describe('usage', () => {
     expect((await cli(['mcp'])).code).toBe(2)
     expect((await cli(['mcp', 'drop', 'docs'])).code).toBe(2)
     expect((await cli(['mcp', 'list', '--all'])).code).toBe(2)
+  })
+})
+
+describe('mcp connect and disconnect (C201, C206)', () => {
+  const desk = (credentialState: string, connect: string) => ({
+    ...docs,
+    name: 'desk',
+    credentialState,
+    connect,
+  })
+  const URL = 'https://auth.example/authorize?state=s'
+  const connecting =
+    (reads: string[][]) =>
+    (seen: Seen): Answer | undefined => {
+      if (seen.operation === 'begin-connect')
+        return seen.body['name'] === 'desk'
+          ? {
+              outcome: 'succeeded',
+              body: { url: URL, expiresAt: new Date(Date.now() + 60_000).toISOString() },
+            }
+          : { outcome: 'unsupported', body: { reason: 'not-oauth' } }
+      if (seen.operation === 'read-endpoint') {
+        const [state, connect] = reads.shift() ?? ['absent', 'available']
+        return {
+          outcome: 'succeeded',
+          body: { endpoint: desk(state ?? '', connect ?? ''), actions: null },
+        }
+      }
+      if (seen.operation === 'disconnect')
+        return { outcome: 'succeeded', body: { disconnected: 'disconnected' } }
+      return undefined
+    }
+
+  it('prints the address to open and waits until the endpoint is connected', async () => {
+    const service = await loggedIn(
+      connecting([
+        ['absent', 'connecting'],
+        ['present', 'available'],
+      ]),
+    )
+    const result = await cli(['mcp', 'connect', 'desk'])
+    expect(result.code).toBe(0)
+    expect(result.stdout).toBe(`Open this address in a browser and consent:\n${URL}\nconnected\n`)
+    expect(mcpCalls(service).map(seen => seen.operation)).toEqual([
+      'begin-connect',
+      'read-endpoint',
+      'read-endpoint',
+    ])
+  })
+
+  it('says not connected when the consent came back without a grant, and only prints the address with --no-wait', async () => {
+    await loggedIn(connecting([['absent', 'available']]))
+    const refused = await cli(['mcp', 'connect', 'desk'])
+    expect(refused.code).toBe(3)
+    expect(refused.stdout.endsWith('not connected\n')).toBe(true)
+    const quick = await cli(['mcp', 'connect', 'desk', '--no-wait'])
+    expect(quick.code).toBe(0)
+    expect(quick.stdout).toBe(`Open this address in a browser and consent:\n${URL}\n`)
+  })
+
+  it('reports an endpoint that cannot be connected, and disconnects', async () => {
+    const service = await loggedIn(connecting([]))
+    const plain = await cli(['mcp', 'connect', 'plain'])
+    expect(plain.code).not.toBe(0)
+    expect(plain.stdout + plain.stderr).toContain('not-oauth')
+    const ended = await cli(['mcp', 'disconnect', 'desk'])
+    expect(ended.code).toBe(0)
+    expect(ended.stdout).toBe('disconnected\n')
+    expect(mcpCalls(service).at(-1)?.body).toEqual({ tenant: tenantText, name: 'desk' })
+  })
+})
+
+describe('mcp events (C301)', () => {
+  const answering =
+    (events: unknown) =>
+    (seen: Seen): Answer | undefined =>
+      seen.operation === 'list-event-types' ? { outcome: 'succeeded', body: { events } } : undefined
+
+  it('lists the kinds of events an endpoint offers, with how each is delivered', async () => {
+    const service = await loggedIn(
+      answering({
+        kind: 'acquired',
+        types: [
+          {
+            name: 'incident.created',
+            description: 'An incident was opened.',
+            delivery: ['poll', 'push'],
+          },
+        ],
+      }),
+    )
+    const result = await cli(['mcp', 'events', 'desk'])
+    expect(result.code).toBe(0)
+    expect(result.stdout.split('\n')[0]).toMatch(/^EVENT\s+DELIVERY\s+DESCRIPTION$/u)
+    expect(result.stdout).toMatch(/incident\.created\s+poll,push\s+An incident was opened\./u)
+    expect(mcpCalls(service).at(-1)?.body).toEqual({ tenant: tenantText, name: 'desk' })
+  })
+
+  it('says when an endpoint offers no events, and when they were not taken yet: neither is an empty table', async () => {
+    await loggedIn(answering({ kind: 'not-declared' }))
+    expect((await cli(['mcp', 'events', 'desk'])).stdout).toBe('The endpoint offers no events.\n')
+    await loggedIn(answering({ kind: 'not-acquired' }))
+    expect((await cli(['mcp', 'events', 'desk'])).stdout).toBe(
+      'Events: not acquired (refresh the endpoint first)\n',
+    )
+  })
+})
+
+describe('mcp subscribe, unsubscribe and tail (C302, C304)', () => {
+  const subscription = {
+    name: 'incident.created',
+    arguments: { queue: 'ops' },
+    delivery: 'push',
+    state: 'receiving',
+    reason: null,
+    subscribers: 1,
+  }
+  const answering =
+    (operation: string, body: unknown) =>
+    (seen: Seen): Answer | undefined =>
+      seen.operation === operation ? { outcome: 'succeeded', body } : undefined
+
+  it('subscribes with the arguments given, and says how the events will come', async () => {
+    const service = await loggedIn(answering('subscribe-events', { subscription }))
+    const result = await cli([
+      'mcp',
+      'subscribe',
+      'desk',
+      'incident.created',
+      '--args',
+      '{"queue":"ops"}',
+    ])
+    expect([result.code, result.stderr, result.stdout]).toEqual([
+      0,
+      '',
+      'subscribed to incident.created: push, receiving\n',
+    ])
+    expect(result.code).toBe(0)
+    expect(mcpCalls(service).at(-1)?.body).toEqual({
+      tenant: tenantText,
+      name: 'desk',
+      event: 'incident.created',
+      arguments: { queue: 'ops' },
+    })
+  })
+
+  it('arguments that are not a JSON object, a missing event and a position that is not a count are refused before any call', async () => {
+    const service = await loggedIn(answering('subscribe-events', { subscription }))
+    for (const args of [
+      ['mcp', 'subscribe', 'desk', 'incident.created', '--args', '[1]'],
+      ['mcp', 'subscribe', 'desk', 'incident.created', '--args', 'nope'],
+      ['mcp', 'tail', 'desk', 'incident.created', '--after', '-1'],
+    ])
+      expect((await cli(args)).code).toBe(2)
+    expect((await cli(['mcp', 'subscribe', 'desk'])).code).toBe(2)
+    expect(mcpCalls(service)).toEqual([])
+  })
+
+  it('leaving says whether the person was a subscriber', async () => {
+    await loggedIn(answering('unsubscribe-events', { unsubscribed: 'not-subscribed' }))
+    expect((await cli(['mcp', 'unsubscribe', 'desk', 'incident.created'])).stdout).toBe(
+      'not subscribed\n',
+    )
+  })
+
+  it('tail shows the subscription as it stands, then each event and gap, after the position given', async () => {
+    const service = await loggedIn(
+      answering('read-events', {
+        subscription: { ...subscription, state: 'terminated', reason: 'refused' },
+        items: [
+          {
+            seq: 4,
+            receivedAt: '2026-11-27T22:00:00.000Z',
+            kind: 'event',
+            eventId: 'e4',
+            name: 'incident.created',
+            timestamp: '2026-11-27T21:59:59Z',
+            data: { id: 'e4', level: 2 },
+          },
+          {
+            seq: 5,
+            receivedAt: '2026-11-27T22:00:00.000Z',
+            kind: 'gap',
+            reason: 'possibly-missed',
+          },
+          { seq: 6, receivedAt: '2026-11-27T22:00:00.000Z', kind: 'ended', reason: 'refused' },
+        ],
+      }),
+    )
+    const result = await cli(['mcp', 'tail', 'desk', 'incident.created', '--after', '3'])
+    expect([result.code, result.stderr]).toEqual([0, ''])
+    expect(result.stdout).toBe(
+      [
+        'Subscription: incident.created, push, terminated (refused)',
+        '4  2026-11-27T21:59:59Z  e4  {"id":"e4","level":2}',
+        '5  -- gap: possibly-missed',
+        '6  -- ended: refused',
+        '',
+      ].join('\n'),
+    )
+    expect(mcpCalls(service).at(-1)?.body).toMatchObject({ after: 3, limit: 100, arguments: {} })
   })
 })

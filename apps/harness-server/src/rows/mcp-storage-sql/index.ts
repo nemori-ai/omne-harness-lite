@@ -1,20 +1,37 @@
 import type { Context } from '@deepseek-ai/cordis'
 import {
+  AuthorizationRecordsService,
   CatalogStoreService,
   ContinuationRecordsService,
+  EventCatalogStoreService,
+  EventRecordsService,
+  HoldingRowsService,
+  mcpAuthorizationRecordsKey,
   mcpCatalogStoreKey,
   mcpContinuationRecordsKey,
+  mcpEventCatalogStoreKey,
+  mcpEventRecordsKey,
+  mcpHoldingRowsKey,
+  mcpSkillCatalogStoreKey,
   mcpTaskRecordsKey,
+  SkillCatalogStoreService,
   TaskRecordsService,
 } from '@omne-harness/mcp-cordis-contract/cordis'
 import type {
+  AuthorizationRecords,
   CatalogStore,
   ContinuationRecords,
+  EventRecords,
+  HoldingRows,
   TaskRecords,
 } from '@omne-harness/mcp-contract/provider'
+import type { EventCatalogRecord, SkillCatalogRecord } from '@omne-harness/mcp-contract'
 import {
+  createSqlAuthorizationRecords,
   createSqlCatalogStore,
   createSqlContinuationRecords,
+  createSqlEventRecords,
+  createSqlHoldingRows,
   createSqlTaskRecords,
   mcpStoreParticipant,
   type McpSqlOptions,
@@ -94,11 +111,83 @@ class SqlContinuationRecords extends ContinuationRecordsService {
   }
 }
 
+/** The OAuth grants of MCP in the storage domain of their tenant; the tokens are not here. */
+class SqlAuthorizationRecords extends AuthorizationRecordsService {
+  declare readonly begin: AuthorizationRecords['begin']
+  declare readonly take: AuthorizationRecords['take']
+  declare readonly void: AuthorizationRecords['void']
+  declare readonly read: AuthorizationRecords['read']
+  declare readonly write: AuthorizationRecords['write']
+  declare readonly remove: AuthorizationRecords['remove']
+  declare readonly registration: AuthorizationRecords['registration']
+  declare readonly register: AuthorizationRecords['register']
+
+  constructor(ctx: Context) {
+    super(ctx)
+    Object.assign(this, createSqlAuthorizationRecords(sqlOptions(ctx)))
+  }
+}
+
+class SqlEventCatalogStore extends EventCatalogStoreService {
+  declare readonly read: CatalogStore<EventCatalogRecord>['read']
+  declare readonly write: CatalogStore<EventCatalogRecord>['write']
+
+  constructor(ctx: Context) {
+    super(ctx)
+    Object.assign(this, createSqlCatalogStore<EventCatalogRecord>(sqlOptions(ctx), 'events'))
+  }
+}
+
+class SqlSkillCatalogStore extends SkillCatalogStoreService {
+  declare readonly read: CatalogStore<SkillCatalogRecord>['read']
+  declare readonly write: CatalogStore<SkillCatalogRecord>['write']
+
+  constructor(ctx: Context) {
+    super(ctx)
+    Object.assign(this, createSqlCatalogStore<SkillCatalogRecord>(sqlOptions(ctx), 'skills'))
+  }
+}
+
+class SqlEventRecords extends EventRecordsService {
+  declare readonly list: EventRecords['list']
+  declare readonly read: EventRecords['read']
+  declare readonly write: EventRecords['write']
+  declare readonly remove: EventRecords['remove']
+  declare readonly receive: EventRecords['receive']
+  declare readonly occurrences: EventRecords['occurrences']
+  declare readonly end: EventRecords['end']
+  declare readonly acknowledge: EventRecords['acknowledge']
+
+  constructor(ctx: Context) {
+    super(ctx)
+    Object.assign(this, createSqlEventRecords(sqlOptions(ctx)))
+  }
+}
+
+class SqlHoldingRows extends HoldingRowsService {
+  declare readonly kept: HoldingRows['kept']
+  declare readonly forget: HoldingRows['forget']
+
+  constructor(ctx: Context) {
+    super(ctx)
+    Object.assign(this, createSqlHoldingRows(sqlOptions(ctx)))
+  }
+}
+
 export const mcpStorageSqlRow = defineRow({
   row: 'mcp-storage-sql',
   implementation: 'real',
   manifest: {
-    provides: [mcpCatalogStoreKey, mcpContinuationRecordsKey, mcpTaskRecordsKey],
+    provides: [
+      mcpCatalogStoreKey,
+      mcpContinuationRecordsKey,
+      mcpTaskRecordsKey,
+      mcpAuthorizationRecordsKey,
+      mcpHoldingRowsKey,
+      mcpEventCatalogStoreKey,
+      mcpEventRecordsKey,
+      mcpSkillCatalogStoreKey,
+    ],
     injects: [storageKey, tenantDomainLookupKey],
     sameProviderGroup: null,
   },
@@ -110,6 +199,11 @@ export const mcpStorageSqlRow = defineRow({
       new SqlCatalogStore(ctx)
       new SqlContinuationRecords(ctx)
       new SqlTaskRecords(ctx)
+      new SqlAuthorizationRecords(ctx)
+      new SqlHoldingRows(ctx)
+      new SqlEventCatalogStore(ctx)
+      new SqlEventRecords(ctx)
+      new SqlSkillCatalogStore(ctx)
     },
   },
 })

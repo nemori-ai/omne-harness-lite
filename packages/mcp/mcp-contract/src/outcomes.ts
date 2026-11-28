@@ -129,6 +129,10 @@ export type AnswerMalformed = Readonly<{
     | 'error-missing'
     | 'error-shape'
     | 'tools-missing'
+    | 'events-missing'
+    | 'skills-missing'
+    | 'skill-missing'
+    | 'content-missing'
     | 'cursor-invalid'
     | 'discover-shape'
 }>

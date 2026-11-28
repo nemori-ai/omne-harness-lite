@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { encodeInstant } from '@omne-harness/utc-instant'
 import { mcpProtocol } from '@omne-harness/mcp-protocol'
 import {
   SECRET,
   acquired,
+  BEGUN_AT,
   createWorld,
   fixtureLogin,
   knownAction,
   notAcquired,
+  QUEUE,
   readyStatus,
   ref,
   type World,
@@ -39,6 +42,8 @@ describe('step 1: the login must act for the tenant', () => {
     ['list', (w: World) => w.list(alice)],
     ['read', (w: World) => w.read(alice, 'docs')],
     ['refresh', (w: World) => w.refresh(alice, 'docs')],
+    ['begin-connect', (w: World) => w.begin(alice, 'docs')],
+    ['disconnect', (w: World) => w.disconnect(alice, 'docs')],
   ])(
     '%s answers denied when the identity refuses and basis-unavailable when it is unavailable or throws',
     async (_name, call) => {
@@ -81,6 +86,8 @@ describe('step 3: the faces are taken on each call', () => {
     ['list', (w: World) => w.list(alice)],
     ['read', (w: World) => w.read(alice, 'docs')],
     ['refresh', (w: World) => w.refresh(alice, 'docs')],
+    ['begin-connect', (w: World) => w.begin(alice, 'docs')],
+    ['disconnect', (w: World) => w.disconnect(alice, 'docs')],
   ])(
     '%s answers basis-unavailable while the faces are away, and when the adoption is unknown or throws',
     async (_name, call) => {
@@ -119,6 +126,46 @@ describe('step 3: the faces are taken on each call', () => {
 })
 
 describe('step 4: list-endpoints', () => {
+  it('C406 says of each endpoint how many skills it brings and how they stand, and nothing when that cannot be read', async () => {
+    const world = setup()
+    const acquiredAt = '2026-11-28T04:00:00.000Z'
+    const freshness = { acquiredAt, changedNotified: false }
+    const skill = { name: 's' } as never
+    world.define(alice, 'docs', {
+      status: readyStatus(ref('docs')),
+      skills: succeed({
+        kind: 'acquired',
+        revision: 1 as never,
+        freshness,
+        skills: [skill, skill],
+        refused: [{ name: 'live', uri: 'skill://live/SKILL.md', reason: 'dynamic' }],
+      }),
+    })
+    world.define(alice, 'notes', {
+      status: readyStatus(ref('notes')),
+      skills: succeed({ kind: 'not-declared', freshness }),
+    })
+    world.define(alice, 'plain', {
+      status: readyStatus(ref('plain')),
+      skills: succeed({ kind: 'not-acquired' }),
+    })
+    world.define(alice, 'gone', { status: readyStatus(ref('gone')) })
+    const answer = await world.list(alice)
+    if (answer.outcome !== 'succeeded') throw new Error(JSON.stringify(answer))
+    const columns = Object.fromEntries(
+      (answer.body as { items: readonly { name: string; skills?: unknown }[] }).items.map(item => [
+        item.name,
+        item.skills ?? 'none',
+      ]),
+    )
+    expect(columns).toMatchObject({
+      docs: { kind: 'acquired', taken: 2, refused: 1 },
+      notes: { kind: 'not-offered' },
+      plain: { kind: 'not-acquired' },
+      gone: 'none',
+    })
+  })
+
   it('lists each endpoint with its connection, credential, use and catalog', async () => {
     const world = setup()
     world.define(alice, 'notes', {
@@ -193,7 +240,7 @@ describe('step 4: list-endpoints', () => {
     ],
     [
       { kind: 'lost', reason: 'credential-rejected' },
-      'the credential of the endpoint was rejected by the endpoint; the person needs to set the right one',
+      'the credential of the endpoint was rejected by the endpoint; the person needs to set the right one, or connect again if the endpoint signs in with OAuth',
     ],
   ] as const)('says of the connection %j: %j', async (connection, reason) => {
     const world = createWorld()
@@ -222,6 +269,29 @@ describe('step 4: list-endpoints', () => {
       })
     },
   )
+
+  it('an OAuth grant the endpoint refused stays present: it is refreshed on the next use, and only the grant says to connect again (C204)', async () => {
+    const world = createWorld()
+    const connection = { kind: 'lost', reason: 'credential-rejected' } as const
+    world.define(alice, 'docs', {
+      status: readyStatus(docs, { connection, credential: 'present', connect: 'available' }),
+    })
+    expect(bodyOf(await world.read(alice, 'docs'))['endpoint']).toMatchObject({
+      credential: 'present',
+      credentialState: 'present',
+    })
+    world.define(alice, 'docs', {
+      status: readyStatus(docs, {
+        connection,
+        credential: 'reconnect-required',
+        connect: 'available',
+      }),
+    })
+    expect(bodyOf(await world.read(alice, 'docs'))['endpoint']).toMatchObject({
+      credential: 'present',
+      credentialState: 'reconnect-required',
+    })
+  })
 
   it('writes the reason of a failed catalog read as the bridge does', async () => {
     const world = createWorld()
@@ -449,6 +519,189 @@ describe('step 4: refresh-endpoint', () => {
   })
 })
 
+describe('step 4: begin-connect and disconnect (C201, C206)', () => {
+  it('begins with the principal of the tenant and answers the address with the time it expires at', async () => {
+    const world = setup()
+    expect(await world.begin(alice, 'docs')).toEqual({
+      outcome: 'succeeded',
+      body: {
+        url: 'https://auth.example/authorize?s=1',
+        expiresAt: expect.objectContaining({}),
+      },
+    })
+    const answer = await world.begin(alice, 'docs')
+    if (answer.outcome !== 'succeeded') throw new Error(answer.outcome)
+    expect(encodeInstant(answer.body.expiresAt)).toBe(new Date(BEGUN_AT).toISOString())
+    expect(
+      world.seen.filter(call => call.op === 'begin').map(call => [call.tenant, call.name]),
+    ).toEqual([
+      [alice.tenant, 'docs'],
+      [alice.tenant, 'docs'],
+    ])
+  })
+
+  it.each([
+    [{ kind: 'not-oauth' as const }, { outcome: 'unsupported', body: { reason: 'not-oauth' } }],
+    [
+      { kind: 'blocked' as const, reason: 'disabled' as const },
+      { outcome: 'not-committed', body: { reason: 'disabled', text: 'the endpoint is disabled' } },
+    ],
+    [
+      { kind: 'config-missing' as const, item: 'target' as const },
+      {
+        outcome: 'not-committed',
+        body: { reason: 'target-missing', text: 'the endpoint has no address set' },
+      },
+    ],
+    [
+      { kind: 'config-invalid' as const, item: 'client-id' as const },
+      {
+        outcome: 'not-committed',
+        body: {
+          reason: 'client-id-invalid',
+          text: 'the client identifier set for the endpoint cannot be read',
+        },
+      },
+    ],
+    [
+      { kind: 'refused' as const, reason: 'no-registration' as const },
+      {
+        outcome: 'not-committed',
+        body: {
+          reason: 'no-registration',
+          text: 'register an application at the authorization server first and set its client identifier',
+        },
+      },
+    ],
+    [
+      { kind: 'refused' as const, reason: 'issuer-mismatch' as const },
+      {
+        outcome: 'not-committed',
+        body: {
+          reason: 'issuer-mismatch',
+          text: 'the authorization server described itself as a different issuer',
+        },
+      },
+    ],
+    [
+      { kind: 'refused' as const, reason: 'unavailable' as const },
+      { outcome: 'basis-unavailable' },
+    ],
+    [{ kind: 'unknown' as const }, { outcome: 'basis-unavailable' }],
+    [{ kind: 'not-available-to-you' as const }, { outcome: 'not-visible', body: {} }],
+  ])('maps a refusal %j of the connect face to %j', async (failure, answer) => {
+    const world = createWorld()
+    world.define(alice, 'docs', { status: readyStatus(docs), begin: fail(failure) })
+    expect(await world.begin(alice, 'docs')).toEqual(answer)
+  })
+
+  it('says every refusal of the connect face in its own sentence, and an expiry that is not an instant is unknown', async () => {
+    const refusals = [
+      { kind: 'config-invalid', item: 'target' },
+      ...(
+        [
+          'no-resource-metadata',
+          'no-authorization-server',
+          'issuer-mismatch',
+          'no-pkce',
+          'insecure-endpoint',
+          'malformed',
+          'no-registration',
+          'registration-refused',
+        ] as const
+      ).map(reason => ({ kind: 'refused', reason }) as const),
+    ] as const
+    const said: Readonly<{ reason: string; text: string }>[] = []
+    for (const failure of refusals) {
+      const world = createWorld()
+      world.define(alice, 'docs', { status: readyStatus(docs), begin: fail(failure) })
+      const answer = await world.begin(alice, 'docs')
+      if (answer.outcome !== 'not-committed') throw new Error(answer.outcome)
+      said.push(answer.body)
+    }
+    expect(said.map(({ reason }) => reason)).toEqual([
+      'target-invalid',
+      ...refusals.slice(1).map(failure => ('reason' in failure ? failure.reason : '')),
+    ])
+    expect(said.every(({ text }) => text.length > 20)).toBe(true)
+    expect(new Set(said.map(({ text }) => text)).size).toBe(said.length)
+    for (const expiresAt of [Number.NaN, 8.64e15]) {
+      const late = createWorld()
+      late.define(alice, 'docs', {
+        status: readyStatus(docs),
+        begin: succeed({ url: 'https://auth.example/authorize', expiresAt }),
+      })
+      expect(await late.begin(alice, 'docs')).toEqual({ outcome: 'unknown' })
+    }
+  })
+
+  it("answers not-visible for an unknown name and for another tenant's endpoint, without asking the face", async () => {
+    const world = setup()
+    expect(await world.begin(alice, 'absent')).toEqual({ outcome: 'not-visible', body: {} })
+    expect(await world.disconnect(bob, 'docs')).toEqual({ outcome: 'not-visible', body: {} })
+    expect(world.seen.filter(call => call.op === 'begin' || call.op === 'disconnect')).toEqual([])
+  })
+
+  it('answers basis-unavailable when connecting is not offered, and unknown when the face throws', async () => {
+    const without = createWorld({ connect: false })
+    without.define(alice, 'docs', { status: readyStatus(docs) })
+    expect(await without.begin(alice, 'docs')).toEqual({ outcome: 'basis-unavailable' })
+    expect(await without.disconnect(alice, 'docs')).toEqual({ outcome: 'basis-unavailable' })
+    const world = createWorld()
+    const fault = () => {
+      throw new Error('connect fault')
+    }
+    world.define(alice, 'docs', { status: readyStatus(docs), begin: fault, disconnect: fault })
+    expect(await world.begin(alice, 'docs')).toEqual({ outcome: 'unknown' })
+    expect(await world.disconnect(alice, 'docs')).toEqual({ outcome: 'unknown' })
+  })
+
+  it('disconnects, refuses an endpoint that does not use OAuth, and says unavailable for anything else', async () => {
+    const world = createWorld()
+    world.define(alice, 'docs', { status: readyStatus(docs) })
+    world.define(alice, 'plain', {
+      status: readyStatus(ref('plain')),
+      disconnect: fail({ kind: 'not-oauth' as const }),
+    })
+    world.define(alice, 'gone', {
+      status: readyStatus(ref('gone')),
+      disconnect: fail({ kind: 'refused' as const, reason: 'unavailable' as const }),
+    })
+    world.define(alice, 'off', {
+      status: readyStatus(ref('off')),
+      disconnect: fail({ kind: 'blocked' as const, reason: 'disabled' as const }),
+    })
+    expect(await world.disconnect(alice, 'docs')).toEqual({
+      outcome: 'succeeded',
+      body: { disconnected: 'disconnected' },
+    })
+    expect(await world.disconnect(alice, 'plain')).toEqual({
+      outcome: 'unsupported',
+      body: { reason: 'not-oauth' },
+    })
+    expect(await world.disconnect(alice, 'gone')).toEqual({ outcome: 'basis-unavailable' })
+    expect(await world.disconnect(alice, 'off')).toEqual({ outcome: 'basis-unavailable' })
+  })
+
+  it('an OAuth endpoint shows whether a connection can be begun or waits, and a grant that wants a new connection', async () => {
+    const world = createWorld()
+    world.define(alice, 'docs', {
+      status: readyStatus(docs, { credential: 'reconnect-required', connect: 'connecting' }),
+    })
+    const read = await world.read(alice, 'docs')
+    expect(read).toMatchObject({
+      outcome: 'succeeded',
+      body: {
+        endpoint: {
+          credential: 'present',
+          credentialState: 'reconnect-required',
+          connect: 'connecting',
+        },
+      },
+    })
+  })
+})
+
 describe('what the answers say', () => {
   it('holds no secret the adoption carries, and every answer is written by its own contract codec', async () => {
     const world = setup()
@@ -478,3 +731,205 @@ const LIMITS = {
   maxStringLength: 100_000,
   maxNumberLength: 32,
 }
+
+describe('step 5: list-event-types (C301)', () => {
+  const type = {
+    name: 'incident.created',
+    description: { untrusted: 'An incident was opened.' },
+    delivery: ['poll', 'push'] as const,
+    inputSchema: { kind: 'object', entries: [] } as never,
+    payloadSchema: { kind: 'object', entries: [] } as never,
+  }
+  const freshness = { acquiredAt: '2026-11-27T22:00:00.000Z', changedNotified: false }
+
+  it('lists the types a peer offers with their delivery, says when it offers none, and when none were taken yet', async () => {
+    const world = createWorld()
+    world.define(alice, 'docs', {
+      status: readyStatus(docs),
+      events: succeed({ kind: 'acquired', revision: 1 as never, freshness, types: [type] }),
+    })
+    expect(await world.events(alice, 'docs')).toEqual({
+      outcome: 'succeeded',
+      body: {
+        events: {
+          kind: 'acquired',
+          types: [
+            {
+              name: 'incident.created',
+              description: 'An incident was opened.',
+              delivery: ['poll', 'push'],
+            },
+          ],
+        },
+      },
+    })
+    world.define(alice, 'docs', {
+      status: readyStatus(docs),
+      events: succeed({ kind: 'not-declared', freshness }),
+    })
+    expect(await world.events(alice, 'docs')).toEqual({
+      outcome: 'succeeded',
+      body: { events: { kind: 'not-declared' } },
+    })
+    world.define(alice, 'docs', { status: readyStatus(docs) })
+    expect(await world.events(alice, 'docs')).toEqual({
+      outcome: 'succeeded',
+      body: { events: { kind: 'not-acquired' } },
+    })
+  })
+
+  it('an endpoint not for the asker is not visible; a read that fails or throws is unavailable', async () => {
+    const world = createWorld()
+    world.define(alice, 'docs', {
+      status: readyStatus(docs),
+      events: fail({ kind: 'not-available-to-you' }),
+    })
+    expect(await world.events(alice, 'docs')).toEqual({ outcome: 'not-visible', body: {} })
+    world.define(alice, 'docs', { status: readyStatus(docs), events: fail({ kind: 'unknown' }) })
+    expect(await world.events(alice, 'docs')).toEqual({ outcome: 'basis-unavailable' })
+    world.define(alice, 'docs', {
+      status: readyStatus(docs),
+      events: () => {
+        throw new Error('face fault')
+      },
+    })
+    expect(await world.events(alice, 'docs')).toEqual({ outcome: 'basis-unavailable' })
+    expect(await world.events(alice, 'absent')).toEqual({ outcome: 'not-visible', body: {} })
+  })
+})
+
+describe('step 5: subscribe-events, unsubscribe-events, read-events (C302, C304, C305)', () => {
+  const view = {
+    name: 'incident.created',
+    arguments: QUEUE,
+    delivery: 'push',
+    state: 'receiving',
+    reason: null,
+    subscribers: 1,
+  } as const
+
+  it('subscribes the asker by the person it stands for, and says the subscription as it stands', async () => {
+    const world = createWorld()
+    world.define(alice, 'docs', { status: readyStatus(docs), subscribe: succeed(view) })
+    expect(await world.subscribe(alice, 'docs')).toEqual({
+      outcome: 'succeeded',
+      body: { subscription: view },
+    })
+    expect(world.seen.find(each => each.op === 'subscribe')?.asked).toEqual({
+      name: 'incident.created',
+      arguments: QUEUE,
+      subscriber: `person:${alice.loginText}`,
+      connectBound: 10_000,
+    })
+  })
+
+  it('a type that cannot be subscribed says why; one not for the asker is not visible; an answer not known stays not known', async () => {
+    const world = createWorld()
+    const answers = [
+      [
+        fail({ kind: 'not-subscribable', reason: 'webhook-only' }),
+        { outcome: 'unsupported', body: { reason: 'webhook-only' } },
+      ],
+      [fail({ kind: 'not-available-to-you' }), { outcome: 'not-visible', body: {} }],
+      [fail({ kind: 'unknown' }), { outcome: 'unknown' }],
+      [fail({ kind: 'blocked', reason: 'disabled' }), { outcome: 'basis-unavailable' }],
+      [
+        () => {
+          throw new Error('face fault')
+        },
+        { outcome: 'unknown' },
+      ],
+    ] as const
+    for (const [answer, outcome] of answers) {
+      world.define(alice, 'docs', { status: readyStatus(docs), subscribe: answer as never })
+      expect(await world.subscribe(alice, 'docs')).toEqual(outcome)
+    }
+  })
+
+  it("another account's tenant is denied before any face is asked; without the face it is unavailable", async () => {
+    const world = createWorld()
+    world.define(alice, 'docs', { status: readyStatus(docs), subscribe: succeed(view) })
+    expect(await world.subscribe(bob, 'docs', alice)).toEqual({ outcome: 'denied' })
+    expect(world.seen.some(each => each.op === 'subscribe')).toBe(false)
+    const none = createWorld({ subscriptions: false })
+    none.define(alice, 'docs', { status: readyStatus(docs) })
+    expect(await none.subscribe(alice, 'docs')).toEqual({ outcome: 'basis-unavailable' })
+    expect(await none.readEvents(alice, 'docs')).toEqual({ outcome: 'basis-unavailable' })
+  })
+
+  it('unsubscribing says whether the asker was a subscriber', async () => {
+    const world = createWorld()
+    world.define(alice, 'docs', {
+      status: readyStatus(docs),
+      unsubscribe: succeed('not-subscribed'),
+    })
+    expect(await world.unsubscribe(alice, 'docs')).toEqual({
+      outcome: 'succeeded',
+      body: { unsubscribed: 'not-subscribed' },
+    })
+    expect(world.seen.find(each => each.op === 'unsubscribe')?.asked).toMatchObject({
+      subscriber: `person:${alice.loginText}`,
+    })
+    world.define(alice, 'docs', {
+      status: readyStatus(docs),
+      unsubscribe: fail({ kind: 'unknown' }),
+    })
+    expect(await world.unsubscribe(alice, 'docs')).toEqual({ outcome: 'unknown' })
+  })
+
+  it('reads what came, events and gaps in order from after the given one; a subscription there is none of is not found', async () => {
+    const world = createWorld()
+    const receivedAt = '2026-11-27T22:00:00.000Z'
+    world.define(alice, 'docs', {
+      status: readyStatus(docs),
+      readEvents: succeed({
+        subscription: { ...view, state: 'terminated', reason: 'refused' },
+        items: [
+          {
+            seq: 4,
+            kind: 'event',
+            receivedAt,
+            eventId: 'e4',
+            name: 'incident.created',
+            timestamp: 't',
+            data: QUEUE,
+          },
+          { seq: 5, kind: 'gap', receivedAt, reason: 'possibly-missed' },
+          { seq: 6, kind: 'ended', receivedAt, reason: 'refused' },
+        ],
+      }),
+    })
+    const read = await world.readEvents(alice, 'docs', 3, 2)
+    expect(read).toMatchObject({
+      outcome: 'succeeded',
+      body: {
+        subscription: { state: 'terminated', reason: 'refused' },
+        items: [
+          { seq: 4, kind: 'event', eventId: 'e4', data: QUEUE },
+          { seq: 5, kind: 'gap', reason: 'possibly-missed' },
+          { seq: 6, kind: 'ended', reason: 'refused' },
+        ],
+      },
+    })
+    if (read.outcome !== 'succeeded') throw new Error('not read')
+    expect(read.body.items.map(item => encodeInstant(item.receivedAt))).toEqual([
+      receivedAt,
+      receivedAt,
+      receivedAt,
+    ])
+    expect(world.seen.find(each => each.op === 'read-events')?.asked).toEqual({
+      name: 'incident.created',
+      arguments: QUEUE,
+      after: 3,
+      limit: 2,
+      connectBound: 10_000,
+    })
+    world.define(alice, 'docs', { status: readyStatus(docs) })
+    expect(await world.readEvents(alice, 'docs')).toEqual({ outcome: 'not-found', body: {} })
+    world.define(alice, 'docs', {
+      status: readyStatus(docs),
+      readEvents: fail({ kind: 'unknown' }),
+    })
+    expect(await world.readEvents(alice, 'docs')).toEqual({ outcome: 'basis-unavailable' })
+  })
+})
