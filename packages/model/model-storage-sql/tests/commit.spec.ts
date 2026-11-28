@@ -1620,6 +1620,42 @@ describe('a read of a call beside a write of it', () => {
     expect(await seen(call)).toBe(0)
   })
 
+  it('answers a read the store could not serve as that failure, holds nothing of it, and answers the next one', async () => {
+    const provider = sqliteStorage()
+    const failing = { next: false }
+    const store = createSqlModelStorage(
+      options({
+        ...provider.storage,
+        read(request, options) {
+          if (request.handler !== 'model.call' || !failing.next)
+            return provider.storage.read(request, options)
+          failing.next = false
+          return Promise.resolve({
+            kind: 'unavailable',
+            requestKey: request.requestKey,
+            reason: 'read_failed',
+            diagnostic: 'the store could not read',
+          })
+        },
+      }),
+    )
+    const call = callId('unserved')
+    await write(store, call, opId('admit'), () => admitted(call, opId('admit')))
+    const seen = () =>
+      store.run(() => ({ ok: store.documents(A).calls.has(call) }), { tenant: A, call })
+    failing.next = true
+    expect(await seen()).toMatchObject({ failure: { kind: 'unavailable' } })
+    expect(await seen()).toEqual({ ok: true })
+  })
+
+  it('reads a call of a tenant that has no domain as it reads the store: empty', async () => {
+    const store = createSqlModelStorage(options(sqliteStorage().storage, { domains: lookup([]) }))
+    const call = callId('nowhere')
+    expect(
+      await store.run(() => ({ ok: store.documents(A).calls.has(call) }), { tenant: A, call }),
+    ).toEqual({ ok: false })
+  })
+
   it('asks the store every time once a commit of the call threw', async () => {
     const { store, fail, seen, send } = gated()
     const call = callId('threw')
