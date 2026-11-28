@@ -154,6 +154,16 @@ describe('a contract of a tenant written as data', () => {
     ],
     ['a name that is not text', { ...data, name: 7 }, 'a contract is { name, major, operations }'],
     [
+      'an operation named in camel case, which no address takes',
+      { ...data, operations: { saveJob: data.operations.forecast } },
+      'weather/v1: "saveJob" cannot stand in an address /api/<protocol>/v<major>/<operation>; a name there is lower-case letters, digits and hyphens, as save-job',
+    ],
+    [
+      'a protocol name no address takes',
+      { ...data, name: 'Weather' },
+      'Weather/v1: "Weather" cannot stand in an address /api/<protocol>/v<major>/<operation>; a name there is lower-case letters, digits and hyphens, as save-job',
+    ],
+    [
       'an operation that is not a record',
       { ...data, operations: { a: 'read' } },
       'a: an operation is { effect, limit, body, result }',
