@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { InputBatch, LoopJournalCommit, LoopRecordEntry } from '@omne-harness/agent-contract'
+
+type InputBatchEvent = LoopJournalCommit<string>['events'][number]
 import { LOOP_ADOPTION, ok, operation, operationId, scene } from './fixtures/common-journal.ts'
+import { accept } from './fixtures/progression.ts'
 import { toolCall } from './fixtures/tool-call.ts'
 import { rowData } from '../src/testing/session-values.ts'
 
@@ -182,6 +185,8 @@ describe('a loop execution in the Session log', () => {
       obligations: null,
       failure: null,
     })
+    const page = ok(await s.view.journal.output.read({ ...at(s), after: null, limit: 20 }))
+    expect(page.kind === 'page' && page.events.at(-1)?.body.kind).toBe('ended')
     expect(
       await append(s, 'after', {
         append: [{ kind: 'fed', call: 3, answer: { kind: 'inline', value: null } }],
@@ -215,5 +220,81 @@ describe('a loop execution in the Session log', () => {
         step: null,
       },
     })
+  })
+})
+
+describe('what the writer refuses of a loop execution', () => {
+  it('opens once: the same open is recognized, another under its operation conflicts', async () => {
+    const s = await loopScene('loop-open-again')
+    const { checkpoint: _opening, ...looped } = s.input
+    const again = { ...looped, adoption: LOOP_ADOPTION }
+    expect(ok(await s.view.loopJournal.openLoop(again))).toEqual(s.opened)
+    expect(
+      await s.view.loopJournal.openLoop({ ...again, adoption: { ...LOOP_ADOPTION, seed: 8 } }),
+    ).toMatchObject({ failure: { kind: 'conflict' } })
+  })
+
+  it('keeps a loop record for a loop execution only', async () => {
+    const s = await scene('checkpoint-keeps-no-loop')
+    expect(await s.view.loopJournal.loadLoop(at(s))).toMatchObject({
+      failure: { kind: 'invalid', field: 'execution' },
+    })
+  })
+
+  it('refuses a stale authority, the event bodies it allocates itself and a caller that compacts', async () => {
+    const s = await loopScene('loop-refusals')
+    const { write } = await taking(s, 1)
+    const stale = { ...s.opened.authority, generation: '2' }
+    expect(
+      await s.view.loopJournal.appendLoop({
+        ...(await commitOf(s, 'stale', write)),
+        authority: stale,
+      }),
+    ).toEqual({ failure: { kind: 'stale-advance' } })
+    const ended = { kind: 'ended' } as unknown as InputBatchEvent
+    expect(
+      await append(s, 'allocated', { ...write, events: [...(write.events ?? []), ended] }),
+    ).toMatchObject({ failure: { kind: 'invalid', field: 'events' } })
+    const compacting = {
+      kind: 'custody',
+      result: { producer: { kind: 'compaction' } },
+    } as unknown as LoopJournalCommit<string>['caller']
+    expect(await append(s, 'compacting', { ...write, caller: compacting })).toMatchObject({
+      failure: { kind: 'invalid', field: 'caller' },
+    })
+    expect(delivered(s)).toEqual([])
+  })
+
+  it('an effect the execution knows under another body conflicts', async () => {
+    const s = await loopScene('loop-effect-conflict')
+    ok(await append(s, 'take', (await taking(s, 1)).write))
+    const tool = toolCall(s.access.tenant)
+    const effect = {
+      pending: tool.pending,
+      action: tool.pending.action,
+      authority: s.opened.authority,
+    }
+    const target = { kind: 'tool' as const, tool: 'tool', action: tool.pending.action }
+    ok(
+      await append(s, 'issue', {
+        append: [{ kind: 'issued', call: 2, target }],
+        effects: [effect],
+      }),
+    )
+    const other = { ...effect, authority: { ...effect.authority, generation: '9' } }
+    expect(
+      await append(s, 'again', { append: [{ kind: 'issued', call: 3, target }], effects: [other] }),
+    ).toMatchObject({ failure: { kind: 'conflict' } })
+  })
+
+  it('Session refuses a complete end while it holds an input the loop has not taken', async () => {
+    const s = await loopScene('loop-end-untaken')
+    ok(await append(s, 'take', (await taking(s, 1)).write))
+    await accept(s, 'input-2')
+    const ends: LoopRecordEntry = { kind: 'finished', outcome: { kind: 'complete' } }
+    expect(await append(s, 'finish', { append: [finishing(2), ends] })).toMatchObject({
+      failure: { kind: 'changed' },
+    })
+    expect(await s.view.journal.readFinish?.(at(s))).toEqual({ ok: null })
   })
 })

@@ -46,4 +46,15 @@ describe('a loop execution on SQL storage', () => {
     expect(written.entries.map(entry => entry.kind)).toEqual(['adopted', 'taken', 'fed'])
     expect(status.output.emittedThrough).not.toBeNull()
   })
+
+  it('opens only with an adoption the record can keep, and a refused open leaves no execution', async () => {
+    const s = await sqlScene('loop-sql-adoption', { storage: 'real' })
+    scenes.push(s)
+    const { checkpoint: _opening, ...looped } = s.openInput
+    const at = { ...s.access, execution: s.execution }
+    expect(
+      await s.view.loopJournal.openLoop({ ...looped, adoption: { ...LOOP_ADOPTION, seed: 0.5 } }),
+    ).toMatchObject({ failure: { kind: 'invalid', field: 'adoption' } })
+    expect(await s.view.loopJournal.loadLoop(at)).toMatchObject({ failure: { kind: 'denied' } })
+  })
 })
