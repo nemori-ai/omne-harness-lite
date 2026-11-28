@@ -5,7 +5,7 @@
   "tier": "short",
   "workload": "wl-b7714efe31a9",
   "assembly": "asm-7c54f1b44799",
-  "commit": "45a84fd0cf398bc6cd5391c191dd48050722534b",
+  "commit": "67f77954f1bdb855f041e66e396cc952daf08ffa",
   "counts": {
     "commits of a step at round 16": 81,
     "commits of a step at round 2": 81,

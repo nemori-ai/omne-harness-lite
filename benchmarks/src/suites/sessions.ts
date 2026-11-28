@@ -323,6 +323,7 @@ export const BACKGROUND_CALLS = suiteOf({
 const ATTACHED_KIB = [64, 128, 256, 512]
 const attaching = (cycles: number): RoundShape[] => [
   { steps: [[LIST]] },
+  { steps: [[LIST]] },
   ...Array.from({ length: cycles }, (_, cycle) =>
     (cycle % 2 === 0 ? ATTACHED_KIB : ATTACHED_KIB.toReversed()).map(size => ({
       steps: [[LIST]],
@@ -341,10 +342,11 @@ export const ATTACHMENTS = suiteOf({
   limits: [
     'The file is a document of filler text sent with the input; images, audio and what a tool or a model produces are not in this workload.',
     'A file goes up in parts, each a commit: the commits of taking an input rise by design with the parts and are read, not held.',
+    'The second round of a session reads less than the rounds after it, so two rounds come before the first file; each size is sent at least three times, in turning order, and the middle one is read.',
     SMALL_TOOL,
   ],
   tiers: {
-    short: { rounds: attaching(2), scales: ATTACHED_KIB },
+    short: { rounds: attaching(3), scales: ATTACHED_KIB },
     full: { rounds: attaching(6), scales: ATTACHED_KIB },
   },
   judge: (trajectory, tier) =>
@@ -425,7 +427,7 @@ export const COLD_OPEN = suiteOf({
   limits: [
     'The session is opened by its next input. A client that only reads or watches the session after the restart is the catch-up suite.',
     'No compaction happens in this workload: the whole history is the current view.',
-    'A restart recovers on its own clock. The commits of this span come in steps of five and move by one or two steps from run to run at equal work, so they are read and not held; the bytes and the reads are held with the allowance of the reads.',
+    'A restart recovers on its own clock. The commits of this span come in steps of five and move by one or two steps from run to run at equal work, so they are read and not held; the reads are held with their allowance. The bytes beyond the request rise by one to two percent for each doubling of the session, more than that clock moves them (about half a percent): they are held with the allowance of the bytes, and fail by a known cause.',
     SMALL_TOOL,
   ],
   tiers: {
@@ -450,8 +452,11 @@ export const COLD_OPEN = suiteOf({
         from: 'cold-open: the first input after a restart costs the same however long the session is',
         scales: tier.scales,
         placeOf: opening => opening.round - 1,
-        gated: [clocked(OWN_BYTES), READS],
-        known: {},
+        gated: [OWN_BYTES, READS],
+        known: {
+          'commit bytes beyond the request of taking the first input after a restart':
+            REQUEST_NAMED,
+        },
       },
     ),
 })
