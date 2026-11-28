@@ -467,7 +467,11 @@ export function captureEventOriginal(
   const pending = pendingOf(root, execution, event)
   root.agent.pendingEvents.set(`${execution.id}\0${event.sequence}`, pending)
   for (const value of pending) rememberCallOrigin(root, execution, event, value)
-  if (event.body.kind === 'waiting' && event.body.waits.some(wait => wait.kind === 'human'))
+  if (
+    execution.loop === null &&
+    event.body.kind === 'waiting' &&
+    event.body.waits.some(wait => wait.kind === 'human')
+  )
     root.agent.human.set(
       `${execution.id}\0${event.sequence}`,
       captureHuman(event, execution.checkpoint, receipt),

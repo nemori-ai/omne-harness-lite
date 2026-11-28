@@ -1,9 +1,11 @@
 import type { PendingCall } from '@omne-harness/agent-contract'
 import { checkpointCalls } from '../journal/decide.ts'
-import type { MemoryExecution } from './journal.ts'
-export function pendingCalls(execution: MemoryExecution): PendingCall[] {
+import type { ExecutionCommon, ExecutionProgress } from './journal.ts'
+export function pendingCalls(
+  execution: Pick<ExecutionCommon, 'effects'> & ExecutionProgress,
+): PendingCall[] {
   return [
-    ...checkpointCalls(execution.checkpoint),
+    ...(execution.loop === null ? checkpointCalls(execution.checkpoint) : []),
     ...execution.effects.map(effect => effect.pending),
   ]
 }

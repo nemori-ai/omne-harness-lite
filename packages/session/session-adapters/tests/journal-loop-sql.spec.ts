@@ -1,0 +1,49 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { LOOP_ADOPTION, ok, operation } from './fixtures/common-journal.ts'
+import { handed, sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
+
+const scenes: SqlScene[] = []
+afterEach(async () => {
+  for (const s of scenes.splice(0)) await s.close()
+})
+
+async function opened(name: string) {
+  const s = await sqlScene(name, { storage: 'real' })
+  scenes.push(s)
+  const { checkpoint: _opening, ...looped } = s.openInput
+  const receipt = ok(await s.view.loopJournal.openLoop({ ...looped, adoption: LOOP_ADOPTION }))
+  ok(await handed(s, String(s.initial.id), receipt.receipt.evidence))
+  return { s, authority: receipt.authority }
+}
+
+describe('a loop execution on SQL storage', () => {
+  it('a later writer generation reads the same record, revision and output positions', async () => {
+    const { s, authority } = await opened('loop-sql-restart')
+    const at = { ...s.access, execution: s.execution }
+    const before = ok(await s.view.loopJournal.loadLoop(at))
+    const { batch } = ok(await s.view.journal.inputs({ ...at, watermark: before.inputWatermark }))
+    ok(
+      await s.view.loopJournal.appendLoop({
+        ...at,
+        operation: operation('take'),
+        authority,
+        expected: before.revision,
+        append: [
+          { kind: 'taken', call: 1, batch: batch.id },
+          { kind: 'fed', call: 1, answer: { kind: 'inline', value: { said: ['hello'] } } },
+        ],
+        events: [{ kind: 'input-taken', batch }],
+        effects: [],
+        caller: { kind: 'none' },
+      }),
+    )
+    const written = ok(await s.view.loopJournal.loadLoop(at))
+    const status = ok(await s.view.status(at))
+
+    const next = s.fresh()
+    expect(ok(await next.loopJournal.loadLoop(at))).toEqual(written)
+    expect(ok(await next.status(at))).toEqual(status)
+    expect(written.entries.map(entry => entry.kind)).toEqual(['adopted', 'taken', 'fed'])
+    expect(status.output.emittedThrough).not.toBeNull()
+  })
+})

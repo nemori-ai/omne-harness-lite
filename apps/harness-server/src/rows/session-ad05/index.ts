@@ -4,7 +4,10 @@ import {
   agentJournalKey,
   agentMaterialsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
-import { createSessionModelLogConsumptionPlugin } from '@omne-harness/session-adapters/cordis'
+import {
+  createSessionModelLogConsumptionPlugin,
+  sessionExecutionStatusKey,
+} from '@omne-harness/session-adapters/cordis'
 import {
   sessionKey,
   sessionTransactionsKey,
@@ -17,6 +20,7 @@ const INJECTS = [
   sessionWorkPrincipalsKey,
   sessionKey,
   agentJournalKey,
+  sessionExecutionStatusKey,
   agentJournalEntriesKey,
   agentMaterialsKey,
   sessionTransactionsKey,

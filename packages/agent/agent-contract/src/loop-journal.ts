@@ -1,0 +1,52 @@
+import type { Reply } from './evaluation.ts'
+import type { AgentEventBody, CommandReceipt, ExecutionMutation } from './execution.ts'
+import type {
+  Access,
+  Adoption,
+  AgentExecutionId,
+  Authority,
+  DurableEvidence,
+  ExecutionRevision,
+} from './identity.ts'
+import type { CallerCommit, EffectIntent, OriginalInputAcceptance } from './journal.ts'
+import type { LoopAdoptionPin, LoopRecordEntry } from './loop-record.ts'
+import type { InvokeRuntimeContext } from './passages.ts'
+
+/** The format of a loop execution record: an execution opened with it keeps no checkpoint. */
+export const LOOP_RECORD_SCHEMA: Adoption = Object.freeze({
+  owner: 'packages/agent/agent-contract',
+  name: 'loop-record',
+  revision: '1',
+  digest: 'agent-contract:loop-record/1',
+})
+
+export type LoopJournalOpen<P> = ExecutionMutation<P> &
+  Readonly<{
+    originals: readonly [OriginalInputAcceptance, ...OriginalInputAcceptance[]]
+    runtime: InvokeRuntimeContext
+    adoption: LoopAdoptionPin
+  }>
+
+export type LoopJournalCommit<P> = ExecutionMutation<P> &
+  Readonly<{
+    authority: Authority
+    expected: ExecutionRevision
+    append: readonly [LoopRecordEntry, ...LoopRecordEntry[]]
+    events: readonly Exclude<AgentEventBody, { kind: 'ended' | 'entry' }>[]
+    effects: readonly EffectIntent[]
+    caller: CallerCommit
+  }>
+
+export type LoopRecordRead = Readonly<{
+  revision: ExecutionRevision
+  entries: readonly LoopRecordEntry[]
+  inputWatermark: DurableEvidence
+}>
+
+export interface AgentLoopJournal<P> {
+  openLoop(
+    input: LoopJournalOpen<P>,
+  ): Reply<Readonly<{ receipt: CommandReceipt; authority: Authority }>>
+  appendLoop(input: LoopJournalCommit<P>): Reply<CommandReceipt>
+  loadLoop(input: Access<P> & Readonly<{ execution: AgentExecutionId }>): Reply<LoopRecordRead>
+}

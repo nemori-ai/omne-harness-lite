@@ -1,0 +1,90 @@
+import {
+  foldLoopRecord,
+  type Adoption,
+  type AgentJournal,
+  type ExecutionMutation,
+  type Failure,
+  type InputBatch,
+  type StepId,
+} from '@omne-harness/agent-contract'
+import {
+  cancellationDriveOf,
+  judgeCompletion,
+  type WorkSnapshot,
+} from '@omne-harness/session-contract'
+import { isLoopRecord, type ExecutionView } from '../journal/view.ts'
+import type { ExecutionProgress, LoopProgress, MemoryExecution } from './journal.ts'
+
+export const stepOf = (execution: ExecutionProgress): StepId =>
+  execution.loop === null ? execution.checkpoint.step : execution.loop.step
+
+export const heldBatch = (execution: ExecutionProgress): InputBatch | null =>
+  execution.loop === null ? execution.checkpoint.inputBatch : execution.loop.inputBatch
+
+export const definitionOf = (execution: ExecutionProgress): Adoption =>
+  execution.loop === null ? execution.checkpoint.definition : execution.loop.definition
+
+/** The step a loop execution stands at: the take that brought its latest batch. */
+export const loopStep = (call: number): StepId => `loop-take-${call}` as StepId
+
+export type AskedEnd = Readonly<{
+  conclusion: 'complete' | 'failed' | 'cancelled'
+  control: string | null
+}>
+
+/** The end a write asks Session to judge: a finish attempt, or the append that ends a loop. */
+export function askedEnd<P>(
+  method: string,
+  input: ExecutionMutation<P>,
+  executions: Iterable<MemoryExecution>,
+): AskedEnd | null {
+  if (method === 'tryFinish') {
+    const { intent, authorization } = input as Parameters<AgentJournal<P>['tryFinish']>[0]
+    const conclusion = intent.conclusion.kind
+    return {
+      conclusion: conclusion === 'fail' ? 'failed' : conclusion,
+      control: authorization.kind === 'cancel' ? String(authorization.control) : null,
+    }
+  }
+  if (method !== 'appendLoop') return null
+  const loop = [...executions].find(item => item.id === input.execution)?.loop
+  if (loop == null || loop.view.state.kind !== 'finished') return null
+  const { outcome } = loop.view.state
+  const cancelled = loop.entries.find(entry => entry.kind === 'cancelled')
+  return {
+    conclusion: outcome.kind === 'fail' ? 'failed' : outcome.kind,
+    control: cancelled?.kind === 'cancelled' ? String(cancelled.control) : null,
+  }
+}
+
+/** Session lets an asked end stand while the Run is still this one's to end; otherwise it changed. */
+export function endRefusal(
+  snapshot: WorkSnapshot,
+  execution: string,
+  ended: AskedEnd,
+): Failure | undefined {
+  const checked = judgeCompletion(snapshot, execution, ended.conclusion)
+  const stands =
+    ended.control !== null && checked.kind === 'cancelled'
+      ? ended.conclusion === 'cancelled' &&
+        cancellationDriveOf(checked.terminal, execution) === ended.control
+      : checked.kind === 'allowed'
+  return stands ? undefined : { kind: 'changed' }
+}
+
+/** A loop execution as its persisted view holds it; null when the view is of a checkpoint. */
+export function loopProgressOf(view: ExecutionView): LoopProgress | null {
+  if (view.opened === null || !isLoopRecord(view.opened.schema)) return null
+  const entries = [...view.loop].sort((a, b) => a.index - b.index).map(item => item.entry)
+  const folded = foldLoopRecord(entries)
+  if (!('ok' in folded))
+    throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
+  const last = view.steps.at(-1)
+  return {
+    entries,
+    view: folded.ok,
+    definition: view.opened.definition,
+    step: last?.step ?? loopStep(0),
+    inputBatch: last?.batch ?? null,
+  }
+}

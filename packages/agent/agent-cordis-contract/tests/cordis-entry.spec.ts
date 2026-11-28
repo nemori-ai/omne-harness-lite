@@ -18,6 +18,7 @@ import { describeImport, memberPath, walkModules, type ModuleKind } from './modu
 
 const documentedPairs = {
   agentJournalKey: 'AgentJournalService',
+  agentLoopJournalKey: 'LoopJournalService',
   agentAccessCheckKey: 'AgentAccessCheckService',
   agentModelSelectionKey: 'ModelSelectionService',
   agentLoopSelectionKey: 'LoopSelectionService',
@@ -60,10 +61,10 @@ const serviceClasses = exported.filter(
 )
 
 describe('service keys', () => {
-  it('exports 28 unique keys, one per documented pair', () => {
+  it('exports 29 unique keys, one per documented pair', () => {
     const keys = keyConstants.map(([, value]) => value)
-    expect(keys).toHaveLength(28)
-    expect(new Set(keys).size).toBe(28)
+    expect(keys).toHaveLength(29)
+    expect(new Set(keys).size).toBe(29)
     expect(keyConstants.map(([name]) => name).sort()).toEqual(Object.keys(documentedPairs).sort())
   })
 
@@ -78,8 +79,8 @@ describe('service keys', () => {
   )
 
   it('has one service class per key, no more, and one plugin beside them', () => {
-    expect(serviceClasses).toHaveLength(28)
-    expect(new Set(serviceClasses.map(([, type]) => type.provide)).size).toBe(28)
+    expect(serviceClasses).toHaveLength(29)
+    expect(new Set(serviceClasses.map(([, type]) => type.provide)).size).toBe(29)
     for (const [name] of serviceClasses) expect(name).toMatch(/^[A-Z][A-Za-z]+Service$/u)
     const others = exported.map(([name]) => name).filter(name => !/(Service|Key)$/u.test(name))
     expect(others.sort()).toEqual([
@@ -94,6 +95,7 @@ describe('the key texts', () => {
   it('are the names of the documented services', () => {
     expect(Object.fromEntries(keyConstants)).toEqual({
       agentJournalKey: 'agentJournal',
+      agentLoopJournalKey: 'agentLoopJournal',
       agentAccessCheckKey: 'agentAccessCheck',
       agentModelSelectionKey: 'agentModelSelection',
       agentLoopSelectionKey: 'agentLoopSelection',
@@ -128,8 +130,8 @@ describe('the key texts', () => {
 describe('the documentation that the built declaration carries', () => {
   const declaration = readFileSync(memberPath('dist/cordis.d.ts'), 'utf8')
 
-  it('names its owner on each of the 28 service classes and claims no contract id', () => {
-    expect(declaration.match(/@owner packages\/agent\/agent-cordis-contract/gu)).toHaveLength(28)
+  it('names its owner on each of the 29 service classes and claims no contract id', () => {
+    expect(declaration.match(/@owner packages\/agent\/agent-cordis-contract/gu)).toHaveLength(29)
     expect(declaration).not.toContain('@contract')
   })
 
@@ -200,7 +202,7 @@ describe('under Cordis 4.1.0', () => {
 
   it('provides each definition, whichever it is, under its own key and under no other', async () => {
     const definitions = serviceClasses.filter(([, type]) => type.provide !== agentInstancesKey)
-    expect(definitions).toHaveLength(27)
+    expect(definitions).toHaveLength(28)
     for (const [name, type] of definitions) {
       const root = new Context()
       const make = type as unknown as new (ctx: Context) => Service

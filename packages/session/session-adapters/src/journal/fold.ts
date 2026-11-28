@@ -659,6 +659,9 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
     case 'target.bound':
       foldTargetBound(draft, fact, pub, ord)
       break
+    case 'loop.entry':
+      draft.loop = [...draft.loop, { index: fact.index, entry: fact.entry, pub, ord }]
+      break
     case 'finish.candidate':
       foldFinishCandidate(draft, fact, pub, revision)
       break

@@ -1,4 +1,4 @@
-import type { AgentJournal, ExecutionMutation, Failure } from '@omne-harness/agent-contract'
+import type { ExecutionMutation, Failure } from '@omne-harness/agent-contract'
 import type {
   ConsumptionId,
   SessionLogCommitObservation,
@@ -9,6 +9,7 @@ import type {
 } from '@omne-harness/session-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 import { canonical, digestOf } from './session-values.ts'
+import { writeCaller, type JointWrite } from './journal.ts'
 import { executionKey, history, normalizedResult, HistoryFailure } from './history.ts'
 import type { JournalCell } from './root.ts'
 import type { publicationHooks } from './publication.ts'
@@ -25,7 +26,7 @@ const complete = (value: unknown) =>
 export function preparationOperation<P>(
   cell: JournalCell<P>,
   input: ExecutionMutation<P>,
-  method: 'commit' | 'recordResult',
+  method: JointWrite,
 ): SessionOperationId {
   return `sop_result_${digestOf([cell.namespace, input.execution, input.operation, method])}` as SessionOperationId
 }
@@ -37,14 +38,8 @@ export function resultPreparation<P>(
   ) => Promise<Outcome<SessionLogReceipt, SessionFailure>>,
   failureOf: (value: SessionFailure, operation: ExecutionMutation<P>['operation']) => Failure,
 ) {
-  return async (
-    input: ExecutionMutation<P>,
-    method: 'commit' | 'recordResult',
-  ): Promise<Failure | undefined> => {
-    const caller =
-      method === 'commit'
-        ? (input as Parameters<AgentJournal<P>['commit']>[0]).caller
-        : (input as Parameters<AgentJournal<P>['recordResult']>[0]).transfer
+  return async (input: ExecutionMutation<P>, method: JointWrite): Promise<Failure | undefined> => {
+    const caller = writeCaller(input, method)
     if (caller.kind !== 'custody' && caller.kind !== 'processed') return
     if (
       !caller.result.version ||

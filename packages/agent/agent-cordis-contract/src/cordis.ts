@@ -31,6 +31,7 @@ import {
   type MessageHandoff,
   type ModelReceptionTargets,
   type ToolReceptionTargets,
+  type AgentLoopJournal,
   type LoopSelection,
   type ModelSelection,
   type NestedActionAdmission,
@@ -89,6 +90,18 @@ export abstract class AgentJournalService<P> extends Service implements AgentJou
   abstract readonly capabilities: AgentJournal<P>['capabilities']
 }
 export const agentJournalKey = AgentJournalService.provide
+
+/** @owner packages/agent/agent-cordis-contract */
+export abstract class LoopJournalService<P> extends Service implements AgentLoopJournal<P> {
+  static readonly provide = 'agentLoopJournal'
+  constructor(ctx: Context) {
+    super(ctx, LoopJournalService.provide)
+  }
+  abstract readonly openLoop: AgentLoopJournal<P>['openLoop']
+  abstract readonly appendLoop: AgentLoopJournal<P>['appendLoop']
+  abstract readonly loadLoop: AgentLoopJournal<P>['loadLoop']
+}
+export const agentLoopJournalKey = LoopJournalService.provide
 
 /** @owner packages/agent/agent-cordis-contract */
 export abstract class AgentAccessCheckService<P> extends Service implements AgentAccessCheck<P> {
@@ -860,6 +873,7 @@ export const agentInstancesPlugin = {
 declare module '@deepseek-ai/cordis' {
   interface Context {
     agentJournal: AgentJournalService<unknown>
+    agentLoopJournal: LoopJournalService<unknown>
     agentAccessCheck: AgentAccessCheckService<unknown>
     agentModelSelection: ModelSelectionService<unknown>
     agentLoopSelection: LoopSelectionService<unknown>

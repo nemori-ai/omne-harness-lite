@@ -30,6 +30,7 @@ import type {
   PendingCall,
   StepId,
   Waiting,
+  LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import type { Message } from '@omne-harness/message'
 import type { LlmModelRequest, ModelInvocationRef } from '@omne-harness/model-contract'
@@ -148,6 +149,7 @@ export const resultsUnder = (consumption: ConsumptionId): string =>
   `${JSON.stringify([consumption]).slice(0, -1)},`
 
 export type FactBody =
+  | Readonly<{ kind: 'loop.entry'; index: number; entry: LoopRecordEntry }>
   | Readonly<{
       kind: 'exec.opened'
       definition: Adoption
@@ -428,6 +430,7 @@ export const FACT_KINDS: readonly FactKind[] = Object.freeze([
   'hold.changed',
   'material.preserved',
   'target.bound',
+  'loop.entry',
 ])
 
 export const EVENT_OF: Readonly<Partial<Record<FactKind, string>>> = Object.freeze({
@@ -575,6 +578,8 @@ export function factKey(fact: FactBody): string {
       return `wait/${fact.step}/${fact.waits.digest}`
     case 'target.bound':
       return `target/${fact.reference}/${fact.pending.digest}`
+    case 'loop.entry':
+      return `loop/${fact.index}`
     case 'finish.candidate':
       return `candidate/${fact.candidate}`
     case 'finish.proved':

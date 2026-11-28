@@ -1,4 +1,9 @@
-import type { AgentJournal, CallerCommit, ExecutionMutation } from '@omne-harness/agent-contract'
+import type {
+  AgentJournal,
+  CallerCommit,
+  ExecutionMutation,
+  LoopJournalCommit,
+} from '@omne-harness/agent-contract'
 import type { JournalWrite } from '../testing/journal.ts'
 
 // The caller a Journal write brings to a joint Session commit. A compaction result joins only
@@ -8,6 +13,7 @@ export function historyCaller<P>(input: ExecutionMutation<P>, method: JournalWri
     const transfer = (input as Parameters<AgentJournal<P>['recordResult']>[0]).transfer
     return compactionDuty(transfer) ? { kind: 'none' } : transfer
   }
+  if (method === 'appendLoop') return (input as LoopJournalCommit<P>).caller
   if (method !== 'commit') return { kind: 'none' }
   const commit = input as Parameters<AgentJournal<P>['commit']>[0]
   if (compactionDuty(commit.caller)) return { kind: 'none' }
