@@ -5,8 +5,13 @@ import {
   type AgentRuntimeOptions,
   type LoopEnginePorts,
 } from '@omne-harness/agent'
-import type { LoopSelection } from '@omne-harness/agent-contract'
+import type {
+  AgentExecutionControl,
+  ExecutionControl,
+  LoopSelection,
+} from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
+import { fail } from '@omne-harness/operation-result'
 import { failureText } from './failure-text.ts'
 
 export type HostLoops = LoopEnginePorts<unknown> & Readonly<{ selection: LoopSelection<unknown> }>
@@ -29,6 +34,29 @@ export async function heldByLoop<F>(
   return 'ok' in (await loops.journal.loadLoop({ principal, tenant, execution }))
     ? { ok: undefined }
     : failure
+}
+
+const LOOP_CONTROLS: ReadonlySet<ExecutionControl['kind']> = new Set([
+  'cancel',
+  'background-tool',
+  'interrupt-tool',
+  'interrupt-model',
+  'withdraw-tool',
+])
+
+/** A control a loop execution does not take is answered before the Journal accepts it. */
+export function withLoopControls(
+  loops: HostLoops,
+  current: AgentExecutionControl<unknown>,
+): AgentExecutionControl<unknown> {
+  return {
+    async control(request) {
+      if (LOOP_CONTROLS.has(request.command.kind)) return current.control(request)
+      const { principal, tenant, execution } = request
+      const kept = await loops.journal.loadLoop({ principal, tenant, execution })
+      return 'ok' in kept ? fail({ kind: 'unsupported' }) : current.control(request)
+    },
+  }
 }
 
 /** The one place executions split: an invoke goes to the loop the session chose, else to the current loop. */

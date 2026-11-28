@@ -62,7 +62,7 @@ import { recoveryEntry } from './recovery-entry.ts'
 import { deadlineOf, nestedEntry } from './nested-entry.ts'
 import { stagePort } from './stage-ports.ts'
 import { failureText } from './failure-text.ts'
-import { heldByLoop, withLoops } from './loop-routing.ts'
+import { heldByLoop, withLoopControls, withLoops } from './loop-routing.ts'
 
 export type RuntimeFactory = (
   dependencies: AgentDependencies<unknown, ContentBlock>,
@@ -881,7 +881,7 @@ export function createHost(input: HostInput): Host {
     owner: OWNER,
   })
 
-  const control: AgentExecutionControl<unknown> = {
+  const control = withLoopControls(statics.loops, {
     async control(request) {
       const accepted = await throughJournal(
         request,
@@ -893,7 +893,7 @@ export function createHost(input: HostInput): Host {
       const advanced = await advanceHeld(request)
       return 'failure' in advanced ? advanced : accepted
     },
-  }
+  })
 
   const nested = nestedEntry({
     load: asked => recovery.load(asked),

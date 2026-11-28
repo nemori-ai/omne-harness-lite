@@ -50,6 +50,10 @@ import {
   encodeToolInvocationRef,
   decodeToolCallId,
   decodeToolOperationId,
+  encodeToolOperationRef,
+  resolveToolInvocationRef,
+  type BackgroundSource,
+  type ToolOperationId,
   type ToolDelivery,
   type ToolInvokeOutcome,
   type ToolInvokeRequest,
@@ -178,6 +182,8 @@ export type ToolStep = Readonly<{
   background?: true
   /** After this, the call pushes one more result version, marked late. */
   late?: Promise<unknown>
+  /** Tool moves the call to the background when asked to: its placeholder is pushed then. Needs `movableTools`. */
+  movable?: true
 }>
 export type ToolScript = (index: number, request: ToolInvokeRequest) => ToolStep
 
@@ -307,6 +313,8 @@ export type W2Options = Readonly<{
   receivedCommit?: (commit: (input: never) => Promise<unknown>, input: never) => Promise<unknown>
   loops?: LineWorldOptions['loops']
   wrapModels?: LineWorldOptions['wrapModels']
+  /** Tool answers a background control for a movable call; every other control stays unscripted. */
+  movableTools?: true
   enabledExtensions?: Dependencies['enabledExtensions']
   systemExtensions?: Dependencies['systemExtensions']
 }>
@@ -669,6 +677,34 @@ export async function openW2World(options: W2Options) {
   const toolScript: ToolScript =
     options.tool ?? (() => ({ content: [text('blk_tool_result', 'tool result')] }))
 
+  const movable = new Map<string, (operation: ToolOperationId) => Promise<unknown>>()
+  if (options.movableTools === true)
+    w.tools.commands.control.always(async input => {
+      const move = input.intent.kind === 'background' ? movable.get(input.reference) : undefined
+      if (move === undefined)
+        return {
+          kind: 'rejected',
+          failure: {
+            kind: 'unavailable',
+            dependency: 'toolRuntime',
+            diagnostic: 'toolRuntime has no scripted answer',
+          },
+        }
+      movable.delete(input.reference)
+      const parts = ok(resolveToolInvocationRef(input.reference, TENANT))
+      const operation = ok(decodeToolOperationId(`top_w2_background_${parts.call}`))
+      await move(operation)
+      return {
+        kind: 'committed',
+        operation: ok(encodeToolOperationRef({ ...parts, operation })),
+        receipt: {
+          operation,
+          state: {} as ToolState,
+          progress: { kind: 'accepted', evidence: evidenceOf(`w2/tool/background/${parts.call}`) },
+        },
+      }
+    })
+
   let toolInvokes = 0
   w.tools.invoke.always(async ({ request }): Promise<ToolInvokeOutcome> => {
     counters.toolInvoke()
@@ -695,7 +731,6 @@ export async function openW2World(options: W2Options) {
   ): Promise<unknown> {
     const definedDelay = step.delayMs ?? delay
     const actualStart = performance.now()
-    await sleep(definedDelay)
     const pushed = async (delivery: ToolDelivery<ContentBlock>) => {
       let answer: Awaited<ReturnType<typeof toolReceiver.push>> | null = null
       for (let attempt = 0; attempt < 200; attempt += 1) {
@@ -709,13 +744,13 @@ export async function openW2World(options: W2Options) {
       }
       return answer
     }
-    if (step.background === true) {
+    const place = async (source: BackgroundSource) => {
       const placed = await pushed({
         kind: 'placeholder',
         key: { kind: 'placeholder', producer: 'tool', reference },
         consumer: request.consumer,
         delivery: ok(decodeToolDeliveryId(`placeholder-w2-${index}`)),
-        source: { kind: 'launched' },
+        source,
         label: { intent: 'wait', tool: 'read_file', command: null, preview: '' },
         evidence: evidenceOf(`w2/tool/placeholder/${index}`),
       })
@@ -723,6 +758,10 @@ export async function openW2World(options: W2Options) {
         throw new Error(`the placeholder was not saved: ${JSON.stringify(placed)}`)
       afterSave()
     }
+    if (step.movable === true)
+      movable.set(reference, operation => place({ kind: 'control', operation }))
+    await sleep(definedDelay)
+    if (step.background === true) await place({ kind: 'launched' })
     if (step.hold !== undefined) await step.hold
     const delivery: ToolDelivery<ContentBlock> = {
       kind: 'result',
@@ -1089,7 +1128,7 @@ function headOf(evidence: DurableEvidence) {
     : null
 }
 
-function evidenceOf(record: string): DurableEvidence {
+export function evidenceOf(record: string): DurableEvidence {
   return { owner: 'w2', record, revision: '1', digest: `w2:${record}` }
 }
 

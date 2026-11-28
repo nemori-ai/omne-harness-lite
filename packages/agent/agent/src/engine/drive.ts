@@ -37,7 +37,12 @@ import {
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentDependencies } from '../construction.ts'
 import { agentEvidence, stepOf, toolConsumption } from '../loop/identities.ts'
-import { deniedCandidate, toolResultCandidate, uncheckedCandidate } from '../loop/tools.ts'
+import {
+  deniedCandidate,
+  placeholderCandidate,
+  toolResultCandidate,
+  uncheckedCandidate,
+} from '../loop/tools.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import { wake, type AskedCall } from './replay.ts'
 import { askedAction, modelAnswer, modelResultOf } from './model-call.ts'
@@ -52,7 +57,7 @@ import {
   vetoReason,
   type PassAt,
 } from './passes.ts'
-import { CancelSteps } from './cancel-steps.ts'
+import { ControlSteps } from './control-steps.ts'
 import { ModelSteps } from './model-steps.ts'
 import { PointSteps } from './point-steps.ts'
 import {
@@ -122,7 +127,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   private readonly requested = new Set<string>()
   private readonly models = new ModelSteps<P, B>(this)
   private readonly points = new PointSteps<P, B>(this)
-  private readonly cancels = new CancelSteps<P, B>(this)
+  private readonly controls = new ControlSteps<P, B>(this)
   signal: AbortSignal = new AbortController().signal
   readonly deps: LoopEngineDependencies<P, B>
   readonly access: Access<P>
@@ -169,13 +174,15 @@ export class LoopDrive<P, B extends ContentBlock> {
       throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
     const view = folded.ok
     if (view.state.kind === 'finished') return 'ended'
+    const forwarded = await this.controls.forward(read.ok)
+    if (forwarded !== null) return forwarded
     const { state } = view
     const cancel = read.ok.controls.find(control =>
       state.kind === 'cancelled'
         ? control.operation === state.control
         : control.command.kind === 'cancel',
     )
-    if (cancel !== undefined) return this.cancels.step(read.ok, view, cancel)
+    if (cancel !== undefined) return this.controls.cancel(read.ok, view, cancel)
     if (state.kind === 'cancelled')
       throw new TypeError(`the record is cancelled by ${state.control}, a control it does not hold`)
     const owed = view.calls.flatMap(call =>
@@ -466,6 +473,39 @@ export class LoopDrive<P, B extends ContentBlock> {
   }
 
   // A result enters history first and is processed after: a crash between leaves its duty open, never its message out.
+  // The placeholder fills the call's slot: the custodian takes the call, and its later result is Session's alone.
+  private async background(
+    read: LoopRecordRead,
+    issued: Extract<LoopCall, { kind: 'issued' }> & Readonly<{ target: LoopEffectTarget }>,
+    pending: Extract<PendingCall, { kind: 'tool'; association: 'associated' }>,
+    entry: ReceivedEntry,
+  ): Promise<Step> {
+    const { call } = issued
+    const { material: source, ...expected } = entry
+    const material = await this.deps.materials.read({ ...this.access, source })
+    if ('failure' in material) return { kind: 'lost', failure: material.failure }
+    const delivery = readToolDeliveryMaterial(this.access, material.ok, expected)
+    if (delivery?.kind !== 'placeholder')
+      throw new TypeError(`the placeholder of call ${call} is not readable`)
+    const act = await this.actionOf(issued, pending)
+    if ('failure' in act) return { kind: 'lost', failure: act.failure }
+    const tool = minted(resolveToolInvocationRef(pending.reference, this.access.tenant), 'call')
+    const notice = placeholderCandidate(this.execution, act.ok, tool.call, delivery.source)
+    const text = notice.blocks
+      .flatMap(block => (block.kind === 'text' ? [block.text] : []))
+      .join('')
+    const append: LoopRecordEntry[] = [
+      { kind: 'custody', call, why: 'background' },
+      {
+        kind: 'fed',
+        call,
+        answer: { kind: 'inline', value: { ok: true, background: true, text } },
+      },
+    ]
+    const said = issued.target.kind === 'act' ? this.said(call, notice) : {}
+    return this.commit(read, call, 'background', { append, ...said })
+  }
+
   async present(
     read: LoopRecordRead,
     call: number,
@@ -541,9 +581,12 @@ export class LoopDrive<P, B extends ContentBlock> {
       consumption: pending.consumption,
     })
     if ('failure' in received) return { kind: 'lost', failure: received.failure }
-    const entry = received.ok.find(
-      item => item.delivery.producer === 'tool' && item.delivery.key.kind === 'result',
-    )
+    const delivered = (kind: 'placeholder' | 'result') =>
+      received.ok.find(item => item.delivery.producer === 'tool' && item.delivery.key.kind === kind)
+    const placeholder = delivered('placeholder')
+    if (placeholder !== undefined && pending.association === 'associated')
+      return this.background(read, issued, pending, placeholder)
+    const entry = delivered('result')
     if (entry !== undefined && pending.association === 'associated') {
       const { material: source, ...expected } = entry
       const material = await this.deps.materials.read({ ...this.access, source })
