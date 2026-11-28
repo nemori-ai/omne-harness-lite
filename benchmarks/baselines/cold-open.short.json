@@ -5,12 +5,12 @@
   "tier": "short",
   "workload": "wl-1420df67e4cd",
   "assembly": "asm-7c54f1b44799",
-  "commit": "45a84fd0cf398bc6cd5391c191dd48050722534b",
+  "commit": "9bfe8ac262beac1c01292888f994eebd2b94df05",
   "counts": {
-    "request bytes after taking the first input after a restart at rounds before the restart 16": 86352,
-    "request bytes after taking the first input after a restart at rounds before the restart 2": 65966,
-    "request bytes after taking the first input after a restart at rounds before the restart 4": 70089,
-    "request bytes after taking the first input after a restart at rounds before the restart 8": 76215
+    "request bytes after taking the first input after a restart at rounds before the restart 16": 87213,
+    "request bytes after taking the first input after a restart at rounds before the restart 2": 66827,
+    "request bytes after taking the first input after a restart at rounds before the restart 4": 70950,
+    "request bytes after taking the first input after a restart at rounds before the restart 8": 77076
   },
   "digests": [
     "06f630d452eeaab1",

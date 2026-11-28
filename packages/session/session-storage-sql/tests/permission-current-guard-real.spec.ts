@@ -13,8 +13,10 @@ import {
   sessionCommandFacts,
   sessionCommitCommands,
   sessionPermissionGuardFacts,
+  throughSessionLog,
   type SessionPermissionCurrent,
 } from '../src/participants.ts'
+import { heardOf } from '../src/committed.ts'
 import {
   identityOf,
   openRealApp,
@@ -70,14 +72,28 @@ function capture(app: RealApp, current: SessionPermissionCurrent, name: string) 
       value: ordinaryInput(name),
     },
   }
-  return app.storage.commit({
-    identity: identityOf(TENANT_A, app.domainOf(TENANT_A), name),
-    ...app.combination,
-    commands: [
-      ...sessionCommitCommands([sessionCommandFacts(accept, testingIntakeGuards(accept))]),
-      sessionPermissionGuardFacts(current),
-    ],
-  })
+  // A commit that carries a Session command goes through the exit of the session log, as the product's do.
+  return throughSessionLog(
+    {
+      storage: app.storage,
+      domain: {
+        scope: { kind: 'tenant', tenant: textOf(TENANT_A) },
+        transactionDomain: app.domainOf(TENANT_A),
+      },
+      tenant: textOf(TENANT_A),
+      session: app.access(TENANT_A).session,
+    },
+    () =>
+      app.storage.commit({
+        identity: identityOf(TENANT_A, app.domainOf(TENANT_A), name),
+        ...app.combination,
+        commands: [
+          ...sessionCommitCommands([sessionCommandFacts(accept, testingIntakeGuards(accept))]),
+          sessionPermissionGuardFacts(current),
+        ],
+      }),
+    heardOf,
+  )
 }
 
 function changeMode(

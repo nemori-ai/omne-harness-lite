@@ -29,6 +29,23 @@ export type HistoryContext = Readonly<{
   reads: SessionHistoryReads | undefined
 }>
 
+const takenKey = (item: SessionBatchRecord): string => `${item.execution}\0${item.sequence}`
+
+function originals<T>(
+  read: readonly T[],
+  held: readonly T[],
+  key: (item: T) => string,
+  field: string,
+): void {
+  if (read.length === 0) return
+  const byKey = new Map(held.map(item => [key(item), item]))
+  for (const item of read) {
+    const original = byKey.get(key(item))
+    if (original === undefined || !equalValue(item, original))
+      invalidAt(field, 'not an original snapshot record')
+  }
+}
+
 export function historyContext(
   snapshot: WorkSnapshot,
   reads?: SessionHistoryReads,
@@ -48,16 +65,12 @@ export function historyContext(
   unique(index.executions, item => item.execution, 'historyIndex.executions')
   unique(index.attempts, item => item.attempt, 'historyIndex.attempts')
   unique(index.batches, item => `${item.execution}\0${item.sequence}`, 'historyIndex.batches')
-  unique(index.taken, item => `${item.execution}\0${item.sequence}`, 'historyIndex.taken')
+  unique(index.taken, takenKey, 'historyIndex.taken')
   if (reads !== undefined) {
     unique(reads.attempts, item => item.attempt, 'history.attempts')
-    unique(reads.taken, item => `${item.execution}\0${item.sequence}`, 'history.taken')
-    for (const item of reads.attempts)
-      if (!index.attempts.some(original => equalValue(item, original)))
-        invalidAt('history.attempts', 'not an original snapshot record')
-    for (const item of reads.taken)
-      if (!index.taken.some(original => equalValue(item, original)))
-        invalidAt('history.taken', 'not an original snapshot record')
+    unique(reads.taken, takenKey, 'history.taken')
+    originals(reads.attempts, index.attempts, item => item.attempt, 'history.attempts')
+    originals(reads.taken, index.taken, takenKey, 'history.taken')
     unique(reads.prefixes, item => item.execution, 'history.prefixes')
     for (const prefix of reads.prefixes) validatePrefix({ snapshot, index, reads }, prefix)
   }
