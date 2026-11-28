@@ -22,7 +22,6 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   commitRejectionNature,
   type CommitRejectReason,
-  type CommitRequestV2,
   type CommitResultV2,
   type DomainRef,
   type JsonValue,
@@ -45,9 +44,6 @@ import {
   encodePartRow,
   nextVersion,
   changedCells,
-  parseCallRead,
-  parseCells,
-  parseRow,
   sameStored,
   type CallRead,
   type Row,
@@ -55,11 +51,9 @@ import {
   type StoredPart,
 } from './documents.ts'
 import {
-  CALL_HANDLER,
   HELD_CALLS_SQL,
   domainOf,
   readCall,
-  readHandler,
   readPending,
   readRequestBody,
   REQUEST_READ_MAX_OUTPUT_BYTES,
@@ -68,12 +62,22 @@ import {
   type DomainOf,
   type PendingPage,
 } from './reads.ts'
-import { callKey, callViewOf, toldOf, type CallTold, type CallViewBounds } from './call-view.ts'
+import { callViewOf, type CallViewBounds } from './call-view.ts'
 import { requestChunks } from './request-body.ts'
 import { DISPATCH_FACT_KEPT_COLUMNS, dispatchFactRows } from './dispatch-facts.ts'
 import { DISPATCH_FACT_WRITTEN } from './fact-effort-schema.ts'
-import { cellValue, insert, upsertRows } from './rows.ts'
-import { MODEL_PARTICIPANT, PROTOCOL, TABLES, type Table } from './schema.ts'
+import { insert, updateCells, upsertRows } from './rows.ts'
+import { MODEL_PARTICIPANT, PROTOCOL, TABLES } from './schema.ts'
+import { viewedCalls } from './viewed-calls.ts'
+import {
+  count,
+  FactError,
+  isFactRecord,
+  text,
+  writeFacts,
+  type BodyManifest,
+  type WriteFacts,
+} from './write-facts.ts'
 
 export const BODY_READ_RESERVE_BYTES = 64 * 1024
 export const PART_MERGE_THRESHOLD = 64
@@ -411,13 +415,6 @@ function callRowOf(
   return 'ok' in prior ? changedCells(TABLES.call, prior.ok, next) : next
 }
 
-type BodyManifest = Readonly<{
-  digest: string
-  chunks: number
-  inline: string | null
-  sweep: boolean
-}>
-
 function factsOf(
   tenant: string,
   staged: Staged,
@@ -487,12 +484,6 @@ function spent(result: CommitResultV2): boolean {
 
 function generationOutcome(result: CommitResultV2): CommitResultV2['kind'] {
   return result.kind === 'identity_conflict' ? result.existing.kind : result.kind
-}
-
-function isFactRecord(
-  value: JsonValue | undefined,
-): value is { readonly [key: string]: JsonValue } {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function afterRollback(receipt: ReceiptV2): Step {
@@ -591,10 +582,21 @@ type Settled<T> =
   | Readonly<{ kind: 'again' }>
 const done = <T>(outcome: Outcome<T, ModelFailure>): Settled<T> => ({ kind: 'done', outcome })
 
+const withoutReceipt = (domain: DomainRef, operation: string, key: string): SqlIdentity => ({
+  scope: domain.scope,
+  transactionDomain: domain.transactionDomain,
+  operation,
+  protocolVersion: '2',
+  operationKey: key,
+  recall: 'never',
+})
+const generation = (domain: DomainRef, operation: ModelOperationId, at: number): SqlIdentity =>
+  withoutReceipt(domain, operation, `${operation}#${at}`)
+
 export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModelStorage {
   const { rounds, unresolved: unresolvedLimit } = checkOptions(options)
   const { storage, domains, combination, limits } = options
-  const view = callViewOf(storage, options.callView)
+  const viewed = viewedCalls(storage, callViewOf(storage, options.callView))
   const unresolved = new Unresolved(unresolvedLimit)
   const generations = new Generations()
   const swept = new Set<string>()
@@ -605,16 +607,6 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     return current
   }
 
-  const withoutReceipt = (domain: DomainRef, operation: string, key: string): SqlIdentity => ({
-    scope: domain.scope,
-    transactionDomain: domain.transactionDomain,
-    operation,
-    protocolVersion: '2',
-    operationKey: key,
-    recall: 'never',
-  })
-  const generation = (domain: DomainRef, operation: ModelOperationId, at: number): SqlIdentity =>
-    withoutReceipt(domain, operation, `${operation}#${at}`)
   const generationsKey = (domain: DomainRef, operation: ModelOperationId): string =>
     JSON.stringify([
       domain.scope.kind === 'tenant' ? domain.scope.tenant : null,
@@ -754,7 +746,7 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     const first = identityFor(domain, tenant, staged)
     if ('kind' in first) return first
     for (let target = first; ;) {
-      const result = await commitOf(domain, tenant, stagedCallId(staged), {
+      const result = await viewed.commit(domain, tenant, stagedCallId(staged), {
         identity: target.identity,
         ...combination,
         commands: [{ participant: MODEL_PARTICIPANT, facts: facts.ok }],
@@ -766,48 +758,6 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     }
   }
 
-  async function readCallViewed(
-    domain: DomainOf,
-    input: CallReadInput,
-  ): Promise<Outcome<CallRead, ModelFailure>> {
-    if (domain.kind === 'unregistered') return readCall(storage, domain, input)
-    const key = callKey(domain.domain.transactionDomain, input.tenant, input.call)
-    let text = view.hit(key)
-    if (text === undefined) {
-      const begun = view.begin()
-      const output = await readHandler(storage, domain.domain, CALL_HANDLER, {
-        tenant: input.tenant,
-        call: input.call,
-        operation: null,
-      })
-      if ('failure' in output) return output
-      text = JSON.stringify(output.ok)
-      view.keep(key, text, begun)
-    }
-    const parsed = parseCallRead(JSON.parse(text) as JsonValue, input)
-    return 'failure' in parsed
-      ? fail(unavailable(`stored row ${parsed.failure.field}: ${parsed.failure.reason}`))
-      : parsed
-  }
-
-  async function commitOf(
-    domain: DomainRef,
-    tenant: string,
-    call: ModelCallId,
-    request: CommitRequestV2,
-  ): Promise<CommitResultV2> {
-    const key = callKey(domain.transactionDomain, tenant, call)
-    view.sent(key)
-    let told: CallTold = 'unknown'
-    try {
-      const result = await storage.commit(request)
-      told = toldOf(result)
-      return result
-    } finally {
-      view.told(key, told)
-    }
-  }
-
   async function bodyCommit(
     domain: DomainRef,
     tenant: string,
@@ -815,7 +765,7 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     facts: Readonly<Record<string, JsonValue>>,
   ): Promise<CommitResultV2> {
     const operation = `${call}#body`
-    return commitOf(domain, tenant, call, {
+    return viewed.commit(domain, tenant, call, {
       identity: withoutReceipt(domain, operation, `${operation}@${randomUUID()}`),
       ...combination,
       commands: [{ participant: MODEL_PARTICIPANT, facts }],
@@ -848,13 +798,6 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     return null
   }
 
-  const readForAttempt = (domain: DomainOf, scope: CallScope) => {
-    const input = { tenant: scope.tenant, call: scope.call, operation: scope.operation ?? null }
-    return scope.operation === undefined
-      ? readCallViewed(domain, input)
-      : readCall(storage, domain, input)
-  }
-
   async function attempt<T>(
     work: () => Outcome<T, ModelFailure>,
     scope: CallScope,
@@ -862,7 +805,8 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
   ): Promise<Settled<T>> {
     const ready = domain.kind === 'ready' ? domain.domain : null
     if (ready !== null) await settleUnresolved(ready, scope)
-    const read = await readForAttempt(domain, scope)
+    const input = { tenant: scope.tenant, call: scope.call, operation: scope.operation ?? null }
+    const read = await viewed.read(domain, input)
     if ('failure' in read) return done(read)
     if (read.ok.binding !== null) unresolved.remove(scope.tenant, read.ok.binding.operation)
     const face = new Attempt(scope, read.ok, unresolved.of(scope.tenant))
@@ -931,148 +875,6 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
   }
 }
 
-class FactError extends Error {}
-
-function checkedRow(table: Table, raw: unknown, tenant: string, call: string): Row {
-  const row = parseRow(table, raw)
-  if ('failure' in row) throw new FactError(`${table.name} row`)
-  if (row.ok['tenant'] !== tenant || row.ok['call'] !== call)
-    throw new FactError(`${table.name} scope`)
-  return row.ok
-}
-
-function checkedCells(table: Table, raw: unknown, tenant: string, call: string): Row {
-  const row = parseCells(table, raw)
-  if ('failure' in row) throw new FactError(`${table.name} cells`)
-  if (row.ok['tenant'] !== tenant || row.ok['call'] !== call)
-    throw new FactError(`${table.name} scope`)
-  return row.ok
-}
-
-function cellsList(raw: JsonValue | undefined, table: Table, tenant: string, call: string): Row[] {
-  if (!Array.isArray(raw)) throw new FactError(`${table.name} changes`)
-  return raw.map(item => {
-    const row = checkedCells(table, item, tenant, call)
-    if (Object.keys(row).length <= table.primaryKey.length)
-      throw new FactError(`${table.name} change without a cell`)
-    return row
-  })
-}
-
-function updateCells(
-  port: ParticipantPort,
-  table: Table,
-  row: Row,
-  guard: string,
-  values: readonly (bigint | number | string | null)[],
-): bigint {
-  const names = Object.keys(row).filter(name => !table.primaryKey.includes(name))
-  const set = names.map(name => `${name} = ?`).join(', ')
-  const where = table.primaryKey.map(name => `${name} = ?`).join(' AND ')
-  return port.execute(`UPDATE ${table.name} SET ${set} WHERE ${where}${guard}`, [
-    ...names.map(name => cellValue(table, row, name)),
-    ...table.primaryKey.map(name => cellValue(table, row, name)),
-    ...values,
-  ]).changes
-}
-
-function rowList(raw: JsonValue | undefined, table: Table, tenant: string, call: string): Row[] {
-  if (!Array.isArray(raw)) throw new FactError(`${table.name} rows`)
-  return raw.map(item => checkedRow(table, item, tenant, call))
-}
-
-function text(raw: JsonValue | undefined, name: string): string {
-  if (typeof raw !== 'string' || raw === '') throw new FactError(name)
-  return raw
-}
-
-function shareOf(raw: JsonValue | undefined): number | null {
-  if (raw === null) return null
-  if (typeof raw !== 'number' || !Number.isSafeInteger(raw) || raw < 1) throw new FactError('share')
-  return raw
-}
-
-function count(raw: JsonValue | undefined, name: string, least: number): number {
-  if (typeof raw !== 'number' || !Number.isSafeInteger(raw) || raw < least)
-    throw new FactError(name)
-  return raw
-}
-
-function manifestOf(raw: JsonValue | undefined): BodyManifest | null {
-  if (raw === null) return null
-  if (!isFactRecord(raw)) throw new FactError('body')
-  const inline = raw['inline']
-  if (inline !== null && typeof inline !== 'string') throw new FactError('body.inline')
-  const chunks = count(raw['chunks'], 'body.chunks', 1)
-  if (inline !== null && chunks !== 1) throw new FactError('body.inline')
-  const sweep = raw['sweep']
-  if (typeof sweep !== 'boolean') throw new FactError('body.sweep')
-  return { digest: text(raw['digest'], 'body.digest'), chunks, inline, sweep }
-}
-
-type PartKeyCells = Readonly<{ seq: number; block: number; part: number }>
-
-function partKeys(raw: JsonValue | undefined): PartKeyCells[] {
-  if (!Array.isArray(raw)) throw new FactError('removeParts')
-  const index = (value: JsonValue, key: string): number => {
-    const cell = isFactRecord(value) ? value[key] : null
-    if (typeof cell !== 'number' || !Number.isSafeInteger(cell) || cell < 0)
-      throw new FactError('removeParts')
-    return cell
-  }
-  return raw.map(item => ({
-    seq: index(item, 'seq'),
-    block: index(item, 'block'),
-    part: index(item, 'part'),
-  }))
-}
-
-function expectedVersion(raw: JsonValue | undefined): number | null {
-  if (raw === null) return null
-  if (typeof raw !== 'number' || !Number.isSafeInteger(raw) || raw < 1)
-    throw new FactError('expected')
-  return raw
-}
-
-function writtenCallRow(
-  raw: JsonValue | undefined,
-  expected: number | null,
-  tenant: string,
-  call: string,
-) {
-  if (raw === null) return null
-  const row =
-    expected === null
-      ? checkedRow(TABLES.call, raw, tenant, call)
-      : checkedCells(TABLES.call, raw, tenant, call)
-  if (row['row_version'] !== nextVersion(expected)) throw new FactError('row_version')
-  return row
-}
-
-function writeFacts(facts: Readonly<Record<string, JsonValue>>) {
-  const tenant = text(facts['tenant'], 'tenant')
-  const call = text(facts['call'], 'call')
-  const expected = expectedVersion(facts['expected'])
-  const row = writtenCallRow(facts['row'], expected, tenant, call)
-  const binding =
-    facts['binding'] === null ? null : checkedRow(TABLES.operation, facts['binding'], tenant, call)
-  if (row === null && (binding === null || expected !== null)) throw new FactError('shape')
-  return {
-    tenant,
-    call,
-    expected,
-    row,
-    binding,
-    dispatches: rowList(facts['dispatches'], TABLES.dispatch, tenant, call),
-    dispatchChanges: cellsList(facts['dispatchChanges'], TABLES.dispatch, tenant, call),
-    dispatchFacts: rowList(facts['dispatchFacts'], DISPATCH_FACT_WRITTEN, tenant, call),
-    removeParts: partKeys(facts['removeParts']),
-    parts: rowList(facts['parts'], TABLES.part, tenant, call),
-    share: shareOf(facts['share']),
-    body: manifestOf(facts['body']),
-  }
-}
-
 const stop = (reason: string): ParticipantReply => ({ kind: 'conflict', basis: { reason } })
 
 function overShare(port: ParticipantPort, tenant: string, share: number): boolean {
@@ -1081,8 +883,6 @@ function overShare(port: ParticipantPort, tenant: string, share: number): boolea
     throw new Error('the held count is not an integer')
   return BigInt(held) > BigInt(share)
 }
-
-type WriteFacts = ReturnType<typeof writeFacts>
 
 function writeCall(port: ParticipantPort, facts: WriteFacts): string | null {
   const { expected, row } = facts

@@ -83,7 +83,7 @@ import {
   type LoginByProofOutput,
   type StandingOutput,
 } from './worker/schema.ts'
-import { throughView, writerViewOf } from './writer-view.ts'
+import { throughView, writerViewOf, type WriterView } from './writer-view.ts'
 
 export const LOGIN_IDENTIFIER_UTF8_LIMIT = 1024
 export const CREDENTIAL_UTF8_LIMIT = 4096
@@ -281,6 +281,58 @@ function coordinationCommit(
       commands: [{ participant: IDENTITY_PARTICIPANT, facts }],
       ...(releases === undefined ? {} : { releases }),
     })
+}
+
+function standingReadOf(
+  provider: Readonly<{
+    read: (handler: string, input: JsonValue) => Promise<ReadResult>
+    view: WriterView<TenantStandingReading>
+    stopped: () => boolean
+  }>,
+): TenantStandingSource['read'] {
+  const stored = async (
+    tenantText: string,
+    record: string,
+    notMember: TenantStandingReading,
+  ): Promise<TenantStandingReading> => {
+    const found = await provider.read(HANDLERS.standing, { tenantText })
+    if (found.kind !== 'read')
+      return { kind: 'unavailable', diagnostic: `membership-unavailable:${readReason(found)}` }
+    const output = parseStanding(found.output)
+    if (output === undefined) return { kind: 'unavailable', diagnostic: 'membership-malformed' }
+    if (output.membership === null || output.membership.state !== MEMBERSHIP_ACTIVE)
+      return notMember
+    const role: RoleRef = {
+      model: { model: output.membership.roleModel, revision: output.membership.roleModelRevision },
+      role: output.membership.role,
+    }
+    const resolved = qualificationsOf(DEFAULT_TEAM_ROLE_MAPPING, role)
+    if ('failure' in resolved)
+      return { kind: 'unavailable', diagnostic: `role-mapping:${resolved.failure.reason}` }
+    return Object.freeze({
+      kind: 'member',
+      role,
+      qualifications: resolved.ok,
+      evidence: Object.freeze({ record, revision: output.membership.revision }),
+    })
+  }
+  return async input => {
+    if (provider.stopped()) return { kind: 'unavailable', diagnostic: 'provider-stopped' }
+    const encoded = tenantCodec.encode(field(input, 'tenant') as TenantId)
+    const tenantText = encoded.ok ? encoded.value : ''
+    const record = `${STANDING_RECORD_PREFIX}${sha256Hex(tenantText)}`
+    const notMember: TenantStandingReading = Object.freeze({
+      kind: 'not-member',
+      evidence: Object.freeze({ record, revision: '0' }),
+    })
+    if (!encoded.ok) return notMember
+    const held = provider.view.hit(tenantText)
+    if (held !== undefined) return held
+    const begun = provider.view.begin()
+    const reading = await stored(tenantText, record, notMember)
+    if (reading.kind !== 'unavailable') provider.view.keep(tenantText, reading, begun)
+    return reading
+  }
 }
 
 export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
@@ -501,50 +553,7 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     })
   }
 
-  const readStanding: TenantStandingSource['read'] = async input => {
-    if (stopped) return { kind: 'unavailable', diagnostic: 'provider-stopped' }
-    const encoded = tenantCodec.encode(field(input, 'tenant') as TenantId)
-    const tenantText = encoded.ok ? encoded.value : ''
-    const record = `${STANDING_RECORD_PREFIX}${sha256Hex(tenantText)}`
-    const notMember: TenantStandingReading = Object.freeze({
-      kind: 'not-member',
-      evidence: Object.freeze({ record, revision: '0' }),
-    })
-    if (!encoded.ok) return notMember
-    const held = standings.hit(tenantText)
-    if (held !== undefined) return held
-    const begun = standings.begin()
-    const reading = await storedStanding(tenantText, record, notMember)
-    if (reading.kind !== 'unavailable') standings.keep(tenantText, reading, begun)
-    return reading
-  }
-
-  const storedStanding = async (
-    tenantText: string,
-    record: string,
-    notMember: TenantStandingReading,
-  ): Promise<TenantStandingReading> => {
-    const found = await read(HANDLERS.standing, { tenantText })
-    if (found.kind !== 'read')
-      return { kind: 'unavailable', diagnostic: `membership-unavailable:${readReason(found)}` }
-    const output = parseStanding(found.output)
-    if (output === undefined) return { kind: 'unavailable', diagnostic: 'membership-malformed' }
-    if (output.membership === null || output.membership.state !== MEMBERSHIP_ACTIVE)
-      return notMember
-    const role: RoleRef = {
-      model: { model: output.membership.roleModel, revision: output.membership.roleModelRevision },
-      role: output.membership.role,
-    }
-    const resolved = qualificationsOf(DEFAULT_TEAM_ROLE_MAPPING, role)
-    if ('failure' in resolved)
-      return { kind: 'unavailable', diagnostic: `role-mapping:${resolved.failure.reason}` }
-    return Object.freeze({
-      kind: 'member',
-      role,
-      qualifications: resolved.ok,
-      evidence: Object.freeze({ record, revision: output.membership.revision }),
-    })
-  }
+  const readStanding = standingReadOf({ read, view: standings, stopped: () => stopped })
 
   const coordination = coordinationOver({
     stopped: () => stopped,
