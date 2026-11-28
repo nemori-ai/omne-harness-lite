@@ -161,6 +161,66 @@ type Judged = Readonly<{
   kept: Responsibility | null
 }>
 
+const refusal = (failure: Failure): Attempt<CommandReceipt> => ({
+  kind: 'answer',
+  value: fail(failure),
+})
+
+// Whether the commit stands where the execution is: its own events, its authority, its revision.
+function standing<P>(
+  hooks: LoopHooks<P>,
+  input: LoopJournalCommit<P>,
+  key: string,
+  execution: LoopExecution,
+): Attempt<CommandReceipt> | undefined {
+  const allocated = input.events.find(
+    body => (body.kind as string) === 'entry' || (body.kind as string) === 'ended',
+  )
+  if (allocated !== undefined)
+    return refusal(invalid('events', `the Journal allocates the ${allocated.kind} event body`))
+  const original = hooks.recognized<CommandReceipt>(input, key)
+  if (original !== undefined) return { kind: 'answer', value: original }
+  if (!hooks.holds(execution, input.authority)) return refusal({ kind: 'stale-advance' })
+  if (execution.state.kind === 'ended') return refusal({ kind: 'terminal' })
+  return input.expected === revisionOf(execution.revision)
+    ? undefined
+    : refusal({ kind: 'changed' })
+}
+
+function appendedOf<P>(
+  execution: LoopExecution,
+  input: LoopJournalCommit<P>,
+): Outcome<Pick<Judged, 'entries' | 'extended' | 'takes' | 'added'>, Failure> {
+  const entries = parsedEntries(input.append)
+  if (!('ok' in entries)) return entries
+  const extended = extendLoopRecord(execution.loop.view, entries.ok)
+  if (!('ok' in extended))
+    return fail(invalid('append', `entry ${extended.failure.at} breaks ${extended.failure.rule}`))
+  const takes = takesOf(input)
+  if (!('ok' in takes)) return takes
+  const unpaired = unpairedEffect(input)
+  if (unpaired !== undefined) return fail(unpaired)
+  if (compacts(input.caller)) return fail(invalid('caller', 'a loop execution does not compact'))
+  const added = newEffectsOf(execution, input.effects, input.operation)
+  if (!('ok' in added)) return added
+  return succeed({ entries: entries.ok, extended: extended.ok, takes: takes.ok, added: added.ok })
+}
+
+// The result the commit consumes: its responsibility, completed once; another completion conflicts.
+function consumingOf<P>(
+  execution: LoopExecution,
+  input: LoopJournalCommit<P>,
+): Outcome<Pick<Judged, 'consumed' | 'kept'>, Failure> {
+  if (input.caller.kind !== 'processed') return succeed({ consumed: null, kept: null })
+  const consumed = input.caller
+  const held = responsibilityOf(execution, consumed)
+  if (!('ok' in held)) return held
+  const { completion } = held.ok.held
+  return completion !== null && !sameValue(completion, consumed.completion)
+    ? fail({ kind: 'conflict', operation: input.operation })
+    : succeed({ consumed, kept: held.ok })
+}
+
 function judged<P>(
   hooks: LoopHooks<P>,
   input: LoopJournalCommit<P>,
@@ -169,54 +229,14 @@ function judged<P>(
   const found = hooks.owned(input, 'appendLoop')
   if ('failure' in found) return { kind: 'answer', value: found }
   const execution = found.ok
-  const refuse = (failure: Failure): Attempt<CommandReceipt> => ({
-    kind: 'answer',
-    value: fail(failure),
-  })
-  const allocated = input.events.find(
-    body => (body.kind as string) === 'entry' || (body.kind as string) === 'ended',
-  )
-  if (allocated !== undefined)
-    return refuse(invalid('events', `the Journal allocates the ${allocated.kind} event body`))
-  const original = hooks.recognized<CommandReceipt>(input, key)
-  if (original !== undefined) return { kind: 'answer', value: original }
-  if (!hooks.holds(execution, input.authority)) return refuse({ kind: 'stale-advance' })
-  if (execution.state.kind === 'ended') return refuse({ kind: 'terminal' })
-  if (input.expected !== revisionOf(execution.revision)) return refuse({ kind: 'changed' })
-  const entries = parsedEntries(input.append)
-  if (!('ok' in entries)) return { kind: 'answer', value: entries }
-  const extended = extendLoopRecord(execution.loop.view, entries.ok)
-  if (!('ok' in extended))
-    return refuse(invalid('append', `entry ${extended.failure.at} breaks ${extended.failure.rule}`))
-  const takes = takesOf(input)
-  if (!('ok' in takes)) return { kind: 'answer', value: takes }
-  const unpaired = unpairedEffect(input)
-  if (unpaired !== undefined) return refuse(unpaired)
-  if (compacts(input.caller)) return refuse(invalid('caller', 'a loop execution does not compact'))
-  const added = newEffectsOf(execution, input.effects, input.operation)
-  if (!('ok' in added)) return { kind: 'answer', value: added }
-  const consumed = input.caller.kind === 'processed' ? input.caller : null
-  const held = consumed === null ? null : responsibilityOf(execution, consumed)
-  if (held !== null && !('ok' in held)) return { kind: 'answer', value: held }
-  const kept = held === null ? null : held.ok
-  if (
-    consumed !== null &&
-    kept !== null &&
-    kept.held.completion !== null &&
-    !sameValue(kept.held.completion, consumed.completion)
-  )
-    return refuse({ kind: 'conflict', operation: input.operation })
+  const stands = standing(hooks, input, key, execution)
+  if (stands !== undefined) return stands
+  const appended = appendedOf(execution, input)
+  if (!('ok' in appended)) return { kind: 'answer', value: appended }
+  const consuming = consumingOf(execution, input)
+  if (!('ok' in consuming)) return { kind: 'answer', value: consuming }
   const refused = input.caller.kind === 'none' ? undefined : hooks.participation(input.caller.kind)
-  if (refused !== undefined) return refused
-  return {
-    execution,
-    entries: entries.ok,
-    extended: extended.ok,
-    takes: takes.ok,
-    added: added.ok,
-    consumed,
-    kept,
-  }
+  return refused ?? { execution, ...appended.ok, ...consuming.ok }
 }
 
 function batched<P>(
@@ -408,6 +428,5 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
     },
   }
 
-  // How a finished loop execution ends, as the finish reads it; null while it has not ended.
   return { port, intent: (execution: LoopExecution) => intent(hooks, execution) }
 }
