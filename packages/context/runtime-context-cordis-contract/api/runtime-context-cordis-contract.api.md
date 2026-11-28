@@ -44,6 +44,7 @@
 - `RuntimeContextTenantBlocksService` · `cordis.d.ts`
 - `RuntimeContextTenantScopeService` · `cordis.d.ts`
 - `RuntimeContextTrustService` · `cordis.d.ts`
+- `TENANT_BLOCKS_EXAMPLE` · `cordis.d.ts`
 - `TENANT_BLOCKS_POINT` · `cordis.d.ts`
 - `runtimeContextKey` · `cordis.d.ts`
 - `runtimeContextReaderEligibilityKey` · `cordis.d.ts`
@@ -108,6 +109,7 @@ export declare abstract class RuntimeContextReaderEligibilityService<P = unknown
 }
 export declare const runtimeContextReaderEligibilityKey = "runtimeContextReaderEligibility";
 export declare const TENANT_BLOCKS_POINT = "runtime-context.tenant-blocks";
+export declare const TENANT_BLOCKS_EXAMPLE: string;
 export declare class RuntimeContextTenantBlocksService extends Service {
     static readonly provide = "runtimeContextTenantBlocks";
     protected readonly tree: DynamisService;

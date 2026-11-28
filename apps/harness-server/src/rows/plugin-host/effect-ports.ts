@@ -1,9 +1,10 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { scopeOfLayer, type CategoryView } from '@omne-harness/assets'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
-import { CATALOG, list, lockOver, type Contract, type Registry } from '@omne-harness/dynamis'
+import { CATALOG, ask, list, lockOver, type Contract, type Registry } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import {
+  GUEST_FORMS_POINT,
   listedPlugins,
   type KnownPoint,
   type PluginEffectPorts,
@@ -12,6 +13,14 @@ import { pluginReportsKey, type PluginReportsService } from '../plugin-access/re
 import { pluginServerKey, type PluginServerService } from '../plugin-server/service.ts'
 import { tenantAssetsKey, type TenantAssetsService } from '../tenant-assets/service.ts'
 import { heldPluginPorts } from './held-ports.ts'
+
+// A point of no category whose host gave a guest form takes the data of a member too.
+const formOf = (registry: Registry | undefined, name: string, made: string) =>
+  made === 'none' &&
+  registry !== undefined &&
+  ask(registry, GUEST_FORMS_POINT, name, []).kind === 'one'
+    ? { form: true as const }
+    : {}
 
 /** The points of the server tree: a category's point takes what the category is made from, another what it declared. */
 export function serverPointsOf(
@@ -31,7 +40,7 @@ export function serverPointsOf(
     const shut = made === 'none' && scopes !== undefined && scopes !== 'all'
     const closed = shut ? { closed: { why: scopes.why, note: scopes.note } } : {}
     const when = binding === 'run' ? 'running' : 'build'
-    return { name, side: 'server', takes, when, title, ...closed }
+    return { name, side: 'server', takes, when, title, ...closed, ...formOf(registry, name, made) }
   })
 }
 

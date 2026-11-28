@@ -192,6 +192,32 @@ describe('what publishing a plugin would change', () => {
     ])
   })
 
+  it('data on a point that takes code is in effect when a guest form takes it, and said otherwise', () => {
+    const block = { point: 'notes.blocks', key: 'notes.count', data: { from: 'count' } }
+    const told = (form: boolean) =>
+      lines(
+        pluginImpact({
+          name: 'notes',
+          change: 'publish',
+          manifest: manifest('notes', [], [block]),
+          held: [],
+          points: [
+            {
+              name: 'notes.blocks',
+              side: 'server',
+              takes: 'code',
+              when: 'running',
+              ...(form && { form: true }),
+            },
+          ],
+        }),
+      )
+    expect(told(true)).toEqual(['+ notes.blocks / notes.count   → in effect'])
+    expect(told(false)).toEqual([
+      '! notes.blocks / notes.count   → notes.blocks takes code; this member gives data. OmneExtensionPoints show notes.blocks says what a member must give.',
+    ])
+  })
+
   it('a point fixed when the app is built is late', () => {
     const page = { point: 'shell.pages', key: 'reports', module: 'a.js', export: 'a' }
     const answer = pluginImpact({

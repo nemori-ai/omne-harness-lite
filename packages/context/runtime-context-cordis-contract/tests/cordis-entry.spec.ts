@@ -58,6 +58,7 @@ it('exports the Services, their unique keys, the scope metadata key and the plug
       'runtimeContextTenantBlocksKey',
       'runtimeContextTenantBlocksPlugin',
       'TENANT_BLOCKS_POINT',
+      'TENANT_BLOCKS_EXAMPLE',
       'RuntimeContextTenantScopeService',
       'runtimeContextTenantScopeKey',
     ].sort(),

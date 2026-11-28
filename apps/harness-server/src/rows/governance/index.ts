@@ -55,6 +55,7 @@ import { officialItem } from '../../assets/official-holdings.ts'
 import {
   provideTenantIndependentSettings,
   tenantIndependentSettingsKey,
+  type TenantIndependentSettingsService,
 } from './independent-settings-service.ts'
 import { TenantGovernanceHost } from './tenant-host.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
@@ -76,6 +77,8 @@ import { toolHitlHolder } from '../tool-hitl/holder.ts'
 import { scopeOfLayer } from '@omne-harness/assets'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { declare } from '@omne-harness/dynamis'
+import { heldOf } from '@omne-harness/plugin-protocol'
+import { pluginProvider, settingsPortEntry } from './settings-port.ts'
 
 const configSchema = z.strictObject({
   deploymentId: GovernanceIdSchema,
@@ -89,6 +92,29 @@ const configSchema = z.strictObject({
     .default(LOCAL_GOVERNANCE_OPENING.installationConcurrency),
   categoryGates: categoryGateTemplatesSchema.default([]),
 })
+
+/** A plugin declares settings under plugin:<its name> alone; a declaration held by no plugin is the host's. */
+function pluginMayProvide(providerId: string, fibers: readonly string[]): boolean {
+  const plugins = [...heldOf(fibers).keys()]
+  return (
+    plugins.length === 0 || (plugins.length === 1 && providerId === pluginProvider(plugins[0]!))
+  )
+}
+
+const tenantScope = (tenant: string) => scopeOfLayer('tenant', tenant)
+
+/** Lends plugins the port settings: each reads the settings it declared, as its tenant set them. */
+function lendSettings(
+  ctx: Context,
+  independent: IndependentSettingsService,
+  settings: TenantIndependentSettingsService,
+): void {
+  const reading = {
+    declared: (tenant: string) => independent.view.list(tenant),
+    settings: () => settings,
+  }
+  ;(ctx.get(dynamisKey) as DynamisService).put([settingsPortEntry(reading)])
+}
 
 const releasedNames =
   (release: { manifest: { entries: readonly { asset: { name: string } }[] } }) => (name: string) =>
@@ -203,9 +229,7 @@ export const governanceRow = defineRow({
       for (const definition of entry.governance.declaration.settings)
         if (registry.registerContribution(definition).kind !== 'registered')
           throw new Error('governance Settings definition registration failed')
-    const independent = new IndependentSettingsService(ctx, registry, tenant =>
-      scopeOfLayer('tenant', tenant),
-    )
+    const independent = new IndependentSettingsService(ctx, registry, tenantScope, pluginMayProvide)
     const identity = {
       verifier: ctx.principalVerifier,
       standing: ctx.tenantStanding,
@@ -296,7 +320,8 @@ export const governanceRow = defineRow({
       },
       'governance.tenant-settings.active',
     )
-    provideTenantIndependentSettings(ctx, { host, deploymentRef: config.deploymentId })
+    const deploymentRef = config.deploymentId
+    lendSettings(ctx, independent, provideTenantIndependentSettings(ctx, { host, deploymentRef }))
     const settingsFace = {
       host,
       scope: config,

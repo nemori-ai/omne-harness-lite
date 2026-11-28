@@ -1,14 +1,13 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { scopeOfLayer } from '@omne-harness/assets'
-import { deployment, list, type Contract, type Placed } from '@omne-harness/dynamis'
+import { deployment, list, type Contract } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { canonicalText } from '@omne-harness/authorization'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { heldOf } from '@omne-harness/plugin-protocol'
+import { GUEST_TOOL_CATEGORY, GUEST_TOOL_GATES } from '@omne-harness/tool-host-local'
 import type { SettingsTarget } from '@omne-harness/settings'
-import { GUEST_TOOL_CATEGORY } from '@omne-harness/tool-host-local'
 import type { ToolReleaseEntry } from './tool-release-manifest.ts'
-import { toolPermissionReleaseSchema } from './tool-permission-release.ts'
 import { releaseOf, type ToolRelease } from './tool-release.ts'
 import { heldPermissionDeclarations } from '../rows/tool-host/held-definitions.ts'
 
@@ -33,53 +32,65 @@ export function toolCapability(name: string): CapabilityIdentity {
 
 export const PERMISSION_DECLARATIONS_POINT = 'governance.permission-declarations'
 
+const OWN_TOOLS = `a plugin declares for its own tools alone: ${GUEST_TOOL_CATEGORY}/<its name>`
+const FIXED_GATES = GUEST_TOOL_GATES.gates.map(gate => gate.id)
+const GATES_FIXED = `the gates of the category ${GUEST_TOOL_CATEGORY} are fixed: ${FIXED_GATES.join(', ')}`
+
 export const permissionDeclarationsContract: Contract = Object.freeze({
   name: PERMISSION_DECLARATIONS_POINT,
   title: '权限声明',
   tree: 'server',
   arity: 'keyed-list',
   keyFrom: null,
-  key: 'the capability, <category>/<name>; one item per holding',
-  gives: 'nothing: the item is the declaration of the gates a held capability has',
-  item: Object.freeze({
-    kind: 'data',
-    fields: Object.freeze({ asset: 'object', governance: 'object', holdingRef: 'string' }),
-  }),
+  key: 'the capability, <category>/<name>; a plugin writes plugin/<its name>',
+  gives:
+    "nothing: the item declares the gates of a held capability; a plugin's is { asset, gates }, the gates of its own tools",
+  item: Object.freeze({ kind: 'data', fields: Object.freeze({ asset: 'object' }) }),
   resolve: 'conflict',
   binding: 'run',
-  onError:
-    'a holding declared twice differently has no gates of its own until one leaves. A declaration a plugin put that is not well formed, or is not for the capability of that plugin, is not read',
+  onError: `a holding declared twice differently has no gates of its own until one leaves. A plugin's item is not read when it is not for its own tools (${OWN_TOOLS}) or names other gates (${GATES_FIXED}); the server log says which. A default it writes is never read`,
   version: 1,
-  revision: 1,
+  revision: 2,
   keys: 'private',
   conformance: null,
   summary:
-    "The gates of the capabilities a tenant holds, beside the release's own tools. Read in the scope of the tenant; the default of each gate is the category's, never the declaration's.",
+    "The gates of the capabilities a tenant holds, beside the release's own tools. Read in the scope of the tenant. A plugin declares the gates of its own tools; that is the one declaration of them, and its defaults are the ones the gate template of the category plugin gives (invoke: ask).",
   example: JSON.stringify({
     point: PERMISSION_DECLARATIONS_POINT,
-    key: 'plugin/notes',
+    key: `${GUEST_TOOL_CATEGORY}/notes`,
     id: 'notes',
     data: {
-      asset: { category: 'plugin', name: 'notes' },
-      governance: {
-        declaration: {
-          reference: {
-            ownerId: 'notes',
-            definitionId: 'notes',
-            version: '1',
-            digest: '0'.repeat(64),
-          },
-          origin: { kind: 'asset', assetId: 'notes', releaseRef: '1' },
-          settings: [],
-          permissions: [],
-          enforcementBindings: [],
-        },
-        interpretations: [],
-      },
-      holdingRef: 'notes',
+      asset: { category: GUEST_TOOL_CATEGORY, name: 'notes' },
+      gates: FIXED_GATES.map(id => ({ id })),
     },
   }),
 })
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** Why the item a plugin put does not declare the gates of its tools; null when it does. */
+export function pluginItemFault(key: string, item: unknown, plugin: string): string | null {
+  const asset = isRecord(item) && isRecord(item['asset']) ? item['asset'] : {}
+  const own = `${GUEST_TOOL_CATEGORY}/${plugin}`
+  if (key !== own || `${String(asset['category'])}/${String(asset['name'])}` !== own)
+    return OWN_TOOLS
+  const gates = isRecord(item) && Array.isArray(item['gates']) ? item['gates'] : []
+  const ids = gates.map(gate => (isRecord(gate) ? gate['id'] : undefined))
+  const same = ids.length === FIXED_GATES.length && FIXED_GATES.every(id => ids.includes(id))
+  return same ? null : GATES_FIXED
+}
+
+const told = new WeakSet<object>()
+
+/** A plugin's item adds no declaration: a right one stands for the template's, which the governance put; a wrong one is said once. */
+function heard(ctx: Context, key: string, item: unknown, plugin: string): readonly [] {
+  const fault = pluginItemFault(key, item, plugin)
+  if (fault === null || !isRecord(item) || told.has(item)) return []
+  told.add(item)
+  ctx.logger('governance').warn('plugin %s put %s; it is not read: %s', plugin, key, fault)
+  return []
+}
 
 /** Puts the declaration in the scope of its tenant; the answer takes it back. */
 export function registerPermissionDeclaration(
@@ -114,39 +125,6 @@ export function releasedDeclaration(entry: ToolReleaseEntry): PermissionDeclarat
   }
 }
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const shapes = new WeakMap<object, PermissionDeclaration | null>()
-
-function shapedBy(entry: Placed<unknown>): PermissionDeclaration | undefined {
-  const { item, key, id } = entry
-  if (!isRecord(item) || !isRecord(item['asset'])) return undefined
-  const { category, name } = item['asset']
-  const holdingRef = item['holdingRef']
-  if (typeof category !== 'string' || typeof name !== 'string') return undefined
-  if (key !== `${category}/${name}` || id !== holdingRef || typeof holdingRef !== 'string')
-    return undefined
-  const governance = toolPermissionReleaseSchema.safeParse(item['governance'])
-  if (!governance.success) return undefined
-  const asset = { category, name }
-  return { asset, definition: null, governance: governance.data, holdingRef, tenantRef: null }
-}
-
-/** A declaration a plugin put, as the governance reads it: well formed, and for the tools of that plugin alone. */
-function pluginDeclaration(
-  entry: Placed<unknown>,
-  plugins: ReadonlyMap<string, string>,
-  tenantRef: string,
-): PermissionDeclaration | undefined {
-  const known = shapes.get(entry.item as object)
-  const shaped = known === undefined ? shapedBy(entry) : (known ?? undefined)
-  if (known === undefined && isRecord(entry.item)) shapes.set(entry.item, shaped ?? null)
-  if (shaped === undefined || shaped.asset.category !== GUEST_TOOL_CATEGORY) return undefined
-  const own = [...plugins.keys()].every(plugin => plugin === shaped.asset.name)
-  return own ? { ...shaped, tenantRef } : undefined
-}
-
 export function registeredPermissionDeclarations(
   ctx: Context,
   tenantRef: string,
@@ -157,8 +135,8 @@ export function registeredPermissionDeclarations(
   if (read?.kind !== 'read') return []
   return read.items.flatMap(({ entry, holders }) => {
     if (entry.scope.length === 0) return []
-    const plugins = heldOf(holders.map(holder => holder.fiber))
-    if (plugins.size > 0) return pluginDeclaration(entry, plugins, tenantRef) ?? []
+    const [plugin] = heldOf(holders.map(holder => holder.fiber)).keys()
+    if (plugin !== undefined) return heard(ctx, entry.key, entry.item, plugin)
     const item = entry.item as PermissionDeclaration
     return item.tenantRef === tenantRef ? [item] : []
   })

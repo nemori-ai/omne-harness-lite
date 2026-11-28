@@ -118,7 +118,7 @@ export const runtimeContextReaderEligibilityKey = RuntimeContextReaderEligibilit
 
 export const TENANT_BLOCKS_POINT = 'runtime-context.tenant-blocks'
 
-const BLOCK_EXAMPLE = [
+export const TENANT_BLOCKS_EXAMPLE = [
   '{"point":"runtime-context.tenant-blocks","key":"notes.count","module":"block.js","export":"block"}',
   'block.js:',
   'const any = { "~standard": { version: 1, vendor: "notes", validate: value => ({ value }) } }',
@@ -148,7 +148,7 @@ const tenantBlocksContract: Contract = Object.freeze({
   conformance: null,
   summary:
     'The blocks of the tenant-level scope and the needs bound to them. Read in the scope of the tenant whose scope is ensured; a block of the deployment is locked.',
-  example: BLOCK_EXAMPLE,
+  example: TENANT_BLOCKS_EXAMPLE,
 })
 
 /**

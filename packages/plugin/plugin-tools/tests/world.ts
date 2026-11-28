@@ -191,7 +191,7 @@ export type World = {
 export function sighted(
   world: World,
   process = '7c1f',
-  more: Pick<ExtensionSight, 'protocol' | 'protocols' | 'memberTitle'> = {},
+  more: Pick<ExtensionSight, 'protocol' | 'protocols' | 'memberTitle' | 'admission'> = {},
 ) {
   const revisions = createRevisions({ process })
   const sight: ExtensionSight = {

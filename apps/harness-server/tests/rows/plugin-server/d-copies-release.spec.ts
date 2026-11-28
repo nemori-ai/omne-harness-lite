@@ -57,9 +57,12 @@ const FOREIGN = tenantCodec.parse(
   }),
 )
 
-/** One member of a plugin and its files, from a member to copy: the member's line, then each file under a line naming it. */
-function copied(example: string): { member: { key: string }; files: Record<string, string> } {
-  const [first = '{}', ...rest] = example.split('\n')
+/** One member of a plugin named `name` and its files, from a member to copy written for one named notes. */
+function copied(
+  example: string,
+  name: string,
+): { member: { key: string }; files: Record<string, string> } {
+  const [first = '{}', ...rest] = example.replaceAll('"notes.', `"${name}.`).split('\n')
   const files: Record<string, string> = {}
   let at: string | undefined
   for (const line of rest) {
@@ -99,6 +102,7 @@ async function publish(tree: ReleaseTree, tenant: TenantId): Promise<Map<string,
     const standing = standingOf(registry, point, [])
     const { member, files } = copied(
       standing.kind === 'declared' ? (standing.contract.example ?? '') : '',
+      nameOf(point),
     )
     keys.set(point, member.key)
     const made = await uploadPlugin(tree.clients.assets, tenant, nameOf(point), {

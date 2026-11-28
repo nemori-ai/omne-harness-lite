@@ -18,8 +18,9 @@ import {
   Switch,
 } from '@omne-harness/ui-kit'
 import { memberName } from '@omne-harness/plugin-protocol'
-import { useEffect, useState, useSyncExternalStore, type JSX } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore, type JSX } from 'react'
 import type {
+  DeclaredSettings,
   PlacedMember,
   PluginEffect,
   PluginEntry,
@@ -56,17 +57,25 @@ export function PluginPage({
     setView(opened)
     return opened.close
   }, [governance, tenant])
-  return view === null ? null : <PluginBody view={view} pointAt={pointAt} go={go} data={data} />
+  const declared = useCallback(
+    (name: string) => governance.openIndependent(tenant, `${PLUGIN_CATEGORY}:${name}`),
+    [governance, tenant],
+  )
+  if (view === null) return null
+  return <PluginBody view={view} declared={declared} pointAt={pointAt} go={go} data={data} />
 }
+
+type Declared = (name: string) => DeclaredSettings
 
 type BodyProps = Readonly<{
   view: PluginView
+  declared: Declared
   pointAt: string | undefined
   go: Go
   data: KeptDataFace | undefined
 }>
 
-function PluginBody({ view, pointAt, go, data }: BodyProps): JSX.Element {
+function PluginBody({ view, declared, pointAt, go, data }: BodyProps): JSX.Element {
   const snapshot = useSyncExternalStore(view.subscribe, view.getSnapshot)
   const [shown, setShown] = useState<string | null>(pointAt ?? null)
   useEffect(() => {
@@ -86,7 +95,14 @@ function PluginBody({ view, pointAt, go, data }: BodyProps): JSX.Element {
   const entry = shown === null ? undefined : assets.entries.find(each => each.row.name === shown)
   if (entry !== undefined)
     return (
-      <PluginReading entry={entry} view={view} go={go} data={data} onBack={() => setShown(null)} />
+      <PluginReading
+        entry={entry}
+        view={view}
+        declared={declared}
+        go={go}
+        data={data}
+        onBack={() => setShown(null)}
+      />
     )
   if (assets.entries.length === 0) return <EmptyState title="还没有 Plugin。" />
   return (
@@ -143,16 +159,42 @@ const toldOf = ({ detail }: PluginEntry): Told => {
 
 type Asking = 'disable' | 'remove' | null
 
+/** The rows of the settings one plugin declared, read while its page is open; none while they are read. */
+function useDeclared(declared: Declared, name: string) {
+  const [settings, setSettings] = useState<DeclaredSettings | null>(null)
+  useEffect(() => {
+    const opened = declared(name)
+    setSettings(opened)
+    return opened.close
+  }, [declared, name])
+  const snapshot = useSyncExternalStore(
+    settings?.subscribe ?? NO_SUBSCRIBE,
+    settings?.getSnapshot ?? NOTHING_READ,
+  )
+  const keys =
+    snapshot.kind === 'read'
+      ? snapshot.holdings.flatMap(holding => holding.rows).map(row => row.key)
+      : []
+  return { keys, Row: settings?.Row }
+}
+
+const NO_SUBSCRIBE = () => () => undefined
+const READING_DECLARED = { kind: 'reading' } as const
+const NOTHING_READ = () => READING_DECLARED
+
 type ReadingProps = Readonly<{
   entry: PluginEntry
   view: PluginView
+  declared: Declared
   go: Go
   data: KeptDataFace | undefined
   onBack: () => void
 }>
 
-function PluginReading({ entry, view, go, data, onBack }: ReadingProps): JSX.Element {
+function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps): JSX.Element {
   const { row, settings, action } = entry
+  const own = useDeclared(declared, row.name)
+  const OwnRow = own.Row
   const kept = useKept(data, row.name)
   const [clearing, setClearing] = useState(false)
   const title = row.summary?.title ?? row.name
@@ -239,10 +281,15 @@ function PluginReading({ entry, view, go, data, onBack }: ReadingProps): JSX.Ele
           })
         )}
         <h3 className="plugin-view-section">设置与权限</h3>
-        {settings.length === 0 ? (
+        {settings.length === 0 && own.keys.length === 0 ? (
           <p className="plugin-view-hint">它带来的东西都没有要设的。</p>
         ) : (
-          settings.map(setting => <Row key={setting.key} rowKey={setting.key} />)
+          <>
+            {settings.map(setting => (
+              <Row key={setting.key} rowKey={setting.key} />
+            ))}
+            {OwnRow !== undefined && own.keys.map(key => <OwnRow key={key} rowKey={key} />)}
+          </>
         )}
         <KeptSection amount={kept.amount} />
       </ReadingDocument>

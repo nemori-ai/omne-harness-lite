@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PluginPage } from '../src/view/plugin-page.tsx'
 import type { KeptAmount, KeptCleared, KeptDataFace } from '../src/view/kept-data.ts'
 import type {
+  DeclaredSettings,
   PluginDetail,
   PluginEffect,
   PluginEntry,
@@ -40,21 +41,47 @@ const EFFECT: PluginEffect = {
   remove: [{ ...TAKEN, mark: '-' }],
 }
 
-const entryWith = (detail: PluginDetail | null, enabled: boolean): PluginEntry => ({
+const entryWith = (
+  detail: PluginDetail | null,
+  enabled: boolean,
+  settings: readonly string[] = [],
+): PluginEntry => ({
   row: { name: 'tool-kit', enabled, summary: null },
-  settings: [],
+  settings: settings.map(key => ({ key })),
   detail,
   action: { kind: 'none' },
 })
 
+/** The settings each provider declared, drawn as a row that names its key and the face it came from. */
+function declaredOf(rows: Readonly<Record<string, readonly string[]>>) {
+  const asked: string[] = []
+  const openIndependent = (tenant: string, provider: string): DeclaredSettings => {
+    asked.push(`open ${tenant} ${provider}`)
+    const keys = rows[provider] ?? []
+    const snapshot = { kind: 'read', holdings: [{ rows: keys.map(key => ({ key })) }] } as const
+    return {
+      subscribe: () => () => undefined,
+      getSnapshot: () => snapshot,
+      close: () => void asked.push(`close ${provider}`),
+      Row: ({ rowKey }) => <p>declared {rowKey}</p>,
+    }
+  }
+  return { asked, openIndependent }
+}
+
 /** A view of the plugins holding one plugin whose detail the test moves along. */
-function viewOf(detail: PluginDetail | null, enabled: boolean) {
+function viewOf(
+  detail: PluginDetail | null,
+  enabled: boolean,
+  settings: readonly string[] = [],
+  declared = declaredOf({}),
+) {
   const listeners = new Set<() => void>()
   let snapshot: PluginSnapshot
   const hold = (next: PluginDetail | null): void => {
     snapshot = {
       kind: 'read',
-      assets: { kind: 'read', entries: [entryWith(next, enabled)], partial: false },
+      assets: { kind: 'read', entries: [entryWith(next, enabled, settings)], partial: false },
     }
   }
   hold(detail)
@@ -71,7 +98,7 @@ function viewOf(detail: PluginDetail | null, enabled: boolean) {
     setEnabled,
     remove: () => undefined,
     close: () => undefined,
-    Row: () => null,
+    Row: ({ rowKey }) => <p>asset {rowKey}</p>,
   }
   const move = (next: PluginDetail): void => {
     hold(next)
@@ -79,7 +106,8 @@ function viewOf(detail: PluginDetail | null, enabled: boolean) {
       for (const listener of listeners) listener()
     })
   }
-  return { governance: { open: () => view }, setEnabled, move }
+  const governance = { open: () => view, openIndependent: declared.openIndependent }
+  return { governance, setEnabled, move }
 }
 
 const shown = (detail: PluginDetail | null, enabled = true) => {
@@ -172,6 +200,33 @@ describe('the page of one plugin', () => {
     expect(screen.getByText('没有生效')).toBeTruthy()
     expect(screen.getByText(/the server stopped loading it/u)).toBeTruthy()
     expect(screen.getByText('有一处没有生效，原因写在那一样下面。别的照常。')).toBeTruthy()
+  })
+})
+
+describe('the settings and permissions of one plugin', () => {
+  it('draws the rows of its asset and the settings it declared under plugin:<its name>, and lets go of them when left', () => {
+    const declared = declaredOf({ 'plugin:tool-kit': ['greeting'], 'plugin:other': ['theirs'] })
+    const fake = viewOf({ kind: 'read', asset: { effect: EFFECT } }, true, ['invoke'], declared)
+    const { unmount } = render(
+      <PluginPage
+        governance={fake.governance}
+        tenant="t"
+        pointAt="tool-kit"
+        go={() => undefined}
+      />,
+    )
+    const rows = [...screen.getByRole('region', { name: 'tool-kit' }).querySelectorAll('p')]
+    expect(
+      rows.map(row => row.textContent).filter(text => /^(asset|declared) /u.test(text ?? '')),
+    ).toEqual(['asset invoke', 'declared greeting'])
+    expect(screen.queryByText('它带来的东西都没有要设的。')).toBeNull()
+    unmount()
+    expect(declared.asked).toEqual(['open t plugin:tool-kit', 'close plugin:tool-kit'])
+  })
+
+  it('with neither, says it has nothing to set', () => {
+    shown({ kind: 'read', asset: { effect: EFFECT } })
+    expect(screen.getByText('它带来的东西都没有要设的。')).toBeTruthy()
   })
 })
 

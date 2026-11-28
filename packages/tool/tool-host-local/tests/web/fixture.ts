@@ -41,6 +41,19 @@ export const DEEP_HTML = `<html><body>${'<div>'.repeat(6000)}deep${'</div>'.repe
 
 const BOMB = gzipSync(Buffer.alloc(8 * 1024 * 1024, 0x61))
 
+/** Bytes that differ from place to place, the same on every call: `size` of them from `seed`. */
+export function binaryOf(size: number, seed = 7): Buffer {
+  const bytes = Buffer.alloc(size)
+  let state = seed
+  for (let index = 0; index < size; index += 1) {
+    state = (Math.imul(state, 1_103_515_245) + 12_345) | 0
+    bytes[index] = (state >>> 16) & 0xff
+  }
+  return bytes
+}
+
+export const BINARY = binaryOf(3 * 1024 * 1024 + 7)
+
 function readBody(request: IncomingMessage): Promise<string> {
   return new Promise(resolve => {
     const chunks: Buffer[] = []
@@ -85,6 +98,12 @@ export async function startWebFixture(): Promise<WebFixture> {
       return response.end('untyped')
     }
     if (path === '/png') return text(response, 'image/png', Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+    if (path === '/binary') {
+      response.writeHead(200, { 'content-type': 'application/octet-stream' })
+      for (let at = 0; at < BINARY.length; at += 65_536)
+        response.write(BINARY.subarray(at, at + 65_536))
+      return response.end()
+    }
     if (path === '/missing') return text(response, 'text/plain', 'gone', 404)
     if (path === '/error') return text(response, 'text/html', '<p>boom</p>', 503)
     if (path.startsWith('/redirect/')) {

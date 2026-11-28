@@ -1,5 +1,5 @@
 // @module-tag slow
-// The members to copy of five open points, each published by a tenant as a plugin, on the release tree (C14, C15).
+// The members to copy of five open points, published by a tenant as plugins, on the release tree (C14, C15, C22).
 import { assetCategoriesKey, independentSettingsKey } from '@omne-harness/assets-cordis-contract'
 import type {
   AssetCategoriesService,
@@ -56,7 +56,7 @@ function readers(tree: ReleaseTree) {
         .map(each => `${each.providerId}/${each.definitionId}`),
     'governance.permission-declarations': async (who: TenantId) =>
       registeredPermissionDeclarations(tree.scope, textOf(who)).map(
-        each => `${each.asset.category}/${each.asset.name}#${each.holdingRef}`,
+        each => `${each.asset.category}/${each.asset.name}`,
       ),
     'assets.categories': async (who: TenantId) =>
       service<AssetCategoriesService>(assetCategoriesKey)
@@ -77,15 +77,16 @@ type Point = keyof ReturnType<typeof readers>
 
 /** The plugin each member is published in, and what its tenant then reads on the point. */
 const COPIES: Readonly<Record<Point, Readonly<{ plugin: string; reads: string }>>> = {
-  'settings.independent': { plugin: 'copy-settings', reads: 'notes/display' },
-  'governance.permission-declarations': { plugin: 'notes', reads: 'plugin/notes#notes' },
+  // Both are written for a plugin named notes, so they are published together, in one.
+  'settings.independent': { plugin: 'notes', reads: 'plugin:notes/display' },
+  'governance.permission-declarations': { plugin: 'notes', reads: 'plugin/notes' },
   'assets.categories': { plugin: 'copy-categories', reads: 'note' },
   'slash-command.entry-sources': { plugin: 'copy-commands', reads: 'notes:weekly' },
   'canvas.kinds': { plugin: 'copy-canvas', reads: 'notes.card' },
 }
 
-const manifest = (name: string, member: object) =>
-  JSON.stringify({ schema: 1, name, summary: 'One member to copy.', server: { members: [member] } })
+const manifest = (name: string, members: readonly object[]) =>
+  JSON.stringify({ schema: 1, name, summary: 'Members to copy.', server: { members } })
 
 describe('the members to copy of five open points, on the release tree', () => {
   it(
@@ -104,16 +105,23 @@ describe('the members to copy of five open points, on the release tree', () => {
         const points = Object.keys(COPIES) as Point[]
 
         const before = await Promise.all(points.map(point => read[point](frank)))
+        const plugins = new Map<string, { members: object[]; files: Record<string, string> }>()
         for (const point of points) {
           const declared = standingOf(registry, point, [])
           if (declared.kind !== 'declared') throw new Error(`${point} is ${declared.kind}`)
           const { member, files } = copied(declared.contract.example ?? '')
-          const { plugin } = COPIES[point]
+          const kept = plugins.get(COPIES[point].plugin) ?? { members: [], files: {} }
+          plugins.set(COPIES[point].plugin, {
+            members: [...kept.members, member],
+            files: { ...kept.files, ...files },
+          })
+        }
+        for (const [plugin, { members, files }] of plugins) {
           const made = await uploadPlugin(tree.clients.assets, alice, plugin, {
-            'plugin.json': manifest(plugin, member),
+            'plugin.json': manifest(plugin, members),
             ...files,
           })
-          expect(made.outcome, `${point}: ${JSON.stringify(made)}`).toBe('succeeded')
+          expect(made.outcome, `${plugin}: ${JSON.stringify(made)}`).toBe('succeeded')
         }
         for (const point of points)
           await pollUntil(
@@ -126,8 +134,14 @@ describe('the members to copy of five open points, on the release tree', () => {
         for (const [at, point] of points.entries())
           expect(after[at], point).not.toContain(COPIES[point].reads)
 
-        // Each is used where its host uses it, with the code the plugin gave.
-        const owner = { kind: 'independent', providerId: 'notes', definitionId: 'display' } as const
+        // Each is used where its host uses it, with the code the plugin gave; notes has one declaration of its gates.
+        const gates = await read['governance.permission-declarations'](alice)
+        expect(gates.filter(each => each === 'plugin/notes')).toHaveLength(1)
+        const owner = {
+          kind: 'independent',
+          providerId: 'plugin:notes',
+          definitionId: 'display',
+        } as const
         const setting = await pollUntil(
           'the settings of the plugin to be opened for its tenant',
           () => tree.clients.assets['describe-setting']({ tenant: alice, owner, item: 'compact' }),

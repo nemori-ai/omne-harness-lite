@@ -83,6 +83,16 @@ function categoryExample(point: string, way: string, category: string): string {
   ].join('\n')
 }
 
+const givesText = (
+  way: Extract<Admission, { open: true }>['way'],
+  form: Form | undefined,
+): string =>
+  way === 'directory'
+    ? 'a directory'
+    : way === 'code' && form !== undefined
+      ? 'code, or data the form takes'
+      : way
+
 function admissionLines(
   name: string,
   admission: Admission | undefined,
@@ -100,9 +110,7 @@ function admissionLines(
   return [
     ...(admission === undefined
       ? []
-      : [
-          `plugins: open. A member gives ${admission.way === 'directory' ? 'a directory' : admission.way}.`,
-        ]),
+      : [`plugins: open. A member gives ${givesText(admission.way, form)}.`]),
     ...(form === undefined ? [] : [`your code gives back: ${form.gives}`]),
     ...(admission?.way === 'code' && handed !== undefined && handed.length > 0
       ? [`your code is called with one object: ${handedText(handed)}`]

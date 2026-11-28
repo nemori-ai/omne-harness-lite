@@ -54,10 +54,20 @@ const provider: Plugin.Object = {
   },
 }
 
-async function settings() {
+/** The host's rule: a fiber `<who>@<version>` declares under the provider `<who>` alone. */
+const mayProvide = (providerId: string, fibers: readonly string[]) =>
+  fibers.every(fiber => fiber.slice(0, fiber.lastIndexOf('@')) === providerId)
+
+async function settings(judged = false) {
   const root = new Context()
   await root.plugin(DynamisService)
-  await root.plugin(provider)
+  await root.plugin({
+    ...provider,
+    apply(ctx: Context) {
+      const registry = createSettingsRegistry({ capacity: 8 })
+      new IndependentSettingsService(ctx, registry, scopeOf, judged ? mayProvide : undefined)
+    },
+  })
   return { root, service: root.get(independentSettingsKey) as IndependentSettingsService }
 }
 
@@ -163,5 +173,33 @@ describe('the independent settings service on a real Cordis root', () => {
     })
     expect(service.view.list('t1')).toEqual([copied.data])
     expect(service.view.list('t2')).toEqual([])
+  })
+
+  it('opens a declaration of a tenant only under the provider the host says its holders stand for', async () => {
+    const { root, service } = await settings(true)
+    const point = standingOf(root.dynamis.registry(), INDEPENDENT_SETTINGS_POINT, [])
+    if (point.kind !== 'declared') throw new Error(point.kind)
+    const copied = JSON.parse(point.contract.example?.split('\n')[0] ?? '{}') as {
+      key: string
+      data: SettingDefinitions
+    }
+    const theirs = { ...copied.data, providerId: 'plugin:other' }
+    const putting: [string, unknown][] = [
+      [copied.key, copied.data],
+      [JSON.stringify(['plugin:other', theirs.definitionId]), theirs],
+    ]
+    await root.plugin({
+      name: `${copied.data.providerId}@1`,
+      inject: ['dynamis'],
+      apply(ctx: Context) {
+        ctx.dynamis.put(by =>
+          putting.map(([key, item]) => {
+            const at = { point: INDEPENDENT_SETTINGS_POINT, key, id: '', rank: 0, item }
+            return { ...at, scope: scopeOf('t1'), digest: `${key}@${by.fiber}` }
+          }),
+        )
+      },
+    })
+    expect(service.view.list('t1')).toEqual([copied.data])
   })
 })
