@@ -118,7 +118,9 @@ const UNATTACHED = 'the asset services are not attached to this call'
 function facesOf(source: ExtensionsCallSource): CallFaces | undefined {
   try {
     const faces = source.faces()
-    return faces === undefined ? undefined : { ...faces, categories: askedBy(faces.categories, source.tenant) }
+    return faces === undefined
+      ? undefined
+      : { ...faces, categories: askedBy(faces.categories, source.tenant) }
   } catch {
     return undefined
   }

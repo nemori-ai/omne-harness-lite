@@ -53,13 +53,25 @@ function tenantPuts(name: string, item: object, tenant: string) {
     apply(ctx: Context) {
       const { name: key } = item as { name: string }
       ctx.dynamis.put(by => [
-        { point: PROMPT_POINT, key, id: '', scope: ['tenant', tenant], rank: 0, digest: `${key}@${by.fiber}`, item },
+        {
+          point: PROMPT_POINT,
+          key,
+          id: '',
+          scope: ['tenant', tenant],
+          rank: 0,
+          digest: `${key}@${by.fiber}`,
+          item,
+        },
       ])
     },
   }
 }
 
-const contributing = (name: string, asked: ScopeRef | null, ...items: ReturnType<typeof variable>[]) => ({
+const contributing = (
+  name: string,
+  asked: ScopeRef | null,
+  ...items: ReturnType<typeof variable>[]
+) => ({
   name,
   inject: { [requestContextKey]: { scope: asked } },
   apply(c: Context) {

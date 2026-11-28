@@ -23,7 +23,7 @@ const goalCheckPlugin: Plugin.Object = {
       callerOf: (principal, tenant) => ({ tenant, subject: checkSubject(principal) }),
     })
     const registry = ctx.get(SYSTEM_EXTENSIONS_KEY) as SystemExtensionsRegistry
-    registry.contribute(ctx, {
+    registry.contribute({
       name: GOAL_CHECK_PROVIDER,
       members: check.members,
       invoke: check.invoke,

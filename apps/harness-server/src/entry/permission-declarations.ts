@@ -64,7 +64,15 @@ export function registerPermissionDeclaration(
   const key = `${asset.category}/${asset.name}`
   const digest = canonicalText({ ...declaration, unpublished: declaration.unpublished === true })
   return tree.put(() => [
-    { point: PERMISSION_DECLARATIONS_POINT, key, id: holdingRef, scope, rank: 0, digest, item: declaration },
+    {
+      point: PERMISSION_DECLARATIONS_POINT,
+      key,
+      id: holdingRef,
+      scope,
+      rank: 0,
+      digest,
+      item: declaration,
+    },
   ])
 }
 
@@ -84,7 +92,8 @@ export function registeredPermissionDeclarations(
 ): readonly PermissionDeclaration[] {
   const tree = ctx.get(dynamisKey) as DynamisService | undefined
   const scope = scopeOfLayer('tenant', tenantRef)
-  const read = tree && list<PermissionDeclaration>(tree.registry(), PERMISSION_DECLARATIONS_POINT, null, scope)
+  const read =
+    tree && list<PermissionDeclaration>(tree.registry(), PERMISSION_DECLARATIONS_POINT, null, scope)
   if (read?.kind !== 'read') return []
   return read.items.map(({ entry }) => entry.item).filter(item => item.tenantRef === tenantRef)
 }

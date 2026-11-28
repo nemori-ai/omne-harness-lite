@@ -1,7 +1,11 @@
-import { type Context, Service } from '@deepseek-ai/cordis'
+import { type Context, type Plugin, Service } from '@deepseek-ai/cordis'
 import { heldPoint } from '@omne-harness/assets'
+import { declare, deployment, list, type Contract, type Scope } from '@omne-harness/dynamis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type {
+  BuiltinExtension,
   BuiltinExtensions,
+  BuiltinLookup,
   EnabledExtensionsViews,
   ExtensionSources,
   RunLocations,
@@ -27,23 +31,107 @@ export abstract class EnabledExtensionsViewsService<P>
 
 export const loopExtensionViewsKey = EnabledExtensionsViewsService.provide
 
+/** The scope the point is read in for the tenant whose call it is. */
+export type ScopeOf = (tenant: Parameters<BuiltinExtensions['lookup']>[1]) => Scope
+
+export const LOOP_EXTENSION_BUILTINS_POINT = 'loop-extension.builtins'
+
+type BuiltinItem = Readonly<{ name: string; invoke: BuiltinExtension }>
+
+const BUILTIN_EXAMPLE = [
+  '{"point":"loop-extension.builtins","key":"notes-watch","module":"builtin.js","export":"builtin"}',
+  'builtin.js:',
+  'export function builtin() {',
+  '  return {',
+  '    name: "notes-watch",',
+  '    invoke: async (input, signal, mode) => ({ kind: "output", value: { kind: "observed" } }),',
+  '  }',
+  '}',
+].join('\n')
+
+const builtinsContract: Contract = Object.freeze({
+  name: LOOP_EXTENSION_BUILTINS_POINT,
+  title: 'Loop 拓展件的内建实现',
+  tree: 'server',
+  arity: 'keyed-one',
+  keyFrom: null,
+  key: 'the builtin name a loop extension declares',
+  gives: 'one call of an extension: its input, the signal and whether it is fresh or a replay',
+  item: Object.freeze({
+    kind: 'effect',
+    fields: Object.freeze({ name: 'string', invoke: 'function' }),
+  }),
+  resolve: 'conflict',
+  binding: 'run',
+  onError:
+    'a name with two implementations is none: a call of an extension that names it answers unavailable, saying the two conflict',
+  version: 1,
+  revision: 1,
+  keys: 'private',
+  conformance: null,
+  summary:
+    'The builtin implementations of loop extensions, by name. Read in the scope of the tenant whose call it is; an implementation of the deployment is locked.',
+  example: BUILTIN_EXAMPLE,
+})
+
 /**
- * The registry of builtin implementations, as a service. A release registers its functions here.
+ * The point of builtin implementations, as a service: what it is given is the deployment's, locked, an effect of the caller.
  *
  * @owner packages/loop-extension/loop-extension-cordis-contract
  */
-export abstract class BuiltinExtensionsService extends Service implements BuiltinExtensions {
+export class BuiltinExtensionsService extends Service implements BuiltinExtensions {
   static readonly provide = 'loopExtensionBuiltins'
-  constructor(ctx: Context) {
+  private readonly tree: DynamisService
+  private readonly scopeOf: ScopeOf
+  constructor(ctx: Context, scopeOf: ScopeOf) {
     super(ctx, BuiltinExtensionsService.provide)
+    this.tree = ctx.get(dynamisKey) as DynamisService
+    this.tree.put([declare(builtinsContract)])
+    this.scopeOf = scopeOf
   }
-  abstract register(
-    ...args: Parameters<BuiltinExtensions['register']>
-  ): ReturnType<BuiltinExtensions['register']>
-  abstract get(...args: Parameters<BuiltinExtensions['get']>): ReturnType<BuiltinExtensions['get']>
+
+  register(name: string, invoke: BuiltinExtension): void {
+    const { tree } = this
+    const item: BuiltinItem = { name, invoke }
+    this.ctx.effect(
+      () =>
+        tree.put(by => [
+          {
+            point: LOOP_EXTENSION_BUILTINS_POINT,
+            key: name,
+            id: '',
+            scope: deployment,
+            rank: 0,
+            digest: `${name}@${by.fiber}#${by.generation}`,
+            item,
+            lock: true,
+          },
+        ]),
+      'loopExtensionBuiltins.register',
+    )
+  }
+
+  lookup(...[name, tenant]: Parameters<BuiltinExtensions['lookup']>): BuiltinLookup {
+    const scope = this.scopeOf(tenant)
+    const read = list<BuiltinItem>(this.tree.registry(), LOOP_EXTENSION_BUILTINS_POINT, name, scope)
+    if (read.kind !== 'read') return { kind: 'unavailable' }
+    if (read.conflicts.length > 0) return { kind: 'conflict' }
+    const [one] = read.items
+    return one === undefined
+      ? { kind: 'absent' }
+      : { kind: 'registered', invoke: one.entry.item.invoke }
+  }
 }
 
 export const loopExtensionBuiltinsKey = BuiltinExtensionsService.provide
+
+export const loopExtensionBuiltinsPlugin: Plugin.Object = {
+  name: 'loop-extension-builtins',
+  inject: [dynamisKey],
+  apply(ctx: Context, config: Readonly<{ scopeOf: ScopeOf }>) {
+    new BuiltinExtensionsService(ctx, config.scopeOf)
+  },
+}
 
 /**
  * The port of the tenant sources, as a service. This group declares it; the assembly provides it.

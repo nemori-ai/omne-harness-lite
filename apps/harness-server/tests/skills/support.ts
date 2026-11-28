@@ -1,6 +1,11 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { capabilityId, contractsFor, createCategoryPoint, type PackageReader } from '@omne-harness/assets'
+import {
+  capabilityId,
+  contractsFor,
+  createCategoryPoint,
+  type PackageReader,
+} from '@omne-harness/assets'
 import { createAssetsLocal } from '@omne-harness/assets-local'
 import { succeed } from '@omne-harness/operation-result'
 import type { WorkSnapshot } from '@omne-harness/session-contract'

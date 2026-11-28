@@ -59,7 +59,8 @@ it('two declarations of one holding that differ give it none until one leaves', 
     root.plugin({
       name,
       inject: ['dynamis'],
-      apply: (ctx: Context) => void ctx.effect(() => registerPermissionDeclaration(ctx, declaration)),
+      apply: (ctx: Context) =>
+        void ctx.effect(() => registerPermissionDeclaration(ctx, declaration)),
     })
   const first = await declaring('first', held('t1', 'h1'))
   await declaring('second', held('t1', 'h1', 'two'))

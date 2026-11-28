@@ -59,6 +59,7 @@ import {
 import { createLeaseView, type StoredDescriptor } from './lease-view.ts'
 import { queryOriginal, routeFor, type DomainRoute } from './original.ts'
 import { driveRecovery, recoverGiven, sameOriginal } from './recovery.ts'
+import { registrations, type RegistryHolding } from './holding.ts'
 
 /** A structured diagnostic. It carries keys and reasons, never provider error text or secrets. */
 export type RegistryDiagnostic = Readonly<{
@@ -79,6 +80,7 @@ export type RegistryDependencies<P> = Readonly<{
   bindings: ScopeBindingSource
   cleanupWaitMs?: number
   diagnose?: (diagnostic: RegistryDiagnostic) => void
+  holding?: RegistryHolding
 }>
 
 export interface EnvironmentRegistry<P> extends ExecutionEnvironment<P>, ProviderRegistrations {
@@ -247,7 +249,7 @@ export function createEnvironmentRegistry<P>(
     } catch {}
   }
   const providers: ProviderEntry[] = []
-  const facilities = new Map<FacilityKey, StoredDescriptor>()
+  const { serving, facility, ...held } = registrations(deps.holding)
   const records = new Map<string, AcquisitionRecord<P>>()
   const releasedScopes = new Set<string>()
   const retentionScopes = new Map<string, AbortController>()
@@ -277,7 +279,7 @@ export function createEnvironmentRegistry<P>(
 
   const capabilities = (entry: ProviderEntry): ProviderCapabilities => ({
     bindingKinds: entry.provider.bindingKinds,
-    facilities: entry.provider.facilities.filter(key => facilities.has(key)),
+    facilities: entry.provider.facilities.filter(key => facility(key) !== undefined),
     isolation: entry.provider.isolation,
   })
 
@@ -337,6 +339,7 @@ export function createEnvironmentRegistry<P>(
 
   const retireEntry = (entry: ProviderEntry): Promise<Retirement> => {
     entry.active = false
+    held.withdrawProvider(entry)
     for (const record of records.values())
       if (record.entry === entry) {
         record.invalidate(byRegistry('providerRetired'))
@@ -391,7 +394,7 @@ export function createEnvironmentRegistry<P>(
   ): RejectReason | undefined => {
     const entry = record.entry
     if (closed) return 'ownerStopped'
-    if (entry === null || !entry.active || !providers.includes(entry)) return 'providerUnavailable'
+    if (entry === null || !entry.active || !serving(entry)) return 'providerUnavailable'
     if (originalReleased(record.original)) return 'referenceExpired'
     if (!sameBinding(record.original.placement.binding, receipt.lease.placement.binding))
       return 'unavailable'
@@ -422,7 +425,7 @@ export function createEnvironmentRegistry<P>(
       ledgerClosed: record.ledger.closed,
       retentionEnabled: record.retention !== undefined,
       processRetentionEnabled: record.retention?.processes !== undefined,
-      descriptor: key => facilities.get(key),
+      descriptor: key => facility<StoredDescriptor>(key),
       invalidated: invalidation => {
         if (record.state.kind === 'acquired')
           transition(record, { kind: 'invalidated', adoption, invalidation })
@@ -525,6 +528,7 @@ export function createEnvironmentRegistry<P>(
     providers.find(
       candidate =>
         candidate.active &&
+        serving(candidate) &&
         candidate.identity.name === placement.provider.name &&
         candidate.identity.generation === placement.provider.generation &&
         candidate.identity.version === placement.provider.version,
@@ -764,7 +768,7 @@ export function createEnvironmentRegistry<P>(
       if (closed) return rejected('ownerStopped')
       if (scopeReleased(scope)) return rejected('referenceExpired')
       const candidates = providers
-        .filter(entry => entry.active)
+        .filter(entry => entry.active && serving(entry))
         .map(entry => ({ entry, ...capabilities(entry) }))
       const match = matchProviders(candidates, requirement)
       if (match.kind === 'rejected') return match
@@ -973,29 +977,18 @@ export function createEnvironmentRegistry<P>(
     },
 
     registerFacility<K extends FacilityKey>(descriptor: FacilityDescriptor<K>) {
-      if (facilities.has(descriptor.key))
-        throw new Error(`Facility ${descriptor.key} is already registered`)
       // A copy, so a removal never matches a later registration of the same descriptor object.
       const stored: StoredDescriptor = Object.freeze({
         key: descriptor.key,
         operations: descriptor.operations,
         guarded: descriptor.guarded,
       })
-      facilities.set(descriptor.key, stored)
-      return async () => {
-        if (facilities.get(descriptor.key) === stored) facilities.delete(descriptor.key)
-      }
+      const withdraw = held.holdFacility(descriptor.key, stored)
+      return async () => withdraw()
     },
 
     registerProvider(provider) {
       if (closed) throw new Error('The environment registry is closed')
-      const duplicate = providers.some(
-        entry =>
-          entry.identity.name === provider.name &&
-          entry.identity.generation === provider.generation,
-      )
-      if (duplicate)
-        throw new Error(`Provider ${provider.name}@${provider.generation} is already registered`)
       const entry: ProviderEntry = {
         provider,
         identity: Object.freeze({
@@ -1007,6 +1000,7 @@ export function createEnvironmentRegistry<P>(
         retiring: undefined,
       }
       providers.push(entry)
+      held.holdProvider(`${provider.name}@${provider.generation}`, entry)
       return async () => {
         const result = await retireEntry(entry)
         if (result.kind === 'pending')

@@ -61,7 +61,14 @@ import {
   type ReleaseSettingsRebaseDecision,
 } from '../../../src/rows/governance/tenant-settings-write.ts'
 import { releaseRebaseAssignments } from '../../../src/rows/governance/tool-settings-rebase.ts'
-import { capabilityId, contractsFor, createCategoryPoint, pinBody, readBodyText, type BodyContract } from '@omne-harness/assets'
+import {
+  capabilityId,
+  contractsFor,
+  createCategoryPoint,
+  pinBody,
+  readBodyText,
+  type BodyContract,
+} from '@omne-harness/assets'
 import { toolCategoryDisplay } from '@omne-harness/tool-contract'
 import { createAssetsLocal, createTenantPublisher } from '@omne-harness/assets-local'
 import { createToolAssetCategory } from '../../../src/rows/governance/tool-assets.ts'

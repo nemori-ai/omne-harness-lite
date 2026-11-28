@@ -93,28 +93,29 @@ const judgedRules = (rules: PointRules) => ({
 })
 
 function admissionOf(ctx: Context): NonNullable<ExtensionSightPorts['admission']> {
-  return tenant => (side, name, rules, form): Admission => {
-    const point = side === 'server' ? serverPointOf(ctx, name, tenant) : undefined
-    if (side === 'server' && point === undefined)
-      return { open: false, reason: `${name} is not a point now` }
-    const target: Target =
-      point?.kind === 'category'
-        ? targetOf(point)
-        : { kind: 'point', rules: point?.rules ?? (judgedRules(rules) as never), form }
-    const way =
-      target.kind === 'category'
-        ? target.takes === 'none'
-          ? 'directory'
-          : target.takes
-        : rules.item.kind === 'data'
-          ? 'data'
-          : 'code'
-    const judged = judgeMember(target, { point: name, ...PROBES[way] } as Member)
-    if (judged.kind === 'not') return { open: false, reason: reasonText(judged.reason) }
-    return point?.kind === 'category'
-      ? { open: true, way, category: point.category }
-      : { open: true, way }
-  }
+  return tenant =>
+    (side, name, rules, form): Admission => {
+      const point = side === 'server' ? serverPointOf(ctx, name, tenant) : undefined
+      if (side === 'server' && point === undefined)
+        return { open: false, reason: `${name} is not a point now` }
+      const target: Target =
+        point?.kind === 'category'
+          ? targetOf(point)
+          : { kind: 'point', rules: point?.rules ?? (judgedRules(rules) as never), form }
+      const way =
+        target.kind === 'category'
+          ? target.takes === 'none'
+            ? 'directory'
+            : target.takes
+          : rules.item.kind === 'data'
+            ? 'data'
+            : 'code'
+      const judged = judgeMember(target, { point: name, ...PROBES[way] } as Member)
+      if (judged.kind === 'not') return { open: false, reason: reasonText(judged.reason) }
+      return point?.kind === 'category'
+        ? { open: true, way, category: point.category }
+        : { open: true, way }
+    }
 }
 
 const sights = new WeakMap<Context, ExtensionSights>()

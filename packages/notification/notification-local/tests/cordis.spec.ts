@@ -86,7 +86,9 @@ it('starts when the storage is there, binds every face and extension point, and 
     expect(await sending?.send(owner(), request('b1'))).toMatchObject({ kind: 'done' })
     expect(heard).toContainEqual({ kind: 'inbox', tenant: T1, recipient: null })
     await contributor.dispose()
-    expect(ctx.get(notificationSourcesKey)?.lookup(builds.name, ANY_TENANT)).toEqual({ kind: 'absent' })
+    expect(ctx.get(notificationSourcesKey)?.lookup(builds.name, ANY_TENANT)).toEqual({
+      kind: 'absent',
+    })
     expect(await sending?.send(owner(), request('b2'))).toEqual({ kind: 'basis-unavailable' })
     expect(await sending?.send(owner(), request('b1'))).toMatchObject({
       kind: 'done',

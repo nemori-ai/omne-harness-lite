@@ -353,7 +353,7 @@ describe('a conversion ends without its engine when it must', () => {
   it('leaves no listener on the signal of who asked, nor on the engine, once it has answered', async () => {
     const w = world()
     converting(w)
-    const lease = w.engines.borrow(ENGINE)!
+    const lease = w.engines.borrow(ENGINE, T1)!
     const engine = counted(lease.withdrawn)
     lease.release()
     const asking = counted()

@@ -100,9 +100,11 @@ it('starts when the storage and the registry are there, reads the canvas over SQ
     expect(heard).toEqual(['changed main', 'closed'])
     expect(root.get(canvasKey)).toBeUndefined()
     expect(root.get(canvasChangesKey)).toBeUndefined()
-    expect(kindsOn(root.get(dynamisKey) as DynamisService, scopeOf).read(context().tenant)).toEqual({
-      kind: 'unavailable',
-    })
+    expect(kindsOn(root.get(dynamisKey) as DynamisService, scopeOf).read(context().tenant)).toEqual(
+      {
+        kind: 'unavailable',
+      },
+    )
   } finally {
     await world.close()
   }

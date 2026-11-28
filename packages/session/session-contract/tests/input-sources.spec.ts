@@ -108,7 +108,10 @@ describe('input source names and the registry', () => {
     const name = inputSourceName('probe.task')
     expect(registry.lookup(name, ANY_TENANT)).toEqual({ kind: 'absent' })
     const withdraw = registry.register(declaration(FROM_PROBE, 'always'))
-    expect(registry.lookup(name, ANY_TENANT)).toMatchObject({ kind: 'registered', declaration: { name } })
+    expect(registry.lookup(name, ANY_TENANT)).toMatchObject({
+      kind: 'registered',
+      declaration: { name },
+    })
     withdraw()
     expect(registry.lookup(name, ANY_TENANT)).toEqual({ kind: 'absent' })
   })
@@ -129,7 +132,9 @@ describe('input source names and the registry', () => {
     first()
     registry.register(declaration(FROM_PROBE, 'never'))
     first()
-    expect(registry.lookup(inputSourceName('probe.task'), ANY_TENANT)).toMatchObject({ kind: 'registered' })
+    expect(registry.lookup(inputSourceName('probe.task'), ANY_TENANT)).toMatchObject({
+      kind: 'registered',
+    })
   })
 
   it('refuses a declaration with no label, no wake rule or no accepted subject', () => {
@@ -180,7 +185,9 @@ describe('intake terms are computed where the command is committed', () => {
     wake: 'as-requested',
   } as const
   const find = (asked: InputSourceDeclaration['name']) =>
-    asked === name ? { kind: 'registered', declaration: asRequested } as const : { kind: 'absent' } as const
+    asked === name
+      ? ({ kind: 'registered', declaration: asRequested } as const)
+      : ({ kind: 'absent' } as const)
   const registry: InputSources = { lookup: find, official: find }
   const outcome = { declaration: asRequested, subject: PROBE }
   const derived = { admission: () => outcome }

@@ -4,7 +4,18 @@ import { mkdtempSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import canonicalize from 'canonicalize'
-import { capabilityId, contractsFor, createCategoryPoint, createHeldBook, heldLayerSource, pinBody, readBodyText, type CategoryContracts, type CategoryContribution, type CategoryPoint } from '@omne-harness/assets'
+import {
+  capabilityId,
+  contractsFor,
+  createCategoryPoint,
+  createHeldBook,
+  heldLayerSource,
+  pinBody,
+  readBodyText,
+  type CategoryContracts,
+  type CategoryContribution,
+  type CategoryPoint,
+} from '@omne-harness/assets'
 import { SettingDefinitionsSchema } from '@omne-harness/settings'
 import { settingsSqlMaterials, type SettingsProjectionBinding } from '@omne-harness/settings-local'
 import { SETTINGS_RECOVERY_PARTICIPANTS } from '@omne-harness/settings-local/preparation'

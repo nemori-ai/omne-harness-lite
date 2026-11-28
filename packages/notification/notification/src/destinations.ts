@@ -1,4 +1,18 @@
-import { channelNameSchema, parseWith, recipientRefSchema, type CallContext, type ChannelName, type Destination, type DestinationRef, type DestinationView, type MinLevel, type NewDestination, type NotificationDestinations, type RecipientRef, type TenantId } from '@omne-harness/notification-contract'
+import {
+  channelNameSchema,
+  parseWith,
+  recipientRefSchema,
+  type CallContext,
+  type ChannelName,
+  type Destination,
+  type DestinationRef,
+  type DestinationView,
+  type MinLevel,
+  type NewDestination,
+  type NotificationDestinations,
+  type RecipientRef,
+  type TenantId,
+} from '@omne-harness/notification-contract'
 import { ask, type NotificationAuthority } from './ports.ts'
 import type { NotificationChannels } from './registries.ts'
 import type { NotificationStore, StoreAnswer } from './store.ts'
@@ -125,7 +139,9 @@ export function createDestinations(deps: DestinationsDependencies): Notification
       const command = { kind: 'change', ref, patch, defaults: deps.defaults } as const
       const answer = await deps.store.destination(ctx.tenant, command)
       if (answer.kind !== 'committed') return uncommitted(answer)
-      return answer.value.kind === 'not-found' ? refuse('not-found') : done(ctx.tenant, answer.value)
+      return answer.value.kind === 'not-found'
+        ? refuse('not-found')
+        : done(ctx.tenant, answer.value)
     },
 
     async remove(ctx, input) {

@@ -1,6 +1,14 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { capabilityId, contractsFor, createCategoryPoint, createHeldBook, createTenantPublishing, heldLayerSource, type CapabilityId } from '@omne-harness/assets'
+import {
+  capabilityId,
+  contractsFor,
+  createCategoryPoint,
+  createHeldBook,
+  createTenantPublishing,
+  heldLayerSource,
+  type CapabilityId,
+} from '@omne-harness/assets'
 import {
   assetsSqlMaterials,
   createAssetsLocal,

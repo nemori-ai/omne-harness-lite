@@ -65,7 +65,15 @@ async function world() {
       inject: ['dynamis'],
       apply(ctx: Context) {
         ctx.dynamis.put(by => [
-          { point, key, id: '', scope: scopeOf(tenant), rank: 0, digest: `${key}@${by.fiber}`, item },
+          {
+            point,
+            key,
+            id: '',
+            scope: scopeOf(tenant),
+            rank: 0,
+            digest: `${key}@${by.fiber}`,
+            item,
+          },
         ])
       },
     })
@@ -117,25 +125,50 @@ describe('the point notification.sources', () => {
   it('a source a tenant put is there for that tenant only; one of the deployment is locked against it', async () => {
     const { root, registering, tenantPuts, sources } = await world()
     await registering('posts-row', source('owner.posts')).await()
-    await tenantPuts('plugin notes', NOTIFICATION_SOURCES_POINT, 'notes.saved', source('notes.saved'), T1).await()
+    await tenantPuts(
+      'plugin notes',
+      NOTIFICATION_SOURCES_POINT,
+      'notes.saved',
+      source('notes.saved'),
+      T1,
+    ).await()
     expect(sources.lookup(source('notes.saved').name, T1)).toMatchObject({ kind: 'registered' })
     expect(sources.lookup(source('notes.saved').name, T2)).toEqual({ kind: 'absent' })
-    expect(sources.list(T2).map(each => each.kind === 'registered' && each.declaration.name)).toEqual(['owner.posts'])
+    expect(
+      sources.list(T2).map(each => each.kind === 'registered' && each.declaration.name),
+    ).toEqual(['owner.posts'])
     const scope = scopeOf(T1)
-    expect(lockOver(root.dynamis.registry(), NOTIFICATION_SOURCES_POINT, 'owner.posts', '', scope)).toMatchObject({ fiber: 'posts-row' })
+    expect(
+      lockOver(root.dynamis.registry(), NOTIFICATION_SOURCES_POINT, 'owner.posts', '', scope),
+    ).toMatchObject({ fiber: 'posts-row' })
   })
 
   it('two sources of one name in a tenant answer unreadable to it and to no one else; withdrawing one, the other stands', async () => {
     const { tenantPuts, sources } = await world()
-    const first = tenantPuts('one', NOTIFICATION_SOURCES_POINT, 'notes.saved', source('notes.saved', 'one'), T1)
+    const first = tenantPuts(
+      'one',
+      NOTIFICATION_SOURCES_POINT,
+      'notes.saved',
+      source('notes.saved', 'one'),
+      T1,
+    )
     await first.await()
-    await tenantPuts('two', NOTIFICATION_SOURCES_POINT, 'notes.saved', source('notes.saved', 'two'), T1).await()
+    await tenantPuts(
+      'two',
+      NOTIFICATION_SOURCES_POINT,
+      'notes.saved',
+      source('notes.saved', 'two'),
+      T1,
+    ).await()
     const name = source('notes.saved').name
     expect(sources.lookup(name, T1)).toEqual({ kind: 'unreadable' })
     expect(sources.list(T1)).toEqual([])
     expect(sources.lookup(name, T2)).toEqual({ kind: 'absent' })
     await first.dispose()
-    expect(sources.lookup(name, T1)).toEqual({ kind: 'registered', declaration: source('notes.saved', 'two') })
+    expect(sources.lookup(name, T1)).toEqual({
+      kind: 'registered',
+      declaration: source('notes.saved', 'two'),
+    })
   })
 })
 
@@ -171,7 +204,9 @@ describe('the point notification.channels', () => {
     const disposing = contributor.dispose().then(() => void (withdrawn = true))
     await new Promise(resolve => setImmediate(resolve))
     expect(channels.lookup(mail.name, T1)).toEqual({ kind: 'absent' })
-    expect(await offered.channel.deliver({} as never)).toMatchObject({ reason: 'channel-withdrawn' })
+    expect(await offered.channel.deliver({} as never)).toMatchObject({
+      reason: 'channel-withdrawn',
+    })
     expect(withdrawn).toBe(false)
     landing[0]?.()
     expect(await flight).toEqual({ kind: 'delivered' })

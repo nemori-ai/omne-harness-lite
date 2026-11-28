@@ -11,12 +11,7 @@ import type {
   ScopeRef,
   ViewRevision,
 } from '@omne-harness/runtime-context-contract'
-import {
-  itemsOf,
-  placeOf,
-  registrationOf,
-  type TenantBlockItem,
-} from './tenant-blocks.ts'
+import { itemsOf, placeOf, registrationOf, type TenantBlockItem } from './tenant-blocks.ts'
 import {
   declare,
   deployment,
@@ -161,17 +156,34 @@ export class RuntimeContextTenantBlocksService extends Service {
     const entries = (): Entry[] =>
       items.map(item => {
         const { key, id, digest } = placeOf(item)
-        return { point: TENANT_BLOCKS_POINT, key, id, scope: deployment, rank: 0, digest, item, lock: true }
+        return {
+          point: TENANT_BLOCKS_POINT,
+          key,
+          id,
+          scope: deployment,
+          rank: 0,
+          digest,
+          item,
+          lock: true,
+        }
       })
     this.ctx.effect(() => tree.put(entries), 'runtimeContextTenantBlocks.register')
   }
 
   current(tenant: TenantId): StaticRegistration {
-    const listing = list<TenantBlockItem>(this.tree.registry(), TENANT_BLOCKS_POINT, null, this.scopeOf(tenant))
+    const listing = list<TenantBlockItem>(
+      this.tree.registry(),
+      TENANT_BLOCKS_POINT,
+      null,
+      this.scopeOf(tenant),
+    )
     if (listing.kind !== 'read') return { blocks: [], needs: [] }
     const blocks = listing.conflicts.flatMap(each => each.filter(entry => entry.id === ''))
     const conflicting = new Set(blocks.map(entry => entry.key as ContextBlockKey))
-    return registrationOf(listing.items.map(({ entry }) => entry.item), conflicting)
+    return registrationOf(
+      listing.items.map(({ entry }) => entry.item),
+      conflicting,
+    )
   }
 }
 export const runtimeContextTenantBlocksKey = RuntimeContextTenantBlocksService.provide

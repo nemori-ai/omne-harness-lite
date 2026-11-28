@@ -1,6 +1,15 @@
 import { Service, type Context as CordisContext } from '@deepseek-ai/cordis'
-import type { Usage, UsageSessionScope } from '@omne-harness/usage-contract'
-import type { UsageSources } from './index.ts'
+import {
+  declare,
+  deployment,
+  list,
+  type Contract,
+  type Entry,
+  type Instance,
+} from '@omne-harness/dynamis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import type { Usage, UsageSessionScope, UsageSource } from '@omne-harness/usage-contract'
+import type { SourcesNow, UsageSources } from './index.ts'
 
 /** @owner packages/usage/usage-cordis-contract */
 export abstract class UsageService<P> extends Service implements Usage<P> {
@@ -16,16 +25,79 @@ export abstract class UsageService<P> extends Service implements Usage<P> {
 }
 export const usageKey = UsageService.provide
 
-/** @owner packages/usage/usage-cordis-contract */
-export abstract class UsageSourcesService<P> extends Service implements UsageSources<P> {
+export const USAGE_SOURCES_POINT = 'usage.sources'
+const SHARED_NAME = 'two sources share this name'
+
+const sourcesContract: Contract = Object.freeze({
+  name: USAGE_SOURCES_POINT,
+  title: '用量的来源',
+  tree: 'server',
+  arity: 'keyed-one',
+  keyFrom: null,
+  key: 'the name of the source',
+  gives:
+    'one page of usage facts: the tenant, the range, the consumers, the position and the access',
+  item: Object.freeze({
+    kind: 'effect',
+    fields: Object.freeze({ name: 'string', limits: 'object', list: 'function' }),
+  }),
+  resolve: 'conflict',
+  binding: 'run',
+  onError: 'a name with two sources is no source: a query neither reads it nor names it',
+  version: 1,
+  revision: 1,
+  keys: 'private',
+  conformance: null,
+  scopes: Object.freeze({
+    only: 'deployment',
+    why: 'judges-or-records',
+    note: 'A source says how much was used; a tenant cannot put what its own usage is counted from.',
+  }),
+  summary: 'The sources a usage query reads, one per name. Read for the whole deployment.',
+})
+
+/** @owner packages/usage/usage-cordis-contract
+ * The point `usage.sources`: a source is put for the whole deployment as an effect of the caller. */
+export class UsageSourcesService<P> extends Service implements UsageSources<P> {
   static readonly provide = 'usageSources'
+  static readonly inject = [dynamisKey]
+  private readonly tree: DynamisService
 
   constructor(ctx: CordisContext) {
     super(ctx, UsageSourcesService.provide)
+    this.tree = ctx.get(dynamisKey) as DynamisService
+    this.tree.put([declare(sourcesContract)])
   }
 
-  abstract readonly register: UsageSources<P>['register']
-  abstract readonly current: UsageSources<P>['current']
+  register(source: UsageSource<P>): void {
+    const { tree } = this
+    const key = source.name
+    const placed = (by: Instance): Entry => ({
+      point: USAGE_SOURCES_POINT,
+      key,
+      id: '',
+      scope: deployment,
+      rank: 0,
+      digest: `${key}@${by.fiber}#${by.generation}`,
+      item: source,
+    })
+    this.ctx.effect(() => tree.put(by => [placed(by)]), `usage source ${key}`)
+  }
+
+  current(): SourcesNow<P> {
+    const listing = list<UsageSource<P>>(
+      this.tree.registry(),
+      USAGE_SOURCES_POINT,
+      null,
+      deployment,
+    )
+    if (listing.kind !== 'read')
+      return { kind: 'unreadable', what: USAGE_SOURCES_POINT, why: 'the sources cannot be read' }
+    const [shared] = listing.conflicts
+    if (shared?.[0] !== undefined)
+      return { kind: 'unreadable', what: shared[0].key, why: SHARED_NAME }
+    return { kind: 'read', sources: listing.items.map(({ entry }) => entry.item) }
+  }
 }
 export const usageSourcesKey = UsageSourcesService.provide
 

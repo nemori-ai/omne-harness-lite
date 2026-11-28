@@ -101,7 +101,12 @@ it('allows categories without settings and does not create a holding', () => {
   expect(projectAssetSettings(registry, { assetRef: 'asset-a', pinned })).toEqual({ kind: 'none' })
 })
 it('distinguishes absent category, invalid body and unavailable declaration provider', () => {
-  expect(projectAssetSettings(contractsFor(createCategoryPoint(), null), { assetRef: 'asset-a', pinned })).toEqual({
+  expect(
+    projectAssetSettings(contractsFor(createCategoryPoint(), null), {
+      assetRef: 'asset-a',
+      pinned,
+    }),
+  ).toEqual({
     kind: 'rejected',
     reason: 'unknown_category',
   })

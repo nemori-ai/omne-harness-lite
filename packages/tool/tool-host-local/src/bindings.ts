@@ -52,9 +52,76 @@ export interface LocalToolContributionVerifier<P> {
   ): Outcome<void, Exclude<LocalToolAuthorityFailure, { kind: 'invalid' | 'missing' }>>
 }
 
+/** Where the rows are held. Two rows of one key whose digests differ are both held, and neither is in effect. */
+export interface ToolBindingHolding {
+  hold(key: string, digest: string, row: object): () => void
+  current(): readonly object[]
+}
+
+/** Rows held in memory, for a use without the registry of extension points. */
+export function heldInMemory(): ToolBindingHolding {
+  let held: readonly Readonly<{ key: string; digest: string; row: object }>[] = []
+  return {
+    hold(key, digest, row) {
+      const mine = { key, digest, row }
+      held = [...held, mine]
+      return () => {
+        held = held.filter(each => each !== mine)
+      }
+    },
+    current() {
+      const digests = new Map<string, Set<string>>()
+      for (const { key, digest } of held)
+        digests.set(key, new Set([...(digests.get(key) ?? []), digest]))
+      const taken = new Set<string>()
+      return held.flatMap(({ key, row }) => {
+        if ((digests.get(key)?.size ?? 0) > 1 || taken.has(key)) return []
+        taken.add(key)
+        return [row]
+      })
+    },
+  }
+}
+
+/** The text a binding key is held under: equal keys give equal texts. */
+export function bindingKeyText(key: ToolBindingKey): string {
+  const { layer, asset } = key
+  const where =
+    layer.kind === 'official'
+      ? ['official']
+      : layer.kind === 'organization'
+        ? ['organization', layer.organization.text]
+        : layer.kind === 'tenant'
+          ? ['tenant', layer.tenant.organization.text, layer.tenant.account.text]
+          : ['workspace', layer.workspace.text]
+  const { owner, name, revision, digest } = asset.adoption
+  return JSON.stringify([...where, asset.name, owner, name, revision, digest])
+}
+
+type Own = Readonly<{ token: string; fiber: string; key: ToolBindingKey }>
+
+/** The rows this registry put, each with what takes it back. */
+function ownRows<R extends Own>(holding: ToolBindingHolding) {
+  const mine = new Map<string, Readonly<{ row: R; withdraw(): void }>>()
+  return {
+    hold(row: R, digest: string) {
+      mine.set(row.token, { row, withdraw: holding.hold(bindingKeyText(row.key), digest, row) })
+    },
+    remove(token: string): boolean {
+      const held = mine.get(token)
+      mine.delete(token)
+      held?.withdraw()
+      return held !== undefined
+    },
+    of: (fiber: string) =>
+      [...mine.values()].flatMap(({ row }) => (row.fiber === fiber ? [row] : [])),
+  }
+}
+
 export type LocalToolBindingRegistryInput<P> = Readonly<{
   verifier?: LocalToolContributionVerifier<P> | null
   fiber(): string | null
+  holding?: ToolBindingHolding
 }>
 
 export type ToolListing = Readonly<{
@@ -155,21 +222,18 @@ export function createLocalToolBindingRegistry<
   E = unknown,
   B extends ContentBlock = ContentBlock,
 >(input: LocalToolBindingRegistryInput<P>): LocalToolBindingRegistry<P, E, B> {
-  const rows: Row<E, B>[] = []
+  const holding = input.holding ?? heldInMemory()
+  const own = ownRows<Row<E, B>>(holding)
   const retired = new Set<string>()
   let minted = 0
 
+  const rows = () => holding.current() as readonly Row<E, B>[]
   const find = (key: ToolBindingKey): Row<E, B> | undefined =>
-    rows.find(row => sameBindingKey(row.key, key))
-  const remove = (token: string): boolean => {
-    const index = rows.findIndex(row => row.token === token)
-    if (index < 0) return false
-    rows.splice(index, 1)
-    return true
-  }
+    rows().find(row => sameBindingKey(row.key, key))
+  const remove = own.remove
   const visibleRows = (access: Access<P>): Row<E, B>[] | null =>
     tenantCodec.encode(access.tenant).ok
-      ? rows.filter(row => visibleTo(row.key.layer, access.tenant))
+      ? rows().filter(row => visibleTo(row.key.layer, access.tenant))
       : null
 
   const register: ToolBindingRegistry<P, E, B>['register'] = request => {
@@ -192,11 +256,9 @@ export function createLocalToolBindingRegistry<
     if (!sameShape(loaded.shape, shapeOf(loaded.definition)))
       return fail({ kind: 'invalid', reason: 'shape' })
     const digest = loaded.executor.digest
-    const existing = find(key)
-    if (existing !== undefined)
-      return existing.fiber === fiber && existing.digest === digest
-        ? succeed(existing.contribution)
-        : fail({ kind: 'conflict' })
+    const held = own.of(fiber).find(row => sameBindingKey(row.key, key))
+    if (held !== undefined)
+      return held.digest === digest ? succeed(held.contribution) : fail({ kind: 'conflict' })
     minted += 1
     const token = randomUUID()
     const contribution: ToolContribution = Object.freeze({
@@ -205,7 +267,7 @@ export function createLocalToolBindingRegistry<
       ordinal: String(minted),
       release: () => Object.freeze({ removed: remove(token) }),
     })
-    rows.push({
+    const row: Row<E, B> = {
       token,
       ordinal: contribution.ordinal,
       fiber,
@@ -215,7 +277,8 @@ export function createLocalToolBindingRegistry<
       contribution,
       pinned: new Map(),
       state: 'live',
-    })
+    }
+    own.hold(row, digest)
     return succeed(contribution)
   }
 
@@ -230,7 +293,7 @@ export function createLocalToolBindingRegistry<
     })
 
   const snapshot = (scope: ToolBindingScope<P>) => {
-    if ('scope' in scope) return succeed(Object.freeze(rows.map(entryOf)))
+    if ('scope' in scope) return succeed(Object.freeze(rows().map(entryOf)))
     const visible = visibleRows(scope)
     return visible === null ? tenantUnreadable : succeed(Object.freeze(visible.map(entryOf)))
   }
@@ -323,8 +386,7 @@ export function createLocalToolBindingRegistry<
     },
     retire: fiber => {
       retired.add(fiber)
-      for (const row of rows.filter(candidate => candidate.fiber === fiber))
-        row.contribution.release()
+      for (const row of own.of(fiber)) row.contribution.release()
     },
   } satisfies LocalToolBindingRegistry<P, E, B>)
 }

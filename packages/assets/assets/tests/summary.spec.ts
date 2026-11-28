@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { SUMMARY_LIMITS, admitSummary, capabilityId, contractsFor, createCategoryPoint, pinBody, readBodyText, summarizeVersion, type BodyContract, type JsonValue } from '@omne-harness/assets'
+import {
+  SUMMARY_LIMITS,
+  admitSummary,
+  capabilityId,
+  contractsFor,
+  createCategoryPoint,
+  pinBody,
+  readBodyText,
+  summarizeVersion,
+  type BodyContract,
+  type JsonValue,
+} from '@omne-harness/assets'
 
 function body(text: string): JsonValue {
   const read = readBodyText(text, {

@@ -278,7 +278,8 @@ export function services(categories = createCategoryPoint()) {
     async list(input) {
       calls.push({ method: 'list', tenant: input.tenant, principal: input.principal })
       if (!admitted(input)) return { kind: 'denied' }
-      if (categories.describe(input.category, null) === undefined) return { kind: 'unknown-category' }
+      if (categories.describe(input.category, null) === undefined)
+        return { kind: 'unknown-category' }
       const rows = [...holdings.values()]
         .filter(one => !one.removed && one.capability.category === input.category)
         .sort((left, right) => (left.capability.name < right.capability.name ? -1 : 1))

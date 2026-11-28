@@ -184,6 +184,7 @@ for (const { test, options } of hostProviderConformance({
 
 for (const fault of ['self-signed', 'retirement', 'repeat', 'declaration', 'scope'] as const)
   it('suite denies ' + fault, async () => {
+    const declared = new Set<string>()
     const cases = executionEnvironmentConformance<string>({
       subject(ports) {
         const registry = createEnvironmentRegistry<string>({
@@ -219,11 +220,9 @@ for (const fault of ['self-signed', 'retirement', 'repeat', 'declaration', 'scop
               }
             if (fault === 'declaration' && key === 'registerFacility')
               return (...args: Parameters<typeof registry.registerFacility>) => {
-                try {
-                  return registry.registerFacility(...args)
-                } catch {
-                  return async () => undefined
-                }
+                if (declared.has(args[0].key)) return async () => undefined
+                declared.add(args[0].key)
+                return registry.registerFacility(...args)
               }
             if (fault === 'scope' && key === 'describe')
               return (...args: Parameters<typeof registry.describe>) =>
@@ -246,7 +245,7 @@ for (const fault of ['self-signed', 'retirement', 'repeat', 'declaration', 'scop
       'self-signed': 'V-EE05.adoption-issued-from-verified-receipt',
       retirement: 'V-EE18.removal-starts-retirement',
       repeat: 'V-EE19.repeat-key-returns-same-acquisition',
-      declaration: 'V-EE20.second-declaration-is-refused',
+      declaration: 'V-EE20.second-declaration-conflicts',
       scope: 'V-EE22.requester-scope-filters-describe',
     }
     const test = cases.find(c => c.name === names[fault])

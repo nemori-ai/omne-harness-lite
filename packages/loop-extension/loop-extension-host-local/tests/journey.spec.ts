@@ -217,17 +217,16 @@ describe('resolving an implementation', () => {
     const recorded = { capability: 'probe', assetRef: world.assetRef('probe'), version }
     expect(await resolve(recorded)).toMatchObject(unavailable)
     const leave = builtins.register('probe', async () => ({ kind: 'notStartedUnavailable' }))
-    if (!('ok' in leave)) throw new Error('the name was free')
-    expect(builtins.register('probe', async () => ({ kind: 'notStartedUnavailable' }))).toEqual({
-      failure: 'taken',
-    })
     expect(await resolve(recorded)).toHaveProperty('ok')
+    const rival = builtins.register('probe', async () => ({ kind: 'notStartedUnavailable' }))
+    expect(await resolve(recorded)).toMatchObject(unavailable)
+    rival()
     expect(await resolve({ ...recorded, version: 'sha256:absent' })).toMatchObject(unavailable)
     await world.setEnabled('probe', false)
     expect(await resolve(recorded)).toMatchObject(unavailable)
     await world.setEnabled('probe', true)
-    leave.ok()
-    leave.ok()
+    leave()
+    leave()
     expect(await resolve(recorded)).toMatchObject(unavailable)
     const script = await world.publish(
       probe('script', {

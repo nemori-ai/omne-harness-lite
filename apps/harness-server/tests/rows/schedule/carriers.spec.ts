@@ -1,7 +1,32 @@
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
-import type { ScheduleJobExecutor, SchedulePurpose } from '@omne-harness/schedule-contract'
-import { createCarriers, executorOf, missingCarriers } from '../../../src/rows/schedule/carriers.ts'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { tenantCodec } from '@omne-harness/legal-identity'
+import type {
+  ScheduleExecutorJob,
+  ScheduleJobExecutor,
+  SchedulePurpose,
+} from '@omne-harness/schedule-contract'
+import {
+  SCHEDULE_PROGRAMS_POINT,
+  scheduleExecutorsKey,
+} from '@omne-harness/schedule-cordis-contract/cordis'
+import { createProgramExecutor } from '@omne-harness/schedule-local'
+import {
+  createCarriers,
+  executorOf,
+  missingCarriers,
+  programExecutorOf,
+  scheduleTenantScope,
+} from '../../../src/rows/schedule/carriers.ts'
+import { fixtureTenant } from '../../entry/support.ts'
+
+const textOf = (label: 'a' | 'b') => {
+  const text = tenantCodec.encode(fixtureTenant(label))
+  if (!text.ok) throw new Error('fixture tenant')
+  return text.value
+}
+const [A, B] = [textOf('a'), textOf('b')]
 
 const purpose = {
   kind: 'execution',
@@ -15,40 +40,99 @@ const purpose = {
   ],
 } as SchedulePurpose
 
-const executor = {} as ScheduleJobExecutor
 const program = { name: 'probe', run: async () => ({ result: true }) }
 
+const registers = (name: string, executor: ScheduleJobExecutor) => ({
+  name,
+  inject: [scheduleExecutorsKey],
+  apply: (ctx: Context) => ctx.scheduleExecutors.register('program', executor),
+})
+
+async function treeWithCarriers() {
+  const root = new Context()
+  await root.plugin(DynamisService)
+  return { root, carriers: createCarriers(root) }
+}
+
 describe('the carriers of the schedule row', () => {
-  it('a schedule that sends a notice while no notification carrier is registered names it as missing; registered, nothing is missing', () => {
-    const carriers = createCarriers(new Context())
+  it('a schedule that sends a notice while no notification carrier is registered names it as missing; registered, nothing is missing', async () => {
+    const { carriers } = await treeWithCarriers()
+    const executor = programExecutorOf(carriers)
     carriers.executors.register('program', executor)
     carriers.programs.register(program)
-    expect(missingCarriers(carriers, purpose)).toEqual(['notification'])
+    expect(missingCarriers(carriers, purpose, A)).toEqual(['notification'])
     carriers.results.register({ kind: 'notification', ref: null })
-    expect(missingCarriers(carriers, purpose)).toEqual([])
+    expect(missingCarriers(carriers, purpose, A)).toEqual([])
     expect(executorOf(carriers, purpose.kind === 'execution' ? purpose.work : never())).toBe(
       executor,
     )
   })
 
-  it('every missing carrier is named; withdrawing takes back only the registration it made', () => {
-    const carriers = createCarriers(new Context())
-    expect(missingCarriers(carriers, purpose)).toEqual([
-      'executor:program',
-      'program:probe',
-      'notification',
-    ])
-    const withdraw = carriers.programs.register(program)
-    expect(() => carriers.programs.register(program)).toThrow('already registered')
-    const other = { ...program }
-    withdraw()
-    const again = carriers.programs.register(other)
-    withdraw()
-    expect(carriers.programs.get('probe')).toBe(other)
-    again()
-    expect(carriers.programs.get('probe')).toBeUndefined()
+  it('every missing carrier is named; two executors of one path are both there and the path is missing until one leaves', async () => {
+    const { root, carriers } = await treeWithCarriers()
+    carriers.programs.register(program)
+    carriers.results.register({ kind: 'notification', ref: null })
+    expect(missingCarriers(carriers, purpose, A)).toEqual(['executor:program'])
+    const first = createProgramExecutor(() => undefined)
+    const one = await root.plugin(registers('one', first))
+    const second = createProgramExecutor(() => undefined)
+    await root.plugin(registers('two', second))
+    expect(missingCarriers(carriers, purpose, A)).toEqual(['executor:program'])
+    await one.dispose()
+    expect(missingCarriers(carriers, purpose, A)).toEqual([])
+    expect(executorOf(carriers, purpose.kind === 'execution' ? purpose.work : never())).toBe(second)
+  })
+
+  it("a program a tenant's plugin puts is missing for another tenant, and runs only for a Job of its tenant", async () => {
+    const { root, carriers } = await treeWithCarriers()
+    const ran: string[] = []
+    const mine = {
+      name: 'probe',
+      run: async (_input: unknown, { jobId }: { jobId: string }) => {
+        ran.push(jobId)
+        return { result: true }
+      },
+    }
+    await root.plugin({
+      name: 'plugin of a',
+      inject: ['dynamis'],
+      apply(ctx: Context) {
+        ctx.dynamis.put(by => [
+          {
+            point: SCHEDULE_PROGRAMS_POINT,
+            key: 'probe',
+            id: '',
+            scope: scheduleTenantScope(A),
+            rank: 0,
+            digest: `probe@${by.fiber}`,
+            item: mine,
+          },
+        ])
+      },
+    })
+    const executor = programExecutorOf(carriers)
+    carriers.executors.register('program', executor)
+    carriers.results.register({ kind: 'notification', ref: null })
+    expect(missingCarriers(carriers, purpose, A)).toEqual([])
+    expect(missingCarriers(carriers, purpose, B)).toEqual(['program:probe'])
+    expect(await executor.check(jobOf(B, 'job-b'))).toEqual({
+      kind: 'unavailable',
+      reason: 'program-missing:probe',
+    })
+    expect(await executor.start(jobOf(A, 'job-a'))).toMatchObject({ kind: 'started' })
+    expect(ran).toEqual(['job-a'])
   })
 })
+
+const jobOf = (tenant: string, jobId: string) =>
+  ({
+    owner: { kind: 'tenant', tenantId: tenant, ownerId: 'owner' },
+    jobId,
+    scheduleId: null,
+    work: purpose.kind === 'execution' ? purpose.work : never(),
+    executionRef: null,
+    acceptedAt: '2026-11-28T00:00:00.000Z',
+  }) as ScheduleExecutorJob
 
 function never(): never {
   throw new Error('execution expected')

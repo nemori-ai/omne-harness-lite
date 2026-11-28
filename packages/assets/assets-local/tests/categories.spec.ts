@@ -24,7 +24,10 @@ async function open() {
       command: binding => assetsSettingsProjectionCommand(binding, { excluded: [] }),
     },
   })
-  const assets = createAssetsLocal({ ...w.terminalOptions, categories: contractsFor(categories, null) })
+  const assets = createAssetsLocal({
+    ...w.terminalOptions,
+    categories: contractsFor(categories, null),
+  })
   closing.push(async () => {
     await assets.close()
     await w.close()

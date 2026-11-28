@@ -65,7 +65,7 @@ export function createCatalog<P>(
       if (decide(standingOf(state.value.relation), 'view') !== 'allow') return NOT_PERMITTED
       const summary = summaryOf(state.value)
       if (summary === null) return unavailable('stored-value')
-      const type = deps.types.named(summary.type)
+      const type = deps.types.named(summary.type, access.tenant)
       const instances: InstanceView[] = []
       for (const record of state.value.instances)
         instances.push({

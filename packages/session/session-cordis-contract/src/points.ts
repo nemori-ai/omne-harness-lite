@@ -62,7 +62,8 @@ const beforeIntakeContract: Contract = Object.freeze({
   title: '受理前的处理',
   arity: 'keyed-one',
   key: 'the name of the processor, <domain>.<name>',
-  gives: 'the input: its original, what those before made of it, its source, the request and the access',
+  gives:
+    'the input: its original, what those before made of it, its source, the request and the access',
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ name: 'string', run: 'function' }),
@@ -132,9 +133,16 @@ export class SessionInputSourcesService extends PointService implements InputSou
   }
 
   private read(name: InputSourceName, scope: Scope): InputSourceLookup {
-    const listing = list<InputSourceDeclaration>(this.tree.registry(), SESSION_INPUT_SOURCES_POINT, name, scope)
+    const listing = list<InputSourceDeclaration>(
+      this.tree.registry(),
+      SESSION_INPUT_SOURCES_POINT,
+      name,
+      scope,
+    )
     const [one] = listing.kind === 'read' && listing.conflicts.length === 0 ? listing.items : []
-    return one === undefined ? { kind: 'absent' } : { kind: 'registered', declaration: one.entry.item }
+    return one === undefined
+      ? { kind: 'absent' }
+      : { kind: 'registered', declaration: one.entry.item }
   }
 }
 export const sessionInputSourcesKey = SessionInputSourcesService.provide
@@ -153,7 +161,12 @@ export class SessionBeforeIntakeService extends PointService {
 
   current(tenant: TenantId): readonly IntakeProcessor<unknown>[] | null {
     const scope = this.scopeOf(tenant)
-    const listing = list<IntakeProcessor<unknown>>(this.tree.registry(), SESSION_BEFORE_INTAKE_POINT, null, scope)
+    const listing = list<IntakeProcessor<unknown>>(
+      this.tree.registry(),
+      SESSION_BEFORE_INTAKE_POINT,
+      null,
+      scope,
+    )
     if (listing.kind !== 'read' || listing.conflicts.length > 0) return null
     return listing.items.map(({ entry }) => entry.item).sort((a, b) => (a.name < b.name ? -1 : 1))
   }
@@ -173,7 +186,12 @@ export class SessionUtteranceResolverService extends PointService {
 
   current(tenant: TenantId): UtteranceResolver<unknown> | null {
     const scope = this.scopeOf(tenant)
-    const listing = list<UtteranceResolver<unknown>>(this.tree.registry(), SESSION_UTTERANCE_RESOLVER_POINT, null, scope)
+    const listing = list<UtteranceResolver<unknown>>(
+      this.tree.registry(),
+      SESSION_UTTERANCE_RESOLVER_POINT,
+      null,
+      scope,
+    )
     if (listing.kind !== 'read' || listing.conflicts.length > 0) return null
     return listing.items.length === 1 ? listing.items[0]!.entry.item : null
   }

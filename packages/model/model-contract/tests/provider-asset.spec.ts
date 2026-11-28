@@ -1,4 +1,12 @@
-import { capabilityId, contractsFor, createCategoryPoint, pinBody, projectAssetSettings, readBodyText, type JsonValue } from '@omne-harness/assets'
+import {
+  capabilityId,
+  contractsFor,
+  createCategoryPoint,
+  pinBody,
+  projectAssetSettings,
+  readBodyText,
+  type JsonValue,
+} from '@omne-harness/assets'
 import {
   MODEL_PROVIDER_CATEGORY,
   modelProviderBodyContract,

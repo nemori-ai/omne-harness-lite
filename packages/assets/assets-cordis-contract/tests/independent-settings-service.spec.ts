@@ -11,7 +11,6 @@ import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 
 const ACTIVE = 2
 const PENDING = 0
-const FAILED = 3
 
 function declaration(providerId: string, title: string): SettingDefinitions {
   return {

@@ -16,7 +16,10 @@ describe('the source registry', () => {
     const registry = createSourceRegistry(() => changes.push(1))
     expect(registry.lookup(source, ANY_TENANT)).toEqual({ kind: 'absent' })
     const undo = registry.register(declaration())
-    expect(registry.lookup(source, ANY_TENANT)).toEqual({ kind: 'registered', declaration: declaration() })
+    expect(registry.lookup(source, ANY_TENANT)).toEqual({
+      kind: 'registered',
+      declaration: declaration(),
+    })
     expect(registry.list(ANY_TENANT)).toHaveLength(1)
     undo()
     undo()

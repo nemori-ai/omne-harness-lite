@@ -3,17 +3,21 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail } from '@omne-harness/operation-result'
 import { close, createSchemaProvider, type SchemaBudget } from '@omne-harness/schema-provider'
-import type { Scope } from '@omne-harness/dynamis'
+import { declare, deployment, list, type Scope } from '@omne-harness/dynamis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type { Access, ReleaseDetailPolicy } from '@omne-harness/tool-contract'
+import type { ToolBindingKey } from '@omne-harness/tool-contract/provider'
 import {
+  TOOL_BINDINGS_POINT,
   ToolBindingsService,
   ToolCatalogService,
   ToolReleaseDetailsService,
   toolEntrySourcesKey,
   type ToolContributionAuthority,
   type ToolEntrySourcesService,
+  toolBindingsContract,
 } from '@omne-harness/tool-cordis-contract/cordis'
-import { createLocalToolBindingRegistry } from './bindings.ts'
+import { createLocalToolBindingRegistry, type ToolBindingHolding } from './bindings.ts'
 import { createLocalToolCatalog, type LocalToolCatalogInput } from './catalog.ts'
 import { createLocalToolBindings, type LocalToolBindingsInput } from './executor-binding.ts'
 import { captureToolCaller, checkEmptyToolConfig } from './cordis-host.ts'
@@ -51,16 +55,46 @@ export type LocalToolBindingsService<P, E, B extends ContentBlock> = ToolBinding
 
 export type LocalToolBindingsPlugin<P, E, B extends ContentBlock> = {
   new (ctx: Context, config?: Readonly<Record<string, never>>): LocalToolBindingsService<P, E, B>
-  readonly inject: ['toolContributionAuthority']
+  readonly inject: ['toolContributionAuthority', 'dynamis']
   readonly provide: 'toolBindings'
+}
+
+type Caller = Readonly<{ fiber: string; tree: DynamisService }>
+type Change = 'registered' | 'draining' | 'released'
+const INJECT: ['toolContributionAuthority', 'dynamis'] = ['toolContributionAuthority', 'dynamis']
+
+/** The rows on the point `tool.bindings`, each put as the caller of its registration. */
+function bindingsOn(tree: DynamisService, caller: () => Caller | undefined): ToolBindingHolding {
+  tree.put([declare(toolBindingsContract)])
+  return {
+    hold: (key, digest, item) => {
+      const by = caller()
+      if (by === undefined) throw new Error('a binding row is held outside a registration')
+      const entry = { point: TOOL_BINDINGS_POINT, key, id: '', scope: deployment, rank: 0 }
+      return by.tree.put([{ ...entry, digest, item }])
+    },
+    current: () => {
+      const read = list<object>(tree.registry(), TOOL_BINDINGS_POINT, null, deployment)
+      return read.kind === 'read' ? read.items.map(({ entry }) => entry.item) : []
+    },
+  }
+}
+
+const announcer = (ctx: Context) => (key: ToolBindingKey, change: Change) =>
+  void ctx.parallel('tool-cordis-contract/binding-changed', key, change).catch(() => {})
+
+const told = <T extends object>(outcome: T, tell: () => void): T => {
+  if (!('failure' in outcome)) tell()
+  return outcome
 }
 
 export function createLocalToolBindingsPlugin<P, E, B extends ContentBlock>(
   input: LocalToolBindingsPluginInput<P, E, B>,
 ): LocalToolBindingsPlugin<P, E, B> {
   return class LocalToolBindings extends ToolBindingsService<P, B, E> {
-    static readonly inject: ['toolContributionAuthority'] = ['toolContributionAuthority']
-    private readonly callers = new AsyncLocalStorage<string>()
+    static readonly inject = INJECT
+    private readonly callers = new AsyncLocalStorage<Caller>()
+    private readonly tree: DynamisService
     private readonly registry
     private readonly live: () => boolean
     readonly snapshot: ToolBindingsService<P, B, E>['snapshot']
@@ -72,6 +106,7 @@ export function createLocalToolBindingsPlugin<P, E, B extends ContentBlock>(
     readonly resolve: ToolBindingsService<P, B, E>['resolve']
     readonly recover: ToolBindingsService<P, B, E>['recover']
     readonly programArguments: LocalProgramCallsInput<P>['checkArguments']
+    private readonly changed: (key: ToolBindingKey, change: Change) => void
 
     constructor(ctx: Context, config?: Readonly<Record<string, never>>) {
       checkEmptyToolConfig(config)
@@ -82,10 +117,13 @@ export function createLocalToolBindingsPlugin<P, E, B extends ContentBlock>(
         retired = true
       })
       const verifier = ctx.toolContributionAuthority as ToolContributionAuthority<P>
+      const tree = (this.tree = ctx.get(dynamisKey) as DynamisService)
       const registered = (this.registry = createLocalToolBindingRegistry<P, E, B>({
         verifier,
-        fiber: () => this.callers.getStore() ?? null,
+        fiber: () => this.callers.getStore()?.fiber ?? null,
+        holding: bindingsOn(tree, () => this.callers.getStore()),
       }))
+      const changed = (this.changed = announcer(ctx))
       const point = () => ctx.get(toolEntrySourcesKey) as ToolEntrySourcesService<P, B> | undefined
       const sourced =
         input.entrySources === undefined
@@ -109,7 +147,8 @@ export function createLocalToolBindingsPlugin<P, E, B extends ContentBlock>(
       this.snapshot = scope => (this.live() ? registry.snapshot(scope) : unavailable())
       const unknownKey = () => fail({ kind: 'unknown-key' as const })
       this.pins = key => (this.live() ? registry.pins(key) : unknownKey())
-      this.close = key => (this.live() ? registry.close(key) : unknownKey())
+      this.close = key =>
+        this.live() ? told(registry.close(key), () => changed(key, 'draining')) : unknownKey()
       this.reopen = key => (this.live() ? registry.reopen(key) : unknownKey())
       this.drain = key => (this.live() ? registry.drain(key) : unknownKey())
       this.programArguments = createLocalArgumentsCheck<P, E, B>(() =>
@@ -181,12 +220,15 @@ export function createLocalToolBindingsPlugin<P, E, B extends ContentBlock>(
       if (!this.live() || uid === null || !captureToolCaller(caller)())
         return fail({ kind: 'unavailable', diagnostic: 'binding provider or caller retired' })
       const fiber = String(uid)
-      return this.callers.run(fiber, () => {
+      // Read from `this`, not captured: Cordis gives the caller its own view, so a row is put as the caller.
+      const { tree } = this
+      return this.callers.run({ fiber, tree }, () => {
         const contribution = this.registry.register(request)
         if ('failure' in contribution) return contribution
+        this.changed(contribution.ok.key, 'registered')
         caller.effect(
           () => () => {
-            contribution.ok.release()
+            if (contribution.ok.release().removed) this.changed(contribution.ok.key, 'released')
             if (caller.fiber.uid === null) this.registry.retire(fiber)
           },
           'toolBindings.register',

@@ -269,7 +269,7 @@ function withTenantNotes(): CategoriesPort {
 }
 
 describe('the categories for a tenant', () => {
-  it('list-categories with a tenant the login acts for lists the tenant\'s too; without one, the deployment\'s', async () => {
+  it("list-categories with a tenant the login acts for lists the tenant's too; without one, the deployment's", async () => {
     const names = (answer: unknown) =>
       (answer as { body: { items: { category: string }[] } }).body.items.map(each => each.category)
     const sample = { after: null, limit: 10, tenant: TENANT }
@@ -285,13 +285,24 @@ describe('the categories for a tenant', () => {
     expect((await call('list-categories', withTenantNotes, sample)).answer).toEqual({
       outcome: 'denied',
     })
-    const described = await call('describe-category', withTenantNotes, { category: 'notes', tenant: TENANT })
+    const described = await call('describe-category', withTenantNotes, {
+      category: 'notes',
+      tenant: TENANT,
+    })
     expect(described.answer).toEqual({ outcome: 'denied' })
   })
 
   it('describe-category with the tenant finds its category; without it, not found', async () => {
-    const mine = await call('describe-category', withTenantNotes, { category: 'notes', tenant: TENANT }, TENANT)
-    expect(mine.answer).toMatchObject({ outcome: 'succeeded', body: { category: 'notes', title: '便签' } })
+    const mine = await call(
+      'describe-category',
+      withTenantNotes,
+      { category: 'notes', tenant: TENANT },
+      TENANT,
+    )
+    expect(mine.answer).toMatchObject({
+      outcome: 'succeeded',
+      body: { category: 'notes', title: '便签' },
+    })
     const none = await call('describe-category', withTenantNotes, { category: 'notes' })
     expect(none.answer).toEqual({ outcome: 'not-found', body: {} })
   })

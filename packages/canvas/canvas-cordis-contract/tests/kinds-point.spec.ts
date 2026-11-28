@@ -1,10 +1,5 @@
 import { Context, type Fiber } from '@deepseek-ai/cordis'
-import type {
-  Admission,
-  KindDeclaration,
-  KindName,
-  TenantId,
-} from '@omne-harness/canvas-contract'
+import type { Admission, KindDeclaration, KindName, TenantId } from '@omne-harness/canvas-contract'
 import {
   CANVAS_KINDS_POINT,
   CanvasService,
@@ -142,7 +137,9 @@ describe('the point canvas.kinds', () => {
   it('cannot be read while no service of the canvas declares it', async () => {
     const root = new Context()
     await root.plugin(DynamisService)
-    expect(readerFor(root.get(dynamisKey) as DynamisService).read()).toEqual({ kind: 'unavailable' })
+    expect(readerFor(root.get(dynamisKey) as DynamisService).read()).toEqual({
+      kind: 'unavailable',
+    })
   })
 
   it('lists a kind for exactly as long as the one who put it is there', async () => {
@@ -479,7 +476,7 @@ describe('a kind taken by a place, later', () => {
 })
 
 describe('canvas.kinds in the scope of the tenant who draws', () => {
-  it('lists and enters a kind a tenant put for that tenant, and the deployment\'s for every tenant', async () => {
+  it("lists and enters a kind a tenant put for that tenant, and the deployment's for every tenant", async () => {
     const { root, tree, putting } = await world()
     await putting('canvas-row', kind('canvas.app'))
     await puttingFor(root, 'plugin notes', kind('notes.card'), T1)
@@ -493,14 +490,16 @@ describe('canvas.kinds in the scope of the tenant who draws', () => {
     expect(readerFor(tree, T2).enter('notes.card')).toEqual({ kind: 'undeclared' })
   })
 
-  it('keeps a kind of the deployment for a tenant that puts its own under the name: the tenant\'s is locked out', async () => {
+  it("keeps a kind of the deployment for a tenant that puts its own under the name: the tenant's is locked out", async () => {
     const { root, tree, putting } = await world()
     await putting('canvas-row', kind('canvas.app'))
     await puttingFor(root, 'plugin app', kind('canvas.app', 'mine'), T1)
     expect(readerFor(tree, T1).read()).toMatchObject({
       kinds: [{ kind: 'declared', name: 'canvas.app', label: 'canvas.app' }],
     })
-    expect(lockOver(tree.registry(), CANVAS_KINDS_POINT, 'canvas.app', '', scopeOf(T1))).toMatchObject({
+    expect(
+      lockOver(tree.registry(), CANVAS_KINDS_POINT, 'canvas.app', '', scopeOf(T1)),
+    ).toMatchObject({
       fiber: 'canvas-row',
     })
   })

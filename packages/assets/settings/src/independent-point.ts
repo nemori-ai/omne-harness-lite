@@ -3,7 +3,9 @@ import type { createSettingsRegistry } from './registry.ts'
 import type { SettingDefinitions } from './schema.ts'
 
 /** `list` reads for one tenant, by its text: the deployment's settings and its own; a key with two declarations is left out. */
-export type IndependentSettingsView = Readonly<{ list(tenant: string): readonly SettingDefinitions[] }>
+export type IndependentSettingsView = Readonly<{
+  list(tenant: string): readonly SettingDefinitions[]
+}>
 export type IndependentSettingsPoint = IndependentSettingsView &
   Readonly<{ contribute(definition: unknown): () => void }>
 
@@ -33,10 +35,15 @@ export function independentDefinition(input: unknown): SettingDefinitions {
 }
 
 /** The declarations as a reader is given them: one per key, in the order of the keys; a key whose declarations differ is left out. */
-export function onePerKey(definitions: readonly SettingDefinitions[]): readonly SettingDefinitions[] {
+export function onePerKey(
+  definitions: readonly SettingDefinitions[],
+): readonly SettingDefinitions[] {
   const byKey = new Map<string, SettingDefinitions[]>()
   for (const definition of definitions)
-    byKey.set(settingsKeyOf(definition), [...(byKey.get(settingsKeyOf(definition)) ?? []), definition])
+    byKey.set(settingsKeyOf(definition), [
+      ...(byKey.get(settingsKeyOf(definition)) ?? []),
+      definition,
+    ])
   return [...byKey.entries()]
     .sort(([left], [right]) => (left < right ? -1 : 1))
     .flatMap(([, all]) => {
@@ -53,7 +60,9 @@ export function createIndependentSettingsPoint(registry: Registry): IndependentS
       const definition = independentDefinition(input)
       const registered = registry.registerContribution(definition)
       if (registered.kind !== 'registered')
-        throw new Error(`independent settings ${settingsKeyOf(definition)} not registered: ${registered.kind}`)
+        throw new Error(
+          `independent settings ${settingsKeyOf(definition)} not registered: ${registered.kind}`,
+        )
       const mine = { registrationId: registered.registrationId, definition }
       held = [...held, mine]
       return () => {

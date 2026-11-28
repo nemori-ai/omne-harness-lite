@@ -2,7 +2,14 @@ import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { capabilityId, contractsFor, createCategoryPoint, digestBytes, type CapabilityId, type CategoryContribution } from '@omne-harness/assets'
+import {
+  capabilityId,
+  contractsFor,
+  createCategoryPoint,
+  digestBytes,
+  type CapabilityId,
+  type CategoryContribution,
+} from '@omne-harness/assets'
 import { createLocalUploads, type UploadPolicy } from '../src/uploads.ts'
 
 const encoder = new TextEncoder()

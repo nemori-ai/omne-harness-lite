@@ -286,7 +286,7 @@ OTel的forceFlush完成不自动表示每条记录导出成功。提供者核对
 
 | 问题 | 入口的登记表 | 外壳的登录门、页面、侧栏区、浮层 | 外壳的反面 | 外壳的说话位 | 附着位置 | 资产页的类别页面 | 工具的绑定登记 | 连接的两个点 | 界面模块提供给别的界面模块的 | 外壳的动作 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 叫什么 | 点 `access.protocols`；键是协议名加主版本 | `shell.gate`、`shell.pages`、`shell.sidebar`、`shell.float` | `shell.back` | `shell.say` | 展示方的界面模块起的名字，例如 `session.dock`、`assets.category` | `assets.category-page` | 来源层、能力身份、资产版本 | `connection.protocols`，键是协议名加主版本；`connection.server-points`，没有键 | 提供方起的键，例如 `model.choices`、`workspace.choices`、`assets.governance`、`session.composer-intake`、`session.block-reads-source` | `shell.actions`；键是动作的名字，`<领域>.<动作>` |
+| 1 叫什么 | 点 `access.protocols`；键是协议名加主版本 | `shell.gate`、`shell.pages`、`shell.sidebar`、`shell.float` | `shell.back` | `shell.say` | 展示方的界面模块起的名字，例如 `session.dock`、`assets.category` | `assets.category-page` | `tool.bindings`；键是来源层、能力身份、资产版本 | `connection.protocols`，键是协议名加主版本；`connection.server-points`，没有键 | 提供方起的键，例如 `model.choices`、`workspace.choices`、`assets.governance`、`session.composer-intake`、`session.block-reads-source` | `shell.actions`；键是动作的名字，`<领域>.<动作>` |
 | 2 哪一棵树 | 服务端 | 客户端 | 客户端 | 客户端 | 客户端 | 客户端 | 服务端 | 客户端 | 客户端 | 客户端 |
 | 3 能放几项 | 按键放，每个键至多一项 | 登录门只放一个，页面、侧栏区与浮层各放一列 | 只放一个 | 只放一个 | 按键放，每个名字一列 | 一列，每个类别至多一项 | 按键放，每个键至多一项 | 前一个按键放，每个键至多一项；后一个只放一项 | 只放一项 | 按键放，每个名字至多一项 |
 | 4 键从哪来 | 贡献自带的协议契约 | 没有键 | 没有键 | 没有键 | 展示方起名；按键分的点再拼上一个键 | 一项的标识就是类别名，贡献的类别界面模块自带 | 核验后的来源，不取登记者的租户 | 服务端的可用性里开着的协议，而且这个客户端带着它的契约 | 没有键；点名就是提供方导出的带类型的键 | 登记它的界面模块起名 |
@@ -374,6 +374,8 @@ OTel的forceFlush完成不自动表示每条记录导出成功。提供者核对
 客户端另有五处：通知面板的栏 `notification.inbox-sections` 是一个附着位置；会话交给随身入口两个部位的画法的口（会话列表、打开着的会话、说一句话、去对话页，见[会话的规格](../../packages/session/SPEC.md#协议接入与界面)）是宿主交给贡献方的口；外壳交给反面那一项的口 `turn`（翻到另一面，没有结果，见[外壳契约](../../packages/frontend/SPEC.md#插入位置)）与画布交给挑法与收法的口（挑法拿到 `pick`，把挑中的一个引用交给画布；收法拿到 `place`，把收好的一个引用交给画布摆上，收完调 `done`，见[画布的规格](../../packages/canvas/SPEC.md)）是宿主交给贡献方的口；外壳的瞬时提示与[形口](../../.meta_harness/design/ubiquitous_language/terms/interaction-and-dispatch.md#ul-figure-port--形口--figure-port)是宿主交给贡献方的口，不是拓展点，见[外壳契约](../../packages/frontend/SPEC.md#外壳契约)。
 
 会话的受理前处理 `session.before-intake` 放一列有次序的处理件，现在由媒体领域放一项。解析器 `session.utterance-resolver` 只放一项，由命令领域放，官方的一项带锁。两个点都开着，读者按发问的租户读；没有列进表里，规则归[会话的规格](../../packages/session/SPEC.md)与[命令的规格](../../packages/slash-command/SPEC.md#解析受理的解析一步)。
+
+服务端各领域另有这些点，都没有列进表里，规则归各自的规格：开着的有工作区的管理类型 `workspace.types`、媒体的转换引擎 `media.engines`、日程的程序 `schedule.programs`、Loop 拓展件的内建实现 `loop-extension.builtins`，读者按发问的租户读，整个部署的一项带锁；关着的有字节存储 `media.stores`（`one-per-process`），用量来源 `usage.sources`、执行环境的提供者 `execution.providers` 与设施 `execution.facilities`、系统拓展 `harness.system-extensions`、工具等待的决定路由 `tool.decision-routes`（`judges-or-records`），日程的执行方 `schedule.executors` 与成果承接者 `schedule.carriers`（`grants-itself`）。
 
 
 ## 交接的共同契约

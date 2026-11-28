@@ -606,7 +606,15 @@ describe('the keys a tenant puts on a point with public keys', () => {
         inject: ['dynamis'],
         apply(ctx: Context) {
           ctx.dynamis.put(by => [
-            { point: KINDS.name, key, id: '', scope, rank: 0, digest: `${key}@${by.fiber}`, item: {} },
+            {
+              point: KINDS.name,
+              key,
+              id: '',
+              scope,
+              rank: 0,
+              digest: `${key}@${by.fiber}`,
+              item: {},
+            },
           ])
         },
       })
@@ -622,7 +630,9 @@ describe('the keys a tenant puts on a point with public keys', () => {
     counted.unsubscribe()
     await put('acme plugin', 'notes', ['tenants', 'acme']).await()
     await flush()
-    expect(registry.scopedKeys(['tenants', 'acme'])).toEqual([{ name: 'demo.kinds', keys: ['notes'] }])
+    expect(registry.scopedKeys(['tenants', 'acme'])).toEqual([
+      { name: 'demo.kinds', keys: ['notes'] },
+    ])
     expect(registry.scopedKeys(['tenants', 'beta'])).toEqual([])
     expect(registry.scopedKeys([])).toEqual([])
     const after = registry.subscribe(() => undefined)

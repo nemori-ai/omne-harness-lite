@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { executionEnvironmentKey } from '@omne-harness/execution-environment-cordis-contract/cordis'
 import {
   ExecutionEnvironmentRegistry,
@@ -17,7 +18,7 @@ const PROVIDER = { [executionEnvironmentKey]: { caller: 'provider' as const } }
 export const executionEnvironmentRow = defineRow({
   row: 'execution-environment',
   implementation: 'real',
-  manifest: { provides: [executionEnvironmentKey], injects: [], sameProviderGroup: null },
+  manifest: { provides: [executionEnvironmentKey], injects: [dynamisKey], sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin: ExecutionEnvironmentRegistry,
 })

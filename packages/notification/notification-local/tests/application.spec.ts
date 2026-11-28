@@ -9,16 +9,7 @@ import {
   NotificationPolicyError,
 } from '@omne-harness/notification-local'
 import type { RecipientRef } from '@omne-harness/notification-contract'
-import {
-  MINUTE,
-  openApplication,
-  owner,
-  policy,
-  request,
-  T1,
-  T2,
-  type Opened,
-} from './fixture.ts'
+import { MINUTE, openApplication, owner, policy, request, T1, T2, type Opened } from './fixture.ts'
 import { openSqlWorld } from './storage/world.ts'
 
 const person: RecipientRef = { kind: 'person' }

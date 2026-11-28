@@ -5,7 +5,10 @@ import { fakeKeys } from './fixtures/server-keys.ts'
 import { readTenantText, type TenantId } from '@omne-harness/public-contract'
 
 const TENANT = readTenantText(
-  JSON.stringify({ organization: 'org_00000000000000000000000000', account: 'acc_00000000000000000000000000' }),
+  JSON.stringify({
+    organization: 'org_00000000000000000000000000',
+    account: 'acc_00000000000000000000000000',
+  }),
 ) as TenantId
 
 const item = (category: string, title: string) => ({ category, title, summary: `${title}。` })

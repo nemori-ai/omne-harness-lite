@@ -1,4 +1,25 @@
-import { decideSubscription, findEventType, parseWith, recipientRefSchema, sameRecipient, subscriptionChangeSchema, subscriptionKeySchema, type Beat, type BeatRefusal, type CallContext, type Creator, type EventTypeDeclaration, type NotificationSubscriptions, type ParseRefusal, type RecipientRef, type Subscription, type SubscriptionChange, type SubscriptionDecision, type SubscriptionKey, type TenantId } from '@omne-harness/notification-contract'
+import {
+  decideSubscription,
+  findEventType,
+  parseWith,
+  recipientRefSchema,
+  sameRecipient,
+  subscriptionChangeSchema,
+  subscriptionKeySchema,
+  type Beat,
+  type BeatRefusal,
+  type CallContext,
+  type Creator,
+  type EventTypeDeclaration,
+  type NotificationSubscriptions,
+  type ParseRefusal,
+  type RecipientRef,
+  type Subscription,
+  type SubscriptionChange,
+  type SubscriptionDecision,
+  type SubscriptionKey,
+  type TenantId,
+} from '@omne-harness/notification-contract'
 import { ask, type Clock, type NotificationAuthority, type SubscriptionCreators } from './ports.ts'
 import type { NotificationSources } from './registries.ts'
 import type { NotificationStore } from './store.ts'

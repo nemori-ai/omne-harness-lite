@@ -160,7 +160,12 @@ export function kindsOn(
 ): CanvasKinds {
   return {
     read(tenant) {
-      const listing = list<KindDeclaration>(tree.registry(), CANVAS_KINDS_POINT, null, scopeOf(tenant))
+      const listing = list<KindDeclaration>(
+        tree.registry(),
+        CANVAS_KINDS_POINT,
+        null,
+        scopeOf(tenant),
+      )
       if (listing.kind !== 'read') return { kind: 'unavailable' }
       const declared = listing.items.map(({ entry }): KindListing => {
         const { label, summary, reference } = entry.item

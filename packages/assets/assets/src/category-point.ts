@@ -163,7 +163,10 @@ export function categoryViewOf(read: (asker: CategoryAsker) => CategoryReading):
       const held = typeof now === 'string' ? undefined : now.get(category)
       return held !== undefined && 'contract' in held ? held.contract : undefined
     },
-    describe(category: string, asker: CategoryAsker): CategoryListing | CategoryUnusable | undefined {
+    describe(
+      category: string,
+      asker: CategoryAsker,
+    ): CategoryListing | CategoryUnusable | undefined {
       const now = standings(asker)
       if (typeof now === 'string') return { category, unusable: 'unread', detail: now }
       const held = now.get(category)

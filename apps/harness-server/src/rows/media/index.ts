@@ -1,17 +1,17 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import {
   mediaEnginesKey,
+  mediaEnginesPlugin,
   mediaImageKey,
   mediaIndexKey,
   mediaKey,
   mediaStoresKey,
+  mediaStoresPlugin,
 } from '@omne-harness/media-cordis-contract/cordis'
-import {
-  MediaEnginesProvider,
-  MediaStoresProvider,
-  createMediaPlugin,
-} from '@omne-harness/media/cordis'
+import { createMediaPlugin } from '@omne-harness/media/cordis'
 import { z } from 'zod'
+import { tenantScope } from '../../entry/tenant-scope.ts'
 import { runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
 
@@ -42,26 +42,26 @@ export const mediaConfig = z.strictObject({
     .prefault({}),
 })
 
-/** The custody of media and the registries its byte stores and converter engines come to. */
+/** The custody of media and the points its byte stores and converter engines come to; engines are read as the tenant a conversion is for. */
 export const mediaRow = defineRow({
   row: 'media',
   implementation: 'real',
   manifest: {
     provides: [mediaStoresKey, mediaEnginesKey, mediaKey],
-    injects: [mediaIndexKey, mediaImageKey],
+    injects: [mediaIndexKey, mediaImageKey, dynamisKey],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },
   plugin: {
     name: 'media',
-    inject: [mediaIndexKey, mediaImageKey],
+    inject: [mediaIndexKey, mediaImageKey, dynamisKey],
     Config: mediaConfig,
     apply(ctx: Context, raw: unknown) {
       const { writeTo, ...config } = mediaConfig.parse(raw)
       const time = runTimeOf(ctx)
       const timer = { after: (delayMs: number, fire: () => void) => time.after(delayMs, fire) }
-      ctx.plugin(MediaStoresProvider)
-      ctx.plugin(MediaEnginesProvider)
+      ctx.plugin(mediaStoresPlugin)
+      ctx.plugin(mediaEnginesPlugin, { scopeOf: tenantScope })
       ctx.plugin(createMediaPlugin({ config, writeTo, timer }))
     },
   },

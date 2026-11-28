@@ -1,4 +1,5 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { z } from 'zod'
 import { assetCategoriesKey, assetChangesKey } from '@omne-harness/assets-cordis-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
@@ -254,6 +255,7 @@ const mcpPlugin: Plugin.Object = {
     assetCategoriesKey,
     toolEntrySourcesKey,
     TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
+    dynamisKey,
   ],
   Config: mcpRowConfig,
   apply(ctx: Context, raw: unknown) {
@@ -349,6 +351,7 @@ export const mcpRow = defineRow({
       assetCategoriesKey,
       toolEntrySourcesKey,
       TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
+      dynamisKey,
     ],
     sameProviderGroup: null,
   },

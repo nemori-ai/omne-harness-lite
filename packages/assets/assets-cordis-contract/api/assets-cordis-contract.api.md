@@ -25,6 +25,7 @@
 - `AssetManagementService` · `cordis.d.ts`
 - `AssetPublishingService` · `cordis.d.ts`
 - `BroughtDefinition` · `cordis.d.ts`
+- `INDEPENDENT_SETTINGS_POINT` · `cordis.d.ts`
 - `IndependentSettingsService` · `cordis.d.ts`
 - `assetCategoriesPlugin` · `cordis.d.ts`
 - `broughtDefinitionsPlugin` · `cordis.d.ts`
@@ -36,8 +37,9 @@
 ```ts
 import { Service, type Context, type Plugin } from '@deepseek-ai/cordis';
 import { type JsonValue, type OfficialAsset, type PackageReader, type CategoryContribution, type HeldHolding, type HeldItem, type HeldPoint, type HeldReading, type CategoryView, type TenantManagement, type TenantPublishing, type TenantPublishOutcome, type TenantPublishRequest } from '@omne-harness/assets';
+import { type Scope } from '@omne-harness/dynamis';
 import { type DynamisService } from '@omne-harness/dynamis-cordis/cordis';
-import type { IndependentSettingsPoint, IndependentSettingsView, SettingDefinitions } from '@omne-harness/settings';
+import { type createSettingsRegistry, type IndependentSettingsView, type SettingDefinitions } from '@omne-harness/settings';
 export type BroughtDefinition = Readonly<{
     name: string;
     item: HeldItem;
@@ -89,11 +91,14 @@ export declare class AssetChangesService extends Service implements AssetChanges
     constructor(ctx: Context, changes: AssetChanges);
     subscribe(tenant: string, listener: AssetChangeListener): () => void;
 }
+export declare const INDEPENDENT_SETTINGS_POINT = "settings.independent";
+type SettingsRegistry = Pick<ReturnType<typeof createSettingsRegistry>, 'registerContribution' | 'releaseContribution'>;
 export declare class IndependentSettingsService extends Service {
     static readonly provide = "independentSettings";
     readonly view: IndependentSettingsView;
-    protected readonly point: IndependentSettingsPoint;
-    constructor(ctx: Context, point: IndependentSettingsPoint);
+    protected readonly tree: DynamisService;
+    protected readonly registry: SettingsRegistry;
+    constructor(ctx: Context, registry: SettingsRegistry, scopeOf: (tenant: string) => Scope);
     contribute(definition: SettingDefinitions): void;
 }
 declare module '@deepseek-ai/cordis' {
@@ -109,6 +114,7 @@ export declare function independentSettingsPlugin(name: string, definition: Sett
 export declare const assetCategoriesPlugin: Plugin.Object;
 export declare function broughtDefinitionsPlugin(name: string, point: string, held: readonly BroughtDefinition[]): Plugin.Object;
 export declare function categoryContributionPlugin(name: string, category: Omit<CategoryContribution, 'point'>, point: HeldPoint): Plugin.Object;
+export {};
 ```
 
 ## 声明文件 `index.d.ts`

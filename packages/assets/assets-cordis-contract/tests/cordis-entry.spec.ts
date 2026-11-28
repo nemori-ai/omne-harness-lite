@@ -114,7 +114,9 @@ describe('the categories service on a real Cordis root', () => {
     await service
     await fiber.await()
     expect(fiber.state).toBe(ACTIVE)
-    expect(root.assetCategories.view.list(null).map(listing => listing.category)).toEqual(['gadget'])
+    expect(root.assetCategories.view.list(null).map(listing => listing.category)).toEqual([
+      'gadget',
+    ])
     await service.dispose()
     expect(fiber.state).toBe(PENDING)
   })
@@ -591,7 +593,7 @@ describe('the categories in the scope of the tenant who asks', () => {
     expect(service.view.atPoint('notes.items', 't2')).toBeUndefined()
   })
 
-  it('keeps a category of the deployment for a tenant that puts its own under the name: the tenant\'s is locked out', async () => {
+  it("keeps a category of the deployment for a tenant that puts its own under the name: the tenant's is locked out", async () => {
     const { root, service } = await categories()
     await root.plugin(contributionPlugin('gadget-row', contribution('gadget', '小器件'))).await()
     await tenantCategory(root, 'plugin gadget', contribution('gadget', 'mine'), 't1').await()
@@ -602,7 +604,12 @@ describe('the categories in the scope of the tenant who asks', () => {
     const { root, service } = await categories()
     const first = tenantCategory(root, 'plugin one', contribution('notes', 'one'), 't1')
     await first.await()
-    await tenantCategory(root, 'plugin two', { ...contribution('notes', 'two'), point: 'notes.two' }, 't1').await()
+    await tenantCategory(
+      root,
+      'plugin two',
+      { ...contribution('notes', 'two'), point: 'notes.two' },
+      't1',
+    ).await()
     expect(service.view.describe('notes', 't1')).toMatchObject({ unusable: 'conflict' })
     expect(service.view.lookup('notes', 't1')).toBeUndefined()
     expect(service.view.describe('notes', 't2')).toBeUndefined()

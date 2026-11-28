@@ -20,7 +20,8 @@ export function serverPointsOf(
   tenant: string,
 ): readonly KnownPoint[] {
   const asker = scopeOfLayer('tenant', tenant)
-  const declared = registry === undefined ? undefined : list<Contract>(registry, CATALOG, null, asker)
+  const declared =
+    registry === undefined ? undefined : list<Contract>(registry, CATALOG, null, asker)
   if (declared?.kind !== 'read') return []
   return declared.items.map(({ entry }): KnownPoint => {
     const { name, item, binding, scopes, title } = entry.item

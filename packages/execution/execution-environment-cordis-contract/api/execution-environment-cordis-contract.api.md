@@ -12,6 +12,8 @@
 
 - `CallerClass` · `cordis.d.ts`
 - `CallerClassMismatch` · `cordis.d.ts`
+- `EXECUTION_FACILITIES_POINT` · `cordis.d.ts`
+- `EXECUTION_PROVIDERS_POINT` · `cordis.d.ts`
 - `ExecutionEnvironmentAuthorityService` · `cordis.d.ts`
 - `ExecutionEnvironmentIntercept` · `cordis.d.ts`
 - `ExecutionEnvironmentService` · `cordis.d.ts`
@@ -21,6 +23,8 @@
 - `ServiceOperation` · `cordis.d.ts`
 - `executionEnvironmentAuthorityKey` · `cordis.d.ts`
 - `executionEnvironmentKey` · `cordis.d.ts`
+- `executionFacilitiesContract` · `cordis.d.ts`
+- `executionProvidersContract` · `cordis.d.ts`
 - `executionRecoveryAuthorityKey` · `cordis.d.ts`
 - `executionScopeBindingKey` · `cordis.d.ts`
 - `faceCallers` · `cordis.d.ts`
@@ -30,6 +34,7 @@
 
 ```ts
 import { type Context, Service } from '@deepseek-ai/cordis';
+import type { Contract } from '@omne-harness/dynamis';
 import type { ScopeBindingSource } from '@omne-harness/runtime-context-contract';
 import type { EnvironmentAuthority, ExecutionEnvironment, FacilityDescriptor, FacilityKey, ProviderRegistrations, RecoveryAuthority } from '@omne-harness/execution-environment-contract';
 type Operation<P, O extends keyof ExecutionEnvironment<P>> = {
@@ -104,6 +109,10 @@ declare module '@deepseek-ai/cordis' {
         executionScopeBinding: ExecutionScopeBindingService;
     }
 }
+export declare const EXECUTION_PROVIDERS_POINT = "execution.providers";
+export declare const EXECUTION_FACILITIES_POINT = "execution.facilities";
+export declare const executionProvidersContract: Contract;
+export declare const executionFacilitiesContract: Contract;
 export {};
 ```
 

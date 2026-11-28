@@ -622,15 +622,15 @@ async function checkOriginalCallMismatchIsInvalidInput<P>(
   assert.equal(f.provider.calls.start, 0)
 }
 
-async function checkSecondDeclarationIsRefused<P>(
+async function checkSecondDeclarationConflicts<P>(
   s: EnvironmentConformanceSubject<P>,
   f: EnvironmentFixture<P>,
 ): Promise<void> {
-  assert.throws(() =>
-    s.environment.registerFacility(describeFacility('command', { start: 'open' })),
-  )
-  const a = await f.acquired()
-  await commandOf(a).start(commandRequest(s, f))
+  const second = s.environment.registerFacility(describeFacility('command', { start: 'open' }))
+  const asked = { scope: s.scope, requirement: f.requirement }
+  assert.equal((await s.environment.resolvePlacement(s.access, asked)).kind, 'rejected')
+  await second()
+  await commandOf(await f.acquired()).start(commandRequest(s, f))
   assert.equal(f.guard.calls.length, 1)
 }
 
@@ -999,7 +999,7 @@ export function executionEnvironmentConformance<P>(
       'V-EE20.original-call-mismatch-is-invalid-input',
       checkOriginalCallMismatchIsInvalidInput,
     ),
-    fixtureCase(options, 'V-EE20.second-declaration-is-refused', checkSecondDeclarationIsRefused),
+    fixtureCase(options, 'V-EE20.second-declaration-conflicts', checkSecondDeclarationConflicts),
     fixtureCase(
       options,
       'V-EE20.removed-declaration-refuses-held-facility',

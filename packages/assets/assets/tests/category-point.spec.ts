@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { admitCategory, categoryViewOf, contractsFor, createCategoryPoint, isReadBody, readBodyText, unknownCategory, type BodyContract, type CategoryContribution, type CategoryListing, type CategoryPoint, type JsonValue } from '@omne-harness/assets'
+import {
+  admitCategory,
+  categoryViewOf,
+  contractsFor,
+  createCategoryPoint,
+  isReadBody,
+  readBodyText,
+  unknownCategory,
+  type BodyContract,
+  type CategoryContribution,
+  type CategoryListing,
+  type CategoryPoint,
+  type JsonValue,
+} from '@omne-harness/assets'
 
 function document(text: string): JsonValue {
   const read = readBodyText(text, {
@@ -74,7 +87,10 @@ describe('contribute to a registered category', () => {
       detail: '2 contributions',
     })
     expect(point.list(null).map(listing => listing.category)).toEqual(['note'])
-    expect(unknownCategory(contractsFor(point, null), 'tool')).toEqual({ ok: false, rejected: 'unknown-category' })
+    expect(unknownCategory(contractsFor(point, null), 'tool')).toEqual({
+      ok: false,
+      rejected: 'unknown-category',
+    })
     withdrawSecond()
     expect(point.lookup('tool', null)?.judge(document('{"name":"first"}'))).toEqual({ ok: true })
     expect(point.list(null).map(listing => listing.category)).toEqual(['note', 'tool'])
@@ -188,7 +204,10 @@ describe('lookup and list', () => {
   it('answers no contract for an unregistered category', () => {
     const point = createCategoryPoint()
     expect(point.lookup('mcp', null)).toBeUndefined()
-    expect(unknownCategory(contractsFor(point, null), 'mcp')).toEqual({ ok: false, rejected: 'unknown-category' })
+    expect(unknownCategory(contractsFor(point, null), 'mcp')).toEqual({
+      ok: false,
+      rejected: 'unknown-category',
+    })
     point.contribute(contribution('mcp'))
     expect(unknownCategory(contractsFor(point, null), 'mcp').ok).toBe(true)
   })
@@ -350,7 +369,9 @@ describe('contributions the point refuses', () => {
       summary: 's',
       authoring,
     })
-    expect((point.describe('note', null) as CategoryListing).display).not.toHaveProperty('authoring')
+    expect((point.describe('note', null) as CategoryListing).display).not.toHaveProperty(
+      'authoring',
+    )
   })
 
   it('copies a deep schema and rejects a cycle', () => {
@@ -403,7 +424,10 @@ describe('which category a point is the point of', () => {
     const point = createCategoryPoint()
     point.contribute(contribution('tool'))
     point.contribute(contribution('tool'))
-    expect(point.atPoint('tool.items', null)).toMatchObject({ category: 'tool', unusable: 'conflict' })
+    expect(point.atPoint('tool.items', null)).toMatchObject({
+      category: 'tool',
+      unusable: 'conflict',
+    })
   })
 
   it('says unread for any point when the contributions cannot be read', () => {

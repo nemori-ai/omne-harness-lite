@@ -79,18 +79,24 @@ describe('the registration point session.before-intake (IC-13)', () => {
     const root = await tree()
     await root.plugin(contributor('media', processor('media.references')))
     const notes = processor('notes.tags')
-    await root.plugin(tenantPuts('plugin notes', SESSION_BEFORE_INTAKE_POINT, notes.name, notes, 't1'))
+    await root.plugin(
+      tenantPuts('plugin notes', SESSION_BEFORE_INTAKE_POINT, notes.name, notes, 't1'),
+    )
     expect(names(root, T1)).toEqual(['media.references', 'notes.tags'])
     expect(names(root, T2)).toEqual(['media.references'])
     const mine = processor('media.references')
-    await root.plugin(tenantPuts('plugin media', SESSION_BEFORE_INTAKE_POINT, mine.name, mine, 't1'))
+    await root.plugin(
+      tenantPuts('plugin media', SESSION_BEFORE_INTAKE_POINT, mine.name, mine, 't1'),
+    )
     expect(root.sessionBeforeIntake.current(T1)?.[0]).not.toBe(mine)
   })
 
-  it('two processors of one name in a tenant make its list unreadable, and no one else\'s; withdrawing one, the other runs', async () => {
+  it("two processors of one name in a tenant make its list unreadable, and no one else's; withdrawing one, the other runs", async () => {
     const root = await tree()
     const one = processor('notes.tags')
-    const first = await root.plugin(tenantPuts('one', SESSION_BEFORE_INTAKE_POINT, one.name, one, 't1'))
+    const first = await root.plugin(
+      tenantPuts('one', SESSION_BEFORE_INTAKE_POINT, one.name, one, 't1'),
+    )
     const two = processor('notes.tags')
     await root.plugin(tenantPuts('two', SESSION_BEFORE_INTAKE_POINT, two.name, two, 't1'))
     expect(root.sessionBeforeIntake.current(T1)).toBeNull()
@@ -131,17 +137,23 @@ describe('the registration point session.utterance-resolver', () => {
     const official = resolver('slash-command')
     await root.plugin(registering('slash-command', official))
     expect(root.sessionUtteranceResolver.current(T1)).toBe(official)
-    await root.plugin(tenantPuts('plugin', SESSION_UTTERANCE_RESOLVER_POINT, '', resolver('mine'), 't1'))
+    await root.plugin(
+      tenantPuts('plugin', SESSION_UTTERANCE_RESOLVER_POINT, '', resolver('mine'), 't1'),
+    )
     expect(root.sessionUtteranceResolver.current(T1)).toBe(official)
   })
 
   it("without one of the deployment, a tenant's resolver is that tenant's alone; two of them are none", async () => {
     const root = await tree()
     const mine = resolver('mine')
-    const first = await root.plugin(tenantPuts('one', SESSION_UTTERANCE_RESOLVER_POINT, '', mine, 't1'))
+    const first = await root.plugin(
+      tenantPuts('one', SESSION_UTTERANCE_RESOLVER_POINT, '', mine, 't1'),
+    )
     expect(root.sessionUtteranceResolver.current(T1)).toBe(mine)
     expect(root.sessionUtteranceResolver.current(T2)).toBeNull()
-    await root.plugin(tenantPuts('two', SESSION_UTTERANCE_RESOLVER_POINT, '', resolver('two'), 't1'))
+    await root.plugin(
+      tenantPuts('two', SESSION_UTTERANCE_RESOLVER_POINT, '', resolver('two'), 't1'),
+    )
     expect(root.sessionUtteranceResolver.current(T1)).toBeNull()
     await first.dispose()
     expect(root.sessionUtteranceResolver.current(T1)?.name).toBe('two')

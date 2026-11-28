@@ -1,4 +1,12 @@
-import type { CallContext, CatalogEventType, CatalogSource, EventTypeDeclaration, NotificationCatalog, SourceDeclaration, TenantId } from '@omne-harness/notification-contract'
+import type {
+  CallContext,
+  CatalogEventType,
+  CatalogSource,
+  EventTypeDeclaration,
+  NotificationCatalog,
+  SourceDeclaration,
+  TenantId,
+} from '@omne-harness/notification-contract'
 import { ask, type NotificationAuthority } from './ports.ts'
 import type { NotificationChannels, NotificationSources } from './registries.ts'
 
@@ -76,12 +84,14 @@ export function createCatalog(deps: CatalogDependencies): NotificationCatalog {
     async channels(ctx) {
       const blocked = await gate(ctx)
       if (blocked !== null) return blocked
-      const value = deps.channels.list(ctx.tenant).map(({ name, label, leavesSystem, address }) => ({
-        name,
-        label,
-        leavesSystem,
-        addressHint: address.hint,
-      }))
+      const value = deps.channels
+        .list(ctx.tenant)
+        .map(({ name, label, leavesSystem, address }) => ({
+          name,
+          label,
+          leavesSystem,
+          addressHint: address.hint,
+        }))
       return { kind: 'done', recalled: false, value }
     },
   }
