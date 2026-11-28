@@ -174,6 +174,18 @@ describe('the gates of an axis', () => {
       })
     })
 
+    it('carry the acceptance of a gate that is known to fail: it passes while it fails, and fails once it holds', () => {
+      const known = { card: '#1', reason: 'known in this test' }
+      const accepted: Axis = { ...bounded, known: { [VIEWED]: known } }
+      const asking = { 'tenant-1/session.work-version': 2, 'tenant-1/session.history': 30 }
+      expect(stateOf(lean(300, asking), VIEWED, accepted)).toMatchObject({
+        outcome: 'pass',
+        gate: { known },
+      })
+      expect(stateOf(lean(300), VIEWED, accepted)).toMatchObject({ outcome: 'fail' })
+      expect(stateOf(lean(300, asking), VIEWED, bounded)).toMatchObject({ outcome: 'fail' })
+    })
+
     it('judge the top rung only: a step of an earlier rung above the budget does not fail it', () => {
       const early = round(at => ({ reads: at <= 8 ? 900 : 300, byHandler: {} }))
       expect(stateOf(early, WITHIN, bounded)?.outcome).toBe('pass')

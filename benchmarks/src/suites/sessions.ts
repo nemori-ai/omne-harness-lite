@@ -171,14 +171,6 @@ export function takenMeasured(
   }
 }
 
-const NEXT_RUN =
-  'the fourth run of #1667 makes what a step reads and writes independent of the length of the log'
-
-const accepted = (reason: string): Acceptance => ({
-  card: '#1752',
-  reason: `${reason}; ${NEXT_RUN}`,
-})
-
 const left = (reason: string): Acceptance => ({ card: '#1758', reason })
 
 const REQUEST_NAMED = left(
@@ -227,11 +219,14 @@ export const MULTI_ROUND = suiteOf({
       rounds: rounds(SERIES_ROUNDS),
       scales: [25, 50, 100, 200],
       known: {
-        'commits of a step': accepted(
-          'past some tens of rounds a step commits a few times more, and more again by two hundred',
+        'commits of a step': left(
+          'past a hundred rounds a step commits two to four times more. The fourth run did not find what adds them: a candidate on #1667',
         ),
-        'wall time of a round over the rounds': accepted(
-          'a round of the same work takes several times longer by the two hundredth round',
+        'wall time of a round over the rounds': left(
+          'a round takes about twice as long by the two hundredth round. It was more than four times before the fourth run took out of the validation of the session log a comparison that grew with the square of the history. What is left rises in a straight line with the view: the journal of the Agent, the replay projection of Model, the ledger of Tool and the staging of Context each go over the whole view again at every step. The next run of #1667 takes it',
+        ),
+        'reads of a step that a view of the writer answers': left(
+          'by two hundred rounds a commit of the session can land later than the hundred milliseconds a read waits for it, and such a read asks the version: a read or two of a step. It follows from the rounds growing slower, the wall time above',
         ),
       },
     },

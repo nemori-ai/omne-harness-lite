@@ -217,10 +217,14 @@ function budgetGatesOf<T extends Span>(
   const viewed = `${nameOf(READS, axis)} that a view of the writer answers`
   const total = judgeBudget(at(READS.of), reads)
   const asked = judgeBudget(at(viewedReads), 0)
+  const accepted = (name: string): Pick<Gate, 'known'> => {
+    const known = axis.known[name]
+    return known === undefined ? {} : { known }
+  }
   return {
     gates: [
-      { name: within, from, state: total.state, detail: budgetDetail(total) },
-      { name: viewed, from, state: asked.state, detail: budgetDetail(asked) },
+      { name: within, from, state: total.state, detail: budgetDetail(total), ...accepted(within) },
+      { name: viewed, from, state: asked.state, detail: budgetDetail(asked), ...accepted(viewed) },
     ],
     controls: [
       {
