@@ -1,4 +1,6 @@
 import type {
+  Access,
+  AgentExecutionId,
   AgentExecutionInput,
   AgentJournal,
   CommandReceipt,
@@ -6,8 +8,9 @@ import type {
   InputHandoff,
   JournalSubmitLineage,
   MessageHandoff,
+  Reply,
 } from '@omne-harness/agent-contract'
-import { fail, type Outcome } from '@omne-harness/operation-result'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { rejectedInput } from './loop/initial-admission.ts'
 
 export type SubmitInput<P> = Parameters<AgentExecutionInput<P>['submit']>[0]
@@ -16,6 +19,11 @@ export type SubmitPorts<P> = Readonly<{
   journal: Pick<AgentJournal<P>, 'load' | 'submit' | 'inputAcceptance'>
   handoff: Pick<MessageHandoff<P>, 'prepare'>
 }>
+
+/** Whether the execution has ended, read from whichever record it keeps. */
+export type Ended<P> = (
+  input: Access<P> & Readonly<{ execution: AgentExecutionId }>,
+) => Reply<boolean>
 
 function requestOf<P>(input: SubmitInput<P>): InputHandoff {
   const { execution, operation, value } = input
@@ -27,9 +35,23 @@ function requestOf<P>(input: SubmitInput<P>): InputHandoff {
   }
 }
 
-export async function submitInput<P>(
+export function submitInput<P>(
   ports: SubmitPorts<P>,
   input: SubmitInput<P>,
+): Promise<Outcome<CommandReceipt, Failure>> {
+  return submitAccepting(ports, input, async at => {
+    const loaded = await ports.journal.load(at)
+    return 'failure' in loaded ? loaded : succeed(loaded.ok.state.kind === 'ended')
+  })
+}
+
+export async function submitAccepting<P>(
+  ports: Readonly<{
+    journal: Pick<AgentJournal<P>, 'submit' | 'inputAcceptance'>
+    handoff: Pick<MessageHandoff<P>, 'prepare'>
+  }>,
+  input: SubmitInput<P>,
+  ended: Ended<P>,
 ): Promise<Outcome<CommandReceipt, Failure>> {
   const { principal, tenant, execution, operation } = input
   const access = { principal, tenant }
@@ -48,9 +70,9 @@ export async function submitInput<P>(
       kind: original.entry.operation === operation ? 'new-input' : 'recognize-input',
       original,
     })
-  const loaded = await ports.journal.load({ ...access, execution })
-  if ('failure' in loaded) return loaded
-  if (loaded.ok.state.kind === 'ended') return fail({ kind: 'terminal' })
+  const over = await ended({ ...access, execution })
+  if ('failure' in over) return over
+  if (over.ok) return fail({ kind: 'terminal' })
   const request = requestOf(input)
   const fixed = await ports.handoff.prepare({ ...access, kind: 'submit', request })
   if ('failure' in fixed) return fixed

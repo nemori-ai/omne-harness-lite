@@ -42,6 +42,9 @@ import {
   ExtensionImplementationsService,
   MessageHandoffService,
   ModelSelectionService,
+  LoopDefinitionsService,
+  LoopProgramsService,
+  LoopSelectionService,
   RegisteredReadsService,
   agentInstancesPlugin,
   agentJournalEntriesKey,
@@ -50,6 +53,7 @@ import {
   agentModelReceptionTargetsKey,
   agentReceivedCommitsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
+import { unchosenLoops } from '@omne-harness/agent-contract/testing'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import {
   judgeMessage,
@@ -435,6 +439,8 @@ export type LineWorldOptions = Readonly<{
   // 'routed': the receivers find their targets and write their results through the Cordis-routed journal, as agent-host does in production.
   reception?: 'routed'
   journalReport?: (report: JournalPublicationReport) => void
+  // The loop ports beside the Session's loop journal; without them no session chooses a loop.
+  loops?: Omit<ReturnType<typeof unchosenLoops<unknown>>, 'journal'>
 }>
 
 async function replyWithText(admission: ModelAdmission): Promise<unknown> {
@@ -709,6 +715,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
   const handoff = createScriptedMessageHandoff<unknown>()
   const conditions = createTableConditions<unknown>()
   const selection = createScriptedModelSelection<unknown>()
+  const loops = options.loops ?? unchosenLoops<unknown>()
   const scriptedHandoff: readonly (readonly [unknown, object, string])[] =
     options.handoff === 'external' ? [] : [[MessageHandoffService, handoff.port, 'MessageHandoff']]
   for (const [Base, port, name] of [
@@ -718,6 +725,9 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     ...scriptedHandoff,
     [CurrentConditionsService, conditions.port, 'Conditions'],
     [ModelSelectionService, selection.port, 'ModelSelection'],
+    [LoopSelectionService, loops.selection, 'LoopSelection'],
+    [LoopDefinitionsService, loops.definitions, 'LoopDefinitions'],
+    [LoopProgramsService, loops.programs, 'LoopPrograms'],
     [ExtensionImplementationsService, createScriptedExtensions<unknown>().port, 'Extensions'],
     [DecisionCardsService, createScriptedDecisionCards<unknown>().port, 'DecisionCards'],
     [ActionAdmissionService, createScriptedActionAdmission<unknown>().port, 'ActionAdmission'],

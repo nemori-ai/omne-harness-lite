@@ -389,6 +389,11 @@ export function projectExecution(
   context: ProjectionContext,
 ): Partial<MemoryExecution> {
   const receipt = (stamp: Stamp) => stampReceipt(context.mint, view.execution, stamp)
+  const effects = [...view.intents.values()].map(item => ({
+    action: item.action,
+    pending: item.pending,
+    authority: item.authority,
+  }))
   const projected: Partial<MemoryExecution> = {
     id: view.execution,
     tenant: context.tenant,
@@ -411,11 +416,7 @@ export function projectExecution(
           ? { kind: 'pending' }
           : { kind: 'confirmed', receipt: item.stages.released },
     })),
-    effects: [...view.intents.values()].map(item => ({
-      action: item.action,
-      pending: item.pending,
-      authority: item.authority,
-    })),
+    effects,
     observations: view.observations.map((item): TerminalObservation => ({
       terminal: item.terminal,
       passage: item.passage,
@@ -445,8 +446,15 @@ export function projectExecution(
   }
   const loop = loopProgressOf(view)
   projected.loop = loop
-  if (loop !== null) projected.checkpoint = null
-  else
+  if (loop !== null) {
+    projected.checkpoint = null
+    projected.effects = effects.map(effect => {
+      const bound = view.bindings.find(item => item.consumption === effect.pending.consumption)
+      return bound === undefined
+        ? effect
+        : { ...effect, pending: blob(context.blobs, bound.pending) }
+    })
+  } else
     try {
       projected.checkpoint = checkpointOf(view, context.blobs)
     } catch (error) {

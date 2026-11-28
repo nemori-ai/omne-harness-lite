@@ -61,6 +61,8 @@ import type { AgentHostConfig } from './host-config.ts'
 import { recoveryEntry } from './recovery-entry.ts'
 import { deadlineOf, nestedEntry } from './nested-entry.ts'
 import { stagePort } from './stage-ports.ts'
+import { failureText } from './failure-text.ts'
+import { withLoops } from './loop-routing.ts'
 
 export type RuntimeFactory = (
   dependencies: AgentDependencies<unknown, ContentBlock>,
@@ -218,22 +220,6 @@ function notDrained(result: Quiesced, failedRuns: ReadonlyMap<string, string>): 
   return failure.kind === 'unavailable'
     ? `quiesce failed with unavailable (${failure.owner}: ${failure.diagnostic})`
     : `quiesce failed with ${failure.kind}`
-}
-
-function failureText(failure: Failure): string {
-  switch (failure.kind) {
-    case 'unavailable':
-      return `${failure.owner}: ${failure.diagnostic}`
-    case 'denied':
-      return `action ${failure.action}`
-    case 'invalid':
-      return `field ${failure.field}: ${failure.reason}`
-    case 'commit-unknown':
-    case 'conflict':
-      return `operation ${failure.operation}`
-    default:
-      return failure.kind
-  }
 }
 
 function runFailedRecord(event: AgentRunFailed): string {
@@ -399,6 +385,7 @@ export function createHost(input: HostInput): Host {
   function arm(entry: InstanceRecord): void {
     disarm(entry)
     if (stopped || closing || entry.status !== 'published' || entry.provider === null) return
+    if (entry.reported.kind !== 'idle') return
     const timer = new AbortController()
     entry.timer = timer
     void (async () => {
@@ -461,7 +448,7 @@ export function createHost(input: HostInput): Host {
           if (restore && !closing && !stopped) {
             if (entry.slot !== null && !slots.has(entry.slot) && !building.has(entry.slot))
               slots.set(entry.slot, entry)
-            if (entry.reported.kind === 'idle') arm(entry)
+            arm(entry)
           }
         }
         if (entry.quiescing === settled) entry.quiescing = null
@@ -515,8 +502,7 @@ export function createHost(input: HostInput): Host {
         const entry = records.get(key)
         if (entry === undefined) return
         entry.reported = state
-        if (state.kind === 'idle') arm(entry)
-        else disarm(entry)
+        arm(entry)
       },
       async withdraw(input) {
         const entry = records.get(key)
@@ -755,34 +741,31 @@ export function createHost(input: HostInput): Host {
       if ('failure' in reserved) return reserved
       const entry = reserved.ok
       const { instance } = entry
-      const created = await factory(
-        dependenciesOf(entry),
-        {
-          binding: {
-            instance,
-            tenant: slot.tenant,
-            scope: slot.scope,
-            definition: slot.definition,
-          },
-          configuration: factoryConfiguration(config),
+      const dependencies = dependenciesOf(entry)
+      const options = {
+        binding: { instance, tenant: slot.tenant, scope: slot.scope, definition: slot.definition },
+        configuration: factoryConfiguration(config),
+      }
+      const created = await factory(dependencies, options, {
+        failed: event => {
+          entry.failedRuns.set(
+            event.execution,
+            `node=${event.node ?? 'none'} failure=${event.failure.kind}`,
+          )
+          record('warn', runFailedRecord(event))
         },
-        {
-          failed: event => {
-            entry.failedRuns.set(
-              event.execution,
-              `node=${event.node ?? 'none'} failure=${event.failure.kind}`,
-            )
-            record('warn', runFailedRecord(event))
-          },
-          endedFailed: event => record('warn', runEndedFailedRecord(event)),
-          waiting: event => record('warn', runWaitingRecord(event)),
-        },
-      )
+        endedFailed: event => record('warn', runEndedFailedRecord(event)),
+        waiting: event => record('warn', runWaitingRecord(event)),
+      })
       if ('failure' in created) {
         await cancel(entry)
         return created
       }
-      entry.provider = created.ok
+      entry.provider = withLoops(created.ok, dependencies, options, statics.loops, {
+        hold: () => disarm(entry),
+        release: () => arm(entry),
+        warn: line => record('warn', line),
+      })
       const host: Access<unknown> = { principal, tenant: slot.tenant }
       const refused = await qualify(host, 'publish', { kind: 'instance', instance })
       const operation = mintOperation('publish')
@@ -803,7 +786,7 @@ export function createHost(input: HostInput): Host {
       }
       entry.slot = slotKey
       slots.set(slotKey, entry)
-      if (entry.reported.kind === 'idle') arm(entry)
+      arm(entry)
       return succeed({ instance, registration: published.ok })
     } catch (error) {
       record('error', `an instance could not be built: ${describe(error)}`)

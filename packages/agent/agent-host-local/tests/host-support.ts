@@ -39,8 +39,13 @@ import {
   RequestPreparationService,
   ContextCompactionService,
   CompactionInputStoreService,
+  LoopDefinitionsService,
+  LoopJournalService,
+  LoopProgramsService,
+  LoopSelectionService,
   agentInstancesPlugin,
 } from '@omne-harness/agent-cordis-contract/cordis'
+import { unchosenLoops } from '@omne-harness/agent-contract/testing'
 import type { AgentInstanceSlotInput } from '@omne-harness/agent-cordis-contract'
 import {
   accountCodec,
@@ -159,6 +164,10 @@ export const INJECTED = [
   'agentMaterials',
   'agentReceivedCommits',
   'agentModelReceptionTargets',
+  'agentLoopJournal',
+  'agentLoopSelection',
+  'agentLoopDefinitions',
+  'agentLoopPrograms',
   'agentHostPrincipal',
 ] as const
 export type Injected = (typeof INJECTED)[number]
@@ -190,6 +199,10 @@ const services: Readonly<Record<Exclude<Injected, 'agentHostPrincipal'>, unknown
   agentMaterials: AgentMaterialsService,
   agentReceivedCommits: AgentReceivedCommitsService,
   agentModelReceptionTargets: ModelReceptionTargetsService,
+  agentLoopJournal: LoopJournalService,
+  agentLoopSelection: LoopSelectionService,
+  agentLoopDefinitions: LoopDefinitionsService,
+  agentLoopPrograms: LoopProgramsService,
 }
 
 export function serve(
@@ -276,6 +289,8 @@ export type WorldOptions = Readonly<{
   pushTo?: 'host'
   clock?: (port: AgentClock) => AgentClock
   journal?: (port: AgentJournal<Principal>) => AgentJournal<Principal>
+  /** The loop ports in place of the ones under which no session chooses a loop. */
+  loops?: Partial<ReturnType<typeof unchosenLoops<unknown>>>
 }>
 
 export function occupied(instance: AgentInstanceId): AgentState {
@@ -410,6 +425,7 @@ export async function openWorld(options: WorldOptions = {}): Promise<World> {
   root.on('agent-cordis-contract/instance-retired', (_tenant, instance, generation, reason) => {
     retired.push({ instance, generation, reason })
   })
+  const loops = { ...unchosenLoops<unknown>(), ...options.loops }
   const ports: Readonly<Record<keyof typeof services, object>> = {
     agentAccessCheck: controls.access.port,
     agentJournal: journal,
@@ -431,6 +447,10 @@ export async function openWorld(options: WorldOptions = {}): Promise<World> {
     agentMaterials: controls.materials.port,
     agentReceivedCommits: present(controls.journal.provider.received ?? undefined, 'received'),
     agentModelReceptionTargets: controls.journal.targets,
+    agentLoopJournal: loops.journal,
+    agentLoopSelection: loops.selection,
+    agentLoopDefinitions: loops.definitions,
+    agentLoopPrograms: loops.programs,
   }
   const fibers: Record<string, Fiber> = {}
   for (const key of Object.keys(services) as (keyof typeof services)[]) {

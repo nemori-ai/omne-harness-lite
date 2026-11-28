@@ -302,6 +302,7 @@ export type W2Options = Readonly<{
   report?: (report: JournalPublicationReport) => void
   wrapStorage?: NonNullable<LineWorldOptions['wrapStorage']>
   receivedCommit?: (commit: (input: never) => Promise<unknown>, input: never) => Promise<unknown>
+  loops?: LineWorldOptions['loops']
 }>
 
 const LONG_RUN_LIMITS = {
@@ -392,6 +393,7 @@ export async function openW2World(options: W2Options) {
     },
     ...(options.receiverRecords === undefined ? {} : { receiverRecords: options.receiverRecords }),
     ...(options.root === undefined ? {} : { root: options.root }),
+    ...(options.loops === undefined ? {} : { loops: options.loops }),
     ...(options.progression === undefined ? {} : { progression: options.progression }),
     storageLimits: { ...LONG_RUN_LIMITS, ...options.storageLimits },
     hostPlugin: observedHost(options, toolRequestSource, observe, clockWatch),
@@ -1026,32 +1028,34 @@ function observedHost(
   observe: (event: unknown) => void,
   watch: { historyWait: boolean },
 ) {
-  return createAgentHostPlugin((dependencies: Dependencies, runtimeOptions, extras) => {
-    const observed: Dependencies = {
-      ...dependencies,
-      toolRequests,
-      handoff: {
-        ...dependencies.handoff,
-        prepare: async input => {
-          const answer = await dependencies.handoff.prepare(input)
-          options.onHandoff?.(input, answer)
-          return answer
+  return createAgentHostPlugin(
+    (dependencies: Dependencies, runtimeOptions, extras) => {
+      const observed: Dependencies = {
+        ...dependencies,
+        handoff: {
+          ...dependencies.handoff,
+          prepare: async input => {
+            const answer = await dependencies.handoff.prepare(input)
+            options.onHandoff?.(input, answer)
+            return answer
+          },
         },
-      },
-    }
-    return createAgentRuntime(
-      options.wrapAgentDependencies?.(observed) ?? observed,
-      runtimeOptions,
-      {
-        ...extras,
-        waiting: event => {
-          if (event.owner === 'session-history') watch.historyWait = true
-          extras.waiting(event)
+      }
+      return createAgentRuntime(
+        options.wrapAgentDependencies?.(observed) ?? observed,
+        runtimeOptions,
+        {
+          ...extras,
+          waiting: event => {
+            if (event.owner === 'session-history') watch.historyWait = true
+            extras.waiting(event)
+          },
+          measure: observe,
         },
-        measure: observe,
-      },
-    )
-  })
+      )
+    },
+    { supplied: { toolRequests } },
+  )
 }
 
 function headOf(evidence: DurableEvidence) {

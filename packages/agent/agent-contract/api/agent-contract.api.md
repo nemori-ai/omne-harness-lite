@@ -231,6 +231,7 @@
 - `LoopDefinition` · `loop-definition.d.ts`
 - `LoopDefinitionProblem` · `loop-definition.d.ts`
 - `LoopDefinitionRefusal` · `loop-definition.d.ts`
+- `LoopDefinitions` · `loop-ports.d.ts`
 - `LoopEffectTarget` · `loop-record.d.ts`
 - `LoopExtensionDeclaration` · `extensions.d.ts`
 - `LoopExtensionImplementation` · `extensions.d.ts`
@@ -243,6 +244,10 @@
 - `LoopOutcome` · `loop-record.d.ts`
 - `LoopPointAllow` · `loop-definition.d.ts`
 - `LoopPointDeclaration` · `loop-definition.d.ts`
+- `LoopProgramCall` · `loop-ports.d.ts`
+- `LoopProgramOutcome` · `loop-ports.d.ts`
+- `LoopProgramRun` · `loop-ports.d.ts`
+- `LoopPrograms` · `loop-ports.d.ts`
 - `LoopRecordBreak` · `loop-record.d.ts`
 - `LoopRecordEntry` · `loop-record.d.ts`
 - `LoopRecordRead` · `loop-journal.d.ts`
@@ -322,6 +327,7 @@
 - `RequestPreparation` · `request.d.ts`
 - `ResidentSegmentText` · `evaluation.d.ts`
 - `ResidentTool` · `effect.d.ts`
+- `ResolvedLoop` · `loop-ports.d.ts`
 - `ResponsibilityCoverage` · `finishing.d.ts`
 - `ResultResponsibility` · `execution.d.ts`
 - `RuntimeConditions` · `evaluation.d.ts`
@@ -426,6 +432,7 @@
 - `JournalReplayState` · `testing-journal-replay.d.ts`
 - `JournalReplayStep` · `testing-journal-replay.d.ts`
 - `JournalReplayTrace` · `testing-journal-replay.d.ts`
+- `LoopScript` · `testing-loops.d.ts`
 - `MemoryAgentJournalEntries` · `testing-journal-entries.d.ts`
 - `ReceivedCommitFixture` · `testing-received-fixture.d.ts`
 - `RecordFault` · `testing-journal-entries.d.ts`
@@ -457,7 +464,9 @@
 - `sampleReceivedModelResult` · `testing-journal-samples.d.ts`
 - `sampleReceivedToolAccount` · `testing-journal-samples.d.ts`
 - `sampleStartFence` · `testing-journal-samples.d.ts`
+- `scriptedLoops` · `testing-loops.d.ts`
 - `testCancellationPolicyInstallation` · `testing-cancellation.d.ts`
+- `unchosenLoops` · `testing-loops.d.ts`
 
 ## 声明文件 `action-qualification.d.ts`
 
@@ -3183,10 +3192,7 @@ export type LoopJournalOpen<P> = ExecutionMutation<P> & Readonly<{
 export type LoopJournalCommit<P> = ExecutionMutation<P> & Readonly<{
     authority: Authority;
     expected: ExecutionRevision;
-    append: readonly [
-        LoopRecordEntry,
-        ...LoopRecordEntry[]
-    ];
+    append: readonly LoopRecordEntry[];
     events: readonly Exclude<AgentEventBody, {
         kind: 'ended' | 'entry';
     }>[];
@@ -3197,6 +3203,7 @@ export type LoopRecordRead = Readonly<{
     revision: ExecutionRevision;
     entries: readonly LoopRecordEntry[];
     inputWatermark: DurableEvidence;
+    effects: readonly EffectIntent[];
 }>;
 export interface AgentLoopJournal<P> {
     openLoop(input: LoopJournalOpen<P>): Reply<Readonly<{
@@ -3223,6 +3230,8 @@ export declare function loopBodyContract(): BodyContract;
 ```ts
 import type { Reply } from './evaluation.ts';
 import type { Access, AgentExecutionId } from './identity.ts';
+import type { LoopDefinition } from './loop-definition.ts';
+import type { LoopData } from './loop-record.ts';
 export type LoopChoice = Readonly<{
     kind: 'none';
 }> | Readonly<{
@@ -3233,6 +3242,48 @@ export interface LoopSelection<P> {
     read(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
     }>): Reply<LoopChoice>;
+}
+export type ResolvedLoop = Readonly<{
+    name: string;
+    version: string;
+    definition: LoopDefinition;
+}>;
+export interface LoopDefinitions<P> {
+    resolve(input: Access<P> & Readonly<{
+        name: string;
+    }>): Reply<ResolvedLoop>;
+}
+export type LoopProgramCall = Readonly<{
+    ordinal: number;
+    entry: string;
+    argument: LoopData;
+}>;
+export type LoopProgramOutcome = Readonly<{
+    kind: 'returned';
+    value: LoopData | null;
+}> | Readonly<{
+    kind: 'threw';
+    name: string;
+    message: string;
+}> | Readonly<{
+    kind: 'stopped';
+    reason: string;
+}>;
+export type LoopProgramRun = Readonly<{
+    outcome: Promise<LoopProgramOutcome>;
+    answer(ordinal: number, value: LoopData): void;
+    abort(): void;
+}>;
+export interface LoopPrograms<P> {
+    run(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+        source: string;
+        entries: readonly string[];
+        startedAt: number;
+        seed: number;
+        onCall(call: LoopProgramCall): void;
+        onIdle(issued: number): void;
+    }>): Reply<LoopProgramRun>;
 }
 ```
 
@@ -4891,6 +4942,27 @@ export declare function sampleReceivedToolAccount(tenant: TenantId, name: string
 };
 ```
 
+## 声明文件 `testing-loops.d.ts`
+
+```ts
+import type { AgentLoopJournal } from './loop-journal.ts';
+import type { LoopDefinitions, LoopPrograms, LoopSelection } from './loop-ports.ts';
+import type { LoopData } from './loop-record.ts';
+export declare function unchosenLoops<P>(): Readonly<{
+    journal: AgentLoopJournal<P>;
+    selection: LoopSelection<P>;
+    definitions: LoopDefinitions<P>;
+    programs: LoopPrograms<P>;
+}>;
+export type LoopScript = (call: (entry: string, argument?: LoopData) => Promise<LoopData>) => Promise<LoopData | null>;
+export declare function scriptedLoops<P>(scripts: Readonly<Record<string, LoopScript>>): Readonly<{
+    selection: LoopSelection<P>;
+    definitions: LoopDefinitions<P>;
+    programs: LoopPrograms<P>;
+    choose(name: string | null): void;
+}>;
+```
+
 ## 声明文件 `testing-received-conformance.d.ts`
 
 ```ts
@@ -5031,4 +5103,5 @@ export type { ReceivedCommitFixture, RequiredReceivedCommits } from './testing-r
 export { agentJournalReplayConformance, agentJournalReplayTraces, agentJournalViolatingTraces, replayJournalTrace, type JournalReplayState, type JournalReplayStep, type JournalReplayTrace, } from './testing-journal-replay.ts';
 export { describeMaterial, entryPage, materialDigest, receivedEntriesOf, } from './testing-journal-reads.ts';
 export { sampleCompactionInput, sampleCompactionAdoption } from './testing-compaction.ts';
+export { scriptedLoops, unchosenLoops, type LoopScript } from './testing-loops.ts';
 ```

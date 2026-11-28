@@ -1,0 +1,68 @@
+import {
+  createLoopRuntime,
+  type AgentDependencies,
+  type AgentProvider,
+  type AgentRuntimeOptions,
+  type LoopEnginePorts,
+} from '@omne-harness/agent'
+import type { LoopSelection } from '@omne-harness/agent-contract'
+import type { ContentBlock } from '@omne-harness/content-block'
+import { failureText } from './failure-text.ts'
+
+export type HostLoops = LoopEnginePorts<unknown> & Readonly<{ selection: LoopSelection<unknown> }>
+
+/** How the host keeps an instance it routes for: not idle while an invoke or a loop drive is under way. */
+export type RoutingHold = Readonly<{
+  hold(): void
+  release(): void
+  warn(line: string): void
+}>
+
+/** The one place executions split: an invoke goes to the loop the session chose, else to the current loop. */
+export function withLoops(
+  current: AgentProvider<unknown>,
+  dependencies: AgentDependencies<unknown, ContentBlock>,
+  options: AgentRuntimeOptions,
+  loops: HostLoops,
+  host: RoutingHold,
+): AgentProvider<unknown> {
+  // While the choice is read or a loop execution runs, the instance is not idle: no reclaim.
+  let routing = 0
+  const settle = () => {
+    if (routing === 0 && !engine.running()) host.release()
+  }
+  async function held<T>(work: () => Promise<T>): Promise<T> {
+    routing += 1
+    host.hold()
+    try {
+      return await work()
+    } finally {
+      routing -= 1
+      settle()
+    }
+  }
+  const engine = createLoopRuntime({ ...dependencies, loops }, options, (execution, failure) => {
+    if (failure !== null)
+      host.warn(
+        `loop engine stopped execution=${execution} failure=${failure.kind} diagnostic=${failureText(failure)}`,
+      )
+    settle()
+  })
+  const { runtime } = current
+  return {
+    ...current,
+    runtime: {
+      instance: runtime.instance,
+      resume: input => runtime.resume(input),
+      async invoke(input) {
+        const { principal, tenant, execution } = input
+        const choice = await held(() => loops.selection.read({ principal, tenant, execution }))
+        if ('failure' in choice) return choice
+        const { ok } = choice
+        return ok.kind === 'named'
+          ? held(() => engine.invoke({ ...input, loop: ok.name }))
+          : runtime.invoke(input)
+      },
+    },
+  }
+}

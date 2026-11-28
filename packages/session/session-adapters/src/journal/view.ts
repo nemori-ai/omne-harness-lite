@@ -1,5 +1,5 @@
 import { SharedMap, isTable } from './shared-map.ts'
-import { LOOP_RECORD_SCHEMA } from '@omne-harness/agent-contract'
+import { foldLoopRecord, LOOP_RECORD_SCHEMA, loopObligations } from '@omne-harness/agent-contract'
 import type {
   ActionId,
   AgentInstanceId,
@@ -447,6 +447,27 @@ export function heldBatchOf(view: ExecutionView): string | null {
   if (view.opened !== null && isLoopRecord(view.opened.schema))
     return view.steps.at(-1)?.batch.id ?? null
   return view.cursor.inputBatch ?? null
+}
+
+const owedActions = new WeakMap<readonly LoopEntryView[], ReadonlySet<string>>()
+
+export function loopOwedActions(view: ExecutionView): ReadonlySet<string> {
+  const known = owedActions.get(view.loop)
+  if (known !== undefined) return known
+  const entries = [...view.loop].sort((a, b) => a.index - b.index).map(item => item.entry)
+  const folded = entries.length === 0 ? null : foldLoopRecord(entries)
+  if (folded !== null && !('ok' in folded))
+    throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
+  const owed = new Set(folded === null ? [] : loopObligations(folded.ok).map(item => item.call))
+  const actions = new Set(
+    (folded?.ok.calls ?? []).flatMap(call =>
+      call.kind === 'issued' && call.target.kind !== 'finish' && owed.has(call.call)
+        ? [call.target.action]
+        : [],
+    ),
+  )
+  owedActions.set(view.loop, actions)
+  return actions
 }
 
 export const handoffKey = (reference: HandoffReference): string => canonical(reference)

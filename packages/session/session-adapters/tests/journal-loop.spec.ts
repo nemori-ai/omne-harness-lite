@@ -220,6 +220,26 @@ describe('a loop execution in the Session log', () => {
         step: null,
       },
     })
+    const events = ok(await s.view.journal.output.read({ ...at(s), after: null, limit: 10 }))
+    if (events.kind !== 'page') throw new Error('the events are unavailable')
+    for (const event of events.events)
+      ok(
+        await s.backend.controls.interpret({
+          ...at(s),
+          sequence: event.sequence,
+          operation: operationId(`interpret-${event.sequence}`),
+        }),
+      )
+    const ends = s.backend.controls
+      .entriesOf(s.access.tenant, s.access.session)
+      .filter(row => row.kind === 'run.terminal')
+      .map(row => rowData(row)['end'])
+    expect(ends).toMatchObject([
+      {
+        conclusion: 'fail',
+        failure: { kind: 'node-failed', node: 'loop:careful', category: 'rejected' },
+      },
+    ])
   })
 })
 
@@ -296,5 +316,35 @@ describe('what the writer refuses of a loop execution', () => {
       failure: { kind: 'changed' },
     })
     expect(await s.view.journal.readFinish?.(at(s))).toEqual({ ok: null })
+  })
+
+  it('records that Tool accepted an issued call: only the association moves, and it reads back', async () => {
+    const s = await loopScene('loop-accepted')
+    ok(await append(s, 'take', (await taking(s, 1)).write))
+    const tool = toolCall(s.access.tenant)
+    const { reference: _reference, acceptance: _acceptance, ...rest } = tool.pending
+    const intent = { ...rest, association: 'intent' as const }
+    const issued = {
+      pending: intent,
+      action: tool.pending.action,
+      authority: s.opened.authority,
+    }
+    const target = { kind: 'tool' as const, tool: 'tool', action: tool.pending.action }
+    ok(
+      await append(s, 'issue', {
+        append: [{ kind: 'issued', call: 2, target }],
+        effects: [issued],
+      }),
+    )
+    expect(await append(s, 'nothing', { append: [] })).toMatchObject({
+      failure: { kind: 'invalid', field: 'append' },
+    })
+    const accepted = { ...issued, pending: tool.pending }
+    const moved = { ...accepted, pending: { ...tool.pending, consumption: 'elsewhere' as never } }
+    expect(await append(s, 'moved', { append: [], effects: [moved] })).toMatchObject({
+      failure: { kind: 'conflict' },
+    })
+    ok(await append(s, 'accepted', { append: [], effects: [accepted] }))
+    expect((await read(s)).effects).toEqual([accepted])
   })
 })

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { LOOP_ADOPTION, ok, operation } from './fixtures/common-journal.ts'
 import { handed, sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
+import { toolCall } from './fixtures/tool-call.ts'
+import type { LoopJournalCommit } from '@omne-harness/agent-contract'
 
 const scenes: SqlScene[] = []
 afterEach(async () => {
@@ -37,13 +39,39 @@ describe('a loop execution on SQL storage', () => {
         caller: { kind: 'none' },
       }),
     )
+    const tool = toolCall(s.access.tenant)
+    const { reference: _reference, acceptance: _acceptance, ...rest } = tool.pending
+    const issued = {
+      pending: { ...rest, association: 'intent' as const },
+      action: tool.pending.action,
+      authority,
+    }
+    const target = { kind: 'tool' as const, tool: 'tool', action: tool.pending.action }
+    const commit = async (
+      name: string,
+      change: Pick<LoopJournalCommit<string>, 'append' | 'effects'>,
+    ) =>
+      ok(
+        await s.view.loopJournal.appendLoop({
+          ...at,
+          operation: operation(name),
+          authority,
+          expected: ok(await s.view.loopJournal.loadLoop(at)).revision,
+          events: [],
+          caller: { kind: 'none' },
+          ...change,
+        }),
+      )
+    await commit('issue', { append: [{ kind: 'issued', call: 2, target }], effects: [issued] })
+    await commit('accepted', { append: [], effects: [{ ...issued, pending: tool.pending }] })
     const written = ok(await s.view.loopJournal.loadLoop(at))
+    expect(written.effects.map(effect => effect.pending)).toEqual([tool.pending])
     const status = ok(await s.view.status(at))
 
     const next = s.fresh()
     expect(ok(await next.loopJournal.loadLoop(at))).toEqual(written)
     expect(ok(await next.status(at))).toEqual(status)
-    expect(written.entries.map(entry => entry.kind)).toEqual(['adopted', 'taken', 'fed'])
+    expect(written.entries.map(entry => entry.kind)).toEqual(['adopted', 'taken', 'fed', 'issued'])
     expect(status.output.emittedThrough).not.toBeNull()
   })
 
@@ -56,5 +84,12 @@ describe('a loop execution on SQL storage', () => {
       await s.view.loopJournal.openLoop({ ...looped, adoption: { ...LOOP_ADOPTION, seed: 0.5 } }),
     ).toMatchObject({ failure: { kind: 'invalid', field: 'adoption' } })
     expect(await s.view.loopJournal.loadLoop(at)).toMatchObject({ failure: { kind: 'denied' } })
+  })
+
+  it('admits its initial inputs in the commit that opens it, as the current loop does', async () => {
+    const { s } = await opened('loop-sql-admission')
+    const work = ok(await s.port.readWork(s.sessionAccess))
+    const directory = work.historyIndex?.inputs.find(item => item.input === String(s.initial.id))
+    expect(directory?.members.map(member => member.execution)).toEqual([String(s.execution)])
   })
 })

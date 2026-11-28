@@ -31,7 +31,8 @@ export type LoopJournalCommit<P> = ExecutionMutation<P> &
   Readonly<{
     authority: Authority
     expected: ExecutionRevision
-    append: readonly [LoopRecordEntry, ...LoopRecordEntry[]]
+    /** Empty only when the commit restates issued effects to record that Tool accepted them. */
+    append: readonly LoopRecordEntry[]
     events: readonly Exclude<AgentEventBody, { kind: 'ended' | 'entry' }>[]
     effects: readonly EffectIntent[]
     caller: CallerCommit
@@ -41,6 +42,8 @@ export type LoopRecordRead = Readonly<{
   revision: ExecutionRevision
   entries: readonly LoopRecordEntry[]
   inputWatermark: DurableEvidence
+  /** The effects as the Journal holds them: one still `intent` was not yet handed to its callee. */
+  effects: readonly EffectIntent[]
 }>
 
 export interface AgentLoopJournal<P> {

@@ -15,6 +15,7 @@ import type {
   ProducedResult as AgentResult,
 } from '@omne-harness/agent-contract'
 import { intentOf } from './journal-finishing.ts'
+import { loopFailureOf } from './journal-loop.ts'
 import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { resolveToolInvocationRef } from '@omne-harness/tool-contract'
 import { uninterpretedCalls } from '@omne-harness/session-contract'
@@ -291,6 +292,14 @@ function runFailureOf(failure: FailureCandidate): RunFailure {
 }
 
 function runEndOf(execution: MemoryExecution): RunEnd | null {
+  if (execution.loop !== null) {
+    if (execution.state.kind !== 'ended') return null
+    const failure = loopFailureOf(execution.loop, execution.state.disposition)
+    return {
+      conclusion: execution.state.conclusion.kind,
+      failure: failure === null ? null : runFailureOf(failure),
+    }
+  }
   const intent = intentOf(execution.finishing)
   if (intent === undefined) return null
   return {

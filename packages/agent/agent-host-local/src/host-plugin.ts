@@ -27,6 +27,10 @@ import {
   agentMaterialsKey,
   agentMessageHandoffKey,
   agentModelReceptionTargetsKey,
+  agentLoopJournalKey,
+  agentLoopSelectionKey,
+  agentLoopDefinitionsKey,
+  agentLoopProgramsKey,
   agentModelSelectionKey,
   agentReceivedCommitsKey,
   agentRequestsKey,
@@ -43,6 +47,7 @@ import {
   haltBounded,
 } from './halt-ledger.ts'
 import { agentHostConfig, type AgentHostConfig } from './host-config.ts'
+import type { HostSupplied } from './host-statics.ts'
 import {
   createHost,
   type AgentHostStopInput,
@@ -203,7 +208,11 @@ function toolReceptionChild(
 
 export function createAgentHostPlugin(
   factory: RuntimeFactory,
-  options: Readonly<{ lostContact?: LostContact; deferReception?: boolean }> = {},
+  options: Readonly<{
+    lostContact?: LostContact
+    deferReception?: boolean
+    supplied?: HostSupplied
+  }> = {},
 ): AgentHostPlugin {
   const live = new Set<Host>()
   const deferred = deferral<Host>(options.deferReception === true)
@@ -249,6 +258,10 @@ export function createAgentHostPlugin(
       agentMaterialsKey,
       agentReceivedCommitsKey,
       agentModelReceptionTargetsKey,
+      agentLoopJournalKey,
+      agentLoopSelectionKey,
+      agentLoopDefinitionsKey,
+      agentLoopProgramsKey,
       'agentHostPrincipal',
     ],
     apply(ctx, config) {
@@ -261,6 +274,7 @@ export function createAgentHostPlugin(
         config,
         factory: haltBounded(factory, halts, message => ctx.logger('agent-host').warn(message)),
         statics: {
+          ...options.supplied,
           journal: ctx.agentJournal,
           entries: ctx.agentJournalEntries,
           access: ctx.agentAccessCheck,
@@ -274,6 +288,12 @@ export function createAgentHostPlugin(
           selection: ctx.agentModelSelection,
           handoff: ctx.agentMessageHandoff,
           clock: ctx.agentClock,
+          loops: {
+            journal: ctx.agentLoopJournal,
+            selection: ctx.agentLoopSelection,
+            definitions: ctx.agentLoopDefinitions,
+            programs: ctx.agentLoopPrograms,
+          },
         },
         principal: ctx.get('agentHostPrincipal'),
         ...(options.lostContact === undefined ? {} : { lostContact: options.lostContact }),
@@ -363,11 +383,12 @@ export function createAgentHostLocalPlugin(input: AgentHostLocalPluginInput = {}
   return createAgentHostPlugin(
     (dependencies, options, extras) =>
       createAgentRuntime(
-        { ...dependencies, ...supplied },
+        dependencies,
         options,
         measure === undefined ? extras : { ...extras, measure },
       ),
     {
+      supplied,
       ...(lostContact === undefined ? {} : { lostContact }),
       ...(input.deferReception === undefined ? {} : { deferReception: input.deferReception }),
     },

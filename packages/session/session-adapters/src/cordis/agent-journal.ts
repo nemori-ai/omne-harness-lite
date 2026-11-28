@@ -989,7 +989,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     accepted: DurableEvidence | undefined,
     scratch: Scratch,
   ): ExecutionAdmissionRecord[] {
-    if ((written.method !== 'open' && written.method !== 'submit') || own === undefined) return []
+    if (!['open', 'openLoop', 'submit'].includes(written.method) || own === undefined) return []
     if (accepted === undefined) return []
     const check = scratch.checks[0]
     const inputs =
