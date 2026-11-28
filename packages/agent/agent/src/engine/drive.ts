@@ -1,10 +1,6 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import { judgeMessage, type Message } from '@omne-harness/message'
-import {
-  resolveToolInvocationRef,
-  type ToolDelivery,
-  type ToolInvokeRequest,
-} from '@omne-harness/tool-contract'
+import { resolveToolInvocationRef, type ToolInvokeRequest } from '@omne-harness/tool-contract'
 import {
   admissionPassageOf,
   decodeAgentOperationId,
@@ -24,7 +20,6 @@ import {
   type LoopDefinitions,
   type LoopCall,
   type LoopEffectTarget,
-  type LoopFinishTarget,
   type LoopFailure,
   type LoopJournalCommit,
   type LoopPrograms,
@@ -66,6 +61,7 @@ import {
   vetoReason,
   type PassAt,
 } from './passes.ts'
+import { asideOf, isAskedEnd, sameTarget, textOf, toolAnswer } from './reading.ts'
 import { loopAction, loopConsumer, loopToolCall } from './requests.ts'
 import type { PassEffect } from '../loop/extension-pass.ts'
 import { beforeModelCall, preparedBy } from '../loop/extension-positions.ts'
@@ -107,27 +103,6 @@ const WAKE_INTERVAL_MS = 5_000
 function minted<T>(outcome: Outcome<T, unknown>, text: string): T {
   if ('failure' in outcome) throw new TypeError(`the loop engine minted ${text}, which was refused`)
   return outcome.ok
-}
-
-const isAskedEnd = (call: LoopCall): boolean =>
-  call.kind === 'issued' &&
-  !call.fed &&
-  call.target.kind === 'finish' &&
-  call.target.outcome.kind === 'complete'
-
-const textOf = (message: Message): string =>
-  message.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n')
-
-function toolAnswer(delivery: Extract<ToolDelivery<ContentBlock>, { kind: 'result' }>): LoopData {
-  const text = delivery.value.content
-    .flatMap(block => (block.kind === 'text' ? [block.text] : []))
-    .join('\n')
-  const { data } = delivery.value
-  return {
-    ok: delivery.terminal.kind === 'completed',
-    text: delivery.terminal.kind === 'failed' ? `${text}\n${delivery.terminal.diagnostic}` : text,
-    data: data.kind === 'json' ? (data.value as LoopData) : null,
-  }
 }
 
 export type DriveFor<P> = Readonly<{
@@ -1005,30 +980,4 @@ export class LoopDrive<P, B extends ContentBlock> {
       this.poked = null
     }
   }
-}
-
-const sameTarget = (left: LoopEffectTarget | LoopFinishTarget, right: LoopEffectTarget): boolean =>
-  JSON.stringify(left) === JSON.stringify(right)
-
-// A stop ends the execution; an injected reminder is not delivered by this engine yet, so it ends it too, saying so.
-function asideOf(
-  entries: readonly LoopRecordEntry[],
-): Readonly<{ category: LoopFailure['category']; reason: string }> | null {
-  for (const entry of entries) {
-    if (entry.kind !== 'agent-member') continue
-    const output = (
-      entry.conclusion as Readonly<{ output?: Readonly<{ kind?: unknown; reason?: unknown }> }>
-    ).output
-    if (output?.kind === 'stop')
-      return {
-        category: 'exception',
-        reason: `${entry.point}: an extension stopped the execution: ${String(output.reason ?? 'no reason')}`,
-      }
-    if (output?.kind === 'inject')
-      return {
-        category: 'rejected',
-        reason: `${entry.point}: an extension injects a reminder, which this engine does not deliver yet`,
-      }
-  }
-  return null
 }
