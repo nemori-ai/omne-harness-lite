@@ -63,6 +63,10 @@ export type ExecutionSnapshot = Readonly<{
   settlement: ExecutionSettlement
   output: Readonly<{ emittedThrough: string | null; acknowledgedThrough: string | null }>
 }>
+export type ExecutionStatusSnapshot = Pick<
+  ExecutionSnapshot,
+  'execution' | 'revision' | 'state' | 'history' | 'executionAttachment'
+>
 export type AgentState =
   | Readonly<{ kind: 'idle'; instance: AgentInstanceId }>
   | Readonly<{ kind: 'reserved'; instance: AgentInstanceId }>
@@ -272,6 +276,9 @@ export interface AgentExecutionRecovery<P> {
     | Readonly<{ kind: 'unknown' }>
   >
   load(input: Access<P> & Readonly<{ execution: AgentExecutionId }>): Reply<ExecutionSnapshot>
+  status(
+    input: Access<P> & Readonly<{ execution: AgentExecutionId }>,
+  ): Reply<ExecutionStatusSnapshot>
   reconcile(
     input: ExecutionMutation<P>,
   ): Reply<Readonly<{ remaining: readonly ConsumptionId[]; evidence: DurableEvidence }>>

@@ -1,6 +1,6 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { Message } from '@omne-harness/message'
-import { resolveToolInvocationRef, type ToolInvokeRequest } from '@omne-harness/tool-contract'
+import { resolveToolInvocationRef } from '@omne-harness/tool-contract'
 import {
   admissionPassageOf,
   decodeAgentOperationId,
@@ -39,7 +39,9 @@ import type { AgentDependencies } from '../construction.ts'
 import { agentEvidence, stepOf, toolConsumption } from '../loop/identities.ts'
 import {
   deniedCandidate,
+  fixedRequestOf,
   placeholderCandidate,
+  toolRequestMaterial,
   toolResultCandidate,
   uncheckedCandidate,
 } from '../loop/tools.ts'
@@ -123,7 +125,6 @@ export type DriveFor<P> = Readonly<{
 }>
 
 export class LoopDrive<P, B extends ContentBlock> {
-  private readonly prepared = new Map<ActionId, ToolInvokeRequest>()
   private readonly answers = new Map<number, LoopData>()
   readonly requested = new Set<string>()
   private readonly models = new ModelSteps<P, B>(this)
@@ -451,7 +452,14 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (decision.kind !== 'allow') return 'idle'
     const prepared = await requests.prepare({ ...input, effectiveArguments, definition })
     if ('failure' in prepared) return { kind: 'lost', failure: prepared.failure }
-    this.prepared.set(action, prepared.ok)
+    const fixed = await this.deps.materials.preserve({
+      ...this.at(),
+      identity: `${this.execution}/${action}/request`,
+      consumer,
+      value: toolRequestMaterial(prepared.ok),
+      readers: 'until-release',
+    })
+    if ('failure' in fixed) return this.unless(fixed.failure)
     const pending: PendingCall = {
       kind: 'tool',
       purpose: 'action',
@@ -459,7 +467,7 @@ export class LoopDrive<P, B extends ContentBlock> {
       action,
       consumption: toolConsumption(this.execution, action),
       position: consumer,
-      fixed: agentEvidence(`${this.execution}/${action}/request`, prepared.ok),
+      fixed: fixed.ok,
     }
     return this.commit(read, call, 'issue', {
       append: [{ kind: 'issued', call, target }],
@@ -660,8 +668,12 @@ export class LoopDrive<P, B extends ContentBlock> {
     effect: EffectIntent,
     open: ReadonlySet<ActionId>,
   ): Promise<Step> {
-    const request = this.prepared.get(effect.action)
-    if (request === undefined) return 'idle'
+    const pending = effect.pending
+    if (pending.kind !== 'tool') throw new TypeError(`call ${call} hands a non-tool effect to Tool`)
+    const kept = await this.deps.materials.read({ ...this.access, source: pending.fixed })
+    if ('failure' in kept) return this.unless(kept.failure)
+    const request = fixedRequestOf(kept.ok)
+    if (request === null) throw new TypeError(`call ${call} keeps a Tool request that is not one`)
     const invoked = await this.deps.tools.invoke({ ...this.access, request })
     if (invoked.kind === 'association-unknown') return 'idle'
     if (invoked.kind === 'rejected')
@@ -674,8 +686,6 @@ export class LoopDrive<P, B extends ContentBlock> {
           },
         ],
       })
-    const pending = effect.pending
-    if (pending.kind !== 'tool') throw new TypeError(`call ${call} hands a non-tool effect to Tool`)
     const accepted: EffectIntent = {
       ...effect,
       pending: {

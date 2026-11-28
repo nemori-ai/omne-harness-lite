@@ -13,6 +13,7 @@ import {
   type DurableEvidence,
   type EffectIntent,
   type ExecutionMutation,
+  type ExecutionState,
   type Failure,
   type FailureCandidate,
   type FinishIntent,
@@ -35,7 +36,7 @@ import { copy, invalid } from './journal-handoff-checks.ts'
 import type { NewBindings } from './journal-receiving.ts'
 import { storedLoopEntry } from '../journal/loop-entries.ts'
 import { openedBlobs, openedFacts } from './journal-open.ts'
-import { revisionOf, semanticKey } from './journal-values.ts'
+import { openLoopKey, revisionOf, semanticKey } from './journal-values.ts'
 import { receiptIn } from './operation-answers.ts'
 import type {
   Attempt,
@@ -90,9 +91,10 @@ export type LoopHooks<P> = Readonly<{
     cause: DurableEvidence,
   ): void
   watermarkOf(execution: MemoryExecution): DurableEvidence
-  standingOf(
-    execution: MemoryExecution,
-  ): Readonly<{ history: DurableEvidence; executionAttachment: Authority | null }>
+  standingOf(execution: MemoryExecution): Readonly<{
+    history: DurableEvidence
+    executionAttachment: Authority | null
+  }>
   participation(kind: JointCommitKind): Attempt<CommandReceipt> | undefined
   participates(kind: JointCommitKind): boolean
   newBindings(execution: MemoryExecution, instance: Authority['instance']): NewBindings
@@ -436,10 +438,16 @@ function intent<P>(
   })
 }
 
+function stateOf(execution: LoopExecution): ExecutionState {
+  const { state } = execution
+  if (state.kind === 'settling') throw new TypeError(`loop execution ${execution.id} is settling`)
+  return copy(state)
+}
+
 export function createLoopJournal<P>(hooks: LoopHooks<P>) {
   const port: AgentLoopJournal<P> = {
     openLoop(input) {
-      const key = semanticKey('openLoop', input)
+      const key = openLoopKey(input)
       const { originals, runtime } = input
       return hooks.write('openLoop', input, key, () => {
         const admitted = hooks.admit(input, key)
@@ -509,6 +517,7 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
         inputWatermark: hooks.watermarkOf(execution),
         effects: copy(execution.effects),
         ...hooks.standingOf(execution),
+        state: stateOf(execution),
         definition: copy(execution.loop.definition),
         inputBatch: copy(execution.loop.inputBatch),
         controls: copy(execution.controls),

@@ -58,6 +58,17 @@ export function openKey(input: Readonly<{ runtime: object }>): string {
   return semanticKey('open', { ...input, runtime })
 }
 
+// A repeated loop open chose its instance, start time and seed afresh: it is the original open all the same.
+export function openLoopKey(input: Readonly<{ runtime: object; adoption: object }>): string {
+  const runtime = Object.fromEntries(
+    Object.entries(input.runtime).filter(([key]) => key !== 'instance'),
+  )
+  const adoption = Object.fromEntries(
+    Object.entries(input.adoption).filter(([key]) => key !== 'startedAt' && key !== 'seed'),
+  )
+  return semanticKey('openLoop', { ...input, runtime, adoption })
+}
+
 function minted<T>(decoded: Outcome<T, unknown>, text: string): T {
   if ('failure' in decoded) throw new Error(`memory Journal minted an invalid identity: ${text}`)
   return decoded.ok

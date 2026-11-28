@@ -62,7 +62,7 @@ import { recoveryEntry } from './recovery-entry.ts'
 import { deadlineOf, nestedEntry } from './nested-entry.ts'
 import { stagePort } from './stage-ports.ts'
 import { failureText } from './failure-text.ts'
-import { heldByLoop, withLoopControls, withLoops } from './loop-routing.ts'
+import { heldByLoop, routingHold, withLoopControls, withLoops } from './loop-routing.ts'
 
 export type RuntimeFactory = (
   dependencies: AgentDependencies<unknown, ContentBlock>,
@@ -761,11 +761,8 @@ export function createHost(input: HostInput): Host {
         await cancel(entry)
         return created
       }
-      entry.provider = withLoops(created.ok, dependencies, options, statics.loops, {
-        hold: () => disarm(entry),
-        release: () => arm(entry),
-        warn: line => record('warn', line),
-      })
+      const kept = routingHold(entry, { arm, disarm, warn: line => record('warn', line) })
+      entry.provider = withLoops(created.ok, dependencies, options, statics.loops, kept)
       const host: Access<unknown> = { principal, tenant: slot.tenant }
       const refused = await qualify(host, 'publish', { kind: 'instance', instance })
       const operation = mintOperation('publish')
@@ -877,8 +874,9 @@ export function createHost(input: HostInput): Host {
     qualify,
     live: (tenant, instance) => liveRuntimeOf(tenant, instance) ?? null,
     journal: statics.journal,
-    lostContact: input.lostContact,
+    loops: statics.loops.journal,
     owner: OWNER,
+    lostContact: input.lostContact,
   })
 
   const control = withLoopControls(statics.loops, {

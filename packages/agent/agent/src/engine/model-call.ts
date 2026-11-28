@@ -4,14 +4,17 @@ import type {
   ActionId,
   ActionToolCall,
   AgentExecutionId,
+  DurableEvidence,
   Failure,
   LoopData,
+  Material,
   PendingCall,
   Preparation,
   ReceivedEntry,
 } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { TenantId } from '@omne-harness/legal-identity'
+import { judgeModelRequest } from '@omne-harness/model-contract/provider'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonical } from '../canonical.ts'
 import type { AgentDependencies } from '../construction.ts'
@@ -20,6 +23,7 @@ import { consumeModelResult, type ModelResult } from '../loop/model-result.ts'
 import { mainPositionOf } from '../loop/snapshot-reads.ts'
 import { actionOf } from '../loop/tools.ts'
 import { readModelDeliveryMaterial } from '../receiving-material.ts'
+import { json, plain } from '../receiving-values.ts'
 import type { LoopToolCall } from './requests.ts'
 
 // A model call of a loop execution, named by its call number: the number stands for the step of the current loop.
@@ -35,14 +39,39 @@ export function modelPending(
   execution: AgentExecutionId,
   call: number,
   action: ActionId,
-  ready: ReadyRequest,
+  fixed: DurableEvidence,
 ): ModelPending {
-  return {
-    kind: 'model',
-    purpose: 'main',
-    action,
-    ...modelSeat(tenant, execution, call),
-    fixed: ready.source,
+  return { kind: 'model', purpose: 'main', action, ...modelSeat(tenant, execution, call), fixed }
+}
+
+const fixedModelRequestSchema = {
+  owner: 'agent',
+  name: 'fixed-model-request',
+  revision: '1',
+  digest: 'agent:fixed-model-request/1',
+} as const
+
+export const modelRequestMaterial = (
+  request: ReadyRequest['request'],
+): Extract<Material<ContentBlock>, { kind: 'facts' }> => ({
+  kind: 'facts',
+  schema: fixedModelRequestSchema,
+  value: json(request),
+})
+
+export function fixedModelRequestOf(
+  material: Material<ContentBlock>,
+): ReadyRequest['request'] | null {
+  if (
+    material.kind !== 'facts' ||
+    canonical(material.schema) !== canonical(fixedModelRequestSchema)
+  )
+    return null
+  try {
+    const judged = judgeModelRequest('llm', plain(material.value))
+    return 'failure' in judged ? null : judged.ok
+  } catch {
+    return null
   }
 }
 

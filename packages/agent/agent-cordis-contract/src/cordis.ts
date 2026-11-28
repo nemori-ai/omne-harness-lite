@@ -342,6 +342,7 @@ export abstract class AgentExecutionRecoveryService<P>
   }
   abstract readonly query: AgentExecutionRecovery<P>['query']
   abstract readonly load: AgentExecutionRecovery<P>['load']
+  abstract readonly status: AgentExecutionRecovery<P>['status']
   abstract readonly reconcile: AgentExecutionRecovery<P>['reconcile']
   abstract readonly detach: AgentExecutionRecovery<P>['detach']
   abstract readonly handOver: AgentExecutionRecovery<P>['handOver']

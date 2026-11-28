@@ -163,6 +163,7 @@
 - `ExecutionSettlement` · `finishing.d.ts`
 - `ExecutionSnapshot` · `execution.d.ts`
 - `ExecutionState` · `execution.d.ts`
+- `ExecutionStatusSnapshot` · `execution.d.ts`
 - `ExtensionChain` · `passages.d.ts`
 - `ExtensionImplementationDeclaration` · `extensions.d.ts`
 - `ExtensionImplementations` · `passages.d.ts`
@@ -1417,6 +1418,7 @@ export type ExecutionSnapshot = Readonly<{
         acknowledgedThrough: string | null;
     }>;
 }>;
+export type ExecutionStatusSnapshot = Pick<ExecutionSnapshot, 'execution' | 'revision' | 'state' | 'history' | 'executionAttachment'>;
 export type AgentState = Readonly<{
     kind: 'idle';
     instance: AgentInstanceId;
@@ -1684,6 +1686,9 @@ export interface AgentExecutionRecovery<P> {
     load(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
     }>): Reply<ExecutionSnapshot>;
+    status(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+    }>): Reply<ExecutionStatusSnapshot>;
     reconcile(input: ExecutionMutation<P>): Reply<Readonly<{
         remaining: readonly ConsumptionId[];
         evidence: DurableEvidence;
@@ -3225,7 +3230,7 @@ export {};
 
 ```ts
 import type { InputBatch, Reply } from './evaluation.ts';
-import type { AgentEventBody, CommandReceipt, ControlRecord, ExecutionMutation } from './execution.ts';
+import type { AgentEventBody, CommandReceipt, ControlRecord, ExecutionMutation, ExecutionState } from './execution.ts';
 import type { Access, Adoption, AgentExecutionId, Authority, DurableEvidence, ExecutionRevision } from './identity.ts';
 import type { CallerCommit, EffectIntent, OriginalInputAcceptance } from './journal.ts';
 import type { LoopAdoptionPin, LoopRecordEntry } from './loop-record.ts';
@@ -3259,6 +3264,7 @@ export type LoopRecordRead = Readonly<{
     definition: Adoption;
     inputBatch: InputBatch | null;
     controls: readonly ControlRecord[];
+    state: ExecutionState;
 }>;
 export interface AgentLoopJournal<P> {
     openLoop(input: LoopJournalOpen<P>): Reply<Readonly<{

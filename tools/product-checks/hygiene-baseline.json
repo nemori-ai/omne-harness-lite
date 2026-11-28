@@ -154,7 +154,7 @@
       },
       "packages/agent/agent-host-local/src/host.ts": {
         "count": 1,
-        "longest": 730
+        "longest": 728
       },
       "packages/agent/agent/src/loop/coordinator.ts": {
         "count": 1,
@@ -162,7 +162,7 @@
       },
       "packages/agent/agent/src/provider.ts": {
         "count": 1,
-        "longest": 585
+        "longest": 578
       },
       "packages/agent/agent/src/receiving.ts": {
         "count": 1,

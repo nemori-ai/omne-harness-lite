@@ -73,6 +73,7 @@ import {
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import { createLocalToolReceiver, createToolReceiverState } from '../../src/index.ts'
 import { createAgentHostPlugin } from '../../src/host-plugin.ts'
+import type { LostContact } from '../../src/host.ts'
 import {
   type LineWorldOptions,
   COORDINATOR,
@@ -315,6 +316,11 @@ export type W2Options = Readonly<{
   wrapModels?: LineWorldOptions['wrapModels']
   /** Tool answers a background control for a movable call; every other control stays unscripted. */
   movableTools?: true
+  /** The host reports an instance lost when this answers evidence: Session's recovery takes the execution back. */
+  lostContact?: LostContact
+  deployedTenants?: LineWorldOptions['deployedTenants']
+  /** The Tool process the calls of this world are made in: a later process names its calls apart. */
+  toolProcess?: string
   enabledExtensions?: Dependencies['enabledExtensions']
   systemExtensions?: Dependencies['systemExtensions']
 }>
@@ -409,6 +415,7 @@ export async function openW2World(options: W2Options) {
     ...(options.root === undefined ? {} : { root: options.root }),
     ...(options.loops === undefined ? {} : { loops: options.loops }),
     ...(options.wrapModels === undefined ? {} : { wrapModels: options.wrapModels }),
+    ...(options.deployedTenants === undefined ? {} : { deployedTenants: options.deployedTenants }),
     ...(options.progression === undefined ? {} : { progression: options.progression }),
     storageLimits: { ...LONG_RUN_LIMITS, ...options.storageLimits },
     hostPlugin: observedHost(
@@ -706,16 +713,17 @@ export async function openW2World(options: W2Options) {
     })
 
   let toolInvokes = 0
+  const toolProcess = options.toolProcess ?? 'w2'
   w.tools.invoke.always(async ({ request }): Promise<ToolInvokeOutcome> => {
     counters.toolInvoke()
     const index = (toolInvokes += 1) - 1
     const step = toolScript(index, request)
-    const call = `tcall_w2_${index}`
+    const call = `tcall_${toolProcess}_${index}`
     const reference = ok(
       encodeToolInvocationRef({
         tenant: TENANT,
         call: ok(decodeToolCallId(call)),
-        admission: ok(decodeToolOperationId(`top_w2_${index}`)),
+        admission: ok(decodeToolOperationId(`top_${toolProcess}_${index}`)),
       }),
     )
     toolPushes.push(deliver(index, call, reference, request, step))
@@ -1086,7 +1094,7 @@ export async function openW2World(options: W2Options) {
 // The host the world runs: the production runtime with the doubles' tool requests, the test's handoff observer and
 // dependency wrapper, and every host receiver kept. A run that waits on Session's history marks `watch`.
 function observedHost(
-  options: Pick<W2Options, 'onHandoff' | 'wrapAgentDependencies'>,
+  options: Pick<W2Options, 'onHandoff' | 'wrapAgentDependencies' | 'lostContact'>,
   supplied: Pick<Dependencies, 'toolRequests' | 'enabledExtensions' | 'systemExtensions'>,
   observe: (event: unknown) => void,
   watch: { historyWait: boolean },
@@ -1117,7 +1125,10 @@ function observedHost(
         },
       )
     },
-    { supplied },
+    {
+      supplied,
+      ...(options.lostContact === undefined ? {} : { lostContact: options.lostContact }),
+    },
   )
 }
 

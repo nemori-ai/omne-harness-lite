@@ -7,6 +7,7 @@ import {
 } from '@omne-harness/agent'
 import type {
   AgentExecutionControl,
+  AgentState,
   ExecutionControl,
   LoopSelection,
 } from '@omne-harness/agent-contract'
@@ -20,8 +21,24 @@ export type HostLoops = LoopEnginePorts<unknown> & Readonly<{ selection: LoopSel
 export type RoutingHold = Readonly<{
   hold(): void
   release(): void
+  /** The state the instance reports: the execution a loop drive holds here, else idle. */
+  report(state: AgentState): void
   warn(line: string): void
 }>
+
+export function routingHold<E extends { reported: AgentState }>(
+  entry: E,
+  keep: Readonly<{ arm(entry: E): void; disarm(entry: E): void; warn(line: string): void }>,
+): RoutingHold {
+  return {
+    hold: () => keep.disarm(entry),
+    release: () => keep.arm(entry),
+    report: state => {
+      entry.reported = state
+    },
+    warn: keep.warn,
+  }
+}
 
 type LoopAt = Parameters<HostLoops['journal']['loadLoop']>[0]
 
@@ -59,7 +76,7 @@ export function withLoopControls(
   }
 }
 
-/** The one place executions split: an invoke goes to the loop the session chose, else to the current loop. */
+/** The one place executions split: an invoke goes to the loop the session chose, a resume to the loop its record keeps, else to the current loop. */
 export function withLoops(
   current: AgentProvider<unknown>,
   dependencies: AgentDependencies<unknown, ContentBlock>,
@@ -69,8 +86,18 @@ export function withLoops(
 ): AgentProvider<unknown> {
   // While the choice is read or a loop execution runs, the instance is not idle: no reclaim.
   let routing = 0
+  let reported: string | null = null
   const settle = () => {
-    if (routing === 0 && !engine.running()) host.release()
+    const held = engine.held()
+    const now = held === null ? null : JSON.stringify(held)
+    if (now !== reported) {
+      const { instance } = current.runtime
+      host.report(
+        held === null ? { kind: 'idle', instance } : { kind: 'occupied', instance, ...held },
+      )
+      reported = now
+    }
+    if (routing === 0 && held === null) host.release()
   }
   async function held<T>(work: () => Promise<T>): Promise<T> {
     routing += 1
@@ -94,7 +121,11 @@ export function withLoops(
     ...current,
     runtime: {
       instance: runtime.instance,
-      resume: input => runtime.resume(input),
+      async resume(input) {
+        const { principal, tenant, execution } = input
+        const kept = await held(() => loops.journal.loadLoop({ principal, tenant, execution }))
+        return 'ok' in kept ? held(() => engine.resume(input)) : runtime.resume(input)
+      },
       async invoke(input) {
         const { principal, tenant, execution } = input
         const choice = await held(() => loops.selection.read({ principal, tenant, execution }))

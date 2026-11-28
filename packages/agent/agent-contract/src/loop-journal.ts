@@ -4,6 +4,7 @@ import type {
   CommandReceipt,
   ControlRecord,
   ExecutionMutation,
+  ExecutionState,
 } from './execution.ts'
 import type {
   Access,
@@ -56,6 +57,7 @@ export type LoopRecordRead = Readonly<{
   inputBatch: InputBatch | null
   /** The controls the Journal accepted for this execution, with the stages each reached. */
   controls: readonly ControlRecord[]
+  state: ExecutionState
 }>
 
 export interface AgentLoopJournal<P> {

@@ -326,13 +326,20 @@ describe("the observers of a loop execution's end", () => {
 })
 
 describe('what the writer refuses of a loop execution', () => {
-  it('opens once: the same open is recognized, another under its operation conflicts', async () => {
+  it('opens once: a repeat is the original open whatever time, seed and instance it chose afresh; another loop under its operation conflicts', async () => {
     const s = await loopScene('loop-open-again')
     const { checkpoint: _opening, ...looped } = s.input
     const again = { ...looped, adoption: LOOP_ADOPTION }
     expect(ok(await s.view.loopJournal.openLoop(again))).toEqual(s.opened)
+    const elsewhere = 'agent-instance-elsewhere' as typeof again.runtime.instance
+    const afresh = {
+      ...again,
+      runtime: { ...again.runtime, instance: elsewhere },
+      adoption: { ...LOOP_ADOPTION, startedAt: LOOP_ADOPTION.startedAt + 1, seed: 8 },
+    }
+    expect(ok(await s.view.loopJournal.openLoop(afresh))).toEqual(s.opened)
     expect(
-      await s.view.loopJournal.openLoop({ ...again, adoption: { ...LOOP_ADOPTION, seed: 8 } }),
+      await s.view.loopJournal.openLoop({ ...again, adoption: { ...LOOP_ADOPTION, version: '2' } }),
     ).toMatchObject({ failure: { kind: 'conflict' } })
   })
 

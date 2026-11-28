@@ -13,7 +13,10 @@ export const silent: ModelScript = () => {
 export async function openLoop(
   worlds: W2World[],
   script: LoopScript,
-  options: Pick<W2Options, 'model' | 'tool' | 'wrapModels' | 'movableTools'>,
+  options: Pick<
+    W2Options,
+    'model' | 'tool' | 'wrapModels' | 'movableTools' | 'lostContact' | 'root' | 'deployedTenants'
+  >,
 ): Promise<W2World> {
   const loops = scriptedLoops<unknown>({ script })
   const w = await openW2World({ reception: 'routed', ...options, loops })
