@@ -300,6 +300,16 @@ const AGENT: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
       })
     },
   ],
+  reminded: [
+    ['point', 'index'],
+    (entry, call) => {
+      const point = agentPoint(entry['point'])
+      if (!('ok' in point)) return point
+      const index = whole(entry['index'], 0, 'the member index')
+      if (!('ok' in index)) return index
+      return succeed({ kind: 'reminded', call, point: point.ok, index: index.ok })
+    },
+  ],
 }
 
 /** One stored entry of a loop execution record, read back by the rules it was written by. */

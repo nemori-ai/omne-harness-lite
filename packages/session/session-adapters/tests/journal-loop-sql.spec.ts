@@ -19,7 +19,7 @@ async function opened(name: string) {
 }
 
 describe('a loop execution on SQL storage', () => {
-  it('a later writer generation reads the same record, revision and output positions', async () => {
+  it('a later writer generation reads the same record, revision and output positions, values of any size and keys included', async () => {
     const { s, authority } = await opened('loop-sql-restart')
     const at = { ...s.access, execution: s.execution }
     const before = ok(await s.view.loopJournal.loadLoop(at))
@@ -32,7 +32,11 @@ describe('a loop execution on SQL storage', () => {
         expected: before.revision,
         append: [
           { kind: 'taken', call: 1, batch: batch.id },
-          { kind: 'fed', call: 1, answer: { kind: 'inline', value: { said: ['hello'] } } },
+          {
+            kind: 'fed',
+            call: 1,
+            answer: { kind: 'inline', value: { said: ['hello'], messages: 'y'.repeat(4500) } },
+          },
         ],
         events: [{ kind: 'input-taken', batch }],
         effects: [],
@@ -62,9 +66,17 @@ describe('a loop execution on SQL storage', () => {
           ...change,
         }),
       )
-    const request = { name: 'tool', arguments: null }
+    const request = { name: 'tool', arguments: { content: 'x'.repeat(5000), role: 'note' } }
+    const member = JSON.stringify({ source: 'tenant', system: 'z'.repeat(200) })
     const passed = [
-      { kind: 'agent-pass', call: 2, point: 'before_action', chain: [] },
+      { kind: 'agent-pass', call: 2, point: 'before_action', chain: [member] },
+      {
+        kind: 'agent-member',
+        call: 2,
+        point: 'before_action',
+        index: 0,
+        conclusion: { output: { kind: 'observed' } },
+      },
       { kind: 'agent-passed', call: 2, point: 'before_action', outcome: 'go', effect: null },
     ] as const
     await commit('ask', {
@@ -86,9 +98,12 @@ describe('a loop execution on SQL storage', () => {
       'fed',
       'asked',
       'agent-pass',
+      'agent-member',
       'agent-passed',
       'issued',
     ])
+    expect(written.entries[3]).toEqual({ kind: 'asked', call: 2, target, request })
+    expect(written.entries[4]).toMatchObject({ chain: [member] })
     expect(status.output.emittedThrough).not.toBeNull()
   })
 

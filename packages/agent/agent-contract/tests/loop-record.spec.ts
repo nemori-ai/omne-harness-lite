@@ -314,7 +314,15 @@ describe("Agent's points on a loop execution record", () => {
     const read = view([ADOPTED, agentPass(0, started), agentPassed(0, started), taken(1)])
     expect(read.calls.map(call => [call.call, call.kind])).toEqual([[1, 'taken']])
     expect(read.passes).toEqual([
-      { call: 0, point: started, chain: [], members: 0, outcome: 'go', effect: null },
+      {
+        call: 0,
+        point: started,
+        chain: [],
+        members: 0,
+        outcome: 'go',
+        effect: null,
+        reminded: [],
+      },
     ])
   })
 
@@ -353,6 +361,15 @@ describe("Agent's points on a loop execution record", () => {
     expect(breaks([ADOPTED, agentMember(0, started, 0)])).toEqual({ at: 1, rule: 'not-a-pass' })
     const passed = [ADOPTED, agentPass(0, started), agentPassed(0, started)]
     expect(breaks([...passed, agentPassed(0, started)])).toEqual({ at: 3, rule: 'settled' })
+    const noted = [ADOPTED, agentPass(0, started, ['m']), agentMember(0, started, 0)]
+    const reminded: LoopRecordEntry = { kind: 'reminded', call: 0, point: started, index: 0 }
+    expect(breaks([...noted, reminded])).toEqual({ at: 3, rule: 'member-out-of-order' })
+    expect(breaks([...noted, agentPassed(0, started), reminded])).toBeNull()
+    expect(breaks([...noted, agentPassed(0, started), reminded, reminded])).toEqual({
+      at: 5,
+      rule: 'settled',
+    })
+    expect(breaks([ADOPTED, reminded])).toEqual({ at: 1, rule: 'not-a-pass' })
     expect(breaks([ADOPTED, CANCELLED, agentPass(0, started)])).toEqual({
       at: 2,
       rule: 'after-cancel',
@@ -413,6 +430,7 @@ describe('reading a stored entry', () => {
       agentPass(0, 'execution_started', ['m']),
       agentMember(0, 'execution_started', 0),
       agentPassed(6, 'before_terminal', 'veto'),
+      { kind: 'reminded', call: 0, point: 'execution_started', index: 0 },
       CANCELLED,
       finished('fail'),
     ] satisfies LoopRecordEntry[]

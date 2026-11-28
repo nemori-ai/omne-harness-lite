@@ -94,6 +94,7 @@ export type LoopRecordEntry =
       outcome: AgentPassOutcome
       effect: LoopData
     }>
+  | Readonly<{ kind: 'reminded'; call: number; point: AgentPoint; index: number }>
   | Readonly<{ kind: 'fed'; call: CallNo; answer: LoopAnswer }>
   | Readonly<{ kind: 'custody'; call: CallNo; why: 'background' | 'cancel' }>
   | Readonly<{ kind: 'cancelled'; control: AgentOperationId }>
@@ -128,6 +129,7 @@ export type AgentPass = Readonly<{
   members: number
   outcome: AgentPassOutcome | null
   effect: LoopData | null
+  reminded: readonly number[]
 }>
 
 export type LoopRecordView = Readonly<{
@@ -259,6 +261,8 @@ function apply(draft: Draft, entry: LoopRecordEntry): Step {
     case 'agent-member':
     case 'agent-passed':
       return agentSettled(draft, entry)
+    case 'reminded':
+      return reminded(draft, entry)
     case 'fed':
       return fedTo(draft, entry.call)
     case 'custody':
@@ -319,7 +323,7 @@ function agentPass(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'agent-
   if (entry.call > draft.calls.length) return 'unknown-call'
   if (passAt(draft, entry.call, entry.point) >= 0) return 'pass-again'
   const { call, point, chain } = entry
-  draft.passes.push({ call, point, chain, members: 0, outcome: null, effect: null })
+  draft.passes.push({ call, point, chain, members: 0, outcome: null, effect: null, reminded: [] })
   return null
 }
 
@@ -341,6 +345,16 @@ function agentSettled(
   const done = entry.outcome === 'go' ? found.members === found.chain.length : found.members > 0
   if (!done) return 'members-open'
   draft.passes[at] = { ...found, outcome: entry.outcome, effect: entry.effect }
+  return null
+}
+
+function reminded(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'reminded' }>): Step {
+  const at = passAt(draft, entry.call, entry.point)
+  const found = draft.passes[at]
+  if (found === undefined) return 'not-a-pass'
+  if (found.outcome === null || entry.index >= found.members) return 'member-out-of-order'
+  if (found.reminded.includes(entry.index)) return 'settled'
+  draft.passes[at] = { ...found, reminded: [...found.reminded, entry.index] }
   return null
 }
 

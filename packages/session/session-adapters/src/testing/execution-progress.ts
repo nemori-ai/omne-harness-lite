@@ -12,6 +12,8 @@ import {
   judgeCompletion,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
+import type { BlobStore } from '../journal/decide.ts'
+import { loadedLoopEntry } from '../journal/loop-entries.ts'
 import { isLoopRecord, type ExecutionView } from '../journal/view.ts'
 import type { ExecutionProgress, LoopProgress, MemoryExecution } from './journal.ts'
 
@@ -73,9 +75,11 @@ export function endRefusal(
 }
 
 /** A loop execution as its persisted view holds it; null when the view is of a checkpoint. */
-export function loopProgressOf(view: ExecutionView): LoopProgress | null {
+export function loopProgressOf(view: ExecutionView, blobs: BlobStore): LoopProgress | null {
   if (view.opened === null || !isLoopRecord(view.opened.schema)) return null
-  const entries = [...view.loop].sort((a, b) => a.index - b.index).map(item => item.entry)
+  const entries = [...view.loop]
+    .sort((a, b) => a.index - b.index)
+    .map(item => loadedLoopEntry(item.entry, item.values, blobs))
   const folded = foldLoopRecord(entries)
   if (!('ok' in folded))
     throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)

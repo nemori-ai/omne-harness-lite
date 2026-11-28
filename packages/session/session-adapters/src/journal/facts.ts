@@ -149,7 +149,7 @@ export const resultsUnder = (consumption: ConsumptionId): string =>
   `${JSON.stringify([consumption]).slice(0, -1)},`
 
 export type FactBody =
-  | Readonly<{ kind: 'loop.entry'; index: number; entry: LoopRecordEntry }>
+  | Readonly<{ kind: 'loop.entry'; index: number; entry: LoopRecordEntry; values: Ref | null }>
   | Readonly<{
       kind: 'exec.opened'
       definition: Adoption

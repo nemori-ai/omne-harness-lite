@@ -444,7 +444,7 @@ export function projectExecution(
       ]),
     ),
   }
-  const loop = loopProgressOf(view)
+  const loop = loopProgressOf(view, context.blobs)
   projected.loop = loop
   if (loop !== null) {
     projected.checkpoint = null

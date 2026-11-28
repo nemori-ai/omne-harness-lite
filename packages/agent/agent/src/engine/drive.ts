@@ -11,6 +11,7 @@ import {
   type ActionId,
   type AgentExecutionId,
   type AgentLoopJournal,
+  type Action,
   type Authority,
   type DenialCategory,
   type DurableEvidence,
@@ -53,7 +54,15 @@ import {
 } from './passes.ts'
 import { ModelSteps } from './model-steps.ts'
 import { PointSteps } from './point-steps.ts'
-import { asideOf, isAskedEnd, sameTarget, textOf, toolAnswer } from './reading.ts'
+import {
+  asideOf,
+  isAskedEnd,
+  owedReminder,
+  sameTarget,
+  textOf,
+  toolAnswer,
+  type OwedReminder,
+} from './reading.ts'
 import { loopAction, loopConsumer, loopToolCall } from './requests.ts'
 import type { PassEffect } from '../loop/extension-pass.ts'
 
@@ -172,6 +181,8 @@ export class LoopDrive<P, B extends ContentBlock> {
           : await this.settle(read.ok, item, open)
       if (settled !== 'idle') return settled
     }
+    const reminder = owedReminder(view, read.ok.entries)
+    if (reminder !== null) return this.remind(read.ok, reminder)
     if (this.stopped === null) {
       const aside = asideOf(read.ok.entries)
       if (aside !== null) return this.halt(aside.category, aside.reason)
@@ -473,6 +484,17 @@ export class LoopDrive<P, B extends ContentBlock> {
     return this.commit(again.ok, call, 'processed', { caller: processed })
   }
 
+  private remind(read: LoopRecordRead, owed: OwedReminder): Promise<Step> {
+    const { call, point, index, message } = owed
+    const record = `${this.execution}/loop/call-${call}/${point}/${index}/reminder`
+    const source = agentEvidence(record, message)
+    return this.commit(read, call, `remind-${point}-${index}`, {
+      append: [{ kind: 'reminded', call, point, index }],
+      events: [{ kind: 'message', message, source }],
+      caller: { kind: 'message', message, source, admission: source },
+    })
+  }
+
   private said(call: number, message: Message) {
     const source = agentEvidence(`${this.execution}/loop/call-${call}/message`, message)
     return {
@@ -528,28 +550,46 @@ export class LoopDrive<P, B extends ContentBlock> {
         delivery: delivery.delivery,
         source: delivery.source,
       }
-      if (issued.target.kind !== 'act')
-        return this.present(read, call, entry.consumption, result, null)
-      const proposed = await askedAction(this.deps, this.at(), issued.request ?? null)
-      if ('failure' in proposed) return { kind: 'lost', failure: proposed.failure }
-      if (proposed.ok === null) throw new TypeError(`call ${call} acts no action a model proposed`)
-      const { act } = proposed.ok
-      const candidate = toolResultCandidate(this.execution, act, delivery.value.content)
-      const place = {
-        id: `${act.id}/after_action`,
-        action: act.id,
-        position: 'after_action',
-      } as const
+      const act = await this.actionOf(issued, pending)
+      if ('failure' in act) return { kind: 'lost', failure: act.failure }
+      const candidate = toolResultCandidate(this.execution, act.ok, delivery.value.content)
+      const { id } = act.ok
+      const place = { id: `${id}/after_action`, action: id, position: 'after_action' } as const
       const executed = { kind: 'executed' as const, result, terminal: delivery.terminal }
-      const subject = { action: act.id, candidate, outcome: executed }
+      const subject = { action: id, candidate, outcome: executed }
       const each = { ...place, dimension: { scope: 'each' as const }, purpose: null }
       const passed = await this.pass(read, call, each, subject)
       if (typeof passed !== 'object' || !('effect' in passed)) return passed
+      if (issued.target.kind !== 'act')
+        return this.present(read, call, entry.consumption, result, null)
       const rewritten = (passed.effect.subject as Readonly<{ candidate?: Message }>).candidate
       return this.present(read, call, entry.consumption, result, rewritten ?? candidate)
     }
     if (pending.association === 'intent') return this.handOver(read, call, effect, open)
     return 'idle'
+  }
+
+  private async actionOf(
+    issued: Extract<LoopCall, { kind: 'issued' }> & Readonly<{ target: LoopEffectTarget }>,
+    pending: Extract<PendingCall, { kind: 'tool' }>,
+  ): Promise<Outcome<Action, Failure>> {
+    const { call, target } = issued
+    if (target.kind === 'act') {
+      const proposed = await askedAction(this.deps, this.at(), issued.request ?? null)
+      if ('failure' in proposed) return proposed
+      if (proposed.ok === null) throw new TypeError(`call ${call} acts no action a model proposed`)
+      return succeed(proposed.ok.act)
+    }
+    const tool = loopToolCall(call, target, issued.request ?? null)
+    if (tool === null) throw new TypeError(`call ${call} records a request the engine cannot ask`)
+    const evidence = agentEvidence(`${this.execution}/loop/call-${call}/issued`)
+    return succeed({
+      id: target.action,
+      original: tool.original,
+      effectiveArguments: tool.effectiveArguments,
+      judgment: { kind: 'allowed', evidence, request: pending.fixed },
+      call: null,
+    })
   }
 
   private async handOver(

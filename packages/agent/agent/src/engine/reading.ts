@@ -2,12 +2,14 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import type { Message } from '@omne-harness/message'
 import type { ToolDelivery } from '@omne-harness/tool-contract'
 import type {
+  AgentPoint,
   LoopCall,
   LoopData,
   LoopEffectTarget,
   LoopFailure,
   LoopFinishTarget,
   LoopRecordEntry,
+  LoopRecordView,
 } from '@omne-harness/agent-contract'
 
 // What the engine reads off results and records: answers for the decider, whether an end is asked, what ends the execution.
@@ -40,7 +42,6 @@ export const sameTarget = (
   right: LoopEffectTarget,
 ): boolean => JSON.stringify(left) === JSON.stringify(right)
 
-// A stop ends the execution; an injected reminder is not delivered by this engine yet, so it ends it too, saying so.
 export function asideOf(
   entries: readonly LoopRecordEntry[],
 ): Readonly<{ category: LoopFailure['category']; reason: string }> | null {
@@ -54,11 +55,38 @@ export function asideOf(
         category: 'exception',
         reason: `${entry.point}: an extension stopped the execution: ${String(output.reason ?? 'no reason')}`,
       }
-    if (output?.kind === 'inject')
-      return {
-        category: 'rejected',
-        reason: `${entry.point}: an extension injects a reminder, which this engine does not deliver yet`,
-      }
+  }
+  return null
+}
+
+const BEFORE_THE_REQUEST: readonly AgentPoint[] = [
+  'execution_started',
+  'before_model_call',
+  'before_terminal',
+]
+
+export type OwedReminder = Readonly<{
+  call: number
+  point: AgentPoint
+  index: number
+  message: Message
+}>
+
+/** The first injected reminder not in history yet that is due: its pass ended, and the call it serves is answered unless the point precedes the request. */
+export function owedReminder(
+  view: LoopRecordView,
+  entries: readonly LoopRecordEntry[],
+): OwedReminder | null {
+  for (const entry of entries) {
+    if (entry.kind !== 'agent-member') continue
+    const { call, point, index } = entry
+    const output = (entry.conclusion as Readonly<{ output?: Readonly<{ kind?: unknown }> }>).output
+    if (output?.kind !== 'inject') continue
+    const pass = view.passes.find(item => item.call === call && item.point === point)
+    if (pass === undefined || pass.outcome === null || pass.reminded.includes(index)) continue
+    if (!BEFORE_THE_REQUEST.includes(point) && view.calls[call - 1]?.fed === false) continue
+    const { message } = output as Readonly<{ message: Message }>
+    return { call, point, index, message }
   }
   return null
 }

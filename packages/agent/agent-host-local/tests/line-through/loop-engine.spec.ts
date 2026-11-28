@@ -101,6 +101,24 @@ const enabledGuard: W2Options['enabledExtensions'] = {
 }
 
 describe('a session that chose a loop', () => {
+  it('keeps a request of any size and any keys: the record names it, the Journal keeps it once', async () => {
+    const content = 'x'.repeat(6000)
+    const heard: LoopData[] = []
+    const writer: LoopScript = async call => {
+      heard.splice(0)
+      await call('take')
+      const args = { path: 'notes.md', content, role: 'draft' }
+      heard.push(await call('tool', { name: 'read_file', arguments: args }))
+      return call('finish', 'kept')
+    }
+    const w = await openLooped({ writer }, 'writer')
+    await w.createSession('loop-large-request')
+    await w.runRound(1, 'write the notes', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(heard).toMatchObject([{ ok: true }])
+    expect(w.tools.invoke.calls).toHaveLength(1)
+  })
+
   it('is driven by its decider: one input taken, one tool call, the reply in history', async () => {
     const answers: LoopData[] = []
     const reader: LoopScript = async call => {
@@ -696,5 +714,147 @@ describe('a chain of the new loop', () => {
     expect(JSON.stringify(heard)).toContain('conflict')
     expect(w.admission.calls).toHaveLength(0)
     expect(w.tools.invoke.calls).toHaveLength(0)
+  })
+})
+
+describe("Agent's points on the new loop", () => {
+  it('passes after_action for a call the script makes for itself: a member there hears the result', async () => {
+    const WATCH: LoopExtensionDeclaration = {
+      name: 'watch',
+      position: 'after_action',
+      dimension: { scope: 'each' },
+      power: 'observe',
+      implementation: { kind: 'builtin', builtinName: 'watch' },
+    }
+    const WATCH_VERSION = { owner: 'test', name: 'watch', revision: '1', digest: 'test:watch' }
+    const reader: LoopScript = async call => {
+      await call('take')
+      await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
+      return call('finish', 'read')
+    }
+    const watching: W2Options['enabledExtensions'] = {
+      async read(input) {
+        const members =
+          input.position === 'after_action'
+            ? [{ declaration: WATCH, implementation: WATCH_VERSION }]
+            : []
+        return succeed({ members, basis: BASIS })
+      },
+    }
+    const heard: unknown[] = []
+    const w = await openLooped({ reader }, 'reader', silent, undefined, watching)
+    w.extensions.always(async () =>
+      succeed({
+        implementation: WATCH_VERSION,
+        invoke: async (input: ExtensionInput | LoopPointInput) => {
+          heard.push(input.subject)
+          return { kind: 'output' as const, value: { kind: 'observed' } }
+        },
+      }),
+    )
+    await w.createSession('loop-tool-after')
+    await w.runRound(1, 'read the readme', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(heard).toMatchObject([{ action: 'loop-call-2', outcome: { kind: 'executed' } }])
+  })
+
+  it('passes after_model_call on a failed model call: a stop there ends the execution failed, saying why', async () => {
+    const STOPPER: LoopExtensionDeclaration = {
+      name: 'stopper',
+      position: 'after_model_call',
+      dimension: { ending: 'failure' },
+      power: 'veto',
+      implementation: { kind: 'builtin', builtinName: 'stopper' },
+    }
+    const STOPPER_VERSION = { owner: 'test', name: 'stopper', revision: '1', digest: 'test:stop' }
+    const asker: LoopScript = async call => {
+      await call('take')
+      const reply = await call('model')
+      return call('finish', (reply as { text: string }).text)
+    }
+    const failing: ModelScript = () => ({
+      parts: [],
+      reason: 'stop',
+      fault: {
+        cause: 'upstream-unavailable',
+        diagnostic: 'the upstream is down',
+        upstreamStatus: '503',
+      },
+    })
+    const stopping: W2Options['enabledExtensions'] = {
+      async read(input) {
+        const members =
+          input.position === 'after_model_call'
+            ? [{ declaration: STOPPER, implementation: STOPPER_VERSION }]
+            : []
+        return succeed({ members, basis: BASIS })
+      },
+    }
+    const w = await openLooped({ asker }, 'asker', failing, undefined, stopping)
+    w.extensions.always(async () =>
+      succeed({
+        implementation: STOPPER_VERSION,
+        invoke: async () => ({
+          kind: 'output' as const,
+          value: { kind: 'stop', terminal: 'failed', reason: 'the model is down' },
+        }),
+      }),
+    )
+    await w.createSession('loop-model-failed')
+    await w.runRound(1, 'say something', 30_000)
+    expect(await failureOf(w)).toContain('the model is down')
+  })
+
+  it('brings a reminder a member injects into history once, after the result of the call it serves', async () => {
+    const NOTE: LoopExtensionDeclaration = {
+      name: 'note',
+      position: 'after_action',
+      dimension: { scope: 'each' },
+      power: 'rewrite',
+      implementation: { kind: 'builtin', builtinName: 'note' },
+    }
+    const NOTE_VERSION = { owner: 'test', name: 'note', revision: '1', digest: 'test:note' }
+    const reminder = {
+      id: `msg_${'a'.repeat(40)}`,
+      role: 'system_reminder',
+      blocks: [
+        {
+          kind: 'text',
+          id: `blk_${'b'.repeat(32)}`,
+          visibility: { toHuman: true, toModel: true },
+          text: 'mind the license',
+        },
+      ],
+    }
+    const reader: LoopScript = async call => {
+      await call('take')
+      await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
+      return call('finish', 'read')
+    }
+    const noting: W2Options['enabledExtensions'] = {
+      async read(input) {
+        const members =
+          input.position === 'after_action'
+            ? [{ declaration: NOTE, implementation: NOTE_VERSION }]
+            : []
+        return succeed({ members, basis: BASIS })
+      },
+    }
+    const w = await openLooped({ reader }, 'reader', silent, undefined, noting)
+    w.extensions.always(async () =>
+      succeed({
+        implementation: NOTE_VERSION,
+        invoke: async () => ({
+          kind: 'output' as const,
+          value: { kind: 'inject', message: reminder },
+        }),
+      }),
+    )
+    await w.createSession('loop-reminder')
+    await w.runRound(1, 'read the readme', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    const history = await w.modelView()
+    expect(history.map(message => message.role)).toEqual(['user', 'system_reminder', 'assistant'])
+    expect(history[1]?.id).toBe(reminder.id)
   })
 })

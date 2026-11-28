@@ -6,6 +6,7 @@ import {
   type Preparation,
   type ReceivedEntry,
 } from '@omne-harness/agent-contract'
+import type { ModelCallId, ModelFault } from '@omne-harness/model-contract'
 import { type Outcome } from '@omne-harness/operation-result'
 import { contactMainCall } from '../loop/contact.ts'
 import { invocationParts } from '../loop/identities.ts'
@@ -191,6 +192,45 @@ export class ModelSteps<P, B extends ContentBlock> {
     return 'progress'
   }
 
+  // A call the Model ended as failed passes after_model_call on its failure. A reason says why the pass cannot be formed.
+  private async failed(
+    read: LoopRecordRead,
+    call: number,
+    model: ModelCallId,
+    fault: ModelFault,
+  ): Promise<Step | Readonly<{ unformed: string }> | null> {
+    const request = this.modelRequests.get(call)
+    if (request === undefined)
+      return {
+        unformed: 'the request of the failed model call is held only by the process that made it',
+      }
+    const dispatches = await this.host.deps.models.calls.dispatches({
+      ...this.host.access,
+      call: model,
+    })
+    if ('failure' in dispatches)
+      return dispatches.failure.kind === 'unavailable'
+        ? 'idle'
+        : { unformed: `the dispatches of the failed model call: ${dispatches.failure.kind}` }
+    const place = {
+      id: `${loopAction(call)}/after_model_call`,
+      action: null,
+      position: 'after_model_call',
+      dimension: { ending: 'failure' },
+      purpose: 'main',
+    } as const
+    const subject = {
+      purpose: 'main' as const,
+      call: model,
+      request,
+      fault,
+      dispatches: dispatches.ok,
+      retry: null,
+    }
+    const passed = await this.host.pass(read, call, place, subject)
+    return typeof passed === 'object' && 'effect' in passed ? null : passed
+  }
+
   private async feed(read: LoopRecordRead, call: number, entry: ReceivedEntry): Promise<Step> {
     const result = await modelResultOf(this.host.deps, this.host.at(), call, entry)
     if ('failure' in result) return { kind: 'lost', failure: result.failure }
@@ -215,7 +255,23 @@ export class ModelSteps<P, B extends ContentBlock> {
       const passed = await this.host.pass(read, call, place, subject)
       if (typeof passed !== 'object' || !('effect' in passed)) return passed
     }
+    const { termination } = result.ok.settlement
+    const failed =
+      termination.kind === 'failed' && producer.kind === 'model'
+        ? await this.failed(read, call, producer.call, termination.fault)
+        : null
+    if (failed !== null && !(typeof failed === 'object' && 'unformed' in failed)) return failed
     const message = result.ok.kind === 'reply' ? result.ok.reply : null
-    return this.host.present(read, call, entry.consumption, result.ok.produced, message)
+    const presented = await this.host.present(
+      read,
+      call,
+      entry.consumption,
+      result.ok.produced,
+      message,
+    )
+    // The result is answered first, so nothing stays open when the execution ends on it.
+    return failed !== null && presented === 'progress'
+      ? this.host.halt('rejected', `call ${call}: ${failed.unformed}`)
+      : presented
   }
 }

@@ -32,6 +32,7 @@ import { eventFacts, intendedFacts } from './commit-steps.ts'
 import { loopStep } from './execution-progress.ts'
 import { copy, invalid } from './journal-handoff-checks.ts'
 import type { NewBindings } from './journal-receiving.ts'
+import { storedLoopEntry } from '../journal/loop-entries.ts'
 import { openedBlobs, openedFacts } from './journal-open.ts'
 import { revisionOf, semanticKey } from './journal-values.ts'
 import { receiptIn } from './operation-answers.ts'
@@ -277,13 +278,15 @@ function batched<P>(
     publishes: true,
   })
   const from = execution.loop.entries.length
+  const stored = judge.entries.map(storedLoopEntry)
   const facts: FactBody[] = [
     ...brought.facts,
     ...intendedFacts(judge.added, step),
-    ...judge.entries.map((entry, at): FactBody => ({
+    ...stored.map((item, at): FactBody => ({
       kind: 'loop.entry',
       index: from + at,
-      entry,
+      entry: item.entry,
+      values: item.values,
     })),
   ]
   const finished = judge.extended.state.kind === 'finished' ? judge.extended.state.outcome : null
@@ -298,7 +301,7 @@ function batched<P>(
   return {
     kind: 'batch',
     facts: [...facts, ...bound.facts],
-    blobs: [...brought.blobs, ...bound.blobs],
+    blobs: [...brought.blobs, ...bound.blobs, ...stored.flatMap(item => item.blobs)],
     kinds: input.caller.kind === 'none' ? [] : [input.caller.kind],
     derive: receiptIn,
     project: (_batch, folded) => {
@@ -416,7 +419,7 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
             },
             { kind: 'exec.attached', authority, grant: runtime.grant, basis: { kind: 'open' } },
             ...openedFacts(originals),
-            { kind: 'loop.entry', index: 0, entry: adopted },
+            { kind: 'loop.entry', index: 0, entry: adopted, values: null },
           ],
           blobs: openedBlobs(originals),
           kinds: [],

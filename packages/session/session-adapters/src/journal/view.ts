@@ -301,6 +301,7 @@ export type RejectionEntry = Readonly<{
 export type LoopEntryView = Readonly<{
   index: number
   entry: LoopRecordEntry
+  values: Ref | null
   pub: number
   ord: number
 }>

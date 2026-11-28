@@ -3211,9 +3211,10 @@ export type LoopDefinitionProblem = Readonly<{
     code: LoopDefinitionRefusal;
     reason: string;
 }>;
+export declare const LOOP_POINT_POSITION: RegExp;
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>;
 export declare const loopPointPosition: (loop: string, point: string) => LoopPointPosition;
-export declare function isLoopPointPosition(value: unknown): value is LoopPointPosition;
+export declare const isLoopPointPosition: (value: unknown) => value is LoopPointPosition;
 export declare function pointObjectProblem(point: LoopPointDeclaration, object: unknown): Promise<string | null>;
 export declare function decodeLoopDefinition(body: unknown, context?: JudgeContext): Decoded<LoopDefinition>;
 export declare const loopDefinitionCategoryDisplay: CategoryDisplay;
@@ -3469,6 +3470,11 @@ export type LoopRecordEntry = Readonly<{
     outcome: AgentPassOutcome;
     effect: LoopData;
 }> | Readonly<{
+    kind: 'reminded';
+    call: number;
+    point: AgentPoint;
+    index: number;
+}> | Readonly<{
     kind: 'fed';
     call: CallNo;
     answer: LoopAnswer;
@@ -3519,6 +3525,7 @@ export type AgentPass = Readonly<{
     members: number;
     outcome: AgentPassOutcome | null;
     effect: LoopData | null;
+    reminded: readonly number[];
 }>;
 export type LoopRecordView = Readonly<{
     adoption: LoopAdoptionPin;

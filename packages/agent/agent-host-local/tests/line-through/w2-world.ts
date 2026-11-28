@@ -29,6 +29,7 @@ import {
   decodeResultVersion,
   type DispatchId,
   type ModelDelivery,
+  type ModelFault,
   type ResultPart,
 } from '@omne-harness/model-contract'
 import { historySessionOf } from '@omne-harness/session-adapters'
@@ -154,6 +155,8 @@ export type ModelStep = Readonly<{
   outputTokens?: string
   partial?: readonly ContentBlock[]
   hold?: Promise<unknown>
+  /** The call ends failed with this fault instead of completing. */
+  fault?: ModelFault
 }>
 
 export type ModelScript = (admission: ModelAdmission) => ModelStep
@@ -524,7 +527,10 @@ export async function openW2World(options: W2Options) {
         pusher.controller.settle({
           ...target,
           version: version.ok,
-          termination: { kind: 'completed', reason: step.reason },
+          termination:
+            step.fault === undefined
+              ? { kind: 'completed', reason: step.reason }
+              : { kind: 'failed', fault: step.fault },
           parts: step.parts.map(block => ({ kind: 'sealed' as const, trims: [], block })) as never,
           source: evidenceOf(`w2/model/${call}`),
           pageSize: 10,
