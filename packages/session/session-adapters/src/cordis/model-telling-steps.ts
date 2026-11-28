@@ -6,12 +6,12 @@ import {
 import type { Failure } from '@omne-harness/agent-contract'
 import type { SessionCommand, WorkSnapshot } from '@omne-harness/session-contract'
 import {
-  afterSessionCommit,
+  throughSessionLog,
   sessionCommandFacts,
   sessionCommitCommands,
 } from '@omne-harness/session-storage-sql/participants'
 import type { DomainRef } from '@omne-harness/sql-contract'
-import { commitJournal } from '../journal-commit.ts'
+import { commitJournal, heardJournal } from '../journal-commit.ts'
 import { openContextScope, reminderOutcome } from './model-reminder-commit.ts'
 import { workingDirectoryCommand } from './working-directory-commit.ts'
 import type { Book, ModelTellingPorts, Told } from './model-telling.ts'
@@ -44,27 +44,21 @@ export function createModelTellingSteps<P, B extends Book>(ports: ModelTellingPo
       singleAttempt && 'expected' in command.input && command.input.expected !== undefined
         ? guidanceStorageOperation(book.session, command.input.operation, command.input.expected)
         : command.input.operation
-    const outcome = await commitJournal({
-      storage: ports.storage,
-      domain,
-      combination: ports.combination,
-      operation,
-      recall: undefined,
-      commands: sessionCommitCommands([sessionCommandFacts(command, [])]),
-      generations: ports.generations,
-      ...(singleAttempt ? { singleAttempt: true } : {}),
-    })
-    await afterSessionCommit({
-      storage: ports.storage,
-      domain,
-      tenant: book.tenantText,
-      session: book.session,
-      answer:
-        outcome.kind === 'committed'
-          ? { receipt: outcome.receipt, recalled: outcome.recalled }
-          : null,
-      journal: { published: book.published === null ? null : String(book.published) },
-    })
+    const outcome = await throughSessionLog(
+      { storage: ports.storage, domain, tenant: book.tenantText, session: book.session },
+      () =>
+        commitJournal({
+          storage: ports.storage,
+          domain,
+          combination: ports.combination,
+          operation,
+          recall: undefined,
+          commands: sessionCommitCommands([sessionCommandFacts(command, [])]),
+          generations: ports.generations,
+          ...(singleAttempt ? { singleAttempt: true } : {}),
+        }),
+      told => heardJournal(told, book.published),
+    )
     const key = JSON.stringify([book.tenantText, book.session])
     const held = pending.get(key)
     if (outcome.kind === 'unknown') {

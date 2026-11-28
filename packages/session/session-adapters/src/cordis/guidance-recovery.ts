@@ -5,7 +5,6 @@ import {
   type SessionRevision,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { afterSessionCommit } from '@omne-harness/session-storage-sql/participants'
 import type { DomainRef, SqlIdentity, SqlStorage } from '@omne-harness/sql-contract'
 import type { JournalCommitResult } from '../journal-commit.ts'
 import { reminderOutcome } from './model-reminder-commit.ts'
@@ -110,15 +109,10 @@ export async function reconcileGuidanceSubmission(
   const receipt = await storage.query(identity).catch(() => null)
   if (receipt === null) return unavailable('workspace guidance receipt lookup failed')
   if (receipt.kind === 'committed') {
-    await afterSessionCommit({
-      storage,
-      domain,
-      tenant: book.tenantText,
-      session: book.session,
-      answer: { receipt, recalled: true },
-      journal: { published: book.published === null ? null : String(book.published) },
-    })
-  } else if (snapshot.revision === marker.expected) {
+    resolved.set(book, identity.operation)
+    return null
+  }
+  if (snapshot.revision === marker.expected) {
     // Fence and original share a precondition: the first commit excludes the other.
     const result = reminderOutcome(
       await fence(recordMarker(book, marker.expected, marker, 'fenced')),
