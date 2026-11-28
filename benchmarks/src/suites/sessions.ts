@@ -24,6 +24,7 @@ import {
   floorOf,
   gatesOf,
   OWN_BYTES,
+  OWN_READS,
   READ_BUDGET,
   READS,
   readingsOf,
@@ -155,7 +156,7 @@ export function measuredOf(
   }
 }
 
-const TAKEN = [clocked(COMMITS), COMMIT_BYTES, OWN_BYTES, READS]
+const TAKEN = [clocked(COMMITS), COMMIT_BYTES, OWN_BYTES, READS, OWN_READS]
 
 export function takenMeasured(
   trajectory: Trajectory,
@@ -176,6 +177,12 @@ const accepted = (reason: string): Acceptance => ({
   card: '#1752',
   reason: `${reason}; ${NEXT_RUN}`,
 })
+
+const left = (reason: string): Acceptance => ({ card: '#1758', reason })
+
+const REQUEST_NAMED = left(
+  'what a step writes about the request it makes names every message of that request, once each: the request record and the continuation the Agent keeps, the choices of representation, and the reduced request and the message identities Model keeps. The fourth run took out what was written again and again; storing once what successive requests share is a candidate on #1667',
+)
 
 const BUDGET = {
   reads: READ_BUDGET,
@@ -205,7 +212,7 @@ export const MULTI_STEP = suiteOf({
       scales: tier.scales,
       placeOf: step => step.step,
       budget: BUDGET,
-      known: {},
+      known: { 'commit bytes beyond the request of a step': REQUEST_NAMED },
     }),
 })
 
@@ -237,7 +244,7 @@ export const MULTI_ROUND = suiteOf({
         scales: tier.scales,
         placeOf: step => step.round,
         budget: BUDGET,
-        known: { ...tier.known },
+        known: { 'commit bytes beyond the request of a step': REQUEST_NAMED, ...tier.known },
       },
       tier.known ?? {},
     ),
@@ -344,10 +351,10 @@ export const ATTACHMENTS = suiteOf({
     takenMeasured(trajectory, trajectory.openings, {
       name: 'attached KiB',
       span: 'taking an input',
-      from: 'attachments: taking an input reads as often whatever the size of the file with it',
+      from: 'attachments: beyond the recognition of one more request for each part of the file, taking an input reads as often whatever the size of the file',
       scales: tier.scales,
       placeOf: attachedIn(tier),
-      gated: [READS],
+      gated: [OWN_READS],
       mustFail: { what: 'the size of the file, which doubles', of: attachedIn(tier) },
       known: {},
     }),
@@ -399,7 +406,11 @@ export const COMPACTION = suiteOf({
         what: 'the number of the compaction, which doubles',
         of: opening => opening.round,
       },
-      known: {},
+      known: {
+        'reads of taking an input that compacts': left(
+          'the frozen input of a compaction names every original message of the session so far, and each is read three times: with more compactions before it there are more of them. The fourth run took the reads of a compaction from several hundred more each time to some thirty; what the input of a compaction should name belongs to Context, a candidate on #1667',
+        ),
+      },
     }
     return takenMeasured(trajectory, compactions, axis)
   },

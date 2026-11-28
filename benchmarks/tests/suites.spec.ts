@@ -14,6 +14,7 @@ import {
   BYTE_ALLOWANCE,
   CHANGES,
   gatesOf,
+  OWN_READS,
   READ_ALLOWANCE,
   READS,
   rungsOf,
@@ -575,6 +576,32 @@ describe('what taking an input comes to', () => {
     expect(named('request bytes after taking an input at round 4')).toMatchObject({
       kind: 'count',
     })
+  })
+
+  it('takes the recognition of the requests out of the reads: one more request for a part of a file is not a read that grew', () => {
+    const NAME = 'reads beyond the recognition of the requests of taking an input'
+    const taking = (round: number, requests: number, other = 0) => ({
+      ...opening(round, 30),
+      reads: 130 + 2 * requests + other,
+      byHandler: {
+        'system.identity/identity.login-by-proof': requests,
+        'system.identity/identity.governance': requests,
+        'system.identity/identity.standing': 0,
+        'tenant-1/session.history': 17 + other,
+      },
+    })
+    const held = { ...axis, scales: [1, 2, 4, 8], gated: [OWN_READS] }
+    const outcome = (openings: ReturnType<typeof taking>[]) =>
+      judged(gatesOf(openings, held)).find(item => item.gate.name === NAME)?.outcome
+    const byParts = [1, 2, 4, 8].map(round => taking(round, 5 + round))
+    expect(outcome(byParts)).toBe('pass')
+    expect(
+      takenMeasured(trajectory, byParts, held).readings.find(
+        reading => reading.name === `${NAME} at round 8`,
+      ),
+    ).toMatchObject({ kind: 'clocked', value: 130 })
+    const grown = [1, 2, 4, 8].map(round => taking(round, 5, round * 3))
+    expect(outcome(grown)).toBe('fail')
   })
 })
 

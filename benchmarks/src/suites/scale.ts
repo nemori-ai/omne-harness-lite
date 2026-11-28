@@ -77,13 +77,24 @@ const GATED = [COMMITS, OWN_BYTES, READS] as const
 
 export const READ_BUDGET = 350
 const VIEWED = ['identity.standing', 'session.work-version']
+const RECOGNITION = ['identity.login-by-proof', 'identity.governance']
 
-const viewedReads = (span: Span): number =>
+const readsBy = (span: Span, handlers: readonly string[]): number =>
   Object.entries(span.byHandler ?? {}).reduce(
     (sum, [name, reads]) =>
-      VIEWED.some(handler => name.endsWith(`/${handler}`)) ? sum + reads : sum,
+      handlers.some(handler => name.endsWith(`/${handler}`)) ? sum + reads : sum,
     0,
   )
+
+const viewedReads = (span: Span): number => readsBy(span, VIEWED)
+
+export const OWN_READS: Quantity = {
+  what: 'reads beyond the recognition of the requests',
+  kind: 'clocked',
+  unit: 'reads',
+  allowance: READ_ALLOWANCE,
+  of: span => span.reads - readsBy(span, RECOGNITION),
+}
 
 export const clocked = (quantity: Quantity): Quantity => ({
   ...quantity,
