@@ -129,7 +129,7 @@ export function pageUpdates(deps: PageUpdateDeps, started: Serving): PageUpdates
       })
       log.info({ version, outcome }, 'page version: the trial ended')
       if (outcome.kind !== 'went-back') return
-      offers?.fell(version)
+      offers?.drop(version)
       await serve(outcome.to)
       note({ kind: 'fell', from: version, to: outcome.to, falls: outcome.falls })
     } finally {
@@ -218,7 +218,9 @@ export function pageUpdates(deps: PageUpdateDeps, started: Serving): PageUpdates
       exclusively(async () => {
         const to = versions.previous()
         if (to === undefined) return
-        await switchTo(to, { kind: 'back', from: serving.version, to })
+        const from = serving.version
+        offers?.drop(from)
+        await switchTo(to, { kind: 'back', from, to })
       }),
     canGoBack: () => !busy && !trial && versions.previous() !== undefined,
     route: versionRoute({

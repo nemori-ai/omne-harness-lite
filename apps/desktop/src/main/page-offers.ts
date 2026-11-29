@@ -24,8 +24,8 @@ import { PAGE_VERSIONS_DIR, type PageVersions } from './page-versions.ts'
 export type KeptUpdate = Readonly<{
   state: UpdateState
   installed: Readonly<Record<string, string>>
-  /** Digests of versions that fell in their trial: not offered again, after a restart either. */
-  fallen?: readonly string[]
+  /** Digests of versions left for good, after a fall in their trial or the person's way back: not taken again. */
+  dropped?: readonly string[]
 }>
 
 export type UpdateStore = Readonly<{
@@ -56,7 +56,7 @@ export type PageOffers = Readonly<{
   ): void
   resume(): void
   waiting(): boolean
-  fell(version: string): void
+  drop(version: string): void
 }>
 
 const messageOf = (error: unknown): string =>
@@ -66,9 +66,9 @@ const messageOf = (error: unknown): string =>
 export function pageOffers(ctx: OffersContext): PageOffers {
   const kept = ctx.store.read()
   let installed = kept?.installed ?? {}
-  let fallen = kept?.fallen ?? []
-  let update: Update = { state: kept?.state ?? UPDATE_START.state, refused: [...fallen] }
-  const keep = () => ctx.store.write({ state: update.state, installed, fallen })
+  let dropped = kept?.dropped ?? []
+  let update: Update = { state: kept?.state ?? UPDATE_START.state, refused: [...dropped] }
+  const keep = () => ctx.store.write({ state: update.state, installed, dropped })
   const downloads = new Map<string, AbortController>()
 
   function apply(event: UpdateEvent): void {
@@ -147,10 +147,10 @@ export function pageOffers(ctx: OffersContext): PageOffers {
     answer: apply,
     resume: () => apply({ kind: 'restarted' }),
     waiting: () => update.state.kind === 'asking' || update.state.kind === 'waiting',
-    fell(version) {
+    drop(version) {
       const digest = Object.entries(installed).find(([, name]) => name === version)?.[0]
-      if (digest === undefined || fallen.includes(digest)) return
-      fallen = [...fallen, digest]
+      if (digest === undefined || dropped.includes(digest)) return
+      dropped = [...dropped, digest]
       update = { ...update, refused: [...update.refused, digest] }
       keep()
     },
@@ -164,9 +164,9 @@ function keptOf(value: unknown): KeptUpdate | undefined {
   const { state, installed } = value as { state?: { kind?: unknown }; installed?: unknown }
   const known = typeof state?.kind === 'string' && STATES.has(state.kind)
   const names = installed !== null && typeof installed === 'object'
-  const { fallen } = value as { fallen?: unknown }
-  const listed = Array.isArray(fallen) && fallen.every(each => typeof each === 'string')
-  return known && names && (fallen === undefined || listed) ? (value as KeptUpdate) : undefined
+  const { dropped } = value as { dropped?: unknown }
+  const listed = Array.isArray(dropped) && dropped.every(each => typeof each === 'string')
+  return known && names && (dropped === undefined || listed) ? (value as KeptUpdate) : undefined
 }
 
 export function fileUpdateStore(

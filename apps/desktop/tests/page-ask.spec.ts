@@ -162,6 +162,22 @@ describe('going back to the version before', () => {
     await vi.waitFor(() => expect(changes()).toBeGreaterThanOrEqual(2))
   })
 
+  it('going back sticks: the version left is not brought back while the server still has it', async () => {
+    const { updates, asked, choose, did } = world({ previous: 'builtin' })
+    await updates.offer()
+    await vi.waitFor(async () => expect((await asked()).notice?.kind).toBe('ask'))
+    await choose({ version: '0.2.0', choice: 'now' })
+    await vi.waitFor(() => expect(did).toContain('switch 0.2.0-abcdef123456'))
+    await vi.waitFor(() => expect(updates.canGoBack()).toBe(true))
+    await updates.back()
+    expect(did).toContain('switch builtin')
+    await updates.offer()
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(did.filter(line => line === 'switch 0.2.0-abcdef123456')).toHaveLength(1)
+    expect((await asked()).notice?.kind).not.toBe('ask')
+    expect(updates.waiting()).toBe(false)
+  })
+
   it('cannot when there is none', async () => {
     const { updates, did } = world()
     expect(updates.canGoBack()).toBe(false)
