@@ -126,7 +126,10 @@ export function responsesWriter(): Writer {
 function responsesUsage(usage: ChatUsage): object {
   return {
     input_tokens: usage.prompt_tokens,
-    input_tokens_details: { cached_tokens: usage.prompt_tokens_details?.cached_tokens ?? 0 },
+    input_tokens_details: {
+      cached_tokens: usage.prompt_tokens_details?.cached_tokens ?? 0,
+      cache_write_tokens: usage.prompt_tokens_details?.cache_write_tokens,
+    },
     output_tokens: usage.completion_tokens,
     output_tokens_details: {
       reasoning_tokens: usage.completion_tokens_details?.reasoning_tokens ?? 0,
@@ -200,9 +203,12 @@ export function messagesWriter(): Writer {
 function messagesUsage(usage: ChatUsage | undefined): object {
   if (usage === undefined) return {}
   const cached = usage.prompt_tokens_details?.cached_tokens ?? 0
+  const written = usage.prompt_tokens_details?.cache_write_tokens
   return {
-    input_tokens: usage.prompt_tokens === undefined ? undefined : usage.prompt_tokens - cached,
+    input_tokens:
+      usage.prompt_tokens === undefined ? undefined : usage.prompt_tokens - cached - (written ?? 0),
     cache_read_input_tokens: cached,
+    cache_creation_input_tokens: written,
     output_tokens: usage.completion_tokens,
     output_tokens_details: {
       thinking_tokens: usage.completion_tokens_details?.reasoning_tokens ?? 0,

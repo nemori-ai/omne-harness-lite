@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { ChatFrame } from './chat-frames.ts'
 import type { GatewayAnswer, GatewayScript } from './gateway.ts'
 import { interfacePath } from './wire.ts'
 
@@ -39,6 +40,7 @@ const script = z.strictObject({
   steps: z.array(step),
   judgings: z.array(judging).default([]),
   provider: z.array(when).default([]),
+  usage: z.boolean().default(false),
 })
 
 /** What the agent answers at each step, and what the judge says of a goal: the first entry that fits a request answers it. */
@@ -127,9 +129,30 @@ const reasoningOf = (found: Step | undefined): object[] =>
         },
       ]
 
-function chatAnswer(found: Step | undefined, model: string): GatewayAnswer {
+const tokens = (text: string): number => Math.ceil(Buffer.byteLength(text) / 4)
+
+// What an upstream sends last: how much it read and wrote. The script counts four bytes to a token.
+function usageFrame(asked: string, said: string, found: Step | undefined): ChatFrame {
+  const reasoning =
+    found?.reasoning === undefined
+      ? 0
+      : tokens(generatedText(found.reasoning.seed, found.reasoning.bytes))
+  return {
+    choices: [],
+    usage: {
+      prompt_tokens: tokens(asked),
+      prompt_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
+      completion_tokens: tokens(said) + reasoning,
+      completion_tokens_details: { reasoning_tokens: reasoning },
+      cost: 0,
+    },
+  }
+}
+
+function chatAnswer(found: Step | undefined, model: string, counted: string | null): GatewayAnswer {
   const serving = { model, provider: model.startsWith('anthropic/') ? 'Anthropic' : 'OpenAI' }
   const thought = reasoningOf(found).map(delta => ({ ...serving, choices: [{ delta }] }))
+  const usage = (said: string) => (counted === null ? [] : [usageFrame(counted, said, found)])
   if (found?.call === undefined) {
     const content =
       found?.text === undefined
@@ -139,6 +162,7 @@ function chatAnswer(found: Step | undefined, model: string): GatewayAnswer {
       ...thought,
       { ...serving, choices: [{ delta: { content } }] },
       { choices: [{ delta: {}, finish_reason: 'stop' }] },
+      ...usage(content),
     ])
   }
   const calls = found.call.map((made, index) => ({
@@ -151,6 +175,7 @@ function chatAnswer(found: Step | undefined, model: string): GatewayAnswer {
     ...thought,
     { ...serving, choices: [{ delta: { tool_calls: calls } }] },
     { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
+    ...usage(calls.map(made => made.function.arguments).join('')),
   ])
 }
 
@@ -233,6 +258,7 @@ export function scriptedAnswer(
   return chatAnswer(
     given.steps.find(rule => fits(rule.when, request.body)),
     model,
+    given.usage ? request.body : null,
   )
 }
 

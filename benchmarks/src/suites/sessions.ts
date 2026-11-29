@@ -62,6 +62,7 @@ const PATHS = [
 
 const LIMITS = [
   'The model is a script on this machine: nothing here says what a provider costs.',
+  'The script reports what it read and wrote, as an upstream does. An upstream that reports nothing is not covered: the meter then has no call to start from, and every request reads again each earlier call its history cites.',
   'Counts are those of the storage port: SQL statements, pages and system calls under a read or a commit are not counted.',
   'Times are those of one run on one machine and gate nothing.',
 ]
