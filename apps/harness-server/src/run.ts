@@ -17,6 +17,7 @@ import {
   installToolResultDisclosure,
 } from './model/tool-result-disclosure.ts'
 import { entryObjects as releaseEntryObjects } from './entry/index.ts'
+import { wayOf, type SwapWay } from '@omne-harness/assembly'
 import { RowSupervisor } from '@omne-harness/assembly-cordis/cordis'
 import { declaredParts, S0AssemblyLifecycleService, S0_ASSEMBLY_LIFECYCLE_KEY } from './row.ts'
 import { rowOrder, startOrderOf, stopOrderOf } from './row-order.ts'
@@ -984,7 +985,12 @@ async function serveAndClose(
     stopWithin: { ms: options.shutdownDeadlineMs, now: monotonicClock.now },
     wrap: (id: RowId, plugin: Plugin.Object) => declaredRowPlugin(id, plugin, probes),
   }
-  const watch = { registry, root, loaded, undeclared: order.undeclared, write, control }
+  const swaps = new Map(rows.map(spec => [spec.row.id as string, spec.swap]))
+  const swapOf = (row: string): SwapWay => {
+    const swap = swaps.get(row)
+    return swap === undefined ? 'restart' : wayOf(swap)
+  }
+  const watch = { registry, root, loaded, undeclared: order.undeclared, swapOf, write, control }
   const left = accepting ? await serveUntilStop({ ...watch, ...watchOf(options) }) : undefined
   const report = await io.shutdown()
   write({ kind: 'shutdown-result', ...report })

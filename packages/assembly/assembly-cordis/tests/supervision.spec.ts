@@ -337,6 +337,52 @@ describe('运行中一行没了', () => {
   })
 })
 
+describe('重跑的行的句柄', () => {
+  it('看着的行启动之后再登记（重跑了）：不换进程的照登记的次序启动，换进程的不启动；轮到之前已撤下的不启动', async () => {
+    const log: string[] = []
+    const { supervisor } = await watched('rerun')
+    const first = supervisor.add(handle('user', log))
+    await settle()
+    expect(log).toEqual([])
+    await supervisor.startAll()
+    supervisor.add(handle('store', log))()
+    supervisor.add(handle('store', log))
+    first()
+    supervisor.add(handle('user', log, { start: async () => void log.push('start:user:quick') }))()
+    supervisor.add(handle('user', log, { start: async () => void log.push('start:user:again') }))
+    await settle()
+    expect(log.filter(line => line.startsWith('start:'))).toEqual([
+      'start:user',
+      'start:user:again',
+    ])
+  })
+
+  it('不再看之后，或备着的一代：登记时不启动；停止中登记不了', async () => {
+    const log: string[] = []
+    const { supervisor, unwatch } = await watched('rerun')
+    supervisor.add(handle('user', log))
+    await supervisor.startAll()
+    supervisor.stage('user')
+    supervisor.add(handle('user', log))
+    await settle()
+    unwatch()
+    supervisor.unstage('user')
+    supervisor.add(handle('other', log))
+    await settle()
+    expect(log).toEqual(['start:user'])
+    supervisor.enterStopping()
+    expect(() => supervisor.add(handle('d', log))).toThrow(SupervisionRefused)
+  })
+
+  it('重跑的行的 start 抛错：以 3 退出并点名', async () => {
+    const { supervisor, exits } = await watched('rerun')
+    await supervisor.startAll()
+    supervisor.add(handle('user', [], { start: () => Promise.reject(new Error('no port')) }))
+    await settle()
+    expect(exits).toEqual([{ code: 3, reason: 'start-failed', row: 'user' }])
+  })
+})
+
 describe('活的树上的依赖边', () => {
   it('子 fiber 的注入也算这一行的边；根上提供的不成边', async () => {
     const root = new Context()
