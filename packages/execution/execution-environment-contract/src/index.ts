@@ -97,6 +97,20 @@ export type {
   ProgramRunRequest,
 } from './facilities/program.ts'
 
+export { GuestFunction } from './facilities/guest-modules.ts'
+export type {
+  GuestCallOptions,
+  GuestHandle,
+  GuestLimits,
+  GuestLoaded,
+  GuestModules,
+  GuestOutcome,
+  GuestReadiness,
+  GuestUnit,
+  GuestValue,
+  HostBridge,
+} from './facilities/guest-modules.ts'
+
 export { createRecoveryAccess } from './ports.ts'
 export type {
   FacilityGuard,

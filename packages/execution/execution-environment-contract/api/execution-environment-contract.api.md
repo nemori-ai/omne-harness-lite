@@ -62,7 +62,18 @@
 - `FileVersion` · `facilities/files.d.ts`
 - `FileWriteResult` · `facilities/files.d.ts`
 - `FilesScope` · `files-scope.d.ts`
+- `GuestCallOptions` · `facilities/guest-modules.d.ts`
+- `GuestFunction` · `facilities/guest-modules.d.ts`
+- `GuestHandle` · `facilities/guest-modules.d.ts`
+- `GuestLimits` · `facilities/guest-modules.d.ts`
+- `GuestLoaded` · `facilities/guest-modules.d.ts`
+- `GuestModules` · `facilities/guest-modules.d.ts`
+- `GuestOutcome` · `facilities/guest-modules.d.ts`
+- `GuestReadiness` · `facilities/guest-modules.d.ts`
+- `GuestUnit` · `facilities/guest-modules.d.ts`
+- `GuestValue` · `facilities/guest-modules.d.ts`
 - `HandleGeneration` · `facilities/files.d.ts`
+- `HostBridge` · `facilities/guest-modules.d.ts`
 - `HostDate` · `blocks.d.ts`
 - `InstanceIdentity` · `lease.d.ts`
 - `IsolationClaim` · `requirement.d.ts`
@@ -911,6 +922,86 @@ declare module '../facility.ts' {
 export declare const filesFacility: FacilityDescriptor<'files'>;
 ```
 
+## 声明文件 `facilities/guest-modules.d.ts`
+
+```ts
+import type { JsonValue } from '@omne-harness/json-text';
+export type GuestUnit = Readonly<{
+    key: string;
+    files: ReadonlyMap<string, Uint8Array>;
+    entry: string;
+}>;
+export declare class GuestFunction {
+    readonly unit: string;
+    readonly ref: number;
+    constructor(unit: string, ref: number);
+}
+export type GuestValue = null | boolean | number | string | GuestFunction | readonly GuestValue[] | Readonly<{
+    [key: string]: GuestValue;
+}>;
+export type GuestHandle = Readonly<{
+    tenant: string;
+    unit: string;
+}>;
+export type GuestOutcome = Readonly<{
+    kind: 'answered';
+    value: GuestValue;
+}> | Readonly<{
+    kind: 'threw';
+    name: string;
+    message: string;
+}> | Readonly<{
+    kind: 'timed-out';
+}> | Readonly<{
+    kind: 'terminated';
+}> | Readonly<{
+    kind: 'closed';
+}> | Readonly<{
+    kind: 'unavailable';
+    reason: string;
+}>;
+export type GuestLoaded = Readonly<{
+    kind: 'loaded';
+    handle: GuestHandle;
+    exports: Readonly<Record<string, GuestValue>>;
+}> | Readonly<{
+    kind: 'refused';
+    reason: string;
+}> | Readonly<{
+    kind: 'unavailable';
+    reason: string;
+}>;
+export type HostBridge = (port: string, method: string, input: JsonValue) => Promise<JsonValue>;
+export type GuestCallOptions = Readonly<{
+    deadlineMs: number;
+    host: HostBridge;
+    ports?: Readonly<{
+        argument: number;
+        field: string;
+    }>;
+}>;
+export type GuestLimits = Readonly<{
+    memoryBytes: number;
+    stackBytes: number;
+    bridgeCalls: number;
+    bridgeBytes: number;
+    interruptGraceMs: number;
+    idleMs: number;
+}>;
+export type GuestReadiness = Readonly<{
+    kind: 'ready';
+}> | Readonly<{
+    kind: 'unqualified';
+    reason: string;
+}>;
+export interface GuestModules {
+    describe(): GuestReadiness;
+    load(tenant: string, unit: GuestUnit): Promise<GuestLoaded>;
+    call(handle: GuestHandle, fn: GuestFunction, args: readonly GuestValue[], options: GuestCallOptions): Promise<GuestOutcome>;
+    unload(handle: GuestHandle): Promise<void>;
+}
+```
+
 ## 声明文件 `facilities/program.d.ts`
 
 ```ts
@@ -1251,6 +1342,8 @@ export { imagePointOnScreen, screenFacility, screenPointOnDesktop } from './faci
 export type { ScreenFacility, ScreenFrame, ScreenId, ScreenInfo, ScreenPoint, ScreenRegion, ScreenSize, } from './facilities/screen.ts';
 export { isProgramEntry, isProgramFailureName, programFacility } from './facilities/program.ts';
 export type { ProgramAnswer, ProgramCall, ProgramDeterminism, ProgramFacility, ProgramLimitName, ProgramLimits, ProgramOutcome, ProgramRun, ProgramRunRequest, } from './facilities/program.ts';
+export { GuestFunction } from './facilities/guest-modules.ts';
+export type { GuestCallOptions, GuestHandle, GuestLimits, GuestLoaded, GuestModules, GuestOutcome, GuestReadiness, GuestUnit, GuestValue, HostBridge, } from './facilities/guest-modules.ts';
 export { createRecoveryAccess } from './ports.ts';
 export type { FacilityGuard, ManagedResource, RecoveryAccess, RecoveryAuthority, ResourceLedger, RetainedProcessLedger, RetainedTerminalLedger, ScopeTerminalRetention, } from './ports.ts';
 export type { AcquisitionInspection, AcquisitionQuery, AcquisitionState, Acquired, AllocationCleanup, AllocationFailed, LookupUnknown, OriginalAcquisition, OriginalInspection, RecoveryInspection, UnknownAcquisition, EnvironmentAdoption, EnvironmentLease, FacilitySet, InstanceIdentity, LeaseInvalidation, LeaseRelease, Pending, Placement, ProviderIdentity, RegistryInvalidationReason, RejectReason, Rejected, } from './lease.ts';
