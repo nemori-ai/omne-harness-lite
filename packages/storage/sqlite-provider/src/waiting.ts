@@ -26,7 +26,8 @@ type Waiter<N> = {
   readonly onAbort: () => void
 }
 
-const keyOf = (flow: Flow): string => `${flow.domain}\u0000${flow.share}`
+export const keyOf = (flow: Flow): string =>
+  `${String(flow.domain.length)}:${flow.domain}${flow.share}`
 
 export class WaitingQueue<N extends Flow> {
   private readonly resource: Resource<N>

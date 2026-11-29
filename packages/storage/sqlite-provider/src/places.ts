@@ -1,4 +1,4 @@
-import type { Fit, Flow } from './waiting.ts'
+import { keyOf, type Fit, type Flow } from './waiting.ts'
 
 export type PlaceLimits = Readonly<{ perShare: number; perDomain: number; global: number }>
 
@@ -12,8 +12,7 @@ const drop = (counts: Map<string, number>, key: string): void => {
   else counts.set(key, left)
 }
 
-const named = (flow: Flow): string | null =>
-  flow.share === '' ? null : `${flow.domain}\u0000${flow.share}`
+const named = (flow: Flow): string | null => (flow.share === '' ? null : keyOf(flow))
 
 /** The places of one admission point: a named share has its own, the share of the domain has the domain's. */
 export class Places {
