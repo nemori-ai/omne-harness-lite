@@ -165,7 +165,7 @@ const toldOf = ({ detail }: PluginEntry): Told => {
   return { kind: 'told', effect: detail.kind === 'read' ? detail.asset.effect : undefined }
 }
 
-type Asking = 'disable' | 'remove' | null
+type Asking = 'enable' | 'disable' | 'remove' | null
 
 /** The rows of the settings one plugin declared, read while its page is open; none while they are read. */
 function useDeclared(declared: Declared, name: string) {
@@ -211,7 +211,8 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
   const [asking, setAsking] = useState<Asking>(null)
   const publisher = entry.detail?.kind === 'read' ? entry.detail.asset.item?.publisher : undefined
   const troubled = row.enabled && effect?.places.some(place => place.standing !== 'in effect')
-  const takenBack = asking === null ? null : (effect?.[asking] ?? null)
+  const takenBack = asking === null || asking === 'enable' ? null : (effect?.[asking] ?? null)
+  const brings = effect?.places.filter(place => place.code === true) ?? []
   const Row = view.Row
   return (
     <section aria-label={title}>
@@ -232,7 +233,11 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
         <Switch
           checked={row.enabled}
           aria-label={`启用「${title}」`}
-          onCheckedChange={on => (on ? view.setEnabled(row.name, true) : setAsking('disable'))}
+          onCheckedChange={on => {
+            if (!on) setAsking('disable')
+            else if (told.kind === 'reading' || brings.length > 0) setAsking('enable')
+            else view.setEnabled(row.name, true)
+          }}
         />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -314,31 +319,16 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
         data={data}
         onCleared={kept.reread}
       />
-      <ImpactPanel
-        open={asking !== null}
-        onOpenChange={open => {
-          if (!open) setAsking(null)
-        }}
-        title={asking === 'remove' ? `移除「${title}」` : `禁用「${title}」会一起收回这些`}
-        affected={
-          told.kind === 'reading' ? (
-            <LoadingState label="正在读取会收回什么……" />
-          ) : (
-            <TakenBackList lines={takenBack} />
-          )
-        }
-        kept={
-          asking === 'disable'
-            ? '它的设置与权限。再启用时原样回来。正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。'
-            : undefined
-        }
-        confirmLabel={asking === 'remove' ? '移除整份' : '禁用整份'}
-        cancelLabel={asking === 'remove' ? '不移除' : '不禁用'}
-        tone={asking === 'remove' ? 'danger' : 'default'}
-        confirmDisabled={told.kind === 'reading'}
-        onConfirm={() => {
+      <AskingPanel
+        asking={asking}
+        title={title}
+        reading={told.kind === 'reading'}
+        brings={brings}
+        takenBack={takenBack}
+        close={() => setAsking(null)}
+        confirm={() => {
           if (asking === 'remove') view.remove(row.name)
-          else view.setEnabled(row.name, false)
+          else view.setEnabled(row.name, asking === 'enable')
           setAsking(null)
         }}
       />
@@ -368,6 +358,77 @@ function Member({
         </Button>
       )}
     </li>
+  )
+}
+
+/** What enabling, disabling or removing would bring or take back, asked before it is done. */
+function AskingPanel({
+  asking,
+  title,
+  reading,
+  brings,
+  takenBack,
+  close,
+  confirm,
+}: Readonly<{
+  asking: Asking
+  title: string
+  reading: boolean
+  brings: readonly PlacedMember[]
+  takenBack: readonly TakenBack[] | null
+  close: () => void
+  confirm: () => void
+}>): JSX.Element {
+  return (
+    <ImpactPanel
+      open={asking !== null}
+      onOpenChange={open => {
+        if (!open) close()
+      }}
+      title={
+        asking === 'enable'
+          ? `启用「${title}」会装上会运行的代码`
+          : asking === 'remove'
+            ? `移除「${title}」`
+            : `禁用「${title}」会一起收回这些`
+      }
+      affected={
+        reading ? (
+          <LoadingState
+            label={asking === 'enable' ? '正在读取它会装上什么……' : '正在读取会收回什么……'}
+          />
+        ) : asking === 'enable' ? (
+          <CodeList places={brings} />
+        ) : (
+          <TakenBackList lines={takenBack} />
+        )
+      }
+      kept={
+        asking === 'disable'
+          ? '它的设置与权限。再启用时原样回来。正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。'
+          : undefined
+      }
+      confirmLabel={
+        asking === 'enable' ? '启用整份' : asking === 'remove' ? '移除整份' : '禁用整份'
+      }
+      cancelLabel={asking === 'enable' ? '不启用' : asking === 'remove' ? '不移除' : '不禁用'}
+      tone={asking === 'remove' ? 'danger' : 'default'}
+      confirmDisabled={reading}
+      onConfirm={confirm}
+    />
+  )
+}
+
+function CodeList({ places }: Readonly<{ places: readonly PlacedMember[] }>): JSX.Element {
+  if (places.length === 0) return <p>它只带数据，没有会运行的代码。</p>
+  return (
+    <ul className="plugin-view-taken-back">
+      {places.map(place => (
+        <li key={`${place.point}\n${place.key}\n${place.id ?? ''}`}>
+          {memberName(place)}：{place.side === 'server' ? '在服务端跑' : '在客户端跑'}
+        </li>
+      ))}
+    </ul>
   )
 }
 

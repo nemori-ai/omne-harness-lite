@@ -1975,6 +1975,7 @@ export declare const assetsProtocol: {
                         readonly places: readonly {
                             readonly category: string | null;
                             readonly categoryTitle: string | null;
+                            readonly code?: boolean;
                             readonly id: string | null;
                             readonly key: string;
                             readonly point: string;

@@ -11,6 +11,8 @@ export type PlacedMember = Readonly<{
   categoryTitle: string | null
   standing: string
   says: string
+  /** Whether it is code that runs once enabled; absent where the server did not say. */
+  code?: boolean
   /** What a person sees the member and its point called, when one is written. */
   title?: string
   pointTitle?: string

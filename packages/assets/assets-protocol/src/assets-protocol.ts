@@ -133,6 +133,7 @@ const assetEffect = object({
         standing: { rule: text },
         says: { rule: said },
         ...titles,
+        code: { rule: boolean, optional: true, since: 6 },
       }),
     ),
   },

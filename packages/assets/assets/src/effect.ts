@@ -47,6 +47,7 @@ export type PlacedLine = Readonly<{
   standing: string
   says: string
   side?: 'client' | 'server'
+  code?: boolean
 }>
 export type RefusedLine = Readonly<{
   at: string

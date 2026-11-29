@@ -289,6 +289,7 @@ describe('where a held plugin is placed now', () => {
           point: 'shell.part-style',
           key: 'session.composer.send',
           side: 'client',
+          code: false,
           standing: 'in effect',
           says: '',
         },

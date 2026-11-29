@@ -362,20 +362,23 @@ async function effectOf(
       return listing === undefined || 'unusable' in listing ? undefined : listing
     }
     return {
-      places: placed.places.map(({ point, key, id, side, standing, says, title, pointTitle }) => {
-        const listing = side === 'server' ? listingAt(point) : undefined
-        return {
-          point,
-          key,
-          id: id ?? null,
-          side: side ?? null,
-          category: listing?.category ?? null,
-          categoryTitle: listing?.display.title ?? null,
-          standing,
-          says,
-          ...titlesOf(title, pointTitle),
-        }
-      }),
+      places: placed.places.map(
+        ({ point, key, id, side, code, standing, says, title, pointTitle }) => {
+          const listing = side === 'server' ? listingAt(point) : undefined
+          return {
+            point,
+            key,
+            id: id ?? null,
+            side: side ?? null,
+            category: listing?.category ?? null,
+            categoryTitle: listing?.display.title ?? null,
+            standing,
+            says,
+            ...titlesOf(title, pointTitle),
+            ...(code === undefined ? {} : { code }),
+          }
+        },
+      ),
       clients:
         placed.clients === null ? null : placed.clients.map(({ label, says }) => ({ label, says })),
       advice: placed.advice,
