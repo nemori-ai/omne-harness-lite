@@ -8,6 +8,7 @@ import { createClient } from '@omne-harness/sdk/core'
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
 import { until } from '../../support/listening.ts'
+import { uploadPlugin } from '../../support/plugin-packages.ts'
 import {
   originOf,
   protocolTransport,
@@ -133,6 +134,19 @@ describe('OmneExtensions on the release tree', () => {
         expect(JSON.parse(held!.manifest)).toEqual(JSON.parse(manifest('green')))
 
         const before = await ask([extensions('show', TIDY)])
+        expect(before).toMatch(
+          /plugin tidy\s+\S+\s+enabled\s+held by this tenant\s+published by an agent in session \S+/u,
+        )
+        const mine = await uploadPlugin(tree.clients.assets, tenant, 'mine', {
+          'plugin.json': JSON.stringify({ schema: 1, name: 'mine', summary: 'Made by a person.' }),
+        })
+        expect(mine.outcome).toBe('succeeded')
+        expect(
+          await tree.clients.assets['describe-asset']({ tenant, category: 'plugin', name: 'mine' }),
+        ).toMatchObject({ outcome: 'succeeded', body: { item: { publisher: { kind: 'person' } } } })
+        expect(
+          await tree.clients.assets['describe-asset']({ tenant, category: 'plugin', name: 'tidy' }),
+        ).toMatchObject({ body: { item: { publisher: { kind: 'agent' } } } })
         expect(before).toContain('done OmneExtensions show')
         expect(before).toMatch(/plugin tidy\s+sha256:[0-9a-f]{64}\s+enabled\s+held by this tenant/u)
         expect(before).toMatch(/shell\.tokens「shell\.app」\s+\[not known\]/u)

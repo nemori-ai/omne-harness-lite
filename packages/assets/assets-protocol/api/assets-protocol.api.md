@@ -221,6 +221,59 @@ declare const assetRow: {
             readonly optional: true;
             readonly since: 2;
         };
+        readonly publisher: {
+            readonly rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "person"
+                                    ];
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "agent"
+                                    ];
+                                };
+                            };
+                            readonly session: {
+                                rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "unknown"
+                                    ];
+                                };
+                            };
+                        };
+                    }
+                ];
+            };
+            readonly optional: true;
+            readonly since: 5;
+        };
     };
 };
 declare const assetContent: {
@@ -1853,6 +1906,14 @@ export declare const assetsProtocol: {
                         readonly holding: string;
                         readonly name: string;
                         readonly origin: "customized" | "official";
+                        readonly publisher?: {
+                            readonly kind: "person";
+                        } | {
+                            readonly kind: "agent";
+                            readonly session: string;
+                        } | {
+                            readonly kind: "unknown";
+                        };
                         readonly selection: "follow" | "pinned";
                         readonly summary: {
                             readonly description: string;
@@ -1941,6 +2002,14 @@ export declare const assetsProtocol: {
                         readonly holding: string;
                         readonly name: string;
                         readonly origin: "customized" | "official";
+                        readonly publisher?: {
+                            readonly kind: "person";
+                        } | {
+                            readonly kind: "agent";
+                            readonly session: string;
+                        } | {
+                            readonly kind: "unknown";
+                        };
                         readonly selection: "follow" | "pinned";
                         readonly summary: {
                             readonly description: string;

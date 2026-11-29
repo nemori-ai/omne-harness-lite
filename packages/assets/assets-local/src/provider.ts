@@ -138,6 +138,7 @@ async function publishCommand(
     body: input.pinned.body,
     declaration,
     summary: summarizeVersion(options.categories, input.pinned),
+    ...(input.publisher === undefined ? {} : { publisher: input.publisher }),
     ...(holding === undefined ? {} : { holding }),
   })
   return command.success ? command.data : fail('invalid_input')

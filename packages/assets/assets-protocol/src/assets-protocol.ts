@@ -86,6 +86,12 @@ const assetSummary = object({
     },
   },
 })
+/** Who published the version held: a person, an agent in its session, or not known; from revision 5. */
+const publisher = oneOf(
+  object({ kind: { rule: literal('person') } }),
+  object({ kind: { rule: literal('agent') }, session: { rule: text } }),
+  object({ kind: { rule: literal('unknown') } }),
+)
 const assetRow = object({
   ...capability,
   version: { rule: text },
@@ -95,6 +101,7 @@ const assetRow = object({
   origin: { rule: literal('customized', 'official') },
   summary: { rule: nullable(assetSummary) },
   from: { rule: text, optional: true, since: 2 },
+  publisher: { rule: publisher, optional: true, since: 5 },
 })
 /** What a line of an effect says: empty where there is nothing to say, such as a place in effect. */
 const said = { kind: 'string' } as const

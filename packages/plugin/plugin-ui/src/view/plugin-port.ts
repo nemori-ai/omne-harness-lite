@@ -34,7 +34,14 @@ export type PluginEffect = Readonly<{
   remove: readonly TakenBack[] | null
 }>
 
-type Described = Readonly<{ effect?: PluginEffect }>
+export type PublisherView =
+  | Readonly<{ kind: 'person' }>
+  | Readonly<{ kind: 'agent'; session: string }>
+  | Readonly<{ kind: 'unknown' }>
+type Described = Readonly<{
+  effect?: PluginEffect
+  item?: Readonly<{ publisher?: PublisherView }>
+}>
 
 export type PluginNotice = Readonly<{ kind: string; text: string }>
 

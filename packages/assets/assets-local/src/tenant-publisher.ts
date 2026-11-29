@@ -1,4 +1,5 @@
 import {
+  UNKNOWN_PUBLISHER,
   digestBytes,
   isReadBody,
   pinBody,
@@ -6,6 +7,7 @@ import {
   type JsonValue,
   type PackageRejection,
   type PublishContent,
+  type Publisher,
   type TenantPublisher,
   type TenantPublishOutcome,
 } from '@omne-harness/assets'
@@ -140,6 +142,7 @@ export function createTenantPublisher(local: AssetsLocal, tenantRef: string): Te
     capability: CapabilityId,
     body: JsonValue,
     holding: PackageHolding,
+    publisher: Publisher,
   ) {
     if (!isReadBody(body)) return invalid('body-not-read')
     const ref = publishedAssetRef(capability)
@@ -152,6 +155,7 @@ export function createTenantPublisher(local: AssetsLocal, tenantRef: string): Te
       expectedRevision: asset.kind === 'asset' ? asset.asset.revision : 0,
       pinned: pinBody({ identity: capability, version, source: 'tenant-publishing', body }),
       holding: { scopeRef: tenantRef, ...holding },
+      publisher,
     })
     return mutationOutcome(result, holding.holdingRef, version)
   }
@@ -160,22 +164,25 @@ export function createTenantPublisher(local: AssetsLocal, tenantRef: string): Te
     capability: CapabilityId,
     content: PublishContent,
     holding: PackageHolding,
+    publisher: Publisher,
   ) {
-    if (content.kind === 'data') return publishData(operationId, capability, content.body, holding)
+    if (content.kind === 'data')
+      return publishData(operationId, capability, content.body, holding, publisher)
     const result = await local.packages.publish({
       capability,
       from: content.from,
       operationId,
       holding,
+      publisher,
     })
     return packageOutcome(result, holding.holdingRef)
   }
   return Object.freeze({
-    async publish({ operationId, capability, content }) {
+    async publish({ operationId, capability, content, publisher = UNKNOWN_PUBLISHER }) {
       const placement = await placementOf(local, capability, operationId)
       if ('refused' in placement) return placement.refused
       const holding = tenantHolding(tenantRef, placement.holdingRef)
-      return publishContent(operationId, capability, content, holding)
+      return publishContent(operationId, capability, content, holding, publisher)
     },
   })
 }

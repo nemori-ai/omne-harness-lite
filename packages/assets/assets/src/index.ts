@@ -98,10 +98,12 @@ export {
   type HeldScope,
 } from './held.ts'
 export {
+  UNKNOWN_PUBLISHER,
   createTenantPublishing,
   publishRefusal,
   publishStanding,
   type PublishContent,
+  type Publisher,
   type PublishStanding,
   type TenantActing,
   type TenantPublisher,

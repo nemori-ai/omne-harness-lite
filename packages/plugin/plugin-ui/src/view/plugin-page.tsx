@@ -26,6 +26,7 @@ import type {
   PluginEntry,
   PluginGovernance,
   PluginView,
+  PublisherView,
   TakenBack,
 } from './plugin-port.ts'
 import type { KeptDataFace } from './kept-data.ts'
@@ -150,6 +151,13 @@ type Told =
   | Readonly<{ kind: 'reading' }>
   | Readonly<{ kind: 'told'; effect: PluginEffect | undefined }>
 
+const publishedBy = (publisher: PublisherView): string =>
+  publisher.kind === 'person'
+    ? '由人发布'
+    : publisher.kind === 'agent'
+      ? `由会话 ${publisher.session} 里的 agent 发布`
+      : '不知道是谁发布的'
+
 const toldOf = ({ detail }: PluginEntry): Told => {
   if (detail === null || (detail.kind === 'reading' && detail.shown === undefined))
     return { kind: 'reading' }
@@ -201,6 +209,7 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
   const told = toldOf(entry)
   const effect = told.kind === 'told' ? told.effect : undefined
   const [asking, setAsking] = useState<Asking>(null)
+  const publisher = entry.detail?.kind === 'read' ? entry.detail.asset.item?.publisher : undefined
   const troubled = row.enabled && effect?.places.some(place => place.standing !== 'in effect')
   const takenBack = asking === null ? null : (effect?.[asking] ?? null)
   const Row = view.Row
@@ -241,6 +250,9 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
         <h2 className="plugin-view-title">{title}</h2>
         {row.summary !== null && (
           <p className="plugin-view-description">{row.summary.description}</p>
+        )}
+        {publisher !== undefined && (
+          <p className="plugin-view-description">{publishedBy(publisher)}</p>
         )}
         {(action.kind === 'refused' || action.kind === 'unknown') && (
           <InlineNotice tone="caution" role="alert">

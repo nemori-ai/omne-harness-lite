@@ -314,3 +314,19 @@ describe('what the plugin keeps', () => {
     expect(screen.getByRole('dialog').textContent).toContain(said)
   })
 })
+
+describe('who published the version a plugin page shows (AS-32)', () => {
+  it('says a person, or an agent and its session, or that it is not known; says nothing before it is read', () => {
+    shown({ kind: 'reading' })
+    expect(screen.queryByText(/发布/u)).toBeNull()
+    cleanup()
+    shown({ kind: 'read', asset: { item: { publisher: { kind: 'agent', session: 's-7' } } } })
+    expect(screen.getByText('由会话 s-7 里的 agent 发布')).toBeTruthy()
+    cleanup()
+    shown({ kind: 'read', asset: { item: { publisher: { kind: 'person' } } } })
+    expect(screen.getByText('由人发布')).toBeTruthy()
+    cleanup()
+    shown({ kind: 'read', asset: { item: { publisher: { kind: 'unknown' } } } })
+    expect(screen.getByText('不知道是谁发布的')).toBeTruthy()
+  })
+})

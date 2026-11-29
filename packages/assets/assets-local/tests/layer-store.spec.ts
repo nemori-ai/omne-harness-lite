@@ -74,10 +74,19 @@ describe('the tenant layer over the local store', () => {
         selected: { version: 'v1', body: { text: 'hi' }, definitionRef },
       },
       readSummary: { kind: 'summary', summary: null },
+      readVersion: {
+        kind: 'version',
+        version: { publisher: { kind: 'agent', principal: 'p1', session: 's1' } },
+      },
     })
     expect(await storeOver(answers(null)).held(id('note', 'a'))).toMatchObject({
       kind: 'held',
-      row: { layer: 'tenant', holding: 'held-1', version: 'v1' },
+      row: {
+        layer: 'tenant',
+        holding: 'held-1',
+        version: 'v1',
+        publisher: { kind: 'agent', principal: 'p1', session: 's1' },
+      },
       content: { kind: 'data', body: { text: 'hi' } },
       settings: false,
     })
@@ -105,6 +114,7 @@ describe('the tenant layer over the local store', () => {
         selected: { version: 'v1', body: manifest.value, definitionRef: null },
       },
       readSummary: { kind: 'summary', summary: null },
+      readVersion: { kind: 'version', version: {} },
     }
     expect(await storeOver(answers, 'directory').held(id('note', 'a'))).toMatchObject({
       content: { kind: 'directory', entries: [{ path: 'SKILL.md', bytes: 3 }] },
@@ -138,6 +148,20 @@ describe('the tenant layer over the local store', () => {
           selected: { version: 'v1', body: {}, definitionRef: null },
         },
         readSummary: { kind: 'rejected', reason: 'unavailable' },
+        readVersion: { kind: 'version', version: {} },
+      },
+      'unavailable',
+    ],
+    [
+      'a version record that cannot be read',
+      {
+        readHeldCapability: {
+          kind: 'holding',
+          holding: HOLDING,
+          selected: { version: 'v1', body: {}, definitionRef: null },
+        },
+        readSummary: { kind: 'summary', summary: null },
+        readVersion: { kind: 'rejected', reason: 'unavailable' },
       },
       'unavailable',
     ],
@@ -366,5 +390,20 @@ describe('an operation recalled by its id alone', () => {
     expect(await storeOver({ readOperation: answer }).recallById('op-1')).toEqual({
       kind: 'unavailable',
     })
+  })
+})
+
+describe('who published the held version (AS-32)', () => {
+  it('is not known for a version recorded before anyone was', async () => {
+    const held = await storeOver({
+      readHeldCapability: {
+        kind: 'holding',
+        holding: HOLDING,
+        selected: { version: 'v1', body: {}, definitionRef: null },
+      },
+      readSummary: { kind: 'summary', summary: null },
+      readVersion: { kind: 'version', version: {} },
+    }).held(id('note', 'a'))
+    expect(held).toMatchObject({ kind: 'held', row: { publisher: { kind: 'unknown' } } })
   })
 })
