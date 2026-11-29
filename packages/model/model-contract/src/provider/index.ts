@@ -101,6 +101,7 @@ export {
   MODEL_INPUT_LIMITS,
   judgeAdmit,
   judgeFixedModelRequest,
+  isJudgedModelRequest,
   judgeModelRequest,
 } from '../judge-request.ts'
 export { requestHead, requestRepresentation } from '../request-head.ts'

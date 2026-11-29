@@ -54,12 +54,14 @@ export type ModelAdmitCandidate<P> = Access<P> &
     request: unknown
     consumer: unknown
   }>
-const isJudged = (value: unknown): value is FixedModelRequest => isJudgedTree(value)
+/** Whether this very object is a request the judge gave back: it is frozen all the way down. */
+export const isJudgedModelRequest = (value: unknown): value is FixedModelRequest =>
+  isJudgedTree(value)
 
 export function judgeFixedModelRequest(
   value: unknown,
 ): Outcome<FixedModelRequest, ModelInputRejection> {
-  if (isJudged(value)) return succeed(value)
+  if (isJudgedModelRequest(value)) return succeed(value)
   const taken = new InputTree().take(value, '')
   if ('failure' in taken) return taken
   const parsed = requestShape(taken.ok.value, '')
@@ -140,7 +142,7 @@ export function judgeAdmit<P>(
   const operation = decodeModelOperationId(payload.operation)
   if ('failure' in operation) return rejected('/operation', 'identity')
   if (operation.ok.startsWith('mop_--')) return rejected('/operation', 'reserved')
-  const request = isJudged(payload.request)
+  const request = isJudgedModelRequest(payload.request)
     ? succeed(payload.request)
     : requestShape(payload.request, '/request')
   if ('failure' in request) return request

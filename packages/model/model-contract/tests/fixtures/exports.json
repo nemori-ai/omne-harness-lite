@@ -1247,6 +1247,11 @@
               "pending": false
             },
             {
+              "name": "isJudgedModelRequest",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "judgeModelRequest",
               "kind": "value",
               "pending": false
