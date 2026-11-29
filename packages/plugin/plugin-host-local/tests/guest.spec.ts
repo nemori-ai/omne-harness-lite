@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  GuestCallEnded,
   GuestFunction,
   type GuestCallOptions,
   type GuestModules,
@@ -63,7 +64,7 @@ describe('the code of a plugin as the host calls it', () => {
     expect(typeof answer['again']).toBe('function')
   })
 
-  it('a call that does not answer throws, saying how it ended', async () => {
+  it('a call that does not answer throws, saying how it ended; one the domain ended is not known to have done nothing', async () => {
     const { calls } = guestAnswering(
       { kind: 'threw', name: 'TypeError', message: 'bad' },
       { kind: 'timed-out' },
@@ -72,11 +73,16 @@ describe('the code of a plugin as the host calls it', () => {
       { kind: 'unavailable', reason: 'no thread' },
     )
     const fn = hosted(calls, new GuestFunction('u', 1)) as () => Promise<unknown>
-    await expect(fn()).rejects.toThrow('TypeError: bad')
-    await expect(fn()).rejects.toThrow('the call ran past its time limit of 1000 ms')
-    await expect(fn()).rejects.toThrow(
-      'the restricted domain of this tenant stopped while the call ran',
+    const threw = await fn().catch((error: unknown) => error)
+    expect(threw).not.toBeInstanceOf(GuestCallEnded)
+    expect(String(threw)).toBe('Error: TypeError: bad')
+    await expect(fn()).rejects.toEqual(
+      new GuestCallEnded('timed-out', 'the call ran past its time limit of 1000 ms'),
     )
+    await expect(fn()).rejects.toMatchObject({
+      ended: 'terminated',
+      message: 'the restricted domain of this tenant stopped while the call ran',
+    })
     await expect(fn()).rejects.toThrow('the plugin is no longer loaded')
     await expect(fn()).rejects.toThrow('no thread')
   })

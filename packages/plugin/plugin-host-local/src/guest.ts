@@ -1,4 +1,5 @@
 import {
+  GuestCallEnded,
   GuestFunction,
   type GuestData,
   type GuestHandle,
@@ -38,9 +39,15 @@ function failed(outcome: Exclude<GuestOutcome, { kind: 'answered' }>, callMs: nu
     case 'threw':
       return new Error(`${outcome.name}: ${outcome.message}`)
     case 'timed-out':
-      return new Error(`the call ran past its time limit of ${String(callMs)} ms`)
+      return new GuestCallEnded(
+        'timed-out',
+        `the call ran past its time limit of ${String(callMs)} ms`,
+      )
     case 'terminated':
-      return new Error('the restricted domain of this tenant stopped while the call ran')
+      return new GuestCallEnded(
+        'terminated',
+        'the restricted domain of this tenant stopped while the call ran',
+      )
     case 'closed':
       return new Error('the plugin is no longer loaded')
     case 'unavailable':

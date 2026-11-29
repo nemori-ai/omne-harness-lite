@@ -15,6 +15,16 @@ export class GuestFunction {
   }
 }
 
+/** A call the domain ended at its time limit, or whose thread it terminated: whether the code did its work is not known. */
+export class GuestCallEnded extends Error {
+  readonly ended: 'timed-out' | 'terminated'
+  constructor(ended: 'timed-out' | 'terminated', message: string) {
+    super(message)
+    this.name = 'GuestCallEnded'
+    this.ended = ended
+  }
+}
+
 export type GuestValue =
   | null
   | boolean
