@@ -95,6 +95,7 @@ it('the provider entry exports exactly the runtime values of the provider protoc
       'judgeAdmit',
       'judgeFixedModelRequest',
       'isJudgedModelRequest',
+      'judgeStoredModelRequest',
       'judgeModelRequest',
       'supplyOf',
       'judgeReplayDeclaration',

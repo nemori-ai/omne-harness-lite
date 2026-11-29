@@ -364,6 +364,7 @@
 - `judgeFixedModelRequest` · `judge-request.d.ts`
 - `judgeModelRequest` · `judge-request.d.ts`
 - `judgeReplayDeclaration` · `replay-values.d.ts`
+- `judgeStoredModelRequest` · `judge-request.d.ts`
 - `messagesWitness` · `messages-witness.d.ts`
 - `projectReplay` · `replay-values.d.ts`
 - `readCredentialLayer` · `credential-values.d.ts`
@@ -1621,6 +1622,7 @@ export type ModelAdmitCandidate<P> = Access<P> & Readonly<{
 }>;
 export declare const isJudgedModelRequest: (value: unknown) => value is FixedModelRequest;
 export declare function judgeFixedModelRequest(value: unknown): Outcome<FixedModelRequest, ModelInputRejection>;
+export declare function judgeStoredModelRequest(text: string): Outcome<FixedModelRequest, ModelInputRejection>;
 export declare function judgeModelRequest<K extends FixedModelRequest['kind']>(kind: K, value: unknown): Outcome<Extract<FixedModelRequest, {
     kind: K;
 }>, ModelInputRejection>;
@@ -3010,7 +3012,7 @@ export { compareRevisions, decodeReadId } from '../identity-values.ts';
 export type { ModelOperationParts, ModelOperationRef } from '../reference.ts';
 export { decodeModelOperationRef, encodeModelOperationRef, resolveModelOperationRef, } from '../reference.ts';
 export type { ModelAdmitCandidate, ModelInputRejection } from '../judge-request.ts';
-export { MODEL_INPUT_LIMITS, judgeAdmit, judgeFixedModelRequest, isJudgedModelRequest, judgeModelRequest, } from '../judge-request.ts';
+export { MODEL_INPUT_LIMITS, judgeAdmit, judgeFixedModelRequest, isJudgedModelRequest, judgeStoredModelRequest, judgeModelRequest, } from '../judge-request.ts';
 export { requestHead, requestRepresentation } from '../request-head.ts';
 export { messagesWitness, witnessed } from '../messages-witness.ts';
 export { continuedMessages, judgeReplayDeclaration, projectReplay } from '../replay-values.ts';

@@ -102,6 +102,7 @@ export {
   judgeAdmit,
   judgeFixedModelRequest,
   isJudgedModelRequest,
+  judgeStoredModelRequest,
   judgeModelRequest,
 } from '../judge-request.ts'
 export { requestHead, requestRepresentation } from '../request-head.ts'

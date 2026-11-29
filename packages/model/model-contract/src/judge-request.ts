@@ -68,6 +68,22 @@ export function judgeFixedModelRequest(
   return 'failure' in parsed ? parsed : succeed(rememberJudged(parsed.ok, taken.ok.usage))
 }
 
+const UNMEASURED: TreeUsage = Object.freeze({ nodes: Infinity, strings: Infinity, depth: Infinity })
+
+/** A request read back from text this side stored after judging it. The text is parsed and shaped; the hardened copy and the budget were the business of the admission. */
+export function judgeStoredModelRequest(
+  text: string,
+): Outcome<FixedModelRequest, ModelInputRejection> {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return rejected('', 'json')
+  }
+  const shaped = requestShape(parsed, '')
+  return 'failure' in shaped ? shaped : succeed(rememberJudged(shaped.ok, UNMEASURED))
+}
+
 /** Judges a request that must be of one model kind; a request of another kind is refused at its kind. */
 export function judgeModelRequest<K extends FixedModelRequest['kind']>(
   kind: K,

@@ -6,6 +6,7 @@ import {
   type ModelFailure,
   type ModelOperationId,
 } from '@omne-harness/model-contract'
+import { judgeStoredModelRequest } from '@omne-harness/model-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   DomainRef,
@@ -302,8 +303,11 @@ export async function readRequestBody(
     total = count
     pieces.push(body)
   }
+  const text = pieces.join('')
+  const judged = judgeStoredModelRequest(text)
+  if ('ok' in judged) return judged
   try {
-    return succeed(JSON.parse(pieces.join('')) as FixedModelRequest)
+    return succeed(JSON.parse(text) as FixedModelRequest)
   } catch {
     return fail(unavailable('the request body does not parse'))
   }
