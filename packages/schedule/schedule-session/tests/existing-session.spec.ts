@@ -8,7 +8,7 @@ const there = (sessionRef = HERE) => workOf({ session: { mode: 'existing', sessi
 const job = (jobId = 'job-1', sessionRef = HERE) =>
   jobOf({ jobId: jobId as never, work: there(sessionRef) })
 const ids = (jobId = 'job-1') => identitiesOf(job(jobId), HERE)
-const OWNER = { tenant: TENANT, subject: 'owner' }
+const CALLER = { tenant: TENANT, subject: 'owner' }
 const NO_EVIDENCE = { ...DRAFT, criteria: [{ statement: '写完了', evidence: { kind: 'person' } }] }
 const BUSY = 'the session is busy'
 const HAS_GOAL = 'the session already has a goal in progress'
@@ -20,7 +20,7 @@ function opened(attendance: 'attended' | 'unattended' = 'attended') {
 }
 /** A goal of the person of the session, live. */
 const personGoal = (w: ReturnType<typeof world>) =>
-  w.goals.write(OWNER, {
+  w.goals.write(CALLER, {
     session: HERE,
     operation: 'person-1',
     proposal: { kind: 'set', draft: { ...DRAFT, exits: [] } },
@@ -69,7 +69,7 @@ describe('check', () => {
     expect(await w.existing.check(job())).toEqual({ kind: 'ready' })
     await personGoal(w)
     w.at(HERE, { pending: 0 })
-    await w.goals.command(OWNER, { session: HERE, command: { kind: 'cancel' } })
+    await w.goals.command(CALLER, { session: HERE, command: { kind: 'cancel' } })
     expect(await w.existing.check(job())).toEqual({ kind: 'ready' })
   })
 
@@ -144,7 +144,7 @@ describe('start', () => {
       changes: [{ op: 'add', section: 'rules', entry: { statement: '改它' } }],
     }
     expect(
-      await w.goals.write(OWNER, {
+      await w.goals.write(CALLER, {
         session: HERE,
         operation: 'person-2',
         proposal: revise as never,
