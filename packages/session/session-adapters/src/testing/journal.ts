@@ -132,6 +132,7 @@ import {
   operationText,
   revisionOf,
   openKey,
+  sameCheckpoint,
   semanticKey,
   sequenceOf,
   JOURNAL_OWNER,
@@ -690,22 +691,6 @@ function attachedRecord(
     case 'attached':
       return { updated: attached.record, referenceAdded: true }
   }
-}
-
-function sameShape(checkpoint: AgentCheckpoint): AgentCheckpoint {
-  return {
-    ...checkpoint,
-    adoptedRequest: checkpoint.adoptedRequest ?? null,
-  }
-}
-
-// Two checkpoints are the same when every member is: the form of a kept member is not written again.
-function sameCheckpoint(left: AgentCheckpoint, right: AgentCheckpoint): boolean {
-  const one: Readonly<Record<string, unknown>> = sameShape(left)
-  const other: Readonly<Record<string, unknown>> = sameShape(right)
-  for (const name of new Set([...Object.keys(one), ...Object.keys(other)]))
-    if (canonical(one[name]) !== canonical(other[name])) return false
-  return true
 }
 
 function producerCallOf(result: ProducedResult): ProducerCall {

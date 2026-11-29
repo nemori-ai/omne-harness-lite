@@ -52,11 +52,7 @@ export type StepLine = Readonly<{
   storage: StorageReadings | null
 }>
 
-/**
- * The line a model request leaves as it arrives: which request, what it carried, what the storage had counted.
- * `homeBytes` are the bytes of the request that spell `home`, the directory the lab runs in: a count of what
- * a request carries leaves them out, so it does not change with where the lab was put.
- */
+/** The line a model request leaves as it arrives: which request, what it carried, what the storage had counted. */
 export function stepLine(
   request: Readonly<{ index: number; rawBody: string; path: string }>,
   source: ReadingsSource,

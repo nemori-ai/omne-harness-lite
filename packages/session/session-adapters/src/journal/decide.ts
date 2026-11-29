@@ -163,7 +163,6 @@ export function blobsOf(checkpoint: AgentCheckpoint): Blob[] {
   return out
 }
 
-// A block is the Journal's own and no one changes it in place: a reader takes it kept, without a copy.
 function held<T>(blobs: BlobStore, ref: Readonly<{ digest: string }>, what: string): T {
   if (!blobs.has(ref.digest))
     throw new TypeError(`the Journal holds no block for the ${what} the cursor refers to`)
