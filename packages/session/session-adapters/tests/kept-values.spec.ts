@@ -1,5 +1,5 @@
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { refOf } from '../src/journal/facts.ts'
 import { canonical, copySharingKept, isKept, keep } from '../src/testing/canonical.ts'
 
@@ -78,6 +78,35 @@ describe('a kept value', () => {
     )
   })
 
+  it('has one reference, made once: the same one each time it is asked for', () => {
+    const kept = keep({ list: [1, 2], inner: { name: 'a' } })
+    const ref = refOf(kept)
+    expect(refOf(kept)).toBe(ref)
+    expect(Object.isFrozen(ref)).toBe(true)
+    expect(refOf(kept.inner)).toBe(refOf(kept.inner))
+  })
+
+  it('is kept once: keeping it again, or keeping what contains it, does not walk it again', () => {
+    const inner = keep({ list: [1, 2, 3], deep: { name: 'a' } })
+    const frozen = vi.spyOn(Object, 'freeze')
+    try {
+      keep(inner)
+      expect(frozen).not.toHaveBeenCalled()
+      const outer = keep({ inner, own: [1] })
+      expect(isKept(outer)).toBe(true)
+      expect(frozen.mock.calls.map(([value]) => value)).toEqual([outer.own, outer])
+    } finally {
+      frozen.mockRestore()
+    }
+  })
+
+  it('may be an object without a prototype', () => {
+    const bare = Object.assign(Object.create(null) as Record<string, unknown>, { name: 'a' })
+    expect(isKept(keep({ bare }))).toBe(true)
+    expect(Object.isFrozen(bare)).toBe(true)
+    expect(canonical({ bare })).toBe('{"bare":{"name":"a"}}')
+  })
+
   it('cannot be changed in place, at any depth', () => {
     fc.assert(
       fc.property(data, value => {
@@ -125,6 +154,21 @@ describe('a value that holds bytes or a set', () => {
     expect(canonical(value)).toBe(formAsRecorded(value))
     expect(canonical(value)).toContain('set("a","b")')
     expect(canonical(value)).toContain('bytes(9,2)')
+  })
+
+  it('is left as it was however deep the bytes are, and its reference follows what it holds', () => {
+    const bytes = new Uint8Array([1])
+    const value = { middle: { inner: { bytes } }, beside: { name: 'a' } }
+    keep(value)
+    expect(isKept(value.middle.inner)).toBe(false)
+    expect(isKept(value.middle)).toBe(false)
+    expect(isKept(value)).toBe(false)
+    expect(Object.isFrozen(value.middle)).toBe(false)
+    expect(isKept(value.beside)).toBe(true)
+    const before = refOf(value)
+    bytes[0] = 7
+    expect(refOf(value)).not.toEqual(before)
+    expect(canonical(value)).toBe(formAsRecorded(value))
   })
 
   it('is copied whole, bytes and set included', () => {

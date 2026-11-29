@@ -699,12 +699,12 @@ function sameShape(checkpoint: AgentCheckpoint): AgentCheckpoint {
   }
 }
 
-// Two checkpoints are the same when every member is: a member both hold is not read again.
+// Two checkpoints are the same when every member is: the form of a kept member is not written again.
 function sameCheckpoint(left: AgentCheckpoint, right: AgentCheckpoint): boolean {
   const one: Readonly<Record<string, unknown>> = sameShape(left)
   const other: Readonly<Record<string, unknown>> = sameShape(right)
   for (const name of new Set([...Object.keys(one), ...Object.keys(other)]))
-    if (one[name] !== other[name] && canonical(one[name]) !== canonical(other[name])) return false
+    if (canonical(one[name]) !== canonical(other[name])) return false
   return true
 }
 
