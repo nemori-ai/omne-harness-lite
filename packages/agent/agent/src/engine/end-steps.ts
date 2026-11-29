@@ -24,6 +24,8 @@ const endAt = (call: number, position: 'before_terminal' | 'after_terminal') =>
     purpose: null,
   }) as const
 
+const NOT_TAKEN = 'the session holds input not taken'
+
 // How a loop execution ends: the end is asked, passes before_terminal, is written with the observers of the end
 // pinned, and those run after it.
 export class EndSteps<P, B extends ContentBlock> {
@@ -74,16 +76,15 @@ export class EndSteps<P, B extends ContentBlock> {
 
   // A complete end asked and not answered yet: it passes before_terminal, then is written once Session lets the run end.
   async close(read: LoopRecordRead, call: number): Promise<Step> {
+    const { deps } = this.host
+    const held = await deps.journal.inputs({ ...this.host.at(), watermark: read.inputWatermark })
+    if ('failure' in held) return { kind: 'lost', failure: held.failure }
+    if (held.ok.batch.ordered.length > 0) return this.vetoed(read, call, NOT_TAKEN)
     const basis = agentEvidence(`${this.host.execution}/loop/call-${call}/finish`)
     const subject = { proposed: { kind: 'complete' } as const, basis }
     const passed = await this.host.pass(read, call, null, endAt(call, 'before_terminal'), subject)
     if (typeof passed !== 'object' || !('effect' in passed)) return passed
-    if (passed.effect.route === 'vetoed') {
-      const veto = vetoReason(passed.effect)
-      return this.host.commit(read, call, 'vetoed', {
-        append: [{ kind: 'fed', call, answer: { kind: 'inline', value: { veto } } }],
-      })
-    }
+    if (passed.effect.route === 'vetoed') return this.vetoed(read, call, vetoReason(passed.effect))
     const finished: LoopRecordEntry = { kind: 'finished', outcome: { kind: 'complete' } }
     const observers = await this.observers(read, call)
     if ('failure' in observers) return this.host.unless(observers.failure)
@@ -134,7 +135,10 @@ export class EndSteps<P, B extends ContentBlock> {
   private async refused(read: LoopRecordRead, call: number): Promise<Step> {
     const again = await this.host.deps.loops.journal.loadLoop(this.host.at())
     if ('failure' in again || again.ok.revision !== read.revision) return 'progress'
-    const veto = 'the session holds input not taken'
+    return this.vetoed(read, call, NOT_TAKEN)
+  }
+
+  private vetoed(read: LoopRecordRead, call: number, veto: string): Promise<Step> {
     return this.host.commit(read, call, 'vetoed', {
       append: [{ kind: 'fed', call, answer: { kind: 'inline', value: { veto } } }],
     })

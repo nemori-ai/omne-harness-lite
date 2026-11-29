@@ -5,6 +5,7 @@ import type { LoopScript } from '@omne-harness/agent-contract/testing'
 import { succeed } from '@omne-harness/operation-result'
 import { scriptedCompaction } from './compaction-world.ts'
 import { appendedTo, openLoop, openOfficial as officialIn } from './loop-world.ts'
+import { intakeAccess, ok } from './world.ts'
 import {
   replyText,
   toolCallBlock,
@@ -127,6 +128,31 @@ describe('the official loop default', () => {
     expect(asked).toBe(2)
     expect(compaction.requests).toHaveLength(1)
     expect((await w.modelView()).map(message => message.role)).toContain('compaction')
+  })
+
+  it('does not end with an input Session handed to it and it did not take: it takes it and answers it first', async () => {
+    const release = Promise.withResolvers<void>()
+    const model = counted(input =>
+      input.index === 0
+        ? { parts: [replyText('first', 'first answer')], reason: 'stop', hold: release.promise }
+        : { parts: [replyText('second', 'second answer')], reason: 'stop' },
+    )
+    const w = await openOfficial({ model, tool: () => ({ content: [] }) })
+    await w.createSession('official-handed')
+    await w.accept('in-1', 'first question')
+    await w.until(() => w.modelCalls.length === 1, 15_000)
+    await w.accept('in-2', 'and a second one')
+    // Session counts an input it handed to the execution as the execution's to take: it lets an end through.
+    await w.until(
+      async () =>
+        ok(await w.transactions.readWork(intakeAccess)).handed.some(id => String(id) === 'in-2'),
+      15_000,
+    )
+    release.resolve()
+    await w.until(() => w.endedRuns().length >= 1, 30_000)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    expect(model.asked()).toBe(2)
+    expect(await assistantTexts(w)).toEqual(['first answer', 'second answer'])
   })
 
   it('takes another step when the finish is vetoed, and finishes after the next reply', async () => {

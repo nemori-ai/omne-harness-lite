@@ -286,6 +286,33 @@ const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
+    name: 'takes an input handed to it while the model answered, before it ends',
+    prepare: () => {
+      const release = Promise.withResolvers<void>()
+      return {
+        model: input =>
+          input.index === 0
+            ? { ...reply('first', 'first answer'), hold: release.promise }
+            : reply('second', 'second answer'),
+        async drive(w) {
+          await w.createSession('diff-handed')
+          await w.accept('in-1', 'first question')
+          await w.until(() => w.modelCalls.length === 1, 15_000)
+          await w.accept('in-2', 'and a second one')
+          await w.until(
+            async () =>
+              ok(await w.transactions.readWork(intakeAccess)).handed.some(
+                id => String(id) === 'in-2',
+              ),
+            15_000,
+          )
+          release.resolve()
+          await ended(w, 1)
+        },
+      }
+    },
+  },
+  {
     name: 'ends failed when the model is unavailable',
     prepare: () => ({
       model: () => ({
