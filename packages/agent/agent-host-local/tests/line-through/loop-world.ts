@@ -1,6 +1,7 @@
 import type {
   AgentExecutionId,
   AgentLoopJournal,
+  CardAnswer,
   CardReply,
   DecisionCardDraft,
   DurableEvidence,
@@ -128,7 +129,7 @@ export async function takenAsInput(w: W2World, consumption: string): Promise<boo
 export type Person = { presented: Map<string, readonly DurableEvidence[]>; reply: CardReply }
 
 export const PENDING: CardReply = { kind: 'pending' }
-export const answered = (option: string): CardReply => ({
+export const answered = (option: string): CardAnswer => ({
   kind: 'chosen',
   option,
   value: null,

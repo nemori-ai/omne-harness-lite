@@ -59,11 +59,11 @@ const worker: LoopScript = async call => {
 
 const README = 'the readme says hello'
 /** The Model answers by how many calls it took in all processes: a call asked twice gets the wrong answer. */
-function readingModel(asked: { count: number }): ModelScript {
+function readingModel(asked: { count: number }, calls: readonly string[]): ModelScript {
   return () => {
     asked.count += 1
     return asked.count === 1
-      ? { parts: [toolCallBlock('call-read')], reason: 'tool-suggestions' }
+      ? { parts: calls.map(call => toolCallBlock(call)), reason: 'tool-suggestions' }
       : { parts: [replyText('said', README)], reason: 'stop' }
   }
 }
@@ -73,6 +73,7 @@ type Process = Readonly<{
   asked: { count: number }
   lostContact?: (instance: string) => boolean
   person?: Person
+  calls?: readonly string[]
 }>
 
 const RELEASE: DecisionCardDraft = {
@@ -81,11 +82,11 @@ const RELEASE: DecisionCardDraft = {
   about: { position: 'before_action' },
 }
 
-async function openProcess({ root, asked, lostContact, person }: Process) {
+async function openProcess({ root, asked, lostContact, person, calls = ['call-read'] }: Process) {
   const loops = scriptedLoops<unknown>({ worker })
   const w = await openW2World({
     reception: 'routed',
-    model: readingModel(asked),
+    model: readingModel(asked, calls),
     tool: () => ({ content: [replyText('readme', README)] }),
     loops,
     ...(root === undefined ? {} : { root }),
@@ -168,9 +169,13 @@ async function instanceOf(w: W2World, execution: AgentExecutionId) {
   return attachment.instance
 }
 
-async function straightRun(person?: Person) {
+async function straightRun(person?: Person, calls?: readonly string[]) {
   const asked = { count: 0 }
-  const w = await openProcess({ asked, ...(person === undefined ? {} : { person }) })
+  const w = await openProcess({
+    asked,
+    ...(person === undefined ? {} : { person }),
+    ...(calls === undefined ? {} : { calls }),
+  })
   const commits = landedOn(w)
   await w.createSession('loop-crash')
   await w.runRound(1, 'what does the readme say', 30_000, 'settled')
@@ -185,11 +190,14 @@ async function straightRun(person?: Person) {
   }
 }
 
-async function lostAfter(freezeAfter: number, person?: Person) {
+async function lostAfter(freezeAfter: number, person?: Person, calls?: readonly string[]) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-crash-')))
   roots.push(root)
   const asked = { count: 0 }
-  const seated = person === undefined ? {} : { person }
+  const seated = {
+    ...(person === undefined ? {} : { person }),
+    ...(calls === undefined ? {} : { calls }),
+  }
   const first = await openProcess({ root, asked, ...seated })
   const before = landedOn(first, freezeAfter)
   await first.createSession('loop-crash')
@@ -253,6 +261,22 @@ describe('C3: a loop execution whose actions wait on cards loses its live drive 
     const { processed: _once, ...same } = straight
     for (let freezeAfter = 1; freezeAfter < straight.commits; freezeAfter += 1)
       expect({ freezeAfter, ...(await lostAfter(freezeAfter, person())) }).toEqual({
+        freezeAfter,
+        ...same,
+        settled: true,
+      })
+  }, 900_000)
+})
+
+describe('C2: a batch of two actions, each waiting on a person, loses its live drive after any commit', () => {
+  it('judges, asks and sends each once in all and goes on from its record the same', async () => {
+    const person = (): Person => ({ presented: new Map(), reply: answered('allow-once') })
+    const calls = ['call-read', 'call-again']
+    const straight = await straightRun(person(), calls)
+    expect(straight).toMatchObject({ outcome: 'completed', models: 2, tools: 3, presents: 3 })
+    const { processed: _once, ...same } = straight
+    for (let freezeAfter = 1; freezeAfter < straight.commits; freezeAfter += 1)
+      expect({ freezeAfter, ...(await lostAfter(freezeAfter, person(), calls)) }).toEqual({
         freezeAfter,
         ...same,
         settled: true,

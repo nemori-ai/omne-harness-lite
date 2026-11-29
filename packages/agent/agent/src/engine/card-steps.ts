@@ -34,6 +34,7 @@ export type RoundRequest = Readonly<{ original: DurableEvidence; requests: reado
 export type CardResponse = Exclude<CardReply, { kind: 'pending' }>
 export type Replied = Readonly<{ identity: string; card: DurableEvidence; response: CardResponse }>
 export type MemberAsk = Readonly<{ card: DecisionCardDraft; passage: PassageId; ask: LoopData }>
+export type Withdrawn = Readonly<{ answered: readonly Replied[] | null }>
 
 export class CardSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
@@ -73,14 +74,35 @@ export class CardSteps<P, B extends ContentBlock> {
     card: DecisionCardDraft,
     ask: LoopData,
   ): Promise<Step> {
+    const { entry, round } = this.opening(view, place, passage, card, ask)
+    const step = await this.host.commit(read, place.call, `card-${round}`, { append: [entry] })
+    if (step === 'progress') this.opened(round)
+    return step
+  }
+
+  /** The entry that opens the next round at a place; `opened` once it is saved, so this process presents it. */
+  opening(
+    view: LoopRecordView,
+    place: CardPlace,
+    passage: PassageId,
+    card: DecisionCardDraft,
+    ask: LoopData,
+  ): Readonly<{ entry: LoopRecordEntry; round: CardRoundId }> {
     const round = cardRound(passage, this.rounds(view, place).length + 1)
     const requests = [cardRequestOf(cardRequestIdentity(round, 1), card)]
     const request: RoundRequest = { original: agentEvidence(`${round}/ask`, ask), requests }
-    const step = await this.host.commit(read, place.call, `card-${round}`, {
-      append: [{ kind: 'card-opened', ...place, passage, round, request: plainData(request) }],
-    })
-    if (step === 'progress') this.desk.opened(round)
-    return step
+    const entry: LoopRecordEntry = {
+      kind: 'card-opened',
+      ...place,
+      passage,
+      round,
+      request: plainData(request),
+    }
+    return { entry, round }
+  }
+
+  opened(round: CardRoundId): void {
+    this.desk.opened(round)
   }
 
   async next(read: LoopRecordRead, view: LoopRecordView, card: LoopCard): Promise<Step> {
@@ -157,28 +179,17 @@ export class CardSteps<P, B extends ContentBlock> {
     })
   }
 
-  /** Invalidates what a person may still see of a round no longer wanted, once by the round's operation; null once nothing is left. */
-  async withdrawn(
+  /** Invalidates what a person may still see of a round no longer wanted, once by the round's operation; a person who answered first keeps the answer. */
+  async withdraw(
     read: LoopRecordRead,
     view: LoopRecordView,
     round: CardRoundId,
     why: LoopCardClosing,
-  ): Promise<Step | null> {
+  ): Promise<Step | Withdrawn> {
     const card = view.cards.find(each => each.round === round)
-    if (!asking(card) || this.unsent.has(round)) return null
-    let shown = card.cards
-    if (card.state === 'opened') {
-      const found = await this.host.deps.cards.lookup({
-        ...this.host.at(),
-        passage: card.passage,
-        round,
-        ...requestOf(read, round),
-      })
-      if ('failure' in found) return this.host.unless(found.failure)
-      if (found.ok.kind === 'unknown') return 'idle'
-      if (found.ok.kind === 'not-presented') return null
-      shown = found.ok.cards
-    }
+    if (!asking(card) || this.unsent.has(round)) return { answered: null }
+    const shown = await this.shown(read, card)
+    if (typeof shown !== 'object' || !('cards' in shown)) return shown
     const operation = decodeAgentOperationId(`${round}/withdraw`)
     if ('failure' in operation) throw new TypeError(`round ${round} names no withdraw operation`)
     const withdrawn = await this.host.deps.cards.invalidate({
@@ -187,10 +198,28 @@ export class CardSteps<P, B extends ContentBlock> {
       execution: this.host.execution,
       passage: card.passage,
       round,
-      cards: shown,
+      cards: shown.cards,
       reason: agentEvidence(`${round}/withdrawn`, why),
     })
-    return 'failure' in withdrawn ? this.host.unless(withdrawn.failure) : null
+    if ('failure' in withdrawn) return this.host.unless(withdrawn.failure)
+    return { answered: answeredFirst(requestOf(read, round).requests, withdrawn.ok) }
+  }
+
+  private async shown(
+    read: LoopRecordRead,
+    card: LoopCard,
+  ): Promise<Step | Withdrawn | Readonly<{ cards: readonly DurableEvidence[] }>> {
+    if (card.state === 'presented') return { cards: card.cards }
+    const { passage, round } = card
+    const found = await this.host.deps.cards.lookup({
+      ...this.host.at(),
+      passage,
+      round,
+      ...requestOf(read, round),
+    })
+    if ('failure' in found) return this.host.unless(found.failure)
+    if (found.ok.kind === 'unknown') return 'idle'
+    return found.ok.kind === 'presented' ? { cards: found.ok.cards } : { answered: null }
   }
 
   private waitsWithout(read: LoopRecordRead, view: LoopRecordView, card: LoopCard) {
@@ -238,12 +267,23 @@ export function requestOf(read: LoopRecordRead, round: CardRoundId): RoundReques
 
 export const plainData = (value: unknown): LoopData => JSON.parse(JSON.stringify(value)) as LoopData
 
+function answeredFirst(
+  requests: readonly CardRequest[],
+  replies: readonly Readonly<{ card: DurableEvidence; reply: CardReply }>[],
+): readonly Replied[] | null {
+  const replied = replies.flatMap(({ card, reply }, index): Replied[] =>
+    reply.kind === 'invalidated' || reply.kind === 'pending'
+      ? []
+      : [{ identity: requests[index]?.identity ?? '', card, response: reply }],
+  )
+  return replied.length === replies.length && replies.length > 0 ? replied : null
+}
+
 export const asking = (
   card: LoopCard | undefined,
 ): card is LoopCard & Readonly<{ state: 'opened' | 'presented' }> =>
   card?.state === 'opened' || card?.state === 'presented'
 
-/** What a member is concluded with when its card closed with no answer: the place refuses. */
 const CLOSED_VETO: ExtensionInvocationResult = {
   kind: 'output',
   value: { kind: 'veto', reason: 'card-closed' },

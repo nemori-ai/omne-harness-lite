@@ -2,15 +2,19 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import {
   admissionPassageOf,
   cardDraftOf,
+  type ActionBatchId,
   type ActionId,
   type ActionToolCall,
   type AdmissionDecision,
   type Adoption,
   type DenialCategory,
+  type Failure,
   type LoopCard,
   type LoopRecordRead,
   type LoopRecordView,
+  type PassageId,
 } from '@omne-harness/agent-contract'
+import { succeed, type Outcome } from '@omne-harness/operation-result'
 import type { HandBack } from '../loop/tools.ts'
 import {
   asking,
@@ -42,9 +46,6 @@ export type Admitted =
       effectiveArguments: string
     }>
 
-const CLOSED_UNANSWERED = 'the card was closed with no answer'
-const ASKED_AGAIN = 'admission asked the card a person just answered again'
-
 export async function admitAsking<P, B extends ContentBlock>(
   host: LoopDrive<P, B>,
   read: LoopRecordRead,
@@ -56,19 +57,9 @@ export async function admitAsking<P, B extends ContentBlock>(
   if (asking(last)) return { kind: 'step', step: await host.cards.next(read, view, last) }
   if (last?.state === 'closed')
     return { kind: 'refused', reason: CLOSED_UNANSWERED, category: 'card-closed' }
-  const passage = minted(admissionPassageOf(ask.action), ask.action)
-  const effectiveArguments = chosenArguments(read, last) ?? ask.effectiveArguments
-  const admitted = await host.deps.admission.admit({
-    ...host.at(),
-    ...ask,
-    effectiveArguments,
-    advance: host.authority,
-    passage,
-    permissions: [],
-    decision: last === undefined ? null : handBackOf(repliesOf(read, last.round)),
-  })
-  if ('failure' in admitted) return { kind: 'step', step: await host.unless(admitted.failure) }
-  const decision = admitted.ok
+  const asked = await askAdmission(host, read, last, ask, null)
+  if ('failure' in asked) return { kind: 'step', step: host.unless(asked.failure) }
+  const { decision, effectiveArguments, passage } = asked.ok
   if (decision.kind !== 'need-decision') return { kind: 'decided', decision, effectiveArguments }
   if (host.cards.repeats(read, view, place, decision.card))
     return { kind: 'refused', reason: ASKED_AGAIN, category: 'rule' }
@@ -82,6 +73,40 @@ export async function admitAsking<P, B extends ContentBlock>(
   )
   return { kind: 'step', step: opened }
 }
+
+export type Asked = Readonly<{
+  decision: AdmissionDecision
+  effectiveArguments: string
+  passage: PassageId
+}>
+
+/** Admission asked once: the answer to the last round handed back, the arguments a person chose, the batch pass named. */
+export async function askAdmission<P, B extends ContentBlock>(
+  host: LoopDrive<P, B>,
+  read: LoopRecordRead,
+  last: LoopCard | undefined,
+  ask: AdmissionAsk,
+  batch: Readonly<{ id: ActionBatchId; pass: string }> | null,
+): Promise<Outcome<Asked, Failure>> {
+  const passage = minted(admissionPassageOf(ask.action), ask.action)
+  const effectiveArguments = chosenArguments(read, last) ?? ask.effectiveArguments
+  const admitted = await host.deps.admission.admit({
+    ...host.at(),
+    ...ask,
+    effectiveArguments,
+    advance: host.authority,
+    passage,
+    permissions: [],
+    decision: last?.state === 'answered' ? handBackOf(repliesOf(read, last.round)) : null,
+    ...(batch === null ? {} : { batch }),
+  })
+  return 'failure' in admitted
+    ? admitted
+    : succeed({ decision: admitted.ok, effectiveArguments, passage })
+}
+
+export const CLOSED_UNANSWERED = 'the card was closed with no answer'
+export const ASKED_AGAIN = 'admission asked the card a person just answered again'
 
 /** The arguments a person chose: admission's card proposed a rewrite and the answer to its last round picked it. */
 export function chosenArguments(read: LoopRecordRead, last: LoopCard | undefined): string | null {

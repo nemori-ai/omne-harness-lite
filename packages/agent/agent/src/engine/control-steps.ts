@@ -70,8 +70,8 @@ export class ControlSteps<P, B extends ContentBlock> {
     let unknown = false
     for (const owed of loopObligations(view)) {
       if (owed.kind === 'card') {
-        const left = await this.host.cards.withdrawn(read, view, owed.round, 'cancelled')
-        if (left !== null) return left
+        const left = await this.host.cards.withdraw(read, view, owed.round, 'cancelled')
+        if (typeof left !== 'object' || !('answered' in left)) return left
         append.push({ kind: 'card-closed', round: owed.round, why: 'cancelled' })
         continue
       }

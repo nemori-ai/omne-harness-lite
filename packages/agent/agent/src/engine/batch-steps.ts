@@ -3,7 +3,6 @@ import { resolveToolInvocationRef, type ToolDefinition } from '@omne-harness/too
 import {
   loopSendable,
   type ActionId,
-  type AdmissionDecision,
   type ConsumptionId,
   type EffectIntent,
   type Failure,
@@ -14,7 +13,6 @@ import {
   type LoopRecordEntry,
   type LoopRecordRead,
   type LoopRecordView,
-  type LoopVerdict,
   type PendingCall,
   type ReceivedEntry,
 } from '@omne-harness/agent-contract'
@@ -31,8 +29,9 @@ import {
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { askedAction, type ActCall } from './model-call.ts'
-import { admissionPlace, admitAsking, chosenArguments } from './admission-steps.ts'
-import { conclusionsOf, effectOf, rewrittenArguments, vetoReason } from './passes.ts'
+import { admissionPlace, chosenArguments } from './admission-steps.ts'
+import { BatchJudging } from './batch-judging.ts'
+import { conclusionsOf, effectOf, rewrittenArguments } from './passes.ts'
 import { toolAnswer } from './reading.ts'
 import { loopConsumer } from './requests.ts'
 import { toolResultOf } from './result-steps.ts'
@@ -47,18 +46,16 @@ export class BatchSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
   private readonly contacted = new Set<ActionId>()
 
+  private readonly judging: BatchJudging<P, B>
+
   constructor(host: LoopDrive<P, B>) {
     this.host = host
+    this.judging = new BatchJudging(host, this)
   }
 
   async next(read: LoopRecordRead, view: LoopRecordView, batch: BatchCall): Promise<Step> {
     const acts = view.acts.filter(act => act.call === batch.call)
-    for (const [index, act] of acts.entries()) {
-      if (act.verdict !== null) continue
-      const step = await this.judge(read, view, batch, index)
-      if (step !== 'idle') return step
-    }
-    if (acts.some(act => act.verdict === null)) return 'idle'
+    if (acts.some(act => act.verdict === null)) return this.judging.judge(read, view, batch)
     const denied = acts.findIndex(act => act.verdict?.kind === 'denied' && act.slot === null)
     if (denied >= 0) return this.deny(read, batch, acts[denied]!, denied)
     const [first] = loopSendable(view, batch.call)
@@ -80,64 +77,6 @@ export class BatchSteps<P, B extends ContentBlock> {
     if (found.ok === null)
       throw new TypeError(`call ${batch.call} acts action ${index}, which no model call proposed`)
     return succeed(found.ok)
-  }
-
-  // An action's chain runs first; admission then judges the arguments the chain left.
-  private async judge(
-    read: LoopRecordRead,
-    view: LoopRecordView,
-    batch: BatchCall,
-    index: number,
-  ): Promise<Step> {
-    const { host } = this
-    const { call } = batch
-    const proposed = await this.proposed(batch, index)
-    if ('failure' in proposed) return { kind: 'lost', failure: proposed.failure }
-    const { action, original, effectiveArguments } = proposed.ok
-    const verdict = (value: LoopVerdict) =>
-      host.commit(read, call, `judged-${index}`, {
-        append: [{ kind: 'judged', call, action, verdict: value }],
-      })
-    const denied = (
-      by: string,
-      reason: string,
-      category: Extract<LoopVerdict, { kind: 'denied' }>['category'],
-    ) => verdict({ kind: 'denied', by, reason, category })
-    const requests = host.deps.toolRequests
-    if (requests === undefined)
-      return denied('assembly', 'no trusted Tool request source is assembled', null)
-    const consumer = loopConsumer(host.execution, action)
-    const input = { ...host.at(), action, original, effectiveArguments, consumer }
-    const described = await requests.describe(input)
-    if ('failure' in described) return host.unless(described.failure)
-    if (described.ok.kind === 'answered') return denied('tool-requests', described.ok.text, null)
-    const place = { id: `${action}/before_action`, action, position: 'before_action' as const }
-    const before = await host.pass(
-      read,
-      call,
-      action,
-      { ...place, dimension: null, purpose: null },
-      {
-        action,
-        original,
-        effectiveArguments,
-        definition: described.ok.definition,
-        batch: batch.target.actions,
-      },
-    )
-    if (typeof before !== 'object' || !('effect' in before)) return before
-    if (before.effect.route === 'vetoed')
-      return denied('extension', vetoReason(before.effect), 'rule')
-    const judged = await admitAsking(host, read, view, admissionPlace(call, action), {
-      action,
-      original,
-      effectiveArguments: rewrittenArguments(before.effect) ?? effectiveArguments,
-      definition: described.ok.definition.adoption,
-    })
-    if (judged.kind === 'step') return judged.step
-    if (judged.kind === 'refused') return denied('admission', judged.reason, judged.category)
-    const judgedAs = verdictOf(judged.decision, described.ok.concurrent === true)
-    return judgedAs === null ? 'idle' : verdict(judgedAs)
   }
 
   private async deny(
@@ -454,25 +393,6 @@ export class BatchSteps<P, B extends ContentBlock> {
 }
 
 type Fields = Readonly<{ [key: string]: LoopData }>
-
-function verdictOf(
-  decision: Exclude<AdmissionDecision, { kind: 'need-decision' }>,
-  concurrent: boolean,
-): LoopVerdict | null {
-  switch (decision.kind) {
-    case 'allow':
-      return { kind: 'allowed', concurrent }
-    case 'deny':
-      return {
-        kind: 'denied',
-        by: 'admission',
-        reason: decision.reason,
-        category: decision.category,
-      }
-    default:
-      return null
-  }
-}
 
 function batchAt(view: LoopRecordView, call: number): BatchCall {
   const found = view.calls[call - 1]
