@@ -23,8 +23,15 @@ function guestAnswering(...outcomes: GuestOutcome[]) {
     },
     unload: async () => undefined,
   }
-  const calls = { modules, handle: { tenant: 't1', unit: 'u' }, callMs: 1_000, now: () => 5_000 }
-  return { seen, calls }
+  const settled: string[] = []
+  const calls = {
+    modules,
+    handle: { tenant: 't1', unit: 'u' },
+    callMs: 1_000,
+    now: () => 5_000,
+    settled: (kind: string) => void settled.push(kind),
+  }
+  return { seen, calls, settled }
 }
 
 describe('the code of a plugin as the host calls it', () => {
@@ -65,7 +72,7 @@ describe('the code of a plugin as the host calls it', () => {
   })
 
   it('a call that does not answer throws, saying how it ended; one the domain ended is not known to have done nothing', async () => {
-    const { calls } = guestAnswering(
+    const { calls, settled } = guestAnswering(
       { kind: 'threw', name: 'TypeError', message: 'bad' },
       { kind: 'timed-out' },
       { kind: 'terminated' },
@@ -85,5 +92,6 @@ describe('the code of a plugin as the host calls it', () => {
     })
     await expect(fn()).rejects.toThrow('the plugin is no longer loaded')
     await expect(fn()).rejects.toThrow('no thread')
+    expect(settled).toEqual(['threw', 'timed-out', 'terminated', 'closed', 'unavailable'])
   })
 })

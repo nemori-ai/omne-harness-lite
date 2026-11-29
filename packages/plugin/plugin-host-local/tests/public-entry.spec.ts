@@ -13,6 +13,7 @@ it('the root entry exports the two categories, each with its contract and its po
     'SKIN_CATEGORY',
     'createKeptContents',
     'createServerSide',
+    'createStrikes',
     'dataBody',
     'entryName',
     'guestEntry',

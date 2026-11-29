@@ -108,6 +108,52 @@ describe('since when a failure stands', () => {
   })
 })
 
+describe('a version the server stopped for its calls (C302)', () => {
+  const REASON = 'its calls failed 10 times in a row (each threw or ran past its time limit)'
+  const stopped = (version = VERSION) =>
+    new Map([['tidy', { kind: 'held', version, reason: REASON } as const]])
+
+  it('is one item with the reason, where the server holds back the version the tenant holds', () => {
+    const told = standingItemsOfFailures(
+      'alice',
+      [held('tidy'), held('other')],
+      [],
+      seen(),
+      stopped(),
+    )
+    expect(told).toMatchObject([
+      {
+        subject: 'plugin:tidy',
+        title: `plugin tidy 被停掉了：${REASON}`,
+        locator: { kind: 'extension', ref: 'plugin:tidy' },
+      },
+    ])
+  })
+
+  it('is nothing for another version, for a plugin no longer enabled, or for one held with no reason', () => {
+    expect(standingItemsOfFailures('alice', [held('tidy')], [], seen(), stopped('old'))).toEqual([])
+    expect(standingItemsOfFailures('alice', [held('tidy', false)], [], seen(), stopped())).toEqual(
+      [],
+    )
+    const quiet = new Map([['tidy', { kind: 'held', version: VERSION } as const]])
+    expect(standingItemsOfFailures('alice', [held('tidy')], [], seen(), quiet)).toEqual([])
+  })
+
+  it('the block reads the server too', async () => {
+    const block = loadFailuresBlock({
+      tenantText: () => 'alice',
+      listed: async () => ({ kind: 'read', plugins: [held('tidy')] }),
+      reports: () => [],
+      server: () => stopped(),
+      now: () => AT,
+    })
+    expect(await block.supply({ tenant: {} } as never)).toMatchObject({
+      kind: 'value',
+      value: [{ title: `plugin tidy 被停掉了：${REASON}` }],
+    })
+  })
+})
+
 describe('the block and the source', () => {
   it('supplies the items of the tenant asked, and unknown when what it holds cannot be read', async () => {
     const asked: string[] = []

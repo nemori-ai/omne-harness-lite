@@ -17,6 +17,7 @@ import {
   GUEST_FORMS_POINT,
   PORTS_POINT,
   createServerSide,
+  createStrikes,
   guestFormsContract,
   heldPlugins,
   noMemberOf,
@@ -28,6 +29,7 @@ import {
   type Needed,
   type PortCaller,
   type PortItem,
+  type ServerSide,
   type ServerEntry,
   type ServerPoint,
   PLUGIN_CATEGORY,
@@ -62,6 +64,7 @@ import { providePluginServer, pluginServerKey } from './service.ts'
 export const pluginServerRowConfig = z.strictObject({
   floorDirectory: z.string().min(1),
   guestCallMs: z.number().int().positive().default(30_000),
+  guestFailureLimit: z.number().int().positive().default(10),
 })
 
 const assetsOf = (ctx: Context) => ctx.get(tenantAssetsKey) as TenantAssetsService | undefined
@@ -285,7 +288,18 @@ export const pluginServerRow = defineRow({
     ])
     const guests = await createGuestModules()
     ctx.effect(() => () => void guests.close(), 'plugin-server.guests')
-    const units = guestUnits(guests, config.guestCallMs)
+    let halting: ServerSide['halt'] = () => undefined
+    const strikes = createStrikes({
+      limit: config.guestFailureLimit,
+      halt: (tenant, name, version, reason) => halting(tenant, name, version, reason),
+    })
+    const units = guestUnits(guests, config.guestCallMs, (tenant, wanted, kind) =>
+      strikes.settled(tenant, wanted.name, wanted.version, kind),
+    )
+    const unload = async (tenant: string, wanted: Wanted): Promise<void> => {
+      strikes.clear(tenant, wanted.name, wanted.version)
+      await units.unload(tenant, wanted)
+    }
     const refs = new Map<string, ReadonlyMap<string, HeldRef>>()
     const membersOf = new Map<string, readonly Member[]>()
     const serving = new Map<string, Fiber>()
@@ -320,14 +334,14 @@ export const pluginServerRow = defineRow({
           lockedBy(registryOf(ctx), point, key, id, scopeOfLayer('tenant', tenant)),
       })(wanted)
       if (outcome.kind !== 'installed') {
-        await units.unload(tenant, wanted)
+        await unload(tenant, wanted)
         return outcome
       }
       return {
         ...outcome,
         remove: async () => {
           await outcome.remove()
-          await units.unload(tenant, wanted)
+          await unload(tenant, wanted)
         },
       }
     }
@@ -339,6 +353,7 @@ export const pluginServerRow = defineRow({
       )
     const gone = (tenant: string, points: readonly Absent[]) => goneOf(ctx, tenant, points)
     const side = createServerSide({ floor, install, present, gone })
+    halting = side.halt
     providePluginServer(
       ctx,
       tenant => side.states(tenant),

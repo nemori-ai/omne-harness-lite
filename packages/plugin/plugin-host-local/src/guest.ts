@@ -16,6 +16,8 @@ export type GuestCalls = Readonly<{
   /** How long one call of the guest may run, from when the host makes it. */
   callMs: number
   now(): number
+  /** Told how each call settled, for the count of failures in a row. */
+  settled?: (kind: GuestOutcome['kind']) => void
 }>
 
 const ENTRY = '#entry.js'
@@ -106,6 +108,7 @@ function proxyOf(calls: GuestCalls, fn: GuestFunction): (...args: unknown[]) => 
       host: host ?? nobody,
       ...(ports === undefined ? {} : { ports }),
     })
+    calls.settled?.(outcome.kind)
     if (outcome.kind !== 'answered') throw failed(outcome, calls.callMs)
     return hosted(calls, outcome.value)
   }

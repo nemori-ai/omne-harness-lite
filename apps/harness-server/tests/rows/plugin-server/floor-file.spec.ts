@@ -241,3 +241,36 @@ describe('a fall of the server traced to one plugin while it was running', () =>
     expect(third.floor.rise('alice').held).toBe(false)
   })
 })
+
+describe('a version the floor stops for its calls (T2)', () => {
+  const REASON = 'its calls failed 10 times in a row (each threw or ran past its time limit)'
+
+  it('is kept with the reason over the runs that follow, and says so', () => {
+    const directory = fresh()
+    const first = run(directory)
+    first.floor.rise('alice')
+    first.floor.want('alice', TIDY)
+    first.floor.stop?.('alice', TIDY, REASON)
+    const second = run(directory)
+    expect(second.floor.rise('alice')).toEqual({
+      want: [TIDY],
+      held: false,
+      stopped: [TIDY],
+      reasons: { [TIDY]: REASON },
+    })
+    expect(second.warned).toEqual([`tenant alice: it stopped ${TIDY}: ${REASON}`])
+    expect(run(directory).floor.rise('alice').reasons).toEqual({ [TIDY]: REASON })
+  })
+
+  it('lets it go when the tenant no longer wants that version, and keeps each tenant apart', () => {
+    const directory = fresh()
+    const first = run(directory)
+    first.floor.rise('alice')
+    first.floor.stop?.('alice', TIDY, REASON)
+    expect(run(directory).floor.rise('bob').stopped).toBeUndefined()
+    const second = run(directory)
+    second.floor.rise('alice')
+    second.floor.unwant('alice', TIDY)
+    expect(run(directory).floor.rise('alice')).toEqual({ want: [], held: false })
+  })
+})
