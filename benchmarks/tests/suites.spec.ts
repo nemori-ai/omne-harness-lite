@@ -1,6 +1,6 @@
 import { judged, outcomeOf } from '@omne-harness/perf-harness'
 import { describe, expect, it } from 'vitest'
-import type { StepLine } from '../src/driver/lab.ts'
+import { profilingOf, type StepLine } from '../src/driver/lab.ts'
 import { callId, LIST, requestsOf, roundMark, scriptOf, type RoundShape } from '../src/script.ts'
 import { SUITES } from '../src/suites.ts'
 import {
@@ -587,6 +587,23 @@ describe('the session suites', () => {
     const rounds = MULTI_ROUND.plan('short').workload as Workload
     expect([steps.rounds.length, steps.rounds[0]?.steps.length]).toEqual([1, 32])
     expect([rounds.rounds.length, rounds.rounds[0]?.steps.length]).toEqual([16, 1])
+  })
+
+  it('refuse a profile where the server restarts within a run, before anything starts', async () => {
+    const place = { root: '/nowhere', dataDirectory: '/nowhere' }
+    const coldOpen = SUITES.find(suite => suite.id === 'cold-open')
+    await expect(coldOpen?.profile?.('short', place, '/nowhere/profiles')).resolves.toEqual({
+      state: 'blocked',
+      reason: 'cold-open restarts the server within a run: one profile does not hold it',
+    })
+  })
+
+  it('start a profiled server with the sampling flags and a longer time to write the profile out', () => {
+    expect(profilingOf(undefined)).toEqual({ flags: [], stopMs: 30_000 })
+    expect(profilingOf('/out/profiles')).toEqual({
+      flags: ['--cpu-prof', '--cpu-prof-dir', '/out/profiles', '--cpu-prof-interval', '4000'],
+      stopMs: 600_000,
+    })
   })
 
   it('put what sets a workload apart into its identity: the files, the restarts, the trigger of a compaction', () => {

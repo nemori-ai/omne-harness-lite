@@ -78,7 +78,7 @@ function arrayShape(
 }
 
 export type TreeUsage = Readonly<{ nodes: number; strings: number; depth: number }>
-type Taken = Readonly<{ value: unknown; usage: TreeUsage; shared: boolean }>
+type Taken = Readonly<{ value: unknown; usage: TreeUsage }>
 
 const judgedTrees = new WeakMap<object, TreeUsage>()
 
@@ -103,7 +103,7 @@ export class InputTree {
     if (known !== undefined && this.fits(known, depth)) {
       this.nodes += known.nodes
       this.strings += known.strings
-      return succeed({ value, usage: known, shared: true })
+      return succeed({ value, usage: known })
     }
     const before = { nodes: this.nodes, strings: this.strings }
     this.deepest = depth
@@ -114,7 +114,7 @@ export class InputTree {
       strings: this.strings - before.strings,
       depth: this.deepest - depth + 1,
     }
-    return succeed({ value: copied.ok, usage, shared: false })
+    return succeed({ value: copied.ok, usage })
   }
   private fits(usage: TreeUsage, depth: number): boolean {
     return (
@@ -138,7 +138,7 @@ export class InputTree {
       return succeed(value)
     if (typeof value !== 'object') return rejected(field, 'type')
     if (depth > MODEL_INPUT_LIMITS.maxDepth) return rejected(field, 'budget-depth')
-    if (depth > this.deepest) this.deepest = depth
+    this.deepest = Math.max(this.deepest, depth)
     if (this.ancestors.has(value)) return rejected(field, 'cycle')
     const observed = inspect(value, field)
     if ('failure' in observed) return observed

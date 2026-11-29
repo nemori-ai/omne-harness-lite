@@ -1581,7 +1581,6 @@ export type TreeUsage = Readonly<{
 type Taken = Readonly<{
     value: unknown;
     usage: TreeUsage;
-    shared: boolean;
 }>;
 export declare const isJudgedTree: (value: unknown) => boolean;
 export declare function rememberJudged<T extends object>(tree: T, usage: TreeUsage): T;

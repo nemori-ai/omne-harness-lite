@@ -303,7 +303,10 @@ export async function readRequestBody(
     total = count
     pieces.push(body)
   }
-  const text = pieces.join('')
+  return storedRequest(pieces.join(''))
+}
+
+function storedRequest(text: string): Outcome<FixedModelRequest, ModelFailure> {
   const judged = judgeStoredModelRequest(text)
   if ('ok' in judged) return judged
   try {

@@ -119,7 +119,7 @@ function captureAdmitFields(
 }
 type AdmitPayload = Readonly<{
   fields: Record<string, unknown>
-  request: Readonly<{ usage: TreeUsage; shared: boolean }>
+  request: Readonly<{ usage: TreeUsage }>
 }>
 function copyAdmitPayload(
   fields: Record<string, PropertyDescriptor>,
@@ -152,15 +152,12 @@ export function judgeAdmit<P>(
   const copied = copyAdmitPayload(fields)
   if ('failure' in copied) return copied
   const payload = copied.ok.fields
-  const taken = copied.ok.request
   const call = decodeModelCallId(payload.call)
   if ('failure' in call) return rejected('/call', 'identity')
   const operation = decodeModelOperationId(payload.operation)
   if ('failure' in operation) return rejected('/operation', 'identity')
   if (operation.ok.startsWith('mop_--')) return rejected('/operation', 'reserved')
-  const request = isJudgedModelRequest(payload.request)
-    ? succeed(payload.request)
-    : requestShape(payload.request, '/request')
+  const request = admittedRequest(payload.request, copied.ok.request.usage)
   if ('failure' in request) return request
   const consumer = consumerShape(payload.consumer)
   if ('failure' in consumer) return consumer
@@ -170,8 +167,17 @@ export function judgeAdmit<P>(
       tenant,
       call: call.ok,
       operation: operation.ok,
-      request: taken.shared ? request.ok : rememberJudged(request.ok, taken.usage),
+      request: request.ok,
       consumer: freezeTree(consumer.ok),
     }),
   )
+}
+
+function admittedRequest(
+  request: unknown,
+  usage: TreeUsage,
+): Outcome<FixedModelRequest, ModelInputRejection> {
+  if (isJudgedModelRequest(request)) return succeed(request)
+  const shaped = requestShape(request, '/request')
+  return 'failure' in shaped ? shaped : succeed(rememberJudged(shaped.ok, usage))
 }
