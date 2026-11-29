@@ -7,8 +7,15 @@ import { PLACEHOLDER_SWAP, STUB_EXPORT, serveProfile } from '../src/profile.ts'
 import { createExecutionHostBinding } from '../src/rows/execution-host/index.ts'
 import { createTelemetryBinding } from '../src/rows/telemetry/index.ts'
 import type { RowDeclaration } from '../src/row.ts'
+import type { RowId } from '../src/types.ts'
 
-type Released = Readonly<{ id: string; swap: Swap | undefined; declaration?: RowDeclaration }>
+type Released = Readonly<{
+  id: string
+  swap: Swap | undefined
+  provides: readonly string[]
+  injects: readonly string[]
+  declaration?: RowDeclaration
+}>
 
 /** Every row of the release as `serve` builds it: the factory rows bound, the placeholders as the run gives them. */
 function releaseRows(): Released[] {
@@ -22,10 +29,19 @@ function releaseRows(): Released[] {
     telemetry: createTelemetryBinding({ write: () => undefined, stderr: () => undefined }).plugin,
   })
   return distribution.rows.map(row => {
-    if (row.plugin === STUB_EXPORT) return { id: row.id, swap: PLACEHOLDER_SWAP }
+    if (row.plugin === STUB_EXPORT) {
+      const manifest = profile.stubManifests.get(row.id as RowId)
+      return {
+        id: row.id,
+        swap: PLACEHOLDER_SWAP,
+        provides: manifest?.provides ?? [],
+        injects: manifest?.injects ?? [],
+      }
+    }
     const declared = profile.declarations.get(row.plugin)
     if (declared === undefined) throw new Error(`row ${row.id} carries no declaration`)
-    return { id: row.id, swap: declared.declaration.swap, declaration: declared.declaration }
+    const { declaration } = declared
+    return { id: row.id, swap: declaration.swap, ...declaration.manifest, declaration }
   })
 }
 
@@ -63,8 +79,8 @@ describe('every row of the release says how it is swapped (HS-62)', () => {
     const graph = rows.map(row =>
       declareRow({
         name: row.id,
-        provides: row.declaration?.manifest.provides ?? [],
-        injects: row.declaration?.manifest.injects ?? [],
+        provides: row.provides,
+        injects: row.injects,
         swap: row.swap as Swap,
         contracts: row.declaration?.contracts ?? {},
       }),

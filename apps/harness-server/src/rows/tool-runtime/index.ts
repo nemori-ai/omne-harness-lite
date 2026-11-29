@@ -151,7 +151,10 @@ export const toolRecordsRow = createToolRecordsRow()
 export const toolRuntimeRow = defineRow({
   row: 'tool-runtime',
   implementation: 'real',
-  swap: 'rerun',
+  swap: {
+    way: 'restart',
+    why: 'its forwarding and program runtimes are one per composition: a generation beside it would replace them',
+  },
   manifest: {
     provides: [toolRuntimeKey],
     injects: [toolCommandsKey, toolReadsKey],
@@ -211,7 +214,10 @@ async function executorBody(ctx: Context): Promise<RowHandle> {
 export const toolExecutorRow = defineRow({
   row: 'tool-executor',
   implementation: 'real',
-  swap: 'rerun',
+  swap: {
+    way: 'restart',
+    why: 'the Tool instance host is created once per composition and cannot be installed again',
+  },
   manifest: {
     provides: [toolInstanceHostKey],
     injects: [toolCommandsKey, toolClockKey],
