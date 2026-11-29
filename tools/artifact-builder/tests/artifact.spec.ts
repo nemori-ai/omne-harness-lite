@@ -43,7 +43,7 @@ it('static application description controls member selection and the published m
     expect(manifest).toMatchObject({
       format: 'test-build/1',
       version: 'test-version',
-      node: '24.21.0',
+      node: process.versions.node,
       pnpm: '12.18.0',
     })
     expect(await readFile(join(unpack, 'app/README.md'), 'utf8')).toBe(definition.readme)

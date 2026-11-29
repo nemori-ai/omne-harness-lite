@@ -1,11 +1,23 @@
 import { createHash, createPrivateKey, sign, type KeyObject } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { link, lstat, mkdtemp, readdir, readlink, realpath, rm, writeFile } from 'node:fs/promises'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { existsSync } from 'node:fs'
+import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { spawn } from 'node:child_process'
 
-const nodeVersion = '24.21.0'
+/** The Node the repository asks for (`engines`): this major or a later one. */
+const nodeMajor = 24
 const pnpmVersion = '12.18.0'
+
+/** On Windows pnpm must be a pnpm.exe on PATH: Node cannot start the pnpm.cmd shim without a shell. */
+function commandOf(command: string): string {
+  if (process.platform !== 'win32' || command !== 'pnpm') return command
+  for (const directory of (process.env['PATH'] ?? process.env['Path'] ?? '').split(delimiter)) {
+    const exe = join(directory, 'pnpm.exe')
+    if (directory !== '' && existsSync(exe)) return exe
+  }
+  throw new Error('pnpm.exe not found on PATH: install pnpm 12 standalone or with mise')
+}
 export type Entry =
   | { path: string; kind: 'file'; sha256: string }
   | { path: string; kind: 'link'; target: string }
@@ -46,7 +58,7 @@ export async function inventory(directory: string): Promise<Entry[]> {
 export const runtime: PackagingRuntime = {
   run: (command, args, cwd) =>
     new Promise((yes, no) => {
-      const child = spawn(command, [...args], {
+      const child = spawn(commandOf(command), [...args], {
         cwd,
         stdio: ['ignore', 2, 2],
         env:
@@ -68,6 +80,56 @@ export interface ArtifactDefinition {
   readonly readme: string
   readonly verifyScript?: string
 }
+/** Builds the member and deploys it with its production dependencies into `app`, which must not exist yet. */
+export async function stageArtifact(
+  root: string,
+  app: string,
+  definition: ArtifactDefinition,
+  io: PackagingRuntime = runtime,
+): Promise<{ buildId: string }> {
+  const inputs = ['pnpm-lock.yaml', 'pnpm-workspace.yaml']
+  const before = await Promise.all(inputs.map(p => digest(join(root, p))))
+  await io.run('pnpm', ['--filter', definition.member + '...', 'run', 'build'], root)
+  await io.run(
+    'pnpm',
+    [
+      '--filter',
+      definition.member,
+      '--config.inject-workspace-packages=true',
+      'deploy',
+      '--prod',
+      '--offline',
+      app,
+    ],
+    root,
+  )
+  await inventory(app)
+  if (definition.verifyScript)
+    await io.run('node', ['--input-type=module', '--eval', definition.verifyScript], app)
+  await rm(join(app, 'README.md'), { force: true })
+  await writeFile(join(app, 'README.md'), definition.readme, { flag: 'wx' })
+  for (const name of ['BUILD_ID', 'build-info.json']) {
+    try {
+      await lstat(join(app, name))
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
+      throw error
+    }
+    throw new Error('reserved-artifact-path')
+  }
+  const files = await inventory(app)
+  const buildId = createHash('sha256').update(JSON.stringify(files)).digest('hex')
+  await writeFile(join(app, 'BUILD_ID'), `${buildId}\n`, { flag: 'wx' })
+  await writeFile(
+    join(app, 'build-info.json'),
+    `${JSON.stringify({ format: definition.format, version: definition.version, node: process.versions.node, pnpm: pnpmVersion, buildId, files }, null, 2)}\n`,
+    { flag: 'wx' },
+  )
+  const after = await Promise.all(inputs.map(p => digest(join(root, p))))
+  if (before.some((hash, i) => hash !== after[i])) throw new Error('build-input-changed')
+  return { buildId }
+}
+
 export async function packageArtifact(
   root: string,
   target: string,
@@ -76,52 +138,12 @@ export async function packageArtifact(
 ): Promise<{ path: string; sha256: string; buildId: string }> {
   const output = resolve(target)
   if (!output.endsWith('.tar.gz')) throw new Error('expected-tar-gz-output')
-  const inputs = ['pnpm-lock.yaml', 'pnpm-workspace.yaml']
-  const before = await Promise.all(inputs.map(p => digest(join(root, p))))
   const staging = await mkdtemp(join(dirname(output), definition.stagingPrefix))
   try {
-    const app = join(staging, 'app')
-    await io.run('pnpm', ['--filter', definition.member + '...', 'run', 'build'], root)
-    await io.run(
-      'pnpm',
-      [
-        '--filter',
-        definition.member,
-        '--config.inject-workspace-packages=true',
-        'deploy',
-        '--prod',
-        '--offline',
-        app,
-      ],
-      root,
-    )
-    await inventory(app)
-    if (definition.verifyScript)
-      await io.run('node', ['--input-type=module', '--eval', definition.verifyScript], app)
-    await rm(join(app, 'README.md'), { force: true })
-    await writeFile(join(app, 'README.md'), definition.readme, { flag: 'wx' })
-    for (const name of ['BUILD_ID', 'build-info.json']) {
-      try {
-        await lstat(join(app, name))
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
-        throw error
-      }
-      throw new Error('reserved-artifact-path')
-    }
-    const files = await inventory(app)
-    const buildId = createHash('sha256').update(JSON.stringify(files)).digest('hex')
-    await writeFile(join(app, 'BUILD_ID'), `${buildId}\n`, { flag: 'wx' })
-    await writeFile(
-      join(app, 'build-info.json'),
-      `${JSON.stringify({ format: definition.format, version: definition.version, node: nodeVersion, pnpm: pnpmVersion, buildId, files }, null, 2)}\n`,
-      { flag: 'wx' },
-    )
+    const { buildId } = await stageArtifact(root, join(staging, 'app'), definition, io)
     const archive = join(staging, 'app.tar.gz')
     await io.run('tar', ['-czf', 'app.tar.gz', 'app'], staging)
     const sha256 = await digest(archive)
-    const after = await Promise.all(inputs.map(p => digest(join(root, p))))
-    if (before.some((hash, i) => hash !== after[i])) throw new Error('build-input-changed')
     await link(archive, output)
     // After this point the output is valid even if reporting or staging cleanup fails.
     const result = { path: output, sha256, buildId }
@@ -136,7 +158,7 @@ export async function runPackaging(
   args: readonly string[],
   definition: ArtifactDefinition,
 ): Promise<void> {
-  if (process.versions.node !== nodeVersion || args.length !== 1)
+  if (Number(process.versions.node.split('.')[0]) < nodeMajor || args.length !== 1)
     throw new Error('toolchain-or-arguments-invalid')
   const version = await new Promise<string>((yes, no) => {
     const child = spawn('pnpm', ['--version'], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] })
