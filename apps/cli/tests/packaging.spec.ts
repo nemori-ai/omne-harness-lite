@@ -12,6 +12,12 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import {
+  packageArtifact,
+  runtime,
+  type PackagingRuntime,
+} from '../../../tools/artifact-builder/src/index.ts'
+import { CLI_ARTIFACT } from '../tools/package.ts'
 
 const repoRoot = resolve(import.meta.dirname, '../../..')
 const scratch: string[] = []
@@ -31,19 +37,28 @@ function runScript(script: string, args: string[], options: ExecFileSyncOptions)
   )
 }
 
+// The members are built before the tests run. Building them again here empties their dist under the tests beside this one.
+const prebuilt: PackagingRuntime = {
+  ...runtime,
+  run: (command, args, cwd) =>
+    args.at(-2) === 'run' && args.at(-1) === 'build'
+      ? Promise.resolve()
+      : runtime.run(command, args, cwd),
+}
+
 afterEach(() => {
   for (const dir of scratch.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
 describe('package-cli.sh (C605)', () => {
-  it('archives the command with its dependencies; unpacked outside the checkout it runs; an existing output is refused', () => {
+  it('archives the command with its dependencies; unpacked outside the checkout it runs; an existing output is refused', async () => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), 'omne-cli-package-')))
     scratch.push(dir)
     const output = join(dir, 'output')
     mkdirSync(output)
     const target = join(output, 'omne-cli.tar.gz')
     const script = join(repoRoot, 'scripts/package-cli.sh')
-    runScript(script, [target], { cwd: repoRoot, stdio: 'inherit' })
+    await packageArtifact(repoRoot, target, CLI_ARTIFACT, prebuilt)
     const unpacked = join(dir, 'unpacked')
     mkdirSync(unpacked)
     execFileSync('tar', ['-xzf', target, '-C', unpacked])
