@@ -40,6 +40,7 @@ export async function openLoop(
     | 'earlier'
     | 'measure'
     | 'wrapAgentDependencies'
+    | 'progression'
   >,
 ): Promise<W2World> {
   const loops = scriptedLoops<unknown>({ script })

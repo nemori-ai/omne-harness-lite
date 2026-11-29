@@ -26,6 +26,7 @@ import {
 } from '../loop/initial-admission.ts'
 import { nestedInbox } from '../nested-inbox.ts'
 import { submitAccepting, type Ended } from '../submit.ts'
+import { resolveLoop } from '../official-loop/index.ts'
 import { LoopDrive, type LoopEngineDependencies } from './drive.ts'
 import { drainingRefusal, runtimeControl, type Drain } from './runtime-control.ts'
 
@@ -204,7 +205,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
       const running = drives.get(execution)
       if (running !== undefined)
         return succeed(handleOf({ deps, guard, ended }, execution, running.drive))
-      const resolved = await deps.loops.definitions.resolve({ principal, tenant, name: loop })
+      const resolved = await resolveLoop(deps.loops.definitions, { principal, tenant, name: loop })
       if ('failure' in resolved) return resolved
       const originals = await originalsOf(deps, input, runtimeOf(input))
       if ('failure' in originals) return originals
@@ -262,7 +263,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
       if (!('ok' in folded))
         throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
       const { name, version } = folded.ok.adoption
-      const resolved = await deps.loops.definitions.resolve({ principal, tenant, name })
+      const resolved = await resolveLoop(deps.loops.definitions, { principal, tenant, name })
       if ('failure' in resolved) return resolved
       const drive = new LoopDrive(deps, {
         access: { principal, tenant },

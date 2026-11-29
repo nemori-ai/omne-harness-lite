@@ -1,0 +1,205 @@
+// @module-tag slow
+import { afterEach, describe, expect, it } from 'vitest'
+import { OFFICIAL_LOOP } from '@omne-harness/agent'
+import type { LoopData, LoopExtensionDeclaration } from '@omne-harness/agent-contract'
+import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
+import { succeed } from '@omne-harness/operation-result'
+import { scriptedCompaction } from './compaction-world.ts'
+import { appendedTo, openLoop } from './loop-world.ts'
+import {
+  openW2World,
+  replyText,
+  toolCallBlock,
+  type ModelScript,
+  type W2Options,
+  type W2World,
+} from './w2-world.ts'
+
+const worlds: W2World[] = []
+afterEach(async () => {
+  for (const world of worlds.splice(0)) await world.close()
+})
+
+const ENTRIES = ['take', 'model', 'act', 'tool', 'compact', 'extend', 'finish', 'fail'] as const
+type Call = (argument?: LoopData) => Promise<LoopData>
+type Body = (...calls: Call[]) => Promise<LoopData | null>
+const AsyncFunction = Object.getPrototypeOf(async () => undefined).constructor as new (
+  ...parameters: string[]
+) => Body
+
+/** The official loop's own source, each call a global of the script as the program facility gives it. */
+function officialScript(): LoopScript {
+  const body = new AsyncFunction(...ENTRIES, OFFICIAL_LOOP.definition.source)
+  return call =>
+    body(
+      ...ENTRIES.map(
+        entry => (argument?: LoopData) =>
+          argument === undefined ? call(entry) : call(entry, argument),
+      ),
+    )
+}
+
+/** A world whose session chose `default`: the engine answers that name itself, the port knows no loop by it. */
+async function openOfficial(options: Omit<W2Options, 'loops' | 'reception'>): Promise<W2World> {
+  const loops = scriptedLoops<unknown>({ [OFFICIAL_LOOP.definition.source]: officialScript() })
+  const w = await openW2World({ reception: 'routed', ...options, loops })
+  worlds.push(w)
+  loops.choose('default')
+  return w
+}
+
+function counted(script: ModelScript): ModelScript & { asked: () => number } {
+  let asked = 0
+  const each: ModelScript = input => {
+    asked += 1
+    return script(input)
+  }
+  return Object.assign(each, { asked: () => asked })
+}
+
+const assistantTexts = async (w: W2World) =>
+  (await w.modelView())
+    .filter(message => message.role === 'assistant')
+    .flatMap(message =>
+      message.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])),
+    )
+
+describe('take()', () => {
+  it('answers the progression read as the step begins, and an empty batch at once', async () => {
+    const heard: LoopData[] = []
+    const stepper: LoopScript = async call => {
+      heard.splice(0)
+      heard.push(await call('take'))
+      const reply = (await call('model')) as Readonly<{ actions?: readonly { id: string }[] }>
+      await call('act', { ids: (reply.actions ?? []).map(action => action.id) })
+      heard.push(await call('take'))
+      return call('finish', 'done')
+    }
+    const w = await openLoop(worlds, stepper, {
+      model: () => ({ parts: [toolCallBlock('call-read')], reason: 'tool-suggestions' }),
+      tool: () => ({ content: [replyText('readme', 'the readme says hello')] }),
+      progression: 'continue',
+    })
+    const landed = appendedTo(w)
+    await w.createSession('loop-take')
+    await w.runRound(1, 'read it', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(heard).toEqual([
+      { inputs: [{ id: expect.any(String), text: 'read it' }], progression: 'continue' },
+      { inputs: [], progression: 'continue' },
+    ])
+    const fed = landed.flatMap(entry =>
+      entry.kind === 'fed' && entry.answer.kind === 'inline' ? [entry.answer.value] : [],
+    )
+    expect(fed).toContainEqual({ inputs: [], progression: 'continue' })
+  })
+})
+
+describe('the official loop default', () => {
+  it('only replies: one model call, the reply in history, the round completed', async () => {
+    const model = counted(() => ({ parts: [replyText('hi', 'hello there')], reason: 'stop' }))
+    const w = await openOfficial({ model, tool: () => ({ content: [] }) })
+    await w.createSession('official-reply')
+    await w.runRound(1, 'say hello', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(model.asked()).toBe(1)
+    expect(await assistantTexts(w)).toEqual(['hello there'])
+  })
+
+  it('acts a reply with two calls as one batch, passes batch_ready, then asks again and finishes', async () => {
+    const model = counted(input =>
+      input.index === 0
+        ? {
+            parts: [toolCallBlock('call-a'), toolCallBlock('call-b')],
+            reason: 'tool-suggestions',
+          }
+        : { parts: [replyText('done', 'both read')], reason: 'stop' },
+    )
+    const w = await openOfficial({
+      model,
+      tool: () => ({ content: [replyText('readme', 'the readme says hello')] }),
+    })
+    const landed = appendedTo(w)
+    await w.createSession('official-batch')
+    await w.runRound(1, 'read both', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(model.asked()).toBe(2)
+    expect(w.tools.invoke.calls).toHaveLength(2)
+    expect(landed.flatMap(entry => (entry.kind === 'pass-opened' ? [entry.point] : []))).toEqual([
+      'batch_ready',
+    ])
+    expect(await assistantTexts(w)).toEqual(['both read'])
+  })
+
+  it('compacts when the request needs it, through its two points, and asks again', async () => {
+    let asked = 0
+    const model: ModelScript = () =>
+      ++asked === 1
+        ? {
+            parts: [replyText('long', 'memo '.repeat(1_200)), toolCallBlock('call-read')],
+            reason: 'tool-suggestions',
+          }
+        : { parts: [replyText('done', 'done')], reason: 'stop' }
+    const compaction = scriptedCompaction(() => 'summary')
+    const w = await openOfficial({
+      model,
+      tool: () => ({ content: [replyText('readme', 'the readme says hello')] }),
+      compaction: compaction.service,
+      earlier: 'session',
+      measure: input => Math.ceil(JSON.stringify(input).length / 4),
+    })
+    await w.createSession('official-compaction')
+    await w.runRound(1, 'read it', 60_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(asked).toBe(2)
+    expect(compaction.requests).toHaveLength(1)
+    expect((await w.modelView()).map(message => message.role)).toContain('compaction')
+  })
+
+  it('takes another step when the finish is vetoed, and finishes after the next reply', async () => {
+    const GUARD: LoopExtensionDeclaration = {
+      name: 'guard',
+      position: 'before_terminal',
+      power: 'veto',
+      implementation: { kind: 'builtin', builtinName: 'guard' },
+    }
+    const version = { owner: 'test', name: 'guard', revision: '1', digest: 'test:guard' }
+    let checked = 0
+    const model = counted(input =>
+      input.index === 0
+        ? { parts: [replyText('first', 'first try')], reason: 'stop' }
+        : { parts: [replyText('second', 'second try')], reason: 'stop' },
+    )
+    const w = await openOfficial({
+      model,
+      tool: () => ({ content: [] }),
+      enabledExtensions: {
+        read: async input =>
+          succeed({
+            members:
+              input.position === 'before_terminal'
+                ? [{ declaration: GUARD, implementation: version }]
+                : [],
+            basis: { owner: 'test', record: 'r', revision: '1', digest: 'test:r' },
+          }),
+      },
+    })
+    w.extensions.always(async () =>
+      succeed({
+        implementation: version,
+        invoke: async () => {
+          checked += 1
+          return {
+            kind: 'output' as const,
+            value: checked === 1 ? { kind: 'veto', reason: 'not done yet' } : { kind: 'observed' },
+          }
+        },
+      }),
+    )
+    await w.createSession('official-vetoed')
+    await w.runRound(1, 'wrap up', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(model.asked()).toBe(2)
+    expect(await assistantTexts(w)).toEqual(['first try', 'second try'])
+  })
+})

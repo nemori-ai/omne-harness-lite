@@ -491,16 +491,19 @@ export class LoopDrive<P, B extends ContentBlock> {
   private async take(read: LoopRecordRead, call: number): Promise<Step> {
     const taken = await this.deps.journal.inputs({ ...this.at(), watermark: read.inputWatermark })
     if ('failure' in taken) return { kind: 'lost', failure: taken.failure }
+    const advance = this.authority
+    const conditions = await this.deps.conditions.read({ ...this.access, advance, previous: null })
+    if ('failure' in conditions) return this.unless(conditions.failure)
     const { batch, messages } = taken.ok
-    if (batch.ordered.length === 0) return 'idle'
     const inputs = messages.map((message, at) => ({
       id: String(batch.ordered[at]),
       text: textOf(message),
     }))
+    const value = { inputs, progression: conditions.ok.progression.kind }
     return this.commit(read, call, 'take', {
       append: [
         { kind: 'taken', call, batch: batch.id },
-        { kind: 'fed', call, answer: { kind: 'inline', value: { inputs } } },
+        { kind: 'fed', call, answer: { kind: 'inline', value } },
       ],
       events: [{ kind: 'input-taken', batch }],
     })
