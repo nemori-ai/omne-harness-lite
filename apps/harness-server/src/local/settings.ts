@@ -41,6 +41,8 @@ const storageLimitsSchema = z.strictObject({
   maxWorkers: z.number().int().min(1).optional(),
   reservedWriterSlots: z.number().int().min(0).optional(),
   maxReadWorkersPerDomain: z.number().int().min(1).optional(),
+  readQueuePerShare: z.number().int().min(1).optional(),
+  admissionPerShare: z.number().int().min(1).optional(),
 })
 
 export type StorageLimits = z.infer<typeof storageLimitsSchema>

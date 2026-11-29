@@ -82,7 +82,7 @@
 | 模型                         | 代码（`sqlite-provider/src/waiting.ts`）                                                       |
 | ---------------------------- | ---------------------------------------------------------------------------------------------- |
 | `Arrive` 入队再 `Settle`     | `acquire`：先入队，再 `scan`                                                                   |
-| `ArriveFull` 的让位          | `acquire`：列表满时 `makeRoom` 请最长的流最新的等待者离开，它得到 `full`                       |
+| `ArriveFull` 的让位          | `acquire`：列表满时 `hasRoom` 请最长的流最新的等待者离开，它得到 `full`                       |
 | `ArriveFull` 的拒绝          | `acquire`：新来的所在的流不比最长的少两个，答 `full`。永远放不下的请求由配置关系排除（`ASSUME`） |
 | `Release`                    | 预留的 `release` 之后 `scan`                                                                   |
 | `Leave`                      | 期限到或 `signal` 中止：移出等待列表，再 `scan`                                                |

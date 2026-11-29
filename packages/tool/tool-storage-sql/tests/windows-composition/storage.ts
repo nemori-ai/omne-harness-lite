@@ -28,6 +28,7 @@ export function configuration(
   return {
     storageRoot,
     admissionQueueLimit: 64,
+    admissionPerShare: 64,
     globalAdmissionLimit: 256,
     admissionWaitMs: 1000,
     lockWaitMs: 5000,
@@ -44,6 +45,7 @@ export function configuration(
     reservedWriterSlots: 4,
     maxReadWorkersPerDomain: 2,
     readQueuePerDomain: 32,
+    readQueuePerShare: 32,
     readQueueGlobal: 256,
     readQueueTimeoutMs: 10_000,
     maxReadInputBytes: 262144,
