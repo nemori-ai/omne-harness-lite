@@ -235,9 +235,11 @@ export const MULTI_ROUND = suiteOf({
         'commits of a step': left(
           'past a hundred rounds a step commits two to four times more. The fourth run did not find what adds them: a candidate on #1667',
         ),
-        'wall time of a round over the rounds': left(
-          'a round takes about twice as long by the two hundredth round. It was more than four times before the fourth run took out of the validation of the session log a comparison that grew with the square of the history. What is left rises in a straight line with the view. A processor profile lined up with the rounds puts about a third of it in two places: the journal of the Agent writes the canonical text of its whole checkpoint at every commit and copies it at every load, and the replay projection of Model digests every message again each time it plans or encodes a request. The rest is not attributed. The next run of #1667 takes it',
-        ),
+        'wall time of a round over the rounds': {
+          card: '#1778',
+          reason:
+            'a round takes about 1.6 times as long by the two hundredth round; it was about twice before run 4B of #1667. That run took three things out: the driver of this suite no longer reads the whole history at every round, the replay projection of Model digests without big integers, and the journal of the Agent keeps its values frozen, so their canonical text is written once and a load copies nothing. What is left rises in a straight line with the request and is spread over a dozen members: each of them passes the whole history through itself several times for every model request. The largest share is Model, whose call document names every message of the request twice and is parsed, measured and copied about sixty times a call. Deriving once what belongs to a message is the next run of #1667',
+        },
       },
     },
   },
