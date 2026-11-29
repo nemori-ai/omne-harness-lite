@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { CommitResultV2, FactCommandV2, RolledBackV2 } from '@omne-harness/sql-contract'
 import { unpackText } from '@omne-harness/sql-contract/worker'
+import { canonicalJson } from '../src/json.ts'
 import { tick } from './gate.ts'
 import {
   DOMAIN,
@@ -404,6 +405,34 @@ describe('rejection order (SPEC 7.2, adjacent steps)', () => {
       )
       expect(kindOf(result)).toBe('rejected_before_accept/command_limit')
       expect(diagnosticOf(result)).toMatch(/^command_limit: maxRequestBytes 5\d\d\d > 5000$/)
+    })
+
+    it('measures the whole request and each command as the UTF-8 bytes of their canonical text', async () => {
+      const request = commitRequest(built, {
+        commands: [
+          command('ledger', { text: '账本 ✓ é'.repeat(400), nested: { b: [1, 'π'], a: null } }),
+          command('auditor', { text: '\u{1F600}'.repeat(500) }),
+        ],
+      })
+      const whole = Buffer.byteLength(canonicalJson(request), 'utf8')
+      const largest = Math.max(
+        ...request.commands.map(each => Buffer.byteLength(canonicalJson(each), 'utf8')),
+      )
+      const under = async (config: object) => {
+        const provider = await ready(config)
+        const result = await provider.storage.commit(request)
+        await provider.control.close({ initiator: 'disposal' })
+        return result
+      }
+      expect(
+        diagnosticOf(await under({ maxRequestBytes: whole - 1, maxCommandBytes: largest })),
+      ).toBe(`command_limit: maxRequestBytes ${String(whole)} > ${String(whole - 1)}`)
+      expect(diagnosticOf(await under({ maxCommandBytes: largest - 1 }))).toBe(
+        `command_limit: maxCommandBytes ${String(largest)} > ${String(largest - 1)} (participant ledger)`,
+      )
+      expect(kindOf(await under({ maxRequestBytes: whole, maxCommandBytes: largest }))).not.toBe(
+        'rejected_before_accept/command_limit',
+      )
     })
   })
 
