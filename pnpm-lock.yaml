@@ -1704,6 +1704,9 @@ importers:
       '@omne-harness/agent-context':
         specifier: workspace:*
         version: link:../../context/agent-context
+      '@omne-harness/context-compaction':
+        specifier: workspace:*
+        version: link:../../context/context-compaction
       '@omne-harness/dynamis-cordis':
         specifier: workspace:*
         version: link:../../dynamis/dynamis-cordis

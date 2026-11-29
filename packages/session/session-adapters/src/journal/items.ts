@@ -7,6 +7,7 @@ import {
   handoffKey,
   heldBatchOf,
   loopOwedActions,
+  loopCompacting,
   loopUnprocessed,
   type CustodyView,
   type HandoffView,
@@ -161,7 +162,7 @@ export const releasedMaterials = (view: ExecutionView): ReadonlySet<string> =>
   )
 
 export function callHeld(consumption: string, view: ExecutionView): boolean {
-  if (held(view, 'consumption', consumption)) return true
+  if (held(view, 'consumption', consumption) || loopCompacting(view, consumption)) return true
   for (const intent of view.intents.values())
     if (intent.pending.consumption === consumption && intentHeld(intent, view)) return true
   return false

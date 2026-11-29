@@ -1,4 +1,5 @@
 import type { LoopData, LoopOutcome, LoopRecordEntry } from '@omne-harness/agent-contract'
+import type { JsonValue } from '@omne-harness/json-text'
 import type { Blob, BlobStore } from './decide.ts'
 import { refOf, type Ref } from './facts.ts'
 
@@ -8,6 +9,7 @@ type Free = Readonly<{
   data?: LoopData
   chain?: readonly string[]
   text?: string
+  state?: JsonValue
 }>
 
 type Split = Readonly<{ skeleton: LoopRecordEntry; free: Free | null }>
@@ -86,7 +88,15 @@ function split(entry: LoopRecordEntry): Split {
     case 'card-closed':
     case 'custody':
     case 'cancelled':
+    case 'compacting':
+    case 'compacted':
       return { skeleton: entry, free: null }
+    // The state of a saved preparation is what is large in it: the fact keeps the rest, the block the state.
+    case 'compaction-needed':
+      return {
+        skeleton: { ...entry, preparation: { ...entry.preparation, state: { kind: 'null' } } },
+        free: { state: entry.preparation.state },
+      }
   }
 }
 
@@ -135,6 +145,10 @@ function join(skeleton: LoopRecordEntry, free: Free): LoopRecordEntry {
       return { ...skeleton, request: data }
     case 'card-answered':
       return { ...skeleton, answer: data }
+    case 'compaction-needed':
+      if (free.state === undefined)
+        throw new TypeError('the block of a saved preparation holds no state')
+      return { ...skeleton, preparation: { ...skeleton.preparation, state: free.state } }
     default:
       return skeleton
   }

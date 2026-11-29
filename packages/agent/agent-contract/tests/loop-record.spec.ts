@@ -9,6 +9,7 @@ import {
   NEEDS_COMPACTION,
   type ActionId,
   type AgentOperationId,
+  type CompactionTaskId,
   type CardRoundId,
   type DurableEvidence,
   type PassageId,
@@ -19,6 +20,7 @@ import {
   type LoopRecordEntry,
   type LoopRecordView,
   type LoopSlot,
+  type NeededCompaction,
 } from '@omne-harness/agent-contract'
 
 const action = (text: string) => text as ActionId
@@ -896,21 +898,69 @@ describe('cards on a loop execution record', () => {
 describe('compaction on a loop execution record', () => {
   const COMPACT = { kind: 'compact', action: action('compact-2') } as const
   const MODEL = (call: number) => ({ kind: 'model', action: action(`model-${call}`) }) as const
+  const EVIDENCE: DurableEvidence = {
+    owner: 'test',
+    record: 'r',
+    revision: '1',
+    digest: 'sha256:e',
+  }
+  const ADOPTION = { owner: 'test', name: 'preparation', revision: '1', digest: 'd' }
+  const PREPARED: NeededCompaction = {
+    kind: 'needs-compaction',
+    id: action('model-1'),
+    purpose: 'main',
+    position: { owner: 'agent', work: 'exec-1', position: 'model-1', purpose: 'main' },
+    source: EVIDENCE,
+    state: { kind: 'string', value: 'nine tokens' },
+    schema: ADOPTION,
+    original: { input: EVIDENCE, alterations: [], beforeModelCall: null },
+    input: { source: EVIDENCE, schema: ADOPTION, digest: 'sha256:input' },
+  }
+  const blockedFor = (call: number): LoopRecordEntry => ({
+    kind: 'blocked',
+    call,
+    target: MODEL(call),
+    by: NEEDS_COMPACTION,
+    reason: 'too long',
+  })
+  const saved = (call: number): LoopRecordEntry => ({
+    kind: 'compaction-needed',
+    call,
+    preparation: PREPARED,
+  })
   const needs = (call: number): LoopRecordEntry[] => [
     asked(call, MODEL(call)),
-    { kind: 'blocked', call, target: MODEL(call), by: NEEDS_COMPACTION, reason: 'too long' },
+    blockedFor(call),
+    saved(call),
     fed(call),
   ]
+  const TASK = {
+    task: {
+      authority: 'test-compaction',
+      task: 'compaction/t1' as CompactionTaskId,
+      requestDigest: 'sha256:r',
+    },
+    consumption: 'compaction/c1' as ConsumptionId,
+    consumer: { owner: 'agent', work: 'exec-1', position: 'C1', purpose: 'compaction' },
+  }
+  const asking = (call: number): LoopRecordEntry => ({ kind: 'compacting', call, task: TASK })
+  const adopted = (call: number): LoopRecordEntry => ({
+    kind: 'compacted',
+    call,
+    transition: EVIDENCE,
+  })
   const compact = (call: number): LoopRecordEntry[] => [
     asked(call, { kind: 'compact', action: action(`compact-${call}`) }),
     { kind: 'issued', call, target: { kind: 'compact', action: action(`compact-${call}`) } },
   ]
 
-  it('compacts only after the model call that needed it', () => {
+  it('compacts only after the model call that needed it, its preparation saved', () => {
     expect(breaks([ADOPTED, ...model(1), fed(1), ...compact(2)])).toEqual({
       at: 7,
       rule: 'not-compactable',
     })
+    const unsaved = [ADOPTED, asked(1, MODEL(1)), blockedFor(1), fed(1)]
+    expect(breaks([...unsaved, ...compact(2)])).toEqual({ at: 5, rule: 'not-compactable' })
     expect(breaks([ADOPTED, ...compact(1)])).toEqual({ at: 2, rule: 'not-compactable' })
     expect(breaks([ADOPTED, ...needs(1), ...compact(2)])).toBeNull()
     const refused: LoopRecordEntry = {
@@ -925,11 +975,97 @@ describe('compaction on a loop execution record', () => {
 
   it('does not compact twice for one preparation, and the request prepared after it needs none', () => {
     const once = [ADOPTED, ...needs(1), ...compact(2), fed(2)]
-    expect(breaks([...once, ...compact(3)])).toEqual({ at: 8, rule: 'not-compactable' })
-    expect(breaks([...once, ...needs(3)])).toEqual({ at: 8, rule: 'compacted-already' })
+    expect(breaks([...once, ...compact(3)])).toEqual({ at: 9, rule: 'not-compactable' })
+    expect(breaks([...once, ...needs(3)])).toEqual({ at: 9, rule: 'compacted-already' })
     expect(breaks([...once, ...model(3)])).toBeNull()
     expect(loopObligations(view([ADOPTED, ...needs(1), ...compact(2)]))).toEqual([
       { call: 2, kind: 'compact', action: 'compact-2' },
     ])
+  })
+
+  it('compacts only for the preparation of the model call right before it, not an earlier one', () => {
+    const unsaved = [asked(4, MODEL(4)), blockedFor(4), fed(4)]
+    const earlier = [ADOPTED, ...needs(1), ...compact(2), asking(2), adopted(2), fed(2)]
+    expect(breaks([...earlier, ...model(3), fed(3), ...unsaved, ...compact(5)])).toEqual({
+      at: 19,
+      rule: 'not-compactable',
+    })
+  })
+
+  it('saves a preparation only for a model call blocked because it needs compaction, once', () => {
+    expect(breaks([ADOPTED, ...model(1), saved(1)])).toEqual({ at: 5, rule: 'not-compactable' })
+    expect(breaks([ADOPTED, asked(1, MODEL(1)), blockedFor(1), saved(1), saved(1)])).toEqual({
+      at: 4,
+      rule: 'compacted-already',
+    })
+  })
+
+  it('records the transition the history adopted on the compact call, once', () => {
+    const compacting = [ADOPTED, ...needs(1), ...compact(2), asking(2)]
+    expect(view([...compacting, adopted(2), fed(2)]).compactions).toEqual([
+      { call: 1, preparation: PREPARED, compact: 2, task: TASK, transition: EVIDENCE },
+    ])
+    expect(breaks([...compacting, adopted(2), adopted(2)])).toEqual({
+      at: 9,
+      rule: 'compacted-already',
+    })
+    expect(breaks([ADOPTED, ...needs(1), ...compact(2), adopted(2)])).toEqual({
+      at: 7,
+      rule: 'not-compacting',
+    })
+    expect(breaks([...compacting, asking(2)])).toEqual({ at: 8, rule: 'compacted-already' })
+    expect(breaks([ADOPTED, ...needs(1), asking(2)])).toEqual({ at: 5, rule: 'not-compacting' })
+  })
+
+  it('lets the request resumed after a compaction carry the before_model_call pass its preparation went through', () => {
+    const passedBefore = {
+      ...PREPARED,
+      original: { ...PREPARED.original, beforeModelCall: ['passage-1' as PassageId] },
+    }
+    const resumed = (preparation: NeededCompaction): LoopRecordEntry[] => [
+      ADOPTED,
+      asked(1, MODEL(1)),
+      blockedFor(1),
+      { kind: 'compaction-needed', call: 1, preparation },
+      fed(1),
+      ...compact(2),
+      asking(2),
+      adopted(2),
+      fed(2),
+      asked(3, MODEL(3)),
+      { kind: 'issued', call: 3, target: MODEL(3) },
+    ]
+    expect(breaks(resumed(passedBefore))).toBeNull()
+    expect(breaks(resumed(PREPARED))).toEqual({ at: 11, rule: 'not-passed' })
+  })
+
+  it('takes a failure as the answer of a model or compact call only', () => {
+    const failed = (call: number): LoopRecordEntry => ({
+      kind: 'fed',
+      call,
+      answer: { kind: 'failed', consumption: null, cause: 'cannot fit' },
+    })
+    expect(breaks([ADOPTED, asked(1, MODEL(1)), blockedFor(1), failed(1)])).toBeNull()
+    expect(breaks([ADOPTED, ...needs(1), ...compact(2), failed(2)])).toBeNull()
+    expect(breaks([ADOPTED, ...tool(1), failed(1)])).toEqual({ at: 5, rule: 'answer-shape' })
+  })
+
+  it('reads back the saved preparation, the adopted transition and a failure as written', () => {
+    const entries: LoopRecordEntry[] = [
+      saved(1),
+      asking(2),
+      adopted(2),
+      { kind: 'fed', call: 2, answer: { kind: 'failed', consumption: null, cause: 'cannot fit' } },
+      {
+        kind: 'fed',
+        call: 3,
+        answer: { kind: 'failed', consumption: 'c-3' as ConsumptionId, cause: 'unavailable' },
+      },
+    ]
+    for (const entry of entries)
+      expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
+    expect(
+      decodeLoopRecordEntry({ ...saved(1), preparation: { ...PREPARED, kind: 'ready' } }),
+    ).toMatchObject({ failure: expect.any(String) })
   })
 })

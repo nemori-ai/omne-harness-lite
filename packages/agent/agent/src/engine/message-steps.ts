@@ -109,7 +109,10 @@ function said(outcome: HandoffOutcome, request: PendingHandoff): Said {
       parts: { events: [], caller: { kind: 'none' }, handoff, ...reply },
     }
   const { message, admission } = decision
-  const caller: CallerCommit = { kind: 'message', message, source: outcome.record, admission }
+  const caller: CallerCommit =
+    source.kind === 'context-transition'
+      ? { kind: 'context-transition', value: source.transition, admission }
+      : { kind: 'message', message, source: outcome.record, admission }
   return {
     rejected: null,
     parts: { events: [{ kind: 'message', message, source: admission }], caller, handoff, ...reply },

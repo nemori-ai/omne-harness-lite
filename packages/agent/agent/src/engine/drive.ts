@@ -33,6 +33,7 @@ import {
   type Subject,
   type ReceivedEntry,
   type Waiting,
+  type CompactionProviderBinding,
 } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentDependencies } from '../construction.ts'
@@ -48,6 +49,7 @@ import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import { admissionPlace, admitAsking } from './admission-steps.ts'
 import { BatchSteps } from './batch-steps.ts'
 import { CardSteps, plainData } from './card-steps.ts'
+import { CompactSteps } from './compact-steps.ts'
 import { isSaid, MessageSteps } from './message-steps.ts'
 import { wake, type AskedCall } from './replay.ts'
 import { modelAnswer, modelResultOf } from './model-call.ts'
@@ -99,6 +101,9 @@ export type LoopEngineDependencies<P, B extends ContentBlock> = Pick<
   | 'conditions'
   | 'selection'
   | 'requests'
+  | 'compaction'
+  | 'compactionInputs'
+  | 'received'
   | 'models'
   | 'adoptions'
   | 'extensions'
@@ -133,6 +138,7 @@ export type DriveFor<P> = Readonly<{
   loop: LoopDefinition
   /** How long the next model call waits after a model reply was rejected. */
   backoffMs: number
+  compactionProvider: CompactionProviderBinding
 }>
 
 export class LoopDrive<P, B extends ContentBlock> {
@@ -147,6 +153,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly cards: CardSteps<P, B>
   readonly results = new ResultSteps<P, B>(this)
   readonly messages = new MessageSteps<P, B>(this)
+  readonly compacts = new CompactSteps<P, B>(this)
   signal: AbortSignal = new AbortController().signal
   readonly deps: LoopEngineDependencies<P, B>
   readonly access: Access<P>
@@ -155,6 +162,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly scope: DurableEvidence
   readonly loop: LoopDefinition
   readonly backoffMs: number
+  readonly compactionProvider: CompactionProviderBinding
   private stopped: LoopFailure | null = null
   private cursor: string | null = null
   private poked: (() => void) | null = null
@@ -168,6 +176,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.scope = of.scope
     this.loop = of.loop
     this.backoffMs = of.backoffMs
+    this.compactionProvider = of.compactionProvider
     this.cards = new CardSteps(this)
   }
 
@@ -219,12 +228,12 @@ export class LoopDrive<P, B extends ContentBlock> {
     const open = new Set([...owed.map(item => item.target.action), ...out.map(act => act.action)])
     for (const item of owed) {
       const { call, target } = item
-      if (target.kind === 'compact')
-        throw new TypeError(`call ${call} compacts, which is not driven`)
       const settled =
         target.kind === 'model'
           ? await this.models.settle(read.ok, call, target.action)
-          : await this.settle(read.ok, { ...item, target }, open)
+          : target.kind === 'compact'
+            ? await this.compacts.settle(read.ok, view, call)
+            : await this.settle(read.ok, { ...item, target }, open)
       if (settled !== 'idle') return settled
     }
     for (const act of out) {
@@ -253,7 +262,7 @@ export class LoopDrive<P, B extends ContentBlock> {
             ? await this.models.issue(read.ok, { ...asked, target }, open)
             : target.kind === 'tool'
               ? await this.admit(read.ok, { ...asked, target })
-              : await this.halt('invariant', `call ${asked.call}: compact() is not driven yet`)
+              : await this.compacts.issue(read.ok, view, { ...asked, target })
       if (moved !== 'idle') return moved
     }
     if (pending.length > 0) return 'idle'
@@ -311,6 +320,8 @@ export class LoopDrive<P, B extends ContentBlock> {
         const target = { kind: 'tool' as const, tool: request.tool, action: loopAction(call) }
         return this.ask(read, call, target, { name: request.tool, arguments: request.arguments })
       }
+      case 'compact':
+        return this.ask(read, call, { kind: 'compact', action: loopAction(call) }, null)
       case 'extend':
         return this.points.open(read, call, request.point, request.object)
       case 'finish':
@@ -839,8 +850,11 @@ export class LoopDrive<P, B extends ContentBlock> {
         this.answers.set(entry.call, entry.answer.value)
         continue
       }
-      if (entry.answer.kind === 'rejected') {
-        this.answers.set(entry.call, { kind: 'rejected', reason: entry.answer.reason })
+      if (entry.answer.kind === 'rejected' || entry.answer.kind === 'failed') {
+        const { answer } = entry
+        const why = answer.kind === 'rejected' ? { rejected: 'reply' } : { failed: true }
+        const text = answer.kind === 'rejected' ? answer.reason : answer.cause
+        this.answers.set(entry.call, { ok: false, ...why, text })
         continue
       }
       const value =

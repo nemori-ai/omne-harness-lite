@@ -40,6 +40,8 @@ export function asideOf(
   entries: readonly LoopRecordEntry[],
 ): Readonly<{ category: LoopFailure['category']; reason: string }> | null {
   for (const entry of entries) {
+    if (entry.kind === 'fed' && entry.answer.kind === 'failed')
+      return { category: 'exception', reason: `call ${entry.call}: ${entry.answer.cause}` }
     if (entry.kind !== 'agent-member') continue
     const output = (
       entry.conclusion as Readonly<{ output?: Readonly<{ kind?: unknown; reason?: unknown }> }>

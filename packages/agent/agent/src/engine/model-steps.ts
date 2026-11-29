@@ -1,9 +1,12 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
+  NEEDS_COMPACTION,
   type ActionId,
   type Failure,
+  type LoopCompaction,
   type LoopIssueTarget,
   type LoopRecordRead,
+  type LoopRecordView,
   type Preparation,
   type ReceivedEntry,
   type LoopRecordEntry,
@@ -13,6 +16,7 @@ import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { contactMainCall } from '../loop/contact.ts'
 import { invocationParts, stepOf } from '../loop/identities.ts'
 import { beforeModelCall, preparedBy } from '../loop/extension-positions.ts'
+import { lastAnswered } from './compact-steps.ts'
 import type { AskedEntry, LoopDrive, Step } from './drive.ts'
 import {
   fixedModelRequestOf,
@@ -84,11 +88,26 @@ export class ModelSteps<P, B extends ContentBlock> {
         alterations: before?.alterations ?? [],
         beforeModelCall: before?.passages ?? null,
       })
-    const assembled = this.assembled.get(call) ?? (await prepare(selected.ok, null, null))
+    const resumed = resumeOf(this.host.folded(read), call)
+    const assembled =
+      this.assembled.get(call) ??
+      (resumed === null
+        ? await prepare(selected.ok, null, null)
+        : await this.host.deps.requests.resume({
+            ...this.host.access,
+            advance,
+            original: resumed.preparation,
+            transition: resumed.transition,
+            history: read.history,
+            selection: selected.ok,
+          }))
     if ('failure' in assembled) return this.host.unless(assembled.failure)
+    const unprepared = await this.unready(read, asked, assembled.ok, resumed !== null)
+    if (unprepared !== null) return unprepared
+    this.assembled.set(call, assembled)
+    if (assembled.ok.kind === 'ready') return this.send(read, asked, open, assembled.ok.request)
     if (assembled.ok.kind !== 'assembled')
       return this.host.halt('rejected', `call ${call}: the model request is ${assembled.ok.kind}`)
-    this.assembled.set(call, assembled)
     const id = `${target.action}/before_model_call`
     const place = { id, action: null, position: 'before_model_call', dimension: null } as const
     const subject = { purpose: 'main' as const, preparation: assembled.ok }
@@ -120,25 +139,77 @@ export class ModelSteps<P, B extends ContentBlock> {
     const previous = preparedBy(passed.effect, assembled.ok)
     const ready = await prepare(chosen.ok, previous, before)
     if ('failure' in ready) return this.host.unless(ready.failure)
+    const unready = await this.unready(read, asked, ready.ok, resumed !== null)
+    if (unready !== null) return unready
     if (ready.ok.kind !== 'ready')
       return this.host.halt('rejected', `call ${call}: the model request is ${ready.ok.kind}`)
+    return this.send(read, asked, open, ready.ok.request)
+  }
+
+  private async send(
+    read: LoopRecordRead,
+    {
+      call,
+      target,
+    }: AskedEntry & Readonly<{ target: Extract<LoopIssueTarget, { kind: 'model' }> }>,
+    open: ReadonlySet<ActionId>,
+    request: ReadyRequest['request'],
+  ): Promise<Step> {
+    const advance = this.host.authority
     const fixed = await this.host.deps.materials.preserve({
       ...this.host.at(),
       identity: `${this.host.execution}/${target.action}/request`,
       consumer: modelPosition(this.host.execution, call),
-      value: modelRequestMaterial(ready.ok.request),
+      value: modelRequestMaterial(request),
       readers: 'until-release',
     })
     if ('failure' in fixed) return this.host.unless(fixed.failure)
     const { tenant } = this.host.access
     const pending = modelPending(tenant, this.host.execution, call, target.action, fixed.ok)
     const effect = { action: target.action, pending, authority: advance }
-    this.modelRequests.set(call, ready.ok.request)
+    this.modelRequests.set(call, request)
     const waits = this.host.waitsOf(read, new Set([...open, target.action]), effect)
     return this.host.commit(read, call, 'issue', {
       append: [{ kind: 'issued', call, target }],
       effects: [effect],
       events: [{ kind: 'waiting', waits }],
+    })
+  }
+
+  // A request that needs compaction is not sent, its preparation saved; one that cannot fit fails the execution.
+  private unready(
+    read: LoopRecordRead,
+    {
+      call,
+      target,
+    }: AskedEntry & Readonly<{ target: Extract<LoopIssueTarget, { kind: 'model' }> }>,
+    preparation: Preparation,
+    resumed: boolean,
+  ): Promise<Step> | null {
+    if (preparation.kind === 'needs-compaction' && !resumed) {
+      const text = 'the request needs compaction'
+      return this.host.commit(read, call, 'needs-compaction', {
+        append: [
+          { kind: 'blocked', call, target, by: NEEDS_COMPACTION, reason: text },
+          { kind: 'compaction-needed', call, preparation },
+          {
+            kind: 'fed',
+            call,
+            answer: { kind: 'inline', value: { ok: false, blocked: NEEDS_COMPACTION, text } },
+          },
+        ],
+      })
+    }
+    if (preparation.kind !== 'needs-compaction' && preparation.kind !== 'cannot-fit') return null
+    const cause =
+      preparation.kind === 'cannot-fit'
+        ? `cannot fit (${preparation.reason}): ${preparation.diagnostic}`
+        : 'cannot fit (after-compaction): the request needs compaction again'
+    return this.host.commit(read, call, 'cannot-fit', {
+      append: [
+        { kind: 'blocked', call, target, by: 'cannot-fit', reason: cause },
+        { kind: 'fed', call, answer: { kind: 'failed', consumption: null, cause } },
+      ],
     })
   }
 
@@ -297,11 +368,19 @@ export class ModelSteps<P, B extends ContentBlock> {
       if (typeof passed !== 'object' || !('effect' in passed)) return passed
     }
     const { termination } = result.ok.settlement
-    const failed =
-      termination.kind === 'failed' && producer.kind === 'model'
-        ? await this.failed(read, call, pending, producer.call, termination.fault)
-        : null
-    if (failed !== null && !(typeof failed === 'object' && 'unformed' in failed)) return failed
+    if (termination.kind === 'failed' && producer.kind === 'model') {
+      const failed = await this.failed(read, call, pending, producer.call, termination.fault)
+      if (failed !== null && !(typeof failed === 'object' && 'unformed' in failed)) return failed
+      const { cause, diagnostic } = termination.fault
+      const unformed = failed === null ? '' : `; ${failed.unformed}`
+      return this.host.results.fail(
+        read,
+        call,
+        entry.consumption,
+        result.ok.produced,
+        `the model call failed (${cause}): ${diagnostic}${unformed}`,
+      )
+    }
     const message =
       result.ok.kind === 'reply' && producer.kind === 'model'
         ? {
@@ -319,17 +398,7 @@ export class ModelSteps<P, B extends ContentBlock> {
             },
           }
         : null
-    const presented = await this.host.results.present(
-      read,
-      call,
-      entry.consumption,
-      result.ok.produced,
-      message,
-    )
-    // The result is answered first, so nothing stays open when the execution ends on it.
-    return failed !== null && presented === 'progress'
-      ? this.host.halt('rejected', `call ${call}: ${failed.unformed}`)
-      : presented
+    return this.host.results.present(read, call, entry.consumption, result.ok.produced, message)
   }
 }
 
@@ -348,3 +417,13 @@ const pause = (ms: number, signal: AbortSignal) =>
     const timer = setTimeout(resolve, ms)
     signal.addEventListener('abort', () => (clearTimeout(timer), resolve()), { once: true })
   })
+
+/** The compaction the history adopted for the compact call answered last before this model call, if it was one. */
+function resumeOf(
+  view: LoopRecordView,
+  call: number,
+): (LoopCompaction & Readonly<{ transition: NonNullable<LoopCompaction['transition']> }>) | null {
+  const last = lastAnswered(view, call)
+  const found = view.compactions.find(item => item.compact !== null && item.compact === last)
+  return found?.transition == null ? null : { ...found, transition: found.transition }
+}

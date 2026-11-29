@@ -215,6 +215,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
         scope: binding.scope,
         loop: resolved.ok.definition,
         backoffMs: options.configuration.denialBackoffMs,
+        compactionProvider: options.configuration.compactionProvider,
       })
       return succeed(started(execution, drive))
     },
@@ -251,6 +252,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
         scope: binding.scope,
         loop: resolved.ok.definition,
         backoffMs: options.configuration.denialBackoffMs,
+        compactionProvider: options.configuration.compactionProvider,
       })
       if (resolved.ok.version !== version) {
         const gone = `the adopted loop ${name} version ${version} is no longer held (now ${resolved.ok.version})`

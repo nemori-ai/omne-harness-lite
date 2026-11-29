@@ -123,7 +123,7 @@ describe('a reply message admission rejects', () => {
     expect(await w.lastOutcome()).toBe('completed')
     // The rejected reply's well-formed tool call does not become an action either.
     expect(heard).toMatchObject([
-      { kind: 'rejected', reason: expect.any(String) },
+      { ok: false, rejected: 'reply', text: expect.any(String) },
       { ok: true, text: 'fine' },
     ])
     expect(heard[0]).not.toHaveProperty('actions')

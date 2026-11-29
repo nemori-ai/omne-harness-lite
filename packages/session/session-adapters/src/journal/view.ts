@@ -484,6 +484,19 @@ export function loopUnprocessed(view: ExecutionView, consumption: string): boole
   )
 }
 
+export function loopCompacting(view: ExecutionView, consumption: string): boolean {
+  if (view.opened === null || !isLoopRecord(view.opened.schema)) return false
+  const asked = [...view.loop].some(
+    ({ entry }) => entry.kind === 'compacting' && entry.task.consumption === consumption,
+  )
+  return (
+    asked &&
+    ![...view.results.values()].some(
+      result => result.consumption === consumption && result.stages.processed !== undefined,
+    )
+  )
+}
+
 export const handoffKey = (reference: HandoffReference): string => canonical(reference)
 
 export const custodiesUnder = (reference: HandoffReference): string => `${handoffKey(reference)}/`

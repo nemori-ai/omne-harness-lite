@@ -13,7 +13,10 @@ export function historyCaller<P>(input: ExecutionMutation<P>, method: JournalWri
     const transfer = (input as Parameters<AgentJournal<P>['recordResult']>[0]).transfer
     return compactionDuty(transfer) ? { kind: 'none' } : transfer
   }
-  if (method === 'appendLoop') return (input as LoopJournalCommit<P>).caller
+  if (method === 'appendLoop') {
+    const { caller } = input as LoopJournalCommit<P>
+    return compactionDuty(caller) ? { kind: 'none' } : caller
+  }
   if (method !== 'commit') return { kind: 'none' }
   const commit = input as Parameters<AgentJournal<P>['commit']>[0]
   if (compactionDuty(commit.caller)) return { kind: 'none' }

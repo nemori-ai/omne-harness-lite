@@ -8,13 +8,23 @@ import { canonical } from '../canonical.ts'
 
 // What a decider may ask and how it reads against the record: one call per ordinal, one argument each.
 
-export const LOOP_ENTRIES = ['take', 'model', 'act', 'tool', 'extend', 'finish', 'fail'] as const
+export const LOOP_ENTRIES = [
+  'take',
+  'model',
+  'act',
+  'tool',
+  'compact',
+  'extend',
+  'finish',
+  'fail',
+] as const
 
 export type ScriptRequest =
   | Readonly<{ kind: 'take' }>
   | Readonly<{ kind: 'model' }>
   | Readonly<{ kind: 'act'; ids: readonly string[] }>
   | Readonly<{ kind: 'tool'; tool: string; arguments: LoopData }>
+  | Readonly<{ kind: 'compact' }>
   | Readonly<{ kind: 'extend'; point: string; object: LoopData }>
   | Readonly<{ kind: 'finish'; reply: string | null }>
   | Readonly<{ kind: 'fail'; reason: string }>
@@ -41,6 +51,8 @@ export function requestOf(call: LoopProgramCall): ScriptRequest | string {
         return 'tool() takes { name, arguments }'
       return { kind: 'tool', tool: argument['name'], arguments: argument['arguments'] ?? null }
     }
+    case 'compact':
+      return argument === null ? { kind: 'compact' } : 'compact() takes no argument'
     case 'extend':
       return isRecord(argument) && typeof argument['point'] === 'string'
         ? { kind: 'extend', point: argument['point'], object: argument['object'] ?? null }
@@ -107,6 +119,12 @@ export function differs(request: ScriptRequest, recorded: LoopCall): string | nu
         ? null
         : `the record asked tool ${request.tool} with other arguments`
     }
+    case 'compact':
+      return recorded.kind !== 'taken' &&
+        recorded.kind !== 'pass' &&
+        recorded.target.kind === 'compact'
+        ? null
+        : `the record has ${describe(recorded)}, not compact()`
     case 'extend':
       if (recorded.kind !== 'pass' || recorded.point !== request.point)
         return `the record has ${describe(recorded)}, not extend(${request.point})`

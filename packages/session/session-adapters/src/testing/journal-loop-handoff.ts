@@ -186,7 +186,7 @@ function appliedMessage<P>(
   )
   const { caller } = input
   if (decision.kind === 'rejected')
-    return published.length > 0 || caller.kind === 'message'
+    return published.length > 0 || caller.kind === 'message' || caller.kind === 'context-transition'
       ? invalid('events', 'a rejected candidate does not enter the history')
       : null
   const [event] = published
@@ -196,6 +196,12 @@ function appliedMessage<P>(
     !sameValue(event.source, decision.admission)
   )
     return invalid('events', 'an admitted message is published once, under its admission')
+  if (request.source.kind === 'context-transition')
+    return caller.kind === 'context-transition' &&
+      sameValue(caller.value, request.source.transition) &&
+      sameValue(caller.admission, decision.admission)
+      ? null
+      : invalid('caller', 'the history adopts the transition the H prepared')
   return caller.kind === 'message' &&
     sameValue(caller.message, decision.message) &&
     sameValue(caller.source, outcome.record) &&

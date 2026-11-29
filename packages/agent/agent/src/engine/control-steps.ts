@@ -75,6 +75,10 @@ export class ControlSteps<P, B extends ContentBlock> {
         append.push({ kind: 'card-closed', round: owed.round, why: 'cancelled' })
         continue
       }
+      if (owed.kind === 'compact') {
+        const left = await this.host.compacts.cancel(view, owed.call)
+        if (left !== null) return left
+      }
       const fate = await this.fateOf(this.pendingOf(read, owed))
       if (typeof fate === 'object') return fate
       if (fate === 'unknown') unknown = true

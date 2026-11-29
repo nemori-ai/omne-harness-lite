@@ -36,6 +36,10 @@ export async function openLoop(
     | 'enabledExtensions'
     | 'denialBackoffMs'
     | 'handoff'
+    | 'compaction'
+    | 'earlier'
+    | 'measure'
+    | 'wrapAgentDependencies'
   >,
 ): Promise<W2World> {
   const loops = scriptedLoops<unknown>({ script })

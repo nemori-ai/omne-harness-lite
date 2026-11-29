@@ -94,7 +94,10 @@ import {
   type SourceRead,
 } from '@omne-harness/request-context-contract'
 import {
+  countingBasis,
   createAssemblyFixture,
+  createScriptedInputMeter,
+  fixtureBudget,
   createMemoryAdoptedSource,
   createMemoryReadEligibility,
   createTestingPrincipalBinding,
@@ -451,6 +454,10 @@ export type LineWorldOptions = Readonly<{
   loops?: Omit<ReturnType<typeof unchosenLoops<unknown>>, 'journal'>
   /** The assembly starts its business rows with these tenants deployed, as a process start does. */
   deployedTenants?: readonly TenantId[]
+  /** The compaction service; without it a scripted provider answers unavailable. */
+  compaction?: object
+  /** How many input tokens a request measures; without it every request measures one. */
+  measure?: (input: unknown) => number
 }>
 
 async function replyWithText(admission: ModelAdmission): Promise<unknown> {
@@ -753,9 +760,24 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     serviceOf(ToolRuntimeService as unknown as AbstractService, tools.port, 'ToolRuntime'),
   )
 
+  const { measure } = options
   const fixture = createAssemblyFixture({
     tenant: TENANT,
     rows: EARLIER.map((text, index) => historyRow(index, text)),
+    ...(measure === undefined
+      ? {}
+      : {
+          preparation: {
+            // The checks name the supplier this world puts on the profile, as a real meter does.
+            meter: createScriptedInputMeter(countingBasis, input => {
+              const budget = fixtureBudget(String(measure(input)))
+              const supplier = testAdoption('cp3-supplier')
+              return {
+                ok: { ...budget, checks: budget.checks.map(check => ({ ...check, supplier })) },
+              }
+            }),
+          },
+        }),
     policies: {
       compaction: createDefaultCompactionPolicy({
         config: {},
@@ -1069,11 +1091,10 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
   await mount(
     serviceOf(ModelRuntimeService, options.wrapModels?.(models) ?? models, 'ModelRuntime'),
   )
-  // These lines never reach the compaction budget; a scripted provider answers unavailable.
   await mount(
     serviceOf(
       ContextCompactionService as unknown as AbstractService,
-      UNSCRIPTED_COMPACTION,
+      options.compaction ?? UNSCRIPTED_COMPACTION,
       'Compaction',
     ),
   )

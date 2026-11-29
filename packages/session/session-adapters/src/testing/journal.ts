@@ -3904,8 +3904,8 @@ export function createJournal<P>(
     }),
     participation: kind => participation(responses, kind),
     participates: kind => participants.has(kind),
-    newBindings: receiving.newBindings,
-    applyBindings: receiving.applyBindings,
+    receiving,
+    retained: received => cell.state().receiving.materials.get(canonical(received)),
     viewOf,
     damaged,
   })

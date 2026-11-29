@@ -4,6 +4,7 @@ import {
   decodeActionId,
   decodeAgentOperationId,
   decodeCardRoundId,
+  decodeCompactionTaskId,
   decodeConsumptionId,
   decodeInputBatchId,
   decodePassageId,
@@ -17,6 +18,7 @@ import {
   type AgentPoint,
   type LoopAdoptionPin,
   type LoopAnswer,
+  type LoopCompactionTask,
   type LoopData,
   type LoopEffectTarget,
   type LoopFailure,
@@ -28,6 +30,7 @@ import {
   type LoopVerdict,
 } from './loop-record.ts'
 import type { DenialCategory } from './passages.ts'
+import { judgeNeededCompaction } from './compaction-codec.ts'
 
 type Plain = Readonly<Record<string, unknown>>
 type Read<T> = Outcome<T, string>
@@ -203,6 +206,18 @@ function answer(value: unknown): Read<LoopAnswer> {
       ? succeed({ kind: 'received', consumption: consumption.ok })
       : consumption
   }
+  if (value['kind'] === 'failed') {
+    const read = fields(value, ['kind', 'consumption', 'cause'], 'the answer')
+    if (!('ok' in read)) return read
+    const given = value['consumption']
+    const consumption =
+      given === null ? succeed(null) : identity(decodeConsumptionId, given, 'the consumption')
+    if (!('ok' in consumption)) return consumption
+    const cause = value['cause']
+    return typeof cause === 'string'
+      ? succeed({ kind: 'failed', consumption: consumption.ok, cause })
+      : fail('the cause is not text')
+  }
   if (value['kind'] === 'rejected') {
     const read = fields(value, ['kind', 'consumption', 'reason'], 'the answer')
     if (!('ok' in read)) return read
@@ -218,6 +233,42 @@ function answer(value: unknown): Read<LoopAnswer> {
   if (value['kind'] !== 'inline') return fail('the answer is unknown')
   const inline = data(value['value'], 'the answer')
   return 'ok' in inline ? succeed({ kind: 'inline', value: inline.ok }) : inline
+}
+
+function compactionTask(value: unknown): Read<LoopCompactionTask> {
+  const read = fields(value, ['task', 'consumption', 'consumer'], 'the compaction task')
+  if (!('ok' in read)) return read
+  const named = fields(read.ok['task'], ['authority', 'task', 'requestDigest'], 'the task')
+  if (!('ok' in named)) return named
+  const authority = text(named.ok['authority'], 'the authority')
+  const task = identity(decodeCompactionTaskId, named.ok['task'], 'the task')
+  const requestDigest = text(named.ok['requestDigest'], 'the request digest')
+  const consumption = identity(decodeConsumptionId, read.ok['consumption'], 'the consumption')
+  const consumer = fields(
+    read.ok['consumer'],
+    ['owner', 'work', 'position', 'purpose'],
+    'the consumer',
+  )
+  if (!('ok' in authority)) return authority
+  if (!('ok' in task)) return task
+  if (!('ok' in requestDigest)) return requestDigest
+  if (!('ok' in consumption)) return consumption
+  if (!('ok' in consumer)) return consumer
+  const [owner, work, position, purpose] = ['owner', 'work', 'position', 'purpose'].map(
+    key => consumer.ok[key],
+  )
+  if (
+    typeof owner !== 'string' ||
+    typeof work !== 'string' ||
+    typeof position !== 'string' ||
+    typeof purpose !== 'string'
+  )
+    return fail('the consumer is not text')
+  return succeed({
+    task: { authority: authority.ok, task: task.ok, requestDigest: requestDigest.ok },
+    consumption: consumption.ok,
+    consumer: { owner, work, position, purpose },
+  })
 }
 
 type Decode = (entry: Plain, call: number) => Read<LoopRecordEntry>
@@ -296,6 +347,31 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
     (entry, call) => {
       const given = answer(entry['answer'])
       return 'ok' in given ? succeed({ kind: 'fed', call, answer: given.ok }) : given
+    },
+  ],
+  'compaction-needed': [
+    ['preparation'],
+    (entry, call) => {
+      const preparation = judgeNeededCompaction(entry['preparation'])
+      return 'ok' in preparation
+        ? succeed({ kind: 'compaction-needed', call, preparation: preparation.ok })
+        : fail('the preparation is not one that needs compaction')
+    },
+  ],
+  compacting: [
+    ['task'],
+    (entry, call) => {
+      const task = compactionTask(entry['task'])
+      return 'ok' in task ? succeed({ kind: 'compacting', call, task: task.ok }) : task
+    },
+  ],
+  compacted: [
+    ['transition'],
+    (entry, call) => {
+      const transition = judgeEvidence(entry['transition'])
+      return 'ok' in transition
+        ? succeed({ kind: 'compacted', call, transition: transition.ok })
+        : fail('the transition is not evidence')
     },
   ],
   custody: [

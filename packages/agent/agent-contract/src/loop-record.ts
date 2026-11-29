@@ -10,6 +10,9 @@ import type {
   PassageId,
 } from './identity.ts'
 import type { DenialCategory } from './passages.ts'
+import type { Preparation } from './request.ts'
+import type { CompactionTaskIdentity } from './compaction.ts'
+import type { ConsumerRef } from './identity.ts'
 
 export type CallNo = number
 
@@ -55,6 +58,16 @@ export type LoopAnswer =
   | Readonly<{ kind: 'rejected'; consumption: ConsumptionId; reason: string }>
   | Readonly<{ kind: 'inline'; value: LoopData }>
   | Readonly<{ kind: 'slots' }>
+  /** The call ends the execution as failed: a model unavailable, a request that cannot fit, a compaction that failed. */
+  | Readonly<{ kind: 'failed'; consumption: ConsumptionId | null; cause: string }>
+
+export type NeededCompaction = Extract<Preparation, { kind: 'needs-compaction' }>
+
+export type LoopCompactionTask = Readonly<{
+  task: CompactionTaskIdentity
+  consumption: ConsumptionId
+  consumer: ConsumerRef
+}>
 
 export type LoopOutcome =
   | Readonly<{ kind: 'complete' }>
@@ -166,6 +179,9 @@ export type LoopRecordEntry =
   | Readonly<{ kind: 'card-answered'; round: CardRoundId; answer: LoopData }>
   | Readonly<{ kind: 'card-closed'; round: CardRoundId; why: LoopCardClosing }>
   | Readonly<{ kind: 'fed'; call: CallNo; answer: LoopAnswer }>
+  | Readonly<{ kind: 'compaction-needed'; call: CallNo; preparation: NeededCompaction }>
+  | Readonly<{ kind: 'compacting'; call: CallNo; task: LoopCompactionTask }>
+  | Readonly<{ kind: 'compacted'; call: CallNo; transition: DurableEvidence }>
   | Readonly<{
       kind: 'custody'
       call: CallNo
@@ -229,12 +245,21 @@ export type AgentPass = Readonly<{
   reminded: readonly number[]
 }>
 
+export type LoopCompaction = Readonly<{
+  call: CallNo
+  preparation: NeededCompaction
+  compact: CallNo | null
+  task: LoopCompactionTask | null
+  transition: DurableEvidence | null
+}>
+
 export type LoopRecordView = Readonly<{
   adoption: LoopAdoptionPin
   calls: readonly LoopCall[]
   passes: readonly AgentPass[]
   acts: readonly LoopAct[]
   cards: readonly LoopCard[]
+  compactions: readonly LoopCompaction[]
   fed: readonly CallNo[]
   state: LoopRecordState
   length: number
@@ -278,6 +303,7 @@ export type LoopRecordRule =
   | 'closing-reason'
   | 'not-compactable'
   | 'compacted-already'
+  | 'not-compacting'
 
 export type LoopRecordBreak = Readonly<{ at: number; rule: LoopRecordRule }>
 
@@ -303,6 +329,7 @@ type Draft = {
   passes: AgentPass[]
   acts: LoopAct[]
   cards: LoopCard[]
+  compactions: LoopCompaction[]
   fed: CallNo[]
   state: LoopRecordState
   length: number
@@ -321,6 +348,7 @@ export function foldLoopRecord(
     passes: [],
     acts: [],
     cards: [],
+    compactions: [],
     fed: [],
     state: { kind: 'open' },
     length: 1,
@@ -339,6 +367,7 @@ export function extendLoopRecord(
     passes: [...view.passes],
     acts: [...view.acts],
     cards: [...view.cards],
+    compactions: [...view.compactions],
     fed: [...view.fed],
   }
   for (const entry of entries) {
@@ -353,6 +382,7 @@ export function extendLoopRecord(
       passes: [...draft.passes],
       acts: [...draft.acts],
       cards: [...draft.cards],
+      compactions: [...draft.compactions],
       fed: [...draft.fed],
     }),
   )
@@ -458,6 +488,9 @@ const RULES: { readonly [K in LoopRecordEntry['kind']]: Rule<K> } = {
   'card-answered': (draft, entry) => cardSettled(draft, entry),
   'card-closed': (draft, entry) => cardSettled(draft, entry),
   fed: (draft, entry) => fedTo(draft, entry.call, entry.answer),
+  'compaction-needed': (draft, entry) => compactionNeeded(draft, entry),
+  compacting: (draft, entry) => compacting(draft, entry),
+  compacted: (draft, entry) => compacted(draft, entry),
   custody: (draft, entry) =>
     entry.action === null
       ? handedOver(draft, entry.call, entry.why)
@@ -528,7 +561,7 @@ function answered(
   if (compaction !== null) return compaction
   return settle(draft, entry.call, found => {
     if (found.kind !== 'asked' || found.fed || !sameTarget(found.target, target)) return 'not-asked'
-    if (entry.kind === 'issued' && target.kind !== 'compact') {
+    if (entry.kind === 'issued' && target.kind !== 'compact' && !carriesPass(draft, entry.call)) {
       const point = target.kind === 'model' ? 'before_model_call' : 'before_action'
       if (draft.passes[passAt(draft, entry.call, point, null)]?.outcome !== 'go')
         return 'not-passed'
@@ -537,7 +570,7 @@ function answered(
   })
 }
 
-// One preparation compacts at most once: right after the model call that needed it, and the next request needs none.
+// One preparation compacts at most once, right after the model call that saved it; the next request needs none.
 function compactionRule(
   draft: Draft,
   entry: Extract<LoopRecordEntry, { kind: 'issued' | 'blocked' }>,
@@ -548,9 +581,60 @@ function compactionRule(
     .filter(isAnswered)
     .filter(call => call.target.kind === 'model' || call.target.kind === 'compact')
     .at(-1)
-  if (target.kind === 'compact' && entry.kind === 'issued')
-    return needsCompaction(last) ? null : 'not-compactable'
-  return needsCompaction(entry) && isCompaction(last) ? 'compacted-already' : null
+  if (target.kind !== 'compact' || entry.kind !== 'issued')
+    return needsCompaction(entry) && isCompaction(last) ? 'compacted-already' : null
+  const at = draft.compactions.length - 1
+  const needed = draft.compactions[at]
+  if (!needsCompaction(last) || needed === undefined || needed.call !== last?.call)
+    return 'not-compactable'
+  if (needed.compact !== null) return 'compacted-already'
+  draft.compactions[at] = { ...needed, compact: entry.call }
+  return null
+}
+
+function carriesPass(draft: Draft, call: CallNo): boolean {
+  const last = draft.calls
+    .slice(0, call - 1)
+    .filter(isAnswered)
+    .filter(item => item.target.kind === 'model' || item.target.kind === 'compact')
+    .at(-1)
+  const compaction = draft.compactions.find(item => item.compact === last?.call)
+  return compaction?.transition != null && compaction.preparation.original.beforeModelCall !== null
+}
+
+function compactionNeeded(
+  draft: Draft,
+  entry: Extract<LoopRecordEntry, { kind: 'compaction-needed' }>,
+): Step {
+  const found = draft.calls[entry.call - 1]
+  if (!needsCompaction(found) || found?.fed) return 'not-compactable'
+  if (draft.compactions.some(item => item.call === entry.call)) return 'compacted-already'
+  draft.compactions.push({
+    call: entry.call,
+    preparation: entry.preparation,
+    compact: null,
+    task: null,
+    transition: null,
+  })
+  return null
+}
+
+function compacting(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'compacting' }>): Step {
+  const at = draft.compactions.findIndex(item => item.compact === entry.call)
+  const found = draft.compactions[at]
+  if (found === undefined) return 'not-compacting'
+  if (found.task !== null) return 'compacted-already'
+  draft.compactions[at] = { ...found, task: entry.task }
+  return null
+}
+
+function compacted(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'compacted' }>): Step {
+  const at = draft.compactions.findIndex(item => item.compact === entry.call)
+  const found = draft.compactions[at]
+  if (found === undefined || found.task === null) return 'not-compacting'
+  if (found.transition !== null || draft.calls[entry.call - 1]?.fed) return 'compacted-already'
+  draft.compactions[at] = { ...found, transition: entry.transition }
+  return null
 }
 
 const needsCompaction = (call: LoopCall | LoopRecordEntry | undefined): boolean =>
@@ -762,6 +846,9 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
     if (batched !== (answer.kind === 'slots')) return 'answer-shape'
     const model = found.kind === 'issued' && found.target.kind === 'model'
     if (answer.kind === 'rejected' && !model) return 'answer-shape'
+    const outside = found.kind !== 'pass' && found.kind !== 'taken' && found.target.kind !== 'act'
+    if (answer.kind === 'failed' && !(outside && ['model', 'compact'].includes(found.target.kind)))
+      return 'answer-shape'
     if (batched && actsOf(draft, call).some(act => act.slot === null)) return 'unanswered'
     if (found.kind === 'asked' && !batched) return 'unanswered'
     draft.fed.push(call)

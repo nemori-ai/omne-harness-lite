@@ -101,6 +101,26 @@ export class ResultSteps<P, B extends ContentBlock> {
     return this.processedBy(again.ok, at, processing)
   }
 
+  /** Answers a call with the failure it ends the execution on; its result is processed in the same commit. */
+  fail(
+    read: LoopRecordRead,
+    call: number,
+    consumption: ReceivedEntry['consumption'],
+    result: ProducedResult,
+    cause: string,
+  ): Promise<Step> {
+    const place = { call, index: undefined }
+    const fed: LoopRecordEntry = {
+      kind: 'fed',
+      call,
+      answer: { kind: 'failed', consumption, cause },
+    }
+    return this.processedBy(read, place, {
+      append: [fed],
+      ...this.processing(place, consumption, result),
+    })
+  }
+
   /** Processes every result fed or slotted before this drive whose processing is not known to have landed. */
   async reprocess(read: LoopRecordRead): Promise<Step | null> {
     const acts = this.host.folded(read).acts

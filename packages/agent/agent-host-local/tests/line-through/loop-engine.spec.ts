@@ -21,6 +21,7 @@ import {
   agentLoopJournalKey,
   agentMaterialsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
+import { appendedTo } from './loop-world.ts'
 import { ok } from './world.ts'
 import {
   openW2World,
@@ -374,11 +375,13 @@ describe('a session that chose a loop', () => {
         ? { parts: [toolCallBlock('call-a'), toolCallBlock('call-b')], reason: 'tool-suggestions' }
         : { parts: [replyText('said', 'two reads')], reason: 'stop' }
     })
+    // The record is released once the execution ends: what landed is taken as it lands.
+    const landed = appendedTo(w)
     await w.createSession('loop-order')
     await w.runRound(1, 'read twice', 30_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.tools.invoke.calls).toHaveLength(2)
-    const order = (await recordOf(w)).entries.flatMap(entry =>
+    const order = landed.flatMap(entry =>
       entry.kind === 'sent' || entry.kind === 'slot'
         ? [`${entry.kind}:${entry.action.slice(-1)}`]
         : [],

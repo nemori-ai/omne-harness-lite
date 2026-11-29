@@ -590,6 +590,39 @@ describe('what the writer refuses of a loop execution', () => {
     ])
   })
 
+  it('refuses a compaction result processed without the failure of the compact call it ends', async () => {
+    const s = await loopScene('loop-compaction-refusals')
+    const { write } = await taking(s, 1)
+    ok(await append(s, 'take', write))
+    const task = {
+      authority: 'test-compaction',
+      task: 'compaction/t1',
+      requestDigest: 'sha256:r',
+    } as unknown as Extract<
+      LoopJournalCommit<string>['caller'],
+      { kind: 'processed' }
+    >['result']['producer'] & {
+      kind: never
+    }
+    const result = {
+      producer: { kind: 'compaction', task },
+      version: 'v1',
+      delivery: null,
+      source: evidence('compaction-result'),
+    } as unknown as Extract<LoopJournalCommit<string>['caller'], { kind: 'processed' }>['result']
+    const processed: LoopJournalCommit<string>['caller'] = {
+      kind: 'processed',
+      result,
+      consumption: 'compaction/c1' as never,
+      completion: evidence('completion'),
+    }
+    const entries = asking(2, { kind: 'tool', tool: 'Files', action: 'loop-call-2' as ActionId })
+    expect(await append(s, 'processed', { append: entries, caller: processed })).toMatchObject({
+      failure: { kind: 'invalid', field: 'caller' },
+    })
+    expect((await read(s)).entries.at(-1)?.kind).toBe('fed')
+  })
+
   it('an effect the execution knows under another body conflicts', async () => {
     const s = await loopScene('loop-effect-conflict')
     ok(await append(s, 'take', (await taking(s, 1)).write))

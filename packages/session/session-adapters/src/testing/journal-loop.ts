@@ -38,6 +38,8 @@ import { storedLoopEntry } from '../journal/loop-entries.ts'
 import { openedBlobs, openedFacts } from './journal-open.ts'
 import { openLoopKey, revisionOf, semanticKey } from './journal-values.ts'
 import { checkedHandoff, pendingHandoff, type Landing } from './journal-loop-handoff.ts'
+import { compactionClose, type CompactionClose } from './journal-loop-compaction.ts'
+import type { Stored } from './material-table.ts'
 import { receiptIn } from './operation-answers.ts'
 import type { AdmissionScope } from './reply-admissions.ts'
 import type {
@@ -100,8 +102,11 @@ export type LoopHooks<P> = Readonly<{
   }>
   participation(kind: JointCommitKind): Attempt<CommandReceipt> | undefined
   participates(kind: JointCommitKind): boolean
-  newBindings(execution: MemoryExecution, instance: Authority['instance']): NewBindings
-  applyBindings(execution: MemoryExecution, bound: NewBindings): void
+  receiving: Readonly<{
+    newBindings(execution: MemoryExecution, instance: Authority['instance']): NewBindings
+    applyBindings(execution: MemoryExecution, bound: NewBindings): void
+  }>
+  retained(received: DurableEvidence): Stored | undefined
   viewOf(execution: AgentExecutionId): ExecutionView
   damaged(diagnostic: string): Failure
 }>
@@ -135,14 +140,16 @@ function takesOf(input: LoopJournalCommit<unknown>): Outcome<readonly Take[], Fa
   return succeed(paired)
 }
 
-// A call to the outside, or an action of a batch, goes out with its effect in the same commit (AG-35), and only it.
+// A call to the outside or an action of a batch goes out with its effect in one commit (AG-35); a compaction has none.
 function unpairedEffect(
   input: LoopJournalCommit<unknown>,
   added: readonly EffectIntent[],
 ): Failure | undefined {
   const issued = input.append.flatMap(entry => {
     if (entry.kind === 'sent') return [entry.action]
-    return entry.kind === 'issued' && entry.target.kind !== 'finish' ? [entry.target.action] : []
+    const outside =
+      entry.kind === 'issued' && entry.target.kind !== 'finish' && entry.target.kind !== 'compact'
+    return outside ? [entry.target.action] : []
   })
   const intended = added.map(effect => effect.action)
   return issued.length === intended.length && issued.every(action => intended.includes(action))
@@ -185,14 +192,10 @@ function effectsOf(
 const conclusionOf = (outcome: LoopOutcome, cause: DurableEvidence): AgentConclusion =>
   outcome.kind === 'complete' ? { kind: 'complete' } : { kind: outcome.kind, cause }
 
-const compacts = (caller: LoopJournalCommit<unknown>['caller']): boolean =>
-  caller.kind === 'context-transition' ||
-  ((caller.kind === 'custody' || caller.kind === 'processed') &&
-    caller.result.producer.kind === 'compaction')
-
 type Judged = Readonly<{
   execution: LoopExecution
   landing: Landing
+  closing: CompactionClose | null
   entries: readonly LoopRecordEntry[]
   extended: LoopRecordView
   takes: readonly Take[]
@@ -292,7 +295,6 @@ function appendedOf<P>(
         'a commit appends entries, records that Tool accepted a call, processes a result or prepares a handoff',
       ),
     )
-  if (compacts(input.caller)) return fail(invalid('caller', 'a loop execution does not compact'))
   return succeed({ entries: entries.ok, extended: extended.ok, takes: takes.ok, ...effects.ok })
 }
 
@@ -310,8 +312,10 @@ function judged<P>(
   if (!('ok' in appended)) return { kind: 'answer', value: appended }
   const landing = checkedHandoff(execution, input)
   if (!('ok' in landing)) return { kind: 'answer', value: landing }
+  const closing = compactionClose(execution, input, appended.ok.extended, hooks.retained)
+  if (!('ok' in closing)) return { kind: 'answer', value: closing }
   const refused = input.caller.kind === 'none' ? undefined : hooks.participation(input.caller.kind)
-  return refused ?? { execution, landing: landing.ok, ...appended.ok }
+  return refused ?? { execution, landing: landing.ok, closing: closing.ok, ...appended.ok }
 }
 
 function batched<P>(
@@ -325,6 +329,8 @@ function batched<P>(
   const evidence = hooks.ownEvidence(execution.id, key, revision)
   const step = judge.takes.at(-1)?.step ?? execution.loop.step
   const handed = judge.landing(revision, evidence, hooks.admissionScope(execution))
+  const { closing } = judge
+  const completion = closing?.completion ?? evidence
   const brought = eventFacts(execution, input.events, {
     step,
     evidence,
@@ -336,6 +342,7 @@ function batched<P>(
   const facts: FactBody[] = [
     ...brought.facts,
     ...handed.facts,
+    ...(closing?.facts(completion) ?? []),
     ...intendedFacts(judge.added, step),
     ...stored.map((item, at): FactBody => ({
       kind: 'loop.entry',
@@ -361,7 +368,7 @@ function batched<P>(
   const conclusion = finished === null ? null : conclusionOf(finished, evidence)
   if (conclusion !== null)
     facts.push({ kind: 'finish.ended', candidate: input.operation, conclusion, disposition })
-  const bound = hooks.newBindings(
+  const bound = hooks.receiving.newBindings(
     { ...execution, effects: [...judge.added, ...judge.accepted] },
     input.authority.instance,
   )
@@ -374,7 +381,7 @@ function batched<P>(
       ...bound.blobs,
       ...stored.flatMap(item => item.blobs),
     ],
-    kinds: input.caller.kind === 'none' ? [] : [input.caller.kind],
+    kinds: input.caller.kind === 'none' ? [] : (closing?.kinds ?? [input.caller.kind]),
     derive: receiptIn,
     project: (_batch, folded) => {
       if (folded.revision !== revision)
@@ -386,7 +393,7 @@ function batched<P>(
         view: judge.extended,
         ...(last === undefined ? {} : { step: last.step, inputBatch: copy(last.batch) }),
       }
-      hooks.applyBindings(execution, bound)
+      hooks.receiving.applyBindings(execution, bound)
       for (const effect of judge.added) {
         execution.effects.push(copy(effect))
         execution.finishing.effectOperations.set(effect.action, input.operation)
@@ -396,6 +403,7 @@ function batched<P>(
         execution.effects[at] = copy(effect)
       }
       handed.apply(revision)
+      closing?.apply(revision, completion)
       execution.revision = revision
       hooks.appendEvents(execution, input.events, evidence)
       if (conclusion !== null) ended(hooks, execution, conclusion, disposition)

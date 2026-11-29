@@ -21,6 +21,7 @@ import { modelRuntimeKey } from '@omne-harness/model-cordis-contract/cordis'
 import type { ToolRuntime } from '@omne-harness/tool-contract'
 import { toolRuntimeKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { TENANT } from './world.ts'
+import { scriptedCompaction } from './compaction-world.ts'
 import {
   evidenceOf,
   openW2World,
@@ -57,16 +58,37 @@ const worker: LoopScript = async call => {
   return call('finish', 'read')
 }
 
+// The loop compacts when model() says the request needs it, then asks again.
+const compactingWorker: LoopScript = async call => {
+  await call('take')
+  let reply = (await call('model')) as Partial<Reply> & Readonly<{ blocked?: string }>
+  for (;;) {
+    if (reply.blocked === 'needs-compaction') await call('compact')
+    else if ((reply.actions ?? []).length > 0)
+      await call('act', { ids: (reply.actions ?? []).map(action => action.id) })
+    else break
+    reply = (await call('model')) as typeof reply
+  }
+  return call('finish', 'read')
+}
+
 const README = 'the readme says hello'
 /** The Model answers by how many calls it took in all processes: a call asked twice gets the wrong answer. */
-function readingModel(asked: { count: number }, calls: readonly string[]): ModelScript {
+function readingModel(
+  asked: { count: number },
+  calls: readonly string[],
+  long = false,
+): ModelScript {
   return () => {
     asked.count += 1
+    const said = long ? [replyText('long', 'memo '.repeat(1_200))] : []
     return asked.count === 1
-      ? { parts: calls.map(call => toolCallBlock(call)), reason: 'tool-suggestions' }
+      ? { parts: [...said, ...calls.map(call => toolCallBlock(call))], reason: 'tool-suggestions' }
       : { parts: [replyText('said', README)], reason: 'stop' }
   }
 }
+
+type Compacting = ReturnType<typeof scriptedCompaction>
 
 type Process = Readonly<{
   root?: string
@@ -74,6 +96,8 @@ type Process = Readonly<{
   lostContact?: (instance: string) => boolean
   person?: Person
   calls?: readonly string[]
+  /** The compaction provider, kept across processes as its store would be; the loop compacts with it. */
+  compacting?: Compacting
 }>
 
 const RELEASE: DecisionCardDraft = {
@@ -82,11 +106,21 @@ const RELEASE: DecisionCardDraft = {
   about: { position: 'before_action' },
 }
 
-async function openProcess({ root, asked, lostContact, person, calls = ['call-read'] }: Process) {
-  const loops = scriptedLoops<unknown>({ worker })
+async function openProcess(process: Process) {
+  const { root, asked, lostContact, person, calls = ['call-read'], compacting } = process
+  const loops = scriptedLoops<unknown>({
+    worker: compacting === undefined ? worker : compactingWorker,
+  })
   const w = await openW2World({
     reception: 'routed',
-    model: readingModel(asked, calls),
+    model: readingModel(asked, calls, compacting !== undefined),
+    ...(compacting === undefined
+      ? {}
+      : {
+          compaction: compacting.service,
+          earlier: 'session' as const,
+          measure: (input: unknown) => Math.ceil(JSON.stringify(input).length / 4),
+        }),
     tool: () => ({ content: [replyText('readme', README)] }),
     loops,
     ...(root === undefined ? {} : { root }),
@@ -169,12 +203,14 @@ async function instanceOf(w: W2World, execution: AgentExecutionId) {
   return attachment.instance
 }
 
-async function straightRun(person?: Person, calls?: readonly string[]) {
+async function straightRun(person?: Person, calls?: readonly string[], compaction = false) {
   const asked = { count: 0 }
+  const compacting = compaction ? scriptedCompaction(() => 'summary') : undefined
   const w = await openProcess({
     asked,
     ...(person === undefined ? {} : { person }),
     ...(calls === undefined ? {} : { calls }),
+    ...(compacting === undefined ? {} : { compacting }),
   })
   const commits = landedOn(w)
   await w.createSession('loop-crash')
@@ -186,17 +222,25 @@ async function straightRun(person?: Person, calls?: readonly string[]) {
     models: asked.count,
     tools: w.tools.invoke.calls.length,
     presents: w.cards.present.calls.length,
+    compactions: compacting?.requests.length ?? 0,
     processed: commits.filter(commit => commit.processes).length,
   }
 }
 
-async function lostAfter(freezeAfter: number, person?: Person, calls?: readonly string[]) {
+async function lostAfter(
+  freezeAfter: number,
+  person?: Person,
+  calls?: readonly string[],
+  compaction = false,
+) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-crash-')))
   roots.push(root)
   const asked = { count: 0 }
+  const compacting = compaction ? scriptedCompaction(() => 'summary') : undefined
   const seated = {
     ...(person === undefined ? {} : { person }),
     ...(calls === undefined ? {} : { calls }),
+    ...(compacting === undefined ? {} : { compacting }),
   }
   const first = await openProcess({ root, asked, ...seated })
   const before = landedOn(first, freezeAfter)
@@ -227,6 +271,7 @@ async function lostAfter(freezeAfter: number, person?: Person, calls?: readonly 
     models: asked.count,
     tools: firstTools + next.tools.invoke.calls.length,
     presents: firstPresents + next.cards.present.calls.length,
+    compactions: compacting?.requests.length ?? 0,
     settled,
   }
 }
@@ -281,5 +326,42 @@ describe('C2: a batch of two actions, each waiting on a person, loses its live d
         ...same,
         settled: true,
       })
+  }, 900_000)
+})
+
+// What a compaction entry holds that does not depend on which process prepared it: evidence minted under an
+// attachment differs between processes, the preparation, task and consumption it names do not.
+function comparable(entries: readonly LoopRecordEntry[]): readonly unknown[] {
+  return entries.map(entry => {
+    switch (entry.kind) {
+      case 'compaction-needed':
+        return { kind: entry.kind, call: entry.call, preparation: entry.preparation.id }
+      case 'compacting':
+        return {
+          ...entry,
+          task: { task: entry.task.task.task, consumption: entry.task.consumption },
+        }
+      case 'compacted':
+        return { kind: entry.kind, call: entry.call }
+      default:
+        return entry
+    }
+  })
+}
+
+describe('C4: a loop execution that compacts loses its live drive after any commit', () => {
+  it('compacts once in all, asks the model once more after it, and goes on from its record the same', async () => {
+    const straight = await straightRun(undefined, undefined, true)
+    expect(straight).toMatchObject({ outcome: 'completed', models: 2, compactions: 1 })
+    const { processed: _once, entries, ...same } = straight
+    for (let freezeAfter = 1; freezeAfter < straight.commits; freezeAfter += 1) {
+      const lost = await lostAfter(freezeAfter, undefined, undefined, true)
+      expect({ freezeAfter, ...lost, entries: comparable(lost.entries) }).toEqual({
+        freezeAfter,
+        ...same,
+        entries: comparable(entries),
+        settled: true,
+      })
+    }
   }, 900_000)
 })

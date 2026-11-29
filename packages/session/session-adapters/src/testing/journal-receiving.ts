@@ -1,4 +1,4 @@
-import { definitionOf } from './execution-progress.ts'
+import { compactionTaskOf, definitionOf } from './execution-progress.ts'
 import { SharedMap } from '../journal/shared-map.ts'
 import { MaterialTable, type Stored } from './material-table.ts'
 import { pendingCalls } from './pending.ts'
@@ -271,7 +271,7 @@ export function emptyReceivingState(): ReceivingState {
 }
 
 function boundCompaction<P>(execution: MemoryExecution, input: Input<P>): Failure | undefined {
-  const task = execution.loop === null ? execution.checkpoint.compaction : null
+  const task = compactionTaskOf(execution)
   const delivery = input.entry.delivery
   return task !== null &&
     delivery.producer === 'compaction' &&

@@ -2,6 +2,7 @@ import {
   foldLoopRecord,
   type Adoption,
   type AgentJournal,
+  type CompactionState,
   type ExecutionMutation,
   type Failure,
   type InputBatch,
@@ -17,6 +18,14 @@ import type { BlobStore } from '../journal/decide.ts'
 import { loadedLoopEntry } from '../journal/loop-entries.ts'
 import { isLoopRecord, type ExecutionView } from '../journal/view.ts'
 import type { ExecutionProgress, LoopProgress, MemoryExecution } from './journal.ts'
+
+/** The task a compaction result is received for: the checkpoint's, or the one the loop record asked for and has not adopted. */
+export function compactionTaskOf(
+  execution: MemoryExecution,
+): Pick<CompactionState, 'task' | 'consumption' | 'consumer'> | null {
+  if (execution.loop === null) return execution.checkpoint.compaction
+  return execution.loop.view.compactions.find(item => item.transition === null)?.task ?? null
+}
 
 export const stepOf = (execution: ExecutionProgress): StepId =>
   execution.loop === null ? execution.checkpoint.step : execution.loop.step

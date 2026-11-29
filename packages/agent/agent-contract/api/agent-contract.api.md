@@ -239,6 +239,8 @@
 - `LoopCardClosing` · `loop-record.d.ts`
 - `LoopCardState` · `loop-record.d.ts`
 - `LoopChoice` · `loop-ports.d.ts`
+- `LoopCompaction` · `loop-record.d.ts`
+- `LoopCompactionTask` · `loop-record.d.ts`
 - `LoopData` · `loop-record.d.ts`
 - `LoopDefinition` · `loop-definition.d.ts`
 - `LoopDefinitionProblem` · `loop-definition.d.ts`
@@ -292,6 +294,7 @@
 - `NEEDS_COMPACTION` · `loop-record.d.ts`
 - `NamedCapturedRead` · `passages.d.ts`
 - `NeedDeclaration` · `extensions.d.ts`
+- `NeededCompaction` · `loop-record.d.ts`
 - `NestedActionAdmission` · `passages.d.ts`
 - `NestedActionTarget` · `passages.d.ts`
 - `NestedActionVerdict` · `passages.d.ts`
@@ -573,6 +576,7 @@ export {};
 ```ts
 import { type Outcome } from '@omne-harness/operation-result';
 import type { CompactionHandoff, CompactionInput, CompactionOutcome, CompactionRequest, CompactionTaskRef, CompactionTaskState } from './compaction.ts';
+import type { NeededCompaction } from './loop-record.ts';
 import { type StructureFailure } from './identity.ts';
 export declare function encodeCompactionRequest(request: CompactionRequest): Outcome<string, StructureFailure>;
 export declare function decodeCompactionRequest(text: string): Outcome<CompactionRequest, StructureFailure>;
@@ -584,6 +588,7 @@ export declare function encodeCompactionTaskRef(ref: CompactionTaskRef): Outcome
 export declare function decodeCompactionTaskRef(text: string): Outcome<CompactionTaskRef, StructureFailure>;
 export declare function decodeCompactionHandoff(text: string): Outcome<CompactionHandoff, StructureFailure>;
 export declare function decodeCompactionOutcome(text: string): Outcome<CompactionOutcome, StructureFailure>;
+export declare function judgeNeededCompaction(value: unknown): Outcome<NeededCompaction, StructureFailure>;
 ```
 
 ## 声明文件 `compaction.d.ts`
@@ -3385,6 +3390,9 @@ import { type Outcome } from '@omne-harness/operation-result';
 import type { Failure } from './evaluation.ts';
 import type { ActionId, AgentOperationId, CardRoundId, ConsumptionId, DurableEvidence, InputBatchId, PassageId } from './identity.ts';
 import type { DenialCategory } from './passages.ts';
+import type { Preparation } from './request.ts';
+import type { CompactionTaskIdentity } from './compaction.ts';
+import type { ConsumerRef } from './identity.ts';
 export type CallNo = number;
 export type LoopData = null | boolean | number | string | readonly LoopData[] | Readonly<{
     [key: string]: LoopData;
@@ -3438,6 +3446,18 @@ export type LoopAnswer = Readonly<{
     value: LoopData;
 }> | Readonly<{
     kind: 'slots';
+}> | Readonly<{
+    kind: 'failed';
+    consumption: ConsumptionId | null;
+    cause: string;
+}>;
+export type NeededCompaction = Extract<Preparation, {
+    kind: 'needs-compaction';
+}>;
+export type LoopCompactionTask = Readonly<{
+    task: CompactionTaskIdentity;
+    consumption: ConsumptionId;
+    consumer: ConsumerRef;
 }>;
 export type LoopOutcome = Readonly<{
     kind: 'complete';
@@ -3585,6 +3605,18 @@ export type LoopRecordEntry = Readonly<{
     call: CallNo;
     answer: LoopAnswer;
 }> | Readonly<{
+    kind: 'compaction-needed';
+    call: CallNo;
+    preparation: NeededCompaction;
+}> | Readonly<{
+    kind: 'compacting';
+    call: CallNo;
+    task: LoopCompactionTask;
+}> | Readonly<{
+    kind: 'compacted';
+    call: CallNo;
+    transition: DurableEvidence;
+}> | Readonly<{
     kind: 'custody';
     call: CallNo;
     action: ActionId | null;
@@ -3653,17 +3685,25 @@ export type AgentPass = Readonly<{
     effect: LoopData | null;
     reminded: readonly number[];
 }>;
+export type LoopCompaction = Readonly<{
+    call: CallNo;
+    preparation: NeededCompaction;
+    compact: CallNo | null;
+    task: LoopCompactionTask | null;
+    transition: DurableEvidence | null;
+}>;
 export type LoopRecordView = Readonly<{
     adoption: LoopAdoptionPin;
     calls: readonly LoopCall[];
     passes: readonly AgentPass[];
     acts: readonly LoopAct[];
     cards: readonly LoopCard[];
+    compactions: readonly LoopCompaction[];
     fed: readonly CallNo[];
     state: LoopRecordState;
     length: number;
 }>;
-export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already';
+export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already' | 'not-compacting';
 export type LoopRecordBreak = Readonly<{
     at: number;
     rule: LoopRecordRule;
