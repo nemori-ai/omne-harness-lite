@@ -4,6 +4,7 @@ import type { AssetTarget } from '@omne-harness/settings'
 import { canonicalDigest } from '@omne-harness/tool'
 import { MODEL_PROVIDER_CATEGORY } from '@omne-harness/model-contract/provider-asset'
 import type { ReleaseProvider } from '../../assets/model-providers.ts'
+import { withdrawDropped } from './tool-withdrawal.ts'
 import {
   installReleaseAsset,
   preinstalledTarget,
@@ -53,6 +54,10 @@ export async function installReleaseProviders(
     warn(message: string): void
   }>,
 ): Promise<readonly ReleaseProviderInstallation[]> {
+  const current = new Set(input.providers.map(provider => provider.body.name))
+  const dropped = { assets: input.owner, tenantRef: input.tenantRef, current }
+  if (!(await withdrawDropped({ ...dropped, category: MODEL_PROVIDER_CATEGORY })))
+    input.warn('the providers the release no longer brings are not withdrawn yet')
   const installed: ReleaseProviderInstallation[] = []
   for (const provider of input.providers) {
     const name = provider.body.name

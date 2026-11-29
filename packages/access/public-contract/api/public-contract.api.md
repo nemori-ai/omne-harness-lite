@@ -195,6 +195,35 @@ declare const availabilityFrame: {
                     readonly optional: true;
                     readonly since: 3;
                 };
+                readonly server: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly product: {
+                                readonly rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                            readonly version: {
+                                readonly rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                            readonly commit: {
+                                readonly rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                            readonly build: {
+                                readonly rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 5;
+                };
             };
         },
         {
@@ -354,6 +383,12 @@ export declare const accessProtocol: {
                 }[];
                 readonly revision: number;
                 readonly scoped?: number;
+                readonly server?: {
+                    readonly build: string;
+                    readonly commit: string;
+                    readonly product: string;
+                    readonly version: string;
+                };
             } | {
                 readonly added: readonly {
                     readonly digest?: string;

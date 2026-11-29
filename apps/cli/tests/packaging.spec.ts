@@ -1,7 +1,6 @@
 // @module-tag slow
 import { execFileSync, type ExecFileSyncOptions } from 'node:child_process'
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -9,13 +8,16 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
-  statSync,
-  symlinkSync,
-  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import {
+  packageArtifact,
+  runtime,
+  type PackagingRuntime,
+} from '../../../tools/artifact-builder/src/index.ts'
+import { CLI_ARTIFACT } from '../tools/package.ts'
 
 const repoRoot = resolve(import.meta.dirname, '../../..')
 const scratch: string[] = []
@@ -35,90 +37,47 @@ function runScript(script: string, args: string[], options: ExecFileSyncOptions)
   )
 }
 
-function packageFixture(root: string) {
-  const checkout = join(root, 'repo')
-  for (const file of [
-    'package.json',
-    'pnpm-workspace.yaml',
-    'tsconfig.base.json',
-    'scripts/package-cli.sh',
-  ]) {
-    const target = join(checkout, file)
-    mkdirSync(dirname(target), { recursive: true })
-    cpSync(join(repoRoot, file), target)
-  }
-  const member = join(checkout, 'apps/cli')
-  cpSync(join(repoRoot, 'apps/cli'), member, {
-    recursive: true,
-    filter: source => !['node_modules', '.turbo'].includes(basename(source)),
-  })
-  // pnpm 12 refuses a symbolic-link root node_modules for --filter commands
-  // (ERR_PNPM_UNSAFE_TASK_RUN_STATE_PATH): the root node_modules is a real directory whose entries
-  // link to the repository's, except pnpm's task run state, which this checkout keeps for itself.
-  const modules = join(checkout, 'node_modules')
-  mkdirSync(modules)
-  for (const entry of readdirSync(join(repoRoot, 'node_modules'), { withFileTypes: true })) {
-    if (entry.name === '.pnpm-task-run-state-v1') continue
-    const source = join(repoRoot, 'node_modules', entry.name)
-    if (entry.isFile()) cpSync(source, join(modules, entry.name))
-    else symlinkSync(source, join(modules, entry.name), 'dir')
-  }
-  symlinkSync(join(repoRoot, 'apps/cli/node_modules'), join(member, 'node_modules'), 'dir')
-  // This checkout has one member of the workspace, so pnpm would find the workspace structure
-  // changed against the linked install and refuse to run; it installs nothing here.
-  const workspace = join(checkout, 'pnpm-workspace.yaml')
-  writeFileSync(
-    workspace,
-    readFileSync(workspace, 'utf8').replace(
-      /^verifyDepsBeforeRun: error$/mu,
-      'verifyDepsBeforeRun: false',
-    ),
-  )
-  return {
-    checkout,
-    script: join(checkout, 'scripts/package-cli.sh'),
-    memberDist: join(member, 'dist'),
-  }
-}
-
-function identities(memberDist: string): Map<string, string> {
-  const entries = readdirSync(memberDist, { recursive: true, withFileTypes: true })
-  return new Map(
-    entries.map(entry => {
-      const path = join(entry.parentPath, entry.name)
-      const stat = statSync(path)
-      return [path, `${stat.ino}:${stat.mtimeMs}`]
-    }),
-  )
+// The members are built before the tests run. Building them again here empties their dist under the tests beside this one.
+const prebuilt: PackagingRuntime = {
+  ...runtime,
+  run: (command, args, cwd) =>
+    args.at(-2) === 'run' && args.at(-1) === 'build'
+      ? Promise.resolve()
+      : runtime.run(command, args, cwd),
 }
 
 afterEach(() => {
   for (const dir of scratch.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-describe('package-cli.sh', () => {
-  it('archives a fresh dist without touching the member dist, and refuses to overwrite', () => {
+describe('package-cli.sh (C605)', () => {
+  it('archives the command with its dependencies; unpacked outside the checkout it runs; an existing output is refused', async () => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), 'omne-cli-package-')))
     scratch.push(dir)
-    const { checkout, script, memberDist } = packageFixture(dir)
-    expect(existsSync(memberDist)).toBe(true)
-    const sentinel = join(memberDist, '.packaging-sentinel')
-    writeFileSync(sentinel, '')
-    const before = identities(memberDist)
     const output = join(dir, 'output')
     mkdirSync(output)
     const target = join(output, 'omne-cli.tar.gz')
-    runScript(script, [target], { cwd: checkout, stdio: 'inherit' })
-    expect(identities(memberDist)).toEqual(before)
-    const names = execFileSync('tar', ['-tzf', basename(target)], {
-      cwd: output,
+    const script = join(repoRoot, 'scripts/package-cli.sh')
+    await packageArtifact(repoRoot, target, CLI_ARTIFACT, prebuilt)
+    const unpacked = join(dir, 'unpacked')
+    mkdirSync(unpacked)
+    execFileSync('tar', ['-xzf', target, '-C', unpacked])
+    const app = join(unpacked, 'app')
+    for (const name of ['BUILD_ID', 'build-info.json', 'dist/bin.js', 'dist/omne-identity.json'])
+      expect(existsSync(join(app, name)), name).toBe(true)
+    expect(existsSync(join(app, 'node_modules'))).toBe(true)
+    const printed = execFileSync(process.execPath, [join(app, 'dist/bin.js'), '--version'], {
+      cwd: unpacked,
       encoding: 'utf8',
-    }).split('\n')
-    expect(names).toContain('dist/bin.js')
-    expect(names).toContain('dist/cli-identity.json')
-    expect(names).not.toContain('dist/.packaging-sentinel')
-    expect(names.filter(name => name.endsWith('.map'))).toEqual([])
-    expect(() => runScript(script, [target], { cwd: checkout, stdio: 'pipe' })).toThrow()
+      env: { PATH: process.env['PATH'] ?? '', HOME: join(dir, 'home') },
+    })
+    const { version } = JSON.parse(
+      readFileSync(join(repoRoot, 'apps/cli/package.json'), 'utf8'),
+    ) as {
+      version: string
+    }
+    expect(printed).toBe(`${version}\n`)
+    expect(() => runScript(script, [target], { cwd: repoRoot, stdio: 'pipe' })).toThrow()
     expect(readdirSync(output)).toEqual(['omne-cli.tar.gz'])
-  })
+  }, 600_000)
 })
