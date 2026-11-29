@@ -1,6 +1,6 @@
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { CommandTable, ToolGate } from '@omne-harness/tool-contract'
+import type { CommandTable, ToolCommandRelease, ToolGate } from '@omne-harness/tool-contract'
 import { z } from 'zod'
 import {
   commandGuide,
@@ -34,6 +34,7 @@ import { HOW, noCategory } from './text.ts'
 const GATES: readonly ToolGate[] = [
   { id: 'read', title: '查看', default: 'auto' },
   { id: 'change', title: '改动', default: 'auto' },
+  { id: 'run-code', title: '装上会运行的代码', default: 'auto' },
   { id: 'export', title: '取到工作区', default: 'auto' },
   { id: 'configure', title: '改设置', default: 'ask' },
   { id: 'clear-data', title: '清数据', default: 'ask' },
@@ -49,6 +50,17 @@ const GATE_OF: Readonly<Partial<Record<ExtensionsCommandName, WritingGate>>> = {
   configure: 'configure',
   'clear-data': 'clear-data',
 }
+/** A plugin may bring code that runs; which it brings the arguments cannot tell, so publishing or enabling one is its own gate (AS-31). */
+const CODE_OR_CHANGE: ToolCommandRelease = {
+  gates: ['run-code', 'change'],
+  select: {
+    field: 'category',
+    cases: [{ value: 'plugin', gate: 'run-code' }],
+    otherwise: 'change',
+  },
+}
+const RELEASE_OF = (name: ExtensionsCommandName, gate: string): ToolCommandRelease =>
+  name === 'publish' || name === 'enable' ? CODE_OR_CHANGE : { gate }
 const ENCODING = 'wrapped' as const
 const encoder = new TextEncoder()
 const utf8 = (text: string) => encoder.encode(text)
@@ -236,7 +248,7 @@ export function createExtensionsAuthor(
     {
       summary: string
       operation: Operation
-      release: Readonly<{ gate: string }>
+      release: ToolCommandRelease
       readOnly: boolean
     }
   > = {}
@@ -248,7 +260,7 @@ export function createExtensionsAuthor(
     operations[name] = {
       summary: extensionsSummaries[name],
       operation: operation.ok,
-      release: { gate },
+      release: RELEASE_OF(name, gate),
       readOnly: gate === 'read',
     }
   }

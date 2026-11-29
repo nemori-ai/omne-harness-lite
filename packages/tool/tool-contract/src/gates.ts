@@ -61,3 +61,19 @@ export function commandGateOf(
   // A judged definition names only gates it declares.
   return { kind: 'gate', gate: gates.find(entry => entry.id === release.gate)! }
 }
+
+/** Every gate a command may be called under: the one it names, or each of those its arguments choose among. */
+export function commandGatesOf(
+  definition: Pick<ToolDefinition, 'kind'> & ToolImplementationShape,
+  command: string | null,
+  named: readonly string[],
+): readonly ToolActionGate[] {
+  const release =
+    definition.kind === 'commands'
+      ? definition.commands.find(entry => entry.name === command)?.release
+      : undefined
+  if (release === undefined || !('gates' in release))
+    return [commandGateOf(definition, command, named)]
+  const gates = toolGatesOf(definition)
+  return release.gates.map(id => ({ kind: 'gate', gate: gates.find(entry => entry.id === id)! }))
+}

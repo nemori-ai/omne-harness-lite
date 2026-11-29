@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { commandGateOf, type ToolDefinition } from '@omne-harness/tool-contract'
+import { commandGateOf, commandGatesOf, type ToolDefinition } from '@omne-harness/tool-contract'
 import {
   defineCommandTool,
   defineToolOperation,
@@ -184,6 +184,15 @@ describe('a command whose gate the arguments of the call choose (T8, TL-55)', ()
     const tool = gated([CHANGE, CODE], [undefined, chosen])
     for (const unread of ['not json', call('{}'), call('{"path":5}'), undefined])
       expect(commandGateOf(tool, 'shell', [], unread)).toEqual({ kind: 'gate', gate: CODE })
+  })
+
+  it('may be called under each of its gates, and a static one under its one', () => {
+    const tool = gated([CODE, CHANGE], [{ gate: 'change' }, chosen])
+    expect(commandGatesOf(tool, 'shell', [])).toEqual([
+      { kind: 'gate', gate: CODE },
+      { kind: 'gate', gate: CHANGE },
+    ])
+    expect(commandGatesOf(tool, 'read', [])).toEqual([{ kind: 'gate', gate: CHANGE }])
   })
 
   it('is refused when it names a gate the tool did not declare, or chooses one not among its gates', () => {

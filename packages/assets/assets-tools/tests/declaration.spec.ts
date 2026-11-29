@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createExtensionsAuthor } from '@omne-harness/assets-tools'
 import {
+  commandGateOf,
   commandMenu,
   decodeCommandCallText,
   describeCommandCallRejection,
@@ -87,8 +88,8 @@ describe('the OmneExtensions declaration', () => {
       impact: 'read',
       result: 'read',
       export: 'export',
-      publish: 'change',
-      enable: 'change',
+      publish: undefined,
+      enable: undefined,
       disable: 'change',
       remove: 'change',
       settings: 'read',
@@ -98,10 +99,32 @@ describe('the OmneExtensions declaration', () => {
     expect(definition.gates).toEqual([
       { id: 'read', title: '查看', default: 'auto' },
       { id: 'change', title: '改动', default: 'auto' },
+      { id: 'run-code', title: '装上会运行的代码', default: 'auto' },
       { id: 'export', title: '取到工作区', default: 'auto' },
       { id: 'configure', title: '改设置', default: 'ask' },
       { id: 'clear-data', title: '清数据', default: 'ask' },
     ])
+  })
+
+  it('publishing or enabling a plugin goes through installing code that runs; any other category, and disabling or removing, through change (AS-31)', () => {
+    const { definition } = author()
+    if (definition.kind !== 'commands') throw new Error('commands')
+    const gate = (command: string, params: string) => {
+      const found = commandGateOf(
+        definition,
+        command,
+        [],
+        `{"command":"${command}","params":${params}}`,
+      )
+      return found.kind === 'gate' ? found.gate.id : found.kind
+    }
+    expect(gate('publish', '{"id":"a","category":"plugin","name":"w","dir":"w"}')).toBe('run-code')
+    expect(gate('enable', '{"id":"a","category":"plugin","name":"w"}')).toBe('run-code')
+    expect(gate('publish', '{"id":"a","category":"skin","name":"s","data":{}}')).toBe('change')
+    expect(gate('enable', '{"id":"a","category":"skill","name":"k"}')).toBe('change')
+    expect(gate('publish', 'not json')).toBe('run-code')
+    expect(gate('disable', '{"id":"a","category":"plugin","name":"w"}')).toBe('change')
+    expect(gate('remove', '{"id":"a","category":"plugin","name":"w"}')).toBe('change')
   })
 
   it('answers help with the menu and the rules, and help of one command with its usage', async () => {

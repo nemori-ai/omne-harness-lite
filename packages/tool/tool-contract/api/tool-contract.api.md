@@ -190,6 +190,7 @@
 - `callLabel` · `call-label.d.ts`
 - `commandCallSchema` · `command-call.d.ts`
 - `commandGateOf` · `gates.d.ts`
+- `commandGatesOf` · `gates.d.ts`
 - `commandMenu` · `command-call.d.ts`
 - `declaredReturn` · `return-description.d.ts`
 - `decodeCommandCallText` · `command-call.d.ts`
@@ -2621,6 +2622,7 @@ export declare function toolGatesOf(shape: ToolImplementationShape): readonly [
     ...ToolGate[]
 ];
 export declare function commandGateOf(definition: Pick<ToolDefinition, 'kind'> & ToolImplementationShape, command: string | null, named: readonly string[], effectiveArguments?: string): ToolActionGate;
+export declare function commandGatesOf(definition: Pick<ToolDefinition, 'kind'> & ToolImplementationShape, command: string | null, named: readonly string[]): readonly ToolActionGate[];
 ```
 
 ## 声明文件 `identity.d.ts`
@@ -2695,7 +2697,7 @@ export type { ResidentHolderPage, ResidentKeyFailure, ResidentReferencesPage, } 
 export { commandCallSchema, commandMenu, decodeCommandCallText, describeCommandCallRejection, selectCommandText, } from './command-call.ts';
 export type { CommandCall, CommandCallEncoding, CommandCallRejection, CommandShape, CommandTable, IntentFault, } from './command-call.ts';
 export { callLabel } from './call-label.ts';
-export { IMPLICIT_TOOL_GATE, commandGateOf, toolGatesOf } from './gates.ts';
+export { IMPLICIT_TOOL_GATE, commandGateOf, commandGatesOf, toolGatesOf } from './gates.ts';
 export { isReadOnlyCall } from './read-only.ts';
 export type { ReleaseDescription, ReleaseDetail, ReleaseDetailAnswer, ReleaseDetailPolicy, ReleaseRow, ToolReleaseDescriber, ToolReleaseDetails, } from './release-detail.ts';
 export type { ToolActionGate } from './gates.ts';
