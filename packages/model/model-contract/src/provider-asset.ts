@@ -4,7 +4,7 @@ import {
   readBodyText,
   readSnapshot,
   refusal,
-  type BodyContract,
+  type SyncBodyContract,
   type CategoryDisplay,
   type JsonValue,
   type Judgment,
@@ -135,7 +135,7 @@ export function readModelProviderBody(body: unknown): ModelProviderBody | undefi
   return 'ok' in parsed ? parsed.ok : undefined
 }
 
-export function modelProviderBodyContract(): BodyContract {
+export function modelProviderBodyContract(): SyncBodyContract {
   return {
     category: MODEL_PROVIDER_CATEGORY,
     schema,

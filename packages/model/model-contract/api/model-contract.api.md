@@ -2439,7 +2439,7 @@ export type ReplayProjection = Readonly<{
 ## 声明文件 `provider-asset.d.ts`
 
 ```ts
-import { type BodyContract, type CategoryDisplay } from '@omne-harness/assets';
+import { type SyncBodyContract, type CategoryDisplay } from '@omne-harness/assets';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { ModelModality } from './profile.ts';
 import { type ProviderName, type ReasoningEffort } from './root.ts';
@@ -2508,7 +2508,7 @@ export declare const MODEL_REASONING_EFFORTS = "model-reasoning-efforts";
 export type ModelProviderBodyRejection = 'not-an-object' | 'invalid-name' | 'name-mismatch' | 'invalid-endpoints' | 'invalid-protocol' | 'duplicate-protocol' | 'invalid-endpoint' | 'invalid-accounting' | 'invalid-credentials' | 'duplicate-credential' | 'invalid-models';
 export declare function parseModelProviderBody(body: unknown, capabilityName?: string): Outcome<ModelProviderBody, ModelProviderBodyRejection>;
 export declare function readModelProviderBody(body: unknown): ModelProviderBody | undefined;
-export declare function modelProviderBodyContract(): BodyContract;
+export declare function modelProviderBodyContract(): SyncBodyContract;
 export declare function preferencesOf(body: ModelProviderBody, switches: unknown, efforts: unknown): ProviderPreferences;
 export {};
 ```

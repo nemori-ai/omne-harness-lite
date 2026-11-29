@@ -36,7 +36,7 @@ export type ServerPoint =
       kind: 'category'
       category: string
       place(at: string): unknown
-      alongside?(key: string, data: unknown): readonly Alongside[]
+      alongside?(key: string, data: unknown): readonly Alongside[] | Promise<readonly Alongside[]>
     }> &
       (Readonly<{ takes: 'data' | 'directory' }> | Readonly<{ takes: 'none'; why: string }>))
 
@@ -79,7 +79,11 @@ type Pending = Readonly<{
 }>
 
 type Step =
-  | Readonly<{ kind: 'item'; item: unknown; also?: readonly Alongside[] }>
+  | Readonly<{
+      kind: 'item'
+      item: unknown
+      also?: readonly Alongside[] | Promise<readonly Alongside[]>
+    }>
   | Readonly<{ kind: 'code'; pending: Pending }>
   | Readonly<{ kind: 'formed'; data: unknown; form: GuestForm }>
   | Readonly<{ kind: 'absent'; absent: Absent }>
@@ -189,7 +193,7 @@ async function madeBy(
     throw new Error(`${file.path} exports no function named ${member.export}`)
   let given: unknown
   try {
-    given = traced(() => (made as (host: typeof HOST) => unknown)(HOST))
+    given = await traced(() => (made as (host: typeof HOST) => unknown)(HOST))
   } catch (error) {
     throw new Error(`${member.export} threw: ${reasonOf(error)}`)
   }
@@ -291,7 +295,13 @@ export function serverInstall(ports: ServerInstallPorts): (wanted: Wanted) => Pr
         digest,
         item: made.item,
       })
-      for (const also of step.kind === 'item' ? (step.also ?? []) : [])
+      let alongside: readonly Alongside[]
+      try {
+        alongside = step.kind === 'item' ? await (step.also ?? []) : []
+      } catch (error) {
+        return failed(`${label}: ${reasonOf(error)}`)
+      }
+      for (const also of alongside)
         entries.push({ ...also, scope: ports.scope, rank: 0, digest: `${digest}#${also.point}` })
     }
     if (entries.length === 0) return { kind: 'installed', remove: () => undefined }

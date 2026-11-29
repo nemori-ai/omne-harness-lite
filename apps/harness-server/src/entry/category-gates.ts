@@ -1,4 +1,4 @@
-import type { BodyContract } from '@omne-harness/assets'
+import type { BodyContract, SyncBodyContract } from '@omne-harness/assets'
 import type { AssetPublicationRef } from '@omne-harness/assets-local'
 import { canonicalText } from '@omne-harness/authorization'
 import { GovernanceIdSchema } from '@omne-harness/governance-contract'
@@ -123,6 +123,14 @@ export function gatedSettings(
 }
 
 export function gatedCategoryContract(
+  contract: SyncBodyContract,
+  template: CategoryGateTemplate,
+): SyncBodyContract
+export function gatedCategoryContract(
+  contract: BodyContract,
+  template: CategoryGateTemplate,
+): BodyContract
+export function gatedCategoryContract(
   contract: BodyContract,
   template: CategoryGateTemplate,
 ): BodyContract {
@@ -133,7 +141,10 @@ export function gatedCategoryContract(
     settings(body, context) {
       const name = context?.capabilityName
       if (name === undefined) throw new Error('Category gate settings need the capability name')
-      return gatedSettings(template, name, contract.settings?.(body, context) ?? null)
+      const given = contract.settings?.(body, context) ?? null
+      return given instanceof Promise
+        ? given.then(settings => gatedSettings(template, name, settings))
+        : gatedSettings(template, name, given)
     },
   }
 }

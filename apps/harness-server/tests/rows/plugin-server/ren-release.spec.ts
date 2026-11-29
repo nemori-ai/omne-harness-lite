@@ -85,8 +85,7 @@ const ARRIVED = {
   external: false,
 }
 
-const PROTOCOL = `import { createHash } from 'node:crypto'
-const text = { kind: 'text' }
+const PROTOCOL = `const text = { kind: 'text' }
 const said = answer => ({ outcome: 'succeeded', body: JSON.stringify(answer) })
 const op = (effect, fields) => ({
   effect, limit: 'small', result: text,
@@ -106,9 +105,12 @@ export function make() {
       async fetch({ url }, { ports }) {
         const got = await ports.web['fetch-bytes']({ url })
         if (got.outcome !== 'done') return said(got)
-        const bytes = Buffer.from(got.value.data, 'base64')
+        const binary = atob(got.value.data)
+        const bytes = new Uint8Array(binary.length)
+        for (let at = 0; at < binary.length; at += 1) bytes[at] = binary.charCodeAt(at)
         const { finalUrl, mediaType } = got.value
-        const sha256 = createHash('sha256').update(bytes).digest('hex')
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+        const sha256 = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('')
         return said({ finalUrl, mediaType, said: got.value.bytes, decoded: bytes.length, sha256 })
       },
       async notify({ tenant, source, event }, { ports }) {

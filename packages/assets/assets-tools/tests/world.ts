@@ -191,7 +191,7 @@ export function services(categories = createCategoryPoint()) {
         return { kind: 'invalid', reason: 'a-directory-category' }
       const contract = categories.lookup(capability.category, null)
       if (content.kind === 'data') {
-        const judged = contract?.judge(content.body)
+        const judged = await contract?.judge(content.body)
         if (judged !== undefined && !judged.ok) return { kind: 'invalid', reason: judged.rejected }
       } else {
         const inspected = await contract?.layout?.inspect(content.from)

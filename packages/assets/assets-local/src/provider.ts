@@ -98,7 +98,7 @@ export function assetsPublicationCommand(
 ): FactCommandV2 {
   return captureFacts('capturePublication', binding, scope)
 }
-function publishCommand(
+async function publishCommand(
   options: AssetsLocalOptions,
   input: AssetsPublish,
   holding?: AssetsPublishAndHold['holding'],
@@ -110,7 +110,7 @@ function publishCommand(
     expectedRevision: input.expectedRevision,
   })
   if (!metadata.success) return fail('invalid_input')
-  const projection = projectAssetSettings(options.categories, {
+  const projection = await projectAssetSettings(options.categories, {
     assetRef: metadata.data.assetRef,
     pinned: input.pinned,
   })
@@ -350,13 +350,13 @@ export function createAssetsLocal(input: AssetsLocalOptions): AssetsLocal {
       }),
     publish: input =>
       run(async () => {
-        const command = publishCommand(options, input)
+        const command = await publishCommand(options, input)
         return command.kind === 'rejected' ? command : commit(command)
       }),
     publishAndHold: input =>
       run(async () => {
         const { holding, ...published } = input
-        const command = publishCommand(options, published, holding)
+        const command = await publishCommand(options, published, holding)
         return command.kind === 'rejected' ? command : commit(command, samePublication(command))
       }),
     hold: input =>

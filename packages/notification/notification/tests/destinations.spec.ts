@@ -198,6 +198,25 @@ describe('what blocks managing destinations', () => {
     )
   })
 
+  it('waits for a channel that answers whether it takes an address later, and takes no answer but true or false', async () => {
+    const answers: (() => Promise<unknown>)[] = [
+      async () => false,
+      async () => {
+        throw new Error('rule failed')
+      },
+      async () => 'yes',
+      async () => true,
+    ]
+    const w = withMail()
+    const accepts = () => (answers.shift() as () => Promise<unknown>)() as Promise<boolean>
+    w.channels.register({ ...fakeChannel('pager'), address: { hint: '', accepts } })
+    const pager = { ...mailTo('me@x'), channel: 'pager' }
+    expect(await w.destinations.add(w.ctx, pager)).toEqual(refused('invalid-address'))
+    expect(await w.destinations.add(w.ctx, pager)).toEqual(unavailable)
+    expect(await w.destinations.add(w.ctx, pager)).toEqual(unavailable)
+    expect(await w.destinations.add(w.ctx, pager)).toMatchObject({ kind: 'done' })
+  })
+
   it('lets only the owner manage, while an agent may still list its own', async () => {
     const w = withMail()
     const self = w.as('a')
