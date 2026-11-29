@@ -77,7 +77,7 @@ import { toolHitlHolder } from '../tool-hitl/holder.ts'
 import { scopeOfLayer } from '@omne-harness/assets'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { declare } from '@omne-harness/dynamis'
-import { heldOf } from '@omne-harness/plugin-protocol'
+import { pluginOfFiber } from '@omne-harness/plugin-protocol'
 import { pluginProvider, settingsPortEntry } from './settings-port.ts'
 
 const configSchema = z.strictObject({
@@ -95,7 +95,7 @@ const configSchema = z.strictObject({
 
 /** A plugin declares settings under plugin:<its name> alone; a declaration held by no plugin is the host's. */
 function pluginMayProvide(providerId: string, fibers: readonly string[]): boolean {
-  const plugins = [...heldOf(fibers).keys()]
+  const plugins = [...new Set(fibers.flatMap(fiber => pluginOfFiber(fiber) ?? []))]
   return (
     plugins.length === 0 || (plugins.length === 1 && providerId === pluginProvider(plugins[0]!))
   )

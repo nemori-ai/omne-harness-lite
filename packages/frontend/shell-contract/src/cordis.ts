@@ -1,4 +1,4 @@
-import { CordisError, Service, type Context, type Plugin } from '@deepseek-ai/cordis'
+import { CordisError, Service, type Context, type Fiber, type Plugin } from '@deepseek-ai/cordis'
 import {
   CATALOG,
   adopt,
@@ -155,6 +155,7 @@ function checkedPart(declaration: PartDeclaration, host: string): Entry {
 
 /** @owner packages/frontend/shell-contract */
 const hostedScopes = new WeakMap<object, Scope>()
+const hostedFibers = new WeakMap<Hosted, Fiber>()
 
 export abstract class ShellService extends Service implements ShellSlots {
   static readonly provide = 'shell'
@@ -325,12 +326,15 @@ export abstract class ShellService extends Service implements ShellSlots {
     return this.ctx.dynamis.put([phraseEntry(key, item, scope)])
   }
 
+  /** Opens scope `name` under the caller; after `after`, what it puts stands by and takes that one's place in one step. */
   async host(
     name: string,
     apply: (shell: ShellService) => void,
     scope: Scope = [],
+    after?: Hosted,
   ): Promise<Hosted> {
     let placed: Instance = { fiber: name, generation: 0 }
+    const previous = after === undefined ? undefined : hostedFibers.get(after)
     const fiber = this.ctx.plugin({
       name,
       inject: [ShellService.provide, 'dynamis'],
@@ -340,17 +344,27 @@ export abstract class ShellService extends Service implements ShellSlots {
         apply(ctx.shell)
       },
     })
+    if (previous !== undefined) this.ctx.dynamis.succeed(fiber, previous)
     try {
       await fiber
     } catch (error) {
       await fiber.dispose()
       throw error
     }
-    return {
+    if (previous !== undefined) {
+      const rolled = this.ctx.dynamis.rollout(fiber)
+      if (rolled.kind === 'refused') {
+        await fiber.dispose()
+        throw new Error(`the new generation could not take the place of the old: ${rolled.detail}`)
+      }
+    }
+    const hosted: Hosted = {
       by: placed.fiber,
       dispose: () => fiber.dispose(),
       effects: () => report(this.registry(), placed),
     }
+    hostedFibers.set(hosted, fiber)
+    return hosted
   }
 
   changes(): Changes {

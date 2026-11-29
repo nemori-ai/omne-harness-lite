@@ -198,11 +198,11 @@ describe('the notifications port: which plugin declared a source, read on the re
   const a = scopeOfLayer('tenant', 'tenant-a')
   const b = scopeOfLayer('tenant', 'tenant-b')
   const registry = registryWith(
-    ['plugin:courier@3', source('courier.parcels', a)],
-    ['plugin:other@1', source('other.parcels', a)],
-    ['plugin:courier@3#b', source('courier.only-b', b)],
+    ['plugin:courier', source('courier.parcels', a)],
+    ['plugin:other', source('other.parcels', a)],
+    ['plugin:courier~2', source('courier.only-b', b)],
     ['notification-local', source('owner.posts', [], true)],
-    ['plugin:courier@4', source('owner.posts', a)],
+    ['plugin:courier~3', source('owner.posts', a)],
   )
 
   it('is the plugin whose fiber put the one item this tenant reads', () => {
@@ -223,9 +223,9 @@ describe('the notifications port: which plugin declared a source, read on the re
 
   it('two items under one key are no source of anyone; no registry is no source either', () => {
     const twice = registryWith(
-      ['plugin:courier@3', source('courier.parcels', scopeOfLayer('tenant', 'tenant-a'))],
+      ['plugin:courier', source('courier.parcels', scopeOfLayer('tenant', 'tenant-a'))],
       [
-        'plugin:twin@1',
+        'plugin:twin',
         { ...source('courier.parcels', scopeOfLayer('tenant', 'tenant-a')), digest: 'x' },
       ],
     )

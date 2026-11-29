@@ -4,8 +4,9 @@ import type { Backoff } from '@omne-harness/client-assembly'
 import {
   NO_FLOOR,
   createLoader,
-  fiberOf,
+  floorKeyOf,
   heldOf,
+  pluginOfFiber,
   pluginProtocol,
   standingOf,
   type FloorPort,
@@ -22,6 +23,7 @@ import {
   type KeyedPoint,
   type PointSink,
   type ServiceKey,
+  type Hosted,
   type Trouble,
 } from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
@@ -93,30 +95,39 @@ function loadFor(
   const known = new Set(risen.want)
   const marked = new Set<string>()
   const refusals = createRefusals(clock, () => reporter.touch())
+  const serving = new Map<string, Hosted>()
+  const servingOf = (name: string) => ({
+    now: () => serving.get(name),
+    took: (hosted: Hosted) => void serving.set(name, hosted),
+    left: (hosted: Hosted) => void (serving.get(name) === hosted && serving.delete(name)),
+  })
   const loader = createLoader({
     held: risen.held ? heldOf(risen.want) : new Map(),
     install(listed) {
-      const fiber = fiberOf(listed.name, listed.version)
-      floor.want(text, fiber)
-      known.add(fiber)
+      const key = floorKeyOf(listed.name, listed.version)
+      floor.want(text, key)
+      known.add(key)
       refusals.clear(listed.name)
-      return installOn(shell, listed, scopeOf(listed), code, (target, rejection) =>
-        refusals.note(listed.name, target, rejection),
+      return installOn(
+        shell,
+        listed,
+        scopeOf(listed),
+        code,
+        (target, rejection) => refusals.note(listed.name, target, rejection),
+        servingOf(listed.name),
       )
     },
   })
   const seen = new Map<string, string>()
   const ownerOf = (trouble: Trouble): string | undefined => {
-    const fibers = new Map<string, string>()
-    for (const [name, state] of loader.states())
-      if (state.kind !== 'loading') fibers.set(fiberOf(name, state.version), name)
+    const states = loader.states()
     return shell
       .registry()
       .placed.filter(
         each => each.point === trouble.point && each.key === trouble.key && each.id === trouble.id,
       )
-      .map(each => fibers.get(each.instance.fiber))
-      .find(name => name !== undefined)
+      .map(each => pluginOfFiber(each.instance.fiber))
+      .find(name => name !== undefined && states.has(name) && states.get(name)?.kind !== 'loading')
   }
   const mark = (held: ReadonlySet<string>): void => {
     for (const fiber of marked) {

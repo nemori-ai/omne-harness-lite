@@ -1,5 +1,5 @@
 import {
-  fiberOf,
+  pluginOfFiber,
   lacksText,
   type Kept,
   type PluginRefusal,
@@ -60,10 +60,10 @@ export function reportsOf(
   conflicts: Changes['conflicts'],
   refusedOf: (name: string) => readonly PluginRefusal[] = () => [],
 ): readonly PluginReport[] {
-  const clash = (fiber: string): string | null => {
-    const at = conflicts.find(each => each.by.includes(fiber))
+  const clash = (plugin: string): string | null => {
+    const at = conflicts.find(each => each.by.some(by => pluginOfFiber(by) === plugin))
     if (at === undefined) return null
-    const others = at.by.filter(other => other !== fiber).join(', ')
+    const others = at.by.filter(other => pluginOfFiber(other) !== plugin).join(', ')
     return `${at.point} ${at.key} is put as well by ${others}: neither counts`
   }
   const told = (report: PluginReport): PluginReport => {
@@ -86,7 +86,7 @@ export function reportsOf(
           },
         ]
       }
-      const reason = kind === 'failed' ? state.reason : clash(fiberOf(name, version))
+      const reason = kind === 'failed' ? state.reason : clash(name)
       return [{ name, version, state: kind, reason }]
     })
     .map(told)

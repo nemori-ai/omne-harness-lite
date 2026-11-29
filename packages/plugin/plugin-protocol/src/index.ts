@@ -49,7 +49,9 @@ export {
 export {
   NO_FLOOR,
   fiberOf,
+  floorKeyOf,
   heldOf,
+  pluginOfFiber,
   standingOf,
   type FloorPort,
   type FloorStanding,

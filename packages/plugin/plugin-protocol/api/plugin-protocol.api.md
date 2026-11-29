@@ -60,6 +60,7 @@
 - `createLoader` · `loader.d.ts`
 - `fiberOf` · `floor.d.ts`
 - `fileRefs` · `package.d.ts`
+- `floorKeyOf` · `floor.d.ts`
 - `genericItem` · `judge-member.d.ts`
 - `heldOf` · `floor.d.ts`
 - `imageFault` · `package.d.ts`
@@ -71,6 +72,7 @@
 - `memberKind` · `manifest.d.ts`
 - `memberName` · `member-name.d.ts`
 - `membersOf` · `package.d.ts`
+- `pluginOfFiber` · `floor.d.ts`
 - `pluginProtocol` · `plugin-protocol.d.ts`
 - `readManifest` · `manifest.d.ts`
 - `reasonText` · `judge-member.d.ts`
@@ -89,13 +91,15 @@ export type FloorPort = Readonly<{
         held: boolean;
         stopped?: readonly string[];
     }>;
-    want(tenant: string, fiber: string): void;
-    unwant(tenant: string, fiber: string): void;
+    want(tenant: string, key: string): void;
+    unwant(tenant: string, key: string): void;
     settle(tenant: string): void;
 }>;
 export declare const NO_FLOOR: FloorPort;
-export declare const fiberOf: (name: string, version: string) => string;
-export declare function heldOf(fibers: readonly string[]): ReadonlyMap<string, string>;
+export declare const fiberOf: (name: string) => string;
+export declare const pluginOfFiber: (fiber: string) => string | undefined;
+export declare const floorKeyOf: (name: string, version: string) => string;
+export declare function heldOf(keys: readonly string[]): ReadonlyMap<string, string>;
 export type FloorStanding = Readonly<{
     wanted: ReadonlySet<string>;
     held: ReadonlySet<string>;
@@ -111,7 +115,7 @@ export { MANIFEST_FILE, MANIFEST_SCHEMA, insidePackage, memberKind, readManifest
 export { FILE_SUFFIXES, IMAGE_HEAD_BYTES, IMAGE_SUFFIXES, fileRefs, imageFault, judgePackage, memberDigest, membersOf, type PackageFile, type PackageJudgment, type PlacedMember, } from './package.ts';
 export { pluginProtocol, type PluginProtocol, type ReportedPoint, type PluginRefusal, type ReportedPointContract, } from './plugin-protocol.ts';
 export { UNWANTED, lacksText, stepSide, type Absent, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
-export { NO_FLOOR, fiberOf, heldOf, standingOf, type FloorPort, type FloorStanding, } from './floor.ts';
+export { NO_FLOOR, fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf, type FloorPort, type FloorStanding, } from './floor.ts';
 export { createLoader, type Kept, type Listed, type Loader, type LoaderDeps, type Outcome, } from './loader.ts';
 export { memberName, type Named } from './member-name.ts';
 export { wantedOf, type Offered, type Wanted } from './wanted.ts';

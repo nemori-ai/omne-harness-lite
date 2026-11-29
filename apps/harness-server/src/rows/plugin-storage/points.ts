@@ -17,7 +17,12 @@ import {
   type GuestForm,
   type PortCaller,
 } from '@omne-harness/plugin-host-local'
-import type { PortAnswer, PortData, PortFactory } from '@omne-harness/plugin-protocol'
+import {
+  pluginOfFiber,
+  type PortAnswer,
+  type PortData,
+  type PortFactory,
+} from '@omne-harness/plugin-protocol'
 
 export const POINTS_PORT = 'points'
 
@@ -30,7 +35,7 @@ const notYours = (point: string, plugin: string): PortAnswer => ({
   outcome: 'refused',
   reason: `not-yours: ${point} is not a point this plugin declared; its points begin with ${plugin}.`,
 })
-const pluginOf = (fiber: string): string => /^plugin:([a-z][a-z0-9-]*)@/u.exec(fiber)?.[1] ?? fiber
+const pluginOf = (fiber: string): string => pluginOfFiber(fiber) ?? fiber
 
 async function readPoint(
   read: Read,

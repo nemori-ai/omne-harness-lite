@@ -14,7 +14,7 @@ import {
   notificationSendingKey,
 } from '@omne-harness/notification-cordis-contract/cordis'
 import { PORTS_POINT, type PortCaller } from '@omne-harness/plugin-host-local'
-import { heldOf, type PortFactory } from '@omne-harness/plugin-protocol'
+import { pluginOfFiber, type PortFactory } from '@omne-harness/plugin-protocol'
 
 export const NOTIFICATIONS_PORT = 'notifications'
 
@@ -60,7 +60,7 @@ export const notificationsPortDeps = (ctx: Context): NotificationsPortDeps => ({
     const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()
     const scope = scopeOfLayer('tenant', tenant)
     const answer = registry && ask(registry, NOTIFICATION_SOURCES_POINT, source, scope)
-    return answer?.kind === 'one' && heldOf([answer.entry.instance.fiber]).has(plugin)
+    return answer?.kind === 'one' && pluginOfFiber(answer.entry.instance.fiber) === plugin
   },
 })
 

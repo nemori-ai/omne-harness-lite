@@ -73,14 +73,20 @@ describe('what a call of OmneExtensionPoints sees', () => {
       },
       { point: 'skill.skills', key: 'notes', directory: 'notes' },
     ]
-    const sight = createExtensionSights({
+    const sights = createExtensionSights({
       ...w.ports,
-      membersOf: fiber => (fiber === 'weather@v1' ? members : undefined),
-    }).of('tenant-a')
-    expect(sight.memberTitle?.('weather@v1', 'shell.pages', '', 'weather')).toBe('天气')
-    expect(sight.memberTitle?.('weather@v1', 'skill.skills', 'notes', '')).toBeUndefined()
-    expect(sight.memberTitle?.('other@v1', 'shell.pages', '', 'weather')).toBeUndefined()
-    expect(sight.memberTitle?.('weather@v1', 'shell.sidebar', '', 'weather')).toBeUndefined()
+      membersOf: (tenant, fiber) =>
+        tenant === 'tenant-a' && fiber === 'plugin:weather' ? members : undefined,
+    })
+    const sight = sights.of('tenant-a')
+    expect(sight.memberTitle?.('plugin:weather', 'shell.pages', '', 'weather')).toBe('天气')
+    expect(sight.memberTitle?.('plugin:weather', 'skill.skills', 'notes', '')).toBeUndefined()
+    expect(sight.memberTitle?.('plugin:other', 'shell.pages', '', 'weather')).toBeUndefined()
+    expect(sight.memberTitle?.('plugin:weather', 'shell.sidebar', '', 'weather')).toBeUndefined()
+    // The members are of the version this tenant holds: another tenant's plugin of the same name is not it.
+    expect(
+      sights.of('tenant-b').memberTitle?.('plugin:weather', 'shell.pages', '', 'weather'),
+    ).toBeUndefined()
   })
 
   it('says the clients are unavailable when the reports are not there, not that none is connected', () => {

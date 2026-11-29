@@ -32,15 +32,16 @@ export type ExtensionSightPorts = Readonly<{
   /** What names this process in a revision. */
   process: string
   admission?: (tenant: string) => NonNullable<ExtensionSight['admission']>
-  membersOf?: (fiber: string) => readonly Member[] | undefined
+  membersOf?: (tenant: string, fiber: string) => readonly Member[] | undefined
 }>
 
 const titleFrom =
   (
     membersOf: NonNullable<ExtensionSightPorts['membersOf']>,
+    tenant: string,
   ): NonNullable<ExtensionSight['memberTitle']> =>
   (fiber, point, key, id) =>
-    membersOf(fiber)?.find(
+    membersOf(tenant, fiber)?.find(
       member => member.point === point && member.key === key && (member.id ?? '') === id,
     )?.title
 
@@ -68,7 +69,7 @@ export function createExtensionSights(ports: ExtensionSightPorts): ExtensionSigh
         protocol: (name, major) => protocolOf(ports.registry(), name, major, scope),
         protocols: () => protocolKeys(ports.registry(), scope),
         ...(ports.membersOf !== undefined && {
-          memberTitle: titleFrom(ports.membersOf),
+          memberTitle: titleFrom(ports.membersOf, tenant),
         }),
       }
     },
@@ -132,8 +133,8 @@ function sightsOf(ctx: Context): ExtensionSights {
     onChanged: listener => ctx.on('dynamis-cordis/changed', listener),
     process: randomBytes(2).toString('hex'),
     admission: admissionOf(ctx),
-    membersOf: fiber =>
-      (ctx.get(pluginServerKey) as PluginServerService | undefined)?.members(fiber),
+    membersOf: (tenant, fiber) =>
+      (ctx.get(pluginServerKey) as PluginServerService | undefined)?.members(tenant, fiber),
   })
   sights.set(ctx, made)
   ctx.effect(() => () => made.close(), 'tool-bindings.extension-points.close')

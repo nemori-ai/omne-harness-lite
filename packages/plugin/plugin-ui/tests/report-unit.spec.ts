@@ -132,7 +132,7 @@ describe('how the plugins stand, as it is told', () => {
       {
         point: 'shell.tokens',
         key: 'shell.app',
-        by: ['plugin:a@v1', 'plugin:b@v1', 'plugin:c@v1'],
+        by: ['plugin:a', 'plugin:b', 'plugin:c'],
       },
     ]
     const told = reportsOf(
@@ -143,7 +143,7 @@ describe('how the plugins stand, as it is told', () => {
       conflicts,
     )
     expect(told.map(each => each.reason)).toEqual([
-      'shell.tokens shell.app is put as well by plugin:b@v1, plugin:c@v1: neither counts',
+      'shell.tokens shell.app is put as well by plugin:b, plugin:c: neither counts',
       null,
     ])
   })

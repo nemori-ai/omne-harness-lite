@@ -197,14 +197,14 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
         let now: string[] = []
         for (let turn = 0; turn < 8; turn += 1) {
           now = await ask(`show ${placed.join(' ')}`)
-          if (placed.every((point, at) => now[at]?.includes(`plugin:${copyOf(point)}@`))) break
+          if (placed.every((point, at) => now[at]?.includes(`plugin:${copyOf(point)}#`))) break
         }
         const told = await ask(`plugins ${placed.map(copyOf).join(' ')}`)
         for (const [at, point] of placed.entries())
           expect(
             now[at],
             `${point}: the member to copy is placed and in effect for the tenant\n${told[at]}`,
-          ).toMatch(new RegExp(`plugin:${copyOf(point)}@[^\\n]*\\[in effect\\]`, 'u'))
+          ).toMatch(new RegExp(`plugin:${copyOf(point)}#[^\\n]*\\[in effect\\]`, 'u'))
         const locked = copies.filter(point => LOCKED_BY_THE_DEPLOYMENT.includes(point))
         let lockedTold: string[] = []
         for (let turn = 0; turn < 8 && locked.length > 0; turn += 1) {

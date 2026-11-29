@@ -1,6 +1,6 @@
 import { createServerSide, type ServerSidePorts } from '@omne-harness/plugin-host-local'
 import {
-  fiberOf,
+  floorKeyOf,
   lacksText,
   type FloorPort,
   type Outcome,
@@ -51,7 +51,7 @@ describe('what each tenant is to load on the server, brought there one tenant at
     await side.idle()
     expect(log).toEqual([
       'rise alice',
-      `want alice ${fiberOf('tidy', 'v1')}`,
+      `want alice ${floorKeyOf('tidy', 'v1')}`,
       'install alice tidy@v1',
       'settle alice',
     ])
@@ -68,14 +68,14 @@ describe('what each tenant is to load on the server, brought there one tenant at
     await side.idle()
     expect(log).toContain('remove alice tidy@v1')
     expect(log).not.toContain('remove bob tidy@v9')
-    expect(log).toContain(`unwant alice ${fiberOf('tidy', 'v1')}`)
+    expect(log).toContain(`unwant alice ${floorKeyOf('tidy', 'v1')}`)
     expect(kinds(side.states('alice'))).toEqual({})
     expect(kinds(side.states('bob'))).toEqual({ tidy: 'loaded' })
     expect(side.tenants()).toEqual(['alice', 'bob'])
   })
 
   it('does not load what the floor holds back, in the version it holds; another version is loaded', async () => {
-    const { side, log } = world({}, { alice: [fiberOf('tidy', 'v1')] })
+    const { side, log } = world({}, { alice: [floorKeyOf('tidy', 'v1')] })
     side.converge('alice', [wanted('tidy'), wanted('other')])
     await side.idle()
     expect(kinds(side.states('alice'))).toEqual({ tidy: 'held', other: 'loaded' })
@@ -177,7 +177,7 @@ describe('a waiting plugin is loaded again when what it lacks is there', () => {
     side.converge('alice', [wanted('tidy'), wanted('other')])
     await side.idle()
     expect(kinds(side.states('alice'))).toEqual({ tidy: 'waiting', other: 'loaded' })
-    expect(log).toContain(`unwant alice ${fiberOf('tidy', 'v1')}`)
+    expect(log).toContain(`unwant alice ${floorKeyOf('tidy', 'v1')}`)
     expect(log.at(-1)).toBe('settle alice')
 
     side.recheck()
@@ -232,7 +232,7 @@ describe('a loaded plugin whose point is gone waits for it', () => {
       lacks: [{ kind: 'point', name: 'skins.sources' }],
     })
     expect(log).toContain('remove alice more@v1')
-    expect(log).toContain(`unwant alice ${fiberOf('more', 'v1')}`)
+    expect(log).toContain(`unwant alice ${floorKeyOf('more', 'v1')}`)
 
     gone = false
     side.recheck()

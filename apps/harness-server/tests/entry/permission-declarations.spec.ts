@@ -131,7 +131,7 @@ it("adds no declaration for an item a plugin put, right or wrong: its tools keep
     ['mcp/shop', 'h1', held('t1', 'h1')],
   ]
   await root.plugin({
-    name: `plugin:${copied.data.asset.name}@v1`,
+    name: `plugin:${copied.data.asset.name}`,
     inject: ['dynamis'],
     apply: (ctx: Context) =>
       void ctx.dynamis.put(by =>

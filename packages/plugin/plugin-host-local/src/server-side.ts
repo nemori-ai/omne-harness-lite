@@ -1,6 +1,6 @@
 import {
   createLoader,
-  fiberOf,
+  floorKeyOf,
   heldOf,
   standingOf,
   type Absent,
@@ -66,9 +66,9 @@ export function createServerSide(ports: ServerSidePorts): ServerSide {
         const wanted = latest.get(listed.name)
         if (wanted === undefined || wanted.version !== listed.version)
           return Promise.resolve({ kind: 'failed', reason: 'it is no longer listed' })
-        const fiber = fiberOf(listed.name, listed.version)
-        floor.want(name, fiber)
-        known.add(fiber)
+        const key = floorKeyOf(listed.name, listed.version)
+        floor.want(name, key)
+        known.add(key)
         return ports.install(name, wanted)
       },
     })

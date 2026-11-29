@@ -10,6 +10,7 @@ import {
   definePart,
   lookScope,
   tenantScope,
+  type Hosted,
 } from '@omne-harness/shell-contract'
 import type { ShellService } from '@omne-harness/shell-contract/cordis'
 import { ReferenceShell, startShellOf } from '@omne-harness/shell-contract/testing'
@@ -61,8 +62,15 @@ async function world() {
     changesOn(started.shell.registry(), tenantScope(asker), name => KNOWN.has(name))
       .standing.filter(each => !each.builtIn)
       .map(each => `${each.point} ${each.key} by ${each.by.join('+')}`)
-  const install = (listed: Listed) => installOn(shell, listed, tenantScope(ALICE))
-  return { shell, standing, install }
+  const serving = new Map<string, Hosted>()
+  const servingOf = (name: string) => ({
+    now: () => serving.get(name),
+    took: (hosted: Hosted) => void serving.set(name, hosted),
+    left: (hosted: Hosted) => void (serving.get(name) === hosted && serving.delete(name)),
+  })
+  const install = (listed: Listed) =>
+    installOn(shell, listed, tenantScope(ALICE), undefined, undefined, servingOf(listed.name))
+  return { shell, standing, install, registry: () => started.shell.registry() }
 }
 
 const red: Member = { point: STYLE_POINT, key: 'notes.send', data: { base: { color: 'red' } } }
@@ -90,9 +98,9 @@ describe('putting the members of one plugin on the points', () => {
     const outcome = await t.install(brand(red, accent, pages))
     expect(outcome.kind).toBe('installed')
     expect(t.standing()).toEqual([
-      `${TOKENS_POINT} shell.app by plugin:brand@v1`,
-      `${STYLE_POINT} notes.send by plugin:brand@v1`,
-      `${LAYOUT_POINT} shell.pages by plugin:brand@v1`,
+      `${TOKENS_POINT} shell.app by plugin:brand`,
+      `${STYLE_POINT} notes.send by plugin:brand`,
+      `${LAYOUT_POINT} shell.pages by plugin:brand`,
     ])
     const changes = t.shell.changes()
     expect(changes.app).toEqual({ '--omne-accent': 'teal' })
@@ -222,14 +230,22 @@ describe('putting the members of one plugin on the points', () => {
     )
   })
 
-  it('keeps two generations apart: each is named after its own version', async () => {
+  it('puts the next version in the place of the one before in one step: at no change both stand', async () => {
     const t = await world()
     const first = await t.install(brand(accent))
-    const second = await t.install({ ...brand(accent), version: 'v2' })
+    const second = await t.install({
+      ...brand({ ...accent, data: { '--omne-accent': 'navy' } }),
+      version: 'v2',
+    })
     expect(second.kind).toBe('installed')
-    expect(t.standing()).toEqual([`${TOKENS_POINT} shell.app by plugin:brand@v1+plugin:brand@v2`])
+    // The old one is still loaded and yet only the new one stands: the shell's own test checks every change.
+    expect(t.standing()).toEqual([`${TOKENS_POINT} shell.app by plugin:brand`])
     if (first.kind === 'installed') await first.remove()
-    expect(t.standing()).toEqual([`${TOKENS_POINT} shell.app by plugin:brand@v2`])
+    expect(t.standing()).toEqual([`${TOKENS_POINT} shell.app by plugin:brand`])
+    const placed = t
+      .registry()
+      .placed.filter(each => each.point === TOKENS_POINT && each.key === 'shell.app')
+    expect(placed.map(each => JSON.stringify(each.item)).join()).toContain('navy')
   })
 })
 

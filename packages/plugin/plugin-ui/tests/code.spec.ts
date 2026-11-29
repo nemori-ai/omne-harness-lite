@@ -408,7 +408,7 @@ describe('the source a member of code is put with', () => {
   it('is not given where the application gives no place for the files: the drawing counts here and reaches no other surface', async () => {
     const t = await world(files)
     expect((await t.install(brand(sendCode, cardCode))).kind).toBe('installed')
-    const by = [fiberOf('brand', 'v1')]
+    const by = [fiberOf('brand')]
     expect(t.shell.projection(range)).toMatchObject({
       drawings: [],
       unreachable: [
