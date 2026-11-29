@@ -119,3 +119,29 @@ it('a holding whose reply was lost is recognised rather than made twice', async 
   ])
   expect(log.said).toEqual([])
 })
+
+it('a provider the release no longer brings is withdrawn, and comes back as it was when a release brings it again', async () => {
+  const w = await world()
+  const log = warnings()
+  const all = releaseProviders()
+  const install = (providers: typeof all) =>
+    installReleaseProviders({
+      owner: w.owner,
+      tenantRef: w.domain.scope.tenant,
+      providers,
+      warn: log.warn,
+    })
+  const lookup = {
+    holdingRef: 'harness.preinstalled.model-provider.openai',
+    scopeRef: w.domain.scope.tenant,
+  }
+  expect(await install(all)).toHaveLength(2)
+  expect(await install(all.filter(provider => provider.body.name !== 'openai'))).toHaveLength(1)
+  expect(await w.owner.readHolding(lookup)).toMatchObject({ holding: { state: 'withdrawn' } })
+  const again = await install(all)
+  expect(again.find(each => each.provider === 'openai')).toMatchObject({ kind: 'ready' })
+  expect(await w.owner.readHolding(lookup)).toMatchObject({
+    holding: { state: 'held', revision: 3 },
+  })
+  expect(log.said).toEqual([])
+})

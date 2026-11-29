@@ -87,7 +87,7 @@ export const holdingSchema = z
     name: SettingsIdSchema,
     revision: revisionSchema,
     ownerRevision: revisionSchema,
-    state: z.enum(['held', 'removed']),
+    state: z.enum(['held', 'removed', 'withdrawn']),
     enabled: z.boolean(),
     selection: selectionSchema,
     sourceLayout: SettingsSourceIdentitiesSchema,
@@ -156,6 +156,8 @@ export const changeHoldingSchema = z.strictObject({
   expectedRevision: revisionSchema,
   change: z.discriminatedUnion('kind', [
     z.strictObject({ kind: z.literal('remove') }),
+    z.strictObject({ kind: z.literal('withdraw') }),
+    z.strictObject({ kind: z.literal('restore') }),
     z.strictObject({ kind: z.literal('setEnabled'), enabled: z.boolean() }),
     z.strictObject({ kind: z.literal('selectVersion'), selection: selectionSchema }),
     z.strictObject({
@@ -202,6 +204,7 @@ export const failureSchema = z.strictObject({
     'identity_conflict',
     'holding_exists',
     'holding_removed',
+    'holding_withdrawn',
     'missing_definition',
     'invalid_selection',
     'operation_conflict',

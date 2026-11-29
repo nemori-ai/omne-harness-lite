@@ -2,6 +2,7 @@
 import { afterEach, expect, it } from 'vitest'
 import { toolAssetsWorld } from './tool-assets-world.ts'
 import { installToolAsset } from '../../../src/rows/governance/tool-installation-assets.ts'
+import { withdrawDroppedTools } from '../../../src/rows/governance/tool-withdrawal.ts'
 
 const worlds: Awaited<ReturnType<typeof toolAssetsWorld>>[] = []
 afterEach(async () => {
@@ -95,4 +96,49 @@ it('recognizes the actual publication and holding after their replies are lost',
   const result = await installToolAsset(input)
   expect(result).toMatchObject({ kind: 'ready' })
   expect(await installToolAsset(input)).toEqual(result)
+})
+
+it('a tool the release no longer brings is withdrawn, and comes back as it was when a release brings it again; one the tenant removed is neither (HS-63)', async () => {
+  const w = await toolAssetsWorld()
+  worlds.push(w)
+  const input = { owner: w.owner, tenantRef: w.domain.scope.tenant, entry: w.entry }
+  const installed = await installToolAsset(input)
+  if (installed.kind !== 'ready') throw new Error(JSON.stringify(installed))
+  const lookup = { holdingRef: installed.target.holdingRef, scopeRef: installed.target.scopeRef }
+  const untouched = { readTarget: async () => ({ kind: 'not_found' }) }
+  const dropping = (current: readonly string[]) =>
+    withdrawDroppedTools({
+      assets: w.owner,
+      organizationTargets: untouched as unknown as Parameters<
+        typeof withdrawDroppedTools
+      >[0]['organizationTargets'],
+      tenantRef: w.domain.scope.tenant,
+      organizationId: 'org-of-the-test',
+      current: new Set(current),
+    })
+  expect(await dropping(['Shell'])).toBe(true)
+  expect(await w.owner.readHolding(lookup)).toMatchObject({ holding: { state: 'held' } })
+  expect(await dropping([])).toBe(true)
+  expect(await w.owner.readHolding(lookup)).toMatchObject({
+    holding: { state: 'withdrawn', revision: 2 },
+  })
+  expect(await w.owner.listHeld({ category: 'tool', after: null, limit: 100 })).toMatchObject({
+    kind: 'page',
+    items: [],
+  })
+  expect(await dropping([])).toBe(true)
+  expect(await installToolAsset(input)).toEqual(installed)
+  expect(await w.owner.readHolding(lookup)).toMatchObject({
+    holding: { state: 'held', revision: 3 },
+    selected: { version: w.publication.pinned.version },
+  })
+  await w.owner.changeHolding({
+    operationId: 'tenant-removes',
+    ...lookup,
+    expectedRevision: 3,
+    change: { kind: 'remove' },
+  })
+  expect(await dropping([])).toBe(true)
+  expect(await w.owner.readHolding(lookup)).toMatchObject({ holding: { state: 'removed' } })
+  expect(await installToolAsset(input)).toEqual({ kind: 'inactive', target: installed.target })
 })

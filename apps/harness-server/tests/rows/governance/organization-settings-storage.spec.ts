@@ -16,6 +16,7 @@ import { loadProductionRelease } from '../../../src/entry/tool-release.ts'
 import { organizationSettingsCombination } from '../../../src/rows/governance/organization-settings-combination.ts'
 import { VERSION_DIGEST_LENGTH } from '../../../src/rows/governance/storage-combinations.ts'
 import { installToolOrganizationSource } from '../../../src/rows/governance/tool-installation-source.ts'
+import { withdrawDroppedTools } from '../../../src/rows/governance/tool-withdrawal.ts'
 import { providerConfig, TENANT_A, textOf } from '../storage/fixtures/tree.ts'
 
 const cleanup: Array<() => unknown | Promise<unknown>> = []
@@ -259,4 +260,52 @@ it('names the combination version after the manifest content, so that changed ma
     `harness-organization-settings/${manifestDigest.slice(0, VERSION_DIGEST_LENGTH)}`,
   )
   expect(combinationVersion).toMatch(/^harness-organization-settings\/[0-9a-f]{16}$/u)
+})
+
+it('withdraws the organization source of a tool the release dropped and brings it back, grants kept, when a release brings the tool again (HS-63)', async () => {
+  const w = await world()
+  const name = /^tool\.(.+)\.permissions$/u.exec(w.definition.definitionId)?.[1]
+  if (name === undefined) throw new Error(`not a tool's settings: ${w.definition.definitionId}`)
+  const input = { owner: w.owner, definition: w.definition, organizationId: w.organizationId }
+  const installed = await installToolOrganizationSource(input)
+  if (installed.kind !== 'ready') throw new Error(JSON.stringify(installed))
+  const before = await w.owner.readTarget(installed.source.target)
+  const tenant = 'tenant-of-the-test'
+  let state = 'held'
+  const holding = () => ({
+    kind: 'holding',
+    holding: { state, revision: state === 'held' ? 1 : 2 },
+  })
+  const assets = {
+    listHeld: async () => ({
+      kind: 'page',
+      items: [{ name, holdingRef: `harness.preinstalled.tool.${name}` }],
+      next: null,
+    }),
+    readHolding: async () => holding(),
+    changeHolding: async () => {
+      state = 'withdrawn'
+      return { kind: 'committed' }
+    },
+  }
+  expect(
+    await withdrawDroppedTools({
+      assets: assets as unknown as Parameters<typeof withdrawDroppedTools>[0]['assets'],
+      organizationTargets: w.owner,
+      tenantRef: tenant,
+      organizationId: w.organizationId,
+      current: new Set(),
+    }),
+  ).toBe(true)
+  expect(await w.owner.readTarget(installed.source.target)).toMatchObject({
+    kind: 'found',
+    retired: false,
+    withdrawn: true,
+    projection: { ownerRevision: 2 },
+  })
+  expect(await installToolOrganizationSource(input)).toEqual(installed)
+  const after = await w.owner.readTarget(installed.source.target)
+  expect(after).toMatchObject({ kind: 'found', withdrawn: false, projection: { ownerRevision: 3 } })
+  if (after.kind !== 'found' || before.kind !== 'found') throw new Error('no target')
+  expect(after.projection.grants).toEqual(before.projection.grants)
 })

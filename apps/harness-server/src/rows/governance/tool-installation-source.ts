@@ -23,6 +23,7 @@ type Observed =
   | ToolSourceInstallation
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'outdated'; projection: SettingsTargetProjection }>
+  | Readonly<{ kind: 'withdrawn'; revision: number }>
 
 function sourceLayout({ organizationId, ownerRef }: Installation) {
   return [
@@ -41,6 +42,7 @@ function observe(
 ): Observed {
   if (current.kind === 'rejected') return { kind: 'unavailable' }
   if (current.kind === 'not_found') return { kind: 'absent' }
+  if (current.withdrawn) return { kind: 'withdrawn', revision: current.projection.ownerRevision }
   if (current.retired || !current.projection.enabled) return { kind: 'inactive', source }
   const { projection } = current
   if (
@@ -65,7 +67,23 @@ export async function installOrganizationSource(
   input: Installation,
 ): Promise<ToolSourceInstallation> {
   const source = organizationSettingsSource(input)
-  const observed = observe(await input.owner.readTarget(source.target), input, source)
+  let observed = observe(await input.owner.readTarget(source.target), input, source)
+  if (observed.kind === 'withdrawn') {
+    // The release brings back what an earlier one took away: the same target, with what it kept.
+    const command = {
+      kind: 'restore' as const,
+      target: source.target,
+      expectedRevision: observed.revision,
+    }
+    const restored = await input.owner.mutate({
+      ...command,
+      operationId: canonicalDigest({ owner: input.ownerRef, command }),
+    })
+    if (restored.kind === 'rejected' && restored.reason !== 'revision_conflict')
+      return { kind: 'unavailable' }
+    observed = observe(await input.owner.readTarget(source.target), input, source)
+  }
+  if (observed.kind === 'withdrawn') return { kind: 'unavailable' }
   if (observed.kind !== 'absent' && observed.kind !== 'outdated') return observed
   const record = {
     publicationRef: null,
@@ -94,7 +112,7 @@ export async function installOrganizationSource(
   if (result.kind === 'rejected' && result.reason !== 'revision_conflict')
     return { kind: 'unavailable' }
   const settled = observe(await input.owner.readTarget(source.target), input, source)
-  return settled.kind === 'absent' || settled.kind === 'outdated'
+  return settled.kind === 'absent' || settled.kind === 'outdated' || settled.kind === 'withdrawn'
     ? { kind: 'unavailable' }
     : settled
 }

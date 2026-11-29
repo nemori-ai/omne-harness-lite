@@ -34,8 +34,9 @@ function captureRecords(
     : binding.request.targets
         .filter(t => t.kind === 'independent')
         .map(t => row(port, stateKey(binding.domain.scope, t)))
-  if (!enumerate && records.some(r => r === null || r.retired)) return undefined
-  return records.filter(r => r !== null).filter(r => !r.retired)
+  const out = (r: (typeof records)[number]) => r === null || r.retired || r.withdrawn === true
+  if (!enumerate && records.some(out)) return undefined
+  return records.filter(r => !out(r)).filter(r => r !== null)
 }
 function captureViews(
   port: ParticipantPort,

@@ -60,6 +60,7 @@ function contentOf(directory: boolean, body: JsonValue): AssetContent {
 const CHANGE_REJECTIONS: Partial<Record<Failure['reason'], StoreChange>> = {
   revision_conflict: { kind: 'conflict' },
   holding_removed: { kind: 'conflict' },
+  holding_withdrawn: { kind: 'conflict' },
   missing_definition: { kind: 'conflict' },
   operation_conflict: { kind: 'operation-conflict' },
 }
@@ -220,7 +221,7 @@ export function createTenantLayerStore(
         return { kind: 'brought', from: holdingRef.slice(BROUGHT.length).split('/')[0] ?? '' }
       const read = await local.readHolding({ holdingRef, scopeRef: tenantRef })
       if (read.kind === 'rejected') return UNAVAILABLE
-      if (read.kind === 'absent') return { kind: 'absent' }
+      if (read.kind === 'absent' || read.holding.state === 'withdrawn') return { kind: 'absent' }
       const { state, enabled, revision } = read.holding
       return { kind: 'holding', state, enabled, origin: originOf(read.holding), revision }
     },

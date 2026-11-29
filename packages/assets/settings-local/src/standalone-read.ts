@@ -18,6 +18,14 @@ export default {
     const projection = projectStandaloneSettingsRecord(record)
     if (!equal(projection.target, target))
       return { kind: 'read', output: { kind: 'rejected', reason: 'unavailable' } }
-    return { kind: 'read', output: json({ kind: 'found', projection, retired: record.retired }) }
+    return {
+      kind: 'read',
+      output: json({
+        kind: 'found',
+        projection,
+        retired: record.retired,
+        withdrawn: record.withdrawn === true,
+      }),
+    }
   },
 } satisfies ReadHandlerModule
