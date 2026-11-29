@@ -26,13 +26,26 @@ function keyOf(tenant: string, call: AssemblyCall<unknown>): string {
 
 export function createStaging<P>(): Staging<P> {
   const table = new Map<string, StagedGroups<P>>()
+  const digests = new WeakMap<StagedGroups<P>, Map<SourceGroup, string>>()
+
+  function digestOf(groups: StagedGroups<P>, group: SourceGroup, value: unknown): string {
+    let known = digests.get(groups)
+    if (known === undefined) digests.set(groups, (known = new Map()))
+    let computed = known.get(group)
+    if (computed === undefined) known.set(group, (computed = digest(value)))
+    return computed
+  }
+
+  function groupsOf(call: AssemblyCall<P>): StagedGroups<P> | undefined {
+    const tenant = tenantText(call.access.tenant)
+    return tenant === null ? undefined : table.get(keyOf(tenant, call))
+  }
 
   function staged<K extends SourceGroup>(
     group: K,
     call: AssemblyCall<P>,
   ): SourceRead<SourceGroupValue<P, K>> {
-    const tenant = tenantText(call.access.tenant)
-    const groups = tenant === null ? undefined : table.get(keyOf(tenant, call))
+    const groups = groupsOf(call)
     if (groups === undefined) return { kind: 'unavailable', diagnostic: 'call-input-absent' }
     return groups[group]
   }
@@ -40,9 +53,12 @@ export function createStaging<P>(): Staging<P> {
   function source<K extends SourceGroup>(group: K, generation: string): GroupSource<P, K> {
     return {
       async readCount(call): Promise<SourceRead<GroupToken>> {
-        const read = staged(group, call)
+        const groups = groupsOf(call)
+        if (groups === undefined) return { kind: 'unavailable', diagnostic: 'call-input-absent' }
+        const read = groups[group]
         if (read.kind !== 'value') return read
-        const token = decodeGroupToken(`${group}_${generation}_${digest(read.value)}`)
+        const content = digestOf(groups, group, read.value)
+        const token = decodeGroupToken(`${group}_${generation}_${content}`)
         return 'failure' in token
           ? { kind: 'unavailable', diagnostic: 'group-token' }
           : { kind: 'value', value: token.ok }
