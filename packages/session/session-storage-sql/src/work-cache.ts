@@ -498,12 +498,34 @@ function indexInput(snapshot: WorkSnapshot): JsonValue {
 
 type Indexed = Readonly<{ version: WorkVersion; snapshot: WorkSnapshot }>
 
+type Attempts = SessionHistoryIndex['attempts']
+
+const attemptDigests = new WeakMap<Attempts, string>()
+
+const digestHeld = (held: Attempts | undefined): string =>
+  (held === undefined ? undefined : attemptDigests.get(held)) ?? ''
+
+function attemptsOf(out: Record, read: Attempts, held: Attempts | undefined): Attempts | null {
+  const digest = textOf(out['attempts'])
+  if (digest === null) return null
+  if (out['held'] === true)
+    return held !== undefined && attemptDigests.get(held) === digest ? held : null
+  if (digest !== '') attemptDigests.set(read, digest)
+  return read
+}
+
 async function withIndex(
   reach: WorkReach,
   version: WorkVersion,
   snapshot: WorkSnapshot,
+  held?: Attempts,
 ): Promise<Indexed | null> {
-  const input = { tail: version.tail, published: version.published, snapshot: indexInput(snapshot) }
+  const input = {
+    tail: version.tail,
+    published: version.published,
+    snapshot: indexInput(snapshot),
+    held: digestHeld(held),
+  }
   for (let reads = 0; reads < WORK_INDEX_READS; reads += 1) {
     const read = await readOne(reach, WORK_INDEX_HANDLER, input)
     if (!('output' in read)) return null
@@ -512,12 +534,12 @@ async function withIndex(
     if (published === null) return null
     if (out['kind'] === 'too-many') continue
     if (out['kind'] !== 'index') return null
+    const index = decodeValue(out['index'] as JsonValue) as SessionHistoryIndex
+    const attempts = attemptsOf(out, index.attempts, held)
+    if (attempts === null) return null
     return {
       version: { tail: version.tail, published },
-      snapshot: {
-        ...snapshot,
-        historyIndex: decodeValue(out['index'] as JsonValue) as SessionHistoryIndex,
-      },
+      snapshot: { ...snapshot, historyIndex: { ...index, attempts } },
     }
   }
   return null
@@ -568,6 +590,7 @@ async function decisionBasis(
   fold: WorkFold,
 ): Promise<Readonly<{ index: SessionHistoryIndex; reads: SessionHistoryReads }> | null> {
   const decided = fold.basis as { readonly [member in keyof HistoryBasis]: JsonValue }
+  const mine = held.historyIndex?.attempts
   const read = await readOne(reach, WORK_READS_HANDLER, {
     revision: held.revision,
     published: fold.published,
@@ -575,12 +598,17 @@ async function decisionBasis(
     inputs: decided.scope,
     focus: decided.focus,
     snapshot: indexInput(held),
+    held: digestHeld(mine),
   })
   if (!('output' in read) || read.output['kind'] !== 'basis') return null
-  return decodeValue(read.output['basis'] as JsonValue) as Readonly<{
+  const basis = decodeValue(read.output['basis'] as JsonValue) as Readonly<{
     index: SessionHistoryIndex
     reads: SessionHistoryReads
   }>
+  const attempts = attemptsOf(read.output, basis.index.attempts, mine)
+  return attempts === null
+    ? null
+    : { index: { ...basis.index, attempts }, reads: { ...basis.reads, attempts } }
 }
 
 // The calls the batch names that the held snapshot does not hold, as the store had them before the batch.
@@ -615,6 +643,7 @@ async function folded(
   }
   let previous = unindexed(held)
   let reads: SessionHistoryReads | undefined
+  let attempts = held.historyIndex?.attempts
   if (fold.indexed) {
     const basis = await decisionBasis(reach, held, fold)
     if (basis === null) {
@@ -623,6 +652,7 @@ async function folded(
     }
     previous = { ...previous, historyIndex: basis.index }
     reads = basis.reads
+    attempts = basis.index.attempts
   }
   const left = await callsLeftFor(reach, held, fold, entries)
   if (left === null) {
@@ -635,7 +665,7 @@ async function folded(
     return null
   }
   const version = { tail: fold.tail, published: fold.published }
-  const indexed = await withIndex(reach, version, unindexed(reduced.snapshot))
+  const indexed = await withIndex(reach, version, unindexed(reduced.snapshot), attempts)
   if (indexed === null) counts.stale += 1
   return indexed
 }
@@ -741,7 +771,8 @@ export async function refreshWorkIndex(
       return
     }
     await runFlight(cache, key, flight, 'indexed', async () => {
-      const indexed = await withIndex(reach, version, unindexed(held.snapshot))
+      const mine = held.snapshot.historyIndex?.attempts
+      const indexed = await withIndex(reach, version, unindexed(held.snapshot), mine)
       if (indexed !== null) return { indexed, bytes: held.bytes, asked: published, stamp }
       counts.stale += 1
       return null

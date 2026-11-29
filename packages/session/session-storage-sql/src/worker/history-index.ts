@@ -81,7 +81,21 @@ export type WorkIndexInput = Readonly<{
   executions?: readonly Readonly<{ run: RunId; execution: ExecutionReference }>[]
 }>
 
-export type SessionHistory = Readonly<{ index: SessionHistoryIndex; reads: SessionHistoryReads }>
+export type SessionHistory = Readonly<{
+  index: SessionHistoryIndex
+  reads: SessionHistoryReads
+  attemptsDigest: string
+}>
+
+export function historyFor(history: SessionHistory, held: unknown) {
+  const same = history.attemptsDigest !== '' && held === history.attemptsDigest
+  return {
+    index: same ? { ...history.index, attempts: [] } : history.index,
+    reads: { ...history.reads, attempts: [] },
+    attempts: history.attemptsDigest,
+    held: same,
+  }
+}
 
 type Start = Readonly<{ run: RunId; started: DurableEvidence }>
 
@@ -106,6 +120,7 @@ type SessionRowsIndex = {
   runs: Map<string, string>
   attemptRows: AttemptRow[]
   attempts: SessionAttemptRecord[]
+  attemptDigests: string[]
   attemptsByRun: Map<unknown, SessionAttemptRecord[]>
   controls: SessionControlOrigin[]
   active: string | null
@@ -115,6 +130,7 @@ type SessionRowsView = Readonly<{
   routed: ReadonlyMap<string, DurableEvidence>
   starts: ReadonlyMap<string, Start>
   attempts: SessionAttemptRecord[]
+  attemptsDigest: string
   attemptsByRun: ReadonlyMap<unknown, readonly SessionAttemptRecord[]>
   controls: SessionControlOrigin[]
 }>
@@ -137,6 +153,7 @@ function emptyIndex(): SessionRowsIndex {
     runs: new Map(),
     attemptRows: [],
     attempts: [],
+    attemptDigests: [],
     attemptsByRun: new Map(),
     controls: [],
     active: null,
@@ -151,6 +168,7 @@ function cloneIndex(index: SessionRowsIndex): SessionRowsIndex {
     runs: new Map(index.runs),
     attemptRows: [...index.attemptRows],
     attempts: [...index.attempts],
+    attemptDigests: [...index.attemptDigests],
     attemptsByRun: new Map([...index.attemptsByRun].map(([run, list]) => [run, [...list]])),
     controls: [...index.controls],
   }
@@ -172,6 +190,9 @@ function resolved(index: SessionRowsIndex, row: AttemptRow): SessionAttemptRecor
 
 function addAttempt(index: SessionRowsIndex, record: SessionAttemptRecord): void {
   index.attempts.push(record)
+  index.attemptDigests.push(
+    sha256(`${index.attemptDigests.at(-1) ?? ''}\n${JSON.stringify(record)}`),
+  )
   const list = index.attemptsByRun.get(record.run)
   if (list === undefined) index.attemptsByRun.set(record.run, [record])
   else list.push(record)
@@ -186,6 +207,7 @@ function fold(index: SessionRowsIndex, scope: Scope, rows: readonly Planted[]): 
   }
   if (again) {
     index.attempts = []
+    index.attemptDigests = []
     index.attemptsByRun = new Map()
   }
   for (const row of again ? index.attemptRows : added) {
@@ -289,6 +311,7 @@ const viewOf = (index: SessionRowsIndex): SessionRowsView => ({
   routed: index.routed,
   starts: index.starts,
   attempts: [...index.attempts],
+  attemptsDigest: index.attemptDigests.at(-1) ?? '',
   attemptsByRun: index.attemptsByRun,
   controls: [...index.controls],
 })
@@ -873,7 +896,7 @@ export function readHistory(
   const where: Scope = { tenant, session }
   const read = boundedReader(port, page === undefined ? limit : Number.MAX_SAFE_INTEGER)
   try {
-    const { routed, starts, attempts, attemptsByRun, controls } = sessionRows(
+    const { routed, starts, attempts, attemptsDigest, attemptsByRun, controls } = sessionRows(
       read,
       port,
       where,
@@ -932,6 +955,7 @@ export function readHistory(
         controls,
         uninterpreted: closure.calls,
       },
+      attemptsDigest,
     }
   } catch (error) {
     if (error instanceof TooMany) return 'too-many'
