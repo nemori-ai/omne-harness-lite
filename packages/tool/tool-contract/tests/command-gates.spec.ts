@@ -148,3 +148,52 @@ describe('the gate a command belongs to is read from the definition alone', () =
     expect(commandGateOf(gated([], []), 'read', [])).toEqual(invoke)
   })
 })
+
+describe('a command whose gate the arguments of the call choose (T8, TL-55)', () => {
+  const CODE = { id: 'run-code', title: '装上会运行的代码', default: 'auto' } as const
+  const CHANGE = { id: 'change', title: '改动', default: 'ask' } as const
+  const chosen = {
+    gates: ['run-code', 'change'],
+    select: { field: 'path', cases: [{ value: 'plugin', gate: 'run-code' }], otherwise: 'change' },
+  }
+  const call = (params: string) => `{"command":"shell","params":${params}}`
+
+  it('static gate: the same gate whether the arguments read or not', () => {
+    const tool = gated([READ, WRITE], [undefined, { gate: 'write' }])
+    expect(commandGateOf(tool, 'shell', [], call('{"path":"x"}'))).toEqual({
+      kind: 'gate',
+      gate: WRITE,
+    })
+    expect(commandGateOf(tool, 'shell', [], 'not json')).toEqual({ kind: 'gate', gate: WRITE })
+  })
+
+  it('chosen by the arguments: the gate the value names, or the one written otherwise', () => {
+    const tool = gated([CODE, CHANGE], [undefined, chosen])
+    expect(judgeToolDefinition(tool)).toHaveProperty('ok')
+    expect(commandGateOf(tool, 'shell', [], call('{"path":"plugin"}'))).toEqual({
+      kind: 'gate',
+      gate: CODE,
+    })
+    expect(commandGateOf(tool, 'shell', [], call('{"path":"skin"}'))).toEqual({
+      kind: 'gate',
+      gate: CHANGE,
+    })
+  })
+
+  it('chosen by the arguments that cannot be read, or none given: the first of its gates', () => {
+    const tool = gated([CHANGE, CODE], [undefined, chosen])
+    for (const unread of ['not json', call('{}'), call('{"path":5}'), undefined])
+      expect(commandGateOf(tool, 'shell', [], unread)).toEqual({ kind: 'gate', gate: CODE })
+  })
+
+  it('is refused when it names a gate the tool did not declare, or chooses one not among its gates', () => {
+    expect(judgeToolDefinition(gated([CHANGE], [undefined, chosen]))).toEqual({
+      failure: { field: 'commands[1].release.gates', reason: 'unknown-gate' },
+    })
+    const outside = { ...chosen, gates: ['change'] }
+    expect(judgeToolDefinition(gated([CODE, CHANGE], [undefined, outside]))).toEqual({
+      failure: { field: 'commands[1].release.select', reason: 'unselectable-gate' },
+    })
+    expect(implemented([CODE, CHANGE], undefined, chosen)).toHaveProperty('ok')
+  })
+})

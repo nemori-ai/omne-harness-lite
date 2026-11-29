@@ -72,7 +72,12 @@ describe('the OmneExtensions declaration', () => {
     const { definition } = author()
     if (definition.kind !== 'commands') throw new Error('commands')
     const gates = Object.fromEntries(
-      definition.commands.map(command => [command.name, command.release?.gate]),
+      definition.commands.map(command => [
+        command.name,
+        command.release !== undefined && 'gate' in command.release
+          ? command.release.gate
+          : undefined,
+      ]),
     )
     expect(gates).toEqual({
       help: 'read',

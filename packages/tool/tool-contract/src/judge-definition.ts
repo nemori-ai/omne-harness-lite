@@ -11,6 +11,7 @@ import type { ToolImplementationDeclaration } from './authoring.ts'
 import type {
   ParameterContract,
   ToolCommandDeclaration,
+  ToolCommandRelease,
   ToolDefinition,
   ToolGate,
   ToolImplementationFacts,
@@ -274,10 +275,17 @@ const detailKind: Check<string> = (value, at) => {
     ? succeed(value)
     : reject(at, 'detail-kind')
 }
-export const commandRelease = record(
-  { gate: nullable(gateId) },
-  { detail: record({ kind: detailKind, schema: jsonObject }) },
+const releaseDetail = { detail: record({ kind: detailKind, schema: jsonObject }) }
+const staticRelease = record({ gate: nullable(gateId) }, releaseDetail)
+const selection = record(
+  { field: filled, cases: list(record({ value: filled, gate: gateId })) },
+  { otherwise: gateId },
 )
+const selectedRelease = record({ gates: nonEmpty(names(gateId)), select: selection }, releaseDetail)
+export const commandRelease: Check<ToolCommandRelease> = (value, at) =>
+  typeof value === 'object' && value !== null && 'gates' in value
+    ? selectedRelease(value, at)
+    : staticRelease(value, at)
 export const commandModalities = nonEmpty(modalities)
 const conditionName: Check<string> = (value, at) => {
   if (typeof value !== 'string') return reject(at, 'type')
@@ -297,15 +305,30 @@ const command = record(commandFields, {
   readOnly: bool,
 })
 
+const chosenOf = (release: Extract<ToolCommandRelease, { gates: readonly string[] }>) => [
+  ...release.select.cases.map(entry => entry.gate),
+  ...(release.select.otherwise === undefined ? [] : [release.select.otherwise]),
+]
+
 // A command names only a gate its tool declares; a tool declaring none has no gate to name.
 export function unknownGateAt(
   gates: readonly Pick<ToolGate, 'id'>[] | undefined,
   commands: readonly Pick<ToolCommandDeclaration, 'release'>[],
-): number {
+): Readonly<{ index: number; field: string; reason: string }> | undefined {
   const ids = new Set((gates ?? []).map(entry => entry.id))
-  return commands.findIndex(
-    entry => typeof entry.release?.gate === 'string' && !ids.has(entry.release.gate),
-  )
+  for (const [index, { release }] of commands.entries()) {
+    if (release === undefined) continue
+    if (!('gates' in release)) {
+      if (release.gate !== null && !ids.has(release.gate))
+        return { index, field: 'gate', reason: 'unknown-gate' }
+      continue
+    }
+    if (release.gates.some(id => !ids.has(id)))
+      return { index, field: 'gates', reason: 'unknown-gate' }
+    if (chosenOf(release).some(id => !release.gates.includes(id)))
+      return { index, field: 'select', reason: 'unselectable-gate' }
+  }
+  return undefined
 }
 
 function releasedGates(
@@ -313,10 +336,13 @@ function releasedGates(
   commands: readonly Pick<ToolCommandDeclaration, 'release'>[],
   at: string,
 ): Readonly<{ field: string; reason: string }> | undefined {
-  const index = unknownGateAt(gates, commands)
-  return index < 0
+  const unknown = unknownGateAt(gates, commands)
+  return unknown === undefined
     ? undefined
-    : { field: member(member(item(at, index), 'release'), 'gate'), reason: 'unknown-gate' }
+    : {
+        field: member(member(item(at, unknown.index), 'release'), unknown.field),
+        reason: unknown.reason,
+      }
 }
 
 // A command tool permits the background only where a command declares it, and only if the tool does.

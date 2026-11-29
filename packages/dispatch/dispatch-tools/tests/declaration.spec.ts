@@ -143,7 +143,10 @@ describe('the Agents declaration', () => {
       ['report', 'auto'],
     ])
     const gates = Object.fromEntries(
-      definition.commands.map(item => [item.name, item.release?.gate]),
+      definition.commands.map(item => [
+        item.name,
+        item.release !== undefined && 'gate' in item.release ? item.release.gate : undefined,
+      ]),
     )
     expect(gates).toEqual({
       help: 'read',

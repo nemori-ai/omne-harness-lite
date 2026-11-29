@@ -63,6 +63,7 @@ export type {
   ToolCallConditions,
   ToolCommandRelease,
   ToolCommandReleaseDetail,
+  ToolGateSelection,
   ToolDefinition,
   ToolCallDirectory,
   ToolEnvironmentDeclaration,
