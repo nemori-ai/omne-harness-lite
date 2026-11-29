@@ -89,7 +89,12 @@ export function storeCases(deps: StoreCaseDependencies): readonly LedgerStoreCas
         const read = await store.readRecord(domain, recordKey(first))
         assert.ok(read.kind === 'complete' && read.record?.kind === 'host')
         const value = read.record.host.value as { nested: unknown[] }
-        value.nested.push('changed')
+        // A store may hand out its own frozen record or a copy: either way the reader cannot change what is stored.
+        try {
+          value.nested.push('changed')
+        } catch (error) {
+          assert.ok(error instanceof TypeError)
+        }
         assert.deepEqual(await store.readRecord(domain, recordKey(first)), {
           kind: 'complete',
           revision: revision('1'),
