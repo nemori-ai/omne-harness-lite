@@ -71,6 +71,9 @@ export function canonicalJson(value: unknown): string {
   return write(value)
 }
 
+/** The canonical text of a value already judged strict JSON. */
+export const writeJson = (value: JsonValue): string => write(value)
+
 export function jsonShape(value: JsonValue): Readonly<{ depth: number }> {
   let depth = 0
   const pending: [JsonValue, number][] = [[value, 1]]
