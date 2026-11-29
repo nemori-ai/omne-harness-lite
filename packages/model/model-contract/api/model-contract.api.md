@@ -1571,11 +1571,26 @@ export declare function rejected(field: string, reason: ModelInputRejection['rea
     reason: 'type' | 'missing' | 'unknown-field' | 'accessor' | 'non-enumerable' | 'symbol-key' | 'prototype' | 'sparse' | 'cycle' | 'unreadable' | 'budget-nodes' | 'budget-depth' | 'budget-string' | 'budget-strings' | 'budget-array' | 'budget-members' | 'budget-key' | 'identity' | 'reserved' | 'value' | 'range' | 'duplicate' | 'selection' | 'adoption' | 'content' | 'message' | 'json' | 'integer';
 }>>;
 export declare function dataField(value: object, key: PropertyKey, field: string, arrayLength?: boolean): Outcome<PropertyDescriptor, ModelInputRejection>;
+export type TreeUsage = Readonly<{
+    nodes: number;
+    strings: number;
+    depth: number;
+}>;
+type Taken = Readonly<{
+    value: unknown;
+    usage: TreeUsage;
+    shared: boolean;
+}>;
+export declare const isJudgedTree: (value: unknown) => boolean;
+export declare function rememberJudged<T extends object>(tree: T, usage: TreeUsage): T;
 export declare class InputTree {
     private nodes;
     private strings;
+    private deepest;
     private readonly ancestors;
     constructor(admit?: boolean);
+    take(value: unknown, field: string, depth?: number): Outcome<Taken, ModelInputRejection>;
+    private fits;
     key(key: string, field: string): ModelInputRejection | null;
     copy(value: unknown, field: string, depth?: number): Outcome<unknown, ModelInputRejection>;
     private copyString;
@@ -1584,6 +1599,7 @@ export declare class InputTree {
 }
 export declare function freezeTree<T>(value: T): T;
 export declare function captureRoot(value: object, keys: readonly string[]): Outcome<void, ModelInputRejection>;
+export {};
 ```
 
 ## 声明文件 `judge-request.d.ts`

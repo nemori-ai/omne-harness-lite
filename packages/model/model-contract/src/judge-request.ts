@@ -2,7 +2,16 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { Access, Admit, FixedModelRequest } from './root.ts'
 import { decodeModelCallId, decodeModelOperationId } from './identity-values.ts'
-import { InputTree, captureRoot, dataField, freezeTree, rejected } from './input-tree.ts'
+import {
+  InputTree,
+  captureRoot,
+  dataField,
+  freezeTree,
+  isJudgedTree,
+  rejected,
+  rememberJudged,
+  type TreeUsage,
+} from './input-tree.ts'
 import { consumerShape, requestShape } from './request-shape.ts'
 export { MODEL_INPUT_LIMITS } from './input-tree.ts'
 
@@ -45,24 +54,16 @@ export type ModelAdmitCandidate<P> = Access<P> &
     request: unknown
     consumer: unknown
   }>
-const judgedRequests = new WeakSet<object>()
-
-function judged(request: FixedModelRequest): FixedModelRequest {
-  judgedRequests.add(freezeTree(request))
-  return request
-}
-
-const isJudged = (value: unknown): value is FixedModelRequest =>
-  typeof value === 'object' && value !== null && judgedRequests.has(value)
+const isJudged = (value: unknown): value is FixedModelRequest => isJudgedTree(value)
 
 export function judgeFixedModelRequest(
   value: unknown,
 ): Outcome<FixedModelRequest, ModelInputRejection> {
   if (isJudged(value)) return succeed(value)
-  const copied = new InputTree().copy(value, '')
-  if ('failure' in copied) return copied
-  const parsed = requestShape(copied.ok, '')
-  return 'failure' in parsed ? parsed : succeed(judged(parsed.ok))
+  const taken = new InputTree().take(value, '')
+  if ('failure' in taken) return taken
+  const parsed = requestShape(taken.ok.value, '')
+  return 'failure' in parsed ? parsed : succeed(rememberJudged(parsed.ok, taken.ok.usage))
 }
 
 /** Judges a request that must be of one model kind; a request of another kind is refused at its kind. */
@@ -98,19 +99,27 @@ function captureAdmitFields(
   }
   return succeed(fields)
 }
+type AdmitPayload = Readonly<{
+  fields: Record<string, unknown>
+  request: Readonly<{ usage: TreeUsage; shared: boolean }>
+}>
 function copyAdmitPayload(
   fields: Record<string, PropertyDescriptor>,
-): Outcome<Record<string, unknown>, ModelInputRejection> {
+): Outcome<AdmitPayload, ModelInputRejection> {
   const tree = new InputTree(true)
   const payload: Record<string, unknown> = {}
+  let request: AdmitPayload['request'] | undefined
   for (const key of ['call', 'operation', 'request', 'consumer']) {
     const budget = tree.key(key, `/${key}`)
     if (budget) return fail(budget)
-    const copied = tree.copy(fields[key]?.value, `/${key}`, 2)
-    if ('failure' in copied) return copied
-    payload[key] = copied.ok
+    const taken = tree.take(fields[key]?.value, `/${key}`, 2)
+    if ('failure' in taken) return taken
+    payload[key] = taken.ok.value
+    if (key === 'request') request = taken.ok
   }
-  return succeed(payload)
+  return request === undefined
+    ? rejected('/request', 'missing')
+    : succeed({ fields: payload, request })
 }
 
 export function judgeAdmit<P>(
@@ -124,13 +133,16 @@ export function judgeAdmit<P>(
   if (!tenantCodec.encode(tenant).ok) return rejected('/tenant', 'identity')
   const copied = copyAdmitPayload(fields)
   if ('failure' in copied) return copied
-  const payload = copied.ok
+  const payload = copied.ok.fields
+  const taken = copied.ok.request
   const call = decodeModelCallId(payload.call)
   if ('failure' in call) return rejected('/call', 'identity')
   const operation = decodeModelOperationId(payload.operation)
   if ('failure' in operation) return rejected('/operation', 'identity')
   if (operation.ok.startsWith('mop_--')) return rejected('/operation', 'reserved')
-  const request = requestShape(payload.request, '/request')
+  const request = isJudged(payload.request)
+    ? succeed(payload.request)
+    : requestShape(payload.request, '/request')
   if ('failure' in request) return request
   const consumer = consumerShape(payload.consumer)
   if ('failure' in consumer) return consumer
@@ -140,7 +152,7 @@ export function judgeAdmit<P>(
       tenant,
       call: call.ok,
       operation: operation.ok,
-      request: judged(request.ok),
+      request: taken.shared ? request.ok : rememberJudged(request.ok, taken.usage),
       consumer: freezeTree(consumer.ok),
     }),
   )

@@ -77,12 +77,51 @@ function arrayShape(
   return succeed(size)
 }
 
+export type TreeUsage = Readonly<{ nodes: number; strings: number; depth: number }>
+type Taken = Readonly<{ value: unknown; usage: TreeUsage; shared: boolean }>
+
+const judgedTrees = new WeakMap<object, TreeUsage>()
+
+export const isJudgedTree = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && judgedTrees.has(value)
+
+export function rememberJudged<T extends object>(tree: T, usage: TreeUsage): T {
+  judgedTrees.set(freezeTree(tree), usage)
+  return tree
+}
+
 export class InputTree {
   private nodes: number
   private strings = 0
+  private deepest = 0
   private readonly ancestors = new Set<object>()
   constructor(admit = false) {
     this.nodes = admit ? 1 : 0
+  }
+  take(value: unknown, field: string, depth = 1): Outcome<Taken, ModelInputRejection> {
+    const known = typeof value === 'object' && value !== null ? judgedTrees.get(value) : undefined
+    if (known !== undefined && this.fits(known, depth)) {
+      this.nodes += known.nodes
+      this.strings += known.strings
+      return succeed({ value, usage: known, shared: true })
+    }
+    const before = { nodes: this.nodes, strings: this.strings }
+    this.deepest = depth
+    const copied = this.copy(value, field, depth)
+    if ('failure' in copied) return copied
+    const usage = {
+      nodes: this.nodes - before.nodes,
+      strings: this.strings - before.strings,
+      depth: this.deepest - depth + 1,
+    }
+    return succeed({ value: copied.ok, usage, shared: false })
+  }
+  private fits(usage: TreeUsage, depth: number): boolean {
+    return (
+      this.nodes + usage.nodes <= MODEL_INPUT_LIMITS.maxNodes &&
+      this.strings + usage.strings <= MODEL_INPUT_LIMITS.maxTotalStringLength &&
+      depth + usage.depth - 1 <= MODEL_INPUT_LIMITS.maxDepth
+    )
   }
   key(key: string, field: string): ModelInputRejection | null {
     if (key.length > MODEL_INPUT_LIMITS.maxKeyLength) return { field, reason: 'budget-key' }
@@ -99,6 +138,7 @@ export class InputTree {
       return succeed(value)
     if (typeof value !== 'object') return rejected(field, 'type')
     if (depth > MODEL_INPUT_LIMITS.maxDepth) return rejected(field, 'budget-depth')
+    if (depth > this.deepest) this.deepest = depth
     if (this.ancestors.has(value)) return rejected(field, 'cycle')
     const observed = inspect(value, field)
     if ('failure' in observed) return observed
