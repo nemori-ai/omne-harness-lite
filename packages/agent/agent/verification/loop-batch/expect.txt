@@ -1,0 +1,17 @@
+positive-batch.cfg pass
+positive-urgent-calls.cfg pass
+positive-urgent-cards.cfg pass
+positive-compact.cfg pass
+bad-no-barrier.cfg BarrierBeforeDispatch
+bad-eager.cfg OrderRule
+bad-present-in-mem.cfg NoDup
+bad-reask-overrides.cfg AnswerWins
+bad-compact-again.cfg CompactOnce
+bad-release-in-mem.cfg NoDup
+bad-finish-open.cfg ObligationsClosed
+witness-answered.cfg NeverAnswered
+witness-compacted.cfg NeverCompacted
+witness-background.cfg NeverBackground
+witness-both-sent.cfg NeverBothSent
+witness-superseded.cfg NeverSuperseded
+witness-done.cfg NeverDoneOk
