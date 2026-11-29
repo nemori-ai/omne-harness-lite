@@ -11,6 +11,15 @@ import {
   storeDomain,
 } from './testing-ledger-values.ts'
 
+/** A store hands out a copy or its own frozen record: a reader's write lands on the copy or throws. */
+function changedOrFrozen(change: () => void): void {
+  try {
+    change()
+  } catch (error) {
+    assert.ok(error instanceof TypeError)
+  }
+}
+
 export function storeCases(deps: StoreCaseDependencies): readonly LedgerStoreCase[] {
   const domain = storeDomain(deps)
   const first = hostRecord('first', { nested: [1, { text: 'original' }] })
@@ -89,7 +98,7 @@ export function storeCases(deps: StoreCaseDependencies): readonly LedgerStoreCas
         const read = await store.readRecord(domain, recordKey(first))
         assert.ok(read.kind === 'complete' && read.record?.kind === 'host')
         const value = read.record.host.value as { nested: unknown[] }
-        value.nested.push('changed')
+        changedOrFrozen(() => value.nested.push('changed'))
         assert.deepEqual(await store.readRecord(domain, recordKey(first)), {
           kind: 'complete',
           revision: revision('1'),

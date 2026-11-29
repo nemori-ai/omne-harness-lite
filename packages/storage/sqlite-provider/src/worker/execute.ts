@@ -22,7 +22,7 @@ import {
 import { clipDiagnostic } from '../fields.ts'
 import { canonicalJson, isStrictJson, utf8Length } from '../json.ts'
 import type { WorkerState } from './domain.ts'
-import { SqlGateway, participantDecision } from './ports.ts'
+import { SqlGateway, compiledOnce, participantDecision, participantPolicy } from './ports.ts'
 import type { CommitWorkerRejection, QueryReply, WorkerEnv } from './protocol.ts'
 
 type FactKey = Readonly<{ key: string; protocol: string }>
@@ -30,14 +30,16 @@ const factId = (fact: FactKey): string => JSON.stringify([fact.key, fact.protoco
 const sortNames = (names: readonly string[]): string[] => [...names].sort()
 
 export function readReceipt(db: DatabaseSync, identity: SqlIdentity): ReceiptV2 | null {
-  const row = db
-    .prepare('select receipt from _sql_receipt where operation = ? and operation_key = ?')
-    .get(identity.operation, identity.operationKey) as { receipt: Uint8Array } | undefined
+  const row = compiledOnce(
+    db,
+    'select receipt from _sql_receipt where operation = ? and operation_key = ?',
+  ).get(identity.operation, identity.operationKey) as { receipt: Uint8Array } | undefined
   return row === undefined ? null : (JSON.parse(unpackText(row.receipt)) as ReceiptV2)
 }
 
 export function insertReceipt(db: DatabaseSync, receipt: ReceiptV2): void {
-  db.prepare(
+  compiledOnce(
+    db,
     'insert into _sql_receipt(operation, operation_key, kind, input_digest, receipt) values (?, ?, ?, ?, ?)',
   ).run(
     receipt.identity.operation,
@@ -54,9 +56,14 @@ export function recordCommitted(
   receipt: ReceiptV2,
   keep: boolean,
 ): void {
-  const remove = db.prepare('delete from _sql_receipt where operation = ? and operation_key = ?')
-  for (const released of request.releases ?? [])
-    if (released.recall !== 'never') remove.run(released.operation, released.operationKey)
+  const released = (request.releases ?? []).filter(identity => identity.recall !== 'never')
+  if (released.length > 0) {
+    const remove = compiledOnce(
+      db,
+      'delete from _sql_receipt where operation = ? and operation_key = ?',
+    )
+    for (const identity of released) remove.run(identity.operation, identity.operationKey)
+  }
   if (keep) insertReceipt(db, receipt)
 }
 
@@ -121,25 +128,42 @@ export function executionOrder(
   return order
 }
 
+const membersKnown = new WeakMap<WorkerEnv, Map<string, readonly string[] | null>>()
+
+/** The participants of a registration row, or null when this worker's catalogue does not give its manifest. */
+function membersOf(
+  env: WorkerEnv,
+  row: Readonly<{ manifest_digest: string; participants: string }>,
+): readonly string[] | null {
+  let known = membersKnown.get(env)
+  if (known === undefined) membersKnown.set(env, (known = new Map()))
+  const key = `${row.manifest_digest}\u0000${row.participants}`
+  const kept = known.get(key)
+  if (kept !== undefined) return kept
+  const members = JSON.parse(row.participants) as string[]
+  const judged = combinationManifest({ catalog: env.catalog, participants: members })
+  const answer =
+    judged.kind === 'manifest' && manifestDigest(judged.manifest) === row.manifest_digest
+      ? Object.freeze(members)
+      : null
+  known.set(key, answer)
+  return answer
+}
+
 export function checkRegistration(
   db: DatabaseSync,
   env: WorkerEnv,
   request: CommitRequestV2,
   descriptors: ReadonlyMap<string, ParticipantDescriptor>,
 ): CommitWorkerRejection | null {
-  const row = db
-    .prepare(
-      'select manifest_digest, participants from _sql_registration where combination_version = ?',
-    )
-    .get(request.combinationVersion) as
-    | { manifest_digest: string; participants: string }
-    | undefined
+  const row = compiledOnce(
+    db,
+    'select manifest_digest, participants from _sql_registration where combination_version = ?',
+  ).get(request.combinationVersion) as { manifest_digest: string; participants: string } | undefined
   if (row === undefined) return 'combination_unregistered'
   if (row.manifest_digest !== request.manifestDigest) return 'manifest_mismatch'
-  const members = JSON.parse(row.participants) as string[]
-  const judged = combinationManifest({ catalog: env.catalog, participants: members })
-  if (judged.kind !== 'manifest' || manifestDigest(judged.manifest) !== row.manifest_digest)
-    return 'material_unavailable'
+  const members = membersOf(env, row)
+  if (members === null) return 'material_unavailable'
   const named = request.commands.map(command => command.participant)
   if (!named.every(name => members.includes(name))) return 'participant_not_in_combination'
   if (dependencyMissing(named, members, descriptors)) return 'participant_dependency_missing'
@@ -207,6 +231,13 @@ function runOne(
   const gateway = new SqlGateway(
     db,
     participantDecision(descriptor.ownedTables, descriptor.readTables, descriptor.allowedFunctions),
+    {
+      policy: participantPolicy(
+        descriptor.ownedTables,
+        descriptor.readTables,
+        descriptor.allowedFunctions,
+      ),
+    },
   )
   const provided = new Map<string, JsonValue>()
   let violation: Violation | null = null

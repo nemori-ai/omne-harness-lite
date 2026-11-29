@@ -6,7 +6,7 @@ import {
   listAssets,
   MAX_ASSET_PAGE,
 } from '@omne-harness/assets'
-import type { Access, TenantId } from '@omne-harness/legal-identity'
+import { tenantCodec, type Access, type TenantId } from '@omne-harness/legal-identity'
 import {
   sameBindingKey,
   type ToolAuthority,
@@ -15,6 +15,7 @@ import {
 import { toolBindingsKey, toolGenerationsKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { askerLayersOf, type LayerAsker } from '../tenant-assets/asker-layers.ts'
 import { inWorkspace } from '../tenant-assets/layers.ts'
+import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { turnOfAccess, type Turn } from '../tenant-assets/turn.ts'
 import {
   TOOL_CATEGORY,
@@ -37,11 +38,28 @@ const PASSING = ['unavailable', 'draining', 'missing']
 
 const layersOf = (ctx: Context, asker: LayerAsker) => askerLayersOf(ctx, TOOL_CATEGORY)(asker)
 
+function toldToolNames(ctx: Context, tenant: TenantId): readonly string[] | undefined {
+  const encoded = tenantCodec.encode(tenant)
+  return encoded.ok
+    ? ctx.get(tenantAssetsKey)?.heldNames(encoded.value, TOOL_CATEGORY)?.own
+    : undefined
+}
+
 /** The names of the tools a tenant holds, enabled or not, and with a turn those of its workspace; undefined when they cannot be listed. */
 export async function heldToolNames(
   ctx: Context,
   tenant: TenantId,
   turn: Turn | null = null,
+): Promise<readonly string[] | undefined> {
+  return (
+    (turn === null ? toldToolNames(ctx, tenant) : undefined) ?? listedToolNames(ctx, tenant, turn)
+  )
+}
+
+async function listedToolNames(
+  ctx: Context,
+  tenant: TenantId,
+  turn: Turn | null,
 ): Promise<readonly string[] | undefined> {
   const layers = await layersOf(ctx, turn === null ? { tenant } : { tenant, turn })
   if (layers === undefined) return undefined

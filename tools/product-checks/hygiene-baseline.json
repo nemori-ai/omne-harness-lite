@@ -81,7 +81,7 @@
       "packages/model/model-storage-sql/src/commit.ts": 1028,
       "packages/model/model/src/commands/commands.ts": 1025,
       "packages/session/session-adapters/src/cordis/agent-journal.ts": 1577,
-      "packages/session/session-adapters/src/cordis/context-holder.ts": 1148,
+      "packages/session/session-adapters/src/cordis/context-holder.ts": 1146,
       "packages/session/session-adapters/src/cordis/context-input.ts": 1109,
       "packages/session/session-adapters/src/testing/factory.ts": 1204,
       "packages/session/session-adapters/src/testing/journal-finishing.ts": 1262,
@@ -486,7 +486,7 @@
       },
       "packages/session/session-adapters/src/cordis/context-holder.ts": {
         "count": 1,
-        "longest": 289
+        "longest": 287
       },
       "packages/session/session-adapters/src/cordis/message-handoff.ts": {
         "count": 1,
@@ -650,7 +650,7 @@
       },
       "packages/tool/tool-host-local/src/result-delivery.ts": {
         "count": 1,
-        "longest": 490
+        "longest": 470
       },
       "packages/tool/tool-host-local/src/runtime-author.ts": {
         "count": 2,
@@ -662,7 +662,7 @@
       },
       "packages/tool/tool-host-local/src/runtime-executor.ts": {
         "count": 1,
-        "longest": 340
+        "longest": 339
       },
       "packages/tool/tool-host-local/src/runtime-publication.ts": {
         "count": 1,
