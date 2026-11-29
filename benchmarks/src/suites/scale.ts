@@ -21,6 +21,7 @@ export type Span = Readonly<{
   commits: number
   commitBytes: number
   requestBytes: number
+  homeBytes: number
   byHandler?: Readonly<Record<string, number>>
   byParticipant?: Readonly<Record<string, number>>
 }>
@@ -266,7 +267,7 @@ const REQUEST_BYTES: Quantity = {
   kind: 'count',
   unit: 'bytes',
   allowance: 0,
-  of: span => span.requestBytes,
+  of: span => span.requestBytes - span.homeBytes,
 }
 
 export function readingsOf<T extends Span>(spans: readonly T[], axis: Axis<T>): Reading[] {

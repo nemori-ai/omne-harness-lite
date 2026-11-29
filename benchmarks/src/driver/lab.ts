@@ -34,6 +34,7 @@ export type Readings = Readonly<{
 export type StepLine = Readonly<{
   request: number
   requestBytes: number
+  homeBytes: number
   requestDigest: string
   step: number | null
   storage: Readings

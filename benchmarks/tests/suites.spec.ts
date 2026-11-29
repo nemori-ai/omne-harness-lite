@@ -17,6 +17,7 @@ import {
   OWN_READS,
   READ_ALLOWANCE,
   READS,
+  readingsOf,
   rungsOf,
   sampleOf,
   UNSWEPT_READS,
@@ -31,6 +32,7 @@ const step = (round: number, at: number, over: Partial<Step> = {}): Step => ({
   commits: 81,
   commitBytes: 1_000_000,
   requestBytes: 60_000 + 700 * (round * 100 + at),
+  homeBytes: 0,
   otherRequests: 0,
   byHandler: { 'tenant-1/session.history': 30, 'system.identity/identity.standing': 360 },
   byParticipant: { 'tenant-1/session': 11, 'tenant-1/tool': 31 },
@@ -268,6 +270,37 @@ describe('the gates of an axis', () => {
   })
 })
 
+describe('the request bytes of a rung', () => {
+  // The same run put in two places: every step names its workspace `at` times, and the path is 14 bytes longer in the second.
+  const placed = (longer: number) =>
+    round(at => ({
+      requestBytes: 60_000 + 700 * at + (70 + longer) * at,
+      homeBytes: (70 + longer) * at,
+    }))
+  const counts = (steps: readonly Step[]) =>
+    readingsOf(steps, AXIS)
+      .filter(reading => reading.name.startsWith('request bytes after'))
+      .map(reading => [reading.name, reading.kind, reading.value])
+
+  it('leave out the bytes that spell where the lab runs: the count is the same wherever the run was put', () => {
+    expect(counts(placed(14))).toEqual(counts(placed(0)))
+    expect(counts(placed(0))).toContainEqual([
+      'request bytes after a step at step 16',
+      'count',
+      68_750,
+    ])
+  })
+
+  it('stay whole in what a step commits beyond its request: the commit carries the path too', () => {
+    const beyond = (steps: readonly Step[]) =>
+      readingsOf(steps, AXIS).find(
+        reading => reading.name === 'commit bytes beyond the request of a step at step 16',
+      )?.value
+    expect(beyond(placed(0))).toBe(1_000_000 - (60_000 + 770 * 12.5))
+    expect(beyond(placed(14))).toBe(1_000_000 - (60_000 + 784 * 12.5))
+  })
+})
+
 describe('what a trajectory comes to', () => {
   const trajectory: Trajectory = {
     steps: round(),
@@ -388,6 +421,7 @@ const line = (
   request,
   step,
   requestBytes: 1000 * request,
+  homeBytes: 0,
   requestDigest: `sha256:${String(request)}`,
   storage: {
     reads: [
@@ -578,6 +612,7 @@ describe('what taking an input comes to', () => {
     commits,
     commitBytes: 60_000,
     requestBytes: 60_000 + 700 * round,
+    homeBytes: 0,
     byHandler: {},
   })
   const axis: Axis<ReturnType<typeof opening>> = {
@@ -679,6 +714,7 @@ describe('what opening an observation writes', () => {
     commits,
     commitBytes: commits * 100,
     requestBytes: 1,
+    homeBytes: 0,
     byHandler: {},
     byParticipant: {},
   })
