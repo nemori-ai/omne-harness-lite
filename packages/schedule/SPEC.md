@@ -51,7 +51,7 @@
 | 放行详情的画法（种类 `schedule.activation@1`）   | 人工介入的界面，经它的按键的点 | `schedule-ui` 登记一个组件，画让安排生效这一类调用的名字与接下来几次 |
 | 工具 `Schedules`                                 | Tool 与 agent             | 管理、查询与预览安排                       |
 | 工具 `Jobs`                                      | Tool 与 agent             | 查 Job、取消、直接发起；读本会话的 Job |
-| 执行方、成果承接者与程序的登记面                 | 接会话的适配成员、别的领域、应用 | 三个拓展点，都在 Dynamis 登记表上：按工作路径登记 `JobExecutor`（`scheduleExecutors`，点 `schedule.executors`）；按引用登记发布、回传、归档、通知的承接者（`scheduleCarriers`，点 `schedule.carriers`）；按名字登记程序（`schedulePrograms`，点 `schedule.programs`）。发行里不预置程序。`scheduleExecutors` 与 `scheduleCarriers` 关，理由 `grants-itself`：执行者决定一个程序以谁的身份跑。`schedulePrograms` 开，按 Job 所属的租户读：租户装的 Plugin 放得上，放的一项只在这个租户里算数；整个部署放的程序带锁。同键来了内容不同的两份，两份都在，这个键答冲突，Job 按缺这个承接者受阻，撤下一份另一份立刻算数；程序的名字不等于键的一项当作不在。Plugin 用通用写法交 `{ name, run }`，照抄的成员是规矩的 `example` |
+| 执行方、成果承接者与程序的登记面                 | 接会话的适配成员、别的领域、应用 | 三个拓展点，都在 Dynamis 登记表上：按工作路径登记 `JobExecutor`（`scheduleExecutors`，点 `schedule.executors`）；按引用登记发布、回传、归档、通知的承接者（`scheduleCarriers`，点 `schedule.carriers`）；按名字登记程序（`schedulePrograms`，点 `schedule.programs`）。发行里不预置程序。`scheduleExecutors` 与 `scheduleCarriers` 关，理由 `grants-itself`：执行者决定一个程序以谁的身份跑。`schedulePrograms` 开，按 Job 所属的租户读：租户装的 Plugin 放得上，放的一项只在这个租户里算数；整个部署放的程序带锁。同键来了内容不同的两份，两份都在，这个键答冲突，Job 按缺这个承接者受阻，撤下一份另一份立刻算数；程序的名字不等于键的一项当作不在。Plugin 用通用写法交 `{ name, run }`，照抄的成员是规矩的 `example`。`run` 的第二个实参带 `principal`：执行方让这个程序以谁的身份跑；规矩写 `caller: { argument: 1, field: 'principal' }`，所以 Plugin 的代码按这个身份借口（[Dynamis 的规矩](../dynamis/SPEC.md#目录与规矩)） |
 | 内置的发布「Job 详情」                           | 安排的作者                | 正式成果在 Job 详情里可读就算发布成立；不打扰、不归档 |
 | 公开协议 `schedule/v3`                           | 接入入口、命令行与界面    | 人管理与查询自己的安排                     |
 
