@@ -17,7 +17,9 @@ import { organizationSettingsCombination } from '../../../src/rows/governance/or
 import { VERSION_DIGEST_LENGTH } from '../../../src/rows/governance/storage-combinations.ts'
 import { installToolOrganizationSource } from '../../../src/rows/governance/tool-installation-source.ts'
 import { withdrawDroppedTools } from '../../../src/rows/governance/tool-withdrawal.ts'
+import { installToolAsset } from '../../../src/rows/governance/tool-installation-assets.ts'
 import { providerConfig, TENANT_A, textOf } from '../storage/fixtures/tree.ts'
+import { toolAssetsWorld } from './tool-assets-world.ts'
 
 const cleanup: Array<() => unknown | Promise<unknown>> = []
 afterEach(async () => {
@@ -308,4 +310,55 @@ it('withdraws the organization source of a tool the release dropped and brings i
   expect(after).toMatchObject({ kind: 'found', withdrawn: false, projection: { ownerRevision: 3 } })
   if (after.kind !== 'found' || before.kind !== 'found') throw new Error('no target')
   expect(after.projection.grants).toEqual(before.projection.grants)
+})
+
+it('a source that cannot be withdrawn at one opening is withdrawn at the next, and the holding with it (HS-63)', async () => {
+  const w = await world()
+  const a = await toolAssetsWorld()
+  cleanup.push(() => a.close())
+  const held = await installToolAsset({
+    owner: a.owner,
+    tenantRef: a.domain.scope.tenant,
+    entry: a.entry,
+  })
+  if (held.kind !== 'ready') throw new Error(JSON.stringify(held))
+  const [definition] = a.entry.governance.declaration.settings
+  if (definition === undefined) throw new Error('Shell has no settings definition')
+  const installed = await installToolOrganizationSource({
+    owner: w.owner,
+    definition,
+    organizationId: w.organizationId,
+  })
+  if (installed.kind !== 'ready') throw new Error(JSON.stringify(installed))
+  let refuse = true
+  const organizationTargets: typeof w.owner = {
+    ...w.owner,
+    readTarget: async target => {
+      if (!refuse) return w.owner.readTarget(target)
+      refuse = false
+      return { kind: 'rejected', reason: 'unavailable' }
+    },
+  }
+  const opening = () =>
+    withdrawDroppedTools({
+      assets: a.owner,
+      organizationTargets,
+      tenantRef: a.domain.scope.tenant,
+      organizationId: w.organizationId,
+      current: new Set(),
+    })
+  expect(await opening()).toBe(false)
+  expect(await opening()).toBe(true)
+  expect(await w.owner.readTarget(installed.source.target)).toMatchObject({
+    kind: 'found',
+    withdrawn: true,
+  })
+  expect(
+    await a.owner.readHolding({
+      holdingRef: held.target.holdingRef,
+      scopeRef: held.target.scopeRef,
+    }),
+  ).toMatchObject({
+    holding: { state: 'withdrawn' },
+  })
 })

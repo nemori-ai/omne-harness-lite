@@ -80,7 +80,8 @@ export async function withdrawDropped(
   const dropped = await droppedNames(input)
   if (dropped === undefined) return false
   for (const name of dropped) {
-    if (!(await withdrawHolding(input, name)) || !(await alongside(name))) return false
+    // The holding goes last: while it is held, the next opening finds the name and finishes what this one left.
+    if (!(await alongside(name)) || !(await withdrawHolding(input, name))) return false
   }
   return true
 }
