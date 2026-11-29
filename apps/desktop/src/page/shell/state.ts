@@ -81,6 +81,7 @@ export type ToldBoard = ToastBoard & {
   subscribe(listener: () => void): () => void
   dismiss(): void
   room(open: boolean): void
+  roomed(listener: () => void): () => void
 }
 
 /** What the page reads the slots through: the shell on the tree stands behind it once it loaded. */
@@ -372,6 +373,7 @@ export function createToldBoard(): ToldBoard {
   const serials = new WeakMap<object, number>()
   let owners = 0
   let open = false
+  const waiting = new Set<() => void>()
   const keyOf = (owner: object, id: string): string => {
     let serial = serials.get(owner)
     if (serial === undefined) {
@@ -392,8 +394,14 @@ export function createToldBoard(): ToldBoard {
     subscribe: listener => said.subscribe(() => listener()),
     dismiss: () => said.set(undefined),
     room(next) {
+      const opened = next && !open
       open = next
       if (!next) said.set(undefined)
+      if (opened) for (const listener of Array.from(waiting)) listener()
+    },
+    roomed(listener) {
+      waiting.add(listener)
+      return () => void waiting.delete(listener)
     },
   }
 }

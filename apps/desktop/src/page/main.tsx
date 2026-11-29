@@ -186,6 +186,7 @@ async function main(): Promise<void> {
   // The main process asks before it switches at idle: a turn running or words unsent keep the page as it is.
   Object.assign(globalThis, { omnePageBusy: () => pageBusy(state.figure, document) })
   window.addEventListener(PAGE_VERSION_EVENT, tellVersion)
+  state.told.roomed(tellVersion)
   tellVersion()
 }
 
