@@ -1,0 +1,158 @@
+{
+  "digests": {
+    "1": "sha256:d0bf7cbc391888df9183dff6f002aa417d1f3610ac4e4a76c1339586fa54d9ea"
+  },
+  "major": 1,
+  "name": "page-bundles",
+  "revision": 1,
+  "rules": {
+    "observations": {},
+    "operations": {
+      "list": {
+        "body": {
+          "fields": {},
+          "kind": "object"
+        },
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "versions": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "commit": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "digest": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "note": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "publisher": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "time": {
+                        "rule": {
+                          "kind": "instant"
+                        }
+                      },
+                      "version": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        }
+      },
+      "read-file": {
+        "body": {
+          "fields": {
+            "limit": {
+              "rule": {
+                "kind": "count"
+              }
+            },
+            "offset": {
+              "rule": {
+                "kind": "count"
+              }
+            },
+            "path": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "version": {
+              "rule": {
+                "kind": "text"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "limited": {
+            "fields": {},
+            "kind": "object"
+          },
+          "not-found": {
+            "fields": {
+              "reason": {
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "version",
+                    "file"
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "bytes": {
+                "rule": {
+                  "kind": "count"
+                }
+              },
+              "digest": {
+                "rule": {
+                  "kind": "text"
+                }
+              },
+              "next": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "count"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "part": {
+                "rule": {
+                  "kind": "bytes"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        }
+      }
+    }
+  }
+}

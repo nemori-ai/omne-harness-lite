@@ -86,6 +86,32 @@ function manifestOf(text: string): Manifest | undefined {
   return { entry, files: files as Record<string, string> }
 }
 
+export type PublisherKeys =
+  | Readonly<{ ok: true; keys: string[] }>
+  | Readonly<{ ok: false; reason: string }>
+
+/** The text of `publisher-keys.json`: `{ keys: [in use, next] }`, at most two public keys, so a key can be changed while both are taken. */
+export function parsePublisherKeys(text: string): PublisherKeys {
+  let keys: unknown
+  try {
+    keys = (JSON.parse(text) as { keys?: unknown }).keys
+  } catch {
+    return { ok: false, reason: 'it is not JSON' }
+  }
+  if (!Array.isArray(keys) || keys.length > 2)
+    return { ok: false, reason: 'expected { keys: [] } with at most two keys' }
+  for (const key of keys)
+    try {
+      // A private key would pass as its public half: the file carries public keys and nothing else.
+      if (typeof key !== 'string' || !key.includes('BEGIN PUBLIC KEY'))
+        throw new Error('not public')
+      createPublicKey(key)
+    } catch {
+      return { ok: false, reason: 'a key is no public key in PEM' }
+    }
+  return { ok: true, keys: keys as string[] }
+}
+
 function signedBy(keys: readonly string[], manifest: Uint8Array, signature: string): boolean {
   const given = Buffer.from(signature.trim(), 'base64')
   return keys.some(key => {
