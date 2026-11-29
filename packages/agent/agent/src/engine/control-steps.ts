@@ -3,6 +3,7 @@ import {
   loopObligations,
   type ControlRecord,
   type Failure,
+  type LoopObligation,
   type LoopRecordEntry,
   type LoopRecordRead,
   type LoopRecordView,
@@ -67,11 +68,15 @@ export class ControlSteps<P, B extends ContentBlock> {
     const append: LoopRecordEntry[] =
       view.state.kind === 'open' ? [{ kind: 'cancelled', control: cancel.operation }] : []
     let unknown = false
-    for (const { call } of loopObligations(view)) {
-      const fate = await this.fateOf(this.pendingOf(read, view, call))
+    for (const owed of loopObligations(view)) {
+      if (owed.kind === 'card') throw new TypeError(`round ${owed.round} is open on a cancel`)
+      const fate = await this.fateOf(this.pendingOf(read, owed))
       if (typeof fate === 'object') return fate
       if (fate === 'unknown') unknown = true
-      else append.push({ kind: 'custody', call, why: 'cancel' })
+      else {
+        const action = owed.kind === 'act' ? owed.action : null
+        append.push({ kind: 'custody', call: owed.call, action, why: 'cancel' })
+      }
     }
     if (!unknown) append.push({ kind: 'finished', outcome: { kind: 'cancelled' } })
     return append.length > 0
@@ -86,8 +91,8 @@ export class ControlSteps<P, B extends ContentBlock> {
     cancel: ControlRecord,
   ): Promise<Step | null> {
     const { deps, access, execution } = this.host
-    for (const { call } of loopObligations(view)) {
-      const pending = this.pendingOf(read, view, call)
+    for (const owed of loopObligations(view)) {
+      const pending = this.pendingOf(read, owed)
       const interrupt = pending === null ? null : cancelInterrupt(access, cancel, pending)
       if (interrupt === null) continue
       const operation = controlOperation(execution, cancel.operation, interrupt.stage)
@@ -103,11 +108,9 @@ export class ControlSteps<P, B extends ContentBlock> {
     return null
   }
 
-  private pendingOf(read: LoopRecordRead, view: LoopRecordView, call: number): PendingCall | null {
-    const recorded = view.calls[call - 1]
-    if (recorded?.kind !== 'issued' || recorded.target.kind === 'finish') return null
-    const { action } = recorded.target
-    return read.effects.find(item => item.action === action)?.pending ?? null
+  private pendingOf(read: LoopRecordRead, owed: LoopObligation): PendingCall | null {
+    if (!('action' in owed)) return null
+    return read.effects.find(item => item.action === owed.action)?.pending ?? null
   }
 
   // A call is handed over unless whether its callee took it is not known: that one holds the end.

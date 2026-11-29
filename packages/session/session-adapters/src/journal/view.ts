@@ -459,14 +459,8 @@ export function loopOwedActions(view: ExecutionView): ReadonlySet<string> {
   const folded = entries.length === 0 ? null : foldLoopRecord(entries)
   if (folded !== null && !('ok' in folded))
     throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
-  const owed = new Set(folded === null ? [] : loopObligations(folded.ok).map(item => item.call))
-  const actions = new Set(
-    (folded?.ok.calls ?? []).flatMap(call =>
-      call.kind === 'issued' && call.target.kind !== 'finish' && owed.has(call.call)
-        ? [call.target.action]
-        : [],
-    ),
-  )
+  const owed = folded === null ? [] : loopObligations(folded.ok)
+  const actions = new Set(owed.flatMap(item => ('action' in item ? [item.action] : [])))
   owedActions.set(view.loop, actions)
   return actions
 }
@@ -475,9 +469,12 @@ export function loopUnprocessed(view: ExecutionView, consumption: string): boole
   if (view.opened === null || !isLoopRecord(view.opened.schema)) return false
   const fed = [...view.loop].some(
     ({ entry }) =>
-      entry.kind === 'fed' &&
-      entry.answer.kind === 'received' &&
-      entry.answer.consumption === consumption,
+      (entry.kind === 'fed' &&
+        entry.answer.kind === 'received' &&
+        entry.answer.consumption === consumption) ||
+      (entry.kind === 'slot' &&
+        entry.slot.kind === 'received' &&
+        entry.slot.consumption === consumption),
   )
   if (!fed) return false
   return ![...view.results.values()].some(

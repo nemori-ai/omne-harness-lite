@@ -3,11 +3,10 @@ import type { Message } from '@omne-harness/message'
 import type { ToolDelivery } from '@omne-harness/tool-contract'
 import type {
   AgentPoint,
+  ActionId,
   LoopCall,
   LoopData,
-  LoopEffectTarget,
   LoopFailure,
-  LoopFinishTarget,
   LoopRecordEntry,
   LoopRecordView,
 } from '@omne-harness/agent-contract'
@@ -37,11 +36,6 @@ export function toolAnswer(
   }
 }
 
-export const sameTarget = (
-  left: LoopEffectTarget | LoopFinishTarget,
-  right: LoopEffectTarget,
-): boolean => JSON.stringify(left) === JSON.stringify(right)
-
 export function asideOf(
   entries: readonly LoopRecordEntry[],
 ): Readonly<{ category: LoopFailure['category']; reason: string }> | null {
@@ -68,6 +62,7 @@ const BEFORE_THE_REQUEST: readonly AgentPoint[] = [
 export type OwedReminder = Readonly<{
   call: number
   point: AgentPoint
+  action: ActionId | null
   index: number
   message: Message
 }>
@@ -79,14 +74,16 @@ export function owedReminder(
 ): OwedReminder | null {
   for (const entry of entries) {
     if (entry.kind !== 'agent-member') continue
-    const { call, point, index } = entry
+    const { call, point, action, index } = entry
     const output = (entry.conclusion as Readonly<{ output?: Readonly<{ kind?: unknown }> }>).output
     if (output?.kind !== 'inject') continue
-    const pass = view.passes.find(item => item.call === call && item.point === point)
+    const pass = view.passes.find(
+      item => item.call === call && item.point === point && item.action === action,
+    )
     if (pass === undefined || pass.outcome === null || pass.reminded.includes(index)) continue
     if (!BEFORE_THE_REQUEST.includes(point) && view.calls[call - 1]?.fed === false) continue
     const { message } = output as Readonly<{ message: Message }>
-    return { call, point, index, message }
+    return { call, point, action, index, message }
   }
   return null
 }

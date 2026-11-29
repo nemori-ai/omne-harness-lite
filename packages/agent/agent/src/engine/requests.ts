@@ -8,6 +8,7 @@ import {
   type LoopData,
   type LoopEffectTarget,
 } from '@omne-harness/agent-contract'
+import type { Outcome } from '@omne-harness/operation-result'
 import { AGENT_OWNER } from '../loop/identities.ts'
 import { requestOf } from './script.ts'
 
@@ -16,6 +17,11 @@ import { requestOf } from './script.ts'
 export type LoopToolCall = Readonly<{ original: ActionToolCall; effectiveArguments: string }>
 
 type JsonTree = ActionToolCall['arguments']
+
+export function minted<T>(outcome: Outcome<T, unknown>, text: string): T {
+  if ('failure' in outcome) throw new TypeError(`the loop engine minted ${text}, which was refused`)
+  return outcome.ok
+}
 
 export function loopAction(call: number): ActionId {
   const action = decodeActionId(`loop-call-${call}`)

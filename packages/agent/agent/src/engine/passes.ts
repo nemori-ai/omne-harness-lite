@@ -2,6 +2,7 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import type {
   Access,
   ActionId,
+  AgentPoint,
   Adoption,
   AgentExecutionId,
   AgentPass,
@@ -37,6 +38,13 @@ export type PassPorts<P> = Pick<
 type At<P> = Access<P> & Readonly<{ execution: AgentExecutionId }>
 
 export type PassAt = PassPlace & Readonly<{ id: string; action: ActionId | null }>
+
+export const memberKey = (
+  call: number,
+  serves: ActionId | null,
+  point: AgentPoint,
+  ordinal: number,
+): string => `${call}/${serves ?? '-'}/${point}/${ordinal}`
 
 type Named = Readonly<{ declaration: Readonly<{ name: string }>; implementation: unknown }>
 
@@ -103,7 +111,10 @@ export function conclusionsOf(
   recorded: AgentPass,
 ): readonly Conclusion[] {
   return entries.flatMap(entry =>
-    entry.kind === 'agent-member' && entry.call === recorded.call && entry.point === recorded.point
+    entry.kind === 'agent-member' &&
+    entry.call === recorded.call &&
+    entry.point === recorded.point &&
+    entry.action === recorded.action
       ? [entry.conclusion as unknown as Conclusion]
       : [],
   )

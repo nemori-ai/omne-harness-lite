@@ -257,7 +257,7 @@ describe('a session that chose a loop', () => {
       let reply = (await call('model')) as Reply
       heard.push(reply)
       while (reply.actions.length > 0) {
-        for (const action of reply.actions) heard.push(await call('act', action))
+        heard.push(await call('act', { ids: reply.actions.map(action => action.id) }))
         reply = (await call('model')) as Reply
         heard.push(reply)
       }
@@ -277,7 +277,7 @@ describe('a session that chose a loop', () => {
     expect(w.tools.invoke.calls).toHaveLength(1)
     expect(heard).toMatchObject([
       { ok: true, actions: [{ id: 'call-read', name: 'read_file' }] },
-      { ok: true, text: README },
+      { outcomes: [{ id: 'call-read', kind: 'result', ok: true, text: README }] },
       { ok: true, text: 'the readme says hello', actions: [] },
     ])
     const view = await w.modelView()
@@ -289,6 +289,101 @@ describe('a session that chose a loop', () => {
     ])
     expect(view.at(-3)?.blocks).toMatchObject([{ kind: 'tool_call', callId: 'call-read' }])
     expect(view.at(-2)?.blocks[0]).toMatchObject({ kind: 'tool_result', callId: 'call-read' })
+  })
+
+  it('acts a batch of two: the vetoed one takes its denial, the other runs after the barrier, and the answer lists both in the order named', async () => {
+    type Reply = Readonly<{ actions: readonly Readonly<{ id: string }>[] }>
+    const heard: LoopData[] = []
+    const worker: LoopScript = async call => {
+      heard.splice(0)
+      await call('take')
+      let reply = (await call('model')) as Reply
+      while (reply.actions.length > 0) {
+        heard.push(await call('act', { ids: reply.actions.map(action => action.id) }))
+        reply = (await call('model')) as Reply
+      }
+      return call('finish')
+    }
+    let asked = 0
+    const w = await openLooped(
+      { worker },
+      'worker',
+      () => {
+        asked += 1
+        return asked === 1
+          ? {
+              parts: [toolCallBlock('call-a'), toolCallBlock('call-b')],
+              reason: 'tool-suggestions',
+            }
+          : { parts: [replyText('said', 'one read')], reason: 'stop' }
+      },
+      undefined,
+      enabledGuard,
+    )
+    await guarded(w, input =>
+      String((input.subject as Readonly<{ action?: unknown }>).action).endsWith('/tool/1')
+        ? { kind: 'veto', reason: 'not this one' }
+        : { kind: 'observed' },
+    )
+    await w.createSession('loop-batch')
+    await w.runRound(1, 'read twice', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(w.tools.invoke.calls).toHaveLength(1)
+    expect(w.admission.calls).toHaveLength(1)
+    expect(heard).toMatchObject([
+      {
+        outcomes: [
+          { id: 'call-a', kind: 'result', ok: true, text: README },
+          { id: 'call-b', kind: 'denied', ok: false, text: 'not this one' },
+        ],
+      },
+    ])
+    const kinds = (await recordOf(w)).entries.flatMap(entry =>
+      entry.kind === 'judged' || entry.kind === 'sent' || entry.kind === 'slot'
+        ? [`${entry.kind}:${entry.action.slice(-1)}`]
+        : [],
+    )
+    expect(kinds.indexOf('sent:0')).toBeGreaterThan(
+      Math.max(kinds.indexOf('judged:0'), kinds.indexOf('judged:1')),
+    )
+    const view = await w.modelView()
+    const results = view.flatMap(message =>
+      message.blocks.filter(block => block.kind === 'tool_result'),
+    )
+    expect(results.map(block => (block as Readonly<{ callId: string }>).callId).sort()).toEqual([
+      'call-a',
+      'call-b',
+    ])
+  })
+
+  it('sends the second action of a batch only once the first has its slot, neither running beside the other', async () => {
+    type Reply = Readonly<{ actions: readonly Readonly<{ id: string }>[] }>
+    const worker: LoopScript = async call => {
+      await call('take')
+      let reply = (await call('model')) as Reply
+      while (reply.actions.length > 0) {
+        await call('act', { ids: reply.actions.map(action => action.id) })
+        reply = (await call('model')) as Reply
+      }
+      return call('finish')
+    }
+    let asked = 0
+    const w = await openLooped({ worker }, 'worker', () => {
+      asked += 1
+      return asked === 1
+        ? { parts: [toolCallBlock('call-a'), toolCallBlock('call-b')], reason: 'tool-suggestions' }
+        : { parts: [replyText('said', 'two reads')], reason: 'stop' }
+    })
+    await w.createSession('loop-order')
+    await w.runRound(1, 'read twice', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(w.tools.invoke.calls).toHaveLength(2)
+    const order = (await recordOf(w)).entries.flatMap(entry =>
+      entry.kind === 'sent' || entry.kind === 'slot'
+        ? [`${entry.kind}:${entry.action.slice(-1)}`]
+        : [],
+    )
+    expect(order).toEqual(['sent:0', 'slot:0', 'sent:1', 'slot:1'])
   })
 
   it('a model call whose acceptance is not known is recognized by the original call, not asked again', async () => {

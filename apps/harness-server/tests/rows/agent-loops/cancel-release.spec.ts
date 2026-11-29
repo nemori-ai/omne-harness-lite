@@ -26,7 +26,7 @@ summary: Asks the model and acts what it proposes until it only talks.
 const TALK_SCRIPT = `await take()
 let reply = await model()
 while (reply.actions.length > 0) {
-  for (const action of reply.actions) await act(action)
+  await act({ ids: reply.actions.map(action => action.id) })
   reply = await model()
 }
 return finish('the talk loop took it')

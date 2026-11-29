@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { InputBatch, LoopJournalCommit, LoopRecordEntry } from '@omne-harness/agent-contract'
+import type {
+  ActionId,
+  InputBatch,
+  LoopJournalCommit,
+  LoopRecordEntry,
+} from '@omne-harness/agent-contract'
 
 type InputBatchEvent = LoopJournalCommit<string>['events'][number]
 import { LOOP_ADOPTION, ok, operation, operationId, scene } from './fixtures/common-journal.ts'
@@ -57,8 +62,8 @@ const asking = (
   target: Extract<LoopRecordEntry, { kind: 'asked' }>['target'],
 ): LoopRecordEntry[] => [
   { kind: 'asked', call, target, request: { name: 'tool', arguments: null } },
-  { kind: 'agent-pass', call, point: 'before_action', chain: [] },
-  { kind: 'agent-passed', call, point: 'before_action', outcome: 'go', effect: null },
+  { kind: 'agent-pass', call, point: 'before_action', action: null, chain: [] },
+  { kind: 'agent-passed', call, point: 'before_action', action: null, outcome: 'go', effect: null },
 ]
 
 const finishing = (call: number): LoopRecordEntry => ({
@@ -190,7 +195,7 @@ describe('a loop execution in the Session log', () => {
     ok(
       await append(s, 'background', {
         append: [
-          { kind: 'custody', call: 2, why: 'background' },
+          { kind: 'custody', call: 2, action: null, why: 'background' },
           { kind: 'fed', call: 2, answer: { kind: 'inline', value: 'backgrounded' } },
         ],
       }),
@@ -209,6 +214,50 @@ describe('a loop execution in the Session log', () => {
         append: [{ kind: 'fed', call: 3, answer: { kind: 'inline', value: null } }],
       }),
     ).toEqual({ failure: { kind: 'terminal' } })
+  })
+
+  it('lets an action of a batch out only behind the barrier and in the order named, each with its effect', async () => {
+    const s = await loopScene('loop-batch-barrier')
+    ok(await append(s, 'take', (await taking(s, 1)).write))
+    const [a, b] = [toolCall(s.access.tenant, 'a'), toolCall(s.access.tenant, 'b')]
+    const effectOf = (tool: ReturnType<typeof toolCall>) => ({
+      pending: tool.pending,
+      action: tool.pending.action,
+      authority: s.opened.authority,
+    })
+    const [first, second] = [a.pending.action, b.pending.action]
+    const judged = (action: ActionId): LoopRecordEntry[] => [
+      { kind: 'agent-pass', call: 2, point: 'before_action', action, chain: [] },
+      {
+        kind: 'agent-passed',
+        call: 2,
+        point: 'before_action',
+        action,
+        outcome: 'go',
+        effect: null,
+      },
+      { kind: 'judged', call: 2, action, verdict: { kind: 'allowed', concurrent: false } },
+    ]
+    const batch: LoopRecordEntry = {
+      kind: 'asked',
+      call: 2,
+      target: { kind: 'act', actions: [first, second] },
+      request: { model: 1, ids: ['a', 'b'] },
+    }
+    ok(await append(s, 'ask', { append: [batch, ...judged(first)] }))
+    const sent = (action: ActionId): LoopRecordEntry => ({ kind: 'sent', call: 2, action })
+    expect(
+      await append(s, 'early', { append: [sent(first)], effects: [effectOf(a)] }),
+    ).toMatchObject({ failure: { kind: 'invalid', field: 'append' } })
+    ok(await append(s, 'judge-b', { append: judged(second) }))
+    expect(
+      await append(s, 'ahead', { append: [sent(second)], effects: [effectOf(b)] }),
+    ).toMatchObject({ failure: { kind: 'invalid', field: 'append' } })
+    expect(await append(s, 'bare', { append: [sent(first)] })).toMatchObject({
+      failure: { kind: 'invalid', field: 'effects' },
+    })
+    ok(await append(s, 'send-a', { append: [sent(first)], effects: [effectOf(a)] }))
+    expect((await read(s)).entries.at(-1)).toEqual(sent(first))
   })
 
   it('ends a failed loop with a reason Session reads as a node failure', async () => {
@@ -274,7 +323,7 @@ describe("the observers of a loop execution's end", () => {
     const ended = await commitOf(s, 'fail', {
       append: [
         { kind: 'issued', call: 2, target: { kind: 'finish', outcome } },
-        { kind: 'agent-pass', call: 2, point: 'after_terminal', chain: ['witness'] },
+        { kind: 'agent-pass', call: 2, point: 'after_terminal', action: null, chain: ['witness'] },
         { kind: 'finished', outcome },
       ],
     })
@@ -314,10 +363,18 @@ describe("the observers of a loop execution's end", () => {
             kind: 'agent-member',
             call: 2,
             point: 'after_terminal',
+            action: null,
             index: 0,
             conclusion: { output: { kind: 'observed' } },
           },
-          { kind: 'agent-passed', call: 2, point: 'after_terminal', outcome: 'go', effect: null },
+          {
+            kind: 'agent-passed',
+            call: 2,
+            point: 'after_terminal',
+            action: null,
+            outcome: 'go',
+            effect: null,
+          },
         ],
       }),
     )

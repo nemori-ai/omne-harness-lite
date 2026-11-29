@@ -69,15 +69,23 @@ describe('a loop execution on SQL storage', () => {
     const request = { name: 'tool', arguments: { content: 'x'.repeat(5000), role: 'note' } }
     const member = JSON.stringify({ source: 'tenant', system: 'z'.repeat(200) })
     const passed = [
-      { kind: 'agent-pass', call: 2, point: 'before_action', chain: [member] },
+      { kind: 'agent-pass', call: 2, point: 'before_action', action: null, chain: [member] },
       {
         kind: 'agent-member',
         call: 2,
         point: 'before_action',
+        action: null,
         index: 0,
         conclusion: { output: { kind: 'observed' } },
       },
-      { kind: 'agent-passed', call: 2, point: 'before_action', outcome: 'go', effect: null },
+      {
+        kind: 'agent-passed',
+        call: 2,
+        point: 'before_action',
+        action: null,
+        outcome: 'go',
+        effect: null,
+      },
     ] as const
     await commit('ask', {
       append: [{ kind: 'asked', call: 2, target, request }, ...passed],
@@ -149,7 +157,7 @@ describe('a loop execution on SQL storage', () => {
       caller: { kind: 'none' },
       append: [
         { kind: 'issued', call: 1, target: { kind: 'finish', outcome } },
-        { kind: 'agent-pass', call: 1, point: 'after_terminal', chain: ['witness'] },
+        { kind: 'agent-pass', call: 1, point: 'after_terminal', action: null, chain: ['witness'] },
         { kind: 'finished', outcome },
       ],
     }
@@ -176,10 +184,18 @@ describe('a loop execution on SQL storage', () => {
             kind: 'agent-member',
             call: 1,
             point: 'after_terminal',
+            action: null,
             index: 0,
             conclusion: { output: { kind: 'observed' } },
           },
-          { kind: 'agent-passed', call: 1, point: 'after_terminal', outcome: 'go', effect: null },
+          {
+            kind: 'agent-passed',
+            call: 1,
+            point: 'after_terminal',
+            action: null,
+            outcome: 'go',
+            effect: null,
+          },
         ],
       }),
     )

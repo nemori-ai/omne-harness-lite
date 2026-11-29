@@ -13,7 +13,7 @@ export const LOOP_ENTRIES = ['take', 'model', 'act', 'tool', 'extend', 'finish',
 export type ScriptRequest =
   | Readonly<{ kind: 'take' }>
   | Readonly<{ kind: 'model' }>
-  | Readonly<{ kind: 'act'; id: string }>
+  | Readonly<{ kind: 'act'; ids: readonly string[] }>
   | Readonly<{ kind: 'tool'; tool: string; arguments: LoopData }>
   | Readonly<{ kind: 'extend'; point: string; object: LoopData }>
   | Readonly<{ kind: 'finish'; reply: string | null }>
@@ -30,10 +30,12 @@ export function requestOf(call: LoopProgramCall): ScriptRequest | string {
       return argument === null ? { kind: 'take' } : 'take() takes no argument'
     case 'model':
       return argument === null ? { kind: 'model' } : 'model() takes no argument'
-    case 'act':
-      return isRecord(argument) && typeof argument['id'] === 'string'
-        ? { kind: 'act', id: argument['id'] }
-        : 'act() takes an action the model proposed'
+    case 'act': {
+      const ids = isRecord(argument) ? argument['ids'] : null
+      return Array.isArray(ids) && ids.length > 0 && ids.every(id => typeof id === 'string')
+        ? { kind: 'act', ids: ids as readonly string[] }
+        : 'act() takes { ids } of the actions one model reply proposed'
+    }
     case 'tool': {
       if (!isRecord(argument) || typeof argument['name'] !== 'string' || argument['name'] === '')
         return 'tool() takes { name, arguments }'
@@ -86,11 +88,14 @@ export function differs(request: ScriptRequest, recorded: LoopCall): string | nu
         ? null
         : `the record has ${describe(recorded)}, not model()`
     case 'act': {
-      const asked = recorded.kind !== 'taken' && recorded.kind !== 'pass' ? recorded : null
-      const proposed = asked?.request ?? null
-      return asked?.target.kind === 'act' && isRecord(proposed) && proposed['id'] === request.id
+      const asked = recorded.kind === 'asked' ? recorded : null
+      const proposed = isRecord(asked?.request ?? null)
+        ? (asked?.request as Readonly<{ ids?: LoopData }>)
+        : null
+      return asked?.target.kind === 'act' &&
+        canonical(proposed?.ids ?? null) === canonical(request.ids)
         ? null
-        : `the record has ${describe(recorded)}, not act(${request.id})`
+        : `the record has ${describe(recorded)}, not act(${request.ids.join(', ')})`
     }
     case 'tool': {
       const asked =

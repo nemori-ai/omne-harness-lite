@@ -1,6 +1,7 @@
 import {
   admissionPassageOf,
   foldLoopRecord,
+  type LoopAct,
   nestedPositionOf,
   type Action,
   type ActionToolCall,
@@ -108,7 +109,8 @@ async function qualifyTool<P>(
 
 type Fixed<P> = Omit<ActionQualificationRequest<P>, 'principal' | 'tenant'>
 
-// A loop execution keeps no checkpoint: the action is the call its record asked and admission has not answered yet.
+// A loop execution keeps no checkpoint: the action is one of a batch its record asked and judged no verdict for yet,
+// or a tool the decider called for itself that admission has not answered.
 async function qualifyLoop<P>(
   sources: AgentActionQualificationSources<P>,
   input: ActionQualificationRequest<P>,
@@ -119,27 +121,39 @@ async function qualifyLoop<P>(
   if ('failure' in read) return read
   const folded = foldLoopRecord(read.ok.entries)
   if (!('ok' in folded)) return unavailable()
-  const asked = folded.ok.calls.find(
-    call => call.kind === 'asked' && call.target.action === input.action,
-  )
+  const act = folded.ok.acts.find(item => item.action === input.action)
+  const asked =
+    act === undefined
+      ? folded.ok.calls.find(
+          call =>
+            call.kind === 'asked' &&
+            call.target.kind === 'tool' &&
+            call.target.action === input.action,
+        )
+      : folded.ok.calls[act.call - 1]
   const passage = admissionPassageOf(input.action)
   const live =
     folded.ok.state.kind === 'open' &&
     same(read.ok.executionAttachment, input.advance) &&
     'ok' in passage &&
     passage.ok === input.passage
-  if (!live || asked?.kind !== 'asked') return denied()
+  if (!live || asked?.kind !== 'asked' || (act !== undefined && act.verdict !== null))
+    return denied()
+  const { target } = asked
+  const index = folded.ok.acts.filter(item => item.call === asked.call).indexOf(act as LoopAct)
   const proposed =
-    asked.target.kind === 'act' ? await askedAction(sources, input, asked.request) : succeed(null)
+    target.kind === 'act' ? await askedAction(sources, input, asked.request, index) : succeed(null)
   if ('failure' in proposed) return proposed
-  const call = proposed.ok ?? loopToolCall(asked.call, asked.target, asked.request)
+  const call =
+    proposed.ok ?? (target.kind === 'tool' ? loopToolCall(asked.call, target, asked.request) : null)
   if (call === null || !same(call.original, fixed.original)) return denied()
   const consumer = loopConsumer(input.execution, input.action)
   const described = await qualifyTool(sources.toolRequests, input, consumer, call.original)
   if ('failure' in described) return described
   // The arguments admission judges are the ones the before-call pass left: recomputed from its recorded conclusions.
+  const serves = act?.action ?? null
   const before = folded.ok.passes.find(
-    pass => pass.call === asked.call && pass.point === 'before_action',
+    pass => pass.call === asked.call && pass.point === 'before_action' && pass.action === serves,
   )
   if (before?.outcome !== 'go') return denied()
   const subject = {
@@ -147,7 +161,7 @@ async function qualifyLoop<P>(
     original: call.original,
     effectiveArguments: call.effectiveArguments,
     definition: described.ok,
-    batch: [input.action],
+    batch: target.kind === 'act' ? target.actions : [input.action],
   }
   const effect = effectOf(subject, conclusionsOf(read.ok.entries, before))
   if ((rewrittenArguments(effect) ?? call.effectiveArguments) !== fixed.effectiveArguments)

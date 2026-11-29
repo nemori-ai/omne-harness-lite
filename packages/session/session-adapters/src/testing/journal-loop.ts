@@ -132,14 +132,15 @@ function takesOf(input: LoopJournalCommit<unknown>): Outcome<readonly Take[], Fa
   return succeed(paired)
 }
 
-// A call to the outside is issued and given its effect in the same commit (AG-35), and only it.
+// A call to the outside, or an action of a batch, goes out with its effect in the same commit (AG-35), and only it.
 function unpairedEffect(
   input: LoopJournalCommit<unknown>,
   added: readonly EffectIntent[],
 ): Failure | undefined {
-  const issued = input.append.flatMap(entry =>
-    entry.kind === 'issued' && entry.target.kind !== 'finish' ? [entry.target.action] : [],
-  )
+  const issued = input.append.flatMap(entry => {
+    if (entry.kind === 'sent') return [entry.action]
+    return entry.kind === 'issued' && entry.target.kind !== 'finish' ? [entry.target.action] : []
+  })
   const intended = added.map(effect => effect.action)
   return issued.length === intended.length && issued.every(action => intended.includes(action))
     ? undefined

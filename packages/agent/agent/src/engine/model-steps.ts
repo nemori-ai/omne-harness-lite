@@ -2,6 +2,7 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import {
   type ActionId,
   type Failure,
+  type LoopIssueTarget,
   type LoopRecordRead,
   type Preparation,
   type ReceivedEntry,
@@ -37,7 +38,11 @@ export class ModelSteps<P, B extends ContentBlock> {
     this.host = host
   }
 
-  async issue(read: LoopRecordRead, asked: AskedEntry, open: ReadonlySet<ActionId>): Promise<Step> {
+  async issue(
+    read: LoopRecordRead,
+    asked: AskedEntry & Readonly<{ target: Extract<LoopIssueTarget, { kind: 'model' }> }>,
+    open: ReadonlySet<ActionId>,
+  ): Promise<Step> {
     const { call, target } = asked
     const inputs = read.inputBatch
     if (inputs === null)
@@ -83,7 +88,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     const id = `${target.action}/before_model_call`
     const place = { id, action: null, position: 'before_model_call', dimension: null } as const
     const subject = { purpose: 'main' as const, preparation: assembled.ok }
-    const passed = await this.host.pass(read, call, { ...place, purpose: 'main' }, subject)
+    const passed = await this.host.pass(read, call, null, { ...place, purpose: 'main' }, subject)
     if (typeof passed !== 'object' || !('effect' in passed)) return passed
     if (passed.effect.route === 'vetoed') {
       const reason = vetoReason(passed.effect)
@@ -247,7 +252,7 @@ export class ModelSteps<P, B extends ContentBlock> {
       dispatches: dispatches.ok,
       retry: null,
     }
-    const passed = await this.host.pass(read, call, place, subject)
+    const passed = await this.host.pass(read, call, null, place, subject)
     return typeof passed === 'object' && 'effect' in passed ? null : passed
   }
 
@@ -277,7 +282,7 @@ export class ModelSteps<P, B extends ContentBlock> {
         termination: result.ok.settlement.termination,
         account: null,
       }
-      const passed = await this.host.pass(read, call, place, subject)
+      const passed = await this.host.pass(read, call, null, place, subject)
       if (typeof passed !== 'object' || !('effect' in passed)) return passed
     }
     const { termination } = result.ok.settlement

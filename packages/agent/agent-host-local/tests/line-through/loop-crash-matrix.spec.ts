@@ -42,7 +42,7 @@ const worker: LoopScript = async call => {
   await call('take')
   let reply = (await call('model')) as Reply
   while (reply.actions.length > 0) {
-    for (const action of reply.actions) await call('act', action)
+    await call('act', { ids: reply.actions.map(action => action.id) })
     reply = (await call('model')) as Reply
   }
   await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })

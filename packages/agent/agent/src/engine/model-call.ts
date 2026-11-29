@@ -180,19 +180,21 @@ export function proposedAction(result: ModelResult, model: number, id: string): 
   return { action: action.id, act: action, original, effectiveArguments: action.effectiveArguments }
 }
 
-/** Reads back the action a recorded act asked: the reply of the model call that proposed it. */
+/** Reads back action `index` of a recorded batch: the reply of the model call that proposed it. */
 export async function askedAction<P>(
   reads: ResultReads<P>,
   at: At<P>,
   request: LoopData,
+  index: number,
 ): Promise<Outcome<ActCall | null, Failure>> {
-  const asked = request as Readonly<{ model?: unknown; id?: unknown }> | null
-  if (typeof asked?.model !== 'number' || typeof asked.id !== 'string') return succeed(null)
+  const asked = request as Readonly<{ model?: unknown; ids?: unknown }> | null
+  const id = Array.isArray(asked?.ids) ? (asked.ids as readonly unknown[])[index] : undefined
+  if (typeof asked?.model !== 'number' || typeof id !== 'string') return succeed(null)
   const model = asked.model
   const entry = await modelReceived(reads, at, modelSeat(at.tenant, at.execution, model))
   if ('failure' in entry) return entry
   if (entry.ok === null) return succeed(null)
   const result = await modelResultOf(reads, at, model, entry.ok)
   if ('failure' in result) return result
-  return succeed(proposedAction(result.ok, model, asked.id))
+  return succeed(proposedAction(result.ok, model, id))
 }

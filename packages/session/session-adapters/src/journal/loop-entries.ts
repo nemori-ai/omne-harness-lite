@@ -60,9 +60,30 @@ function split(entry: LoopRecordEntry): Split {
       const { outcome, text } = failed(entry.outcome)
       return { skeleton: { ...entry, outcome }, free: text === undefined ? null : { text } }
     }
+    case 'judged':
+      return entry.verdict.kind === 'denied'
+        ? {
+            skeleton: { ...entry, verdict: { ...entry.verdict, reason: '' } },
+            free: { text: entry.verdict.reason },
+          }
+        : { skeleton: entry, free: null }
+    case 'slot':
+      return entry.slot.kind === 'refused'
+        ? {
+            skeleton: { ...entry, slot: { kind: 'refused', reason: '' } },
+            free: { text: entry.slot.reason },
+          }
+        : { skeleton: entry, free: null }
+    case 'card-opened':
+      return { skeleton: { ...entry, request: null }, free: { data: entry.request } }
+    case 'card-answered':
+      return { skeleton: { ...entry, answer: null }, free: { data: entry.answer } }
     case 'adopted':
     case 'taken':
     case 'reminded':
+    case 'sent':
+    case 'card-presented':
+    case 'card-closed':
     case 'custody':
     case 'cancelled':
       return { skeleton: entry, free: null }
@@ -102,6 +123,18 @@ function join(skeleton: LoopRecordEntry, free: Free): LoopRecordEntry {
       return { ...skeleton, answer: { kind: 'inline', value: data } }
     case 'finished':
       return { ...skeleton, outcome: joined(skeleton.outcome, free.text) }
+    case 'judged':
+      return skeleton.verdict.kind === 'denied'
+        ? { ...skeleton, verdict: { ...skeleton.verdict, reason: free.text ?? '' } }
+        : skeleton
+    case 'slot':
+      return skeleton.slot.kind === 'refused'
+        ? { ...skeleton, slot: { kind: 'refused', reason: free.text ?? '' } }
+        : skeleton
+    case 'card-opened':
+      return { ...skeleton, request: data }
+    case 'card-answered':
+      return { ...skeleton, answer: data }
     default:
       return skeleton
   }

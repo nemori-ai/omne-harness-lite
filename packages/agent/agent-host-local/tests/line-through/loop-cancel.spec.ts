@@ -62,6 +62,7 @@ describe('a loop execution that Session cancels', () => {
     expect(before.entries.slice(0, cancelled)).toContainEqual({
       kind: 'custody',
       call: 2,
+      action: null,
       why: 'background',
     })
   })

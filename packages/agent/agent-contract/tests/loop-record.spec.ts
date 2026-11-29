@@ -3,14 +3,19 @@ import {
   decodeLoopRecordEntry,
   extendLoopRecord,
   foldLoopRecord,
+  loopHumanWaits,
   loopObligations,
+  loopSendable,
+  NEEDS_COMPACTION,
   type ActionId,
   type AgentOperationId,
   type ConsumptionId,
   type InputBatchId,
   type LoopEffectTarget,
+  type LoopIssueTarget,
   type LoopRecordEntry,
   type LoopRecordView,
+  type LoopSlot,
 } from '@omne-harness/agent-contract'
 
 const action = (text: string) => text as ActionId
@@ -23,7 +28,7 @@ const taken = (call: number): LoopRecordEntry => ({
   call,
   batch: `batch-${call}` as InputBatchId,
 })
-const toolTarget = (call: number): LoopEffectTarget => ({
+const toolTarget = (call: number): LoopIssueTarget => ({
   kind: 'tool',
   tool: 'Files',
   action: action(`tool-${call}`),
@@ -35,33 +40,47 @@ const asked = (call: number, target: LoopEffectTarget = toolTarget(call)): LoopR
   request: { call },
 })
 type Point = Extract<LoopRecordEntry, { kind: 'agent-pass' }>['point']
-const agentPass = (call: number, point: Point, chain: string[] = []): LoopRecordEntry => ({
+const agentPass = (
+  call: number,
+  point: Point,
+  chain: string[] = [],
+  serves: string | null = null,
+): LoopRecordEntry => ({
   kind: 'agent-pass',
   call,
   point,
+  action: serves === null ? null : action(serves),
   chain,
 })
 const agentPassed = (
   call: number,
   point: Point,
   outcome: 'go' | 'veto' = 'go',
+  serves: string | null = null,
 ): LoopRecordEntry => ({
   kind: 'agent-passed',
   call,
   point,
+  action: serves === null ? null : action(serves),
   outcome,
   effect: null,
 })
-const agentMember = (call: number, point: Point, index: number): LoopRecordEntry => ({
+const agentMember = (
+  call: number,
+  point: Point,
+  index: number,
+  serves: string | null = null,
+): LoopRecordEntry => ({
   kind: 'agent-member',
   call,
   point,
+  action: serves === null ? null : action(serves),
   index,
   conclusion: { output: 'observed' },
 })
-const beforeOf = (target: LoopEffectTarget): Point =>
+const beforeOf = (target: LoopIssueTarget): Point =>
   target.kind === 'model' ? 'before_model_call' : 'before_action'
-const issued = (call: number, target: LoopEffectTarget): LoopRecordEntry[] => [
+const issued = (call: number, target: LoopIssueTarget): LoopRecordEntry[] => [
   asked(call, target),
   agentPass(call, beforeOf(target)),
   agentPassed(call, beforeOf(target)),
@@ -75,7 +94,7 @@ const finishing = (call: number): LoopRecordEntry => ({
   target: { kind: 'finish', outcome: { kind: 'complete' } },
 })
 const blocked = (call: number): LoopRecordEntry[] => {
-  const target: LoopEffectTarget = { kind: 'act', action: action(`act-${call}`) }
+  const target = { kind: 'tool', tool: 'Files', action: action(`tool-${call}`) } as const
   return [asked(call, target), { kind: 'blocked', call, target, by: 'admission', reason: 'denied' }]
 }
 const pass = (call: number, chain = ['a', 'b']): LoopRecordEntry => ({
@@ -99,6 +118,7 @@ const fed = (call: number): LoopRecordEntry => ({
 const custody = (call: number, why: 'background' | 'cancel'): LoopRecordEntry => ({
   kind: 'custody',
   call,
+  action: null,
   why,
 })
 const CANCELLED: LoopRecordEntry = { kind: 'cancelled', control: 'op-cancel' as AgentOperationId }
@@ -317,6 +337,7 @@ describe("Agent's points on a loop execution record", () => {
       {
         call: 0,
         point: started,
+        action: null,
         chain: [],
         members: 0,
         outcome: 'go',
@@ -362,7 +383,13 @@ describe("Agent's points on a loop execution record", () => {
     const passed = [ADOPTED, agentPass(0, started), agentPassed(0, started)]
     expect(breaks([...passed, agentPassed(0, started)])).toEqual({ at: 3, rule: 'settled' })
     const noted = [ADOPTED, agentPass(0, started, ['m']), agentMember(0, started, 0)]
-    const reminded: LoopRecordEntry = { kind: 'reminded', call: 0, point: started, index: 0 }
+    const reminded: LoopRecordEntry = {
+      kind: 'reminded',
+      call: 0,
+      point: started,
+      action: null,
+      index: 0,
+    }
     expect(breaks([...noted, reminded])).toEqual({ at: 3, rule: 'member-out-of-order' })
     expect(breaks([...noted, agentPassed(0, started), reminded])).toBeNull()
     expect(breaks([...noted, agentPassed(0, started), reminded, reminded])).toEqual({
@@ -411,8 +438,8 @@ describe('the responsibilities a loop execution still holds', () => {
       asked(7),
     ])
     expect(loopObligations(read)).toEqual([
-      { call: 2, kind: 'model' },
-      { call: 3, kind: 'tool' },
+      { call: 2, kind: 'model', action: 'model-2' },
+      { call: 3, kind: 'tool', action: 'tool-3' },
       { call: 5, kind: 'pass' },
     ])
   })
@@ -424,7 +451,7 @@ describe('the responsibilities a loop execution still holds', () => {
 
   it('keep a call whose result is not known: it is neither fed nor handed over, so nothing ends', () => {
     const read = view([ADOPTED, ...model(1), CANCELLED])
-    expect(loopObligations(read)).toEqual([{ call: 1, kind: 'model' }])
+    expect(loopObligations(read)).toEqual([{ call: 1, kind: 'model', action: 'model-1' }])
     expect(extendLoopRecord(read, [finished('cancelled')])).toEqual({
       failure: { at: 6, rule: 'obligations-open' },
     })
@@ -448,7 +475,8 @@ describe('reading a stored entry', () => {
       agentPass(0, 'execution_started', ['m']),
       agentMember(0, 'execution_started', 0),
       agentPassed(6, 'before_terminal', 'veto'),
-      { kind: 'reminded', call: 0, point: 'execution_started', index: 0 },
+      { kind: 'reminded', call: 0, point: 'execution_started', action: null, index: 0 },
+      ...BATCH_ENTRIES,
       CANCELLED,
       finished('fail'),
     ] satisfies LoopRecordEntry[]
@@ -478,5 +506,374 @@ describe('reading a stored entry', () => {
     ['an unknown custody reason', { kind: 'custody', call: 1, why: 'later' }],
   ])('refuses %s', (_, value) => {
     expect(decodeLoopRecordEntry(value)).toMatchObject({ failure: expect.any(String) })
+  })
+})
+
+// A batch of actions: the actions of one reply, each judged, sent and slotted on its own.
+const act = (call: number, ...names: string[]): LoopRecordEntry =>
+  asked(call, { kind: 'act', actions: names.map(action) })
+const beforeAct = (call: number, name: string) => [
+  agentPass(call, 'before_action', [], name),
+  agentPassed(call, 'before_action', 'go', name),
+]
+const vetoed = (call: number, name: string) => [
+  agentPass(call, 'before_action', ['m'], name),
+  agentMember(call, 'before_action', 0, name),
+  agentPassed(call, 'before_action', 'veto', name),
+]
+const afterAct = (call: number, name: string) => [
+  agentPass(call, 'after_action', [], name),
+  agentPassed(call, 'after_action', 'go', name),
+]
+const allowed = (call: number, name: string, concurrent = false): LoopRecordEntry => ({
+  kind: 'judged',
+  call,
+  action: action(name),
+  verdict: { kind: 'allowed', concurrent },
+})
+const denied = (call: number, name: string): LoopRecordEntry => ({
+  kind: 'judged',
+  call,
+  action: action(name),
+  verdict: { kind: 'denied', by: 'admission', reason: 'not here', category: 'rule' },
+})
+const sent = (call: number, name: string): LoopRecordEntry => ({
+  kind: 'sent',
+  call,
+  action: action(name),
+})
+const RECEIVED: LoopSlot = { kind: 'received', consumption: 'c-a' as ConsumptionId }
+const slot = (call: number, name: string, filled: LoopSlot = RECEIVED): LoopRecordEntry => ({
+  kind: 'slot',
+  call,
+  action: action(name),
+  slot: filled,
+})
+const result = (call: number, name: string) => [...afterAct(call, name), slot(call, name)]
+const SLOTS: LoopRecordEntry = { kind: 'fed', call: 1, answer: { kind: 'slots' } }
+const opened = (
+  round: string,
+  name: string | null = 'a',
+  point = 'admission',
+): LoopRecordEntry => ({
+  kind: 'card-opened',
+  call: 1,
+  action: name === null ? null : action(name),
+  point,
+  round,
+  request: { ask: round },
+})
+const presented = (round: string): LoopRecordEntry => ({ kind: 'card-presented', round })
+const answeredCard = (round: string): LoopRecordEntry => ({
+  kind: 'card-answered',
+  round,
+  answer: { allow: true },
+})
+const closed = (
+  round: string,
+  why: Extract<LoopRecordEntry, { kind: 'card-closed' }>['why'],
+): LoopRecordEntry => ({ kind: 'card-closed', round, why })
+const BATCH_ENTRIES = [
+  act(1, 'a', 'b'),
+  allowed(1, 'a', true),
+  denied(1, 'b'),
+  sent(1, 'a'),
+  slot(1, 'a'),
+  slot(1, 'b', { kind: 'denied' }),
+  slot(1, 'a', { kind: 'background' }),
+  slot(1, 'a', { kind: 'refused', reason: 'no such tool' }),
+  SLOTS,
+  opened('r1'),
+  opened('r2', null, 'careful.review'),
+  presented('r1'),
+  answeredCard('r1'),
+  closed('r2', 'superseded'),
+  { kind: 'custody', call: 1, action: action('a'), why: 'cancel' },
+  asked(2, { kind: 'compact', action: action('compact-2') }),
+] satisfies LoopRecordEntry[]
+
+describe('a batch of actions on a loop execution record', () => {
+  const twoJudged = [ADOPTED, act(1, 'a', 'b'), ...beforeAct(1, 'a'), ...beforeAct(1, 'b')]
+
+  it('names each action of one reply once, and acts an action in one batch only', () => {
+    expect(breaks([ADOPTED, act(1)])).toEqual({ at: 1, rule: 'batch-shape' })
+    expect(breaks([ADOPTED, act(1, 'a', 'a')])).toEqual({ at: 1, rule: 'batch-shape' })
+    expect(breaks([ADOPTED, act(1, 'a'), act(2, 'b', 'a')])).toEqual({ at: 2, rule: 'acted-again' })
+    expect(view([ADOPTED, act(1, 'a', 'b')]).acts).toEqual([
+      { call: 1, action: 'a', verdict: null, sent: false, slot: null, held: false },
+      { call: 1, action: 'b', verdict: null, sent: false, slot: null, held: false },
+    ])
+  })
+
+  it('passes Agent at an action of a batch by its action, and outside a batch by none', () => {
+    expect(breaks([ADOPTED, act(1, 'a'), agentPass(1, 'before_action')])).toEqual({
+      at: 2,
+      rule: 'not-in-batch',
+    })
+    expect(breaks([ADOPTED, act(1, 'a'), agentPass(1, 'before_action', [], 'z')])).toEqual({
+      at: 2,
+      rule: 'not-in-batch',
+    })
+    expect(breaks([ADOPTED, asked(1), agentPass(1, 'before_action', [], 'a')])).toEqual({
+      at: 2,
+      rule: 'not-in-batch',
+    })
+    expect(breaks([ADOPTED, act(1, 'a'), ...afterAct(1, 'a')])).toEqual({ at: 2, rule: 'not-sent' })
+    expect(breaks([...twoJudged])).toBeNull()
+    expect(breaks([...twoJudged, agentPass(1, 'before_action', [], 'a')])).toEqual({
+      at: 6,
+      rule: 'pass-again',
+    })
+  })
+
+  it('judges an action once, allowed only after its pass before it went on, never with its own card open', () => {
+    expect(breaks([ADOPTED, act(1, 'a'), allowed(1, 'a')])).toEqual({ at: 2, rule: 'not-passed' })
+    expect(breaks([ADOPTED, act(1, 'a'), ...vetoed(1, 'a'), allowed(1, 'a')])).toEqual({
+      at: 5,
+      rule: 'not-passed',
+    })
+    expect(breaks([ADOPTED, act(1, 'a'), ...vetoed(1, 'a'), denied(1, 'a')])).toBeNull()
+    expect(breaks([ADOPTED, act(1, 'a'), denied(1, 'a')])).toBeNull()
+    expect(breaks([ADOPTED, act(1, 'a'), denied(1, 'a'), denied(1, 'a')])).toEqual({
+      at: 3,
+      rule: 'judged-again',
+    })
+    expect(breaks([ADOPTED, act(1, 'a'), denied(1, 'z')])).toEqual({ at: 2, rule: 'not-in-batch' })
+    expect(breaks([ADOPTED, act(1, 'a'), opened('r1'), denied(1, 'a')])).toEqual({
+      at: 3,
+      rule: 'card-open',
+    })
+    expect(breaks([ADOPTED, act(1, 'a'), CANCELLED, denied(1, 'a')])).toEqual({
+      at: 3,
+      rule: 'after-cancel',
+    })
+  })
+
+  // BarrierBeforeDispatch: no action of a batch goes out before every action has its verdict and no card is open.
+  it('sends nothing before every action of the batch is judged and none of its cards is open', () => {
+    const aAllowed = [...twoJudged, allowed(1, 'a', true)]
+    expect(breaks([...aAllowed, sent(1, 'a')])).toEqual({ at: 7, rule: 'barrier-closed' })
+    expect(breaks([...aAllowed, opened('r1', 'b'), sent(1, 'a')])).toEqual({
+      at: 8,
+      rule: 'barrier-closed',
+    })
+    expect(breaks([...aAllowed, denied(1, 'b'), opened('r9', null, 'p'), sent(1, 'a')])).toEqual({
+      at: 9,
+      rule: 'barrier-closed',
+    })
+    expect(breaks([...aAllowed, slot(1, 'b', { kind: 'denied' })])).toEqual({
+      at: 7,
+      rule: 'not-denied',
+    })
+    expect(breaks([...twoJudged, denied(1, 'b'), slot(1, 'b', { kind: 'denied' })])).toEqual({
+      at: 7,
+      rule: 'barrier-closed',
+    })
+    expect(breaks([...aAllowed, denied(1, 'b'), sent(1, 'a')])).toBeNull()
+    expect(breaks([...aAllowed, denied(1, 'b'), sent(1, 'b')])).toEqual({
+      at: 8,
+      rule: 'not-allowed',
+    })
+    expect(breaks([...aAllowed, denied(1, 'b'), sent(1, 'a'), sent(1, 'a')])).toEqual({
+      at: 9,
+      rule: 'sent-again',
+    })
+  })
+
+  // OrderRule: allowed actions start in the order named; one with an effect waits for every earlier slot.
+  it('sends the allowed actions in the order they were named, an exclusive one only after the earlier ended', () => {
+    const both = (a: boolean, b: boolean) => [...twoJudged, allowed(1, 'a', a), allowed(1, 'b', b)]
+    expect(breaks([...both(true, true), sent(1, 'b')])).toEqual({ at: 8, rule: 'out-of-order' })
+    expect(breaks([...both(true, true), sent(1, 'a'), sent(1, 'b')])).toBeNull()
+    expect(breaks([...both(false, true), sent(1, 'a'), sent(1, 'b')])).toEqual({
+      at: 9,
+      rule: 'out-of-order',
+    })
+    expect(breaks([...both(true, false), sent(1, 'a'), sent(1, 'b')])).toEqual({
+      at: 9,
+      rule: 'out-of-order',
+    })
+    expect(
+      breaks([...both(false, false), sent(1, 'a'), ...result(1, 'a'), sent(1, 'b')]),
+    ).toBeNull()
+    const background = slot(1, 'a', { kind: 'background' })
+    expect(breaks([...both(false, false), sent(1, 'a'), background, sent(1, 'b')])).toBeNull()
+    const first = [...twoJudged, denied(1, 'a'), allowed(1, 'b')]
+    expect(breaks([...first, sent(1, 'b')])).toBeNull()
+  })
+
+  it('tells the engine which allowed actions the barrier and the order let out now, by the same rule', () => {
+    const sendable = (entries: readonly LoopRecordEntry[]) => loopSendable(view(entries), 1)
+    const both = (a: boolean, b: boolean) => [...twoJudged, allowed(1, 'a', a), allowed(1, 'b', b)]
+    expect(sendable([...twoJudged, allowed(1, 'a')])).toEqual([])
+    expect(sendable(both(false, false))).toEqual(['a'])
+    expect(sendable([...both(false, false), sent(1, 'a')])).toEqual([])
+    expect(sendable([...both(false, false), sent(1, 'a'), ...result(1, 'a')])).toEqual(['b'])
+    expect(sendable([...both(true, true), sent(1, 'a')])).toEqual(['b'])
+    expect(sendable([...twoJudged, denied(1, 'a'), allowed(1, 'b')])).toEqual(['b'])
+  })
+
+  it('slots a sent action by its result only after its pass after it, and by a placeholder or refusal', () => {
+    const going = [ADOPTED, act(1, 'a'), ...beforeAct(1, 'a'), allowed(1, 'a')]
+    expect(breaks([...going, slot(1, 'a')])).toEqual({ at: 5, rule: 'not-sent' })
+    expect(breaks([...going, sent(1, 'a'), slot(1, 'a')])).toEqual({ at: 6, rule: 'not-passed' })
+    expect(
+      breaks([...going, sent(1, 'a'), agentPass(1, 'after_action', ['m'], 'a'), slot(1, 'a')]),
+    ).toEqual({
+      at: 7,
+      rule: 'not-passed',
+    })
+    expect(breaks([...going, sent(1, 'a'), ...result(1, 'a')])).toBeNull()
+    expect(breaks([...going, sent(1, 'a'), slot(1, 'a', { kind: 'background' })])).toBeNull()
+    const refused = slot(1, 'a', { kind: 'refused', reason: 'gone' })
+    expect(breaks([...going, sent(1, 'a'), refused, refused])).toEqual({ at: 7, rule: 'settled' })
+  })
+
+  it('is fed by its slots once every action has one, and nothing else is', () => {
+    const going = [ADOPTED, act(1, 'a', 'b'), ...beforeAct(1, 'a'), allowed(1, 'a'), denied(1, 'b')]
+    const sentA = [...going, sent(1, 'a')]
+    expect(breaks([...sentA, SLOTS])).toEqual({ at: 7, rule: 'unanswered' })
+    const all = [...sentA, ...result(1, 'a'), slot(1, 'b', { kind: 'denied' })]
+    expect(breaks([...all, fed(1)])).toEqual({ at: 11, rule: 'answer-shape' })
+    expect(view([...all, SLOTS]).fed).toEqual([1])
+    expect(breaks([ADOPTED, taken(1), SLOTS])).toEqual({ at: 2, rule: 'answer-shape' })
+  })
+
+  // ObligationsClosed: no end while an action is out without a slot or a card is open.
+  it('owes each sent action without a slot and each open card, and ends only once they are settled', () => {
+    const going = [ADOPTED, act(1, 'a'), ...beforeAct(1, 'a'), allowed(1, 'a'), sent(1, 'a')]
+    expect(loopObligations(view(going))).toEqual([{ call: 1, kind: 'act', action: 'a' }])
+    expect(breaks([...going, finishing(2), finished('complete')])).toEqual({
+      at: 7,
+      rule: 'obligations-open',
+    })
+    const waiting = [ADOPTED, act(1, 'a'), opened('r1'), presented('r1')]
+    expect(loopObligations(view(waiting))).toEqual([{ call: 1, kind: 'card', round: 'r1' }])
+    expect(breaks([...waiting, CANCELLED, finished('cancelled')])).toEqual({
+      at: 5,
+      rule: 'obligations-open',
+    })
+    expect(
+      breaks([...waiting, CANCELLED, closed('r1', 'cancelled'), finished('cancelled')]),
+    ).toBeNull()
+    const held = { kind: 'custody', call: 1, action: action('a'), why: 'cancel' } as const
+    expect(breaks([...going, held])).toEqual({ at: 6, rule: 'custody-reason' })
+    expect(breaks([...going, CANCELLED, held, finished('cancelled')])).toBeNull()
+    expect(breaks([ADOPTED, act(1, 'a'), CANCELLED, held])).toEqual({ at: 3, rule: 'not-sent' })
+  })
+})
+
+describe('cards on a loop execution record', () => {
+  it('open each round once and one at a time per call, action and point', () => {
+    expect(breaks([ADOPTED, opened('r1')])).toEqual({ at: 1, rule: 'unknown-call' })
+    expect(breaks([ADOPTED, act(1, 'a'), opened('r1'), opened('r1', 'a', 'other')])).toEqual({
+      at: 3,
+      rule: 'round-again',
+    })
+    expect(breaks([ADOPTED, act(1, 'a'), opened('r1'), opened('r2')])).toEqual({
+      at: 3,
+      rule: 'card-open',
+    })
+    expect(breaks([ADOPTED, act(1, 'a'), opened('r1', 'z')])).toEqual({
+      at: 2,
+      rule: 'not-in-batch',
+    })
+    expect(
+      breaks([ADOPTED, act(1, 'a'), opened('r1'), closed('r1', 'superseded'), opened('r2')]),
+    ).toBeNull()
+    expect(breaks([ADOPTED, act(1, 'a'), CANCELLED, opened('r1')])).toEqual({
+      at: 3,
+      rule: 'after-cancel',
+    })
+  })
+
+  // AnsweredNotRepresented: a round answered or closed is not presented or answered again.
+  it('are presented, then answered or closed, each at most once', () => {
+    const open = [ADOPTED, act(1, 'a'), opened('r1')]
+    expect(breaks([...open, answeredCard('r1')])).toEqual({ at: 3, rule: 'not-presented' })
+    expect(breaks([...open, presented('r1'), presented('r1')])).toEqual({ at: 4, rule: 'settled' })
+    const answered = [...open, presented('r1'), answeredCard('r1')]
+    expect(view(answered).cards).toEqual([
+      { call: 1, action: 'a', point: 'admission', round: 'r1', state: 'answered' },
+    ])
+    for (const again of [presented('r1'), answeredCard('r1'), closed('r1', 'invalidated')])
+      expect(breaks([...answered, again])).toEqual({ at: 5, rule: 'settled' })
+    expect(breaks([...open, closed('r1', 'refused'), presented('r1')])).toEqual({
+      at: 4,
+      rule: 'settled',
+    })
+    expect(breaks([ADOPTED, act(1, 'a'), presented('r9')])).toEqual({ at: 2, rule: 'unknown-card' })
+  })
+
+  it('present and answer nothing once cancelled, and close for the cancel only then', () => {
+    const open = [ADOPTED, act(1, 'a'), opened('r1')]
+    expect(breaks([...open, CANCELLED, presented('r1')])).toEqual({ at: 4, rule: 'after-cancel' })
+    expect(breaks([...open, presented('r1'), CANCELLED, answeredCard('r1')])).toEqual({
+      at: 5,
+      rule: 'after-cancel',
+    })
+    expect(breaks([...open, closed('r1', 'cancelled')])).toEqual({ at: 3, rule: 'closing-reason' })
+    expect(breaks([...open, CANCELLED, closed('r1', 'released')])).toEqual({
+      at: 4,
+      rule: 'closing-reason',
+    })
+  })
+
+  it('tell Session what the execution waits on a person for: the cards presented and not settled', () => {
+    const read = view([
+      ADOPTED,
+      act(1, 'a', 'b'),
+      opened('r1'),
+      opened('r2', 'b'),
+      presented('r2'),
+      opened('r3', null, 'careful.review'),
+      presented('r3'),
+    ])
+    expect(loopHumanWaits(read)).toEqual([
+      { call: 1, action: 'b', point: 'admission', round: 'r2' },
+      { call: 1, action: null, point: 'careful.review', round: 'r3' },
+    ])
+  })
+})
+
+// CompactOnce: one preparation compacts at most once.
+describe('compaction on a loop execution record', () => {
+  const COMPACT = { kind: 'compact', action: action('compact-2') } as const
+  const MODEL = (call: number) => ({ kind: 'model', action: action(`model-${call}`) }) as const
+  const needs = (call: number): LoopRecordEntry[] => [
+    asked(call, MODEL(call)),
+    { kind: 'blocked', call, target: MODEL(call), by: NEEDS_COMPACTION, reason: 'too long' },
+    fed(call),
+  ]
+  const compact = (call: number): LoopRecordEntry[] => [
+    asked(call, { kind: 'compact', action: action(`compact-${call}`) }),
+    { kind: 'issued', call, target: { kind: 'compact', action: action(`compact-${call}`) } },
+  ]
+
+  it('compacts only after the model call that needed it', () => {
+    expect(breaks([ADOPTED, ...model(1), fed(1), ...compact(2)])).toEqual({
+      at: 7,
+      rule: 'not-compactable',
+    })
+    expect(breaks([ADOPTED, ...compact(1)])).toEqual({ at: 2, rule: 'not-compactable' })
+    expect(breaks([ADOPTED, ...needs(1), ...compact(2)])).toBeNull()
+    const refused: LoopRecordEntry = {
+      kind: 'blocked',
+      call: 2,
+      target: COMPACT,
+      by: 'preparation',
+      reason: 'nothing to compact',
+    }
+    expect(breaks([ADOPTED, asked(2 - 1, COMPACT), { ...refused, call: 1 }])).toBeNull()
+  })
+
+  it('does not compact twice for one preparation, and the request prepared after it needs none', () => {
+    const once = [ADOPTED, ...needs(1), ...compact(2), fed(2)]
+    expect(breaks([...once, ...compact(3)])).toEqual({ at: 8, rule: 'not-compactable' })
+    expect(breaks([...once, ...needs(3)])).toEqual({ at: 8, rule: 'compacted-already' })
+    expect(breaks([...once, ...model(3)])).toBeNull()
+    expect(loopObligations(view([ADOPTED, ...needs(1), ...compact(2)]))).toEqual([
+      { call: 2, kind: 'compact', action: 'compact-2' },
+    ])
   })
 })

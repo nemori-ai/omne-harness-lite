@@ -119,7 +119,7 @@ describe('a loop call that goes to the background', () => {
       await call('take')
       let reply = (await call('model')) as Reply
       while (reply.actions.length > 0) {
-        for (const action of reply.actions) await call('act', action)
+        await call('act', { ids: reply.actions.map(action => action.id) })
         reply = (await call('model')) as Reply
       }
       return call('finish')

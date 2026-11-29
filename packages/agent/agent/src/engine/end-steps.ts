@@ -10,7 +10,7 @@ import { judgeMessage } from '@omne-harness/message'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { agentEvidence } from '../loop/identities.ts'
 import type { LoopDrive, Step } from './drive.ts'
-import { openChain, vetoReason } from './passes.ts'
+import { memberKey, openChain, vetoReason } from './passes.ts'
 import { loopAction } from './requests.ts'
 
 type Ending = Extract<LoopRecordEntry, { kind: 'finished' }>['outcome']
@@ -76,7 +76,7 @@ export class EndSteps<P, B extends ContentBlock> {
   async close(read: LoopRecordRead, call: number): Promise<Step> {
     const basis = agentEvidence(`${this.host.execution}/loop/call-${call}/finish`)
     const subject = { proposed: { kind: 'complete' } as const, basis }
-    const passed = await this.host.pass(read, call, endAt(call, 'before_terminal'), subject)
+    const passed = await this.host.pass(read, call, null, endAt(call, 'before_terminal'), subject)
     if (typeof passed !== 'object' || !('effect' in passed)) return passed
     if (passed.effect.route === 'vetoed') {
       const veto = vetoReason(passed.effect)
@@ -108,9 +108,11 @@ export class EndSteps<P, B extends ContentBlock> {
     if ('failure' in chain) return chain
     const { members } = chain.ok
     if (members.length === 0) return succeed([])
-    this.host.requested.add(`${call}/after_terminal/0`)
+    this.host.requested.add(memberKey(call, null, 'after_terminal', 0))
     const pinned = members.map(member => JSON.stringify(member))
-    return succeed([{ kind: 'agent-pass', call, point: 'after_terminal', chain: pinned }])
+    return succeed([
+      { kind: 'agent-pass', call, point: 'after_terminal', action: null, chain: pinned },
+    ])
   }
 
   async observe(read: LoopRecordRead, view: LoopRecordView): Promise<Step> {
@@ -124,7 +126,7 @@ export class EndSteps<P, B extends ContentBlock> {
         ? ({ kind: 'complete' } as const)
         : { kind: outcome.kind, cause: disposition }
     const place = endAt(open.call, 'after_terminal')
-    const passed = await this.host.pass(read, open.call, place, { terminal, disposition })
+    const passed = await this.host.pass(read, open.call, null, place, { terminal, disposition })
     return typeof passed === 'object' && 'effect' in passed ? 'progress' : passed
   }
 

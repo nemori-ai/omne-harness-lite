@@ -223,15 +223,21 @@
 - `JournalEntryRecord` · `receiving.d.ts`
 - `JournalSubmitLineage` · `journal.d.ts`
 - `Judgment` · `judgment.d.ts`
+- `LOOP_CARD_CLOSINGS` · `loop-record.d.ts`
 - `LOOP_FILE` · `loop-definition.d.ts`
 - `LOOP_POINT_ALLOWS` · `loop-definition.d.ts`
 - `LOOP_RECORD_SCHEMA` · `loop-journal.d.ts`
 - `LOOP_SCRIPT` · `loop-definition.d.ts`
 - `LegacyF2Entry` · `finishing.d.ts`
 - `LegacyInvocationReturn` · `finishing.d.ts`
+- `LoopAct` · `loop-record.d.ts`
+- `LoopActTarget` · `loop-record.d.ts`
 - `LoopAdoptionPin` · `loop-record.d.ts`
 - `LoopAnswer` · `loop-record.d.ts`
 - `LoopCall` · `loop-record.d.ts`
+- `LoopCard` · `loop-record.d.ts`
+- `LoopCardClosing` · `loop-record.d.ts`
+- `LoopCardState` · `loop-record.d.ts`
 - `LoopChoice` · `loop-ports.d.ts`
 - `LoopData` · `loop-record.d.ts`
 - `LoopDefinition` · `loop-definition.d.ts`
@@ -244,6 +250,8 @@
 - `LoopFacts` · `evaluation.d.ts`
 - `LoopFailure` · `loop-record.d.ts`
 - `LoopFinishTarget` · `loop-record.d.ts`
+- `LoopHumanWait` · `loop-record.d.ts`
+- `LoopIssueTarget` · `loop-record.d.ts`
 - `LoopJournalCommit` · `loop-journal.d.ts`
 - `LoopJournalOpen` · `loop-journal.d.ts`
 - `LoopObligation` · `loop-record.d.ts`
@@ -267,6 +275,8 @@
 - `LoopRecordState` · `loop-record.d.ts`
 - `LoopRecordView` · `loop-record.d.ts`
 - `LoopSelection` · `loop-ports.d.ts`
+- `LoopSlot` · `loop-record.d.ts`
+- `LoopVerdict` · `loop-record.d.ts`
 - `Material` · `passages.d.ts`
 - `MaterialDescription` · `passages.d.ts`
 - `MaterialReaders` · `passages.d.ts`
@@ -279,6 +289,7 @@
 - `ModelRecipient` · `request.d.ts`
 - `ModelReplyAdmission` · `evaluation.d.ts`
 - `ModelSelection` · `request.d.ts`
+- `NEEDS_COMPACTION` · `loop-record.d.ts`
 - `NamedCapturedRead` · `passages.d.ts`
 - `NeedDeclaration` · `extensions.d.ts`
 - `NestedActionAdmission` · `passages.d.ts`
@@ -427,8 +438,10 @@
 - `loopBodyContract` · `loop-package.d.ts`
 - `loopDefinitionCategoryDisplay` · `loop-definition.d.ts`
 - `loopDefinitionLayout` · `loop-package.d.ts`
+- `loopHumanWaits` · `loop-record.d.ts`
 - `loopObligations` · `loop-record.d.ts`
 - `loopPointPosition` · `loop-definition.d.ts`
+- `loopSendable` · `loop-record.d.ts`
 - `nestedActionOf` · `identity.d.ts`
 - `nestedPositionOf` · `identity.d.ts`
 - `obligationCategoryOf` · `finishing.d.ts`
@@ -2803,7 +2816,7 @@ export type * from './loop-ports.ts';
 export type * from './loop-record.ts';
 export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
-export { AGENT_POINTS, extendLoopRecord, foldLoopRecord, loopObligations } from './loop-record.ts';
+export { AGENT_POINTS, extendLoopRecord, foldLoopRecord, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopSendable, NEEDS_COMPACTION, } from './loop-record.ts';
 export { decodeLoopRecordEntry } from './loop-record-codec.ts';
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts';
 export type * from './action-qualification.ts';
@@ -3364,6 +3377,7 @@ export {};
 import { type Outcome } from '@omne-harness/operation-result';
 import type { Failure } from './evaluation.ts';
 import type { ActionId, AgentOperationId, ConsumptionId, InputBatchId } from './identity.ts';
+import type { DenialCategory } from './passages.ts';
 export type CallNo = number;
 export type LoopData = null | boolean | number | string | readonly LoopData[] | Readonly<{
     [key: string]: LoopData;
@@ -3374,17 +3388,22 @@ export type LoopAdoptionPin = Readonly<{
     startedAt: number;
     seed: number;
 }>;
-export type LoopEffectTarget = Readonly<{
+export type LoopIssueTarget = Readonly<{
     kind: 'model';
-    action: ActionId;
-}> | Readonly<{
-    kind: 'act';
     action: ActionId;
 }> | Readonly<{
     kind: 'tool';
     tool: string;
     action: ActionId;
+}> | Readonly<{
+    kind: 'compact';
+    action: ActionId;
 }>;
+export type LoopActTarget = Readonly<{
+    kind: 'act';
+    actions: readonly ActionId[];
+}>;
+export type LoopEffectTarget = LoopIssueTarget | LoopActTarget;
 export type LoopFailure = Readonly<{
     category: 'exception' | 'invariant' | 'rejected';
     failureKind: Failure['kind'];
@@ -3406,6 +3425,8 @@ export type LoopAnswer = Readonly<{
 }> | Readonly<{
     kind: 'inline';
     value: LoopData;
+}> | Readonly<{
+    kind: 'slots';
 }>;
 export type LoopOutcome = Readonly<{
     kind: 'complete';
@@ -3415,6 +3436,35 @@ export type LoopOutcome = Readonly<{
     kind: 'fail';
     failure: LoopFailure;
 }>;
+export type LoopVerdict = Readonly<{
+    kind: 'allowed';
+    concurrent: boolean;
+}> | Readonly<{
+    kind: 'denied';
+    by: string;
+    reason: string;
+    category: DenialCategory | null;
+}>;
+export type LoopSlot = Readonly<{
+    kind: 'received';
+    consumption: ConsumptionId;
+}> | Readonly<{
+    kind: 'background';
+}> | Readonly<{
+    kind: 'denied';
+}> | Readonly<{
+    kind: 'refused';
+    reason: string;
+}>;
+export declare const LOOP_CARD_CLOSINGS: readonly [
+    'invalidated',
+    'superseded',
+    'refused',
+    'cancelled',
+    'released',
+    'withdrawn'
+];
+export type LoopCardClosing = (typeof LOOP_CARD_CLOSINGS)[number];
 export declare const AGENT_POINTS: readonly [
     'execution_started',
     'before_model_call',
@@ -3441,11 +3491,11 @@ export type LoopRecordEntry = Readonly<{
 }> | Readonly<{
     kind: 'issued';
     call: CallNo;
-    target: LoopEffectTarget | LoopFinishTarget;
+    target: LoopIssueTarget | LoopFinishTarget;
 }> | Readonly<{
     kind: 'blocked';
     call: CallNo;
-    target: LoopEffectTarget;
+    target: LoopIssueTarget;
     by: string;
     reason: string;
 }> | Readonly<{
@@ -3463,24 +3513,60 @@ export type LoopRecordEntry = Readonly<{
     kind: 'agent-pass';
     call: number;
     point: AgentPoint;
+    action: ActionId | null;
     chain: readonly string[];
 }> | Readonly<{
     kind: 'agent-member';
     call: number;
     point: AgentPoint;
+    action: ActionId | null;
     index: number;
     conclusion: LoopData;
 }> | Readonly<{
     kind: 'agent-passed';
     call: number;
     point: AgentPoint;
+    action: ActionId | null;
     outcome: AgentPassOutcome;
     effect: LoopData;
 }> | Readonly<{
     kind: 'reminded';
     call: number;
     point: AgentPoint;
+    action: ActionId | null;
     index: number;
+}> | Readonly<{
+    kind: 'judged';
+    call: CallNo;
+    action: ActionId;
+    verdict: LoopVerdict;
+}> | Readonly<{
+    kind: 'sent';
+    call: CallNo;
+    action: ActionId;
+}> | Readonly<{
+    kind: 'slot';
+    call: CallNo;
+    action: ActionId;
+    slot: LoopSlot;
+}> | Readonly<{
+    kind: 'card-opened';
+    call: number;
+    action: ActionId | null;
+    point: string;
+    round: string;
+    request: LoopData;
+}> | Readonly<{
+    kind: 'card-presented';
+    round: string;
+}> | Readonly<{
+    kind: 'card-answered';
+    round: string;
+    answer: LoopData;
+}> | Readonly<{
+    kind: 'card-closed';
+    round: string;
+    why: LoopCardClosing;
 }> | Readonly<{
     kind: 'fed';
     call: CallNo;
@@ -3488,6 +3574,7 @@ export type LoopRecordEntry = Readonly<{
 }> | Readonly<{
     kind: 'custody';
     call: CallNo;
+    action: ActionId | null;
     why: 'background' | 'cancel';
 }> | Readonly<{
     kind: 'cancelled';
@@ -3516,6 +3603,22 @@ export type LoopCall = (CallOpening & CallSettling) | (Readonly<{
 }> & CallSettling & Readonly<{
     members: number;
 }>);
+export type LoopAct = Readonly<{
+    call: CallNo;
+    action: ActionId;
+    verdict: LoopVerdict | null;
+    sent: boolean;
+    slot: LoopSlot | null;
+    held: boolean;
+}>;
+export type LoopCardState = 'opened' | 'presented' | 'answered' | 'closed';
+export type LoopCard = Readonly<{
+    call: number;
+    action: ActionId | null;
+    point: string;
+    round: string;
+    state: LoopCardState;
+}>;
 export type LoopRecordState = Readonly<{
     kind: 'open';
 }> | Readonly<{
@@ -3528,6 +3631,7 @@ export type LoopRecordState = Readonly<{
 export type AgentPass = Readonly<{
     call: number;
     point: AgentPoint;
+    action: ActionId | null;
     chain: readonly string[];
     members: number;
     outcome: AgentPassOutcome | null;
@@ -3538,22 +3642,41 @@ export type LoopRecordView = Readonly<{
     adoption: LoopAdoptionPin;
     calls: readonly LoopCall[];
     passes: readonly AgentPass[];
+    acts: readonly LoopAct[];
+    cards: readonly LoopCard[];
     fed: readonly CallNo[];
     state: LoopRecordState;
     length: number;
 }>;
-export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'not-asked' | 'unanswered' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open';
+export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already';
 export type LoopRecordBreak = Readonly<{
     at: number;
     rule: LoopRecordRule;
 }>;
 export type LoopObligation = Readonly<{
     call: CallNo;
-    kind: 'model' | 'act' | 'tool' | 'pass';
+    kind: 'model' | 'tool' | 'compact' | 'act';
+    action: ActionId;
+}> | Readonly<{
+    call: CallNo;
+    kind: 'pass';
+}> | Readonly<{
+    call: number;
+    kind: 'card';
+    round: string;
 }>;
+export type LoopHumanWait = Readonly<{
+    call: number;
+    action: ActionId | null;
+    point: string;
+    round: string;
+}>;
+export declare const NEEDS_COMPACTION = "needs-compaction";
 export declare function foldLoopRecord(entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
 export declare function extendLoopRecord(view: LoopRecordView, entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
 export declare function loopObligations(view: LoopRecordView): readonly LoopObligation[];
+export declare function loopHumanWaits(view: LoopRecordView): readonly LoopHumanWait[];
+export declare function loopSendable(view: LoopRecordView, call: CallNo): readonly ActionId[];
 export {};
 ```
 

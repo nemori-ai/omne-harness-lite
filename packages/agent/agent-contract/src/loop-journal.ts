@@ -22,8 +22,8 @@ import type { InvokeRuntimeContext } from './passages.ts'
 export const LOOP_RECORD_SCHEMA: Adoption = Object.freeze({
   owner: 'packages/agent/agent-contract',
   name: 'loop-record',
-  revision: '1',
-  digest: 'agent-contract:loop-record/1',
+  revision: '2',
+  digest: 'agent-contract:loop-record/2',
 })
 
 export type LoopJournalOpen<P> = ExecutionMutation<P> &
