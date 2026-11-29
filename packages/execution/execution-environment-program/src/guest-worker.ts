@@ -2,10 +2,13 @@ import { parentPort, workerData } from 'node:worker_threads'
 import type { CodemodeWasmModule } from '@earendil-works/pi-codemode'
 import { EvalFlags, JSException, QuickJS, type Deferred, type JSValueHandle } from 'quickjs-wasi'
 import { GUEST_PRELUDE } from './guest-prelude.ts'
+import { GUEST_WEB } from './guest-web.ts'
 import type { Carried, Failure, FromWorker, Path, ToWorker, WorkerLimits } from './guest-wire.ts'
 
 const data = workerData as Readonly<{
   wasm: CodemodeWasmModule
+  extensions: readonly Readonly<{ name: string; wasm: Uint8Array }>[]
+  scripts: readonly Readonly<{ name: string; source: string }>[]
   limits: WorkerLimits
   stop: SharedArrayBuffer
 }>
@@ -39,6 +42,7 @@ type Unit = {
   functions: Map<number, JSValueHandle>
   next: number
   calls: Map<number, Call>
+  timers: Set<ReturnType<typeof setTimeout>>
   drain?: number
 }
 
@@ -76,15 +80,11 @@ function resolveIn(
 }
 
 function interrupts(focus: Focus): () => boolean {
-  let tick = 0
   return () => {
     if (Atomics.load(stop, 0) !== 0) return true
     const call = focus.current
     if (call === undefined) return false
-    if (call.over) return true
-    tick = (tick + 1) & 1023
-    if (tick !== 0) return false
-    call.over = now() >= call.deadline
+    call.over ||= now() >= call.deadline
     return call.over
   }
 }
@@ -132,7 +132,20 @@ function carryOut(unit: Unit, value: JSValueHandle): Carried | Failure {
       return [path, ref]
     })
     functions.dispose()
-    return { json, functions: refs }
+    const places = JSON.parse(text(told.getProp('3'), '[]')) as Path[]
+    const buffers = told.getProp('4')
+    const bytes = places.map((path, at): readonly [Path, Uint8Array] => [
+      path,
+      buffers.getProp(String(at)).consume(handle => handle.toUint8Array()),
+    ])
+    buffers.dispose()
+    const size = bytes.reduce((sum, [, each]) => sum + each.byteLength, bytesOf(json))
+    if (size > limits.bridgeBytes)
+      return {
+        name: 'RangeError',
+        message: `the answer is larger than ${String(limits.bridgeBytes)} bytes`,
+      }
+    return { json, functions: refs, ...(bytes.length === 0 ? {} : { bytes }) }
   } finally {
     told.dispose()
   }
@@ -143,9 +156,15 @@ function carryIn(unit: Unit, carried: Carried): JSValueHandle {
   const source = vm.newString(carried.json)
   const value = vm.callFunction(unit.bring, vm.undefined, source)
   source.dispose()
-  for (const [path, ref] of carried.functions) {
-    const fn = unit.functions.get(ref)
-    if (fn === undefined || path.length === 0) continue
+  const placed: (readonly [Path, JSValueHandle, boolean])[] = [
+    ...carried.functions.flatMap(([path, ref]) => {
+      const fn = unit.functions.get(ref)
+      return fn === undefined ? [] : [[path, fn, false] as const]
+    }),
+    ...(carried.bytes ?? []).map(([path, bytes]) => [path, vm.newUint8Array(bytes), true] as const),
+  ]
+  for (const [path, fn, made] of placed) {
+    if (path.length === 0) continue
     const held: JSValueHandle[] = []
     let at = value
     for (const step of path.slice(0, -1)) {
@@ -154,12 +173,14 @@ function carryIn(unit: Unit, carried: Carried): JSValueHandle {
     }
     vm.setProp(at, String(path.at(-1)), fn)
     for (const each of held) each.dispose()
+    if (made) fn.dispose()
   }
   return value
 }
 
 function release(unit: Unit): void {
   units.delete(unit.key)
+  for (const timer of unit.timers) clearTimeout(timer)
   for (const fn of unit.functions.values()) fn.dispose()
   for (const helper of [unit.carry, unit.bring, unit.ports, unit.bridge]) helper.dispose()
   unit.vm.dispose()
@@ -231,6 +252,24 @@ function bridgeOf(vm: QuickJS): JSValueHandle {
   })
 }
 
+/** A timer of the guest: it fires within the call that set it while that call runs, else within a short call of its own. */
+function timerOf(unit: Unit): JSValueHandle {
+  const { vm } = unit
+  return vm.newFunction('timer', ms => {
+    const deferred = vm.newPromise()
+    const owner = unit.focus.current
+    const wait = ms !== undefined && vm.typeof(ms) === 'number' ? Math.max(0, ms.toNumber()) : 0
+    const timer = setTimeout(() => {
+      unit.timers.delete(timer)
+      if (!units.has(unit.key)) return
+      const call = owner !== undefined && !owner.settled ? owner : fresh(-1, now() + limits.loadMs)
+      within(unit, call, () => deferred.resolve(vm.undefined))
+    }, wait)
+    unit.timers.add(timer)
+    return deferred.handle
+  })
+}
+
 async function load(message: Extract<ToWorker, { type: 'load' }>): Promise<void> {
   const files = new Map(message.files)
   const focus: Focus = { current: undefined }
@@ -241,6 +280,7 @@ async function load(message: Extract<ToWorker, { type: 'load' }>): Promise<void>
       wasm: data.wasm,
       memoryLimit: limits.memoryBytes,
       maxStackSize: limits.stackBytes,
+      extensions: [...data.extensions],
       interruptHandler: interrupts(focus),
       moduleLoader: {
         normalize: (base: string, specifier: string) => resolveIn(files, base, specifier),
@@ -249,6 +289,16 @@ async function load(message: Extract<ToWorker, { type: 'load' }>): Promise<void>
     })
   } catch (error) {
     refuse(error instanceof Error ? error.message : String(error))
+    return
+  }
+  try {
+    for (const script of data.scripts) vm.evalCode(script.source, `<${script.name}>`).dispose()
+    vm.evalCode(GUEST_WEB, '<web>').dispose()
+  } catch (error) {
+    vm.dispose()
+    refuse(
+      `the web objects of the domain do not load: ${error instanceof Error ? error.message : String(error)}`,
+    )
     return
   }
   const helpers = vm.evalCode(GUEST_PRELUDE, '<prelude>')
@@ -263,7 +313,13 @@ async function load(message: Extract<ToWorker, { type: 'load' }>): Promise<void>
     functions: new Map(),
     next: 1,
     calls: new Map(),
+    timers: new Set(),
   }
+  const install = helpers.getProp('install')
+  const timer = timerOf(unit)
+  vm.callFunction(install, vm.undefined, timer).dispose()
+  install.dispose()
+  timer.dispose()
   helpers.dispose()
   const call = fresh(message.id, now() + limits.loadMs)
   const fail = (reason: string) => {

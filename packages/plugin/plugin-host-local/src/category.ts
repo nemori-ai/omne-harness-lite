@@ -99,10 +99,10 @@ async function judgeDirectory(
 
 export const dataBody = (data: unknown) => readBodyText(JSON.stringify(data), BODY_LIMITS)
 
-function judgeData(contract: BodyContract, data: unknown, key: string): Verdict {
+async function judgeData(contract: BodyContract, data: unknown, key: string): Promise<Verdict> {
   const read = dataBody(data)
   if (read.kind !== 'ok') return { unfit: `the category ${contract.category} says ${read.kind}` }
-  const judged = contract.judge(read.value, { capabilityName: key })
+  const judged = await contract.judge(read.value, { capabilityName: key })
   return judged.ok ? FIT : { unfit: `the category ${contract.category} says ${judged.rejected}` }
 }
 

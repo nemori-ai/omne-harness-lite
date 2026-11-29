@@ -15,7 +15,7 @@ export type GuestModulesSubject = Readonly<{
   close(): Promise<void>
 }>
 export type GuestModulesConformanceOptions = Readonly<{
-  /** A fresh provider for each case; `interruptGraceMs` small, `idleMs` short, `memoryBytes` about 16 MiB. */
+  /** A fresh provider for each case: `interruptGraceMs` small, `idleMs` short, `bridgeBytes` under 20 MiB. */
   subject(): Promise<GuestModulesSubject>
   waitMs?: number
 }>
@@ -37,6 +37,9 @@ export const guestModulesConformanceNames = [
   'guest-unresponsive-thread-ends-only-its-tenant',
   'guest-unloaded-answers-closed',
   'guest-idle-thread-is-evaluated-again',
+  'guest-has-timers-and-text',
+  'guest-bytes-cross-the-bridge',
+  'guest-has-blobs-streams-and-compression',
 ] as const
 
 const now = () =>
@@ -82,6 +85,37 @@ async function one(modules: GuestModules, source: string, tenant = 't1') {
 type CaseName = (typeof guestModulesConformanceNames)[number]
 
 const CASES: Readonly<Record<CaseName, (modules: GuestModules) => Promise<void>>> = {
+  'guest-bytes-cross-the-bridge': async modules => {
+    const { call } = await one(
+      modules,
+      'export function twice(input) { const out = new Uint8Array(input.bytes.length * 2); out.set(input.bytes); out.set(input.bytes, input.bytes.length); return { out, n: input.bytes.length } }',
+    )
+    const told = answered(await call('twice', [{ bytes: new Uint8Array([1, 2, 3]) }])) as Readonly<
+      Record<string, GuestValue>
+    >
+    assert.equal(told['n'], 3)
+    assert.ok(told['out'] instanceof Uint8Array, 'bytes come back as bytes')
+    assert.deepEqual([...(told['out'] as Uint8Array)], [1, 2, 3, 1, 2, 3])
+  },
+  'guest-has-blobs-streams-and-compression': async modules => {
+    const { call } = await one(modules, STREAMS)
+    assert.deepEqual(answered(await call('streams')), {
+      size: 6,
+      text: 'héllo again',
+      formats: ['gzip ok', 'deflate ok', 'deflate-raw ok'],
+      chunks: 3,
+    })
+  },
+  'guest-has-timers-and-text': async modules => {
+    const { call } = await one(modules, HONEST)
+    assert.deepEqual(answered(await call('honest')), {
+      waited: 'waited',
+      cleared: 'kept',
+      length: 6,
+      text: 'héllo',
+      url: 'example.com c',
+    })
+  },
   'guest-answers-and-hands-out-functions': async modules => {
     const { told, call } = await one(
       modules,
@@ -281,6 +315,37 @@ const CASES: Readonly<Record<CaseName, (modules: GuestModules) => Promise<void>>
     assert.equal(answered(await bump()), 1)
   },
 }
+
+const HONEST = `export async function honest() {
+  const waited = await new Promise(done => setTimeout(() => done('waited'), 30))
+  let cleared = 'kept'
+  const id = setTimeout(() => { cleared = 'fired' }, 10)
+  clearTimeout(id)
+  await new Promise(done => setTimeout(done, 40))
+  const bytes = new TextEncoder().encode('héllo')
+  const text = new TextDecoder().decode(bytes)
+  const url = new URL('https://example.com/a?b=c').hostname + ' ' + new URLSearchParams('b=c').get('b')
+  return { waited, cleared, length: bytes.length, text, url }
+}`
+
+const STREAMS = `async function through(bytes, format) {
+  const packed = new Blob([bytes]).stream().pipeThrough(new CompressionStream(format))
+  const back = packed.pipeThrough(new DecompressionStream(format))
+  return new TextDecoder().decode(await new Blob(await collect(back)).arrayBuffer())
+}
+async function collect(stream) {
+  const parts = []
+  for await (const part of stream) parts.push(part)
+  return parts
+}
+export async function streams() {
+  const blob = new Blob(['hé', new TextEncoder().encode('llo')], { type: 'text/plain' })
+  const counted = new ReadableStream({ start(c) { c.enqueue(1); c.enqueue(2); c.enqueue(3); c.close() } })
+  const formats = []
+  for (const format of ['gzip', 'deflate', 'deflate-raw'])
+    formats.push(format + ((await through(new TextEncoder().encode('again '.repeat(50)), format)) === 'again '.repeat(50) ? ' ok' : ' wrong'))
+  return { size: blob.size, text: (await blob.text()) + ' ' + (await new Blob(['again']).text()), formats, chunks: (await collect(counted)).length }
+}`
 
 export function guestModulesConformance(
   options: GuestModulesConformanceOptions,

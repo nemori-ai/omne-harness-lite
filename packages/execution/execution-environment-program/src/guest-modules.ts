@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { Worker } from 'node:worker_threads'
 import { loadQuickJSWasm, type CodemodeWasmModule } from '@earendil-works/pi-codemode'
 import {
@@ -25,10 +26,10 @@ import type { Carried, FromWorker, Path, ToWorker } from './guest-wire.ts'
 
 export const defaultGuestLimits: GuestLimits = Object.freeze({
   loadMs: 5_000,
-  memoryBytes: 64 * 1024 * 1024,
+  memoryBytes: 256 * 1024 * 1024,
   stackBytes: 256 * 1024,
   bridgeCalls: 1_000,
-  bridgeBytes: 8 * 1024 * 1024,
+  bridgeBytes: 64 * 1024 * 1024,
   interruptGraceMs: 2_000,
   idleMs: 5 * 60_000,
 })
@@ -83,6 +84,21 @@ type Rec = {
   evaluating?: Promise<string | undefined> | undefined
 }
 type Sent = Readonly<{ id: number; reply: Promise<Reply> }>
+type Engine = Readonly<{
+  wasm: CodemodeWasmModule
+  extensions: readonly Readonly<{ name: string; wasm: Uint8Array }>[]
+  scripts: readonly Readonly<{ name: string; source: string }>[]
+}>
+
+/** What honest code takes for granted and reaches nothing of the host: text encoding, URLs, cloning, random numbers. */
+const EXTENSIONS = ['encoding', 'url', 'structured-clone', 'crypto'] as const
+const SCRIPTS = [
+  ['fflate', () => new URL('../umd/index.js', import.meta.resolve('fflate'))],
+  [
+    'web-streams-polyfill',
+    () => new URL(import.meta.resolve('web-streams-polyfill/dist/ponyfill.js')),
+  ],
+] as const
 
 const pathKey = (path: Path) => JSON.stringify(path)
 const unitKey = (tenant: string, key: string) => `${tenant}\n${key}`
@@ -106,18 +122,18 @@ class GuestRuntime implements GuestModulesHost {
 
   private readonly limits: GuestLimits
   private readonly readiness: GuestReadiness
-  private readonly wasm: CodemodeWasmModule | undefined
+  private readonly engine: Engine | undefined
   private readonly workerUrl: URL
 
   constructor(
     limits: GuestLimits,
     readiness: GuestReadiness,
-    wasm: CodemodeWasmModule | undefined,
+    engine: Engine | undefined,
     workerUrl: URL,
   ) {
     this.limits = limits
     this.readiness = readiness
-    this.wasm = wasm
+    this.engine = engine
     this.workerUrl = workerUrl
   }
 
@@ -276,7 +292,7 @@ class GuestRuntime implements GuestModulesHost {
   private start(thread: Thread): void {
     const stop = new SharedArrayBuffer(4)
     const worker = new Worker(this.workerUrl, {
-      workerData: { wasm: this.wasm, limits: this.limits, stop },
+      workerData: { ...this.engine, limits: this.limits, stop },
     })
     thread.worker = worker
     let ready = false
@@ -369,7 +385,12 @@ class GuestRuntime implements GuestModulesHost {
     value: GuestValue,
     path: Path,
     functions: (readonly [Path, number])[],
+    bytes: (readonly [Path, Uint8Array])[] = [],
   ): unknown {
+    if (value instanceof Uint8Array) {
+      bytes.push([path, value])
+      return null
+    }
     if (value instanceof GuestFunction) {
       const ref = value.unit === rec.key ? rec.alias.get(value.ref) : undefined
       if (ref === undefined)
@@ -378,12 +399,14 @@ class GuestRuntime implements GuestModulesHost {
       return null
     }
     if (Array.isArray(value))
-      return value.map((each: GuestValue, at) => this.carry(rec, each, [...path, at], functions))
+      return value.map((each: GuestValue, at) =>
+        this.carry(rec, each, [...path, at], functions, bytes),
+      )
     if (value !== null && typeof value === 'object')
       return Object.fromEntries(
         Object.entries(value).map(([name, each]) => [
           name,
-          this.carry(rec, each, [...path, name], functions),
+          this.carry(rec, each, [...path, name], functions, bytes),
         ]),
       )
     return value
@@ -402,6 +425,7 @@ class GuestRuntime implements GuestModulesHost {
       paths.set(pathKey(path), stable)
       value = place(value, path, new GuestFunction(rec.key, stable))
     }
+    for (const [path, bytes] of carried.bytes ?? []) value = place(value, path, bytes)
     return { value: value as GuestValue, paths }
   }
 
@@ -415,9 +439,10 @@ class GuestRuntime implements GuestModulesHost {
     if (ref === undefined)
       return { kind: 'unavailable', reason: 'this function is not in the evaluation that runs now' }
     const functions: (readonly [Path, number])[] = []
+    const bytes: (readonly [Path, Uint8Array])[] = []
     let json: string
     try {
-      json = JSON.stringify(this.carry(rec, args as GuestValue, [], functions))
+      json = JSON.stringify(this.carry(rec, args as GuestValue, [], functions, bytes))
     } catch (error) {
       return { kind: 'unavailable', reason: message(error) }
     }
@@ -426,7 +451,7 @@ class GuestRuntime implements GuestModulesHost {
       type: 'call',
       unit: rec.key,
       ref,
-      args: { json, functions },
+      args: { json, functions, ...(bytes.length === 0 ? {} : { bytes }) },
       deadline: options.deadlineMs,
       ...ports,
     }
@@ -510,7 +535,18 @@ export async function createGuestModules(
   const workerUrl = options.workerUrl ?? new URL('./guest-worker.js', import.meta.url)
   try {
     const wasm = await (options.wasm ?? loadQuickJSWasm)()
-    return new GuestRuntime(limits, { kind: 'ready' }, wasm, workerUrl)
+    const extensions = await Promise.all(
+      EXTENSIONS.map(async name => ({
+        name,
+        wasm: new Uint8Array(
+          await readFile(new URL(import.meta.resolve(`quickjs-wasi/${name}.so`))),
+        ),
+      })),
+    )
+    const scripts = await Promise.all(
+      SCRIPTS.map(async ([name, url]) => ({ name, source: await readFile(url(), 'utf8') })),
+    )
+    return new GuestRuntime(limits, { kind: 'ready' }, { wasm, extensions, scripts }, workerUrl)
   } catch (error) {
     const reason = `the engine does not load here: ${message(error)}`
     return new GuestRuntime(limits, { kind: 'unqualified', reason }, undefined, workerUrl)

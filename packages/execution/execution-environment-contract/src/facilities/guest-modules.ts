@@ -21,6 +21,7 @@ export type GuestValue =
   | number
   | string
   | GuestFunction
+  | Uint8Array
   | readonly GuestValue[]
   | Readonly<{ [key: string]: GuestValue }>
 

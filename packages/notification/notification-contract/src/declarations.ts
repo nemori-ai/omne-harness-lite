@@ -63,7 +63,7 @@ export type EventTypeFacts = Readonly<{
 
 export type ChannelAddressRule = Readonly<{
   hint: string
-  accepts: (address: string) => boolean
+  accepts: (address: string) => boolean | Promise<boolean>
 }>
 
 export type ChannelDelivery = Readonly<{

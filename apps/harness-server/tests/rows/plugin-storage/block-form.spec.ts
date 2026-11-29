@@ -119,10 +119,20 @@ describe('the guest form of runtime-context.tenant-blocks (C21)', () => {
     expect(refusal(given, key)).toBe(reason)
   })
 
-  it('holds what code gives back with a kind as it is, the block of the member to copy too: the holder judges it', () => {
-    const block = { kind: 'block', block: { declaration: { key: 'notes.count' }, supply: () => 3 } }
+  it('holds what code gives back with a kind as it is, but a block keeps the schema of the host: the code of a plugin answers later', () => {
+    const supply = () => 3
+    const schema = {
+      '~standard': { version: 1, vendor: 'guest', validate: async (_value: unknown) => ({}) },
+    }
+    const block = { kind: 'block', block: { declaration: { key: 'notes.count', schema }, supply } }
     const need = { kind: 'need', binding: { key: 'notes.count', need: { name: 'n' } } }
-    expect(made(block, 'notes.count')).toBe(block)
+    const held = made(block, 'notes.count') as typeof block
+    expect(held.block.supply).toBe(supply)
+    expect(held.block.declaration.key).toBe('notes.count')
+    expect(held.block.declaration.schema).not.toBe(schema)
+    expect(held.block.declaration.schema['~standard'].validate({ any: 'value' })).toEqual({
+      value: { any: 'value' },
+    })
     expect(made(need, 'notes.count')).toBe(need)
   })
 })

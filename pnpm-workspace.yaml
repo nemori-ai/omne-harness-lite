@@ -29,6 +29,9 @@ catalog:
   '@earendil-works/pi-codemode': 1.6.0
   # pi-codemode 底下的同一个引擎；长驻的客人模块直接用它（ES 模块、中断之后还能用的虚拟机）。
   quickjs-wasi: 3.6.2
+  # 客人引擎里的 Blob、WHATWG 流与压缩流：纯计算，在每个虚拟机里求值，不开宿主对象。
+  fflate: 0.8.2
+  web-streams-polyfill: 4.2.0
   amaro: 1.3.0
   '@deepseek-ai/cordis': 4.1.0
   '@huggingface/tokenizers': 0.2.0

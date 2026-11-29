@@ -8,7 +8,14 @@ import { createGuestModules } from '@omne-harness/execution-environment-program'
 
 const cases = guestModulesConformance({
   async subject() {
-    const modules = await createGuestModules({ limits: { interruptGraceMs: 20, idleMs: 500 } })
+    const modules = await createGuestModules({
+      limits: {
+        interruptGraceMs: 20,
+        idleMs: 500,
+        memoryBytes: 64 * 1024 * 1024,
+        bridgeBytes: 8 * 1024 * 1024,
+      },
+    })
     return { modules, close: () => modules.close() }
   },
 })

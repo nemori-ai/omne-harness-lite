@@ -940,7 +940,7 @@ export declare class GuestFunction {
     readonly ref: number;
     constructor(unit: string, ref: number);
 }
-export type GuestValue = null | boolean | number | string | GuestFunction | readonly GuestValue[] | Readonly<{
+export type GuestValue = null | boolean | number | string | GuestFunction | Uint8Array | readonly GuestValue[] | Readonly<{
     [key: string]: GuestValue;
 }>;
 export type GuestData = null | boolean | number | string | readonly GuestData[] | Readonly<{
@@ -1984,7 +1984,10 @@ export declare const guestModulesConformanceNames: readonly [
     'guest-late-answer-is-not-delivered',
     'guest-unresponsive-thread-ends-only-its-tenant',
     'guest-unloaded-answers-closed',
-    'guest-idle-thread-is-evaluated-again'
+    'guest-idle-thread-is-evaluated-again',
+    'guest-has-timers-and-text',
+    'guest-bytes-cross-the-bridge',
+    'guest-has-blobs-streams-and-compression'
 ];
 export declare function guestModulesConformance(options: GuestModulesConformanceOptions): readonly ConformanceCase[];
 ```

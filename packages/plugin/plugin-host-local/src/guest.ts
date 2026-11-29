@@ -58,7 +58,8 @@ type Split = Readonly<{
 function split(args: readonly unknown[]): Split {
   let found: Omit<Split, 'args'> = {}
   const data = args.map((arg, argument): GuestValue => {
-    if (typeof arg !== 'object' || arg === null || Array.isArray(arg)) return arg as GuestValue
+    if (typeof arg !== 'object' || arg === null || Array.isArray(arg) || arg instanceof Uint8Array)
+      return arg as GuestValue
     const fields = Object.entries(arg)
     const at = fields.find(([, value]) => isBoundPorts(value))
     if (at === undefined) return arg as GuestValue
@@ -80,6 +81,7 @@ const nobody: HostBridge = async () => ({ outcome: 'closed' })
 
 /** A value from the guest as the host uses it: each function handle is a function that calls the guest, asynchronously. */
 export function hosted(calls: GuestCalls, value: GuestValue): unknown {
+  if (value instanceof Uint8Array) return value
   if (value instanceof GuestFunction) return proxyOf(calls, value)
   if (Array.isArray(value)) return value.map((each: GuestValue) => hosted(calls, each))
   if (value !== null && typeof value === 'object')

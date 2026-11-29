@@ -9,7 +9,8 @@ import type { GuestForm } from '@omne-harness/plugin-host-local'
 
 type Ports = Readonly<{ ports: Readonly<Record<string, unknown>> }>
 type GuestConvert = (
-  input: Pick<EngineInput, 'media' | 'parameters' | 'signal'>,
+  input: Pick<EngineInput, 'parameters' | 'signal'> &
+    Readonly<{ media: Readonly<{ mediaType: string; bytes: number; content: Uint8Array }> }>,
   host: Ports,
 ) => Promise<EngineOutput>
 
@@ -17,6 +18,19 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null
 
 /** How the code of a plugin becomes an engine: held as an engine of the deployment is, never handed who converts. */
+/** The whole medium, its parts in order: what the code of a plugin is given, for it reads data and no host object. */
+async function whole(media: Readonly<{ open(): AsyncIterable<Uint8Array> }>): Promise<Uint8Array> {
+  const parts: Uint8Array[] = []
+  for await (const part of media.open()) parts.push(part)
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.byteLength, 0))
+  let at = 0
+  for (const part of parts) {
+    out.set(part, at)
+    at += part.byteLength
+  }
+  return out
+}
+
 export const engineGuestForm: GuestForm = (made, context): HeldEngine => {
   const declaration = isRecord(made) ? made['declaration'] : undefined
   const convert = isRecord(made) ? made['convert'] : undefined
@@ -31,7 +45,12 @@ export const engineGuestForm: GuestForm = (made, context): HeldEngine => {
     async convert({ access, media, parameters, signal }) {
       const bound = context.bind(access.principal)
       try {
-        const given = { media, parameters, signal }
+        const content = await whole(media)
+        const given = {
+          media: { mediaType: media.mediaType, bytes: media.bytes, content },
+          parameters,
+          signal,
+        }
         return await traced(() => (convert as GuestConvert)(given, { ports: bound.ports }))
       } finally {
         bound.close()
@@ -42,7 +61,7 @@ export const engineGuestForm: GuestForm = (made, context): HeldEngine => {
 }
 
 export const ENGINES_GIVES =
-  '{ declaration, convert }: declaration is { name: the key, revision, accepts: media types such as text/plain or audio/*, maxBytes, egress: { kind: in-process | host | remote, destination }, concurrency, parameters: a JSON Schema }. convert({ media, parameters, signal }, { ports }) reads the bytes from media.open() and answers { kind: converted, text, derived: [] }, { kind: inconvertible } or { kind: failed, reason: unavailable | error }. It is lent to one conversion at a time; never who converts.'
+  '{ declaration, convert }: declaration is { name: the key, revision, accepts: media types such as text/plain or audio/*, maxBytes, egress: { kind: in-process | host | remote, destination }, concurrency, parameters: a JSON Schema }. convert({ media, parameters, signal }, { ports }) reads the bytes of the medium, all of them, from media.content and answers { kind: converted, text, derived: [] }, { kind: inconvertible } or { kind: failed, reason: unavailable | error }. It is lent to one conversion at a time; never who converts.'
 
 export const ENGINES_EXAMPLE = [
   '{"point":"media.engines","key":"notes-text","module":"engine.js","export":"engine"}',
@@ -59,12 +78,11 @@ export const ENGINES_EXAMPLE = [
   'export function engine() {',
   '  return {',
   '    declaration,',
-  '    convert: async ({ media }) => {',
-  '      const decoder = new TextDecoder()',
-  '      let text = ""',
-  '      for await (const part of media.open()) text += decoder.decode(part, { stream: true })',
-  '      return { kind: "converted", text: text + decoder.decode(), derived: [] }',
-  '    },',
+  '    convert: async ({ media }) => ({',
+  '      kind: "converted",',
+  '      text: new TextDecoder().decode(media.content),',
+  '      derived: [],',
+  '    }),',
   '  }',
   '}',
 ].join('\n')

@@ -96,15 +96,16 @@ export function createDestinations(deps: DestinationsDependencies): Notification
     }) as const
 
   /** Whether the channel takes this address. A channel that is absent or cannot answer: unavailable. */
-  function addressAccepted(
+  async function addressAccepted(
     tenant: TenantId,
     name: ChannelName,
     address: string,
-  ): boolean | 'unavailable' {
+  ): Promise<boolean | 'unavailable'> {
     const channel = deps.channels.lookup(name, tenant)
     if (channel.kind !== 'registered') return 'unavailable'
     try {
-      return channel.channel.address.accepts(address)
+      const answer: unknown = await channel.channel.address.accepts(address)
+      return typeof answer === 'boolean' ? answer : 'unavailable'
     } catch {
       return 'unavailable'
     }
@@ -122,7 +123,7 @@ export function createDestinations(deps: DestinationsDependencies): Notification
       if (target === null) return refuse('invalid-request')
       const blocked = await gate(ctx, 'manage-destinations', target.recipient)
       if (blocked !== null) return blocked
-      const accepted = addressAccepted(ctx.tenant, target.channel, target.address)
+      const accepted = await addressAccepted(ctx.tenant, target.channel, target.address)
       if (accepted === 'unavailable') return UNAVAILABLE
       if (!accepted) return refuse('invalid-address')
       const command = { kind: 'add', ...target, defaults: deps.defaults } as const

@@ -150,8 +150,11 @@ describe('the members to copy of five open points, on the release tree', () => {
         expect(setting).toMatchObject({ body: { item: { kind: 'ordinary' } } })
         const categories = tree.scope.get(assetCategoriesKey) as AssetCategoriesService
         const note = categories.view.lookup('note', textOf(alice))
-        expect(note?.judge({ kind: 'string', value: 'buy milk' })).toEqual({ ok: true })
-        expect(note?.judge({ kind: 'null' })).toEqual({ ok: false, rejected: 'a note is a text' })
+        expect(await note?.judge({ kind: 'string', value: 'buy milk' })).toEqual({ ok: true })
+        expect(await note?.judge({ kind: 'null' })).toEqual({
+          ok: false,
+          rejected: 'a note is a text',
+        })
         const catalog = tree.scope.get(commandCatalogKey) as CommandCatalog<unknown>
         const asker = { principal: null, tenant: alice, session: 'copies' }
         const naming = { name: 'notes:weekly', args: '', request: 'copies-1' }
