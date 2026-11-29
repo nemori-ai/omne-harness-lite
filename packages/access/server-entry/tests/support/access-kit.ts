@@ -1,3 +1,4 @@
+import type { accessContribution } from '../../src/availability/availability.ts'
 import type {
   AccessContribution,
   AccessIdentity,
@@ -386,7 +387,11 @@ export type AccessSide = Readonly<{
   takeDown: () => Promise<void>
 }>
 
-export type AccessSideOptions = Readonly<{ frameQueueBytes?: number; availabilityBacklog?: number }>
+export type AccessSideOptions = Readonly<{
+  frameQueueBytes?: number
+  availabilityBacklog?: number
+  server?: NonNullable<Parameters<typeof accessContribution>[3]>
+}>
 
 export function accessSide(
   options: AccessSideOptions,
@@ -405,6 +410,7 @@ export function accessSide(
       graceMs: GRACE_MS,
       frameQueueBytes: options.frameQueueBytes ?? FRAME_QUEUE_BYTES,
       availabilityBacklog: options.availabilityBacklog ?? AVAILABILITY_BACKLOG,
+      ...(options.server === undefined ? {} : { server: options.server }),
       clock: accessClock,
       diagnostics,
     },

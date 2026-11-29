@@ -42,6 +42,8 @@ function packageFixture(root: string) {
     'pnpm-workspace.yaml',
     'tsconfig.base.json',
     'scripts/package-cli.sh',
+    'tools/artifact-builder/src/identity.ts',
+    'tools/artifact-builder/src/index.ts',
   ]) {
     const target = join(checkout, file)
     mkdirSync(dirname(target), { recursive: true })
@@ -115,7 +117,7 @@ describe('package-cli.sh', () => {
       encoding: 'utf8',
     }).split('\n')
     expect(names).toContain('dist/bin.js')
-    expect(names).toContain('dist/cli-identity.json')
+    expect(names).toContain('dist/omne-identity.json')
     expect(names).not.toContain('dist/.packaging-sentinel')
     expect(names.filter(name => name.endsWith('.map'))).toEqual([])
     expect(() => runScript(script, [target], { cwd: checkout, stdio: 'pipe' })).toThrow()

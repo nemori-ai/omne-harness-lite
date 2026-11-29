@@ -19,6 +19,7 @@ import { SUPERVISE_USAGE, superviseCommand } from './local/supervise-command.ts'
 import { refusedByPointer } from './local/install-root.ts'
 import { SWAP_USAGE, swapCommand } from './local/swap-command.ts'
 import { VERSIONS_USAGE, versionsCommand } from './local/versions-command.ts'
+import { versionCommand } from './local/version-command.ts'
 import { runS0 } from './run.ts'
 import { endProcess } from './process-end.ts'
 
@@ -145,6 +146,10 @@ async function main(argv: readonly string[]): Promise<number> {
   if (argv[0] === 'supervise') return mainSupervise(argv.slice(1))
   if (argv[0] === 'swap') return mainSwap(argv.slice(1))
   if (argv[0] === 'versions') return mainVersions(argv.slice(1))
+  if (argv[0] === '--version') {
+    const line = (stream: NodeJS.WriteStream) => (text: string) => void stream.write(`${text}\n`)
+    return versionCommand(argv.slice(1), line(process.stdout), line(process.stderr))
+  }
   const subcommand = selectedSubcommand(argv)
   if (subcommand === 'setup') {
     try {

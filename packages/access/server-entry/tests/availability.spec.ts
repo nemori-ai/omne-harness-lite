@@ -350,6 +350,30 @@ describe('availability at the entry', () => {
     for (const client of clients) client.close()
   })
 
+  it('a caller at revision 5 is told what this server is; a caller at revision 4 gets the snapshot it got before (C604)', async () => {
+    const server = {
+      product: '@omne-harness/harness-server',
+      version: '0.4.0',
+      commit: 'abc',
+      build: 'b1',
+    }
+    const watch = (port: number, revision: string) =>
+      openStream(port, '{}', {
+        path: AVAILABILITY,
+        headers: { 'omne-message-id': `m-${revision}`, 'omne-contract-revision': revision },
+      })
+    const told = await entry({ server })
+    const plain = await entry()
+    const now = watch(told.port, '5')
+    const before = watch(told.port, '4')
+    const without = watch(plain.port, '4')
+    for (const client of [now, before, without]) await client.waitForEvents(1)
+    expect((now.events()[0] as { frame: { server?: unknown } }).frame.server).toEqual(server)
+    expect(eventText(before, 1)).toBe(eventText(without, 1))
+    expect(eventText(before, 1)).not.toContain('server')
+    for (const client of [now, before, without]) client.close()
+  })
+
   it('a caller at revision 2 also gets what each contract is at, and the protocols in conflict (C8)', async () => {
     const fixture = await entry()
     const old = watchAvailability(fixture.port)
@@ -364,11 +388,11 @@ describe('availability at the entry', () => {
     for (const client of [old, now]) await client.waitForEvents(3)
 
     // That this is the digest the snapshot of access/v1 records is held where the snapshot is.
-    const recorded = contractDigest(accessProtocol, 4, sha256)
+    const recorded = contractDigest(accessProtocol, 5, sha256)
     const notes = served(fixture.notes.contribution.protocol)
     const access = served(accessProtocol)
     expect(notes.digest).toMatch(/^sha256:[0-9a-f]{64}$/)
-    expect(access).toEqual({ name: 'access', major: 1, revision: 4, digest: recorded })
+    expect(access).toEqual({ name: 'access', major: 1, revision: 5, digest: recorded })
     expect(now.events().map(event => (event as { frame?: unknown }).frame ?? event)).toEqual([
       {
         kind: 'snapshot',

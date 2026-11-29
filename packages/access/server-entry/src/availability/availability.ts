@@ -122,7 +122,13 @@ function take(owed: Owed, change: AvailabilityChange, backlog: number, reads: Re
   return true
 }
 
-function nextFrame(owed: Owed, reads: Reads): AvailabilityFrame | undefined {
+export type ServerIdentity = NonNullable<Extract<AvailabilityFrame, { kind: 'snapshot' }>['server']>
+
+function nextFrame(
+  owed: Owed,
+  reads: Reads,
+  server?: ServerIdentity,
+): AvailabilityFrame | undefined {
   const scoped = reads.scoped ? { scoped: owed.scoped } : {}
   if (!owed.snapshotDue) {
     const next = owed.queue.shift()
@@ -136,12 +142,14 @@ function nextFrame(owed: Owed, reads: Reads): AvailabilityFrame | undefined {
     conflicts: owed.conflicts.map(keyValue),
     points: owed.declared.map(pointValue),
     ...scoped,
+    ...(server === undefined ? {} : { server }),
   }
 }
 
 export function availabilitySource(
   registry: RegistryForPipeline,
   backlog: number,
+  server?: ServerIdentity,
 ): FrameSource<Availability> {
   return async ({ signal, revision: writtenAt }) => {
     const reads = { points: writtenAt >= POINTS_SINCE, scoped: writtenAt >= SCOPED_SINCE }
@@ -170,7 +178,7 @@ export function availabilitySource(
       try {
         for (;;) {
           if (signal.aborted) return 'unavailable'
-          const frame = nextFrame(mine, reads)
+          const frame = nextFrame(mine, reads, server)
           if (frame !== undefined) {
             yield frame
             continue
@@ -231,10 +239,11 @@ export function accessContribution(
   registry: RegistryForPipeline,
   backlog: number,
   tenantScope?: (tenant: string) => Scope,
+  server?: ServerIdentity,
 ): AccessContribution<AccessProtocol> {
   return {
     protocol: accessProtocol,
     operations: { scoped: scopedOperation(registry, tenantScope) },
-    observations: { availability: availabilitySource(registry, backlog) },
+    observations: { availability: availabilitySource(registry, backlog, server) },
   }
 }

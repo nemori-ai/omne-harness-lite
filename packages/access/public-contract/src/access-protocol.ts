@@ -63,6 +63,20 @@ const scopedPoint = {
   },
 } as const
 
+const server = {
+  rule: {
+    kind: 'object',
+    fields: {
+      product: { rule: { kind: 'text' } },
+      version: { rule: { kind: 'text' } },
+      commit: { rule: { kind: 'text' } },
+      build: { rule: { kind: 'text' } },
+    },
+  },
+  optional: true,
+  since: 5,
+} as const
+
 const availabilityFrame = {
   kind: 'one-of',
   rules: [
@@ -75,6 +89,7 @@ const availabilityFrame = {
         conflicts,
         points: { rule: { kind: 'array', item: point }, optional: true, since: 2 },
         scoped,
+        server,
       },
     },
     {

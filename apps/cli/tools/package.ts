@@ -46,7 +46,13 @@ function buildSteps(dist: string, staging: string): Step[] {
     },
     {
       command: process.execPath,
-      args: [join(cliDir, 'scripts/write-identity.mjs'), dist],
+      args: [
+        join(repoRoot, 'tools/artifact-builder/src/identity.ts'),
+        '--app',
+        cliDir,
+        '--dist',
+        dist,
+      ],
       cwd: repoRoot,
     },
     { command: 'tar', args: ['-czf', STAGED_ARCHIVE, 'dist'], cwd: staging },
