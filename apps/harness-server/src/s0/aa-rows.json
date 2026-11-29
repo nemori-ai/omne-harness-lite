@@ -130,7 +130,8 @@
     "plugin-host",
     "plugin-notification",
     "plugin-server",
-    "plugin-storage"
+    "plugin-storage",
+    "page-bundle-access"
   ],
   "trusted": [
     {
