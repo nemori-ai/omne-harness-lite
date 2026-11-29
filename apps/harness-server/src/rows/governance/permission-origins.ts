@@ -4,6 +4,7 @@ import {
   agentAdoptionsKey,
   agentJournalKey,
   agentJournalEntriesKey,
+  agentLoopJournalKey,
   agentMaterialsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import { fail } from '@omne-harness/operation-result'
@@ -30,6 +31,7 @@ export function permissionOriginsOf(ctx: Context): PermissionOrigins {
           entries,
           materials,
           toolRequests: releaseToolRequestsOf(ctx),
+          loops: ctx.get(agentLoopJournalKey),
         }).qualify(input)
       },
     },

@@ -1,0 +1,128 @@
+import type {
+  LoopCall,
+  LoopData,
+  LoopProgramCall,
+  LoopProgramOutcome,
+} from '@omne-harness/agent-contract'
+import { canonical } from '../canonical.ts'
+
+// What a decider may ask and how it reads against the record: one call per ordinal, one argument each.
+
+export const LOOP_ENTRIES = ['take', 'model', 'act', 'tool', 'extend', 'finish', 'fail'] as const
+
+export type ScriptRequest =
+  | Readonly<{ kind: 'take' }>
+  | Readonly<{ kind: 'model' }>
+  | Readonly<{ kind: 'act'; id: string }>
+  | Readonly<{ kind: 'tool'; tool: string; arguments: LoopData }>
+  | Readonly<{ kind: 'extend'; point: string; object: LoopData }>
+  | Readonly<{ kind: 'finish'; reply: string | null }>
+  | Readonly<{ kind: 'fail'; reason: string }>
+
+const isRecord = (value: LoopData): value is Readonly<{ [key: string]: LoopData }> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** The request a call makes, or why the vocabulary has no such request. */
+export function requestOf(call: LoopProgramCall): ScriptRequest | string {
+  const { entry, argument } = call
+  switch (entry) {
+    case 'take':
+      return argument === null ? { kind: 'take' } : 'take() takes no argument'
+    case 'model':
+      return argument === null ? { kind: 'model' } : 'model() takes no argument'
+    case 'act':
+      return isRecord(argument) && typeof argument['id'] === 'string'
+        ? { kind: 'act', id: argument['id'] }
+        : 'act() takes an action the model proposed'
+    case 'tool': {
+      if (!isRecord(argument) || typeof argument['name'] !== 'string' || argument['name'] === '')
+        return 'tool() takes { name, arguments }'
+      return { kind: 'tool', tool: argument['name'], arguments: argument['arguments'] ?? null }
+    }
+    case 'extend':
+      return isRecord(argument) && typeof argument['point'] === 'string'
+        ? { kind: 'extend', point: argument['point'], object: argument['object'] ?? null }
+        : 'extend() takes { point, object }'
+    case 'finish':
+      return argument === null || typeof argument === 'string'
+        ? { kind: 'finish', reply: argument }
+        : 'finish() takes the reply text or nothing'
+    case 'fail':
+      return typeof argument === 'string'
+        ? { kind: 'fail', reason: argument }
+        : 'fail() takes a reason'
+    default:
+      return `${entry} is not a call a loop can make`
+  }
+}
+
+/** How the program ended as the request it amounts to: return is finish, throw is fail. */
+export function endingOf(outcome: LoopProgramOutcome): ScriptRequest {
+  switch (outcome.kind) {
+    case 'returned':
+      return {
+        kind: 'finish',
+        reply:
+          outcome.value === null || typeof outcome.value === 'string'
+            ? outcome.value
+            : JSON.stringify(outcome.value),
+      }
+    case 'threw':
+      return { kind: 'fail', reason: `${outcome.name}: ${outcome.message}` }
+    case 'stopped':
+      return { kind: 'fail', reason: outcome.reason }
+  }
+}
+
+/** Whether the request is the call the record holds at its ordinal; a string says how they differ. */
+export function differs(request: ScriptRequest, recorded: LoopCall): string | null {
+  switch (request.kind) {
+    case 'take':
+      return recorded.kind === 'taken' ? null : `the record has ${describe(recorded)}, not take()`
+    case 'model':
+      return recorded.kind !== 'taken' &&
+        recorded.kind !== 'pass' &&
+        recorded.target.kind === 'model'
+        ? null
+        : `the record has ${describe(recorded)}, not model()`
+    case 'act': {
+      const asked = recorded.kind !== 'taken' && recorded.kind !== 'pass' ? recorded : null
+      const proposed = asked?.request ?? null
+      return asked?.target.kind === 'act' && isRecord(proposed) && proposed['id'] === request.id
+        ? null
+        : `the record has ${describe(recorded)}, not act(${request.id})`
+    }
+    case 'tool': {
+      const asked =
+        recorded.kind === 'asked' || recorded.kind === 'issued' || recorded.kind === 'blocked'
+      if (!asked || recorded.target.kind !== 'tool' || recorded.target.tool !== request.tool)
+        return `the record has ${describe(recorded)}, not tool ${request.tool}`
+      const argument = { name: request.tool, arguments: request.arguments }
+      return canonical(recorded.request) === canonical(argument)
+        ? null
+        : `the record asked tool ${request.tool} with other arguments`
+    }
+    case 'extend':
+      if (recorded.kind !== 'pass' || recorded.point !== request.point)
+        return `the record has ${describe(recorded)}, not extend(${request.point})`
+      return canonical(recorded.object) === canonical(request.object)
+        ? null
+        : `the record passed ${request.point} another object`
+    case 'finish':
+    case 'fail': {
+      const outcome = request.kind === 'finish' ? 'complete' : 'fail'
+      return recorded.kind === 'issued' &&
+        recorded.target.kind === 'finish' &&
+        recorded.target.outcome.kind === outcome
+        ? null
+        : `the record has ${describe(recorded)}, not ${request.kind}()`
+    }
+  }
+}
+
+function describe(call: LoopCall): string {
+  if (call.kind === 'taken') return 'take()'
+  if (call.kind === 'pass') return `a pass at ${call.point}`
+  const { target } = call
+  return target.kind === 'tool' ? `tool ${target.tool}` : `${call.kind} ${target.kind}`
+}

@@ -39,6 +39,10 @@
 - `CurrentConditionsService` · `cordis.d.ts`
 - `DecisionCardsService` · `cordis.d.ts`
 - `ExtensionImplementationsService` · `cordis.d.ts`
+- `LoopDefinitionsService` · `cordis.d.ts`
+- `LoopJournalService` · `cordis.d.ts`
+- `LoopProgramsService` · `cordis.d.ts`
+- `LoopSelectionService` · `cordis.d.ts`
 - `MessageHandoffService` · `cordis.d.ts`
 - `ModelReceptionTargetsService` · `cordis.d.ts`
 - `ModelSelectionService` · `cordis.d.ts`
@@ -63,6 +67,11 @@
 - `agentInstancesPlugin` · `cordis.d.ts`
 - `agentJournalEntriesKey` · `cordis.d.ts`
 - `agentJournalKey` · `cordis.d.ts`
+- `agentLoopDefinitionsKey` · `cordis.d.ts`
+- `agentLoopJournalKey` · `cordis.d.ts`
+- `agentLoopProgramsKey` · `cordis.d.ts`
+- `agentLoopSelectionKey` · `cordis.d.ts`
+- `agentLoopsPoint` · `cordis.d.ts`
 - `agentMaterialsKey` · `cordis.d.ts`
 - `agentMessageHandoffKey` · `cordis.d.ts`
 - `agentModelReceptionTargetsKey` · `cordis.d.ts`
@@ -91,7 +100,7 @@
 
 ```ts
 import { type Context, Service } from '@deepseek-ai/cordis';
-import { type ActionAdmission, type AgentAccessCheck, type AgentAdoptions, type AgentClock, type AgentDirectory, type AgentExecutionControl, type AgentExecutionRecovery, type AgentInstanceHost, type AgentInstanceId, type AgentJournal, type AgentJournalEntries, type AgentMaterials, type AgentReceivedCommits, type AgentReceivedRecords, type CurrentConditions, type CompactionInputStore, type ContextCompaction, type DecisionCards, type ExtensionImplementations, type Failure, type MessageHandoff, type ModelReceptionTargets, type ToolReceptionTargets, type ModelSelection, type NestedActionAdmission, type RegisteredReads, type Registration, type RequestPreparation, type Reply } from '@omne-harness/agent-contract';
+import { type ActionAdmission, type AgentAccessCheck, type AgentAdoptions, type AgentClock, type AgentDirectory, type AgentExecutionControl, type AgentExecutionRecovery, type AgentInstanceHost, type AgentInstanceId, type AgentJournal, type AgentJournalEntries, type AgentMaterials, type AgentReceivedCommits, type AgentReceivedRecords, type CurrentConditions, type CompactionInputStore, type ContextCompaction, type DecisionCards, type ExtensionImplementations, type Failure, type MessageHandoff, type ModelReceptionTargets, type ToolReceptionTargets, type AgentLoopJournal, type LoopDefinitions, type LoopPrograms, type LoopSelection, type ModelSelection, type NestedActionAdmission, type RegisteredReads, type Registration, type RequestPreparation, type Reply } from '@omne-harness/agent-contract';
 import type { ContentBlock } from '@omne-harness/content-block';
 import { type TenantId } from '@omne-harness/legal-identity';
 import { type Outcome } from '@omne-harness/operation-result';
@@ -127,6 +136,14 @@ export declare abstract class AgentJournalService<P> extends Service implements 
     abstract readonly capabilities: AgentJournal<P>['capabilities'];
 }
 export declare const agentJournalKey = "agentJournal";
+export declare abstract class LoopJournalService<P> extends Service implements AgentLoopJournal<P> {
+    static readonly provide = "agentLoopJournal";
+    constructor(ctx: Context);
+    abstract readonly openLoop: AgentLoopJournal<P>['openLoop'];
+    abstract readonly appendLoop: AgentLoopJournal<P>['appendLoop'];
+    abstract readonly loadLoop: AgentLoopJournal<P>['loadLoop'];
+}
+export declare const agentLoopJournalKey = "agentLoopJournal";
 export declare abstract class AgentAccessCheckService<P> extends Service implements AgentAccessCheck<P> {
     static readonly provide = "agentAccessCheck";
     constructor(ctx: Context);
@@ -139,6 +156,24 @@ export declare abstract class ModelSelectionService<P> extends Service implement
     abstract readonly select: ModelSelection<P>['select'];
 }
 export declare const agentModelSelectionKey = "agentModelSelection";
+export declare abstract class LoopSelectionService<P> extends Service implements LoopSelection<P> {
+    static readonly provide = "agentLoopSelection";
+    constructor(ctx: Context);
+    abstract readonly read: LoopSelection<P>['read'];
+}
+export declare const agentLoopSelectionKey = "agentLoopSelection";
+export declare abstract class LoopDefinitionsService<P> extends Service implements LoopDefinitions<P> {
+    static readonly provide = "agentLoopDefinitions";
+    constructor(ctx: Context);
+    abstract readonly resolve: LoopDefinitions<P>['resolve'];
+}
+export declare const agentLoopDefinitionsKey = "agentLoopDefinitions";
+export declare abstract class LoopProgramsService<P> extends Service implements LoopPrograms<P> {
+    static readonly provide = "agentLoopPrograms";
+    constructor(ctx: Context);
+    abstract readonly run: LoopPrograms<P>['run'];
+}
+export declare const agentLoopProgramsKey = "agentLoopPrograms";
 export declare abstract class ActionAdmissionService<P> extends Service implements ActionAdmission<P> {
     static readonly provide = "agentActionAdmission";
     constructor(ctx: Context);
@@ -249,6 +284,7 @@ export declare abstract class AgentExecutionRecoveryService<P> extends Service i
     constructor(ctx: Context);
     abstract readonly query: AgentExecutionRecovery<P>['query'];
     abstract readonly load: AgentExecutionRecovery<P>['load'];
+    abstract readonly status: AgentExecutionRecovery<P>['status'];
     abstract readonly reconcile: AgentExecutionRecovery<P>['reconcile'];
     abstract readonly detach: AgentExecutionRecovery<P>['detach'];
     abstract readonly handOver: AgentExecutionRecovery<P>['handOver'];
@@ -340,8 +376,12 @@ export declare const agentInstancesPlugin: {
 declare module '@deepseek-ai/cordis' {
     interface Context {
         agentJournal: AgentJournalService<unknown>;
+        agentLoopJournal: LoopJournalService<unknown>;
         agentAccessCheck: AgentAccessCheckService<unknown>;
         agentModelSelection: ModelSelectionService<unknown>;
+        agentLoopSelection: LoopSelectionService<unknown>;
+        agentLoopDefinitions: LoopDefinitionsService<unknown>;
+        agentLoopPrograms: LoopProgramsService<unknown>;
         agentActionAdmission: ActionAdmissionService<unknown>;
         agentDecisionCards: DecisionCardsService<unknown>;
         agentMessageHandoff: MessageHandoffService<unknown>;
@@ -372,6 +412,26 @@ declare module '@deepseek-ai/cordis' {
     }
 }
 export declare const agentDefinitionsPoint: Readonly<{
+    name: string;
+    tree: 'server';
+    arity: 'keyed-one';
+    keyFrom: null;
+    key: string;
+    gives: string;
+    item: Readonly<{
+        kind: 'data';
+        fields: Readonly<Record<Exclude<keyof import("@omne-harness/assets").HeldItem, 'within' | 'valueAt' | 'from'>, 'string' | 'boolean'>>;
+    }>;
+    resolve: 'most-specific';
+    binding: 'run';
+    onError: string;
+    version: number;
+    revision: number;
+    keys: 'private' | 'public';
+    conformance: null;
+    summary: string;
+}>;
+export declare const agentLoopsPoint: Readonly<{
     name: string;
     tree: 'server';
     arity: 'keyed-one';

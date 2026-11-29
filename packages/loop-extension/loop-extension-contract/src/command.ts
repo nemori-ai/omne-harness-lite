@@ -2,6 +2,7 @@ import type {
   ExtensionInput,
   ExtensionInvocationMode,
   ExtensionReplayBinding,
+  LoopPointInput,
 } from '@omne-harness/agent-contract'
 
 export const COMMAND_PROTOCOL = 'omne-loop-extension/1'
@@ -13,13 +14,13 @@ export const COMMAND_OUTPUT_LIMIT_BYTES = 64 * 1024
 export type CommandRequest = Readonly<{
   protocol: typeof COMMAND_PROTOCOL
   mode: 'fresh' | 'replay'
-  input: ExtensionInput
+  input: ExtensionInput | LoopPointInput
   /** The card rounds this passage already has, with their replies. Empty in a fresh call. */
   rounds: ExtensionReplayBinding['rounds']
 }>
 
 export function commandRequest(
-  input: ExtensionInput,
+  input: ExtensionInput | LoopPointInput,
   mode: ExtensionInvocationMode,
 ): CommandRequest {
   const rounds = mode.kind === 'replay' ? mode.binding.rounds : []

@@ -1,6 +1,9 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import { agentJournalEntriesKey, agentJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
-import { createSessionJournalInterpretationPlugin } from '@omne-harness/session-adapters/cordis'
+import {
+  createSessionJournalInterpretationPlugin,
+  sessionExecutionStatusKey,
+} from '@omne-harness/session-adapters/cordis'
 import {
   sessionKey,
   sessionTransactionsKey,
@@ -17,6 +20,7 @@ const INJECTS = [
   storageKey,
   tenantDomainLookupKey,
   agentJournalKey,
+  sessionExecutionStatusKey,
   agentJournalEntriesKey,
 ]
 

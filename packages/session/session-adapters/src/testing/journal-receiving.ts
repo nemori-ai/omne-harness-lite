@@ -1,3 +1,4 @@
+import { definitionOf } from './execution-progress.ts'
 import { SharedMap } from '../journal/shared-map.ts'
 import { MaterialTable, type Stored } from './material-table.ts'
 import { pendingCalls } from './pending.ts'
@@ -270,7 +271,7 @@ export function emptyReceivingState(): ReceivingState {
 }
 
 function boundCompaction<P>(execution: MemoryExecution, input: Input<P>): Failure | undefined {
-  const task = execution.checkpoint.compaction
+  const task = execution.loop === null ? execution.checkpoint.compaction : null
   const delivery = input.entry.delivery
   return task !== null &&
     delivery.producer === 'compaction' &&
@@ -945,14 +946,14 @@ export function createJournalReceiving<P>(hooks: Hooks<P>) {
     targets: targetPort,
     toolTargets: toolTargetPort,
     newBindings(
-      execution: Pick<MemoryExecution, 'id' | 'tenant' | 'checkpoint' | 'effects'>,
+      execution: Parameters<typeof pendingCalls>[0] & Pick<MemoryExecution, 'id' | 'tenant'>,
       instance: AgentInstanceId,
     ): NewBindings {
       const facts: FactBody[] = []
       const blobs: Blob[] = []
       const pendings: PendingCall[] = []
       const seen = new Set<string>()
-      for (const pending of pendingCalls(execution as MemoryExecution)) {
+      for (const pending of pendingCalls(execution)) {
         if (pending.kind === 'tool' && pending.association === 'intent') continue
         const bindingKey = targetKey(execution, pending.reference)
         const text = canonical(pending)
@@ -976,7 +977,7 @@ export function createJournalReceiving<P>(hooks: Hooks<P>) {
       }
       return {
         instance,
-        definition: structuredClone(execution.checkpoint.definition),
+        definition: structuredClone(definitionOf(execution)),
         facts,
         blobs,
         pendings,

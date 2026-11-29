@@ -1,0 +1,140 @@
+import {
+  createLoopRuntime,
+  type AgentDependencies,
+  type AgentProvider,
+  type AgentRuntimeOptions,
+  type LoopEnginePorts,
+} from '@omne-harness/agent'
+import type {
+  AgentExecutionControl,
+  AgentState,
+  ExecutionControl,
+  LoopSelection,
+} from '@omne-harness/agent-contract'
+import type { ContentBlock } from '@omne-harness/content-block'
+import { fail } from '@omne-harness/operation-result'
+import { failureText } from './failure-text.ts'
+
+export type HostLoops = LoopEnginePorts<unknown> & Readonly<{ selection: LoopSelection<unknown> }>
+
+/** How the host keeps an instance it routes for: not idle while an invoke or a loop drive is under way. */
+export type RoutingHold = Readonly<{
+  hold(): void
+  release(): void
+  /** The state the instance reports: the execution a loop drive holds here, else idle. */
+  report(state: AgentState): void
+  warn(line: string): void
+}>
+
+export function routingHold<E extends { reported: AgentState }>(
+  entry: E,
+  keep: Readonly<{ arm(entry: E): void; disarm(entry: E): void; warn(line: string): void }>,
+): RoutingHold {
+  return {
+    hold: () => keep.disarm(entry),
+    release: () => keep.arm(entry),
+    report: state => {
+      entry.reported = state
+    },
+    warn: keep.warn,
+  }
+}
+
+type LoopAt = Parameters<HostLoops['journal']['loadLoop']>[0]
+
+/** A control the host cannot advance on a checkpoint is done when the execution keeps a loop record: its engine reads controls off the record. */
+export async function heldByLoop<F>(
+  loops: HostLoops,
+  { principal, tenant, execution }: LoopAt,
+  failure: Readonly<{ failure: F }>,
+): Promise<Readonly<{ ok: undefined }> | Readonly<{ failure: F }>> {
+  return 'ok' in (await loops.journal.loadLoop({ principal, tenant, execution }))
+    ? { ok: undefined }
+    : failure
+}
+
+const LOOP_CONTROLS: ReadonlySet<ExecutionControl['kind']> = new Set([
+  'cancel',
+  'background-tool',
+  'interrupt-tool',
+  'interrupt-model',
+  'withdraw-tool',
+])
+
+/** A control a loop execution does not take is answered before the Journal accepts it. */
+export function withLoopControls(
+  loops: HostLoops,
+  current: AgentExecutionControl<unknown>,
+): AgentExecutionControl<unknown> {
+  return {
+    async control(request) {
+      if (LOOP_CONTROLS.has(request.command.kind)) return current.control(request)
+      const { principal, tenant, execution } = request
+      const kept = await loops.journal.loadLoop({ principal, tenant, execution })
+      return 'ok' in kept ? fail({ kind: 'unsupported' }) : current.control(request)
+    },
+  }
+}
+
+/** The one place executions split: an invoke goes to the loop the session chose, a resume to the loop its record keeps, else to the current loop. */
+export function withLoops(
+  current: AgentProvider<unknown>,
+  dependencies: AgentDependencies<unknown, ContentBlock>,
+  options: AgentRuntimeOptions,
+  loops: HostLoops,
+  host: RoutingHold,
+): AgentProvider<unknown> {
+  // While the choice is read or a loop execution runs, the instance is not idle: no reclaim.
+  let routing = 0
+  let reported: string | null = null
+  const settle = () => {
+    const held = engine.held()
+    const now = held === null ? null : JSON.stringify(held)
+    if (now !== reported) {
+      const { instance } = current.runtime
+      host.report(
+        held === null ? { kind: 'idle', instance } : { kind: 'occupied', instance, ...held },
+      )
+      reported = now
+    }
+    if (routing === 0 && held === null) host.release()
+  }
+  async function held<T>(work: () => Promise<T>): Promise<T> {
+    routing += 1
+    host.hold()
+    try {
+      return await work()
+    } finally {
+      routing -= 1
+      settle()
+    }
+  }
+  const engine = createLoopRuntime({ ...dependencies, loops }, options, (execution, failure) => {
+    if (failure !== null)
+      host.warn(
+        `loop engine stopped execution=${execution} failure=${failure.kind} diagnostic=${failureText(failure)}`,
+      )
+    settle()
+  })
+  const { runtime } = current
+  return {
+    ...current,
+    runtime: {
+      instance: runtime.instance,
+      async resume(input) {
+        const { principal, tenant, execution } = input
+        const kept = await held(() => loops.journal.loadLoop({ principal, tenant, execution }))
+        return 'ok' in kept ? held(() => engine.resume(input)) : runtime.resume(input)
+      },
+      async invoke(input) {
+        const { principal, tenant, execution } = input
+        const choice = await held(() => loops.selection.read({ principal, tenant, execution }))
+        if ('failure' in choice) return choice
+        const { ok } = choice
+        return ok.kind === 'named'
+          ? held(() => engine.invoke({ ...input, loop: ok.name }))
+          : runtime.invoke(input)
+      },
+    },
+  }
+}

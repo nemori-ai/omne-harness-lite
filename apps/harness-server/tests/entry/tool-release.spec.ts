@@ -396,6 +396,7 @@ describe('the startup snapshot', () => {
       '@omne-harness/workspace-tools',
       '@omne-harness/plugin-tools',
       '@omne-harness/assets-tools',
+      '@omne-harness/agent-tools',
     ])
   })
 

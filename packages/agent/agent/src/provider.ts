@@ -256,6 +256,22 @@ function notYet<P>(guard: AccessGuard<P>) {
   }
 }
 
+function stagedRecovery<P>(guarded: ReturnType<typeof notYet<P>>) {
+  const staged =
+    (operation: AgentAccessOperation) =>
+    (input: Access<P> & Readonly<{ execution: AgentExecutionId }>) =>
+      guarded(input, operation, { kind: 'execution', execution: input.execution }, 'stage 5')
+  return {
+    query: staged('query'),
+    load: staged('load'),
+    status: staged('load'),
+    reconcile: staged('reconcile'),
+    detach: staged('detach'),
+    handOver: staged('detach'),
+    contact: staged('load'),
+  }
+}
+
 export function createProvider<P, B extends ContentBlock>(
   entry: ProviderEntry<P, B>,
 ): AgentProvider<P> {
@@ -826,14 +842,7 @@ export function createProvider<P, B extends ContentBlock>(
       resume,
     },
     observation: { instance, observe },
-    recovery: {
-      query: input => guarded(input, 'query', onExecution(input.execution), 'stage 5'),
-      load: input => guarded(input, 'load', onExecution(input.execution), 'stage 5'),
-      reconcile: input => guarded(input, 'reconcile', onExecution(input.execution), 'stage 5'),
-      detach: input => guarded(input, 'detach', onExecution(input.execution), 'stage 5'),
-      handOver: input => guarded(input, 'detach', onExecution(input.execution), 'stage 5'),
-      contact: input => guarded(input, 'load', onExecution(input.execution), 'stage 5'),
-    },
+    recovery: stagedRecovery(guarded),
     control: {
       quiesce,
       handOver,

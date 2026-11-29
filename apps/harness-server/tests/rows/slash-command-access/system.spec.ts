@@ -69,6 +69,13 @@ describe('a system command, on the release tree', () => {
             takesEffect: 'next-request',
           }),
           expect.objectContaining({
+            full: 'omne-official:loop',
+            hint: '<名字 | default>',
+            params: [{ name: '名字', candidates: true }],
+            whileRunning: 'now',
+            takesEffect: 'next-run',
+          }),
+          expect.objectContaining({
             full: 'omne-official:model',
             whileRunning: 'now',
             takesEffect: 'next-request',

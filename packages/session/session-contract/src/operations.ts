@@ -16,7 +16,7 @@ import type { ProducerFact } from './faces.ts'
 
 export type SessionOperationElements =
   | Readonly<{
-      kind: 'todo-tool-call' | 'stop-tool-call' | 'workspace-tool-call'
+      kind: 'todo-tool-call' | 'stop-tool-call' | 'workspace-tool-call' | 'loop-tool-call'
       tenant: string
       session: SessionId
       call: string

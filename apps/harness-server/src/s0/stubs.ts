@@ -291,6 +291,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'tenantDomainLookup',
       'agentJournal',
       'agentJournalEntries',
+      'sessionExecutionStatus',
     ],
   },
   'session-ad03': {
@@ -320,6 +321,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'agentJournal',
       'agentJournalEntries',
       'agentMaterials',
+      'sessionExecutionStatus',
       'sessionTransactions',
     ],
   },
@@ -329,6 +331,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'agentJournal',
       'agentJournalEntries',
       'agentMaterials',
+      'sessionExecutionStatus',
       'sessionTransactions',
       'sessionWorkPrincipals',
     ],
@@ -384,8 +387,10 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'agentCompactionInputs',
       'agentModelReceptionTargets',
       'agentToolReceptionTargets',
+      'agentLoopJournal',
       'sessionAdoptedRequests',
       'sessionExecutionLog',
+      'sessionExecutionStatus',
       'sessionModelHistoryReadiness',
     ],
     injects: [
@@ -401,6 +406,9 @@ const TABLE: Readonly<Record<string, Entry>> = {
   },
   'agent-adoptions': {
     provides: ['agentAdoptions', 'definitionMappings', 'agentDefinitionCatalog'],
+  },
+  'agent-loops': {
+    provides: ['agentLoopSelection', 'agentLoopDefinitions', 'agentLoopPrograms'],
   },
   'adoption-sources': {
     provides: ['sessionAdoptionSource'],
@@ -433,6 +441,10 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'agentMessageHandoff',
       'modelRuntime',
       'agentClock',
+      'agentLoopJournal',
+      'agentLoopSelection',
+      'agentLoopDefinitions',
+      'agentLoopPrograms',
       'agentHostPrincipal',
       'telemetry',
     ],

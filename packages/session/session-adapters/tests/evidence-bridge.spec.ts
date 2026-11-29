@@ -232,6 +232,10 @@ describe('the material table, split by command', () => {
         basis: evidence('the-verification-of-the-attachment'),
       },
     ],
+    [
+      'a loop selection to the caller that checked the name with Agent',
+      { kind: 'loop', name: 'careful', authorization: evidence('login-entry') },
+    ],
   ] as const)('leaves %s without adoption material', async (_, declaration) => {
     const { asked, prepare } = await assembled({ adoption: async () => succeed([]) })
     const change: SessionCommand = {

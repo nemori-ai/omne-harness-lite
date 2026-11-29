@@ -11,6 +11,7 @@ import {
   isProgramFailureName,
   type FacilityResult,
   type ProgramAnswer,
+  type ProgramDeterminism,
   type ProgramLimitName,
   type ProgramLimits,
   type ProgramOutcome,
@@ -70,6 +71,28 @@ function namesAreValid(request: Request): boolean {
     new Set(request.failures).size === request.failures.length &&
     request.failures.every(name => isProgramFailureName(name) && !roots.has(name))
   )
+}
+
+const isInstant = (value: number) => Number.isFinite(value) && value >= 0
+
+function determinismIsValid(fixed: ProgramDeterminism | undefined): boolean {
+  if (fixed === undefined) return true
+  const { startedAt, seed } = fixed
+  return isInstant(startedAt) && Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff
+}
+
+type DomainTime = Readonly<{ startedAt: number; seed: number; at(given?: number): number }>
+
+/** The time a domain reads: the real clock, or the given start that only the instants of answers move. */
+function domainTime(fixed: ProgramDeterminism | undefined): DomainTime {
+  if (fixed === undefined)
+    return { startedAt: instant(), seed: randomInt(0, 2 ** 32 - 1), at: () => instant() }
+  let last = fixed.startedAt
+  return {
+    startedAt: fixed.startedAt,
+    seed: fixed.seed,
+    at: (given?: number) => (last = Math.max(last, given ?? last)),
+  }
 }
 
 function limitsAreValid(limits: ProgramLimits, ceilings: ProgramLimits): boolean {
@@ -191,10 +214,11 @@ function openDomain(request: Request, ready: Ready, engine: ProgramEngine): Doma
     }
   }
   const clock = computeClock(limits.computeMs, () => end('compute-time'))
-  const deliver = (id: number, outcome: CodemodeOutcome) => {
+  const time = domainTime(request.deterministic)
+  const deliver = (id: number, outcome: CodemodeOutcome, at?: number) => {
     delivered++
     clock.resume()
-    handle.deliver(delivered, instant(), id, outcome)
+    handle.deliver(delivered, time.at(at), id, outcome)
   }
   const onCall = (call: CodemodeHostCall) => {
     if (cause !== null) return
@@ -215,8 +239,8 @@ function openDomain(request: Request, ready: Ready, engine: ProgramEngine): Doma
   let started: (value: boolean) => void = () => undefined
   const booted = new Promise<boolean>(resolve => void (started = resolve))
   const handle = sandbox.start(ready.code, {
-    startedAt: instant(),
-    seed: randomInt(0, 2 ** 32 - 1),
+    startedAt: time.startedAt,
+    seed: time.seed,
     signal: controller.signal,
     timeoutMs: Infinity,
     globals: [{ name: HOST_CALL, spread: true }],
@@ -242,11 +266,12 @@ function openDomain(request: Request, ready: Ready, engine: ProgramEngine): Doma
   })
   const run: ProgramRun = {
     outcome,
-    answer(ordinal, answer) {
+    answer(ordinal, answer, at) {
+      if (at !== undefined && !isInstant(at)) throw new RangeError(`${at} is not an instant`)
       const id = waiting.get(ordinal)
       if (id === undefined || handle.finished) return 'not-waiting'
       waiting.delete(ordinal)
-      deliver(id, answerOf(answer, request.failures))
+      deliver(id, answerOf(answer, request.failures), at)
       return 'delivered'
     },
     abort: () => end('aborted'),
@@ -261,7 +286,11 @@ export async function startProgram(
 ): Promise<FacilityResult<ProgramRun>> {
   const { requestId } = request
   const refuse = (reason: Refusal) => ({ kind: 'rejected' as const, requestId, reason })
-  if (!limitsAreValid(request.limits, engine.ceilings) || !namesAreValid(request))
+  if (
+    !limitsAreValid(request.limits, engine.ceilings) ||
+    !namesAreValid(request) ||
+    !determinismIsValid(request.deterministic)
+  )
     return refuse('invalidInput')
   const prepared = prepareProgram(request.source, request.entries, request.failures, request.input)
   if (prepared.kind === 'syntax') {

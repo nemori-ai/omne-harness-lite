@@ -4,6 +4,7 @@ import type {
   ExtensionInput,
   ExtensionInvocationResult,
   Failure,
+  LoopPointInput,
   SystemExtensions,
 } from '@omne-harness/agent-contract'
 import {
@@ -30,7 +31,7 @@ export type SystemExtensionProvider = Readonly<{
   invoke(
     access: Readonly<{ principal: unknown; tenant: TenantId }>,
     member: EnabledExtension,
-    input: ExtensionInput,
+    input: ExtensionInput | LoopPointInput,
   ): Promise<ExtensionInvocationResult>
 }>
 

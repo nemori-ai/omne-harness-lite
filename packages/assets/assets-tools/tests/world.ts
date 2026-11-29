@@ -355,7 +355,13 @@ export function services(categories = createCategoryPoint()) {
           : {
               title: one.capability.name,
               description: `${one.capability.name} 的简介。`,
-              facts: [],
+              facts:
+                one.capability.name === 'facts'
+                  ? [
+                      { name: '位置', text: '执行开始' },
+                      { name: '干预力', text: '观察' },
+                    ]
+                  : [],
             },
     }
   }

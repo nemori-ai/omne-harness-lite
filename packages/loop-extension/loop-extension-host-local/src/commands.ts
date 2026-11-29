@@ -3,9 +3,11 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type {
   ExtensionInput,
+  ExtensionPosition,
   ExtensionInvocationMode,
   ExtensionInvocationResult,
   LoopExtensionDeclaration,
+  LoopPointInput,
 } from '@omne-harness/agent-contract'
 import {
   acquisitionRef,
@@ -261,7 +263,7 @@ async function prepared<P>(
   access: Access<P>,
   member: Member,
   command: Command,
-  call: ExtensionInput,
+  call: ExtensionInput | LoopPointInput,
   mode: ExtensionInvocationMode,
 ): Promise<Readonly<{ run: Run<P>; scope: string }> | null> {
   const timeoutMs = commandTimeoutMs(command.timeout)
@@ -340,8 +342,8 @@ export function createCommandHost<P>(input: CommandHostInput<P>) {
   async function invoke(
     access: Access<P>,
     member: Member,
-    declaration: LoopExtensionDeclaration,
-    call: ExtensionInput,
+    declaration: LoopExtensionDeclaration<ExtensionPosition>,
+    call: ExtensionInput | LoopPointInput,
     signal: AbortSignal,
     mode: ExtensionInvocationMode,
   ): Promise<ExtensionInvocationResult> {

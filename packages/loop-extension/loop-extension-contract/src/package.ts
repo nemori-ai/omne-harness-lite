@@ -1,4 +1,8 @@
-import { judgeLoopExtensions, type LoopExtensionDeclaration } from '@omne-harness/agent-contract'
+import {
+  judgeExtensionDeclaration,
+  type ExtensionPosition,
+  type LoopExtensionDeclaration,
+} from '@omne-harness/agent-contract'
 import {
   readBodyText,
   type JsonValue,
@@ -37,7 +41,7 @@ async function declarationText(pkg: PackageReader, digest: string | undefined) {
 }
 
 function commandRefusal(
-  declaration: LoopExtensionDeclaration,
+  declaration: LoopExtensionDeclaration<ExtensionPosition>,
   paths: ReadonlyMap<string, string>,
 ): string | null {
   const { implementation } = declaration
@@ -62,10 +66,9 @@ async function inspect(pkg: PackageReader): Promise<Outcome<JsonValue, PackageRe
   } catch {
     return invalid('declaration-not-json')
   }
-  const judged = await judgeLoopExtensions([parsed])
+  const judged = await judgeExtensionDeclaration(parsed)
   if (judged.kind === 'refused') return invalid(`declaration-refused: ${judged.reason}`)
-  const declaration = judged.value[0]
-  if (declaration === undefined) return invalid('declaration-missing')
+  const declaration = judged.value
   const refusal = commandRefusal(declaration, digests)
   if (refusal !== null) return invalid(refusal)
   const body = readBodyText(JSON.stringify({ declaration }), BODY_LIMITS)

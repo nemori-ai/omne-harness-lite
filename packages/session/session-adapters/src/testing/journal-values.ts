@@ -13,6 +13,7 @@ import {
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Outcome } from '@omne-harness/operation-result'
 import { canonical } from './canonical.ts'
+import type { Attachment, MemoryExecution } from './journal.ts'
 
 export const JOURNAL_OWNER = 'session-memory-journal'
 export const RECEIVED_MATERIAL = 'received-material'
@@ -55,6 +56,17 @@ export function openKey(input: Readonly<{ runtime: object }>): string {
     Object.entries(input.runtime).filter(([key]) => key !== 'instance'),
   )
   return semanticKey('open', { ...input, runtime })
+}
+
+// A repeated loop open chose its instance, start time and seed afresh: it is the original open all the same.
+export function openLoopKey(input: Readonly<{ runtime: object; adoption: object }>): string {
+  const runtime = Object.fromEntries(
+    Object.entries(input.runtime).filter(([key]) => key !== 'instance'),
+  )
+  const adoption = Object.fromEntries(
+    Object.entries(input.adoption).filter(([key]) => key !== 'startedAt' && key !== 'seed'),
+  )
+  return semanticKey('openLoop', { ...input, runtime, adoption })
 }
 
 function minted<T>(decoded: Outcome<T, unknown>, text: string): T {
@@ -141,4 +153,12 @@ export function operationText(
   operation: AgentOperationId,
 ): string {
   return JSON.stringify([tenant, execution, operation])
+}
+
+export const latestAttachment = (execution: MemoryExecution): Attachment | undefined =>
+  execution.attachments.at(-1)
+
+export function activeAttachment(execution: MemoryExecution): Attachment | undefined {
+  const latest = execution.attachments.at(-1)
+  return latest?.status === 'active' ? latest : undefined
 }

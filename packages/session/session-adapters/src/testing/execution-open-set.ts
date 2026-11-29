@@ -6,13 +6,13 @@ import {
   type ExecutionState,
   type InputId,
 } from '@omne-harness/agent-contract'
-import type { MemoryExecution } from './journal.ts'
+import type { CheckpointExecution, MemoryExecution } from './journal.ts'
 
 // Which items of an execution are open, by the agent-contract snapshot rule.
 
 // Inputs are open from the batch the Agent has taken onward.
 export function openSnapshotItems(
-  scope: Readonly<{ execution: MemoryExecution; shown: ExecutionState; from: number }>,
+  scope: Readonly<{ execution: CheckpointExecution; shown: ExecutionState; from: number }>,
   handoffs: readonly ExecutionHandoff[],
 ) {
   const { execution, shown, from } = scope

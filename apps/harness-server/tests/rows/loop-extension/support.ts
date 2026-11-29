@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { LoopExtensionDeclaration } from '@omne-harness/agent-contract'
+import type { ExtensionPosition, LoopExtensionDeclaration } from '@omne-harness/agent-contract'
 import {
   capabilityId,
   digestBytes,
@@ -65,7 +65,7 @@ export async function tenantOf(tree: Tree) {
 
   /** Publishes a version of one extension and holds it; returns the version it got. */
   async function publish(
-    declaration: LoopExtensionDeclaration,
+    declaration: LoopExtensionDeclaration<ExtensionPosition>,
     files: Readonly<Record<string, string>> = {},
   ): Promise<string> {
     const capability = capabilityId(LOOP_EXTENSION_CATEGORY, declaration.name)

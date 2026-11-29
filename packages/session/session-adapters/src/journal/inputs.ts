@@ -1,9 +1,9 @@
 import type { AgentExecutionId, InputBatchId, InputId } from '@omne-harness/agent-contract'
 import { batchRangeOf } from '../testing/journal-values.ts'
-import type { ExecutionView } from './view.ts'
+import { heldBatchOf, type ExecutionView } from './view.ts'
 
-// Which inputs a taken batch covers, and which inputs are still open: those of the batch the cursor
-// has taken and after it.
+// Which inputs a taken batch covers, and which inputs are still open: those of the batch the
+// execution holds and after it.
 
 export type Range = Readonly<{ from: number; to: number }>
 export type Batch = Readonly<{ id: InputBatchId; ordered: readonly InputId[] }>
@@ -38,8 +38,8 @@ function takenFrom(view: ExecutionView, batch: Batch): number | undefined {
 
 export function inputOpen(input: InputId, view: ExecutionView): boolean {
   const place = view.inputs.find(item => item.input === input)?.place
-  const taken = view.cursor.inputBatch
-  if (place === undefined || taken === null || taken === undefined) return true
+  const taken = heldBatchOf(view)
+  if (place === undefined || taken === null) return true
   const step = view.steps.find(item => item.batch.id === taken)
   return step === undefined || place >= (takenFrom(view, step.batch) ?? 0)
 }

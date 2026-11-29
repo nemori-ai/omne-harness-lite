@@ -1,13 +1,18 @@
-import { parseDocument } from 'yaml'
 import {
-  digestBytes,
   readBodyText,
   type JsonValue,
   type PackageLayout,
   type PackageReader,
-  type PackageRejection,
 } from '@omne-harness/assets'
-import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { fail, succeed } from '@omne-harness/operation-result'
+import {
+  entryText,
+  frontmatterFields,
+  said,
+  splitFrontmatter,
+  type Fields,
+  type Read,
+} from './frontmatter.ts'
 import { instructionsProblem } from './judge-definition.ts'
 
 export const AGENT_FILE = 'AGENT.md'
@@ -28,59 +33,6 @@ const BODY_LIMITS = Object.freeze({
   maxStringLength: 65_536,
   maxNumberLength: 32,
 })
-const YAML_OPTIONS = {
-  version: '1.2',
-  schema: 'core',
-  uniqueKeys: true,
-  merge: false,
-  strict: true,
-  prettyErrors: false,
-} as const
-
-type Read<Value> = Outcome<Value, PackageRejection>
-type Fields = Readonly<Record<string, unknown>>
-
-const said = (reason: string): Read<never> => fail({ kind: 'invalid-package', reason })
-const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
-
-function textOf(bytes: Uint8Array): string | undefined {
-  try {
-    return utf8.decode(bytes)
-  } catch {
-    return undefined
-  }
-}
-
-/** The frontmatter between two lines of three dashes, and the text after it. */
-function split(text: string): Readonly<{ yaml: string; rest: string }> | undefined {
-  const lines = text.split('\n')
-  const dashes = (line: string | undefined) => line?.replace(/\r$/u, '') === '---'
-  if (!dashes(lines[0])) return undefined
-  const closing = lines.findIndex((line, index) => index > 0 && dashes(line))
-  if (closing < 0) return undefined
-  return { yaml: lines.slice(1, closing).join('\n'), rest: lines.slice(closing + 1).join('\n') }
-}
-
-function fieldsOf(yaml: string): Read<Fields> {
-  const document = parseDocument(yaml, YAML_OPTIONS)
-  if (document.errors.length > 0 || document.warnings.length > 0)
-    return said(`${AGENT_FILE}: the frontmatter is not valid YAML`)
-  let value: unknown
-  try {
-    value = document.toJS({ maxAliasCount: 0 })
-  } catch {
-    return said(`${AGENT_FILE}: the frontmatter is not valid YAML`)
-  }
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
-    return said(`${AGENT_FILE}: the frontmatter is not a mapping of fields`)
-  const unread = Object.keys(value).find(key => !FIELDS.some(field => field === key))
-  return unread === undefined
-    ? succeed(value as Fields)
-    : said(
-        `${AGENT_FILE}: the frontmatter has the field "${unread}", which is not read; the fields are ${FIELDS.join(', ')}`,
-      )
-}
-
 function typeProblem(type: unknown): string | undefined {
   if (type === undefined || type === 'non-master') return undefined
   return type === 'master'
@@ -174,18 +126,14 @@ async function inspect(pkg: PackageReader): Promise<Read<JsonValue>> {
   const other = manifest.ok.entries.find(each => each.path !== AGENT_FILE)
   if (other !== undefined)
     return said(`a definition is the one file ${AGENT_FILE}; the directory also has ${other.path}`)
-  const opened = await pkg.open(entry.path, entry.digest)
-  if (!('ok' in opened)) return fail({ kind: 'source-failed', failure: opened.failure })
-  if (digestBytes(opened.ok) !== entry.digest)
-    return fail({ kind: 'source-failed', failure: 'material-unavailable' })
-  const text = textOf(opened.ok)
-  if (text === undefined) return said(`${AGENT_FILE} is not UTF-8`)
-  const parts = split(text)
+  const text = await entryText(pkg, entry)
+  if (!('ok' in text)) return text
+  const parts = splitFrontmatter(text.ok)
   if (parts === undefined)
     return said(
       `${AGENT_FILE} has no frontmatter: it starts with a line of three dashes, then the fields, then a line of three dashes`,
     )
-  const fields = fieldsOf(parts.yaml)
+  const fields = frontmatterFields(AGENT_FILE, parts.yaml, FIELDS)
   return 'ok' in fields ? project(fields.ok, parts.rest) : fields
 }
 

@@ -114,7 +114,7 @@ export function implementations() {
           })
         return succeed({
           implementation,
-          async invoke(extension, _signal, mode) {
+          async invoke(extension: ExtensionInput, _signal, mode) {
             if (mode.kind === 'replay') replays.push(mode.binding)
             invocations.push({
               extension: declaration.name,
