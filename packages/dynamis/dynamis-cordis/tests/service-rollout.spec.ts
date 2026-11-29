@@ -180,6 +180,32 @@ describe('换代接到 Cordis 上（DC-5）', () => {
     expect([ids(dynamis.registry()), dynamis.registry().serving]).toEqual([['a2'], [mod2]])
   })
 
+  it('旧的一代里有几个同名的子 fiber：新的一代里同名的按放的先后各接替一个，一次换上', async () => {
+    const { ctx, dynamis } = await tree()
+    const b1 = entry('host.list', 'k', { id: 'b1' })
+    const twins = (first: typeof a1, second: typeof a1): Plugin.Object => ({
+      name: 'row',
+      apply: (holder: Context) => {
+        holder.plugin(mod('mod', inner => void inner.dynamis.put([first])))
+        holder.plugin(mod('mod', inner => void inner.dynamis.put([second])))
+      },
+    })
+    const old = await ctx.plugin(twins(a1, b1))
+    await settle()
+    const next = await staged(ctx, dynamis, old, twins(a2, b2))
+    await settle()
+    const twin1 = { fiber: 'mod~2', generation: 1 }
+    expect([ids(dynamis.registry()), dynamis.registry().serving]).toEqual([
+      ['a1', 'b1'],
+      [mod1, twin1],
+    ])
+    expect(dynamis.rollout(next)).toEqual({
+      kind: 'rolled',
+      seated: [mod2, { fiber: 'mod~2', generation: 2 }],
+    })
+    expect(ids(dynamis.registry())).toEqual(['a2', 'b2'])
+  })
+
   it('新的一代里找不到被接替者的 fiber 照平常的座位走：就绪就在位', async () => {
     const { ctx, dynamis } = await tree()
     const old = await ctx.plugin(mod('mod', inner => void inner.dynamis.put([a1])))

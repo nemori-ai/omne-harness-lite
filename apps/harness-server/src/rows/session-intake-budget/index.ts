@@ -28,6 +28,7 @@ export function pendingLimitReader(settings: () => TenantIndependentSettingsServ
 export const sessionIntakeBudgetRow = defineRow({
   row: 'session-intake-budget',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [runtimeContextTenantBlocksKey, tenantIndependentSettingsKey],

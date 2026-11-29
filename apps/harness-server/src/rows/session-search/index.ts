@@ -13,6 +13,7 @@ import { defineRow } from '../../row.ts'
 export const sessionSearchRow = defineRow({
   row: 'session-search',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [sessionSearchKey],
     injects: [

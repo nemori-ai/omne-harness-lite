@@ -115,6 +115,7 @@ const plugin = createSessionDiagnosticsAccessPlugin({
 export const sessionDiagnosticsAccessRow = defineRow({
   row: 'session-diagnostics-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey, principalIssuerKey],

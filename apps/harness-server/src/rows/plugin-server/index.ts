@@ -262,6 +262,7 @@ export async function putAs(
 export const pluginServerRow = defineRow({
   row: 'plugin-server',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [pluginServerKey],
     injects: [

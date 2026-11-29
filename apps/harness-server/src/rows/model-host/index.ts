@@ -224,6 +224,7 @@ export function createModelHostRow(input: ModelHostRowInput = {}) {
   return defineRow({
     row: 'model-host',
     implementation: 'real',
+    swap: 'rerun',
     manifest: {
       provides: [
         modelRuntimeKey,

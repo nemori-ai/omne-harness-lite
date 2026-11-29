@@ -30,6 +30,7 @@ function principalsOf(ctx: Context): InterfacePrincipals {
 export const interfaceAccessRow = defineRow({
   row: 'interface-access',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [interfaceInspectionsKey],
     injects: [accessRegistryKey, principalIssuerKey],

@@ -35,6 +35,7 @@ const goalCheckPlugin: Plugin.Object = {
 export const goalCheckRow = defineRow({
   row: 'goal-check',
   implementation: 'real',
+  swap: 'implementation',
   manifest: { provides: [], injects: [SYSTEM_EXTENSIONS_KEY], sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin: goalCheckPlugin,

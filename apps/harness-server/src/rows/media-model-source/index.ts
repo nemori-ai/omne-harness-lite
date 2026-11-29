@@ -7,6 +7,7 @@ import { defineRow } from '../../row.ts'
 export const mediaModelSourceRow = defineRow({
   row: 'media-model-source',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [modelMediaSourceKey],
     injects: [mediaKey],

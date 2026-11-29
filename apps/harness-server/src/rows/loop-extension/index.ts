@@ -39,6 +39,7 @@ const rowConfig = z.strictObject({
 export const loopExtensionRow = defineRow({
   row: 'loop-extension',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [
       loopExtensionViewsKey,

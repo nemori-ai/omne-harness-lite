@@ -177,6 +177,7 @@ class SqlHoldingRows extends HoldingRowsService {
 export const mcpStorageSqlRow = defineRow({
   row: 'mcp-storage-sql',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [
       mcpCatalogStoreKey,

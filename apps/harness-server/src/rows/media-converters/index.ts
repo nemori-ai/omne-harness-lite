@@ -25,6 +25,7 @@ class ConverterDefinitions extends MediaConverterDefinitionsService {
 export const mediaConvertersRow = defineRow({
   row: 'media-converters',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [mediaConverterDefinitionsKey],
     injects: [tenantAssetsKey, assetCategoriesKey],

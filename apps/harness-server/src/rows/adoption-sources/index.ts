@@ -21,6 +21,7 @@ const plugin: Plugin.Object = {
 export const adoptionSourcesRow = defineRow({
   row: 'adoption-sources',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [sessionAdoptionSourceKey],
     injects: [definitionMappingsKey, sessionWorkPrincipalsKey],

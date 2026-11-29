@@ -117,16 +117,22 @@ export class DynamisService extends Service {
   }
 
   private predecessor(fiber: Fiber): Instance | undefined {
-    const old = ancestors(fiber)
-      .map(above => this.successions.get(above))
-      .find(found => found !== undefined)
-    if (old === undefined) return undefined
+    const root = ancestors(fiber).find(above => this.successions.has(above))
+    const old = root === undefined ? undefined : this.successions.get(root)
+    if (root === undefined || old === undefined) return undefined
+    const tag = (instance: Instance): string => `${instance.fiber}#${String(instance.generation)}`
+    const taken = new Set(
+      this.seats.seats.flatMap(seat =>
+        seat.awaits !== undefined && this.under(seat, root) ? [tag(seat.awaits.succeeds)] : [],
+      ),
+    )
     return this.seats.seats.find(
       seat =>
         seat.seated &&
         seat.retiring === undefined &&
         this.putters.get(seat.fiber)?.name === fiber.name &&
-        this.under(seat, old),
+        this.under(seat, old) &&
+        !taken.has(tag(seat.instance)),
     )?.instance
   }
 

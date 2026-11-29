@@ -47,6 +47,7 @@ const plugin: Plugin.Object = {
 export const modelCredentialRow = defineRow({
   row: 'model-credential',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [modelCredentialKey, modelPreferencesKey],
     injects: [settingsSecretCustodyKey],

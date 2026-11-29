@@ -84,6 +84,7 @@ function waitsOf(ctx: Context) {
 export const dispatchToolRow = defineRow({
   row: 'dispatch-tool',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [DISPATCH_PRINCIPAL_KEY, dynamisKey],

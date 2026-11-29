@@ -519,6 +519,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
 export const sessionStorageRow = defineRow({
   row: 'session-storage',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [
       sessionTransactionsKey,

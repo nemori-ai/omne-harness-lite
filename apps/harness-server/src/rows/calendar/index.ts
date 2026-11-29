@@ -124,16 +124,19 @@ function authorityOf(standing: TenantStandingSource) {
   }
 }
 
+const CALENDAR_PROVIDES = [calendarQueryKey, calendarCalculatorKey, calendarSupplyKey]
+
 export const calendarRow = defineRow({
   row: 'calendar',
   implementation: 'real',
   manifest: {
-    provides: [calendarQueryKey, calendarCalculatorKey, calendarSupplyKey],
+    provides: CALENDAR_PROVIDES,
     injects: [storageKey, tenantStandingKey, tenantIndependentSettingsKey],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'body', phase: 'composition' },
   swap: 'implementation',
+  contracts: Object.fromEntries(CALENDAR_PROVIDES.map(key => [key, `${key}/1`])),
   entries: calendarEntries(),
   // The declaration of the calendar's own settings is not of a generation: a version that changes it is no swap.
   fixed: [calendarEnvironmentSettingsPlugin],

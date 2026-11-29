@@ -74,6 +74,7 @@ export function createAgentModelSelectionRow(bindings: Partial<SelectionBindings
   return defineRow({
     row: 'agent-model-selection',
     implementation: 'real',
+    swap: 'rerun',
     manifest: {
       provides: [agentModelSelectionKey],
       injects: [modelProfilesKey],

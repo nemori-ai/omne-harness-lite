@@ -5,6 +5,7 @@ import { defineRow } from '../../row.ts'
 export const modelProfilesRow = defineRow({
   row: 'model-profiles',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [modelProfilesKey],
     injects: [modelPreferencesKey],

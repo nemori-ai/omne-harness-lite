@@ -35,6 +35,7 @@ const plugin = createHitlAccessPlugin({
 export const humanInterventionAccessRow = defineRow({
   row: 'human-intervention-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey, principalIssuerKey],

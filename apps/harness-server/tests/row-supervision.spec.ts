@@ -91,6 +91,58 @@ describe('运行中一行没了（C21、HS-55）', () => {
     expect(run.result.exitCode).toBe(0)
   })
 
+  it.each(['rerun', 'implementation'] as const)(
+    '声明 %s 的行在运行中重跑：不退出，回到在服务；它的 start 又调了一次',
+    async swap => {
+      const starts: number[] = []
+      const stop = new AbortController()
+      let runs = 0
+      const run = await serveOnce({
+        distribution: tree([
+          ['storage', 'fixtureStorage'],
+          ['fx-body', 'fxBody'],
+          ['fx-entry', 'fxEntry'],
+        ]),
+        plugins: {
+          stubPlugin,
+          fixtureStorage: fixturePlugins.fixtureStorage,
+          fxBody: defineRow({
+            row: 'fx-body',
+            implementation: 'real',
+            manifest: { provides: [], injects: [], sameProviderGroup: null },
+            lifecycle: { kind: 'body', phase: 'business' },
+            swap,
+            body: async ctx => {
+              runs += 1
+              const run = runs
+              if (run === 1) setTimeout(() => void ctx.fiber.restart(), 150)
+              return {
+                start: async () => {
+                  starts.push(run)
+                  if (run === 2) setTimeout(() => stop.abort('test: the row ran again'), 150)
+                },
+                stop: async () => ({ kind: 'settled' }),
+              }
+            },
+          }),
+          fxEntry: syntheticRow({ id: 'fx-entry', phase: 'entry' }),
+        },
+        entryObjects: [fixtureStorageHost()],
+        stopAfterStartup: false,
+        stop: stop.signal,
+        dependencyDeadlineMs: 60_000,
+      })
+      expect(run.of('row-supervision')).toEqual([
+        { kind: 'row-supervision', row: 'fx-body', standing: 'waiting' },
+        { kind: 'row-supervision', row: 'fx-body', standing: 'starting' },
+        { kind: 'row-supervision', row: 'fx-body', standing: 'serving' },
+      ])
+      expect(run.of('supervision-exit')).toEqual([])
+      expect(starts).toEqual([1, 2])
+      expect(run.result.exitCode).toBe(0)
+    },
+  )
+
   it('没有一行来去：进程照常服务到被要求停止，没有监督的记录', async () => {
     const run = await serveOnce({
       distribution: tree([
