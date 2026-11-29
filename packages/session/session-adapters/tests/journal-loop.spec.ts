@@ -1,13 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import type {
   ActionId,
+  HandoffOutcome,
   InputBatch,
   LoopJournalCommit,
   LoopRecordEntry,
+  PassageId,
+  PendingHandoff,
+  StepId,
 } from '@omne-harness/agent-contract'
 
 type InputBatchEvent = LoopJournalCommit<string>['events'][number]
-import { LOOP_ADOPTION, ok, operation, operationId, scene } from './fixtures/common-journal.ts'
+import {
+  evidence,
+  LOOP_ADOPTION,
+  ok,
+  operation,
+  operationId,
+  scene,
+} from './fixtures/common-journal.ts'
+import { assistantMessage } from '@omne-harness/session-contract/testing'
+import { toolMessage } from './fixtures/main-reply.ts'
 import { accept } from './fixtures/progression.ts'
 import { toolCall } from './fixtures/tool-call.ts'
 import { rowData } from '../src/testing/session-values.ts'
@@ -15,7 +28,9 @@ import { rowData } from '../src/testing/session-values.ts'
 const loopScene = (name: string) => scene(name, undefined, undefined, undefined, undefined, 'loop')
 type Scene = Awaited<ReturnType<typeof loopScene>>
 type Write = Pick<LoopJournalCommit<string>, 'append'> &
-  Partial<Pick<LoopJournalCommit<string>, 'events' | 'effects' | 'caller'>>
+  Partial<
+    Pick<LoopJournalCommit<string>, 'events' | 'effects' | 'caller' | 'handoff' | 'replyAdmission'>
+  >
 
 const at = (s: Scene) => ({ ...s.access, execution: s.execution })
 const read = async (s: Scene) => ok(await s.view.loopJournal.loadLoop(at(s)))
@@ -429,6 +444,150 @@ describe('what the writer refuses of a loop execution', () => {
       failure: { kind: 'invalid', field: 'caller' },
     })
     expect(delivered(s)).toEqual([])
+  })
+
+  it("prepares a message's handoff alone, reads it back as pending, and applies only the outcome of that request", async () => {
+    const s = await loopScene('loop-handoff')
+    const { write } = await taking(s, 1)
+    ok(await append(s, 'take', write))
+    const message = toolMessage()
+    const request: PendingHandoff = {
+      kind: 'execution',
+      reference: { kind: 'execution', execution: s.execution, operation: operation('message-2') },
+      predecessor: (await read(s)).revision,
+      position: { step: 'loop-step-2' as StepId, node: 'loop', slot: 'reminder' },
+      source: { kind: 'reminder', passage: 'loop-call-2/reminder' as PassageId },
+      candidate: message,
+      originalAdvance: s.opened.authority,
+      predecessorHandoff: null,
+    }
+    const prepare = { kind: 'prepare' as const, request }
+    const entries = asking(2, { kind: 'tool', tool: 'Files', action: 'loop-call-2' as ActionId })
+    expect(await append(s, 'prepare-with', { append: entries, handoff: prepare })).toMatchObject({
+      failure: { kind: 'invalid', field: 'handoff' },
+    })
+    ok(await append(s, 'prepare', { append: [], handoff: prepare }))
+    expect((await read(s)).handoff).toEqual(request)
+    const admission = evidence('admission/message-2')
+    const outcomeOf = (of: PendingHandoff): HandoffOutcome => ({
+      request: of,
+      origin: null,
+      provider: { owner: 'test', name: 'admission', revision: '1', digest: 'd' },
+      qualification: evidence('qualification'),
+      record: evidence('handoff-record'),
+      decision: { kind: 'prepared', message: of.candidate, admission },
+    })
+    const applying = (of: PendingHandoff): Write => ({
+      append: entries,
+      handoff: { kind: 'resolve', outcome: outcomeOf(of) },
+      events: [{ kind: 'message', message: of.candidate, source: admission }],
+      caller: {
+        kind: 'message',
+        message: of.candidate,
+        source: evidence('handoff-record'),
+        admission,
+      },
+    })
+    const other = { ...request, position: { ...request.position, slot: 'other' } }
+    expect(await append(s, 'resolve-other', applying(other))).toMatchObject({
+      failure: { kind: 'invalid', field: 'handoff' },
+    })
+    ok(await append(s, 'resolve', applying(request)))
+    expect((await read(s)).handoff).toBeNull()
+  })
+
+  it('counts a rejected reply and resets the run on an admitted one, in the fold as in its own ledger', async () => {
+    const s = await loopScene('loop-reply-count')
+    ok(await append(s, 'take', (await taking(s, 1)).write))
+    type ReplySource = Extract<PendingHandoff['source'], { kind: 'model-reply' }>
+    const step = 'loop-step-2' as StepId
+    const judge = async (call: number, decision: 'admitted' | 'rejected') => {
+      const model = `mcall_reply00000000000${call}` as ReplySource['call']
+      const action = `loop-call-${call}` as ActionId
+      const candidate = assistantMessage(`reply ${call}`)
+      const request: PendingHandoff = {
+        kind: 'execution',
+        reference: {
+          kind: 'execution',
+          execution: s.execution,
+          operation: operation(`reply-${call}`),
+        },
+        predecessor: (await read(s)).revision,
+        position: { step, node: 'loop', slot: 'reply' },
+        source: {
+          kind: 'model-reply',
+          step,
+          action,
+          call: model,
+          result: {
+            producer: { kind: 'model', call: model },
+            version: 'v1',
+            delivery: null,
+            source: evidence(`reply-${call}`),
+          },
+        },
+        candidate,
+        originalAdvance: s.opened.authority,
+        predecessorHandoff: null,
+      }
+      ok(await append(s, `prepare-${call}`, { append: [], handoff: { kind: 'prepare', request } }))
+      const basis = evidence(`${decision}/${call}`)
+      const outcome: HandoffOutcome = {
+        request,
+        origin: null,
+        provider: { owner: 'test', name: 'admission', revision: '1', digest: 'd' },
+        qualification: evidence('qualification'),
+        record: evidence(`record/${call}`),
+        decision:
+          decision === 'admitted'
+            ? { kind: 'prepared', message: candidate, admission: basis }
+            : { kind: 'rejected', reason: 'malformed', evidence: basis },
+      }
+      const applied: Write =
+        decision === 'admitted'
+          ? {
+              append: asking(call, { kind: 'tool', tool: 'Files', action }),
+              events: [{ kind: 'message', message: candidate, source: basis }],
+              caller: {
+                kind: 'message',
+                message: candidate,
+                source: outcome.record,
+                admission: basis,
+              },
+            }
+          : { append: asking(call, { kind: 'tool', tool: 'Files', action }) }
+      const replyAdmission = {
+        step,
+        action,
+        call: model,
+        resultVersion: 'v1',
+        decision,
+        source: basis,
+      }
+      ok(
+        await append(s, `resolve-${call}`, {
+          ...applied,
+          handoff: { kind: 'resolve', outcome },
+          replyAdmission,
+        }),
+      )
+    }
+    const counts = () => {
+      const folded = s.view.controls.facts().view.executions.get(s.execution)?.admitted
+      const written = [...s.view.controls.records().values()].find(item => item.id === s.execution)
+        ?.admissionLedger.projection
+      return [folded, written].map(at => ({ consecutive: at?.consecutive, total: at?.total }))
+    }
+    await judge(2, 'rejected')
+    expect(counts()).toEqual([
+      { consecutive: 1, total: 1 },
+      { consecutive: 1, total: 1 },
+    ])
+    await judge(3, 'admitted')
+    expect(counts()).toEqual([
+      { consecutive: 0, total: 1 },
+      { consecutive: 0, total: 1 },
+    ])
   })
 
   it('an effect the execution knows under another body conflicts', async () => {

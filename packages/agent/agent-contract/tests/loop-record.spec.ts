@@ -754,6 +754,18 @@ describe('a batch of actions on a loop execution record', () => {
     expect(breaks([ADOPTED, taken(1), SLOTS])).toEqual({ at: 2, rule: 'answer-shape' })
   })
 
+  it('takes a rejected reply as the answer of a model call only', () => {
+    const rejected = (call: number): LoopRecordEntry => ({
+      kind: 'fed',
+      call,
+      answer: { kind: 'rejected', consumption: `c-${call}` as ConsumptionId, reason: 'shape' },
+    })
+    expect(view([ADOPTED, ...model(1), rejected(1)]).fed).toEqual([1])
+    expect(breaks([ADOPTED, ...tool(1), rejected(1)])).toEqual({ at: 5, rule: 'answer-shape' })
+    const entry = rejected(1)
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
+  })
+
   // ObligationsClosed: no end while an action is out without a slot or a card is open.
   it('owes each sent action without a slot and each open card, and ends only once they are settled', () => {
     const going = [ADOPTED, act(1, 'a'), ...beforeAct(1, 'a'), allowed(1, 'a'), sent(1, 'a')]

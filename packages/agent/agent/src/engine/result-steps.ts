@@ -15,6 +15,7 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import { agentEvidence } from '../loop/identities.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import type { Commit, LoopDrive, Step } from './drive.ts'
+import { isSaid, type MessageAt } from './message-steps.ts'
 import { modelResultOf } from './model-call.ts'
 
 type ToolDelivery = Extract<
@@ -47,7 +48,10 @@ function receivedAt(
   entry: LoopRecordEntry,
   acts: readonly LoopAct[],
 ): Readonly<{ place: Place; consumption: ReceivedEntry['consumption'] }> | null {
-  if (entry.kind === 'fed' && entry.answer.kind === 'received')
+  if (
+    entry.kind === 'fed' &&
+    (entry.answer.kind === 'received' || entry.answer.kind === 'rejected')
+  )
     return { place: { call: entry.call, index: undefined }, consumption: entry.answer.consumption }
   if (entry.kind !== 'slot' || entry.slot.kind !== 'received') return null
   const index = acts
@@ -72,7 +76,7 @@ export class ResultSteps<P, B extends ContentBlock> {
     call: number,
     consumption: ReceivedEntry['consumption'],
     result: ProducedResult,
-    message: Message | null,
+    message: Readonly<{ message: Message; at: MessageAt }> | null,
     slot?: Readonly<{ entry: LoopRecordEntry; index: number }>,
   ): Promise<Step> {
     const fed: LoopRecordEntry = slot?.entry ?? {
@@ -83,9 +87,14 @@ export class ResultSteps<P, B extends ContentBlock> {
     const at = { call, index: slot?.index }
     const processing = this.processing(at, consumption, result)
     if (message === null) return this.processedBy(read, at, { append: [fed], ...processing })
-    const said = this.host.said(call, message, slot?.index)
+    const said = await this.host.messages.say(read, message.at, message.message)
+    if (!isSaid(said)) return said
+    const landed: LoopRecordEntry =
+      said.rejected === null || slot !== undefined
+        ? fed
+        : { kind: 'fed', call, answer: { kind: 'rejected', consumption, reason: said.rejected } }
     const phase = slot === undefined ? 'fed' : `slot-${slot.index}`
-    const step = await this.host.write(read, call, phase, { append: [fed], ...said })
+    const step = await this.host.write(read, call, phase, { append: [landed], ...said.parts })
     if (step !== 'progress') return step === 'changed' ? 'idle' : step
     const again = await this.host.deps.loops.journal.loadLoop(this.host.at())
     if ('failure' in again) return { kind: 'lost', failure: again.failure }

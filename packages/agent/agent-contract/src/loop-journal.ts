@@ -1,4 +1,4 @@
-import type { InputBatch, Reply } from './evaluation.ts'
+import type { InputBatch, ModelReplyAdmission, Reply } from './evaluation.ts'
 import type {
   AgentEventBody,
   CommandReceipt,
@@ -14,9 +14,14 @@ import type {
   DurableEvidence,
   ExecutionRevision,
 } from './identity.ts'
-import type { CallerCommit, EffectIntent, OriginalInputAcceptance } from './journal.ts'
+import type {
+  CallerCommit,
+  EffectIntent,
+  HandoffChange,
+  OriginalInputAcceptance,
+} from './journal.ts'
 import type { LoopAdoptionPin, LoopRecordEntry } from './loop-record.ts'
-import type { InvokeRuntimeContext } from './passages.ts'
+import type { InvokeRuntimeContext, PendingHandoff } from './passages.ts'
 
 /** The format of a loop execution record: an execution opened with it keeps no checkpoint, and `load` answers `invalid` on `execution` for it. */
 export const LOOP_RECORD_SCHEMA: Adoption = Object.freeze({
@@ -37,11 +42,14 @@ export type LoopJournalCommit<P> = ExecutionMutation<P> &
   Readonly<{
     authority: Authority
     expected: ExecutionRevision
-    /** Empty only when the commit restates issued effects to record that Tool accepted them. */
+    /** Empty only when the commit restates issued effects to record that Tool accepted them, or prepares a handoff. */
     append: readonly LoopRecordEntry[]
     events: readonly Exclude<AgentEventBody, { kind: 'ended' | 'entry' }>[]
     effects: readonly EffectIntent[]
     caller: CallerCommit
+    /** A message the execution writes is prepared before message admission judges it, and resolved where it applies. */
+    handoff?: Extract<HandoffChange, { kind: 'prepare' | 'resolve' }>
+    replyAdmission?: ModelReplyAdmission
   }>
 
 export type LoopRecordRead = Readonly<{
@@ -53,11 +61,11 @@ export type LoopRecordRead = Readonly<{
   history: DurableEvidence
   executionAttachment: Authority | null
   definition: Adoption
-  /** The batch the latest take took, or null before the first. */
   inputBatch: InputBatch | null
-  /** The controls the Journal accepted for this execution, with the stages each reached. */
   controls: readonly ControlRecord[]
   state: ExecutionState
+  /** The handoff prepared and not yet resolved: message admission is asked about this request, not a new one. */
+  handoff: PendingHandoff | null
 }>
 
 export interface AgentLoopJournal<P> {

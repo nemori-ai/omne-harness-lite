@@ -6,11 +6,12 @@ import {
   type LoopRecordRead,
   type Preparation,
   type ReceivedEntry,
+  type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import type { ModelCallId, ModelFault } from '@omne-harness/model-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { contactMainCall } from '../loop/contact.ts'
-import { invocationParts } from '../loop/identities.ts'
+import { invocationParts, stepOf } from '../loop/identities.ts'
 import { beforeModelCall, preparedBy } from '../loop/extension-positions.ts'
 import type { AskedEntry, LoopDrive, Step } from './drive.ts'
 import {
@@ -33,6 +34,7 @@ export class ModelSteps<P, B extends ContentBlock> {
   private readonly acceptance = new Map<number, 'accepted' | 'unknown'>()
   private readonly assembled = new Map<number, Outcome<Preparation, Failure>>()
   private readonly host: LoopDrive<P, B>
+  private readonly backedOff = new Set<number>()
 
   constructor(host: LoopDrive<P, B>) {
     this.host = host
@@ -47,6 +49,8 @@ export class ModelSteps<P, B extends ContentBlock> {
     const inputs = read.inputBatch
     if (inputs === null)
       return this.host.halt('invariant', `call ${call}: model() before any take()`)
+    await this.backoff(read, call)
+    if (this.host.signal.aborted) return 'idle'
     const advance = this.host.authority
     const conditions = await this.host.deps.conditions.read({
       ...this.host.access,
@@ -256,6 +260,13 @@ export class ModelSteps<P, B extends ContentBlock> {
     return typeof passed === 'object' && 'effect' in passed ? null : passed
   }
 
+  // After a reply was rejected, the next model call waits the configured denial backoff first; once per call.
+  private async backoff(read: LoopRecordRead, call: number): Promise<void> {
+    if (this.backedOff.has(call)) return
+    this.backedOff.add(call)
+    if (rejectedInARow(read.entries) > 0) await pause(this.host.backoffMs, this.host.signal)
+  }
+
   private async feed(
     read: LoopRecordRead,
     call: number,
@@ -291,7 +302,23 @@ export class ModelSteps<P, B extends ContentBlock> {
         ? await this.failed(read, call, pending, producer.call, termination.fault)
         : null
     if (failed !== null && !(typeof failed === 'object' && 'unformed' in failed)) return failed
-    const message = result.ok.kind === 'reply' ? result.ok.reply : null
+    const message =
+      result.ok.kind === 'reply' && producer.kind === 'model'
+        ? {
+            message: result.ok.reply,
+            at: {
+              call,
+              slot: 'reply',
+              source: {
+                kind: 'model-reply' as const,
+                step: stepOf(call),
+                action: pending.action,
+                call: producer.call,
+                result: result.ok.produced,
+              },
+            },
+          }
+        : null
     const presented = await this.host.results.present(
       read,
       call,
@@ -305,3 +332,19 @@ export class ModelSteps<P, B extends ContentBlock> {
       : presented
   }
 }
+
+function rejectedInARow(entries: readonly LoopRecordEntry[]): number {
+  const replies = entries.flatMap(entry =>
+    entry.kind === 'fed' && (entry.answer.kind === 'rejected' || entry.answer.kind === 'received')
+      ? [entry.answer.kind]
+      : [],
+  )
+  const kept = replies.findLastIndex(kind => kind !== 'rejected')
+  return replies.length - 1 - kept
+}
+
+const pause = (ms: number, signal: AbortSignal) =>
+  new Promise<void>(resolve => {
+    const timer = setTimeout(resolve, ms)
+    signal.addEventListener('abort', () => (clearTimeout(timer), resolve()), { once: true })
+  })

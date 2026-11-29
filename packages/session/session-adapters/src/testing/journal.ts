@@ -13,6 +13,7 @@ import {
   admissionProjectionOf,
   admit,
   damagedLedger,
+  admissionScopeOf,
   knownAdmission,
   originLedger,
   readAdmissionPage,
@@ -1482,14 +1483,8 @@ export function createJournal<P>(
     })
   }
 
-  function admissionScope(tenant: TenantId, id: AgentExecutionId): AdmissionScope {
-    const encoded = tenantCodec.encode(tenant)
-    return {
-      parts: [encoded.ok ? encoded.value : '', cell.session, id],
-      owner: JOURNAL_OWNER,
-      mint: journalEvidence,
-    }
-  }
+  const admissionScope = (tenant: TenantId, id: AgentExecutionId): AdmissionScope =>
+    admissionScopeOf(cell.session, tenant, id)
 
   function snapshotOf(execution: CheckpointExecution): Outcome<ExecutionSnapshot, Failure> {
     const replyAdmissions = admissionProjectionOf(
@@ -3911,6 +3906,7 @@ export function createJournal<P>(
     plannedReceipt,
     appendEvents,
     watermarkOf: execution => ranges.watermarkOf(execution),
+    admissionScope: execution => admissionScope(execution.tenant, execution.id),
     standingOf: execution => ({
       history: journalEvidence(`${cell.namespace}/${execution.id}/history`, execution.revision),
       executionAttachment: activeAttachment(execution)?.authority ?? null,

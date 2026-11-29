@@ -470,7 +470,7 @@ export function loopUnprocessed(view: ExecutionView, consumption: string): boole
   const fed = [...view.loop].some(
     ({ entry }) =>
       (entry.kind === 'fed' &&
-        entry.answer.kind === 'received' &&
+        (entry.answer.kind === 'received' || entry.answer.kind === 'rejected') &&
         entry.answer.consumption === consumption) ||
       (entry.kind === 'slot' &&
         entry.slot.kind === 'received' &&

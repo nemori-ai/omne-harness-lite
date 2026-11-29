@@ -18,10 +18,11 @@ import {
 } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { askTool } from '../loop/contact.ts'
-import { toolConsumption } from '../loop/identities.ts'
+import { agentEvidence, toolConsumption } from '../loop/identities.ts'
 import {
   deniedCandidate,
   placeholderCandidate,
+  toolPlaceholderProduced,
   toolRequestMaterial,
   toolResultCandidate,
   uncheckedCandidate,
@@ -31,6 +32,7 @@ import type { LoopDrive, Step } from './drive.ts'
 import { askedAction, type ActCall } from './model-call.ts'
 import { admissionPlace, chosenArguments } from './admission-steps.ts'
 import { BatchJudging } from './batch-judging.ts'
+import { isSaid } from './message-steps.ts'
 import { conclusionsOf, effectOf, rewrittenArguments } from './passes.ts'
 import { toolAnswer } from './reading.ts'
 import { loopConsumer } from './requests.ts'
@@ -94,9 +96,17 @@ export class BatchSteps<P, B extends ContentBlock> {
       verdict.category === null
         ? uncheckedCandidate(this.host.execution, act)
         : deniedCandidate(this.host.execution, act, { category: verdict.category, words: null })
+    const evidence = agentEvidence(`${this.host.execution}/${action}/denied`, verdict)
+    const source = { kind: 'action-denied' as const, action, evidence }
+    const said = await this.host.messages.say(
+      read,
+      { call, slot: `message-${index}`, source },
+      message,
+    )
+    if (!isSaid(said)) return said
     return this.host.commit(read, call, `denied-${index}`, {
       append: [{ kind: 'slot', call, action, slot: { kind: 'denied' } }],
-      ...this.host.said(call, message, index),
+      ...said.parts,
     })
   }
 
@@ -237,11 +247,16 @@ export class BatchSteps<P, B extends ContentBlock> {
   ): Promise<Step> {
     const notice = await this.placeholderOf(batch, index, entry)
     if ('failure' in notice) return { kind: 'lost', failure: notice.failure }
+    const { message, call, result } = notice.ok
+    const source = { kind: 'tool-result' as const, action: act.action, call, result }
+    const at = { call: batch.call, slot: `message-${index}`, source }
+    const said = await this.host.messages.say(read, at, message)
+    if (!isSaid(said)) return said
     return this.host.commit(read, batch.call, `background-${index}`, {
       append: [
         { kind: 'slot', call: batch.call, action: act.action, slot: { kind: 'background' } },
       ],
-      ...this.host.said(batch.call, notice.ok, index),
+      ...said.parts,
     })
   }
 
@@ -279,17 +294,19 @@ export class BatchSteps<P, B extends ContentBlock> {
       action: id,
       slot: { kind: 'received', consumption: entry.consumption },
     }
-    return host.results.present(
-      read,
-      batch.call,
-      entry.consumption,
-      result,
-      rewritten ?? candidate,
-      {
-        entry: slot,
-        index,
+    if (result.producer.kind !== 'tool') throw new TypeError(`${id} has no tool call`)
+    const said = {
+      message: rewritten ?? candidate,
+      at: {
+        call: batch.call,
+        slot: `message-${index}`,
+        source: { kind: 'tool-result' as const, action: id, call: result.producer.call, result },
       },
-    )
+    }
+    return host.results.present(read, batch.call, entry.consumption, result, said, {
+      entry: slot,
+      index,
+    })
   }
 
   private async placeholderOf(batch: BatchCall, index: number, entry: ReceivedEntry) {
@@ -307,9 +324,12 @@ export class BatchSteps<P, B extends ContentBlock> {
       throw new TypeError(`call ${batch.call} takes a placeholder that is not one`)
     const tool = resolveToolInvocationRef(received.key.reference, host.access.tenant)
     if ('failure' in tool) throw new TypeError(`call ${batch.call} names no tool call`)
-    return succeed(
-      placeholderCandidate(host.execution, proposed.ok.act, tool.ok.call, delivery.source),
-    )
+    const { call } = tool.ok
+    return succeed({
+      message: placeholderCandidate(host.execution, proposed.ok.act, call, delivery.source),
+      call,
+      result: toolPlaceholderProduced(call, delivery),
+    })
   }
 
   async answer(view: LoopRecordView, call: number): Promise<Outcome<LoopData, Failure>> {
@@ -372,7 +392,9 @@ export class BatchSteps<P, B extends ContentBlock> {
     if ('failure' in entry) return entry
     const notice = await this.placeholderOf(batch, index, entry.ok)
     if ('failure' in notice) return notice
-    const text = notice.ok.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : []))
+    const text = notice.ok.message.blocks.flatMap(block =>
+      block.kind === 'text' ? [block.text] : [],
+    )
     return succeed({ kind: 'background', ok: true, text: text.join('') })
   }
 

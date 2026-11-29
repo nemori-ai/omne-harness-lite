@@ -3244,12 +3244,12 @@ export {};
 ## 声明文件 `loop-journal.d.ts`
 
 ```ts
-import type { InputBatch, Reply } from './evaluation.ts';
+import type { InputBatch, ModelReplyAdmission, Reply } from './evaluation.ts';
 import type { AgentEventBody, CommandReceipt, ControlRecord, ExecutionMutation, ExecutionState } from './execution.ts';
 import type { Access, Adoption, AgentExecutionId, Authority, DurableEvidence, ExecutionRevision } from './identity.ts';
-import type { CallerCommit, EffectIntent, OriginalInputAcceptance } from './journal.ts';
+import type { CallerCommit, EffectIntent, HandoffChange, OriginalInputAcceptance } from './journal.ts';
 import type { LoopAdoptionPin, LoopRecordEntry } from './loop-record.ts';
-import type { InvokeRuntimeContext } from './passages.ts';
+import type { InvokeRuntimeContext, PendingHandoff } from './passages.ts';
 export declare const LOOP_RECORD_SCHEMA: Adoption;
 export type LoopJournalOpen<P> = ExecutionMutation<P> & Readonly<{
     originals: readonly [
@@ -3268,6 +3268,10 @@ export type LoopJournalCommit<P> = ExecutionMutation<P> & Readonly<{
     }>[];
     effects: readonly EffectIntent[];
     caller: CallerCommit;
+    handoff?: Extract<HandoffChange, {
+        kind: 'prepare' | 'resolve';
+    }>;
+    replyAdmission?: ModelReplyAdmission;
 }>;
 export type LoopRecordRead = Readonly<{
     revision: ExecutionRevision;
@@ -3280,6 +3284,7 @@ export type LoopRecordRead = Readonly<{
     inputBatch: InputBatch | null;
     controls: readonly ControlRecord[];
     state: ExecutionState;
+    handoff: PendingHandoff | null;
 }>;
 export interface AgentLoopJournal<P> {
     openLoop(input: LoopJournalOpen<P>): Reply<Readonly<{
@@ -3424,6 +3429,10 @@ export type LoopFinishTarget = Readonly<{
 export type LoopAnswer = Readonly<{
     kind: 'received';
     consumption: ConsumptionId;
+}> | Readonly<{
+    kind: 'rejected';
+    consumption: ConsumptionId;
+    reason: string;
 }> | Readonly<{
     kind: 'inline';
     value: LoopData;

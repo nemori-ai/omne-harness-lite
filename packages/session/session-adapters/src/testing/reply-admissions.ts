@@ -25,6 +25,8 @@ import { canonical } from './canonical.ts'
 import { itemText, NeedItems, type ClosedTable, type ItemRef } from './closed-items.ts'
 import { sameEvidence } from './journal-handoff-checks.ts'
 import { admissionRecord } from './journal-records.ts'
+import { journalEvidence, JOURNAL_OWNER } from './journal-values.ts'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 // The reply admission ledger of an execution: its records by sequence, its projection, the pages a
 // reader reads and the read positions a commit saves.
 
@@ -56,6 +58,19 @@ export type AdmissionScope = Readonly<{
   owner: string
   mint(record: string, revision: number): DurableEvidence
 }>
+
+export function admissionScopeOf(
+  session: string,
+  tenant: TenantId,
+  id: AgentExecutionId,
+): AdmissionScope {
+  const encoded = tenantCodec.encode(tenant)
+  return {
+    parts: [encoded.ok ? encoded.value : '', session, id],
+    owner: JOURNAL_OWNER,
+    mint: journalEvidence,
+  }
+}
 
 export type AdmissionCounters = {
   seeks: number

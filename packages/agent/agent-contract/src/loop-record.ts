@@ -51,6 +51,8 @@ export type LoopFinishTarget = Readonly<{
 
 export type LoopAnswer =
   | Readonly<{ kind: 'received'; consumption: ConsumptionId }>
+  /** A model reply received whose admission rejected it: the result stays, the reply is not in the history. */
+  | Readonly<{ kind: 'rejected'; consumption: ConsumptionId; reason: string }>
   | Readonly<{ kind: 'inline'; value: LoopData }>
   | Readonly<{ kind: 'slots' }>
 
@@ -758,6 +760,8 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
     if (found.fed) return 'settled'
     const batched = found.kind === 'asked' && found.target.kind === 'act'
     if (batched !== (answer.kind === 'slots')) return 'answer-shape'
+    const model = found.kind === 'issued' && found.target.kind === 'model'
+    if (answer.kind === 'rejected' && !model) return 'answer-shape'
     if (batched && actsOf(draft, call).some(act => act.slot === null)) return 'unanswered'
     if (found.kind === 'asked' && !batched) return 'unanswered'
     draft.fed.push(call)

@@ -203,6 +203,16 @@ function answer(value: unknown): Read<LoopAnswer> {
       ? succeed({ kind: 'received', consumption: consumption.ok })
       : consumption
   }
+  if (value['kind'] === 'rejected') {
+    const read = fields(value, ['kind', 'consumption', 'reason'], 'the answer')
+    if (!('ok' in read)) return read
+    const consumption = identity(decodeConsumptionId, value['consumption'], 'the consumption')
+    if (!('ok' in consumption)) return consumption
+    const reason = value['reason']
+    return typeof reason === 'string'
+      ? succeed({ kind: 'rejected', consumption: consumption.ok, reason })
+      : fail('the reason is not text')
+  }
   const read = fields(value, ['kind', 'value'], 'the answer')
   if (!('ok' in read)) return read
   if (value['kind'] !== 'inline') return fail('the answer is unknown')

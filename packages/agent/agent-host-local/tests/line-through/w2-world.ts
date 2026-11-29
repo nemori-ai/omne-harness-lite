@@ -301,6 +301,9 @@ export type W2Options = Readonly<{
   root?: string
   storageLimits?: LineWorldOptions['storageLimits']
   maxRunSteps?: number
+  denialBackoffMs?: number
+  /** Whose message admission the agent asks: Session's, or the scripted one a case can make reject. */
+  handoff?: 'scripted' | 'external'
   progression?: 'evaluate-completion' | 'continue'
   onHandoff?: (input: unknown, answer: unknown) => void
   wrapAgentDependencies?: (dependencies: Dependencies) => Dependencies
@@ -406,10 +409,13 @@ export async function openW2World(options: W2Options) {
     ],
     ...(options.report === undefined ? {} : { journalReport: options.report }),
     ...(options.reception === undefined ? {} : { reception: options.reception }),
-    handoff: 'external',
+    handoff: options.handoff ?? 'external',
     hostConfig: {
       instanceIdleMs: 2_000_000_000,
       ...(options.maxRunSteps === undefined ? {} : { maxRunSteps: options.maxRunSteps }),
+      ...(options.denialBackoffMs === undefined
+        ? {}
+        : { denialBackoffMs: options.denialBackoffMs }),
     },
     ...(options.receiverRecords === undefined ? {} : { receiverRecords: options.receiverRecords }),
     ...(options.root === undefined ? {} : { root: options.root }),

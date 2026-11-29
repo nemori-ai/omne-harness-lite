@@ -1,8 +1,8 @@
 import type { ContentBlock } from '@omne-harness/content-block'
-import type { Message } from '@omne-harness/message'
 import { resolveToolInvocationRef } from '@omne-harness/tool-contract'
 import {
   decodeAgentOperationId,
+  decodePassageId,
   toolActionOf,
   foldLoopRecord,
   loopHumanWaits,
@@ -48,6 +48,7 @@ import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import { admissionPlace, admitAsking } from './admission-steps.ts'
 import { BatchSteps } from './batch-steps.ts'
 import { CardSteps, plainData } from './card-steps.ts'
+import { isSaid, MessageSteps } from './message-steps.ts'
 import { wake, type AskedCall } from './replay.ts'
 import { modelAnswer, modelResultOf } from './model-call.ts'
 import {
@@ -109,7 +110,10 @@ export type LoopEngineDependencies<P, B extends ContentBlock> = Pick<
 export type Step = 'progress' | 'idle' | 'ended' | Readonly<{ kind: 'lost'; failure: Failure }>
 type Committed = Step | 'changed'
 export type Commit = Partial<
-  Pick<LoopJournalCommit<unknown>, 'append' | 'events' | 'effects' | 'caller'>
+  Pick<
+    LoopJournalCommit<unknown>,
+    'append' | 'events' | 'effects' | 'caller' | 'handoff' | 'replyAdmission'
+  >
 >
 export type AskedEntry = Extract<LoopRecordEntry, { kind: 'asked' }>
 type ToolTarget = Extract<LoopIssueTarget, { kind: 'tool' }>
@@ -127,6 +131,8 @@ export type DriveFor<P> = Readonly<{
   authority: Authority
   scope: DurableEvidence
   loop: LoopDefinition
+  /** How long the next model call waits after a model reply was rejected. */
+  backoffMs: number
 }>
 
 export class LoopDrive<P, B extends ContentBlock> {
@@ -140,6 +146,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   private readonly batches = new BatchSteps<P, B>(this)
   readonly cards: CardSteps<P, B>
   readonly results = new ResultSteps<P, B>(this)
+  readonly messages = new MessageSteps<P, B>(this)
   signal: AbortSignal = new AbortController().signal
   readonly deps: LoopEngineDependencies<P, B>
   readonly access: Access<P>
@@ -147,6 +154,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly authority: Authority
   readonly scope: DurableEvidence
   readonly loop: LoopDefinition
+  readonly backoffMs: number
   private stopped: LoopFailure | null = null
   private cursor: string | null = null
   private poked: (() => void) | null = null
@@ -159,6 +167,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.authority = of.authority
     this.scope = of.scope
     this.loop = of.loop
+    this.backoffMs = of.backoffMs
     this.cards = new CardSteps(this)
   }
 
@@ -563,25 +572,22 @@ export class LoopDrive<P, B extends ContentBlock> {
     return this.commit(read, call, 'background', { append })
   }
 
-  private remind(read: LoopRecordRead, owed: OwedReminder): Promise<Step> {
+  private async remind(read: LoopRecordRead, owed: OwedReminder): Promise<Step> {
     const { call, point, action, index, message } = owed
     const at = action === null ? point : `${point}/${action}`
-    const record = `${this.execution}/loop/call-${call}/${at}/${index}/reminder`
-    const source = agentEvidence(record, message)
-    return this.commit(read, call, `remind-${at}-${index}`, {
+    const id = `${loopAction(call)}/${at}/${index}`
+    const passage = minted(decodePassageId(id), id)
+    const slot = `remind-${at}-${index}`
+    const said = await this.messages.say(
+      read,
+      { call, slot, source: { kind: 'reminder', passage } },
+      message,
+    )
+    if (!isSaid(said)) return said
+    return this.commit(read, call, slot, {
       append: [{ kind: 'reminded', call, point, action, index }],
-      events: [{ kind: 'message', message, source }],
-      caller: { kind: 'message', message, source, admission: source },
+      ...said.parts,
     })
-  }
-
-  said(call: number, message: Message, index?: number) {
-    const record = `${this.execution}/loop/call-${call}/message${index === undefined ? '' : `-${index}`}`
-    const source = agentEvidence(record, message)
-    return {
-      events: [{ kind: 'message' as const, message, source }],
-      caller: { kind: 'message' as const, message, source, admission: source },
-    }
   }
 
   private proposalOf(view: LoopRecordView, id: string) {
@@ -831,6 +837,10 @@ export class LoopDrive<P, B extends ContentBlock> {
       if (entry.kind !== 'fed' || this.answers.has(entry.call)) continue
       if (entry.answer.kind === 'inline') {
         this.answers.set(entry.call, entry.answer.value)
+        continue
+      }
+      if (entry.answer.kind === 'rejected') {
+        this.answers.set(entry.call, { kind: 'rejected', reason: entry.answer.reason })
         continue
       }
       const value =

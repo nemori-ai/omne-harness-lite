@@ -34,6 +34,8 @@ export async function openLoop(
     | 'root'
     | 'deployedTenants'
     | 'enabledExtensions'
+    | 'denialBackoffMs'
+    | 'handoff'
   >,
 ): Promise<W2World> {
   const loops = scriptedLoops<unknown>({ script })
@@ -87,6 +89,28 @@ export function appendedTo(w: W2World): LoopRecordEntry[] {
     return answer
   }
   return landed
+}
+
+/** Each message handoff the engine resolves from now on: the source it named and what message admission decided. */
+export function resolvedBy(w: W2World): Readonly<{ source: string; decision: string }>[] {
+  const resolved: Readonly<{ source: string; decision: string }>[] = []
+  const journal = loopJournal(w) as { appendLoop: AgentLoopJournal<unknown>['appendLoop'] }
+  const append = journal.appendLoop.bind(journal)
+  journal.appendLoop = async input => {
+    const answer = await append(input)
+    const { handoff } = input
+    if (
+      'ok' in answer &&
+      handoff?.kind === 'resolve' &&
+      handoff.outcome.request.kind === 'execution'
+    )
+      resolved.push({
+        source: handoff.outcome.request.source.kind,
+        decision: handoff.outcome.decision.kind,
+      })
+    return answer
+  }
+  return resolved
 }
 
 /** The entries of the execution's record as it is now. */

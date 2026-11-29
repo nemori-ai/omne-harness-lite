@@ -214,6 +214,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
         authority: opened.ok.authority,
         scope: binding.scope,
         loop: resolved.ok.definition,
+        backoffMs: options.configuration.denialBackoffMs,
       })
       return succeed(started(execution, drive))
     },
@@ -249,6 +250,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
         authority: attached.ok.authority,
         scope: binding.scope,
         loop: resolved.ok.definition,
+        backoffMs: options.configuration.denialBackoffMs,
       })
       if (resolved.ok.version !== version) {
         const gone = `the adopted loop ${name} version ${version} is no longer held (now ${resolved.ok.version})`

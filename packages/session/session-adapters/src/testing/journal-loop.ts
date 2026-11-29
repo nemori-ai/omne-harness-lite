@@ -37,7 +37,9 @@ import type { NewBindings } from './journal-receiving.ts'
 import { storedLoopEntry } from '../journal/loop-entries.ts'
 import { openedBlobs, openedFacts } from './journal-open.ts'
 import { openLoopKey, revisionOf, semanticKey } from './journal-values.ts'
+import { checkedHandoff, pendingHandoff, type Landing } from './journal-loop-handoff.ts'
 import { receiptIn } from './operation-answers.ts'
+import type { AdmissionScope } from './reply-admissions.ts'
 import type {
   Attempt,
   JointCommitKind,
@@ -91,6 +93,7 @@ export type LoopHooks<P> = Readonly<{
     cause: DurableEvidence,
   ): void
   watermarkOf(execution: MemoryExecution): DurableEvidence
+  admissionScope(execution: MemoryExecution): AdmissionScope
   standingOf(execution: MemoryExecution): Readonly<{
     history: DurableEvidence
     executionAttachment: Authority | null
@@ -189,6 +192,7 @@ const compacts = (caller: LoopJournalCommit<unknown>['caller']): boolean =>
 
 type Judged = Readonly<{
   execution: LoopExecution
+  landing: Landing
   entries: readonly LoopRecordEntry[]
   extended: LoopRecordView
   takes: readonly Take[]
@@ -280,11 +284,12 @@ function appendedOf<P>(
   const unpaired = unpairedEffect(input, effects.ok.added)
   if (unpaired !== undefined) return fail(unpaired)
   const completes = input.caller.kind === 'processed'
-  if (entries.ok.length === 0 && effects.ok.accepted.length === 0 && !completes)
+  const prepares = input.handoff?.kind === 'prepare'
+  if (entries.ok.length === 0 && effects.ok.accepted.length === 0 && !completes && !prepares)
     return fail(
       invalid(
         'append',
-        'a commit appends entries, records that Tool accepted a call or processes a result',
+        'a commit appends entries, records that Tool accepted a call, processes a result or prepares a handoff',
       ),
     )
   if (compacts(input.caller)) return fail(invalid('caller', 'a loop execution does not compact'))
@@ -303,8 +308,10 @@ function judged<P>(
   if (stands !== undefined) return stands
   const appended = appendedOf(execution, input)
   if (!('ok' in appended)) return { kind: 'answer', value: appended }
+  const landing = checkedHandoff(execution, input)
+  if (!('ok' in landing)) return { kind: 'answer', value: landing }
   const refused = input.caller.kind === 'none' ? undefined : hooks.participation(input.caller.kind)
-  return refused ?? { execution, ...appended.ok }
+  return refused ?? { execution, landing: landing.ok, ...appended.ok }
 }
 
 function batched<P>(
@@ -317,16 +324,18 @@ function batched<P>(
   const revision = execution.revision + 1
   const evidence = hooks.ownEvidence(execution.id, key, revision)
   const step = judge.takes.at(-1)?.step ?? execution.loop.step
+  const handed = judge.landing(revision, evidence, hooks.admissionScope(execution))
   const brought = eventFacts(execution, input.events, {
     step,
     evidence,
     taken: taken => judge.takes.find(item => item.batch.id === taken.id)?.step ?? step,
-    publishes: true,
+    publishes: handed.publishes,
   })
   const from = execution.loop.entries.length
   const stored = judge.entries.map(storedLoopEntry)
   const facts: FactBody[] = [
     ...brought.facts,
+    ...handed.facts,
     ...intendedFacts(judge.added, step),
     ...stored.map((item, at): FactBody => ({
       kind: 'loop.entry',
@@ -359,7 +368,12 @@ function batched<P>(
   return {
     kind: 'batch',
     facts: [...facts, ...bound.facts],
-    blobs: [...brought.blobs, ...bound.blobs, ...stored.flatMap(item => item.blobs)],
+    blobs: [
+      ...brought.blobs,
+      ...handed.blobs,
+      ...bound.blobs,
+      ...stored.flatMap(item => item.blobs),
+    ],
     kinds: input.caller.kind === 'none' ? [] : [input.caller.kind],
     derive: receiptIn,
     project: (_batch, folded) => {
@@ -381,6 +395,7 @@ function batched<P>(
         const at = execution.effects.findIndex(existing => existing.action === effect.action)
         execution.effects[at] = copy(effect)
       }
+      handed.apply(revision)
       execution.revision = revision
       hooks.appendEvents(execution, input.events, evidence)
       if (conclusion !== null) ended(hooks, execution, conclusion, disposition)
@@ -524,6 +539,7 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
         definition: copy(execution.loop.definition),
         inputBatch: copy(execution.loop.inputBatch),
         controls: copy(execution.controls),
+        handoff: pendingHandoff(execution),
       })
     },
   }
