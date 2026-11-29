@@ -224,10 +224,10 @@ import type { AssemblyInput, AssemblyFailure, AssemblyUnknown, FitVerdict } from
 import type { StablePreparation } from './preparation.js';
 import type { RepresentationResult } from './representation.js';
 import type { OperationContext } from './operation-context.js';
-import { type ContinuationFacts } from './model-input.js';
+import { type Continuation } from './model-input.js';
 export declare function measureLayers<P>(input: AssemblyInput<P>, context: OperationContext<P>, prepared: StablePreparation, represented: Extract<RepresentationResult, {
     kind: 'chosen';
-}>, assembled: M.AssembledModelInput, facts: ContinuationFacts): Promise<Readonly<{
+}>, assembled: M.AssembledModelInput, continuation: Continuation): Promise<Readonly<{
     kind: 'measured';
     whole: M.RequestBudget;
     verdict: FitVerdict;
@@ -510,6 +510,7 @@ export declare function validateInput<P>(input: AssemblyInput<P>): AssemblyFailu
 import { type TextContentBlock } from '@omne-harness/content-block';
 import { type MessageId, type SystemReminderMessage } from '@omne-harness/message';
 export declare function canonical(value: unknown): string;
+export declare function digestOfText(text: string): string;
 export declare function digest(value: unknown): string;
 export declare function adoptionDigest(value: unknown): string;
 export declare function messageId(value: unknown): MessageId;
@@ -569,12 +570,16 @@ import type { Access } from './refs.js';
 import type { AdoptedRequestFact, AssemblyFailure, ContinuationBasis, HistoryEvidence, ProjectedMessage, SelectedModel } from './values.js';
 export type ModelInputContent = Pick<M.AssembledModelInput, 'system' | 'messages' | 'tools' | 'toolChoice' | 'source'>;
 export declare function buildModelInput(selection: Pick<SelectedModel, 'profile' | 'parameters' | 'replay'>, content: ModelInputContent): M.AssembledModelInput;
+export type MessageTexts = readonly string[];
+export declare const messageTexts: (messages: readonly Message[]) => MessageTexts;
 export type ContinuationFacts = Omit<ContinuationBasis, 'call' | 'fixed'>;
-export declare function continuationFacts(history: HistoryEvidence, selection: SelectedModel, assembled: M.AssembledModelInput, projection: M.Adoption): ContinuationFacts;
-export declare function lineageFor<P>(access: Access<P>, projected: readonly ProjectedMessage[], messages: readonly Message[], continuation: Readonly<{
+export declare function continuationFacts(history: HistoryEvidence, selection: SelectedModel, assembled: M.AssembledModelInput, projection: M.Adoption, texts: MessageTexts): ContinuationFacts;
+export type Continuation = Readonly<{
     adopted: AdoptedRequestFact | null;
     facts: ContinuationFacts;
-}> | null): M.PreparationLineage | AssemblyFailure;
+    texts: MessageTexts;
+}>;
+export declare function lineageFor<P>(access: Access<P>, projected: readonly ProjectedMessage[], messages: readonly Message[], continuation: Continuation | null): M.PreparationLineage | AssemblyFailure;
 ```
 
 ## 声明文件 `operation-context.d.ts`

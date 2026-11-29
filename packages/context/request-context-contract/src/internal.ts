@@ -11,8 +11,11 @@ export function canonical(value: unknown): string {
     .map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`)
     .join(',')}}`
 }
+export function digestOfText(text: string): string {
+  return createHash('sha256').update(text).digest('base64url')
+}
 export function digest(value: unknown): string {
-  return createHash('sha256').update(canonical(value)).digest('base64url')
+  return digestOfText(canonical(value))
 }
 export function adoptionDigest(value: unknown): string {
   return createHash('sha256').update(canonical(value)).digest('hex')

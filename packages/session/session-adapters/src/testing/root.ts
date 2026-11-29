@@ -411,9 +411,7 @@ export function createCell<P>(tenant: TenantId, session: SessionId, hooks: Journ
       records: readonly import('@omne-harness/session-contract').SessionAttemptRecord[],
     ) {
       if (!draft) throw new Error('Session attempt records adopted outside common root')
-      const sources = withAttemptRecords(draft.sources, records)
-      if (sources === draft.sources) return
-      draft = { ...draft, sources }
+      draft = { ...draft, sources: withAttemptRecords(draft.sources, records) }
       touch()
     },
     mutate<T>(action: () => T): T {
