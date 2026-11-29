@@ -31,10 +31,12 @@ it('static application description controls member selection and the published m
       output: async () => {},
     })
     expect(seen[0]).toEqual(['--filter', '@omne/test-app...', 'run', 'build'])
-    expect(seen[1]?.slice(0, 3)).toEqual([
+    expect(seen[1]?.slice(0, 5)).toEqual([
       '--filter',
       '@omne/test-app',
       '--config.inject-workspace-packages=true',
+      '--config.minimum-release-age=0',
+      'deploy',
     ])
     const unpack = join(root, 'unpack')
     await mkdir(unpack)

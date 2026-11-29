@@ -96,6 +96,7 @@ export async function stageArtifact(
       '--filter',
       definition.member,
       '--config.inject-workspace-packages=true',
+      '--config.minimum-release-age=0',
       'deploy',
       '--prod',
       '--offline',
