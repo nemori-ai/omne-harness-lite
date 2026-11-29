@@ -187,7 +187,7 @@ export function takenMeasured(
 const left = (reason: string): Acceptance => ({ card: '#1758', reason })
 
 const REQUEST_NAMED = left(
-  'what a step writes about the request it makes names every message of that request, once each: the request record and the continuation the Agent keeps, the choices of representation, and the reduced request and the message identities Model keeps. The fourth run took out what was written again and again; storing once what successive requests share is a candidate on #1667',
+  'what a step writes about the request it makes names every message of that request, once each: the request record and the continuation the Agent keeps, the choices of representation, and the reduced request Model keeps. The fourth run took out what was written again and again; storing once what successive requests share is a candidate on #1667',
 )
 
 const BUDGET: Budget = {
