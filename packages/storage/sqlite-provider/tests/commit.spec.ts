@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CommitResultV2, FactCommandV2, RolledBackV2 } from '@omne-harness/sql-contract'
 import { unpackText } from '@omne-harness/sql-contract/worker'
 import { canonicalJson } from '../src/json.ts'
@@ -405,6 +405,20 @@ describe('rejection order (SPEC 7.2, adjacent steps)', () => {
       )
       expect(kindOf(result)).toBe('rejected_before_accept/command_limit')
       expect(diagnosticOf(result)).toMatch(/^command_limit: maxRequestBytes 5\d\d\d > 5000$/)
+    })
+
+    it('judges the facts of a command twice before it is sent: once for the limits, once for the digest of the input', async () => {
+      const { storage } = await ready()
+      const marker = `marker-${'m'.repeat(64)}`
+      const judged = vi.spyOn(String.prototype, 'isWellFormed')
+      try {
+        await storage.commit(
+          commitRequest(built, { commands: [command('ledger', { text: marker })] }),
+        )
+        expect(judged.mock.contexts.filter(each => String(each) === marker)).toHaveLength(2)
+      } finally {
+        judged.mockRestore()
+      }
     })
 
     it('measures the whole request and each command as the UTF-8 bytes of their canonical text', async () => {

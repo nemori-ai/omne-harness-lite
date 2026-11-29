@@ -1,6 +1,6 @@
 import { canonicalDigest } from '@omne-harness/tool'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { definitionDigest } from '../../../src/rows/tool-bindings/definition-digest.ts'
 
 type Loose = { name: string; usage: { text: string; notes: string[] } }
@@ -21,6 +21,20 @@ it('answers the canonical digest, whether the definition is frozen or not', () =
   const kept = asDefinition(frozen(loose()))
   expect(definitionDigest(kept)).toBe(expected)
   expect(definitionDigest(kept)).toBe(expected)
+})
+
+it('writes the text of a definition frozen through and through once', () => {
+  const kept = asDefinition(frozen(loose()))
+  const first = definitionDigest(kept)
+  const written = vi.spyOn(JSON, 'stringify')
+  try {
+    expect(definitionDigest(kept)).toBe(first)
+    expect(written).not.toHaveBeenCalled()
+    definitionDigest(asDefinition(loose()))
+    expect(written).toHaveBeenCalled()
+  } finally {
+    written.mockRestore()
+  }
 })
 
 it('digests anew a definition that can still change, each time it is asked', () => {

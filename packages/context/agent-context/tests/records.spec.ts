@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { canonical, digest } from '../src/records.ts'
 
 function frozen<T>(value: T): T {
@@ -18,6 +18,20 @@ it('writes the same text for a value frozen through and through as for one that 
   expect(canonical(kept)).toBe(TEXT)
   expect(canonical(kept)).toBe(TEXT)
   expect(digest(kept)).toBe(digest(sample()))
+})
+
+it('walks a value frozen through and through once, and a part of it kept inside a new value not again', () => {
+  const kept = frozen(sample())
+  canonical(kept)
+  const entries = vi.spyOn(Object, 'entries')
+  try {
+    expect(canonical(kept)).toBe(TEXT)
+    expect(entries).not.toHaveBeenCalled()
+    expect(canonical([kept.a, kept.b])).toBe('[{"c":"é"},[1,{"a":"x","z":null},null]]')
+    expect(entries).not.toHaveBeenCalled()
+  } finally {
+    entries.mockRestore()
+  }
 })
 
 it('writes anew a value that can still change', () => {
