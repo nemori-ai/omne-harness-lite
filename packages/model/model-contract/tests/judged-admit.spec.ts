@@ -27,7 +27,9 @@ function strings(value: unknown): number {
   )
 }
 
-const readsOf = (spy: ReturnType<typeof vi.spyOn>, tree: unknown): number => {
+type Spied = Readonly<{ mock: Readonly<{ calls: readonly (readonly unknown[])[] }> }>
+
+const readsOf = (spy: Spied, tree: unknown): number => {
   const members = new Set<unknown>()
   const walk = (value: unknown): void => {
     if (typeof value !== 'object' || value === null) return
