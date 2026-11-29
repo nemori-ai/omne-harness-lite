@@ -983,6 +983,11 @@
               "pending": false
             },
             {
+              "name": "MessagesWitness",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "LlmProfile",
               "kind": "type",
               "pending": false
@@ -1458,6 +1463,16 @@
             },
             {
               "name": "requestRepresentation",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "messagesWitness",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "witnessed",
               "kind": "value",
               "pending": false
             },

@@ -82,6 +82,7 @@
 - `MediaFrame` · `live-call.d.ts`
 - `MediaMeasurementFact` · `profile.d.ts`
 - `MediaWrite` · `live-call.d.ts`
+- `MessagesWitness` · `messages-witness.d.ts`
 - `MeterRepresentation` · `profile.d.ts`
 - `ModalityRequirement` · `profile.d.ts`
 - `ModelAccountSnapshot` · `result-delivery-values.d.ts`
@@ -362,6 +363,7 @@
 - `judgeFixedModelRequest` · `judge-request.d.ts`
 - `judgeModelRequest` · `judge-request.d.ts`
 - `judgeReplayDeclaration` · `replay-values.d.ts`
+- `messagesWitness` · `messages-witness.d.ts`
 - `projectReplay` · `replay-values.d.ts`
 - `readCredentialLayer` · `credential-values.d.ts`
 - `requestHead` · `request-head.d.ts`
@@ -369,6 +371,7 @@
 - `resolveModelOperationRef` · `reference.d.ts`
 - `selectCredentialLayer` · `credential-values.d.ts`
 - `supplyOf` · `supply.d.ts`
+- `witnessed` · `messages-witness.d.ts`
 
 ## 入口 `./provider-asset` · `provider-asset.d.ts`
 
@@ -449,7 +452,7 @@ import type { AckInput, AckReceipt, Admission, CallContact, ControlState, Custod
 import type { MaterializationReceipt } from './provider-protocol.ts';
 import type { DurableEvidence } from './result.ts';
 import type { CallAccount } from '@omne-harness/call-account';
-import type { MessageId } from '@omne-harness/message';
+import type { MessagesWitness } from './messages-witness.ts';
 export type GrowingContentKind = 'text' | 'thinking' | 'tool-arguments' | 'voice';
 export type VisibleBlock = Readonly<{
     kind: 'sealed';
@@ -546,7 +549,7 @@ export type DispatchRecord = Readonly<{
         receipt: MaterializationReceipt;
         source: DurableEvidence;
     }> | null;
-    messages?: readonly MessageId[];
+    messages?: MessagesWitness;
     withoutReplay?: 'resend' | 'later';
     instants?: DispatchInstants;
     request?: string;
@@ -1455,6 +1458,12 @@ export interface ModelDriverHost<P> extends ModelInstanceHost<P> {
 }
 ```
 
+## 声明文件 `equality-digest.d.ts`
+
+```ts
+export declare function equalityDigest(text: string): string;
+```
+
 ## 声明文件 `fault-shape.d.ts`
 
 ```ts
@@ -1537,6 +1546,7 @@ export { decodeProviderName } from './provider-name.ts';
 export { MODEL_IDENTITY_MAX_LENGTH, MODEL_IDENTITY_PREFIXES, compareOutputCursors, decodeDispatchId, decodeModelCallId, decodeModelDiagnosticCursor, decodeModelDiagnosticId, decodeModelInstanceId, decodeModelOperationId, decodeOutputCursor, decodeResultVersion, decodeRevision, } from './identity-values.ts';
 export { deriveGuardControlOperation } from './guard-control.ts';
 export { replaySourceCall } from './replay-values.ts';
+export type { MessagesWitness } from './messages-witness.ts';
 export type { ModelInvocationParts, ModelInvocationRef, ModelReferenceFailure, ModelReferenceRejection, } from './reference.ts';
 export { MODEL_REFERENCE_MAX_LENGTH, encodeModelInvocationRef, decodeModelInvocationRef, resolveModelInvocationRef, } from './reference.ts';
 export { profileResolutionValue, readProfileResolution, judgeModelParameters, judgeToolDeclarations, } from './profile-codec.ts';
@@ -1693,6 +1703,18 @@ export interface ModelLivePreparation<P> {
         source: Adoption;
     }>): Reply<LiveModelRequest>;
 }
+```
+
+## 声明文件 `messages-witness.d.ts`
+
+```ts
+import type { MessageId } from '@omne-harness/message';
+export type MessagesWitness = Readonly<{
+    count: number;
+    digest: string;
+}>;
+export declare function messagesWitness(ids: readonly MessageId[]): MessagesWitness;
+export declare function witnessed(witness: MessagesWitness, ids: readonly MessageId[]): readonly MessageId[] | null;
 ```
 
 ## 声明文件 `mint.d.ts`
@@ -2972,6 +2994,7 @@ export { decodeModelOperationRef, encodeModelOperationRef, resolveModelOperation
 export type { ModelAdmitCandidate, ModelInputRejection } from '../judge-request.ts';
 export { MODEL_INPUT_LIMITS, judgeAdmit, judgeFixedModelRequest, judgeModelRequest, } from '../judge-request.ts';
 export { requestHead, requestRepresentation } from '../request-head.ts';
+export { messagesWitness, witnessed } from '../messages-witness.ts';
 export { continuedMessages, judgeReplayDeclaration, projectReplay } from '../replay-values.ts';
 export { supplyOf, type ModelSupply } from '../supply.ts';
 ```
@@ -3407,6 +3430,7 @@ import type { Message } from '@omne-harness/message';
 import type { JsonValue } from '@omne-harness/json-text';
 import type { ModelInvocationRef } from './reference.ts';
 import type { DecisionAsk } from './decision-call.ts';
+import type { MessagesWitness } from './messages-witness.ts';
 import type { ModelModality, ParameterAdoption, ReplayDeclaration } from './profile.ts';
 declare const identity: unique symbol;
 export type Identity<K extends string> = string & {
@@ -3559,11 +3583,11 @@ export type DecisionsModelRequest = RequestCommon & DecisionsRequest;
 export type LiveModelRequest = RequestCommon & LiveRequest;
 export type FixedModelRequest = LlmModelRequest | DecisionsModelRequest | LiveModelRequest;
 export type LlmRequestHead = Readonly<Omit<LlmModelRequest, 'system' | 'messages' | 'tools'> & {
-    messageIds: readonly Message['id'][];
+    witness: MessagesWitness;
 }>;
 export type DecisionsRequestHead = Readonly<Omit<DecisionsModelRequest, 'ask'>>;
 export type LiveRequestHead = Readonly<Omit<LiveModelRequest, 'instructions' | 'history'> & {
-    messageIds: readonly Message['id'][];
+    witness: MessagesWitness;
 }>;
 export type FixedRequestHead = LlmRequestHead | DecisionsRequestHead | LiveRequestHead;
 export type Admit<P> = Mutation<P> & Readonly<{

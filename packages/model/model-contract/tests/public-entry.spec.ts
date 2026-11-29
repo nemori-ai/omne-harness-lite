@@ -99,10 +99,12 @@ it('the provider entry exports exactly the runtime values of the provider protoc
       'judgeReplayDeclaration',
       'projectReplay',
       'readCredentialLayer',
+      'messagesWitness',
       'requestHead',
       'requestRepresentation',
       'resolveModelOperationRef',
       'selectCredentialLayer',
+      'witnessed',
     ].sort(),
   )
   const root = (await import('@omne-harness/model-contract')) as Record<string, unknown>
