@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { setGate } from '../rows/authorization/release-flow-support.ts'
+import { answerCard, pendingCard, setGate } from '../rows/authorization/release-flow-support.ts'
 import { extensions } from '../support/planned-model.ts'
 import { inWorkspace } from './support.ts'
 
@@ -42,22 +42,39 @@ const SKIN = JSON.stringify({
 
 describe('an agent installing code that runs, under the run-code gate of OmneExtensions, on the release tree', () => {
   it(
-    'when the gate denies, a plugin is not published, and a skin is; disabling goes through change',
+    'when the gate asks, the card says which of it is code and where it runs; when it denies, a plugin is not published, and a skin is; disabling goes through change',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       await inWorkspace(
-        async (ask, tree, project) => {
+        async (ask, tree, project, session) => {
           mkdirSync(join(project, 'work', 'clock'), { recursive: true })
           writeFileSync(join(project, 'work', 'clock', 'plugin.json'), PLUGIN)
           writeFileSync(join(project, 'work', 'clock', 'protocol.js'), PROTOCOL)
           mkdirSync(join(project, 'work', 'calm'), { recursive: true })
           writeFileSync(join(project, 'work', 'calm', 'plugin.json'), SKIN)
+          await setGate(tree, EXTENSIONS, 'run-code', 'ask', 'gate-ask')
+          const asked = ask([
+            extensions('publish', {
+              id: 'op-0',
+              category: 'plugin',
+              name: 'clock',
+              dir: 'work/clock',
+            }),
+          ])
+          const card = await pendingCard(tree, session, 'the publish')
+          expect(card.question).toMatchObject({ kind: 'release', gateTitle: '装上会运行的代码' })
+          const said = JSON.stringify(card.question)
+          expect(said).toContain('access.protocols「clock/v1」（服务端）')
+          expect(said).toContain('loads on: server.')
+          await answerCard(tree, card, ['--option', 'allow-once'], 'reply-allow')
+          expect(await asked).toContain('done OmneExtensions publish')
+
           await setGate(tree, EXTENSIONS, 'run-code', 'deny', 'gate-deny')
           const denied = await ask([
             extensions('publish', {
               id: 'op-1',
               category: 'plugin',
-              name: 'clock',
+              name: 'clock-2',
               dir: 'work/clock',
             }),
           ])

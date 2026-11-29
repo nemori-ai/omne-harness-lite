@@ -13,9 +13,15 @@ import {
   type ToolOperation,
   type ToolOperationParameters,
 } from '@omne-harness/tool-contract/provider'
-import { HANDLERS, revisionOf, type Handler, type Reaching, type Ready } from './commands.ts'
-import { askedBy } from '@omne-harness/assets'
-import { extensionsSourceOf, type CallFaces, type ExtensionsCallSource } from './port.ts'
+import {
+  HANDLERS,
+  facesOf,
+  revisionOf,
+  type Handler,
+  type Reaching,
+  type Ready,
+} from './commands.ts'
+import { extensionsSourceOf, type ExtensionsCallSource } from './port.ts'
 import {
   extensionsAdoption,
   extensionsCommandNames,
@@ -129,17 +135,6 @@ const menu: CommandTable = {
 }
 
 const UNATTACHED = 'the asset services are not attached to this call'
-
-function facesOf(source: ExtensionsCallSource): CallFaces | undefined {
-  try {
-    const faces = source.faces()
-    return faces === undefined
-      ? undefined
-      : { ...faces, categories: askedBy(faces.categories, source.tenant) }
-  } catch {
-    return undefined
-  }
-}
 
 /** Help reads no asset; with a category it reads how that category is made, as its owner registered it. */
 function help(

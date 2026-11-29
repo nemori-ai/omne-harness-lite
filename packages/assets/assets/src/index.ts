@@ -156,6 +156,7 @@ export {
   type CategoryEffect,
   type ChangeImpact,
   type ClientLine,
+  type CodeMember,
   type RefusedLine,
   type HeldEffectPorts,
   type ImpactLine,

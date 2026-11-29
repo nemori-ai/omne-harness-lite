@@ -116,8 +116,21 @@ describe('what a change of a plugin would do', () => {
       ],
       loads: 'loads on: client. Server: nothing to load.',
       advice: null,
+      code: [],
     })
     expect(asked).toEqual(['listed alice'])
+  })
+
+  it('names each member that is code, with the side it runs on (C306)', async () => {
+    const { effect } = world({ clients: () => [client()] })
+    const drawn = { point: 'shell.icon', key: 'send', module: 'skin.js', export: 'send' }
+    const told = await effect.impact.of(
+      publish(directory({ 'plugin.json': manifestText('tidy', [SEND, drawn]), 'skin.js': '' })),
+    )
+    expect(told).toMatchObject({
+      kind: 'changes',
+      code: [{ point: 'shell.icon', key: 'send', side: 'client' }],
+    })
   })
 
   it('names the images over 2 MiB in its advice and changes nothing else: what would change, and the publishing, stay as they are', async () => {
