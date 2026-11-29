@@ -72,6 +72,7 @@ export async function notificationCombination(): Promise<Combination> {
 export const notificationRow = defineRow({
   row: 'notification',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [
       notificationSendingKey,

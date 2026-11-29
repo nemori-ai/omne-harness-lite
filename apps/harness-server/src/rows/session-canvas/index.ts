@@ -16,6 +16,7 @@ export const sessionKind: KindDeclaration = Object.freeze({
 export const sessionCanvasRow = defineRow({
   row: 'session-canvas',
   implementation: 'real',
+  swap: 'implementation',
   manifest: { provides: [], injects: [dynamisKey, canvasKey], sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin: {

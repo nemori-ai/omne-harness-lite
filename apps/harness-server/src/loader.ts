@@ -1,6 +1,7 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import { ConfigError, distributionSchema, operatorSchema, parseBoundary } from './config-schema.ts'
 import { awaitReadiness, stopOf, type LoadedRow, type ReadinessReport } from './readiness.ts'
+import type { Swap } from '@omne-harness/assembly'
 import type { RowEntry } from './row.ts'
 import type { Trust } from './trust.ts'
 import type { Implementation, RowId, RowManifest, ServiceName, TreeRow } from './types.ts'
@@ -31,7 +32,7 @@ export type RowSpec = Readonly<{
   plugin: Plugin
   implementation?: Implementation
   declared?: Readonly<{ row: RowId; via: ServiceName | null }>
-  swap?: 'implementation' | 'rerun' | 'restart'
+  swap?: Swap
   contracts?: Readonly<Record<ServiceName, string>>
   /** The row plugin the release ships for this row, as a new generation of it would apply it. */
   shipped?: Plugin.Object

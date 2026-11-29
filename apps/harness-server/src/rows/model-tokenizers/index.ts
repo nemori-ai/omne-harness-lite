@@ -66,6 +66,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
 export const modelTokenizersRow = defineRow({
   row: 'model-tokenizers',
   implementation: 'real',
+  swap: { way: 'restart', why: 'its tokenizer worker threads are set up once per process' },
   manifest: { provides: [modelTokenizersKey], injects: [], sameProviderGroup: null },
   lifecycle: { kind: 'body', phase: 'composition' },
   Config: modelTokenizersConfig,

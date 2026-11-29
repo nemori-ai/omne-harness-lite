@@ -1,11 +1,17 @@
 import type { Fiber, Plugin } from '@deepseek-ai/cordis'
-import { declareRow, planChange, type RowSpec as DeclaredRow } from '@omne-harness/assembly'
+import {
+  declareRow,
+  planChange,
+  type RowSpec as DeclaredRow,
+  type Swap,
+} from '@omne-harness/assembly'
 import { loadVersion, type Trust } from '@omne-harness/assembly-cordis'
 import { swapRow } from '@omne-harness/assembly-cordis/cordis'
 import { z } from 'zod'
 import type { RowSpec } from './loader.ts'
 import type { LoadedRow } from './readiness.ts'
 import type { RowSupervision } from './shutdown.ts'
+import { standby, standing } from './standby.ts'
 import type { RowId } from './types.ts'
 
 type Line = Readonly<Record<string, unknown>>
@@ -15,7 +21,7 @@ type VersionRow = Readonly<{
     row: string
     provides: readonly string[]
     injects: readonly string[]
-    swap?: 'implementation' | 'rerun' | 'restart'
+    swap?: Swap
     contracts?: Readonly<Record<string, string>>
   }>
   plugin: Plugin.Object
@@ -60,7 +66,12 @@ const versionRow = z.strictObject({
     row: z.string(),
     provides: z.array(z.string()),
     injects: z.array(z.string()),
-    swap: z.enum(['implementation', 'rerun', 'restart']).optional(),
+    swap: z
+      .union([
+        z.enum(['implementation', 'rerun']),
+        z.strictObject({ way: z.literal('restart'), why: z.string().min(1) }),
+      ])
+      .optional(),
     contracts: z.record(z.string(), z.string()).optional(),
   }),
   plugin: z.custom<Plugin.Object>(
@@ -87,6 +98,7 @@ export type SwapInput = Readonly<{
   swapped: (row: LoadedRow, fiber: Fiber) => void
   handles: Pick<RowSupervision, 'stage' | 'unstage' | 'promote'>
   stopWithin: Readonly<{ ms: number; now: () => number }>
+  standWithinMs: number
   /** What was swapped is not what the impact said: the process is to take a new one. */
   mismatched: (row: string) => void
   write: (record: Line & { kind: string }) => void
@@ -139,21 +151,27 @@ export function createSwapper(input: SwapInput) {
     if (plan.kind === 'refused') return refuse(tell, plan.reason, plan.detail.join('; '))
     const impact = { way: plan.way, reruns: plan.reruns, reasons: plan.reasons }
     tell({ kind: 'impact', row, source: version.by, ...impact })
-    if (plan.way !== 'implementation')
+    if (plan.way === 'restart')
       return refuse(
         tell,
         'needs-new-process',
-        `this change is not a swap of the implementation (${plan.way}): install it as a version of the server and restart`,
+        `this change takes a new process (${plan.reasons.join('; ')}): install it as a version of the server and restart`,
       )
     const before = input.applied.length
-    const next = input.wrap(live.id, { ...plugin, name: row })
+    const entries = spec.entries ?? []
+    const rerun =
+      plan.way === 'rerun' && entries.length === 0
+        ? standby(plugin, declaration.provides)
+        : undefined
+    const next = input.wrap(live.id, { ...(rerun?.plugin ?? plugin), name: row })
     const { handles, stopWithin } = input
     if (spec.manifest.phase !== null) handles.stage(row)
     const swapped = await swapRow(live.ctx, {
       old: live.fiber,
       next,
       config: spec.row.config,
-      entries: spec.entries ?? [],
+      entries,
+      ...(rerun === undefined ? {} : { ready: rerun.ready }),
       // The generation that left stops as it does at a shutdown; then the new one starts, and the old is unloaded.
       swapped: async fiber => {
         input.swapped(live, fiber)
@@ -168,16 +186,27 @@ export function createSwapper(input: SwapInput) {
       return refuse(tell, swapped.reason, swapped.detail)
     }
     input.write({ kind: 'row-swap', row, source: version.by, digest: version.digest, ...impact })
+    const compare = (): void => {
+      const ran = input.applied.slice(before)
+      const expected = plan.way === 'implementation' ? [row] : plan.reruns
+      if (ran.length === expected.length && ran.every(each => expected.includes(each))) return
+      input.write({ kind: 'swap-mismatch', row, expected, actual: ran })
+      input.mismatched(row)
+    }
+    if (rerun === undefined) {
+      tell({ kind: 'result', outcome: 'swapped', row, digest: version.digest })
+      void swapped.drained.catch(() => undefined).then(compare)
+      return
+    }
+    await swapped.drained.catch(() => undefined)
+    rerun.publish()
+    const again = input.loaded.filter(each => each.id !== row && plan.reruns.includes(each.id))
+    await standing(
+      again.map(each => each.fiber),
+      { ms: input.standWithinMs, now: input.stopWithin.now },
+    )
     tell({ kind: 'result', outcome: 'swapped', row, digest: version.digest })
-    void swapped.drained
-      .catch(() => undefined)
-      .then(() => {
-        const ran = input.applied.slice(before)
-        const expected = [row, ...plan.reruns]
-        if (ran.length === expected.length && ran.every(each => expected.includes(each))) return
-        input.write({ kind: 'swap-mismatch', row, expected, actual: ran })
-        input.mismatched(row)
-      })
+    compare()
   }
 
   return async (request: unknown, tell: (line: Line) => void): Promise<void> => {

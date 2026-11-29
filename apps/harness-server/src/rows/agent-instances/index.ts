@@ -9,6 +9,7 @@ import { defineRow } from '../../row.ts'
 export const agentInstancesRow = defineRow({
   row: 'agent-instances',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [agentInstancesKey],
     injects: [agentPublicationAuthorityKey, agentAccessCheckKey],

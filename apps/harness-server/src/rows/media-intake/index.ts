@@ -7,6 +7,7 @@ import { defineRow } from '../../row.ts'
 export const mediaIntakeRow = defineRow({
   row: 'media-intake',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [mediaKey, sessionBeforeIntakeKey],

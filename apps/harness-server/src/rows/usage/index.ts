@@ -20,6 +20,7 @@ export const USAGE_LIMITS = { page: 200, pages: 2000, buckets: 1000 } as const
 export const usageRow = defineRow({
   row: 'usage',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [usageKey, usageSourcesKey],
     injects: [dynamisKey],
@@ -39,6 +40,7 @@ export const usageRow = defineRow({
 export const usageAdaptersRow = defineRow({
   row: 'usage-adapters',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [usageSessionScopeKey],
     injects: [usageSourcesKey],

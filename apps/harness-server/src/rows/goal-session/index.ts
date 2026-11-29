@@ -27,6 +27,7 @@ const RERUN_TIMEOUT_MS = 600_000
 export const goalSessionRow = defineRow({
   row: 'goal-session',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [sessionKey, sessionInputSourcesKey, definitionMappingsKey, GOAL_PRINCIPAL_KEY],

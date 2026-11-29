@@ -13,6 +13,7 @@ import { defineRow } from '../../row.ts'
 export const sessionObservationRow = defineRow({
   row: 'session-observation',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [sessionObservationKey],
     injects: [sessionKey, modelStreamReferencesKey, modelStreamObservationKey],

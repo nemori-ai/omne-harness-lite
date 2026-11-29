@@ -68,6 +68,7 @@ const plugin: Plugin.Object = {
 export const modelRequestPreparationRow = defineRow({
   row: 'model-request-preparation',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [modelRequestPreparationKey, modelDecisionPreparationKey, modelLivePreparationKey],
     injects: [modelCommandsKey, modelTokenizersKey],

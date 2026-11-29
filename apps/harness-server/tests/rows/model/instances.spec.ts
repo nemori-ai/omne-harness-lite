@@ -29,6 +29,7 @@ describe('the model-instances row', () => {
     expect(rowDeclarationOf(modelInstancesRow)).toEqual({
       row: 'model-instances',
       implementation: 'real',
+      swap: 'rerun',
       manifest: {
         provides: ['modelInstances'],
         injects: ['modelPublicationAuthority'],

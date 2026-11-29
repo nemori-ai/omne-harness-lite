@@ -81,6 +81,7 @@ async function announce(ctx: Context, news: readonly Arrival[], warn: (line: str
 export const pluginNotificationRow = defineRow({
   row: 'plugin-notification',
   implementation: 'real',
+  swap: 'implementation',
   manifest: { provides: [], injects: [], sameProviderGroup: null },
   lifecycle: { kind: 'body', phase: 'composition' },
   async body(ctx: Context) {

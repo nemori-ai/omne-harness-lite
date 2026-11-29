@@ -38,6 +38,7 @@ const plugin: Plugin.Object = {
 export const sessionAd02Row = defineRow({
   row: 'session-ad02',
   implementation: 'real',
+  swap: 'implementation',
   manifest: { provides: [], injects: INJECTS, sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin,

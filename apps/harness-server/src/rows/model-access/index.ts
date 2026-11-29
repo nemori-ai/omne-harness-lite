@@ -58,6 +58,7 @@ const plugin = createModelAccessPlugin({
 export const modelAccessRow = defineRow({
   row: 'model-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey, principalIssuerKey],

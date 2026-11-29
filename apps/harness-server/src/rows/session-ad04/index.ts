@@ -73,6 +73,7 @@ const plugin: Plugin.Object = {
 export const sessionAd04Row = defineRow({
   row: 'session-ad04',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [contextHolderSourcesKey],
     injects: [sessionKey],

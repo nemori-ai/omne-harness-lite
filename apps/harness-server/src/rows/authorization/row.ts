@@ -170,6 +170,7 @@ const plugin: Plugin.Object = {
 export const authorization = defineRow({
   row: 'authorization',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [
       sessionAccessCheckKey,

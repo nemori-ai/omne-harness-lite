@@ -23,6 +23,7 @@ const noCoordinatorSource: SessionContextInputPluginInput<unknown>['coordinator'
 export const sessionAd12Row = defineRow({
   row: 'session-ad12',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [sessionContextInputKey],
     injects: [runtimeContextKey],

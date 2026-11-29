@@ -76,6 +76,7 @@ const plugin: Plugin.Object = {
 export const sessionConditionsRow = defineRow({
   row: 'session-conditions',
   implementation: 'real',
+  swap: 'rerun',
   manifest: { provides: [agentConditionsKey], injects: INJECTS, sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin,

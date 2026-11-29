@@ -19,6 +19,7 @@ import { sessionCallsOf } from './calls.ts'
 export const dispatchSessionRow = defineRow({
   row: 'dispatch-session',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [

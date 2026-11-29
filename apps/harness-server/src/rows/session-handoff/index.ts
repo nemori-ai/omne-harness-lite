@@ -63,6 +63,7 @@ const plugin: Plugin.Object = {
 export const sessionHandoffRow = defineRow({
   row: 'session-handoff',
   implementation: 'real',
+  swap: 'rerun',
   manifest: { provides: [agentMessageHandoffKey], injects: INJECTS, sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin,

@@ -64,6 +64,7 @@ export async function dispatchCombination(): Promise<Combination> {
 export const dispatchRow = defineRow({
   row: 'dispatch',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [dispatchingKey, dispatchReconcilingKey],
     injects: [

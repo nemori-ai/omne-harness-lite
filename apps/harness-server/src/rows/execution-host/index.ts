@@ -47,6 +47,7 @@ export function createExecutionHostBinding(
   const plugin = defineRow({
     row: 'execution-host',
     implementation: 'real',
+    swap: 'implementation',
     lifecycle: { kind: 'none' },
     manifest: { provides: [], injects: [executionEnvironmentKey], sameProviderGroup: null },
     plugin: {

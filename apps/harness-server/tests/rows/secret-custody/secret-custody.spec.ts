@@ -133,6 +133,10 @@ describe('the secret-custody row', () => {
     expect(rowDeclarationOf(secretCustodyRow)).toEqual({
       row: 'secret-custody',
       implementation: 'real',
+      swap: {
+        way: 'restart',
+        why: 'it opens the vault file under its lock, one holder per process',
+      },
       manifest: {
         provides: ['settingsSecretCustody'],
         injects: [],
