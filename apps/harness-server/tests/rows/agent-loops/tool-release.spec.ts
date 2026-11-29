@@ -39,12 +39,12 @@ type Message = Readonly<{
 const recovers = (message: Message) =>
   message.tool_calls?.every(call => call.function.arguments.includes('"read_result"')) === true
 
-/** The recovery call a pending forward names, as Tools tells the model to copy it. */
+/** The recovery call a forward not yet ended names (pending, or its association not yet confirmed), as Tools tells the model to copy it. */
 function recoveryOf(message: Message | undefined): unknown {
   if (message?.role !== 'tool' || typeof message.content !== 'string') return undefined
   try {
-    const answer = JSON.parse(message.content) as { state?: string; next?: unknown }
-    return answer.state === 'pending' ? answer.next : undefined
+    const answer = JSON.parse(message.content) as { next?: unknown }
+    return typeof answer.next === 'object' && answer.next !== null ? answer.next : undefined
   } catch {
     return undefined
   }
