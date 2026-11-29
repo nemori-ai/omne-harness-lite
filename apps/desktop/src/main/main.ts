@@ -46,6 +46,7 @@ import { deviceFigure } from './device-figure.ts'
 import { deviceScreenRoute } from './device-screen.ts'
 import { createLogger, type Logger } from './log.ts'
 import { tryCandidate } from './page-candidate.ts'
+import { serverOffers } from './page-offers.ts'
 import { watchMount, watchStable } from './page-mount.ts'
 import { PAGE_TRIAL, pageSettings } from './page-settings.ts'
 import { installRequest, pageUpdates } from './page-update.ts'
@@ -137,6 +138,18 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     log,
   })
   const contents = () => window?.webContents
+  const cookies = createCookieJar({
+    store: appSession.cookies,
+    hosts: [new URL(COOKIE_JAR_ORIGIN).hostname, new URL(INTERNAL_ORIGIN).hostname, APP_HOST],
+    log,
+  })
+  const offers = serverOffers({
+    upstream: forwarding.fetch,
+    cookies,
+    userData: app.getPath('userData'),
+    servingRoot: () => pageRoot,
+    log,
+  })
   const updates = pageUpdates(
     {
       versions,
@@ -165,17 +178,14 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
       },
       config: PAGE_TRIAL,
       log,
+      offers,
     },
     started,
   )
   const figure = deviceFigure(deviceFigureDeps(() => window))
   serveAppProtocol(appSession, {
     upstream: forwarding.fetch,
-    cookies: createCookieJar({
-      store: appSession.cookies,
-      hosts: [new URL(COOKIE_JAR_ORIGIN).hostname, new URL(INTERNAL_ORIGIN).hostname, APP_HOST],
-      log,
-    }),
+    cookies,
     log,
     local: firstRoute([
       updates.route,
@@ -197,7 +207,11 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
       }),
     ]),
   })
-  void forwarding.ready().catch(() => {})
+  void forwarding
+    .ready()
+    .then(() => updates.offer())
+    .catch(() => {})
+  setInterval(() => void updates.offer(), settings.checkEveryMs).unref()
 
   let window: BrowserWindow | undefined
   const visual = createVisualMirror(app.getPath('userData'), { log })

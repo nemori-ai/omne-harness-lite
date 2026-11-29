@@ -29,7 +29,8 @@ export type Installed =
 export type PageVersions = Readonly<{
   serving(): Promise<Serving>
   rootOf(version: string): string
-  install(directory: string): Promise<Installed>
+  /** Checks and installs a version directory; the label starts its local name. */
+  install(directory: string, label?: string): Promise<Installed>
   switchTo(version: string): Told
   tell(started: string, kind: 'settled' | 'fell-to-limit'): Told
 }>
@@ -55,10 +56,10 @@ export function pageVersions(options: Options): PageVersions {
         return { version, root: rootOf(version), settled: pointer?.settled === true }
       return { ...shipped, unusable: { version, reason: verified.reason } }
     },
-    async install(directory) {
+    async install(directory, label = 'page') {
       const verified = await verifyVersion(directory, trust)
       if (verified.kind === 'refused') return verified
-      return { kind: 'installed', version: installVersion(root, directory, 'page').version }
+      return { kind: 'installed', version: installVersion(root, directory, label).version }
     },
     switchTo: version => switchVersion(root, version, BUILTIN),
     tell: (started, kind) => tellVersions(root, started, kind, BUILTIN),

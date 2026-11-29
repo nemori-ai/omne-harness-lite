@@ -9,6 +9,7 @@ import type { LocalRoute } from './app-protocol.ts'
 import type { Logger } from './log.ts'
 import { runTrial, type Mount, type TrialDeps } from './page-trial.ts'
 import type { PageVersions, Serving } from './page-versions.ts'
+import { pageOffers, type OffersContext, type PageOffers } from './page-offers.ts'
 
 export const INSTALL_SWITCH = '--install-page-bundle='
 
@@ -27,6 +28,10 @@ export type PageUpdateDeps = Readonly<{
   window: Pick<TrialDeps, 'watch' | 'stable' | 'reload' | 'after'>
   config: SuperviseConfig
   log: Logger
+  /** Where versions the connected server supplies come from; absent: only the command line installs. */
+  offers?: Pick<OffersContext, 'feed' | 'store' | 'incoming' | 'servingDigest' | 'ask' | 'withdraw'>
+  askEveryMs?: number
+  now?: () => number
 }>
 
 export type PageUpdates = Readonly<{
@@ -35,6 +40,8 @@ export type PageUpdates = Readonly<{
   install(directory: string): Promise<void>
   /** At the start of the app: goes on with the trial of a version that has not settled. */
   resume(): void
+  offer(): Promise<void>
+  answer: PageOffers['answer']
   route: LocalRoute
 }>
 
@@ -87,10 +94,42 @@ export function pageUpdates(deps: PageUpdateDeps, started: Serving): PageUpdates
     const mount = await deps.candidate(versions.rootOf(version))
     if (mount !== 'mounted') return note({ kind: 'refused', reason: mount, version })
     log.info({ version }, 'page version: the candidate came up out of sight')
+    await switchTo(version)
+  }
+
+  async function switchTo(version: string): Promise<void> {
     versions.switchTo(version)
     await serve(version)
     note({ kind: 'switched', to: version })
     void onTrial(version).catch(err => log.error({ err }, 'page version: the trial failed'))
+  }
+
+  const offers =
+    deps.offers === undefined
+      ? undefined
+      : pageOffers({
+          ...deps.offers,
+          versions,
+          candidate: deps.candidate,
+          busy: () => busy || trial,
+          async switchTo(version) {
+            if (busy || trial)
+              return void log.warn({ version }, 'page version: an update is under way')
+            busy = true
+            try {
+              await switchTo(version)
+            } finally {
+              busy = false
+            }
+          },
+          note,
+          log,
+        })
+  const now = deps.now ?? Date.now
+  let askedAt = Number.NEGATIVE_INFINITY
+  const offer = async (): Promise<void> => {
+    askedAt = now()
+    await offers?.offer().catch(err => log.error({ err }, 'page version: asking the server failed'))
   }
 
   return {
@@ -112,11 +151,17 @@ export function pageUpdates(deps: PageUpdateDeps, started: Serving): PageUpdates
         void onTrial(started.version).catch(err =>
           log.error({ err }, 'page version: the trial failed'),
         )
+      offers?.resume()
     },
+    offer,
+    answer: event => offers?.answer(event),
     route(request) {
       const { pathname } = new URL(request.url)
-      if (request.method === 'GET' && pathname === DEVICE_PAGE_VERSION)
+      if (request.method === 'GET' && pathname === DEVICE_PAGE_VERSION) {
+        // The page asks after it loads and after the person signs in: a moment to ask the server too.
+        if (now() - askedAt >= (deps.askEveryMs ?? 60_000)) void offer()
         return Promise.resolve(json({ version: serving.version, notice }))
+      }
       if (request.method !== 'POST' || pathname !== DEVICE_PAGE_VERSION_TOLD) return undefined
       notice = null
       return Promise.resolve(new Response(null, { status: 204 }))

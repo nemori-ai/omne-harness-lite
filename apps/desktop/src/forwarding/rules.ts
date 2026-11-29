@@ -16,6 +16,13 @@ import {
 import type { JsonValue } from '@omne-harness/json-text'
 import type { LoginCredentials, LoginResult, LogoutResult } from '../shared/channel.ts'
 import { tenantText } from '../shared/tenant.ts'
+import {
+  listPageBundles,
+  openPageBundleFile,
+  type PageBundleFile,
+  type PageBundleFileAt,
+  type PageBundleList,
+} from './page-bundles.ts'
 import { openPluginFile, type PluginFileAnswer, type PluginFileAt } from './plugin-files.ts'
 import type { CookieLogin } from './login-cookie.ts'
 import { tenantProtocols } from './tenant-protocols.ts'
@@ -52,6 +59,10 @@ export interface ForwardingRules {
   standing(login: CookieLogin): Promise<LoginStanding>
   /** One file of a plugin, read with the login the request carried. */
   pluginFile(at: PluginFileAt, login: CookieLogin): Promise<PluginFileAnswer>
+  /** The page bundles the server supplies, asked with the login the request carried. */
+  pageBundles(login: CookieLogin): Promise<PageBundleList>
+  /** One file of a page bundle the server supplies. */
+  pageBundleFile(at: PageBundleFileAt, login: CookieLogin): Promise<PageBundleFile>
 }
 
 const NOT_SENT: CallReport = Object.freeze({ kind: 'not-sent' })
@@ -162,6 +173,18 @@ export function createForwardingRules(options: RulesOptions): ForwardingRules {
       if (tenant === undefined) return { kind: 'unavailable' }
       const transport = connect(credentialsFor(login, 'login'))
       return openPluginFile(transport, tenant, at).catch(() => ({ kind: 'unavailable' as const }))
+    },
+
+    async pageBundles(login) {
+      return listPageBundles(connect(credentialsFor(login, 'login'))).catch(() => ({
+        kind: 'unavailable' as const,
+      }))
+    },
+
+    async pageBundleFile(at, login) {
+      return openPageBundleFile(connect(credentialsFor(login, 'login')), at).catch(() => ({
+        kind: 'unavailable' as const,
+      }))
     },
 
     async call(request, login) {

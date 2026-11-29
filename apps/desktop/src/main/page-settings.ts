@@ -11,9 +11,16 @@ export type PageSettings = Readonly<{
   mountMs: number
   /** How long a rendered page stays up before the version counts as settled. */
   stableMs: number
+  /** How often the connected server is asked which page bundles it supplies. */
+  checkEveryMs: number
 }>
 
-const RELEASE: PageSettings = { publisherKeys: SHIPPED_KEYS, mountMs: 15_000, stableMs: 10_000 }
+const RELEASE: PageSettings = {
+  publisherKeys: SHIPPED_KEYS,
+  mountMs: 15_000,
+  stableMs: 10_000,
+  checkEveryMs: 30 * 60_000,
+}
 
 /** The release profile reads nothing from the environment; the others take a key and shorter times for their runs. */
 export function pageSettings(env: NodeJS.ProcessEnv): PageSettings {
@@ -27,5 +34,6 @@ export function pageSettings(env: NodeJS.ProcessEnv): PageSettings {
     publisherKeys: key === undefined || key === '' ? SHIPPED_KEYS : [...SHIPPED_KEYS, key],
     mountMs: ms('OMNE_PAGE_MOUNT_MS', RELEASE.mountMs),
     stableMs: ms('OMNE_PAGE_STABLE_MS', RELEASE.stableMs),
+    checkEveryMs: ms('OMNE_PAGE_CHECK_MS', RELEASE.checkEveryMs),
   }
 }

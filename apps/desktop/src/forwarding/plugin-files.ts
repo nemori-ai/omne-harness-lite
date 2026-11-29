@@ -46,10 +46,10 @@ export function pluginFileAt(pathname: string): PluginFileAt | undefined {
   return { name, version, path, type: TYPES[suffix], shut: suffix === '.svg' }
 }
 
-type Part = Readonly<{ part: Uint8Array; next: number | null; bytes: number }>
+export type Part = Readonly<{ part: Uint8Array; next: number | null; bytes: number }>
 
 /** The parts after the first, each asked for when the one before it was passed on. A file that does not hold together throws. */
-async function* partsOf(
+export async function* partsOf(
   first: Part,
   more: (offset: number) => Promise<Part | undefined>,
 ): AsyncIterableIterator<Uint8Array> {
