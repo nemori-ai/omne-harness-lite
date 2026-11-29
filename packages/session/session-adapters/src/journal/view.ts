@@ -1,4 +1,5 @@
 import { SharedMap, isTable } from './shared-map.ts'
+import { foldLoopRecord, LOOP_RECORD_SCHEMA, loopObligations } from '@omne-harness/agent-contract'
 import type {
   ActionId,
   AgentInstanceId,
@@ -21,6 +22,7 @@ import type {
   PendingCall,
   StepId,
   Waiting,
+  LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import type { ModelInvocationRef } from '@omne-harness/model-contract'
 import type { ToolInvocationRef, ToolOperationRef } from '@omne-harness/tool-contract'
@@ -296,6 +298,14 @@ export type RejectionEntry = Readonly<{
   revision: number
 }>
 
+export type LoopEntryView = Readonly<{
+  index: number
+  entry: LoopRecordEntry
+  values: Ref | null
+  pub: number
+  ord: number
+}>
+
 export type ExecutionView = Readonly<{
   execution: AgentExecutionId
   revision: number
@@ -317,6 +327,7 @@ export type ExecutionView = Readonly<{
   holdsJudged: number
   inputs: readonly InputView[]
   steps: readonly Readonly<{ step: StepId; batch: InputBatch; pub: number }>[]
+  loop: readonly LoopEntryView[]
   requests: readonly RequestView[]
   adopted: RequestView | null
   voided: readonly VoidedView[]
@@ -393,6 +404,7 @@ export function emptyExecutionView(execution: AgentExecutionId): ExecutionView {
     holdsJudged: 0,
     inputs: [],
     steps: [],
+    loop: [],
     requests: [],
     adopted: null,
     voided: [],
@@ -427,6 +439,52 @@ export function emptyExecutionView(execution: AgentExecutionId): ExecutionView {
     rejections: new SharedMap(),
     reached: new SharedMap(),
   }
+}
+
+export const isLoopRecord = (schema: Adoption): boolean =>
+  schema.owner === LOOP_RECORD_SCHEMA.owner && schema.name === LOOP_RECORD_SCHEMA.name
+
+export function heldBatchOf(view: ExecutionView): string | null {
+  if (view.opened !== null && isLoopRecord(view.opened.schema))
+    return view.steps.at(-1)?.batch.id ?? null
+  return view.cursor.inputBatch ?? null
+}
+
+const owedActions = new WeakMap<readonly LoopEntryView[], ReadonlySet<string>>()
+
+export function loopOwedActions(view: ExecutionView): ReadonlySet<string> {
+  const known = owedActions.get(view.loop)
+  if (known !== undefined) return known
+  const entries = [...view.loop].sort((a, b) => a.index - b.index).map(item => item.entry)
+  const folded = entries.length === 0 ? null : foldLoopRecord(entries)
+  if (folded !== null && !('ok' in folded))
+    throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
+  const owed = new Set(folded === null ? [] : loopObligations(folded.ok).map(item => item.call))
+  const actions = new Set(
+    (folded?.ok.calls ?? []).flatMap(call =>
+      call.kind === 'issued' && call.target.kind !== 'finish' && owed.has(call.call)
+        ? [call.target.action]
+        : [],
+    ),
+  )
+  owedActions.set(view.loop, actions)
+  return actions
+}
+
+export function loopUnprocessed(view: ExecutionView, consumption: string): boolean {
+  if (view.opened === null || !isLoopRecord(view.opened.schema)) return false
+  const fed = [...view.loop].some(
+    ({ entry }) =>
+      entry.kind === 'fed' &&
+      entry.answer.kind === 'received' &&
+      entry.answer.consumption === consumption,
+  )
+  if (!fed) return false
+  return ![...view.results.values()].some(
+    result =>
+      result.consumption === consumption &&
+      (result.stages.processed !== undefined || result.stages.custody !== undefined),
+  )
 }
 
 export const handoffKey = (reference: HandoffReference): string => canonical(reference)

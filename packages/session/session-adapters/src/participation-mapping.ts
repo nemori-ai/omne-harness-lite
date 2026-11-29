@@ -3,10 +3,12 @@ import type { SessionAccessDecision, SessionFailure } from '@omne-harness/sessio
 
 export type ParticipationMethod =
   | 'open'
+  | 'openLoop'
   | 'attach'
   | 'submit'
   | 'tryFinish'
   | 'commit'
+  | 'appendLoop'
   | 'recordResult'
 
 export function participationFailure(
@@ -21,6 +23,7 @@ export function participationFailure(
   if (failure.kind === 'commit-unknown') return { kind: 'commit-unknown', operation }
   switch (method) {
     case 'open':
+    case 'openLoop':
     case 'attach':
       return { kind: 'denied', action: method }
     case 'submit':
@@ -28,6 +31,7 @@ export function participationFailure(
     case 'tryFinish':
       return { kind: 'changed' }
     case 'commit':
+    case 'appendLoop':
     case 'recordResult':
       break
   }
@@ -62,10 +66,12 @@ export function participationAccessFailure(
 
 export function participationMethodOf(method: string): ParticipationMethod | null {
   return method === 'open' ||
+    method === 'openLoop' ||
     method === 'attach' ||
     method === 'submit' ||
     method === 'tryFinish' ||
     method === 'commit' ||
+    method === 'appendLoop' ||
     method === 'recordResult'
     ? method
     : null

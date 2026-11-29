@@ -49,3 +49,4 @@ export {
 } from './testing-journal-reads.ts'
 
 export { sampleCompactionInput, sampleCompactionAdoption } from './testing-compaction.ts'
+export { scriptedLoops, unchosenLoops, type LoopScript } from './testing-loops.ts'

@@ -43,6 +43,9 @@ import {
   ExtensionImplementationsService,
   MessageHandoffService,
   ModelSelectionService,
+  LoopDefinitionsService,
+  LoopProgramsService,
+  LoopSelectionService,
   RegisteredReadsService,
   agentInstancesPlugin,
   agentJournalEntriesKey,
@@ -51,6 +54,7 @@ import {
   agentModelReceptionTargetsKey,
   agentReceivedCommitsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
+import { unchosenLoops } from '@omne-harness/agent-contract/testing'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import {
   judgeMessage,
@@ -158,6 +162,7 @@ import {
   SessionIdleInputService,
   SessionInternalPrincipalsService,
   SessionNotifierService,
+  SessionTenantSourceService,
   SessionTransactionPortService,
   SessionWorkPrincipalsService,
 } from '@omne-harness/session-cordis-contract/cordis'
@@ -342,11 +347,16 @@ function serviceOf(Base: AbstractService, port: object, name: string): Construct
 
 const LIFECYCLE_KEY = 's0.assemblyLifecycle'
 
-class Lifecycle extends Service {
-  constructor(ctx: Context) {
-    super(ctx, LIFECYCLE_KEY)
+/** The assembly lifecycle: the business rows register here, and the world starts them when it deploys. */
+function lifecycleOf(started: Array<() => Promise<void>>) {
+  return class Lifecycle extends Service {
+    constructor(ctx: Context) {
+      super(ctx, LIFECYCLE_KEY)
+    }
+    register(handle: Readonly<{ start(): Promise<void> }>): void {
+      started.push(() => handle.start())
+    }
   }
-  register(): void {}
 }
 
 function userMessage(index: number, text: string): Message {
@@ -432,10 +442,15 @@ export type LineWorldOptions = Readonly<{
   plugins?: readonly PluginMount[] | ((world: PluginWorld) => readonly PluginMount[])
   wrapTransactions?: (port: SessionTransactionPort<string>) => SessionTransactionPort<string>
   wrapProvider?: <T extends object>(provider: T) => T
+  wrapModels?: (models: ModelRuntime<unknown>) => ModelRuntime<unknown>
   wrapModelReceiver?: (receiver: AgentModelReceiver<unknown>) => AgentModelReceiver<unknown>
   // 'routed': the receivers find their targets and write their results through the Cordis-routed journal, as agent-host does in production.
   reception?: 'routed'
   journalReport?: (report: JournalPublicationReport) => void
+  // The loop ports beside the Session's loop journal; without them no session chooses a loop.
+  loops?: Omit<ReturnType<typeof unchosenLoops<unknown>>, 'journal'>
+  /** The assembly starts its business rows with these tenants deployed, as a process start does. */
+  deployedTenants?: readonly TenantId[]
 }>
 
 async function replyWithText(admission: ModelAdmission): Promise<unknown> {
@@ -651,7 +666,8 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     [ScopeReleasePortService, createMemoryScopeRelease(), 'ScopeRelease'],
   ] as const)
     await mount(serviceOf(Base as unknown as AbstractService, port, name))
-  await mount(Lifecycle)
+  const businessStarts: Array<() => Promise<void>> = []
+  await mount(lifecycleOf(businessStarts))
 
   const [journalPlugin, journalConfig] = options.journalPlugin?.(combination) ?? [
     SessionLogAgentJournalProvider,
@@ -710,6 +726,9 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
   const handoff = createScriptedMessageHandoff<unknown>()
   const conditions = createTableConditions<unknown>()
   const selection = createScriptedModelSelection<unknown>()
+  const loops = options.loops ?? unchosenLoops<unknown>()
+  const admission = createScriptedActionAdmission<unknown>()
+  const extensions = createScriptedExtensions<unknown>()
   const scriptedHandoff: readonly (readonly [unknown, object, string])[] =
     options.handoff === 'external' ? [] : [[MessageHandoffService, handoff.port, 'MessageHandoff']]
   for (const [Base, port, name] of [
@@ -719,9 +738,12 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     ...scriptedHandoff,
     [CurrentConditionsService, conditions.port, 'Conditions'],
     [ModelSelectionService, selection.port, 'ModelSelection'],
-    [ExtensionImplementationsService, createScriptedExtensions<unknown>().port, 'Extensions'],
+    [LoopSelectionService, loops.selection, 'LoopSelection'],
+    [LoopDefinitionsService, loops.definitions, 'LoopDefinitions'],
+    [LoopProgramsService, loops.programs, 'LoopPrograms'],
+    [ExtensionImplementationsService, extensions.port, 'Extensions'],
     [DecisionCardsService, createScriptedDecisionCards<unknown>().port, 'DecisionCards'],
-    [ActionAdmissionService, createScriptedActionAdmission<unknown>().port, 'ActionAdmission'],
+    [ActionAdmissionService, admission.port, 'ActionAdmission'],
     [RegisteredReadsService, createScriptedReads<unknown>().port, 'Reads'],
   ] as const)
     await mount(serviceOf(Base as unknown as AbstractService, port as object, name))
@@ -1043,7 +1065,9 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
       },
     },
   }
-  await mount(serviceOf(ModelRuntimeService, models, 'ModelRuntime'))
+  await mount(
+    serviceOf(ModelRuntimeService, options.wrapModels?.(models) ?? models, 'ModelRuntime'),
+  )
   // These lines never reach the compaction budget; a scripted provider answers unavailable.
   await mount(
     serviceOf(
@@ -1074,7 +1098,21 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
       : (options.plugins ?? [])
   for (const [plugin, config] of extra) await mount(plugin, config)
 
+  const deployed = options.deployedTenants
+  if (deployed !== undefined)
+    await mount(
+      serviceOf(
+        SessionTenantSourceService,
+        { enumerate: async () => ({ ok: deployed }) },
+        'Tenants',
+      ),
+    )
   await mount(options.sessionProvider ?? SessionProvider, { admission: 'none', resolver: 'none' })
+  if (deployed !== undefined) {
+    // The session's principals are bound as a deployment keeps them: before its business rows start.
+    for (const tenant of deployed) bindings.controls.bind(tenant, sessionId(SESSION) as SessionId)
+    for (const start of businessStarts) await start()
+  }
 
   const intake = await (async () => {
     let seen: Context | undefined
@@ -1123,6 +1161,8 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     sessionLog,
     receivedProvider,
     access,
+    admission: admission.admit,
+    extensions: extensions.resolve,
     tools,
     scripted,
     pusher,

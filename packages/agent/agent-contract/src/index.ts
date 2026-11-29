@@ -1,4 +1,22 @@
 export { agentBodyContract, agentDefinitionCategoryDisplay } from './body-contract.ts'
+export {
+  LOOP_FILE,
+  LOOP_POINT_ALLOWS,
+  LOOP_SCRIPT,
+  decodeLoopDefinition,
+  isLoopPointPosition,
+  loopDefinitionCategoryDisplay,
+  loopPointPosition,
+  pointObjectProblem,
+} from './loop-definition.ts'
+export type {
+  LoopDefinition,
+  LoopDefinitionProblem,
+  LoopDefinitionRefusal,
+  LoopPointAllow,
+  LoopPointDeclaration,
+} from './loop-definition.ts'
+export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts'
 export { endsWithUntakenInput, obligationCategoryOf } from './finishing.ts'
 export {
   AGENT_TYPES,
@@ -14,7 +32,7 @@ export {
   POWERS,
 } from './extensions.ts'
 export { judgeAgentDefinition } from './judge-definition.ts'
-export { judgeLoopExtensions } from './judge-extensions.ts'
+export { judgeExtensionDeclaration, judgeLoopExtensions } from './judge-extensions.ts'
 export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts'
 export {
   DECISION_CARD_DRAFT_SCHEMA,
@@ -93,6 +111,12 @@ export type * from './journal.ts'
 export type * from './passages.ts'
 export type * from './receiving.ts'
 export type * from './request.ts'
+export type * from './loop-ports.ts'
+export type * from './loop-record.ts'
+export type * from './loop-journal.ts'
+export { LOOP_RECORD_SCHEMA } from './loop-journal.ts'
+export { AGENT_POINTS, extendLoopRecord, foldLoopRecord, loopObligations } from './loop-record.ts'
+export { decodeLoopRecordEntry } from './loop-record-codec.ts'
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts'
 
 export type * from './action-qualification.ts'

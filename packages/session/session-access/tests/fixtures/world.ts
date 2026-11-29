@@ -41,6 +41,10 @@ import type {
   TargetTenantPrincipals,
   WorkspaceSelectionReading,
   WorkspaceSelections,
+  LoopSelectionReading,
+  LoopSelections,
+  LoopTargetCheck,
+  LoopTargets,
 } from '../../src/ports.ts'
 import { createRequestDrain, type RequestDrain } from '../../src/request-drain.ts'
 import type { QueuedRequest } from '../../src/request-queue.ts'
@@ -142,6 +146,8 @@ type Port =
   | 'modelTargets'
   | 'workspaceTargets'
   | 'workspaceSelections'
+  | 'loopTargets'
+  | 'loopSelections'
 
 type SearchCall = Parameters<HistorySearch<Principal>['search']>[0]
 type SearchScript = Awaited<ReturnType<HistorySearch<Principal>['search']>> | 'throw'
@@ -170,6 +176,9 @@ export const TARGET_BASIS = {
 }
 
 export type SelectionScript = WorkspaceSelectionReading | 'throw'
+export type LoopScript = LoopTargetCheck | 'throw'
+export type LoopCall = Parameters<LoopTargets['check']>[0]
+export type LoopSelectionScript = LoopSelectionReading | 'throw'
 
 export type World = Readonly<{
   session: SessionDouble
@@ -208,6 +217,16 @@ export type World = Readonly<{
   workspaces: Readonly<{
     calls(): readonly WorkspaceCall[]
     answer(script: WorkspaceScript): void
+  }>
+  /** The loop target port: who asked it, and what it answers from now on. */
+  loops: Readonly<{
+    calls(): readonly LoopCall[]
+    answer(script: LoopScript): void
+  }>
+  /** The loop selection port: who read it, and what it answers from now on. */
+  loopReads: Readonly<{
+    calls(): readonly SessionAccess<Principal>[]
+    answer(script: LoopSelectionScript): void
   }>
   modes: Readonly<{
     calls(): readonly SessionAccess<Principal>[]
@@ -363,6 +382,25 @@ export function createWorld(
     },
   }
 
+  const loopCalls: LoopCall[] = []
+  let loopChecked: LoopScript = { kind: 'selectable' }
+  const loopTargets: LoopTargets = {
+    async check(call) {
+      loopCalls.push(call)
+      if (loopChecked === 'throw') throw new Error('loop targets fault')
+      return loopChecked
+    },
+  }
+  const loopReadCalls: SessionAccess<Principal>[] = []
+  let loopHeld: LoopSelectionScript = { kind: 'read', loop: null, revision: '1' }
+  const loopSelections: LoopSelections = {
+    async read(access) {
+      loopReadCalls.push(access)
+      if (loopHeld === 'throw') throw new Error('loop selections fault')
+      return loopHeld
+    },
+  }
+
   const modeCalls: SessionAccess<Principal>[] = []
   const selectionCalls: SessionAccess<Principal>[] = []
   let held: SelectionScript = {
@@ -443,6 +481,8 @@ export function createWorld(
       workspaceTargets: () => (removed.has('workspaceTargets') ? undefined : workspaceTargets),
       workspaceSelections: () =>
         removed.has('workspaceSelections') ? undefined : workspaceSelections,
+      loopTargets: () => (removed.has('loopTargets') ? undefined : loopTargets),
+      loopSelections: () => (removed.has('loopSelections') ? undefined : loopSelections),
       permissionModes: () => (removed.has('permissionModes') ? undefined : permissionModes),
       principals,
       facts,
@@ -516,6 +556,18 @@ export function createWorld(
       calls: () => [...workspaceCalls],
       answer: next => {
         attached = next
+      },
+    },
+    loops: {
+      calls: () => [...loopCalls],
+      answer: next => {
+        loopChecked = next
+      },
+    },
+    loopReads: {
+      calls: () => [...loopReadCalls],
+      answer: next => {
+        loopHeld = next
       },
     },
     modes: {

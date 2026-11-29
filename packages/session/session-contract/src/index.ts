@@ -229,6 +229,7 @@ export {
   workspaceSelection,
   type WorkspaceSelection,
 } from './workspace-selection.ts'
+export { loopSelection } from './loop-selection.ts'
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts'
 export { batchEvidence } from './batch-evidence.ts'
 export {

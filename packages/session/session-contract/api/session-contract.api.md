@@ -409,6 +409,7 @@
 - `judgeWaiting` · `judgments.d.ts`
 - `keepsTheWords` · `before-intake.d.ts`
 - `lendCalls` · `call-settlement.d.ts`
+- `loopSelection` · `loop-selection.d.ts`
 - `mutationAccessRequest` · `access.d.ts`
 - `onceAuthorizationOf` · `authorizations.d.ts`
 - `openWork` · `judgments.d.ts`
@@ -1674,7 +1675,7 @@ export type SessionEntry = Readonly<{
     kind: 'session.prompt-segment-admitted';
     segment: ResidentSegment;
 }> | Readonly<{
-    kind: 'session.mode-changed' | 'session.model-selected' | 'session.declaration-adopted' | 'session.context-registration-changed' | 'session.recovery-input-adopted';
+    kind: 'session.mode-changed' | 'session.model-selected' | 'session.loop-selected' | 'session.declaration-adopted' | 'session.context-registration-changed' | 'session.recovery-input-adopted';
     declaration: DeclarationChange;
     scope: string | null;
     initialization?: Readonly<{
@@ -2697,6 +2698,7 @@ export { decide, commandDigest, runIdOf } from './decide.ts';
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
 export { MAX_SESSION_DEPTH, childRecorded, judgeStanding, relatedOf, relatedSessionOf, standingOf, type ChildRecord, type RelatedSession, } from './standing.ts';
 export { workspaceGeneration, workspaceSelection, type WorkspaceSelection, } from './workspace-selection.ts';
+export { loopSelection } from './loop-selection.ts';
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts';
 export { batchEvidence } from './batch-evidence.ts';
 export { EMPTY_AUTHORIZATIONS, incompleteAuthorization, onceAuthorizationOf, reduceAuthorizations, retireOnce, type AuthorizationConsumer, type AuthorizationContext, type AuthorizationExpression, type AuthorizationScope, type OnceAuthorization, type SessionAuthorization, } from './authorizations.ts';
@@ -3409,6 +3411,13 @@ export declare function digestSessionLog(observation: SessionLogCommitObservatio
 export declare function executionReadThrough(snapshot: WorkSnapshot, run: RunId, execution: string): string | null;
 ```
 
+## 声明文件 `loop-selection.d.ts`
+
+```ts
+import type { WorkSnapshot } from './values.ts';
+export declare function loopSelection(snapshot: Pick<WorkSnapshot, 'changes'>): string | null;
+```
+
 ## 声明文件 `model-originals.d.ts`
 
 ```ts
@@ -3505,7 +3514,7 @@ import type { Adoption, AdvanceRef, AgentInstanceRef, ConsumptionId, DurableEvid
 import type { BoundedClose, CallBinding, Participation } from './values.ts';
 import type { ProducerFact } from './faces.ts';
 export type SessionOperationElements = Readonly<{
-    kind: 'todo-tool-call' | 'stop-tool-call' | 'workspace-tool-call';
+    kind: 'todo-tool-call' | 'stop-tool-call' | 'workspace-tool-call' | 'loop-tool-call';
     tenant: string;
     session: SessionId;
     call: string;
@@ -4226,8 +4235,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:eaff1bc795d25653ad95e2a50653d14bd6aeff2a32d1dc75de44f9b4be8896e0";
-export declare const SESSION_RELEASE_DIGEST = "sha256:eaff1bc795d25653ad95e2a50653d14bd6aeff2a32d1dc75de44f9b4be8896e0";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:46c57d0bda8e58aa139fea36f567ad9fe59ae6a4b78a2549df86555556979613";
+export declare const SESSION_RELEASE_DIGEST = "sha256:46c57d0bda8e58aa139fea36f567ad9fe59ae6a4b78a2549df86555556979613";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5760,6 +5769,10 @@ export type DeclarationChange = Readonly<{
 }> | (Readonly<{
     kind: 'model';
 }> & SavedModelSelection) | Readonly<{
+    kind: 'loop';
+    name: string | null;
+    authorization: DurableEvidence;
+}> | Readonly<{
     kind: 'declaration';
     item: string;
     value: JsonValue | null;

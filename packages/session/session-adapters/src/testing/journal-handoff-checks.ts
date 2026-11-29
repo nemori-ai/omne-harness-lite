@@ -16,7 +16,7 @@ import {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { revisionOf } from './journal-values.ts'
 import { candidateOf, routeOf } from './journal-finishing.ts'
-import type { HandoffRecord, MemoryExecution } from './journal.ts'
+import type { CheckpointExecution, HandoffRecord, MemoryExecution } from './journal.ts'
 import {
   closedCustodyAttempts,
   closedHandoffRecord,
@@ -71,7 +71,7 @@ export function undetermined(record: HandoffRecord): boolean {
 }
 
 export function custodyTargetFailure<P>(
-  execution: Execution,
+  execution: CheckpointExecution,
   input: CustodyRequest<P>,
 ): Failure | undefined {
   const finishing = execution.finishing
@@ -119,7 +119,7 @@ export function custodyTargetFailure<P>(
 }
 
 export function preparedHandoff<P>(
-  execution: Execution,
+  execution: CheckpointExecution,
   input: JournalCommit<P>,
   request: Extract<NonNullable<JournalCommit<P>['handoff']>, { kind: 'prepare' }>['request'],
   table: Parameters<typeof closedHandoffRecord>[0],
@@ -161,7 +161,7 @@ export function preparedHandoff<P>(
 }
 
 export function retiredHandoff<P>(
-  execution: Execution,
+  execution: CheckpointExecution,
   input: JournalCommit<P>,
   change: Extract<NonNullable<JournalCommit<P>['handoff']>, { kind: 'retire' }>,
 ): Outcome<HandoffApply, Failure> {

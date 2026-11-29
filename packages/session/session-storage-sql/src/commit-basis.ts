@@ -94,6 +94,7 @@ const declarationKinds = {
   'environment-mode': true,
   workspace: true,
   model: true,
+  loop: true,
   declaration: true,
   'context-registration': true,
   'context-step-commit': true,

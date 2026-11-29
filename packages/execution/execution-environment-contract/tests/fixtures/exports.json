@@ -450,6 +450,11 @@
               "pending": false
             },
             {
+              "name": "ProgramDeterminism",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "ProgramFacility",
               "kind": "type",
               "pending": false

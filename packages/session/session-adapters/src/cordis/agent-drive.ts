@@ -13,7 +13,7 @@ import {
   type AgentRuntime,
   type CommandReceipt,
   type ExecutionControl,
-  type ExecutionSnapshot,
+  type ExecutionStatusSnapshot,
   type Failure,
   type Reply,
 } from '@omne-harness/agent-contract'
@@ -176,7 +176,10 @@ function controlOf(
   }
 }
 
-function statusOf(snapshot: ExecutionSnapshot, lost: DurableEvidence | null): ExecutionStatus {
+function statusOf(
+  snapshot: ExecutionStatusSnapshot,
+  lost: DurableEvidence | null,
+): ExecutionStatus {
   const { state } = snapshot
   if (state.kind === 'ended') {
     const { conclusion } = state
@@ -326,7 +329,7 @@ class SessionAgentDriveProvider<P> extends AgentDrivePortService {
       if ('failure' in prepared) return prepared
       const { mutation, tenant } = prepared.ok
       const recovery = this.scope.agentExecutionRecovery
-      const loaded = await recovery.load({
+      const loaded = await recovery.status({
         principal: mutation.principal,
         tenant: mutation.tenant,
         execution: mutation.execution,
@@ -377,7 +380,7 @@ class SessionAgentDriveProvider<P> extends AgentDrivePortService {
         return this.defect('inspect', 'the execution is not an Agent identity')
       const principal = await this.principalOf(input)
       if ('failure' in principal) return principal
-      const loaded = await this.scope.agentExecutionRecovery.load({
+      const loaded = await this.scope.agentExecutionRecovery.status({
         principal: principal.ok,
         tenant: input.tenant,
         execution: execution.ok,

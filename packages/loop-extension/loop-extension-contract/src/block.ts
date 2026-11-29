@@ -1,4 +1,4 @@
-import type { LoopExtensionDeclaration } from '@omne-harness/agent-contract'
+import type { ExtensionPosition, LoopExtensionDeclaration } from '@omne-harness/agent-contract'
 import type {
   StaticReaderRequest,
   SuppliedBlockDescriptor,
@@ -11,7 +11,7 @@ export type EnabledMember = Readonly<{
   capability: string
   assetRef: string
   version: string
-  declaration: LoopExtensionDeclaration
+  declaration: LoopExtensionDeclaration<ExtensionPosition>
 }>
 
 /** `basis` names the revisions of the facts the view was computed from. */

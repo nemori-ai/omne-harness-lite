@@ -14,12 +14,14 @@ import {
   type Dimension,
   type ErrorPolicy,
   type ExtensionImplementationDeclaration,
+  type ExtensionPosition,
   type LoopExtensionDeclaration,
   type NeedDeclaration,
   type Position,
   type Power,
 } from './extensions.ts'
 import { refused, type BatchJudgment, type Judgment, type RefusalReason } from './judgment.ts'
+import { LOOP_POINT_POSITION, isLoopPointPosition } from './loop-definition.ts'
 
 const ISO_DURATION = /^P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/
 
@@ -67,7 +69,19 @@ const declaration = z.strictObject({
   unavailability: z.enum(['skip', 'veto']).optional(),
 })
 
-type Parsed = z.output<typeof declaration>
+// A package published on its own may name a point a loop declares; its side is the loop's, so is checked when it runs.
+const declarationAnywhere = declaration.extend({
+  position: z.union([z.enum(POSITIONS), z.string().regex(LOOP_POINT_POSITION)]),
+})
+
+type ParsedAt<Where extends string> = Omit<z.output<typeof declaration>, 'position'> &
+  Readonly<{ position: Where }>
+type Parsed = ParsedAt<ExtensionPosition>
+
+const isAgentPosition = (position: string): position is Position =>
+  (POSITIONS as readonly string[]).includes(position)
+const mayBeBefore = (position: ExtensionPosition): boolean =>
+  !isAgentPosition(position) || BEFORE_POSITIONS.includes(position)
 
 function dimensionReason(value: unknown): RefusalReason {
   if (!isRecord(value)) return 'malformed'
@@ -126,7 +140,7 @@ function needsRefusal(value: Parsed): RefusalReason | undefined {
 function errorPolicyRefusal(value: Parsed): RefusalReason | undefined {
   const policy = value.onError
   if (policy === undefined) return undefined
-  const allowed: readonly ErrorPolicy[] = BEFORE_POSITIONS.includes(value.position)
+  const allowed: readonly ErrorPolicy[] = mayBeBefore(value.position)
     ? ERROR_POLICIES[value.power]
     : ['ignore']
   return allowed.includes(policy) ? undefined : 'error-policy-not-allowed'
@@ -134,7 +148,7 @@ function errorPolicyRefusal(value: Parsed): RefusalReason | undefined {
 
 function unavailabilityRefusal(value: Parsed): RefusalReason | undefined {
   if (value.unavailability !== 'veto') return undefined
-  return value.power === 'veto' && BEFORE_POSITIONS.includes(value.position)
+  return value.power === 'veto' && mayBeBefore(value.position)
     ? undefined
     : 'unavailability-not-allowed'
 }
@@ -182,7 +196,9 @@ function needsMember(
     : { needs: Object.freeze([copyNeed(first), ...rest.map(copyNeed)]) }
 }
 
-function acceptedValue(value: Parsed): LoopExtensionDeclaration {
+function acceptedValue<Where extends ExtensionPosition>(
+  value: ParsedAt<Where>,
+): LoopExtensionDeclaration<Where> {
   return Object.freeze({
     name: value.name,
     position: value.position,
@@ -195,24 +211,50 @@ function acceptedValue(value: Parsed): LoopExtensionDeclaration {
   })
 }
 
-function shape(value: Parsed): Judgment<LoopExtensionDeclaration> {
+function shape<Where extends ExtensionPosition>(
+  value: ParsedAt<Where>,
+): Judgment<LoopExtensionDeclaration<Where>> {
   const reason = combinationRefusal(value)
   if (reason !== undefined) return refused(reason)
   return { kind: 'accepted', value: acceptedValue(value) }
 }
 
-async function judgeLoopExtension(
+type Schema<Where extends ExtensionPosition> = Readonly<{
+  id: string
+  shape: z.ZodType<ParsedAt<string>>
+  /** The positions the shape lets through, as a type. */
+  at: (position: string) => position is Where
+}>
+
+const AT_AGENT: Schema<Position> = {
+  id: 'agent.loop-extension',
+  shape: declaration,
+  at: isAgentPosition,
+}
+const ANYWHERE: Schema<ExtensionPosition> = {
+  id: 'agent.loop-extension-anywhere',
+  shape: declarationAnywhere,
+  at: (position): position is ExtensionPosition =>
+    isAgentPosition(position) || isLoopPointPosition(position),
+}
+
+async function judgeLoopExtension<Where extends ExtensionPosition>(
+  schema: Schema<Where>,
   value: unknown,
   domain?: ReturnType<typeof openCheckDomain>,
-): Promise<Judgment<LoopExtensionDeclaration>> {
-  const checked = await checkJson<Parsed>('agent.loop-extension', declaration, value, domain)
+): Promise<Judgment<LoopExtensionDeclaration<Where>>> {
+  const checked = await checkJson<ParsedAt<string>>(schema.id, schema.shape, value, domain)
   switch (checked.kind) {
     case 'local-refusal':
       return refused(checked.reason)
     case 'invalid':
       return refused(issueReason(checked.issues[0].path, value))
-    case 'valid':
-      return shape(checked.value)
+    case 'valid': {
+      const { position } = checked.value
+      return schema.at(position)
+        ? shape({ ...checked.value, position })
+        : refused('unknown-position')
+    }
     default: {
       const unreachable: never = checked
       return unreachable
@@ -232,7 +274,7 @@ export async function judgeLoopExtensions(
   try {
     const accepted: LoopExtensionDeclaration[] = []
     for (let index = 0; index < items.length; index += 1) {
-      const judged = await judgeLoopExtension(items[index], domain)
+      const judged = await judgeLoopExtension(AT_AGENT, items[index], domain)
       if (judged.kind === 'refused') return { kind: 'refused', reason: judged.reason, index }
       accepted.push(judged.value)
     }
@@ -240,4 +282,14 @@ export async function judgeLoopExtensions(
   } finally {
     closeCheckDomain(domain)
   }
+}
+
+/** One declaration as a published package gives it: on Agent's positions or on a point a loop declares. */
+export async function judgeExtensionDeclaration(
+  value: unknown,
+): Promise<Judgment<LoopExtensionDeclaration<ExtensionPosition>>> {
+  const copied = copyPlain(value)
+  if (!copied.ok) return refused(copied.reason)
+  if (!jsonTextWithinBudget(copied.value)) return refused('malformed')
+  return judgeLoopExtension(ANYWHERE, copied.value)
 }

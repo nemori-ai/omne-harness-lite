@@ -25,6 +25,9 @@ export const POSITIONS = [
   'after_terminal',
 ] as const
 export type Position = (typeof POSITIONS)[number]
+/** A point a loop definition declares, written <loop>.<point>. */
+export type LoopPointPosition = `${string}.${string}`
+export type ExtensionPosition = Position | LoopPointPosition
 export type Dimension =
   | Readonly<{ ending: 'complete_reply' | 'failure' }>
   | Readonly<{ scope: 'each' | 'batch' }>
@@ -36,9 +39,9 @@ export type ExtensionImplementationDeclaration =
   | Readonly<{ kind: 'builtin'; builtinName: string }>
   | Readonly<{ kind: 'command'; interpreter: string; entry: string; timeout: string }>
 export type NeedDeclaration = Readonly<{ name: string; schema: Adoption; required: boolean }>
-export type LoopExtensionDeclaration = Readonly<{
+export type LoopExtensionDeclaration<Where extends ExtensionPosition = Position> = Readonly<{
   name: string
-  position: Position
+  position: Where
   dimension?: Dimension
   power: Power
   needs?: readonly [NeedDeclaration, ...NeedDeclaration[]]
@@ -64,6 +67,29 @@ export type ExtensionInput = Readonly<{
   dimension?: Dimension
   subject: Subject
   earlier: readonly Conclusion[]
+  execution: AgentExecutionId
+  passage: PassageId
+}>
+
+/** The object a loop hands a point it declares. */
+export type LoopPointObject = Readonly<{ [key: string]: unknown }>
+export type LoopPointOutput =
+  | Readonly<{ kind: 'observed' }>
+  | Readonly<{ kind: 'rewrite'; subject: LoopPointObject }>
+  | Readonly<{ kind: 'veto'; reason: string }>
+/** What a member at a loop point concluded; `error` says why it is not the member's own output. */
+export type LoopPointConclusion = Readonly<{
+  passage: PassageId
+  extension: string
+  implementation: Adoption
+  output: LoopPointOutput
+  error?: string
+}>
+/** What a member at a loop point is given: the object as the members before it left it, and what they concluded. */
+export type LoopPointInput = Readonly<{
+  position: LoopPointPosition
+  subject: LoopPointObject
+  earlier: readonly LoopPointConclusion[]
   execution: AgentExecutionId
   passage: PassageId
 }>
@@ -184,7 +210,7 @@ export type ExtensionInvocationResult =
 export interface LoopExtensionImplementation {
   readonly implementation: Adoption
   invoke(
-    input: ExtensionInput,
+    input: ExtensionInput | LoopPointInput,
     signal: AbortSignal,
     mode: ExtensionInvocationMode,
   ): Promise<ExtensionInvocationResult>

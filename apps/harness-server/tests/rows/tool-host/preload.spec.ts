@@ -54,6 +54,7 @@ describe('tool-host: the release authors are loaded by the registrant at start',
         'Files',
         'Goal',
         'Jobs',
+        'Loops',
         'Notifications',
         'OmneExtensionPoints',
         'OmneExtensions',
@@ -111,9 +112,9 @@ describe('tool-host: the release authors are loaded by the registrant at start',
         return { failure: { kind: 'unavailable', diagnostic: 'test' } }
       },
     })
-    expect(seen).toHaveLength(22)
+    expect(seen).toHaveLength(23)
     for (const access of seen) expect(access).toBe(registrant)
-    expect(results.map(result => result.outcome)).toEqual(Array(22).fill('unavailable'))
+    expect(results.map(result => result.outcome)).toEqual(Array(23).fill('unavailable'))
   })
 
   it('a throw while reading the release is kept in the start load: a warning, no rejection', async () => {

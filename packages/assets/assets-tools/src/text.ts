@@ -52,7 +52,7 @@ export function impactBody(
 type Asset = Extract<ManagedAsset, Readonly<{ kind: 'asset' }>>
 type Placed = Awaited<ReturnType<Placement['of']>>
 
-/** The head of one held extension: name, version, enabled, origin; its summary under it. */
+/** The head of one held extension: name, version, enabled, origin; its summary and its facts under it. */
 export function assetHead(asset: Asset): string[] {
   const { capability, version, enabled, origin, summary } = asset.row
   const head = [
@@ -61,8 +61,10 @@ export function assetHead(asset: Asset): string[] {
     enabled ? 'enabled' : 'disabled',
     origin === 'customized' ? 'held by this tenant' : 'installed with the deployment',
   ].join('   ')
-  const said = summary === null ? '' : summary.description || summary.title
-  return said === '' ? [head] : [head, said]
+  if (summary === null) return [head]
+  const said = summary.description || summary.title
+  const facts = summary.facts.map(fact => `  ${fact.name}: ${fact.text}`)
+  return said === '' ? [head, ...facts] : [head, said, ...facts]
 }
 
 const refusedLines = (refused: readonly RefusedLine[]): string[] =>

@@ -1,3 +1,4 @@
+import { loopProgressOf } from './execution-progress.ts'
 import { SharedMap, isTable } from '../journal/shared-map.ts'
 import type {
   AcceptedInput,
@@ -388,6 +389,11 @@ export function projectExecution(
   context: ProjectionContext,
 ): Partial<MemoryExecution> {
   const receipt = (stamp: Stamp) => stampReceipt(context.mint, view.execution, stamp)
+  const effects = [...view.intents.values()].map(item => ({
+    action: item.action,
+    pending: item.pending,
+    authority: item.authority,
+  }))
   const projected: Partial<MemoryExecution> = {
     id: view.execution,
     tenant: context.tenant,
@@ -410,11 +416,7 @@ export function projectExecution(
           ? { kind: 'pending' }
           : { kind: 'confirmed', receipt: item.stages.released },
     })),
-    effects: [...view.intents.values()].map(item => ({
-      action: item.action,
-      pending: item.pending,
-      authority: item.authority,
-    })),
+    effects,
     observations: view.observations.map((item): TerminalObservation => ({
       terminal: item.terminal,
       passage: item.passage,
@@ -442,16 +444,27 @@ export function projectExecution(
       ]),
     ),
   }
-  try {
-    projected.checkpoint = checkpointOf(view, context.blobs)
-  } catch (error) {
-    if (
-      !(error instanceof TypeError && error.message.startsWith('the folded cursor has no member'))
-    )
-      throw error
-  }
+  const loop = loopProgressOf(view, context.blobs)
+  projected.loop = loop
+  if (loop !== null) {
+    projected.checkpoint = null
+    projected.effects = effects.map(effect => {
+      const bound = view.bindings.find(item => item.consumption === effect.pending.consumption)
+      return bound === undefined
+        ? effect
+        : { ...effect, pending: blob(context.blobs, bound.pending) }
+    })
+  } else
+    try {
+      projected.checkpoint = checkpointOf(view, context.blobs)
+    } catch (error) {
+      if (
+        !(error instanceof TypeError && error.message.startsWith('the folded cursor has no member'))
+      )
+        throw error
+    }
   const ended = view.finish.ended
-  if (ended !== null && projected.checkpoint !== undefined) {
+  if (ended !== null && projected.checkpoint != null) {
     const recorded = new Map(view.observations.map(item => [item.passage, item]))
     projected.observations = projected.checkpoint.passages
       .filter(passage => passage.position === 'after_terminal')
@@ -650,7 +663,11 @@ export function projectFragments(
     const pending = pendingsOf(out.callOrigins, execution, event)
     out.pendingEvents.set(key, pending)
     for (const value of pending) originOf(out.callOrigins, execution, event, value)
-    if (event.body.kind === 'waiting' && event.body.waits.some(wait => wait.kind === 'human')) {
+    if (
+      execution.loop === null &&
+      event.body.kind === 'waiting' &&
+      event.body.waits.some(wait => wait.kind === 'human')
+    ) {
       try {
         out.human.set(key, captureHuman(event, execution.checkpoint, receipt))
       } catch {}

@@ -23,6 +23,7 @@ import { reloadSession } from './reload-session.ts'
 import { backgroundCall, listBackgroundCalls } from './background-calls.ts'
 import { readModelSelection, selectModel } from './select-model.ts'
 import { readWorkspaceSelection, selectWorkspace } from './select-workspace.ts'
+import { readLoopSelection, selectLoop } from './select-loop.ts'
 import { stopCall } from './stop-call.ts'
 import { archiveSession, unarchiveSession } from './archive.ts'
 import type {
@@ -31,6 +32,8 @@ import type {
   ModelTargets,
   WorkspaceTargets,
   WorkspaceSelections,
+  LoopSelections,
+  LoopTargets,
   RunFailureCauses,
   SessionAccessFaces,
   SessionAccessSettings,
@@ -55,6 +58,8 @@ export type SessionContributionInput = Readonly<{
   modelTargets: () => ModelTargets | undefined
   workspaceTargets: () => WorkspaceTargets | undefined
   workspaceSelections: () => WorkspaceSelections | undefined
+  loopTargets: () => LoopTargets | undefined
+  loopSelections: () => LoopSelections | undefined
   permissionModes: () => SessionPermissionModes | undefined
   principals: TargetTenantPrincipals
   facts: PrincipalFacts
@@ -167,6 +172,8 @@ export function createSessionContribution(
     targets: input.modelTargets,
     workspaces: input.workspaceTargets,
     selections: input.workspaceSelections,
+    loops: input.loopTargets,
+    loopSelections: input.loopSelections,
   }
   const sending = { target, factOf, faces: input.faces, requests: input.requests }
   const tenant = { principalFor, listing: input.listing, searching: input.searching, settings }
@@ -189,6 +196,8 @@ export function createSessionContribution(
       'select-workspace': (call, body) => selectWorkspace(held, call.principal, body),
       'read-workspace-selection': (call, body) =>
         readWorkspaceSelection(held, call.principal, body),
+      'select-loop': (call, body) => selectLoop(held, call.principal, body),
+      'read-loop-selection': (call, body) => readLoopSelection(held, call.principal, body),
       'retry-run': (call, body) => retryRun(held, call.principal, body),
       'reload-session': (call, body) => reloadSession(held, call.principal, body),
       'background-call': (call, body) => backgroundCall(held, call.principal, body),

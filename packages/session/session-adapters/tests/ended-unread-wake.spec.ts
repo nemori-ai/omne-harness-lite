@@ -47,6 +47,12 @@ async function restarted(name: string) {
     readonly query: AgentExecutionRecoveryService<string>['query'] = unsupported
     readonly load: AgentExecutionRecoveryService<string>['load'] = input =>
       c.journal().load({ ...s.access, execution: input.execution })
+    readonly status: AgentExecutionRecoveryService<string>['status'] = async input => {
+      const loaded = await this.load(input)
+      if ('failure' in loaded) return loaded
+      const { execution, revision, state, history, executionAttachment } = loaded.ok
+      return { ok: { execution, revision, state, history, executionAttachment } }
+    }
     readonly reconcile: AgentExecutionRecoveryService<string>['reconcile'] = unsupported
     readonly detach: AgentExecutionRecoveryService<string>['detach'] = unsupported
     readonly handOver: AgentExecutionRecoveryService<string>['handOver'] = unsupported

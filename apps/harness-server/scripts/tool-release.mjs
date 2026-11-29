@@ -40,6 +40,7 @@ const PROBES = [
     Goal: { resultMaxBytes: 64 },
     SwitchWorkspace: { resultMaxBytes: 16 },
     OmneExtensions: { resultMaxBytes: 64 },
+    Loops: { resultMaxBytes: 1024 },
     OmneExtensionPoints: { resultMaxBytes: 64 },
     Screen: {
       resultMaxBytes: 1,
@@ -97,6 +98,7 @@ const PROBES = [
     Goal: { resultMaxBytes: 1048576 },
     SwitchWorkspace: { resultMaxBytes: 1048576 },
     OmneExtensions: { resultMaxBytes: 1048576 },
+    Loops: { resultMaxBytes: 1048576 },
     OmneExtensionPoints: { resultMaxBytes: 1048576 },
     Screen: {
       resultMaxBytes: 65536,

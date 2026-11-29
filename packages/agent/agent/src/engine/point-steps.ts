@@ -1,0 +1,263 @@
+import type { ContentBlock } from '@omne-harness/content-block'
+import {
+  foldLoopRecord,
+  loopPointPosition,
+  pointObjectProblem,
+  type EnabledExtension,
+  type ExtensionInvocationResult,
+  type LoopCall,
+  type LoopData,
+  type LoopPointConclusion,
+  type LoopPointDeclaration,
+  type LoopPointInput,
+  type LoopPointObject,
+  type LoopPointOutput,
+  type LoopPointPassage,
+  type LoopPointPosition,
+  type LoopRecordEntry,
+  type LoopRecordRead,
+  type PassageId,
+} from '@omne-harness/agent-contract'
+import { canonical } from '../canonical.ts'
+import { callId } from '../loop/extension-pass.ts'
+import type { LoopDrive, Step } from './drive.ts'
+import { conflictOf, distinct } from './passes.ts'
+import { loopAction } from './requests.ts'
+
+// A pass at a point the loop declares is a call of the decider: its chain is read once as it opens, its members conclude in order, and the reduction is its answer.
+
+type Member = EnabledExtension<LoopPointPosition>
+type OpenPass = Extract<LoopCall, { kind: 'pass' }>
+type Concluded = LoopPointConclusion | 'unresolved'
+
+const POWER_OUTPUTS = {
+  observe: ['observed'],
+  rewrite: ['observed', 'rewrite'],
+  veto: ['observed', 'rewrite', 'veto', 'ask'],
+} as const
+
+const isObject = (value: unknown): value is LoopPointObject =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+function withoutPath(value: unknown, path: readonly string[]): unknown {
+  const [head, ...rest] = path
+  if (head === undefined || !isObject(value)) return value
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, child]): [string, unknown][] => {
+      if (key !== head) return [[key, child]]
+      return rest.length === 0 ? [] : [[key, withoutPath(child, rest)]]
+    }),
+  )
+}
+
+const objectAfter = (object: LoopPointObject, earlier: readonly LoopPointConclusion[]) =>
+  earlier.reduce<LoopPointObject>(
+    (current, item) => (item.output.kind === 'rewrite' ? item.output.subject : current),
+    object,
+  )
+
+/** The answer the decider hears: the first veto, or the object as the chain left it. */
+function answerOf(object: LoopPointObject, conclusions: readonly LoopPointConclusion[]): LoopData {
+  const veto = conclusions.find(item => item.output.kind === 'veto')?.output
+  if (veto?.kind === 'veto') return { veto: veto.reason }
+  return { object: objectAfter(object, conclusions) as LoopData }
+}
+
+/** What a member may do at this point: what the point allows, within the member's power. */
+const mayOutput = (point: LoopPointDeclaration, member: Member, kind: string): boolean =>
+  (kind === 'observed' || (point.allows as readonly string[]).includes(kind)) &&
+  (POWER_OUTPUTS[member.declaration.power] as readonly string[]).includes(kind)
+
+/** The conclusion of a member whose own output does not stand, by the policy it declares. */
+function failedOutput(point: LoopPointDeclaration, member: Member, error: string): LoopPointOutput {
+  const policy = member.declaration.onError ?? 'treat_as_veto'
+  return point.side === 'before' && mayOutput(point, member, 'veto') && policy === 'treat_as_veto'
+    ? { kind: 'veto', reason: error }
+    : { kind: 'observed' }
+}
+
+function outputOf(
+  point: LoopPointDeclaration,
+  member: Member,
+  object: LoopPointObject,
+  value: unknown,
+): LoopPointOutput | string {
+  if (!isObject(value) || typeof value['kind'] !== 'string') return 'bad_output: not an output'
+  const kind = value['kind']
+  if (!mayOutput(point, member, kind))
+    return `bad_output: ${kind} is not what this member may answer at ${point.name}`
+  switch (kind) {
+    case 'observed':
+      return { kind: 'observed' }
+    case 'rewrite': {
+      const subject = value['subject']
+      const kept = (each: unknown) => canonical(point.rewritable.reduce(withoutPath, each))
+      return isObject(subject) && kept(subject) === kept(object)
+        ? { kind: 'rewrite', subject }
+        : 'bad_output: the rewrite changes what the point does not let change'
+    }
+    case 'veto': {
+      const reason = value['reason']
+      return typeof reason === 'string' && reason !== ''
+        ? { kind, reason }
+        : 'bad_output: a veto says why'
+    }
+    default:
+      return `bad_output: ${kind} is not presented at a loop point yet`
+  }
+}
+
+function concluded(
+  point: LoopPointDeclaration,
+  member: Member,
+  object: LoopPointObject,
+  result: ExtensionInvocationResult,
+  replay: boolean,
+): Readonly<{ output: LoopPointOutput; error?: string }> | 'unresolved' {
+  const failed = (error: string) => ({ output: failedOutput(point, member, error), error })
+  switch (result.kind) {
+    case 'output': {
+      const output = outputOf(point, member, object, result.value)
+      return typeof output === 'string' ? failed(output) : { output }
+    }
+    case 'errored':
+      return failed(
+        result.classification === undefined || result.classification === 'ordinary'
+          ? result.error
+          : `${result.classification}: ${result.error}`,
+      )
+    case 'replayInconsistent':
+      return failed('replayInconsistent')
+    case 'notStartedUnavailable': {
+      if (replay) return 'unresolved'
+      const vetoes =
+        member.declaration.unavailability === 'veto' &&
+        point.side === 'before' &&
+        mayOutput(point, member, 'veto')
+      const output = vetoes
+        ? { kind: 'veto' as const, reason: 'unavailable' }
+        : { kind: 'observed' as const }
+      return { output, error: 'unavailable' }
+    }
+    case 'controlUnavailable':
+    case 'invocationUnresolved':
+      return 'unresolved'
+  }
+}
+
+export class PointSteps<P, B extends ContentBlock> {
+  private readonly requested = new Set<string>()
+  private readonly host: LoopDrive<P, B>
+
+  constructor(host: LoopDrive<P, B>) {
+    this.host = host
+  }
+
+  /** The decider names a point: it must be declared and the object fit it; the chain is read once and the pass opened. */
+  async open(read: LoopRecordRead, call: number, name: string, object: LoopData): Promise<Step> {
+    const { loop } = this.host
+    const point = loop.points.find(each => each.name === name)
+    const asked = `call ${call}: extend(${name})`
+    if (point === undefined)
+      return this.host.halt('invariant', `${asked}: the loop ${loop.name} declares no such point`)
+    const problem = await pointObjectProblem(point, object)
+    if (problem !== null) return this.host.halt('invariant', `${asked}: ${problem}`)
+    const position = loopPointPosition(loop.name, name)
+    const enabled = this.host.deps.enabledExtensions
+    const members =
+      enabled?.readPoint === undefined
+        ? null
+        : await enabled.readPoint({ ...this.host.at(), point: position })
+    if (members !== null && 'failure' in members) return this.host.unless(members.failure)
+    const chain = distinct(members?.ok.members ?? []).map(member => JSON.stringify(member))
+    const opened: LoopRecordEntry = { kind: 'pass-opened', call, point: name, object, chain }
+    if (chain.length > 0) this.requested.add(`${call}/0`)
+    const answer = { object } as const
+    return this.host.commit(read, call, 'pass-open', {
+      append:
+        chain.length > 0
+          ? [opened]
+          : [opened, { kind: 'fed', call, answer: { kind: 'inline', value: answer } }],
+    })
+  }
+
+  /** An open pass concludes its next member; the answer is fed with the last conclusion. */
+  async next(read: LoopRecordRead, pass: OpenPass): Promise<Step> {
+    const { call } = pass
+    const point = this.host.loop.points.find(each => each.name === pass.point)
+    if (point === undefined || !isObject(pass.object))
+      throw new TypeError(`call ${call} passes ${pass.point}, which the adopted loop does not hold`)
+    const members = pass.chain.map(item => JSON.parse(item) as Member)
+    const earlier = read.entries.flatMap(entry =>
+      entry.kind === 'member' && entry.call === call
+        ? [entry.conclusion as unknown as LoopPointConclusion]
+        : [],
+    )
+    const ordinal = earlier.length
+    const conclusion = await this.conclude(call, point, members, ordinal, pass.object, earlier)
+    if (conclusion === 'unresolved') return 'idle'
+    const all = [...earlier, conclusion]
+    const done = all.length === members.length || conclusion.output.kind === 'veto'
+    const member: LoopRecordEntry = {
+      kind: 'member',
+      call,
+      index: ordinal,
+      conclusion: JSON.parse(JSON.stringify(conclusion)) as LoopData,
+    }
+    if (!done) this.requested.add(`${call}/${ordinal + 1}`)
+    const answer = answerOf(pass.object, all)
+    const append: LoopRecordEntry[] = done
+      ? [member, { kind: 'fed', call, answer: { kind: 'inline', value: answer } }]
+      : [member]
+    return this.host.keep(read, call, `pass-${ordinal}`, current => {
+      const folded = foldLoopRecord(current.entries)
+      const now = 'ok' in folded ? folded.ok.calls[call - 1] : undefined
+      return now?.kind === 'pass' && !now.fed && now.members === ordinal ? { append } : null
+    })
+  }
+
+  private async conclude(
+    call: number,
+    point: LoopPointDeclaration,
+    members: readonly Member[],
+    ordinal: number,
+    object: LoopPointObject,
+    earlier: readonly LoopPointConclusion[],
+  ): Promise<Concluded> {
+    const member = members[ordinal]
+    if (member === undefined)
+      throw new TypeError(`the chain of call ${call} has no member ${ordinal}`)
+    const id: PassageId = callId(`${loopAction(call)}/${point.name}`, null, ordinal)
+    const said = (outcome: Readonly<{ output: LoopPointOutput; error?: string }>) => ({
+      passage: id,
+      extension: member.declaration.name,
+      implementation: member.implementation,
+      ...outcome,
+    })
+    const conflict = conflictOf(members, ordinal)
+    if (conflict !== null)
+      return said({ output: failedOutput(point, member, conflict), error: conflict })
+    const { declaration, implementation } = member
+    const { position } = declaration
+    const passage: LoopPointPassage = { id, position, ordinal, declaration, implementation }
+    const replay = !this.requested.has(`${call}/${ordinal}`)
+    const resolved = await this.host.deps.extensions?.resolve({ ...this.host.access, passage })
+    const subject = objectAfter(object, earlier)
+    const input: LoopPointInput = {
+      position,
+      subject,
+      earlier,
+      execution: this.host.execution,
+      passage: id,
+    }
+    const mode = replay
+      ? ({ kind: 'replay', binding: { passage: id, rounds: [], control: 'valid' } } as const)
+      : ({ kind: 'fresh' } as const)
+    const result: ExtensionInvocationResult =
+      resolved === undefined || 'failure' in resolved
+        ? { kind: 'notStartedUnavailable' }
+        : await resolved.ok.invoke(input, this.host.signal, mode)
+    const outcome = concluded(point, member, subject, result, replay)
+    return outcome === 'unresolved' ? outcome : said(outcome)
+  }
+}

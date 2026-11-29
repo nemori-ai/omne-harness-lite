@@ -315,6 +315,22 @@ describe('sessionAccessCheck: members and branches', () => {
     })
   })
 
+  it('lets the work principal of the Agent select a loop for its own session, as the own login can', async () => {
+    const w = world()
+    const declaration = {
+      declaration: {
+        kind: 'loop',
+        name: 'careful',
+        authorization: { owner: 'loops-tool-call', record: 'call_1', revision: '1', digest: 'd' },
+      },
+    }
+    expect((await w.session.check(mutate(w.login(), 'change', declaration))).kind).toBe('allowed')
+    expect((await w.session.check(mutate(w.work(), 'change', declaration))).kind).toBe('allowed')
+    expect(await w.session.check(mutate(w.foreign(), 'change', declaration))).toEqual({
+      kind: 'denied',
+    })
+  })
+
   describe('an authorization a person expressed on a card', () => {
     const card = { owner: 'cards', record: 'card-1', revision: '1', digest: 'c' }
     const said = { owner: 'cards', record: 'answer-1', revision: '1', digest: 'a' }

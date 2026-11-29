@@ -24,6 +24,8 @@ export type ModelChoice = Readonly<{
 
 export type SelectedModel = Readonly<{ model: string; reasoningEffort?: string }>
 
+export type LoopChoice = Readonly<{ name: string; summary?: string; unavailable?: string }>
+
 export type SessionCommandPorts<P> = Readonly<{
   permissionRevision(asker: Asker<P>, signal: AbortSignal): Promise<Outcome<string, 'unavailable'>>
   models(
@@ -34,7 +36,16 @@ export type SessionCommandPorts<P> = Readonly<{
     asker: Asker<P>,
     signal: AbortSignal,
   ): Promise<Outcome<SelectedModel, 'unavailable'>>
+  loops(
+    asker: Asker<P>,
+    signal: AbortSignal,
+  ): Promise<Outcome<readonly LoopChoice[], 'unavailable'>>
+  /** The loop the session has selected; null when none is and it goes by the current loop. */
+  selectedLoop(asker: Asker<P>, signal: AbortSignal): Promise<Outcome<string | null, 'unavailable'>>
 }>
+
+/** The word that clears the selection: the session goes back to the current loop. */
+const DEFAULT_LOOP = 'default'
 
 const MODES: readonly Candidate[] = Object.freeze([
   { value: 'never', title: '需要询问时拒绝' },
@@ -78,6 +89,16 @@ const ENTRIES: readonly CommandEntry[] = Object.freeze([
     title: '用上这段会话的定义此刻的版本',
     whileRunning: 'now',
     takesEffect: 'next-request',
+  },
+  {
+    space: RESERVED_SPACE,
+    name: 'loop',
+    kind: 'system',
+    title: '换这段会话往后各轮用的环',
+    hint: '<名字 | default>',
+    params: [{ name: '名字', candidates: true }],
+    whileRunning: 'now',
+    takesEffect: 'next-run',
   },
   {
     space: RESERVED_SPACE,
@@ -158,6 +179,12 @@ function takers<P>(ports: SessionCommandPorts<P>): Readonly<Record<string, Take<
       if (naming.args.trim() !== '') return invalid('it takes no arguments')
       return operation(asker, 'reload-session', { controlId: controlOf(naming) })
     },
+    async loop({ asker, naming }) {
+      const name = naming.args.trim()
+      if (name === '' || /\s/u.test(name)) return invalid(`name one loop, or ${DEFAULT_LOOP}`)
+      const loop = name === DEFAULT_LOOP ? null : name
+      return operation(asker, 'select-loop', { controlId: controlOf(naming), loop })
+    },
     async effort({ asker, naming, signal }) {
       const effort = naming.args.trim()
       if (effort === '' || /\s/u.test(effort)) return invalid('name one effort')
@@ -203,6 +230,24 @@ function offers<P>(ports: SessionCommandPorts<P>): Readonly<Record<string, Offer
       )
     },
     permission: async () => succeed(MODES),
+    async loop(asker, signal) {
+      const [loops, selected] = await Promise.all([
+        ports.loops(asker, signal),
+        ports.selectedLoop(asker, signal),
+      ])
+      if (!('ok' in loops)) return loops
+      const current = 'ok' in selected ? selected.ok : undefined
+      const back = { value: DEFAULT_LOOP, title: '不选，回到现行的环' }
+      return succeed([
+        ...loops.ok.map(({ name, summary, unavailable }) => ({
+          value: name,
+          ...(summary === undefined ? {} : { title: summary }),
+          ...(name === current ? { current: true as const } : {}),
+          ...(unavailable === undefined ? {} : { unavailable }),
+        })),
+        current === null ? { ...back, current: true as const } : back,
+      ])
+    },
     async effort(asker, signal) {
       const found = await inUse(ports, asker, signal)
       if (!('ok' in found)) return found

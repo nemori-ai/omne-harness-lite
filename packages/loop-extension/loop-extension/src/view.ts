@@ -2,7 +2,9 @@ import type {
   Adoption,
   Dimension,
   EnabledExtension,
+  ExtensionPosition,
   LoopExtensionDeclaration,
+  LoopPointPosition,
   Position,
 } from '@omne-harness/agent-contract'
 import type { EnabledExtensionsView, EnabledMember } from '@omne-harness/loop-extension-contract'
@@ -13,7 +15,11 @@ export type ExtensionFacts = Readonly<{
   assetRef: string
   holding: 'enabled' | 'disabled'
   winner:
-    | Readonly<{ kind: 'version'; version: string; declaration: LoopExtensionDeclaration | null }>
+    | Readonly<{
+        kind: 'version'
+        version: string
+        declaration: LoopExtensionDeclaration<ExtensionPosition> | null
+      }>
     | Readonly<{ kind: 'none' }>
     | Readonly<{ kind: 'unavailable' }>
   run:
@@ -77,19 +83,42 @@ export function memberOfImplementation(
 const sameDimension = (left: Dimension | null, right: Dimension | null): boolean =>
   JSON.stringify(left) === JSON.stringify(right)
 
+type Declared = LoopExtensionDeclaration<ExtensionPosition>
+
+const byCapability = (left: EnabledMember, right: EnabledMember): number =>
+  left.capability < right.capability ? -1 : left.capability > right.capability ? 1 : 0
+
+function placed<Where extends ExtensionPosition>(
+  view: EnabledExtensionsView,
+  at: (declaration: Declared) => declaration is LoopExtensionDeclaration<Where>,
+): readonly EnabledExtension<Where>[] {
+  return view.members.toSorted(byCapability).flatMap(member => {
+    const { declaration } = member
+    return at(declaration) ? [{ declaration, implementation: implementationOf(member) }] : []
+  })
+}
+
 /** The members of one position, in ascending order of the capability name. */
 export function membersAt(
   view: EnabledExtensionsView,
   place: Readonly<{ position: Position; dimension: Dimension | null }>,
 ): readonly EnabledExtension[] {
-  return view.members
-    .filter(
-      ({ declaration }) =>
-        declaration.position === place.position &&
-        sameDimension(declaration.dimension ?? null, place.dimension),
-    )
-    .toSorted((left, right) =>
-      left.capability < right.capability ? -1 : left.capability > right.capability ? 1 : 0,
-    )
-    .map(member => ({ declaration: member.declaration, implementation: implementationOf(member) }))
+  return placed(
+    view,
+    (declaration): declaration is LoopExtensionDeclaration =>
+      declaration.position === place.position &&
+      sameDimension(declaration.dimension ?? null, place.dimension),
+  )
+}
+
+/** The members put on a point a loop declares, in ascending order of the capability name. */
+export function membersAtPoint(
+  view: EnabledExtensionsView,
+  point: LoopPointPosition,
+): readonly EnabledExtension<LoopPointPosition>[] {
+  return placed(
+    view,
+    (declaration): declaration is LoopExtensionDeclaration<LoopPointPosition> =>
+      declaration.position === point,
+  )
 }

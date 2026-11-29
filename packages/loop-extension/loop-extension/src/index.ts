@@ -3,6 +3,7 @@ export {
   implementationOf,
   memberOfImplementation,
   membersAt,
+  membersAtPoint,
   type EnabledViewResult,
   type ExtensionFacts,
 } from './view.ts'

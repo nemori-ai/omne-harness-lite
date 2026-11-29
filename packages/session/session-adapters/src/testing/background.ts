@@ -35,7 +35,7 @@ export function captureBackground(
   execution: MemoryExecution,
   receipt: CommandReceipt,
 ): readonly BackgroundFragment[] {
-  const batch = execution.checkpoint.batch
+  const batch = execution.loop === null ? execution.checkpoint.batch : null
   if (!batch) return []
   return batch.slots.flatMap(slot => {
     if (slot.kind !== 'background' && slot.kind !== 'result') return []

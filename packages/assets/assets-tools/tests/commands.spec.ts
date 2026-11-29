@@ -602,6 +602,15 @@ describe('show', () => {
     return text.slice(text.indexOf('\nsource:') + 1)
   }
 
+  it('the facts of its summary are under the summary, one a line', async () => {
+    const w = world()
+    const s = bound(w)
+    await s.text('publish', { id: 'p1', category: 'note', name: 'facts', data: { text: 'hi' } })
+    expect(await s.text('show', { category: 'note', name: 'facts' })).toContain(
+      'facts 的简介。\n  位置: 执行开始\n  干预力: 观察\n',
+    )
+  })
+
   it('a body short enough is printed as its source, with how to change it', async () => {
     expect(await shownNote(world(), { text: 'hi' })).toBe(
       lines(

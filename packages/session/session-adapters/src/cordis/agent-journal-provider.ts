@@ -3,11 +3,13 @@ import {
   sessionModelHistoryReadinessKey,
 } from './model-history-readiness.ts'
 import { randomUUID } from 'node:crypto'
+import { SessionExecutionStatus, type ReadExecutionStatus } from './execution-status.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type {
   AgentExecutionId,
   AgentJournal,
   AgentJournalEntries,
+  AgentLoopJournal,
   AgentMaterials,
   AgentReceivedCommits,
   AgentReceivedRecords,
@@ -20,6 +22,7 @@ import type {
 } from '@omne-harness/agent-contract'
 import {
   AgentJournalEntriesService,
+  LoopJournalService,
   AgentJournalService,
   AgentMaterialsService,
   AgentReceivedCommitsService,
@@ -192,6 +195,21 @@ function rememberRoute<P>(
   }
 }
 
+// A material names the session that keeps it: the read goes there, within the tenant that asks.
+function sourced<P, A>(
+  journals: ReturnType<typeof createSessionLogJournal<P>>,
+  action: string,
+  input: Parameters<Materials<P>['read']>[0],
+  call: (materials: Materials<P>) => Promise<Outcome<A, Failure>>,
+): Promise<Outcome<A, Failure>> {
+  const tenant = tenantCodec.encode(input.tenant)
+  if (!tenant.ok) return Promise.resolve(fail({ kind: 'denied', action }))
+  const named = materialSessionOf(input.source)
+  if (named === null || named.tenant !== tenant.value)
+    return Promise.resolve(fail(unavailable('the material source names no session of this tenant')))
+  return call(journals.forSession({ tenant: input.tenant, session: named.session }).materials)
+}
+
 export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalOptions<P>) {
   const journals = createSessionLogJournal<P>(options)
   const limit = options.routeCacheEntries ?? ROUTE_CACHE_ENTRIES
@@ -308,6 +326,15 @@ export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalO
     },
   }
 
+  const loopJournal: AgentLoopJournal<P> = {
+    openLoop: input => routedWrite('openLoop', input, view => view.loopJournal.openLoop(input)),
+    appendLoop: input =>
+      routedWrite('appendLoop', input, view => view.loopJournal.appendLoop(input)),
+    loadLoop: input => routedView('loadLoop', input, view => view.loopJournal.loadLoop(input)),
+  }
+  const status: ReadExecutionStatus<P> = input =>
+    routedView('status', input, view => view.status(input))
+
   const entries: AgentJournalEntries<P> = {
     record: input => routedWrite('record', input, view => view.entries.record(input)),
     read: input => routedView('entries.read', input, view => view.entries.read(input)),
@@ -373,28 +400,10 @@ export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalO
         view.materials.preserve(input),
       )
     },
-    async read(input) {
-      if (closed) return stopped()
-      const tenant = tenantCodec.encode(input.tenant)
-      if (!tenant.ok) return fail({ kind: 'denied', action: 'materials.read' })
-      const named = materialSessionOf(input.source)
-      if (named === null || named.tenant !== tenant.value)
-        return fail(unavailable('the material source names no session of this tenant'))
-      return journals
-        .forSession({ tenant: input.tenant, session: named.session })
-        .materials.read(input)
-    },
-    async describe(input) {
-      if (closed) return stopped()
-      const tenant = tenantCodec.encode(input.tenant)
-      if (!tenant.ok) return fail({ kind: 'denied', action: 'materials.describe' })
-      const named = materialSessionOf(input.source)
-      if (named === null || named.tenant !== tenant.value)
-        return fail(unavailable('the material source names no session of this tenant'))
-      return journals
-        .forSession({ tenant: input.tenant, session: named.session })
-        .materials.describe(input)
-    },
+    read: async input =>
+      closed ? stopped() : sourced(journals, 'materials.read', input, m => m.read(input)),
+    describe: async input =>
+      closed ? stopped() : sourced(journals, 'materials.describe', input, m => m.describe(input)),
   }
 
   const compactionInputs = createSqlCompactionInputs({
@@ -410,6 +419,8 @@ export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalO
 
   return {
     journal,
+    loopJournal,
+    status,
     entries,
     materials,
     received,
@@ -490,6 +501,19 @@ declare module '@deepseek-ai/cordis' {
       session: SessionId,
       execution: AgentExecutionId,
     ): void
+  }
+}
+
+class SessionLogLoopJournal extends LoopJournalService<unknown> {
+  readonly openLoop: AgentLoopJournal<unknown>['openLoop']
+  readonly appendLoop: AgentLoopJournal<unknown>['appendLoop']
+  readonly loadLoop: AgentLoopJournal<unknown>['loadLoop']
+
+  constructor(ctx: Context, loop: AgentLoopJournal<unknown>) {
+    super(ctx)
+    this.openLoop = loop.openLoop
+    this.appendLoop = loop.appendLoop
+    this.loadLoop = loop.loadLoop
   }
 }
 
@@ -771,6 +795,8 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
               }),
         ),
     )
+    new SessionLogLoopJournal(ctx, routed.loopJournal)
+    new SessionExecutionStatus(ctx, routed.status)
     new SessionLogJournalEntries(ctx, routed.entries)
     new SessionLogMaterials(ctx, routed.materials)
     new SessionLogCompactionInputs(ctx, routed.compactionInputs)

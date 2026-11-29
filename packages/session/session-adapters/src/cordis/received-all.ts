@@ -13,10 +13,11 @@ import type {
   WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { canonical } from '../testing/canonical.ts'
+import type { ReadExecutionStatus } from './execution-status.ts'
 
 export type ReceivedAllPorts<P> = Readonly<{
   readWork(access: SessionAccess<P>): Reply<WorkSnapshot>
-  load: AgentJournal<P>['load']
+  status: ReadExecutionStatus<P>
   acknowledge: AgentJournal<P>['acknowledge']
   warn(line: string): void
 }>
@@ -53,7 +54,7 @@ export async function acknowledgeReceived<P>(
   if (held === null) return
   const through = held.execution.readThrough
   const reading = { principal: access.principal, tenant: access.tenant, execution }
-  const loaded = await ports.load(reading)
+  const loaded = await ports.status(reading)
   if (settled(loaded)) return
   if ('failure' in loaded) {
     ports.warn(`reading ${execution} before its acknowledgement answered ${loaded.failure.kind}`)
