@@ -236,6 +236,11 @@ export const MULTI_ROUND = suiteOf({
         'commits of a step': left(
           'past a hundred rounds a step commits two to four times more. The fourth run did not find what adds them: a candidate on #1667',
         ),
+        'wall time of a round over the rounds': {
+          card: '#1778',
+          reason:
+            'the late rounds take about 1.4 times as long as the early ones, inside the limit of 1.5; it was about twice before run 4B of #1667. The rise is still a straight line, about 7 ms more for every round, and the growth judgment sees it. A run whose scatter hides the line passes and asks for this acceptance to be removed: that is the scatter, not the product. What is left is spread over a dozen members: each of them still passes the whole history through itself for every model request. The largest is the measurement of a request, which projects the whole request anew and digests the replay prefix over every message',
+        },
       },
     },
   },
