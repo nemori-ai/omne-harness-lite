@@ -705,13 +705,26 @@ function startReplay<P>(ctx: Context, shared: Shared<P>): void {
     }
   }
 
+  // An open scope of the session that this fiber replayed: the commits of the session keep it current.
+  function follows(bound: Bound, scope: ScopeRef): boolean {
+    const owner = index.get(scope.ref)
+    return (
+      owner !== undefined &&
+      tenantEquals(owner.tenant, bound.tenant) &&
+      owner.session === bound.session &&
+      states.get(scope.ref)?.phase === 'open'
+    )
+  }
+
   const fiber: ReplayFiber = {
     async recoverSession(bound, scope) {
       if (closed) return STOPPED
       const key = sessionKeyOf(bound)
       if (key === undefined) return { kind: 'unavailable', diagnostic: 'unminted tenant' }
-      const indexed = await indexScopes(shared, bound, key, readScopes, true)
-      if ('failure' in indexed) return { kind: 'unavailable', diagnostic: indexed.failure }
+      if (!follows(bound, scope)) {
+        const indexed = await indexScopes(shared, bound, key, readScopes, true)
+        if ('failure' in indexed) return { kind: 'unavailable', diagnostic: indexed.failure }
+      }
       const owner = index.get(scope.ref)
       if (
         owner === undefined ||

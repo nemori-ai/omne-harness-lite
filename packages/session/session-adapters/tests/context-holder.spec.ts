@@ -572,6 +572,33 @@ describe('a scope seen for the first time is recovered with the complete materia
     await f.ctx.fiber.dispose()
   })
 
+  it('a scope it already replayed and follows is ready again without a read of the history', async () => {
+    const f = await assembled()
+    seedA(f)
+    expect(await f.holder.recoverSession({ ...A, scope: scopeA })).toEqual({ kind: 'ready' })
+    const reads = f.sessionCalls.length
+    f.faults.history = true
+    expect(await f.holder.recoverSession({ ...A, scope: scopeA })).toEqual({ kind: 'ready' })
+    expect(f.sessionCalls).toHaveLength(reads)
+    expect(f.methods()).toEqual(['beginReplay', 'finishReplay'])
+    await f.ctx.fiber.dispose()
+  })
+
+  it('reads the history again for a scope it follows when another session asks, and for one that ended', async () => {
+    const f = await assembled()
+    seedA(f)
+    expect(await f.holder.recoverSession({ ...A, scope: scopeA })).toEqual({ kind: 'ready' })
+    const reads = f.sessionCalls.length
+    expect(await f.holder.recoverSession({ ...B, scope: scopeA })).toEqual({ kind: 'unavailable' })
+    expect(f.sessionCalls.length).toBeGreaterThan(reads)
+    f.endScope(A, scopeA, end(atA, 'end-1'))
+    await f.committed(A, [REGISTRATION, ARCHIVED])
+    const afterEnd = f.sessionCalls.length
+    expect(await f.holder.recoverSession({ ...A, scope: scopeA })).toEqual({ kind: 'absent' })
+    expect(f.sessionCalls.length).toBeGreaterThan(afterEnd)
+    await f.ctx.fiber.dispose()
+  })
+
   it('cold recovery cannot turn unavailable history or a failed replay into ready', async () => {
     const f = await assembled()
     seedA(f)
