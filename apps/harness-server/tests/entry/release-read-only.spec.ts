@@ -25,6 +25,7 @@ const READ_ONLY: Readonly<Record<string, readonly string[]>> = {
   Goal: ['help', 'show', 'brief'],
   Notifications: ['help', 'sent', 'inbox', 'read', 'sources', 'subscriptions'],
   SwitchWorkspace: [],
+  Loops: ['help', 'list', 'show', 'current'],
   OmneExtensionPoints: ['help', 'tree', 'find', 'show', 'changes'],
   OmneExtensions: ['help', 'categories', 'list', 'show', 'impact', 'result', 'settings'],
   Screen: ['help', 'screens', 'capture'],

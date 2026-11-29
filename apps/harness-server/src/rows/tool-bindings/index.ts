@@ -45,6 +45,7 @@ import { bindReleaseSessions } from './sessions.ts'
 import { bindReleaseAgents } from './agents.ts'
 import { bindReleaseGoal } from './goal.ts'
 import { bindReleaseSwitchWorkspace } from './switch-workspace.ts'
+import { bindReleaseLoops } from './loops.ts'
 import { bindReleaseExtensionPoints } from './extension-points.ts'
 import { bindReleaseExtensions } from './extensions.ts'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
@@ -75,6 +76,7 @@ const DOMAIN_TOOLS = [
   ['Agents', bindReleaseAgents],
   ['Goal', bindReleaseGoal],
   ['SwitchWorkspace', bindReleaseSwitchWorkspace],
+  ['Loops', bindReleaseLoops],
   ['OmneExtensionPoints', bindReleaseExtensionPoints],
   ['OmneExtensions', bindReleaseExtensions],
 ] as const

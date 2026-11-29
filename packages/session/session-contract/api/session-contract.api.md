@@ -3507,7 +3507,7 @@ import type { Adoption, AdvanceRef, AgentInstanceRef, ConsumptionId, DurableEvid
 import type { BoundedClose, CallBinding, Participation } from './values.ts';
 import type { ProducerFact } from './faces.ts';
 export type SessionOperationElements = Readonly<{
-    kind: 'todo-tool-call' | 'stop-tool-call' | 'workspace-tool-call';
+    kind: 'todo-tool-call' | 'stop-tool-call' | 'workspace-tool-call' | 'loop-tool-call';
     tenant: string;
     session: SessionId;
     call: string;
@@ -4228,8 +4228,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:32a120bc4bb8c60e1e0aa365c3715cf32a9ace72a5e502dd15cd1521dd9a4ca8";
-export declare const SESSION_RELEASE_DIGEST = "sha256:32a120bc4bb8c60e1e0aa365c3715cf32a9ace72a5e502dd15cd1521dd9a4ca8";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:86e495f105c85ce986e3fa9948c0052150808d696cfe3349f374716e867b5d6e";
+export declare const SESSION_RELEASE_DIGEST = "sha256:86e495f105c85ce986e3fa9948c0052150808d696cfe3349f374716e867b5d6e";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

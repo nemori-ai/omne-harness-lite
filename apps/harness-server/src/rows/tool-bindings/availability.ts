@@ -217,6 +217,7 @@ const CAPABILITY_SERVICES: Readonly<Record<string, string | ((ctx: Context) => b
   'interface.inspect': interfaceInspectionsKey,
   'session.read': sessionKey,
   'session.search': sessionSearchKey,
+  'session.loop': sessionKey,
   'workspace.switch': workspaceInstancesKey,
 }
 

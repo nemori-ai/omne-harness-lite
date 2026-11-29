@@ -185,6 +185,7 @@ describe('adoptedContextDefinitions: the definitions the release adopted', () =>
         { capability: { category: 'tool', name: 'AppView' }, resident: true },
         { capability: { category: 'tool', name: 'Skills' }, resident: true },
         { capability: { category: 'tool', name: 'Code' }, resident: true },
+        { capability: { category: 'tool', name: 'Loops' }, resident: false },
         { capability: { category: 'skill', name: 'skill-authoring' }, resident: true },
         { capability: { category: 'skill', name: 'extending-the-app' }, resident: true },
       ],
