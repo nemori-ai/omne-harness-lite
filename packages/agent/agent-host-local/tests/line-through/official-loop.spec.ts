@@ -1,13 +1,11 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
-import { OFFICIAL_LOOP } from '@omne-harness/agent'
 import type { LoopData, LoopExtensionDeclaration } from '@omne-harness/agent-contract'
-import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
+import type { LoopScript } from '@omne-harness/agent-contract/testing'
 import { succeed } from '@omne-harness/operation-result'
 import { scriptedCompaction } from './compaction-world.ts'
-import { appendedTo, openLoop } from './loop-world.ts'
+import { appendedTo, openLoop, openOfficial as officialIn } from './loop-world.ts'
 import {
-  openW2World,
   replyText,
   toolCallBlock,
   type ModelScript,
@@ -20,33 +18,8 @@ afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
 
-const ENTRIES = ['take', 'model', 'act', 'tool', 'compact', 'extend', 'finish', 'fail'] as const
-type Call = (argument?: LoopData) => Promise<LoopData>
-type Body = (...calls: Call[]) => Promise<LoopData | null>
-const AsyncFunction = Object.getPrototypeOf(async () => undefined).constructor as new (
-  ...parameters: string[]
-) => Body
-
-/** The official loop's own source, each call a global of the script as the program facility gives it. */
-function officialScript(): LoopScript {
-  const body = new AsyncFunction(...ENTRIES, OFFICIAL_LOOP.definition.source)
-  return call =>
-    body(
-      ...ENTRIES.map(
-        entry => (argument?: LoopData) =>
-          argument === undefined ? call(entry) : call(entry, argument),
-      ),
-    )
-}
-
-/** A world whose session chose `default`: the engine answers that name itself, the port knows no loop by it. */
-async function openOfficial(options: Omit<W2Options, 'loops' | 'reception'>): Promise<W2World> {
-  const loops = scriptedLoops<unknown>({ [OFFICIAL_LOOP.definition.source]: officialScript() })
-  const w = await openW2World({ reception: 'routed', ...options, loops })
-  worlds.push(w)
-  loops.choose('default')
-  return w
-}
+const openOfficial = (options: Omit<W2Options, 'loops' | 'reception'>) =>
+  officialIn(worlds, options)
 
 function counted(script: ModelScript): ModelScript & { asked: () => number } {
   let asked = 0

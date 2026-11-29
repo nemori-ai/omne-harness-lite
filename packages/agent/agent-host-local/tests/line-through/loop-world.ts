@@ -1,3 +1,4 @@
+import { OFFICIAL_LOOP } from '@omne-harness/agent'
 import type {
   AgentExecutionId,
   AgentLoopJournal,
@@ -5,6 +6,7 @@ import type {
   CardReply,
   DecisionCardDraft,
   DurableEvidence,
+  LoopData,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
@@ -47,6 +49,37 @@ export async function openLoop(
   const w = await openW2World({ reception: 'routed', ...options, loops })
   worlds.push(w)
   loops.choose('script')
+  return w
+}
+
+const ENTRIES = ['take', 'model', 'act', 'tool', 'compact', 'extend', 'finish', 'fail'] as const
+type Call = (argument?: LoopData) => Promise<LoopData>
+type Body = (...calls: Call[]) => Promise<LoopData | null>
+const AsyncFunction = Object.getPrototypeOf(async () => undefined).constructor as new (
+  ...parameters: string[]
+) => Body
+
+/** The official loop's own source, each call a global of the script as the program facility gives it. */
+export function officialScript(): LoopScript {
+  const body = new AsyncFunction(...ENTRIES, OFFICIAL_LOOP.definition.source)
+  return call =>
+    body(
+      ...ENTRIES.map(
+        entry => (argument?: LoopData) =>
+          argument === undefined ? call(entry) : call(entry, argument),
+      ),
+    )
+}
+
+/** A world whose session chose `default`: the engine answers that name itself, the port knows no loop by it. */
+export async function openOfficial(
+  worlds: W2World[],
+  options: Omit<W2Options, 'loops' | 'reception'>,
+): Promise<W2World> {
+  const loops = scriptedLoops<unknown>({ [OFFICIAL_LOOP.definition.source]: officialScript() })
+  const w = await openW2World({ reception: 'routed', ...options, loops })
+  worlds.push(w)
+  loops.choose('default')
   return w
 }
 
