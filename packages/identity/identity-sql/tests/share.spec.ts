@@ -99,44 +99,42 @@ it('registers and reads the basis of a login on the share of the login identifie
   expect(await shareOf(READS.issueBasis, () => issue('bob'))).not.toBe(ada)
 })
 
-it('records a login, reads standing and acts for a tenant on the share of that tenant, whichever login acts', async () => {
-  const { shareOf, governance, standing, register, issue } = await opened()
+it('records a login and reads standing on the share of the tenant', async () => {
+  const { shareOf, standing, register, issue } = await opened()
   const [ada, bob] = [await register('ada'), await register('bob')]
-  const first = await issue('ada')
   const tenant = await shareOf(READS.standing, () => standing.read({ tenant: ada.tenant }))
   expect(await shareOf(READS.standing, () => standing.read({ tenant: bob.tenant }))).not.toBe(
     tenant,
   )
-  let second: Awaited<ReturnType<typeof issue>> | undefined
-  expect(await shareOf(COMMITS.issueLogin, async () => void (second = await issue('ada')))).toBe(
-    tenant,
-  )
-  for (const login of [first.login, second!.login]) {
-    const acting = { login, actingTenant: ada.tenant }
-    expect(await shareOf(READS.governance, () => governance.queryIssuedInvitations(acting))).toBe(
-      tenant,
-    )
-    const switching = () => governance.switchCurrentTenant({ ...acting, tenant: ada.tenant })
-    expect(await shareOf(COMMITS.switchTenant, switching)).toBe(tenant)
-  }
+  expect(await shareOf(COMMITS.issueLogin, () => issue('ada'))).toBe(tenant)
 })
 
-it('reads and writes what belongs to the caller alone on the share of the calling login', async () => {
+it('reads and writes governance on the share of the calling login, whichever tenant the request names', async () => {
   const { shareOf, governance, register, issue } = await opened()
-  await register('ada')
-  await register('bob')
-  const [ada, bob] = [await issue('ada'), await issue('bob')]
+  const [adaTenant, bobTenant] = [(await register('ada')).tenant, (await register('bob')).tenant]
+  const [ada, again, bob] = [await issue('ada'), await issue('ada'), await issue('bob')]
   const current = (login: typeof ada.login) =>
     shareOf(READS.governance, () => governance.queryCurrentTenant({ login }))
-  const write = (login: typeof ada.login) =>
-    shareOf(COMMITS.writePreference, () =>
-      governance.writeAccountPreference({ login, name: 'theme', value: 'dark', expected: '0' }),
-    )
   const caller = await current(ada.login)
   expect(await current(ada.login)).toBe(caller)
-  expect(await write(ada.login)).toBe(caller)
+  expect(await current(again.login)).not.toBe(caller)
   expect(await current(bob.login)).not.toBe(caller)
-  expect(await write(bob.login)).not.toBe(caller)
+  const write = () =>
+    governance.writeAccountPreference({
+      login: ada.login,
+      name: 'theme',
+      value: 'dark',
+      expected: '0',
+    })
+  expect(await shareOf(COMMITS.writePreference, write)).toBe(caller)
+  for (const actingTenant of [adaTenant, bobTenant]) {
+    const acting = { login: ada.login, actingTenant }
+    expect(await shareOf(READS.governance, () => governance.queryIssuedInvitations(acting))).toBe(
+      caller,
+    )
+    const switching = () => governance.switchCurrentTenant({ ...acting, tenant: adaTenant })
+    expect(await shareOf(COMMITS.switchTenant, switching)).toBe(caller)
+  }
 })
 
 it('gives the storage a share it takes for the longest login identifier there is', async () => {
