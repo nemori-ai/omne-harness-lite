@@ -18,6 +18,7 @@ export { runtimeContextTenantScopeRow } from './rows/runtime-context-tenant-scop
 export { calendarNotificationRow } from './rows/calendar-notification/index.ts'
 export { usageRow, usageAdaptersRow } from './rows/usage/index.ts'
 export { usageAccessRow } from './rows/usage-access/index.ts'
+export { pageBundleAccessRow } from './rows/page-bundle-access/index.ts'
 export { pluginAccessRow } from './rows/plugin-access/index.ts'
 export { pluginHostRow } from './rows/plugin-host/index.ts'
 export { pluginNotificationRow } from './rows/plugin-notification/index.ts'

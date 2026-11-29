@@ -245,6 +245,7 @@ const plugin: Plugin.Object = {
 export const settingsRow = defineRow({
   row: 'settings',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [settingsSecretItemsKey],
     injects: [settingsSecretCustodyKey],

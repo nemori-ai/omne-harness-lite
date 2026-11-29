@@ -46,6 +46,7 @@ class SqlMediaIndex extends MediaIndexService {
 export const mediaStorageSqlRow = defineRow({
   row: 'media-storage-sql',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [mediaIndexKey],
     injects: [storageKey, tenantDomainLookupKey],

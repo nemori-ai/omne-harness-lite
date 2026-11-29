@@ -122,6 +122,7 @@ export function createToolRecordsRow(input: ToolRecordsRowInput = {}) {
   return defineRow({
     row: 'tool-records',
     implementation: 'real',
+    swap: 'rerun',
     manifest: {
       provides: [
         toolCommandsKey,
@@ -150,6 +151,10 @@ export const toolRecordsRow = createToolRecordsRow()
 export const toolRuntimeRow = defineRow({
   row: 'tool-runtime',
   implementation: 'real',
+  swap: {
+    way: 'restart',
+    why: 'its forwarding and program runtimes are one per composition: a generation beside it would replace them',
+  },
   manifest: {
     provides: [toolRuntimeKey],
     injects: [toolCommandsKey, toolReadsKey],
@@ -209,6 +214,10 @@ async function executorBody(ctx: Context): Promise<RowHandle> {
 export const toolExecutorRow = defineRow({
   row: 'tool-executor',
   implementation: 'real',
+  swap: {
+    way: 'restart',
+    why: 'the Tool instance host is created once per composition and cannot be installed again',
+  },
   manifest: {
     provides: [toolInstanceHostKey],
     injects: [toolCommandsKey, toolClockKey],
@@ -221,6 +230,7 @@ export const toolExecutorRow = defineRow({
 export const toolInstancesRow = defineRow({
   row: 'tool-instances',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [toolInstancesKey],
     injects: [toolPublicationAuthorityKey],
@@ -260,6 +270,7 @@ const environmentsPlugin: Plugin.Object = {
 export const toolEnvironmentsRow = defineRow({
   row: 'tool-environments',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [toolEnvironmentsKey],
     injects: [executionEnvironmentKey],

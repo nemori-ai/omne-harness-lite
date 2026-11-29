@@ -36,6 +36,7 @@ const INJECT = [principalIssuerKey, telemetryKey, dynamisKey] as const
 export const serverEntryRow = defineRow({
   row: 'server-entry',
   implementation: 'real',
+  swap: { way: 'restart', why: "it holds the server's listening port" },
   manifest: {
     provides: [accessRegistryKey, accessCallsKey],
     injects: [...INJECT],

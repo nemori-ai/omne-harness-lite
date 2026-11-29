@@ -14,6 +14,7 @@ import { outsideFilesReader } from './setting.ts'
 export const workspaceOutsideFilesRow = defineRow({
   row: 'workspace-outside-files',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [workspaceOutsideFilesKey],
     injects: [runtimeContextTenantBlocksKey, tenantIndependentSettingsKey],

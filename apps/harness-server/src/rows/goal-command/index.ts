@@ -19,6 +19,7 @@ const goalCommandPlugin: Plugin.Object = {
 export const goalCommandRow = defineRow({
   row: 'goal-command',
   implementation: 'real',
+  swap: 'implementation',
   manifest: { provides: [], injects: [commandEntrySourcesKey], sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin: goalCommandPlugin,

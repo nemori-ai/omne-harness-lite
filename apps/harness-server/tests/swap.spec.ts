@@ -154,34 +154,41 @@ describe('换一行：经本机的控制口（C13、C19、C20）', () => {
     expect([run.of('row-swap'), run.result.exitCode]).toEqual([[], 0])
   })
 
-  it('契约变了形：结论不是换实现，原因写明是哪个服务键；不会静默换上（C19）', async () => {
+  it('契约变了形：结论是重跑，原因写明是哪个服务键；新的一代没交出它声明的键就没站稳，被拒（C19、C502）', async () => {
     const key = publisher()
-    const reshaped = versionDirectory(
-      rowModule({
-        row: 'fx-leaf',
-        mark: 'v2',
-        swap: 'implementation',
-        provides: ['fxSvc'],
-        contracts: { fxSvc: 'c2' },
-      }),
-      key,
-    )
-    let answer: Asked = []
+    const reshaped = (body: string) =>
+      versionDirectory(
+        rowModule({
+          row: 'fx-leaf',
+          mark: 'v2',
+          swap: 'implementation',
+          provides: ['fxSvc'],
+          contracts: { fxSvc: 'c2' },
+          body,
+        }),
+        key,
+      )
+    const empty = reshaped('')
+    const providing = reshaped("ctx.provide('fxSvc', { from: 'v2' })")
+    const answers: Asked[] = []
     const run = await serving(
       {
         leaf: leaf({ swap: 'implementation', provides: ['fxSvc'], contract: 'c1' }),
         publisherKeys: [key.publicKey],
       },
       async swap => {
-        answer = await swap('fx-leaf', reshaped)
+        answers.push(await swap('fx-leaf', empty))
+        answers.push(await swap('fx-leaf', providing))
       },
     )
-    const [impact, result] = answer
+    const [[impact, refused], [, swapped]] = answers as [Asked, Asked]
     expect(impact).toMatchObject({ kind: 'impact', way: 'rerun' })
     expect(JSON.stringify(impact?.['reasons'])).toContain('fxSvc')
-    expect(result).toMatchObject({ outcome: 'refused', reason: 'needs-new-process' })
-    expect(log()).toEqual(['v1', 'v1:gone'])
-    expect(run.of('row-swap')).toEqual([])
+    expect(refused).toMatchObject({ outcome: 'refused', reason: 'not-ready' })
+    expect(swapped).toMatchObject({ outcome: 'swapped', row: 'fx-leaf' })
+    expect(log()).toEqual(['v1', 'v2', 'v2:gone', 'v2', 'v1:gone', 'v2:gone'])
+    expect(run.of('row-swap')).toHaveLength(1)
+    expect(run.of('swap-mismatch')).toEqual([])
   })
 
   it('没有声明换法的行：结论是换进程，被拒', async () => {

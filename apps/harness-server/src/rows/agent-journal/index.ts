@@ -66,6 +66,7 @@ export function createAgentJournalRow(input: SessionAgentJournalPluginInput = {}
   return defineRow({
     row: 'agent-journal',
     implementation: 'real',
+    swap: 'rerun',
     manifest: {
       provides: [
         agentCompactionInputsKey,

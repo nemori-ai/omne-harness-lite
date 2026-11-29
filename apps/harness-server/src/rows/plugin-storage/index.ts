@@ -50,6 +50,7 @@ function pluginData(ctx: Context) {
 export const pluginStorageRow = defineRow({
   row: 'plugin-storage',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [pluginDataKey],
     injects: [dynamisKey, storageKey, tenantDomainLookupKey],

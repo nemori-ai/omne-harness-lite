@@ -49,6 +49,7 @@ export const mediaConfig = z.strictObject({
 export const mediaRow = defineRow({
   row: 'media',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [mediaStoresKey, mediaEnginesKey, mediaKey],
     injects: [mediaIndexKey, mediaImageKey, dynamisKey],

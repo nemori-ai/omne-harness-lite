@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
+import type { SwapWay } from '@omne-harness/assembly'
 import { openControl, type ControlPort } from './control-port.ts'
 import type { LoadedRow } from './readiness.ts'
 import type { RowSupervision } from './shutdown.ts'
@@ -11,6 +12,8 @@ export type ServeWatch = Readonly<{
   root: Context
   loaded: readonly LoadedRow[]
   undeclared: readonly string[]
+  /** How each row is swapped: when what it needs comes back, a row that takes no new process runs again. */
+  swapOf?: (row: string) => SwapWay
   stop: AbortSignal
   dependencyDeadlineMs: number
   startDeadlineMs: number
@@ -46,7 +49,14 @@ async function controlOf(
   if (control === undefined) return undefined
   const { stateRoot, ...tree } = control
   const handles = input.registry
-  const swapper = createSwapper({ ...tree, loaded: input.loaded, write, handles, ...hooks })
+  const swapper = createSwapper({
+    ...tree,
+    loaded: input.loaded,
+    write,
+    handles,
+    standWithinMs: input.startDeadlineMs,
+    ...hooks,
+  })
   try {
     const port = await openControl(stateRoot, swapper)
     // The record does not carry the path: it is the state directory, which stays off the output.
@@ -68,7 +78,11 @@ export async function serveUntilStop(input: ServeWatch): Promise<Leaving | undef
   const leaving = Promise.withResolvers<Leaving>()
   const unwatch = registry.watch(
     input.root,
-    input.loaded.map(row => ({ id: row.id, fiber: row.fiber, swap: 'restart' as const })),
+    input.loaded.map(row => ({
+      id: row.id,
+      fiber: row.fiber,
+      swap: input.swapOf?.(row.id) ?? 'restart',
+    })),
     {
       dependencyDeadlineMs: input.dependencyDeadlineMs,
       startDeadlineMs: input.startDeadlineMs,

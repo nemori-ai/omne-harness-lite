@@ -1,6 +1,16 @@
-import { useLayoutEffect, useState, useSyncExternalStore, type RefObject } from 'react'
+import { useLayoutEffect, useMemo, useState, useSyncExternalStore, type RefObject } from 'react'
 import type { Toast } from '@omne-harness/shell-contract'
-import { FIGURE_SIZE, ToldNote, useSizeFactor, type Told } from '@omne-harness/ui-kit'
+import {
+  FIGURE_SIZE,
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  ToldNote,
+  useSizeFactor,
+  type Told,
+} from '@omne-harness/ui-kit'
+import { PageAskChoice } from './page-ask.tsx'
+import { choosePage, PAGE_ASK_NOTE } from './page-version.ts'
 import { shellFigureTold } from './parts.ts'
 import type { ShellState } from './state.ts'
 
@@ -64,19 +74,45 @@ function useRoom(sidebar: RefObject<HTMLElement | null>, telling: boolean): Room
 
 /** The told note beside the figure at home; a press on it goes where its action points, and puts it away. */
 export function ToldAtHome(props: { state: ShellState; sidebar: RefObject<HTMLElement | null> }) {
-  const { told, page } = props.state
+  const { told, page, pageAsk } = props.state
   const said = useSyncExternalStore(told.subscribe, told.said)
+  const ask = useSyncExternalStore(pageAsk.subscribe, pageAsk.get)
+  const [asking, setAsking] = useState(false)
+  const noteBox = useMemo(() => {
+    const at = () => props.sidebar.current?.querySelector('.omne-told-note')
+    return {
+      current: { getBoundingClientRect: () => at()?.getBoundingClientRect() ?? new DOMRect() },
+    }
+  }, [props.sidebar])
   const room = useRoom(props.sidebar, said !== undefined)
   const telling: Told | null =
     said === undefined ? null : { id: said.key, text: toldText(said.toast) }
   const open = (): void => {
-    const action = told.said()?.toast.action
+    const toast = told.said()?.toast
+    if (toast?.id === PAGE_ASK_NOTE && ask !== undefined) return setAsking(true)
     told.dismiss()
-    if (action !== undefined) page.choose(action.page, action.subject)
+    if (toast?.action !== undefined) page.choose(toast.action.page, toast.action.subject)
+  }
+  const chosen = (): void => {
+    setAsking(false)
+    told.dismiss()
+    pageAsk.set(undefined)
   }
   return (
-    <div className="shell-told" style={room === undefined ? undefined : { maxWidth: room.width }}>
-      <ToldNote said={telling} onOpen={open} maxLines={room?.lines} {...shellFigureTold.props} />
-    </div>
+    <Popover open={asking && ask !== undefined} onOpenChange={setAsking}>
+      <PopoverAnchor virtualRef={noteBox} />
+      <div className="shell-told" style={room === undefined ? undefined : { maxWidth: room.width }}>
+        <ToldNote said={telling} onOpen={open} maxLines={room?.lines} {...shellFigureTold.props} />
+      </div>
+      {ask === undefined ? null : (
+        <PopoverContent side="right" align="start">
+          <PageAskChoice
+            ask={ask}
+            choose={choice => choosePage(ask.version, choice)}
+            chosen={chosen}
+          />
+        </PopoverContent>
+      )}
+    </Popover>
   )
 }

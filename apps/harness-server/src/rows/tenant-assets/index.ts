@@ -72,6 +72,7 @@ function sweepUploads(ctx: Context, host: TenantAssetsHost, idleMs: number): voi
 export const tenantAssetsRow = defineRow({
   row: 'tenant-assets',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [tenantAssetsKey, assetPublishingKey, assetManagementKey, assetChangesKey],
     injects: [

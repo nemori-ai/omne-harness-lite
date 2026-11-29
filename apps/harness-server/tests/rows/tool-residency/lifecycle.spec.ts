@@ -76,6 +76,7 @@ it('declares only the Session and entry principal dependencies and validates pag
   expect(rowDeclarationOf(toolResidencyRow)).toEqual({
     row: 'tool-residency',
     implementation: 'real',
+    swap: 'rerun',
     manifest: {
       provides: ['toolResidencyReader'],
       injects: ['session', 'toolResidencyPrincipal'],

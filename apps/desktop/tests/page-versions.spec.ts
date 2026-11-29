@@ -107,3 +107,23 @@ describe('页面包的版本', () => {
     expect(await versions.serving()).toEqual(shipped)
   })
 })
+
+describe('回到上一版界面', () => {
+  it('新的一版起稳之后，上一份定下的那一版仍可回；回过去之后可以再回来', async () => {
+    const versions = versionsOf(fresh('user'))
+    expect(versions.previous()).toBeUndefined()
+    const one = await versions.install(smallBundle(fresh('bundle'), 'one', key))
+    const two = await versions.install(smallBundle(fresh('bundle'), 'two', key))
+    if (one.kind !== 'installed' || two.kind !== 'installed') throw new Error('not installed')
+    versions.switchTo(one.version)
+    versions.tell(one.version, 'settled')
+    expect(versions.previous()).toBe(BUILTIN)
+    versions.switchTo(two.version)
+    expect(versions.previous()).toBe(one.version)
+    versions.tell(two.version, 'settled')
+    expect(versions.previous()).toBe(one.version)
+    versions.switchTo(one.version)
+    versions.tell(one.version, 'settled')
+    expect(versions.previous()).toBe(two.version)
+  })
+})

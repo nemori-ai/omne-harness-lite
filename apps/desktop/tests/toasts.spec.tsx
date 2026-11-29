@@ -350,3 +350,19 @@ describe('告知笺的存放', () => {
     expect(toldText(toast('a', { body: '一行' }))).toBe('提示 a：一行')
   })
 })
+
+describe('告知笺有了地方', () => {
+  it('形回到家、侧栏展开时告诉等着的人：一个没写成的提示可以再交一次', () => {
+    const board = createToldBoard()
+    const told: string[] = []
+    const stop = board.roomed(() => void told.push('room'))
+    board.room(true)
+    board.room(true)
+    board.room(false)
+    board.room(true)
+    stop()
+    board.room(false)
+    board.room(true)
+    expect(told).toEqual(['room', 'room'])
+  })
+})

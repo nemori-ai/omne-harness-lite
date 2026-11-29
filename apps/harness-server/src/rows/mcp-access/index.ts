@@ -56,6 +56,7 @@ const plugin = createMcpAccessPlugin({ principals: mcpPrincipals, faces: facesOf
 export const mcpAccessRow = defineRow({
   row: 'mcp-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey, principalIssuerKey],

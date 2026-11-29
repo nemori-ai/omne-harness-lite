@@ -7,6 +7,7 @@ import { defineRow } from '../../row.ts'
 export const mediaToolStoreRow = defineRow({
   row: 'media-tool-store',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [toolMediaStoreKey],
     injects: [mediaKey],

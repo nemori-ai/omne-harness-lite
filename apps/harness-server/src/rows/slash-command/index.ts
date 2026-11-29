@@ -112,6 +112,7 @@ const slashCommandPlugin: Plugin.Object = {
 export const slashCommandRow = defineRow({
   row: 'slash-command',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [commandEntrySourcesKey, commandCatalogKey],
     injects: [dynamisKey, sessionUtteranceResolverKey],

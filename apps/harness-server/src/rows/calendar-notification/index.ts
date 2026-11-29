@@ -10,6 +10,7 @@ import { standingItemsBinding } from '../notification/standing.ts'
 export const calendarNotificationRow = defineRow({
   row: 'calendar-notification',
   implementation: 'real',
+  swap: 'implementation',
   manifest: { provides: [], injects: [], sameProviderGroup: null },
   lifecycle: { kind: 'body', phase: 'composition' },
   async body(ctx: Context) {

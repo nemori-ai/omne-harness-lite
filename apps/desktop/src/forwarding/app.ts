@@ -2,7 +2,9 @@ import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import type { LogoutResult } from '../shared/channel.ts'
 import { answerPageFile, type PageFileReader } from '../shared/page-files.ts'
+import { PAGE_BUNDLES } from '../shared/page-bundle-path.ts'
 import { PLUGIN_FILES } from '../shared/plugin-path.ts'
+import { pageBundleFileAt } from './page-bundles.ts'
 import { pluginFileAt } from './plugin-files.ts'
 import {
   BRIDGE,
@@ -370,6 +372,30 @@ function pluginRoute(app: Hono<Env>, rules: ForwardingRules): void {
   })
 }
 
+function pageBundleRoutes(app: Hono<Env>, rules: ForwardingRules): void {
+  app.get(PAGE_BUNDLES, async c => {
+    const login = c.get('login')
+    if (login === undefined) return text(401, 'not signed in')
+    const listed = await rules.pageBundles(login)
+    if (listed.kind !== 'listed') return text(PLUGIN_STATUS[listed.kind], listed.kind)
+    return jsonBody(c, JSON.stringify({ versions: listed.versions }))
+  })
+  app.get(`${PAGE_BUNDLES}/*`, async c => {
+    const at = pageBundleFileAt(new URL(c.req.url).pathname)
+    if (at === undefined) return text(404, 'not found')
+    const login = c.get('login')
+    if (login === undefined) return text(401, 'not signed in')
+    const answer = await rules.pageBundleFile(at, login)
+    if (answer.kind !== 'file') return text(PLUGIN_STATUS[answer.kind], answer.kind)
+    const headers = {
+      'content-type': 'application/octet-stream',
+      'content-length': String(answer.bytes),
+      ...BASE_HEADERS,
+    }
+    return new Response(bodyOf(answer.parts), { headers })
+  })
+}
+
 function fallbackRoutes(app: Hono<Env>, readPageFile: PageFileReader | undefined, log: Log): void {
   app.all(`${BRIDGE_PREFIX}*`, () => text(404, 'not found'))
 
@@ -401,6 +427,7 @@ export function createForwarding(options: ForwardingOptions): Forwarding {
   loginRoutes(app, rules, observations)
   standingRoute(app, rules, observations)
   pluginRoute(app, rules)
+  pageBundleRoutes(app, rules)
   fallbackRoutes(app, options.readPageFile, log)
 
   return {

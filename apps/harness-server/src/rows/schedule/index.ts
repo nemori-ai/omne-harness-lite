@@ -409,6 +409,7 @@ class Jobs extends ScheduleJobsService {
 export const scheduleRow = defineRow({
   row: 'schedule',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [
       scheduleCommandsKey,

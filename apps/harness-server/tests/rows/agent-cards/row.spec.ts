@@ -6,6 +6,7 @@ it('declares the agent-cards row: real, no shutdown phase, the card port over th
   expect(rowDeclarationOf(agentCardsRow)).toEqual({
     row: 'agent-cards',
     implementation: 'real',
+    swap: 'rerun',
     manifest: {
       provides: ['agentDecisionCards'],
       injects: ['session'],

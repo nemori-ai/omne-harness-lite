@@ -64,6 +64,7 @@ export async function goalCombination(): Promise<Combination> {
 export const goalRow = defineRow({
   row: 'goal',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [goalsKey, goalCheckingKey, goalReconcilingKey],
     injects: [

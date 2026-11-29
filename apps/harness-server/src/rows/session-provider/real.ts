@@ -69,6 +69,7 @@ function tenantSource(enumerate: SessionTenantSource['enumerate']) {
 export const sessionProviderRealRow = defineRow({
   row: 'session-provider',
   implementation: 'real',
+  swap: { way: 'restart', why: "the one writer of each session's log" },
   manifest: {
     provides: [sessionKey],
     injects: [

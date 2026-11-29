@@ -34,6 +34,7 @@ describe('the model-profiles row', () => {
     expect(rowDeclarationOf(modelProfilesRow)).toEqual({
       row: 'model-profiles',
       implementation: 'real',
+      swap: 'rerun',
       manifest: {
         provides: ['modelProfiles'],
         injects: ['modelPreferences'],

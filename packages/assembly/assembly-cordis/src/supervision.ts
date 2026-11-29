@@ -98,6 +98,9 @@ export class RowSupervisor<H extends SupervisedHandle, Report = unknown> {
   #frozen = false
   #shutdown: Promise<Report> | undefined
   #startFailure: StartFailure | undefined
+  #late: Promise<void> = Promise.resolve()
+  #lateFailed: ((row: string, detail: string) => void) | undefined
+  #ways: ReadonlyMap<string, SwapWay> = new Map()
 
   constructor(options: Readonly<{ clock: SupervisionClock; withdrawalDeadlineMs?: number }>) {
     this.#clock = options.clock
@@ -135,6 +138,7 @@ export class RowSupervisor<H extends SupervisedHandle, Report = unknown> {
     }
     this.#live.set(row, entry)
     this.#withdrawn.delete(row)
+    if (this.#started && (this.#ways.get(row) ?? 'restart') !== 'restart') this.#startLate(entry)
     let removed = false
     return () => {
       if (removed) return
@@ -217,6 +221,18 @@ export class RowSupervisor<H extends SupervisedHandle, Report = unknown> {
     return { row, detail: failures.get(row) ?? '' }
   }
 
+  #startLate(entry: HandleEntry<H>): void {
+    const { row } = entry.handle
+    this.#late = this.#late.then(async () => {
+      if (this.#state === 'stopping' || this.#live.get(row) !== entry) return
+      try {
+        await entry.handle.start?.()
+      } catch (error) {
+        this.#lateFailed?.(row, messageOf(error))
+      }
+    })
+  }
+
   enterStopping(): void {
     this.#state = 'stopping'
   }
@@ -236,6 +252,13 @@ export class RowSupervisor<H extends SupervisedHandle, Report = unknown> {
     const timers = new Map<string, SupervisionTimer>()
     let exited = false
     for (const row of rows) this.#standings.set(row.id, 'serving')
+    this.#ways = new Map(rows.map(row => [row.id, row.swap]))
+    this.#lateFailed = row => {
+      if (exited || this.#state === 'stopping') return
+      exited = true
+      this.#standings.set(row, 'failed')
+      options.exit({ code: 3, reason: 'start-failed', row })
+    }
     const disarm = (row: string): void => {
       timers.get(row)?.cancel()
       timers.delete(row)
@@ -275,6 +298,8 @@ export class RowSupervisor<H extends SupervisedHandle, Report = unknown> {
     return {
       stop: () => {
         unwatch()
+        this.#lateFailed = undefined
+        this.#ways = new Map()
         for (const row of timers.keys()) disarm(row)
       },
       replace: (id, fiber) => {

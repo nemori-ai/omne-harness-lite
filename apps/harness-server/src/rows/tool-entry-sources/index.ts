@@ -39,6 +39,7 @@ export const TOOLS_EXAMPLE = [
 export const toolEntrySourcesRow = defineRow({
   row: 'tool-entry-sources',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [toolEntrySourcesKey],
     injects: [dynamisKey],

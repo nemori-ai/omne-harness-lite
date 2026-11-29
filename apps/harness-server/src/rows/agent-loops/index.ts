@@ -13,6 +13,7 @@ import { LoopSelectionImpl } from './selection.ts'
 export const agentLoopsRow = defineRow({
   row: 'agent-loops',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [agentLoopSelectionKey, agentLoopDefinitionsKey, agentLoopProgramsKey],
     injects: [],

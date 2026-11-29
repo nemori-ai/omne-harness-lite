@@ -1,0 +1,59 @@
+name: page-bundle-sign
+
+# 签一版官方的页面包：构建这一提交的桌面页面，写 release.json，用发行私钥签，作为制品留下。
+# 私钥只在环境 page-bundle-release 的机密里；那个环境要负责人确认这一次运行，才把它交给任务。
+# 生成私钥、放进环境、把公钥写进两个应用的 config/publisher-keys.json，是负责人做的一次动作。
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 要签的那一提交（完整提交号）
+        required: true
+        type: string
+      version:
+        description: 这一版的名字（字母、数字与 . _ + -）
+        required: true
+        type: string
+      note:
+        description: 这一版的说明，问人换不换时给人看
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: page-bundle-release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          submodules: true
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.13.1
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm --filter @omne-harness/desktop exec node scripts/build.ts release
+      # 输入经环境变量进命令，不直接拼进脚本。
+      - name: Sign the page bundle
+        env:
+          PAGE_BUNDLE_PRIVATE_KEY: ${{ secrets.PAGE_BUNDLE_PRIVATE_KEY }}
+          VERSION: ${{ inputs.version }}
+          NOTE: ${{ inputs.note }}
+          COMMIT: ${{ inputs.commit }}
+          PUBLISHER: ${{ github.actor }}
+        run: |
+          pnpm --filter @omne-harness/artifact-builder run -s sign-page-bundle \
+            --page "$GITHUB_WORKSPACE/apps/desktop/dist/release/page" \
+            --out "$GITHUB_WORKSPACE/page-bundles" \
+            --version "$VERSION" --note "$NOTE" --publisher "$PUBLISHER" --commit "$COMMIT" \
+            --time "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: page-bundle-${{ inputs.version }}
+          path: page-bundles/
+          if-no-files-found: error
