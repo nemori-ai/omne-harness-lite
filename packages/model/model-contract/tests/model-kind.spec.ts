@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   isModelKind,
   KIND_TRAITS,
@@ -106,6 +106,23 @@ describe('the model kind of a fixed request', () => {
     expect(judgeFixedModelRequest({ ...decision, ask: { state: 'text' } })).toEqual({
       failure: { field: '/ask', reason: 'value' },
     })
+  })
+
+  it('gives a request it has judged back as it is, without reading it again; a copy of it is judged anew', () => {
+    const first = judgeFixedModelRequest(request)
+    if (!('ok' in first)) throw new Error('the fixture request is refused')
+    const read = vi.spyOn(Reflect, 'ownKeys')
+    try {
+      const again = judgeFixedModelRequest(first.ok)
+      expect('ok' in again && again.ok).toBe(first.ok)
+      expect(read).not.toHaveBeenCalled()
+      const copied = judgeFixedModelRequest(structuredClone(first.ok))
+      expect(copied).toEqual(first)
+      expect('ok' in copied && copied.ok).not.toBe(first.ok)
+      expect(read).toHaveBeenCalled()
+    } finally {
+      read.mockRestore()
+    }
   })
 
   it('refuses a request that states no model kind', () => {

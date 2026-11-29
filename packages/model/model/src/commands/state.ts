@@ -43,6 +43,7 @@ import {
   invalid,
   nextRevision,
   positiveLimit,
+  requestDigestOf,
   revision,
   tenantKey,
   unavailable,
@@ -770,7 +771,7 @@ export class ModelCommandCore<P> {
     const checked = judgeFixedModelRequest(input.request)
     if ('failure' in checked) return invalid(checked.failure.field, checked.failure.reason)
     if (
-      digest(input.request) !== call.requestDigest ||
+      requestDigestOf(input.request, checked.ok) !== call.requestDigest ||
       digest(input.consumer) !== digest(call.state.consumer) ||
       digest(input.initiator) !== digest(call.initiator)
     )

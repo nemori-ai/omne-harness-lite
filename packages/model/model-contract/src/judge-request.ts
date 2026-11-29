@@ -45,13 +45,24 @@ export type ModelAdmitCandidate<P> = Access<P> &
     request: unknown
     consumer: unknown
   }>
+const judgedRequests = new WeakSet<object>()
+
+function judged(request: FixedModelRequest): FixedModelRequest {
+  judgedRequests.add(freezeTree(request))
+  return request
+}
+
+const isJudged = (value: unknown): value is FixedModelRequest =>
+  typeof value === 'object' && value !== null && judgedRequests.has(value)
+
 export function judgeFixedModelRequest(
   value: unknown,
 ): Outcome<FixedModelRequest, ModelInputRejection> {
+  if (isJudged(value)) return succeed(value)
   const copied = new InputTree().copy(value, '')
   if ('failure' in copied) return copied
   const parsed = requestShape(copied.ok, '')
-  return 'failure' in parsed ? parsed : succeed(freezeTree(parsed.ok))
+  return 'failure' in parsed ? parsed : succeed(judged(parsed.ok))
 }
 
 /** Judges a request that must be of one model kind; a request of another kind is refused at its kind. */
@@ -129,7 +140,7 @@ export function judgeAdmit<P>(
       tenant,
       call: call.ok,
       operation: operation.ok,
-      request: freezeTree(request.ok),
+      request: judged(request.ok),
       consumer: freezeTree(consumer.ok),
     }),
   )

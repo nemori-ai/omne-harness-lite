@@ -54,6 +54,15 @@ export function digest(value: unknown): string {
 export function modelRequestDigest(request: FixedModelRequest): string {
   return digest(request)
 }
+const judgedDigests = new WeakMap<FixedModelRequest, string>()
+export function requestDigestOf(given: unknown, judged: FixedModelRequest): string {
+  if (given !== judged) return digest(given)
+  const known = judgedDigests.get(judged)
+  if (known !== undefined) return known
+  const computed = digest(judged)
+  judgedDigests.set(judged, computed)
+  return computed
+}
 export type MaterializationDescriptionInput = Pick<
   SendDemand<unknown>,
   'tenant' | 'call' | 'execution' | 'dispatch' | 'supplier' | 'consumer' | 'initiator'

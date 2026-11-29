@@ -1,9 +1,10 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { judgeContentBlock } from '@omne-harness/content-block'
 import { createModelSendBoundary, type SendStart } from '@omne-harness/model'
 import type { ModelFailure } from '@omne-harness/model-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
+  judgeFixedModelRequest,
   type CredentialFailure,
   type CredentialResolution,
   type ModelCommands,
@@ -61,6 +62,37 @@ it('sends with the tenant layer of a source that is not an official profile', as
   expect(result.kind).toBe('started')
   if (result.kind !== 'started') throw new Error('send fixture')
   await collect(result.facts)
+})
+
+it('sends a request the judge has judged without copying it, and reads it once', async () => {
+  const f = await sendFixture()
+  const judged = judgeFixedModelRequest(f.demand.request)
+  if (!('ok' in judged)) throw new Error('send fixture')
+  const copies = vi.spyOn(globalThis, 'structuredClone')
+  const reads = [vi.spyOn(Reflect, 'ownKeys'), vi.spyOn(Object, 'keys')]
+  try {
+    const result = await f.makeSender().send({ ...f.demand, request: judged.ok }, signal())
+    expect(result.kind).toBe('started')
+    const copied = copies.mock.calls.some(
+      ([value]) => (value as { request?: unknown } | null)?.request === judged.ok,
+    )
+    expect(copied).toBe(false)
+    const read = reads.flatMap(spy => spy.mock.calls).filter(([of]) => of === judged.ok)
+    expect(read).toHaveLength(1)
+  } finally {
+    copies.mockRestore()
+    for (const spy of reads) spy.mockRestore()
+  }
+})
+
+it('holds a request the judge refuses apart from the caller, and names its fault', async () => {
+  const f = await sendFixture()
+  const request = { ...f.demand.request, kind: 'image' }
+  const result = await f.makeSender().send({ ...f.demand, request: request as never }, signal())
+  expect(result).toEqual({
+    kind: 'not-started',
+    failure: { kind: 'invalid', field: '/kind', reason: 'value' },
+  })
 })
 
 for (const tenant of [false, true])
