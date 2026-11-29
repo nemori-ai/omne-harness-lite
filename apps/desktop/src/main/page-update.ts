@@ -128,6 +128,7 @@ export function pageUpdates(deps: PageUpdateDeps, started: Serving): PageUpdates
       })
       log.info({ version, outcome }, 'page version: the trial ended')
       if (outcome.kind !== 'went-back') return
+      offers?.fell(version)
       await serve(outcome.to)
       note({ kind: 'fell', from: version, to: outcome.to, falls: outcome.falls })
     } finally {

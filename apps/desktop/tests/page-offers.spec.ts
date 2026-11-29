@@ -80,6 +80,7 @@ describe('the versions the connected server supplies, on the desktop', () => {
     expect(kept()).toEqual({
       state: { kind: 'asking', offered: V },
       installed: { 'd-0.2.0': '0.2.0-abc' },
+      fallen: [],
     })
   })
 
@@ -141,5 +142,24 @@ describe('the versions the connected server supplies, on the desktop', () => {
     })
     asking.offers.resume()
     expect(asking.did).toEqual(['ask 0.2.0'])
+  })
+})
+
+describe('a version that fell in its trial', () => {
+  it('is not downloaded again, not in this run and not after a restart', async () => {
+    const first = world({ listed: [[V], [V]] })
+    await first.offers.offer()
+    await vi.waitFor(() => expect(first.did).toContain('ask 0.2.0'))
+    first.offers.answer({ kind: 'now', offered: V })
+    await vi.waitFor(() => expect(first.did).toContain('switch 0.2.0-abc'))
+    first.offers.fell('0.2.0-abc')
+    await first.offers.offer()
+    await settle()
+    expect(first.did.filter(line => line === 'download 0.2.0')).toHaveLength(1)
+    const again = world({ listed: [[V]], kept: first.kept()! })
+    again.offers.resume()
+    await again.offers.offer()
+    await settle()
+    expect(again.did).toEqual([])
   })
 })

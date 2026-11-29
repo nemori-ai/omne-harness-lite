@@ -12,6 +12,7 @@ import {
   UPDATE_START,
   stepUpdate,
   type Offered,
+  type Update,
   type UpdateEffect,
   type UpdateEvent,
   type UpdateState,
@@ -23,6 +24,8 @@ import { PAGE_VERSIONS_DIR, type PageVersions } from './page-versions.ts'
 export type KeptUpdate = Readonly<{
   state: UpdateState
   installed: Readonly<Record<string, string>>
+  /** Digests of versions that fell in their trial: not offered again, after a restart either. */
+  fallen?: readonly string[]
 }>
 
 export type UpdateStore = Readonly<{
@@ -48,12 +51,12 @@ export type OffersContext = Readonly<{
 
 export type PageOffers = Readonly<{
   offer(): Promise<void>
-  /** An answer of the person or of the idle watch. */
   answer(
     event: Readonly<{ kind: 'now' | 'later'; offered: Offered }> | Readonly<{ kind: 'idle' }>,
   ): void
   resume(): void
   waiting(): boolean
+  fell(version: string): void
 }>
 
 const messageOf = (error: unknown): string =>
@@ -63,13 +66,15 @@ const messageOf = (error: unknown): string =>
 export function pageOffers(ctx: OffersContext): PageOffers {
   const kept = ctx.store.read()
   let installed = kept?.installed ?? {}
-  let update = { ...UPDATE_START, state: kept?.state ?? UPDATE_START.state }
+  let fallen = kept?.fallen ?? []
+  let update: Update = { state: kept?.state ?? UPDATE_START.state, refused: [...fallen] }
+  const keep = () => ctx.store.write({ state: update.state, installed, fallen })
   const downloads = new Map<string, AbortController>()
 
   function apply(event: UpdateEvent): void {
     const step = stepUpdate(update, event)
     update = step.update
-    ctx.store.write({ state: update.state, installed })
+    keep()
     for (const effect of step.effects)
       void run(effect).catch(err =>
         ctx.log.error({ err, effect: effect.kind }, 'page version: an update step failed'),
@@ -142,6 +147,13 @@ export function pageOffers(ctx: OffersContext): PageOffers {
     answer: apply,
     resume: () => apply({ kind: 'restarted' }),
     waiting: () => update.state.kind === 'asking' || update.state.kind === 'waiting',
+    fell(version) {
+      const digest = Object.entries(installed).find(([, name]) => name === version)?.[0]
+      if (digest === undefined || fallen.includes(digest)) return
+      fallen = [...fallen, digest]
+      update = { ...update, refused: [...update.refused, digest] }
+      keep()
+    },
   }
 }
 
@@ -152,7 +164,9 @@ function keptOf(value: unknown): KeptUpdate | undefined {
   const { state, installed } = value as { state?: { kind?: unknown }; installed?: unknown }
   const known = typeof state?.kind === 'string' && STATES.has(state.kind)
   const names = installed !== null && typeof installed === 'object'
-  return known && names ? (value as KeptUpdate) : undefined
+  const { fallen } = value as { fallen?: unknown }
+  const listed = Array.isArray(fallen) && fallen.every(each => typeof each === 'string')
+  return known && names && (fallen === undefined || listed) ? (value as KeptUpdate) : undefined
 }
 
 export function fileUpdateStore(
