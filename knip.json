@@ -94,7 +94,8 @@
     },
     "tools/artifact-builder": {
       "entry": [
-        "src/index.ts"
+        "src/index.ts",
+        "src/sign-page-bundle.ts"
       ],
       "project": [
         "src/**/*.ts"

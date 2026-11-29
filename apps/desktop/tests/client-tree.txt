@@ -567,6 +567,8 @@ system
           DesktopShell#1  [effective]
         shell.figure.told
           DesktopShell#1  [effective]
+        shell.figure.told.ask
+          DesktopShell#1  [effective]
         shell.gate
           DesktopShell#1  [effective]
         shell.sidebar

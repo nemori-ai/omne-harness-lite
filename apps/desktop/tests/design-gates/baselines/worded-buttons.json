@@ -1,6 +1,12 @@
 {
   "gate": "worded-buttons",
   "entries": {
+    "apps/desktop/src/page/shell/page-ask.tsx | 现在换": {
+      "choice": 1
+    },
+    "apps/desktop/src/page/shell/page-ask.tsx | 空闲时换": {
+      "choice": 1
+    },
     "packages/assets/assets-ui/src/view/assets-page.tsx | {labelOf(category)}": {
       "R9": 1
     },

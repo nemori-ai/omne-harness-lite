@@ -80,7 +80,7 @@ afterEach(() => {
 })
 
 describe('serve: the release tree of doubles', () => {
-  it('the release tree of 128 real and 2 s0-double rows loads, accepts, stops on request and exits 0', async () => {
+  it('the release tree of 129 real and 2 s0-double rows loads, accepts, stops on request and exits 0', async () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'serve-release-')))
     try {
       const port = await freePort()
@@ -226,6 +226,7 @@ describe('serve: the release tree of doubles', () => {
         'plugin-notification:real',
         'plugin-server:real',
         'plugin-storage:real',
+        'page-bundle-access:real',
       ])
       expect(run.of('row-state').every(r => r['state'] === 'ACTIVE')).toBe(true)
       expect(run.startup).toMatchObject({
@@ -233,9 +234,9 @@ describe('serve: the release tree of doubles', () => {
         scope: 'serving',
         accepting: true,
         outcome: 'ready',
-        enabledRows: 130,
+        enabledRows: 131,
         barrierCalls: 1,
-        implementations: { real: 128, 'contract-double': 0, 's0-double': 2 },
+        implementations: { real: 129, 'contract-double': 0, 's0-double': 2 },
       })
       expect(run.of('shutdown-result')[0]).toMatchObject({ overall: 'settled' })
       expect(run.stderr).toEqual(['serve: stop requested: test: startup seen'])

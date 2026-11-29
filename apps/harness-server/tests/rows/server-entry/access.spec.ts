@@ -316,6 +316,7 @@ describe('the serve process with the release', () => {
         'media/v1',
         'model/v1',
         'notification/v2',
+        'page-bundles/v1',
         'plugin/v1',
         'schedule/v3',
         'session-diagnostics/v1',

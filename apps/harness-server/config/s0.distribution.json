@@ -649,6 +649,11 @@
       "id": "plugin-storage",
       "plugin": "stubPlugin",
       "config": {}
+    },
+    {
+      "id": "page-bundle-access",
+      "plugin": "stubPlugin",
+      "config": {}
     }
   ]
 }

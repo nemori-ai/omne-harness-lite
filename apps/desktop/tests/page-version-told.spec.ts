@@ -1,6 +1,11 @@
 import type { Toast } from '@omne-harness/shell-contract'
 import { describe, expect, it } from 'vitest'
-import { tellPageVersion } from '../src/page/shell/page-version.ts'
+import {
+  createPageAskStore,
+  PAGE_ASK_NOTE,
+  pageBusy,
+  tellPageVersion,
+} from '../src/page/shell/page-version.ts'
 import { pageNoticeText, type PageNotice } from '../src/shared/page-version.ts'
 
 function page(notice: PageNotice | null, options: { signedIn?: boolean; roomAfter?: number } = {}) {
@@ -39,8 +44,8 @@ describe('页面把版本的事告诉人', () => {
     expect(run.said()?.toast).toEqual({
       id: 'page-version',
       tone: 'attention',
-      title: '页面已退回自带版本',
-      body: '新版起不来',
+      title: '页面退回自带版本',
+      body: '停掉 page-2',
     })
     expect(run.calls).toEqual(['GET /device/page-version', 'POST /device/page-version/told'])
   })
@@ -84,6 +89,8 @@ describe('页面把版本的事告诉人', () => {
         { kind: 'unusable', from: 'page-4a5b6c7d8e9f', reason: 'digest-mismatch' },
         { kind: 'refused', reason: 'not-mounted', version: 'page-4a5b6c7d8e9f' },
         { kind: 'refused', reason: 'signature-invalid' },
+        { kind: 'back', from: '0.3.0-4a5b6c7d8e9f', to: '0.2.0-0a1b2c3d4e5f' },
+        { kind: 'switched', to: '0.2.0-0a1b2c3d4e5f' },
       ] as const
     ).map(notice => {
       const { title, body } = pageNoticeText(notice)
@@ -91,15 +98,93 @@ describe('页面把版本的事告诉人', () => {
     })
     expect(texts).toEqual([
       '页面已换到版本 4a5b6c',
-      '页面已退回版本 0a1b2c：新版起不来',
-      '页面已退回自带版本：新版起不来',
+      '页面退回版本 0a1b2c：停掉 4a5b6c',
+      '页面退回自带版本：停掉 4a5b6c',
       '页面这次用自带版本：文件被改过',
       '新版页面没换上：试起时没显示',
-      '新版页面没换上：签名不对',
+      '新版页面没换上：签名不对，没装',
+      '页面回到版本 0.2.0：停掉 0.3.0',
+      '页面已换到版本 0.2.0',
     ])
     // Two lines of the note at home are about seventeen full-width characters; a Latin one takes half of one.
     const wide = (text: string): number =>
       [...text].reduce((sum, char) => sum + (char.charCodeAt(0) < 128 ? 0.5 : 1), 0)
     for (const text of texts) expect(wide(text), text).toBeLessThanOrEqual(17)
+  })
+})
+
+describe('问人换不换界面', () => {
+  const ask: PageNotice = {
+    kind: 'ask',
+    version: '0.2.0',
+    note: '侧栏能放到右边',
+    publisher: 'omne release',
+    time: '2026-11-29T12:00:00.000Z',
+    commit: 'b016c19dc',
+  }
+
+  it('登录着：写成一张问换不换的告知笺，问题留给人点开时用', async () => {
+    const calls: string[] = []
+    const asking = createPageAskStore()
+    let said: { toast: Toast } | undefined
+    const result = await tellPageVersion({
+      signedIn: () => true,
+      gate() {},
+      asking,
+      told: { show: (_owner, toast) => void (said = { toast }), said: () => said },
+      fetcher: (async (url: string, init?: RequestInit) => {
+        calls.push(`${init?.method ?? 'GET'} ${url}`)
+        return new Response(JSON.stringify({ version: 'builtin', notice: ask }), {
+          headers: { 'content-type': 'application/json' },
+        })
+      }) as typeof fetch,
+      wait: async () => undefined,
+    })
+    expect(result).toBe('told')
+    expect(said?.toast).toEqual({
+      id: PAGE_ASK_NOTE,
+      tone: 'info',
+      title: '界面有新的一版',
+      body: '侧栏能放到右边',
+    })
+    expect(asking.get()).toEqual(ask)
+    expect(calls).toEqual(['GET /device/page-version', 'POST /device/page-version/told'])
+  })
+
+  it('没登录：不问，也不答「说过了」，等下一次', async () => {
+    const calls: string[] = []
+    const asking = createPageAskStore()
+    const result = await tellPageVersion({
+      signedIn: () => false,
+      gate: () => void calls.push('gate'),
+      asking,
+      told: { show() {}, said: () => undefined },
+      fetcher: (async (url: string, init?: RequestInit) => {
+        calls.push(`${init?.method ?? 'GET'} ${url}`)
+        return new Response(JSON.stringify({ version: 'builtin', notice: ask }), {
+          headers: { 'content-type': 'application/json' },
+        })
+      }) as typeof fetch,
+    })
+    expect(result).toBe('nothing')
+    expect(asking.get()).toBeUndefined()
+    expect(calls).toEqual(['GET /device/page-version'])
+  })
+})
+
+describe('页面忙不忙：在跑的一轮或没发出的字', () => {
+  const figure = (doing: 'idle' | 'writing') => ({ merged: () => ({ doing, waiting: 0 }) })
+  const page = (...fields: Array<{ value?: string; textContent?: string }>) => ({
+    querySelectorAll: () => fields as unknown as NodeListOf<HTMLElement>,
+  })
+
+  it('闲着、没有写了没发的字：不忙', () => {
+    expect(pageBusy(figure('idle'), page({ value: '' }, { textContent: '  ' }))).toBe(false)
+  })
+
+  it('有一轮在跑，或输入框里有字：忙', () => {
+    expect(pageBusy(figure('writing'), page())).toBe(true)
+    expect(pageBusy(figure('idle'), page({ value: '还没发出的一句' }))).toBe(true)
+    expect(pageBusy(figure('idle'), page({ textContent: '写在编辑区里' }))).toBe(true)
   })
 })

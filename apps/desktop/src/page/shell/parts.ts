@@ -177,6 +177,16 @@ export const shellFigureNote = definePart({
   when: '说话笺开着时',
 })
 
+export const shellPageAsk = definePart({
+  name: 'shell.figure.told.ask',
+  label: '换界面的确认',
+  summary: '官方出了新的一版界面时问人换不换：说明、谁发布的、时间、提交，现在换或空闲时换',
+  within: 'shell.figure.told',
+  depths: ['tokens', 'style'],
+  closed: FIGURE,
+  when: '人点开问换界面的那张告知笺时',
+})
+
 export const shellFigureTold = definePart({
   name: FIGURE_TOLD_PART,
   label: '告知笺',
@@ -236,6 +246,7 @@ export const shellParts = [
   shellFigureLabel,
   shellFigureNote,
   shellFigureTold,
+  shellPageAsk,
   shellFigureFrame,
   shellBack,
 ] as const
