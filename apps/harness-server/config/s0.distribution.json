@@ -644,6 +644,11 @@
       "id": "plugin-server",
       "plugin": "stubPlugin",
       "config": {}
+    },
+    {
+      "id": "plugin-storage",
+      "plugin": "stubPlugin",
+      "config": {}
     }
   ]
 }

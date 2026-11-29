@@ -194,7 +194,7 @@ export function bundleSettle(ctx: Context): Input['settle'] {
 
 const bindingsPlugin: Plugin.Object = {
   name: 'tool-bindings',
-  inject: [toolContributionAuthorityKey],
+  inject: [toolContributionAuthorityKey, dynamisKey],
   Config: toolBindingsConfig,
   apply(ctx: Context, raw: unknown) {
     const config = toolBindingsConfig.parse(raw)
@@ -251,7 +251,7 @@ export const toolBindingsRow = defineRow({
   implementation: 'real',
   manifest: {
     provides: [toolBindingsKey, toolCatalogKey, toolReleaseDetailsKey],
-    injects: [toolContributionAuthorityKey],
+    injects: [toolContributionAuthorityKey, dynamisKey],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },

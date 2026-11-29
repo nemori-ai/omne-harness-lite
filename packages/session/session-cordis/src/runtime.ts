@@ -40,15 +40,17 @@ export function startProvider(
     principals: ctx.sessionPrincipals,
     workPrincipals: ctx.sessionWorkPrincipals,
     admission: {
-      current: () =>
-        config.admission === 'none' ? [] : (ctx.get('sessionBeforeIntake')?.current() ?? null),
+      current: tenant =>
+        config.admission === 'none'
+          ? []
+          : (ctx.get('sessionBeforeIntake')?.current(tenant) ?? null),
     },
     sources: { current: () => ctx.get('sessionInputSources') ?? null },
     resolver: {
-      current: () =>
+      current: tenant =>
         config.resolver === 'none'
           ? 'none'
-          : (ctx.get('sessionUtteranceResolver')?.current() ?? null),
+          : (ctx.get('sessionUtteranceResolver')?.current(tenant) ?? null),
     },
   }
   const instance = createSessionInstance(dependencies, { policy: config.policy }, observers)

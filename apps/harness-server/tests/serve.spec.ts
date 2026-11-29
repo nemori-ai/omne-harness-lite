@@ -225,6 +225,7 @@ describe('serve: the release tree of doubles', () => {
         'plugin-host:real',
         'plugin-notification:real',
         'plugin-server:real',
+        'plugin-storage:real',
       ])
       expect(run.of('row-state').every(r => r['state'] === 'ACTIVE')).toBe(true)
       expect(run.startup).toMatchObject({

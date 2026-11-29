@@ -27,6 +27,7 @@ export type SideEvent =
   | Readonly<{ kind: 'broke'; reason: string }>
   | Readonly<{ kind: 'lacking'; lacks: readonly Absent[] }>
   | Readonly<{ kind: 'appeared' }>
+  | Readonly<{ kind: 'lost'; lacks: readonly Absent[] }>
   | Readonly<{ kind: 'held' }>
 
 export type SideEffect =
@@ -86,6 +87,20 @@ function ended(state: Loading, settled: SideState, fresh: string | undefined): S
   return { state: following.state, effects: [...older, ...following.effects] }
 }
 
+function lost(state: SideState, lacks: readonly Absent[]): SideStep {
+  if (state.kind !== 'loaded') return stay(state)
+  return {
+    state: { kind: 'waiting', version: state.version, lacks },
+    effects: unloads(state.version),
+  }
+}
+
+/** A load came to an outcome: only a plugin in loading has one to end; `up` when it brought its version up. */
+function landed(state: SideState, left: (version: string) => SideState, up: boolean): SideStep {
+  if (state.kind !== 'loading') return stay(state)
+  return ended(state, left(state.version), up ? state.version : undefined)
+}
+
 /** Every state under everything that can happen to it: the next state, and what the loader is to do. */
 export function stepSide(state: SideState, event: SideEvent): SideStep {
   switch (event.kind) {
@@ -96,22 +111,16 @@ export function stepSide(state: SideState, event: SideEvent): SideStep {
     case 'restarted':
       return restarted(state)
     case 'done':
-      if (state.kind !== 'loading') return stay(state)
-      return ended(state, { kind: 'loaded', version: state.version }, state.version)
-    case 'broke': {
-      if (state.kind !== 'loading') return stay(state)
-      const { version } = state
-      return ended(state, { kind: 'failed', version, reason: event.reason }, undefined)
-    }
-    case 'lacking': {
-      if (state.kind !== 'loading') return stay(state)
-      const { version } = state
-      return ended(state, { kind: 'waiting', version, lacks: event.lacks }, undefined)
-    }
+      return landed(state, version => ({ kind: 'loaded', version }), true)
+    case 'broke':
+      return landed(state, version => ({ kind: 'failed', version, reason: event.reason }), false)
+    case 'lacking':
+      return landed(state, version => ({ kind: 'waiting', version, lacks: event.lacks }), false)
     case 'appeared':
       return state.kind === 'waiting' ? begin(state.version) : stay(state)
+    case 'lost':
+      return lost(state, event.lacks)
     case 'held':
-      if (state.kind !== 'loading') return stay(state)
-      return ended(state, { kind: 'held', version: state.version }, undefined)
+      return landed(state, version => ({ kind: 'held', version }), false)
   }
 }

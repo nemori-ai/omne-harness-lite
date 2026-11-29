@@ -10,12 +10,11 @@ import type {
   ExtensionSources,
 } from '@omne-harness/loop-extension-contract'
 import {
-  BuiltinExtensionsService,
   EnabledExtensionsViewsService,
+  loopExtensionBuiltinsKey,
   loopExtensionRunLocationsKey,
   loopExtensionSourcesKey,
 } from '@omne-harness/loop-extension-cordis-contract/cordis'
-import { createBuiltinExtensions } from './builtins.ts'
 export { loopExtensionCategoryPlugin } from './category.ts'
 import { createCommandHost } from './commands.ts'
 import { createExtensionImplementations } from './implementations.ts'
@@ -76,20 +75,6 @@ class HostViews extends EnabledExtensionsViewsService<unknown> {
   }
 }
 
-class HostBuiltins extends BuiltinExtensionsService {
-  private readonly builtins: BuiltinExtensions
-  constructor(ctx: Context, builtins: BuiltinExtensions) {
-    super(ctx)
-    this.builtins = builtins
-  }
-  register(...args: Parameters<BuiltinExtensions['register']>) {
-    return this.builtins.register(...args)
-  }
-  get(...args: Parameters<BuiltinExtensions['get']>) {
-    return this.builtins.get(...args)
-  }
-}
-
 class HostImplementations extends ExtensionImplementationsService<unknown> {
   readonly resolve: ExtensionImplementations<unknown>['resolve']
   constructor(ctx: Context, implementations: ExtensionImplementations<unknown>) {
@@ -98,9 +83,16 @@ class HostImplementations extends ExtensionImplementationsService<unknown> {
   }
 }
 
-// The sources are asked for on every call: while the assembly does not provide them, the answer is that they are away.
+// The sources and the builtins are asked for on every call: while the assembly does not provide them, they are away.
 function sourcesOf(ctx: Context): ExtensionSources<unknown> {
   return { of: async access => ctx.get(loopExtensionSourcesKey)?.of(access) }
+}
+
+function builtinsOf(ctx: Context): Pick<BuiltinExtensions, 'lookup'> {
+  return {
+    lookup: (name, tenant) =>
+      ctx.get(loopExtensionBuiltinsKey)?.lookup(name, tenant) ?? { kind: 'unavailable' },
+  }
 }
 
 function commandHostOf(
@@ -129,16 +121,14 @@ export const loopExtensionPlugin = definePlugin({
   Config: hostConfig,
   apply(ctx: Context, config: LoopExtensionHostConfig = {}) {
     const sources = sourcesOf(ctx)
-    const builtins = createBuiltinExtensions()
     const views = createEnabledExtensionsViews({ sources })
     const commands = commandHostOf(ctx, sources, config)
-    new HostBuiltins(ctx, builtins)
     new HostViews(ctx, views)
     new HostImplementations(
       ctx,
       createExtensionImplementations({
         sources,
-        builtins,
+        builtins: builtinsOf(ctx),
         ...(commands === undefined ? {} : { commands: commands.implementations }),
       }),
     )

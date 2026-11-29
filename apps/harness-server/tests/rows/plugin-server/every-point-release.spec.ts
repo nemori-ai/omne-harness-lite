@@ -50,8 +50,18 @@ async function asker(tree: ReleaseTree, session: string) {
 }
 
 /** One member of a plugin and its files, from a member to copy: the member's line, then each file under a line naming it. */
-function copied(example: readonly string[]): { member: object; files: Record<string, string> } {
-  const [first = '{}', ...rest] = example
+/** A member to copy is written for a plugin named notes; copied into another, notes. becomes its name, as a person does. */
+function copied(
+  example: readonly string[],
+  name: string,
+): { member: object; files: Record<string, string> } {
+  const renamed = example.map(line =>
+    line
+      .replaceAll('"notes.', `"${name}.`)
+      .replaceAll('plugin/notes"', `plugin/${name}"`)
+      .replaceAll('"name":"notes"', `"name":"${name}"`),
+  )
+  const [first = '{}', ...rest] = renamed
   const files: Record<string, string> = {}
   let at: string | undefined
   for (const line of rest) {
@@ -70,6 +80,8 @@ const manifest = (name: string, member: object) =>
     server: { members: [member] },
   })
 const probeOf = (point: string) => `probe-${point.replaceAll('.', '-')}`
+// Open points that hold one item which the deployment puts and locks: a tenant's copy is placed nowhere, and says so.
+const LOCKED_BY_THE_DEPLOYMENT = ['session.utterance-resolver']
 const copyOf = (point: string) => `copy-${point.replaceAll('.', '-')}`
 
 describe('every point of the server tree of the release (PL-I27, PL-I29)', () => {
@@ -118,13 +130,17 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
             [...verdicts].filter(([, v]) => !v.open).map(([point, v]) => [point, why(v.said)]),
           ),
         ).toEqual({
-          'assets.categories': 'one-per-process',
-          'canvas.kinds': 'one-per-process',
-          'dynamis.points': 'one-per-process',
-          'notification.sources': 'one-per-process',
-          'slash-command.entry-sources': 'one-per-process',
+          'execution.facilities': 'judges-or-records',
+          'execution.providers': 'judges-or-records',
+          'harness.system-extensions': 'judges-or-records',
+          'media.stores': 'one-per-process',
           'plugin.guest-forms': 'grants-itself',
           'plugin.ports': 'grants-itself',
+          'schedule.carriers': 'grants-itself',
+          'schedule.executors': 'grants-itself',
+          'tool.bindings': 'grants-itself',
+          'tool.decision-routes': 'judges-or-records',
+          'usage.sources': 'judges-or-records',
           'model.providers': 'the category model-provider is not created through the general entry',
           'plugin.plugins': 'a plugin does not hold a plugin',
           'plugin.skins': 'a plugin does not hold a skin',
@@ -159,7 +175,7 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
         for (const point of copies)
           expect(verdicts.get(point)?.example.length, point).toBeGreaterThan(0)
         for (const point of copies) {
-          const { member, files } = copied(verdicts.get(point)?.example ?? [])
+          const { member, files } = copied(verdicts.get(point)?.example ?? [], copyOf(point))
           const made = await uploadPlugin(tree.clients.assets, tenant, copyOf(point), {
             'plugin.json': manifest(copyOf(point), member),
             ...files,
@@ -177,17 +193,29 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
             `the server could not load it: member 1 (${point} probe): ${verdicts.get(point)?.said}`,
           )
 
+        const placed = copies.filter(point => !LOCKED_BY_THE_DEPLOYMENT.includes(point))
         let now: string[] = []
         for (let turn = 0; turn < 8; turn += 1) {
-          now = await ask(`show ${copies.join(' ')}`)
-          if (copies.every((point, at) => now[at]?.includes(`plugin:${copyOf(point)}@`))) break
+          now = await ask(`show ${placed.join(' ')}`)
+          if (placed.every((point, at) => now[at]?.includes(`plugin:${copyOf(point)}@`))) break
         }
-        const told = await ask(`plugins ${copies.map(copyOf).join(' ')}`)
-        for (const [at, point] of copies.entries())
+        const told = await ask(`plugins ${placed.map(copyOf).join(' ')}`)
+        for (const [at, point] of placed.entries())
           expect(
             now[at],
             `${point}: the member to copy is placed and in effect for the tenant\n${told[at]}`,
           ).toMatch(new RegExp(`plugin:${copyOf(point)}@[^\\n]*\\[in effect\\]`, 'u'))
+        const locked = copies.filter(point => LOCKED_BY_THE_DEPLOYMENT.includes(point))
+        let lockedTold: string[] = []
+        for (let turn = 0; turn < 8 && locked.length > 0; turn += 1) {
+          lockedTold = await ask(`plugins ${locked.map(copyOf).join(' ')}`)
+          if (lockedTold.every(text => text.includes('the key is locked by'))) break
+        }
+        for (const [at, point] of locked.entries())
+          expect(
+            lockedTold[at],
+            `${point}: the copy is locked out by the deployment's item`,
+          ).toContain('the key is locked by')
       })
       expect(exitCode).toBe(0)
     },

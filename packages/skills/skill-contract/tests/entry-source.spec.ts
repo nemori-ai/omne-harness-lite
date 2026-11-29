@@ -26,13 +26,10 @@ describe('the memory source conforms to the Skill entry source port (C401, C405)
     })
 })
 
-it('a prefix is lower-case letters and digits ending in two underscores', () => {
-  expect(['mcp__', 'a1__'].map(isSkillSourcePrefix)).toEqual([true, true])
-  expect(['mcp_', 'Mcp__', '__', 'mcp__x', '1a__'].map(isSkillSourcePrefix)).toEqual([
-    false,
-    false,
-    false,
-    false,
-    false,
-  ])
+it('a prefix is a name of lower-case letters, digits and single hyphens, ending in two underscores', () => {
+  expect(
+    ['mcp__', 'a1__', 'desk-notes__', 'omne-desktop-skins__'].map(isSkillSourcePrefix),
+  ).toEqual([true, true, true, true])
+  const wrong = ['mcp_', 'Mcp__', '__', 'mcp__x', '1a__', '-a__', 'a-__', 'a--b__', 'a_b__']
+  expect(wrong.map(isSkillSourcePrefix)).toEqual(wrong.map(() => false))
 })

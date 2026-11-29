@@ -32,6 +32,7 @@ export type Loader = Readonly<{
   held(): ReadonlyMap<string, string>
   /** What a waiting plugin lacks is there now: it is loaded again in the same version. */
   appeared(name: string): void
+  lost(name: string, lacks: readonly Absent[]): void
   watch(listener: () => void): () => void
   idle(): Promise<void>
   stop(): Promise<void>
@@ -138,6 +139,9 @@ export function createLoader(deps: LoaderDeps): Loader {
       ),
     appeared(name) {
       if (!stopped && latest.has(name)) move(name, { kind: 'appeared' })
+    },
+    lost(name, lacks) {
+      if (!stopped && latest.has(name)) move(name, { kind: 'lost', lacks })
     },
     watch(listener) {
       listeners.add(listener)

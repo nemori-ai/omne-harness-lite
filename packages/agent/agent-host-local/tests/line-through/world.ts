@@ -1,3 +1,4 @@
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -783,6 +784,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     readonly registrationAuthority = { check: async () => ({ kind: 'allowed' as const }) }
   }
   await mount(RequestTrust)
+  if (ctx.get('dynamis') === undefined) await mount(DynamisService)
   await mount(RequestContextProvider, {
     policies: fixture.policies,
     accounting: {

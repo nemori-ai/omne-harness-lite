@@ -10,6 +10,7 @@ import {
   type KindEntry,
   type KindListing,
   type KindName,
+  type TenantId,
 } from '@omne-harness/canvas-contract'
 import {
   declare,
@@ -18,6 +19,8 @@ import {
   type Contract,
   type Entry,
   type Instance,
+  type Placed,
+  type Scope,
 } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 
@@ -45,18 +48,26 @@ export const canvasKindsContract: Contract = Object.freeze({
   resolve: 'conflict',
   binding: 'run',
   onError:
-    'an admit that throws or passes the time limit makes place answer an unavailable basis; one that answers unknown makes it answer unknown; neither puts a record on the canvas',
+    "an admit that throws or passes the time limit makes place answer an unavailable basis; one that answers unknown makes it answer unknown; neither puts a record on the canvas. A tenant's kind whose name is not its key or not a kind name, with an empty text or an admit that is not a function, is undeclared",
   version: 1,
-  revision: 1,
+  revision: 2,
   keys: 'public',
   conformance: null,
-  scopes: {
-    only: 'deployment',
-    why: 'one-per-process',
-    note: 'The canvas asks this point for the whole deployment, not for the tenant who draws, so a kind a tenant put here would not be drawn.',
-  } as const,
   summary:
-    'The kinds that may be put on the canvas: each item is the one declaration of a kind, with an optional admit asked before a reference of it is put on.',
+    'The kinds that may be put on the canvas: each item is the one declaration of a kind, with an optional admit asked before a reference of it is put on. Read in the scope of the tenant who draws.',
+  example: [
+    '{"point":"canvas.kinds","key":"notes.card","module":"kind.js","export":"kind"}',
+    'kind.js:',
+    'export function kind() {',
+    '  return {',
+    '    name: "notes.card",',
+    '    label: "便签卡片",',
+    '    summary: "A note card of the notes plugin.",',
+    '    reference: "The name of the note.",',
+    '    admit: async ({ ref }) => (ref.startsWith("note-") ? { kind: "admitted" } : { kind: "refused" }),',
+    '  }',
+    '}',
+  ].join('\n'),
 })
 
 /** @owner packages/canvas/canvas-cordis-contract */
@@ -108,13 +119,14 @@ function entryOf(item: Held, by: Instance): Entry<Held> {
     rank: 0,
     digest: `${item.name}@${by.fiber}#${by.generation}`,
     item,
+    lock: true,
   }
 }
 
 const NOT_TAKEN: Admission = Object.freeze({ kind: 'basis-unavailable' })
 
-/** Puts one declaration as an effect of the caller. Its batch drains: once it leaves no place takes it and no admit
- * goes to the owner; it goes when the places that took it have their outcome, a time limit passed included. */
+/** Puts one declaration as an effect of the caller, for the deployment and locked. Its batch drains: once it leaves no place
+ * takes it and no admit goes to the owner; it goes when the places that took it have their outcome, a time limit included. */
 export function putKind(ctx: Context, declaration: KindDeclaration): () => unknown {
   if (!kindNameSchema.safeParse(declaration.name).success)
     throw new TypeError(`${JSON.stringify(declaration.name)} is not the name of a kind`)
@@ -156,12 +168,32 @@ export function putKind(ctx: Context, declaration: KindDeclaration): () => unkno
 const byName = (left: KindListing, right: KindListing) =>
   left.name < right.name ? -1 : left.name > right.name ? 1 : 0
 
-export function kindsOn(tree: Pick<DynamisService, 'registry'>): CanvasKinds {
+function taken({ entry }: Readonly<{ entry: Placed<KindDeclaration> }>): boolean {
+  const { key, item, scope } = entry
+  if (scope.length === 0) return true
+  const texts = [item.label, item.summary, item.reference]
+  return (
+    item.name === key &&
+    kindNameSchema.safeParse(key).success &&
+    texts.every(text => text !== '') &&
+    (item.admit === undefined || typeof item.admit === 'function')
+  )
+}
+
+export function kindsOn(
+  tree: Pick<DynamisService, 'registry'>,
+  scopeOf: (tenant: TenantId) => Scope,
+): CanvasKinds {
   return {
-    read() {
-      const listing = list<KindDeclaration>(tree.registry(), CANVAS_KINDS_POINT, null, deployment)
+    read(tenant) {
+      const listing = list<KindDeclaration>(
+        tree.registry(),
+        CANVAS_KINDS_POINT,
+        null,
+        scopeOf(tenant),
+      )
       if (listing.kind !== 'read') return { kind: 'unavailable' }
-      const declared = listing.items.map(({ entry }): KindListing => {
+      const declared = listing.items.filter(taken).map(({ entry }): KindListing => {
         const { label, summary, reference } = entry.item
         return { kind: 'declared', name: entry.key as KindName, label, summary, reference }
       })
@@ -172,8 +204,8 @@ export function kindsOn(tree: Pick<DynamisService, 'registry'>): CanvasKinds {
       return { kind: 'read', kinds: [...declared, ...conflicts].sort(byName) }
     },
 
-    enter(name): KindEntry {
-      const read = () => list<Held>(tree.registry(), CANVAS_KINDS_POINT, name, deployment)
+    enter(name, tenant): KindEntry {
+      const read = () => list<Held>(tree.registry(), CANVAS_KINDS_POINT, name, scopeOf(tenant))
       const listing = read()
       if (listing.kind !== 'read') return { kind: 'unavailable' }
       const [conflict] = listing.conflicts
@@ -182,7 +214,7 @@ export function kindsOn(tree: Pick<DynamisService, 'registry'>): CanvasKinds {
           kind: 'conflict',
           by: [...new Set(conflict.map(entry => entry.instance.fiber))].sort(),
         }
-      const item = listing.items[0]?.entry.item
+      const item = listing.items.find(taken)?.entry.item
       const hold = item?.[HOLD]
       if (item === undefined || hold?.enter() === false) return { kind: 'undeclared' }
       let left = false
@@ -194,7 +226,7 @@ export function kindsOn(tree: Pick<DynamisService, 'registry'>): CanvasKinds {
           return (
             again.kind === 'read' &&
             again.conflicts.length === 0 &&
-            again.items[0]?.entry.item === item
+            again.items.find(taken)?.entry.item === item
           )
         },
         leave() {

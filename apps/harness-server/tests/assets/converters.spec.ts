@@ -98,52 +98,46 @@ describe('the layers of one tenant', () => {
     candidates: async () => ({ layer: name, state: 'read', candidates: [] }),
   })
   const twoLayers = () => [layer('official'), layer('tenant')]
-  function assets(version: { kind: string; version?: { body: unknown } }) {
+  /** The layers a tenant reads converters from, as the server's one place for every category gives them. */
+  function layers(read: (candidate: unknown) => unknown) {
     const asked: unknown[] = []
-    const local = {
-      listHeld: async () => ({ kind: 'rejected', reason: 'unavailable' }),
-      readHeldCapability: async () => ({ kind: 'absent' }),
-      readVersion: async (input: unknown) => {
-        asked.push(input)
-        return version
-      },
+    const askers: unknown[] = []
+    const layersOf = async (asker: unknown) => {
+      askers.push(asker)
+      return {
+        sources: twoLayers(),
+        body: async (candidate: unknown) => {
+          asked.push(candidate)
+          return read(candidate) as never
+        },
+      }
     }
-    return { asked, local: local as never }
+    return { asked, askers, layersOf }
   }
 
-  it('opens the assets of the tenant by its text, and answers nothing when they cannot be had', async () => {
-    const opened: string[] = []
-    const none = converterLayersOf(async ref => {
-      opened.push(ref)
+  it('asks the layers of the tenant, and answers nothing while they cannot be read', async () => {
+    const askers: unknown[] = []
+    const none = converterLayersOf(async asker => {
+      askers.push(asker)
       return undefined
-    }, twoLayers)
+    })
     expect(await none(tenant)).toBeUndefined()
-    expect(opened).toEqual([tenantText])
+    expect(askers).toEqual([{ tenant }])
   })
 
-  it('answers nothing when the layers of the tenant cannot be had', async () => {
-    const { local } = assets({ kind: 'absent' })
-    expect(
-      await converterLayersOf(
-        async () => local,
-        () => undefined,
-      )(tenant),
-    ).toBeUndefined()
-  })
-
-  it('puts the official layer before the tenant one, and reads an official body without the assets', async () => {
-    const { asked, local } = assets({ kind: 'absent' })
-    const layers = await converterLayersOf(async () => local, twoLayers)(tenant)
-    expect(layers?.sources.map(source => source.layer)).toEqual(['official', 'tenant'])
+  it('puts the official layer before the tenant one, and reads an official body without the layers', async () => {
+    const { asked, layersOf } = layers(() => undefined)
+    const read = await converterLayersOf(layersOf)(tenant)
+    expect(read?.sources.map(source => source.layer)).toEqual(['official', 'tenant'])
     const voice = releaseConverters()[0]!
     const official = { asset: 'official/converter/voice', version: voice.version }
     expect(
-      await layers?.body({ ...official, disabled: false, immutable: false, replaceLocked: false }),
+      await read?.body({ ...official, disabled: false, immutable: false, replaceLocked: false }),
     ).toBe(voice.body)
     expect(asked).toEqual([])
   })
 
-  it("reads a tenant's body from the version it selects, and nothing when the version is not there", async () => {
+  it("reads a tenant's body as the layers read it: a version, or a value inside a plugin's package", async () => {
     const candidate = {
       asset: 'tenant-asset-1',
       version: 'v1',
@@ -151,13 +145,11 @@ describe('the layers of one tenant', () => {
       immutable: false,
       replaceLocked: false,
     }
-    const held = assets({ kind: 'version', version: { body: mine } })
-    const layers = await converterLayersOf(async () => held.local, twoLayers)(tenant)
-    expect(await layers?.body(candidate)).toBe(mine)
-    expect(held.asked).toEqual([{ assetRef: 'tenant-asset-1', version: 'v1' }])
-    const gone = assets({ kind: 'absent' })
-    expect(
-      await (await converterLayersOf(async () => gone.local, twoLayers)(tenant))?.body(candidate),
-    ).toBeUndefined()
+    const placed = { ...candidate, asset: 'plugin-asset-1', valueAt: 'converters/notes' }
+    const { asked, layersOf } = layers(each => (each === placed ? mine : undefined))
+    const read = await converterLayersOf(layersOf)(tenant)
+    expect(await read?.body(placed)).toBe(mine)
+    expect(await read?.body(candidate)).toBeUndefined()
+    expect(asked).toEqual([placed, candidate])
   })
 })

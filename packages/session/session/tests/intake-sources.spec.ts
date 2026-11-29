@@ -35,7 +35,10 @@ async function service() {
   const h = await harness({
     backend: memoryBackendWith({
       subjects: 'strict',
-      sources: { lookup: name => (registered ? registry.lookup(name) : { kind: 'absent' }) },
+      sources: {
+        lookup: (name, tenant) => (registered ? registry.lookup(name, tenant) : { kind: 'absent' }),
+        official: name => (registered ? registry.official(name) : { kind: 'absent' }),
+      },
       derived: testingDerivedInputs(registry),
     }),
   })

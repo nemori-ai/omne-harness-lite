@@ -85,7 +85,8 @@ async function decide(
   /** A send that was accepted before is recalled without its source and without asking about its recipients again. */
   const named = record === null ? await namedChecks(deps, ctx, request) : []
   try {
-    const source = record === null ? deps.sources.lookup(request.identity.source) : NOT_ASKED
+    const source =
+      record === null ? deps.sources.lookup(request.identity.source, ctx.tenant) : NOT_ASKED
     return decideSend(record, request, source, named, deps.limits)
   } catch {
     return UNAVAILABLE

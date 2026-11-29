@@ -4,8 +4,8 @@ import type { GuestForm } from './server-install.ts'
 
 export const PORTS_POINT = 'plugin.ports'
 
-/** Whom a port acts for in one call: the caller's principal, and the tenant that holds the plugin the call reached. */
-export type PortCaller = Readonly<{ principal: unknown; tenant: string }>
+/** Whom a port acts for in one call: the caller's principal, the tenant that holds the plugin, and that plugin's name (the loader's, not the code's). */
+export type PortCaller = Readonly<{ principal: unknown; tenant: string; plugin: string }>
 
 /** What one method of a port takes and answers, in a sentence each: data an agent reads before it writes a call. */
 export type PortMethod = Readonly<{ takes: string; answers: string }>

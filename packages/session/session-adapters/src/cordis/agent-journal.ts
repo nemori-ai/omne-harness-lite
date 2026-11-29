@@ -42,7 +42,7 @@ import {
   planPublishedCount,
   publishedCountsOf,
   readCachedSessionWork,
-  afterSessionCommit,
+  throughSessionLog,
   sessionCheckFacts,
   sessionCommandFacts,
   type ExecutionAdmissionRecord,
@@ -58,6 +58,7 @@ import type {
 import { reportUnstored, unstoredText } from './unstored-blocks.ts'
 import {
   commitJournal,
+  heardJournal,
   refusalFailure,
   type GenerationMemory,
   type JournalCombination,
@@ -1154,44 +1155,42 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
       ...scratch.checks.map(check => sessionCheckFacts(check)),
       ...scratch.commands.map(command => sessionCommandFacts(command, [])),
     ])
-    const outcome = await commitJournal({
-      storage: options.storage,
-      domain,
-      combination: options.combination,
-      operation,
-      recall: 'never',
-      commands,
-      generations,
-    })
-    reportPublication(book, written, execution, operation, commands, prepared, outcome)
-    const settled = settle(
-      {
-        book,
-        copy,
-        after,
-        prepared,
-        execution,
-        settles,
-        written,
-        prior: prior === undefined ? null : revisionOf(prior.revision),
-        scratch,
-        answer,
+    let settled: Settled<T> | undefined
+    const outcome = await throughSessionLog(
+      { storage: options.storage, domain, tenant: book.tenantText, session: book.session },
+      () =>
+        commitJournal({
+          storage: options.storage,
+          domain,
+          combination: options.combination,
+          operation,
+          recall: 'never',
+          commands,
+          generations,
+        }),
+      told => {
+        reportPublication(book, written, execution, operation, commands, prepared, told)
+        settled = settle(
+          {
+            book,
+            copy,
+            after,
+            prepared,
+            execution,
+            settles,
+            written,
+            prior: prior === undefined ? null : revisionOf(prior.revision),
+            scratch,
+            answer,
+          },
+          operation,
+          told,
+        )
+        return heardJournal(told, book.published)
       },
-      operation,
-      outcome,
     )
-    await afterSessionCommit({
-      storage: options.storage,
-      domain,
-      tenant: book.tenantText,
-      session: book.session,
-      answer:
-        outcome.kind === 'committed'
-          ? { receipt: outcome.receipt, recalled: outcome.recalled }
-          : null,
-      journal: { published: book.published === null ? null : String(book.published) },
-    })
     await telling.afterCompaction(book, domain, input, scratch, outcome)
+    if (settled === undefined) throw new Error('a publication settled nothing')
     return settled
   }
 

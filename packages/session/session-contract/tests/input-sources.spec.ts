@@ -15,6 +15,8 @@ import {
   type IntakeSubject,
 } from '@omne-harness/session-contract'
 
+const ANY_TENANT = null as never
+
 const MEMBER: IntakeSubject = { kind: 'member' }
 const PROBE: IntakeSubject = { kind: 'system', component: 'probe' }
 const OTHER: IntakeSubject = { kind: 'system', component: 'other' }
@@ -104,21 +106,24 @@ describe('input source names and the registry', () => {
   it('looks a declaration up by name and forgets it at withdrawal', () => {
     const registry = createInputSourceRegistry()
     const name = inputSourceName('probe.task')
-    expect(registry.lookup(name)).toEqual({ kind: 'absent' })
+    expect(registry.lookup(name, ANY_TENANT)).toEqual({ kind: 'absent' })
     const withdraw = registry.register(declaration(FROM_PROBE, 'always'))
-    expect(registry.lookup(name)).toMatchObject({ kind: 'registered', declaration: { name } })
+    expect(registry.lookup(name, ANY_TENANT)).toMatchObject({
+      kind: 'registered',
+      declaration: { name },
+    })
     withdraw()
-    expect(registry.lookup(name)).toEqual({ kind: 'absent' })
+    expect(registry.lookup(name, ANY_TENANT)).toEqual({ kind: 'absent' })
   })
 
-  it('refuses a second declaration of a name, and the first stays', () => {
+  it('two declarations of a name are both there and the name is absent; withdrawing one, the other stands', () => {
     const registry = createInputSourceRegistry()
-    registry.register(declaration(FROM_PROBE, 'always'))
-    expect(() => registry.register(declaration(FROM_MEMBER, 'never'))).toThrow(
-      /already registered/u,
-    )
-    const found = registry.lookup(inputSourceName('probe.task'))
-    expect(found).toMatchObject({ declaration: { wake: 'always' } })
+    const first = registry.register(declaration(FROM_PROBE, 'always'))
+    registry.register(declaration(FROM_MEMBER, 'never'))
+    expect(registry.lookup(inputSourceName('probe.task'), ANY_TENANT)).toEqual({ kind: 'absent' })
+    first()
+    const found = registry.lookup(inputSourceName('probe.task'), ANY_TENANT)
+    expect(found).toMatchObject({ declaration: { wake: 'never' } })
   })
 
   it('a stale withdrawal does not remove a later declaration of the same name', () => {
@@ -127,7 +132,9 @@ describe('input source names and the registry', () => {
     first()
     registry.register(declaration(FROM_PROBE, 'never'))
     first()
-    expect(registry.lookup(inputSourceName('probe.task'))).toMatchObject({ kind: 'registered' })
+    expect(registry.lookup(inputSourceName('probe.task'), ANY_TENANT)).toMatchObject({
+      kind: 'registered',
+    })
   })
 
   it('refuses a declaration with no label, no wake rule or no accepted subject', () => {
@@ -145,14 +152,14 @@ describe('input source names and the registry', () => {
     expect(accepting({ subject: 'system', component: 7, screened: false })).toThrow(noSubject)
     expect(accepting({ subject: 'robot', component: 'probe', screened: false })).toThrow(noSubject)
     expect(() => registry.register({ ...good, name: 'nodot' as never })).toThrow(TypeError)
-    expect(registry.lookup(good.name)).toEqual({ kind: 'absent' })
+    expect(registry.lookup(good.name, ANY_TENANT)).toEqual({ kind: 'absent' })
   })
 
   it('keeps exactly the declared members, and screened only when it is true', () => {
     const registry = createInputSourceRegistry()
     const extra = { ...FROM_PROBE, screened: 'yes', note: 'x' } as never
     registry.register({ ...declaration(extra, 'always'), role: 'user' } as never)
-    expect(registry.lookup(inputSourceName('probe.task'))).toEqual({
+    expect(registry.lookup(inputSourceName('probe.task'), ANY_TENANT)).toEqual({
       kind: 'registered',
       declaration: {
         name: 'probe.task',
@@ -163,7 +170,7 @@ describe('input source names and the registry', () => {
     })
     const screened = createInputSourceRegistry()
     screened.register(declaration({ ...FROM_PROBE, screened: true }, 'never'))
-    expect(screened.lookup(inputSourceName('probe.task'))).toMatchObject({
+    expect(screened.lookup(inputSourceName('probe.task'), ANY_TENANT)).toMatchObject({
       declaration: { accepts: { screened: true } },
     })
   })
@@ -177,10 +184,11 @@ describe('intake terms are computed where the command is committed', () => {
     accepts: FROM_PROBE,
     wake: 'as-requested',
   } as const
-  const registry: InputSources = {
-    lookup: asked =>
-      asked === name ? { kind: 'registered', declaration: asRequested } : { kind: 'absent' },
-  }
+  const find = (asked: InputSourceDeclaration['name']) =>
+    asked === name
+      ? ({ kind: 'registered', declaration: asRequested } as const)
+      : ({ kind: 'absent' } as const)
+  const registry: InputSources = { lookup: find, official: find }
   const outcome = { declaration: asRequested, subject: PROBE }
   const derived = { admission: () => outcome }
   const base = { tenant: null as never, session: 's' as never, operation: 'op' as never }

@@ -161,6 +161,7 @@
     "@omne-harness/plugin-access": "workspace:*",
     "@omne-harness/plugin-host-local": "workspace:*",
     "@omne-harness/plugin-protocol": "workspace:*",
+    "@omne-harness/plugin-storage-sql": "workspace:*",
     "@omne-harness/plugin-tools": "workspace:*",
     "@omne-harness/prompt-command-source": "workspace:*",
     "@omne-harness/public-contract": "workspace:*",

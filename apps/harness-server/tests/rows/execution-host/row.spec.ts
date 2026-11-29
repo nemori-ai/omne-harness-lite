@@ -1,3 +1,4 @@
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { mkdtemp, realpath, rm, writeFile, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -72,6 +73,7 @@ it('reuses the original acquisition history when a real Cordis factory row reloa
   }
   const root = new Context()
   try {
+    await root.plugin(DynamisService)
     await root.plugin(Registry)
     const { plugin } = createExecutionHostBinding(runtime)
     const config = { stateDirectory: directory }
@@ -174,6 +176,7 @@ describe('whether the host row offers the screen facility', () => {
       }
     }
     const root = new Context()
+    await root.plugin(DynamisService)
     await root.plugin(Registry)
     const { plugin } = createExecutionHostBinding(runtime, { screen: choose })
     const fiber = await root.plugin(plugin, { stateDirectory: directory, ...config })

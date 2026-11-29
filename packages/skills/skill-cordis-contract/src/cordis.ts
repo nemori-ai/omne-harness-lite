@@ -125,7 +125,9 @@ export class SkillEntrySourcesService<P> extends Service {
       asker,
     )
     if (read.kind !== 'read') return []
-    return read.items.flatMap(({ entry }) => (entry.key === entry.item.prefix ? [entry.item] : []))
+    return read.items.flatMap(({ entry }) =>
+      entry.key === entry.item.prefix && isSkillSourcePrefix(entry.key) ? [entry.item] : [],
+    )
   }
 
   /** A source goes on the point as the one who contributes, and comes off with its scope. */

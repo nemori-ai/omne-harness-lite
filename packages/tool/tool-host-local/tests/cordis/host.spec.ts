@@ -1,5 +1,6 @@
 import { catalogSearch, fixedCatalogView } from '../catalog-view-fixture.ts'
 import { Context } from '@deepseek-ai/cordis'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { createMemoryToolStartAuthority } from '@omne-harness/tool-contract/testing'
@@ -51,6 +52,7 @@ async function assembly(
   loaderFor: LocalToolHostPluginInput<string, unknown, ContentBlock>['loaderFor'] = authorLoader,
 ) {
   const root = new Context()
+  await root.plugin(DynamisService)
   const verifier = createMemoryToolBindingRegistry(
     grants.map(authority => ({ authority, registrants: null })),
   )

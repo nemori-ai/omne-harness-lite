@@ -4,8 +4,7 @@ import type {
   PassageId,
 } from '@omne-harness/agent-contract'
 import type { AssetLayerSource, Candidate, CapabilityId } from '@omne-harness/assets'
-import type { Access } from '@omne-harness/legal-identity'
-import type { Outcome } from '@omne-harness/operation-result'
+import type { Access, TenantId } from '@omne-harness/legal-identity'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import type { EnabledExtensionsView } from './block.ts'
 
@@ -44,10 +43,17 @@ export interface EnabledExtensionsViews<P> {
 
 export type BuiltinExtension = LoopExtensionImplementation['invoke']
 
-/** The builtin implementations a release registers by name. A registration is one contribution: leaving withdraws only itself. */
+/** A builtin implementation as the tenant of a call finds it. Two different ones under one name are a conflict. */
+export type BuiltinLookup =
+  | Readonly<{ kind: 'registered'; invoke: BuiltinExtension }>
+  | Readonly<{ kind: 'absent' }>
+  | Readonly<{ kind: 'conflict' }>
+  | Readonly<{ kind: 'unavailable' }>
+
+/** The builtin implementations by name. A registration is one contribution: leaving withdraws only itself. */
 export interface BuiltinExtensions {
-  register(name: string, invoke: BuiltinExtension): Outcome<() => void, 'taken'>
-  get(name: string): BuiltinExtension | undefined
+  register(name: string, invoke: BuiltinExtension): void
+  lookup(name: string, tenant: TenantId): BuiltinLookup
 }
 
 export type RunLocation =

@@ -1,3 +1,4 @@
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import {
   cpSync,
   existsSync,
@@ -214,6 +215,7 @@ export async function releaseFixture(
   await fixture.install(toolResidencyPrincipal)
   await fixture.install(entries.registrant)
   await fixture.install(entries.authority)
+  await fixture.root.plugin(DynamisService)
   await fixture.root.plugin({
     name: 'fixture-residency',
     apply: (ctx: Context) => {

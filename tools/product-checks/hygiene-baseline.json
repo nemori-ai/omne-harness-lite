@@ -75,12 +75,12 @@
       "packages/agent/agent/src/loop/coordinator.ts": 3143,
       "packages/agent/agent/src/testing/journal.ts": 3575,
       "packages/execution/execution-environment-contract/src/testing/environment-conformance.ts": 1055,
-      "packages/execution/execution-environment/src/registry.ts": 1040,
+      "packages/execution/execution-environment/src/registry.ts": 1034,
       "packages/identity/identity/src/testing/governance-contract.ts": 2224,
       "packages/mcp/mcp-contract/src/testing-transport.ts": 2328,
-      "packages/model/model-storage-sql/src/commit.ts": 1097,
+      "packages/model/model-storage-sql/src/commit.ts": 1028,
       "packages/model/model/src/commands/commands.ts": 1025,
-      "packages/session/session-adapters/src/cordis/agent-journal.ts": 1578,
+      "packages/session/session-adapters/src/cordis/agent-journal.ts": 1577,
       "packages/session/session-adapters/src/cordis/context-holder.ts": 1148,
       "packages/session/session-adapters/src/cordis/context-input.ts": 1109,
       "packages/session/session-adapters/src/testing/factory.ts": 1204,
@@ -90,7 +90,7 @@
       "packages/session/session-contract/src/testing-transactions.ts": 2424,
       "packages/session/session-storage-sql/src/worker/participant.ts": 1021,
       "packages/tool/tool-contract/src/testing-executor-binding.ts": 1022,
-      "packages/tool/tool-cordis-contract/src/testing.ts": 1388,
+      "packages/tool/tool-cordis-contract/src/testing.ts": 1374,
       "packages/tool/tool-host-local/src/start-coordinator.ts": 1037,
       "packages/tool/tool/src/ledger.ts": 2012,
       "tools/repo-toolchain/src/arch/extract.ts": 1098
@@ -242,7 +242,7 @@
       },
       "packages/context/runtime-context/src/reader.ts": {
         "count": 2,
-        "longest": 459
+        "longest": 457
       },
       "packages/context/runtime-context/src/replay.ts": {
         "count": 1,
@@ -250,7 +250,7 @@
       },
       "packages/context/runtime-context/src/world.ts": {
         "count": 1,
-        "longest": 218
+        "longest": 194
       },
       "packages/execution/execution-environment-contract/src/testing/doubles.ts": {
         "count": 1,
@@ -338,7 +338,7 @@
       },
       "packages/execution/execution-environment/src/registry.ts": {
         "count": 1,
-        "longest": 803
+        "longest": 795
       },
       "packages/human-intervention/human-intervention-local/src/application.ts": {
         "count": 1,
@@ -362,7 +362,7 @@
       },
       "packages/identity/identity-sql/src/provider.ts": {
         "count": 1,
-        "longest": 280
+        "longest": 252
       },
       "packages/identity/identity/src/testing/governance-double.ts": {
         "count": 1,
@@ -434,7 +434,7 @@
       },
       "packages/model/model-storage-sql/src/commit.ts": {
         "count": 1,
-        "longest": 286
+        "longest": 281
       },
       "packages/model/model/src/commands/commands.ts": {
         "count": 2,
@@ -482,7 +482,7 @@
       },
       "packages/session/session-adapters/src/cordis/agent-journal.ts": {
         "count": 1,
-        "longest": 1033
+        "longest": 1031
       },
       "packages/session/session-adapters/src/cordis/context-holder.ts": {
         "count": 1,
@@ -614,7 +614,7 @@
       },
       "packages/tool/tool-host-local/src/bindings.ts": {
         "count": 1,
-        "longest": 178
+        "longest": 173
       },
       "packages/tool/tool-host-local/src/catalog.ts": {
         "count": 1,

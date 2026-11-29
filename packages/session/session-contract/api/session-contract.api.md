@@ -354,6 +354,9 @@
 - `callWithLate` · `call-settlement.d.ts`
 - `cancelEstablished` · `judgments.d.ts`
 - `cancellationDriveOf` · `decision-support.d.ts`
+- `checkedDeclaration` · `input-sources.d.ts`
+- `checkedProcessor` · `before-intake.d.ts`
+- `checkedResolver` · `utterance-resolver.d.ts`
 - `childRecorded` · `standing.d.ts`
 - `commandDigest` · `decide.d.ts`
 - `commandInput` · `input-sources.d.ts`
@@ -845,6 +848,7 @@ export declare function batchEvidence(batch: CommittedBatch, session: string): D
 import { type Message, type MessageContentBlock } from '@omne-harness/message';
 import type { InputId, SessionAccess, SessionOperationId } from './identity.ts';
 import type { InputSourceName } from './input-sources.ts';
+import type { TenantId } from '@omne-harness/legal-identity';
 type ContentBlock = MessageContentBlock;
 type BlockId = ContentBlock['id'];
 export type IntakeScreening<P> = Readonly<{
@@ -874,8 +878,9 @@ export type IntakeProcessor<P> = Readonly<{
 }>;
 export type BeforeIntakeRegistry<P> = Readonly<{
     register(processor: IntakeProcessor<P>): () => void;
-    current(): readonly IntakeProcessor<P>[];
+    current(tenant: TenantId): readonly IntakeProcessor<P>[] | null;
 }>;
+export declare function checkedProcessor<P>(processor: IntakeProcessor<P>): IntakeProcessor<P>;
 export declare function createBeforeIntakeRegistry<P>(): BeforeIntakeRegistry<P>;
 export declare const bringsOrigin: (message: Message) => boolean;
 export declare function originalContent<M extends Message>(message: M): M;
@@ -2731,7 +2736,7 @@ export { deliveryReads } from './decide-delivery.ts';
 export { archiveCollapse, backgroundCalls, controlAnswer, controlRoutes, type ArchiveCollapse, type ControlRoutes, type DirectCallControl, } from './call-control.ts';
 export { backgroundInputId, judgeBackgroundOutcome, type BackgroundOutcomeJudgment, } from './background-outcome.ts';
 export type { SessionIntakeLimits } from './intake.ts';
-export { INTAKE_BUDGET_REQUIRED, INTAKE_GUARD_OWNER, admitDerived, admitDerivedOf, admitSource, createInputSourceRegistry, inputSourceName, commandInput, prepareEntriesTerms, prepareIntakeTerms, budgetTermsOf, commitWithinBudget, withIntakeTerms, intakeTermsOf, parseInputSourceName, type AdmittedSource, type DerivedAdmission, type DerivedInputKind, type InputSourceDeclaration, type InputSourceLookup, type InputSourceName, type InputSourceRegistry, type InputSources, type IntakeBasis, type IntakeSubject, type SourceTerms, type IntakeTerms, type SessionDerivedInputs, type SessionIntakeBudget, type BudgetTerms, type SourceAdmission, type SourceRefusal, } from './input-sources.ts';
+export { INTAKE_BUDGET_REQUIRED, INTAKE_GUARD_OWNER, admitDerived, admitDerivedOf, admitSource, createInputSourceRegistry, inputSourceName, commandInput, prepareEntriesTerms, prepareIntakeTerms, budgetTermsOf, commitWithinBudget, withIntakeTerms, intakeTermsOf, parseInputSourceName, checkedDeclaration, type AdmittedSource, type DerivedAdmission, type DerivedInputKind, type InputSourceDeclaration, type InputSourceLookup, type InputSourceName, type InputSourceRegistry, type InputSources, type IntakeBasis, type IntakeSubject, type SourceTerms, type IntakeTerms, type SessionDerivedInputs, type SessionIntakeBudget, type BudgetTerms, type SourceAdmission, type SourceRefusal, } from './input-sources.ts';
 export type { TodoItem, VisibleTodoItem, TodoMutationReceipt, TodoPageCursor, TodoPage, SessionTodos, } from './todos.ts';
 export type { SessionPermissionAssignment, SessionPermissions, SessionPermissionChangeBasis, SessionPermissionWriteQualification, } from './permission-values.ts';
 export { rebuildSessionPermissions, type SessionPermissionHistory } from './permission-history.ts';
@@ -2742,11 +2747,11 @@ export { forkPointBefore, forkPointText, judgeForkPoint, ownPositionAfter, parse
 export { sourceRequestIdentities, type SourceRequest, type SourceRequestIdentities, } from './source-requests.ts';
 export { INPUT_FATE_KINDS, foldInputFate, type InputFate } from './input-fate.ts';
 export { PENDING_PAGE_LIMIT, PENDING_PREVIEW_CHARS, inputFateOfRows, pendingAcceptances, pendingInputOf, pendingPageOf, previewOf, waitingCalls, type PendingInput, type PendingPage, type WaitingCall, } from './intake-reads.ts';
-export { createBeforeIntakeRegistry, judgeIntakeBlocks, bringsOrigin, keepsTheWords, originalContent, screenInput, type BeforeIntakeRegistry, type IntakeBlockRefusal, type IntakeProcessor, type IntakeScreening, type IntakeVerdict, type Screened, } from './before-intake.ts';
+export { checkedProcessor, createBeforeIntakeRegistry, judgeIntakeBlocks, bringsOrigin, keepsTheWords, originalContent, screenInput, type BeforeIntakeRegistry, type IntakeBlockRefusal, type IntakeProcessor, type IntakeScreening, type IntakeVerdict, type Screened, } from './before-intake.ts';
 export { projectModelMessage } from './model-projection.ts';
 export { summarizeModelProvenance, projectModelProvenance, UNKNOWN_MODEL_PROVENANCE, } from './model-provenance.ts';
 export { originalModelRows } from './model-originals.ts';
-export { createUtteranceResolverRegistry, type OperationAsked, type OperationRequest, type Resolution, type SenderView, type Utterance, type UtteranceResolver, type UtteranceResolverRegistry, } from './utterance-resolver.ts';
+export { checkedResolver, createUtteranceResolverRegistry, type OperationAsked, type OperationRequest, type Resolution, type SenderView, type Utterance, type UtteranceResolver, type UtteranceResolverRegistry, } from './utterance-resolver.ts';
 ```
 
 ## 声明文件 `initialization-parse.d.ts`
@@ -2953,11 +2958,13 @@ export type InputSourceLookup = Readonly<{
     kind: 'absent';
 }>;
 export interface InputSources {
-    lookup(name: InputSourceName): InputSourceLookup;
+    lookup(name: InputSourceName, tenant: TenantId): InputSourceLookup;
+    official(name: InputSourceName): InputSourceLookup;
 }
 export type InputSourceRegistry = InputSources & Readonly<{
     register(declaration: InputSourceDeclaration): () => void;
 }>;
+export declare function checkedDeclaration(declaration: InputSourceDeclaration): InputSourceDeclaration;
 export declare function createInputSourceRegistry(): InputSourceRegistry;
 export type DerivedInputKind = 'background-outcome' | 'background-stop';
 export type DerivedAdmission = Readonly<{
@@ -4228,8 +4235,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:86e495f105c85ce986e3fa9948c0052150808d696cfe3349f374716e867b5d6e";
-export declare const SESSION_RELEASE_DIGEST = "sha256:86e495f105c85ce986e3fa9948c0052150808d696cfe3349f374716e867b5d6e";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:46c57d0bda8e58aa139fea36f567ad9fe59ae6a4b78a2549df86555556979613";
+export declare const SESSION_RELEASE_DIGEST = "sha256:46c57d0bda8e58aa139fea36f567ad9fe59ae6a4b78a2549df86555556979613";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -4865,7 +4872,7 @@ export declare const TESTING_SOURCES: Readonly<{
 }>;
 export declare const TESTING_DECLARATIONS: readonly InputSourceDeclaration[];
 export declare function testingInputSources(): InputSourceRegistry;
-export declare function testingDerivedInputs(sources?: Pick<InputSourceRegistry, 'lookup'>): SessionDerivedInputs;
+export declare function testingDerivedInputs(sources?: Pick<InputSourceRegistry, 'official'>): SessionDerivedInputs;
 export declare function testingIntakeGuards(command: SessionCommand, given?: IntakeSubject | null): readonly GuardCommand[];
 export type TestingWriterOptions = Readonly<{
     sources?: InputSources | null;
@@ -5274,6 +5281,7 @@ export declare function uninterpretedCalls(execution: string, facts: Iterable<Re
 import type { Message } from '@omne-harness/message';
 import type { InputId, SessionAccess, SessionOperationId } from './identity.ts';
 import type { InputSourceName } from './input-sources.ts';
+import type { TenantId } from '@omne-harness/legal-identity';
 export type SenderView = Readonly<{
     command: string | null;
     references: readonly string[];
@@ -5321,8 +5329,9 @@ export type UtteranceResolver<P> = Readonly<{
 }>;
 export type UtteranceResolverRegistry<P> = Readonly<{
     register(resolver: UtteranceResolver<P>): () => void;
-    current(): UtteranceResolver<P> | null;
+    current(tenant: TenantId): UtteranceResolver<P> | null;
 }>;
+export declare function checkedResolver<P>(resolver: UtteranceResolver<P>): UtteranceResolver<P>;
 export declare function createUtteranceResolverRegistry<P>(): UtteranceResolverRegistry<P>;
 ```
 

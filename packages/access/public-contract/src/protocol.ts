@@ -63,6 +63,12 @@ type ClosedOperation<O> = O extends { readonly outcomes: infer R }
   ? Only<O, keyof OperationContract> & { readonly outcomes: Only<R, Outcome> }
   : O
 const RESERVED_OPERATION_NAME = 'observe'
+const ADDRESS_NAME = /^[a-z0-9-]+$/u
+
+/** Whether a name can stand in an address, /api/<protocol>/v<major>/<operation>: lower-case letters, digits and hyphens. */
+export function isAddressName(value: string): boolean {
+  return ADDRESS_NAME.test(value)
+}
 
 type Closed<P extends ProtocolContract> = Only<P, keyof ProtocolContract> & {
   readonly operations: {
@@ -90,6 +96,13 @@ export function defineProtocol<const P extends ProtocolContract>(
   if (Object.hasOwn(protocol.operations, RESERVED_OPERATION_NAME))
     throw new TypeError(
       `${protocol.name}/v${protocol.major}: no operation may be named "${RESERVED_OPERATION_NAME}"`,
+    )
+  const unaddressable = [protocol.name, ...Object.keys(protocol.operations)].find(
+    name => !isAddressName(name),
+  )
+  if (unaddressable !== undefined)
+    throw new TypeError(
+      `${protocol.name}/v${protocol.major}: "${unaddressable}" cannot stand in an address /api/<protocol>/v<major>/<operation>; a name there is lower-case letters, digits and hyphens, as save-job`,
     )
   for (const [name, part] of [
     ...Object.entries(protocol.operations),

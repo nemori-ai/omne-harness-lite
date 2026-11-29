@@ -172,8 +172,8 @@ describe('a skin with an image, made by an agent on the release tree', () => {
           [extensions('impact', { category: 'skin', dir: 'ext/sea' })],
           [extensions('publish', { id: 'op-skin-1', ...SEA, dir: 'ext/sea' })],
         )
-        expect(published).toContain('+ shell.part-style / shell.sidebar')
-        expect(published).toContain('+ shell.icon / send')
+        expect(published).toContain('+ shell.part-style「shell.sidebar」')
+        expect(published).toContain('+ shell.icon「send」')
         expect(published).toContain('done OmneExtensions publish')
         expect(published).toMatch(/"id":"op-skin-1".*"changed":true,"enabled":true/u)
 

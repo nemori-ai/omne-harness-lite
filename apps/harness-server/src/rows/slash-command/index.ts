@@ -11,7 +11,8 @@ import {
   CommandEntrySourcesService,
   commandEntrySourcesKey,
 } from '@omne-harness/slash-command-cordis-contract/cordis'
-import type { CommandCatalog } from '@omne-harness/slash-command-contract'
+import type { Asker, CommandCatalog } from '@omne-harness/slash-command-contract'
+import { tenantScope } from '../../entry/tenant-scope.ts'
 import { defineRow } from '../../row.ts'
 
 export const slashCommandRowConfig = z.strictObject({
@@ -76,13 +77,17 @@ const slashCommandPlugin: Plugin.Object = {
     const config = slashCommandRowConfig.parse(raw)
     const sources = new CommandEntrySourcesService<unknown>(ctx)
     const catalog = createCommandCatalog<unknown>({
-      sources: () => sources.sources(),
+      sources: asker => sources.sources(tenantScope(asker.tenant)),
       declared: config.declaredSources,
       timeoutMs: config.timeoutMs,
     })
-    const holding = async <T>(full: string, work: () => Promise<T>): Promise<T> => {
+    const holding = async <T>(
+      asker: Asker<unknown>,
+      full: string,
+      work: () => Promise<T>,
+    ): Promise<T> => {
       const owner = sources
-        .sources()
+        .sources(tenantScope(asker.tenant))
         .find(slot => slot.source.space === full.slice(0, full.indexOf(':')))
       const release = owner === undefined ? () => {} : sources.hold(owner.source.name)
       try {
@@ -94,9 +99,9 @@ const slashCommandPlugin: Plugin.Object = {
     const held: CommandCatalog<unknown> = {
       read: catalog.read,
       take: (asker, naming, signal) =>
-        holding(naming.name, () => catalog.take(asker, naming, signal)),
+        holding(asker, naming.name, () => catalog.take(asker, naming, signal)),
       candidates: (asker, full, param, signal) =>
-        holding(full, () => catalog.candidates(asker, full, param, signal)),
+        holding(asker, full, () => catalog.candidates(asker, full, param, signal)),
     }
     new ReleaseCommandCatalog(ctx, held)
     ctx.get(sessionUtteranceResolverKey)?.register(resolverOf(held))

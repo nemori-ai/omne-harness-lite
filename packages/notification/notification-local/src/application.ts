@@ -1,10 +1,12 @@
 import {
+  type ChannelContribution,
   type NotificationCatalog,
   type NotificationChangeFeed,
   type NotificationDestinations,
   type NotificationInbox,
   type NotificationSending,
   type NotificationSubscriptions,
+  type SourceDeclaration,
   type StandingRead,
   type TenantId,
 } from '@omne-harness/notification-contract'
@@ -46,6 +48,16 @@ export type NotificationLocalOptions = Readonly<{
   clock: Clock
   timers: Timers
   report?: (error: unknown) => void
+  registry?: Readonly<{
+    sources: NotificationSources
+    channels: NotificationChannels
+    put(own: Own): () => unknown
+  }>
+}>
+
+export type Own = Readonly<{
+  sources: readonly SourceDeclaration[]
+  channels: readonly ChannelContribution[]
 }>
 
 export type NotificationFaces = Readonly<{
@@ -60,6 +72,7 @@ export type NotificationLocalApplication = NotificationFaces &
   Readonly<{
     sources: NotificationSources
     channels: NotificationChannels
+    catalogChanged(): void
     changes: NotificationChangeFeed
     /** The standing items this group publishes about itself for one tenant: its blocked destinations. */
     blocked(tenant: TenantId): Promise<StandingRead>
@@ -70,6 +83,23 @@ export type NotificationLocalApplication = NotificationFaces &
   }>
 
 const STOPPED = { kind: 'basis-unavailable' } as const
+
+function standalone(
+  own: Own,
+  changed: () => void,
+): Readonly<{
+  sources: NotificationSources
+  channels: NotificationChannels
+  withdraw: readonly (() => unknown)[]
+}> {
+  const sources = createSourceRegistry(changed)
+  const channels = createChannelRegistry(changed)
+  const withdraw = [
+    ...own.sources.map(source => sources.register(source)),
+    ...own.channels.map(channel => channels.register(channel)),
+  ]
+  return { sources, channels, withdraw }
+}
 
 function createLifetime() {
   const pending = new Set<Promise<unknown>>()
@@ -113,8 +143,9 @@ export async function createNotificationLocalApplication(
   const changes = createChanges(report)
   const store = observed(createSqlNotificationStore(options.sql), changes)
   const catalogChanged = () => changes.emit({ kind: 'catalog' })
-  const sources = createSourceRegistry(catalogChanged)
-  const channels = createChannelRegistry(catalogChanged)
+  const own = { sources: [AGENT_POSTS, NOTIFICATION_SYSTEM], channels: [inAppChannel(changes)] }
+  const held = options.registry === undefined ? standalone(own, catalogChanged) : undefined
+  const { sources, channels } = options.registry ?? held!
   const lifetime = createLifetime()
 
   const advance = (tenant: TenantId) => {
@@ -138,11 +169,7 @@ export async function createNotificationLocalApplication(
     },
   })
 
-  const withdraw = [
-    sources.register(AGENT_POSTS),
-    sources.register(NOTIFICATION_SYSTEM),
-    channels.register(inAppChannel(changes)),
-  ]
+  const withdraw = held?.withdraw ?? [options.registry!.put(own)]
 
   async function scan(): Promise<void> {
     const tenants = await options.sql.tenants()
@@ -195,6 +222,7 @@ export async function createNotificationLocalApplication(
     catalog: guarded(faces.catalog, lifetime),
     sources,
     channels,
+    catalogChanged,
     changes: { subscribe: changes.subscribe },
     async blocked(tenant) {
       const state = await store.delivery(tenant, clock.now())
@@ -207,7 +235,7 @@ export async function createNotificationLocalApplication(
         await lifetime.drain()
         cancelPeriodic()
         hints.stop()
-        for (const undo of withdraw.reverse()) undo()
+        for (const undo of [...withdraw].reverse()) undo()
         changes.close()
       })()
       return closing

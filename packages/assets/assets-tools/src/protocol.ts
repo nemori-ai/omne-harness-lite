@@ -49,6 +49,7 @@ export const extensionsCommandNames = [
   'result',
   'settings',
   'configure',
+  'clear-data',
 ] as const
 export type ExtensionsCommandName = (typeof extensionsCommandNames)[number]
 
@@ -97,6 +98,7 @@ const shapes = {
     value: z.unknown().optional(),
     clear: z.boolean().optional(),
   }),
+  'clear-data': z.strictObject({ category: name, name }),
 } as const satisfies Record<ExtensionsCommandName, z.ZodType>
 
 export type ExtensionsArguments = {
@@ -128,6 +130,8 @@ export const extensionsSummaries: Readonly<Record<ExtensionsCommandName, string>
     'List the settings of a held extension at the layer of this tenant: each ordinary one with its value now. A secret says only whether it is set; a permission is not read.',
   configure:
     'Write one ordinary setting of a held extension with value, or clear what this layer set with clear: true. A secret or a permission is not written here.',
+  'clear-data':
+    'Delete everything one extension keeps as its own data in this tenant, in a category whose extensions keep data; it need not be held now. Cannot be undone.',
 }
 
 export function extensionsContract(command: ExtensionsCommandName): ParameterContract {

@@ -22,6 +22,7 @@ const CODE: ServerPoint = { kind: 'point', rules: rules('pure') }
 const POINTS: Readonly<Record<string, ServerPoint>> = {
   'notes.labels': DATA,
   'notes.greeters': CODE,
+  'notes.renderers': CODE,
   'notes.pages': { kind: 'point', rules: rules('data', 'build') },
   'skill.skills': {
     kind: 'category',
@@ -143,9 +144,9 @@ describe('the members a plugin writes for the server, put by the loader', () => 
 
   it.each([
     [
-      'data on a point that takes code',
-      { point: 'notes.greeters', key: 'k', data: 1 },
-      'member 1 (notes.greeters k): the point takes code; this member gives data',
+      'data on a point that takes code and has no guest form',
+      { point: 'notes.renderers', key: 'k', data: 1 },
+      'member 1 (notes.renderers k): the point takes code; this member gives data',
     ],
     [
       'code on a point that takes data',
@@ -205,6 +206,38 @@ describe('the members a plugin writes for the server, put by the loader', () => 
       ['notes.labels', { colour: 'red' }],
       ['mcp.endpoints', { valueAt: 'plugin.json#/server/members/1/data' }],
     ])
+  })
+
+  it('puts what the category makes alongside a member of data with it, in the same batch, so they come and go together', async () => {
+    const endpoints = POINTS['mcp.endpoints'] as Extract<ServerPoint, { kind: 'category' }>
+    const alongside = (key: string, data: unknown) => [
+      { point: 'settings.independent', key: `plugin/${key}`, id: '', item: { of: data } },
+    ]
+    const w = world({
+      point: name => (name === 'mcp.endpoints' ? { ...endpoints, alongside } : POINTS[name]),
+    })
+    const shop: Member = { point: 'mcp.endpoints', key: 'shop', data: { name: 'shop' } }
+    expect((await w.install(wanted(shop))).kind).toBe('installed')
+    expect(w.placed).toHaveLength(1)
+    expect(w.placed[0]?.map(entry => [entry.point, entry.key, entry.scope, entry.item])).toEqual([
+      ['mcp.endpoints', 'shop', SCOPE, { valueAt: 'plugin.json#/server/members/0/data' }],
+      ['settings.independent', 'plugin/shop', SCOPE, { of: { name: 'shop' } }],
+    ])
+  })
+
+  it('a category that cannot make what goes alongside a member fails the plugin, with what it said', async () => {
+    const endpoints = POINTS['mcp.endpoints'] as Extract<ServerPoint, { kind: 'category' }>
+    const alongside = () => {
+      throw new Error('its settings carry no address')
+    }
+    const w = world({
+      point: name => (name === 'mcp.endpoints' ? { ...endpoints, alongside } : POINTS[name]),
+    })
+    const shop: Member = { point: 'mcp.endpoints', key: 'shop', data: { name: 'shop' } }
+    expect(await reasonOf(w, shop)).toBe(
+      'member 1 (mcp.endpoints shop): its settings carry no address',
+    )
+    expect(w.placed).toEqual([])
   })
 
   it('a category that cannot make an item of the directory fails the plugin, with what it said', async () => {
@@ -273,9 +306,12 @@ describe('the members a plugin writes for the server, put by the loader', () => 
     [
       'the point cannot take what the export made',
       {
-        guestForm: () => () => {
-          throw new Error('not a greeter')
-        },
+        guestForm: (point: string) =>
+          point === 'notes.greeters'
+            ? () => {
+                throw new Error('not a greeter')
+              }
+            : undefined,
       },
       'the point refused what make made: not a greeter',
     ],
@@ -324,6 +360,40 @@ describe('the members a plugin writes for the server, put by the loader', () => 
     })
     expect((await w.install(wanted(GREETER))).kind).toBe('installed')
     expect(given).toEqual(['hello', 'hello', 'p-alice', BOUND])
+  })
+
+  it('hands the data of a member on a point with a guest form to that form, after the ports are pinned, and puts what it made', async () => {
+    const given: unknown[] = []
+    const w = world({
+      guestForm: () => (made, context) => {
+        given.push(made, context.key, context.plugin, context.bind('p-alice'))
+        return { greet: 'from data' }
+      },
+    })
+    const member: Member = { point: 'notes.greeters', key: 'hi', data: { words: 'hello' } }
+    expect((await w.install(wanted(member))).kind).toBe('installed')
+    expect(given).toEqual([{ words: 'hello' }, 'hi', 'tidy', BOUND])
+    expect(w.loaded).toEqual([])
+    expect(w.placed[0]?.[0]).toMatchObject({ point: 'notes.greeters', key: 'hi', scope: SCOPE })
+    expect(w.placed[0]?.[0]?.item).toEqual({ greet: 'from data' })
+  })
+
+  it('a point that takes data and has a guest form hands it the data too', async () => {
+    const w = world({ guestForm: () => made => ({ colour: `held ${JSON.stringify(made)}` }) })
+    expect((await w.install(wanted(LABEL))).kind).toBe('installed')
+    expect(w.placed[0]?.[0]?.item).toEqual({ colour: 'held {"colour":"red"}' })
+  })
+
+  it('a guest form that refuses the data fails the plugin as it does for code, with what it said, and puts nothing', async () => {
+    const refusing = () => {
+      throw new TypeError('the code gives { greet }')
+    }
+    const w = world({ guestForm: point => (point === 'notes.greeters' ? refusing : undefined) })
+    const member: Member = { point: 'notes.greeters', key: 'hi', data: {} }
+    expect(await reasonOf(w, LABEL, member)).toBe(
+      'member 2 (notes.greeters hi): the point refused the data: the code gives { greet }',
+    )
+    expect(w.placed).toEqual([])
   })
 
   it('a plugin that writes no member for the server is installed and puts nothing', async () => {
@@ -375,7 +445,7 @@ describe('the two points of the server tree that the loading of plugins owns', (
 
 describe('a plugin that lacks only what is not there now waits; anything else wrong is a failure', () => {
   const ABSENT: Member = { point: 'notes.none', key: 'k', data: 1 }
-  const WRONG: Member = { point: 'notes.greeters', key: 'k', data: 1 }
+  const WRONG: Member = { point: 'notes.renderers', key: 'k', data: 1 }
 
   it('a member on a point that is not there now: it waits for the point, loads no code and puts nothing', async () => {
     const w = world()
@@ -403,7 +473,7 @@ describe('a plugin that lacks only what is not there now waits; anything else wr
     const w = world({ needs: () => ({ kind: 'missing', names: ['store'] }) })
     expect(await w.install({ ...wanted(ABSENT, WRONG), needs: ['store'] })).toEqual({
       kind: 'failed',
-      reason: 'member 2 (notes.greeters k): the point takes code; this member gives data',
+      reason: 'member 2 (notes.renderers k): the point takes code; this member gives data',
     })
   })
 })

@@ -77,7 +77,7 @@ function admission<P, K extends ContextBlockKey>(
 ): Extract<RegisterProducerResult<K>, { kind: 'rejected' }> | undefined {
   if (!input.declaration) return { kind: 'rejected', reason: 'declaration-missing' }
   const old = world.producers.get(id),
-    descriptor = world.descriptors.get(input.key)
+    descriptor = world.descriptor(input, input.key)
   if (descriptor && declarationDigest(descriptor) !== declarationDigest(input.declaration))
     return { kind: 'rejected', reason: 'declaration-mismatch' }
   if (old?.active && old.producer.producer !== input.producer.producer)
@@ -338,7 +338,7 @@ export function createSupplier<P>(world: World<P>) {
       inFlight: new Set(),
     }
     world.producers.set(id, producer)
-    world.declare(input.key, input.declaration)
+    world.declare(input, input.key, input.declaration)
     await replaceInScopes(producer)
     if (world.closed) return { kind: 'rejected', reason: 'closed' }
     return { kind: 'registered', handle: handleOf(producer, input) }

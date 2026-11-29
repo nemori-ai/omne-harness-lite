@@ -1,64 +1,22 @@
+import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
+import type { Scope } from '@omne-harness/dynamis'
+import { tenantCodec } from '@omne-harness/legal-identity'
 import { carriersOf, needText, workPathOf } from '@omne-harness/schedule'
 import type {
   ScheduleCarrierNeed,
   ScheduleJobExecutor,
-  ScheduleProgram,
+  ScheduleOwner,
   SchedulePurpose,
-  ScheduleResultCarrier,
   ScheduleWork,
-  ScheduleWorkPath,
 } from '@omne-harness/schedule-contract'
 import {
   ScheduleCarriersService,
   ScheduleExecutorsService,
   ScheduleProgramsService,
 } from '@omne-harness/schedule-cordis-contract/cordis'
-
-/** Entries rows register by key; withdrawing takes back only the entry it registered. Plain fields, since Cordis hands services out through a proxy. */
-class Registry<T> {
-  private readonly entries = new Map<string, T>()
-  add(key: string, value: T): () => void {
-    if (this.entries.has(key)) throw new Error(`${key} is already registered`)
-    this.entries.set(key, value)
-    return () => {
-      if (this.entries.get(key) === value) this.entries.delete(key)
-    }
-  }
-  get(key: string): T | undefined {
-    return this.entries.get(key)
-  }
-}
-
-class Programs extends ScheduleProgramsService {
-  private readonly registry = new Registry<ScheduleProgram>()
-  register(program: ScheduleProgram) {
-    return this.registry.add(program.name, program)
-  }
-  get(name: string) {
-    return this.registry.get(name)
-  }
-}
-
-class Executors extends ScheduleExecutorsService {
-  private readonly registry = new Registry<ScheduleJobExecutor>()
-  register(path: ScheduleWorkPath, executor: ScheduleJobExecutor) {
-    return this.registry.add(path, executor)
-  }
-  get(path: ScheduleWorkPath) {
-    return this.registry.get(path)
-  }
-}
-
-class ResultCarriers extends ScheduleCarriersService {
-  private readonly registry = new Registry<ScheduleResultCarrier>()
-  register(carrier: ScheduleResultCarrier) {
-    return this.registry.add(needText(carrier), carrier)
-  }
-  has(carrier: ScheduleResultCarrier) {
-    return this.registry.get(needText(carrier)) !== undefined
-  }
-}
+import { createProgramExecutor } from '@omne-harness/schedule-local'
+import { tenantScope } from '../../entry/tenant-scope.ts'
 
 export type Carriers = Readonly<{
   programs: ScheduleProgramsService
@@ -66,25 +24,59 @@ export type Carriers = Readonly<{
   results: ScheduleCarriersService
 }>
 
-/** The three registration surfaces of this run, each provided on the row's context. */
+/** The scope the programs of a Job are read in: the layer of the tenant the Job belongs to. */
+export function scheduleTenantScope(tenant: string): Scope {
+  const parsed = tenantCodec.parse(tenant)
+  if (!parsed.ok) throw new TypeError('the tenant of the Job is not a tenant')
+  return tenantScope(parsed.value)
+}
+
+/** The three registration points, each provided on the row's context. */
 export function createCarriers(ctx: Context): Carriers {
   return {
-    programs: new Programs(ctx),
-    executors: new Executors(ctx),
-    results: new ResultCarriers(ctx),
+    programs: new ScheduleProgramsService(ctx, scheduleTenantScope),
+    executors: new ScheduleExecutorsService(ctx),
+    results: new ScheduleCarriersService(ctx),
   }
 }
 
-function present(carriers: Carriers, need: ScheduleCarrierNeed): boolean {
+const tenantOf = (owner: ScheduleOwner): string | null =>
+  owner.kind === 'tenant' ? owner.tenantId : null
+
+/** The executor of program work: a Job runs a program of the tenant it belongs to. */
+export function programExecutorOf(carriers: Carriers): ScheduleJobExecutor {
+  const generation = randomUUID()
+  const byTenant = new Map<string | null, ScheduleJobExecutor>()
+  const of = (owner: ScheduleOwner): ScheduleJobExecutor => {
+    const tenant = tenantOf(owner)
+    const held = byTenant.get(tenant)
+    if (held !== undefined) return held
+    const made = createProgramExecutor(name => carriers.programs.get(name, tenant), generation)
+    byTenant.set(tenant, made)
+    return made
+  }
+  return {
+    check: job => of(job.owner).check(job),
+    start: job => of(job.owner).start(job),
+    inspect: job => of(job.owner).inspect(job),
+    requestStop: (job, urgency) => of(job.owner).requestStop(job, urgency),
+  }
+}
+
+function present(carriers: Carriers, need: ScheduleCarrierNeed, tenant: string): boolean {
   if (need.kind === 'executor') return carriers.executors.get(need.ref) !== undefined
-  if (need.kind === 'program') return carriers.programs.get(need.ref) !== undefined
+  if (need.kind === 'program') return carriers.programs.get(need.ref, tenant) !== undefined
   return carriers.results.has(need)
 }
 
-/** The carriers a purpose selects that are not registered now, by name. */
-export function missingCarriers(carriers: Carriers, purpose: SchedulePurpose): readonly string[] {
+/** The carriers a purpose of this tenant selects that are not registered now, by name. */
+export function missingCarriers(
+  carriers: Carriers,
+  purpose: SchedulePurpose,
+  tenant: string,
+): readonly string[] {
   return carriersOf(purpose)
-    .filter(need => !present(carriers, need))
+    .filter(need => !present(carriers, need, tenant))
     .map(needText)
 }
 

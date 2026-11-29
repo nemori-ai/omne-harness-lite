@@ -50,7 +50,7 @@ async function bodyOf(ctx: Context, authority: ToolAuthority): Promise<JsonValue
   if (!encoded.ok || service === undefined) return undefined
   const assets = await service.open(encoded.value)
   if (assets === undefined) return undefined
-  const contract = () => ctx.get(assetCategoriesKey)?.view.lookup(TOOL_CATEGORY)
+  const contract = () => ctx.get(assetCategoriesKey)?.view.lookup(TOOL_CATEGORY, encoded.value)
   const layers = tenantLayers(
     assets,
     service.layerSources(encoded.value),

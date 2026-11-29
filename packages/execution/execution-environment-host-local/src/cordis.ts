@@ -1,9 +1,12 @@
 import { isAbsolute } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import { declare, deployment, list } from '@omne-harness/dynamis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import {
   createEnvironmentRegistry,
   RetirementPending,
   type EnvironmentRegistry,
+  type RegistrationHolding,
 } from '@omne-harness/execution-environment'
 import {
   commandFacility,
@@ -22,8 +25,12 @@ import {
 import type { ScopeBindingSource } from '@omne-harness/runtime-context-contract'
 import { screenBackendFor, type ScreenBackend } from '@omne-harness/screen'
 import {
+  EXECUTION_FACILITIES_POINT,
+  EXECUTION_PROVIDERS_POINT,
   ExecutionEnvironmentService,
   executionEnvironmentAuthorityKey,
+  executionFacilitiesContract,
+  executionProvidersContract,
   executionEnvironmentKey,
   executionRecoveryAuthorityKey,
   executionScopeBindingKey,
@@ -186,10 +193,35 @@ type Operation<P, O extends keyof ExecutionEnvironment<P>> = {
 
 export class ExecutionEnvironmentRegistry<P> extends ExecutionEnvironmentService<P> {
   static readonly Config = emptyConfig
+  static readonly inject = [dynamisKey]
   private readonly registry: EnvironmentRegistry<P>
+  private readonly tree: DynamisService
+  private readonly heldAs: <T>(tree: DynamisService, register: () => T) => T
 
   constructor(ctx: Context) {
     super(ctx)
+    const tree = (this.tree = ctx.get(dynamisKey) as DynamisService)
+    let holder: DynamisService | undefined
+    this.heldAs = (caller, register) => {
+      holder = caller
+      try {
+        return register()
+      } finally {
+        holder = undefined
+      }
+    }
+    tree.put([declare(executionProvidersContract), declare(executionFacilitiesContract)])
+    const on = (point: string): RegistrationHolding => ({
+      hold: (key, digest, item) => {
+        if (holder === undefined)
+          throw new Error('a registration is held outside a registering call')
+        return holder.put([{ point, key, id: '', scope: deployment, rank: 0, digest, item }])
+      },
+      current: () => {
+        const read = list<object>(tree.registry(), point, null, deployment)
+        return read.kind === 'read' ? read.items.map(({ entry }) => entry.item) : []
+      },
+    })
     const recovery: RecoveryAuthority = {
       async authorizeRecovery(access, scope, resources) {
         const authority = ctx.get(executionRecoveryAuthorityKey)
@@ -214,7 +246,11 @@ export class ExecutionEnvironmentRegistry<P> extends ExecutionEnvironmentService
         return source.lookup(scope)
       },
     }
-    const registry = createEnvironmentRegistry<P>({ recovery, authority, bindings })
+    const holding = {
+      providers: on(EXECUTION_PROVIDERS_POINT),
+      facilities: on(EXECUTION_FACILITIES_POINT),
+    }
+    const registry = createEnvironmentRegistry<P>({ recovery, authority, bindings, holding })
     this.registry = registry
     ctx.effect(
       () => async () => {
@@ -274,7 +310,7 @@ export class ExecutionEnvironmentRegistry<P> extends ExecutionEnvironmentService
     descriptor: FacilityDescriptor<K>,
   ): ReturnType<ProviderRegistrations['registerFacility']> {
     const dispose = this.ctx.effect(
-      () => this.registry.registerFacility(descriptor),
+      () => this.holding(() => this.registry.registerFacility(descriptor)),
       `executionEnvironment.registerFacility(${descriptor.key})`,
     )
     return () => Promise.resolve(dispose())
@@ -285,10 +321,16 @@ export class ExecutionEnvironmentRegistry<P> extends ExecutionEnvironmentService
   ): ReturnType<ProviderRegistrations['registerProvider']> {
     let remove: () => Promise<void> = async () => undefined
     this.ctx.effect(() => {
-      remove = this.registry.registerProvider(provider)
+      remove = this.holding(() => this.registry.registerProvider(provider))
       return () => remove()
     }, `executionEnvironment.registerProvider(${provider.name})`)
     return () => remove()
+  }
+
+  /** Runs a registration with the caller's own view of the registry, read from `this`, so it is held as the caller. */
+  private holding<T>(register: () => T): T {
+    const { tree } = this
+    return this.heldAs(tree, register)
   }
 }
 

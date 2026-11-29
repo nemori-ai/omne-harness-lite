@@ -24,7 +24,12 @@ import {
 } from '@omne-harness/assets'
 import type { AssetsProtocol, CreationDetail } from '@omne-harness/assets-protocol'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import type { CategoriesPort, ManagementPort, TargetTenantPrincipals } from './ports.ts'
+import {
+  categoryAsker,
+  type CategoriesPort,
+  type ManagementPort,
+  type TargetTenantPrincipals,
+} from './ports.ts'
 
 type Operations = AssetsProtocol['operations']
 type Handlers = AccessContribution<AssetsProtocol>['operations']
@@ -335,7 +340,7 @@ async function effectOf(
   tenant: string,
   capability: CapabilityId,
 ) {
-  const effect = categories?.effectOf(capability.category)
+  const effect = categories?.effectOf(capability.category, tenant)
   if (categories === undefined || effect === undefined) return undefined
   try {
     const placed = await effect.placement.of({ tenant, capability })
@@ -346,7 +351,7 @@ async function effectOf(
       ),
     )
     const listingAt = (point: string) => {
-      const listing = categories.atPoint(point)
+      const listing = categories.atPoint(point, tenant)
       return listing === undefined || 'unusable' in listing ? undefined : listing
     }
     return {
@@ -403,11 +408,13 @@ export function createAssetOperations(input: AssetOperationsInput): AssetHandler
   }
 
   return {
-    async 'describe-category'(_call, body) {
+    async 'describe-category'(call, body) {
+      const asker = await categoryAsker(input.principals, call.principal, body.tenant)
+      if (asker === 'denied') return DENIED
       const categories = input.categories()
-      if (categories === undefined) return UNAVAILABLE
-      const listing = categories.describe(body.category)
-      const contract = categories.lookup(body.category)
+      if (categories === undefined || asker === 'basis-unavailable') return UNAVAILABLE
+      const listing = categories.describe(body.category, asker)
+      const contract = categories.lookup(body.category, asker)
       if (listing !== undefined && 'unusable' in listing) return UNAVAILABLE
       if (listing === undefined || contract === undefined) return NOT_FOUND
       return {

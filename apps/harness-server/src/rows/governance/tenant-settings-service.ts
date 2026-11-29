@@ -189,7 +189,9 @@ export function provideTenantSettings(ctx: Context, options: TenantSettingsServi
   )
 }
 
-export type AssetSettingsQuery = Readonly<{ tenant: TenantId; category: string }>
+export type AssetSettingsQuery =
+  | Readonly<{ tenant: TenantId; category: string }>
+  | Readonly<{ tenant: TenantId; independent: true }>
 
 /** @owner apps/harness-server/src/rows/governance */
 export abstract class TenantAssetSettingsService extends Service {
@@ -197,7 +199,7 @@ export abstract class TenantAssetSettingsService extends Service {
   constructor(ctx: Context) {
     super(ctx, TenantAssetSettingsService.provide)
   }
-  /** Every setting of the tenant's assets of one category in one read; `unknown` when not read whole. */
+  /** Every setting of the tenant's assets of one category, or its independent settings, in one read; `unknown` when not read whole. */
   abstract readonly items: (
     query: AssetSettingsQuery,
   ) => Promise<readonly SettingView[] | 'unknown'>
@@ -253,14 +255,19 @@ class TenantAssetSettingsImpl extends TenantAssetSettingsService {
     declared: TenantAssetSettingsService['declared'],
   ) {
     super(ctx)
-    this.items = async ({ tenant, category }) => {
+    this.items = async query => {
+      const { tenant } = query
+      const scope =
+        'category' in query
+          ? { kind: 'asset' as const, category: query.category }
+          : { kind: 'independent' as const }
       const found: SettingView[] = []
       let after: string | null = null
       do {
         const page = await face.list({
           principal: null,
           tenant,
-          scope: { kind: 'asset', category },
+          scope,
           after,
           limit: ITEMS_PAGE,
         })

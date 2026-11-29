@@ -2,7 +2,10 @@ import { defineSettings } from './definition.ts'
 import type { createSettingsRegistry } from './registry.ts'
 import type { SettingDefinitions } from './schema.ts'
 
-export type IndependentSettingsView = Readonly<{ list(): readonly SettingDefinitions[] }>
+/** `list` reads for one tenant, by its text: the deployment's settings and its own; a key with two declarations is left out. */
+export type IndependentSettingsView = Readonly<{
+  list(tenant: string): readonly SettingDefinitions[]
+}>
 export type IndependentSettingsPoint = IndependentSettingsView &
   Readonly<{ contribute(definition: unknown): () => void }>
 
@@ -12,11 +15,14 @@ type Registry = Pick<
 >
 type Contribution = Readonly<{ registrationId: number; definition: SettingDefinitions }>
 
-function keyOf(definition: Pick<SettingDefinitions, 'providerId' | 'definitionId'>): string {
+export function settingsKeyOf(
+  definition: Pick<SettingDefinitions, 'providerId' | 'definitionId'>,
+): string {
   return JSON.stringify([definition.providerId, definition.definitionId])
 }
 
-function independentDefinition(input: unknown): SettingDefinitions {
+/** An independent declaration as a reader is given it. It throws on one that is not a declaration, or that carries a governance or secret item. */
+export function independentDefinition(input: unknown): SettingDefinitions {
   const defined = defineSettings(input)
   if (defined.kind !== 'defined')
     throw new TypeError(`independent settings declaration rejected: ${defined.kind}`)
@@ -28,30 +34,45 @@ function independentDefinition(input: unknown): SettingDefinitions {
   return definition
 }
 
-/** Domains bring their own independent settings; one declaration per provider and definition. */
+/** The declarations as a reader is given them: one per key, in the order of the keys; a key whose declarations differ is left out. */
+export function onePerKey(
+  definitions: readonly SettingDefinitions[],
+): readonly SettingDefinitions[] {
+  const byKey = new Map<string, SettingDefinitions[]>()
+  for (const definition of definitions)
+    byKey.set(settingsKeyOf(definition), [
+      ...(byKey.get(settingsKeyOf(definition)) ?? []),
+      definition,
+    ])
+  return [...byKey.entries()]
+    .sort(([left], [right]) => (left < right ? -1 : 1))
+    .flatMap(([, all]) => {
+      const texts = new Set(all.map(each => JSON.stringify(each)))
+      return texts.size === 1 ? [all[0]!] : []
+    })
+}
+
+/** The independent settings held in memory, for a use without the registry of the tree: every tenant sees them all. */
 export function createIndependentSettingsPoint(registry: Registry): IndependentSettingsPoint {
-  const contributions = new Map<string, Contribution>()
+  let held: readonly Contribution[] = []
   return Object.freeze({
     contribute(input: unknown) {
       const definition = independentDefinition(input)
-      const key = keyOf(definition)
-      if (contributions.has(key))
-        throw new Error(`independent settings ${key} are already contributed`)
       const registered = registry.registerContribution(definition)
       if (registered.kind !== 'registered')
-        throw new Error(`independent settings ${key} not registered: ${registered.kind}`)
-      const contribution = { registrationId: registered.registrationId, definition }
-      contributions.set(key, contribution)
+        throw new Error(
+          `independent settings ${settingsKeyOf(definition)} not registered: ${registered.kind}`,
+        )
+      const mine = { registrationId: registered.registrationId, definition }
+      held = [...held, mine]
       return () => {
-        if (contributions.get(key) !== contribution) return
-        contributions.delete(key)
-        registry.releaseContribution(contribution.registrationId)
+        if (!held.includes(mine)) return
+        held = held.filter(each => each !== mine)
+        registry.releaseContribution(mine.registrationId)
       }
     },
     list() {
-      return [...contributions.entries()]
-        .sort(([left], [right]) => (left < right ? -1 : 1))
-        .map(([, contribution]) => contribution.definition)
+      return onePerKey(held.map(each => each.definition))
     },
   })
 }

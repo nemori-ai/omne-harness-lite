@@ -369,6 +369,9 @@
 - `callWithLate` · 包 `@omne-harness/session-contract`
 - `cancelEstablished` · 包 `@omne-harness/session-contract`
 - `cancellationDriveOf` · 包 `@omne-harness/session-contract`
+- `checkedDeclaration` · 包 `@omne-harness/session-contract`
+- `checkedProcessor` · 包 `@omne-harness/session-contract`
+- `checkedResolver` · 包 `@omne-harness/session-contract`
 - `childRecorded` · 包 `@omne-harness/session-contract`
 - `commandDigest` · 包 `@omne-harness/session-contract`
 - `commandInput` · 包 `@omne-harness/session-contract`
@@ -480,11 +483,15 @@
 ## 入口 `./cordis` · `cordis.d.ts`
 
 - `AgentDrivePortService` · `cordis.d.ts`
+- `SESSION_BEFORE_INTAKE_POINT` · `points.d.ts`
+- `SESSION_INPUT_SOURCES_POINT` · `points.d.ts`
+- `SESSION_UTTERANCE_RESOLVER_POINT` · `points.d.ts`
+- `ScopeOf` · `points.d.ts`
 - `ScopeReleasePortService` · `cordis.d.ts`
 - `SessionAccessCheckService` · `cordis.d.ts`
 - `SessionAdoptedRequestsService` · `cordis.d.ts`
 - `SessionAdoptionSourceService` · `cordis.d.ts`
-- `SessionBeforeIntakeService` · `cordis.d.ts`
+- `SessionBeforeIntakeService` · `points.d.ts`
 - `SessionCallControlService` · `cordis.d.ts`
 - `SessionCallStatesService` · `cordis.d.ts`
 - `SessionClockService` · `cordis.d.ts`
@@ -499,10 +506,11 @@
 - `SessionHistoryLogService` · `history-search.d.ts`
 - `SessionIdentityBridgeService` · `cordis.d.ts`
 - `SessionIdleInputService` · `cordis.d.ts`
-- `SessionInputSourcesService` · `cordis.d.ts`
+- `SessionInputSourcesService` · `points.d.ts`
 - `SessionIntercept` · `cordis.d.ts`
 - `SessionInternalPrincipalsService` · `cordis.d.ts`
 - `SessionNotifierService` · `cordis.d.ts`
+- `SessionPointsConfiguration` · `points.d.ts`
 - `SessionPrincipalBindingsService` · `cordis.d.ts`
 - `SessionProductionSourceService` · `cordis.d.ts`
 - `SessionReplayFactsService` · `cordis.d.ts`
@@ -514,14 +522,14 @@
 - `SessionTenantSource` · `cordis.d.ts`
 - `SessionTenantSourceService` · `cordis.d.ts`
 - `SessionTransactionPortService` · `cordis.d.ts`
-- `SessionUtteranceResolverService` · `cordis.d.ts`
+- `SessionUtteranceResolverService` · `points.d.ts`
 - `SessionWorkPrincipalsService` · `cordis.d.ts`
 - `sessionAccessCheckKey` · `cordis.d.ts`
 - `sessionAdoptedRequestsKey` · `cordis.d.ts`
 - `sessionAdoptionSourceKey` · `cordis.d.ts`
 - `sessionAgentDriveKey` · `cordis.d.ts`
-- `sessionBeforeIntakeKey` · `cordis.d.ts`
-- `sessionBeforeIntakePlugin` · `cordis.d.ts`
+- `sessionBeforeIntakeKey` · `points.d.ts`
+- `sessionBeforeIntakePlugin` · `points.d.ts`
 - `sessionCallControlKey` · `cordis.d.ts`
 - `sessionCallStatesKey` · `cordis.d.ts`
 - `sessionClockKey` · `cordis.d.ts`
@@ -536,8 +544,8 @@
 - `sessionHistoryLogKey` · `history-search.d.ts`
 - `sessionIdentityKey` · `cordis.d.ts`
 - `sessionIdleInputKey` · `cordis.d.ts`
-- `sessionInputSourcesKey` · `cordis.d.ts`
-- `sessionInputSourcesPlugin` · `cordis.d.ts`
+- `sessionInputSourcesKey` · `points.d.ts`
+- `sessionInputSourcesPlugin` · `points.d.ts`
 - `sessionKey` · `cordis.d.ts`
 - `sessionNotifierKey` · `cordis.d.ts`
 - `sessionPrincipalBindingsKey` · `cordis.d.ts`
@@ -551,7 +559,7 @@
 - `sessionSearchKey` · `history-search.d.ts`
 - `sessionTenantsKey` · `cordis.d.ts`
 - `sessionTransactionsKey` · `cordis.d.ts`
-- `sessionUtteranceResolverKey` · `cordis.d.ts`
+- `sessionUtteranceResolverKey` · `points.d.ts`
 - `sessionWorkPrincipalsKey` · `cordis.d.ts`
 
 ## 入口 `./testing` · `testing.d.ts`
@@ -658,14 +666,15 @@ export interface SessionScopeLookup {
 ## 声明文件 `cordis.d.ts`
 
 ```ts
-import { type Context, type Plugin, Service } from '@deepseek-ai/cordis';
+import { type Context, Service } from '@deepseek-ai/cordis';
 import type { TenantId } from '@omne-harness/legal-identity';
-import { type UtteranceResolver, type UtteranceResolverRegistry, type BeforeIntakeRegistry, type DerivedAdmission, type DerivedInputKind, type InputSourceDeclaration, type InputSourceLookup, type InputSourceName, type InputSources, type IntakeProcessor, type SessionDerivedInputs } from '@omne-harness/session-contract';
+import type { DerivedAdmission, DerivedInputKind, SessionDerivedInputs } from '@omne-harness/session-contract';
 import type { AgentDrivePort, SessionAdoptionSource, SessionCustodySource, SessionProductionSource, SessionDelegatedTransactions, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionWorkPrincipals, DurableEvidence, ScopeReleasePort, SessionAccessCheck, SessionCallControl, SessionCallStates, SessionCallerClass, SessionClock, SessionContextInput, SessionDirectory, SessionEvidenceBridge, SessionFaces, SessionId, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionRevision, SessionTransactionPort } from '@omne-harness/session-contract';
 import type { SessionAdoptedRequests } from './adopted-request.ts';
 import type { SessionExecutionLog } from './execution-log.ts';
 import type { SessionCursorSigning } from './cursor-signing.ts';
 import type { SessionReplayFacts, SessionScopeLookup } from './context-facts.ts';
+import type { SessionBeforeIntakeService, SessionInputSourcesService, SessionUtteranceResolverService } from './points.ts';
 export * from './history-search.ts';
 export type SessionIntercept = Readonly<{
     caller: SessionCallerClass;
@@ -875,32 +884,7 @@ export declare abstract class SessionExecutionLogService extends Service impleme
     abstract readonly openTenant: SessionExecutionLog['openTenant'];
 }
 export declare const sessionExecutionLogKey = "sessionExecutionLog";
-export declare class SessionInputSourcesService extends Service implements InputSources {
-    static readonly provide = "sessionInputSources";
-    private readonly registry;
-    constructor(ctx: Context);
-    register(declaration: InputSourceDeclaration): void;
-    lookup(name: InputSourceName): InputSourceLookup;
-}
-export declare const sessionInputSourcesKey = "sessionInputSources";
-export declare const sessionInputSourcesPlugin: Plugin.Object;
-export declare class SessionBeforeIntakeService extends Service implements Pick<BeforeIntakeRegistry<unknown>, 'current'> {
-    static readonly provide = "sessionBeforeIntake";
-    private readonly registry;
-    constructor(ctx: Context);
-    register(processor: IntakeProcessor<unknown>): void;
-    current(): readonly IntakeProcessor<unknown>[];
-}
-export declare const sessionBeforeIntakeKey = "sessionBeforeIntake";
-export declare class SessionUtteranceResolverService extends Service implements Pick<UtteranceResolverRegistry<unknown>, 'current'> {
-    static readonly provide = "sessionUtteranceResolver";
-    private readonly registry;
-    constructor(ctx: Context);
-    register(resolver: UtteranceResolver<unknown>): void;
-    current(): UtteranceResolver<unknown> | null;
-}
-export declare const sessionUtteranceResolverKey = "sessionUtteranceResolver";
-export declare const sessionBeforeIntakePlugin: Plugin.Object;
+export * from './points.ts';
 export declare abstract class SessionDerivedInputsService extends Service implements SessionDerivedInputs {
     static readonly provide = "sessionDerivedInputs";
     constructor(ctx: Context);
@@ -1038,6 +1022,55 @@ export type * from './cursor-signing.ts';
 export type * from './context-facts.ts';
 export type * from './adopted-request.ts';
 export type * from './execution-log.ts';
+```
+
+## 声明文件 `points.d.ts`
+
+```ts
+import { type Context, type Plugin, Service } from '@deepseek-ai/cordis';
+import { type Contract, type Scope } from '@omne-harness/dynamis';
+import { type DynamisService } from '@omne-harness/dynamis-cordis/cordis';
+import type { TenantId } from '@omne-harness/legal-identity';
+import { type InputSourceDeclaration, type InputSourceLookup, type InputSourceName, type InputSources, type IntakeProcessor, type UtteranceResolver } from '@omne-harness/session-contract';
+export type ScopeOf = (tenant: TenantId) => Scope;
+export declare const SESSION_INPUT_SOURCES_POINT = "session.input-sources";
+export declare const SESSION_BEFORE_INTAKE_POINT = "session.before-intake";
+export declare const SESSION_UTTERANCE_RESOLVER_POINT = "session.utterance-resolver";
+declare abstract class PointService extends Service {
+    protected readonly tree: DynamisService;
+    protected readonly scopeOf: ScopeOf;
+    protected constructor(ctx: Context, provide: string, contract: Contract, scopeOf: ScopeOf);
+    protected putItem(point: string, key: string, item: object): void;
+}
+export declare class SessionInputSourcesService extends PointService implements InputSources {
+    static readonly provide = "sessionInputSources";
+    constructor(ctx: Context, scopeOf: ScopeOf);
+    register(declaration: InputSourceDeclaration): void;
+    lookup(name: InputSourceName, tenant: TenantId): InputSourceLookup;
+    official(name: InputSourceName): InputSourceLookup;
+    private read;
+}
+export declare const sessionInputSourcesKey = "sessionInputSources";
+export declare class SessionBeforeIntakeService extends PointService {
+    static readonly provide = "sessionBeforeIntake";
+    constructor(ctx: Context, scopeOf: ScopeOf);
+    register(processor: IntakeProcessor<unknown>): void;
+    current(tenant: TenantId): readonly IntakeProcessor<unknown>[] | null;
+}
+export declare const sessionBeforeIntakeKey = "sessionBeforeIntake";
+export declare class SessionUtteranceResolverService extends PointService {
+    static readonly provide = "sessionUtteranceResolver";
+    constructor(ctx: Context, scopeOf: ScopeOf);
+    register(resolver: UtteranceResolver<unknown>): void;
+    current(tenant: TenantId): UtteranceResolver<unknown> | null;
+}
+export declare const sessionUtteranceResolverKey = "sessionUtteranceResolver";
+export type SessionPointsConfiguration = Readonly<{
+    scopeOf: ScopeOf;
+}>;
+export declare const sessionInputSourcesPlugin: Plugin.Object;
+export declare const sessionBeforeIntakePlugin: Plugin.Object;
+export {};
 ```
 
 ## 声明文件 `testing.d.ts`

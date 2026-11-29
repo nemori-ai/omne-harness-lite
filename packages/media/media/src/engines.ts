@@ -1,8 +1,8 @@
 import {
-  declarationProblem,
+  holdEngine,
   type ConverterEngine,
-  type EngineLease,
   type Engines,
+  type HeldEngine,
 } from '@omne-harness/media-contract'
 
 export type EngineRegistration = Readonly<{
@@ -12,59 +12,23 @@ export type EngineRegistration = Readonly<{
 export type EngineRegistry = Engines &
   Readonly<{ contribute(engine: ConverterEngine): EngineRegistration }>
 
-type Entry = {
-  readonly engine: ConverterEngine
-  readonly withdrawal: AbortController
-  readonly gone: PromiseWithResolvers<void>
-  leases: number
-}
-
-/** The engines of one tree by name: one engine for a name, lent while it is registered. */
+/** The engines held in memory, for a use without the registry: every tenant sees them all, and a name with two lends none. */
 export function createEngineRegistry(): EngineRegistry {
-  const registered = new Map<string, Entry>()
-
-  function withdraw(entry: Entry): Promise<void> {
-    const { name } = entry.engine.declaration
-    if (registered.get(name) === entry) registered.delete(name)
-    entry.withdrawal.abort()
-    if (entry.leases === 0) entry.gone.resolve()
-    return entry.gone.promise
-  }
-
-  function lend(entry: Entry): EngineLease {
-    entry.leases += 1
-    let back = false
-    return {
-      engine: entry.engine,
-      withdrawn: entry.withdrawal.signal,
-      release() {
-        if (back) return
-        back = true
-        entry.leases -= 1
-        if (entry.withdrawal.signal.aborted && entry.leases === 0) entry.gone.resolve()
-      },
-    }
-  }
-
+  let held: readonly HeldEngine[] = []
   return {
     contribute(engine) {
-      const problem = declarationProblem(engine.declaration)
-      if (problem !== null) throw new TypeError(`a converter engine is refused: ${problem}`)
-      const { name } = engine.declaration
-      if (registered.has(name))
-        throw new TypeError(`a converter engine named "${name}" is registered`)
-      const entry: Entry = {
-        engine,
-        withdrawal: new AbortController(),
-        gone: Promise.withResolvers<void>(),
-        leases: 0,
+      const mine = holdEngine(engine)
+      held = [...held, mine]
+      return {
+        release() {
+          held = held.filter(each => each !== mine)
+          return mine.close()
+        },
       }
-      registered.set(name, entry)
-      return { release: () => withdraw(entry) }
     },
     borrow(name) {
-      const entry = registered.get(name)
-      return entry === undefined ? null : lend(entry)
+      const named = held.filter(each => each.engine.declaration.name === name)
+      return named.length === 1 ? named[0]!.lend() : null
     },
   }
 }

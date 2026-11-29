@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readTenantText, type TenantId } from '@omne-harness/public-contract'
 import { createGovernance } from '../src/model/governance.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
-import { permissionView, secretView, SHELL_ASSET } from './fixtures/views.ts'
+import { ordinaryView, permissionView, secretView, SHELL_ASSET } from './fixtures/views.ts'
 import type { AssetEntry, CategorySnapshot } from '../src/model/governance.ts'
 
 const TENANT_TEXT =
@@ -374,5 +374,58 @@ describe('the governance port: the assets of a category, and changes made elsewh
     const stream = await fake.nextStream()
     skill.close()
     expect(stream.signal.aborted).toBe(true)
+  })
+})
+
+describe('the governance port: the independent settings of one provider', () => {
+  const declared = (providerId: string, item: string) => ({
+    ...ordinaryView(),
+    owner: { kind: 'independent', providerId, definitionId: 'look' },
+    item,
+    editable: { kind: 'yes' },
+  })
+
+  it('lists the independent settings of the tenant and gives those of the provider alone, as one holding; a write goes to its owner', async () => {
+    const { fake, governance } = setup()
+    const tuned = governance.openIndependent(TENANT, 'plugin:tuned')
+    expect(tuned.getSnapshot()).toEqual({ kind: 'reading' })
+    const list = await fake.next('list-settings')
+    expect(list.body).toEqual({
+      tenant: TENANT,
+      scope: { kind: 'independent' },
+      after: null,
+      limit: 100,
+    })
+    const mine = declared('plugin:tuned', 'greeting')
+    list.answer(page([declared('plugin:other', 'theirs'), mine, MCP_VIEW]))
+    await settle()
+    const snapshot = tuned.getSnapshot()
+    if (snapshot.kind !== 'read') throw new Error(snapshot.kind)
+    expect(snapshot.holdings.map(holding => holding.rows.map(row => row.view))).toEqual([[mine]])
+    expect(snapshot.assets).toEqual(expect.objectContaining({ kind: 'unreadable' }))
+    const [row] = snapshot.holdings[0]?.rows ?? []
+    tuned.setValue(row?.key ?? '', { kind: 'string', value: 'hi' })
+    expect((await fake.next('set-setting')).body).toMatchObject({
+      tenant: TENANT,
+      owner: mine.owner,
+      item: 'greeting',
+      value: { kind: 'ordinary', value: { kind: 'string', value: 'hi' } },
+    })
+  })
+
+  it('a provider that declared nothing has no holding; a list that cannot be read is unreadable', async () => {
+    const { fake, governance } = setup()
+    const none = governance.openIndependent(TENANT, 'plugin:none')
+    ;(await fake.next('list-settings')).answer(page([declared('plugin:other', 'theirs')]))
+    await settle()
+    expect(none.getSnapshot()).toMatchObject({ kind: 'read', holdings: [] })
+    none.close()
+    const failed = governance.openIndependent(OTHER_TENANT, 'plugin:none')
+    ;(await fake.next('list-settings')).answer({ outcome: 'unavailable' })
+    await settle()
+    expect(failed.getSnapshot()).toEqual({
+      kind: 'unreadable',
+      notice: { kind: 'unavailable', text: '没有发出去。' },
+    })
   })
 })

@@ -14,7 +14,8 @@ import {
   type ToolOperationParameters,
 } from '@omne-harness/tool-contract/provider'
 import { HANDLERS, revisionOf, type Handler, type Reaching, type Ready } from './commands.ts'
-import { extensionsSourceOf, type ExtensionsCallSource, type ExtensionsFaces } from './port.ts'
+import { askedBy } from '@omne-harness/assets'
+import { extensionsSourceOf, type CallFaces, type ExtensionsCallSource } from './port.ts'
 import {
   extensionsAdoption,
   extensionsCommandNames,
@@ -35,9 +36,10 @@ const GATES: readonly ToolGate[] = [
   { id: 'change', title: '改动', default: 'auto' },
   { id: 'export', title: '取到工作区', default: 'auto' },
   { id: 'configure', title: '改设置', default: 'ask' },
+  { id: 'clear-data', title: '清数据', default: 'ask' },
 ]
 /** Export changes no asset but writes into the workspace: it has a gate of its own. */
-type WritingGate = 'change' | 'export' | 'configure'
+type WritingGate = 'change' | 'export' | 'configure' | 'clear-data'
 const GATE_OF: Readonly<Partial<Record<ExtensionsCommandName, WritingGate>>> = {
   publish: 'change',
   enable: 'change',
@@ -45,6 +47,7 @@ const GATE_OF: Readonly<Partial<Record<ExtensionsCommandName, WritingGate>>> = {
   remove: 'change',
   export: 'export',
   configure: 'configure',
+  'clear-data': 'clear-data',
 }
 const ENCODING = 'wrapped' as const
 const encoder = new TextEncoder()
@@ -61,6 +64,7 @@ const guide = [
   'dir is a path from the working directory of this session, or an absolute path. It reaches as far as the file tools of this call do.',
   'You act for the acting tenant: what you publish is held by this tenant and changes only what this tenant sees.',
   'settings reads the settings of a held extension and configure writes one. Give configure an id of your own. The user is asked before a setting is written, unless the user chose otherwise.',
+  'show tells how much an extension keeps as data, and clear-data deletes all of it. The user is asked before it is deleted, unless the user chose otherwise.',
   'A failure starts with its reason, then says what to do.',
 ].join('\n\n')
 
@@ -114,9 +118,12 @@ const menu: CommandTable = {
 
 const UNATTACHED = 'the asset services are not attached to this call'
 
-function facesOf(source: ExtensionsCallSource): ExtensionsFaces | undefined {
+function facesOf(source: ExtensionsCallSource): CallFaces | undefined {
   try {
-    return source.faces()
+    const faces = source.faces()
+    return faces === undefined
+      ? undefined
+      : { ...faces, categories: askedBy(faces.categories, source.tenant) }
   } catch {
     return undefined
   }

@@ -24,7 +24,7 @@ const world = (over: Partial<World> = {}): World => ({
 const SERVER_T1 = [
   'server',
   '  dynamis',
-  '    dynamis.points   point   The catalog: one item declares one extension point and carries its contract.   [keyed-one, closed: one-per-process]',
+  '    dynamis.points   point   The catalog: one item declares one extension point and carries its contract.   [keyed-one]',
   '      skill.skills',
   '        skill#1  [effective, deployment]',
   '      tool.tools',

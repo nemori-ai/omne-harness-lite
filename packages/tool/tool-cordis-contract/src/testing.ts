@@ -818,7 +818,7 @@ export function toolBindingRegistryConformance<P>(): readonly ConformanceCase<
     ),
 
     bindingCase<P>(
-      'another digest or another fiber on a held key is a conflict and the original stands',
+      'another digest from the same fiber is a conflict; another fiber is held too, and a key of two digests is bound to neither until one is released',
       async fixture => {
         const first = inFiber(fixture, 'fiber-1', () =>
           registered(fixture, fixture.authority, 'digest-1', 'register'),
@@ -827,14 +827,15 @@ export function toolBindingRegistryConformance<P>(): readonly ConformanceCase<
           refusal(fixture, fixture.authority, 'digest-2', 'other digest'),
         )
         assert.deepEqual(otherDigest, { kind: 'conflict' })
-        const otherFiber = inFiber(fixture, 'fiber-2', () =>
-          refusal(fixture, fixture.authority, 'digest-1', 'other fiber'),
+        const second = inFiber(fixture, 'fiber-2', () =>
+          registered(fixture, fixture.authority, 'digest-2', 'other fiber'),
         )
-        assert.deepEqual(otherFiber, { kind: 'conflict' })
+        assert.deepEqual(entriesOf(fixture), [])
+        assert.deepEqual(first.release(), { removed: true })
         const entries = entriesOf(fixture)
         assert.equal(entries.length, 1)
-        assert.equal(entries[0]?.digest, 'digest-1')
-        assert.equal(entries[0]?.ordinal, first.ordinal)
+        assert.equal(entries[0]?.digest, 'digest-2')
+        assert.equal(entries[0]?.ordinal, second.ordinal)
       },
     ),
 
@@ -873,30 +874,16 @@ export function toolBindingRegistryConformance<P>(): readonly ConformanceCase<
     ),
 
     bindingCase<P>(
-      'two fibers racing for one key: the first in the ordering domain wins, the other conflicts',
+      'two fibers registering one key with one digest are both held, and the key is bound once',
       async fixture => {
-        const outcomes = [
-          inFiber(fixture, 'fiber-1', () =>
-            fixture.registry.register({
-              ...fixture.access,
-              loaded: fixture.loaded(fixture.authority, 'digest-1'),
-              authority: fixture.authority,
-            }),
-          ),
-          inFiber(fixture, 'fiber-2', () =>
-            fixture.registry.register({
-              ...fixture.access,
-              loaded: fixture.loaded(fixture.authority, 'digest-1'),
-              authority: fixture.authority,
-            }),
-          ),
-        ]
-        const won = outcomes.filter(outcome => 'ok' in outcome)
-        assert.equal(won.length, 1, 'exactly one contribution stands')
-        const lost = outcomes.find(outcome => 'failure' in outcome)
-        assert.deepEqual(lost !== undefined && 'failure' in lost ? lost.failure : null, {
-          kind: 'conflict',
-        })
+        const held = ['fiber-1', 'fiber-2'].map(fiber =>
+          inFiber(fixture, fiber, () => registered(fixture, fixture.authority, 'digest-1', fiber)),
+        )
+        assert.equal(entriesOf(fixture).length, 1, 'the key is bound once')
+        held[0]?.release()
+        assert.equal(entriesOf(fixture).length, 1, 'the other still binds it')
+        held[1]?.release()
+        assert.deepEqual(entriesOf(fixture), [])
       },
     ),
 
@@ -1048,8 +1035,19 @@ export function createMemoryToolBindingRegistry<P>(
   const fibers = new AsyncLocalStorage<string>()
   let minted = 0
 
+  const mark = (key: ToolBindingKey, state: 'live' | 'draining') => {
+    const entry = find(key)
+    if (entry === undefined) return fail({ kind: 'unknown-key' as const })
+    entry.entry.state = state
+    return succeed(undefined)
+  }
+  const effective = (): BindingEntry[] =>
+    entries.filter(entry => {
+      const same = entries.filter(other => sameBindingKey(other.key, entry.key))
+      return same.every(other => other.digest === entry.digest) && same[0] === entry
+    })
   const find = (key: ToolBindingKey): BindingEntry | undefined =>
-    entries.find(entry => sameBindingKey(entry.key, key))
+    effective().find(entry => sameBindingKey(entry.key, key))
   const verify = (authority: ToolAuthority): Outcome<VerifiedAuthority, Refusal> => {
     const grant = grants.find(candidate =>
       sameEvidence(candidate.authority.holding, authority.holding),
@@ -1087,11 +1085,9 @@ export function createMemoryToolBindingRegistry<P>(
       if (ended.has(fiber))
         return fail({ kind: 'unavailable', diagnostic: 'the caller fiber has exited' })
       const digest = input.loaded.executor.digest
-      const existing = find(key)
-      if (existing !== undefined) {
-        const same = existing.fiber === fiber && existing.digest === digest
-        return same ? succeed(existing.contribution) : fail({ kind: 'conflict' })
-      }
+      const own = entries.find(entry => entry.fiber === fiber && sameBindingKey(entry.key, key))
+      if (own !== undefined)
+        return own.digest === digest ? succeed(own.contribution) : fail({ kind: 'conflict' })
       minted += 1
       const token = `contribution-${minted}`
       const ordinal = String(minted)
@@ -1117,7 +1113,7 @@ export function createMemoryToolBindingRegistry<P>(
         return fail({ kind: 'unavailable', diagnostic: 'tenant eligibility is unavailable' })
       return succeed(
         Object.freeze(
-          entries
+          effective()
             .filter(entry => 'scope' in scope || visibleTo(entry.key.layer, scope.tenant))
             .map(entry =>
               Object.freeze({
@@ -1133,18 +1129,8 @@ export function createMemoryToolBindingRegistry<P>(
       )
     },
     pins: key => (find(key) === undefined ? fail({ kind: 'unknown-key' }) : succeed('0')),
-    close: key => {
-      const entry = find(key)
-      if (entry === undefined) return fail({ kind: 'unknown-key' })
-      entry.entry.state = 'draining'
-      return succeed(undefined)
-    },
-    reopen: key => {
-      const entry = find(key)
-      if (entry === undefined) return fail({ kind: 'unknown-key' })
-      entry.entry.state = 'live'
-      return succeed(undefined)
-    },
+    close: key => mark(key, 'draining'),
+    reopen: key => mark(key, 'live'),
     drain: key =>
       find(key) === undefined
         ? fail({ kind: 'unknown-key' })

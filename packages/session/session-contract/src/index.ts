@@ -400,6 +400,7 @@ export {
   withIntakeTerms,
   intakeTermsOf,
   parseInputSourceName,
+  checkedDeclaration,
   type AdmittedSource,
   type DerivedAdmission,
   type DerivedInputKind,
@@ -480,6 +481,7 @@ export {
   type WaitingCall,
 } from './intake-reads.ts'
 export {
+  checkedProcessor,
   createBeforeIntakeRegistry,
   judgeIntakeBlocks,
   bringsOrigin,
@@ -504,6 +506,7 @@ export {
 export { originalModelRows } from './model-originals.ts'
 
 export {
+  checkedResolver,
   createUtteranceResolverRegistry,
   type OperationAsked,
   type OperationRequest,

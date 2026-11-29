@@ -1,4 +1,5 @@
-import { SESSION_LOG_PARTICIPANTS } from '../../src/participants.ts'
+import { SESSION_LOG_PARTICIPANTS, throughSessionLog } from '../../src/participants.ts'
+import { heardOf } from '../../src/committed.ts'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -465,11 +466,22 @@ export function agentPublisher(input: {
   }
   const commit = async (write: ExecutionRecordWrite): Promise<void> => {
     writes += 1
-    const result = await input.storage.commit({
-      identity: identityOf(write.tenant, input.domainOf(write.tenant), write.operation),
-      ...input.combination,
-      commands: [executionRecordFacts(write)],
-    })
+    // The writer of the execution records commits through the exit of the session log, as the product's does.
+    const result = await throughSessionLog(
+      {
+        storage: input.storage,
+        domain: domain(write.tenant),
+        tenant: textOf(write.tenant),
+        session: write.session,
+      },
+      () =>
+        input.storage.commit({
+          identity: identityOf(write.tenant, input.domainOf(write.tenant), write.operation),
+          ...input.combination,
+          commands: [executionRecordFacts(write)],
+        }),
+      heardOf,
+    )
     if (result.kind !== 'committed')
       throw new Error(`the Agent write did not commit: ${JSON.stringify(result)}`)
   }

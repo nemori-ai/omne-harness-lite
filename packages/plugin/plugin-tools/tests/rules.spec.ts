@@ -149,6 +149,39 @@ describe('show a point: both trees in one form', () => {
   })
 })
 
+describe('show a server point that takes code: what a member gives', () => {
+  const blocks = contract('notes.blocks', { item: { kind: 'pure', fields: { kind: 'string' } } })
+  const forms = contract('plugin.guest-forms', {
+    item: { kind: 'pure', fields: { form: 'function' } },
+  })
+  const form = entry('plugin.guest-forms', 'notes.blocks', {
+    item: { form: () => ({}), gives: '{ kind } or data { from }', example: '{"key":"x"}' },
+  })
+  const said = async (server: ReturnType<typeof registryOf>) => {
+    const admission = () => ({ open: true, way: 'code' }) as const
+    const text = await sighted(world({ server }), '7c1f', { admission }).text('show', {
+      name: 'notes.blocks',
+    })
+    return text.split('\n').filter(line => line.startsWith('plugins:') || line.startsWith('your'))
+  }
+
+  it('with a guest form, data too: the form takes it as it takes what code gives', async () => {
+    const server = registryOf(['notes', [declare(blocks), declare(forms)]], ['host', [form]])
+    expect(await said(server)).toEqual([
+      'plugins: open. A member gives code, or data the form takes.',
+      'your code gives back: { kind } or data { from }',
+      'your code is called with one object: ports',
+    ])
+  })
+
+  it('without one, code alone', async () => {
+    expect(await said(registryOf(['notes', [declare(blocks), declare(forms)]]))).toEqual([
+      'plugins: open. A member gives code.',
+      'your code is called with one object: ports',
+    ])
+  })
+})
+
 describe('show a part: a member to copy for each depth', () => {
   it('takes the example of the point of each depth, with its key set to the part', async () => {
     expect(await sighted(world()).text('show', { name: 'shell.app' })).toBe(

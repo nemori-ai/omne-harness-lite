@@ -213,15 +213,17 @@ function scopedOperation(
   return async call => {
     const tenant = tenantActedFor(call.principal)
     if (tenant === undefined || tenantScope === undefined) return { outcome: 'basis-unavailable' }
-    const protocols = registry.scoped(tenantScope(tenant))
-    if (protocols === undefined) return { outcome: 'basis-unavailable' }
+    const asker = tenantScope(tenant)
+    const protocols = registry.scoped(asker)
+    const points = registry.scopedKeys(asker)
+    if (protocols === undefined || points === undefined) return { outcome: 'basis-unavailable' }
     const told = protocols.map(({ name, major, contract }) => ({
       name,
       major,
       contract: treeOf(contract),
     }))
     if (told.some(each => each.contract === undefined)) return { outcome: 'basis-unavailable' }
-    return { outcome: 'succeeded', body: { protocols: told as never } }
+    return { outcome: 'succeeded', body: { protocols: told as never, points } }
   }
 }
 

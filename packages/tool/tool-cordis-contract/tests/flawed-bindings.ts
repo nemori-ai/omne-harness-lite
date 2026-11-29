@@ -16,6 +16,7 @@ export type Flaws = Readonly<{
   ordinalResets?: boolean
   recogniseNothing?: boolean
   overwriteOnConflict?: boolean
+  firstWins?: boolean
   releaseByKey?: boolean
   fiberEndKeepsEntry?: boolean
   keyIgnoresAsset?: boolean
@@ -55,7 +56,14 @@ export function flawedBindingFixture(flaws: Flaws = {}): ToolBindingRegistryFixt
   }
 
   const register: Register = input => {
+    const bound = inner.snapshot({ scope: 'system' })
+    const held =
+      'ok' in bound && bound.ok.some(entry => sameBindingKey(entry.key, input.loaded.key))
     let outcome: Registered = inner.register(input)
+    if ('ok' in outcome && flaws.firstWins === true && held && !handed.has(outcome.ok.token)) {
+      outcome.ok.release()
+      return fail({ kind: 'conflict' })
+    }
     if ('ok' in outcome && flaws.recogniseNothing === true && handed.has(outcome.ok.token))
       return fail({ kind: 'conflict' })
     if ('failure' in outcome && outcome.failure.kind === 'conflict' && flaws.overwriteOnConflict) {

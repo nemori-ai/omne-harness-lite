@@ -78,7 +78,7 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
     typeof given === 'function' ? given : () => given
   const organization = organizationCodec.encode(options.installationPrincipal.tenant.organization)
   if (!organization.ok) throw new Error('governance organization unavailable')
-  const capture = governedCapture(options.categories)
+  const capture = governedCapture(options.categories, options.scope.tenantRef)
   const capabilities = createCategoryCapabilities({
     templates: options.categoryGates ?? [],
     scope: options.scope,

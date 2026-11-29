@@ -81,6 +81,20 @@ export type PluginView = Readonly<{
   Row: ComponentType<{ rowKey: string }>
 }>
 
+/** The settings one provider declared outside any asset: for a plugin, the ones under `plugin:<its name>`. */
+export type DeclaredSettings = Readonly<{
+  subscribe: (listener: () => void) => () => void
+  getSnapshot: () =>
+    | Readonly<{ kind: 'reading' | 'unreadable' }>
+    | Readonly<{
+        kind: 'read'
+        holdings: readonly Readonly<{ rows: readonly { key: string }[] }>[]
+      }>
+  close: () => void
+  Row: ComponentType<{ rowKey: string }>
+}>
+
 export type PluginGovernance = Readonly<{
   open: (tenantText: string, category: string) => PluginView
+  openIndependent: (tenantText: string, providerId: string) => DeclaredSettings
 }>

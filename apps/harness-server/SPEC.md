@@ -295,7 +295,7 @@
 
 ### Tool 等待与人工介入
 
-- Ask 暂停之后，等待由人工介入保管。决策方实现 Tool 的决策桥，与会话组合同一个事务域。来源带会话与 Run 时，登记与答复在同一笔提交里核对会话没有归档、该 Run 仍在进行。经 `Tools` 转发的调用比发起它的那一轮活得久：它的卡只带会话、不带 Run，登记与答复在同一笔提交里核对这次调用的这个等待还开着（`tool-storage-sql` 的守卫 `tool.wait-open`），那一轮结束之后人照样答得了；调用停下、等待关闭，卡随之答不了。
+- Ask 暂停之后，等待由人工介入保管。决策方实现 Tool 的决策桥，与会话组合同一个事务域。来源带会话与 Run 时，登记与答复在同一笔提交里核对会话没有归档、该 Run 仍在进行。经 `Tools` 转发的调用比发起它的那一轮活得久：它的卡只带会话、不带 Run，登记与答复在同一笔提交里核对这次调用的这个等待还开着（`tool-storage-sql` 的守卫 `tool.wait-open`），那一轮结束之后人照样答得了；调用停下、等待关闭，卡随之答不了。一次等待交给哪个决定方，由决定路由按它的请求契约找：路由在 Dynamis 登记表上（点 `tool.decision-routes`，键是 `<owner>/<name>`），关，理由 `judges-or-records`：它递的是许不许的决定；一个契约来了内容不同的两份，这个契约的等待答依据不可用，撤下一份另一份立刻算数。
 - 登记从原调用的恢复读取取等待的请求原文，按人工介入的等人决定契约解码，不合契约答不合格；再核对它的摘要等于等待的证据。两个人工介入操作的身份由调用加等待派生，重送认回原结果。登记被原工作守卫拒绝时答冲突，Tool 把它当作确定的拒绝。原操作查询只读：按待办的动作重建同一条命令认回；人工介入已封口的答 excluded，其余答 unknown。
 - 全部卡片都有决定时，决定证据是请求与全部决定引用的摘要，不含修订。接手之后按登记的卡片顺序给出整批答复。接手回包未知或被拒都答不可用，Tool 不据此接受决定。失效的原因随等待关闭的原因；还没答的卡变失效，已答而没接手的卡保持已决定。
 - 唤醒只是提示：答复成为有效决定之后，请实例宿主重调度原调用；提示丢了，执行器的周期恢复扫描按待办标记找回它，所以丢了唤醒不丢事实。
@@ -438,13 +438,13 @@
 - 命令型调用的运行位置由适配行按访问身份取得：会话取自会话工作主体，作用域取自会话当前的上下文作用域，工作目录是会话工作目录。取不到时答不可用。
 - 解释器表是操作者设置。表里没有的名字不可用。
 - 租户设置面答一项设置的归属，由目标的种类推出：独立目标归它的提供者与定义；资产目标按这一层持有记录里的类别与名字，不查发行清单，不只认工具。
-- `plugin-server` 行把每个已登记的租户在持并启用的 plugin 装在服务端，规则归 [plugin 的规格](../../packages/plugin/SPEC.md#服务端的装载方)。它为 plugin 放的带副作用的条目一律带排空：先不接新的，在途的各有结局，然后才取走。这一行可见的受信名只有 `tenantDomainScannerPrincipal`，只用来列出已登记的租户；plugin 的 fiber 长在把它也隔离掉的上下文里。起来之后逐个跟上已登记的租户；登记表变了再列一次，跟上之后才登记的租户；一个租户的资产变了，重算它要装的。它声明 `plugin.ports` 与 `plugin.guest-forms` 两个点。
-- `plugin-storage` 行把 `plugin-storage-sql` 的仓储接上，在 `plugin.ports` 上放口 `storage` 与 `points`（规则归 [plugin 的规格](../../packages/plugin/SPEC.md#plugin-的数据)）。
-- 权限声明的登记在 Dynamis 登记表上，开：Plugin 只为自己的工具声明项，缺省级别由类别的关口模板定。`dynamis.points` 的专门写法由服务端应用写，三条：键以 Plugin 名开头；宿主名不是官方用着的；一项交数据（规则归 [plugin 的规格](../../packages/plugin/SPEC.md#plugin-声明的点)）。
+- `plugin-server` 行把每个已登记的租户在持并启用的 plugin 装在服务端，规则归 [plugin 的规格](../../packages/plugin/SPEC.md#服务端的装载方)。它为 plugin 放的带副作用的条目带排空：一项带 `close`（宿主的写法包好的引擎与渠道就带）时，卸下先调它，借出的都还回、在途的各有结局之后才取走。这一行可见的受信名只有 `tenantDomainScannerPrincipal`，只用来列出已登记的租户；plugin 的 fiber 长在把它也隔离掉的上下文里。起来之后逐个跟上已登记的租户；登记表变了再列一次，跟上之后才登记的租户；一个租户的资产变了，重算它要装的。它声明 `plugin.ports` 与 `plugin.guest-forms` 两个点。
+- `plugin-storage` 行把 `plugin-storage-sql` 的仓储接上，在 `plugin.ports` 上放口 `storage` 与 `points`（规则归 [plugin 的规格](../../packages/plugin/SPEC.md#plugin-的数据)）。`governance` 行在 `plugin.ports` 上放口 `settings`：`read { name }` 读调用者那一份 Plugin 声明的独立设置（提供者 `plugin:<名字>`）里一项的值，按这个租户的设置读面求值，答有值或没有值；别的 Plugin 的项、别人用它的名字放的项都答 `not-declared`，它的两份声明都有这一项答 `ambiguous`，读不出答依据不可用。它只读，写走 `assets/v1` 的设置写入。独立设置的服务按这个规则核租户层的声明：放它的是一份 Plugin 时，提供者只能是 `plugin:<它的名字>`。
+- 权限声明的登记在 Dynamis 登记表上（点 `governance.permission-declarations`，按租户读），开：Plugin 只为自己的工具声明项，缺省级别由类别的关口模板定。Plugin 的一项写 `{ asset: plugin/<它的名字>, gates: [{ id: invoke }] }`：能力是它自己、关口与类别 `plugin` 的模板相同时，它就是这份 Plugin 的工具的那一份声明，内容与缺省级别取治理按模板算出并采用的那一份（`invoke` 缺省询问），它写的缺省不读，不另加第二份；不是自己的能力或关口不同的不算数，服务端日志写明是哪一条，不抛出，这份 Plugin 照常装上。`dynamis.points` 的专门写法由服务端应用写，三条：键以 Plugin 名开头；宿主名不是官方用着的；一项交数据（规则归 [plugin 的规格](../../packages/plugin/SPEC.md#plugin-声明的点)）。
 - 一份 plugin 带着的定义（例如技能）放在那个类别的点上，项是这份 plugin 在持那一版的 `HeldItem` 加 `within`；数据型类别的成员加 `valueAt`。`tenant-assets` 行的租户这一层列出时，在账本的那一页里按账本的次序并上点上这个租户范围里带 `within` 或 `valueAt` 而账本没有的项，游标仍是名字；读带 `valueAt` 的一项，正文是资产的 `packageValue` 在这一版的包里按它读出的值。Skill 行的适配见到 `within`：正文用技能的正文契约在那个子目录上读出（这份 plugin 发布时已整份判过），读口只看得见那个子目录，本机目录的提示指到版本目录下的那个子目录。
 - 借给 plugin 的口与专门的写法由各自的拥有者放，plugin 的行不替它们写：
   - 口：`plugin-notification` 行放 `notifications`（发一条通知，进的是通知自己的发送入口，上下文的租户是持有这份 plugin 的租户，行事者是 owner）；`tool-bindings` 行在有 Web 的配置时放 `web`（Tool 的单机 Web 提供者，上限就是工具 `Web` 用的那一份 `web.fetch`，规则归 [Tool 的规格](../../packages/tool/SPEC.md#条目来源)）。每个口的条目带着方法的说明。
-  - 写法：`plugin-access` 行放 `access.protocols` 的（实现是入口导出的 `guestProtocol`）；`tool-entry-sources` 行放 `tool.entry-sources` 的（实现是 Tool 导出的 `guestEntrySource`）。`plugin-host` 行给类别 `plugin` 加上 `GUEST_TOOL_GATES` 那一道关口；发行配置的动作规则里有一条按来源（类别 `plugin`）的允许，治理行的类别关口里有同一道，缺省询问。工具条目来源按发问者所为之行事的租户读（`entrySourceScope`）。
+  - 写法：`plugin-access` 行放 `access.protocols` 的（实现是入口导出的 `guestProtocol`）；`tool-entry-sources` 行放 `tool.entry-sources` 的（实现是 Tool 导出的 `guestEntrySource`）；`media` 行放 `media.engines` 的（用 `holdEngine` 包好）；`notification` 行放 `notification.channels` 的（用 `holdChannel` 包好）。`plugin-host` 行给类别 `plugin` 加上 `GUEST_TOOL_GATES` 那一道关口；发行配置的动作规则里有一条按来源（类别 `plugin`）的允许，治理行的类别关口里有同一道，缺省询问。工具条目来源按发问者所为之行事的租户读（`entrySourceScope`）。
   - `server-entry` 行把资产的 `scopeOfLayer` 作为「租户的范围」交给入口；入口照它答 `access/v1` 的 `scoped`。
 - 一个类别的点收数据成员时与收目录成员同一个做法：这一项是那个类别的 `HeldItem`，资产引用与版本是这份 plugin 在持的那一版，正文是成员的 `data`。
 - plugin 带来的工具条目照来源判：发行的动作规则有一条按来源写的允许（类别 `plugin`），类别关口表里 `plugin` 这一类有一道关口 `invoke`，缺省询问。去掉这两条，这样的工具全部答判不了。
@@ -461,7 +461,7 @@
 
 - 目标行装一个提供者，服务全部租户；每个租户的目标存在这个租户自己的事务域里。它的贡献成员各自成行：会话的四个输入来源与对会话的调用，查验的一方也在这一行；内建的终态前扩展与压缩之后的提醒；对 Model 的决策调用；`/goal` 的官方入口来源；工具 `Goal`；对客户端的接入。宿主不在时只有那一行不启动；去掉全部目标行，会话、Agent 与别的领域照常，只是会话没有目标。
 - 目标以系统主体办事，持有送输入、读工作快照、读工具结果三行用途的授予；授予随目标行安装，卸下时撤销。它对会话的每次调用都带被维护的那个租户。
-- 终态前的检查登记成受信的系统扩展，不由 Agent 定义或租户启用，也不能被它们停用。
+- 终态前的检查登记成受信的系统扩展，不由 Agent 定义或租户启用，也不能被它们停用。系统扩展的登记在 Dynamis 登记表上（点 `harness.system-extensions`，按发行声明的名字放），关，理由 `judges-or-records`：现在只有目标查验一家，它判目标做没做完。读的次序照发行的声明；声明了的名字不在、或来了内容不同的两份，读答依据不可用，不答没有。
 - `goal-access` 行把 `goal/v1` 挂上入口。它用成员行事的核对取到那个成员的登录主体，交给目标的权限口；权限口认两类核验过的主体：会话的工作主体（agent：读、提议、交已答的卡、记进展；它的检查主体只观察）与本租户的登录主体（人：读、设、改、暂停、恢复、取消、照退出收场）。目标的变化由目标行在内存里的发布者说出，接入行订阅；目标行没起来时观察建立不了。
 - 目标的查验端口由本应用的一行实现。照查法动手的那一种：以目标的系统主体为这个目标建一个无人值守的查验会话，用设置里点名的那份 Agent 定义，把任务书作为系统提醒送进去；那个会话里工具 `Goal` 只提供 `brief` 与 `submit`。发行带一份查验用的定义 `examiner`：工具只有 `Files`、`Shell` 与 `Goal`，提示词固定，写明不改被查的活、要写就写自己建的临时目录。这一条靠提示词：命令的写入没有围栏，不要把它当成隔离。复跑的那一种：在工作目录的一份干净的副本里跑那条命令，把退出码交回，不经模型。查验会话每一批新开还是接着用，由这一行按花费定，目标不知道；它的系统提示与工具声明不带随会话变的内容。
 - 判定用的决策型号是目标声明的一个设置项，租户可以改，会话可以再覆盖；缺省值见 [Goal 规格](../../packages/goal/SPEC.md#判定)。

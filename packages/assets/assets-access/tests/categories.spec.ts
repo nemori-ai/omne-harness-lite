@@ -1,5 +1,5 @@
 import type { AnswerOf, LoginIdentity } from '@omne-harness/access-cordis-contract'
-import { createCategoryPoint, type BodyContract } from '@omne-harness/assets'
+import { categoryViewOf, createCategoryPoint, type BodyContract } from '@omne-harness/assets'
 import { assetsProtocol } from '@omne-harness/assets-protocol'
 import {
   readJsonText,
@@ -69,7 +69,8 @@ function deployment(): CategoriesPort {
   return point
 }
 
-function contribution(categories: () => CategoriesPort | undefined) {
+/** `acts`: the tenant the login acts for; for any other the answer is denied. */
+function contribution(categories: () => CategoriesPort | undefined, acts?: string) {
   const asked: string[] = []
   const made = createAssetsContribution({
     settings: () => undefined,
@@ -77,9 +78,9 @@ function contribution(categories: () => CategoriesPort | undefined) {
     management: () => undefined,
     changes: () => undefined,
     principals: {
-      async actingFor() {
+      async actingFor(_login, tenant) {
         asked.push('actingFor')
-        return { refused: 'denied' }
+        return tenant === acts ? { ok: {} as never } : { refused: 'denied' }
       },
     },
   })
@@ -90,12 +91,13 @@ async function call<N extends Name>(
   name: N,
   categories: () => CategoriesPort | undefined,
   sample: unknown,
+  acts?: string,
 ) {
   const read = readJsonText(JSON.stringify(sample), limits)
   if (read.kind !== 'ok') throw new Error('body')
   const body = assetsProtocol.operations[name].body.read(read.value, limits)
   if (!body.ok) throw new Error('body did not read')
-  const { asked, made } = contribution(categories)
+  const { asked, made } = contribution(categories, acts)
   const handler = made.operations[name] as (
     context: unknown,
     value: unknown,
@@ -239,5 +241,69 @@ describe('describe-category', () => {
     expect((await describeOf('skill', () => undefined)).answer).toEqual({
       outcome: 'basis-unavailable',
     })
+  })
+})
+
+const TENANT = JSON.stringify({
+  organization: 'org_00000000000000000000000000',
+  account: 'acc_00000000000000000000000000',
+})
+
+/** The deployment's categories, and one more for the tenant whose plugin brought it. */
+function withTenantNotes(): CategoriesPort {
+  const notes = {
+    contract: contract('notes', false),
+    display: { title: '便签', summary: '便签。' },
+    point: 'notes.items',
+  }
+  const official = deployment()
+  return categoryViewOf(asker => {
+    const all = official.list(null).map(listing => ({
+      contract: official.lookup(listing.category, null)!,
+      display: listing.display,
+      point: listing.point,
+      ...(listing.creation === 'none' && { generalCreation: 'closed' as const }),
+    }))
+    return { kind: 'read', contributions: asker === TENANT ? [...all, notes] : all }
+  })
+}
+
+describe('the categories for a tenant', () => {
+  it("list-categories with a tenant the login acts for lists the tenant's too; without one, the deployment's", async () => {
+    const names = (answer: unknown) =>
+      (answer as { body: { items: { category: string }[] } }).body.items.map(each => each.category)
+    const sample = { after: null, limit: 10, tenant: TENANT }
+    const mine = await call('list-categories', withTenantNotes, sample, TENANT)
+    expect(names(mine.answer)).toEqual(['model-provider', 'notes', 'skill', 'tool'])
+    const none = await call('list-categories', withTenantNotes, { after: null, limit: 10 })
+    expect(names(none.answer)).toEqual(['model-provider', 'skill', 'tool'])
+    expect(none.asked).toEqual([])
+  })
+
+  it('a tenant the login does not act for is denied, and nothing of it is read', async () => {
+    const sample = { after: null, limit: 10, tenant: TENANT }
+    expect((await call('list-categories', withTenantNotes, sample)).answer).toEqual({
+      outcome: 'denied',
+    })
+    const described = await call('describe-category', withTenantNotes, {
+      category: 'notes',
+      tenant: TENANT,
+    })
+    expect(described.answer).toEqual({ outcome: 'denied' })
+  })
+
+  it('describe-category with the tenant finds its category; without it, not found', async () => {
+    const mine = await call(
+      'describe-category',
+      withTenantNotes,
+      { category: 'notes', tenant: TENANT },
+      TENANT,
+    )
+    expect(mine.answer).toMatchObject({
+      outcome: 'succeeded',
+      body: { category: 'notes', title: '便签' },
+    })
+    const none = await call('describe-category', withTenantNotes, { category: 'notes' })
+    expect(none.answer).toEqual({ outcome: 'not-found', body: {} })
   })
 })

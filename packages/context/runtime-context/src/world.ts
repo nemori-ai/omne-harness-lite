@@ -28,6 +28,9 @@ import type { Diagnose, RuntimeContextDiagnostic } from './diagnostics.js'
 import { createReadCache, type ReadCache } from './read-cache.js'
 
 export type Descriptor = ContextBlockDescriptor<ContextBlockKey, unknown, unknown>
+/** Whose declarations are read: the tenant of a scope, an eligibility, a producer or a change. */
+export type OfTenant = Readonly<{ tenant: TenantId }>
+const NO_DECLARATIONS: ReadonlyMap<ContextBlockKey, Descriptor> = new Map()
 
 export type Stored = {
   value: unknown
@@ -136,7 +139,7 @@ export interface World<P> {
   serial: number
   targetsVersion: number
   readonly incompatible: Set<string>
-  readonly descriptors: Map<ContextBlockKey, Descriptor>
+  readonly descriptors: Map<string, Map<ContextBlockKey, Descriptor>>
   readonly scopes: Map<string, ScopeState>
   readonly producers: Map<string, Producer<P>>
   readonly generations: Map<string, number>
@@ -145,7 +148,8 @@ export interface World<P> {
   readonly refreshes: Map<string, Refresh>
   readonly readers: Set<() => void>
   readonly cache: ReadCache<CachedRead>
-  readonly catalog: { get(key: ContextBlockKey): Descriptor | undefined }
+  descriptor(at: OfTenant, key: ContextBlockKey): Descriptor | undefined
+  catalogOf(at: OfTenant): ReadonlyMap<ContextBlockKey, Descriptor>
   readonly cancelled: Promise<typeof CANCELLED>
   diagnose(event: RuntimeContextDiagnostic): void
   state(scope: ScopeRef): ScopeState | undefined
@@ -159,7 +163,7 @@ export interface World<P> {
     present: boolean,
     cause?: Stored['cause'],
   ): void
-  declare(key: ContextBlockKey, declaration: Descriptor): void
+  declare(at: OfTenant, key: ContextBlockKey, declaration: Descriptor): void
   nextSeq(s: ScopeState, key: ContextBlockKey): number
   registration(scope: ScopeRef, key: ContextBlockKey): Registered | undefined
   currentEligibility(id: EligibilityId): Eligibility<P> | undefined
@@ -193,7 +197,7 @@ export function createWorld<P>(options: WorldOptions<P>): World<P> {
     serial: 0,
     targetsVersion: 0,
     incompatible: new Set<string>(),
-    descriptors: new Map<ContextBlockKey, Descriptor>(),
+    descriptors: new Map<string, Map<ContextBlockKey, Descriptor>>(),
     scopes: new Map<string, ScopeState>(),
     producers: new Map<string, Producer<P>>(),
     generations: new Map<string, number>(),
@@ -204,7 +208,8 @@ export function createWorld<P>(options: WorldOptions<P>): World<P> {
     cache: createReadCache<CachedRead>(config.readCacheEntries, result =>
       diagnose({ kind: 'read-cache', result }),
     ),
-    catalog: { get: (key: ContextBlockKey) => world.descriptors.get(key) },
+    descriptor: (at, key) => world.catalogOf(at).get(key),
+    catalogOf: at => world.descriptors.get(tenantText(at.tenant) ?? '') ?? NO_DECLARATIONS,
     cancelled,
     diagnose,
     state: (scope: ScopeRef) => world.scopes.get(scope.ref),
@@ -212,7 +217,7 @@ export function createWorld<P>(options: WorldOptions<P>): World<P> {
       s.projection++
     },
     changed(s: ScopeState, key: ContextBlockKey | null) {
-      if (key !== null && world.descriptors.get(key)?.volatility === 'per-read') return
+      if (key !== null && world.descriptor(s, key)?.volatility === 'per-read') return
       s.view++
       s.projection++
       if (world.closed || !options.onChange) return
@@ -232,32 +237,7 @@ export function createWorld<P>(options: WorldOptions<P>): World<P> {
       })
       world.changed(s, key)
     },
-    declare(key: ContextBlockKey, declaration: Descriptor) {
-      if (world.descriptors.get(key) === declaration) return
-      world.descriptors.set(key, declaration)
-      for (const s of world.scopes.values()) {
-        const r = s.registrations.get(key)
-        if (!r) continue
-        const checked = judgeRegistration(
-          {
-            kind: 'update',
-            creating: false,
-            scope: s.scope,
-            tenant: s.tenant,
-            key,
-            basedOn: s.revision,
-            bindings: r.bindings,
-            parameters: r.parameters,
-          },
-          { descriptors: world.catalog, scopeTenant: s.tenant, existing: r, creating: false },
-        )
-        if ('failure' in checked && !world.incompatible.has(s.scope.ref + '\0' + key)) {
-          world.incompatible.add(s.scope.ref + '\0' + key)
-          diagnose({ kind: 'incompatible-registration', key })
-        }
-        world.touch(s)
-      }
-    },
+    declare: (at, key, declaration) => declareFor(world, at.tenant, key, declaration),
     nextSeq(s: ScopeState, key: ContextBlockKey): number {
       const next = (s.supplySeq.get(key) ?? 0) + 1
       s.supplySeq.set(key, next)
@@ -388,6 +368,41 @@ export function createWorld<P>(options: WorldOptions<P>): World<P> {
   }
 
   return world
+}
+
+/** A tenant's declaration of a block: it is checked against that tenant's registrations only. */
+function declareFor<P>(
+  world: World<P>,
+  tenant: TenantId,
+  key: ContextBlockKey,
+  declaration: Descriptor,
+): void {
+  const text = tenantText(tenant)
+  if (text === undefined || world.descriptor({ tenant }, key) === declaration) return
+  const own = world.descriptors.get(text) ?? new Map<ContextBlockKey, Descriptor>()
+  world.descriptors.set(text, own.set(key, declaration))
+  for (const s of world.scopes.values()) {
+    const r = s.registrations.get(key)
+    if (!r || !tenantEquals(s.tenant, tenant)) continue
+    const checked = judgeRegistration(
+      {
+        kind: 'update',
+        creating: false,
+        scope: s.scope,
+        tenant: s.tenant,
+        key,
+        basedOn: s.revision,
+        bindings: r.bindings,
+        parameters: r.parameters,
+      },
+      { descriptors: world.catalogOf(s), scopeTenant: s.tenant, existing: r, creating: false },
+    )
+    if ('failure' in checked && !world.incompatible.has(s.scope.ref + '\0' + key)) {
+      world.incompatible.add(s.scope.ref + '\0' + key)
+      world.diagnose({ kind: 'incompatible-registration', key })
+    }
+    world.touch(s)
+  }
 }
 
 export async function within(waiting: Promise<unknown>, ms: number): Promise<void> {

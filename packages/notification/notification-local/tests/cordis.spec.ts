@@ -21,6 +21,7 @@ import type { SqlStorage } from '@omne-harness/sql-contract'
 import { builds, createStoreOptions, openApplication, owner, request, T1 } from './fixture.ts'
 import { fakeChannel } from '@omne-harness/notification/testing'
 import { openSqlWorld } from './storage/world.ts'
+import type { TenantId } from '@omne-harness/notification-contract'
 
 class FixtureStorage extends StorageService {
   readonly registerCombination: SqlStorage['registerCombination']
@@ -50,11 +51,14 @@ const KEYS = [
   notificationStandingKey,
 ]
 
+const ANY_TENANT = T1
+
 async function configuration(world: Awaited<ReturnType<typeof openSqlWorld>>) {
   const fixture = await openApplication({ world, channel: null })
   await fixture.application.close()
   const { storage: _storage, ...sql } = createStoreOptions(world, [T1])
-  return { ...fixture.local, sql }
+  const { registry: _registry, ...local } = fixture.local
+  return { ...local, sql, scopeOf: (tenant: TenantId) => ['tenant', tenant] }
 }
 
 it('starts when the storage is there, binds every face and extension point, and withdraws them with their contributions', async () => {
@@ -82,7 +86,9 @@ it('starts when the storage is there, binds every face and extension point, and 
     expect(await sending?.send(owner(), request('b1'))).toMatchObject({ kind: 'done' })
     expect(heard).toContainEqual({ kind: 'inbox', tenant: T1, recipient: null })
     await contributor.dispose()
-    expect(ctx.get(notificationSourcesKey)?.lookup(builds.name)).toEqual({ kind: 'absent' })
+    expect(ctx.get(notificationSourcesKey)?.lookup(builds.name, ANY_TENANT)).toEqual({
+      kind: 'absent',
+    })
     expect(await sending?.send(owner(), request('b2'))).toEqual({ kind: 'basis-unavailable' })
     expect(await sending?.send(owner(), request('b1'))).toMatchObject({
       kind: 'done',
@@ -119,7 +125,7 @@ it('withdraws a contributed channel with its contributor: absent at once, gone w
     })
     await contributor.await()
     const channels = ctx.get(notificationChannelsKey)
-    const offered = channels?.lookup(mail.name)
+    const offered = channels?.lookup(mail.name, ANY_TENANT)
     if (offered?.kind !== 'registered') throw new Error('fixture: the channel is not registered')
     const flight = offered.channel.deliver({} as never)
     let withdrawn = false
@@ -127,7 +133,7 @@ it('withdraws a contributed channel with its contributor: absent at once, gone w
       withdrawn = true
     })
     await new Promise(resolve => setImmediate(resolve))
-    expect(channels?.lookup(mail.name)).toEqual({ kind: 'absent' })
+    expect(channels?.lookup(mail.name, ANY_TENANT)).toEqual({ kind: 'absent' })
     expect(withdrawn).toBe(false)
     landing[0]?.()
     expect(await flight).toEqual({ kind: 'delivered' })
@@ -137,7 +143,7 @@ it('withdraws a contributed channel with its contributor: absent at once, gone w
       child.notificationChannels.register(fakeChannel('mail'))
     })
     await again.await()
-    expect(channels?.lookup(mail.name)).toMatchObject({ kind: 'registered' })
+    expect(channels?.lookup(mail.name, ANY_TENANT)).toMatchObject({ kind: 'registered' })
   } finally {
     await world.close()
   }

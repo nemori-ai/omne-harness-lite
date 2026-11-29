@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { CalendarQueries } from '@omne-harness/calendar-contract'
 import { calendarQueryKey } from '@omne-harness/calendar-cordis-contract/cordis'
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import {
   ScheduleIdSchema,
   ScheduleInstantSchema,
@@ -24,7 +25,6 @@ import {
 } from '@omne-harness/schedule-cordis-contract/cordis'
 import {
   createScheduleCalendarEnvironment,
-  createProgramExecutor,
   createScheduleLocalApplication,
   type ScheduleLocalApplication,
 } from '@omne-harness/schedule-local'
@@ -59,7 +59,13 @@ import {
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { monotonicClock } from '../../shutdown.ts'
 import { createScheduleAuthorizers } from './authorizer.ts'
-import { createCarriers, executorOf, missingCarriers, type Carriers } from './carriers.ts'
+import {
+  createCarriers,
+  executorOf,
+  missingCarriers,
+  programExecutorOf,
+  type Carriers,
+} from './carriers.ts'
 import { SCHEDULE_PARTICIPANTS, scheduleDispatchGuards, scheduleGuards } from './guard.ts'
 import { tenantDomainOf } from './tenant-domain.ts'
 import { liveCallOrigin } from '../tool-bindings/live-calls.ts'
@@ -241,7 +247,7 @@ async function openTenantApplication(
       guards: scheduleDispatchGuards,
       time: runTimeOf(ctx),
       standing: standingOf(ctx, tenantRef),
-      missingCarriers: purpose => missingCarriers(carriers, purpose),
+      missingCarriers: purpose => missingCarriers(carriers, purpose, tenantRef),
       executor: work => executorOf(carriers, work),
       policy: config.dispatch,
       report: error =>
@@ -420,6 +426,7 @@ export const scheduleRow = defineRow({
       tenantStandingKey,
       calendarQueryKey,
       tenantIndependentSettingsKey,
+      dynamisKey,
     ],
     sameProviderGroup: null,
   },
@@ -427,10 +434,7 @@ export const scheduleRow = defineRow({
   Config: scheduleRowConfig,
   async body(ctx, raw) {
     const carriers = createCarriers(ctx)
-    carriers.executors.register(
-      'program',
-      createProgramExecutor(name => carriers.programs.get(name)),
-    )
+    carriers.executors.register('program', programExecutorOf(carriers))
     const host = createTenantHost(ctx, scheduleRowConfig.parse(raw ?? {}), carriers)
     new Commands(ctx, host)
     new Queries(ctx, host)

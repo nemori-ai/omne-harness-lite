@@ -8,7 +8,7 @@ import {
   packageDigest,
   pinBody,
   type CapabilityId,
-  type CategoryView,
+  type CategoryContracts,
   type JsonValue,
   type PackageLayout,
   type PackageManifest,
@@ -171,7 +171,7 @@ type Prepared = Readonly<{
 type Shared = Readonly<{
   root: string | undefined
   holdingScope: string
-  categories: Pick<CategoryView, 'lookup'>
+  categories: CategoryContracts
   records: PackageRecords
 }>
 
@@ -450,7 +450,7 @@ async function mismatchedIn(root: string): Promise<CapabilityId[]> {
 export function createPublishedPackages(input: {
   root: string | undefined
   holdingScope: string
-  categories: Pick<CategoryView, 'lookup'>
+  categories: CategoryContracts
   records: PackageRecords
   afterStep?: ((step: PackageStep) => void | Promise<void>) | undefined
   durability?: PackageDurability | undefined

@@ -55,7 +55,11 @@ async function scene(options: Readonly<{ initial?: Initial; maxPendingInputs?: n
     })),
     subjects: 'strict',
     intakeLimits: { maxPendingInputs: options.maxPendingInputs ?? 8, maxInputBytes: 4096 },
-    sources: { lookup: name => (sources === null ? { kind: 'absent' } : sources.lookup(name)) },
+    sources: {
+      lookup: (name, tenant) =>
+        sources === null ? { kind: 'absent' } : sources.lookup(name, tenant),
+      official: name => (sources === null ? { kind: 'absent' } : sources.official(name)),
+    },
     derived: testingDerivedInputs(registry),
   })
   const command = {

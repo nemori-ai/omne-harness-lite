@@ -9,7 +9,8 @@ import {
 } from '@omne-harness/slash-command-contract'
 
 export type CatalogPorts<P> = Readonly<{
-  sources(): readonly EntrySourceSlot<P>[]
+  /** The sources the one who asks can use: those of the whole deployment and those of its tenant. */
+  sources(asker: Asker<P>): readonly EntrySourceSlot<P>[]
   declared: readonly string[]
   timeoutMs: number
 }>
@@ -66,11 +67,12 @@ async function ask<P>(
 /** The one source whose space the full name is in, and the name within it. */
 function ownerOf<P>(
   ports: CatalogPorts<P>,
+  asker: Asker<P>,
   full: string,
 ): Readonly<{ slot: EntrySourceSlot<P>; name: string }> | undefined {
   const colon = full.indexOf(':')
   if (colon < 0) return undefined
-  const owners = ports.sources().filter(slot => slot.source.space === full.slice(0, colon))
+  const owners = ports.sources(asker).filter(slot => slot.source.space === full.slice(0, colon))
   return owners.length === 1 ? { slot: owners[0]!, name: full.slice(colon + 1) } : undefined
 }
 
@@ -91,7 +93,7 @@ async function asked<P, T, F extends string>(
 export function createCommandCatalog<P>(ports: CatalogPorts<P>): CommandCatalog<P> {
   return {
     async read(asker, signal) {
-      const slots = ports.sources()
+      const slots = ports.sources(asker)
       const answers = await Promise.all(slots.map(slot => ask(slot, asker, ports, signal)))
       const errors: string[] = []
       const missing = new Set(
@@ -116,13 +118,13 @@ export function createCommandCatalog<P>(ports: CatalogPorts<P>): CommandCatalog<
       return { catalog: { entries, missing: [...missing].sort() }, errors }
     },
     async take(asker, naming, signal) {
-      const owner = ownerOf(ports, naming.name)
+      const owner = ownerOf(ports, asker, naming.name)
       if (owner === undefined) return fail('unavailable')
       const name = { ...naming, name: owner.name }
       return asked(ports, signal, inner => owner.slot.source.take(asker, name, inner))
     },
     async candidates(asker, full, param, signal) {
-      const owner = ownerOf(ports, full)
+      const owner = ownerOf(ports, asker, full)
       if (owner === undefined) return fail('unavailable')
       const { source } = owner.slot
       if (source.candidates === undefined) return fail('not-listed')

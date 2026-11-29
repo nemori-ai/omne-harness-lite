@@ -175,6 +175,37 @@ export abstract class ToolBindingsService<P, B extends ContentBlock, E>
 }
 export const toolBindingsKey = ToolBindingsService.provide
 
+export const TOOL_BINDINGS_POINT = 'tool.bindings'
+
+export const toolBindingsContract: Contract = Object.freeze({
+  name: TOOL_BINDINGS_POINT,
+  title: '工具的绑定',
+  tree: 'server',
+  arity: 'keyed-one',
+  keyFrom: null,
+  key: 'the binding key: the verified source layer, the capability and the asset version',
+  gives: 'the arguments, the environment and the context of one execution',
+  item: Object.freeze({
+    kind: 'effect',
+    fields: Object.freeze({ key: 'object', loaded: 'object', digest: 'string' }),
+  }),
+  resolve: 'conflict',
+  binding: 'run',
+  onError:
+    'a key with two rows whose executors differ is bound to neither: a call of that tool answers that no author is accessible',
+  version: 1,
+  revision: 1,
+  keys: 'private',
+  conformance: null,
+  scopes: Object.freeze({
+    only: 'deployment',
+    why: 'grants-itself',
+    note: 'Binding an executor gives a definition its powers; a tenant brings tools on tool.tools and the entry sources.',
+  }),
+  summary:
+    'The executors bound to the definitions of tools. The registry puts each verified row as the one who registers it; its key comes from the verified source, not from the tenant of the one who registers.',
+})
+
 declare const verifiedAuthority: unique symbol
 export type VerifiedAuthority = ToolAuthority & { readonly [verifiedAuthority]: true }
 export type ToolAuthorityFailure =

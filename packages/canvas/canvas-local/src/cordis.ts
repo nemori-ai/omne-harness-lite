@@ -23,7 +23,12 @@ export type CanvasLocalConfiguration = Readonly<{
   /** Read when the provider loads; missing or invalid, it does not load. */
   policy: unknown
   sql: Pick<CanvasSqlOptions, 'bind'>
-  ports: Readonly<{ authority: CanvasAuthority; movers: CanvasMovers }>
+  /** `scopeOf`: the scope the kinds point is read in for the tenant who draws. */
+  ports: Readonly<{
+    authority: CanvasAuthority
+    movers: CanvasMovers
+    scopeOf: Parameters<typeof kindsOn>[1]
+  }>
 }>
 
 class LocalCanvas extends CanvasService {
@@ -85,7 +90,7 @@ export function createCanvasLocalPlugin() {
         store: observed(store, changes),
         authority: config.ports.authority,
         movers: config.ports.movers,
-        kinds: kindsOn(ctx.get(dynamisKey) as DynamisService),
+        kinds: kindsOn(ctx.get(dynamisKey) as DynamisService, config.ports.scopeOf),
         clock,
         config: policy,
       })

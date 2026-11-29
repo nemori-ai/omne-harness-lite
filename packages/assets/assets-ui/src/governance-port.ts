@@ -1,4 +1,4 @@
-import { readTenantText } from '@omne-harness/public-contract'
+import { readTenantText, type TenantId } from '@omne-harness/public-contract'
 import { serviceKey } from '@omne-harness/shell-contract'
 import type { ComponentType } from 'react'
 import {
@@ -12,6 +12,8 @@ export type CategoryView = CategoryGovernance & Readonly<{ Row: ComponentType<{ 
 
 export type AssetGovernance = Readonly<{
   open: (tenantText: string, category: string) => CategoryView
+  /** The independent settings one provider declared, e.g. `plugin:<name>` for the ones a plugin brought. */
+  openIndependent: (tenantText: string, providerId: string) => CategoryView
 }>
 
 export const assetGovernanceKey = serviceKey<AssetGovernance>('assets.governance')
@@ -41,11 +43,14 @@ export function governancePort(
   governance: GovernanceModel,
   rowOf: (view: CategoryGovernance) => ComponentType<{ rowKey: string }>,
 ): AssetGovernance {
+  const opened = (tenantText: string, open: (tenant: TenantId) => CategoryGovernance) => {
+    const tenant = readTenantText(tenantText)
+    const view = tenant === undefined ? unreadableTenant : open(tenant)
+    return { ...view, Row: rowOf(view) }
+  }
   return {
-    open(tenantText, category) {
-      const tenant = readTenantText(tenantText)
-      const view = tenant === undefined ? unreadableTenant : governance.open(tenant, category)
-      return { ...view, Row: rowOf(view) }
-    },
+    open: (tenantText, category) => opened(tenantText, tenant => governance.open(tenant, category)),
+    openIndependent: (tenantText, providerId) =>
+      opened(tenantText, tenant => governance.openIndependent(tenant, providerId)),
   }
 }

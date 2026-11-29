@@ -97,8 +97,10 @@ async function judgeDirectory(
     : { unfit: `the category ${contract.category} says ${said(failure)}` }
 }
 
+export const dataBody = (data: unknown) => readBodyText(JSON.stringify(data), BODY_LIMITS)
+
 function judgeData(contract: BodyContract, data: unknown, key: string): Verdict {
-  const read = readBodyText(JSON.stringify(data), BODY_LIMITS)
+  const read = dataBody(data)
   if (read.kind !== 'ok') return { unfit: `the category ${contract.category} says ${read.kind}` }
   const judged = contract.judge(read.value, { capabilityName: key })
   return judged.ok ? FIT : { unfit: `the category ${contract.category} says ${judged.rejected}` }
@@ -140,10 +142,10 @@ async function judgeMember(
   placed: PlacedMember,
   pkg: PackageReader,
 ): Promise<Verdict> {
-  const standing = categories.atPoint(placed.member.point)
+  const standing = categories.atPoint(placed.member.point, null)
   if (standing === undefined) return FIT
   if ('unusable' in standing) return { unavailable: true }
-  const contract = categories.lookup(standing.category)
+  const contract = categories.lookup(standing.category, null)
   return contract === undefined
     ? { unavailable: true }
     : judgeByCategory(standing, contract, placed, pkg)

@@ -42,7 +42,7 @@ it('does not treat a registered schema literal as a read body', () => {
     },
     point: 'literal.items',
   })
-  const stored = registry.lookup('literal')?.schema
+  const stored = registry.lookup('literal', null)?.schema
   expect(isReadBody(stored)).toBe(false)
   expect(toolBodyContract().judge(stored, { capabilityName: 'read_file' })).toEqual({
     ok: false,
@@ -63,7 +63,7 @@ it('accepts read_file and records skill references without making them required'
   expect(port.judge(body, { capabilityName: 'read_file' })).toEqual({ ok: true })
   expect(port.references(body)).toEqual([{ category: 'skill', name: 'review' }])
   expect(port.deriveDeclarations(body)).toEqual({ entries: [] })
-  expect(registry.lookup('tool')?.category).toBe('tool')
+  expect(registry.lookup('tool', null)?.category).toBe('tool')
 })
 
 it('does not treat an object literal as a read document', () => {

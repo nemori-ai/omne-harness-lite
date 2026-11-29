@@ -63,6 +63,7 @@ import {
 import { releaseRebaseAssignments } from '../../../src/rows/governance/tool-settings-rebase.ts'
 import {
   capabilityId,
+  contractsFor,
   createCategoryPoint,
   pinBody,
   readBodyText,
@@ -133,6 +134,9 @@ import {
 } from '../../../src/rows/session-storage/composite.ts'
 import { COMBINATION_VERSION } from '../../../src/rows/agent-journal/config.ts'
 import { LOCAL_GOVERNANCE_OPENING } from '../../../src/local/operator-defaults.ts'
+
+/** The in-memory point shows every tenant the same; the text names no one. */
+const TENANT_TEXT = 'tenant'
 
 const cleanup: Array<() => unknown | Promise<unknown>> = []
 afterEach(async () => {
@@ -248,7 +252,7 @@ async function world(extraParticipants: SqlMaterialCatalog['participants'] = [])
     domain,
     scope,
     catalogPrincipal: principal,
-    capture: governedCapture(toolCategory),
+    capture: governedCapture(toolCategory, null),
     destination: 'harness.governance',
     identity: {
       verifier: authority.verifier,
@@ -775,7 +779,7 @@ async function installedWorld(extraParticipants: SqlMaterialCatalog['participant
   const warnings: string[] = []
   function prepare(
     organizationTargets = targets,
-    independentSettings: () => readonly SettingDefinitions[] = () => independent.list(),
+    independentSettings: () => readonly SettingDefinitions[] = () => independent.list(TENANT_TEXT),
     storage: SqlStorage = w.options.storage,
   ) {
     const prepared = prepareInstalledTenantGovernance({
@@ -1004,7 +1008,7 @@ it.each([false, true])(
       ...governanceStorageCombinations(w.options.materials).assets,
       domain: w.options.domain,
       storage: w.options.storage,
-      categories,
+      categories: contractsFor(categories, null),
     })
     cleanup.push(assets.close)
     const organization = organizationCodec.encode(w.principal.tenant.organization)
@@ -2077,7 +2081,7 @@ it('lists the settings of a holding whose category exists only in this test, bes
     ...governanceStorageCombinations(w.options.materials).assets,
     domain: w.options.domain,
     storage: w.options.storage,
-    categories,
+    categories: contractsFor(categories, null),
   })
   cleanup.push(assets.close)
   const identity = capabilityId('gadget', 'one')
@@ -2274,7 +2278,7 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
     ...governanceStorageCombinations(w.options.materials).assets,
     domain: w.options.domain,
     storage: base,
-    categories,
+    categories: contractsFor(categories, null),
   })
   cleanup.push(assets.close)
   const tenantRef = w.options.scope.tenantRef

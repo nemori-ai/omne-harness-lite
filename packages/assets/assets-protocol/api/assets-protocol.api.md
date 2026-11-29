@@ -1805,6 +1805,7 @@ export declare const assetsProtocol: {
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly after: string | null;
                 readonly limit: number;
+                readonly tenant?: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
         readonly 'describe-category': {
@@ -1838,6 +1839,7 @@ export declare const assetsProtocol: {
             readonly limit: 'small';
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly category: string;
+                readonly tenant?: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
         readonly 'list-assets': {

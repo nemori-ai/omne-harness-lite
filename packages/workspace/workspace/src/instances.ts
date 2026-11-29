@@ -1,4 +1,4 @@
-import { workspaceCodec } from '@omne-harness/legal-identity'
+import { workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   decide,
   instanceId,
@@ -46,13 +46,14 @@ type Governed = Readonly<{ kind: 'governed'; state: WorkspaceState; type: Manage
 /** The workspace as this tenant sees it now, with its type. A type that is not contributed cannot answer. */
 async function governed<P>(
   deps: Stores<P>,
+  asker: TenantId,
   tenant: string,
   workspace: string,
 ): Promise<Governed | Blocked> {
   const state = await deps.store.state(tenant, workspace)
   if (state.kind === 'unavailable') return unavailable('store')
   if (state.value === null) return NOT_PERMITTED
-  const type = deps.types.named(state.value.workspace.type)
+  const type = deps.types.named(state.value.workspace.type, asker)
   return type === null
     ? unavailable('type-not-contributed')
     : { kind: 'governed', state: state.value, type }
@@ -63,13 +64,14 @@ type Admitted = Readonly<{ kind: 'admitted'; recognised: Recognised; revision: n
 /** Whether the workspace's type takes this address as one more instance, decided on the facts read now. */
 async function admission<P>(
   deps: Stores<P>,
+  asker: TenantId,
   tenant: string,
   workspace: string,
   address: string,
 ): Promise<
   Admitted | Extract<Answer<never>, { kind: 'not-permitted' | 'not-performed' | 'unavailable' }>
 > {
-  const found = await governed(deps, tenant, workspace)
+  const found = await governed(deps, asker, tenant, workspace)
   if (found.kind !== 'governed') return found
   const recognised = await recognise(found.type, address)
   if ('unavailable' in recognised) return unavailable(recognised.unavailable)
@@ -131,7 +133,7 @@ export function createInstances<P>(deps: WorkspaceDependencies<P>): WorkspaceIns
       const instance = deps.minting.instance()
       const digest = digestOf({ workspace, address: input.address })
       for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-        const found = await admission(deps, tenant, workspace, input.address)
+        const found = await admission(deps, access.tenant, tenant, workspace, input.address)
         if (found.kind !== 'admitted') return found
         const committed = await deps.store.associate({
           tenant,
@@ -179,7 +181,7 @@ export function createInstances<P>(deps: WorkspaceDependencies<P>): WorkspaceIns
       const blocked = await admitted(deps.authority, access, 'workspace.attach', workspace)
       if (blocked !== null) return blocked
 
-      const found = await governed(deps, tenant, workspace)
+      const found = await governed(deps, access.tenant, tenant, workspace)
       if (found.kind !== 'governed') return found
       if (decide(standingOf(found.state.relation), 'attach') !== 'allow') return NOT_PERMITTED
       const record = found.state.instances.find(candidate => candidate.instance === instance)

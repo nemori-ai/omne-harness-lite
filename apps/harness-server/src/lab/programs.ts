@@ -45,7 +45,7 @@ export const labProgramsRow = defineRow({
     inject: [scheduleProgramsKey],
     apply(ctx: Context) {
       const programs = ctx.get(scheduleProgramsKey) as ScheduleProgramsService
-      ctx.effect(() => programs.register(sleepProgram(ctx)))
+      programs.register(sleepProgram(ctx))
     },
   },
 })

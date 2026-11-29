@@ -1,19 +1,22 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import {
+  MEDIA_ENGINES_POINT,
   mediaEnginesKey,
+  mediaEnginesPlugin,
   mediaImageKey,
   mediaIndexKey,
   mediaKey,
   mediaStoresKey,
+  mediaStoresPlugin,
 } from '@omne-harness/media-cordis-contract/cordis'
-import {
-  MediaEnginesProvider,
-  MediaStoresProvider,
-  createMediaPlugin,
-} from '@omne-harness/media/cordis'
+import { createMediaPlugin } from '@omne-harness/media/cordis'
+import { GUEST_FORMS_POINT } from '@omne-harness/plugin-host-local'
 import { z } from 'zod'
+import { tenantScope } from '../../entry/tenant-scope.ts'
 import { runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
+import { ENGINES_EXAMPLE, ENGINES_GIVES, engineGuestForm } from './guest-engine.ts'
 
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 const MIB = 1024 * 1024
@@ -42,26 +45,37 @@ export const mediaConfig = z.strictObject({
     .prefault({}),
 })
 
-/** The custody of media and the registries its byte stores and converter engines come to. */
+/** The custody of media and the points its byte stores and converter engines come to; engines are read as the tenant a conversion is for, and a plugin's engine is made by the form here. */
 export const mediaRow = defineRow({
   row: 'media',
   implementation: 'real',
   manifest: {
     provides: [mediaStoresKey, mediaEnginesKey, mediaKey],
-    injects: [mediaIndexKey, mediaImageKey],
+    injects: [mediaIndexKey, mediaImageKey, dynamisKey],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },
   plugin: {
     name: 'media',
-    inject: [mediaIndexKey, mediaImageKey],
+    inject: [mediaIndexKey, mediaImageKey, dynamisKey],
     Config: mediaConfig,
     apply(ctx: Context, raw: unknown) {
       const { writeTo, ...config } = mediaConfig.parse(raw)
       const time = runTimeOf(ctx)
       const timer = { after: (delayMs: number, fire: () => void) => time.after(delayMs, fire) }
-      ctx.plugin(MediaStoresProvider)
-      ctx.plugin(MediaEnginesProvider)
+      ctx.plugin(mediaStoresPlugin)
+      ctx.plugin(mediaEnginesPlugin, { scopeOf: tenantScope })
+      ;(ctx.get(dynamisKey) as DynamisService).put([
+        {
+          point: GUEST_FORMS_POINT,
+          key: MEDIA_ENGINES_POINT,
+          id: '',
+          scope: [],
+          rank: 0,
+          digest: `${MEDIA_ENGINES_POINT}@media`,
+          item: { form: engineGuestForm, gives: ENGINES_GIVES, example: ENGINES_EXAMPLE },
+        },
+      ])
       ctx.plugin(createMediaPlugin({ config, writeTo, timer }))
     },
   },
