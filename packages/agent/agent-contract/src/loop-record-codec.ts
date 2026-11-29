@@ -3,8 +3,13 @@ import type { Failure } from './evaluation.ts'
 import {
   decodeActionId,
   decodeAgentOperationId,
+  decodeCardRoundId,
   decodeConsumptionId,
   decodeInputBatchId,
+  decodePassageId,
+  judgeEvidence,
+  type ActionId,
+  type DurableEvidence,
 } from './identity.ts'
 import {
   AGENT_POINTS,
@@ -22,7 +27,6 @@ import {
   type LoopSlot,
   type LoopVerdict,
 } from './loop-record.ts'
-import type { ActionId } from './identity.ts'
 import type { DenialCategory } from './passages.ts'
 
 type Plain = Readonly<Record<string, unknown>>
@@ -374,13 +378,15 @@ function slot(value: unknown): Read<LoopSlot> {
 }
 
 const CARD_OPENED: readonly [readonly string[], Decode] = [
-  ['action', 'point', 'round', 'request'],
+  ['action', 'point', 'passage', 'round', 'request'],
   (entry, call) => {
     const action = actionOrNull(entry['action'])
     if (!('ok' in action)) return action
     const point = text(entry['point'], 'the point')
     if (!('ok' in point)) return point
-    const round = text(entry['round'], 'the round')
+    const passage = identity(decodePassageId, entry['passage'], 'the passage')
+    if (!('ok' in passage)) return passage
+    const round = identity(decodeCardRoundId, entry['round'], 'the round')
     if (!('ok' in round)) return round
     const request = data(entry['request'], 'the card request')
     if (!('ok' in request)) return request
@@ -389,25 +395,36 @@ const CARD_OPENED: readonly [readonly string[], Decode] = [
       call,
       action: action.ok,
       point: point.ok,
+      passage: passage.ok,
       round: round.ok,
       request: request.ok,
     })
   },
 ]
 
+const CARD_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  'card-presented': ['kind', 'round', 'cards'],
+  'card-answered': ['kind', 'round', 'answer'],
+  'card-closed': ['kind', 'round', 'why'],
+}
+
 function cardRound(value: Plain): Read<LoopRecordEntry> {
-  const kind = value['kind']
-  const keys =
-    kind === 'card-answered'
-      ? ['kind', 'round', 'answer']
-      : kind === 'card-closed'
-        ? ['kind', 'round', 'why']
-        : ['kind', 'round']
-  const read = fields(value, keys, 'the entry')
+  const kind = value['kind'] as string
+  const read = fields(value, CARD_FIELDS[kind] ?? [], 'the entry')
   if (!('ok' in read)) return read
-  const round = text(value['round'], 'the round')
+  const round = identity(decodeCardRoundId, value['round'], 'the round')
   if (!('ok' in round)) return round
-  if (kind === 'card-presented') return succeed({ kind, round: round.ok })
+  if (kind === 'card-presented') {
+    const listed = value['cards']
+    if (!Array.isArray(listed)) return fail('the cards are not a list')
+    const cards: DurableEvidence[] = []
+    for (const item of listed) {
+      const card = judgeEvidence(item)
+      if (!('ok' in card)) return fail('a card is not evidence')
+      cards.push(card.ok)
+    }
+    return succeed({ kind, round: round.ok, cards })
+  }
   if (kind === 'card-answered') {
     const given = data(value['answer'], 'the card answer')
     return 'ok' in given ? succeed({ kind, round: round.ok, answer: given.ok }) : given

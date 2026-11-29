@@ -9,6 +9,9 @@ import {
   NEEDS_COMPACTION,
   type ActionId,
   type AgentOperationId,
+  type CardRoundId,
+  type DurableEvidence,
+  type PassageId,
   type ConsumptionId,
   type InputBatchId,
   type LoopEffectTarget,
@@ -551,6 +554,13 @@ const slot = (call: number, name: string, filled: LoopSlot = RECEIVED): LoopReco
 })
 const result = (call: number, name: string) => [...afterAct(call, name), slot(call, name)]
 const SLOTS: LoopRecordEntry = { kind: 'fed', call: 1, answer: { kind: 'slots' } }
+const roundOf = (round: string) => round as CardRoundId
+const CARD: DurableEvidence = {
+  owner: 'cards',
+  record: 'card-1',
+  revision: '1',
+  digest: 'sha256:c',
+}
 const opened = (
   round: string,
   name: string | null = 'a',
@@ -560,19 +570,24 @@ const opened = (
   call: 1,
   action: name === null ? null : action(name),
   point,
-  round,
+  passage: `passage-${round}` as PassageId,
+  round: roundOf(round),
   request: { ask: round },
 })
-const presented = (round: string): LoopRecordEntry => ({ kind: 'card-presented', round })
+const presented = (round: string): LoopRecordEntry => ({
+  kind: 'card-presented',
+  round: roundOf(round),
+  cards: [CARD],
+})
 const answeredCard = (round: string): LoopRecordEntry => ({
   kind: 'card-answered',
-  round,
+  round: roundOf(round),
   answer: { allow: true },
 })
 const closed = (
   round: string,
   why: Extract<LoopRecordEntry, { kind: 'card-closed' }>['why'],
-): LoopRecordEntry => ({ kind: 'card-closed', round, why })
+): LoopRecordEntry => ({ kind: 'card-closed', round: roundOf(round), why })
 const BATCH_ENTRIES = [
   act(1, 'a', 'b'),
   allowed(1, 'a', true),
@@ -787,6 +802,13 @@ describe('cards on a loop execution record', () => {
     })
   })
 
+  it("hold a program's own tool call until its admission card settles", () => {
+    const [ask, pass, passed, issue] = tool(1)
+    const asking = [ADOPTED, ask!, pass!, passed!, opened('r1', null)]
+    expect(breaks([...asking, presented('r1'), issue!])).toEqual({ at: 6, rule: 'card-open' })
+    expect(breaks([...asking, presented('r1'), answeredCard('r1'), issue!])).toBeNull()
+  })
+
   // AnsweredNotRepresented: a round answered or closed is not presented or answered again.
   it('are presented, then answered or closed, each at most once', () => {
     const open = [ADOPTED, act(1, 'a'), opened('r1')]
@@ -794,7 +816,15 @@ describe('cards on a loop execution record', () => {
     expect(breaks([...open, presented('r1'), presented('r1')])).toEqual({ at: 4, rule: 'settled' })
     const answered = [...open, presented('r1'), answeredCard('r1')]
     expect(view(answered).cards).toEqual([
-      { call: 1, action: 'a', point: 'admission', round: 'r1', state: 'answered' },
+      {
+        call: 1,
+        action: 'a',
+        point: 'admission',
+        passage: 'passage-r1',
+        round: 'r1',
+        state: 'answered',
+        cards: [CARD],
+      },
     ])
     for (const again of [presented('r1'), answeredCard('r1'), closed('r1', 'invalidated')])
       expect(breaks([...answered, again])).toEqual({ at: 5, rule: 'settled' })
@@ -830,8 +860,22 @@ describe('cards on a loop execution record', () => {
       presented('r3'),
     ])
     expect(loopHumanWaits(read)).toEqual([
-      { call: 1, action: 'b', point: 'admission', round: 'r2' },
-      { call: 1, action: null, point: 'careful.review', round: 'r3' },
+      {
+        call: 1,
+        action: 'b',
+        point: 'admission',
+        passage: 'passage-r2',
+        round: 'r2',
+        cards: [CARD],
+      },
+      {
+        call: 1,
+        action: null,
+        point: 'careful.review',
+        passage: 'passage-r3',
+        round: 'r3',
+        cards: [CARD],
+      },
     ])
   })
 })

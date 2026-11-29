@@ -109,7 +109,7 @@ export type ExtensionOutput =
 export type DecisionCardDraft = Readonly<{
   explanation: string
   options: readonly [CardOption, ...CardOption[]]
-  about: Readonly<{ position: Position; action?: ActionId }>
+  about: Readonly<{ position: ExtensionPosition; action?: ActionId }>
   proposedRewrite?: Readonly<{ option: CardOption['id']; effectiveArguments: string }>
   /** Filled by the card's issuer under the human-intervention card contract; the Agent does not read it. */
   detail?: JsonValue

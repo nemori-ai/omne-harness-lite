@@ -216,6 +216,8 @@ function closesCancel<P>(execution: LoopExecution, input: LoopJournalCommit<P>):
         return cancels.has(entry.control)
       case 'custody':
         return entry.why === 'cancel'
+      case 'card-closed':
+        return entry.why === 'cancelled'
       case 'finished':
         return entry.outcome.kind === 'cancelled'
       default:

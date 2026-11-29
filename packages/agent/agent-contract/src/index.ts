@@ -39,6 +39,7 @@ export {
   POSITION_OUTPUTS,
   cardDraftOf,
   cardRequestOf,
+  judgeCardDraft,
   judgeExtensionOutput,
 } from './judge-output.ts'
 export type {

@@ -1,5 +1,15 @@
-import type { AgentExecutionId, LoopRecordEntry } from '@omne-harness/agent-contract'
+import type {
+  AgentExecutionId,
+  AgentLoopJournal,
+  CardReply,
+  DecisionCardDraft,
+  DurableEvidence,
+  LoopRecordEntry,
+} from '@omne-harness/agent-contract'
 import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
+import { testEvidence } from '@omne-harness/agent/testing'
+import { succeed } from '@omne-harness/operation-result'
+import { waitingCalls } from '@omne-harness/session-contract'
 import { agentLoopJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { operationId } from '@omne-harness/session-contract/testing'
 import { intakeAccess, ok } from './world.ts'
@@ -15,7 +25,14 @@ export async function openLoop(
   script: LoopScript,
   options: Pick<
     W2Options,
-    'model' | 'tool' | 'wrapModels' | 'movableTools' | 'lostContact' | 'root' | 'deployedTenants'
+    | 'model'
+    | 'tool'
+    | 'wrapModels'
+    | 'movableTools'
+    | 'lostContact'
+    | 'root'
+    | 'deployedTenants'
+    | 'enabledExtensions'
   >,
 ): Promise<W2World> {
   const loops = scriptedLoops<unknown>({ script })
@@ -58,6 +75,19 @@ export async function recordUntilSettled(w: W2World, execution: AgentExecutionId
   return { entries: last, settled: false }
 }
 
+/** Every entry that lands on a loop record from now on, in order: it is kept after the record is released. */
+export function appendedTo(w: W2World): LoopRecordEntry[] {
+  const landed: LoopRecordEntry[] = []
+  const journal = loopJournal(w) as { appendLoop: AgentLoopJournal<unknown>['appendLoop'] }
+  const append = journal.appendLoop.bind(journal)
+  journal.appendLoop = async input => {
+    const answer = await append(input)
+    if ('ok' in answer) landed.push(...input.append)
+    return answer
+  }
+  return landed
+}
+
 /** The entries of the execution's record as it is now. */
 export async function entriesOf(w: W2World, execution: AgentExecutionId) {
   const read = await loopJournal(w).loadLoop({ ...w.agentAccess, execution })
@@ -92,4 +122,48 @@ export async function takenAsInput(w: W2World, consumption: string): Promise<boo
   return (backgroundCalls ?? []).some(
     call => call.consumption === consumption && call.settled === 'input',
   )
+}
+
+/** A person behind a card port the processes share: a round is presented once, and read as `reply` says now. */
+export type Person = { presented: Map<string, readonly DurableEvidence[]>; reply: CardReply }
+
+export const PENDING: CardReply = { kind: 'pending' }
+export const answered = (option: string): CardReply => ({
+  kind: 'chosen',
+  option,
+  value: null,
+  evidence: testEvidence(`answer/${option}`),
+})
+
+export function seatPerson(w: W2World, person: Person): void {
+  w.cards.present.always(async input => {
+    const cards = input.requests.map(request => testEvidence(`card/${request.identity}`))
+    person.presented.set(input.round, cards)
+    return succeed(cards)
+  })
+  w.cards.lookup.always(async input => {
+    const cards = person.presented.get(input.round)
+    return succeed(
+      cards === undefined
+        ? { kind: 'not-presented', exclusion: testEvidence(`absent/${input.round}`) }
+        : { kind: 'presented', cards },
+    )
+  })
+  w.cards.read.always(async () => succeed(person.reply))
+}
+
+/** Admission asks a person with this card until it is handed an answer, then lets the action out. */
+export function askingAdmission(w: W2World, card: DecisionCardDraft): void {
+  w.admission.always(async input =>
+    succeed(
+      input.decision === null
+        ? { kind: 'need-decision', card, evidence: testEvidence('admission/asks') }
+        : { kind: 'allow', evidence: testEvidence('admission/answered') },
+    ),
+  )
+}
+
+/** The calls the session lists as waiting on a person. */
+export async function waitingOn(w: W2World) {
+  return waitingCalls(ok(await w.probe.readWork(intakeAccess)))
 }

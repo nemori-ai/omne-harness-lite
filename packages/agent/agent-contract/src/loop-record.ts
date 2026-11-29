@@ -1,6 +1,14 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { Failure } from './evaluation.ts'
-import type { ActionId, AgentOperationId, ConsumptionId, InputBatchId } from './identity.ts'
+import type {
+  ActionId,
+  AgentOperationId,
+  CardRoundId,
+  ConsumptionId,
+  DurableEvidence,
+  InputBatchId,
+  PassageId,
+} from './identity.ts'
 import type { DenialCategory } from './passages.ts'
 
 export type CallNo = number
@@ -148,12 +156,13 @@ export type LoopRecordEntry =
       call: number
       action: ActionId | null
       point: string
-      round: string
+      passage: PassageId
+      round: CardRoundId
       request: LoopData
     }>
-  | Readonly<{ kind: 'card-presented'; round: string }>
-  | Readonly<{ kind: 'card-answered'; round: string; answer: LoopData }>
-  | Readonly<{ kind: 'card-closed'; round: string; why: LoopCardClosing }>
+  | Readonly<{ kind: 'card-presented'; round: CardRoundId; cards: readonly DurableEvidence[] }>
+  | Readonly<{ kind: 'card-answered'; round: CardRoundId; answer: LoopData }>
+  | Readonly<{ kind: 'card-closed'; round: CardRoundId; why: LoopCardClosing }>
   | Readonly<{ kind: 'fed'; call: CallNo; answer: LoopAnswer }>
   | Readonly<{
       kind: 'custody'
@@ -196,8 +205,10 @@ export type LoopCard = Readonly<{
   call: number
   action: ActionId | null
   point: string
-  round: string
+  passage: PassageId
+  round: CardRoundId
   state: LoopCardState
+  cards: readonly DurableEvidence[]
 }>
 
 export type LoopRecordState =
@@ -271,13 +282,15 @@ export type LoopRecordBreak = Readonly<{ at: number; rule: LoopRecordRule }>
 export type LoopObligation =
   | Readonly<{ call: CallNo; kind: 'model' | 'tool' | 'compact' | 'act'; action: ActionId }>
   | Readonly<{ call: CallNo; kind: 'pass' }>
-  | Readonly<{ call: number; kind: 'card'; round: string }>
+  | Readonly<{ call: number; kind: 'card'; round: CardRoundId }>
 
 export type LoopHumanWait = Readonly<{
   call: number
   action: ActionId | null
   point: string
-  round: string
+  passage: PassageId
+  round: CardRoundId
+  cards: readonly DurableEvidence[]
 }>
 
 export const NEEDS_COMPACTION = 'needs-compaction'
@@ -364,8 +377,8 @@ export function loopObligations(view: LoopRecordView): readonly LoopObligation[]
 }
 
 export function loopHumanWaits(view: LoopRecordView): readonly LoopHumanWait[] {
-  return view.cards.flatMap(({ call, action, point, round, state }) =>
-    state === 'presented' ? [{ call, action, point, round }] : [],
+  return view.cards.flatMap(({ call, action, point, passage, round, state, cards }) =>
+    state === 'presented' ? [{ call, action, point, passage, round, cards }] : [],
   )
 }
 
@@ -403,10 +416,12 @@ type Rule<K extends LoopRecordEntry['kind']> = (
   entry: Extract<LoopRecordEntry, { kind: K }>,
 ) => Step
 
-const issuedOrBlocked: Rule<'issued' | 'blocked'> = (draft, entry) =>
-  entry.target.kind === 'finish'
+const issuedOrBlocked: Rule<'issued' | 'blocked'> = (draft, entry) => {
+  if (draft.cards.some(card => card.call === entry.call && isOpen(card))) return 'card-open'
+  return entry.target.kind === 'finish'
     ? open(draft, entry.call, { ...entry, fed: false, held: false })
     : answered(draft, entry, entry.target)
+}
 
 const RULES: { readonly [K in LoopRecordEntry['kind']]: Rule<K> } = {
   adopted: () => 'adopted-again',
@@ -691,14 +706,14 @@ function slotWaits(draft: Draft, act: LoopAct, slot: LoopSlot): Step {
 
 function cardOpened(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'card-opened' }>): Step {
   if (draft.state.kind === 'cancelled') return 'after-cancel'
-  const { call, action, point, round } = entry
+  const { call, action, point, passage, round } = entry
   if (call > draft.calls.length) return 'unknown-call'
   if (action !== null && actAt(draft, call, action) < 0) return 'not-in-batch'
   if (draft.cards.some(card => card.round === round)) return 'round-again'
   const same = (card: LoopCard) =>
     card.call === call && card.action === action && card.point === point
   if (draft.cards.some(card => same(card) && isOpen(card))) return 'card-open'
-  draft.cards.push({ call, action, point, round, state: 'opened' })
+  draft.cards.push({ call, action, point, passage, round, state: 'opened', cards: [] })
   return null
 }
 
@@ -715,7 +730,7 @@ function cardSettled(
     case 'card-presented':
       if (cancelled) return 'after-cancel'
       if (found.state !== 'opened') return 'settled'
-      draft.cards[at] = { ...found, state: 'presented' }
+      draft.cards[at] = { ...found, state: 'presented', cards: entry.cards }
       return null
     case 'card-answered':
       if (cancelled) return 'after-cancel'

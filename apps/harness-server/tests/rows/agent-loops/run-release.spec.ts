@@ -10,6 +10,7 @@ import type { BuiltinExtensions } from '@omne-harness/loop-extension-contract'
 import { askerIn, extensions, files, plannedModel } from '../../support/planned-calls.ts'
 import { tenantOf as publishingTenantOf } from '../loop-extension/support.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
+import { answerCard, pendingCard } from '../authorization/release-flow-support.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -45,6 +46,19 @@ while (reply.actions.length > 0) {
   reply = await model()
 }
 return finish()
+`
+
+const ASKER = `---
+name: asker
+summary: Runs a shell line itself, once a person lets it.
+---
+`
+const ASKER_SCRIPT = `await take()
+const ran = await tool({
+  name: 'Shell',
+  arguments: { command: 'execute', intent: 'say it is done', params: { script: 'echo program-done' } },
+})
+return finish(ran.ok && ran.text.includes('program-done') ? 'it ran' : 'it did not run: ' + ran.text)
 `
 
 const GUARD: LoopExtensionDeclaration = {
@@ -270,6 +284,72 @@ describe('a program loop on the release tree', () => {
         expect(callId).toBeDefined()
         expect(JSON.stringify(last[2]?.payload)).toContain(`"callId":"${callId}"`)
         expect(tree.modelAuthorizations().length - asked).toBe(2)
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'a program loop whose own tool call needs a person waits on the card, and goes on once the person answers through the CLI',
+    { tags: ['slow'], timeout: 420_000 },
+    async () => {
+      const project = realpathSync(mkdtempSync(join(tmpdir(), 'loop-asker-')))
+      const options = { script: plannedModel, permission: 'bypass-permissions' }
+      const exitCode = await onReleaseTree(options, async tree => {
+        const { workspace, instance } = (await ok(tree, ['workspace', 'register', project])).body
+        const at = ['--workspace', String(workspace), '--instance', String(instance)]
+        const created = await ok(tree, ['create-session', '--definition', 'coding', ...at])
+        const session = String(created.body['session'])
+        const write = (path: string, text: string) =>
+          files('write', { path, text, mode: 'create', parents: true })
+        const published = await askerIn(tree)(
+          session,
+          [write('loops/asker/LOOP.md', ASKER)],
+          [write('loops/asker/loop.ts', ASKER_SCRIPT)],
+          [
+            extensions('publish', {
+              id: 'op-loop-asker',
+              category: 'LoopDefinition',
+              name: 'asker',
+              dir: 'loops/asker',
+            }),
+          ],
+        )
+        expect(published).toContain('done OmneExtensions publish')
+        const tenant = tenantOf(savedTenant(tree.home))
+        expect(
+          await tree.clients.session['select-loop']({
+            tenant,
+            session,
+            controlId: 'c-asker',
+            loop: 'asker',
+          }),
+        ).toMatchObject({ outcome: 'succeeded' })
+        const mode = (await ok(tree, ['read-permission-mode', '--session', session])).body
+        await ok(tree, [
+          'change-permission-mode',
+          '--session',
+          session,
+          '--mode',
+          'auto_permission',
+          '--expected-revision',
+          String(mode['revision']),
+        ])
+
+        const sent = await tree.cli(['send-input', '--session', session, '--text', 'run it'])
+        expect(sent.status, sent.stderr).toBe(0)
+        const card = await pendingCard(tree, session, 'the program call')
+        await answerCard(tree, card, ['--option', 'allow-once'], 'reply-asker')
+        const entries = await pollUntil(
+          'the asker loop run to end',
+          () => historyOf(tree, session),
+          seen => seen.filter(entry => entry.kind === 'run.terminal').length >= 2,
+        )
+        const ended = entries.filter(entry => entry.kind === 'run.terminal').at(-1)
+        expect(JSON.stringify(ended?.payload)).toContain('"completed"')
+        const reply = entries.filter(entry => entry.kind === 'message.assistant').at(-1)
+        expect(textsOf(reply?.payload)).toEqual(['it ran'])
+        expect(await tree.cards({ sessionRef: session, states: ['pending'] })).toEqual([])
       })
       expect(exitCode).toBe(0)
     },

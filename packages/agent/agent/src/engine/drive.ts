@@ -2,10 +2,10 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import type { Message } from '@omne-harness/message'
 import { resolveToolInvocationRef } from '@omne-harness/tool-contract'
 import {
-  admissionPassageOf,
   decodeAgentOperationId,
   toolActionOf,
   foldLoopRecord,
+  loopHumanWaits,
   loopObligations,
   type Access,
   type ActionId,
@@ -21,6 +21,7 @@ import {
   type LoopDefinitions,
   type LoopCall,
   type LoopFailure,
+  type LoopHumanWait,
   type LoopIssueTarget,
   type LoopJournalCommit,
   type LoopPrograms,
@@ -31,6 +32,7 @@ import {
   type AgentPoint,
   type Subject,
   type ReceivedEntry,
+  type Waiting,
 } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentDependencies } from '../construction.ts'
@@ -43,7 +45,9 @@ import {
   toolResultCandidate,
 } from '../loop/tools.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
+import { admissionPlace, admitAsking } from './admission-steps.ts'
 import { BatchSteps } from './batch-steps.ts'
+import { CardSteps, plainData } from './card-steps.ts'
 import { wake, type AskedCall } from './replay.ts'
 import { modelAnswer, modelResultOf } from './model-call.ts'
 import {
@@ -88,6 +92,7 @@ export type LoopEngineDependencies<P, B extends ContentBlock> = Pick<
   | 'tools'
   | 'toolRequests'
   | 'admission'
+  | 'cards'
   | 'handoff'
   | 'clock'
   | 'conditions'
@@ -133,6 +138,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   private readonly controls = new ControlSteps<P, B>(this)
   private readonly ends = new EndSteps<P, B>(this)
   private readonly batches = new BatchSteps<P, B>(this)
+  readonly cards: CardSteps<P, B>
   readonly results = new ResultSteps<P, B>(this)
   signal: AbortSignal = new AbortController().signal
   readonly deps: LoopEngineDependencies<P, B>
@@ -144,6 +150,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   private stopped: LoopFailure | null = null
   private cursor: string | null = null
   private poked: (() => void) | null = null
+  private awaitsPerson = false
 
   constructor(deps: LoopEngineDependencies<P, B>, of: DriveFor<P>) {
     this.deps = deps
@@ -152,13 +159,13 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.authority = of.authority
     this.scope = of.scope
     this.loop = of.loop
+    this.cards = new CardSteps(this)
   }
 
   poke(): void {
     this.poked?.()
   }
 
-  /** Drives the execution until its record ends or the advance is lost; the failure says why it stopped. */
   async run(signal: AbortSignal): Promise<Failure | null> {
     this.signal = signal
     while (!signal.aborted) {
@@ -179,6 +186,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (!('ok' in folded))
       throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
     const view = folded.ok
+    this.awaitsPerson = view.cards.some(card => card.state === 'presented')
     if (view.state.kind === 'finished') return this.ends.observe(read.ok, view)
     const reprocessed = await this.results.reprocess(read.ok)
     if (reprocessed !== null) return reprocessed
@@ -306,7 +314,6 @@ export class LoopDrive<P, B extends ContentBlock> {
     }
   }
 
-  // One step of a pass at Agent's point: open it, conclude its next member, or give its effect once it ended.
   async pass(
     read: LoopRecordRead,
     call: number,
@@ -349,25 +356,36 @@ export class LoopDrive<P, B extends ContentBlock> {
     const chain = chainOf(place, recorded)
     const ordinal = conclusions.length
     const fresh = this.requested.has(key(ordinal))
-    const at = this.at()
-    const concluded = await concludeMember(
-      this.deps,
-      at,
-      chain,
-      ordinal,
-      place.action,
-      subject,
-      conclusions,
-      fresh,
-      this.signal,
+    const moved = await this.cards.member(
+      read,
+      this.folded(read),
+      { call, action: serves, point: `${point}/${ordinal}` },
+      asked =>
+        concludeMember(
+          this.deps,
+          this.at(),
+          chain,
+          ordinal,
+          place.action,
+          subject,
+          conclusions,
+          fresh,
+          this.signal,
+          asked,
+        ),
+      concluded =>
+        'ok' in concluded && concluded.ok.kind === 'ask'
+          ? {
+              card: concluded.ok.conclusion.output.card,
+              passage: concluded.ok.conclusion.passage,
+              ask: plainData(concluded.ok.conclusion),
+            }
+          : null,
     )
+    if ('step' in moved) return moved.step
+    const concluded = moved.result
     if ('failure' in concluded) return this.unless(concluded.failure)
-    if (concluded.ok.kind === 'unresolved') return 'idle'
-    if (concluded.ok.kind === 'ask')
-      return this.halt(
-        'rejected',
-        `call ${call}: a member at ${point} asks a person, which this engine does not present`,
-      )
+    if (concluded.ok.kind !== 'final') return 'idle'
     const conclusion = JSON.parse(JSON.stringify(concluded.ok.conclusion)) as LoopData
     const all = [...conclusions, concluded.ok.conclusion]
     const member: LoopRecordEntry = {
@@ -464,21 +482,16 @@ export class LoopDrive<P, B extends ContentBlock> {
     )
     if (typeof before !== 'object' || !('effect' in before)) return before
     if (before.effect.route === 'vetoed') return blocked('extension', vetoReason(before.effect))
-    const effectiveArguments = rewrittenArguments(before.effect) ?? tool.effectiveArguments
-    const admitted = await this.deps.admission.admit({
-      ...input,
-      effectiveArguments,
-      advance: this.authority,
-      passage: minted(admissionPassageOf(action), action),
+    const judged = await admitAsking(this, read, this.folded(read), admissionPlace(call, null), {
+      action,
+      original: tool.original,
+      effectiveArguments: rewrittenArguments(before.effect) ?? tool.effectiveArguments,
       definition,
-      permissions: [],
-      decision: null,
     })
-    if ('failure' in admitted) return { kind: 'lost', failure: admitted.failure }
-    const decision = admitted.ok
+    if (judged.kind === 'step') return judged.step
+    if (judged.kind === 'refused') return blocked('admission', judged.reason)
+    const { decision, effectiveArguments } = judged
     if (decision.kind === 'deny') return blocked('admission', decision.reason)
-    if (decision.kind === 'need-decision')
-      return blocked('admission', 'the action needs a decision a person makes')
     if (decision.kind !== 'allow') return 'idle'
     const prepared = await requests.prepare({ ...input, effectiveArguments, definition })
     if ('failure' in prepared) return { kind: 'lost', failure: prepared.failure }
@@ -745,20 +758,31 @@ export class LoopDrive<P, B extends ContentBlock> {
     return 'idle'
   }
 
+  /** Every wait as the commit leaves it: the producers of the open calls, then the cards a person has before them. */
   waitsOf(
     read: LoopRecordRead,
     open: ReadonlySet<ActionId>,
-    changed: EffectIntent,
-  ): readonly Readonly<{ kind: 'producer'; pending: PendingCall }>[] {
-    const known = read.effects.some(item => item.action === changed.action)
-    const effects = known
-      ? read.effects.map(item => (item.action === changed.action ? changed : item))
-      : [...read.effects, changed]
-    return effects.flatMap(({ action, pending }) =>
+    changed: EffectIntent | null,
+    human: readonly LoopHumanWait[] = loopHumanWaits(this.folded(read)),
+  ): readonly Waiting[] {
+    const known = changed !== null && read.effects.some(item => item.action === changed.action)
+    const effects =
+      changed === null
+        ? read.effects
+        : known
+          ? read.effects.map(item => (item.action === changed.action ? changed : item))
+          : [...read.effects, changed]
+    const producers = effects.flatMap(({ action, pending }): Waiting[] =>
       open.has(action) && (pending.kind === 'model' || pending.association === 'associated')
-        ? [{ kind: 'producer' as const, pending }]
+        ? [{ kind: 'producer', pending }]
         : [],
     )
+    const people = human.map(({ passage, cards }): Waiting => ({ kind: 'human', passage, cards }))
+    return [...producers, ...people]
+  }
+
+  openOf(view: LoopRecordView): ReadonlySet<ActionId> {
+    return new Set(loopObligations(view).flatMap(owed => ('action' in owed ? [owed.action] : [])))
   }
 
   // The veto a finish of this call was answered with, when the decider ended without asking anything after it.
@@ -866,6 +890,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.poked = stop
     signal.addEventListener('abort', stop, { once: true })
     const timer = setTimeout(stop, WAKE_INTERVAL_MS)
+    if (this.awaitsPerson) this.replied(wait).catch(() => undefined)
     try {
       const pages = this.deps.journal.output.events({
         ...this.at(),
@@ -889,5 +914,11 @@ export class LoopDrive<P, B extends ContentBlock> {
       signal.removeEventListener('abort', stop)
       this.poked = null
     }
+  }
+
+  // A person's reply comes by the card port, not the record: the first change it tells of ends the wait.
+  private async replied(wait: AbortController): Promise<void> {
+    for await (const _ of this.deps.cards.changes({ ...this.access, signal: wait.signal }))
+      return wait.abort()
   }
 }

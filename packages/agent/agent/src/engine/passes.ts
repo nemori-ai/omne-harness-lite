@@ -9,6 +9,8 @@ import type {
   ChainMember,
   Conclusion,
   ExtensionChain,
+  ExtensionInvocationResult,
+  ExtensionReplayBinding,
   Failure,
   LoopRecordEntry,
   Subject,
@@ -99,7 +101,6 @@ export async function openChain<P>(
   return succeed({ position, dimension, purpose, pass: pass.id, members, basis: enabled.ok.basis })
 }
 
-/** The chain a recorded pass pinned, read back member by member. */
 export function chainOf(pass: PassAt, recorded: AgentPass): ExtensionChain {
   const { position, dimension, purpose } = pass
   const members = recorded.chain.map(item => JSON.parse(item) as ChainMember)
@@ -131,6 +132,7 @@ export async function concludeMember<P>(
   earlier: readonly Conclusion[],
   fresh: boolean,
   signal: AbortSignal,
+  asked: MemberCards = NOT_ASKED,
 ): Promise<Outcome<Concluded, Failure>> {
   const { principal, tenant, execution } = at
   const input = agentEvidence(`${chain.pass}/${action ?? ''}/input/${ordinal}`, subject)
@@ -148,21 +150,35 @@ export async function concludeMember<P>(
   const conflict = conflictOf(chain.members, ordinal)
   if (conflict !== null)
     return succeed(concludeCall(call, invocation, { kind: 'errored', error: conflict }))
+  if (asked.given !== null) return succeed(concludeCall(call, invocation, asked.given))
   const resolved = await owner?.resolve({ principal, tenant, passage: call })
-  const mode = fresh
-    ? ({ kind: 'fresh' } as const)
-    : ({ kind: 'replay', binding: replayBinding(call) } as const)
-  const asked = { position: call.position, subject, earlier, execution, passage: call.id }
+  // A member a person answered is called again in replay mode, its binding holding the rounds and the replies.
+  const mode =
+    asked.rounds.length > 0
+      ? ({
+          kind: 'replay',
+          binding: { passage: call.id, rounds: asked.rounds, control: 'valid' },
+        } as const)
+      : fresh
+        ? ({ kind: 'fresh' } as const)
+        : ({ kind: 'replay', binding: replayBinding(call) } as const)
+  const request = { position: call.position, subject, earlier, execution, passage: call.id }
   const result =
     resolved === undefined || 'failure' in resolved
       ? ({ kind: 'notStartedUnavailable' } as const)
       : await resolved.ok.invoke(
-          call.dimension === null ? asked : { ...asked, dimension: call.dimension },
+          call.dimension === null ? request : { ...request, dimension: call.dimension },
           signal,
           mode,
         )
   return succeed(concludeCall(call, invocation, result))
 }
+
+export type MemberCards = Readonly<{
+  rounds: ExtensionReplayBinding['rounds']
+  given: ExtensionInvocationResult | null
+}>
+const NOT_ASKED: MemberCards = { rounds: [], given: null }
 
 export const ended = (chain: ExtensionChain, conclusions: readonly Conclusion[]): boolean =>
   conclusions.length === chain.members.length || conclusions.some(vetoes)

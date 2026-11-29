@@ -69,7 +69,12 @@ export class ControlSteps<P, B extends ContentBlock> {
       view.state.kind === 'open' ? [{ kind: 'cancelled', control: cancel.operation }] : []
     let unknown = false
     for (const owed of loopObligations(view)) {
-      if (owed.kind === 'card') throw new TypeError(`round ${owed.round} is open on a cancel`)
+      if (owed.kind === 'card') {
+        const left = await this.host.cards.withdrawn(read, view, owed.round, 'cancelled')
+        if (left !== null) return left
+        append.push({ kind: 'card-closed', round: owed.round, why: 'cancelled' })
+        continue
+      }
       const fate = await this.fateOf(this.pendingOf(read, owed))
       if (typeof fate === 'object') return fate
       if (fate === 'unknown') unknown = true

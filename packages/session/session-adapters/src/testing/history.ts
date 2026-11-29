@@ -5,7 +5,7 @@ import { itemText, peekClosed } from './closed-items.ts'
 import { ASSOCIATION_FAMILY, ORIGIN_FAMILY } from './closed-rows.ts'
 export { HistoryFailure, corrupt, unavailable } from './history-failure.ts'
 import { normalizeControl } from './control.ts'
-import { captureHuman, humanWaiting } from './human.ts'
+import { captureHuman, captureLoopHuman, humanWaiting } from './human.ts'
 import type {
   AgentEvent,
   Authority,
@@ -476,14 +476,12 @@ export function captureEventOriginal(
   const pending = pendingOf(root, execution, event)
   root.agent.pendingEvents.set(`${execution.id}\0${event.sequence}`, pending)
   for (const value of pending) rememberCallOrigin(root, execution, event, value)
-  if (
-    execution.loop === null &&
-    event.body.kind === 'waiting' &&
-    event.body.waits.some(wait => wait.kind === 'human')
-  )
+  if (event.body.kind === 'waiting' && event.body.waits.some(wait => wait.kind === 'human'))
     root.agent.human.set(
       `${execution.id}\0${event.sequence}`,
-      captureHuman(event, execution.checkpoint, receipt),
+      execution.loop === null
+        ? captureHuman(event, execution.checkpoint, receipt)
+        : captureLoopHuman(event, execution.loop.entries, receipt),
     )
 }
 const normalized = new WeakMap<AgentEvent, readonly SessionLogConsequence[]>()

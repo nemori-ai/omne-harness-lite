@@ -15,10 +15,12 @@ import {
   type DecisionCardDraft,
   type Dimension,
   type ExtensionOutput,
+  type LoopPointPosition,
   type Position,
   type Power,
 } from './extensions.ts'
 import { decodeActionId, type ActionId, type Adoption, type UtcInstantText } from './identity.ts'
+import { isLoopPointPosition } from './loop-definition.ts'
 import type { CardRequest, Subject } from './passages.ts'
 import type { Judgment, OutputRefusalReason } from './judgment.ts'
 
@@ -187,7 +189,10 @@ const card = z
   .strictObject({
     explanation: z.string(),
     options: z.tuple([option], option),
-    about: z.strictObject({ position: z.enum(POSITIONS), action: actionId.optional() }),
+    about: z.strictObject({
+      position: z.union([z.enum(POSITIONS), z.custom<LoopPointPosition>(isLoopPointPosition)]),
+      action: actionId.optional(),
+    }),
     proposedRewrite: z.strictObject({ option: text, effectiveArguments: z.string() }).optional(),
     detail: jsonValue.optional(),
   })
@@ -240,7 +245,7 @@ function copyOption(entry: z.output<typeof option>): CardOption {
   }
 }
 
-function copyCard(draft: Extract<Parsed, { kind: 'ask' }>['card']): DecisionCardDraft {
+function copyCard(draft: z.output<typeof card>): DecisionCardDraft {
   const [first, ...rest] = draft.options
   return {
     explanation: draft.explanation,
@@ -397,6 +402,14 @@ export function judgeExtensionOutput(
   const reason = outputRefusal(parsed, located.row, input)
   if (reason !== undefined) return refuse(reason)
   return { kind: 'accepted', value: freezeDeep(build(parsed)) }
+}
+
+/** A card a member at a loop point asks a person with, judged by the same shape as at Agent's points. */
+export function judgeCardDraft(value: unknown): DecisionCardDraft | null {
+  const copied = copyPlain(value, OUTPUT_LIMITS)
+  if (!copied.ok) return null
+  const parsed = card.safeParse(copied.value)
+  return parsed.success ? freezeDeep(copyCard(parsed.data)) : null
 }
 
 export const DECISION_CARD_DRAFT_SCHEMA: Adoption = Object.freeze({

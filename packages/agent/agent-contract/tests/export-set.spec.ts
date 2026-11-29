@@ -72,6 +72,7 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'judgeAdoption',
     'judgeAgentDefinition',
     'judgeAuthority',
+    'judgeCardDraft',
     'judgeEvidence',
     'judgeExtensionDeclaration',
     'judgeExtensionOutput',

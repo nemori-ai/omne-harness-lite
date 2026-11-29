@@ -49,7 +49,7 @@ import { emptyReceivingState, type ReceivingState } from './journal-receiving.ts
 import { bindTarget } from './binding-targets.ts'
 import { controlRecordOf } from './control-records.ts'
 import { journalEvidence, operationText, revisionOf, semanticKey } from './journal-values.ts'
-import { captureHuman } from './human.ts'
+import { captureHuman, captureLoopHuman } from './human.ts'
 import { receivedRecord, stampReceipt } from './received-records.ts'
 import type { CommonRoot } from './root.ts'
 
@@ -663,13 +663,14 @@ export function projectFragments(
     const pending = pendingsOf(out.callOrigins, execution, event)
     out.pendingEvents.set(key, pending)
     for (const value of pending) originOf(out.callOrigins, execution, event, value)
-    if (
-      execution.loop === null &&
-      event.body.kind === 'waiting' &&
-      event.body.waits.some(wait => wait.kind === 'human')
-    ) {
+    if (event.body.kind === 'waiting' && event.body.waits.some(wait => wait.kind === 'human')) {
       try {
-        out.human.set(key, captureHuman(event, execution.checkpoint, receipt))
+        out.human.set(
+          key,
+          execution.loop === null
+            ? captureHuman(event, execution.checkpoint, receipt)
+            : captureLoopHuman(event, execution.loop.entries, receipt),
+        )
       } catch {}
     }
   }

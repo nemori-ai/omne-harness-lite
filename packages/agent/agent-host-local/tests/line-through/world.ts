@@ -728,6 +728,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
   const selection = createScriptedModelSelection<unknown>()
   const loops = options.loops ?? unchosenLoops<unknown>()
   const admission = createScriptedActionAdmission<unknown>()
+  const cards = createScriptedDecisionCards<unknown>()
   const extensions = createScriptedExtensions<unknown>()
   const scriptedHandoff: readonly (readonly [unknown, object, string])[] =
     options.handoff === 'external' ? [] : [[MessageHandoffService, handoff.port, 'MessageHandoff']]
@@ -742,7 +743,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     [LoopDefinitionsService, loops.definitions, 'LoopDefinitions'],
     [LoopProgramsService, loops.programs, 'LoopPrograms'],
     [ExtensionImplementationsService, extensions.port, 'Extensions'],
-    [DecisionCardsService, createScriptedDecisionCards<unknown>().port, 'DecisionCards'],
+    [DecisionCardsService, cards.port, 'DecisionCards'],
     [ActionAdmissionService, admission.port, 'ActionAdmission'],
     [RegisteredReadsService, createScriptedReads<unknown>().port, 'Reads'],
   ] as const)
@@ -1162,6 +1163,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     receivedProvider,
     access,
     admission: admission.admit,
+    cards,
     extensions: extensions.resolve,
     tools,
     scripted,

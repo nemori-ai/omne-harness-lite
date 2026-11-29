@@ -1,8 +1,10 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
   foldLoopRecord,
+  judgeCardDraft,
   loopPointPosition,
   pointObjectProblem,
+  type DecisionCardDraft,
   type EnabledExtension,
   type ExtensionInvocationResult,
   type LoopCall,
@@ -20,15 +22,20 @@ import {
 } from '@omne-harness/agent-contract'
 import { canonical } from '../canonical.ts'
 import { callId } from '../loop/extension-pass.ts'
+import { plainData } from './card-steps.ts'
 import type { LoopDrive, Step } from './drive.ts'
-import { conflictOf, distinct } from './passes.ts'
+import { conflictOf, distinct, type MemberCards } from './passes.ts'
 import { loopAction } from './requests.ts'
 
 // A pass at a point the loop declares is a call of the decider: its chain is read once as it opens, its members conclude in order, and the reduction is its answer.
 
 type Member = EnabledExtension<LoopPointPosition>
 type OpenPass = Extract<LoopCall, { kind: 'pass' }>
-type Concluded = LoopPointConclusion | 'unresolved'
+type Asks = Readonly<{ asks: DecisionCardDraft; passage: PassageId }>
+type Concluded = LoopPointConclusion | Asks | 'unresolved'
+type Outcome =
+  | Readonly<{ output: LoopPointOutput; error?: string }>
+  | Readonly<{ asks: DecisionCardDraft }>
 
 const POWER_OUTPUTS = {
   observe: ['observed'],
@@ -107,16 +114,30 @@ function outputOf(
   }
 }
 
+// A member may ask a person where the point allows it; the card is judged as at Agent's points.
+function askOf(
+  point: LoopPointDeclaration,
+  member: Member,
+  value: unknown,
+): DecisionCardDraft | string | null {
+  if (!isObject(value) || value['kind'] !== 'ask') return null
+  if (!mayOutput(point, member, 'ask'))
+    return `bad_output: ask is not what this member may answer at ${point.name}`
+  return judgeCardDraft(value['card']) ?? 'bad_output: the card is not one a person can answer'
+}
+
 function concluded(
   point: LoopPointDeclaration,
   member: Member,
   object: LoopPointObject,
   result: ExtensionInvocationResult,
   replay: boolean,
-): Readonly<{ output: LoopPointOutput; error?: string }> | 'unresolved' {
+): Outcome | 'unresolved' {
   const failed = (error: string) => ({ output: failedOutput(point, member, error), error })
   switch (result.kind) {
     case 'output': {
+      const asked = askOf(point, member, result.value)
+      if (asked !== null) return typeof asked === 'string' ? failed(asked) : { asks: asked }
       const output = outputOf(point, member, object, result.value)
       return typeof output === 'string' ? failed(output) : { output }
     }
@@ -181,11 +202,11 @@ export class PointSteps<P, B extends ContentBlock> {
     })
   }
 
-  /** An open pass concludes its next member; the answer is fed with the last conclusion. */
   async next(read: LoopRecordRead, pass: OpenPass): Promise<Step> {
     const { call } = pass
     const point = this.host.loop.points.find(each => each.name === pass.point)
-    if (point === undefined || !isObject(pass.object))
+    const { object } = pass
+    if (point === undefined || !isObject(object))
       throw new TypeError(`call ${call} passes ${pass.point}, which the adopted loop does not hold`)
     const members = pass.chain.map(item => JSON.parse(item) as Member)
     const earlier = read.entries.flatMap(entry =>
@@ -194,8 +215,23 @@ export class PointSteps<P, B extends ContentBlock> {
         : [],
     )
     const ordinal = earlier.length
-    const conclusion = await this.conclude(call, point, members, ordinal, pass.object, earlier)
-    if (conclusion === 'unresolved') return 'idle'
+    const moved = await this.host.cards.member(
+      read,
+      this.host.folded(read),
+      { call, action: null, point: `${pass.point}/${ordinal}` },
+      asked => this.conclude(call, point, members, ordinal, object, earlier, asked),
+      concluded =>
+        concluded !== 'unresolved' && 'asks' in concluded
+          ? {
+              card: concluded.asks,
+              passage: concluded.passage,
+              ask: plainData({ asks: concluded.asks, passage: concluded.passage }),
+            }
+          : null,
+    )
+    if ('step' in moved) return moved.step
+    const conclusion = moved.result
+    if (conclusion === 'unresolved' || 'asks' in conclusion) return 'idle'
     const all = [...earlier, conclusion]
     const done = all.length === members.length || conclusion.output.kind === 'veto'
     const member: LoopRecordEntry = {
@@ -205,7 +241,7 @@ export class PointSteps<P, B extends ContentBlock> {
       conclusion: JSON.parse(JSON.stringify(conclusion)) as LoopData,
     }
     if (!done) this.requested.add(`${call}/${ordinal + 1}`)
-    const answer = answerOf(pass.object, all)
+    const answer = answerOf(object, all)
     const append: LoopRecordEntry[] = done
       ? [member, { kind: 'fed', call, answer: { kind: 'inline', value: answer } }]
       : [member]
@@ -223,6 +259,7 @@ export class PointSteps<P, B extends ContentBlock> {
     ordinal: number,
     object: LoopPointObject,
     earlier: readonly LoopPointConclusion[],
+    asked: MemberCards,
   ): Promise<Concluded> {
     const member = members[ordinal]
     if (member === undefined)
@@ -240,7 +277,11 @@ export class PointSteps<P, B extends ContentBlock> {
     const { declaration, implementation } = member
     const { position } = declaration
     const passage: LoopPointPassage = { id, position, ordinal, declaration, implementation }
-    const replay = !this.requested.has(`${call}/${ordinal}`)
+    const replay = !this.requested.has(`${call}/${ordinal}`) || asked.rounds.length > 0
+    if (asked.given !== null) {
+      const given = concluded(point, member, objectAfter(object, earlier), asked.given, replay)
+      return given === 'unresolved' || 'asks' in given ? 'unresolved' : said(given)
+    }
     const resolved = await this.host.deps.extensions?.resolve({ ...this.host.access, passage })
     const subject = objectAfter(object, earlier)
     const input: LoopPointInput = {
@@ -251,13 +292,17 @@ export class PointSteps<P, B extends ContentBlock> {
       passage: id,
     }
     const mode = replay
-      ? ({ kind: 'replay', binding: { passage: id, rounds: [], control: 'valid' } } as const)
+      ? ({
+          kind: 'replay',
+          binding: { passage: id, rounds: asked.rounds, control: 'valid' },
+        } as const)
       : ({ kind: 'fresh' } as const)
     const result: ExtensionInvocationResult =
       resolved === undefined || 'failure' in resolved
         ? { kind: 'notStartedUnavailable' }
         : await resolved.ok.invoke(input, this.host.signal, mode)
     const outcome = concluded(point, member, subject, result, replay)
-    return outcome === 'unresolved' ? outcome : said(outcome)
+    if (outcome === 'unresolved') return outcome
+    return 'asks' in outcome ? { asks: outcome.asks, passage: id } : said(outcome)
   }
 }

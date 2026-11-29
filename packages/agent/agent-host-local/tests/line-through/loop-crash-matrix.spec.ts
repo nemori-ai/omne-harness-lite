@@ -7,6 +7,7 @@ import type {
   AgentExecutionId,
   AgentLoopJournal,
   ConsumptionId,
+  DecisionCardDraft,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
@@ -28,7 +29,14 @@ import {
   type ModelScript,
   type W2World,
 } from './w2-world.ts'
-import { loopJournal, recordUntilSettled } from './loop-world.ts'
+import {
+  answered,
+  askingAdmission,
+  loopJournal,
+  recordUntilSettled,
+  seatPerson,
+  type Person,
+} from './loop-world.ts'
 
 const worlds: W2World[] = []
 const roots: string[] = []
@@ -64,9 +72,16 @@ type Process = Readonly<{
   root?: string
   asked: { count: number }
   lostContact?: (instance: string) => boolean
+  person?: Person
 }>
 
-async function openProcess({ root, asked, lostContact }: Process) {
+const RELEASE: DecisionCardDraft = {
+  explanation: 'let it read?',
+  options: [{ id: 'allow-once', label: 'Allow once' }],
+  about: { position: 'before_action' },
+}
+
+async function openProcess({ root, asked, lostContact, person }: Process) {
   const loops = scriptedLoops<unknown>({ worker })
   const w = await openW2World({
     reception: 'routed',
@@ -84,6 +99,10 @@ async function openProcess({ root, asked, lostContact }: Process) {
   })
   worlds.push(w)
   loops.choose('worker')
+  if (person !== undefined) {
+    seatPerson(w, person)
+    askingAdmission(w, RELEASE)
+  }
   return w
 }
 
@@ -149,9 +168,9 @@ async function instanceOf(w: W2World, execution: AgentExecutionId) {
   return attachment.instance
 }
 
-async function straightRun() {
+async function straightRun(person?: Person) {
   const asked = { count: 0 }
-  const w = await openProcess({ asked })
+  const w = await openProcess({ asked, ...(person === undefined ? {} : { person }) })
   const commits = landedOn(w)
   await w.createSession('loop-crash')
   await w.runRound(1, 'what does the readme say', 30_000, 'settled')
@@ -161,15 +180,17 @@ async function straightRun() {
     commits: commits.length,
     models: asked.count,
     tools: w.tools.invoke.calls.length,
+    presents: w.cards.present.calls.length,
     processed: commits.filter(commit => commit.processes).length,
   }
 }
 
-async function lostAfter(freezeAfter: number) {
+async function lostAfter(freezeAfter: number, person?: Person) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-crash-')))
   roots.push(root)
   const asked = { count: 0 }
-  const first = await openProcess({ root, asked })
+  const seated = person === undefined ? {} : { person }
+  const first = await openProcess({ root, asked, ...seated })
   const before = landedOn(first, freezeAfter)
   await first.createSession('loop-crash')
   await first.accept('in-1', 'what does the readme say')
@@ -178,10 +199,16 @@ async function lostAfter(freezeAfter: number) {
   await quiet(first, execution, before)
   const gone = await instanceOf(first, execution)
   const firstTools = first.tools.invoke.calls.length
+  const firstPresents = first.cards.present.calls.length
   worlds.splice(worlds.indexOf(first), 1)
   await first.close()
 
-  const next = await openProcess({ root, asked, lostContact: instance => instance === gone })
+  const next = await openProcess({
+    root,
+    asked,
+    lostContact: instance => instance === gone,
+    ...seated,
+  })
   const after = landedOn(next)
   await next.until(() => next.endedRuns().length === 1, 30_000)
   const { settled } = await recordUntilSettled(next, execution, 15_000)
@@ -191,6 +218,7 @@ async function lostAfter(freezeAfter: number) {
     commits: before.length + after.length,
     models: asked.count,
     tools: firstTools + next.tools.invoke.calls.length,
+    presents: firstPresents + next.cards.present.calls.length,
     settled,
   }
 }
@@ -199,11 +227,32 @@ describe('C7: a loop execution loses its live drive after any commit', () => {
   it('goes on from its record each time: the same record, each call asked once, the execution settles', async () => {
     const straight = await straightRun()
     // Every result is processed once fed: two model replies, the acted tool's result, the program's own tool call.
-    expect(straight).toMatchObject({ outcome: 'completed', models: 2, tools: 2, processed: 4 })
+    expect(straight).toMatchObject({
+      outcome: 'completed',
+      models: 2,
+      tools: 2,
+      presents: 0,
+      processed: 4,
+    })
     expect(straight.commits).toBeGreaterThan(8)
     const { processed: _once, ...same } = straight
     for (let freezeAfter = 1; freezeAfter < straight.commits; freezeAfter += 1)
       expect({ freezeAfter, ...(await lostAfter(freezeAfter)) }).toEqual({
+        freezeAfter,
+        ...same,
+        settled: true,
+      })
+  }, 900_000)
+})
+
+describe('C3: a loop execution whose actions wait on cards loses its live drive after any commit', () => {
+  it('presents each card once in all and goes on from its record the same: the batch action and the program call', async () => {
+    const person = (): Person => ({ presented: new Map(), reply: answered('allow-once') })
+    const straight = await straightRun(person())
+    expect(straight).toMatchObject({ outcome: 'completed', models: 2, tools: 2, presents: 2 })
+    const { processed: _once, ...same } = straight
+    for (let freezeAfter = 1; freezeAfter < straight.commits; freezeAfter += 1)
+      expect({ freezeAfter, ...(await lostAfter(freezeAfter, person())) }).toEqual({
         freezeAfter,
         ...same,
         settled: true,

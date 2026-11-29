@@ -1,7 +1,6 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import { resolveToolInvocationRef, type ToolDefinition } from '@omne-harness/tool-contract'
 import {
-  admissionPassageOf,
   loopSendable,
   type ActionId,
   type AdmissionDecision,
@@ -32,9 +31,10 @@ import {
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { askedAction, type ActCall } from './model-call.ts'
+import { admissionPlace, admitAsking, chosenArguments } from './admission-steps.ts'
 import { conclusionsOf, effectOf, rewrittenArguments, vetoReason } from './passes.ts'
 import { toolAnswer } from './reading.ts'
-import { loopConsumer, minted } from './requests.ts'
+import { loopConsumer } from './requests.ts'
 import { toolResultOf } from './result-steps.ts'
 
 // A batch is the actions of one model reply: each is judged on its own, then the denied take their slots and the
@@ -42,8 +42,6 @@ import { toolResultOf } from './result-steps.ts'
 
 export type BatchCall = Extract<LoopCall, { kind: 'asked' }> & Readonly<{ target: LoopActTarget }>
 type Sent = Readonly<{ act: LoopAct; effect: EffectIntent; index: number }>
-
-const NEEDS_A_PERSON = 'the action needs a decision a person makes'
 
 export class BatchSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
@@ -57,7 +55,7 @@ export class BatchSteps<P, B extends ContentBlock> {
     const acts = view.acts.filter(act => act.call === batch.call)
     for (const [index, act] of acts.entries()) {
       if (act.verdict !== null) continue
-      const step = await this.judge(read, batch, index)
+      const step = await this.judge(read, view, batch, index)
       if (step !== 'idle') return step
     }
     if (acts.some(act => act.verdict === null)) return 'idle'
@@ -85,7 +83,12 @@ export class BatchSteps<P, B extends ContentBlock> {
   }
 
   // An action's chain runs first; admission then judges the arguments the chain left.
-  private async judge(read: LoopRecordRead, batch: BatchCall, index: number): Promise<Step> {
+  private async judge(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+    batch: BatchCall,
+    index: number,
+  ): Promise<Step> {
     const { host } = this
     const { call } = batch
     const proposed = await this.proposed(batch, index)
@@ -125,17 +128,15 @@ export class BatchSteps<P, B extends ContentBlock> {
     if (typeof before !== 'object' || !('effect' in before)) return before
     if (before.effect.route === 'vetoed')
       return denied('extension', vetoReason(before.effect), 'rule')
-    const admitted = await host.deps.admission.admit({
-      ...input,
+    const judged = await admitAsking(host, read, view, admissionPlace(call, action), {
+      action,
+      original,
       effectiveArguments: rewrittenArguments(before.effect) ?? effectiveArguments,
-      advance: host.authority,
-      passage: minted(admissionPassageOf(action), action),
       definition: described.ok.definition.adoption,
-      permissions: [],
-      decision: null,
     })
-    if ('failure' in admitted) return host.unless(admitted.failure)
-    const judgedAs = verdictOf(admitted.ok, described.ok.concurrent === true)
+    if (judged.kind === 'step') return judged.step
+    if (judged.kind === 'refused') return denied('admission', judged.reason, judged.category)
+    const judgedAs = verdictOf(judged.decision, described.ok.concurrent === true)
     return judgedAs === null ? 'idle' : verdict(judgedAs)
   }
 
@@ -225,7 +226,14 @@ export class BatchSteps<P, B extends ContentBlock> {
       batch: batch.target.actions,
     }
     const effect = effectOf(subject, conclusionsOf(read.entries, before))
-    return rewrittenArguments(effect) ?? effectiveArguments
+    return (
+      chosenArguments(
+        read,
+        this.host.cards.rounds(this.host.folded(read), admissionPlace(batch.call, action)).at(-1),
+      ) ??
+      rewrittenArguments(effect) ??
+      effectiveArguments
+    )
   }
 
   async settle(
@@ -447,7 +455,10 @@ export class BatchSteps<P, B extends ContentBlock> {
 
 type Fields = Readonly<{ [key: string]: LoopData }>
 
-function verdictOf(decision: AdmissionDecision, concurrent: boolean): LoopVerdict | null {
+function verdictOf(
+  decision: Exclude<AdmissionDecision, { kind: 'need-decision' }>,
+  concurrent: boolean,
+): LoopVerdict | null {
   switch (decision.kind) {
     case 'allow':
       return { kind: 'allowed', concurrent }
@@ -458,8 +469,6 @@ function verdictOf(decision: AdmissionDecision, concurrent: boolean): LoopVerdic
         reason: decision.reason,
         category: decision.category,
       }
-    case 'need-decision':
-      return { kind: 'denied', by: 'admission', reason: NEEDS_A_PERSON, category: null }
     default:
       return null
   }

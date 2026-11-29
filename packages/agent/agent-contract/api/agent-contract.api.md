@@ -429,6 +429,7 @@
 - `judgeAdoption` · `identity.d.ts`
 - `judgeAgentDefinition` · `judge-definition.d.ts`
 - `judgeAuthority` · `identity.d.ts`
+- `judgeCardDraft` · `judge-output.d.ts`
 - `judgeEvidence` · `identity.d.ts`
 - `judgeExtensionDeclaration` · `judge-extensions.d.ts`
 - `judgeExtensionOutput` · `judge-output.d.ts`
@@ -1974,7 +1975,7 @@ export type DecisionCardDraft = Readonly<{
         ...CardOption[]
     ];
     about: Readonly<{
-        position: Position;
+        position: ExtensionPosition;
         action?: ActionId;
     }>;
     proposedRewrite?: Readonly<{
@@ -2795,7 +2796,7 @@ export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POSITION
 export { judgeAgentDefinition } from './judge-definition.ts';
 export { judgeExtensionDeclaration, judgeLoopExtensions } from './judge-extensions.ts';
 export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts';
-export { DECISION_CARD_DRAFT_SCHEMA, POSITION_OUTPUTS, cardDraftOf, cardRequestOf, judgeExtensionOutput, } from './judge-output.ts';
+export { DECISION_CARD_DRAFT_SCHEMA, POSITION_OUTPUTS, cardDraftOf, cardRequestOf, judgeCardDraft, judgeExtensionOutput, } from './judge-output.ts';
 export type { ExtensionOutputJudgeInput, PositionOutputKey, PositionOutputs, } from './judge-output.ts';
 export type { AgentDefinition, AgentDefinitionListing, AgentType, AssetReference, AttributeDeclaration, AttributeItem, CapabilityRef, InstructionSection, } from './definition.ts';
 export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
@@ -3158,6 +3159,7 @@ export type ExtensionOutputJudgeInput = Readonly<{
     output: unknown;
 }>;
 export declare function judgeExtensionOutput(input: ExtensionOutputJudgeInput): Judgment<ExtensionOutput, OutputRefusalReason>;
+export declare function judgeCardDraft(value: unknown): DecisionCardDraft | null;
 export declare const DECISION_CARD_DRAFT_SCHEMA: Adoption;
 export declare function cardRequestOf(identity: string, draft: DecisionCardDraft): CardRequest;
 export declare function cardDraftOf(request: CardRequest): DecisionCardDraft | null;
@@ -3376,7 +3378,7 @@ export {};
 ```ts
 import { type Outcome } from '@omne-harness/operation-result';
 import type { Failure } from './evaluation.ts';
-import type { ActionId, AgentOperationId, ConsumptionId, InputBatchId } from './identity.ts';
+import type { ActionId, AgentOperationId, CardRoundId, ConsumptionId, DurableEvidence, InputBatchId, PassageId } from './identity.ts';
 import type { DenialCategory } from './passages.ts';
 export type CallNo = number;
 export type LoopData = null | boolean | number | string | readonly LoopData[] | Readonly<{
@@ -3554,18 +3556,20 @@ export type LoopRecordEntry = Readonly<{
     call: number;
     action: ActionId | null;
     point: string;
-    round: string;
+    passage: PassageId;
+    round: CardRoundId;
     request: LoopData;
 }> | Readonly<{
     kind: 'card-presented';
-    round: string;
+    round: CardRoundId;
+    cards: readonly DurableEvidence[];
 }> | Readonly<{
     kind: 'card-answered';
-    round: string;
+    round: CardRoundId;
     answer: LoopData;
 }> | Readonly<{
     kind: 'card-closed';
-    round: string;
+    round: CardRoundId;
     why: LoopCardClosing;
 }> | Readonly<{
     kind: 'fed';
@@ -3616,8 +3620,10 @@ export type LoopCard = Readonly<{
     call: number;
     action: ActionId | null;
     point: string;
-    round: string;
+    passage: PassageId;
+    round: CardRoundId;
     state: LoopCardState;
+    cards: readonly DurableEvidence[];
 }>;
 export type LoopRecordState = Readonly<{
     kind: 'open';
@@ -3663,13 +3669,15 @@ export type LoopObligation = Readonly<{
 }> | Readonly<{
     call: number;
     kind: 'card';
-    round: string;
+    round: CardRoundId;
 }>;
 export type LoopHumanWait = Readonly<{
     call: number;
     action: ActionId | null;
     point: string;
-    round: string;
+    passage: PassageId;
+    round: CardRoundId;
+    cards: readonly DurableEvidence[];
 }>;
 export declare const NEEDS_COMPACTION = "needs-compaction";
 export declare function foldLoopRecord(entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;

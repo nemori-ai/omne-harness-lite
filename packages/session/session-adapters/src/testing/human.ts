@@ -1,11 +1,13 @@
-import type {
-  AgentCheckpoint,
-  AgentEvent,
-  DurableEvidence,
-  Passage,
-  PassageCard,
-  ActionIdentity,
-  CommandReceipt,
+import {
+  foldLoopRecord,
+  type AgentCheckpoint,
+  type AgentEvent,
+  type DurableEvidence,
+  type LoopRecordEntry,
+  type Passage,
+  type PassageCard,
+  type ActionIdentity,
+  type CommandReceipt,
 } from '@omne-harness/agent-contract'
 import type { SessionLogConsequence } from '@omne-harness/session-contract'
 import { canonical } from './canonical.ts'
@@ -17,9 +19,54 @@ export type HumanFragment = Readonly<{
     source: DurableEvidence
     receipt: CommandReceipt
   }>
-  passage: Pick<Passage, 'id' | 'position' | 'dimension' | 'action'>
-  cards: readonly Readonly<{ round: string; ask: ActionIdentity; card: PassageCard }>[]
+  passage: Readonly<{
+    id: string
+    position: string
+    dimension: Passage['dimension']
+    action: string | null
+  }>
+  cards: readonly Readonly<{ round: string; ask?: ActionIdentity; card: PassageCard }>[]
 }>
+
+// A loop execution's card waits a person on a place of its record: admission, a point, or a member's ordinal there.
+const positionOf = (point: string): string =>
+  point === 'admission' ? 'before_action' : (point.split('/')[0] ?? point)
+
+/** The cards a loop execution's waiting event names, read from the round its record presented. */
+export function captureLoopHuman(
+  event: AgentEvent,
+  entries: readonly LoopRecordEntry[],
+  receipt: CommandReceipt,
+): readonly HumanFragment[] {
+  if (event.body.kind !== 'waiting') return []
+  const folded = foldLoopRecord(entries)
+  if (!('ok' in folded)) throw new TypeError('the loop record does not fold')
+  const { cards } = folded.ok
+  return event.body.waits.flatMap(wait => {
+    if (wait.kind !== 'human') return []
+    const round = cards.find(
+      item => item.passage === wait.passage && canonical(item.cards) === canonical(wait.cards),
+    )
+    if (round === undefined) throw new TypeError('human wait names no presented round')
+    const original = {
+      execution: event.execution,
+      sequence: event.sequence,
+      source: event.cause,
+      receipt,
+    }
+    const passage = {
+      id: wait.passage,
+      position: positionOf(round.point),
+      dimension: null,
+      action: round.action,
+    }
+    const shown = wait.cards.map((card, index) => ({
+      round: round.round,
+      card: { identity: `${round.round}/card/${index + 1}`, card, response: null, processed: null },
+    }))
+    return [{ original, passage, cards: shown }]
+  })
+}
 export function captureHuman(
   event: AgentEvent,
   checkpoint: AgentCheckpoint,
