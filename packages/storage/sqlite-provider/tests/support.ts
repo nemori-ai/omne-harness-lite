@@ -27,6 +27,7 @@ export function defaultConfig(storageRoot: string): SqliteStorageConfig {
   return {
     storageRoot,
     admissionQueueLimit: 64,
+    admissionPerShare: 8,
     globalAdmissionLimit: 256,
     admissionWaitMs: 1000,
     lockWaitMs: 5000,
@@ -43,6 +44,7 @@ export function defaultConfig(storageRoot: string): SqliteStorageConfig {
     reservedWriterSlots: 4,
     maxReadWorkersPerDomain: 2,
     readQueuePerDomain: 32,
+    readQueuePerShare: 4,
     readQueueGlobal: 256,
     readQueueTimeoutMs: 1000,
     maxReadInputBytes: 262144,
@@ -394,8 +396,13 @@ export async function createProvider(
   config: Partial<SqliteStorageConfig> = {},
   closeLeases: CloseLeasePort = leases,
 ): Promise<Provider> {
+  const merged = { ...defaultConfig(workspace.storageRoot), ...config }
   const result = await createSqliteStorage({
-    config: { ...defaultConfig(workspace.storageRoot), ...config },
+    config: {
+      ...merged,
+      admissionPerShare: Math.min(merged.admissionPerShare, merged.admissionQueueLimit),
+      readQueuePerShare: Math.min(merged.readQueuePerShare, merged.readQueuePerDomain),
+    },
     materials: built.catalog,
     closeLeases,
   })

@@ -10,7 +10,8 @@ import { decodeScope, scopeKey } from './fields.ts'
 import { ReaderClient } from './reader-client.ts'
 import type { WriteBarrier } from './write-barrier.ts'
 import type { HandlerSpec, ReaderReply } from './worker/reader-protocol.ts'
-import { WaitingQueue, type Acquired, type Fit } from './waiting.ts'
+import { Places } from './places.ts'
+import { WaitingQueue, type Acquired, type Fit, type Flow } from './waiting.ts'
 import { WorkerExited } from './writer-client.ts'
 
 export type ReadOutcome =
@@ -22,8 +23,11 @@ export type ReadOutcome =
       diagnostic: string
     }>
 
+type Reserved = Flow & Readonly<{ bytes: number }>
+
 export type ReadJob = Readonly<{
   domain: string
+  share: string
   scope: StorageScope
   handler: ReadHandlerDescriptor
   input: JsonValue
@@ -136,9 +140,8 @@ export class ReaderPool {
   private readonly lifecycle: Lifecycle
   private readonly barrier: WriteBarrier
   private readonly byDomain = new Map<string, DomainReaders>()
-  private readonly waiting: WaitingQueue<Readonly<{ domain: string; bytes: number }>>
-  private readonly perDomainReserved = new Map<string, number>()
-  private reserved = 0
+  private readonly waiting: WaitingQueue<Reserved>
+  private readonly places: Places
   private reservedBytes = 0
   private readerCount = 0
   private readerGeneration = 0
@@ -153,11 +156,13 @@ export class ReaderPool {
   ) {
     this.barrier = barrier
     this.config = config
-    this.waiting = new WaitingQueue(
-      {
-        fit: need => this.fit(need.domain, need.bytes),
-        take: need => this.reserve(need.domain, need.bytes),
-      },
+    this.places = new Places({
+      perShare: config.readQueuePerShare,
+      perDomain: config.readQueuePerDomain,
+      global: config.readQueueGlobal,
+    })
+    this.waiting = new WaitingQueue<Reserved>(
+      { fit: need => this.fit(need), take: need => this.reserve(need) },
       { perDomain: config.readQueuePerDomain, global: config.readQueueGlobal },
     )
     this.domains = domains
@@ -170,7 +175,7 @@ export class ReaderPool {
       /* wall-clock: operation-timing -- The read deadline is a monotonic duration from the call (SPEC 9.2 step 9). */ performance.now()
     const { readQueueTimeoutMs } = this.config
     const acquired = this.waiting.acquire(
-      { domain: job.domain, bytes: job.handler.maxOutputBytes },
+      { domain: job.domain, share: job.share, bytes: job.handler.maxOutputBytes },
       readQueueTimeoutMs,
       job.signal,
     )
@@ -244,24 +249,18 @@ export class ReaderPool {
     }
   }
 
-  private fit(domain: string, bytes: number): Fit {
-    const { readQueuePerDomain, readQueueGlobal, globalReadResultBytes } = this.config
-    if ((this.perDomainReserved.get(domain) ?? 0) >= readQueuePerDomain) return 'domain'
-    return this.reserved < readQueueGlobal && this.reservedBytes + bytes <= globalReadResultBytes
-      ? 'fits'
-      : 'global'
+  private fit(need: Reserved): Fit {
+    const counted = this.places.fit(need)
+    if (counted !== 'fits') return counted
+    return this.reservedBytes + need.bytes <= this.config.globalReadResultBytes ? 'fits' : 'global'
   }
 
-  private reserve(domain: string, bytes: number): () => void {
-    this.perDomainReserved.set(domain, (this.perDomainReserved.get(domain) ?? 0) + 1)
-    this.reserved += 1
-    this.reservedBytes += bytes
+  private reserve(need: Reserved): () => void {
+    const giveCount = this.places.take(need)
+    this.reservedBytes += need.bytes
     return () => {
-      const left = (this.perDomainReserved.get(domain) ?? 1) - 1
-      if (left <= 0) this.perDomainReserved.delete(domain)
-      else this.perDomainReserved.set(domain, left)
-      this.reserved -= 1
-      this.reservedBytes -= bytes
+      giveCount()
+      this.reservedBytes -= need.bytes
     }
   }
 

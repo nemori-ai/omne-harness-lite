@@ -39,7 +39,7 @@ export type CommitRequestV2 = Readonly<{
   releases?: readonly SqlIdentity[]
 }>
 
-export type CommitOptions = Readonly<{ signal?: AbortSignal }>
+export type CommitOptions = Readonly<{ signal?: AbortSignal; share?: string }>
 
 export type FailureCategory =
   | 'participant_reported'
@@ -216,7 +216,7 @@ export type ReadRequest = Readonly<{
   input: JsonValue
 }>
 
-export type ReadOptions = Readonly<{ signal?: AbortSignal }>
+export type ReadOptions = Readonly<{ signal?: AbortSignal; share?: string }>
 
 export type ReadUnavailableReason =
   | 'closing'

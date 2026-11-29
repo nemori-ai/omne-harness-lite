@@ -1,62 +1,38 @@
 import type { SqliteStorageConfig } from './config.ts'
-import { WaitingQueue, type Acquired, type Fit, type Resource } from './waiting.ts'
+import { Places } from './places.ts'
+import { WaitingQueue, type Acquired, type Flow, type Resource } from './waiting.ts'
 
 export type { Acquired } from './waiting.ts'
 
-class Pool {
-  private readonly perDomain = new Map<string, number>()
-  private total = 0
-  readonly limitPerDomain: number
-  readonly limitGlobal: number
+type Write = Flow & Readonly<{ requestBytes: number }>
 
-  constructor(limitPerDomain: number, limitGlobal: number) {
-    this.limitPerDomain = limitPerDomain
-    this.limitGlobal = limitGlobal
-  }
-
-  fit(domain: string): Fit {
-    if ((this.perDomain.get(domain) ?? 0) >= this.limitPerDomain) return 'domain'
-    return this.total < this.limitGlobal ? 'fits' : 'global'
-  }
-
-  take(domain: string): () => void {
-    this.perDomain.set(domain, (this.perDomain.get(domain) ?? 0) + 1)
-    this.total += 1
-    return () => {
-      const left = (this.perDomain.get(domain) ?? 1) - 1
-      if (left <= 0) this.perDomain.delete(domain)
-      else this.perDomain.set(domain, left)
-      this.total -= 1
-    }
-  }
-}
-
-type Slot = Readonly<{ domain: string }>
-type Write = Readonly<{ domain: string; requestBytes: number }>
-
-function countedQueue(pool: Pool): WaitingQueue<Slot> {
-  const resource: Resource<Slot> = {
-    fit: need => pool.fit(need.domain),
-    take: need => pool.take(need.domain),
-  }
-  return new WaitingQueue(resource, { perDomain: pool.limitPerDomain, global: pool.limitGlobal })
+function countedQueue(perDomain: number, global: number): WaitingQueue<Flow> {
+  const places = new Places({ perShare: perDomain, perDomain, global })
+  return new WaitingQueue<Flow>(
+    { fit: need => places.fit(need), take: need => places.take(need) },
+    { perDomain, global },
+  )
 }
 
 export class Admission {
   private readonly writes: WaitingQueue<Write>
-  private readonly controls: WaitingQueue<Slot>
-  private readonly queries: WaitingQueue<Slot>
+  private readonly controls: WaitingQueue<Flow>
+  private readonly queries: WaitingQueue<Flow>
   private inFlightBytes = 0
   private responseBytes = 0
   private readonly config: SqliteStorageConfig
 
   constructor(config: SqliteStorageConfig) {
     this.config = config
-    const writes = new Pool(config.admissionQueueLimit, config.globalAdmissionLimit)
+    const writes = new Places({
+      perShare: config.admissionPerShare,
+      perDomain: config.admissionQueueLimit,
+      global: config.globalAdmissionLimit,
+    })
     const { globalInFlightWriteBytes, maxOperationResponseBytes, globalWriteResponseBytes } = config
     const write: Resource<Write> = {
       fit: need => {
-        const counted = writes.fit(need.domain)
+        const counted = writes.fit(need)
         if (counted !== 'fits') return counted
         return this.inFlightBytes + need.requestBytes <= globalInFlightWriteBytes &&
           this.responseBytes + maxOperationResponseBytes <= globalWriteResponseBytes
@@ -64,7 +40,7 @@ export class Admission {
           : 'global'
       },
       take: need => {
-        const giveCount = writes.take(need.domain)
+        const giveCount = writes.take(need)
         this.inFlightBytes += need.requestBytes
         this.responseBytes += maxOperationResponseBytes
         return () => {
@@ -78,24 +54,24 @@ export class Admission {
       perDomain: config.admissionQueueLimit,
       global: config.globalAdmissionLimit,
     })
-    this.controls = countedQueue(new Pool(config.controlQueuePerDomain, config.controlQueueGlobal))
-    this.queries = countedQueue(new Pool(config.queryQueuePerDomain, config.queryQueueGlobal))
+    this.controls = countedQueue(config.controlQueuePerDomain, config.controlQueueGlobal)
+    this.queries = countedQueue(config.queryQueuePerDomain, config.queryQueueGlobal)
   }
 
   reserveWrite(
-    domain: string,
+    flow: Flow,
     requestBytes: number,
     signal?: AbortSignal,
   ): Acquired | Promise<Acquired> {
-    return this.writes.acquire({ domain, requestBytes }, this.config.admissionWaitMs, signal)
+    return this.writes.acquire({ ...flow, requestBytes }, this.config.admissionWaitMs, signal)
   }
 
   reserveControl(domain: string): Acquired | Promise<Acquired> {
-    return this.controls.acquire({ domain }, this.config.admissionWaitMs)
+    return this.controls.acquire({ domain, share: '' }, this.config.admissionWaitMs)
   }
 
   reserveQuery(domain: string): Acquired | Promise<Acquired> {
-    return this.queries.acquire({ domain }, this.config.admissionWaitMs)
+    return this.queries.acquire({ domain, share: '' }, this.config.admissionWaitMs)
   }
 
   close(): void {

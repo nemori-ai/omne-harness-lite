@@ -1,4 +1,4 @@
-export type Fit = 'fits' | 'domain' | 'global'
+export type Fit = 'fits' | 'share' | 'domain' | 'global'
 
 export type Resource<N> = Readonly<{
   fit(need: N): Fit
@@ -15,6 +15,9 @@ export type Acquired =
 
 export type WaitLimits = Readonly<{ perDomain: number; global: number }>
 
+/** The share is the party a request is for; '' is the share of the domain itself. */
+export type Flow = Readonly<{ domain: string; share: string }>
+
 type Waiter<N> = {
   readonly need: N
   resolve: (acquired: Acquired) => void
@@ -23,10 +26,13 @@ type Waiter<N> = {
   readonly onAbort: () => void
 }
 
-export class WaitingQueue<N extends Readonly<{ domain: string }>> {
+const keyOf = (flow: Flow): string => `${flow.domain}\u0000${flow.share}`
+
+export class WaitingQueue<N extends Flow> {
   private readonly resource: Resource<N>
   private readonly limits: WaitLimits
-  private readonly waiters: Waiter<N>[] = []
+  private readonly flows = new Map<string, Waiter<N>[]>()
+  private waiting = 0
   private closed = false
 
   constructor(resource: Resource<N>, limits: WaitLimits) {
@@ -37,7 +43,7 @@ export class WaitingQueue<N extends Readonly<{ domain: string }>> {
   acquire(need: N, waitMs: number, signal?: AbortSignal): Acquired | Promise<Acquired> {
     if (this.closed) return { kind: 'closing' }
     if (signal?.aborted === true) return { kind: 'aborted' }
-    if (this.listFull(need.domain)) return { kind: 'full' }
+    if (!this.hasRoom(need)) return { kind: 'full' }
     let answer: Acquired | null = null
     const waiter: Waiter<N> = {
       need,
@@ -46,7 +52,7 @@ export class WaitingQueue<N extends Readonly<{ domain: string }>> {
       signal,
       onAbort: () => this.leave(waiter, { kind: 'aborted' }),
     }
-    this.waiters.push(waiter)
+    this.join(waiter)
     this.scan()
     if (answer !== null) return answer
     if (waitMs === 0) {
@@ -63,27 +69,66 @@ export class WaitingQueue<N extends Readonly<{ domain: string }>> {
 
   close(): void {
     this.closed = true
-    for (const waiter of this.waiters.splice(0)) this.settle(waiter, { kind: 'closing' })
+    const waiters = [...this.flows.values()].flat()
+    this.flows.clear()
+    this.waiting = 0
+    for (const waiter of waiters) this.settle(waiter, { kind: 'closing' })
   }
 
-  private listFull(domain: string): boolean {
-    if (this.waiters.length >= this.limits.global) return true
-    return (
-      this.waiters.filter(waiter => waiter.need.domain === domain).length >= this.limits.perDomain
-    )
+  private waitingIn(domain: string): number {
+    let count = 0
+    for (const waiters of this.flows.values())
+      if (waiters[0]?.need.domain === domain) count += waiters.length
+    return count
   }
 
-  private scan(): void {
-    let index = 0
-    while (index < this.waiters.length) {
-      const waiter = this.waiters[index]!
-      const fit = this.resource.fit(waiter.need)
-      if (fit === 'fits') {
-        this.waiters.splice(index, 1)
-        this.settle(waiter, { kind: 'granted', release: this.grant(waiter.need) })
-      } else if (fit === 'domain') index += 1
-      else return
+  /** A full list makes room for a flow that is two waiters shorter than the longest: its newest waiter leaves. */
+  private hasRoom(need: N): boolean {
+    const domainFull = this.waitingIn(need.domain) >= this.limits.perDomain
+    if (!domainFull && this.waiting < this.limits.global) return true
+    let longest: Waiter<N>[] = []
+    for (const waiters of this.flows.values()) {
+      if (domainFull && waiters[0]?.need.domain !== need.domain) continue
+      if (waiters.length > longest.length) longest = waiters
     }
+    const own = this.flows.get(keyOf(need))?.length ?? 0
+    const newest = longest.at(-1)
+    if (newest === undefined || own + 2 > longest.length) return false
+    longest.pop()
+    this.waiting -= 1
+    this.settle(newest, { kind: 'full' })
+    return true
+  }
+
+  private join(waiter: Waiter<N>): void {
+    const key = keyOf(waiter.need)
+    const waiters = this.flows.get(key)
+    if (waiters === undefined) this.flows.set(key, [waiter])
+    else waiters.push(waiter)
+    this.waiting += 1
+  }
+
+  /** The flows take turns: the first whose oldest waiter fits is served and goes to the end. */
+  private scan(): void {
+    for (;;) {
+      const turn = this.next()
+      if (turn === null) return
+      const [key, waiters] = turn
+      const waiter = waiters.shift()!
+      this.waiting -= 1
+      this.flows.delete(key)
+      if (waiters.length > 0) this.flows.set(key, waiters)
+      this.settle(waiter, { kind: 'granted', release: this.grant(waiter.need) })
+    }
+  }
+
+  private next(): [string, Waiter<N>[]] | null {
+    for (const turn of this.flows) {
+      const fit = this.resource.fit(turn[1][0]!.need)
+      if (fit === 'fits') return turn
+      if (fit === 'global') return null
+    }
+    return null
   }
 
   private grant(need: N): () => void {
@@ -98,9 +143,13 @@ export class WaitingQueue<N extends Readonly<{ domain: string }>> {
   }
 
   private leave(waiter: Waiter<N>, acquired: Acquired): void {
-    const index = this.waiters.indexOf(waiter)
-    if (index < 0) return
-    this.waiters.splice(index, 1)
+    const key = keyOf(waiter.need)
+    const waiters = this.flows.get(key)
+    const index = waiters?.indexOf(waiter) ?? -1
+    if (waiters === undefined || index < 0) return
+    waiters.splice(index, 1)
+    this.waiting -= 1
+    if (waiters.length === 0) this.flows.delete(key)
     this.settle(waiter, acquired)
     this.scan()
   }

@@ -9,12 +9,13 @@ import argparse, hashlib, json, os, pathlib, re, subprocess, time
 ROOT = pathlib.Path(__file__).resolve().parent
 MODULE = 'AdmissionWait'
 JAR_SHA256 = '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88'
-CASES = [('positive', None), ('jump', 'NoOvertake'), ('no-rescan', 'NoIdleFit'), ('wake-all', 'WithinCapacity')]
+CASES = [('positive', None), ('shares', None), ('jump', 'NoOvertake'), ('no-rescan', 'NoIdleFit'),
+         ('wake-all', 'WithinCapacity'), ('fifo', 'FairTurn'), ('no-push-out', 'LightKept')]
 parser = argparse.ArgumentParser()
 parser.add_argument('--case')
 parser.add_argument('--jar', default=os.environ.get('TLA2TOOLS_JAR'))
 parser.add_argument('--out', required=True)
-parser.add_argument('--timeout', type=int, default=120, help='seconds per configuration')
+parser.add_argument('--timeout', type=int, default=600, help='seconds per configuration')
 args = parser.parse_args()
 if not args.jar:
     parser.error('--jar or TLA2TOOLS_JAR is required')
