@@ -121,12 +121,27 @@ export function createRuntimeExecutor(input: ExecutorInput) {
         : account
     },
   })
-  const driver = createToolDriver(dependencies, {
-    stepsPerRun: settings.configuration.driverStepsPerRun ?? 16,
-    retryDelayMs: settings.configuration.driverRetryDelayMs ?? 1000,
-  })
-  const lost = withTimers(input, step => driver.later(step))
   const keyOf = (wake: Wake) => canonicalDigest([wake.tenant, wake.call])
+  const driven = new Map<string, Parameters<ToolDriver<unknown>['run']>[0]>()
+  // A preserved result goes to its consumer at once; its release waits for the run to end.
+  const commands: typeof dependencies.commands = {
+    ...dependencies.commands,
+    async preserveResult(command) {
+      const preserved = await dependencies.commands.preserveResult(command)
+      const step = driven.get(keyOf(command))
+      if ('ok' in preserved && step !== undefined)
+        void delivery.pushAhead({ ...step, signal: abort.signal })
+      return preserved
+    },
+  }
+  const driver = createToolDriver(
+    { ...dependencies, commands },
+    {
+      stepsPerRun: settings.configuration.driverStepsPerRun ?? 16,
+      retryDelayMs: settings.configuration.driverRetryDelayMs ?? 1000,
+    },
+  )
+  const lost = withTimers(input, step => driver.later(step))
   // `scans` is built below; `remember` reaches it only when it is called, after construction.
   const remember = (wake: Wake, purpose: RuntimeCallPurpose = 'execute'): boolean => {
     const key = keyOf(wake)
@@ -339,7 +354,8 @@ export function createRuntimeExecutor(input: ExecutorInput) {
           scans.roomMade()
         }
         if (await lost.handled(step, before.ok, entry, forget)) return
-        const progress = await driver.advance(step)
+        driven.set(keyOf(step), step)
+        const progress = await driver.advance(step).finally(() => driven.delete(keyOf(step)))
         stops.stopped(keyOf(step), step.call, progress)
         entry.progress =
           progress.kind === 'failed'

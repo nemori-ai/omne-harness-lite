@@ -171,6 +171,7 @@ function describeError(error: unknown): string {
 }
 
 type Sweep = { owed: Set<string>; certain: boolean }
+type Pending = Reply<Readonly<{ pending: number }>>
 
 const OWED_TASKS: ReadonlySet<ToolTask['kind']> = new Set(['deliver', 'account', 'placeholder'])
 
@@ -201,7 +202,7 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
     throw new TypeError('pacing: expected 1 <= initialMs <= maxMs, safe integers')
   const state = createDeliveryState(input.store)
   const shutdown = new AbortController()
-  const active = new Map<string, Reply<Readonly<{ pending: number }>>>()
+  const active = new Map<string, Readonly<{ whole: boolean; running: Pending }>>()
   const turns = new Map<string, Turn>()
   const pacing = input.pacing ?? { initialMs: 1000, maxMs: 60_000 }
   const now = input.now ?? processMonotonicMs
@@ -524,26 +525,30 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
     return 'ok' in released ? 'released' : 'owed'
   }
 
-  async function deliver(
+  async function pushed(
     access: CallAccess<P>,
-    request: FixedToolRequest,
     base: DeliveryBase,
     task: ToolTask | undefined,
     signal: AbortSignal,
     sweep: Sweep,
-  ): Promise<boolean> {
+  ): Promise<DeliveryRecord | null> {
     const frozen = await frozenRecord(access, base, task, sweep)
-    if (frozen === null || signal.aborted) return false
+    if (frozen === null || signal.aborted) return null
     const saved = await pushOwed(access, frozen, task, signal, sweep)
-    if (saved === null || signal.aborted) return false
+    return signal.aborted ? null : saved
+  }
+
+  async function handedOver(
+    access: CallAccess<P>,
+    request: FixedToolRequest,
+    saved: DeliveryRecord,
+    signal: AbortSignal,
+  ): Promise<boolean> {
     const outcome = await release(access, saved, signal)
     return 'ok' in outcome && (await finish(access, request, outcome.ok))
   }
 
-  async function run(
-    access: CallAccess<P>,
-    signal: AbortSignal,
-  ): Reply<Readonly<{ pending: number }>> {
+  async function run(access: CallAccess<P>, signal: AbortSignal, whole: boolean): Pending {
     const qualified = await current(access)
     if ('failure' in qualified) return qualified
     const read = await input.store.read({ kind: 'call', tenant: access.tenant, call: access.call })
@@ -559,6 +564,7 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
       row.kind === 'task' && OWED_TASKS.has(row.task.kind) ? [row.task] : [],
     )
     let pending = tasks.length
+    if (!whole && tasks.some(task => task.kind === 'placeholder')) return succeed({ pending })
     const sweep: Sweep = { owed: new Set(), certain: true }
     const first = await deliverPlaceholder(qualified.ok, call.call, tasks, signal, sweep)
     if (first === 'released') pending -= 1
@@ -580,10 +586,9 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
           canonicalDigest(item.consumer) === canonicalDigest(base.consumer),
       )
       if (task === undefined && row.result.delivery.kind !== 'released') continue
-      if (
-        (await deliver(qualified.ok, call.call.request, base, task, signal, sweep)) &&
-        task !== undefined
-      )
+      const saved = await pushed(qualified.ok, base, task, signal, sweep)
+      if (saved === null || !whole) continue
+      if ((await handedOver(qualified.ok, call.call.request, saved, signal)) && task !== undefined)
         pending -= 1
     }
     if (!signal.aborted && sweep.certain) paced.retain(qualified.ok, sweep.owed)
@@ -599,21 +604,16 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
     return fresh
   }
 
-  function enqueue(
-    turn: Turn,
-    tenant: string,
-    key: string,
-    work: () => Reply<Readonly<{ pending: number }>>,
-  ): Reply<Readonly<{ pending: number }>> {
+  function enqueue(turn: Turn, tenant: string, key: string, work: () => Pending): Pending {
     const previous = turn.last
     if (previous !== null) turn.queued += 1
-    const start = (): Reply<Readonly<{ pending: number }>> => {
+    const start = (): Pending => {
       if (previous !== null) turn.queued -= 1
       return shutdown.signal.aborted
         ? Promise.resolve(deliveryUnavailable('delivery-wait'))
         : work()
     }
-    const running: Reply<Readonly<{ pending: number }>> = (previous ?? Promise.resolve())
+    const running: Pending = (previous ?? Promise.resolve())
       .then(start, start)
       .catch(() => deliveryUnavailable('delivery-worker'))
       .finally(() => {
@@ -621,47 +621,62 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
         if (turn.last === running) turns.delete(tenant)
       })
     turn.last = running
-    active.set(key, running)
     return running
   }
 
-  return Object.freeze({
-    async drive(
-      access: CallAccess<P> & Readonly<{ signal: AbortSignal }>,
-    ): Reply<Readonly<{ pending: number }>> {
-      const tenant = tenantKey(access.tenant)
-      if (tenant === null) return Promise.resolve(fail({ kind: 'denied', action: 'recover' }))
-      if (shutdown.signal.aborted || access.signal.aborted)
-        return Promise.resolve(deliveryUnavailable('delivery-wait'))
-      const key = JSON.stringify([tenant, access.call])
-      let qualified
-      try {
-        qualified = await wait(
-          input.access.qualify({ ...access, action: 'recover' }),
-          AbortSignal.any([shutdown.signal, access.signal]),
-        )
-      } catch {
-        return deliveryUnavailable('delivery-access')
-      }
-      if (qualified === null || qualified.kind === 'unavailable')
-        return deliveryUnavailable('delivery-access')
-      if (qualified.kind === 'denied') {
-        paced.forget(access)
-        return fail({ kind: 'denied', action: 'recover' })
-      }
-      if (shutdown.signal.aborted || access.signal.aborted)
-        return deliveryUnavailable('delivery-wait')
-      const existing = active.get(key)
-      if (existing !== undefined)
-        return (await wait(existing, access.signal)) ?? deliveryUnavailable('delivery-wait')
-      const turn = admit(tenant)
-      if (turn === null) return deliveryUnavailable('delivery-capacity')
-      const running = enqueue(turn, tenant, key, () =>
-        wait(run(access, shutdown.signal), shutdown.signal).then(
-          answer => answer ?? deliveryUnavailable('delivery-wait'),
-        ),
+  type Asked = CallAccess<P> & Readonly<{ signal: AbortSignal }>
+
+  async function qualifiedKey(access: Asked): Reply<string> {
+    const tenant = tenantKey(access.tenant)
+    if (tenant === null) return fail({ kind: 'denied', action: 'recover' })
+    if (shutdown.signal.aborted || access.signal.aborted)
+      return deliveryUnavailable('delivery-wait')
+    let qualified
+    try {
+      qualified = await wait(
+        input.access.qualify({ ...access, action: 'recover' }),
+        AbortSignal.any([shutdown.signal, access.signal]),
       )
-      return (await wait(running, access.signal)) ?? deliveryUnavailable('delivery-wait')
+    } catch {
+      return deliveryUnavailable('delivery-access')
+    }
+    if (qualified === null || qualified.kind === 'unavailable')
+      return deliveryUnavailable('delivery-access')
+    if (qualified.kind === 'denied') {
+      paced.forget(access)
+      return fail({ kind: 'denied', action: 'recover' })
+    }
+    if (shutdown.signal.aborted || access.signal.aborted)
+      return deliveryUnavailable('delivery-wait')
+    return succeed(tenant)
+  }
+
+  // A run that only pushes ends before the release; the whole run of the same call starts after it.
+  async function begin(access: Asked, whole: boolean): Pending {
+    const tenant = await qualifiedKey(access)
+    if ('failure' in tenant) return tenant
+    const key = JSON.stringify([tenant.ok, access.call])
+    for (let earlier = active.get(key); earlier !== undefined; earlier = active.get(key)) {
+      if (!whole) return deliveryUnavailable('delivery-wait')
+      const answer = await wait(earlier.running, access.signal)
+      if (answer === null) return deliveryUnavailable('delivery-wait')
+      if (earlier.whole) return answer
+    }
+    const turn = admit(tenant.ok)
+    if (turn === null) return deliveryUnavailable('delivery-capacity')
+    const running = enqueue(turn, tenant.ok, key, () =>
+      wait(run(access, shutdown.signal, whole), shutdown.signal).then(
+        answer => answer ?? deliveryUnavailable('delivery-wait'),
+      ),
+    )
+    active.set(key, { whole, running })
+    return (await wait(running, access.signal)) ?? deliveryUnavailable('delivery-wait')
+  }
+
+  return Object.freeze({
+    drive: (access: Asked): Pending => begin(access, true),
+    async pushAhead(access: Asked): Promise<void> {
+      await begin(access, false).catch(() => undefined)
     },
     pacedEntries(): number {
       return paced.entries()
@@ -671,7 +686,7 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
     },
     async close(): Promise<void> {
       shutdown.abort()
-      await Promise.all(active.values())
+      await Promise.all([...active.values()].map(run => run.running))
       paced.clear()
     },
   })

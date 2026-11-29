@@ -91,6 +91,39 @@ it('retries the same payload and only releases after saved matches its original 
   }
 })
 
+it('pushes a preserved result to its consumer while the call still gives its environment back', async () => {
+  const world = await fixture()
+  let giveBack = (): void => undefined
+  const held = new Promise<void>(resolve => {
+    giveBack = resolve
+  })
+  let asked = 0
+  world.leaseRelease.answer = async () => {
+    asked += 1
+    await held
+    return { kind: 'released' }
+  }
+  try {
+    const reference = accepted(await world.api.invoke(world.invocation('ahead')))
+    await world.settled(reference)
+    await expect.poll(() => world.deliveries.length, { timeout: 2000 }).toBe(1)
+    expect(asked).toBe(1)
+    const pending = unbox(await world.api.queries.lookup(world.query(reference)))
+    expect(pending).toMatchObject({ kind: 'found', state: { delivery: { kind: 'pending' } } })
+    giveBack()
+    await expect
+      .poll(async () => {
+        const read = unbox(await world.api.queries.lookup(world.query(reference)))
+        return read.kind === 'found' ? read.state.delivery?.kind : null
+      })
+      .toBe('released')
+    expect(world.deliveries).toHaveLength(1)
+  } finally {
+    giveBack()
+    await world.close()
+  }
+})
+
 it('a slow receiver does not stop another call from executing or settling', async () => {
   const world = await fixture(undefined, {
     push: ({ signal }) =>
