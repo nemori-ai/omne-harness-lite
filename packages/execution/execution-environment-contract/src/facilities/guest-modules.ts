@@ -1,5 +1,3 @@
-import type { JsonValue } from '@omne-harness/json-text'
-
 /** One tenant's code: files whose digests were checked, and the module that is evaluated first. */
 export type GuestUnit = Readonly<{
   key: string
@@ -26,6 +24,14 @@ export type GuestValue =
   | readonly GuestValue[]
   | Readonly<{ [key: string]: GuestValue }>
 
+export type GuestData =
+  | null
+  | boolean
+  | number
+  | string
+  | readonly GuestData[]
+  | Readonly<{ [key: string]: GuestData }>
+
 export type GuestHandle = Readonly<{ tenant: string; unit: string }>
 
 export type GuestOutcome =
@@ -41,7 +47,7 @@ export type GuestLoaded =
   | Readonly<{ kind: 'refused'; reason: string }>
   | Readonly<{ kind: 'unavailable'; reason: string }>
 
-export type HostBridge = (port: string, method: string, input: JsonValue) => Promise<JsonValue>
+export type HostBridge = (port: string, method: string, input: GuestData) => Promise<GuestData>
 
 export type GuestCallOptions = Readonly<{
   deadlineMs: number
@@ -50,6 +56,7 @@ export type GuestCallOptions = Readonly<{
 }>
 
 export type GuestLimits = Readonly<{
+  loadMs: number
   memoryBytes: number
   stackBytes: number
   bridgeCalls: number

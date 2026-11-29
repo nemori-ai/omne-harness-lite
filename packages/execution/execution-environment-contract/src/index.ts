@@ -100,6 +100,7 @@ export type {
 export { GuestFunction } from './facilities/guest-modules.ts'
 export type {
   GuestCallOptions,
+  GuestData,
   GuestHandle,
   GuestLimits,
   GuestLoaded,

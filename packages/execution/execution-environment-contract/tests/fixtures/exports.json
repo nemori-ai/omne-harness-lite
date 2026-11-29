@@ -500,6 +500,11 @@
               "pending": false
             },
             {
+              "name": "GuestData",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "GuestHandle",
               "kind": "type",
               "pending": false
@@ -1375,6 +1380,26 @@
             },
             {
               "name": "ProgramConformanceOptions",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "guestModulesConformance",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "guestModulesConformanceNames",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "GuestModulesConformanceOptions",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GuestModulesSubject",
               "kind": "type",
               "pending": false
             }

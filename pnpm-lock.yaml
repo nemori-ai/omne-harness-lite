@@ -323,6 +323,9 @@ catalogs:
     oxlint:
       specifier: 1.88.0
       version: 1.88.0
+    quickjs-wasi:
+      specifier: 3.6.2
+      version: 3.6.2
     radix-ui:
       specifier: 1.6.7
       version: 1.6.7
@@ -3694,6 +3697,9 @@ importers:
       amaro:
         specifier: 'catalog:'
         version: 1.3.0
+      quickjs-wasi:
+        specifier: 'catalog:'
+        version: 3.6.2
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

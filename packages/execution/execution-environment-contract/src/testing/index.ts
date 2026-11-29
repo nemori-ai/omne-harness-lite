@@ -82,3 +82,9 @@ export {
   type ProgramConformanceSubject,
   type ProgramConformanceOptions,
 } from './program-conformance.ts'
+export {
+  guestModulesConformance,
+  guestModulesConformanceNames,
+  type GuestModulesConformanceOptions,
+  type GuestModulesSubject,
+} from './guest-modules-conformance.ts'

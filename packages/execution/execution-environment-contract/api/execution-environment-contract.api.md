@@ -63,6 +63,7 @@
 - `FileWriteResult` · `facilities/files.d.ts`
 - `FilesScope` · `files-scope.d.ts`
 - `GuestCallOptions` · `facilities/guest-modules.d.ts`
+- `GuestData` · `facilities/guest-modules.d.ts`
 - `GuestFunction` · `facilities/guest-modules.d.ts`
 - `GuestHandle` · `facilities/guest-modules.d.ts`
 - `GuestLimits` · `facilities/guest-modules.d.ts`
@@ -219,6 +220,8 @@
 - `EnvironmentConformanceOptions` · `testing/environment-conformance.d.ts`
 - `EnvironmentConformancePorts` · `testing/environment-conformance.d.ts`
 - `EnvironmentConformanceSubject` · `testing/environment-conformance.d.ts`
+- `GuestModulesConformanceOptions` · `testing/guest-modules-conformance.d.ts`
+- `GuestModulesSubject` · `testing/guest-modules-conformance.d.ts`
 - `MemoryFileSystem` · `testing/memory-files.d.ts`
 - `MemoryFileSystemOptions` · `testing/memory-files.d.ts`
 - `MemoryResourceLedger` · `testing/doubles.d.ts`
@@ -261,6 +264,8 @@
 - `createScriptedTerminalFacility` · `testing/scripted-terminal.d.ts`
 - `environmentProviderConformance` · `testing/provider-conformance.d.ts`
 - `executionEnvironmentConformance` · `testing/environment-conformance.d.ts`
+- `guestModulesConformance` · `testing/guest-modules-conformance.d.ts`
+- `guestModulesConformanceNames` · `testing/guest-modules-conformance.d.ts`
 - `programConformanceNames` · `testing/program-conformance.d.ts`
 - `programFacilityConformance` · `testing/program-conformance.d.ts`
 - `runConformanceCase` · `testing/case.d.ts`
@@ -925,7 +930,6 @@ export declare const filesFacility: FacilityDescriptor<'files'>;
 ## 声明文件 `facilities/guest-modules.d.ts`
 
 ```ts
-import type { JsonValue } from '@omne-harness/json-text';
 export type GuestUnit = Readonly<{
     key: string;
     files: ReadonlyMap<string, Uint8Array>;
@@ -938,6 +942,9 @@ export declare class GuestFunction {
 }
 export type GuestValue = null | boolean | number | string | GuestFunction | readonly GuestValue[] | Readonly<{
     [key: string]: GuestValue;
+}>;
+export type GuestData = null | boolean | number | string | readonly GuestData[] | Readonly<{
+    [key: string]: GuestData;
 }>;
 export type GuestHandle = Readonly<{
     tenant: string;
@@ -971,7 +978,7 @@ export type GuestLoaded = Readonly<{
     kind: 'unavailable';
     reason: string;
 }>;
-export type HostBridge = (port: string, method: string, input: JsonValue) => Promise<JsonValue>;
+export type HostBridge = (port: string, method: string, input: GuestData) => Promise<GuestData>;
 export type GuestCallOptions = Readonly<{
     deadlineMs: number;
     host: HostBridge;
@@ -981,6 +988,7 @@ export type GuestCallOptions = Readonly<{
     }>;
 }>;
 export type GuestLimits = Readonly<{
+    loadMs: number;
     memoryBytes: number;
     stackBytes: number;
     bridgeCalls: number;
@@ -1343,7 +1351,7 @@ export type { ScreenFacility, ScreenFrame, ScreenId, ScreenInfo, ScreenPoint, Sc
 export { isProgramEntry, isProgramFailureName, programFacility } from './facilities/program.ts';
 export type { ProgramAnswer, ProgramCall, ProgramDeterminism, ProgramFacility, ProgramLimitName, ProgramLimits, ProgramOutcome, ProgramRun, ProgramRunRequest, } from './facilities/program.ts';
 export { GuestFunction } from './facilities/guest-modules.ts';
-export type { GuestCallOptions, GuestHandle, GuestLimits, GuestLoaded, GuestModules, GuestOutcome, GuestReadiness, GuestUnit, GuestValue, HostBridge, } from './facilities/guest-modules.ts';
+export type { GuestCallOptions, GuestData, GuestHandle, GuestLimits, GuestLoaded, GuestModules, GuestOutcome, GuestReadiness, GuestUnit, GuestValue, HostBridge, } from './facilities/guest-modules.ts';
 export { createRecoveryAccess } from './ports.ts';
 export type { FacilityGuard, ManagedResource, RecoveryAccess, RecoveryAuthority, ResourceLedger, RetainedProcessLedger, RetainedTerminalLedger, ScopeTerminalRetention, } from './ports.ts';
 export type { AcquisitionInspection, AcquisitionQuery, AcquisitionState, Acquired, AllocationCleanup, AllocationFailed, LookupUnknown, OriginalAcquisition, OriginalInspection, RecoveryInspection, UnknownAcquisition, EnvironmentAdoption, EnvironmentLease, FacilitySet, InstanceIdentity, LeaseInvalidation, LeaseRelease, Pending, Placement, ProviderIdentity, RegistryInvalidationReason, RejectReason, Rejected, } from './lease.ts';
@@ -1947,6 +1955,40 @@ export type EnvironmentConformanceOptions<P> = Readonly<{
 export declare function executionEnvironmentConformance<P>(options: EnvironmentConformanceOptions<P>): readonly ConformanceCase[];
 ```
 
+## 声明文件 `testing/guest-modules-conformance.d.ts`
+
+```ts
+import { type GuestModules } from '../index.ts';
+import { type ConformanceCase } from './case.ts';
+export type GuestModulesSubject = Readonly<{
+    modules: GuestModules;
+    close(): Promise<void>;
+}>;
+export type GuestModulesConformanceOptions = Readonly<{
+    subject(): Promise<GuestModulesSubject>;
+    waitMs?: number;
+}>;
+export declare const guestModulesConformanceNames: readonly [
+    'guest-answers-and-hands-out-functions',
+    'guest-throws',
+    'guest-calls-the-host-through-this-call-only',
+    'guest-ports-close-when-the-call-settles',
+    'guest-endless-loop-times-out-and-serves-again',
+    'guest-wait-on-the-host-times-out',
+    'guest-memory-runs-out',
+    'guest-stack-runs-out',
+    'guest-output-is-bounded',
+    'guest-imports-only-its-own-files',
+    'guest-reaches-no-host-object',
+    'guest-bridge-carries-data-only',
+    'guest-late-answer-is-not-delivered',
+    'guest-unresponsive-thread-ends-only-its-tenant',
+    'guest-unloaded-answers-closed',
+    'guest-idle-thread-is-evaluated-again'
+];
+export declare function guestModulesConformance(options: GuestModulesConformanceOptions): readonly ConformanceCase[];
+```
+
 ## 声明文件 `testing/index.d.ts`
 
 ```ts
@@ -1962,6 +2004,7 @@ export { createScriptedScreenFacility, scriptedScreenPng, type ScreenScript, typ
 export { screenFacilityConformance, type ScreenConformanceSubject, type ScreenConformanceOptions, } from './screen-conformance.ts';
 export { commandRetentionConformance, type CommandRetentionAcquisition, type CommandRetentionBody, type CommandRetentionOptions, type CommandRetentionSubject, } from './command-retention-conformance.ts';
 export { programConformanceNames, programFacilityConformance, type ProgramConformanceSubject, type ProgramConformanceOptions, } from './program-conformance.ts';
+export { guestModulesConformance, guestModulesConformanceNames, type GuestModulesConformanceOptions, type GuestModulesSubject, } from './guest-modules-conformance.ts';
 ```
 
 ## 声明文件 `testing/memory-files.d.ts`
