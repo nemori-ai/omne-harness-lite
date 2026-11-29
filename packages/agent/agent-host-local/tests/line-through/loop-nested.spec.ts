@@ -3,7 +3,9 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { createAgentActionQualification } from '@omne-harness/agent'
 import type {
+  ActionAdmission,
   ActionId,
   AgentExecutionId,
   AgentLoopJournal,
@@ -14,9 +16,13 @@ import type {
 import type { LoopScript } from '@omne-harness/agent-contract/testing'
 import {
   agentExecutionRecoveryKey,
+  agentJournalEntriesKey,
+  agentJournalKey,
+  agentLoopJournalKey,
+  agentMaterialsKey,
   agentNestedActionsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
-import { testAdoption } from '@omne-harness/agent/testing'
+import { testAdoption, testEvidence } from '@omne-harness/agent/testing'
 import { succeed } from '@omne-harness/operation-result'
 import {
   answered,
@@ -129,6 +135,41 @@ describe('a program that asks for an action under a waiting call of the batch', 
     release()
     await w.until(() => w.endedRuns().length === 1, 30_000)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+  })
+
+  it("is qualified as the Agent's own action while admission judges it; other arguments and a concluded position are not", async () => {
+    const { w, execution, parent, release } = await codeWorld()
+    const port = <T>(value: T | undefined): T => {
+      if (value === undefined) throw new Error('a port the qualification reads is not assembled')
+      return value
+    }
+    const qualifier = createAgentActionQualification({
+      journal: port(w.ctx.get(agentJournalKey)),
+      entries: port(w.ctx.get(agentJournalEntriesKey)),
+      materials: port(w.ctx.get(agentMaterialsKey)),
+      loops: port(w.ctx.get(agentLoopJournalKey)),
+      toolRequests: w.toolRequestSource,
+    })
+    const seen: Record<string, unknown>[] = []
+    const judged: Parameters<ActionAdmission<unknown>['admit']>[0][] = []
+    w.admission.once(async (input: Parameters<ActionAdmission<unknown>['admit']>[0]) => {
+      judged.push(input)
+      const other = JSON.stringify({ path: 'LICENSE' })
+      seen.push({
+        asked: await qualifier.qualify(input),
+        other: await qualifier.qualify({ ...input, effectiveArguments: other }),
+      })
+      return { ok: { kind: 'allow', evidence: testEvidence('admission/nested') } }
+    })
+    expect(await asker(w, execution, parent)(1)).toEqual({ kind: 'allowed' })
+    expect(seen).toHaveLength(1)
+    expect(seen[0]?.['asked']).toMatchObject({ ok: { version: 1, request: { execution } } })
+    expect(seen[0]?.['other']).toEqual({ failure: { kind: 'denied', action: 'qualify-action' } })
+    expect(await qualifier.qualify(judged[0]!)).toEqual({
+      failure: { kind: 'denied', action: 'qualify-action' },
+    })
+    release()
+    await w.until(() => w.endedRuns().length === 1, 30_000)
   })
 
   it('can ask a person: the card waits in the session, and the answer goes back to admission', async () => {

@@ -12,6 +12,10 @@ import {
   type ConsumerRef,
   type ExecutionSnapshot,
   type Failure,
+  type LoopNested,
+  type LoopRecordRead,
+  type LoopRecordView,
+  type NestedActionTarget,
 } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
@@ -19,6 +23,7 @@ import type { ToolDefinition } from '@omne-harness/tool-contract'
 import type { AgentDependencies } from './construction.ts'
 import { canonical } from './canonical.ts'
 import { askedAction } from './engine/model-call.ts'
+import { originalOf } from './engine/nested-steps.ts'
 import { conclusionsOf, effectOf, rewrittenArguments } from './engine/passes.ts'
 import { loopConsumer, loopToolCall } from './engine/requests.ts'
 import { readBatchToolCalls } from './loop/action-source.ts'
@@ -109,8 +114,55 @@ async function qualifyTool<P>(
 
 type Fixed<P> = Omit<ActionQualificationRequest<P>, 'principal' | 'tenant'>
 
-// A loop execution keeps no checkpoint: the action is one of a batch its record asked and judged no verdict for yet,
-// or a tool the decider called for itself that admission has not answered.
+const observed = <P>(input: ActionQualificationRequest<P>, fixed: Fixed<P>, read: LoopRecordRead) =>
+  succeed({
+    version: 1,
+    request: { ...fixed, tenant: input.tenant },
+    agentDefinition: structuredClone(read.definition),
+    revision: read.revision,
+    history: structuredClone(read.history),
+  } satisfies ActionQualification)
+
+async function qualifyNested<P>(
+  sources: AgentActionQualificationSources<P>,
+  input: ActionQualificationRequest<P>,
+  fixed: Fixed<P>,
+  record: Readonly<{ read: LoopRecordRead; view: LoopRecordView }>,
+  position: LoopNested,
+): Promise<Outcome<ActionQualification, Failure>> {
+  const { read, view } = record
+  const parent = view.acts.find(act => act.action === position.parent)
+  const asked = read.entries.find(
+    entry =>
+      entry.kind === 'nested-asked' &&
+      entry.parent === position.parent &&
+      entry.ordinal === position.ordinal,
+  )
+  const before = view.passes.find(
+    pass =>
+      pass.call === position.call &&
+      pass.point === 'before_action' &&
+      pass.action === position.action,
+  )
+  if (position.verdict !== null || !parent?.sent || parent.slot !== null || parent.held)
+    return denied()
+  if (asked?.kind !== 'nested-asked' || before?.outcome !== 'go') return denied()
+  const target = asked.request as NestedActionTarget
+  const original = originalOf(position.action, target)
+  if (
+    original === null ||
+    !same(original, fixed.original) ||
+    target.arguments !== fixed.effectiveArguments ||
+    !same(target.definition, fixed.definition)
+  )
+    return denied()
+  const consumer = loopConsumer(input.execution, input.action)
+  const described = await qualifyTool(sources.toolRequests, input, consumer, original)
+  return 'failure' in described ? described : observed(input, fixed, read)
+}
+
+// A loop execution keeps no checkpoint: the action is one of a batch its record asked and judged no verdict for yet, a
+// tool the decider called for itself, or a program's action at a position under a parent still out, not answered yet.
 async function qualifyLoop<P>(
   sources: AgentActionQualificationSources<P>,
   input: ActionQualificationRequest<P>,
@@ -121,6 +173,15 @@ async function qualifyLoop<P>(
   if ('failure' in read) return read
   const folded = foldLoopRecord(read.ok.entries)
   if (!('ok' in folded)) return unavailable()
+  const passage = admissionPassageOf(input.action)
+  const live =
+    folded.ok.state.kind === 'open' &&
+    same(read.ok.executionAttachment, input.advance) &&
+    'ok' in passage &&
+    passage.ok === input.passage
+  const nested = folded.ok.nested.find(item => item.action === input.action)
+  if (live && nested !== undefined)
+    return qualifyNested(sources, input, fixed, { read: read.ok, view: folded.ok }, nested)
   const act = folded.ok.acts.find(item => item.action === input.action)
   const asked =
     act === undefined
@@ -131,12 +192,6 @@ async function qualifyLoop<P>(
             call.target.action === input.action,
         )
       : folded.ok.calls[act.call - 1]
-  const passage = admissionPassageOf(input.action)
-  const live =
-    folded.ok.state.kind === 'open' &&
-    same(read.ok.executionAttachment, input.advance) &&
-    'ok' in passage &&
-    passage.ok === input.passage
   if (!live || asked?.kind !== 'asked' || (act !== undefined && act.verdict !== null))
     return denied()
   const { target } = asked
@@ -166,13 +221,7 @@ async function qualifyLoop<P>(
   const effect = effectOf(subject, conclusionsOf(read.ok.entries, before))
   if ((rewrittenArguments(effect) ?? call.effectiveArguments) !== fixed.effectiveArguments)
     return denied()
-  return succeed({
-    version: 1,
-    request: { ...fixed, tenant: input.tenant },
-    agentDefinition: structuredClone(read.ok.definition),
-    revision: read.ok.revision,
-    history: structuredClone(read.ok.history),
-  })
+  return observed(input, fixed, read.ok)
 }
 
 const keepsNoCheckpoint = (failure: Failure): boolean =>

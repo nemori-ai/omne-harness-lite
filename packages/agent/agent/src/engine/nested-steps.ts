@@ -226,7 +226,10 @@ const waits = (view: LoopRecordView, parent: LoopNested['parent']): boolean =>
 const answerOf = (verdict: LoopVerdict): NestedActionVerdict =>
   verdict.kind === 'allowed' ? { kind: 'allowed' } : { kind: 'denied', reason: verdict.reason }
 
-function originalOf(id: LoopNested['action'], target: NestedActionTarget): ActionToolCall | null {
+export function originalOf(
+  id: LoopNested['action'],
+  target: NestedActionTarget,
+): ActionToolCall | null {
   let value: unknown
   try {
     value = JSON.parse(target.arguments) as unknown
