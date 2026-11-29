@@ -68,15 +68,26 @@ function wholeBytes(input: CommitRequestV2, commands: readonly number[]): number
   return commands.reduce((sum, each) => sum + each, around) + Math.max(0, commands.length - 1)
 }
 
-function judge(core: Core, input: CommitRequestV2, options: CommitOptions | undefined): Judged {
+const outsideDomain = (releases: readonly SqlIdentity[], identity: SqlIdentity): boolean =>
+  releases.some(
+    item =>
+      !sameScope(item.scope, identity.scope) ||
+      item.transactionDomain !== identity.transactionDomain,
+  )
+
+function judge(
+  core: Core,
+  input: CommitRequestV2,
+  signal: AbortSignal | undefined,
+  share: string | null,
+): Judged {
   const { config } = core
   const rejected = (reason: CommitRejectReason): Judged => ({ kind: 'rejected', reason })
   if (core.lifecycle.closing) return rejected('closing')
-  if (options?.signal?.aborted === true) return rejected('cancelled')
+  if (signal?.aborted === true) return rejected('cancelled')
   const decoded = decodeIdentity((input as Partial<CommitRequestV2> | null)?.identity)
   const commands: unknown = input?.commands
   const releases = decodeReleases(input?.releases)
-  const share = decodeShare(options)
   if (
     share === null ||
     decoded.fields === null ||
@@ -88,14 +99,7 @@ function judge(core: Core, input: CommitRequestV2, options: CommitOptions | unde
     return rejected('field_missing')
   if (decoded.protocol !== '2' || decoded.identity === null) return rejected('unsupported_protocol')
   const { identity } = decoded
-  if (
-    releases.some(
-      item =>
-        !sameScope(item.scope, identity.scope) ||
-        item.transactionDomain !== identity.transactionDomain,
-    )
-  )
-    return rejected('release_outside_domain')
+  if (outsideDomain(releases, identity)) return rejected('release_outside_domain')
   if (new Set(commands.map(command => command.participant)).size !== commands.length)
     return rejected('participant_repeated')
   if (!commands.every(command => isStrictJson(command.facts))) return rejected('facts_not_json')
@@ -160,7 +164,7 @@ export function createCommit(core: Core): SqlStorage['commit'] {
         diagnostic: core.diagnostic(measured === undefined ? reason : `${reason}: ${measured}`),
       }) as CommitResultV2
     const counted = tally(core, input, decoded.identity)
-    const judged = judge(core, input, options)
+    const judged = judge(core, input, signal, decodeShare(options))
     if (judged.kind === 'rejected')
       return Promise.resolve(
         counted(rejection(judged.reason, decoded.identity, judged.measured), 0),

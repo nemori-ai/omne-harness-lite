@@ -54,6 +54,14 @@ describe('read: two shares of one domain', () => {
     expect([summary(await holder.result), summary(await waiting)]).toEqual(['read', 'read'])
   })
 
+  it('reads without a share count on the domain alone: a second one runs though the quota of a share is one', async () => {
+    const storage = await ready({ ...LIMITS, readQueuePerDomain: 4 })
+    const holder = await heldRead(storage, workspace)
+    expect(summary(await storage.read(readRequest('page')))).toBe('read')
+    holder.gate.open()
+    expect(summary(await holder.result)).toBe('read')
+  })
+
   it('a waiting list one share has filled makes room for another: its newest waiter leaves with queue_full', async () => {
     const storage = await ready({ ...LIMITS, readQueuePerDomain: 2 })
     const holder = await heldRead(storage, workspace, 'held', A)

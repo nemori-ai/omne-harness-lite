@@ -63,9 +63,7 @@ class Account {
     return this.held(other => other.domain === domain).length >= PER_DOMAIN
   }
   fits(flow: Need): boolean {
-    return (
-      !this.shareFull(flow) && !this.domainFull(flow.domain) && this.held().length < GLOBAL
-    )
+    return !this.shareFull(flow) && !this.domainFull(flow.domain) && this.held().length < GLOBAL
   }
 
   granted(request: Request): void {

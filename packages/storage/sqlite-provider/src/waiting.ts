@@ -87,18 +87,23 @@ export class WaitingQueue<N extends Flow> {
   private hasRoom(need: N): boolean {
     const domainFull = this.waitingIn(need.domain) >= this.limits.perDomain
     if (!domainFull && this.waiting < this.limits.global) return true
-    let longest: Waiter<N>[] = []
-    for (const waiters of this.flows.values()) {
-      if (domainFull && waiters[0]?.need.domain !== need.domain) continue
-      if (waiters.length > longest.length) longest = waiters
-    }
+    const longest = this.longestIn(domainFull ? need.domain : null)
     const own = this.flows.get(keyOf(need))?.length ?? 0
-    const newest = longest.at(-1)
-    if (newest === undefined || own + 2 > longest.length) return false
-    longest.pop()
+    if (own + 2 > longest.length) return false
+    this.settle(longest.pop()!, { kind: 'full' })
     this.waiting -= 1
-    this.settle(newest, { kind: 'full' })
     return true
+  }
+
+  private longestIn(domain: string | null): Waiter<N>[] {
+    let longest: Waiter<N>[] = []
+    for (const waiters of this.flows.values())
+      if (
+        waiters.length > longest.length &&
+        (domain === null || waiters[0]?.need.domain === domain)
+      )
+        longest = waiters
+    return longest
   }
 
   private join(waiter: Waiter<N>): void {

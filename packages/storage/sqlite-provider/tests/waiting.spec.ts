@@ -30,11 +30,13 @@ function world(limits = { perDomain: 2, global: 2 }) {
   const outcomes = new Map<string, Acquired['kind']>()
   const releases = new Map<string, () => void>()
   const arrive = (name: string, domain: string, size = 1, waitMs = 10_000, signal?: AbortSignal) =>
-    Promise.resolve(queue.acquire({ domain, share: '', bytes: size }, waitMs, signal)).then(acquired => {
-      outcomes.set(name, acquired.kind)
-      if (acquired.kind === 'granted') releases.set(name, acquired.release)
-      return acquired
-    })
+    Promise.resolve(queue.acquire({ domain, share: '', bytes: size }, waitMs, signal)).then(
+      acquired => {
+        outcomes.set(name, acquired.kind)
+        if (acquired.kind === 'granted') releases.set(name, acquired.release)
+        return acquired
+      },
+    )
   const release = (name: string) => releases.get(name)?.()
   return { queue, arrive, release, outcomes, peak: () => peak }
 }
@@ -313,6 +315,22 @@ describe('WaitingQueue: the shares of a domain take turns', () => {
   })
 })
 
+describe('WaitingQueue: a waiter that leaves', () => {
+  it('leaves the later waiters of its share in the list: they are granted when room comes back', async () => {
+    const w = shared({ perShare: {}, perDomain: 1, global: 9 }, { perDomain: 3, global: 9 })
+    await w.arrive('a1', 'A')
+    const abort = new AbortController()
+    const leaving = w.arrive('a2', 'A', 'd1', abort.signal)
+    void w.arrive('a3', 'A')
+    await settle()
+    abort.abort()
+    expect((await leaving).kind).toBe('aborted')
+    w.release('a1')
+    await settle()
+    expect(w.outcomes.get('a3')).toBe('granted')
+  })
+})
+
 describe('WaitingQueue: a full list makes room for a short share', () => {
   const full = () => shared({ perShare: {}, perDomain: 3, global: 9 })
 
@@ -371,6 +389,59 @@ describe('WaitingQueue: a full list makes room for a short share', () => {
     await w.arrive('c1', 'C', 'd2')
     expect((await waits[2])?.kind).toBe('full')
     expect(w.outcomes.get('c1')).toBe('granted')
+  })
+
+  it('gives way from the longest share, not from the one that joined last', async () => {
+    const w = full()
+    for (const name of ['a1', 'a2', 'a3']) await w.arrive(name, 'A')
+    void w.arrive('a4', 'A')
+    const newest = w.arrive('a5', 'A')
+    void w.arrive('b1', 'B')
+    await settle()
+    void w.arrive('c1', 'C')
+    expect((await newest).kind).toBe('full')
+    expect(['a4', 'b1', 'c1'].map(name => w.outcomes.get(name))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ])
+  })
+
+  it('a full list of one domain does not send away a waiter of another domain', async () => {
+    const w = shared({ perShare: {}, perDomain: 1, global: 9 }, { perDomain: 2, global: 9 })
+    await w.arrive('z1', 'Z', 'd2')
+    void w.arrive('z2', 'Z', 'd2')
+    void w.arrive('z3', 'Z', 'd2')
+    await w.arrive('a1', 'A', 'd1')
+    void w.arrive('a2', 'A', 'd1')
+    void w.arrive('b1', 'B', 'd1')
+    await settle()
+    expect((await w.arrive('c1', 'C', 'd1')).kind).toBe('full')
+    expect(['z2', 'z3', 'a2', 'b1'].map(name => w.outcomes.get(name))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ])
+  })
+
+  it('the waiter that was sent away is gone from the list: it takes no place later, and the count of the list is right', async () => {
+    const w = shared({ perShare: {}, perDomain: 3, global: 9 }, { perDomain: 3, global: 4 })
+    for (const name of ['a1', 'a2', 'a3']) await w.arrive(name, 'A')
+    for (const name of ['a4', 'a5', 'a6']) void w.arrive(name, 'A')
+    await settle()
+    void w.arrive('b1', 'B')
+    await settle()
+    expect(w.outcomes.get('a6')).toBe('full')
+    expect((await w.arrive('x1', 'X', 'd2')).kind).toBe('granted')
+    expect(w.outcomes.get('a5')).toBeUndefined()
+    for (const name of ['a1', 'a2', 'a3', 'a4', 'a5', 'b1', 'x1']) {
+      w.release(name)
+      await settle()
+    }
+    expect(w.order).toEqual(['a1', 'a2', 'a3', 'x1', 'a4', 'b1', 'a5'])
+    const fresh = await Promise.all(['n1', 'n2', 'n3'].map(name => w.arrive(name, 'N')))
+    expect(fresh.map(acquired => acquired.kind)).toEqual(['granted', 'granted', 'granted'])
   })
 
   it('the waiter that was sent away leaves no timer and no abort listener behind', async () => {
