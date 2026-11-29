@@ -64,7 +64,7 @@ export const guestFormsContract: Contract = point(
     gives: 'the item of that point, made from what the code of a plugin gave',
     onError: 'what a guest form cannot take fails that plugin, with the reason',
     summary:
-      'The points of the server tree that take the code of plugins. A point that has no guest form here takes data from a plugin, never code.',
+      'The forms of the points of the server tree that wrap the code of plugins themselves. A point that takes functions and has no form here takes code the generic way, and the ports of a call come from the caller its rules name.',
   },
   'form',
 )

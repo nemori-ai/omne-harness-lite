@@ -17,6 +17,7 @@ const entrySourcesContract: Contract = Object.freeze({
   keyFrom: null,
   key: 'the name the source registers under; it also declares one namespace',
   gives: 'the asking tenant, subject and session; the named entry when one is taken',
+  caller: Object.freeze({ argument: 0, field: 'principal' }),
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({
@@ -32,7 +33,7 @@ const entrySourcesContract: Contract = Object.freeze({
   onError:
     "a source whose listing throws, times out or names an entry outside its namespace is marked missing; the other sources answer as usual. A tenant's source whose name is not its key, or whose name or namespace is not a name, is not in service",
   version: 1,
-  revision: 2,
+  revision: 3,
   keys: 'public',
   conformance: null,
   summary:

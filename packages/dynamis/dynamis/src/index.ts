@@ -27,6 +27,7 @@ export {
   type Effect,
   type FieldKind,
   type PointStanding,
+  type Caller,
   type Scopes,
 } from './catalog.ts'
 export {

@@ -162,7 +162,12 @@ describe('show a server point that takes code: what a member gives', () => {
     const text = await sighted(world({ server }), '7c1f', { admission }).text('show', {
       name: 'notes.blocks',
     })
-    return text.split('\n').filter(line => line.startsWith('plugins:') || line.startsWith('your'))
+    return text
+      .split('\n')
+      .filter(
+        line =>
+          line.startsWith('plugins:') || line.startsWith('your') || line.startsWith('each call'),
+      )
   }
 
   it('with a guest form, data too: the form takes it as it takes what code gives', async () => {
@@ -170,14 +175,25 @@ describe('show a server point that takes code: what a member gives', () => {
     expect(await said(server)).toEqual([
       'plugins: open. A member gives code, or data the form takes.',
       'your code gives back: { kind } or data { from }',
-      'your code is called with one object: ports',
+      'your code gets the ports of each call as the form above says',
     ])
   })
 
-  it('without one, code alone', async () => {
+  it('without one, code alone: no ports where the point names no caller', async () => {
     expect(await said(registryOf(['notes', [declare(blocks), declare(forms)]]))).toEqual([
       'plugins: open. A member gives code.',
-      'your code is called with one object: ports',
+      'your code gets no ports here: a call of this point names no caller',
+    ])
+  })
+
+  it('without one, the ports of each call where the point names its caller', async () => {
+    const named = contract('notes.blocks', {
+      item: { kind: 'pure', fields: { kind: 'string' } },
+      caller: { argument: 1, field: 'principal' },
+    })
+    expect(await said(registryOf(['notes', [declare(named), declare(forms)]]))).toEqual([
+      'plugins: open. A member gives code.',
+      'each call of your code carries the ports of its caller: argument 2 has them as ports, opened for its principal',
     ])
   })
 })

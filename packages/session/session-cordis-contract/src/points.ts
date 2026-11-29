@@ -84,6 +84,7 @@ const beforeIntakeContract: Contract = Object.freeze({
   key: 'the name of the processor, <domain>.<name>',
   gives:
     'the input: its original, what those before made of it, its source, the request and the access',
+  caller: 'none',
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ name: 'string', run: 'function' }),

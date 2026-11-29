@@ -45,6 +45,8 @@ export type Scopes =
   | 'all'
   | Readonly<{ only: 'deployment'; why: (typeof WHYS)[number]; note: string }>
 
+export type Caller = 'none' | Readonly<{ argument: number; field: string }>
+
 export type Contract = Readonly<{
   name: string
   tree: (typeof TREES)[number]
@@ -62,6 +64,7 @@ export type Contract = Readonly<{
   keys: (typeof KEYS)[number]
   conformance: string | null
   scopes?: Scopes
+  caller?: Caller
   summary: string
   title: string
   /** One item of this point as its author writes it, to copy. The registry does not read it. */
@@ -175,6 +178,16 @@ const isScopes = (value: unknown): boolean =>
     typeof value['note'] === 'string' &&
     value['note'].trim() !== '')
 
+const isCaller = (value: unknown): boolean =>
+  value === undefined ||
+  value === 'none' ||
+  (isRecord(value) &&
+    Object.keys(value).length === 2 &&
+    Number.isInteger(value['argument']) &&
+    (value['argument'] as number) >= 0 &&
+    typeof value['field'] === 'string' &&
+    value['field'] !== '')
+
 export const closedBy = (contract: Contract): string | undefined =>
   contract.scopes === undefined || contract.scopes === 'all'
     ? undefined
@@ -228,6 +241,10 @@ const CONTRACT_RULES: readonly (readonly [
   [
     contract => isScopes(contract['scopes']),
     'scopes is neither all nor only the deployment with a known why and a note',
+  ],
+  [
+    contract => isCaller(contract['caller']),
+    'caller is neither none nor the field of one argument',
   ],
 ]
 

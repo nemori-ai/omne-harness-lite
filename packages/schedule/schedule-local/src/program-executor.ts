@@ -36,7 +36,13 @@ export function createProgramExecutor(
     runs.set(job.jobId, run)
     // A program may be a tenant's code: a throw, or an answer that is no `{ result }`, ends the run as failed.
     void Promise.resolve()
-      .then(() => program.run(input, { signal: run.controller.signal, jobId: job.jobId }))
+      .then(() =>
+        program.run(input, {
+          signal: run.controller.signal,
+          jobId: job.jobId,
+          principal: job.owner,
+        }),
+      )
       .then(answer => {
         if (typeof answer !== 'object' || answer === null || !('result' in answer))
           throw new TypeError('the program answered no result')

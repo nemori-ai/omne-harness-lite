@@ -6,6 +6,7 @@ import {
   type PluginManifest,
   type SideName,
 } from '@omne-harness/plugin-protocol'
+import { CATALOG } from '@omne-harness/dynamis'
 
 export type PluginHeld = Readonly<{ name: string; manifest: PluginManifest; enabled: boolean }>
 
@@ -226,6 +227,29 @@ function loadsOf(manifest: PluginManifest): string {
   return `loads on: ${sides.join(', ')}.${sides.includes('server') ? '' : ' Server: nothing to load.'}`
 }
 
+function waitersOn(input: PluginImpactInput, now: readonly Placed[]): readonly ImpactLine[] {
+  const declared = new Set(
+    now
+      .filter(({ side, member }) => side === 'server' && member.point === CATALOG)
+      .map(({ member }) => member.key),
+  )
+  if (declared.size === 0) return []
+  return input.held
+    .filter(other => other.enabled && other.name !== input.name)
+    .flatMap(other =>
+      placedOf(other.manifest)
+        .filter(({ side, member }) => side === 'server' && declared.has(member.point))
+        .map(placed =>
+          line(
+            '~',
+            placed,
+            '→ waits: its point leaves with this plugin; it is put again once the point is back',
+            other.name,
+          ),
+        ),
+    )
+}
+
 /** What a change of one plugin would do to the points, told from its manifest alone: nothing of it is run. */
 export function pluginImpact(input: PluginImpactInput): PluginImpact {
   const { manifest, change } = input
@@ -240,8 +264,13 @@ export function pluginImpact(input: PluginImpactInput): PluginImpact {
           .filter(old => !now.some(placed => same(placed, old)))
           .map(old => line('-', old, '→ goes away: the new version does not write it'))
   const members = [...now, ...(before === undefined ? [] : placedOf(before.manifest))]
+  const waits = going ? waitersOn(input, now) : []
   return {
-    lines: named([...told.flatMap(each => each.lines), ...dropped], members, input.points),
+    lines: named(
+      [...told.flatMap(each => each.lines), ...dropped, ...waits],
+      members,
+      input.points,
+    ),
     loads: loadsOf(manifest),
     advice: told.find(each => each.advice !== null)?.advice ?? null,
   }

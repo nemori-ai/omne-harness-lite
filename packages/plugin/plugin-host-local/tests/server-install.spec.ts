@@ -54,6 +54,10 @@ const wanted = (...members: Member[]): Wanted => ({
   files: FILES,
 })
 const BOUND = { ports: {}, close: () => undefined }
+const DATA_OF_DECLARATIONS: ServerPoint = {
+  kind: 'point',
+  rules: { binding: 'run', item: { kind: 'data', fields: { name: 'string', item: 'object' } } },
+}
 
 function world(over: Partial<ServerInstallPorts> = {}) {
   const placed: (readonly ServerEntry[])[] = []
@@ -267,6 +271,29 @@ describe('the members a plugin writes for the server, put by the loader', () => 
     expect(w.placed[0]?.[0]?.item).toEqual({ greet })
   })
 
+  it('without a guest form, a point that names its caller has each call of the code open the ports for that caller', async () => {
+    const opened: unknown[] = []
+    const bind = (principal: unknown) => (opened.push(principal), BOUND)
+    const named: ServerPoint = {
+      kind: 'point',
+      rules: { ...rules('pure'), caller: { argument: 0, field: 'who' } },
+    }
+    const w = world({
+      guestForm: () => undefined,
+      point: name => (name === 'notes.greeters' ? named : POINTS[name]),
+      needs: () => ({ kind: 'adopted', bind }),
+      load: async () => ({
+        make: () => (at: { who: string; ports: object }) =>
+          `${at.who} ${String(at.ports === BOUND.ports)}`,
+      }),
+    })
+    expect(await w.install(wanted(GREETER))).toMatchObject({ kind: 'installed' })
+    const item = w.placed[0]?.[0]?.item as { greet(at: object): string }
+    expect(item.greet({ who: 'alice' })).toBe('alice true')
+    expect(item.greet({ who: 'bob' })).toBe('bob true')
+    expect(opened).toEqual(['alice', 'bob'])
+  })
+
   it('without a guest form, what the code gave that is no item of the point fails the plugin, saying what it asks for', async () => {
     const w = world({ guestForm: () => undefined })
     expect(await reasonOf(w, GREETER)).toBe(
@@ -440,6 +467,36 @@ describe('the two points of the server tree that the loading of plugins owns', (
     expect(ask(lent.registry, PORTS_POINT, 'bare', ['tenant', 'alice']).kind).toBe('none')
     expect([portsContract.name, guestFormsContract.name]).toEqual([PORTS_POINT, GUEST_FORMS_POINT])
     expect([portsContract.binding, guestFormsContract.binding]).toEqual(['build', 'build'])
+  })
+})
+
+describe('a plugin that puts on a point it declares itself', () => {
+  it('does not wait for itself: the point counts as there, and the declaration and the member go in one batch', async () => {
+    const own: PointRules = { binding: 'run', item: { kind: 'data', fields: { url: 'string' } } }
+    const w = world({
+      point: name => (name === 'dynamis.points' ? DATA_OF_DECLARATIONS : POINTS[name]),
+    })
+    const outcome = await w.install(
+      wanted(
+        { point: 'dynamis.points', key: 'tidy.sources', data: own },
+        { point: 'tidy.sources', key: 'park', data: { url: 'https://park.example' } },
+      ),
+    )
+    expect(outcome.kind).toBe('installed')
+    expect(w.placed[0]?.map(entry => `${entry.point} ${entry.key}`)).toEqual([
+      'dynamis.points tidy.sources',
+      'tidy.sources park',
+    ])
+  })
+
+  it('still waits for a point it does not declare', async () => {
+    const w = world({
+      point: name => (name === 'dynamis.points' ? DATA_OF_DECLARATIONS : POINTS[name]),
+    })
+    const outcome = await w.install(
+      wanted({ point: 'other.sources', key: 'park', data: { url: 'x' } }),
+    )
+    expect(outcome).toEqual({ kind: 'waiting', lacks: [{ kind: 'point', name: 'other.sources' }] })
   })
 })
 

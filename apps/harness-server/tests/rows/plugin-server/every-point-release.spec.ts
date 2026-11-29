@@ -115,10 +115,18 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
         const ports = shown[points.indexOf('plugin.ports')] ?? ''
         expect(ports).toContain('under needs on its server side')
         expect(ports).toMatch(/^  notifications\n    send   takes: .+\n\s+answers: .+$/mu)
-        // A point that takes code says what the code gives back and what it is called with.
+        // A point that takes code says what the code gives back and where the ports of a call come from.
         const code = shown[points.indexOf('access.protocols')] ?? ''
         expect(code).toMatch(/^your code gives back: a protocol written as data and its handlers/mu)
-        expect(code).toContain('your code is called with one object: ports')
+        expect(code).toContain('your code gets the ports of each call as the form above says')
+        const programs = shown[points.indexOf('schedule.programs')] ?? ''
+        expect(programs).toContain(
+          'each call of your code carries the ports of its caller: argument 2 has them as ports, opened for its principal',
+        )
+        const builtins = shown[points.indexOf('loop-extension.builtins')] ?? ''
+        expect(builtins).toContain(
+          'your code gets no ports here: a call of this point names no caller',
+        )
         console.log(
           `server points:\n${[...verdicts].map(([point, v]) => `  ${point}: ${v.open ? 'open' : 'closed'} ${v.said}`).join('\n')}`,
         )

@@ -699,3 +699,26 @@ describe('the names a person sees, on the lines of an impact and of where it is 
     ])
   })
 })
+
+describe('disabling a plugin that declares a point', () => {
+  it('names each other plugin that puts on that point: it waits until the point is back', () => {
+    const rules = { name: 'atlas.sources', title: '主题的来源' }
+    const atlas = manifest(
+      'atlas',
+      [],
+      [{ point: 'dynamis.points', key: 'atlas.sources', data: rules }],
+    )
+    const more = manifest('more', [], [{ point: 'atlas.sources', key: 'park', data: { url: 'x' } }])
+    const away = manifest('away', [], [{ point: 'atlas.sources', key: 'far', data: { url: 'y' } }])
+    const answer = pluginImpact({
+      name: 'atlas',
+      change: 'disable',
+      manifest: atlas,
+      held: [held('atlas', atlas), held('more', more), held('away', away, false)],
+      points: POINTS,
+    })
+    const waits = answer.lines.filter(each => each.point === 'atlas.sources')
+    expect(waits.map(each => [each.mark, each.of, each.key])).toEqual([['~', 'more', 'park']])
+    expect(waits[0]?.says).toMatch(/waits/u)
+  })
+})

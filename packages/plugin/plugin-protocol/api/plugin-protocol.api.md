@@ -8,6 +8,7 @@
 
 - `Absent` · `side-state.d.ts`
 - `Bound` · `ports.d.ts`
+- `Caller` · `judge-member.d.ts`
 - `DataMember` · `manifest.d.ts`
 - `DirectoryMember` · `manifest.d.ts`
 - `FILE_SUFFIXES` · `package.d.ts`
@@ -57,6 +58,7 @@
 - `Wanted` · `wanted.d.ts`
 - `Way` · `judge-member.d.ts`
 - `bindPorts` · `ports.d.ts`
+- `callerBound` · `judge-member.d.ts`
 - `createLoader` · `loader.d.ts`
 - `fiberOf` · `floor.d.ts`
 - `fileRefs` · `package.d.ts`
@@ -119,7 +121,7 @@ export { NO_FLOOR, fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf, type 
 export { createLoader, type Kept, type Listed, type Loader, type LoaderDeps, type Outcome, } from './loader.ts';
 export { memberName, type Named } from './member-name.ts';
 export { wantedOf, type Offered, type Wanted } from './wanted.ts';
-export { genericItem, judgeMember, reasonText, wayOf, type Judgment, type PointRules, type Reason, type Target, type Way, } from './judge-member.ts';
+export { callerBound, genericItem, judgeMember, reasonText, wayOf, type Caller, type Judgment, type PointRules, type Reason, type Target, type Way, } from './judge-member.ts';
 export { bindPorts, type Bound, type Port, type PortAnswer, type PortData, type PortFactory, } from './ports.ts';
 ```
 
@@ -127,6 +129,7 @@ export { bindPorts, type Bound, type Port, type PortAnswer, type PortData, type 
 
 ```ts
 import type { Member } from './manifest.ts';
+import type { Bound } from './ports.ts';
 import type { Absent } from './side-state.ts';
 type FieldKind = 'string' | 'number' | 'boolean' | 'function' | 'object' | 'array';
 export type PointRules = Readonly<{
@@ -140,6 +143,11 @@ export type PointRules = Readonly<{
         why: string;
         note: string;
     }>;
+    caller?: Caller;
+}>;
+export type Caller = 'none' | Readonly<{
+    argument: number;
+    field: string;
 }>;
 export type Target = Readonly<{
     kind: 'absent';
@@ -197,6 +205,7 @@ export declare function genericItem(rules: PointRules, given: unknown, spot?: Re
 }>): Readonly<{
     item: object;
 }> | Reason;
+export declare function callerBound(item: object, caller: Caller | undefined, bind: (principal: unknown) => Bound): object;
 export {};
 ```
 

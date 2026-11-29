@@ -105,6 +105,7 @@ const typesContract: Contract = Object.freeze({
   keyFrom: null,
   key: 'the name of the management type',
   gives: 'an address to recognise, the materials of the instances there are, a material to inspect',
+  caller: 'none',
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({

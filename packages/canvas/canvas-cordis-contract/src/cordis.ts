@@ -36,6 +36,7 @@ export const canvasKindsContract: Contract = Object.freeze({
   key: 'the name of the kind, <domain>.<name>',
   gives:
     'when admit is called: the tenant and the subject that act, the identity of the reference, and the holder fixed by the tenant, the canvas and the reference',
+  caller: Object.freeze({ argument: 0, field: 'subject' }),
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({
@@ -50,7 +51,7 @@ export const canvasKindsContract: Contract = Object.freeze({
   onError:
     "an admit that throws or passes the time limit makes place answer an unavailable basis; one that answers unknown makes it answer unknown; neither puts a record on the canvas. A tenant's kind whose name is not its key or not a kind name, with an empty text or an admit that is not a function, is undeclared",
   version: 1,
-  revision: 2,
+  revision: 3,
   keys: 'public',
   conformance: null,
   summary:

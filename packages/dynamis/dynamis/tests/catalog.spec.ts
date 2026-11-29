@@ -742,3 +742,31 @@ describe('DY-18：目录照锁答', () => {
     expect(declaredSome).toBeGreaterThan(1000)
   })
 })
+
+describe('caller：一个交函数的点说一次调用的调用者从哪来（DY-19）', () => {
+  const standingWith = (caller: unknown) =>
+    standingOf(
+      registryOf(['host', [declare({ ...contract(POINT), caller } as never)]]),
+      POINT,
+      deployment,
+    ).kind
+  it('不写、写 none、写第几个实参的哪个字段，声明都算数', () => {
+    expect(standingWith(undefined)).toBe('declared')
+    expect(standingWith('none')).toBe('declared')
+    expect(standingWith({ argument: 0, field: 'principal' })).toBe('declared')
+    expect(standingWith({ argument: 1, field: 'subject' })).toBe('declared')
+  })
+  it('别的写法的声明不算数', () => {
+    for (const caller of [
+      'all',
+      {},
+      { argument: 1 },
+      { field: 'principal' },
+      { argument: -1, field: 'principal' },
+      { argument: 1.5, field: 'principal' },
+      { argument: 1, field: '' },
+      { argument: 1, field: 'principal', more: true },
+    ])
+      expect(standingWith(caller), JSON.stringify(caller)).toBe('undeclared')
+  })
+})
