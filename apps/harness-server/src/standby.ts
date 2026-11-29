@@ -3,7 +3,13 @@ import { symbols, type Context, type Fiber, type Plugin } from '@deepseek-ai/cor
 const ACTIVE = 2
 
 /** A generation of a row that runs again stands by beside the old one: what it provides stays its own until it is put in service. */
-export function standby(plugin: Plugin.Object, provides: readonly string[]) {
+export type Standby = Readonly<{
+  plugin: Plugin.Object
+  ready: () => boolean
+  publish: () => void
+}>
+
+export function standby(plugin: Plugin.Object, provides: readonly string[]): Standby {
   let home: Context | undefined
   let own: Context | undefined
   const raw = (value: unknown): unknown =>
