@@ -40,6 +40,7 @@ export const guestModulesConformanceNames = [
   'guest-has-timers-and-text',
   'guest-bytes-cross-the-bridge',
   'guest-has-blobs-streams-and-compression',
+  'guest-function-of-another-unit-is-not-called',
 ] as const
 
 const now = () =>
@@ -96,6 +97,28 @@ const CASES: Readonly<Record<CaseName, (modules: GuestModules) => Promise<void>>
     assert.equal(told['n'], 3)
     assert.ok(told['out'] instanceof Uint8Array, 'bytes come back as bytes')
     assert.deepEqual([...(told['out'] as Uint8Array)], [1, 2, 3, 1, 2, 3])
+  },
+  'guest-function-of-another-unit-is-not-called': async modules => {
+    const first = loaded(
+      await modules.load('t1', unit('first', { 'main.js': 'export const f = () => "first"' })),
+    )
+    const second = loaded(
+      await modules.load('t1', unit('second', { 'main.js': 'export const f = () => "second"' })),
+    )
+    const crossed = await modules.call(first.handle, fn(second.exports['f']), [], {
+      deadlineMs: soon(2_000),
+      host: never,
+    })
+    assert.notEqual(crossed.kind, 'answered', JSON.stringify(crossed))
+    assert.equal(
+      answered(
+        await modules.call(second.handle, fn(second.exports['f']), [], {
+          deadlineMs: soon(2_000),
+          host: never,
+        }),
+      ),
+      'second',
+    )
   },
   'guest-has-blobs-streams-and-compression': async modules => {
     const { call } = await one(modules, STREAMS)

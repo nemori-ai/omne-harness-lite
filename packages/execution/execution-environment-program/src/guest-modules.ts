@@ -188,6 +188,11 @@ class GuestRuntime implements GuestModulesHost {
   ): Promise<GuestOutcome> {
     const rec = this.units.get(unitKey(handle.tenant, handle.unit))
     if (rec === undefined || rec.draining || this.closed) return { kind: 'closed' }
+    if (fn.unit !== rec.key)
+      return {
+        kind: 'unavailable',
+        reason: 'the function is of another plugin, not of this handle',
+      }
     const broken = await this.evaluated(rec)
     if (broken !== undefined) return { kind: 'unavailable', reason: broken }
     const sent = this.invoke(rec, fn.ref, args, options)

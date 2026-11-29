@@ -1987,7 +1987,8 @@ export declare const guestModulesConformanceNames: readonly [
     'guest-idle-thread-is-evaluated-again',
     'guest-has-timers-and-text',
     'guest-bytes-cross-the-bridge',
-    'guest-has-blobs-streams-and-compression'
+    'guest-has-blobs-streams-and-compression',
+    'guest-function-of-another-unit-is-not-called'
 ];
 export declare function guestModulesConformance(options: GuestModulesConformanceOptions): readonly ConformanceCase[];
 ```
