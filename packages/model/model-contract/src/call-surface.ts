@@ -30,7 +30,7 @@ import type {
 import type { MaterializationReceipt } from './provider-protocol.ts'
 import type { DurableEvidence } from './result.ts'
 import type { CallAccount } from '@omne-harness/call-account'
-import type { MessageId } from '@omne-harness/message'
+import type { MessagesWitness } from './messages-witness.ts'
 
 export type GrowingContentKind = 'text' | 'thinking' | 'tool-arguments' | 'voice'
 export type VisibleBlock =
@@ -101,7 +101,8 @@ export type DispatchRecord = Readonly<{
   terminal: Termination | null
   account: CallAccount | null
   materialization: Readonly<{ receipt: MaterializationReceipt; source: DurableEvidence }> | null
-  messages?: readonly MessageId[]
+  /** The messages its request carried: enough to tell whether a later request begins with them. */
+  messages?: MessagesWitness
   /** It carries no reasoning state: it is the resend after a refusal of it, or a later dispatch. */
   withoutReplay?: 'resend' | 'later'
   /** Absent on records written before dispatches kept their moments. */

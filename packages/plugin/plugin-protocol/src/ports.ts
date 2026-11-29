@@ -62,6 +62,12 @@ function answerOf(name: string, answer: PortAnswer): PortAnswer {
 const reasonOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
+const opened = new WeakSet<object>()
+
+/** Whether a value is the ports of a call as `bindPorts` opened them: what a guest may reach across its bridge. */
+export const isBoundPorts = (value: unknown): value is Bound['ports'] =>
+  typeof value === 'object' && value !== null && opened.has(value)
+
 /** The ports of one call, opened as its caller. Closed, each method answers `closed` and no domain is called. */
 export function bindPorts<Caller>(
   factories: Readonly<Record<string, () => PortFactory<Caller> | undefined>>,
@@ -93,5 +99,6 @@ export function bindPorts<Caller>(
   const ports = Object.freeze(
     Object.fromEntries(Object.entries(factories).map(([name, made]) => [name, portOf(name, made)])),
   )
+  opened.add(ports)
   return { ports, close: () => void (open = false) }
 }

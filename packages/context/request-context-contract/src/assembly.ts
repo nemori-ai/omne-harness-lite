@@ -9,7 +9,7 @@ import { representLayers } from './assembly-representation.js'
 import { measureLayers } from './assembly-budget.js'
 import { assemblyCoverage } from './assembly-coverage.js'
 import { assemblyOutcome } from './assembly-outcome.js'
-import { continuationFacts } from './model-input.js'
+import { continuationFacts, messageTexts } from './model-input.js'
 import { triggerOf } from './budget.js'
 export async function assembleInputs<P>(
   input: AssemblyInput<P>,
@@ -39,13 +39,19 @@ export async function assembleInputs<P>(
   const represented = await representLayers(input, context, layers.history)
   if (represented.kind !== 'chosen') return represented
   const assembled = assembledInput(input, layers, represented.messages)
+  const texts = messageTexts(assembled.messages)
   const facts = continuationFacts(
     input.history,
     input.selection,
     assembled,
     context.policies.representation.identity,
+    texts,
   )
-  const measured = await measureLayers(input, context, stable, represented, assembled, facts)
+  const measured = await measureLayers(input, context, stable, represented, assembled, {
+    adopted: input.adopted,
+    facts,
+    texts,
+  })
   if (measured.kind !== 'measured') return measured
   const coverage = assemblyCoverage(input, stable, represented, measured.whole)
   return assemblyOutcome(

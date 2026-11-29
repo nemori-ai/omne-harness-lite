@@ -2,6 +2,7 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { ToolSourceAnswer, ToolSourceCall } from '@omne-harness/tool-contract/provider'
 import { describedAdoption, isToolSourceSuspension } from '@omne-harness/tool-contract/provider'
+import { GuestCallEnded } from '@omne-harness/execution-environment-contract'
 import { describe, expect, it } from 'vitest'
 import {
   GUEST_TOOL_GATE,
@@ -166,6 +167,51 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
     )
     expect(runs).toBe(2)
     expect(log.filter(line => line === 'close')).toHaveLength(2)
+  })
+
+  it('answers unknown, read or write, when the domain ended the call at its time limit or terminated it; neither runs again', async () => {
+    let runs = 0
+    const ended = (kind: 'timed-out' | 'terminated', message: string) => () => {
+      runs += 1
+      throw new GuestCallEnded(kind, message)
+    }
+    const source = guestEntrySource<string>(
+      {
+        tools: {
+          forecast: {
+            ...forecast,
+            run: ended('timed-out', 'the call ran past its time limit of 30000 ms'),
+          },
+          remember: {
+            ...forecast,
+            effect: 'write',
+            run: ended(
+              'terminated',
+              'the restricted domain of this tenant stopped while the call ran',
+            ),
+          },
+        },
+      },
+      host([]),
+      SHAPE,
+    )
+    expect(
+      resultOf(await source.execute(call('weather__forecast', { city: 'Oslo' }))).content,
+    ).toMatchObject([
+      {
+        kind: 'text',
+        text: 'weather__forecast unknown reason=time-limit the call ran past its time limit of 30000 ms. Whether it did its work is not known, and it is not run again: check before you call it once more.',
+      },
+    ])
+    expect(
+      resultOf(await source.execute(call('weather__remember', { city: 'Oslo' }))).content,
+    ).toMatchObject([
+      {
+        kind: 'text',
+        text: 'weather__remember unknown reason=terminated the restricted domain of this tenant stopped while the call ran. Whether it did its work is not known, and it is not run again: check before you call it once more.',
+      },
+    ])
+    expect(runs).toBe(2)
   })
 
   it('refuses what is not the form, with the reason', () => {

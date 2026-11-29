@@ -3,7 +3,7 @@ import {
   isReadBody,
   pinBody,
   readBodyText,
-  type BodyContract,
+  type SyncBodyContract,
   type JudgeContext,
   type JsonValue,
 } from '@omne-harness/assets'
@@ -62,7 +62,7 @@ export function toolAssetPublication(entry: ToolReleaseEntry) {
 
 export function createToolAssetCategory(
   release: Extract<ToolRelease, { kind: 'trusted' }>,
-): BodyContract {
+): SyncBodyContract {
   function entryFor(body: unknown, context?: JudgeContext) {
     if (!isReadBody(body)) return undefined
     const entry = release.manifest.entries.find(

@@ -327,7 +327,12 @@ describe('the Jobs tool', () => {
       ['cancel', 'auto'],
     ])
     expect(
-      Object.fromEntries(definition.commands.map(item => [item.name, item.release?.gate])),
+      Object.fromEntries(
+        definition.commands.map(item => [
+          item.name,
+          item.release !== undefined && 'gate' in item.release ? item.release.gate : undefined,
+        ]),
+      ),
     ).toEqual({ help: 'read', list: 'read', show: 'read', start: 'start', cancel: 'cancel' })
   })
 })

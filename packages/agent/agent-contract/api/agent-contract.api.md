@@ -520,9 +520,9 @@ export interface AgentActionQualification<P> {
 ## 声明文件 `body-contract.d.ts`
 
 ```ts
-import { type BodyContract, type CategoryDisplay } from '@omne-harness/assets';
+import { type SyncBodyContract, type CategoryDisplay } from '@omne-harness/assets';
 export declare const agentDefinitionCategoryDisplay: CategoryDisplay;
-export declare function agentBodyContract(): BodyContract;
+export declare function agentBodyContract(): SyncBodyContract;
 ```
 
 ## 声明文件 `check.d.ts`
@@ -3301,9 +3301,9 @@ export interface AgentLoopJournal<P> {
 ## 声明文件 `loop-package.d.ts`
 
 ```ts
-import { type BodyContract, type PackageLayout } from '@omne-harness/assets';
+import { type SyncBodyContract, type PackageLayout } from '@omne-harness/assets';
 export declare const loopDefinitionLayout: PackageLayout;
-export declare function loopBodyContract(): BodyContract;
+export declare function loopBodyContract(): SyncBodyContract;
 ```
 
 ## 声明文件 `loop-ports.d.ts`

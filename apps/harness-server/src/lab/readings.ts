@@ -1,5 +1,6 @@
 import { SESSION_ENTRY_KINDS } from '@omne-harness/session-contract'
 import { createHash } from 'node:crypto'
+import { homedir } from 'node:os'
 import type { Context } from '@deepseek-ai/cordis'
 import type { StorageReadings } from '@omne-harness/sql-contract'
 import { storageHostKey } from '@omne-harness/sql-contract/cordis'
@@ -45,6 +46,7 @@ export type StepLine = Readonly<{
   request: number
   path: string
   requestBytes: number
+  homeBytes: number
   requestDigest: string
   step: number | null
   storage: StorageReadings | null
@@ -55,12 +57,14 @@ export function stepLine(
   request: Readonly<{ index: number; rawBody: string; path: string }>,
   source: ReadingsSource,
   step: number | null = null,
+  home: string = homedir(),
 ): StepLine {
   return {
     kind: 'lab-step',
     request: request.index + 1,
     path: request.path,
     requestBytes: Buffer.byteLength(request.rawBody),
+    homeBytes: (request.rawBody.split(home).length - 1) * Buffer.byteLength(home),
     requestDigest: `sha256:${createHash('sha256').update(request.rawBody).digest('hex')}`,
     step,
     storage: source.read?.() ?? null,

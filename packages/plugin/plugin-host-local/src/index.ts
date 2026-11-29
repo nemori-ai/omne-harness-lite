@@ -49,6 +49,7 @@ export {
   type ServerPoint,
 } from './server-install.ts'
 export { createServerSide, type ServerSide, type ServerSidePorts } from './server-side.ts'
+export { createStrikes, type StrikesHolder, type StrikesPorts } from './strikes.ts'
 export {
   GUEST_FORMS_POINT,
   PORTS_POINT,
@@ -59,3 +60,4 @@ export {
   type PortItem,
 } from './server-points.ts'
 export { OFFICIAL_SKILLS, type OfficialSkill } from './official-skills.ts'
+export { entryName, guestEntry, hosted, type GuestCalls } from './guest.ts'

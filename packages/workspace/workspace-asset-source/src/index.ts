@@ -113,7 +113,10 @@ async function judgedOf<P>(
     return inspected.failure.kind === 'source-failed' ? 'unreadable' : 'invalid'
   const body = packageBody(inspected.ok, { entries: pkg.entries })
   if (!('ok' in body)) return 'invalid'
-  const judged = contract.judge(body.ok, { capabilityName: pkg.name, definition: pkg.version })
+  const judged = await contract.judge(body.ok, {
+    capabilityName: pkg.name,
+    definition: pkg.version,
+  })
   return judged.ok ? body.ok : 'invalid'
 }
 

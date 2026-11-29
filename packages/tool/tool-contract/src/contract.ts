@@ -4,7 +4,7 @@ import {
   readBodyText,
   readSnapshot,
   refusal,
-  type BodyContract,
+  type SyncBodyContract,
   type CategoryDisplay,
   type JsonValue,
   type Judgment,
@@ -34,7 +34,7 @@ const schemaRead = readBodyText(
 if (schemaRead.kind !== 'ok') throw new TypeError('tool schema text is not a document')
 const schema: JsonValue = schemaRead.value
 
-export function toolBodyContract(): BodyContract {
+export function toolBodyContract(): SyncBodyContract {
   return {
     category: 'tool',
     schema,

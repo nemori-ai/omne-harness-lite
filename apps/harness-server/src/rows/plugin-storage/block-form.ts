@@ -78,11 +78,21 @@ function dataBlock(
   return { kind: 'block', block: pluginBlock(`${plugin}.${name}`, plugin, from, read) }
 }
 
+/** A block the code of a plugin gives is checked by the host's schema: the code's own runs in its domain, never synchronously. */
+function hostSchema(given: Readonly<Record<string, unknown>>): unknown {
+  const block = given['block'] as Readonly<Record<string, unknown>>
+  const declaration = block['declaration']
+  if (!isRecord(declaration)) return given
+  return { ...given, block: { ...block, declaration: { ...declaration, schema: ANY } } }
+}
+
 /** A block from data reads the plugin's own storage at each read; what code gives back is held as the generic way holds it. */
 export function tenantBlockForm(read: ValueRead): GuestForm {
   return (given, { key, plugin }) => {
     if (isRecord(given) && 'from' in given && !('kind' in given))
       return dataBlock(given, key, plugin, read)
+    if (isRecord(given) && given['kind'] === 'block' && isRecord(given['block']))
+      return hostSchema(given)
     if (isRecord(given) && typeof given['kind'] === 'string') return given
     throw new TypeError(
       'what was given is neither data { summary, from } nor an item of the point, which asks for kind',

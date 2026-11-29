@@ -7,7 +7,11 @@ import type {
   MeterRepresentation,
   ModelCallId,
 } from '@omne-harness/model-contract'
-import type { MeterCalibration, OutputWithheld } from '@omne-harness/model-contract/provider'
+import {
+  witnessed,
+  type MeterCalibration,
+  type OutputWithheld,
+} from '@omne-harness/model-contract/provider'
 import { sameAdoption } from '../adoption.ts'
 import type { CallFactsLookup, CallFactsView } from './facts.ts'
 
@@ -46,14 +50,6 @@ function usageOf(account: CallAccount, name: string): string | null {
   const item = account.usage.find(entry => entry.name === name)
   if (item === undefined || item.state !== 'known' || !DECIMAL.test(item.lexeme)) return null
   return item.lexeme
-}
-
-function isPrefix(prefix: readonly MessageId[], messages: readonly MessageId[]): boolean {
-  if (prefix.length > messages.length) return false
-  return prefix.every((id, index) => {
-    const current = messages[index]
-    return current !== undefined && messageIdEquals(id, current)
-  })
 }
 
 function namesSupplier(record: Accounted, supplier: Adoption): boolean {
@@ -116,11 +112,12 @@ export function judgeAnchor(
   const mismatch = receiptMismatch(record, input.supplier, input.representation.adoption)
   if (mismatch === 'supplier') return miss('supplier-changed')
   if (mismatch === 'representation') return miss('representation-changed')
-  if (!isPrefix(record.messages, input.messages)) return miss('not-a-prefix')
+  const covered = witnessed(record.messages, input.messages)
+  if (covered === null) return miss('not-a-prefix')
   const inputTotal = inputTotalOf(record.account)
   if (inputTotal === null) return miss('usage-unknown')
   if (input.representation.units === undefined) return miss('units-missing')
-  return { kind: 'hit', covered: record.messages, inputTotal }
+  return { kind: 'hit', covered, inputTotal }
 }
 
 function withheld(reason: OutputWithheld): OutputJudgment {

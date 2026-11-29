@@ -320,3 +320,27 @@ describe('the domain revision as the read handler answers it', () => {
     })
   })
 })
+
+describe('who published each version (AS-32)', () => {
+  const by = (operationId: string, version: string, publisher: unknown) =>
+    mutationSchema.parse({ ...publishAndHold(operationId, version), publisher })
+  const person = { kind: 'person', principal: 'erin' } as const
+  const agent = { kind: 'agent', principal: 'erin-work', session: 'session-1' } as const
+
+  it('is kept with the version; the same version published again by another keeps the first, and is no conflict', () => {
+    const port = open()
+    expect(run(port, by('p1', 'v1', person))).toMatchObject({ kind: 'committed' })
+    expect(readVersion(port, domain, REF, 'v1')?.publisher).toEqual(person)
+    const again = run(port, at(1, by('p2', 'v1', agent)))
+    expect(again).toMatchObject({ kind: 'committed' })
+    expect(readVersion(port, domain, REF, 'v1')?.publisher).toEqual(person)
+    run(port, at(1, by('p3', 'v2', agent)))
+    expect(readVersion(port, domain, REF, 'v2')?.publisher).toEqual(agent)
+  })
+
+  it('a version recorded without one reads with none', () => {
+    const port = open()
+    run(port, publishAndHold('p1', 'v1'))
+    expect(readVersion(port, domain, REF, 'v1')?.publisher).toBeUndefined()
+  })
+})

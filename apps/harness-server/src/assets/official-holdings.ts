@@ -1,9 +1,9 @@
 import {
   capabilityId,
   pinBody,
-  projectAssetSettings,
+  projectOfficialSettings,
   readBodyText,
-  type BodyContract,
+  type SyncBodyContract,
   type HeldItem,
   type JsonValue,
 } from '@omne-harness/assets'
@@ -19,7 +19,7 @@ import {
 import { toolAssetBody, toolBodyContract, type ToolDefinition } from '@omne-harness/tool-contract'
 
 export type OfficialAsset = Readonly<{
-  contract: BodyContract
+  contract: SyncBodyContract
   name: string
   version: string
   body: JsonValue
@@ -75,8 +75,7 @@ export function officialHolding(asset: OfficialAsset): OfficialHolding {
     source: SOURCE,
     body: asset.body,
   })
-  const own = { lookup: (asked: string) => (asked === category ? contract : undefined) }
-  const projected = projectAssetSettings(own, { assetRef, pinned })
+  const projected = projectOfficialSettings(contract, { assetRef, pinned })
   if (projected.kind !== 'declared') return projected
   const definition = { ...projected.definition, providerId: assetRef }
   return {

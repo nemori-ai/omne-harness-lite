@@ -2,7 +2,16 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { Access, Admit, FixedModelRequest } from './root.ts'
 import { decodeModelCallId, decodeModelOperationId } from './identity-values.ts'
-import { InputTree, captureRoot, dataField, freezeTree, rejected } from './input-tree.ts'
+import {
+  InputTree,
+  captureRoot,
+  dataField,
+  freezeTree,
+  isJudgedTree,
+  rejected,
+  rememberJudged,
+  type TreeUsage,
+} from './input-tree.ts'
 import { consumerShape, requestShape } from './request-shape.ts'
 export { MODEL_INPUT_LIMITS } from './input-tree.ts'
 
@@ -45,13 +54,34 @@ export type ModelAdmitCandidate<P> = Access<P> &
     request: unknown
     consumer: unknown
   }>
+/** Whether this very object is a request the judge gave back: it is frozen all the way down. */
+export const isJudgedModelRequest = (value: unknown): value is FixedModelRequest =>
+  isJudgedTree(value)
+
 export function judgeFixedModelRequest(
   value: unknown,
 ): Outcome<FixedModelRequest, ModelInputRejection> {
-  const copied = new InputTree().copy(value, '')
-  if ('failure' in copied) return copied
-  const parsed = requestShape(copied.ok, '')
-  return 'failure' in parsed ? parsed : succeed(freezeTree(parsed.ok))
+  if (isJudgedModelRequest(value)) return succeed(value)
+  const taken = new InputTree().take(value, '')
+  if ('failure' in taken) return taken
+  const parsed = requestShape(taken.ok.value, '')
+  return 'failure' in parsed ? parsed : succeed(rememberJudged(parsed.ok, taken.ok.usage))
+}
+
+const UNMEASURED: TreeUsage = Object.freeze({ nodes: Infinity, strings: Infinity, depth: Infinity })
+
+/** A request read back from text this side stored after judging it. The text is parsed and shaped; the hardened copy and the budget were the business of the admission. */
+export function judgeStoredModelRequest(
+  text: string,
+): Outcome<FixedModelRequest, ModelInputRejection> {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return rejected('', 'json')
+  }
+  const shaped = requestShape(parsed, '')
+  return 'failure' in shaped ? shaped : succeed(rememberJudged(shaped.ok, UNMEASURED))
 }
 
 /** Judges a request that must be of one model kind; a request of another kind is refused at its kind. */
@@ -87,19 +117,27 @@ function captureAdmitFields(
   }
   return succeed(fields)
 }
+type AdmitPayload = Readonly<{
+  fields: Record<string, unknown>
+  request: Readonly<{ usage: TreeUsage }>
+}>
 function copyAdmitPayload(
   fields: Record<string, PropertyDescriptor>,
-): Outcome<Record<string, unknown>, ModelInputRejection> {
+): Outcome<AdmitPayload, ModelInputRejection> {
   const tree = new InputTree(true)
   const payload: Record<string, unknown> = {}
+  let request: AdmitPayload['request'] | undefined
   for (const key of ['call', 'operation', 'request', 'consumer']) {
     const budget = tree.key(key, `/${key}`)
     if (budget) return fail(budget)
-    const copied = tree.copy(fields[key]?.value, `/${key}`, 2)
-    if ('failure' in copied) return copied
-    payload[key] = copied.ok
+    const taken = tree.take(fields[key]?.value, `/${key}`, 2)
+    if ('failure' in taken) return taken
+    payload[key] = taken.ok.value
+    if (key === 'request') request = taken.ok
   }
-  return succeed(payload)
+  return request === undefined
+    ? rejected('/request', 'missing')
+    : succeed({ fields: payload, request })
 }
 
 export function judgeAdmit<P>(
@@ -113,13 +151,13 @@ export function judgeAdmit<P>(
   if (!tenantCodec.encode(tenant).ok) return rejected('/tenant', 'identity')
   const copied = copyAdmitPayload(fields)
   if ('failure' in copied) return copied
-  const payload = copied.ok
+  const payload = copied.ok.fields
   const call = decodeModelCallId(payload.call)
   if ('failure' in call) return rejected('/call', 'identity')
   const operation = decodeModelOperationId(payload.operation)
   if ('failure' in operation) return rejected('/operation', 'identity')
   if (operation.ok.startsWith('mop_--')) return rejected('/operation', 'reserved')
-  const request = requestShape(payload.request, '/request')
+  const request = admittedRequest(payload.request, copied.ok.request.usage)
   if ('failure' in request) return request
   const consumer = consumerShape(payload.consumer)
   if ('failure' in consumer) return consumer
@@ -129,8 +167,17 @@ export function judgeAdmit<P>(
       tenant,
       call: call.ok,
       operation: operation.ok,
-      request: freezeTree(request.ok),
+      request: request.ok,
       consumer: freezeTree(consumer.ok),
     }),
   )
+}
+
+function admittedRequest(
+  request: unknown,
+  usage: TreeUsage,
+): Outcome<FixedModelRequest, ModelInputRejection> {
+  if (isJudgedModelRequest(request)) return succeed(request)
+  const shaped = requestShape(request, '/request')
+  return 'failure' in shaped ? shaped : succeed(rememberJudged(shaped.ok, usage))
 }

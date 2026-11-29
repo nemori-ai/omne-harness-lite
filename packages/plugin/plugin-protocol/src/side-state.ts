@@ -17,7 +17,7 @@ export type SideState =
   | Readonly<{ kind: 'loaded'; version: string }>
   | Readonly<{ kind: 'failed'; version: string; reason: string }>
   | Readonly<{ kind: 'waiting'; version: string; lacks: readonly Absent[] }>
-  | Readonly<{ kind: 'held'; version: string }>
+  | Readonly<{ kind: 'held'; version: string; reason?: string }>
 
 export type SideEvent =
   | Readonly<{ kind: 'listed'; version: string }>
@@ -29,6 +29,7 @@ export type SideEvent =
   | Readonly<{ kind: 'appeared' }>
   | Readonly<{ kind: 'lost'; lacks: readonly Absent[] }>
   | Readonly<{ kind: 'held' }>
+  | Readonly<{ kind: 'stopped'; version: string; reason: string }>
 
 export type SideEffect =
   | Readonly<{ kind: 'load'; version: string }>
@@ -95,6 +96,16 @@ function lost(state: SideState, lacks: readonly Absent[]): SideStep {
   }
 }
 
+function stopped(state: SideState, version: string, reason: string): SideStep {
+  if (state.kind === 'unwanted' || state.kind === 'loading' || state.kind === 'held')
+    return stay(state)
+  if (state.version !== version) return stay(state)
+  return {
+    state: { kind: 'held', version, reason },
+    effects: state.kind === 'loaded' ? unloads(version) : [],
+  }
+}
+
 /** A load came to an outcome: only a plugin in loading has one to end; `up` when it brought its version up. */
 function landed(state: SideState, left: (version: string) => SideState, up: boolean): SideStep {
   if (state.kind !== 'loading') return stay(state)
@@ -122,5 +133,7 @@ export function stepSide(state: SideState, event: SideEvent): SideStep {
       return lost(state, event.lacks)
     case 'held':
       return landed(state, version => ({ kind: 'held', version }), false)
+    case 'stopped':
+      return stopped(state, event.version, event.reason)
   }
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LlmModelRequest } from '@omne-harness/model-contract'
+import { messagesWitness } from '@omne-harness/model-contract/provider'
 import { ofKind } from '@omne-harness/model-contract/testing'
 import { createSqlModelCommands } from '@omne-harness/model-storage-sql'
 import type { CommitRequestV2, CommitResultV2, SqlStorage } from '@omne-harness/sql-contract'
@@ -157,8 +158,8 @@ describe('the body of an admitted call', () => {
     const recovery = await p.commands.loadRecovery(input)
     if (!('ok' in recovery)) throw new Error('no recovery record')
     expect(recovery.ok.request).not.toHaveProperty('messages')
-    expect(ofKind(recovery.ok.request, 'llm').messageIds).toEqual(
-      request.messages.map(message => message.id),
+    expect(ofKind(recovery.ok.request, 'llm').witness).toEqual(
+      messagesWitness(request.messages.map(message => message.id)),
     )
     const [head] = sqlite.rows(DOMAIN, 'SELECT request FROM md_call WHERE call = ?', [
       'mcall_large',

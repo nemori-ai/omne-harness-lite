@@ -1,7 +1,7 @@
 import { compactionGeneration } from '@omne-harness/agent-contract'
 import { pendingCalls } from './pending.ts'
 import { controlStageOf, controlTarget, type ToolControlRecord } from './journal-controls.ts'
-import { canonical, canonicalOfKept } from './canonical.ts'
+import { canonical, canonicalOfKept, copySharingKept, keep } from './canonical.ts'
 import { openEffectsAt, openSnapshotItems } from './execution-open-set.ts'
 import { stepOf } from './execution-progress.ts'
 import type { JournalCell, TransactionAnswer } from './root.ts'
@@ -141,6 +141,7 @@ import {
   operationText,
   revisionOf,
   openKey,
+  sameCheckpoint,
   semanticKey,
   sequenceOf,
   JOURNAL_OWNER,
@@ -758,13 +759,6 @@ function attachedRecord(
   }
 }
 
-function sameShape(checkpoint: AgentCheckpoint): AgentCheckpoint {
-  return {
-    ...checkpoint,
-    adoptedRequest: checkpoint.adoptedRequest ?? null,
-  }
-}
-
 function handoffsOf(
   execution: Execution,
   custody: (handoff: HandoffReference) => ExecutionHandoff['custody'],
@@ -1302,7 +1296,7 @@ export function createJournal<P>(
     const landed = landOnce(agent, prior, batch)
     if (landed === null) return fail(conflict(input.operation))
     for (const [digest, value] of prepared.blobs)
-      if (!agent.blobs.has(digest)) agent.blobs.set(digest, copy(value))
+      if (!agent.blobs.has(digest)) agent.blobs.set(digest, copySharingKept(value))
     agent.log = [...agent.log, batch]
     agent.view = landed
     const folded = agent.view.executions.get(input.execution)
@@ -1330,7 +1324,7 @@ export function createJournal<P>(
     if (owed !== null) {
       const amended: PublishedBatch = { ...batch, facts: [...batch.facts, ...owed.facts] }
       for (const [digest, value] of owed.blobs)
-        if (!agent.blobs.has(digest)) agent.blobs.set(digest, copy(value))
+        if (!agent.blobs.has(digest)) agent.blobs.set(digest, copySharingKept(value))
       agent.log = [...agent.log.slice(0, -1), amended]
       agent.view = landClosed(agent, prior, amended)
     }
@@ -1498,9 +1492,9 @@ export function createJournal<P>(
       if (pendingOf(record, execution)) unresolved.push(record.operation)
     const groups = custodyGroups(execution)
     const shown = stateOf(execution)
-    // One-level copy is enough: the core replaces elements and never mutates them in place, so a snapshot keeps what it saw. A deep copy cost every `load` the whole history.
+    // The core replaces elements and never mutates them in place, so a snapshot keeps what it saw. What the core keeps is shared, not copied: a copy cost every `load` the whole history.
     return succeed<ExecutionSnapshot>({
-      ...copy({
+      ...copySharingKept({
         execution: execution.id,
         revision: revisionOf(execution.revision),
         state: shown,
@@ -2525,6 +2519,7 @@ export function createJournal<P>(
     },
 
     commit(input) {
+      keep(input.checkpoint)
       const key = semanticKey('commit', input)
       const prepare = (): Attempt<CommandReceipt> => {
         const found = ownedCheckpoint(input, 'commit')
@@ -2665,8 +2660,7 @@ export function createJournal<P>(
             : participation<CommandReceipt>(responses, input.caller.kind)
         if (refused !== undefined) return refused
         const unchanged =
-          semanticKey('checkpoint', sameShape(execution.checkpoint)) ===
-            semanticKey('checkpoint', sameShape(input.checkpoint)) &&
+          sameCheckpoint(execution.checkpoint, input.checkpoint) &&
           semanticKey('state', execution.state) === semanticKey('state', input.state) &&
           input.events.length === 0 &&
           added.ok.length === 0 &&
@@ -2846,10 +2840,7 @@ export function createJournal<P>(
               throw new TypeError('the commit batch reached another revision than it judged')
             handoffChange.ok(revision, evidence)
             const checkpoint = checkpointOf(folded, state().blobs)
-            if (
-              semanticKey('checkpoint', sameShape(checkpoint)) !==
-              semanticKey('checkpoint', sameShape(input.checkpoint))
-            )
+            if (!sameCheckpoint(checkpoint, input.checkpoint))
               throw new TypeError('the folded facts name another checkpoint than the commit')
             execution.checkpoint = checkpoint
             if (consumed !== null && kept !== null)

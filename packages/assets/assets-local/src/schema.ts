@@ -47,6 +47,15 @@ export const summarySchema = z.strictObject({
   description: z.string(),
   facts: z.array(z.strictObject({ name: z.string(), text: z.string() })).max(SUMMARY_LIMITS.facts),
 })
+export const publisherSchema = z.union([
+  z.strictObject({ kind: z.literal('person'), principal: z.string().min(1) }),
+  z.strictObject({
+    kind: z.literal('agent'),
+    principal: z.string().min(1),
+    session: z.string().min(1),
+  }),
+  z.strictObject({ kind: z.literal('unknown') }),
+])
 export const versionSchema = z.strictObject({
   domain: domainSchema,
   assetRef: SettingsReferenceSchema,
@@ -57,6 +66,7 @@ export const versionSchema = z.strictObject({
   body: bodySchema,
   declaration: declarationSchema,
   ownerRevision: revisionSchema,
+  publisher: publisherSchema.optional(),
 })
 export const assetSchema = z.strictObject({
   domain: domainSchema,
@@ -101,6 +111,7 @@ const publishedFields = {
   body: bodySchema,
   declaration: declarationSchema,
   summary: summarySchema.nullable(),
+  publisher: publisherSchema.optional(),
 }
 export const publishSchema = publishMetadataSchema.extend({
   kind: z.literal('publish'),

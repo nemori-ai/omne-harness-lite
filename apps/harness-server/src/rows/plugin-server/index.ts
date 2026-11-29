@@ -1,6 +1,5 @@
 import type { Context, Fiber } from '@deepseek-ai/cordis'
 import { z } from 'zod'
-import { attributed } from '@omne-harness/assembly-cordis'
 import { scopeOfLayer, type HeldItem } from '@omne-harness/assets'
 import { assetCategoriesKey, assetChangesKey } from '@omne-harness/assets-cordis-contract'
 import type { AssetChanges } from '@omne-harness/assets-cordis-contract/cordis'
@@ -18,6 +17,7 @@ import {
   GUEST_FORMS_POINT,
   PORTS_POINT,
   createServerSide,
+  createStrikes,
   guestFormsContract,
   heldPlugins,
   noMemberOf,
@@ -29,6 +29,7 @@ import {
   type Needed,
   type PortCaller,
   type PortItem,
+  type ServerSide,
   type ServerEntry,
   type ServerPoint,
   PLUGIN_CATEGORY,
@@ -36,14 +37,15 @@ import {
 import {
   bindPorts,
   fiberOf,
-  floorKeyOf,
   pluginOfFiber,
   wantedOf,
   type Absent,
   type Member,
   type PortFactory,
+  type Outcome,
   type Wanted,
 } from '@omne-harness/plugin-protocol'
+import { createGuestModules } from '@omne-harness/execution-environment-program'
 import type { TenantDomains } from '@omne-harness/sql-contract'
 import { tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
@@ -55,13 +57,17 @@ import { openRegisteredTenants } from '../registered-tenants.ts'
 import { tenantAssetsKey, type TenantAssetsService } from '../tenant-assets/service.ts'
 import { fileFloor } from './floor-file.ts'
 import { followTenants } from './following.ts'
-import { loadHeldFile, type HeldRef } from './load.ts'
+import { type HeldRef } from './load.ts'
+import { guestUnits } from './guest.ts'
 import { providePluginServer, pluginServerKey } from './service.ts'
 
-export const pluginServerRowConfig = z.strictObject({ floorDirectory: z.string().min(1) })
+export const pluginServerRowConfig = z.strictObject({
+  floorDirectory: z.string().min(1),
+  guestCallMs: z.number().int().positive().default(30_000),
+  guestFailureLimit: z.number().int().positive().default(10),
+})
 
 const assetsOf = (ctx: Context) => ctx.get(tenantAssetsKey) as TenantAssetsService | undefined
-const fallMark = (tenant: string, fiber: string): string => JSON.stringify([tenant, fiber])
 function fallOf(who: string | null | undefined): { tenant: string; fiber: string } | undefined {
   try {
     const [tenant, fiber] = JSON.parse(who ?? '') as unknown[]
@@ -280,21 +286,41 @@ export const pluginServerRow = defineRow({
       declare(portsContract),
       declare(guestFormsContract),
     ])
+    const guests = await createGuestModules()
+    ctx.effect(() => () => void guests.close(), 'plugin-server.guests')
+    let halting: ServerSide['halt'] = () => undefined
+    const strikes = createStrikes({
+      limit: config.guestFailureLimit,
+      halt: (tenant, name, version, reason) => halting(tenant, name, version, reason),
+    })
+    const units = guestUnits(guests, config.guestCallMs, (tenant, wanted, kind) =>
+      strikes.settled(tenant, wanted.name, wanted.version, kind),
+    )
+    const unload = async (tenant: string, wanted: Wanted): Promise<void> => {
+      strikes.clear(tenant, wanted.name, wanted.version)
+      await units.unload(tenant, wanted)
+    }
     const refs = new Map<string, ReadonlyMap<string, HeldRef>>()
     const membersOf = new Map<string, readonly Member[]>()
     const serving = new Map<string, Fiber>()
-    const install = (tenant: string, wanted: Wanted) => {
+    const install = async (tenant: string, wanted: Wanted): Promise<Outcome> => {
       const held = refs.get(tenant)?.get(`${wanted.name}\n${wanted.version}`)
       const at = `${tenant}\n${wanted.name}`
       membersOf.set(at, wanted.members)
-      return serverInstall({
+      const outcome = await serverInstall({
         scope: scopeOfLayer('tenant', tenant),
         point: name => serverPointOf(ctx, name, tenant, heldIn(held, wanted.name)),
         guestForm: point => guestFormOf(ctx, point, tenant),
         needs: names => needsOf(ctx, tenant, wanted.name, names),
         async load(file) {
           if (held === undefined) throw new Error('the tenant no longer holds this version')
-          return loadHeldFile((await assetsOf(ctx)?.open(tenant))?.packages, held, file)
+          return units.load(
+            tenant,
+            wanted,
+            held,
+            (await assetsOf(ctx)?.open(tenant))?.packages,
+            file,
+          )
         },
         async put(entries) {
           const placed = await putAs(bare, fiberOf(wanted.name), entries, serving.get(at))
@@ -306,8 +332,18 @@ export const pluginServerRow = defineRow({
         },
         lockedBy: (point, key, id) =>
           lockedBy(registryOf(ctx), point, key, id, scopeOfLayer('tenant', tenant)),
-        within: run => attributed(fallMark(tenant, floorKeyOf(wanted.name, wanted.version)), run),
       })(wanted)
+      if (outcome.kind !== 'installed') {
+        await unload(tenant, wanted)
+        return outcome
+      }
+      return {
+        ...outcome,
+        remove: async () => {
+          await outcome.remove()
+          await unload(tenant, wanted)
+        },
+      }
     }
     const present = (tenant: string, lacks: readonly Absent[]): boolean =>
       lacks.every(({ kind, name }) =>
@@ -317,6 +353,7 @@ export const pluginServerRow = defineRow({
       )
     const gone = (tenant: string, points: readonly Absent[]) => goneOf(ctx, tenant, points)
     const side = createServerSide({ floor, install, present, gone })
+    halting = side.halt
     providePluginServer(
       ctx,
       tenant => side.states(tenant),

@@ -1,6 +1,6 @@
 import { judged, outcomeOf } from '@omne-harness/perf-harness'
 import { describe, expect, it } from 'vitest'
-import type { StepLine } from '../src/driver/lab.ts'
+import { profilingOf, type StepLine } from '../src/driver/lab.ts'
 import { callId, LIST, requestsOf, roundMark, scriptOf, type RoundShape } from '../src/script.ts'
 import { SUITES } from '../src/suites.ts'
 import {
@@ -17,6 +17,7 @@ import {
   OWN_READS,
   READ_ALLOWANCE,
   READS,
+  readingsOf,
   rungsOf,
   sampleOf,
   UNSWEPT_READS,
@@ -31,6 +32,7 @@ const step = (round: number, at: number, over: Partial<Step> = {}): Step => ({
   commits: 81,
   commitBytes: 1_000_000,
   requestBytes: 60_000 + 700 * (round * 100 + at),
+  homeBytes: 0,
   otherRequests: 0,
   byHandler: { 'tenant-1/session.history': 30, 'system.identity/identity.standing': 360 },
   byParticipant: { 'tenant-1/session': 11, 'tenant-1/tool': 31 },
@@ -268,6 +270,37 @@ describe('the gates of an axis', () => {
   })
 })
 
+describe('the request bytes of a rung', () => {
+  // The same run put in two places: every step names its workspace `at` times, and the path is 14 bytes longer in the second.
+  const placed = (longer: number) =>
+    round(at => ({
+      requestBytes: 60_000 + 700 * at + (70 + longer) * at,
+      homeBytes: (70 + longer) * at,
+    }))
+  const counts = (steps: readonly Step[]) =>
+    readingsOf(steps, AXIS)
+      .filter(reading => reading.name.startsWith('request bytes after'))
+      .map(reading => [reading.name, reading.kind, reading.value])
+
+  it('leave out the bytes that spell where the lab runs: the count is the same wherever the run was put', () => {
+    expect(counts(placed(14))).toEqual(counts(placed(0)))
+    expect(counts(placed(0))).toContainEqual([
+      'request bytes after a step at step 16',
+      'count',
+      68_750,
+    ])
+  })
+
+  it('stay whole in what a step commits beyond its request: the commit carries the path too', () => {
+    const beyond = (steps: readonly Step[]) =>
+      readingsOf(steps, AXIS).find(
+        reading => reading.name === 'commit bytes beyond the request of a step at step 16',
+      )?.value
+    expect(beyond(placed(0))).toBe(1_000_000 - (60_000 + 770 * 12.5))
+    expect(beyond(placed(14))).toBe(1_000_000 - (60_000 + 784 * 12.5))
+  })
+})
+
 describe('what a trajectory comes to', () => {
   const trajectory: Trajectory = {
     steps: round(),
@@ -388,6 +421,7 @@ const line = (
   request,
   step,
   requestBytes: 1000 * request,
+  homeBytes: 0,
   requestDigest: `sha256:${String(request)}`,
   storage: {
     reads: [
@@ -555,6 +589,23 @@ describe('the session suites', () => {
     expect([rounds.rounds.length, rounds.rounds[0]?.steps.length]).toEqual([16, 1])
   })
 
+  it('refuse a profile where the server restarts within a run, before anything starts', async () => {
+    const place = { root: '/nowhere', dataDirectory: '/nowhere' }
+    const coldOpen = SUITES.find(suite => suite.id === 'cold-open')
+    await expect(coldOpen?.profile?.('short', place, '/nowhere/profiles')).resolves.toEqual({
+      state: 'blocked',
+      reason: 'cold-open restarts the server within a run: one profile does not hold it',
+    })
+  })
+
+  it('start a profiled server with the sampling flags and a longer time to write the profile out', () => {
+    expect(profilingOf(undefined)).toEqual({ flags: [], stopMs: 30_000 })
+    expect(profilingOf('/out/profiles')).toEqual({
+      flags: ['--cpu-prof', '--cpu-prof-dir', '/out/profiles', '--cpu-prof-interval', '4000'],
+      stopMs: 600_000,
+    })
+  })
+
   it('put what sets a workload apart into its identity: the files, the restarts, the trigger of a compaction', () => {
     const byId = (id: string) => SUITES.find(suite => suite.id === id)!.plan('short')
     expect(byId('tool-result').workload).toMatchObject({
@@ -578,6 +629,7 @@ describe('what taking an input comes to', () => {
     commits,
     commitBytes: 60_000,
     requestBytes: 60_000 + 700 * round,
+    homeBytes: 0,
     byHandler: {},
   })
   const axis: Axis<ReturnType<typeof opening>> = {
@@ -679,6 +731,7 @@ describe('what opening an observation writes', () => {
     commits,
     commitBytes: commits * 100,
     requestBytes: 1,
+    homeBytes: 0,
     byHandler: {},
     byParticipant: {},
   })

@@ -17,7 +17,7 @@ import {
   type PreparationLineage,
   type RequestBudget,
 } from '@omne-harness/model-contract'
-import { type ModelTextTokenizer } from '@omne-harness/model-contract/provider'
+import { messagesWitness, type ModelTextTokenizer } from '@omne-harness/model-contract/provider'
 import { createScriptedConformanceSubject } from '@omne-harness/model-contract/testing'
 import type { Outcome } from '@omne-harness/operation-result'
 import { composeFamilies } from '@omne-harness/pi-ai-transport'
@@ -118,10 +118,12 @@ function accountOf(counts: Counts = {}): NonNullable<DispatchRecord['account']> 
 
 function recordOf(
   record: OpenAiRecord,
-  overrides: Omit<Partial<DispatchRecord>, 'dispatch'> & Readonly<{ dispatch?: string }> = {},
+  overrides: Omit<Partial<DispatchRecord>, 'dispatch' | 'messages'> &
+    Readonly<{ dispatch?: string; messages?: Parameters<typeof messagesWitness>[0] }> = {},
 ): DispatchRecord {
-  const { dispatch, ...rest } = overrides
+  const { dispatch, messages, ...rest } = overrides
   return {
+    ...(messages === undefined ? {} : { messages: messagesWitness(messages) }),
     dispatch: unbox(decodeDispatchId(dispatch ?? 'mdisp_x')),
     supplier: supplierOf(record),
     intent: unbox(decodeModelOperationId('mop_intent')),

@@ -24,6 +24,8 @@ const tenant = tenantCodec.parse(
 )
 const scope = decodeScopeRef({ ref: 'registration-points' })
 if (!tenant.ok || !('ok' in scope)) throw new Error('identity fixture')
+const tenantId = tenant.value
+const scopeRef = scope.ok
 
 const declaring = (name: string) => ({
   name,
@@ -35,7 +37,7 @@ const declaring = (name: string) => ({
 
 async function tree() {
   const ctx = new Context()
-  await testPorts(tenant.value).load(ctx)
+  await testPorts(tenantId).load(ctx)
   await ctx.plugin(ExecutionEnvironmentRegistry)
   await ctx.plugin(createHostFilesPlugin(createHostFilesDomain()))
   const placement = async () => {
@@ -45,8 +47,8 @@ async function tree() {
       facilities: ['files' as const],
       isolation: [],
     }
-    const asked = { principal: 'test', tenant: tenant.value }
-    return (await service?.resolvePlacement(asked, { scope: scope.ok, requirement }))?.kind
+    const asked = { principal: 'test', tenant: tenantId }
+    return (await service?.resolvePlacement(asked, { scope: scopeRef, requirement }))?.kind
   }
   return { ctx, placement }
 }

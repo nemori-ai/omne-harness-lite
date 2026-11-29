@@ -112,6 +112,13 @@ export function extensionsSourceOf(
   return attachments.get(context.signal)
 }
 
+export function attachReleaseSource(signal: AbortSignal, source: ExtensionsCallSource): () => void {
+  attachments.set(signal, source)
+  return () => {
+    if (attachments.get(signal) === source) attachments.delete(signal)
+  }
+}
+
 export function attachExtensionsSource(
   scope: ToolExecutionScope,
   source: ExtensionsCallSource,

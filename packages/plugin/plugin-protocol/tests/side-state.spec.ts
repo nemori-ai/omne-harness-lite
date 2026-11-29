@@ -175,3 +175,31 @@ describe('one plugin on one side: when the load in flight ends', () => {
     })
   })
 })
+
+describe('the floor stops one version for its calls', () => {
+  const stopped = (version: string): SideEvent => ({ kind: 'stopped', version, reason: 'r' })
+  const heldFor = (version: string): SideState => ({ kind: 'held', version, reason: 'r' })
+  it.each([
+    ['loaded, this version', loaded('v1'), stopped('v1'), heldFor('v1'), [unload('v1')]],
+    ['loaded, another version', loaded('v2'), stopped('v1'), loaded('v2'), []],
+    ['failed, this version', failed('v1'), stopped('v1'), heldFor('v1'), []],
+    [
+      'waiting, this version',
+      { kind: 'waiting', version: 'v1', lacks: [] } as SideState,
+      stopped('v1'),
+      heldFor('v1'),
+      [],
+    ],
+    ['held already', held('v1'), stopped('v1'), held('v1'), []],
+    [
+      'loading: the load in flight lands as it lands',
+      loading('v1'),
+      stopped('v1'),
+      loading('v1'),
+      [],
+    ],
+    ['unwanted', UNWANTED, stopped('v1'), UNWANTED, []],
+  ] as const)('%s', (_name, state, event, next, effects) => {
+    expect(stepSide(state, event)).toEqual({ state: next, effects })
+  })
+})

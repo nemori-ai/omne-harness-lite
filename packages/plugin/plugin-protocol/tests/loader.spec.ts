@@ -321,3 +321,37 @@ describe('the loader as a whole', () => {
     expect(loader.states().size).toBe(0)
   })
 })
+
+describe('a plugin the floor stops for its calls', () => {
+  it('is taken down and held in its version with the reason; a new version is loaded', async () => {
+    const t = await loaded('v1')
+    t.loader.halt('p', 'v1', 'its calls failed 3 times in a row')
+    await t.loader.idle()
+    expect(t.removed).toEqual(['p@v1'])
+    expect(t.state()).toEqual({
+      kind: 'held',
+      version: 'v1',
+      reason: 'its calls failed 3 times in a row',
+    })
+    expect(t.loader.held()).toEqual(new Map([['p', 'v1']]))
+    t.loader.converge([listed('v2')])
+    expect(t.asked()).toEqual(['v1', 'v2'])
+  })
+
+  it('starts held with the reason the floor kept, and an old version stopped is nothing to one loaded now', async () => {
+    const reasons = new Map([['p', 'its calls failed 3 times in a row']])
+    const loader = createLoader({
+      install: async () => ({ kind: 'failed', reason: 'no' }),
+      held: new Map([['p', 'v1']]),
+      reasons,
+    })
+    expect(loader.states().get('p')).toEqual({
+      kind: 'held',
+      version: 'v1',
+      reason: 'its calls failed 3 times in a row',
+    })
+    const t = await loaded('v2')
+    t.loader.halt('p', 'v1', 'old')
+    expect(t.state()).toEqual({ kind: 'loaded', version: 'v2' })
+  })
+})

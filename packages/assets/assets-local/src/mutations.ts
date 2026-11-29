@@ -65,7 +65,8 @@ function publish(
     declaration: command.declaration,
   }
   validateDeclaration(value)
-  if (old && !equal({ ...old, ownerRevision: 0 }, { ...value, ownerRevision: 0 }))
+  const { publisher: _kept, ...recorded } = old ?? { publisher: undefined }
+  if (old && !equal({ ...recorded, ownerRevision: 0 }, { ...value, ownerRevision: 0 }))
     return rejected('version_conflict')
   if (current && (current.category !== command.category || current.name !== command.name))
     return rejected('identity_conflict')
@@ -75,7 +76,8 @@ function publish(
   if (!withinBudget({ ...value, ownerRevision: Number.MAX_SAFE_INTEGER }))
     return rejected('limit_exceeded')
   const ownerRevision = nextRevision(port, domain)
-  writeVersion(port, { ...value, ownerRevision }, command.summary)
+  const publisher = command.publisher === undefined ? {} : { publisher: command.publisher }
+  writeVersion(port, { ...value, ownerRevision, ...publisher }, command.summary)
   const asset = {
     domain,
     assetRef: command.assetRef,

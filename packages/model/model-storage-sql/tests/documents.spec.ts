@@ -10,7 +10,7 @@ import {
   type ModelCallId,
   type ModelOperationId,
 } from '@omne-harness/model-contract'
-import { decodeReadId } from '@omne-harness/model-contract/provider'
+import { decodeReadId, messagesWitness } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import {
@@ -105,7 +105,7 @@ function documentOf(): CallDocument {
       fallback: false,
       retryPolicy: ADOPTION,
       parameters: [{ kind: 'temperature', value: 0.5 }],
-      messageIds: [],
+      witness: messagesWitness([]),
       toolChoice: 'auto',
       declarations: [{ produces: 'r/m', accepts: ['r/m'], foreignThinking: 'omit' }],
       representation: ADOPTION,

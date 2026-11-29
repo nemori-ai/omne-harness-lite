@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 
-it('the root entry exports the two categories, each with its contract and its point, the loading on the server and its two points, the judgment of a category and the reading of the data a member gives, and the skills it brings with the release', async () => {
+it('the root entry exports the two categories, each with its contract and its point, the loading on the server and its two points, the judgment of a category and the reading of the data a member gives, the guest code as the host calls it, and the skills it brings with the release', async () => {
   const root = (await import('@omne-harness/plugin-host-local')) as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'GUEST_FORMS_POINT',
@@ -13,9 +13,13 @@ it('the root entry exports the two categories, each with its contract and its po
     'SKIN_CATEGORY',
     'createKeptContents',
     'createServerSide',
+    'createStrikes',
     'dataBody',
+    'entryName',
+    'guestEntry',
     'guestFormsContract',
     'heldPlugins',
+    'hosted',
     'listedPlugins',
     'noMemberOf',
     'pluginBodyContract',
