@@ -290,6 +290,9 @@ catalogs:
     fast-check:
       specifier: 4.10.2
       version: 4.10.2
+    fflate:
+      specifier: 0.8.2
+      version: 0.8.2
     happy-dom:
       specifier: 21.0.4
       version: 21.0.4
@@ -323,6 +326,9 @@ catalogs:
     oxlint:
       specifier: 1.88.0
       version: 1.88.0
+    quickjs-wasi:
+      specifier: 3.6.2
+      version: 3.6.2
     radix-ui:
       specifier: 1.6.7
       version: 1.6.7
@@ -371,6 +377,9 @@ catalogs:
     vitest:
       specifier: 4.1.11
       version: 4.1.11
+    web-streams-polyfill:
+      specifier: 4.2.0
+      version: 4.2.0
     yaml:
       specifier: 2.9.1
       version: 2.9.1
@@ -3694,6 +3703,15 @@ importers:
       amaro:
         specifier: 'catalog:'
         version: 1.3.0
+      fflate:
+        specifier: 'catalog:'
+        version: 0.8.2
+      quickjs-wasi:
+        specifier: 'catalog:'
+        version: 3.6.2
+      web-streams-polyfill:
+        specifier: 'catalog:'
+        version: 4.2.0
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -6593,6 +6611,9 @@ importers:
       '@omne-harness/dynamis':
         specifier: workspace:*
         version: link:../../dynamis/dynamis
+      '@omne-harness/execution-environment-contract':
+        specifier: workspace:*
+        version: link:../../execution/execution-environment-contract
       '@omne-harness/json-text':
         specifier: workspace:*
         version: link:../../common/json-text
@@ -13529,6 +13550,9 @@ packages:
       picomatch:
         optional: true
 
+  fflate@0.8.2:
+    resolution: {integrity: sha512-cPJU47OaAoCbg0pBvzsgpTPhmhqI5eJjh/JIu8tPj5q+T7iLvW/JAYUqmE7KOB4R1ZyEhzBaIQpQpardBF5z8A==}
+
   figures@6.1.0:
     resolution: {integrity: sha512-d+l3qxjSesT4V7v2fh+QnmFnUWv9lSpjarhShNTgBOfA0ttejbQUAlHLitbjkoRiDulW0OPoQPYIGhIC8ohejg==}
     engines: {node: '>=18'}
@@ -15817,6 +15841,10 @@ packages:
 
   web-namespaces@2.0.1:
     resolution: {integrity: sha512-bKr1DkiNa2krS7qxNtdrtHAmzuYGFQLiQ13TsorsdT6ULTkPLKuu5+GsFpDlg6JFjUTwX2DyhMPG2be8uPrqsQ==}
+
+  web-streams-polyfill@4.2.0:
+    resolution: {integrity: sha512-0rYDzGOh9EZpig92umN5g5D/9A1Kff7k0/mzPSSCY8jEQeYkgRMoY7LhbXtUCWzLCMX0TUE9aoHkjFNB7D9pfA==}
+    engines: {node: '>= 8'}
 
   webcrypto-core@1.9.2:
     resolution: {integrity: sha512-gsXecm82UQNlTBURJGuqOWy1Ww08S3kZUcr3aOJS02Pk0xLtkfeUAVC0u0xhgdonFme80edSJUIJyuvL/7250Q==}
@@ -19972,6 +20000,8 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
+  fflate@0.8.2: {}
+
   figures@6.1.0:
     dependencies:
       is-unicode-supported: 2.1.0
@@ -22542,6 +22572,8 @@ snapshots:
   weapon-regex@2.0.5: {}
 
   web-namespaces@2.0.1: {}
+
+  web-streams-polyfill@4.2.0: {}
 
   webcrypto-core@1.9.2:
     dependencies:

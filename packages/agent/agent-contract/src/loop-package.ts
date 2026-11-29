@@ -1,7 +1,7 @@
 import {
   readBodyText,
   type AssetSummary,
-  type BodyContract,
+  type SyncBodyContract,
   type JsonValue,
   type JudgeContext,
   type Judgment,
@@ -152,7 +152,7 @@ function decodedOrThrow(body: unknown, context?: JudgeContext): LoopDefinition {
   return decoded.ok
 }
 
-export function loopBodyContract(): BodyContract {
+export function loopBodyContract(): SyncBodyContract {
   return {
     category: 'LoopDefinition',
     schema,

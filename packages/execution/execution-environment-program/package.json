@@ -30,7 +30,10 @@
     "@omne-harness/json-text": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",
     "@omne-harness/runtime-context-contract": "workspace:*",
-    "amaro": "catalog:"
+    "amaro": "catalog:",
+    "fflate": "catalog:",
+    "quickjs-wasi": "catalog:",
+    "web-streams-polyfill": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

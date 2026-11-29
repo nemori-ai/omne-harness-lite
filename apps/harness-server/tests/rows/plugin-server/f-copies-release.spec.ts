@@ -157,7 +157,7 @@ describe('the members to copy of six open points, on the release tree', () => {
         const listed = await service<NotificationCatalog>('notificationCatalog').channels(owner)
         expect(listed.kind === 'done' && listed.value.map(each => each.name)).toContain(channel)
         if (found.kind !== 'registered') throw new Error('the channel went away')
-        expect(found.channel.address.accepts('the log')).toBe(true)
+        expect(await found.channel.address.accepts('the log')).toBe(true)
         expect(await found.channel.deliver({} as never)).toEqual({ kind: 'delivered' })
 
         const types = service<WorkspaceTypesService>('workspaceTypes')

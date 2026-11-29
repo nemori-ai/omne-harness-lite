@@ -81,6 +81,7 @@ export {
 } from './judge-member.ts'
 export {
   bindPorts,
+  isBoundPorts,
   type Bound,
   type Port,
   type PortAnswer,

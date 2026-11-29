@@ -4,7 +4,7 @@ import {
   readBodyText,
   readSnapshot,
   refusal,
-  type BodyContract,
+  type SyncBodyContract,
   type CategoryDisplay,
   type JsonValue,
   type Judgment,
@@ -59,7 +59,7 @@ const schemaRead = readBodyText(
 if (schemaRead.kind !== 'ok') throw new TypeError('skill schema text is not a document')
 const schema: JsonValue = schemaRead.value
 
-export function skillBodyContract(): BodyContract {
+export function skillBodyContract(): SyncBodyContract {
   return {
     category: 'skill',
     schema,

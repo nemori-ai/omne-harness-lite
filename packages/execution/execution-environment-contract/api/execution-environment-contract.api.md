@@ -62,7 +62,19 @@
 - `FileVersion` · `facilities/files.d.ts`
 - `FileWriteResult` · `facilities/files.d.ts`
 - `FilesScope` · `files-scope.d.ts`
+- `GuestCallOptions` · `facilities/guest-modules.d.ts`
+- `GuestData` · `facilities/guest-modules.d.ts`
+- `GuestFunction` · `facilities/guest-modules.d.ts`
+- `GuestHandle` · `facilities/guest-modules.d.ts`
+- `GuestLimits` · `facilities/guest-modules.d.ts`
+- `GuestLoaded` · `facilities/guest-modules.d.ts`
+- `GuestModules` · `facilities/guest-modules.d.ts`
+- `GuestOutcome` · `facilities/guest-modules.d.ts`
+- `GuestReadiness` · `facilities/guest-modules.d.ts`
+- `GuestUnit` · `facilities/guest-modules.d.ts`
+- `GuestValue` · `facilities/guest-modules.d.ts`
 - `HandleGeneration` · `facilities/files.d.ts`
+- `HostBridge` · `facilities/guest-modules.d.ts`
 - `HostDate` · `blocks.d.ts`
 - `InstanceIdentity` · `lease.d.ts`
 - `IsolationClaim` · `requirement.d.ts`
@@ -208,6 +220,8 @@
 - `EnvironmentConformanceOptions` · `testing/environment-conformance.d.ts`
 - `EnvironmentConformancePorts` · `testing/environment-conformance.d.ts`
 - `EnvironmentConformanceSubject` · `testing/environment-conformance.d.ts`
+- `GuestModulesConformanceOptions` · `testing/guest-modules-conformance.d.ts`
+- `GuestModulesSubject` · `testing/guest-modules-conformance.d.ts`
 - `MemoryFileSystem` · `testing/memory-files.d.ts`
 - `MemoryFileSystemOptions` · `testing/memory-files.d.ts`
 - `MemoryResourceLedger` · `testing/doubles.d.ts`
@@ -250,6 +264,8 @@
 - `createScriptedTerminalFacility` · `testing/scripted-terminal.d.ts`
 - `environmentProviderConformance` · `testing/provider-conformance.d.ts`
 - `executionEnvironmentConformance` · `testing/environment-conformance.d.ts`
+- `guestModulesConformance` · `testing/guest-modules-conformance.d.ts`
+- `guestModulesConformanceNames` · `testing/guest-modules-conformance.d.ts`
 - `programConformanceNames` · `testing/program-conformance.d.ts`
 - `programFacilityConformance` · `testing/program-conformance.d.ts`
 - `runConformanceCase` · `testing/case.d.ts`
@@ -911,6 +927,89 @@ declare module '../facility.ts' {
 export declare const filesFacility: FacilityDescriptor<'files'>;
 ```
 
+## 声明文件 `facilities/guest-modules.d.ts`
+
+```ts
+export type GuestUnit = Readonly<{
+    key: string;
+    files: ReadonlyMap<string, Uint8Array>;
+    entry: string;
+}>;
+export declare class GuestFunction {
+    readonly unit: string;
+    readonly ref: number;
+    constructor(unit: string, ref: number);
+}
+export type GuestValue = null | boolean | number | string | GuestFunction | Uint8Array | readonly GuestValue[] | Readonly<{
+    [key: string]: GuestValue;
+}>;
+export type GuestData = null | boolean | number | string | readonly GuestData[] | Readonly<{
+    [key: string]: GuestData;
+}>;
+export type GuestHandle = Readonly<{
+    tenant: string;
+    unit: string;
+}>;
+export type GuestOutcome = Readonly<{
+    kind: 'answered';
+    value: GuestValue;
+}> | Readonly<{
+    kind: 'threw';
+    name: string;
+    message: string;
+}> | Readonly<{
+    kind: 'timed-out';
+}> | Readonly<{
+    kind: 'terminated';
+}> | Readonly<{
+    kind: 'closed';
+}> | Readonly<{
+    kind: 'unavailable';
+    reason: string;
+}>;
+export type GuestLoaded = Readonly<{
+    kind: 'loaded';
+    handle: GuestHandle;
+    exports: Readonly<Record<string, GuestValue>>;
+}> | Readonly<{
+    kind: 'refused';
+    reason: string;
+}> | Readonly<{
+    kind: 'unavailable';
+    reason: string;
+}>;
+export type HostBridge = (port: string, method: string, input: GuestData) => Promise<GuestData>;
+export type GuestCallOptions = Readonly<{
+    deadlineMs: number;
+    host: HostBridge;
+    ports?: Readonly<{
+        argument: number;
+        field: string;
+    }>;
+}>;
+export type GuestLimits = Readonly<{
+    loadMs: number;
+    memoryBytes: number;
+    stackBytes: number;
+    bridgeCalls: number;
+    bridgeBytes: number;
+    interruptGraceMs: number;
+    idleMs: number;
+}>;
+export type GuestReadiness = Readonly<{
+    kind: 'ready';
+}> | Readonly<{
+    kind: 'unqualified';
+    reason: string;
+}>;
+export interface GuestModules {
+    describe(): GuestReadiness;
+    load(tenant: string, unit: GuestUnit): Promise<GuestLoaded>;
+    call(handle: GuestHandle, fn: GuestFunction, args: readonly GuestValue[], options: GuestCallOptions): Promise<GuestOutcome>;
+    unload(handle: GuestHandle): Promise<void>;
+}
+```
+
 ## 声明文件 `facilities/program.d.ts`
 
 ```ts
@@ -1251,6 +1350,8 @@ export { imagePointOnScreen, screenFacility, screenPointOnDesktop } from './faci
 export type { ScreenFacility, ScreenFrame, ScreenId, ScreenInfo, ScreenPoint, ScreenRegion, ScreenSize, } from './facilities/screen.ts';
 export { isProgramEntry, isProgramFailureName, programFacility } from './facilities/program.ts';
 export type { ProgramAnswer, ProgramCall, ProgramDeterminism, ProgramFacility, ProgramLimitName, ProgramLimits, ProgramOutcome, ProgramRun, ProgramRunRequest, } from './facilities/program.ts';
+export { GuestFunction } from './facilities/guest-modules.ts';
+export type { GuestCallOptions, GuestData, GuestHandle, GuestLimits, GuestLoaded, GuestModules, GuestOutcome, GuestReadiness, GuestUnit, GuestValue, HostBridge, } from './facilities/guest-modules.ts';
 export { createRecoveryAccess } from './ports.ts';
 export type { FacilityGuard, ManagedResource, RecoveryAccess, RecoveryAuthority, ResourceLedger, RetainedProcessLedger, RetainedTerminalLedger, ScopeTerminalRetention, } from './ports.ts';
 export type { AcquisitionInspection, AcquisitionQuery, AcquisitionState, Acquired, AllocationCleanup, AllocationFailed, LookupUnknown, OriginalAcquisition, OriginalInspection, RecoveryInspection, UnknownAcquisition, EnvironmentAdoption, EnvironmentLease, FacilitySet, InstanceIdentity, LeaseInvalidation, LeaseRelease, Pending, Placement, ProviderIdentity, RegistryInvalidationReason, RejectReason, Rejected, } from './lease.ts';
@@ -1854,6 +1955,44 @@ export type EnvironmentConformanceOptions<P> = Readonly<{
 export declare function executionEnvironmentConformance<P>(options: EnvironmentConformanceOptions<P>): readonly ConformanceCase[];
 ```
 
+## 声明文件 `testing/guest-modules-conformance.d.ts`
+
+```ts
+import { type GuestModules } from '../index.ts';
+import { type ConformanceCase } from './case.ts';
+export type GuestModulesSubject = Readonly<{
+    modules: GuestModules;
+    close(): Promise<void>;
+}>;
+export type GuestModulesConformanceOptions = Readonly<{
+    subject(): Promise<GuestModulesSubject>;
+    waitMs?: number;
+}>;
+export declare const guestModulesConformanceNames: readonly [
+    'guest-answers-and-hands-out-functions',
+    'guest-throws',
+    'guest-calls-the-host-through-this-call-only',
+    'guest-ports-close-when-the-call-settles',
+    'guest-endless-loop-times-out-and-serves-again',
+    'guest-wait-on-the-host-times-out',
+    'guest-memory-runs-out',
+    'guest-stack-runs-out',
+    'guest-output-is-bounded',
+    'guest-imports-only-its-own-files',
+    'guest-reaches-no-host-object',
+    'guest-bridge-carries-data-only',
+    'guest-late-answer-is-not-delivered',
+    'guest-unresponsive-thread-ends-only-its-tenant',
+    'guest-unloaded-answers-closed',
+    'guest-idle-thread-is-evaluated-again',
+    'guest-has-timers-and-text',
+    'guest-bytes-cross-the-bridge',
+    'guest-has-blobs-streams-and-compression',
+    'guest-function-of-another-unit-is-not-called'
+];
+export declare function guestModulesConformance(options: GuestModulesConformanceOptions): readonly ConformanceCase[];
+```
+
 ## 声明文件 `testing/index.d.ts`
 
 ```ts
@@ -1869,6 +2008,7 @@ export { createScriptedScreenFacility, scriptedScreenPng, type ScreenScript, typ
 export { screenFacilityConformance, type ScreenConformanceSubject, type ScreenConformanceOptions, } from './screen-conformance.ts';
 export { commandRetentionConformance, type CommandRetentionAcquisition, type CommandRetentionBody, type CommandRetentionOptions, type CommandRetentionSubject, } from './command-retention-conformance.ts';
 export { programConformanceNames, programFacilityConformance, type ProgramConformanceSubject, type ProgramConformanceOptions, } from './program-conformance.ts';
+export { guestModulesConformance, guestModulesConformanceNames, type GuestModulesConformanceOptions, type GuestModulesSubject, } from './guest-modules-conformance.ts';
 ```
 
 ## 声明文件 `testing/memory-files.d.ts`

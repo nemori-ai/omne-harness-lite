@@ -67,6 +67,7 @@
 - `heldOf` · `floor.d.ts`
 - `imageFault` · `package.d.ts`
 - `insidePackage` · `manifest.d.ts`
+- `isBoundPorts` · `ports.d.ts`
 - `judgeMember` · `judge-member.d.ts`
 - `judgePackage` · `package.d.ts`
 - `lacksText` · `side-state.d.ts`
@@ -122,7 +123,7 @@ export { createLoader, type Kept, type Listed, type Loader, type LoaderDeps, typ
 export { memberName, type Named } from './member-name.ts';
 export { wantedOf, type Offered, type Wanted } from './wanted.ts';
 export { callerBound, genericItem, judgeMember, reasonText, wayOf, type Caller, type Judgment, type PointRules, type Reason, type Target, type Way, } from './judge-member.ts';
-export { bindPorts, type Bound, type Port, type PortAnswer, type PortData, type PortFactory, } from './ports.ts';
+export { bindPorts, isBoundPorts, type Bound, type Port, type PortAnswer, type PortData, type PortFactory, } from './ports.ts';
 ```
 
 ## 声明文件 `judge-member.d.ts`
@@ -965,6 +966,7 @@ export type Bound = Readonly<{
     ports: Readonly<Record<string, Port>>;
     close(): void;
 }>;
+export declare const isBoundPorts: (value: unknown) => value is Bound['ports'];
 export declare function bindPorts<Caller>(factories: Readonly<Record<string, () => PortFactory<Caller> | undefined>>, caller: Caller): Bound;
 ```
 

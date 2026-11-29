@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   digestBytes,
   judgePackageContent,
-  type BodyContract,
+  type SyncBodyContract,
   type PackageReader,
 } from '@omne-harness/assets'
 import { writeJsonText } from '@omne-harness/json-text'
@@ -39,7 +39,7 @@ function packageOf(files: Readonly<Record<string, string>>): PackageReader {
   }
 }
 
-const contract: BodyContract = { ...toolBodyContract(), layout: scriptToolLayout }
+const contract: SyncBodyContract = { ...toolBodyContract(), layout: scriptToolLayout }
 const TOOL = {
   name: 'wordcount',
   summary: 'Count the words of a text.',

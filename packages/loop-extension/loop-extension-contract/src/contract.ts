@@ -13,7 +13,7 @@ import {
   readBodyText,
   refusal,
   type AssetSummary,
-  type BodyContract,
+  type SyncBodyContract,
   type CategoryDisplay,
   type JsonValue,
   type Judgment,
@@ -227,7 +227,7 @@ function runSettingContent(name: string): Omit<SettingDefinitions, 'version'> {
   }
 }
 
-export function loopExtensionBodyContract(): BodyContract {
+export function loopExtensionBodyContract(): SyncBodyContract {
   return {
     category: LOOP_EXTENSION_CATEGORY,
     schema,

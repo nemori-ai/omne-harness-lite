@@ -23,7 +23,8 @@ export type Declarations = {
   readonly entries: readonly string[]
 }
 
-export type BodyContract = {
+/** A body contract written by the host: each function answers at once. */
+export type SyncBodyContract = {
   readonly category: string
   readonly schema: JsonValue
   readonly judge: (body: unknown, context?: JudgeContext) => Judgment
@@ -31,6 +32,29 @@ export type BodyContract = {
   readonly settings?: (body: JsonValue, context?: JudgeContext) => SettingDefinitions | null
   readonly references: (body: JsonValue, context?: JudgeContext) => readonly CapabilityId[]
   readonly summarize?: (body: JsonValue, context?: JudgeContext) => AssetSummary
+  readonly layout?: PackageLayout
+}
+
+export type BodyContract = {
+  readonly category: string
+  readonly schema: JsonValue
+  readonly judge: (body: unknown, context?: JudgeContext) => Judgment | Promise<Judgment>
+  readonly deriveDeclarations: (
+    body: JsonValue,
+    context?: JudgeContext,
+  ) => Declarations | Promise<Declarations>
+  readonly settings?: (
+    body: JsonValue,
+    context?: JudgeContext,
+  ) => SettingDefinitions | null | Promise<SettingDefinitions | null>
+  readonly references: (
+    body: JsonValue,
+    context?: JudgeContext,
+  ) => readonly CapabilityId[] | Promise<readonly CapabilityId[]>
+  readonly summarize?: (
+    body: JsonValue,
+    context?: JudgeContext,
+  ) => AssetSummary | Promise<AssetSummary>
   readonly layout?: PackageLayout
 }
 

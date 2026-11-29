@@ -2,6 +2,7 @@ export {
   capabilityId,
   refusal,
   type BodyContract,
+  type SyncBodyContract,
   type CapabilityId,
   type Declarations,
   type JudgeContext,
@@ -108,7 +109,11 @@ export {
   type TenantPublishOutcome,
   type TenantPublishRequest,
 } from './publishing.ts'
-export { projectAssetSettings, type AssetSettingsProjection } from './settings.ts'
+export {
+  projectAssetSettings,
+  projectOfficialSettings,
+  type AssetSettingsProjection,
+} from './settings.ts'
 export {
   createTenantManagement,
   type AssetContent,

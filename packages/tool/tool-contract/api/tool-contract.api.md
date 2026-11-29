@@ -1636,9 +1636,9 @@ export declare function offeredDefinition(definition: ToolDefinition, held: Read
 ## 声明文件 `contract.d.ts`
 
 ```ts
-import { type BodyContract, type CategoryDisplay } from '@omne-harness/assets';
+import { type SyncBodyContract, type CategoryDisplay } from '@omne-harness/assets';
 export declare const toolCategoryDisplay: CategoryDisplay;
-export declare function toolBodyContract(): BodyContract;
+export declare function toolBodyContract(): SyncBodyContract;
 ```
 
 ## 声明文件 `credentials.d.ts`

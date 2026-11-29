@@ -34,6 +34,7 @@ it('exports the registry, identity, and pin operations', () => {
     'packageValue',
     'pinBody',
     'projectAssetSettings',
+    'projectOfficialSettings',
     'publishRefusal',
     'publishStanding',
     'readBodyText',

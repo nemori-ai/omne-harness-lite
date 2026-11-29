@@ -5,6 +5,7 @@ import {
   readSnapshot,
   refusal,
   type BodyContract,
+  type SyncBodyContract,
   type CategoryDisplay,
   type JudgeContext,
   type Judgment,
@@ -122,7 +123,9 @@ export const mcpEndpointGates = Object.freeze({
   ]),
 })
 
-type EndpointSettingDefinitions = NonNullable<ReturnType<NonNullable<BodyContract['settings']>>>
+type EndpointSettingDefinitions = NonNullable<
+  Awaited<ReturnType<NonNullable<BodyContract['settings']>>>
+>
 type EndpointSettingItem = EndpointSettingDefinitions['items'][number]
 
 const CONNECTION_GROUP = 'connection'
@@ -252,7 +255,7 @@ function settingsContentOf(
   }
 }
 
-export function mcpEndpointBodyContract(): BodyContract {
+export function mcpEndpointBodyContract(): SyncBodyContract {
   return {
     category: 'mcp',
     schema,

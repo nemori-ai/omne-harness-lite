@@ -35,7 +35,7 @@ const WORKS = `export const make = () => ({
   handlers: { ping: async () => ({ outcome: 'succeeded', body: 'pong' }) },
 })
 `
-/** Loading this one takes the whole server down with it. */
+/** Loading this one would take the whole server down if its code ran in the process. */
 const DOWN = `process.exit(7)\n${WORKS}`
 
 let scratch: Scratch | undefined
@@ -48,17 +48,16 @@ afterEach(async () => {
   scratch = undefined
 })
 
-describe('the floor of the server, with a process that really goes down', () => {
+describe('a tenant plugin cannot take the server down (PL-I35)', () => {
   it(
-    'a plugin that takes the server down while it loads: twice, then the server comes up without it, says so, and still serves; a new version is loaded',
+    'a plugin whose code tries to end the process while it loads: the server stays up and serves, the plugin is not in effect and says why; a new version is loaded',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       scratch = newScratch('plugin-floor-')
       const port = await freePort()
       const operatorPath = join(scratch.base, 'operator.json')
       writeOperator(operatorPath, operatorLayer({ storageRoot: scratch.storageRoot, port }))
-      const start = () => startServer({ stateRoot: scratch!.stateRoot, operatorPath, port })
-      server = await start()
+      server = await startServer({ stateRoot: scratch.stateRoot, operatorPath, port })
       const home = join(scratch.base, 'home-erin')
       const cli: Cli = (args, credential) =>
         runOmne({
@@ -79,25 +78,16 @@ describe('the floor of the server, with a process that really goes down', () => 
         'protocol.js': DOWN,
       })
       expect(made.outcome).toBe('succeeded')
-      expect(await server.exited).toBe(7)
-
-      server = await start()
-      expect(await server.exited).toBe(7)
-
-      server = await start()
-      const third = server
-      const said = 'the server went down 2 times in a row while loading its plugins'
-      const deadline = Date.now() + 30_000
-      while (!(third.stdout() + third.stderr()).includes(said) && Date.now() < deadline)
+      const said = async () => {
+        const read = await assets()['describe-asset']({ tenant, category: 'plugin', name: 'tidy' })
+        return read.outcome === 'succeeded'
+          ? JSON.stringify(read.body.effect ?? null)
+          : read.outcome
+      }
+      const reported = Date.now() + 30_000
+      while (!(await said()).includes('process is not defined') && Date.now() < reported)
         await new Promise(resolve => setTimeout(resolve, 200))
-      expect(third.stdout() + third.stderr()).toContain(said)
-      const listed = await assets()['list-assets']({
-        tenant,
-        category: 'plugin',
-        after: null,
-        limit: 10,
-      })
-      expect(listed.outcome).toBe('succeeded')
+      expect(await said()).toContain('ReferenceError: process is not defined')
 
       const fixed = await uploadPlugin(
         assets(),
@@ -125,7 +115,7 @@ describe('the floor of the server, with a process that really goes down', () => 
         await new Promise(resolve => setTimeout(resolve, 200))
       expect(await ping()).toEqual([200, expect.stringContaining('pong')])
       const exits = await Promise.race([
-        third.exited,
+        server.exited,
         new Promise(resolve => setTimeout(() => resolve('up'), 2000)),
       ])
       expect(exits).toBe('up')

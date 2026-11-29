@@ -95,7 +95,7 @@ export async function judgePackageContent(
   const body = packageBody(inspected.ok, manifest)
   if (!('ok' in body)) return body
   const version = packageDigest(manifest.entries)
-  const judged = contract.judge(body.ok, { capabilityName, definition: version })
+  const judged = await contract.judge(body.ok, { capabilityName, definition: version })
   if (!judged.ok) return fail({ kind: 'invalid-package', reason: judged.rejected })
   return succeed({ manifest, version, body: body.ok })
 }
