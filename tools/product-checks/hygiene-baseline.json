@@ -650,7 +650,7 @@
       },
       "packages/tool/tool-host-local/src/result-delivery.ts": {
         "count": 1,
-        "longest": 477
+        "longest": 470
       },
       "packages/tool/tool-host-local/src/runtime-author.ts": {
         "count": 2,

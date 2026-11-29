@@ -106,8 +106,9 @@ function judge(core: Core, input: CommitRequestV2, signal: AbortSignal | undefin
     ) ??
     over('maxCommandsPerCommit', commands.length) ??
     firstOf(commands, item => {
-      bytes.push(commandBytes(item))
-      return over('maxCommandBytes', bytes.at(-1) ?? 0, item.participant)
+      const measured = commandBytes(item)
+      bytes.push(measured)
+      return over('maxCommandBytes', measured, item.participant)
     })
   if (limited !== null) return limited
   const requestBytes = wholeBytes(input, bytes)

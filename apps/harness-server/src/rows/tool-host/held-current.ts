@@ -51,8 +51,16 @@ export async function heldToolNames(
   tenant: TenantId,
   turn: Turn | null = null,
 ): Promise<readonly string[] | undefined> {
-  const told = turn === null ? toldToolNames(ctx, tenant) : undefined
-  if (told !== undefined) return told
+  return (
+    (turn === null ? toldToolNames(ctx, tenant) : undefined) ?? listedToolNames(ctx, tenant, turn)
+  )
+}
+
+async function listedToolNames(
+  ctx: Context,
+  tenant: TenantId,
+  turn: Turn | null,
+): Promise<readonly string[] | undefined> {
   const layers = await layersOf(ctx, turn === null ? { tenant } : { tenant, turn })
   if (layers === undefined) return undefined
   const names = new Set<string>()

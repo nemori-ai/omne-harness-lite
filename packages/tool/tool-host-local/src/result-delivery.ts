@@ -170,7 +170,8 @@ function describeError(error: unknown): string {
   return text.length > 200 ? `${text.slice(0, 200)}...` : text
 }
 
-type Sweep = { owed: Set<string>; certain: boolean }
+/** `whole`: the run also releases what it pushed; a run that is not only pushes ahead. */
+type Sweep = { owed: Set<string>; certain: boolean; readonly whole: boolean }
 type Pending = Reply<Readonly<{ pending: number }>>
 
 const OWED_TASKS: ReadonlySet<ToolTask['kind']> = new Set(['deliver', 'account', 'placeholder'])
@@ -198,7 +199,8 @@ async function qualifiedTenant<P, B extends ContentBlock>(
 ): Reply<string> {
   const tenant = tenantKey(access.tenant)
   if (tenant === null) return fail({ kind: 'denied', action: 'recover' })
-  if (shutdown.aborted || access.signal.aborted) return deliveryUnavailable('delivery-wait')
+  const gone = () => shutdown.aborted || access.signal.aborted
+  if (gone()) return deliveryUnavailable('delivery-wait')
   let qualified
   try {
     qualified = await wait(
@@ -214,8 +216,7 @@ async function qualifiedTenant<P, B extends ContentBlock>(
     forget(access)
     return fail({ kind: 'denied', action: 'recover' })
   }
-  if (shutdown.aborted || access.signal.aborted) return deliveryUnavailable('delivery-wait')
-  return succeed(tenant)
+  return gone() ? deliveryUnavailable('delivery-wait') : succeed(tenant)
 }
 
 export function createLocalToolResultDelivery<P, B extends ContentBlock>(
@@ -540,7 +541,7 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
     if (payload === null || 'failure' in operation) return 'owed'
     const owed: Owed = { digest: canonicalDigest(payload), payload }
     sweep.owed.add(owed.digest)
-    if (paced.away(access, owed) !== null) return 'owed'
+    if (!sweep.whole || paced.away(access, owed) !== null) return 'owed'
     if ('failure' in judgeToolDelivery({ tenant: access.tenant, delivery: payload })) return 'owed'
     const receiver = await receiverOf(access, owed)
     if ('failure' in receiver) return 'owed'
@@ -556,25 +557,18 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
     return 'ok' in released ? 'released' : 'owed'
   }
 
-  async function pushed(
+  async function deliver(
     access: CallAccess<P>,
+    request: FixedToolRequest,
     base: DeliveryBase,
     task: ToolTask | undefined,
     signal: AbortSignal,
     sweep: Sweep,
-  ): Promise<DeliveryRecord | null> {
-    const frozen = await frozenRecord(access, base, task, sweep)
-    if (frozen === null || signal.aborted) return null
-    const saved = await pushOwed(access, frozen, task, signal, sweep)
-    return signal.aborted ? null : saved
-  }
-
-  async function handedOver(
-    access: CallAccess<P>,
-    request: FixedToolRequest,
-    saved: DeliveryRecord,
-    signal: AbortSignal,
   ): Promise<boolean> {
+    const frozen = await frozenRecord(access, base, task, sweep)
+    if (frozen === null || signal.aborted) return false
+    const saved = await pushOwed(access, frozen, task, signal, sweep)
+    if (saved === null || signal.aborted || !sweep.whole) return false
     const outcome = await release(access, saved, signal)
     return 'ok' in outcome && (await finish(access, request, outcome.ok))
   }
@@ -595,8 +589,7 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
       row.kind === 'task' && OWED_TASKS.has(row.task.kind) ? [row.task] : [],
     )
     let pending = tasks.length
-    if (!whole && tasks.some(task => task.kind === 'placeholder')) return succeed({ pending })
-    const sweep: Sweep = { owed: new Set(), certain: true }
+    const sweep: Sweep = { owed: new Set(), certain: true, whole }
     const first = await deliverPlaceholder(qualified.ok, call.call, tasks, signal, sweep)
     if (first === 'released') pending -= 1
     for (const row of first === 'owed' ? [] : read.records) {
@@ -617,9 +610,10 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
           canonicalDigest(item.consumer) === canonicalDigest(base.consumer),
       )
       if (task === undefined && row.result.delivery.kind !== 'released') continue
-      const saved = await pushed(qualified.ok, base, task, signal, sweep)
-      if (saved === null || !whole) continue
-      if ((await handedOver(qualified.ok, call.call.request, saved, signal)) && task !== undefined)
+      if (
+        (await deliver(qualified.ok, call.call.request, base, task, signal, sweep)) &&
+        task !== undefined
+      )
         pending -= 1
     }
     if (!signal.aborted && sweep.certain) paced.retain(qualified.ok, sweep.owed)
