@@ -16,7 +16,6 @@ import { registrySources } from './registry-sources.ts'
 
 type Categories = Pick<AssetCategoriesService, 'held' | 'holdingsOf' | 'view' | 'official'>
 
-/** `own`: the names with an entry of the tenant layer, held or placed, in the order of their text. */
 export type HeldNames = Readonly<{
   at: Registry
   names: ReadonlyMap<string, string>

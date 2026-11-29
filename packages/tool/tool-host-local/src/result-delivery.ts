@@ -187,6 +187,37 @@ function wait<T>(promise: Promise<T>, signal: AbortSignal): Promise<T | null> {
   })
 }
 
+type Asked<P> = CallAccess<P> & Readonly<{ signal: AbortSignal }>
+
+// The tenant of an asker that may recover the call now, as the key its deliveries queue under.
+async function qualifiedTenant<P, B extends ContentBlock>(
+  input: Pick<LocalDeliveryInput<P, B>, 'access'>,
+  shutdown: AbortSignal,
+  forget: (access: Asked<P>) => void,
+  access: Asked<P>,
+): Reply<string> {
+  const tenant = tenantKey(access.tenant)
+  if (tenant === null) return fail({ kind: 'denied', action: 'recover' })
+  if (shutdown.aborted || access.signal.aborted) return deliveryUnavailable('delivery-wait')
+  let qualified
+  try {
+    qualified = await wait(
+      input.access.qualify({ ...access, action: 'recover' }),
+      AbortSignal.any([shutdown, access.signal]),
+    )
+  } catch {
+    return deliveryUnavailable('delivery-access')
+  }
+  if (qualified === null || qualified.kind === 'unavailable')
+    return deliveryUnavailable('delivery-access')
+  if (qualified.kind === 'denied') {
+    forget(access)
+    return fail({ kind: 'denied', action: 'recover' })
+  }
+  if (shutdown.aborted || access.signal.aborted) return deliveryUnavailable('delivery-wait')
+  return succeed(tenant)
+}
+
 export function createLocalToolResultDelivery<P, B extends ContentBlock>(
   input: LocalDeliveryInput<P, B>,
 ) {
@@ -624,36 +655,9 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
     return running
   }
 
-  type Asked = CallAccess<P> & Readonly<{ signal: AbortSignal }>
-
-  async function qualifiedKey(access: Asked): Reply<string> {
-    const tenant = tenantKey(access.tenant)
-    if (tenant === null) return fail({ kind: 'denied', action: 'recover' })
-    if (shutdown.signal.aborted || access.signal.aborted)
-      return deliveryUnavailable('delivery-wait')
-    let qualified
-    try {
-      qualified = await wait(
-        input.access.qualify({ ...access, action: 'recover' }),
-        AbortSignal.any([shutdown.signal, access.signal]),
-      )
-    } catch {
-      return deliveryUnavailable('delivery-access')
-    }
-    if (qualified === null || qualified.kind === 'unavailable')
-      return deliveryUnavailable('delivery-access')
-    if (qualified.kind === 'denied') {
-      paced.forget(access)
-      return fail({ kind: 'denied', action: 'recover' })
-    }
-    if (shutdown.signal.aborted || access.signal.aborted)
-      return deliveryUnavailable('delivery-wait')
-    return succeed(tenant)
-  }
-
   // A run that only pushes ends before the release; the whole run of the same call starts after it.
-  async function begin(access: Asked, whole: boolean): Pending {
-    const tenant = await qualifiedKey(access)
+  async function begin(access: Asked<P>, whole: boolean): Pending {
+    const tenant = await qualifiedTenant(input, shutdown.signal, call => paced.forget(call), access)
     if ('failure' in tenant) return tenant
     const key = JSON.stringify([tenant.ok, access.call])
     for (let earlier = active.get(key); earlier !== undefined; earlier = active.get(key)) {
@@ -674,8 +678,8 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
   }
 
   return Object.freeze({
-    drive: (access: Asked): Pending => begin(access, true),
-    async pushAhead(access: Asked): Promise<void> {
+    drive: (access: Asked<P>): Pending => begin(access, true),
+    async pushAhead(access: Asked<P>): Promise<void> {
       await begin(access, false).catch(() => undefined)
     },
     pacedEntries(): number {

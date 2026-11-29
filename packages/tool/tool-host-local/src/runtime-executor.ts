@@ -86,6 +86,41 @@ type ExecutorInput = Readonly<{
 
 const AT_REST: ReadonlySet<string> = new Set(['ended', 'not-started', 'lost'])
 
+type Step = Parameters<ToolDriver<unknown>['run']>[0]
+
+// A result preserved in a run of this driver goes to its consumer at once; its release waits for the run to end.
+function driverPushingAhead(
+  dependencies: ExecutorInput['dependencies'],
+  configuration: RuntimeCompositionInput['configuration'],
+  pushAhead: (step: Step) => unknown,
+) {
+  const keyOf = (wake: Wake) => canonicalDigest([wake.tenant, wake.call])
+  const driven = new Map<string, Step>()
+  const commands: typeof dependencies.commands = {
+    ...dependencies.commands,
+    async preserveResult(command) {
+      const preserved = await dependencies.commands.preserveResult(command)
+      const step = driven.get(keyOf(command))
+      if ('ok' in preserved && step !== undefined) void pushAhead(step)
+      return preserved
+    },
+  }
+  const driver = createToolDriver(
+    { ...dependencies, commands },
+    {
+      stepsPerRun: configuration.driverStepsPerRun ?? 16,
+      retryDelayMs: configuration.driverRetryDelayMs ?? 1000,
+    },
+  )
+  return {
+    ...driver,
+    advance(step: Step) {
+      driven.set(keyOf(step), step)
+      return driver.advance(step).finally(() => driven.delete(keyOf(step)))
+    },
+  }
+}
+
 export function createRuntimeExecutor(input: ExecutorInput) {
   const { settings, dependencies } = input
   const abort = new AbortController()
@@ -121,27 +156,11 @@ export function createRuntimeExecutor(input: ExecutorInput) {
         : account
     },
   })
-  const keyOf = (wake: Wake) => canonicalDigest([wake.tenant, wake.call])
-  const driven = new Map<string, Parameters<ToolDriver<unknown>['run']>[0]>()
-  // A preserved result goes to its consumer at once; its release waits for the run to end.
-  const commands: typeof dependencies.commands = {
-    ...dependencies.commands,
-    async preserveResult(command) {
-      const preserved = await dependencies.commands.preserveResult(command)
-      const step = driven.get(keyOf(command))
-      if ('ok' in preserved && step !== undefined)
-        void delivery.pushAhead({ ...step, signal: abort.signal })
-      return preserved
-    },
-  }
-  const driver = createToolDriver(
-    { ...dependencies, commands },
-    {
-      stepsPerRun: settings.configuration.driverStepsPerRun ?? 16,
-      retryDelayMs: settings.configuration.driverRetryDelayMs ?? 1000,
-    },
+  const driver = driverPushingAhead(dependencies, settings.configuration, step =>
+    delivery.pushAhead({ ...step, signal: abort.signal }),
   )
   const lost = withTimers(input, step => driver.later(step))
+  const keyOf = (wake: Wake) => canonicalDigest([wake.tenant, wake.call])
   // `scans` is built below; `remember` reaches it only when it is called, after construction.
   const remember = (wake: Wake, purpose: RuntimeCallPurpose = 'execute'): boolean => {
     const key = keyOf(wake)
@@ -354,8 +373,7 @@ export function createRuntimeExecutor(input: ExecutorInput) {
           scans.roomMade()
         }
         if (await lost.handled(step, before.ok, entry, forget)) return
-        driven.set(keyOf(step), step)
-        const progress = await driver.advance(step).finally(() => driven.delete(keyOf(step)))
+        const progress = await driver.advance(step)
         stops.stopped(keyOf(step), step.call, progress)
         entry.progress =
           progress.kind === 'failed'

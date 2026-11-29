@@ -38,7 +38,6 @@ const PASSING = ['unavailable', 'draining', 'missing']
 
 const layersOf = (ctx: Context, asker: LayerAsker) => askerLayersOf(ctx, TOOL_CATEGORY)(asker)
 
-/** What the assets of the tenant told the registry they hold of tools: no read of the ledger. Undefined while it is not told. */
 function toldToolNames(ctx: Context, tenant: TenantId): readonly string[] | undefined {
   const encoded = tenantCodec.encode(tenant)
   return encoded.ok

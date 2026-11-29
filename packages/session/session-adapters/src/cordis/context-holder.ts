@@ -705,34 +705,19 @@ function startReplay<P>(ctx: Context, shared: Shared<P>): void {
     }
   }
 
-  // An open scope of the session that this fiber replayed: the commits of the session keep it current.
-  function follows(bound: Bound, scope: ScopeRef): boolean {
-    const owner = index.get(scope.ref)
-    return (
-      owner !== undefined &&
-      tenantEquals(owner.tenant, bound.tenant) &&
-      owner.session === bound.session &&
-      states.get(scope.ref)?.phase === 'open'
-    )
-  }
-
   const fiber: ReplayFiber = {
     async recoverSession(bound, scope) {
       if (closed) return STOPPED
       const key = sessionKeyOf(bound)
       if (key === undefined) return { kind: 'unavailable', diagnostic: 'unminted tenant' }
-      if (!follows(bound, scope)) {
-        const indexed = await indexScopes(shared, bound, key, readScopes, true)
-        if ('failure' in indexed) return { kind: 'unavailable', diagnostic: indexed.failure }
-      }
-      const owner = index.get(scope.ref)
-      if (
-        owner === undefined ||
-        !tenantEquals(owner.tenant, bound.tenant) ||
-        owner.session !== bound.session
-      )
-        return { kind: 'unseen' }
-      return fiber.ensure(scope, bound.tenant)
+      const owned = (owner = index.get(scope.ref)): boolean =>
+        owner?.session === bound.session && tenantEquals(owner.tenant, bound.tenant)
+      // An open scope replayed here is kept current by the commits of its session: no history is read.
+      if (owned() && states.get(scope.ref)?.phase === 'open')
+        return fiber.ensure(scope, bound.tenant)
+      const indexed = await indexScopes(shared, bound, key, readScopes, true)
+      if ('failure' in indexed) return { kind: 'unavailable', diagnostic: indexed.failure }
+      return owned() ? fiber.ensure(scope, bound.tenant) : { kind: 'unseen' }
     },
     async ensure(scope, tenant) {
       if (closed) return STOPPED
