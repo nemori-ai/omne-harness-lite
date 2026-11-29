@@ -1,4 +1,5 @@
 import {
+  callerBound,
   genericItem,
   judgeMember,
   MANIFEST_FILE,
@@ -14,6 +15,7 @@ import {
   type Target,
   type Wanted,
 } from '@omne-harness/plugin-protocol'
+import { CATALOG } from '@omne-harness/dynamis'
 
 export type ServerEntry = Readonly<{
   point: string
@@ -194,7 +196,7 @@ async function madeBy(
   if (form === undefined) {
     const made = genericItem(rules, given, member)
     if ('kind' in made) throw new Error(reasonText(made))
-    return made.item
+    return callerBound(made.item, rules.caller, bind)
   }
   try {
     return form(given, context)
@@ -226,16 +228,38 @@ const uniqueOf = (lacks: readonly Absent[]): readonly Absent[] =>
       lacks.findIndex(other => other.kind === lack.kind && other.name === lack.name) === index,
   )
 
+function withOwnPoints(ports: ServerInstallPorts, members: readonly Member[]): ServerInstallPorts {
+  const declared = new Map(
+    members.flatMap(member =>
+      member.point === CATALOG &&
+      'data' in member &&
+      typeof member.data === 'object' &&
+      member.data !== null
+        ? [[member.key, member.data as PointRules] as const]
+        : [],
+    ),
+  )
+  if (declared.size === 0) return ports
+  return {
+    ...ports,
+    point: point => {
+      const rules = declared.get(point)
+      return ports.point(point) ?? (rules === undefined ? undefined : { kind: 'point', rules })
+    },
+  }
+}
+
 /** Puts what one plugin writes for the server, in the scope of the tenant that holds it: all of its members, or none. */
 export function serverInstall(ports: ServerInstallPorts): (wanted: Wanted) => Promise<Outcome> {
   return async ({ name, members, needs, files }) => {
     const needed = ports.needs(needs)
     const places = members.map(member => `${member.point}\n${member.key}`)
+    const mine = withOwnPoints(ports, members)
     const steps = members.map((member, index): Step => {
       const twice = places.indexOf(places[index] ?? '') !== index
       const lock = ports.lockedBy?.(member.point, member.key, member.id ?? '')
       if (twice) return refused('another member of this plugin is at the same place')
-      return lock === undefined ? stepOf(ports, member, index, files) : lockedStep(lock)
+      return lock === undefined ? stepOf(mine, member, index, files) : lockedStep(lock)
     })
     const labelOf = (index: number): string =>
       `member ${index + 1} (${members[index]?.point} ${members[index]?.key})`

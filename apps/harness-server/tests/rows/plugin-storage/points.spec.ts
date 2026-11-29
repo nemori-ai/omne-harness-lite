@@ -56,8 +56,8 @@ function registryOf(...by: readonly (readonly [string, readonly Entry[]])[]): Re
 }
 
 const OFFICIAL = ['notification-row', [declare(contract('notification.sources'))]] as const
-const DREAM = ['plugin:dream@v1', [declare(contract('dream.sources'), ALICE)]] as const
-const MORE = ['plugin:more@v1', [source('theme-park', 'https://a.example/park')]] as const
+const DREAM = ['plugin:dream', [declare(contract('dream.sources'), ALICE)]] as const
+const MORE = ['plugin:more', [source('theme-park', 'https://a.example/park')]] as const
 
 function reader(registry: Registry | undefined, caller: Partial<PortCaller> = {}) {
   const port = pointsPort(() => registry)({
@@ -73,7 +73,7 @@ function reader(registry: Registry | undefined, caller: Partial<PortCaller> = {}
 
 describe('the port points: a plugin reads the points it declared (C26, PL-I31)', () => {
   const registry = registryOf(OFFICIAL, DREAM, MORE, [
-    'plugin:pier@v1',
+    'plugin:pier',
     [source('pier', 'https://b.example/pier')],
   ])
 

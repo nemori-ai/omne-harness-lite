@@ -8,6 +8,7 @@ import {
   type ScopeSource,
   type ShellLogin,
   type ShellSlots,
+  type SidebarSide,
   type SlotConflict,
   type SlotName,
   type Toast,
@@ -185,8 +186,25 @@ function sizeRelay(): SizeRelay {
   }
 }
 
+export type KeyRelay = Readonly<{
+  changes(): Readonly<Record<string, string | null>>
+  bind(source: () => Readonly<Record<string, string | null>>): () => void
+}>
+
+function keyRelay(): KeyRelay {
+  let source: (() => Readonly<Record<string, string | null>>) | undefined
+  return {
+    changes: () => source?.() ?? {},
+    bind(next) {
+      source = next
+      return () => void (source === next && (source = undefined))
+    },
+  }
+}
+
 export type ShellState = {
   readonly slots: SlotRelay
+  readonly keys: KeyRelay
   readonly size: SizeRelay
   readonly palette: PaletteSwitch
   readonly lacks: LackRelay
@@ -206,6 +224,7 @@ export type ShellState = {
   readonly outside: OutsideRelay
   readonly fallen: Watched<readonly Fallen[]> & { set(fallen: readonly Fallen[]): void }
   readonly appTokens: Watched<Tokens> & { set(tokens: Tokens): void }
+  readonly side: Watched<SidebarSide> & { set(side: SidebarSide): void }
   readonly knowsToken: (name: string) => boolean
   readonly tokens: () => readonly TokenNow[]
   dispose(): void
@@ -402,6 +421,7 @@ export function createShellState(
   })
   return {
     slots,
+    keys: keyRelay(),
     lacks: lackRelay(),
     redraw: redrawRelay(),
     size: sizeRelay(),
@@ -420,6 +440,7 @@ export function createShellState(
     outside: outsideRelay(),
     fallen: cell<readonly Fallen[]>([]),
     appTokens: cell<Tokens>({}),
+    side: cell<SidebarSide>('start'),
     knowsToken: options.knowsToken ?? (() => false),
     tokens: options.tokens ?? (() => []),
     dispose() {

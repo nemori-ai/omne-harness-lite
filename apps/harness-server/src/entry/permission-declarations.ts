@@ -4,7 +4,7 @@ import { deployment, list, type Contract } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { canonicalText } from '@omne-harness/authorization'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import { heldOf } from '@omne-harness/plugin-protocol'
+import { pluginOfFiber } from '@omne-harness/plugin-protocol'
 import { GUEST_TOOL_CATEGORY, GUEST_TOOL_GATES } from '@omne-harness/tool-host-local'
 import type { SettingsTarget } from '@omne-harness/settings'
 import type { ToolReleaseEntry } from './tool-release-manifest.ts'
@@ -135,7 +135,7 @@ export function registeredPermissionDeclarations(
   if (read?.kind !== 'read') return []
   return read.items.flatMap(({ entry, holders }) => {
     if (entry.scope.length === 0) return []
-    const [plugin] = heldOf(holders.map(holder => holder.fiber)).keys()
+    const plugin = holders.map(holder => pluginOfFiber(holder.fiber)).find(Boolean)
     if (plugin !== undefined) return heard(ctx, entry.key, entry.item, plugin)
     const item = entry.item as PermissionDeclaration
     return item.tenantRef === tenantRef ? [item] : []

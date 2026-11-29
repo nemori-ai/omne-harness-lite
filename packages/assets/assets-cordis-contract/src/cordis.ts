@@ -60,6 +60,7 @@ const categoriesContract: Contract = Object.freeze({
   keyFrom: null,
   key: 'the category name',
   gives: 'the contribution of one category: its body contract, how it is shown, and its point',
+  caller: 'none',
   item: Object.freeze({
     kind: 'pure',
     fields: Object.freeze({

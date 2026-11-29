@@ -49,7 +49,9 @@ export {
 export {
   NO_FLOOR,
   fiberOf,
+  floorKeyOf,
   heldOf,
+  pluginOfFiber,
   standingOf,
   type FloorPort,
   type FloorStanding,
@@ -65,10 +67,12 @@ export {
 export { memberName, type Named } from './member-name.ts'
 export { wantedOf, type Offered, type Wanted } from './wanted.ts'
 export {
+  callerBound,
   genericItem,
   judgeMember,
   reasonText,
   wayOf,
+  type Caller,
   type Judgment,
   type PointRules,
   type Reason,

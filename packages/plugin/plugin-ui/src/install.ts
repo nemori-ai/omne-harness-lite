@@ -37,7 +37,12 @@ export type InstallShell = Readonly<{
   described(): Described
   guestForm(point: string): ClientGuestForm | undefined
   changesFor(asker: Scope): Changes
-  host(name: string, apply: (inside: InstallShell) => void): Promise<Hosted>
+  host(
+    name: string,
+    apply: (inside: InstallShell) => void,
+    scope?: Scope,
+    after?: Hosted,
+  ): Promise<Hosted>
   putItem(
     spot: Readonly<{ point: string; key: string; id?: string; rank?: number }>,
     item: object,
@@ -347,6 +352,14 @@ const lockedOf = (hosted: Hosted): Outcome | undefined => {
   )
 }
 
+export type Serving = Readonly<{
+  now(): Hosted | undefined
+  took(hosted: Hosted): void
+  left(hosted: Hosted): void
+}>
+
+const NOT_SERVING: Serving = { now: () => undefined, took: () => undefined, left: () => undefined }
+
 /** Puts the members of one plugin in a scope of its own, in the scope it is to count in: all of them, or none. */
 export async function installOn(
   shell: InstallShell,
@@ -354,6 +367,7 @@ export async function installOn(
   scope: Scope,
   code?: Code,
   note: NoteRefused = () => undefined,
+  serving: Serving = NOT_SERVING,
 ): Promise<Outcome> {
   if (listed.fault !== undefined) return failed(listed.fault)
   const ports = portsOf(shell, listed.needs ?? [], note)
@@ -363,12 +377,17 @@ export async function installOn(
   const ready = await loadedOf(listed, steps, scope)
   if (typeof ready === 'string') return failed(ready)
   const hosted = await shell
-    .host(fiberOf(listed.name, listed.version), inside => putAll(inside, ready))
+    .host(fiberOf(listed.name), inside => putAll(inside, ready), [], serving.now())
     .catch((error: unknown) => reasonOf(error))
   if (typeof hosted === 'string') return failed(hosted)
+  serving.took(hosted)
+  const remove = (): Promise<void> => {
+    serving.left(hosted)
+    return hosted.dispose()
+  }
   const refusal = refusedOf(shell.changesFor(scope), hosted.by) ?? lockedOf(hosted)
-  if (refusal === undefined) return { kind: 'installed', remove: () => hosted.dispose() }
-  await hosted.dispose()
+  if (refusal === undefined) return { kind: 'installed', remove }
+  await remove()
   return refusal
 }
 

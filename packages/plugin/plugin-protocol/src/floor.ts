@@ -7,8 +7,8 @@ export type FloorPort = Readonly<{
     tenant: string,
   ): Readonly<{ want: readonly string[]; held: boolean; stopped?: readonly string[] }>
   /** Called before each load: from here until `settle`, a run that ends went down while it loaded. */
-  want(tenant: string, fiber: string): void
-  unwant(tenant: string, fiber: string): void
+  want(tenant: string, key: string): void
+  unwant(tenant: string, key: string): void
   settle(tenant: string): void
 }>
 
@@ -19,15 +19,22 @@ export const NO_FLOOR: FloorPort = {
   settle: () => undefined,
 }
 
-const FIBER = /^plugin:(.+)@([^@]+)$/u
+const FLOOR_KEY = /^plugin:(.+)@([^@]+)$/u
+const FIBER = /^plugin:([a-z][a-z0-9-]{0,63})(?:~\d+)?$/u
 
-export const fiberOf = (name: string, version: string): string => `plugin:${name}@${version}`
+/** The fiber of a plugin on a tree: one per plugin; a new version is the next generation of it. */
+export const fiberOf = (name: string): string => `plugin:${name}`
 
-/** The plugins the floor holds back, each in the version it holds. */
-export function heldOf(fibers: readonly string[]): ReadonlyMap<string, string> {
+/** The plugin a fiber or an instance of it is, or undefined for a fiber of anything else. */
+export const pluginOfFiber = (fiber: string): string | undefined => FIBER.exec(fiber)?.[1]
+
+export const floorKeyOf = (name: string, version: string): string => `plugin:${name}@${version}`
+
+/** The plugins the floor holds back, each in the version it holds, from the keys the floor gives. */
+export function heldOf(keys: readonly string[]): ReadonlyMap<string, string> {
   return new Map(
-    fibers.flatMap(fiber => {
-      const match = FIBER.exec(fiber)
+    keys.flatMap(key => {
+      const match = FLOOR_KEY.exec(key)
       return match === null ? [] : [[match[1] ?? '', match[2] ?? ''] as const]
     }),
   )
@@ -45,11 +52,11 @@ export function standingOf(states: ReadonlyMap<string, Kept>): FloorStanding {
   let loading = false
   for (const [name, state] of states) {
     if (state.kind === 'failed' || state.kind === 'waiting') continue
-    wanted.add(fiberOf(name, state.version))
-    if (state.kind === 'held') held.add(fiberOf(name, state.version))
+    wanted.add(floorKeyOf(name, state.version))
+    if (state.kind === 'held') held.add(floorKeyOf(name, state.version))
     if (state.kind !== 'loading') continue
     loading = true
-    if (state.over !== undefined) wanted.add(fiberOf(name, state.over))
+    if (state.over !== undefined) wanted.add(floorKeyOf(name, state.over))
   }
   return { wanted, held, loading }
 }

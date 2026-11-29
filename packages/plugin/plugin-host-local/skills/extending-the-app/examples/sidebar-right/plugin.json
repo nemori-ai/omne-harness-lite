@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "name": "sidebar-right",
+  "summary": "The sidebar on the right of the window; in a narrow window the menu moves to the left.",
+  "client": {
+    "members": [
+      {
+        "point": "shell.layout",
+        "key": "shell.sidebar",
+        "data": { "side": "end" }
+      }
+    ]
+  }
+}

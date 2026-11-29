@@ -12,12 +12,7 @@ import {
   tenantScope,
   type PartDeclaration,
 } from '@omne-harness/shell-contract'
-import {
-  ReferenceShell,
-  putExample,
-  render,
-  startShellOf,
-} from '@omne-harness/shell-contract/testing'
+import { ReferenceShell, putExample, startShellOf } from '@omne-harness/shell-contract/testing'
 
 const app: PartDeclaration = {
   name: 'shell.app',
@@ -117,24 +112,12 @@ describe('the example of each point the shell declares', () => {
     expect(drawn.children).toEqual(['built-in'])
   })
 
-  it('orders the pages of the navigation', async () => {
-    const { root, shell, contract } = await world()
-    await place(root, 'pages', ctx => {
-      for (const [id, order] of [
-        ['conversation', 0],
-        ['notifications', 5],
-        ['assets', 10],
-      ] as const)
-        ctx.shell.contribute('pages', { id, title: id, order, icon: 'topics', render })
-    })
+  it('puts the sidebar on the right of the window', async () => {
+    const { shell, contract } = await world()
+    expect(shell.changes().side).toBe('start')
     await putExample(shell, contract(LAYOUT_POINT))
     expect(shell.changes().refused).toEqual([])
-    await new Promise(resolve => setTimeout(resolve, 5))
-    expect(shell.items('pages').map(item => item.id)).toEqual([
-      'assets',
-      'conversation',
-      'notifications',
-    ])
+    expect(shell.changes().side).toBe('end')
   })
 
   it('adds a ready phrase beside the note, for one tenant', async () => {

@@ -130,6 +130,7 @@ describe('tokens put on a part', () => {
       conflicts: [],
       renders: new Map(),
       layouts: {},
+      side: 'start',
       app: {},
     })
   })
@@ -448,6 +449,7 @@ describe('tokens put on a part', () => {
       conflicts: [],
       renders: new Map(),
       layouts: {},
+      side: 'start',
       app: {},
     })
   })
@@ -467,6 +469,7 @@ describe('tokens put on a part', () => {
       conflicts: [],
       renders: new Map(),
       layouts: {},
+      side: 'start',
       app: {},
     })
   })

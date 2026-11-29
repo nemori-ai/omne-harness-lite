@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   createLoader,
-  fiberOf,
+  floorKeyOf,
   standingOf,
   stepSide,
   UNWANTED,
@@ -87,7 +87,7 @@ describe('等着对底算有了结局，不算要装的', () => {
       held: new Set(),
       loading: false,
     })
-    expect(fiberOf('tidy', 'v1')).toBe('plugin:tidy@v1')
+    expect(floorKeyOf('tidy', 'v1')).toBe('plugin:tidy@v1')
   })
 })
 

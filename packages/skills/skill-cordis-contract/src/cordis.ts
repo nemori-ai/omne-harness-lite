@@ -82,6 +82,7 @@ const entrySourcesContract: Contract = Object.freeze({
   key: 'the name prefix the source owns, for example mcp__',
   gives:
     'the asking principal and tenant; the Skill name, file path and byte range when one is read',
+  caller: Object.freeze({ argument: 0, field: 'principal' }),
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({
@@ -97,7 +98,7 @@ const entrySourcesContract: Contract = Object.freeze({
   onError:
     'a source whose listing throws, times out or names a Skill outside its prefix answers unavailable; the other sources and the Skills of the assets answer as usual',
   version: 1,
-  revision: 1,
+  revision: 2,
   keys: 'public',
   conformance: 'skillEntrySourceConformance',
   summary:

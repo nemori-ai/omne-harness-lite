@@ -7,7 +7,7 @@ import React from 'react'
 import { serverPointsContract } from '@omne-harness/client-assembly'
 import { list } from '@omne-harness/dynamis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
-import { fiberOf, readManifest } from '@omne-harness/plugin-protocol'
+import { pluginOfFiber, readManifest } from '@omne-harness/plugin-protocol'
 import { installOn } from '@omne-harness/plugin-ui'
 import { tenantScope, type ShellLogin } from '@omne-harness/shell-contract'
 import type { ShellService } from '@omne-harness/shell-contract/cordis'
@@ -142,7 +142,7 @@ it('PL-I27：桌面客户端树上的每个点，要么规矩写明关与理由�
     const read = list(root.dynamis.registry(), name, null, scope)
     const mine =
       read.kind === 'read'
-        ? read.items.filter(item => item.entry.instance.fiber.startsWith(fiberOf(copy, 'v1')))
+        ? read.items.filter(item => pluginOfFiber(item.entry.instance.fiber) === copy)
         : []
     expect(mine.length, `${name}: the member to copy counts for the tenant`).toBeGreaterThan(0)
     lines.push(`${name}: open, the member to copy is in effect`)
@@ -171,7 +171,7 @@ it('the look the developer handbook gives as an example installs as written, and
     const listed = list(root.dynamis.registry(), member.point, member.key, scope)
     const mine =
       listed.kind === 'read'
-        ? listed.items.filter(item => item.entry.instance.fiber.startsWith(fiberOf(name, 'v1')))
+        ? listed.items.filter(item => pluginOfFiber(item.entry.instance.fiber) === name)
         : []
     expect(mine.length, `${member.point} ${member.key}`).toBe(1)
   }

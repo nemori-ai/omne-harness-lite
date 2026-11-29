@@ -36,11 +36,7 @@ function keysPage(shell: ShellService, preferences: () => PreferencePort | undef
     if (shell.login.state() === 'signed-in') void bindings.load()
   }
   reload()
-  shell.contribute('keymap', {
-    id: 'slash-command.keymap',
-    changes: bindings.changes,
-    subscribe: bindings.subscribe,
-  })
+  shell.personKeys({ changes: bindings.changes, subscribe: bindings.subscribe })
   shell.contribute('pages', {
     id: KEYS_PAGE,
     title: '命令与快捷键',
@@ -54,6 +50,7 @@ function keysPage(shell: ShellService, preferences: () => PreferencePort | undef
           subscribe: l => shell.subscribe('actions', l),
         }}
         bindings={bindings}
+        keys={{ now: () => shell.keyChanges(), subscribe: l => shell.watchChanges(l) }}
         mac={MAC}
       />
     ),

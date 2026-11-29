@@ -80,7 +80,7 @@ async function world() {
     place(root, name, ctx => {
       ctx.shell.putTokens('shell.app', { '--omne-accent': `var(--${name})` }, scope)
       ctx.shell.putStyle('notes.message', { base: { color: `var(--${name})` } }, scope)
-      ctx.shell.putLayout('shell.pages', order, scope)
+      ctx.shell.putLayout('shell.pages', { order }, scope)
       ctx.shell.putRender('notes.message', () => `${name}:part`, scope)
       calls.put(ctx.shell, 'files.write', () => `${name}:call`, scope)
     })

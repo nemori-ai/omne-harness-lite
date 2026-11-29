@@ -191,7 +191,7 @@ it('桌面装配出的全部部位钉住：每个名字只有一种声明，上�
       part.label,
       part.summary,
       part.within ?? '–',
-      part.depths.join(' '),
+      part.depths.join(' ') + (part.closed === null ? '' : ` (others closed: ${part.closed.why})`),
       part.when ?? '一直在',
       part.by.join(' '),
     ].join(' | '),

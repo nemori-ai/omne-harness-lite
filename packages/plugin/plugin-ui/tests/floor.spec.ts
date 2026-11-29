@@ -89,7 +89,7 @@ describe('the loader on the floor', () => {
   it('tells the floor what it is about to load before it loads it, and that all is settled once everything has an outcome', async () => {
     const t = await world(UP)
     t.source.set(ALICE, [given('brand', 'v1', colored('red'))])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
     await t.settled()
     expect(t.without('settle')).toEqual(['rise alice', 'want plugin:brand@v1'])
     expect(t.calls.indexOf('settle')).toBeGreaterThan(t.calls.indexOf('want plugin:brand@v1'))
@@ -119,7 +119,7 @@ describe('the loader on the floor', () => {
     t.source.set(ALICE, [given('brand', 'v1', colored('red'))])
     await vi.waitFor(() => expect(t.shell.fallen()).toHaveLength(1))
     t.source.set(ALICE, [given('brand', 'v2', colored('blue'))])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand@v2']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
     await t.settled()
     expect(t.without('settle')).toEqual([
       'rise alice',
@@ -137,7 +137,7 @@ describe('the loader on the floor', () => {
     await vi.waitFor(() => expect(t.shell.fallen()).toEqual([]))
     expect(t.without('settle')).toEqual(['rise alice', 'unwant plugin:brand@v1'])
     t.source.set(ALICE, [given('other', 'v1', colored('blue'))])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:other@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:other']))
     expect(t.calls.filter(call => call === 'unwant plugin:brand@v1')).toHaveLength(1)
   })
 
@@ -147,14 +147,14 @@ describe('the loader on the floor', () => {
       given('brand', 'v1', colored('red')),
       given('other', 'v1', colored('blue')),
     ])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:other@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:other']))
     expect(t.shell.fallen()).toEqual([{ name: 'plugin:brand@v1', why: 'held' }])
   })
 
   it('tells the floor to forget what it had from the last run and the list no longer has', async () => {
     const t = await world({ want: ['plugin:old@v0', 'plugin:brand@v1'], held: false })
     t.source.set(ALICE, [given('brand', 'v1', colored('red'))])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
     await t.settled()
     expect(t.without('settle')).toEqual([
       'rise alice',
@@ -170,7 +170,7 @@ describe('the loader on the floor', () => {
       given('broken', 'v1', colored('red', 'notes.nowhere')),
     ])
     await vi.waitFor(() => expect(t.calls).toContain('unwant plugin:broken@v1'))
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
     t.source.set(ALICE, [])
     await vi.waitFor(() => expect(t.calls).toContain('unwant plugin:brand@v1'))
     await t.settled()

@@ -144,7 +144,13 @@ function placedLines(
 
 const GUEST_FORMS = 'plugin.guest-forms'
 const PORTS = 'plugin.ports'
-const SERVER_HANDED = ['ports']
+function portsText(contract: Contract, form: Form | undefined): string {
+  if (form !== undefined) return 'your code gets the ports of each call as the form above says'
+  const { caller } = contract
+  if (caller === undefined || caller === 'none')
+    return 'your code gets no ports here: a call of this point names no caller'
+  return `each call of your code carries the ports of its caller: argument ${String(caller.argument + 1)} has them as ports, opened for its ${caller.field}`
+}
 
 function formOf(registry: Registry, name: string): Form | undefined {
   const answer = ask<Partial<Form>>(registry, GUEST_FORMS, name, [])
@@ -181,9 +187,10 @@ export function serverPointLines(
   titleOf: MemberTitle = () => undefined,
 ): string[] {
   const rules = rulesOf(contract)
+  const form = formOf(registry, contract.name)
   const head = { name: contract.name, side: contract.tree, summary: contract.summary }
   return [
-    ...pointLines(head, rules, admission, formOf(registry, contract.name), SERVER_HANDED),
+    ...pointLines(head, rules, admission, form, portsText(contract, form)),
     ...(contract.name === PORTS ? portLines(registry, scope) : []),
     'now:',
     ...placedLines(registry, contract, scope, titleOf),

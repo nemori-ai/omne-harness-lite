@@ -162,7 +162,12 @@ describe('show a server point that takes code: what a member gives', () => {
     const text = await sighted(world({ server }), '7c1f', { admission }).text('show', {
       name: 'notes.blocks',
     })
-    return text.split('\n').filter(line => line.startsWith('plugins:') || line.startsWith('your'))
+    return text
+      .split('\n')
+      .filter(
+        line =>
+          line.startsWith('plugins:') || line.startsWith('your') || line.startsWith('each call'),
+      )
   }
 
   it('with a guest form, data too: the form takes it as it takes what code gives', async () => {
@@ -170,14 +175,25 @@ describe('show a server point that takes code: what a member gives', () => {
     expect(await said(server)).toEqual([
       'plugins: open. A member gives code, or data the form takes.',
       'your code gives back: { kind } or data { from }',
-      'your code is called with one object: ports',
+      'your code gets the ports of each call as the form above says',
     ])
   })
 
-  it('without one, code alone', async () => {
+  it('without one, code alone: no ports where the point names no caller', async () => {
     expect(await said(registryOf(['notes', [declare(blocks), declare(forms)]]))).toEqual([
       'plugins: open. A member gives code.',
-      'your code is called with one object: ports',
+      'your code gets no ports here: a call of this point names no caller',
+    ])
+  })
+
+  it('without one, the ports of each call where the point names its caller', async () => {
+    const named = contract('notes.blocks', {
+      item: { kind: 'pure', fields: { kind: 'string' } },
+      caller: { argument: 1, field: 'principal' },
+    })
+    expect(await said(registryOf(['notes', [declare(named), declare(forms)]]))).toEqual([
+      'plugins: open. A member gives code.',
+      'each call of your code carries the ports of its caller: argument 2 has them as ports, opened for its principal',
     ])
   })
 })
@@ -198,6 +214,32 @@ describe('show a part: a member to copy for each depth', () => {
         'tree rev 7c1f.0',
       ].join('\n'),
     )
+  })
+
+  it('a part that keeps a depth closed says which and why, in show and in the tree (C112)', async () => {
+    const gate = {
+      name: 'shell.gate',
+      label: '登录门',
+      summary: '没登录时屏幕中间的一块',
+      depths: ['tokens', 'style'] as const,
+      within: null,
+      closed: { why: 'no-tenant', note: 'Nobody is signed in while the gate shows.' },
+    }
+    const seen = sighted(world({ clients: [shell({ parts: [...shell().parts, gate] })] }))
+    const shown = await seen.text('show', { name: 'shell.gate' })
+    expect(shown.split('\n').slice(1, 7)).toEqual([
+      'shell.gate   part, client   登录门',
+      '没登录时屏幕中间的一块',
+      'depths, shallow first:',
+      '  tokens   data   member: {"point":"shell.tokens","key":"shell.gate","data":{"--accent":"#1f8f4e"}}',
+      '    names: OmneExtensionPoints show shell.tokens lists the 3 token names and their values now.',
+      '  style    data   member: {"point":"shell.part-style","key":"shell.gate","data":{"base":{"color":"red"}}}',
+    ])
+    expect(shown).toContain(
+      '\nrender closed (no-tenant): Nobody is signed in while the gate shows.\n',
+    )
+    const tree = await seen.text('tree', { side: 'client' })
+    expect(tree).toMatch(/shell\.gate +part +登录门 +tokens style; render closed \(no-tenant\)/u)
   })
 
   it.each([

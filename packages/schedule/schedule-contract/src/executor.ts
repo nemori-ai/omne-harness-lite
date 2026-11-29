@@ -72,7 +72,7 @@ export type ScheduleProgram = Readonly<{
   name: string
   run(
     input: ScheduleJsonValue,
-    context: Readonly<{ signal: AbortSignal; jobId: string }>,
+    context: Readonly<{ signal: AbortSignal; jobId: string; principal: ScheduleOwner }>,
   ): Promise<Readonly<{ result: boolean }>>
 }>
 

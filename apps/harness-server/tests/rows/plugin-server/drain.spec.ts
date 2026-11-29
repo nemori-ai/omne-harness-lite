@@ -1,5 +1,6 @@
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
+import type { Registry } from '@omne-harness/dynamis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { putAs } from '../../../src/rows/plugin-server/index.ts'
 
@@ -22,7 +23,7 @@ describe('the entries of a plugin leave', () => {
       release = resolve
     })
     const order: string[] = []
-    const remove = await putAs(root, 'lends', [
+    const { dispose: remove } = await putAs(root, 'lends', [
       entry('engine', {
         close: async () => {
           order.push('closing')
@@ -40,6 +41,28 @@ describe('the entries of a plugin leave', () => {
     expect(order).toEqual(['closing', 'closed', 'gone'])
 
     const plain = await putAs(root, 'plain', [entry('other', {})])
-    await plain()
+    await plain.dispose()
+  })
+})
+
+describe('a new version of a plugin', () => {
+  it('takes the place of the old one in one step: at no change of the registry both versions are placed', async () => {
+    const root = new Context()
+    await root.plugin(DynamisService)
+    const versions = (registry: Registry) =>
+      registry.placed
+        .filter(placed => placed.point === 'probe.items')
+        .map(placed => (placed.item as { v: string }).v)
+    const seen: string[][] = []
+    root.on('dynamis-cordis/changed', (registry: Registry) => void seen.push(versions(registry)))
+    const first = await putAs(root, 'plugin:probe', [entry('a', { v: 'one' })])
+    const second = await putAs(root, 'plugin:probe', [entry('a', { v: 'two' })], first.fiber)
+    await first.dispose()
+    const from = seen.findIndex(each => each.length > 0)
+    expect(from).toBeGreaterThanOrEqual(0)
+    // From the first version on: never both versions, never a gap.
+    expect(seen.slice(from).filter(each => each.length !== 1)).toEqual([])
+    expect(seen.at(-1)).toEqual(['two'])
+    await second.dispose()
   })
 })

@@ -92,7 +92,7 @@ describe('a plugin whose part is declared later', () => {
     expect(t.styles()).toEqual([])
 
     await t.declareLate()
-    await vi.waitFor(() => expect(t.styles()).toEqual(['late.part by plugin:tint@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['late.part by plugin:tint']))
     await vi.waitFor(() =>
       expect(t.told('tint')).toEqual({
         name: 'tint',
@@ -115,7 +115,7 @@ describe('a plugin whose part is declared later', () => {
     t.source.set(ALICE, [given('tint', 'v1', style('late.part', 'red')), host])
     await vi.waitFor(() => expect(t.told('late')).toMatchObject({ state: 'loaded', reason: null }))
     await vi.waitFor(() => expect(t.told('tint')).toMatchObject({ state: 'loaded', reason: null }))
-    expect(t.styles()).toEqual(['late.part by plugin:tint@v1'])
+    expect(t.styles()).toEqual(['late.part by plugin:tint'])
   })
 
   it('waits for every part it lacks, and loads only when all of them are declared', async () => {
@@ -135,7 +135,7 @@ describe('a plugin whose part is declared later', () => {
       apply: (ctx: Context) => later.declare(ctx.shell),
     })
     await vi.waitFor(() =>
-      expect(t.styles()).toEqual(['late.part by plugin:tint@v1', 'later.part by plugin:tint@v1']),
+      expect(t.styles()).toEqual(['late.part by plugin:tint', 'later.part by plugin:tint']),
     )
   })
 
@@ -181,7 +181,7 @@ describe('a plugin whose part is declared later', () => {
     t.source.set(ALICE, [given('tint', 'v1', style('late.part', 'red'))])
     await vi.waitFor(() => expect(t.told('tint')?.waiting).toEqual(['late.part']))
     t.source.set(ALICE, [given('tint', 'v2', style('now.part', 'red'))])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['now.part by plugin:tint@v2']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['now.part by plugin:tint']))
   })
 
   it('tells a server before revision 3 the waiting plugin as failed, with what it waits for as the reason', async () => {

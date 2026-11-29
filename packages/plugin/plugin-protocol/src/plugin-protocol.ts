@@ -108,6 +108,14 @@ const reported = {
         summary: { rule: text },
         depths: { rule: array(literal('tokens', 'style', 'render')) },
         within: { rule: oneOf(text, nothing) },
+        closed: {
+          rule: object({
+            why: { rule: literal('no-tenant', 'speaks-as-system', 'locked') },
+            note: { rule: text },
+          }),
+          optional: true,
+          since: 6,
+        },
       }),
     ),
   },

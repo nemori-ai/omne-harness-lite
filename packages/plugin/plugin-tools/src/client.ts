@@ -25,11 +25,19 @@ export const hostOf = (name: string): string =>
 const byName = (left: { name: string }, right: { name: string }): number =>
   left.name < right.name ? -1 : left.name > right.name ? 1 : 0
 
+function closedOf(part: Part): string | undefined {
+  if (part.closed === undefined) return undefined
+  const shut = DEPTHS.filter(depth => !part.depths.includes(depth)).join(' ')
+  return `${shut} closed (${part.closed.why})`
+}
+
 function partRow(client: ClientTree, part: Part): Row {
   const inner = client.parts.filter(other => other.within === part.name).sort(byName)
+  const open = DEPTHS.filter(depth => part.depths.includes(depth)).join(' ')
+  const closed = closedOf(part)
   return {
     name: part.name,
-    cells: ['part', part.label, DEPTHS.filter(depth => part.depths.includes(depth)).join(' ')],
+    cells: ['part', part.label, closed === undefined ? open : `${open}; ${closed}`],
     children: inner.map(other => partRow(client, other)),
   }
 }
@@ -173,6 +181,7 @@ export function partLines(client: ClientTree, part: Part): string[] {
     ...(path.length === 0 ? [] : [`in: ${path.join(' › ')}`]),
     'depths, shallow first:',
     ...open.flatMap(({ after }, at) => [rows[at] as string, ...after]),
+    ...(part.closed === undefined ? [] : [`${closedOf(part) ?? ''}: ${part.closed.note}`]),
   ]
 }
 

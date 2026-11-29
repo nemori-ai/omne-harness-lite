@@ -1,4 +1,4 @@
-import type { Context } from '@deepseek-ai/cordis'
+import type { Context, Fiber } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 import { attributed } from '@omne-harness/assembly-cordis'
 import { scopeOfLayer, type HeldItem } from '@omne-harness/assets'
@@ -36,6 +36,8 @@ import {
 import {
   bindPorts,
   fiberOf,
+  floorKeyOf,
+  pluginOfFiber,
   wantedOf,
   type Absent,
   type Member,
@@ -209,12 +211,16 @@ const closerOf = (item: unknown): readonly (() => Promise<unknown>)[] => {
   return typeof close === 'function' ? [() => Promise.resolve(close.call(item))] : []
 }
 
+export type Placed = Readonly<{ fiber: Fiber; dispose: () => unknown }>
+
 export async function putAs(
   parent: Context,
   name: string,
   entries: readonly ServerEntry[],
-): Promise<() => unknown> {
+  previous?: Fiber,
+): Promise<Placed> {
   let put = false
+  const dynamis = parent.get(dynamisKey) as DynamisService | undefined
   const fiber = parent.plugin({
     name,
     inject: [dynamisKey],
@@ -225,6 +231,7 @@ export async function putAs(
       put = true
     },
   })
+  if (previous !== undefined) dynamis?.succeed(fiber, previous)
   try {
     await fiber.await()
   } catch (error) {
@@ -235,7 +242,14 @@ export async function putAs(
     await fiber.dispose()
     throw new Error('the registry is not there now')
   }
-  return () => fiber.dispose()
+  if (previous !== undefined && dynamis !== undefined) {
+    const rolled = dynamis.rollout(fiber)
+    if (rolled.kind === 'refused') {
+      await fiber.dispose()
+      throw new Error(`the new version could not take the place of the old: ${rolled.detail}`)
+    }
+  }
+  return { fiber, dispose: () => fiber.dispose() }
 }
 
 /** Plugins on the server: what each tenant holds is loaded here, each plugin a fiber, under the floor of the server. */
@@ -268,9 +282,11 @@ export const pluginServerRow = defineRow({
     ])
     const refs = new Map<string, ReadonlyMap<string, HeldRef>>()
     const membersOf = new Map<string, readonly Member[]>()
+    const serving = new Map<string, Fiber>()
     const install = (tenant: string, wanted: Wanted) => {
       const held = refs.get(tenant)?.get(`${wanted.name}\n${wanted.version}`)
-      membersOf.set(fiberOf(wanted.name, wanted.version), wanted.members)
+      const at = `${tenant}\n${wanted.name}`
+      membersOf.set(at, wanted.members)
       return serverInstall({
         scope: scopeOfLayer('tenant', tenant),
         point: name => serverPointOf(ctx, name, tenant, heldIn(held, wanted.name)),
@@ -280,10 +296,17 @@ export const pluginServerRow = defineRow({
           if (held === undefined) throw new Error('the tenant no longer holds this version')
           return loadHeldFile((await assetsOf(ctx)?.open(tenant))?.packages, held, file)
         },
-        put: entries => putAs(bare, fiberOf(wanted.name, wanted.version), entries),
+        async put(entries) {
+          const placed = await putAs(bare, fiberOf(wanted.name), entries, serving.get(at))
+          serving.set(at, placed.fiber)
+          return () => {
+            if (serving.get(at) === placed.fiber) serving.delete(at)
+            return placed.dispose()
+          }
+        },
         lockedBy: (point, key, id) =>
           lockedBy(registryOf(ctx), point, key, id, scopeOfLayer('tenant', tenant)),
-        within: run => attributed(fallMark(tenant, fiberOf(wanted.name, wanted.version)), run),
+        within: run => attributed(fallMark(tenant, floorKeyOf(wanted.name, wanted.version)), run),
       })(wanted)
     }
     const present = (tenant: string, lacks: readonly Absent[]): boolean =>
@@ -297,7 +320,10 @@ export const pluginServerRow = defineRow({
     providePluginServer(
       ctx,
       tenant => side.states(tenant),
-      fiber => membersOf.get(fiber),
+      (tenant, fiber) => {
+        const plugin = pluginOfFiber(fiber)
+        return plugin === undefined ? undefined : membersOf.get(`${tenant}\n${plugin}`)
+      },
     )
     const converge = (tenant: string, plugins: readonly HeldPlugin[]): void => {
       refs.set(tenant, new Map(plugins.map(each => [`${each.name}\n${each.version}`, each.held])))

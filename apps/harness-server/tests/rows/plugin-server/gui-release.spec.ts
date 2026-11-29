@@ -267,9 +267,8 @@ describe('a point a plugin declares, on the release tree (C25, C26, C27)', () =>
         expect(seen.length).toBeGreaterThan(0)
         expect(kindOf(tree, alice, 'more')).toBe('loaded')
         expect(await read(ask, POINT)).toEqual(PARKED)
-        // Known limit (card #1765, C27): a new version is a fiber of another name, so one change shows two
-        // declarations; readers and \`more\` are not touched. Once fixed this turns red: assert not.toContain then.
-        expect(seen).toContain('ambiguous')
+        // C27: the new version is the next generation of the same fiber, put in service in one step.
+        expect(seen.filter(kind => kind !== 'declared')).toEqual([])
       })
     },
   )

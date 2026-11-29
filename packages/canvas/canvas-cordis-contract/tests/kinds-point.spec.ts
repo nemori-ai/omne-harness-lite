@@ -118,7 +118,8 @@ describe('the point canvas.kinds', () => {
       binding: 'run',
       keys: 'public',
       version: 1,
-      revision: 2,
+      revision: 3,
+      caller: { argument: 0, field: 'subject' },
       item: {
         kind: 'effect',
         fields: { name: 'string', label: 'string', summary: 'string', reference: 'string' },

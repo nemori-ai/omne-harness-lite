@@ -97,7 +97,7 @@ const PROGRAM_EXAMPLE = [
   'export function program() {',
   '  return {',
   '    name: "notes-tidy",',
-  '    run: async (input, { signal, jobId }) => ({ result: !signal.aborted }),',
+  '    run: async (input, { signal, jobId, principal, ports }) => ({ result: !signal.aborted }),',
   '  }',
   '}',
 ].join('\n')
@@ -107,7 +107,10 @@ const programsContract: Contract = Object.freeze({
   name: SCHEDULE_PROGRAMS_POINT,
   title: '日程的程序',
   key: 'the name of the program, as program work names it',
-  gives: 'the input fixed with the Job, its signal to stop and the Job',
+  revision: 2,
+  gives:
+    'the input fixed with the Job, its signal to stop, the Job and the principal it runs as, the owner of the Job',
+  caller: Object.freeze({ argument: 1, field: 'principal' }),
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ name: 'string', run: 'function' }),

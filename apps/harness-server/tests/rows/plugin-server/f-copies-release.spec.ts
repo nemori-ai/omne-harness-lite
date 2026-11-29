@@ -113,7 +113,10 @@ describe('the members to copy of six open points, on the release tree', () => {
           () => programs.get('notes-tidy', text),
           found => found !== undefined,
         )
-        expect(await program?.run(null, { signal, jobId: 'job-1' })).toEqual({ result: true })
+        const jobOwner = { kind: 'tenant', tenantId: text, ownerId: 'owner-1' } as const
+        expect(await program?.run(null, { signal, jobId: 'job-1', principal: jobOwner })).toEqual({
+          result: true,
+        })
         expect(programs.get('notes-tidy', elsewhere)).toBeUndefined()
 
         const sources = service<NotificationSourcesService>('notificationSources')
