@@ -156,11 +156,7 @@ function cell(value: unknown): SqlCell {
 
 export class RowLimitError extends Error {}
 
-/**
- * `policy` names what the decision allows, by content. SQLite asks the decision while it compiles a
- * statement, so a statement one policy compiled on a connection is kept for that policy: the same
- * text under the same policy gets the same answer.
- */
+/** `policy` names what the decision allows, by content: statements it compiled are kept for it (SPEC 参加者端口). */
 export type GatewayOptions = Readonly<{
   maxRows?: number
   policy?: string
@@ -194,7 +190,6 @@ type Kept = {
 
 const keptOn = new WeakMap<DatabaseSync, Kept>()
 
-/** A statement of the provider itself, compiled once on a connection. Its tables keep their columns. */
 export function compiledOnce(db: DatabaseSync, sql: string): StatementSync {
   const own = statementsOf(db, '')
   let compiled = own.get(sql)
@@ -219,7 +214,6 @@ function statementsOf(db: DatabaseSync, policy: string): Map<string, Compiled> {
   return statements
 }
 
-/** Drops what the policies compiled when the schema the connection sees is another one than last time. */
 function sameSchemaOrForget(db: DatabaseSync): void {
   const kept = keptOf(db)
   const row = compiledOnce(db, 'pragma schema_version').get() as { schema_version?: unknown }
@@ -254,7 +248,6 @@ export class SqlGateway {
     asking(db, this)
   }
 
-  /** What SQLite is told while it compiles a statement for this gateway. */
   judge(action: number, arg1: string | null, arg2: string | null): number {
     if (action === C.SQLITE_INSERT && arg1 !== null && !arg1.startsWith('sqlite_'))
       this.sawInsert = true
@@ -342,12 +335,7 @@ export class SqlGateway {
   }
 }
 
-/**
- * Whom SQLite asks on a connection. The authorizer of a connection is set once and passes the
- * question on: setting an authorizer makes SQLite compile every kept statement again, so the
- * gateways take turns behind one. With no gateway on, the provider's own statements are compiled
- * unasked, as they were with no authorizer set.
- */
+// Set once per connection: setting an authorizer again makes SQLite compile every kept statement anew.
 function asking(db: DatabaseSync, gateway: SqlGateway | null, leaving?: SqlGateway): void {
   const kept = keptOf(db)
   if (gateway === null && kept.asked !== leaving) return

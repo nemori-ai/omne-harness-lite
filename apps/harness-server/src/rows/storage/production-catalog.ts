@@ -13,10 +13,7 @@ import { scheduleStorageMaterials } from '../schedule/guard.ts'
 import { governanceStorageMaterials } from '../governance/storage-materials.ts'
 import { storageCatalog } from './catalog.ts'
 
-/**
- * The catalogue over one release reader, read once while the release it gave is trusted: the code
- * of a process does not change under it. A release that could not be trusted is read again next time.
- */
+/** The catalogue over one release reader, read once while its release is trusted and again otherwise. */
 export function catalogReadOnce(
   readRelease: () => Promise<ToolRelease>,
 ): () => Promise<SqlMaterialCatalog> {

@@ -130,11 +130,7 @@ export function executionOrder(
 
 const membersKnown = new WeakMap<WorkerEnv, Map<string, readonly string[] | null>>()
 
-/**
- * The participants a registered combination names, or null when the catalogue of this worker does
- * not give the manifest the registration holds. The same registration row gets the same answer:
- * the catalogue of a worker does not change.
- */
+/** The participants of a registration row, or null when this worker's catalogue does not give its manifest. */
 function membersOf(
   env: WorkerEnv,
   row: Readonly<{ manifest_digest: string; participants: string }>,
