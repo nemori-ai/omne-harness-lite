@@ -433,10 +433,10 @@ export function defineCommandTool<E, B extends ContentBlock>(
     gates,
     commands.map(([, entry]) => entry),
   )
-  if (unknown >= 0)
+  if (unknown !== undefined)
     return reject(
-      `input.commands[${JSON.stringify(commands[unknown]![0])}].release.gate`,
-      'unknown-gate',
+      `input.commands[${JSON.stringify(commands[unknown.index]![0])}].release.${unknown.field}`,
+      unknown.reason,
     )
   return implement(
     implementation,

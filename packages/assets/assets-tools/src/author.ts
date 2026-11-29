@@ -1,6 +1,6 @@
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { CommandTable, ToolGate } from '@omne-harness/tool-contract'
+import type { CommandTable, ToolCommandRelease, ToolGate } from '@omne-harness/tool-contract'
 import { z } from 'zod'
 import {
   commandGuide,
@@ -13,9 +13,15 @@ import {
   type ToolOperation,
   type ToolOperationParameters,
 } from '@omne-harness/tool-contract/provider'
-import { HANDLERS, revisionOf, type Handler, type Reaching, type Ready } from './commands.ts'
-import { askedBy } from '@omne-harness/assets'
-import { extensionsSourceOf, type CallFaces, type ExtensionsCallSource } from './port.ts'
+import {
+  HANDLERS,
+  facesOf,
+  revisionOf,
+  type Handler,
+  type Reaching,
+  type Ready,
+} from './commands.ts'
+import { extensionsSourceOf, type ExtensionsCallSource } from './port.ts'
 import {
   extensionsAdoption,
   extensionsCommandNames,
@@ -34,6 +40,7 @@ import { HOW, noCategory } from './text.ts'
 const GATES: readonly ToolGate[] = [
   { id: 'read', title: '查看', default: 'auto' },
   { id: 'change', title: '改动', default: 'auto' },
+  { id: 'run-code', title: '装上会运行的代码', default: 'auto' },
   { id: 'export', title: '取到工作区', default: 'auto' },
   { id: 'configure', title: '改设置', default: 'ask' },
   { id: 'clear-data', title: '清数据', default: 'ask' },
@@ -49,6 +56,17 @@ const GATE_OF: Readonly<Partial<Record<ExtensionsCommandName, WritingGate>>> = {
   configure: 'configure',
   'clear-data': 'clear-data',
 }
+/** A plugin may bring code that runs; which it brings the arguments cannot tell, so publishing or enabling one is its own gate (AS-31). */
+const CODE_OR_CHANGE: ToolCommandRelease = {
+  gates: ['run-code', 'change'],
+  select: {
+    field: 'category',
+    cases: [{ value: 'plugin', gate: 'run-code' }],
+    otherwise: 'change',
+  },
+}
+const RELEASE_OF = (name: ExtensionsCommandName, gate: string): ToolCommandRelease =>
+  name === 'publish' || name === 'enable' ? CODE_OR_CHANGE : { gate }
 const ENCODING = 'wrapped' as const
 const encoder = new TextEncoder()
 const utf8 = (text: string) => encoder.encode(text)
@@ -117,17 +135,6 @@ const menu: CommandTable = {
 }
 
 const UNATTACHED = 'the asset services are not attached to this call'
-
-function facesOf(source: ExtensionsCallSource): CallFaces | undefined {
-  try {
-    const faces = source.faces()
-    return faces === undefined
-      ? undefined
-      : { ...faces, categories: askedBy(faces.categories, source.tenant) }
-  } catch {
-    return undefined
-  }
-}
 
 /** Help reads no asset; with a category it reads how that category is made, as its owner registered it. */
 function help(
@@ -236,7 +243,7 @@ export function createExtensionsAuthor(
     {
       summary: string
       operation: Operation
-      release: Readonly<{ gate: string }>
+      release: ToolCommandRelease
       readOnly: boolean
     }
   > = {}
@@ -248,7 +255,7 @@ export function createExtensionsAuthor(
     operations[name] = {
       summary: extensionsSummaries[name],
       operation: operation.ok,
-      release: { gate },
+      release: RELEASE_OF(name, gate),
       readOnly: gate === 'read',
     }
   }

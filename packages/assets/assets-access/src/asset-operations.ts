@@ -8,6 +8,7 @@ import type {
 import {
   capabilityId,
   type AssetRow,
+  type Publisher,
   type BodyContract,
   type CapabilityId,
   type CreationMode,
@@ -66,6 +67,11 @@ const NAME_REFUSED = Object.freeze({
 
 type Acting = Readonly<{ tenant: string; principal: Principal; face: ManagementPort }>
 
+const publisherView = (publisher: Publisher) =>
+  publisher.kind === 'agent'
+    ? ({ kind: 'agent', session: publisher.session } as const)
+    : ({ kind: publisher.kind } as const)
+
 function rowView(row: AssetRow) {
   const { summary } = row
   return {
@@ -77,6 +83,7 @@ function rowView(row: AssetRow) {
     holding: row.holding,
     origin: row.origin,
     ...(row.from === undefined ? {} : { from: row.from }),
+    ...(row.publisher === undefined ? {} : { publisher: publisherView(row.publisher) }),
     summary:
       summary === null
         ? null
@@ -355,20 +362,23 @@ async function effectOf(
       return listing === undefined || 'unusable' in listing ? undefined : listing
     }
     return {
-      places: placed.places.map(({ point, key, id, side, standing, says, title, pointTitle }) => {
-        const listing = side === 'server' ? listingAt(point) : undefined
-        return {
-          point,
-          key,
-          id: id ?? null,
-          side: side ?? null,
-          category: listing?.category ?? null,
-          categoryTitle: listing?.display.title ?? null,
-          standing,
-          says,
-          ...titlesOf(title, pointTitle),
-        }
-      }),
+      places: placed.places.map(
+        ({ point, key, id, side, code, standing, says, title, pointTitle }) => {
+          const listing = side === 'server' ? listingAt(point) : undefined
+          return {
+            point,
+            key,
+            id: id ?? null,
+            side: side ?? null,
+            category: listing?.category ?? null,
+            categoryTitle: listing?.display.title ?? null,
+            standing,
+            says,
+            ...titlesOf(title, pointTitle),
+            ...(code === undefined ? {} : { code }),
+          }
+        },
+      ),
       clients:
         placed.clients === null ? null : placed.clients.map(({ label, says }) => ({ label, says })),
       advice: placed.advice,

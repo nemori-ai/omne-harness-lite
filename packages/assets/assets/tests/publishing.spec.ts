@@ -292,7 +292,12 @@ describe('the publish service: the cells of table three', () => {
       holdingRef: 'bundle/a',
       changed: true,
     })
-    expect(given).toEqual({ operationId: 'publish-1', capability: id('bundle', 'a'), content })
+    expect(given).toEqual({
+      operationId: 'publish-1',
+      capability: id('bundle', 'a'),
+      content,
+      publisher: { kind: 'unknown' },
+    })
   })
 })
 
@@ -450,5 +455,45 @@ describe('the display of a category says how to make one', () => {
         point: 'other.items',
       }),
     ).toThrow('category display is incomplete')
+  })
+})
+
+describe('who publishes a version (AS-32)', () => {
+  const capture = () => {
+    const sent: unknown[] = []
+    const publisherOf = async () => ({
+      async publish(input: Parameters<TenantPublisher['publish']>[0]) {
+        sent.push(input.publisher)
+        return {
+          kind: 'published',
+          version: 'sha256:1',
+          holdingRef: 'note/a',
+          changed: true,
+        } as const
+      },
+    })
+    return { sent, publisherOf }
+  }
+
+  it('is what the assembly says of the caller, and not known when nobody says', async () => {
+    const said = capture()
+    const categories = createCategoryPoint()
+    categories.contribute({ contract: contract('note', false), display, point: 'note.items' })
+    const publishing = createTenantPublishing<Principal>({
+      acting: { admit: async () => 'admitted' },
+      categories,
+      publisherOf: said.publisherOf,
+      whoPublishes: principal => ({
+        kind: 'agent',
+        principal: `p:${principal.tenant}`,
+        session: 's1',
+      }),
+    })
+    await publishing.publish(request())
+    expect(said.sent).toEqual([{ kind: 'agent', principal: 'p:alice', session: 's1' }])
+    const quiet = capture()
+    const unsaid = setup({ publisherOf: quiet.publisherOf })
+    await unsaid.publishing.publish(request())
+    expect(quiet.sent).toEqual([{ kind: 'unknown' }])
   })
 })

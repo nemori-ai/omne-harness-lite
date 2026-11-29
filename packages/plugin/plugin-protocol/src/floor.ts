@@ -3,13 +3,17 @@ import type { Kept } from './loader.ts'
 /** The floor of the application: what it remembers across its runs of what was being loaded, and whether it holds that back. */
 export type FloorPort = Readonly<{
   /** Called when loading for a tenant starts: what the last run wanted, whether the floor holds all of it back now, and which of it the floor stopped one by one. */
-  rise(
-    tenant: string,
-  ): Readonly<{ want: readonly string[]; held: boolean; stopped?: readonly string[] }>
+  rise(tenant: string): Readonly<{
+    want: readonly string[]
+    held: boolean
+    stopped?: readonly string[]
+    reasons?: Readonly<Record<string, string>>
+  }>
   /** Called before each load: from here until `settle`, a run that ends went down while it loaded. */
   want(tenant: string, key: string): void
   unwant(tenant: string, key: string): void
   settle(tenant: string): void
+  stop?(tenant: string, key: string, reason: string): void
 }>
 
 export const NO_FLOOR: FloorPort = {

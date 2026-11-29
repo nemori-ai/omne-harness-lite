@@ -127,8 +127,8 @@ export function createToolActionResolution(
       const judged = await judgedDefinition(ports, input)
       if ('failure' in judged) return judged
       const { definition, released } = judged.ok
-      const gateOf = (tool: Definition, command: string | null) =>
-        commandGateOf(tool, command, namedUngated(tool.name))
+      const gateOf = (tool: Definition, command: string | null, effective?: string) =>
+        commandGateOf(tool, command, namedUngated(tool.name), effective)
       const called = callOf(definition, input.effectiveArguments)
       if ('answer' in called)
         return succeed({
@@ -137,7 +137,7 @@ export function createToolActionResolution(
           field: 'command',
           reason: 'unknown-command',
         })
-      const own = gateOf(definition, called.command)
+      const own = gateOf(definition, called.command, input.effectiveArguments)
       if (input.name !== 'Tools' || called.command !== 'execute') {
         const capability = released
           ? undefined
@@ -159,7 +159,7 @@ async function carriedAction(
   input: Input,
   definition: Definition,
   own: ToolActionGate,
-  gateOf: (tool: Definition, command: string | null) => ToolActionGate,
+  gateOf: (tool: Definition, command: string | null, effective?: string) => ToolActionGate,
 ): ReturnType<ToolActionResolution<unknown>['resolve']> {
   const refused = (field: string, reason: string) =>
     succeed({ kind: 'argument-error' as const, gate: own, field, reason })
@@ -194,7 +194,7 @@ async function carriedAction(
       definition: target.adoption,
       command: intent.command,
       effectiveArguments: resolved.ok.effective,
-      gate: gateOf(target, targetCall.command),
+      gate: gateOf(target, targetCall.command, resolved.ok.effective),
     },
   })
 }

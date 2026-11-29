@@ -27,12 +27,21 @@ export type ServerSide = Readonly<{
   tenants(): readonly string[]
   /** The registry changed: a waiting plugin whose lacks are all there is loaded again; a loaded one whose point is no longer declared (not unread) waits. */
   recheck(): void
+  halt(tenant: string, name: string, version: string, reason: string): void
   watch(listener: (tenant: string) => void): () => void
   idle(): Promise<void>
   stop(): Promise<void>
 }>
 
 type Tenant = Readonly<{ loader: Loader; latest: Map<string, Wanted>; known: Set<string> }>
+
+const reasonsOf = (reasons: Readonly<Record<string, string>> = {}): ReadonlyMap<string, string> =>
+  new Map(
+    [...heldOf(Object.keys(reasons))].map(([name, version]) => [
+      name,
+      reasons[floorKeyOf(name, version)] ?? '',
+    ]),
+  )
 
 const pointsOf = (wanted: Wanted): readonly Absent[] =>
   [...new Set(wanted.members.map(member => member.point))].map(name => ({ kind: 'point', name }))
@@ -62,6 +71,7 @@ export function createServerSide(ports: ServerSidePorts): ServerSide {
     const known = new Set(risen.want)
     const loader = createLoader({
       held: heldOf([...(risen.held ? risen.want : []), ...(risen.stopped ?? [])]),
+      reasons: reasonsOf(risen.reasons),
       install(listed) {
         const wanted = latest.get(listed.name)
         if (wanted === undefined || wanted.version !== listed.version)
@@ -102,6 +112,11 @@ export function createServerSide(ports: ServerSidePorts): ServerSide {
           const gone = ports.gone?.(name, pointsOf(wanted)) ?? []
           if (gone.length > 0) tenant.loader.lost(plugin, gone)
         }
+    },
+    halt(name, plugin, version, reason) {
+      if (stopped) return
+      floor.stop?.(name, floorKeyOf(plugin, version), reason)
+      tenants.get(name)?.loader.halt(plugin, version, reason)
     },
     watch(listener) {
       listeners.add(listener)

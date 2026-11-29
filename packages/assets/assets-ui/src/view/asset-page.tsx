@@ -184,6 +184,13 @@ export function shortVersion(version: string): string {
   return digest.slice(0, VERSION_SHOWN)
 }
 
+const publishedBy = (publisher: NonNullable<Described['item']['publisher']>): string =>
+  'session' in publisher
+    ? `会话 ${publisher.session} 里的 agent`
+    : publisher.kind === 'person'
+      ? '人'
+      : '不知道'
+
 function AssetFacts({ asset }: Readonly<{ asset: Described }>) {
   const { item, content, standing } = asset
   return (
@@ -194,6 +201,9 @@ function AssetFacts({ asset }: Readonly<{ asset: Described }>) {
           <span title={item.version}>{shortVersion(item.version)}</span>
         </FactRow>
         <FactRow term="来源">{item.origin === 'official' ? '官方' : '本租户'}</FactRow>
+        {item.publisher !== undefined && (
+          <FactRow term="发布者">{publishedBy(item.publisher)}</FactRow>
+        )}
         <FactRow term="现在能不能用">{standingText(standing)}</FactRow>
         {item.summary?.facts.map(fact => (
           <FactRow key={fact.name} term={fact.name}>

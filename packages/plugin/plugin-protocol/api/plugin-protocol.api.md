@@ -47,12 +47,16 @@
 - `Reason` · `judge-member.d.ts`
 - `ReportedPoint` · `plugin-protocol.d.ts`
 - `ReportedPointContract` · `plugin-protocol.d.ts`
+- `STRIKES_START` · `strikes.d.ts`
 - `Side` · `manifest.d.ts`
 - `SideEffect` · `side-state.d.ts`
 - `SideEvent` · `side-state.d.ts`
 - `SideName` · `manifest.d.ts`
 - `SideState` · `side-state.d.ts`
 - `SideStep` · `side-state.d.ts`
+- `StrikeEvent` · `strikes.d.ts`
+- `StrikeStep` · `strikes.d.ts`
+- `Strikes` · `strikes.d.ts`
 - `Target` · `judge-member.d.ts`
 - `UNWANTED` · `side-state.d.ts`
 - `Wanted` · `wanted.d.ts`
@@ -81,6 +85,7 @@
 - `reasonText` · `judge-member.d.ts`
 - `standingOf` · `floor.d.ts`
 - `stepSide` · `side-state.d.ts`
+- `stepStrikes` · `strikes.d.ts`
 - `wantedOf` · `wanted.d.ts`
 - `wayOf` · `judge-member.d.ts`
 
@@ -93,10 +98,12 @@ export type FloorPort = Readonly<{
         want: readonly string[];
         held: boolean;
         stopped?: readonly string[];
+        reasons?: Readonly<Record<string, string>>;
     }>;
     want(tenant: string, key: string): void;
     unwant(tenant: string, key: string): void;
     settle(tenant: string): void;
+    stop?(tenant: string, key: string, reason: string): void;
 }>;
 export declare const NO_FLOOR: FloorPort;
 export declare const fiberOf: (name: string) => string;
@@ -120,6 +127,7 @@ export { pluginProtocol, type PluginProtocol, type ReportedPoint, type PluginRef
 export { UNWANTED, lacksText, stepSide, type Absent, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
 export { NO_FLOOR, fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf, type FloorPort, type FloorStanding, } from './floor.ts';
 export { createLoader, type Kept, type Listed, type Loader, type LoaderDeps, type Outcome, } from './loader.ts';
+export { STRIKES_START, stepStrikes, type StrikeEvent, type StrikeStep, type Strikes, } from './strikes.ts';
 export { memberName, type Named } from './member-name.ts';
 export { wantedOf, type Offered, type Wanted } from './wanted.ts';
 export { callerBound, genericItem, judgeMember, reasonText, wayOf, type Caller, type Judgment, type PointRules, type Reason, type Target, type Way, } from './judge-member.ts';
@@ -241,6 +249,7 @@ export type Outcome = Readonly<{
 export type LoaderDeps = Readonly<{
     install: (listed: Listed) => Promise<Outcome>;
     held?: ReadonlyMap<string, string>;
+    reasons?: ReadonlyMap<string, string>;
 }>;
 export type Loader = Readonly<{
     converge(list: readonly Listed[]): void;
@@ -248,6 +257,7 @@ export type Loader = Readonly<{
     held(): ReadonlyMap<string, string>;
     appeared(name: string): void;
     lost(name: string, lacks: readonly Absent[]): void;
+    halt(name: string, version: string, reason: string): void;
     watch(listener: () => void): () => void;
     idle(): Promise<void>;
     stop(): Promise<void>;
@@ -1001,6 +1011,7 @@ export type SideState = Readonly<{
 }> | Readonly<{
     kind: 'held';
     version: string;
+    reason?: string;
 }>;
 export type SideEvent = Readonly<{
     kind: 'listed';
@@ -1024,6 +1035,10 @@ export type SideEvent = Readonly<{
     lacks: readonly Absent[];
 }> | Readonly<{
     kind: 'held';
+}> | Readonly<{
+    kind: 'stopped';
+    version: string;
+    reason: string;
 }>;
 export type SideEffect = Readonly<{
     kind: 'load';
@@ -1038,6 +1053,24 @@ export type SideStep = Readonly<{
 }>;
 export declare const UNWANTED: SideState;
 export declare function stepSide(state: SideState, event: SideEvent): SideStep;
+```
+
+## 声明文件 `strikes.d.ts`
+
+```ts
+export type Strikes = Readonly<{
+    kind: 'counting';
+    n: number;
+}> | Readonly<{
+    kind: 'stopped';
+}>;
+export type StrikeEvent = 'answered' | 'failed' | 'terminated';
+export type StrikeStep = Readonly<{
+    state: Strikes;
+    stop: boolean;
+}> | 'unreachable';
+export declare const STRIKES_START: Strikes;
+export declare function stepStrikes(state: Strikes, event: StrikeEvent, limit: number): StrikeStep;
 ```
 
 ## 声明文件 `wanted.d.ts`

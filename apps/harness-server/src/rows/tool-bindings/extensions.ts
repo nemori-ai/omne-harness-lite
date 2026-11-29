@@ -13,12 +13,15 @@ import {
 } from '@omne-harness/assets-cordis-contract'
 import {
   attachExtensionsSource,
+  attachReleaseSource,
   type ExtensionsCallSource,
   type ExtensionsFaces,
   type HeldSettings,
   type KeptData,
 } from '@omne-harness/assets-tools'
-import { tenantCodec, workspaceCodec } from '@omne-harness/legal-identity'
+import { tenantCodec, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
+import type { SessionAccess } from '@omne-harness/session-contract'
+import { workingDirectoryCallBinding } from '@omne-harness/session-adapters/cordis'
 import {
   pinnedFiles,
   type FixedToolRequest,
@@ -30,6 +33,9 @@ import { tenantActingSettingsKey } from '../governance/tenant-settings-service.t
 import { settingsSecretItemsKey } from '../settings/index.ts'
 import { pluginDataKey, type PluginDataService } from '../plugin-storage/service.ts'
 import { publishStandingOf } from '../tenant-assets/held-standing.ts'
+import { pinnedDirectory } from '../../entry/tool-requests.ts'
+import { classify } from '../authorization/principals.ts'
+import { publishedViewReadsOf, readHeldNeed } from '../session-ad03/published-view.ts'
 import { admittedDirectory } from '../tool-runtime/environment.ts'
 import { heldSettingsOf } from './extension-settings.ts'
 import { extensionRevisionOf } from './extension-points.ts'
@@ -130,6 +136,73 @@ function pinnedOf(request: FixedToolRequest): ToolCallDirectory | undefined | nu
   return parsed.ok ? { ...pinned, workspace: { ...pinned.workspace, id: parsed.value } } : null
 }
 
+async function admittedIn(
+  ctx: Context,
+  access: Readonly<{ principal: unknown; tenant: TenantId }>,
+  directory: ToolCallDirectory | undefined | null,
+): ReturnType<ExtensionsPorts['workingDirectory']> {
+  if (directory === undefined) return 'absent'
+  if (directory === null) return 'unavailable'
+  const admitted = await admittedDirectory(() => ctx.get(workspaceInstancesKey, false), {
+    principal: access.principal,
+    tenant: access.tenant,
+    request: { directory },
+  })
+  if (!('ok' in admitted)) return 'unavailable'
+  return admitted.ok == null ? 'absent' : { path: admitted.ok.path, files: pinnedFiles(directory) }
+}
+
+function extensionsPortsOf(
+  ctx: Context,
+  {
+    principal,
+    tenant,
+    tenantText,
+  }: Readonly<{ principal: unknown; tenant: TenantId; tenantText: string }>,
+  workingDirectory: ExtensionsPorts['workingDirectory'],
+): ExtensionsPorts {
+  return {
+    faces() {
+      const categories = ctx.get(assetCategoriesKey)?.view
+      const management = ctx.get(assetManagementKey)?.management
+      const publishing = ctx.get(assetPublishingKey)
+      return categories === undefined || management === undefined || publishing === undefined
+        ? undefined
+        : { categories, management, publishing }
+    },
+    standing: (capability, tenant) => publishStandingOf(ctx, capability, tenant),
+    pluginData() {
+      const data = ctx.get(pluginDataKey, false) as PluginDataService | undefined
+      if (data === undefined) return undefined
+      const kept = { kind: 'unavailable' } as const
+      return {
+        async describe(name) {
+          const read = await data.describe(tenantText, name)
+          return read.kind === 'done' ? { kind: 'done', ...read.value } : kept
+        },
+        async clear(name) {
+          const cleared = await data.clear(tenantText, name)
+          return cleared.kind === 'done' ? { kind: 'done', ...cleared.value } : cleared
+        },
+      }
+    },
+    settings() {
+      const acting = ctx.get(tenantActingSettingsKey, false)
+      const management = ctx.get(assetManagementKey)?.management
+      if (acting === undefined || management === undefined) return undefined
+      return heldSettingsOf({
+        acting,
+        principal,
+        tenant,
+        describe: capability => management.describe({ tenant: tenantText, principal, capability }),
+        secrets: () => ctx.get(settingsSecretItemsKey, false),
+      })
+    },
+    workingDirectory,
+    revision: () => extensionRevisionOf(ctx),
+  }
+}
+
 /** OmneExtensions acts for the tenant of the call, with its principal; the model gives neither. */
 export function bindReleaseExtensions(
   ctx: Context,
@@ -138,64 +211,45 @@ export function bindReleaseExtensions(
 ): ToolExecutionScope {
   const encoded = tenantCodec.encode(parent.tenant)
   if (!encoded.ok) return scope
-  const tenantText = encoded.value
   const { principal, tenant } = parent
-  const source = createExtensionsSource(
-    {
-      faces() {
-        const categories = ctx.get(assetCategoriesKey)?.view
-        const management = ctx.get(assetManagementKey)?.management
-        const publishing = ctx.get(assetPublishingKey)
-        return categories === undefined || management === undefined || publishing === undefined
-          ? undefined
-          : { categories, management, publishing }
-      },
-      standing: (capability, tenant) => publishStandingOf(ctx, capability, tenant),
-      pluginData() {
-        const data = ctx.get(pluginDataKey, false) as PluginDataService | undefined
-        if (data === undefined) return undefined
-        const kept = { kind: 'unavailable' } as const
-        return {
-          async describe(name) {
-            const read = await data.describe(tenantText, name)
-            return read.kind === 'done' ? { kind: 'done', ...read.value } : kept
-          },
-          async clear(name) {
-            const cleared = await data.clear(tenantText, name)
-            return cleared.kind === 'done' ? { kind: 'done', ...cleared.value } : cleared
-          },
-        }
-      },
-      settings() {
-        const acting = ctx.get(tenantActingSettingsKey, false)
-        const management = ctx.get(assetManagementKey)?.management
-        if (acting === undefined || management === undefined) return undefined
-        return heldSettingsOf({
-          acting,
-          principal,
-          tenant,
-          describe: capability =>
-            management.describe({ tenant: tenantText, principal, capability }),
-          secrets: () => ctx.get(settingsSecretItemsKey, false),
-        })
-      },
-      async workingDirectory() {
-        const directory = pinnedOf(parent.request)
-        if (directory === undefined) return 'absent'
-        if (directory === null) return 'unavailable'
-        const admitted = await admittedDirectory(() => ctx.get(workspaceInstancesKey, false), {
-          principal: parent.principal,
-          tenant: parent.tenant,
-          request: { directory },
-        })
-        if (!('ok' in admitted)) return 'unavailable'
-        return admitted.ok == null
-          ? 'absent'
-          : { path: admitted.ok.path, files: pinnedFiles(directory) }
-      },
-      revision: () => extensionRevisionOf(ctx),
-    },
-    { tenant: encoded.value, principal: parent.principal },
+  const ports = extensionsPortsOf(ctx, { principal, tenant, tenantText: encoded.value }, () =>
+    admittedIn(ctx, parent, pinnedOf(parent.request)),
   )
+  const source = createExtensionsSource(ports, { tenant: encoded.value, principal })
   return attachExtensionsSource(scope, source)
+}
+
+export function attachReleaseExtensions(
+  ctx: Context,
+  input: Readonly<{ principal: unknown; tenant: TenantId; name: string; signal: AbortSignal }>,
+): () => void {
+  if (input.name !== 'OmneExtensions') return () => undefined
+  const encoded = tenantCodec.encode(input.tenant)
+  const work = classify(input.principal)
+  if (!encoded.ok || work?.column !== 'work') return () => undefined
+  const { principal, tenant } = input
+  const session = work.principal.work.work as SessionAccess<unknown>['session']
+  const ports = extensionsPortsOf(
+    ctx,
+    { principal, tenant, tenantText: encoded.value },
+    async () => {
+      const views = publishedViewReadsOf(ctx)
+      ;(globalThis as any).process.getBuiltinModule('node:fs')
+      if (views === null) return 'unavailable'
+      const read = await readHeldNeed(
+        views,
+        { principal, tenant, session },
+        workingDirectoryCallBinding,
+      )
+      ;(globalThis as any).process.getBuiltinModule('node:fs')
+      if ('failure' in read) return 'unavailable'
+      const placed = pinnedDirectory(read.ok)
+      if ('failure' in placed) return 'unavailable'
+      return placed.ok.kind === 'pinned' ? admittedIn(ctx, input, placed.ok.directory) : 'absent'
+    },
+  )
+  return attachReleaseSource(
+    input.signal,
+    createExtensionsSource(ports, { tenant: encoded.value, principal }),
+  )
 }

@@ -6,6 +6,10 @@ import { digestBytes } from '@omne-harness/assets'
 import type { GuestModules } from '@omne-harness/execution-environment-contract'
 import { createGuestModules } from '@omne-harness/execution-environment-program'
 import type { Wanted } from '@omne-harness/plugin-protocol'
+import { readJsonText } from '@omne-harness/json-text'
+import { guestProtocol } from '@omne-harness/server-entry'
+import { guestEntrySource } from '@omne-harness/tool-host-local'
+import { describedAdoption } from '@omne-harness/tool-contract/provider'
 import { guestUnits } from '../../../src/rows/plugin-server/guest.ts'
 
 const PROTOCOL = `import { said } from './lib/said.js'
@@ -13,6 +17,20 @@ export function make() {
   return { contract: { name: 'probe' }, handlers: { async look(_body, { ports }) {
     return { process: typeof process, require: typeof require, said, heard: await ports.echo.say({ v: 1 }) }
   } } }
+}`
+const SPIN = `const none = { kind: 'object', fields: {} }
+const text = { kind: 'text' }
+export function make() {
+  return {
+    contract: { name: 'spin', major: 1, operations: {
+      look: { effect: 'read', limit: 'small', body: none, result: text },
+      keep: { effect: 'commit', limit: 'small', body: none, result: text },
+    } },
+    handlers: { async look() { for (;;) {} }, async keep() { for (;;) {} } },
+  }
+}
+export function tools() {
+  return { tools: { spin: { summary: 'Spins.', params: { type: 'object', properties: {} }, effect: 'read', async run() { for (;;) {} } } } }
 }`
 const encoder = new TextEncoder()
 
@@ -86,6 +104,53 @@ describe('the code of a tenant plugin in the restricted execution domain (C202)'
       heard: { outcome: 'done', value: { v: 1 } },
     })
     await units.unload('t1', wanted)
+  })
+
+  it('a call that runs past its time limit has an end: a read of a protocol is basis-unavailable, a commit unknown, a tool unknown (C301)', async () => {
+    const guests = await createGuestModules({ limits: { interruptGraceMs: 500 } })
+    opened.push(guests)
+    const { packages, listed } = await packageOf({ 'protocol.js': SPIN })
+    const units = guestUnits(guests, 300)
+    const made = (await units.load(
+      't1',
+      wantedOf(listed),
+      held,
+      packages,
+      listed[0] as Wanted['files'][number],
+    )) as Record<string, () => Promise<unknown>>
+    const bind = () => ({ ports: {}, close: () => undefined })
+    const { operations } = guestProtocol(await made['make']?.(), {
+      key: 'spin/v1',
+      bind,
+    }).contribution
+    const call = { principal: 'p' } as never
+    expect(await operations['look']?.(call, {} as never)).toEqual({ outcome: 'basis-unavailable' })
+    expect(await operations['keep']?.(call, {} as never)).toEqual({ outcome: 'unknown' })
+    const shape = {
+      resultContract: describedAdoption({ owner: 'test', name: 'result', revision: '1' }),
+    }
+    const tools = guestEntrySource<string>(
+      await made['tools']?.(),
+      { key: 'spin__', plugin: 'probe', bind },
+      shape,
+    )
+    const empty = readJsonText('{}', {
+      maxBytes: 64,
+      maxDepth: 2,
+      maxItems: 1,
+      maxMembers: 1,
+      maxStringLength: 8,
+      maxNumberLength: 8,
+    })
+    if (empty.kind !== 'ok') throw new Error('not json')
+    const answer = await tools.execute({
+      principal: 'p',
+      name: 'spin__spin',
+      arguments: empty.value,
+    } as never)
+    expect(JSON.stringify(answer)).toMatch(
+      /spin__spin unknown reason=time-limit the call ran past its time limit of 300 ms\. Whether it did its work is not known/u,
+    )
   })
 
   it('a domain that is not available here fails the load with the reason, and nothing is imported into the process', async () => {

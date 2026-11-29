@@ -63,6 +63,7 @@ export type {
   ToolCallConditions,
   ToolCommandRelease,
   ToolCommandReleaseDetail,
+  ToolGateSelection,
   ToolDefinition,
   ToolCallDirectory,
   ToolEnvironmentDeclaration,
@@ -195,7 +196,7 @@ export type {
   IntentFault,
 } from './command-call.ts'
 export { callLabel } from './call-label.ts'
-export { IMPLICIT_TOOL_GATE, commandGateOf, toolGatesOf } from './gates.ts'
+export { IMPLICIT_TOOL_GATE, commandGateOf, commandGatesOf, toolGatesOf } from './gates.ts'
 export { isReadOnlyCall } from './read-only.ts'
 export type {
   ReleaseDescription,

@@ -11,6 +11,8 @@ export type PlacedMember = Readonly<{
   categoryTitle: string | null
   standing: string
   says: string
+  /** Whether it is code that runs once enabled; absent where the server did not say. */
+  code?: boolean
   /** What a person sees the member and its point called, when one is written. */
   title?: string
   pointTitle?: string
@@ -34,7 +36,14 @@ export type PluginEffect = Readonly<{
   remove: readonly TakenBack[] | null
 }>
 
-type Described = Readonly<{ effect?: PluginEffect }>
+export type PublisherView =
+  | Readonly<{ kind: 'person' }>
+  | Readonly<{ kind: 'agent'; session: string }>
+  | Readonly<{ kind: 'unknown' }>
+type Described = Readonly<{
+  effect?: PluginEffect
+  item?: Readonly<{ publisher?: PublisherView }>
+}>
 
 export type PluginNotice = Readonly<{ kind: string; text: string }>
 

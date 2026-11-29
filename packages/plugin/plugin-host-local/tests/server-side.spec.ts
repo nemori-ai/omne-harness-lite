@@ -16,13 +16,23 @@ const wanted = (name: string, version = 'v1'): Wanted => ({
   files: [],
 })
 
-function world(over: Partial<ServerSidePorts> = {}, risen: Record<string, string[]> = {}) {
+function world(
+  over: Partial<ServerSidePorts> = {},
+  risen: Record<string, string[]> = {},
+  stopped: Record<string, Record<string, string>> = {},
+) {
   const log: string[] = []
   const floor: FloorPort = {
     rise(tenant) {
       log.push(`rise ${tenant}`)
-      return { want: risen[tenant] ?? [], held: tenant in risen }
+      const reasons = stopped[tenant]
+      return {
+        want: risen[tenant] ?? [],
+        held: tenant in risen,
+        ...(reasons !== undefined && { stopped: Object.keys(reasons), reasons }),
+      }
     },
+    stop: (tenant, key, reason) => void log.push(`stop ${tenant} ${key} ${reason}`),
     want: (tenant, fiber) => void log.push(`want ${tenant} ${fiber}`),
     unwant: (tenant, fiber) => void log.push(`unwant ${tenant} ${fiber}`),
     settle: tenant => void log.push(`settle ${tenant}`),
@@ -239,5 +249,44 @@ describe('a loaded plugin whose point is gone waits for it', () => {
     await side.idle()
     expect(kinds(side.states('alice'))).toEqual({ more: 'loaded', bare: 'loaded' })
     expect(log.filter(line => line === 'install alice more@v1')).toHaveLength(2)
+  })
+})
+
+describe('a plugin the floor stops for its calls', () => {
+  it('is stopped on the floor with the reason, taken down and held; a new version is loaded', async () => {
+    const { side, log } = world()
+    side.converge('alice', [wanted('tidy')])
+    await side.idle()
+    side.halt('alice', 'tidy', 'v1', 'its calls failed 10 times in a row')
+    await side.idle()
+    expect(log).toContain(
+      `stop alice ${floorKeyOf('tidy', 'v1')} its calls failed 10 times in a row`,
+    )
+    expect(log).toContain('remove alice tidy@v1')
+    expect(side.states('alice')?.get('tidy')).toEqual({
+      kind: 'held',
+      version: 'v1',
+      reason: 'its calls failed 10 times in a row',
+    })
+    side.converge('alice', [wanted('tidy', 'v2')])
+    await side.idle()
+    expect(log).toContain('install alice tidy@v2')
+    expect(log).toContain(`unwant alice ${floorKeyOf('tidy', 'v1')}`)
+  })
+
+  it('starts held with the reason the floor kept from the last run', async () => {
+    const { side, log } = world(
+      {},
+      {},
+      { alice: { [floorKeyOf('tidy', 'v1')]: 'its calls failed 10 times in a row' } },
+    )
+    side.converge('alice', [wanted('tidy')])
+    await side.idle()
+    expect(log).not.toContain('install alice tidy@v1')
+    expect(side.states('alice')?.get('tidy')).toEqual({
+      kind: 'held',
+      version: 'v1',
+      reason: 'its calls failed 10 times in a row',
+    })
   })
 })

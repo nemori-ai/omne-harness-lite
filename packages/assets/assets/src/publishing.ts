@@ -16,6 +16,14 @@ export type TenantPublishRequest<P> = Readonly<{
   content: PublishContent
 }>
 
+/** Who published a version: a person, or an agent in its session; not known when the caller could not be told. Kept once, never changed. */
+export type Publisher =
+  | Readonly<{ kind: 'person'; principal: string }>
+  | Readonly<{ kind: 'agent'; principal: string; session: string }>
+  | Readonly<{ kind: 'unknown' }>
+
+export const UNKNOWN_PUBLISHER: Publisher = Object.freeze({ kind: 'unknown' })
+
 export type TenantPublishOutcome =
   | Readonly<{ kind: 'published'; version: string; holdingRef: string; changed: boolean }>
   | Readonly<{
@@ -32,7 +40,12 @@ export type TenantActing<P> = Readonly<{
 
 export type TenantPublisher = Readonly<{
   publish(
-    input: Readonly<{ operationId: string; capability: CapabilityId; content: PublishContent }>,
+    input: Readonly<{
+      operationId: string
+      capability: CapabilityId
+      content: PublishContent
+      publisher?: Publisher
+    }>,
   ): Promise<TenantPublishOutcome>
 }>
 
@@ -104,6 +117,7 @@ export function createTenantPublishing<P>(ports: {
   /** How a new holding of this tenant would stand against the wider layers; without it nothing wider is asked. */
   standing?(tenant: string, capability: CapabilityId): Promise<PublishStanding>
   publisherOf(tenant: string): Promise<TenantPublisher | undefined>
+  whoPublishes?(principal: P): Publisher
 }): TenantPublishing<P> {
   async function standingOf(request: TenantPublishRequest<P>): Promise<PublishStanding> {
     if (ports.standing === undefined) return FREE
@@ -144,7 +158,8 @@ export function createTenantPublishing<P>(ports: {
       if (local === undefined) return UNAVAILABLE
       const { operationId, capability } = request
       try {
-        return await local.publish({ operationId, capability, content })
+        const publisher = ports.whoPublishes?.(request.principal) ?? UNKNOWN_PUBLISHER
+        return await local.publish({ operationId, capability, content, publisher })
       } catch {
         return { kind: 'unknown', operationId }
       }

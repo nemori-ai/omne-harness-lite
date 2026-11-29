@@ -84,7 +84,7 @@ export const pluginNotificationRow = defineRow({
   manifest: { provides: [], injects: [], sameProviderGroup: null },
   lifecycle: { kind: 'body', phase: 'composition' },
   async body(ctx: Context) {
-    const { listed } = pluginEffectPorts(ctx)
+    const { listed, server } = pluginEffectPorts(ctx)
     const block = loadFailuresBlock({
       tenantText(tenant) {
         const text = tenantCodec.encode(tenant as TenantId)
@@ -93,6 +93,7 @@ export const pluginNotificationRow = defineRow({
       listed,
       reports: tenant =>
         (ctx.get(pluginReportsKey) as PluginReportsService | undefined)?.reportsOf(tenant),
+      server,
       now: () => instantTextOf(ctx, 'plugin-notification'),
     })
     // Notification's need is bound only while Notification is there to read it.

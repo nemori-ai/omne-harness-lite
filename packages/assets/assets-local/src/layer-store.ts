@@ -1,4 +1,5 @@
 import {
+  UNKNOWN_PUBLISHER,
   capabilityId,
   type AssetContent,
   type AssetLayerSource,
@@ -178,11 +179,12 @@ export function createTenantLayerStore(
       if (read.kind === 'rejected') return UNAVAILABLE
       if (read.kind === 'absent' || read.selected === null) return { kind: 'absent' }
       const { holding, selected } = read
-      const stored = await local.readSummary({
-        assetRef: holding.assetRef,
-        version: selected.version,
-      })
-      if (stored.kind !== 'summary') return UNAVAILABLE
+      const lookup = { assetRef: holding.assetRef, version: selected.version }
+      const [stored, record] = await Promise.all([
+        local.readSummary(lookup),
+        local.readVersion(lookup),
+      ])
+      if (stored.kind !== 'summary' || record.kind !== 'version') return UNAVAILABLE
       const directory = categories.lookup(capability.category)?.layout !== undefined
       return {
         kind: 'held',
@@ -196,6 +198,7 @@ export function createTenantLayerStore(
           holding: holding.holdingRef,
           origin: originOf(holding),
           summary: stored.summary,
+          publisher: record.version.publisher ?? UNKNOWN_PUBLISHER,
         },
         revision: holding.revision,
         content: contentOf(directory, selected.body),

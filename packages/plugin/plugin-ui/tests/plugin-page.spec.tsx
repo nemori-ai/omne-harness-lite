@@ -314,3 +314,57 @@ describe('what the plugin keeps', () => {
     expect(screen.getByRole('dialog').textContent).toContain(said)
   })
 })
+
+describe('who published the version a plugin page shows (AS-32)', () => {
+  it('says a person, or an agent and its session, or that it is not known; says nothing before it is read', () => {
+    shown({ kind: 'reading' })
+    expect(screen.queryByText(/发布/u)).toBeNull()
+    cleanup()
+    shown({ kind: 'read', asset: { item: { publisher: { kind: 'agent', session: 's-7' } } } })
+    expect(screen.getByText('由会话 s-7 里的 agent 发布')).toBeTruthy()
+    cleanup()
+    shown({ kind: 'read', asset: { item: { publisher: { kind: 'person' } } } })
+    expect(screen.getByText('由人发布')).toBeTruthy()
+    cleanup()
+    shown({ kind: 'read', asset: { item: { publisher: { kind: 'unknown' } } } })
+    expect(screen.getByText('不知道是谁发布的')).toBeTruthy()
+  })
+})
+
+describe('enabling a plugin from its page (C307)', () => {
+  const withCode: PluginEffect = {
+    ...EFFECT,
+    places: [
+      { ...EFFECT.places[0]!, code: true },
+      { ...EFFECT.places[0]!, key: 'notes', code: false },
+    ],
+  }
+  const dataOnly: PluginEffect = { ...EFFECT, places: [{ ...EFFECT.places[0]!, code: false }] }
+
+  it('opens what it would install first when it brings code, and enables only once confirmed', () => {
+    const { setEnabled } = shown({ kind: 'read', asset: { effect: withCode } }, false)
+    fireEvent.click(screen.getByRole('switch', { name: '启用「tool-kit」' }))
+    const panel = screen.getByRole('dialog')
+    expect(panel.textContent).toContain('会装上会运行的代码')
+    expect(panel.textContent).toContain('wordcount')
+    expect(panel.textContent).toContain('服务端')
+    expect(panel.textContent).not.toContain('notes')
+    expect(setEnabled.mock.calls).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: '启用整份' }))
+    expect(setEnabled.mock.calls).toEqual([['tool-kit', true]])
+  })
+
+  it('enables at once one that brings data only', () => {
+    const { setEnabled } = shown({ kind: 'read', asset: { effect: dataOnly } }, false)
+    fireEvent.click(screen.getByRole('switch', { name: '启用「tool-kit」' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(setEnabled.mock.calls).toEqual([['tool-kit', true]])
+  })
+
+  it('waits for what it would install while it is read, and cannot be confirmed before', () => {
+    shown({ kind: 'reading' }, false)
+    fireEvent.click(screen.getByRole('switch', { name: '启用「tool-kit」' }))
+    expect(screen.getByRole('dialog').textContent).toContain('正在读取它会装上什么……')
+    expect(screen.getByRole('button', { name: '启用整份' }).hasAttribute('disabled')).toBe(true)
+  })
+})
