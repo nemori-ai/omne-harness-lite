@@ -67,4 +67,14 @@ describe('the token of a staged group', () => {
     three?.()
     expect(second).not.toBe(first)
   })
+
+  it('is not known for a call whose input is not staged, before it is staged and after it is released', async () => {
+    const staging = createStaging<string>()
+    const absent = { kind: 'unavailable', diagnostic: 'call-input-absent' }
+    expect(await staging.sources('g1').history.readCount(call)).toEqual(absent)
+    const release = staging.stage(tenantText(tenant) ?? '', call, groupsOf({ rows: ['a'] }))
+    expect(await staging.sources('g1').history.readCount(call)).toMatchObject({ kind: 'value' })
+    release?.()
+    expect(await staging.sources('g1').history.readCount(call)).toEqual(absent)
+  })
 })

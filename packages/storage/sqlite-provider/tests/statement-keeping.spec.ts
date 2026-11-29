@@ -144,4 +144,59 @@ describe('the name of a policy', () => {
     expect(participantPolicy(['a'], ['b'], [])).not.toBe(participantPolicy(['b'], ['a'], []))
     expect(participantPolicy(['a'], [], [])).not.toBe(readPolicy(['a']))
   })
+
+  it('names every table and function it allows, each in any order, a function in any case', () => {
+    const named = participantPolicy(['o1', 'o2'], ['r1', 'r2'], ['Fa', 'fb'])
+    expect(participantPolicy(['o2', 'o1'], ['r2', 'r1'], ['FB', 'fa'])).toBe(named)
+    expect(participantPolicy(['o1'], ['r1', 'r2'], ['Fa', 'fb'])).not.toBe(named)
+    expect(participantPolicy(['o1', 'o2'], ['r1'], ['Fa', 'fb'])).not.toBe(named)
+    expect(participantPolicy(['o1', 'o2'], ['r1', 'r2'], ['Fa'])).not.toBe(named)
+    expect(participantPolicy(['o1', 'o2'], ['r1', 'r2'], ['Fa', 'fc'])).not.toBe(named)
+    expect(participantPolicy([], ['a'], [])).not.toBe(readPolicy(['a']))
+  })
+})
+
+describe('the gateway a connection asks', () => {
+  it('stays the later one when an earlier one closes: what the later may not do is still refused', () => {
+    const made = opened()
+    const earlier = new SqlGateway(made, readDecision(['t', 'u']))
+    const later = new SqlGateway(made, readDecision(['t']))
+    earlier.close()
+    expect(later.execute(SELECT, []).rows).toHaveLength(2)
+    expect(() => later.execute('select id from u limit 1', [])).toThrow()
+    expect(later.violated).toBe(true)
+  })
+
+  it('writes for a participant what it owns and refuses what another owns, on statements kept for each', () => {
+    const made = opened()
+    const insert = (table: string) => `insert into ${table}(a) values ('w')`
+    for (let round = 0; round < 2; round += 1) {
+      const ownsT = new SqlGateway(made, participantDecision(['t'], ['u'], []), {
+        policy: participantPolicy(['t'], ['u'], []),
+      })
+      expect(ownsT.execute(insert('t'), []).changes).toBe(1n)
+      expect(() => ownsT.execute(insert('u'), [])).toThrow()
+      ownsT.close()
+      const ownsU = new SqlGateway(made, participantDecision(['u'], ['t'], []), {
+        policy: participantPolicy(['u'], ['t'], []),
+      })
+      expect(ownsU.execute(insert('u'), []).changes).toBe(1n)
+      expect(() => ownsU.execute(insert('t'), [])).toThrow()
+      ownsU.close()
+    }
+  })
+
+  it('tells the row an insert made and none for an update, also on the statement it kept', () => {
+    const made = opened()
+    const tables = [['t'], [], []] as const
+    for (let round = 0; round < 2; round += 1) {
+      const gateway = new SqlGateway(made, participantDecision(...tables), {
+        policy: participantPolicy(...tables),
+      })
+      expect(gateway.execute("update t set a = 'n' where id = 1", []).lastInsertRowid).toBeNull()
+      expect(gateway.execute("insert into t(a) values ('k')", []).lastInsertRowid).not.toBeNull()
+      expect(gateway.execute("update t set a = 'm' where id = 1", []).lastInsertRowid).toBeNull()
+      gateway.close()
+    }
+  })
 })

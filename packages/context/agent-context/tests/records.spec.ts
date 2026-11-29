@@ -53,12 +53,12 @@ it('writes anew a frozen value that holds a part that can still change, and keep
 it('writes anew a frozen value one of whose members is computed when read', () => {
   let text = 'x'
   const computed = Object.freeze(
-    Object.defineProperty({}, 'a', { enumerable: true, get: () => text }),
+    Object.defineProperty({ b: 1 }, 'a', { enumerable: true, get: () => text }),
   )
-  expect(canonical(computed)).toBe('{"a":"x"}')
+  expect(canonical(computed)).toBe('{"a":"x","b":1}')
   text = 'y'
-  expect(canonical(computed)).toBe('{"a":"y"}')
-  expect(canonical(Object.freeze([computed]))).toBe('[{"a":"y"}]')
+  expect(canonical(computed)).toBe('{"a":"y","b":1}')
+  expect(canonical(Object.freeze([computed]))).toBe('[{"a":"y","b":1}]')
   text = 'z'
-  expect(canonical(Object.freeze([computed]))).toBe('[{"a":"z"}]')
+  expect(canonical(Object.freeze([computed]))).toBe('[{"a":"z","b":1}]')
 })

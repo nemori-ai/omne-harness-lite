@@ -73,6 +73,39 @@ it('a whole run that comes while the push ahead is on its way waits for it and t
   expect(f.input.commands.releaseDelivery).toHaveBeenCalledTimes(1)
 })
 
+it('two whole runs asked at once are one run: the second takes the answer of the first', async () => {
+  const alone = await fixture()
+  const single = vi.spyOn(alone.store, 'read')
+  expect(await alone.drive()).toEqual(succeed({ pending: 0 }))
+  const f = await fixture()
+  const reads = vi.spyOn(f.store, 'read')
+  const worker = createLocalToolResultDelivery(f.input)
+  const answers = await Promise.all([f.drive(worker), f.drive(worker)])
+  expect(answers).toEqual([succeed({ pending: 0 }), succeed({ pending: 0 })])
+  expect(reads).toHaveBeenCalledTimes(single.mock.calls.length)
+})
+
+it('an asker that gives up while it waits for the run on its way is told the delivery waits', async () => {
+  const f = await fixture()
+  const held = gate()
+  vi.mocked(f.receiver.push).mockImplementationOnce(async input => {
+    await held.opened
+    return f.receive(input)
+  })
+  const worker = createLocalToolResultDelivery(f.input)
+  const whole = f.drive(worker)
+  await vi.waitFor(() => expect(f.receiver.push).toHaveBeenCalledTimes(1))
+  const leaving = new AbortController()
+  const second = worker.drive({ ...f.access, signal: leaving.signal })
+  await Promise.resolve()
+  leaving.abort()
+  expect(await second).toMatchObject({
+    failure: { kind: 'unavailable', dependency: 'delivery-wait' },
+  })
+  held.open()
+  expect(await whole).toEqual(succeed({ pending: 0 }))
+})
+
 it('a push ahead that comes while the whole run is on its way does nothing and does not wait', async () => {
   const f = await fixture()
   const held = gate()
