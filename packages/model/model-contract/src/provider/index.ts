@@ -101,8 +101,11 @@ export {
   MODEL_INPUT_LIMITS,
   judgeAdmit,
   judgeFixedModelRequest,
+  isJudgedModelRequest,
+  judgeStoredModelRequest,
   judgeModelRequest,
 } from '../judge-request.ts'
 export { requestHead, requestRepresentation } from '../request-head.ts'
+export { messagesWitness, witnessed } from '../messages-witness.ts'
 export { continuedMessages, judgeReplayDeclaration, projectReplay } from '../replay-values.ts'
 export { supplyOf, type ModelSupply } from '../supply.ts'

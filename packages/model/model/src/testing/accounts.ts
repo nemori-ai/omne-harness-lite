@@ -20,6 +20,7 @@ import {
   type Termination,
 } from '@omne-harness/model-contract'
 import {
+  messagesWitness,
   requestRepresentation,
   type CallAccountReport,
   type ModelCommands,
@@ -403,8 +404,9 @@ function obligations<P>(): Readonly<Record<AccountObligation, Obligation<P>>> {
 
     async 'messages-outlive-cleanup'(subject) {
       const { request } = subject.admit
-      const expected = request.kind === 'llm' ? request.messages.map(message => message.id) : []
-      check(expected.length > 0, 'the request of the admission holds no message to keep')
+      const ids = request.kind === 'llm' ? request.messages.map(message => message.id) : []
+      check(ids.length > 0, 'the request of the admission holds no message to keep')
+      const expected = messagesWitness(ids)
       const started = await startedDispatch(subject)
       succeeded(
         await started.deliver([
@@ -418,7 +420,7 @@ function obligations<P>(): Readonly<Record<AccountObligation, Obligation<P>>> {
       const record = await started.record()
       check(
         isDeepStrictEqual(record?.messages, expected),
-        `after the cleanup the record holds the messages ${show(record?.messages)}, expected ${show(expected)}`,
+        `after the cleanup the record tells of the messages ${show(record?.messages)}, expected ${show(expected)}`,
       )
       check(
         isDeepStrictEqual(record?.account, completed(started, REPORT, 'received')),

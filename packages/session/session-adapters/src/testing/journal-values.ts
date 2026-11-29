@@ -3,6 +3,7 @@ import {
   decodeExecutionAttachmentId,
   decodeExecutionRevision,
   decodeInputBatchId,
+  type AgentCheckpoint,
   type AgentExecutionId,
   type AgentOperationId,
   type DurableEvidence,
@@ -49,6 +50,19 @@ export function semanticKey(method: string, input: object): string {
     Object.entries(input).filter(([key]) => key !== 'principal' && key !== 'tenant'),
   )
   return `${method}:sha256:${createHash('sha256').update(canonical(rest)).digest('hex')}`
+}
+
+// Two checkpoints are the same when every member is: the form of a kept member is not written again.
+export function sameCheckpoint(left: AgentCheckpoint, right: AgentCheckpoint): boolean {
+  const shaped = (checkpoint: AgentCheckpoint): Readonly<Record<string, unknown>> => ({
+    ...checkpoint,
+    adoptedRequest: checkpoint.adoptedRequest ?? null,
+  })
+  const one = shaped(left)
+  const other = shaped(right)
+  for (const name of new Set([...Object.keys(one), ...Object.keys(other)]))
+    if (canonical(one[name]) !== canonical(other[name])) return false
+  return true
 }
 
 export function openKey(input: Readonly<{ runtime: object }>): string {

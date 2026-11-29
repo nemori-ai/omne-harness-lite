@@ -8,7 +8,7 @@ import type {
   StepId,
   VoidedIntent,
 } from '@omne-harness/agent-contract'
-import { canonical } from '../testing/canonical.ts'
+import { canonical, keep } from '../testing/canonical.ts'
 import {
   REVIVABLE_EXCLUSIONS,
   BATCH_MAX_FACTS,
@@ -166,7 +166,7 @@ export function blobsOf(checkpoint: AgentCheckpoint): Blob[] {
 function held<T>(blobs: BlobStore, ref: Readonly<{ digest: string }>, what: string): T {
   if (!blobs.has(ref.digest))
     throw new TypeError(`the Journal holds no block for the ${what} the cursor refers to`)
-  return structuredClone(blobs.get(ref.digest)) as T
+  return keep(blobs.get(ref.digest)) as T
 }
 
 function chainOf(blobs: BlobStore, ref: Ref<ChainBlock> | null): ExtensionChain | null {
@@ -239,9 +239,11 @@ export function checkpointOf(
     voided: structuredClone(voided),
   }
   const adopted = need('adoptedRequest')
-  return adopted === null
-    ? { ...checkpoint, adoptedRequest: null }
-    : { ...checkpoint, adoptedRequest: held(blobs, adopted, 'adoptedRequest') }
+  return keep(
+    adopted === null
+      ? { ...checkpoint, adoptedRequest: null }
+      : { ...checkpoint, adoptedRequest: held(blobs, adopted, 'adoptedRequest') },
+  )
 }
 
 export function movedMembers(

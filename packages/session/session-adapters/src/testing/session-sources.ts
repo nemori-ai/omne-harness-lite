@@ -53,6 +53,9 @@ export function withAttemptRecords(
   previous: SessionSources,
   records: readonly SessionAttemptRecord[],
 ): SessionSources {
+  const held = previous.attempts
+  if (held.size === records.length && records.every(record => held.get(record.attempt) === record))
+    return previous
   const attempts = new Map<string, SessionAttemptRecord>()
   const attemptsByExecution = new Map<string, SessionAttemptRecord[]>()
   const grants = new Map<string, SessionAttemptRecord>()

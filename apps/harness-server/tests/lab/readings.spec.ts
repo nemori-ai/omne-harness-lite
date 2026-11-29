@@ -25,12 +25,29 @@ describe('the line a model request leaves in the lab', () => {
       request: 1,
       path: '/api/v1/responses',
       requestBytes: Buffer.byteLength(rawBody),
+      homeBytes: 0,
       requestDigest: `sha256:${createHash('sha256').update(rawBody).digest('hex')}`,
       step: null,
       storage: COUNTED,
     })
     expect(stepLine({ index: 4, rawBody, path: '/p' }, up).request).toBe(5)
     expect(stepLine({ index: 0, rawBody, path: '/p' }, up, 3).step).toBe(3)
+  })
+
+  it('says how many of the bytes spell the place the lab runs in, so a count can leave them out', () => {
+    const at = (home: string): string =>
+      JSON.stringify({ input: [`cwd ${home}/workspace`, `读 ${home}/workspace/a.txt`, 'no path'] })
+    const short = '/data/lab/perf-aaaaaa'
+    const long = '/data/checkout-with-a-longer-name/lab/perf-bbbbbb'
+    const lines = [short, long].map(home =>
+      stepLine({ index: 0, rawBody: at(home), path: '/p' }, up, null, home),
+    )
+    expect(lines[0]!.homeBytes).toBe(2 * Buffer.byteLength(short))
+    expect(lines[1]!.homeBytes).toBe(2 * Buffer.byteLength(long))
+    expect(lines[1]!.requestBytes).toBeGreaterThan(lines[0]!.requestBytes)
+    expect(lines[1]!.requestBytes - lines[1]!.homeBytes).toBe(
+      lines[0]!.requestBytes - lines[0]!.homeBytes,
+    )
   })
 
   it('carries no readings while the storage is not up, and says so when asked for them', () => {

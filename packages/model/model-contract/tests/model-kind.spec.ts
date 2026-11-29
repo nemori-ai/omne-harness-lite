@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   isModelKind,
   KIND_TRAITS,
@@ -8,6 +8,7 @@ import {
 } from '../src/index.ts'
 import {
   judgeFixedModelRequest,
+  messagesWitness,
   requestHead,
   requestRepresentation,
 } from '../src/provider/index.ts'
@@ -107,6 +108,23 @@ describe('the model kind of a fixed request', () => {
     })
   })
 
+  it('gives a request it has judged back as it is, without reading it again; a copy of it is judged anew', () => {
+    const first = judgeFixedModelRequest(request)
+    if (!('ok' in first)) throw new Error('the fixture request is refused')
+    const read = vi.spyOn(Reflect, 'ownKeys')
+    try {
+      const again = judgeFixedModelRequest(first.ok)
+      expect('ok' in again && again.ok).toBe(first.ok)
+      expect(read).not.toHaveBeenCalled()
+      const copied = judgeFixedModelRequest(structuredClone(first.ok))
+      expect(copied).toEqual(first)
+      expect('ok' in copied && copied.ok).not.toBe(first.ok)
+      expect(read).toHaveBeenCalled()
+    } finally {
+      read.mockRestore()
+    }
+  })
+
   it('refuses a request that states no model kind', () => {
     const { kind: _kind, ...unstated } = request
     expect(judgeFixedModelRequest(unstated)).toMatchObject({ failure: { field: '/kind' } })
@@ -117,10 +135,9 @@ describe('the head of a request', () => {
   it('leaves out what a chat or a live request says, keeps which messages it names, and names its representation', () => {
     const named = [{ id: 'm-1' }, { id: 'm-2' }] as never
     const { system: _system, messages: _messages, tools: _tools, ...chatHead } = request
-    expect(requestHead({ ...request, messages: named })).toEqual({
-      ...chatHead,
-      messageIds: ['m-1', 'm-2'],
-    })
+    const witness = messagesWitness(['m-1', 'm-2'] as never)
+    expect(witness.count).toBe(2)
+    expect(requestHead({ ...request, messages: named })).toEqual({ ...chatHead, witness })
     expect(requestRepresentation(request)).toBe(request.representation)
     const { profile, suppliers, fallback, retryPolicy, source } = request
     const live: LiveModelRequest = {
@@ -137,7 +154,17 @@ describe('the head of a request', () => {
       media: { via: 'link', audio: 'pcm16' },
     }
     const { instructions: _instructions, history: _history, ...liveHead } = live
-    expect(requestHead(live)).toEqual({ ...liveHead, messageIds: ['m-1', 'm-2'] })
+    expect(requestHead(live)).toEqual({ ...liveHead, witness })
     expect(requestRepresentation(live)).toBe(LIVE_REPRESENTATION)
+  })
+
+  it('is as large for a request of a thousand messages as for one of ten', () => {
+    const sized = (count: number): number => {
+      const messages = Array.from({ length: count }, (_, index) => ({
+        id: `msg_${String(index).padStart(22, '0')}`,
+      })) as never
+      return JSON.stringify(requestHead({ ...request, messages })).length
+    }
+    expect(sized(1000)).toBe(sized(10) + 2)
   })
 })

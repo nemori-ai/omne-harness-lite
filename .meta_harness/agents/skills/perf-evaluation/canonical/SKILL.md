@@ -17,7 +17,7 @@ description: >
 - **只走根命令 `pnpm run perf`。** 它用仓库钉的 Node 起；直接敲 `node` 可能是另一个版本，时间读数会被判阻塞。要干净的输出用 `pnpm --silent run perf -- …`。
 - **它只在自己起的实例上跑。** 每个套件起一个实验装配的服务端（空闲端口，状态在 `tmp/perf/data/` 下，跑完删掉）。不要把它指向别的服务，也不要为了腾机器去动别人的实例：负责人在 8787 端口上的服务不压测、不重启、不写入。
 - **它量的是构建产物。** 先构建：`pnpm --workspace-concurrency=1 --filter @omne-harness/harness-server... --filter @omne-harness/cli... --filter @omne-harness/benchmarks... -r run build`（整仓已经 `pnpm run build` 过就不用）。改了产品代码或设施没重新构建，量到的、用到的是旧的。
-- **`run` 与 `compare` 会排进整机的运行名额。** 机器上有别的重任务在跑时它会等。它在跑的时候不要同时跑测试或构建：读次数跟着时钟走，会被带偏。
+- **`run`、`compare` 与 `profile` 会排进整机的运行名额。** 机器上有别的重任务在跑时它会等。它在跑的时候不要同时跑测试或构建：读次数跟着时钟走，会被带偏。
 
 ## 命令
 
@@ -30,6 +30,7 @@ description: >
 | 比两个提交 | `pnpm --silent run perf -- compare <基准> <候选> <套件> --tier short` | 备检出与构建约 10 分钟一个提交；之后一个套件约 45 分钟（先量三遍，再至少十轮、每轮三边） |
 | 只比计数、不做计时的轮次 | 上一条加 `--counts-only` | 一个套件量三遍，几分钟 |
 | 比两份已有的结果 | `pnpm --silent run perf -- compare <结果目录> <结果目录>` | 立刻 |
+| 一个读数随运行变长而变慢，时间花在哪 | `pnpm --silent run perf -- profile <套件> --tier <档>` | 与跑这一档差不多，另加写剖面的一两分钟 |
 | 这之后的改动会影响哪些套件 | `pnpm --silent run perf -- affected --base <提交>` | 立刻 |
 | 重新打印一份结果的报告 | `pnpm --silent run perf -- report <结果目录>` | 立刻 |
 
@@ -64,6 +65,7 @@ description: >
 - 比两个提交时基准会量两遍，计数不同时候选也再量一遍。报告写「the base differs from itself in …」或「the candidate differs from itself in …」时，点到的读数在同一个提交的两次运行之间就不相等，这次的计数比较是阻塞，不是两个提交的差别。
 - `run` 的退出码只看门。报告里「N counts differ from those of …」是和仓库里那份基线逐项比的结果：基线量在别的提交上，产品改过就会不同，照表转述，不算失败。
 - 报告最后一节写着这些读数没盖住什么。转述结论时带上它。
+- `profile` 打印的是另一张表：时间的增长归谁。先看每条线程前窗与后窗每个单位（会话套件里是一轮）忙多少毫秒；再看「owner」一栏，它把这条线程的时间不重不漏地分给各成员，份额加起来是百分之百；「function」一栏含子树，各行重叠，用来找是哪个函数。它不出门的结局。要定「为什么变慢」，先跑它，再去解释：计数平了不等于时间平了。
 
 ## 交报告时要带的
 

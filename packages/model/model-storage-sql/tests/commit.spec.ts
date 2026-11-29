@@ -1,4 +1,4 @@
-import { requestHead } from '@omne-harness/model-contract/provider'
+import { isJudgedModelRequest, requestHead } from '@omne-harness/model-contract/provider'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
@@ -989,6 +989,15 @@ describe('tenant share', () => {
     })
     expect(sqlite.rows('domain-a', 'SELECT call FROM md_call')).toEqual([['mcall_c1']])
     expect(sqlite.rows('domain-a', 'SELECT count(*) FROM md_operation')).toEqual([[1n]])
+  })
+
+  it('reads a stored request back as a request the judge has judged', async () => {
+    const sqlite = sqliteStorage()
+    const store = createSqlModelStorage(options(sqlite.storage))
+    await write(store, callId('c1'), opId('a1'), () => admitted(callId('c1'), opId('a1')))
+    const read = await store.readBody(A, callId('c1'))
+    expect(read).toEqual({ ok: REQUEST })
+    expect('ok' in read && isJudgedModelRequest(read.ok)).toBe(true)
   })
 
   it('reports the held share and does not count a call whose request is released', async () => {

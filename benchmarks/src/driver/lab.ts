@@ -34,6 +34,7 @@ export type Readings = Readonly<{
 export type StepLine = Readonly<{
   request: number
   requestBytes: number
+  homeBytes: number
   requestDigest: string
   step: number | null
   storage: Readings
@@ -48,6 +49,7 @@ export type Lab = Readonly<{
   processorMs: () => number | null
   residentBytes: () => number | null
   stateBytes: () => number
+  startedMs: number
   stop: () => Promise<void>
 }>
 
@@ -55,6 +57,24 @@ type Line = Readonly<Record<string, unknown>>
 
 const START_MS = 120_000
 const STOP_MS = 30_000
+const PROFILED_STOP_MS = 600_000
+const PROFILE_INTERVAL_MICROS = 4000
+
+type Profiling = Readonly<{ flags: readonly string[]; stopMs: number }>
+
+export const profilingOf = (to: string | undefined): Profiling =>
+  to === undefined
+    ? { flags: [], stopMs: STOP_MS }
+    : {
+        flags: [
+          '--cpu-prof',
+          '--cpu-prof-dir',
+          to,
+          '--cpu-prof-interval',
+          String(PROFILE_INTERVAL_MICROS),
+        ],
+        stopMs: PROFILED_STOP_MS,
+      }
 
 const PORT_FILE = 'port'
 
@@ -110,6 +130,7 @@ export async function startLab(
     script: object
     files?: Readonly<Record<string, number>>
     compactionTrigger?: string
+    profileTo?: string
   }>,
 ): Promise<Lab> {
   const home = join(input.directory, 'server')
@@ -137,9 +158,12 @@ export async function startLab(
     )
     if (setup.status !== 0) throw new Error(`the lab did not set up: ${setup.stderr.trim()}`)
   })
+  const profiling = profilingOf(input.profileTo)
+  const startedMs = Date.now()
   const child = spawn(
     process.execPath,
     [
+      ...profiling.flags,
       labBin(input.root),
       'serve',
       '--stop-on-stdin-close',
@@ -203,9 +227,10 @@ export async function startLab(
     processorMs: () => processorMsOf(child.pid),
     residentBytes: () => residentBytesOf(child.pid),
     stateBytes: () => bytesUnder(home),
+    startedMs,
     stop: async () => {
       child.stdin.end()
-      const timer = setTimeout(() => child.kill('SIGKILL'), STOP_MS)
+      const timer = setTimeout(() => child.kill('SIGKILL'), profiling.stopMs)
       await ended(child)
       clearTimeout(timer)
     },

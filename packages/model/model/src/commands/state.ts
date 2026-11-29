@@ -770,7 +770,7 @@ export class ModelCommandCore<P> {
     const checked = judgeFixedModelRequest(input.request)
     if ('failure' in checked) return invalid(checked.failure.field, checked.failure.reason)
     if (
-      digest(input.request) !== call.requestDigest ||
+      digest(checked.ok) !== call.requestDigest ||
       digest(input.consumer) !== digest(call.state.consumer) ||
       digest(input.initiator) !== digest(call.initiator)
     )

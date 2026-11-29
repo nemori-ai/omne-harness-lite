@@ -1,8 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import type { ModelFailure } from '@omne-harness/model-contract'
-import type { ModelSendBoundary, SendDemand } from '@omne-harness/model-contract/provider'
+import type { FixedModelRequest, ModelFailure } from '@omne-harness/model-contract'
+import {
+  judgeFixedModelRequest,
+  type ModelSendBoundary,
+  type SendDemand,
+} from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import { SendLifetime } from './send/lifetime.ts'
 import { createAttemptRunner, refused, unavailable, type SendAttempt } from './send/attempt.ts'
@@ -16,6 +20,10 @@ export type {
   SendResources,
   SendStart,
 } from './send/types.ts'
+function held(request: FixedModelRequest): FixedModelRequest {
+  const judged = judgeFixedModelRequest(request)
+  return 'ok' in judged ? judged.ok : structuredClone(request)
+}
 function snapshot<P>(input: SendDemand<P>): SendDemand<P> {
   return {
     principal: input.principal,
@@ -28,8 +36,8 @@ function snapshot<P>(input: SendDemand<P>): SendDemand<P> {
       instance: input.execution.instance,
       generation: input.execution.generation,
     },
+    request: held(input.request),
     ...structuredClone({
-      request: input.request,
       supplier: input.supplier,
       consumer: input.consumer,
       initiator: input.initiator,

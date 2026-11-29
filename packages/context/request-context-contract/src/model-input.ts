@@ -11,7 +11,7 @@ import type {
   ProjectedMessage,
   SelectedModel,
 } from './values.js'
-import { digest } from './internal.js'
+import { canonical, digest, digestOfText } from './internal.js'
 
 export type ModelInputContent = Pick<
   M.AssembledModelInput,
@@ -36,12 +36,18 @@ export function buildModelInput(
 function evidenceOf(record: string, value: unknown): DurableEvidence {
   return { owner: 'request-context-contract', record, revision: '1', digest: digest(value) }
 }
+export type MessageTexts = readonly string[]
+export const messageTexts = (messages: readonly Message[]): MessageTexts =>
+  messages.map(message => canonical(message))
+const digestOfTexts = (texts: MessageTexts): string => digestOfText(`[${texts.join(',')}]`)
+
 export type ContinuationFacts = Omit<ContinuationBasis, 'call' | 'fixed'>
 export function continuationFacts(
   history: HistoryEvidence,
   selection: SelectedModel,
   assembled: M.AssembledModelInput,
   projection: M.Adoption,
+  texts: MessageTexts,
 ): ContinuationFacts {
   return {
     history,
@@ -55,13 +61,22 @@ export function continuationFacts(
       profile: selection.profile.adoption,
       revision: selection.profile.revision,
     }),
-    visibility: evidenceOf('visibility', assembled.messages),
+    visibility: {
+      owner: 'request-context-contract',
+      record: 'visibility',
+      revision: '1',
+      digest: digestOfTexts(texts),
+    },
   }
 }
+export type Continuation = Readonly<{
+  adopted: AdoptedRequestFact | null
+  facts: ContinuationFacts
+  texts: MessageTexts
+}>
 function continues<P>(
   access: Access<P>,
-  adopted: AdoptedRequestFact | null,
-  facts: ContinuationFacts,
+  { adopted, facts, texts }: Continuation,
   messages: readonly Message[],
 ): M.ModelCallId | null {
   const basis = adopted?.continuation ?? null
@@ -81,7 +96,7 @@ function continues<P>(
     basis.tools.digest === facts.tools.digest &&
     basis.parameters.digest === facts.parameters.digest &&
     basis.replay.digest === facts.replay.digest &&
-    basis.visibility.digest === digest(prefix)
+    basis.visibility.digest === digestOfTexts(texts.slice(0, n))
   return holds ? basis.call.call : null
 }
 
@@ -89,7 +104,7 @@ export function lineageFor<P>(
   access: Access<P>,
   projected: readonly ProjectedMessage[],
   messages: readonly Message[],
-  continuation: Readonly<{ adopted: AdoptedRequestFact | null; facts: ContinuationFacts }> | null,
+  continuation: Continuation | null,
 ): M.PreparationLineage | AssemblyFailure {
   const present = new Set<MessageId>(messages.map(message => message.id))
   const seen = new Map<MessageId, M.ModelCallId>()
@@ -112,10 +127,7 @@ export function lineageFor<P>(
   }
   const order = new Map(messages.map((message, index) => [message.id, index]))
   sources.sort((a, b) => (order.get(a.message) ?? 0) - (order.get(b.message) ?? 0))
-  const continued =
-    continuation === null
-      ? null
-      : continues(access, continuation.adopted, continuation.facts, messages)
+  const continued = continuation === null ? null : continues(access, continuation, messages)
   return {
     ...(continued === null ? {} : { continues: continued }),
     ...(sources.length ? { sources } : {}),

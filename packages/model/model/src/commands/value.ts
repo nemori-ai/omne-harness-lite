@@ -9,7 +9,12 @@ import {
   type ModelFailure,
   type Revision,
 } from '@omne-harness/model-contract'
-import { decodeReadId, type ActorRef, type SendDemand } from '@omne-harness/model-contract/provider'
+import {
+  decodeReadId,
+  isJudgedModelRequest,
+  type ActorRef,
+  type SendDemand,
+} from '@omne-harness/model-contract/provider'
 import type { FixedModelRequest, MaterializationReceipt } from '@omne-harness/model-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 
@@ -37,8 +42,11 @@ function canonicalArray(value: readonly unknown[]): string {
   }
   return `[${entries.join(',')}]`
 }
+const judgedTexts = new WeakMap<object, string>()
 function canonicalObject(value: object): string {
-  return `{${Object.keys(value)
+  const known = judgedTexts.get(value)
+  if (known !== undefined) return known
+  const text = `{${Object.keys(value)
     .sort()
     .map(key => {
       const descriptor = Object.getOwnPropertyDescriptor(value, key)
@@ -47,6 +55,8 @@ function canonicalObject(value: object): string {
       return `${JSON.stringify(key)}:${canonical(descriptor.value)}`
     })
     .join(',')}}`
+  if (isJudgedModelRequest(value)) judgedTexts.set(value, text)
+  return text
 }
 export function digest(value: unknown): string {
   return createHash('sha256').update(canonical(value)).digest('hex')

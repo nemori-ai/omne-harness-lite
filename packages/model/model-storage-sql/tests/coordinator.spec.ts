@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import {
   decodeDispatchId,
@@ -14,6 +14,7 @@ import {
   type ModelOperationId,
 } from '@omne-harness/model-contract'
 import {
+  judgeFixedModelRequest,
   type ExecutionRef,
   type ModelCommands,
   type ModelConsumerOwnerDeclaration,
@@ -517,6 +518,27 @@ describe('the synchronous fence', () => {
     ).toEqual({ kind: 'unknown', diagnostic: 'transport-start-unknown' })
     expect(fence.enter()).toEqual({ kind: 'unknown', diagnostic: 'dispatch-already-claimed' })
     expect(fence.starts()).toBe(1)
+  })
+
+  it('checks a send whose request the judge has judged without reading the request again', async () => {
+    const subject = sqlAssembly()
+    const { demand } = await drive(subject, callId('judged'), 'prepared')
+    const judged = judgeFixedModelRequest(demand.request)
+    if (!('ok' in judged)) throw new Error('the fixture request is refused')
+    const held = { ...demand, request: judged.ok }
+    expect(subject.coordinator.check(held, 'prepare')).toEqual({ ok: undefined })
+    const reads = [vi.spyOn(Reflect, 'ownKeys'), vi.spyOn(Object, 'keys')]
+    const readOf = (target: unknown) =>
+      reads.reduce((sum, read) => sum + read.mock.calls.filter(([of]) => of === target).length, 0)
+    try {
+      expect(subject.coordinator.check(held, 'prepare')).toEqual({ ok: undefined })
+      expect(readOf(held.request)).toBe(0)
+      const copied = { ...held, request: structuredClone(judged.ok) }
+      expect(subject.coordinator.check(copied, 'prepare')).toEqual({ ok: undefined })
+      expect(readOf(copied.request)).toBeGreaterThan(0)
+    } finally {
+      for (const read of reads) read.mockRestore()
+    }
   })
 
   it('accepts only a core that runs on the storage of its mirror', () => {
