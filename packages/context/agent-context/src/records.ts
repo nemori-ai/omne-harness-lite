@@ -2,15 +2,33 @@ import { createHash } from 'node:crypto'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { Adoption, DurableEvidence } from '@omne-harness/request-context-contract'
 
+const frozenTexts = new WeakMap<object, string>()
+
+const heldAsData = (value: object): boolean =>
+  Object.values(Object.getOwnPropertyDescriptors(value)).every(member => 'value' in member)
+
+// The text of a value frozen through and through is kept with it: such a value cannot change.
 export function canonical(value: unknown): string {
   if (value === undefined) return 'null'
   if (value === null || typeof value !== 'object') return JSON.stringify(value)
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
-  return `{${Object.entries(value)
-    .filter(([, member]) => member !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([name, member]) => `${JSON.stringify(name)}:${canonical(member)}`)
-    .join(',')}}`
+  const kept = frozenTexts.get(value)
+  if (kept !== undefined) return kept
+  let frozen = Object.isFrozen(value) && heldAsData(value)
+  const textOf = (member: unknown): string => {
+    const text = canonical(member)
+    if (frozen && typeof member === 'object' && member !== null && !frozenTexts.has(member))
+      frozen = false
+    return text
+  }
+  const text = Array.isArray(value)
+    ? `[${value.map(textOf).join(',')}]`
+    : `{${Object.entries(value)
+        .filter(([, member]) => member !== undefined)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([name, member]) => `${JSON.stringify(name)}:${textOf(member)}`)
+        .join(',')}}`
+  if (frozen) frozenTexts.set(value, text)
+  return text
 }
 
 export function digest(value: unknown): string {
