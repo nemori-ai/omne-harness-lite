@@ -51,6 +51,7 @@ export const NOT_COVERED: Readonly<Record<string, string>> = {
   'session.prompt-segment-admitted': BETWEEN_ROUNDS,
   'session.mode-changed': BETWEEN_ROUNDS,
   'session.model-selected': BETWEEN_ROUNDS,
+  'session.loop-selected': BETWEEN_ROUNDS,
   'session.declaration-adopted': BETWEEN_ROUNDS,
   'session.context-registration-changed': BETWEEN_ROUNDS,
   'session.workspace-changed': BETWEEN_ROUNDS,
