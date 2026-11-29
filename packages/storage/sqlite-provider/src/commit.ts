@@ -4,12 +4,13 @@ import {
   type CommitRejectReason,
   type CommitRequestV2,
   type CommitResultV2,
+  type JsonValue,
   type SqlIdentity,
   type SqlStorage,
 } from '@omne-harness/sql-contract'
 import { type Core, identityKey, sameScope } from './core.ts'
 import { decodeIdentity, decodeReleases, decodeShare, isDigest, isName } from './fields.ts'
-import { canonicalJson, isStrictJson, jsonShape, utf8Length } from './json.ts'
+import { canonicalJson, isStrictJson, jsonShape, utf8Length, writeJson } from './json.ts'
 import type { CommitReply } from './worker/protocol.ts'
 import type { Acquired, Granted } from './waiting.ts'
 import { observeReply, WorkerExited } from './writer-client.ts'
@@ -55,6 +56,18 @@ function commandsValid(commands: unknown): commands is CommitRequestV2['commands
   )
 }
 
+// The facts are already judged strict JSON: what stands beside them is judged here, and the text is written once.
+function commandBytes(command: CommitRequestV2['commands'][number]): number {
+  canonicalJson({ ...command, facts: null })
+  return utf8Length(writeJson(command as unknown as JsonValue))
+}
+
+// The bytes of the canonical text of the whole request, from those of its commands.
+function wholeBytes(input: CommitRequestV2, commands: readonly number[]): number {
+  const around = utf8Length(canonicalJson({ ...input, commands: [] }))
+  return commands.reduce((sum, each) => sum + each, around) + Math.max(0, commands.length - 1)
+}
+
 function judge(core: Core, input: CommitRequestV2, options: CommitOptions | undefined): Judged {
   const { config } = core
   const rejected = (reason: CommitRejectReason): Judged => ({ kind: 'rejected', reason })
@@ -94,16 +107,19 @@ function judge(core: Core, input: CommitRequestV2, options: CommitOptions | unde
           reason: 'command_limit',
           measured: `${limit} ${String(measured)} > ${String(config[limit])}${participant === undefined ? '' : ` (participant ${participant})`}`,
         }
+  const bytes: number[] = []
   const limited =
     firstOf(commands, item =>
       over('maxJsonDepth', jsonShape(item.facts).depth, item.participant),
     ) ??
     over('maxCommandsPerCommit', commands.length) ??
-    firstOf(commands, item =>
-      over('maxCommandBytes', utf8Length(canonicalJson(item)), item.participant),
-    )
+    firstOf(commands, item => {
+      const measured = commandBytes(item)
+      bytes.push(measured)
+      return over('maxCommandBytes', measured, item.participant)
+    })
   if (limited !== null) return limited
-  const requestBytes = utf8Length(canonicalJson(input))
+  const requestBytes = wholeBytes(input, bytes)
   const whole = over('maxRequestBytes', requestBytes)
   if (whole !== null) return whole
   return {

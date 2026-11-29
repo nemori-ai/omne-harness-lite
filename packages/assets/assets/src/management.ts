@@ -22,12 +22,18 @@ import {
   type TenantPublishing,
   type TenantPublishOutcome,
 } from './publishing.ts'
+import type { Publisher } from './publishing.ts'
 import type { AssetSummary } from './summary.ts'
 
 export type AssetOrigin = 'customized' | 'official'
 
 export type AssetRow = AssetEntry &
-  Readonly<{ holding: string; origin: AssetOrigin; summary: AssetSummary | null }>
+  Readonly<{
+    holding: string
+    origin: AssetOrigin
+    summary: AssetSummary | null
+    publisher?: Publisher
+  }>
 
 export type AssetRowPage = Readonly<{
   kind: 'page'

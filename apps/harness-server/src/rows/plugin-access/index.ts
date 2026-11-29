@@ -60,6 +60,7 @@ function keptData(ctx: Context): KeptData {
 export const pluginAccessRow = defineRow({
   row: 'plugin-access',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [pluginReportsKey],
     injects: [accessRegistryKey, principalIssuerKey],

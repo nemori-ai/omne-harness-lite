@@ -180,6 +180,7 @@ export function createToolHostPlugin(
 export const toolHostRow = defineRow({
   row: 'tool-host',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [toolGenerationsKey, toolOperatorSettingsKey],
     injects: [toolBindingsKey, toolContributionAuthorityKey, toolResidencyReaderKey],

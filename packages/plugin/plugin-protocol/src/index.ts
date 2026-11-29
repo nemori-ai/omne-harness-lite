@@ -64,6 +64,13 @@ export {
   type LoaderDeps,
   type Outcome,
 } from './loader.ts'
+export {
+  STRIKES_START,
+  stepStrikes,
+  type StrikeEvent,
+  type StrikeStep,
+  type Strikes,
+} from './strikes.ts'
 export { memberName, type Named } from './member-name.ts'
 export { wantedOf, type Offered, type Wanted } from './wanted.ts'
 export {

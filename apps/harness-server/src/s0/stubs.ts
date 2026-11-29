@@ -121,6 +121,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   usage: { provides: ['usage', 'usageSources'], injects: ['dynamis'] },
   'usage-adapters': { provides: ['usageSessionScope'], injects: ['usageSources'] },
   'usage-access': { injects: ['accessRegistry', 'principalIssuer'] },
+  'page-bundle-access': { injects: ['accessRegistry'] },
   'canvas-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'interface-access': {
     provides: ['interfaceInspections'],

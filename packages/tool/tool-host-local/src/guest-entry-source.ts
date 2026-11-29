@@ -1,3 +1,4 @@
+import { GuestCallEnded } from '@omne-harness/execution-environment-contract'
 import { judgeContentBlock } from '@omne-harness/content-block'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { succeed } from '@omne-harness/operation-result'
@@ -179,6 +180,10 @@ function rendered(text: string): ToolRenderedResult<ToolMessageContentBlock> {
 const reasonOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
+/** The domain ended the call at its time limit or terminated it: whether the function did its work is not known, read or write. */
+const endedText = (name: string, error: GuestCallEnded): string =>
+  `${name} unknown reason=${error.ended === 'timed-out' ? 'time-limit' : 'terminated'} ${error.message}. Whether it did its work is not known, and it is not run again: check before you call it once more.`
+
 /** Each tool the code gives becomes the entry prefix + name; the gate, the plugin as capability and no program calls are fixed here, and the function never sees the principal. */
 export function guestEntrySource<P>(
   made: unknown,
@@ -223,6 +228,7 @@ export function guestEntrySource<P>(
         if (text === undefined) throw new Error('it returned a value that is not JSON')
         return rendered(`done ${call.name}\n${text}`)
       } catch (error) {
+        if (error instanceof GuestCallEnded) return rendered(endedText(call.name, error))
         if (found.tool.effect === 'read') return rendered(`${call.name} failed: ${reasonOf(error)}`)
         throw new Error(
           `${call.name} threw: ${reasonOf(error)}. Whether it changed anything is not known; it is not run again.`,

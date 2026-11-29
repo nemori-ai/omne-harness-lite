@@ -109,6 +109,10 @@ export function createTelemetryBinding(options: TelemetryBindingOptions): Teleme
   const plugin = defineRow({
     row: 'telemetry',
     implementation: 'real',
+    swap: {
+      way: 'restart',
+      why: "this run's telemetry runtime and log bridge live outside the tree",
+    },
     lifecycle: { kind: 'none' },
     manifest: { provides: [telemetryKey], injects: [], sameProviderGroup: null },
     plugin: {

@@ -12,6 +12,7 @@ import { defineRow } from '../../row.ts'
 export const identityRow = defineRow({
   row: 'identity',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [
       identityOperationsKey,

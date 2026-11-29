@@ -281,6 +281,20 @@ describe('what a tenant holds on the point of a category, name by name', () => {
     expect(new Set(read?.names.values()).size).toBe(3)
   })
 
+  it('tells apart the names with an entry of the tenant layer, in the order of their text, enabled or not', async () => {
+    const w = await told()
+    await w.registry.root.plugin(
+      broughtDefinitionsPlugin('gadgets-official', 'gadget.items', [
+        { name: 'omega', item: item('official/gadget/omega'), body: { kind: 'null' } },
+        { name: 'alpha', item: item('official/gadget/alpha'), body: { kind: 'null' } },
+      ]),
+    )
+    w.tell([beta, { ...alpha, item: { ...alpha.item, disabled: true } }])
+    expect(w.names()?.own).toEqual(['alpha', 'beta'])
+    w.tell([beta])
+    expect(w.names()?.own).toEqual(['beta'])
+  })
+
   it('changes the digest of a name when what is held under it changes, and of no other name', async () => {
     const w = await told()
     w.tell([alpha, beta])

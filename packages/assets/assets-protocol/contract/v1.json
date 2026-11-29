@@ -3,11 +3,13 @@
     "1": "sha256:413257d73f87625b471258278c15238fd33ab87b2b5eeb65539ac420ca1fb19c",
     "2": "sha256:d0fd75b96c239c86a84fc5b48b61db1f33940b230a1ddb7f0e95a4de060b2086",
     "3": "sha256:7be64b15dc032604b467c193e2552ecd24cad5bff312c8bdb22adafd819ac00f",
-    "4": "sha256:1b45f07a5e1c2dd8e7467ccd415e2bdb837e856dfaa13132c430fa1d11742e23"
+    "4": "sha256:1b45f07a5e1c2dd8e7467ccd415e2bdb837e856dfaa13132c430fa1d11742e23",
+    "5": "sha256:95ec2fa76f35a8e9dacfcdf48d26b08fd2b82cd4ed879f64fe7f4d9d65fa5e6c",
+    "6": "sha256:a705b92f8320db8d8a12c71555111fb617fa41ea8762b408208f8d5f94d16e5f"
   },
   "major": 1,
   "name": "assets",
-  "revision": 4,
+  "revision": 6,
   "rules": {
     "observations": {
       "observe-assets": {
@@ -774,6 +776,13 @@
                                 ]
                               }
                             },
+                            "code": {
+                              "optional": true,
+                              "rule": {
+                                "kind": "boolean"
+                              },
+                              "since": 6
+                            },
                             "id": {
                               "rule": {
                                 "kind": "one-of",
@@ -971,6 +980,59 @@
                           "official"
                         ]
                       }
+                    },
+                    "publisher": {
+                      "optional": true,
+                      "rule": {
+                        "kind": "one-of",
+                        "rules": [
+                          {
+                            "fields": {
+                              "kind": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "person"
+                                  ]
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          {
+                            "fields": {
+                              "kind": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "agent"
+                                  ]
+                                }
+                              },
+                              "session": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          {
+                            "fields": {
+                              "kind": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "unknown"
+                                  ]
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          }
+                        ]
+                      },
+                      "since": 5
                     },
                     "selection": {
                       "rule": {
@@ -2280,6 +2342,59 @@
                             "official"
                           ]
                         }
+                      },
+                      "publisher": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "fields": {
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "person"
+                                    ]
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "agent"
+                                    ]
+                                  }
+                                },
+                                "session": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "unknown"
+                                    ]
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            }
+                          ]
+                        },
+                        "since": 5
                       },
                       "selection": {
                         "rule": {

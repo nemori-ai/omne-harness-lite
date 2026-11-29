@@ -2,7 +2,7 @@ import { GovernanceDefinitionBundleSchema } from '@omne-harness/governance-contr
 import { projectPermissionSettings, type PermissionDefinition } from '@omne-harness/permissions'
 import { canonicalDigest } from '@omne-harness/tool'
 import {
-  commandGateOf,
+  commandGatesOf,
   toolGatesOf,
   type Adoption,
   type ToolDefinition,
@@ -41,10 +41,11 @@ export function releasedGatesOf(
 ): ReleasedGate[] {
   const commands = definition.kind === 'commands' ? definition.commands.map(c => c.name) : [null]
   return toolGatesOf(definition).flatMap(gate => {
-    const own = commands.filter(command => {
-      const found = commandGateOf(definition, command, named)
-      return found.kind === 'gate' && found.gate.id === gate.id
-    })
+    const own = commands.filter(command =>
+      commandGatesOf(definition, command, named).some(
+        found => found.kind === 'gate' && found.gate.id === gate.id,
+      ),
+    )
     return own.length === 0
       ? []
       : [{ ...gate, commands: own.filter((name): name is string => name !== null) }]

@@ -1,6 +1,6 @@
 // node scripts/build.ts [test | release]: one profile's page, bundles and manifest in dist/<profile>.
 // The dev profile is built only by scripts/dev.ts, in watch mode.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { build } from 'vite'
 import {
@@ -32,6 +32,12 @@ export async function buildProfile(profile: BuildProfile): Promise<void> {
     bundleProtocolsText(domainProtocols),
   )
   for (const bundle of BUNDLES) await build(bundleConfig(profile, bundle))
+  // The keys of the publisher ride beside the bundles: the main process reads them from `../config`.
+  mkdirSync(resolve(desktopDir, bundleDir(profile), 'config'), { recursive: true })
+  copyFileSync(
+    resolve(desktopDir, 'config', 'publisher-keys.json'),
+    resolve(desktopDir, bundleDir(profile), 'config', 'publisher-keys.json'),
+  )
   writeManifest(profile)
 }
 

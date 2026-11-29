@@ -15,6 +15,8 @@ export type ImpactLine = Readonly<{
   says: string
 }>
 
+export type CodeMember = Readonly<{ point: string; key: string; side: 'client' | 'server' }>
+
 /** What a change of one holding would do. The assets do not know it; the assembly adapts this port. */
 export type ChangeImpact = Readonly<{
   of(
@@ -30,6 +32,7 @@ export type ChangeImpact = Readonly<{
         lines: readonly ImpactLine[]
         loads: string | null
         advice: string | null
+        code?: readonly CodeMember[]
       }>
     | Readonly<{ kind: 'unavailable'; reason: string }>
   >
@@ -44,6 +47,7 @@ export type PlacedLine = Readonly<{
   standing: string
   says: string
   side?: 'client' | 'server'
+  code?: boolean
 }>
 export type RefusedLine = Readonly<{
   at: string

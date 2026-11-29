@@ -65,6 +65,7 @@ class TenantSkillAccess extends SkillAccessService<unknown, unknown> {
 export const skillsRow = defineRow({
   row: 'skills',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [skillCatalogKey, skillAccessKey, sessionSkillsKey, skillEntrySourcesKey],
     injects: [tenantAssetsKey, assetCategoriesKey, dynamisKey],

@@ -174,3 +174,18 @@ export function publishedViewPortsOf(ctx: Context, declared = true): PublishedVi
     recoverSession: input => modes.recoverSession(input),
   }
 }
+
+export function publishedViewReadsOf(ctx: Context): PublishedViewPorts | null {
+  const session = ctx.intercept(sessionKey, { caller: 'coordinator' }).get(sessionKey, false)
+  const eligibility = ctx.get(runtimeContextReaderEligibilityKey, false)
+  const runtime = ctx
+    .intercept(runtimeContextKey, { consumer: 'coordinator' })
+    .get(runtimeContextKey, false)
+  if (!session || !eligibility || !runtime) return null
+  return {
+    work: session.work,
+    eligibility,
+    runtime,
+    recoverSession: async () => ({ kind: 'ready' }),
+  }
+}

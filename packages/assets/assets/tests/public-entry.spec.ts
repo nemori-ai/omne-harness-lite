@@ -6,6 +6,7 @@ it('exports the registry, identity, and pin operations', () => {
     'ASSET_LAYERS',
     'MAX_ASSET_PAGE',
     'SUMMARY_LIMITS',
+    'UNKNOWN_PUBLISHER',
     'admitCategory',
     'admitSummary',
     'askedBy',

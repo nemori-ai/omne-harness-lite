@@ -84,6 +84,7 @@ const promptCommandSourcePlugin: Plugin.Object = {
 export const promptCommandSourceRow = defineRow({
   row: 'prompt-command-source',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [commandEntrySourcesKey],

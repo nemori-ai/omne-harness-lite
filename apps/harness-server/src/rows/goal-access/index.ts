@@ -34,6 +34,7 @@ const plugin = createGoalAccessPlugin({
 export const goalAccessRow = defineRow({
   row: 'goal-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey, principalIssuerKey],

@@ -59,6 +59,7 @@ const pluginOf = (ctx: Context) =>
 export const notificationAccessRow = defineRow({
   row: 'notification-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey, principalIssuerKey],

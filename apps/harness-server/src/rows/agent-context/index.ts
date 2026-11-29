@@ -49,6 +49,7 @@ class AgentContextRowPlugin extends Assembled {
 export const agentContextRow = defineRow({
   row: 'agent-context',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [agentRequestsKey],
     injects: [

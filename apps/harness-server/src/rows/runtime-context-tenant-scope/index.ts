@@ -22,6 +22,7 @@ const plugin: Plugin.Object = {
 export const runtimeContextTenantScopeRow = defineRow({
   row: 'runtime-context-tenant-scope',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [runtimeContextTenantBlocksKey, runtimeContextTenantScopeKey],
     injects: [runtimeContextKey, dynamisKey],

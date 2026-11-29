@@ -23,6 +23,7 @@ import { definitionDefaultsOf, sessionDefaultsOf } from './defaults.ts'
 export const scheduleSessionRow = defineRow({
   row: 'schedule-session',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [

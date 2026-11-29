@@ -413,6 +413,9 @@ export async function fixture(
   const resourceRecovery: { answer: ExecutionEnvironment<unknown>['recoverResources'] } = {
     answer: async () => ({ kind: 'unknown', cause: 'provider' }),
   }
+  const leaseRelease: { answer: () => Promise<{ kind: 'released' }> } = {
+    answer: async () => ({ kind: 'released' }),
+  }
   const execution: ExecutionEnvironment<unknown> = {
     resolvePlacement: async () => placement,
     acquire: async (_access, input) => ({
@@ -422,7 +425,7 @@ export async function fixture(
         instance: { id: String(input.acquisition), generation: '1' },
         continuity: placement.continuity,
         facility: () => undefined,
-        release: async () => ({ kind: 'released' }),
+        release: () => leaseRelease.answer(),
         invalidated: new Promise(() => {}),
       },
       adoption: {
@@ -752,6 +755,7 @@ export async function fixture(
     deliveries,
     signals,
     resourceRecovery,
+    leaseRelease,
     launches: () => launches,
     forwarded,
     forwarding,

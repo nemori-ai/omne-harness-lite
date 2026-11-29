@@ -37,6 +37,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
 export const sessionHistoryIndexRow = defineRow({
   row: 'session-history-index',
   implementation: 'real',
+  swap: { way: 'restart', why: 'it owns the history index directory and its worker thread' },
   manifest: { provides: [sessionHistoryIndexKey], injects: [], sameProviderGroup: null },
   lifecycle: { kind: 'body', phase: 'composition' },
   Config: sessionHistoryIndexRowConfigSchema,

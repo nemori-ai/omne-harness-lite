@@ -81,10 +81,18 @@ export type ToolGate = Readonly<{ id: string; title: string; default: ToolGateDe
 /** The kind of a typed release detail, with its major version, and the JSON Schema of its value. */
 export type ToolCommandReleaseDetail = Readonly<{ kind: string; schema: JsonValue }>
 /** `null` declares the command ungated. */
-export type ToolCommandRelease = Readonly<{
-  gate: string | null
-  detail?: ToolCommandReleaseDetail
+export type ToolGateSelection = Readonly<{
+  field: string
+  cases: readonly Readonly<{ value: string; gate: string }>[]
+  otherwise?: string
 }>
+export type ToolCommandRelease =
+  | Readonly<{ gate: string | null; detail?: ToolCommandReleaseDetail }>
+  | Readonly<{
+      gates: readonly string[]
+      select: ToolGateSelection
+      detail?: ToolCommandReleaseDetail
+    }>
 export type ToolCommandDeclaration = Readonly<{
   name: string
   summary: string

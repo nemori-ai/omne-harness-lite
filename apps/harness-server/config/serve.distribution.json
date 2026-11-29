@@ -1353,6 +1353,11 @@
       "id": "plugin-storage",
       "plugin": "pluginStorageRow",
       "config": {}
+    },
+    {
+      "id": "page-bundle-access",
+      "plugin": "pageBundleAccessRow",
+      "config": {}
     }
   ]
 }

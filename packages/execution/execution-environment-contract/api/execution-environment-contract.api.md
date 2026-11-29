@@ -62,6 +62,7 @@
 - `FileVersion` · `facilities/files.d.ts`
 - `FileWriteResult` · `facilities/files.d.ts`
 - `FilesScope` · `files-scope.d.ts`
+- `GuestCallEnded` · `facilities/guest-modules.d.ts`
 - `GuestCallOptions` · `facilities/guest-modules.d.ts`
 - `GuestData` · `facilities/guest-modules.d.ts`
 - `GuestFunction` · `facilities/guest-modules.d.ts`
@@ -940,6 +941,10 @@ export declare class GuestFunction {
     readonly ref: number;
     constructor(unit: string, ref: number);
 }
+export declare class GuestCallEnded extends Error {
+    readonly ended: 'timed-out' | 'terminated';
+    constructor(ended: 'timed-out' | 'terminated', message: string);
+}
 export type GuestValue = null | boolean | number | string | GuestFunction | Uint8Array | readonly GuestValue[] | Readonly<{
     [key: string]: GuestValue;
 }>;
@@ -1350,7 +1355,7 @@ export { imagePointOnScreen, screenFacility, screenPointOnDesktop } from './faci
 export type { ScreenFacility, ScreenFrame, ScreenId, ScreenInfo, ScreenPoint, ScreenRegion, ScreenSize, } from './facilities/screen.ts';
 export { isProgramEntry, isProgramFailureName, programFacility } from './facilities/program.ts';
 export type { ProgramAnswer, ProgramCall, ProgramDeterminism, ProgramFacility, ProgramLimitName, ProgramLimits, ProgramOutcome, ProgramRun, ProgramRunRequest, } from './facilities/program.ts';
-export { GuestFunction } from './facilities/guest-modules.ts';
+export { GuestCallEnded, GuestFunction } from './facilities/guest-modules.ts';
 export type { GuestCallOptions, GuestData, GuestHandle, GuestLimits, GuestLoaded, GuestModules, GuestOutcome, GuestReadiness, GuestUnit, GuestValue, HostBridge, } from './facilities/guest-modules.ts';
 export { createRecoveryAccess } from './ports.ts';
 export type { FacilityGuard, ManagedResource, RecoveryAccess, RecoveryAuthority, ResourceLedger, RetainedProcessLedger, RetainedTerminalLedger, ScopeTerminalRetention, } from './ports.ts';

@@ -5,6 +5,7 @@ it('the root entry exports the tool module, its parts and the call source', asyn
   expect(Object.keys(root).sort()).toEqual([
     'answerExtensions',
     'attachExtensionsSource',
+    'attachReleaseSource',
     'createExtensionsAuthor',
     'extensionsAdoption',
     'extensionsCommandNames',

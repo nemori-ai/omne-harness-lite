@@ -32,6 +32,7 @@ const plugin = createCanvasAccessPlugin({
 export const canvasAccessRow = defineRow({
   row: 'canvas-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey, principalIssuerKey],

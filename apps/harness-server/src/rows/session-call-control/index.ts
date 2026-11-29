@@ -29,6 +29,7 @@ const plugin: Plugin.Object = {
 export const sessionCallControlRow = defineRow({
   row: 'session-call-control',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [sessionCallControlKey, sessionCallStatesKey, sessionDerivedInputsKey],
     injects: [],

@@ -1,4 +1,5 @@
 import {
+  askedBy,
   capabilityId,
   digestBytes,
   type AskedCategories,
@@ -54,6 +55,17 @@ export type Handler<K extends ExtensionsCommandName> = (
   ready: Ready,
   params: ArgumentsOf<K>['params'],
 ) => Promise<Answer>
+
+export function facesOf(source: ExtensionsCallSource): CallFaces | undefined {
+  try {
+    const faces = source.faces()
+    return faces === undefined
+      ? undefined
+      : { ...faces, categories: askedBy(faces.categories, source.tenant) }
+  } catch {
+    return undefined
+  }
+}
 
 export function revisionOf(source: ExtensionsCallSource): string | null {
   try {
@@ -293,7 +305,14 @@ async function directoryContent(
   return { kind: 'directory', from: found }
 }
 
-const impact: Handler<'impact'> = async (ready, params) => {
+type ImpactParams = ArgumentsOf<'impact'>['params']
+type Impacted = Readonly<{
+  told: Extract<Awaited<ReturnType<ExtensionsCallSource['impact']['of']>>, { kind: 'changes' }>
+  name: string
+  status: string
+}>
+
+export async function impactOf(ready: Ready, params: ImpactParams): Promise<Impacted | Answer> {
   const { source, faces, scope } = ready
   const change = params.change ?? 'publish'
   if (params.dir === undefined && params.name === undefined)
@@ -330,13 +349,20 @@ const impact: Handler<'impact'> = async (ready, params) => {
     return unavailable('impact', `the impact cannot be read now: ${asked.reason}${layout}`)
   }
   const status = asset.kind === 'asset' ? 'published' : 'not published'
+  return { told: asked, name, status }
+}
+
+const impact: Handler<'impact'> = async (ready, params) => {
+  const read = await impactOf(ready, params)
+  if (!('told' in read)) return read
+  const { told, name, status } = read
   return done(
     'impact',
     [
-      `${params.category} ${name} (${status}), ${change}:`,
-      ...impactBody(asked.lines, asked.loads, asked.advice),
+      `${params.category} ${name} (${status}), ${params.change ?? 'publish'}:`,
+      ...impactBody(told.lines, told.loads, told.advice),
     ],
-    revisionOf(source),
+    revisionOf(ready.source),
   )
 }
 

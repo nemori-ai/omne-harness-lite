@@ -18,6 +18,7 @@ it('exports on the root only the names members outside the Tool group import, an
     'callLabel',
     'commandCallSchema',
     'commandGateOf',
+    'commandGatesOf',
     'commandMenu',
     'declaredReturn',
     'decodeCommandCallText',

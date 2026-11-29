@@ -3,6 +3,7 @@ import type { LocalPackages } from '@omne-harness/assets-local'
 import type {
   GuestHandle,
   GuestModules,
+  GuestOutcome,
   GuestValue,
 } from '@omne-harness/execution-environment-contract'
 import { entryName, guestEntry, hosted, type GuestCalls } from '@omne-harness/plugin-host-local'
@@ -34,7 +35,11 @@ const now = () =>
   /* wall-clock: operation-timing -- The deadline of a guest call is an instant on the wall clock. */ Date.now()
 
 /** The code of each tenant plugin, one unit per version, in the restricted execution domain; never imported into the process. */
-export function guestUnits(guests: GuestModules, callMs: number): GuestUnits {
+export function guestUnits(
+  guests: GuestModules,
+  callMs: number,
+  settled?: (tenant: string, wanted: Wanted, kind: GuestOutcome['kind']) => void,
+): GuestUnits {
   const units = new Map<string, Promise<Unit>>()
   const keyOf = (tenant: string, wanted: Wanted) => `${tenant}\n${wanted.name}\n${wanted.version}`
 
@@ -65,7 +70,14 @@ export function guestUnits(guests: GuestModules, callMs: number): GuestUnits {
     })
     if (told.kind !== 'loaded') throw new Error(told.reason)
     const handle: GuestHandle = told.handle
-    return { calls: { modules: guests, handle, callMs, now }, exports: told.exports, modules }
+    const calls: GuestCalls = {
+      modules: guests,
+      handle,
+      callMs,
+      now,
+      ...(settled !== undefined && { settled: kind => settled(tenant, wanted, kind) }),
+    }
+    return { calls, exports: told.exports, modules }
   }
 
   return {

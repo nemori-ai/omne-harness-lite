@@ -52,6 +52,7 @@ const skillCommandSourcePlugin: Plugin.Object = {
 export const skillCommandSourceRow = defineRow({
   row: 'skill-command-source',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [commandEntrySourcesKey],

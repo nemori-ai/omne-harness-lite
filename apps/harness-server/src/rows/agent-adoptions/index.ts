@@ -56,6 +56,7 @@ const plugin: Plugin.Object = {
 export const agentAdoptionsRow = defineRow({
   row: 'agent-adoptions',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [agentAdoptionsKey, definitionMappingsKey, agentDefinitionCatalogKey],
     injects: [],

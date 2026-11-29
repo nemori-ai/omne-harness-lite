@@ -102,6 +102,7 @@ const plugin: Plugin.Object = {
 export const sessionAd03Row = defineRow({
   row: 'session-ad03',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [
       runtimeContextReaderEligibilityKey,

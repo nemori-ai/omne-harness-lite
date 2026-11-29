@@ -414,10 +414,18 @@ describe('where a held plugin is placed now', () => {
         point: 'shell.part-style',
         key: 'session.composer.send',
         side: 'client',
+        code: false,
         standing: 'in effect',
         says: '',
       },
-      { point: 'session.tool-call', key: 'Web', side: 'client', standing: 'in effect', says: '' },
+      {
+        point: 'session.tool-call',
+        key: 'Web',
+        side: 'client',
+        code: true,
+        standing: 'in effect',
+        says: '',
+      },
     ])
     expect(answer.clients).toEqual([{ label: 'desktop-1, connected', says: 'loaded' }])
     expect(answer.advice).toBeNull()
@@ -497,6 +505,7 @@ describe('where a held plugin is placed now', () => {
     expect(answer.places[0]).toEqual({
       point: 'shell.part-style',
       side: 'client',
+      code: false,
       key: 'session.composer.send',
       standing: 'conflict',
       says: 'with plugin round; neither is in effect, the built-in shows',
@@ -526,6 +535,7 @@ describe('where a held plugin is placed now', () => {
         key: '',
         id: 'weather-now',
         side: 'client',
+        code: true,
         standing: 'in effect',
         says: '',
       },

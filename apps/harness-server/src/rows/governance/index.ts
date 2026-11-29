@@ -170,6 +170,7 @@ class StandingDestination extends StandingDestinationResolverService {
 export const governanceRow = defineRow({
   row: 'governance',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [
       sessionPermissionBackendKey,

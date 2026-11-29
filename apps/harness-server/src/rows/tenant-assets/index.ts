@@ -35,6 +35,7 @@ import { heldOnRegistry } from './held.ts'
 import { publishStandingOf } from './held-standing.ts'
 import { openTenantAssets, TenantAssetsHost } from './host.ts'
 import { provideTenantAssets, tenantAssetsKey } from './service.ts'
+import { publisherOf } from './publisher.ts'
 
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 
@@ -71,6 +72,7 @@ function sweepUploads(ctx: Context, host: TenantAssetsHost, idleMs: number): voi
 export const tenantAssetsRow = defineRow({
   row: 'tenant-assets',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [tenantAssetsKey, assetPublishingKey, assetManagementKey, assetChangesKey],
     injects: [
@@ -143,6 +145,7 @@ export const tenantAssetsRow = defineRow({
         const assets = await host.openForWriting(tenant)
         return assets === undefined ? undefined : createTenantPublisher(assets, tenant)
       },
+      whoPublishes: publisherOf,
     })
     new AssetPublishingService(ctx, publishing)
     new AssetManagementService(

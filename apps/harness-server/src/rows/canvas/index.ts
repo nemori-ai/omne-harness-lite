@@ -38,6 +38,7 @@ export async function canvasCombination(): Promise<Combination> {
 export const canvasRow = defineRow({
   row: 'canvas',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [canvasKey, canvasChangesKey],
     injects: [storageKey, dynamisKey, tenantDomainLookupKey],

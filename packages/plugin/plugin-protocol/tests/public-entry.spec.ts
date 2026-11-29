@@ -9,6 +9,7 @@ it('the root entry gives the plugin/v1 contract, the manifest, the judgment of a
     'MANIFEST_FILE',
     'MANIFEST_SCHEMA',
     'NO_FLOOR',
+    'STRIKES_START',
     'UNWANTED',
     'bindPorts',
     'callerBound',
@@ -34,6 +35,7 @@ it('the root entry gives the plugin/v1 contract, the manifest, the judgment of a
     'reasonText',
     'standingOf',
     'stepSide',
+    'stepStrikes',
     'wantedOf',
     'wayOf',
   ])

@@ -3,6 +3,7 @@ import type {
   CategoryListing,
   ImpactLine,
   ManagedAsset,
+  Publisher,
   Placement,
   RefusedLine,
 } from '@omne-harness/assets'
@@ -52,14 +53,22 @@ export function impactBody(
 type Asset = Extract<ManagedAsset, Readonly<{ kind: 'asset' }>>
 type Placed = Awaited<ReturnType<Placement['of']>>
 
+const publishedBy = (publisher: Publisher): string =>
+  publisher.kind === 'person'
+    ? 'published by a person'
+    : publisher.kind === 'agent'
+      ? `published by an agent in session ${publisher.session}`
+      : 'published by someone not known'
+
 /** The head of one held extension: name, version, enabled, origin; its summary and its facts under it. */
 export function assetHead(asset: Asset): string[] {
-  const { capability, version, enabled, origin, summary } = asset.row
+  const { capability, version, enabled, origin, summary, publisher } = asset.row
   const head = [
     `${capability.category} ${capability.name}`,
     version,
     enabled ? 'enabled' : 'disabled',
     origin === 'customized' ? 'held by this tenant' : 'installed with the deployment',
+    ...(publisher === undefined ? [] : [publishedBy(publisher)]),
   ].join('   ')
   if (summary === null) return [head]
   const said = summary.description || summary.title

@@ -15,6 +15,7 @@ import { sessionsPortEntry } from './port.ts'
 export const sessionInputSourcesRow = defineRow({
   row: 'session-input-sources',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [sessionInputSourcesKey],
     injects: [dynamisKey],

@@ -1,4 +1,4 @@
-import type { ImpactLine } from '@omne-harness/assets'
+import type { CodeMember, ImpactLine } from '@omne-harness/assets'
 import {
   membersOf,
   reasonText,
@@ -38,6 +38,7 @@ export type PluginImpact = Readonly<{
   lines: readonly ImpactLine[]
   loads: string | null
   advice: string | null
+  code: readonly CodeMember[]
 }>
 
 type Placed = Readonly<{ side: SideName; member: Member }>
@@ -219,6 +220,14 @@ function leaving(input: PluginImpactInput, placed: Placed): Told {
   }
 }
 
+export function codeOf(manifest: PluginManifest): readonly CodeMember[] {
+  return (['server', 'client'] as const).flatMap(side =>
+    (manifest[side]?.members ?? []).flatMap(member =>
+      'module' in member ? [{ point: member.point, key: member.key, side }] : [],
+    ),
+  )
+}
+
 function loadsOf(manifest: PluginManifest): string {
   const sides = (['client', 'server'] as const).filter(
     side => (manifest[side]?.members.length ?? 0) > 0,
@@ -272,6 +281,7 @@ export function pluginImpact(input: PluginImpactInput): PluginImpact {
       input.points,
     ),
     loads: loadsOf(manifest),
+    code: codeOf(manifest),
     advice: told.find(each => each.advice !== null)?.advice ?? null,
   }
 }

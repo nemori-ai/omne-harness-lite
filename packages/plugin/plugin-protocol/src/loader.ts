@@ -24,6 +24,7 @@ export type LoaderDeps = Readonly<{
   install: (listed: Listed) => Promise<Outcome>
   /** What the last process kept: the plugins the floor held back, and in which version. */
   held?: ReadonlyMap<string, string>
+  reasons?: ReadonlyMap<string, string>
 }>
 
 export type Loader = Readonly<{
@@ -33,6 +34,7 @@ export type Loader = Readonly<{
   /** What a waiting plugin lacks is there now: it is loaded again in the same version. */
   appeared(name: string): void
   lost(name: string, lacks: readonly Absent[]): void
+  halt(name: string, version: string, reason: string): void
   watch(listener: () => void): () => void
   idle(): Promise<void>
   stop(): Promise<void>
@@ -57,7 +59,10 @@ export function createLoader(deps: LoaderDeps): Loader {
   const work = new Set<Promise<void>>()
   let latest = new Map<string, Listed>()
   let stopped = false
-  for (const [name, version] of deps.held ?? []) sides.set(name, { kind: 'held', version })
+  for (const [name, version] of deps.held ?? []) {
+    const reason = deps.reasons?.get(name)
+    sides.set(name, { kind: 'held', version, ...(reason !== undefined && { reason }) })
+  }
 
   const tagOf = (name: string, version: string): string => `${name}\n${version}`
 
@@ -142,6 +147,9 @@ export function createLoader(deps: LoaderDeps): Loader {
     },
     lost(name, lacks) {
       if (!stopped && latest.has(name)) move(name, { kind: 'lost', lacks })
+    },
+    halt(name, version, reason) {
+      if (!stopped) move(name, { kind: 'stopped', version, reason })
     },
     watch(listener) {
       listeners.add(listener)

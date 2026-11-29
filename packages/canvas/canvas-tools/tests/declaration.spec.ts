@@ -40,7 +40,14 @@ describe('the Canvas declaration', () => {
       { id: 'lock', title: '锁', default: 'deny' },
     ])
     const under = (gate: string) =>
-      definition.commands.filter(item => item.release?.gate === gate).map(item => item.name)
+      definition.commands
+        .filter(
+          item =>
+            (item.release !== undefined && 'gate' in item.release
+              ? item.release.gate
+              : undefined) === gate,
+        )
+        .map(item => item.name)
     expect(under('read')).toEqual(['help', 'look', 'away', 'kinds'])
     expect(under('arrange')).toEqual(['place', 'arrange', 'take', 'pile', 'scatter'])
     expect(under('lock')).toEqual(['lock', 'unlock'])

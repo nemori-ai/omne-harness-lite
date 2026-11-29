@@ -97,7 +97,7 @@ export type {
   ProgramRunRequest,
 } from './facilities/program.ts'
 
-export { GuestFunction } from './facilities/guest-modules.ts'
+export { GuestCallEnded, GuestFunction } from './facilities/guest-modules.ts'
 export type {
   GuestCallOptions,
   GuestData,

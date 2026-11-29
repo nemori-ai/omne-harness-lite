@@ -9,6 +9,7 @@ import { pluginEffectPorts } from './effect-ports.ts'
 export const pluginHostRow = defineRow({
   row: 'plugin-host',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [assetCategoriesKey],

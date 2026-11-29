@@ -18,6 +18,7 @@ export const goalDecisionsConfig = z.strictObject({ pollMs: count, deadlineMs: c
 export const goalDecisionsRow = defineRow({
   row: 'goal-decisions',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [modelRuntimeKey, modelDecisionPreparationKey],

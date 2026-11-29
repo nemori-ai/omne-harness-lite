@@ -92,6 +92,7 @@ class ToolResidencyBridge extends ToolResidencyReaderService {
 export const toolResidencyRow = defineRow({
   row: 'tool-residency',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [toolResidencyReaderKey],
     injects: [sessionKey, TOOL_RESIDENCY_PRINCIPAL_KEY],
