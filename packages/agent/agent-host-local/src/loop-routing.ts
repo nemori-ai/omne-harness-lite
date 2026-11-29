@@ -116,9 +116,20 @@ export function withLoops(
       )
     settle()
   })
-  const { runtime } = current
+  const { runtime, control } = current
   return {
     ...current,
+    control: {
+      async quiesce(input) {
+        const handed = await engine.quiesce(input)
+        return 'ok' in handed && handed.ok.kind === 'drained' ? control.quiesce(input) : handed
+      },
+      async handOver(input) {
+        const { principal, tenant, execution } = input
+        const kept = await loops.journal.loadLoop({ principal, tenant, execution })
+        return 'ok' in kept ? engine.handOver(input) : control.handOver(input)
+      },
+    },
     runtime: {
       instance: runtime.instance,
       async resume(input) {

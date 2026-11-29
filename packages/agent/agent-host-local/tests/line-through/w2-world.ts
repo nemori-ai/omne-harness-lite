@@ -397,6 +397,20 @@ export async function openW2World(options: W2Options) {
     ad05?: (target: never) => Promise<unknown>
     ad06?: (target: never) => Promise<unknown>
   } = {}
+  const hostPlugin = observedHost(
+    options,
+    {
+      toolRequests: toolRequestSource,
+      ...(options.enabledExtensions === undefined
+        ? {}
+        : { enabledExtensions: options.enabledExtensions }),
+      ...(options.systemExtensions === undefined
+        ? {}
+        : { systemExtensions: options.systemExtensions }),
+    },
+    observe,
+    clockWatch,
+  )
   const w = await openLineWorld({
     wrapStorage: storage => {
       const counted = countingStorage(storage, counters)
@@ -431,20 +445,7 @@ export async function openW2World(options: W2Options) {
     ...(options.deployedTenants === undefined ? {} : { deployedTenants: options.deployedTenants }),
     ...(options.progression === undefined ? {} : { progression: options.progression }),
     storageLimits: { ...LONG_RUN_LIMITS, ...options.storageLimits },
-    hostPlugin: observedHost(
-      options,
-      {
-        toolRequests: toolRequestSource,
-        ...(options.enabledExtensions === undefined
-          ? {}
-          : { enabledExtensions: options.enabledExtensions }),
-        ...(options.systemExtensions === undefined
-          ? {}
-          : { systemExtensions: options.systemExtensions }),
-      },
-      observe,
-      clockWatch,
-    ),
+    hostPlugin,
     ...(earlier === 'session' ? { holder: 'external' as const } : {}),
     sessionProvider: ObservedSession,
     contextPlugin: createAgentContextPlugin({ measure: observe }),
@@ -1067,6 +1068,8 @@ export async function openW2World(options: W2Options) {
     until,
     warnings,
     consumers,
+    /** The ordered stop of the host, as the release tree stops it. */
+    stopHost: () => hostPlugin.quiesceAll({ signal: new AbortController().signal }),
     releases: () => releases,
     historyReleases: () => historyReleases,
     roundCompletes: () => roundsComplete,

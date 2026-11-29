@@ -8,6 +8,7 @@ import {
   type AgentInstanceId,
   type DurableEvidence,
   type AgentRuntime,
+  type AgentRuntimeControl,
   type ExecutionAttachmentId,
   type Failure,
   type OriginalInputAcceptance,
@@ -24,20 +25,22 @@ import {
 } from '../loop/initial-admission.ts'
 import { submitAccepting, type Ended } from '../submit.ts'
 import { LoopDrive, type LoopEngineDependencies } from './drive.ts'
+import { drainingRefusal, runtimeControl, type Drain } from './runtime-control.ts'
 
 export type LoopInvoke<P> = Parameters<AgentRuntime<P>['invoke']>[0] & Readonly<{ loop: string }>
 
 /** The runtime of the loop engine: an execution it opens is driven by the loop the session chose. */
-export type LoopRuntime<P> = Readonly<{
-  invoke(input: LoopInvoke<P>): Reply<AgentExecutionHandle<P>>
-  /** A new live drive of an execution whose last one is gone: it attaches and goes on from the record. */
-  resume(input: Parameters<AgentRuntime<P>['resume']>[0]): Reply<AgentExecutionHandle<P>>
-  /** The execution this runtime drives now and the attachment its drive holds, if any. */
-  held(): Readonly<{
-    execution: AgentExecutionId
-    executionAttachment: ExecutionAttachmentId
-  }> | null
-}>
+export type LoopRuntime<P> = AgentRuntimeControl<P> &
+  Readonly<{
+    invoke(input: LoopInvoke<P>): Reply<AgentExecutionHandle<P>>
+    /** A new live drive of an execution whose last one is gone: it attaches and goes on from the record. */
+    resume(input: Parameters<AgentRuntime<P>['resume']>[0]): Reply<AgentExecutionHandle<P>>
+    /** The execution this runtime drives now and the attachment its drive holds, if any. */
+    held(): Readonly<{
+      execution: AgentExecutionId
+      executionAttachment: ExecutionAttachmentId
+    }> | null
+  }>
 
 export type LoopRuntimeDependencies<P, B extends ContentBlock> = LoopEngineDependencies<P, B> &
   Pick<AgentDependencies<P, B>, 'access'>
@@ -152,6 +155,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
     AgentExecutionId,
     Readonly<{ drive: LoopDrive<P, B>; stop: AbortController }>
   >()
+  const drain: Drain = { on: false }
 
   const ended: Ended<P> = async at => {
     const read = await deps.loops.journal.loadLoop(at)
@@ -186,6 +190,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
     async invoke(input) {
       const passed = await guard(input, 'invoke', { kind: 'instance', instance: binding.instance })
       if ('failure' in passed) return passed
+      if (drain.on) return fail(drainingRefusal('invoke'))
       const { execution, operation, loop, principal, tenant } = input
       const running = drives.get(execution)
       if (running !== undefined)
@@ -226,6 +231,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
       const { execution, operation, principal, tenant, grant, recovery } = input
       const passed = await guard(input, 'resume', { kind: 'execution', execution })
       if ('failure' in passed) return passed
+      if (drain.on) return fail(drainingRefusal('resume'))
       // Session resumes only what it took back: a drive still here holds an attachment no longer in force.
       drives.get(execution)?.stop.abort()
       const instance = binding.instance
@@ -264,6 +270,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
       }
       return succeed(started(execution, drive))
     },
+    ...runtimeControl(guard, binding.instance, drives, drain),
     held: () => {
       const [driven] = drives.values()
       if (driven === undefined) return null

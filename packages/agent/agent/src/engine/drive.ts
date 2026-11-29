@@ -35,7 +35,7 @@ import {
   type Waiting,
   type CompactionProviderBinding,
 } from '@omne-harness/agent-contract'
-import { succeed, type Outcome } from '@omne-harness/operation-result'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentDependencies } from '../construction.ts'
 import { askTool } from '../loop/contact.ts'
 import { agentEvidence, stepOf, toolConsumption } from '../loop/identities.ts'
@@ -67,6 +67,7 @@ import {
 } from './passes.ts'
 import { ControlSteps, type Urgent } from './control-steps.ts'
 import { EndSteps } from './end-steps.ts'
+import { Handover, type HandoverAnswer, type HandoverAsked } from './handover.ts'
 import { ResultSteps, toolResultOf } from './result-steps.ts'
 import { ModelSteps } from './model-steps.ts'
 import { PointSteps } from './point-steps.ts'
@@ -168,6 +169,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   private poked: (() => void) | null = null
   private awaitsPerson = false
   private readonly urgent: Urgent[] = []
+  private readonly handover = new Handover()
 
   constructor(deps: LoopEngineDependencies<P, B>, of: DriveFor<P>) {
     this.deps = deps
@@ -190,15 +192,39 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.poke()
   }
 
+  handExecutionOver(asked: HandoverAsked): Promise<HandoverAnswer> {
+    return this.handover.ask(asked, () => this.poke())
+  }
+
   async run(signal: AbortSignal): Promise<Failure | null> {
     this.signal = signal
-    while (!signal.aborted) {
-      const step = await this.step()
-      if (step === 'ended') return null
-      if (typeof step === 'object') return step.failure
-      if (step === 'idle') await this.change(signal)
+    let ended: Step = 'idle'
+    while (!signal.aborted && (await this.handed()) === false) {
+      ended = await this.step()
+      if (ended === 'ended' || typeof ended === 'object') break
+      if (ended === 'idle') await this.change(signal)
     }
-    return null
+    const failure = typeof ended === 'object' ? ended.failure : null
+    this.handover.answer(fail(failure ?? { kind: signal.aborted ? 'stale-advance' : 'terminal' }))
+    return failure
+  }
+
+  private async handed(): Promise<boolean> {
+    const asked = this.handover.pending
+    if (asked === null) return false
+    const detached = await this.detach(asked)
+    this.handover.answer(detached)
+    return 'ok' in detached
+  }
+
+  private async detach({ operation, reason }: HandoverAsked): Promise<HandoverAnswer> {
+    const read = await this.deps.loops.journal.loadLoop(this.at())
+    if ('failure' in read) return read
+    const view = this.folded(read.ok)
+    const cancelling = read.ok.controls.some(control => control.command.kind === 'cancel')
+    if (view.state.kind !== 'open' || cancelling || view.calls.some(isAskedEnd) || this.stopped)
+      return fail({ kind: 'terminal' })
+    return this.deps.journal.detach({ ...this.at(), operation, authority: this.authority, reason })
   }
 
   at = () => ({ ...this.access, execution: this.execution })

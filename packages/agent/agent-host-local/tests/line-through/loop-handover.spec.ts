@@ -1,0 +1,172 @@
+// @module-tag slow
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { AgentExecutionId, AgentOperationId } from '@omne-harness/agent-contract'
+import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { agentExecutionRecoveryKey } from '@omne-harness/agent-cordis-contract/cordis'
+import { decodeToolDeliveryId, decodeToolResultVersion } from '@omne-harness/tool-contract/provider'
+import { TENANT, ok } from './world.ts'
+import { evidenceOf, replyText, type W2World } from './w2-world.ts'
+import { appendedTo, cancelRun, loopJournal, openLoop, silent } from './loop-world.ts'
+
+const worlds: W2World[] = []
+const roots: string[] = []
+afterEach(async () => {
+  for (const world of worlds.splice(0)) await world.close()
+  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
+})
+
+const reader: LoopScript = async call => {
+  await call('take')
+  await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
+  return call('finish', 'read')
+}
+
+const never = () => Promise.withResolvers<void>().promise
+
+function recoveryOf(w: W2World) {
+  const recovery = w.ctx.get(agentExecutionRecoveryKey)
+  if (recovery === undefined) throw new Error('no execution recovery is assembled')
+  return recovery
+}
+
+async function attachmentOf(w: W2World, execution: AgentExecutionId) {
+  const status = ok(await recoveryOf(w).status({ ...w.agentAccess, execution }))
+  return status.executionAttachment
+}
+
+const reload = (w: W2World, execution: AgentExecutionId, authority: unknown) =>
+  recoveryOf(w).handOver({
+    ...w.agentAccess,
+    execution,
+    operation: 'hand-over-reload' as AgentOperationId,
+    authority: authority as never,
+    reason: evidenceOf('w2/reload'),
+  })
+
+// The next process: Session finds the execution handed back and takes it up; Tool, asked about the call the last
+// process started, settles it.
+async function nextProcess(root: string) {
+  const w = await openLoop(worlds, reader, {
+    model: silent,
+    tool: () => ({ content: [replyText('again', 'asked again')] }),
+    root,
+    deployedTenants: [TENANT],
+  })
+  const landed = appendedTo(w)
+  const execution = await w.execution()
+  const pending = (await loopJournal(w).loadLoop({ ...w.agentAccess, execution })).ok?.effects[0]
+    ?.pending
+  if (pending?.kind !== 'tool' || pending.association !== 'associated')
+    throw new Error('the record keeps no tool call Tool took')
+  w.tools.queries.contact.always(async () => {
+    void w.toolReceiver.push({
+      access: w.agentAccess,
+      delivery: {
+        kind: 'result',
+        key: {
+          kind: 'result',
+          producer: 'tool',
+          reference: pending.reference,
+          result: ok(decodeToolResultVersion('result-before-handover')),
+        },
+        consumer: pending.position,
+        delivery: ok(decodeToolDeliveryId('delivery-before-handover')),
+        relation: 'original',
+        terminal: { kind: 'completed' },
+        actualTerminal: null,
+        effect: { kind: 'not-occurred', evidence: evidenceOf('w2/tool/effect/handover') },
+        source: evidenceOf('w2/tool/result/handover'),
+        value: {
+          content: [replyText('read', 'read')],
+          data: { kind: 'none' },
+          original: { kind: 'none' },
+          attachments: [],
+        },
+        account: null,
+      },
+      signal: new AbortController().signal,
+    })
+    return { ok: { kind: 'settled' as const } }
+  })
+  await w.until(() => w.endedRuns().length === 1, 60_000)
+  return { w, landed }
+}
+
+describe('a loop execution handed over while its tool call is out', () => {
+  for (const how of ['the ordered stop', 'a reload'] as const)
+    it(`is handed over by ${how} and goes on from its record in the next attempt: nothing is sent again`, async () => {
+      const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-handover-')))
+      roots.push(root)
+      const first = await openLoop([], reader, {
+        model: silent,
+        tool: () => ({ content: [replyText('read', 'read')], hold: never() }),
+        root,
+      })
+      await first.createSession('loop-handover')
+      await first.accept('in-1', 'read it')
+      await first.until(() => first.tools.invoke.calls.length === 1, 15_000)
+      const execution = await first.execution()
+      const held = await attachmentOf(first, execution)
+      if (held === null) throw new Error('the execution has no attachment')
+      if (how === 'the ordered stop') expect(await first.stopHost()).toEqual({ kind: 'settled' })
+      else expect(await reload(first, execution, held)).toMatchObject({ ok: expect.anything() })
+      expect(await attachmentOf(first, execution)).toBeNull()
+      if (how === 'a reload') {
+        // The drive stops with the handover: nothing here goes on with the execution.
+        const contact = () =>
+          recoveryOf(first).contact({ ...first.agentAccess, execution, authority: held })
+        await first.until(async () => (await contact()).ok?.kind === 'lost', 5_000)
+      }
+      await first.close()
+
+      const { w, landed } = await nextProcess(root)
+      expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+      expect(w.tools.invoke.calls).toHaveLength(0)
+      expect(landed.filter(entry => entry.kind === 'issued')).toEqual([
+        { kind: 'issued', call: 3, target: { kind: 'finish', outcome: { kind: 'complete' } } },
+      ])
+    }, 150_000)
+})
+
+describe('a loop execution that is ending', () => {
+  it('refuses the handover, and the ordered stop names it as not handed over', async () => {
+    const talker: LoopScript = async call => {
+      await call('take')
+      await call('model')
+      return call('finish', 'never reached')
+    }
+    const w = await openLoop(worlds, talker, {
+      model: () => ({ parts: [replyText('r', 'too late')], reason: 'stop', hold: never() }),
+      tool: () => ({ content: [] }),
+      // Whether the Model took the call cannot be known: the cancelled execution cannot end.
+      wrapModels: models => ({
+        ...models,
+        calls: {
+          ...models.calls,
+          async admit(input) {
+            await models.calls.admit(input)
+            throw new Error('the answer of admission was lost on the way back')
+          },
+          async contact() {
+            throw new Error('the Model cannot say')
+          },
+        },
+      }),
+    })
+    await w.createSession('loop-handover-ending')
+    await w.accept('in-1', 'say something')
+    await w.until(() => w.modelCalls.length === 1, 15_000)
+    const execution = await w.execution()
+    await cancelRun(w, 'cancel-1')
+    await w.until(async () => (await w.lastOutcome()) === 'cancelled', 15_000)
+    const held = await attachmentOf(w, execution)
+    expect(await reload(w, execution, held)).toEqual({ failure: { kind: 'terminal' } })
+    const stopped = await w.stopHost()
+    expect(stopped.kind).toBe('incomplete')
+    expect(stopped.kind === 'incomplete' && stopped.detail).toContain(String(execution))
+    expect(await attachmentOf(w, execution)).toEqual(held)
+  })
+})
