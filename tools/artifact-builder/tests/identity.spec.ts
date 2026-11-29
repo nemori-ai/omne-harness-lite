@@ -54,7 +54,12 @@ describe('the identity of a built artifact', () => {
     const protocol = (name: string, major: number) => ({ name, major, operations: {} })
     expect(
       protocolsIn([
-        { b: protocol('b', 2), noise: { name: 'n' }, text: 'access' },
+        { b: protocol('b', 2), noise: { name: 'n' }, text: 'access', none: null },
+        { noMajor: { name: 'm', operations: {} }, noOperations: { name: 'o', major: 1 } },
+        {
+          noName: { major: 1, operations: {} },
+          textMajor: { name: 't', major: '1', operations: {} },
+        },
         { a: protocol('a', 1), again: protocol('b', 2) },
       ]),
     ).toEqual(['a/v1', 'b/v2'])
