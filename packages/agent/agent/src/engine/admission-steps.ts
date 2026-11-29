@@ -35,6 +35,7 @@ export type AdmissionAsk = Readonly<{
   original: ActionToolCall
   effectiveArguments: string
   definition: Adoption
+  nested?: Readonly<{ parent: ActionId; ordinal: number }>
 }>
 
 export type Admitted =

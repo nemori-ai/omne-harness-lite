@@ -57,8 +57,8 @@ async function nextProcess(root: string) {
   })
   const landed = appendedTo(w)
   const execution = await w.execution()
-  const pending = (await loopJournal(w).loadLoop({ ...w.agentAccess, execution })).ok?.effects[0]
-    ?.pending
+  const loaded = await loopJournal(w).loadLoop({ ...w.agentAccess, execution })
+  const pending = 'ok' in loaded ? loaded.ok.effects[0]?.pending : undefined
   if (pending?.kind !== 'tool' || pending.association !== 'associated')
     throw new Error('the record keeps no tool call Tool took')
   w.tools.queries.contact.always(async () => {
@@ -118,7 +118,10 @@ describe('a loop execution handed over while its tool call is out', () => {
         // The drive stops with the handover: nothing here goes on with the execution.
         const contact = () =>
           recoveryOf(first).contact({ ...first.agentAccess, execution, authority: held })
-        await first.until(async () => (await contact()).ok?.kind === 'lost', 5_000)
+        await first.until(async () => {
+          const known = await contact()
+          return 'ok' in known && known.ok.kind === 'lost'
+        }, 5_000)
       }
       await first.close()
 

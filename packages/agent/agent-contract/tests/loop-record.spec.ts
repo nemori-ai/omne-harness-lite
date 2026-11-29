@@ -20,6 +20,7 @@ import {
   type LoopRecordEntry,
   type LoopRecordView,
   type LoopSlot,
+  type LoopVerdict,
   type NeededCompaction,
 } from '@omne-harness/agent-contract'
 
@@ -1082,5 +1083,84 @@ describe('compaction on a loop execution record', () => {
     expect(
       decodeLoopRecordEntry({ ...saved(1), preparation: { ...PREPARED, kind: 'ready' } }),
     ).toMatchObject({ failure: expect.any(String) })
+  })
+})
+
+describe('nested actions on a loop execution record', () => {
+  const NESTED = action('a/nested/1')
+  const nestedAsked = (parent = 'a', ordinal = 1): LoopRecordEntry => ({
+    kind: 'nested-asked',
+    call: 1,
+    parent: action(parent),
+    ordinal,
+    request: { name: 'read_file', arguments: '{}' },
+  })
+  const nestedJudged = (verdict: LoopVerdict, ordinal = 1): LoopRecordEntry => ({
+    kind: 'nested-judged',
+    call: 1,
+    parent: action('a'),
+    ordinal,
+    verdict,
+  })
+  const ALLOW: LoopVerdict = { kind: 'allowed', concurrent: false }
+  const DENY: LoopVerdict = { kind: 'denied', by: 'admission', reason: 'no', category: 'rule' }
+  const out = [ADOPTED, act(1, 'a'), ...beforeAct(1, 'a'), allowed(1, 'a'), sent(1, 'a')]
+  const nestedPass = [
+    agentPass(1, 'before_action', [], 'a/nested/1'),
+    agentPassed(1, 'before_action', 'go', 'a/nested/1'),
+  ]
+
+  // AG-31: one conclusion a position, kept after its request; AG-32: only under an action still out.
+  it('keep a position asked under an action still out, and its one conclusion', () => {
+    const judged = view([...out, nestedAsked(), ...nestedPass, nestedJudged(ALLOW)])
+    expect(judged.nested).toEqual([
+      { call: 1, parent: 'a', ordinal: 1, action: NESTED, verdict: ALLOW },
+    ])
+    expect(
+      breaks([...out, nestedAsked(), ...nestedPass, nestedJudged(ALLOW), nestedJudged(DENY)]),
+    ).toEqual({
+      at: 10,
+      rule: 'judged-again',
+    })
+    expect(breaks([...out, nestedAsked(), nestedAsked()])).toEqual({ at: 7, rule: 'nested-again' })
+    expect(breaks([...out, nestedJudged(DENY)])).toEqual({ at: 6, rule: 'not-asked' })
+  })
+
+  it('refuse a position under an action not out, and allow none without its pass or after a cancel', () => {
+    const notSent = [ADOPTED, act(1, 'a'), ...beforeAct(1, 'a'), allowed(1, 'a')]
+    expect(breaks([...notSent, nestedAsked()])).toEqual({ at: 5, rule: 'parent-settled' })
+    expect(breaks([...out, slot(1, 'a'), nestedAsked()])).toMatchObject({
+      rule: expect.any(String),
+    })
+    expect(breaks([...out, nestedAsked('b')])).toEqual({ at: 6, rule: 'not-in-batch' })
+    expect(breaks([...out, nestedAsked(), nestedJudged(ALLOW)])).toEqual({
+      at: 7,
+      rule: 'not-passed',
+    })
+    expect(breaks([...out, nestedAsked(), ...nestedPass, CANCELLED, nestedJudged(ALLOW)])).toEqual({
+      at: 10,
+      rule: 'after-cancel',
+    })
+    expect(breaks([...out, nestedAsked(), CANCELLED, nestedJudged(DENY)])).toBeNull()
+  })
+
+  it('let a nested action have its pass and admission card, as an action of the batch does', () => {
+    const card: LoopRecordEntry = {
+      kind: 'card-opened',
+      call: 1,
+      action: NESTED,
+      point: 'admission',
+      passage: 'passage-n' as PassageId,
+      round: roundOf('rn'),
+      request: { ask: 'rn' },
+    }
+    expect(breaks([...out, nestedAsked(), ...nestedPass, card])).toBeNull()
+    expect(breaks([...out, nestedAsked(), ...nestedPass, card, nestedJudged(DENY)])).toEqual({
+      at: 10,
+      rule: 'card-open',
+    })
+    expect(breaks([...out, ...nestedPass])).toEqual({ at: 6, rule: 'not-in-batch' })
+    for (const entry of [nestedAsked(), nestedJudged(DENY)])
+      expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
   })
 })

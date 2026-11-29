@@ -894,7 +894,7 @@ export function createHost(input: HostInput): Host {
   })
 
   const nested = nestedEntry({
-    load: asked => recovery.load(asked),
+    load: asked => recovery.status(asked),
     runtimeOf: (tenant, instance) => liveRuntimeOf(tenant, instance)?.provider?.nested,
     record,
   })

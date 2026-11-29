@@ -9,6 +9,7 @@ import {
   type DurableEvidence,
   type AgentRuntime,
   type AgentRuntimeControl,
+  type NestedActionAdmission,
   type ExecutionAttachmentId,
   type Failure,
   type OriginalInputAcceptance,
@@ -23,6 +24,7 @@ import {
   nonEmpty,
   rejectedInput,
 } from '../loop/initial-admission.ts'
+import { nestedInbox } from '../nested-inbox.ts'
 import { submitAccepting, type Ended } from '../submit.ts'
 import { LoopDrive, type LoopEngineDependencies } from './drive.ts'
 import { drainingRefusal, runtimeControl, type Drain } from './runtime-control.ts'
@@ -32,6 +34,8 @@ export type LoopInvoke<P> = Parameters<AgentRuntime<P>['invoke']>[0] & Readonly<
 /** The runtime of the loop engine: an execution it opens is driven by the loop the session chose. */
 export type LoopRuntime<P> = AgentRuntimeControl<P> &
   Readonly<{
+    /** The admission a program asks under an action of an execution this runtime drives. */
+    nested: NestedActionAdmission<P>
     invoke(input: LoopInvoke<P>): Reply<AgentExecutionHandle<P>>
     /** A new live drive of an execution whose last one is gone: it attaches and goes on from the record. */
     resume(input: Parameters<AgentRuntime<P>['resume']>[0]): Reply<AgentExecutionHandle<P>>
@@ -156,6 +160,10 @@ export function createLoopRuntime<P, B extends ContentBlock>(
     Readonly<{ drive: LoopDrive<P, B>; stop: AbortController }>
   >()
   const drain: Drain = { on: false }
+  const inbox = nestedInbox(
+    execution => drives.has(execution),
+    execution => drives.get(execution)?.drive.poke(),
+  )
 
   const ended: Ended<P> = async at => {
     const read = await deps.loops.journal.loadLoop(at)
@@ -169,6 +177,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
     drives.set(execution, held)
     const stopped = (failure: Failure | null) => {
       if (drives.get(execution) === held) drives.delete(execution)
+      inbox.stopped(execution)
       onEnd(execution, failure)
     }
     void drive
@@ -224,6 +233,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
         loop: resolved.ok.definition,
         backoffMs: options.configuration.denialBackoffMs,
         compactionProvider: options.configuration.compactionProvider,
+        nested: () => inbox.pending(execution),
       })
       return succeed(started(execution, drive))
     },
@@ -262,6 +272,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
         loop: resolved.ok.definition,
         backoffMs: options.configuration.denialBackoffMs,
         compactionProvider: options.configuration.compactionProvider,
+        nested: () => inbox.pending(execution),
       })
       if (resolved.ok.version !== version) {
         const gone = `the adopted loop ${name} version ${version} is no longer held (now ${resolved.ok.version})`
@@ -271,6 +282,9 @@ export function createLoopRuntime<P, B extends ContentBlock>(
       return succeed(started(execution, drive))
     },
     ...runtimeControl(guard, binding.instance, drives, drain),
+    nested: inbox.guarded(input =>
+      guard(input, 'submit', { kind: 'execution', execution: input.execution }),
+    ),
     held: () => {
       const [driven] = drives.values()
       if (driven === undefined) return null

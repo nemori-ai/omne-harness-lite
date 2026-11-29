@@ -60,13 +60,15 @@ import {
   conclusionsOf,
   effectOf,
   ended,
-  openChain,
+  chainMembers,
   rewrittenArguments,
   vetoReason,
   type PassAt,
 } from './passes.ts'
 import { ControlSteps, type Urgent } from './control-steps.ts'
 import { EndSteps } from './end-steps.ts'
+import { NestedSteps } from './nested-steps.ts'
+import type { NestedRequest } from '../loop/nested-steps.ts'
 import { Handover, type HandoverAnswer, type HandoverAsked } from './handover.ts'
 import { ResultSteps, toolResultOf } from './result-steps.ts'
 import { ModelSteps } from './model-steps.ts'
@@ -140,6 +142,7 @@ export type DriveFor<P> = Readonly<{
   /** How long the next model call waits after a model reply was rejected. */
   backoffMs: number
   compactionProvider: CompactionProviderBinding
+  nested: () => readonly NestedRequest[]
 }>
 
 export class LoopDrive<P, B extends ContentBlock> {
@@ -155,6 +158,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly results = new ResultSteps<P, B>(this)
   readonly messages = new MessageSteps<P, B>(this)
   readonly compacts = new CompactSteps<P, B>(this)
+  private readonly nested: NestedSteps<P, B>
   signal: AbortSignal = new AbortController().signal
   readonly deps: LoopEngineDependencies<P, B>
   readonly access: Access<P>
@@ -181,6 +185,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.backoffMs = of.backoffMs
     this.compactionProvider = of.compactionProvider
     this.cards = new CardSteps(this)
+    this.nested = new NestedSteps(this, of.nested)
   }
 
   poke(): void {
@@ -242,6 +247,8 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (reprocessed !== null) return reprocessed
     const forwarded = await this.controls.forward(read.ok)
     if (forwarded !== null) return forwarded
+    const nested = await this.nested.next(read.ok, view)
+    if (nested !== null) return nested
     const { state } = view
     const cancel = read.ok.controls.find(control =>
       state.kind === 'cancelled'
@@ -378,6 +385,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     serves: ActionId | null,
     place: PassAt,
     subject: Subject,
+    pinned?: readonly string[],
   ): Promise<Readonly<{ effect: PassEffect }> | Step> {
     const point = place.position as AgentPoint
     const passOf = (view: LoopRecordView) =>
@@ -386,9 +394,12 @@ export class LoopDrive<P, B extends ContentBlock> {
     const key = (ordinal: number) => memberKey(call, serves, point, ordinal)
     const phase = serves === null ? point : `${point}-${serves}`
     if (recorded === undefined) {
-      const chain = await openChain(this.deps, this.at(), read.definition, place)
+      const chain =
+        pinned === undefined
+          ? await chainMembers(this.deps, this.at(), read.definition, place)
+          : succeed(pinned)
       if ('failure' in chain) return this.unless(chain.failure)
-      const members = chain.ok.members.map(member => JSON.stringify(member))
+      const members = chain.ok
       const opened: LoopRecordEntry = {
         kind: 'agent-pass',
         call,

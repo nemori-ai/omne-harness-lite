@@ -394,6 +394,28 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
       return succeed({ kind: 'judged', call, action: action.ok, verdict: given.ok })
     },
   ],
+  'nested-asked': [
+    ['parent', 'ordinal', 'request'],
+    (entry, call) => {
+      const at = position(entry)
+      if (!('ok' in at)) return at
+      const request = data(entry['request'], 'the nested request')
+      return 'ok' in request
+        ? succeed({ kind: 'nested-asked', call, ...at.ok, request: request.ok })
+        : request
+    },
+  ],
+  'nested-judged': [
+    ['parent', 'ordinal', 'verdict'],
+    (entry, call) => {
+      const at = position(entry)
+      if (!('ok' in at)) return at
+      const given = verdict(entry['verdict'])
+      return 'ok' in given
+        ? succeed({ kind: 'nested-judged', call, ...at.ok, verdict: given.ok })
+        : given
+    },
+  ],
   sent: [
     ['action'],
     (entry, call) => {
@@ -411,6 +433,13 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
       return succeed({ kind: 'slot', call, action: action.ok, slot: filled.ok })
     },
   ],
+}
+
+function position(entry: Plain): Read<Readonly<{ parent: ActionId; ordinal: number }>> {
+  const parent = identity(decodeActionId, entry['parent'], 'the parent')
+  if (!('ok' in parent)) return parent
+  const ordinal = whole(entry['ordinal'], 0, 'the ordinal')
+  return 'ok' in ordinal ? succeed({ parent: parent.ok, ordinal: ordinal.ok }) : ordinal
 }
 
 function verdict(value: unknown): Read<LoopVerdict> {

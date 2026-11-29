@@ -1,5 +1,6 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { Failure } from './evaluation.ts'
+import { nestedActionOf } from './identity.ts'
 import type {
   ActionId,
   AgentOperationId,
@@ -164,6 +165,20 @@ export type LoopRecordEntry =
       index: number
     }>
   | Readonly<{ kind: 'judged'; call: CallNo; action: ActionId; verdict: LoopVerdict }>
+  | Readonly<{
+      kind: 'nested-asked'
+      call: CallNo
+      parent: ActionId
+      ordinal: number
+      request: LoopData
+    }>
+  | Readonly<{
+      kind: 'nested-judged'
+      call: CallNo
+      parent: ActionId
+      ordinal: number
+      verdict: LoopVerdict
+    }>
   | Readonly<{ kind: 'sent'; call: CallNo; action: ActionId }>
   | Readonly<{ kind: 'slot'; call: CallNo; action: ActionId; slot: LoopSlot }>
   | Readonly<{
@@ -227,6 +242,14 @@ export type LoopAct = Readonly<{
   held: boolean
 }>
 
+export type LoopNested = Readonly<{
+  call: CallNo
+  parent: ActionId
+  ordinal: number
+  action: ActionId
+  verdict: LoopVerdict | null
+}>
+
 export type LoopCardState = 'opened' | 'presented' | 'answered' | 'closed'
 
 export type LoopCard = Readonly<{
@@ -270,6 +293,7 @@ export type LoopRecordView = Readonly<{
   acts: readonly LoopAct[]
   cards: readonly LoopCard[]
   compactions: readonly LoopCompaction[]
+  nested: readonly LoopNested[]
   fed: readonly CallNo[]
   state: LoopRecordState
   length: number
@@ -314,6 +338,8 @@ export type LoopRecordRule =
   | 'not-compactable'
   | 'compacted-already'
   | 'not-compacting'
+  | 'parent-settled'
+  | 'nested-again'
 
 export type LoopRecordBreak = Readonly<{ at: number; rule: LoopRecordRule }>
 
@@ -340,6 +366,7 @@ type Draft = {
   acts: LoopAct[]
   cards: LoopCard[]
   compactions: LoopCompaction[]
+  nested: LoopNested[]
   fed: CallNo[]
   state: LoopRecordState
   length: number
@@ -359,6 +386,7 @@ export function foldLoopRecord(
     acts: [],
     cards: [],
     compactions: [],
+    nested: [],
     fed: [],
     state: { kind: 'open' },
     length: 1,
@@ -378,6 +406,7 @@ export function extendLoopRecord(
     acts: [...view.acts],
     cards: [...view.cards],
     compactions: [...view.compactions],
+    nested: [...view.nested],
     fed: [...view.fed],
   }
   for (const entry of entries) {
@@ -393,6 +422,7 @@ export function extendLoopRecord(
       acts: [...draft.acts],
       cards: [...draft.cards],
       compactions: [...draft.compactions],
+      nested: [...draft.nested],
       fed: [...draft.fed],
     }),
   )
@@ -491,6 +521,8 @@ const RULES: { readonly [K in LoopRecordEntry['kind']]: Rule<K> } = {
   'agent-passed': (draft, entry) => agentSettled(draft, entry),
   reminded: (draft, entry) => reminded(draft, entry),
   judged: (draft, entry) => judged(draft, entry),
+  'nested-asked': (draft, entry) => nestedAsked(draft, entry),
+  'nested-judged': (draft, entry) => nestedJudged(draft, entry),
   sent: (draft, entry) => sent(draft, entry),
   slot: (draft, entry) => slotted(draft, entry),
   'card-opened': (draft, entry) => cardOpened(draft, entry),
@@ -687,8 +719,9 @@ function agentPass(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'agent-
   if (named !== (action !== null)) return 'not-in-batch'
   if (action !== null) {
     const act = draft.acts[actAt(draft, call, action)]
-    if (act === undefined) return 'not-in-batch'
-    if (point === 'after_action' && !act.sent) return 'not-sent'
+    const nested = point === 'before_action' && nestedAt(draft, call, action) !== undefined
+    if (act === undefined && !nested) return 'not-in-batch'
+    if (point === 'after_action' && act?.sent !== true) return 'not-sent'
   }
   if (passAt(draft, call, point, action) >= 0) return 'pass-again'
   draft.passes.push({
@@ -762,6 +795,47 @@ function judged(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'judged' }
   return null
 }
 
+const nestedAt = (draft: Draft, call: CallNo, action: ActionId): LoopNested | undefined =>
+  draft.nested.find(item => item.call === call && item.action === action)
+
+function nestedAsked(
+  draft: Draft,
+  entry: Extract<LoopRecordEntry, { kind: 'nested-asked' }>,
+): Step {
+  if (draft.state.kind === 'cancelled') return 'after-cancel'
+  const { call, parent, ordinal } = entry
+  const act = draft.acts[actAt(draft, call, parent)]
+  if (act === undefined) return 'not-in-batch'
+  if (!act.sent || act.slot !== null || act.held) return 'parent-settled'
+  const action = nestedActionOf(parent, ordinal)
+  if (!('ok' in action) || nestedAt(draft, call, action.ok) !== undefined) return 'nested-again'
+  draft.nested.push({ call, parent, ordinal, action: action.ok, verdict: null })
+  return null
+}
+
+function nestedJudged(
+  draft: Draft,
+  entry: Extract<LoopRecordEntry, { kind: 'nested-judged' }>,
+): Step {
+  const at = draft.nested.findIndex(
+    item =>
+      item.call === entry.call && item.parent === entry.parent && item.ordinal === entry.ordinal,
+  )
+  const found = draft.nested[at]
+  if (found === undefined) return 'not-asked'
+  if (found.verdict !== null) return 'judged-again'
+  const { call, action } = found
+  if (draft.cards.some(card => card.call === call && card.action === action && isOpen(card)))
+    return 'card-open'
+  if (entry.verdict.kind === 'allowed') {
+    if (draft.state.kind === 'cancelled') return 'after-cancel'
+    if (draft.passes[passAt(draft, call, 'before_action', action)]?.outcome !== 'go')
+      return 'not-passed'
+  }
+  draft.nested[at] = { ...found, verdict: entry.verdict }
+  return null
+}
+
 function sent(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'sent' }>): Step {
   if (draft.state.kind === 'cancelled') return 'after-cancel'
   const { call, action } = entry
@@ -804,7 +878,8 @@ function cardOpened(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'card-
   if (draft.state.kind === 'cancelled') return 'after-cancel'
   const { call, action, point, passage, round } = entry
   if (call > draft.calls.length) return 'unknown-call'
-  if (action !== null && actAt(draft, call, action) < 0) return 'not-in-batch'
+  if (action !== null && actAt(draft, call, action) < 0 && !nestedAt(draft, call, action))
+    return 'not-in-batch'
   if (draft.cards.some(card => card.round === round)) return 'round-again'
   const same = (card: LoopCard) =>
     card.call === call && card.action === action && card.point === point

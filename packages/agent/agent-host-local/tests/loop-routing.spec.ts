@@ -25,9 +25,9 @@ function routed() {
       resume: async () => fail({ kind: 'unsupported' }),
     },
     control: {
-      quiesce: async (): Promise<{ ok: QuiesceResult }> => {
+      quiesce: async () => {
         asked.push('quiesce')
-        return succeed({ kind: 'drained', remaining: [], evidence: reason })
+        return succeed<QuiesceResult>({ kind: 'drained', remaining: [], evidence: reason })
       },
       handOver: async () => fail({ kind: 'stale-advance' }),
     },

@@ -69,7 +69,8 @@ export function scriptedCompaction(script: (request: CompactionRequest) => Compa
           },
         }),
       )
-      if ('failure' in judged) throw new Error(JSON.stringify(judged))
+      if ('failure' in judged || judged.ok.kind === 'cancelled')
+        throw new Error(JSON.stringify(judged))
       return succeed({ phase: 'terminal', physical: 'settled', outcome: judged.ok })
     },
     async cancel(request) {

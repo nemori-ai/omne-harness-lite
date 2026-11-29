@@ -1,0 +1,326 @@
+// @module-tag slow
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import type {
+  ActionId,
+  AgentExecutionId,
+  AgentLoopJournal,
+  DecisionCardDraft,
+  LoopExtensionDeclaration,
+  LoopRecordEntry,
+} from '@omne-harness/agent-contract'
+import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import {
+  agentExecutionRecoveryKey,
+  agentNestedActionsKey,
+} from '@omne-harness/agent-cordis-contract/cordis'
+import { testAdoption } from '@omne-harness/agent/testing'
+import { succeed } from '@omne-harness/operation-result'
+import {
+  answered,
+  appendedTo,
+  loopJournal,
+  askingAdmission,
+  cancelRun,
+  entriesOf,
+  openLoop,
+  PENDING,
+  seatPerson,
+  waitingOn,
+  type Person,
+} from './loop-world.ts'
+import { TENANT, ok } from './world.ts'
+import { evidenceOf, replyText, toolCallBlock, type W2Options, type W2World } from './w2-world.ts'
+
+const worlds: W2World[] = []
+const roots: string[] = []
+afterEach(async () => {
+  for (const world of worlds.splice(0)) await world.close()
+  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
+})
+
+function recoveryOf(w: W2World) {
+  const recovery = w.ctx.get(agentExecutionRecoveryKey)
+  if (recovery === undefined) throw new Error('no execution recovery is assembled')
+  return recovery
+}
+
+// The model proposes one call to a program; the program, while it runs, asks to make calls of its own.
+const coder: LoopScript = async call => {
+  await call('take')
+  const reply = (await call('model')) as { actions?: readonly { id: string }[] }
+  const ids = (reply.actions ?? []).map(action => action.id)
+  if (ids.length > 0) await call('act', { ids })
+  await call('model')
+  return call('finish', 'done')
+}
+
+type Members = Readonly<{ power: 'veto' | 'rewrite'; once: boolean }>
+
+async function codeWorld(members?: Members) {
+  const program = Promise.withResolvers<void>()
+  const later = Promise.withResolvers<void>()
+  const w = await openLoop(worlds, coder, {
+    model: a =>
+      a.index === 0
+        ? { parts: [toolCallBlock('call-code', 'Code')], reason: 'tool-suggestions' }
+        : { parts: [replyText('done', 'done')], reason: 'stop', hold: later.promise },
+    tool: () => ({ content: [replyText('ran', 'the program ran')], hold: program.promise }),
+    ...(members === undefined ? {} : { enabledExtensions: enabledAtBeforeAction(members) }),
+  })
+  if (members !== undefined) memberOf(w, members.power)
+  const landed = appendedTo(w)
+  await w.createSession('loop-nested')
+  await w.accept('in-1', 'run the program')
+  await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+  const execution = await w.execution()
+  const parent = (await entriesOf(w, execution)).flatMap(entry =>
+    entry.kind === 'asked' && entry.target.kind === 'act' ? entry.target.actions : [],
+  )[0]
+  if (parent === undefined) throw new Error('the execution acted no batch')
+  const release = () => {
+    program.resolve()
+    later.resolve()
+  }
+  return { w, landed, execution, parent, program, later, release }
+}
+
+function asker(w: W2World, execution: AgentExecutionId, parent: ActionId) {
+  const port = w.ctx.get(agentNestedActionsKey)
+  if (port === undefined) throw new Error('no nested action admission is assembled')
+  return (ordinal: number, signal = new AbortController().signal) =>
+    port.admit({
+      ...w.agentAccess,
+      execution,
+      parent,
+      ordinal,
+      target: {
+        definition: testAdoption('w2-read_file'),
+        name: 'read_file',
+        command: null,
+        arguments: JSON.stringify({ path: 'README.md' }),
+      },
+      signal,
+    })
+}
+
+const nestedOf = (landed: readonly LoopRecordEntry[]) =>
+  landed.filter(entry => entry.kind === 'nested-asked' || entry.kind === 'nested-judged')
+
+const ADMIT: DecisionCardDraft = {
+  explanation: 'let the program read?',
+  options: [{ id: 'allow-once', label: 'Allow once' }],
+  about: { position: 'before_action' },
+}
+
+describe('a program that asks for an action under a waiting call of the batch', () => {
+  it('is answered by admission once a position: the request is kept first, the same position asked again hears the same', async () => {
+    const { w, landed, execution, parent, release } = await codeWorld()
+    const ask = asker(w, execution, parent)
+    expect(await ask(1)).toEqual({ kind: 'allowed' })
+    expect(await ask(1)).toEqual({ kind: 'allowed' })
+    expect(nestedOf(landed)).toMatchObject([
+      { kind: 'nested-asked', parent, ordinal: 1, request: { name: 'read_file' } },
+      { kind: 'nested-judged', parent, ordinal: 1, verdict: { kind: 'allowed' } },
+    ])
+    expect(w.admission.calls.map(input => input.nested)).toContainEqual({ parent, ordinal: 1 })
+    release()
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+  })
+
+  it('can ask a person: the card waits in the session, and the answer goes back to admission', async () => {
+    const { w, execution, parent, release } = await codeWorld()
+    const person: Person = { presented: new Map(), reply: PENDING }
+    seatPerson(w, person)
+    askingAdmission(w, ADMIT)
+    const verdict = asker(w, execution, parent)(1)
+    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    person.reply = answered('allow-once')
+    expect(await verdict).toEqual({ kind: 'allowed' })
+    expect(w.cards.present.calls).toHaveLength(1)
+    release()
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+  })
+
+  it("goes through the parent batch's own chain: its veto refuses the action, the batch call itself went out", async () => {
+    // The member is enabled for the batch's own pass only: the nested action keeps that chain, it reads none anew.
+    const { w, landed, execution, parent, release } = await codeWorld({ power: 'veto', once: true })
+    expect(await asker(w, execution, parent)(1)).toEqual({
+      kind: 'denied',
+      reason: 'no calls of its own',
+    })
+    expect(nestedOf(landed)).toMatchObject([
+      { kind: 'nested-asked' },
+      { kind: 'nested-judged', verdict: { kind: 'denied', by: 'extension' } },
+    ])
+    const before = (await entriesOf(w, execution)).flatMap(entry =>
+      entry.kind === 'agent-pass' && entry.point === 'before_action' ? [entry] : [],
+    )
+    expect(before.map(entry => entry.action)).toEqual([parent, `${parent}/nested/1`])
+    expect(before[1]?.chain).toEqual(before[0]?.chain)
+    release()
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+  })
+
+  it('is refused when an extension rewrites it: a call the program fixed is not changed behind its back', async () => {
+    const { w, execution, parent, release } = await codeWorld({ power: 'rewrite', once: false })
+    expect(await asker(w, execution, parent)(1)).toEqual({
+      kind: 'denied',
+      reason: 'an extension rewrote an action the program fixed',
+    })
+    expect(w.admission.calls.map(input => input.nested ?? null)).toEqual([null])
+    release()
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+  })
+
+  it('is refused with no card once its parent has its result, or once the run is cancelled', async () => {
+    const { w, execution, parent, program, later } = await codeWorld()
+    program.resolve()
+    // The batch has its slots and the loop asks the model again: the execution runs on, the parent is done.
+    await w.until(() => w.modelCalls.length === 2, 30_000)
+    expect(await asker(w, execution, parent)(2)).toEqual({
+      kind: 'denied',
+      reason: 'the tool call that made this action is no longer waiting',
+    })
+    later.resolve()
+
+    const cancelled = await codeWorld()
+    await cancelRun(cancelled.w, 'cancel-1')
+    await cancelled.w.until(async () => (await cancelled.w.lastOutcome()) === 'cancelled', 15_000)
+    expect(await asker(cancelled.w, cancelled.execution, cancelled.parent)(1)).toEqual({
+      kind: 'denied',
+      reason: 'the run was cancelled',
+    })
+    expect([w, cancelled.w].map(each => each.cards.present.calls.length)).toEqual([0, 0])
+    cancelled.release()
+  })
+
+  it('withdrawn by the program while a person has its card: the card is closed and no conclusion is given', async () => {
+    const { w, landed, execution, parent, release } = await codeWorld()
+    const person: Person = { presented: new Map(), reply: PENDING }
+    seatPerson(w, person)
+    askingAdmission(w, ADMIT)
+    w.cards.invalidate.always(async input =>
+      succeed(
+        input.cards.map(card => ({
+          card,
+          reply: { kind: 'invalidated' as const, evidence: input.reason },
+        })),
+      ),
+    )
+    // What the closing commit tells Session the execution waits on now.
+    const told: unknown[] = []
+    const journal = loopJournal(w) as { appendLoop: AgentLoopJournal<unknown>['appendLoop'] }
+    const append = journal.appendLoop.bind(journal)
+    journal.appendLoop = async input => {
+      const answer = await append(input)
+      if ('ok' in answer && input.append.some(entry => entry.kind === 'card-closed'))
+        told.push(...input.events)
+      return answer
+    }
+    const stop = new AbortController()
+    const verdict = asker(w, execution, parent)(1, stop.signal)
+    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    stop.abort()
+    expect(await verdict).toMatchObject({ kind: 'unanswerable' })
+    expect(landed).toContainEqual(
+      expect.objectContaining({ kind: 'card-closed', why: 'withdrawn' }),
+    )
+    expect(landed.filter(entry => entry.kind === 'nested-judged')).toEqual([])
+    expect(told).toEqual([
+      { kind: 'waiting', waits: [expect.objectContaining({ kind: 'producer' })] },
+    ])
+    release()
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+  })
+})
+
+describe('a nested position whose drive is lost', () => {
+  it('is answered from the record by the next drive: admission is not asked again, a new position is', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-nested-')))
+    roots.push(root)
+    const program = Promise.withResolvers<void>()
+    const first = await openLoop([], coder, {
+      model: () => ({ parts: [toolCallBlock('call-code', 'Code')], reason: 'tool-suggestions' }),
+      tool: () => ({ content: [replyText('ran', 'ran')], hold: program.promise }),
+      root,
+    })
+    await first.createSession('loop-nested-lost')
+    await first.accept('in-1', 'run the program')
+    await first.until(() => first.tools.invoke.calls.length === 1, 15_000)
+    const execution = await first.execution()
+    const parent = (await entriesOf(first, execution)).flatMap(entry =>
+      entry.kind === 'asked' && entry.target.kind === 'act' ? entry.target.actions : [],
+    )[0]
+    if (parent === undefined) throw new Error('the execution acted no batch')
+    expect(await asker(first, execution, parent)(1)).toEqual({ kind: 'allowed' })
+    const lost = ok(
+      await recoveryOf(first).status({ ...first.agentAccess, execution }),
+    ).executionAttachment
+    if (lost === null) throw new Error('the execution has no attachment')
+    await first.close()
+
+    const w = await openLoop(worlds, coder, {
+      model: () => ({ parts: [replyText('done', 'done')], reason: 'stop' }),
+      tool: () => ({ content: [] }),
+      root,
+      lostContact: instance => (instance === lost.instance ? evidenceOf('w2/process-gone') : null),
+      deployedTenants: [TENANT],
+    })
+    // The program goes on running in Tool: asked about its call, Tool says it still holds it.
+    w.tools.queries.contact.always(async () => ({ ok: { kind: 'holding' as const } }))
+    await w.until(async () => {
+      const status = await recoveryOf(w).status({ ...w.agentAccess, execution })
+      const now = 'ok' in status ? status.ok.executionAttachment : null
+      return now !== null && now.instance !== lost.instance
+    }, 30_000)
+    const ask = asker(w, execution, parent)
+    expect(await ask(1)).toEqual({ kind: 'allowed' })
+    expect(w.admission.calls).toHaveLength(0)
+    expect(await ask(2)).toEqual({ kind: 'allowed' })
+    expect(w.admission.calls.map(input => input.nested)).toEqual([{ parent, ordinal: 2 }])
+  }, 150_000)
+})
+
+const GUARD: LoopExtensionDeclaration = {
+  name: 'guard',
+  position: 'before_action',
+  power: 'veto',
+  implementation: { kind: 'builtin', builtinName: 'guard' },
+}
+const VERSION = { owner: 'test', name: 'member', revision: '1', digest: 'test:member' }
+const BASIS = { owner: 'test', record: 'enabled', revision: '1', digest: 'test:enabled' }
+
+function enabledAtBeforeAction({ power, once }: Members): W2Options['enabledExtensions'] {
+  let reads = 0
+  return {
+    async read(input) {
+      const given = input.position === 'before_action' && (!once || reads++ === 0)
+      const members = given ? [{ declaration: { ...GUARD, power }, implementation: VERSION }] : []
+      return succeed({ members, basis: BASIS })
+    },
+  }
+}
+
+// The author's member lets the batch's own calls out and vetoes or rewrites what a program asks for under them.
+function memberOf(w: W2World, power: Members['power']) {
+  w.extensions.always(async () =>
+    succeed({
+      implementation: VERSION,
+      invoke: async (input: Readonly<{ subject?: unknown }>) => ({
+        kind: 'output' as const,
+        value: !JSON.stringify(input).includes('/nested/')
+          ? { kind: 'observed' }
+          : power === 'veto'
+            ? { kind: 'veto', reason: 'no calls of its own' }
+            : {
+                kind: 'rewrite',
+                subject: { ...(input.subject as object), effectiveArguments: '{"path":"LICENSE"}' },
+              },
+      }),
+    }),
+  )
+}

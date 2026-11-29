@@ -116,9 +116,16 @@ export function withLoops(
       )
     settle()
   })
-  const { runtime, control } = current
+  const { runtime, control, nested } = current
   return {
     ...current,
+    nested: {
+      async admit(input) {
+        const { principal, tenant, execution } = input
+        const kept = await loops.journal.loadLoop({ principal, tenant, execution })
+        return 'ok' in kept ? engine.nested.admit(input) : nested.admit(input)
+      },
+    },
     control: {
       async quiesce(input) {
         const handed = await engine.quiesce(input)

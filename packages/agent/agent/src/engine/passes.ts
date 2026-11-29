@@ -68,6 +68,18 @@ export function conflictOf(members: readonly Named[], ordinal: number): string |
   return rival ? `conflict: ${name} is given more than once with different content` : null
 }
 
+export async function chainMembers<P>(
+  ports: PassPorts<P>,
+  at: At<P>,
+  definition: Adoption,
+  pass: PassAt,
+): Promise<Outcome<readonly string[], Failure>> {
+  const chain = await openChain(ports, at, definition, pass)
+  return 'failure' in chain
+    ? chain
+    : succeed(chain.ok.members.map(member => JSON.stringify(member)))
+}
+
 /** Every member the definition, the tenant and the assembly give at this place, read once. */
 export async function openChain<P>(
   ports: PassPorts<P>,

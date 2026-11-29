@@ -256,6 +256,7 @@
 - `LoopIssueTarget` · `loop-record.d.ts`
 - `LoopJournalCommit` · `loop-journal.d.ts`
 - `LoopJournalOpen` · `loop-journal.d.ts`
+- `LoopNested` · `loop-record.d.ts`
 - `LoopObligation` · `loop-record.d.ts`
 - `LoopOutcome` · `loop-record.d.ts`
 - `LoopPointAllow` · `loop-definition.d.ts`
@@ -3572,6 +3573,18 @@ export type LoopRecordEntry = Readonly<{
     action: ActionId;
     verdict: LoopVerdict;
 }> | Readonly<{
+    kind: 'nested-asked';
+    call: CallNo;
+    parent: ActionId;
+    ordinal: number;
+    request: LoopData;
+}> | Readonly<{
+    kind: 'nested-judged';
+    call: CallNo;
+    parent: ActionId;
+    ordinal: number;
+    verdict: LoopVerdict;
+}> | Readonly<{
     kind: 'sent';
     call: CallNo;
     action: ActionId;
@@ -3661,6 +3674,13 @@ export type LoopAct = Readonly<{
     slot: LoopSlot | null;
     held: boolean;
 }>;
+export type LoopNested = Readonly<{
+    call: CallNo;
+    parent: ActionId;
+    ordinal: number;
+    action: ActionId;
+    verdict: LoopVerdict | null;
+}>;
 export type LoopCardState = 'opened' | 'presented' | 'answered' | 'closed';
 export type LoopCard = Readonly<{
     call: number;
@@ -3704,11 +3724,12 @@ export type LoopRecordView = Readonly<{
     acts: readonly LoopAct[];
     cards: readonly LoopCard[];
     compactions: readonly LoopCompaction[];
+    nested: readonly LoopNested[];
     fed: readonly CallNo[];
     state: LoopRecordState;
     length: number;
 }>;
-export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already' | 'not-compacting';
+export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already' | 'not-compacting' | 'parent-settled' | 'nested-again';
 export type LoopRecordBreak = Readonly<{
     at: number;
     rule: LoopRecordRule;

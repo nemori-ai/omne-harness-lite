@@ -63,6 +63,7 @@ function split(entry: LoopRecordEntry): Split {
       return { skeleton: { ...entry, outcome }, free: text === undefined ? null : { text } }
     }
     case 'judged':
+    case 'nested-judged':
       return entry.verdict.kind === 'denied'
         ? {
             skeleton: { ...entry, verdict: { ...entry.verdict, reason: '' } },
@@ -77,6 +78,7 @@ function split(entry: LoopRecordEntry): Split {
           }
         : { skeleton: entry, free: null }
     case 'card-opened':
+    case 'nested-asked':
       return { skeleton: { ...entry, request: null }, free: { data: entry.request } }
     case 'card-answered':
       return { skeleton: { ...entry, answer: null }, free: { data: entry.answer } }
@@ -134,6 +136,7 @@ function join(skeleton: LoopRecordEntry, free: Free): LoopRecordEntry {
     case 'finished':
       return { ...skeleton, outcome: joined(skeleton.outcome, free.text) }
     case 'judged':
+    case 'nested-judged':
       return skeleton.verdict.kind === 'denied'
         ? { ...skeleton, verdict: { ...skeleton.verdict, reason: free.text ?? '' } }
         : skeleton
@@ -142,6 +145,7 @@ function join(skeleton: LoopRecordEntry, free: Free): LoopRecordEntry {
         ? { ...skeleton, slot: { kind: 'refused', reason: free.text ?? '' } }
         : skeleton
     case 'card-opened':
+    case 'nested-asked':
       return { ...skeleton, request: data }
     case 'card-answered':
       return { ...skeleton, answer: data }
