@@ -1,5 +1,6 @@
 import {
   capabilityId,
+  layerOfScope,
   scopeOfLayer,
   type AssetEntry,
   type AssetLayerSource,
@@ -15,7 +16,12 @@ import { registrySources } from './registry-sources.ts'
 
 type Categories = Pick<AssetCategoriesService, 'held' | 'holdingsOf' | 'view' | 'official'>
 
-export type HeldNames = Readonly<{ at: Registry; names: ReadonlyMap<string, string> }>
+/** `own`: the names with an entry of the tenant layer, held or placed, in the order of their text. */
+export type HeldNames = Readonly<{
+  at: Registry
+  names: ReadonlyMap<string, string>
+  own: readonly string[]
+}>
 
 export type HeldOnRegistry = Readonly<{
   /** The port the assets of one tenant tell what they hold. The tenant is the one whose assets are opened. */
@@ -66,14 +72,16 @@ function placedEntry(
 
 function namesIn(point: string, at: Registry, entries: readonly Placed<HeldItem>[]): HeldNames {
   const under = new Map<string, string[]>()
+  const own = new Set<string>()
   for (const { key, scope, item } of entries) {
     const held = under.get(key) ?? []
     held.push(JSON.stringify([scope, item]))
     under.set(key, held)
+    if (layerOfScope(scope) === 'tenant') own.add(key)
   }
   const names = new Map<string, string>()
   for (const [key, held] of under) names.set(key, JSON.stringify([point, held.sort()]))
-  return { at, names }
+  return { at, names, own: Object.freeze([...own].sort()) }
 }
 
 /** Puts what each tenant holds on the registry and reads it back; what could not be put reads as unavailable. */
