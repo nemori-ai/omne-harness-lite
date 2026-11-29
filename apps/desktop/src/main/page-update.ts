@@ -34,6 +34,7 @@ export type PageUpdateDeps = Readonly<{
   offers?: Pick<OffersContext, 'feed' | 'store' | 'incoming' | 'servingDigest'>
   askEveryMs?: number
   now?: () => number
+  changed?: () => void
 }>
 
 export type PageUpdates = Readonly<{
@@ -133,6 +134,7 @@ export function pageUpdates(deps: PageUpdateDeps, started: Serving): PageUpdates
       note({ kind: 'fell', from: version, to: outcome.to, falls: outcome.falls })
     } finally {
       trial = false
+      deps.changed?.()
     }
   }
 
@@ -143,6 +145,7 @@ export function pageUpdates(deps: PageUpdateDeps, started: Serving): PageUpdates
       await work()
     } finally {
       busy = false
+      deps.changed?.()
     }
   }
 

@@ -219,6 +219,7 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
       config: PAGE_TRIAL,
       log,
       offers,
+      changed: refreshPageBack,
     },
     started,
   )

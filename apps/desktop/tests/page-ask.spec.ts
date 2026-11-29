@@ -22,6 +22,7 @@ const V: Offered = {
 
 function world(input: { listed?: readonly Offered[]; previous?: string } = {}) {
   const did: string[] = []
+  let changes = 0
   let kept: KeptUpdate | undefined
   let current = 'builtin'
   const versions: PageVersions = {
@@ -57,6 +58,7 @@ function world(input: { listed?: readonly Offered[]; previous?: string } = {}) {
       },
       config: { fallLimit: 3, backoffBaseMs: 1, backoffMaxMs: 1 },
       log,
+      changed: () => void (changes += 1),
       offers: {
         feed: { list: async () => input.listed ?? [V], download: async () => undefined },
         store: { read: () => kept, write: next => void (kept = next) },
@@ -77,7 +79,7 @@ function world(input: { listed?: readonly Offered[]; previous?: string } = {}) {
         body: JSON.stringify(body),
       }),
     )!
-  return { updates, did, asked, choose }
+  return { updates, did, asked, choose, changes: () => changes }
 }
 
 describe('asking the person whether to switch to a version the server supplies', () => {
@@ -152,6 +154,12 @@ describe('going back to the version before', () => {
       from: 'builtin',
       to: '0.1.0-0a1b2c3d4e5f',
     })
+  })
+
+  it('says when a switch or a trial ended, so the menu can look again whether there is a way back', async () => {
+    const { updates, changes } = world({ previous: '0.1.0-0a1b2c3d4e5f' })
+    await updates.back()
+    await vi.waitFor(() => expect(changes()).toBeGreaterThanOrEqual(2))
   })
 
   it('cannot when there is none', async () => {
