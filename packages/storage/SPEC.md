@@ -97,7 +97,8 @@
 ### 参加者端口与事实格
 
 - 参加者在 Worker 内经端口执行语句，拿不到数据库句柄。端口有 `execute`、`requireFact`、`provideFact`。
-- 权限不按语句文本判断。提供者在调用参加者期间设置 SQLite authorizer，拒绝：事务控制与 `SAVEPOINT`；`ATTACH`、`DETACH`、全部 PRAGMA 与扩展加载；DDL 与临时表；写 `ownedTables` 以外的表，读 `ownedTables` 与 `readTables` 以外的表；`_sql_` 表；允许清单以外的函数。触发器与视图的间接访问同样核对。提供者执行自己的事务语句与写回执之前先撤下 authorizer。
+- 权限不按语句文本判断。提供者在调用参加者期间设置 SQLite authorizer，拒绝：事务控制与 `SAVEPOINT`；`ATTACH`、`DETACH`、全部 PRAGMA 与扩展加载；DDL 与临时表；写 `ownedTables` 以外的表，读 `ownedTables` 与 `readTables` 以外的表；`_sql_` 表；允许清单以外的函数。触发器与视图的间接访问同样核对。一条连接只设一次 authorizer，它把每次询问交给当前在用的端口；没有端口在用时不拦，提供者自己的事务语句与写回执在这时执行。
+- SQLite 只在编译语句时询问 authorizer。一个授权策略按它允许的表与函数的内容定名；它在一条连接上编译过的语句留给同名的策略再用，别的策略拿不到，照样被拒。连接看到的表结构变了，留着的语句全部丢弃。提供者自己的语句同样只编译一次。
 - 一条语句失败之后本次端口关闭，参加者捕获错误也打不开它，后面的 `execute` 不再把 SQL 交给 SQLite。
 - 事实格按操作新建、按操作销毁。`provideFact` 只能写本参加者声明的键，每键一次，值必须是 JSON；`requireFact` 只能读声明需要的键。违规时端口关闭，回复记 `failed`（`fact_violation`）。操作之间只经数据库共享事实。
 - 参加者同步执行，不等待网络、模型、工具或人。模块不跨调用保留影响结果的状态，不产生带外副作用。
