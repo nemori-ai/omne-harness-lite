@@ -10,7 +10,7 @@ import {
   type PreparationLineage,
   type ResultPart,
 } from '@omne-harness/model-contract'
-import { judgeModelRequest } from '@omne-harness/model-contract/provider'
+import { judgeModelRequest, messagesWitness } from '@omne-harness/model-contract/provider'
 import { ANTHROPIC_RECORDS } from '@omne-harness/pi-ai-anthropic'
 import { OPENAI_RECORDS } from '@omne-harness/pi-ai-openai'
 import { createCertificate, startHttpsServer, type HttpsFixture } from './support/https-server.ts'
@@ -201,7 +201,9 @@ describe('the next request continues a settled and cleaned call X through the as
           await local.commands.dispatches({ ...local.access, call: local.call }),
         )
         expect(others).toEqual([])
-        expect(record?.messages).toEqual(fixture.request.messages.map(message => message.id))
+        expect(record?.messages).toEqual(
+          messagesWitness(fixture.request.messages.map(message => message.id)),
+        )
         if (record === undefined) throw new Error('X has no dispatch')
         const format = record.materialization?.receipt.replayFormat
         if (format === undefined) throw new Error('X has no replay format')

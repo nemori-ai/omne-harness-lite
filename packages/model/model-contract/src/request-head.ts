@@ -1,12 +1,13 @@
 import { DECISION_REPRESENTATION } from './decision-call.ts'
 import { LIVE_REPRESENTATION } from './live-call.ts'
+import { messagesWitness } from './messages-witness.ts'
 import type { Adoption, FixedModelRequest, FixedRequestHead } from './root.ts'
 
 export function requestHead(request: FixedModelRequest): FixedRequestHead {
   switch (request.kind) {
     case 'llm': {
       const { system: _system, messages, tools: _tools, ...head } = request
-      return { ...head, messageIds: messages.map(message => message.id) }
+      return { ...head, witness: messagesWitness(messages.map(message => message.id)) }
     }
     case 'decisions': {
       const { ask: _ask, ...head } = request
@@ -14,7 +15,7 @@ export function requestHead(request: FixedModelRequest): FixedRequestHead {
     }
     case 'live': {
       const { instructions: _instructions, history, ...head } = request
-      return { ...head, messageIds: history.map(message => message.id) }
+      return { ...head, witness: messagesWitness(history.map(message => message.id)) }
     }
     default: {
       const _exhaustive: never = request

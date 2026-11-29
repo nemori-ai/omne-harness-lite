@@ -15,6 +15,7 @@ export type Step = Readonly<{
   commits: number
   commitBytes: number
   requestBytes: number
+  homeBytes: number
   otherRequests: number
   byHandler: Readonly<Record<string, number>>
   byParticipant: Readonly<Record<string, number>>
@@ -28,6 +29,7 @@ export type Opening = Readonly<{
   commits: number
   commitBytes: number
   requestBytes: number
+  homeBytes: number
   byHandler: Readonly<Record<string, number>>
 }>
 
@@ -49,7 +51,10 @@ export type Trajectory = Readonly<{
   wallMs: number
   processorMs: number | null
   requests: number
+  profiled?: Profiled
 }>
+
+export type Profiled = Readonly<{ startedMs: number; marks: readonly number[] }>
 
 const TENANT = /^tenant\/[^/]+\/[^/]+$/u
 
@@ -122,6 +127,7 @@ export function stepsOf(lines: readonly StepLine[], places: readonly (Place | nu
         commits: b.commits - a.commits,
         commitBytes: b.bytes - a.bytes,
         requestBytes: line.requestBytes,
+        homeBytes: line.homeBytes,
         otherRequests: open.others,
         byHandler: gained(a.handlers, b.handlers),
         byParticipant: gained(a.participants, b.participants),
@@ -160,7 +166,8 @@ async function roundEnded(
   requests: () => number,
   client: ReturnType<typeof clientOf>,
   session: string,
-): Promise<string> {
+  input: string,
+): Promise<void> {
   let seen = requests()
   let moved = Date.now()
   await until(
@@ -181,7 +188,7 @@ async function roundEnded(
     `the last request of round ${String(round)}`,
     ROUND_MS,
   )
-  return client.runsEnded(session, round, ROUND_MS)
+  await client.answered(session, input, ROUND_MS)
 }
 
 export type Setup = Readonly<{
@@ -190,6 +197,7 @@ export type Setup = Readonly<{
   rules?: readonly object[]
   restartBefore?: readonly number[]
   watchAfter?: readonly number[]
+  profileTo?: string
 }>
 
 export type Watching = Readonly<{
@@ -198,11 +206,13 @@ export type Watching = Readonly<{
   commits: number
   commitBytes: number
   requestBytes: number
+  homeBytes: number
   byHandler: Readonly<Record<string, number>>
   byParticipant: Readonly<Record<string, number>>
 }>
 
 const WATCHES = 5
+const NO_REQUEST = { requestBytes: 0, homeBytes: 0 }
 const SETTLE_MS = 500
 const SETTLE_LIMIT_MS = 60_000
 
@@ -226,7 +236,7 @@ async function settled(lab: Lab): Promise<void> {
 async function watchingsOf(
   lab: Lab,
   round: number,
-  requestBytes: number,
+  request: Readonly<{ requestBytes: number; homeBytes: number }>,
   open: () => Promise<string>,
 ): Promise<Watching[]> {
   const taken: Watching[] = []
@@ -244,7 +254,8 @@ async function watchingsOf(
       reads: b.reads - a.reads,
       commits: b.commits - a.commits,
       commitBytes: b.bytes - a.bytes,
-      requestBytes,
+      requestBytes: request.requestBytes,
+      homeBytes: request.homeBytes,
       byHandler: gained(a.handlers, b.handlers),
       byParticipant: gained(a.participants, b.participants),
     })
@@ -289,6 +300,7 @@ function openingOf(
     commits: b.commits - a.commits,
     commitBytes: b.bytes - a.bytes,
     requestBytes: first.requestBytes,
+    homeBytes: first.homeBytes,
     byHandler: gained(a.handlers, b.handlers),
   }
 }
@@ -308,8 +320,11 @@ export async function runRounds(
       ...(setup.compactionTrigger === undefined
         ? {}
         : { compactionTrigger: setup.compactionTrigger }),
+      ...(setup.profileTo === undefined ? {} : { profileTo: setup.profileTo }),
     })
   let lab = await start()
+  const startedMs = lab.startedMs
+  const marks: number[] = []
   const steps: Step[] = []
   const openings: Opening[] = []
   const ends: RoundEnd[] = []
@@ -336,7 +351,6 @@ export async function runRounds(
     })
     const session = await client.session()
     const from = process.hrtime.bigint()
-    let history = ''
     for (const [index, shape] of rounds.entries()) {
       const round = index + 1
       const cold = setup.restartBefore?.includes(round) === true
@@ -354,8 +368,13 @@ export async function runRounds(
           ? round
           : round - 1
       const sent = process.hrtime.bigint()
-      await client.send(session, inputOf(round, shape), attachmentOf(place, round, shape))
-      history = await roundEnded(round, ended, () => current.steps().length, client, session)
+      marks.push(Date.now())
+      const input = await client.send(
+        session,
+        inputOf(round, shape),
+        attachmentOf(place, round, shape),
+      )
+      await roundEnded(round, ended, () => current.steps().length, client, session, input)
       ends.push({
         round,
         wallMs: Number(process.hrtime.bigint() - sent) / 1e6,
@@ -365,12 +384,14 @@ export async function runRounds(
       openings.push(openingOf(round, cold, before, current.steps(), places))
       if (setup.watchAfter?.includes(round) === true)
         watchings.push(
-          ...(await watchingsOf(current, round, current.steps().at(-1)?.requestBytes ?? 0, () =>
+          ...(await watchingsOf(current, round, current.steps().at(-1) ?? NO_REQUEST, () =>
             firstFrame({ directory: place.dataDirectory, server: current.server, session }),
           )),
         )
     }
     const wallMs = Number(process.hrtime.bigint() - from) / 1e6
+    marks.push(Date.now())
+    const history = await client.history(session)
     const entryKinds = await lab.entryKinds()
     await close()
     const expected = rounds.reduce((sum, shape) => sum + shape.steps.length, 0)
@@ -388,6 +409,7 @@ export async function runRounds(
       wallMs,
       processorMs,
       requests,
+      ...(setup.profileTo === undefined ? {} : { profiled: { startedMs, marks } }),
     }
   } catch (error) {
     await lab.stop()

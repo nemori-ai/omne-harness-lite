@@ -25,11 +25,13 @@ import {
 } from '@omne-harness/model-contract'
 import {
   judgeModelRequest,
+  messagesWitness,
   type CalibratedInputMeter,
   type MeterCalibration,
   type ModelCommands,
   type TransportFact,
 } from '@omne-harness/model-contract/provider'
+import type { MessageId } from '@omne-harness/message'
 import type { Outcome } from '@omne-harness/operation-result'
 import {
   createModelPreparationResources,
@@ -311,10 +313,12 @@ function accountOf(counts: Counts = {}): NonNullable<DispatchRecord['account']> 
 
 const supplier: Supplier = { ...profileSupplier, credential: { layer: 'official' } }
 
-function recordOf(
-  overrides: Omit<Partial<DispatchRecord>, 'dispatch'> & Readonly<{ dispatch?: string }> = {},
-): DispatchRecord {
-  const { dispatch, ...rest } = overrides
+// A record as a dispatch leaves it; `messages` names the messages its request carried, and the record keeps their witness.
+type RecordOverrides = Omit<Partial<DispatchRecord>, 'dispatch' | 'messages'> &
+  Readonly<{ dispatch?: string; messages?: readonly MessageId[] }>
+
+function recordOf(overrides: RecordOverrides = {}): DispatchRecord {
+  const { dispatch, messages, ...rest } = overrides
   return {
     dispatch: unbox(decodeDispatchId(dispatch ?? 'mdisp_x')),
     supplier,
@@ -327,6 +331,7 @@ function recordOf(
       receipt: { supplier: adoption, representation: adoption, payloadDigest: 'a'.repeat(64) },
       source: proof('x'),
     },
+    ...(messages === undefined ? {} : { messages: messagesWitness(messages) }),
     ...rest,
   }
 }
@@ -557,7 +562,7 @@ describe('a lease over the real memory Commands', () => {
       failure: { kind: 'invalid', field: 'call', reason: 'recovery-material-released' },
     })
     const [record] = unbox(await commands.dispatches({ ...f.admit, call: X }))
-    expect(record?.messages).toEqual(ids(requestWith(two)))
+    expect(record?.messages).toEqual(messagesWitness(ids(requestWith(two))))
     expect(record?.account).not.toBeNull()
     const family = stubFamily()
     const lease = await acquire({ commands, bindings: family.bindings }, f.admit, { continues: X })
@@ -638,7 +643,7 @@ describe('anchor misses, each with its own reason and a fallback to full meterin
     return reportOf(measured)
   }
 
-  const settled = (overrides: Partial<DispatchRecord> = {}) => ({
+  const settled = (overrides: RecordOverrides = {}) => ({
     ok: [recordOf({ messages: prefix, ...overrides })],
   })
 

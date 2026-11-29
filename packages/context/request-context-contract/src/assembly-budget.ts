@@ -5,7 +5,7 @@ import type { RepresentationResult } from './representation.js'
 import type { OperationContext } from './operation-context.js'
 import { measureCandidate } from './measurement.js'
 import { judgeBudget } from './budget.js'
-import { lineageFor, type ContinuationFacts } from './model-input.js'
+import { lineageFor, type Continuation } from './model-input.js'
 type Measured = M.RequestBudget | AssemblyFailure | AssemblyUnknown
 function failed(value: Measured): value is AssemblyFailure | AssemblyUnknown {
   return value.kind !== 'complete' && value.kind !== 'deferred-media'
@@ -16,17 +16,19 @@ export async function measureLayers<P>(
   prepared: StablePreparation,
   represented: Extract<RepresentationResult, { kind: 'chosen' }>,
   assembled: M.AssembledModelInput,
-  facts: ContinuationFacts,
+  continuation: Continuation,
 ): Promise<
   | Readonly<{ kind: 'measured'; whole: M.RequestBudget; verdict: FitVerdict }>
   | AssemblyFailure
   | AssemblyUnknown
 > {
   const measure = { access: context.access, preparation: context.sources.preparation }
-  const lineage = lineageFor(context.access, prepared.view.messages, assembled.messages, {
-    adopted: input.adopted,
-    facts,
-  })
+  const lineage = lineageFor(
+    context.access,
+    prepared.view.messages,
+    assembled.messages,
+    continuation,
+  )
   if ('kind' in lineage) return lineage
   const whole = await measureCandidate(measure, input.selection, lineage, assembled)
   if (failed(whole)) return whole

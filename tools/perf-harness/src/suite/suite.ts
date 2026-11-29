@@ -1,5 +1,6 @@
 import type { Json } from '../environment/ids.ts'
 import type { CommitSettings } from '../environment/probes.ts'
+import type { Blocked } from '../judgment/growth.ts'
 import type { Control, Gate, Reading } from '../result/result.ts'
 import type { Sample } from './paired-run.ts'
 
@@ -27,7 +28,10 @@ export type Suite = Readonly<{
   plan: (tier: string) => Plan
   measure: (tier: string, input: Place) => Promise<Measured>
   sample: (tier: string, input: Place) => Promise<Sample>
+  profile?: (tier: string, input: Place, into: string) => Promise<Profiled | Blocked>
 }>
+
+export type Profiled = Readonly<{ startedMs: number; marks: readonly number[] }>
 
 export type Place = Readonly<{ root: string; dataDirectory: string }>
 

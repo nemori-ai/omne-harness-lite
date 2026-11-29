@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decodeDispatchId, type ModelBlock, type VisibleBlock } from '@omne-harness/model-contract'
-import type { ModelCommands } from '@omne-harness/model-contract/provider'
+import { messagesWitness, type ModelCommands } from '@omne-harness/model-contract/provider'
 import type { CallDocument, DispatchDocument } from '@omne-harness/model/commands'
 import {
   createSqlModelStorage,
@@ -141,7 +141,7 @@ function dispatchOf(blocks: readonly VisibleBlock[]): DispatchDocument {
       terminal: null,
       account: null,
       materialization: null,
-      messages: [],
+      messages: messagesWitness([]),
     },
     logicalTerminal: null,
     windows: new Map([['w1', 'open']]),

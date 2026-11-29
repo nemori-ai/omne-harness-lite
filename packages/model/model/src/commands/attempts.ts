@@ -8,9 +8,11 @@ import type {
   RetryPosition,
   Supplier,
 } from '@omne-harness/model-contract'
-import type { FixedRequestHead } from '@omne-harness/model-contract/provider'
+import { messagesWitness, type FixedRequestHead } from '@omne-harness/model-contract/provider'
 import { NO_INSTANTS } from './instants.ts'
 import type { CallDocument, DispatchDocument } from './types.ts'
+
+const NO_MESSAGES = messagesWitness([])
 
 export function initialAttempts(
   request: Pick<FixedRequestHead, 'fallback' | 'suppliers'>,
@@ -47,7 +49,7 @@ export function beginDispatch(
       terminal: null,
       account: null,
       materialization: null,
-      messages: request?.kind === 'llm' ? [...request.messageIds] : [],
+      messages: request?.kind === 'llm' ? request.witness : NO_MESSAGES,
       ...(withoutReplay === undefined ? {} : { withoutReplay }),
       instants: { ...NO_INSTANTS, prepared },
       connectRetries: [],

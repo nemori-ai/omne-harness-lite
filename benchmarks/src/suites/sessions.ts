@@ -62,6 +62,7 @@ const PATHS = [
 
 const LIMITS = [
   'The model is a script on this machine: nothing here says what a provider costs.',
+  'The script reports what it read and wrote, as an upstream does. An upstream that reports nothing is not covered: the meter then has no call to start from, and every request reads again each earlier call its history cites.',
   'Counts are those of the storage port: SQL statements, pages and system calls under a read or a commit are not counted.',
   'Times are those of one run on one machine and gate nothing.',
 ]
@@ -133,6 +134,16 @@ function suiteOf(definition: Definition): Suite {
       }
     },
     sample: async (name, place) => sampleOf(await run(tierOf(name), place)),
+    profile: async (name, place, into) => {
+      const tier = tierOf(name)
+      if ((tier.setup?.restartBefore ?? []).length > 0)
+        return {
+          state: 'blocked',
+          reason: `${definition.id} restarts the server within a run: one profile does not hold it`,
+        }
+      const { profiled } = await runRounds(place, tier.rounds, { ...tier.setup, profileTo: into })
+      return profiled ?? { state: 'blocked', reason: 'the run left no marks' }
+    },
   }
 }
 
@@ -176,7 +187,7 @@ export function takenMeasured(
 const left = (reason: string): Acceptance => ({ card: '#1758', reason })
 
 const REQUEST_NAMED = left(
-  'what a step writes about the request it makes names every message of that request, once each: the request record and the continuation the Agent keeps, the choices of representation, and the reduced request and the message identities Model keeps. The fourth run took out what was written again and again; storing once what successive requests share is a candidate on #1667',
+  'what a step writes about the request it makes names every message of that request, once each: the request record and the continuation the Agent keeps, the choices of representation, and the reduced request Model keeps. The fourth run took out what was written again and again; storing once what successive requests share is a candidate on #1667',
 )
 
 const BUDGET: Budget = {
@@ -225,9 +236,11 @@ export const MULTI_ROUND = suiteOf({
         'commits of a step': left(
           'past a hundred rounds a step commits two to four times more. The fourth run did not find what adds them: a candidate on #1667',
         ),
-        'wall time of a round over the rounds': left(
-          'a round takes about twice as long by the two hundredth round. It was more than four times before the fourth run took out of the validation of the session log a comparison that grew with the square of the history. What is left rises in a straight line with the view. A processor profile lined up with the rounds puts about a third of it in two places: the journal of the Agent writes the canonical text of its whole checkpoint at every commit and copies it at every load, and the replay projection of Model digests every message again each time it plans or encodes a request. The rest is not attributed. The next run of #1667 takes it',
-        ),
+        'wall time of a round over the rounds': {
+          card: '#1778',
+          reason:
+            'the late rounds take about 1.25 times as long as the early ones, inside the limit of 1.5; it was about twice before run 4B of #1667. The rise is still a straight line, about 5 ms more for every round, and the growth judgment sees it in most runs. A run whose scatter hides the line passes and asks for this acceptance to be removed: that is the scatter, not the product, so measure three times before removing it. What is left is that every stage passes the whole request through itself for every model request: Request Context measures the whole and the fixed part, Model shapes, stores, reads back and encodes it, and the journal of the Agent digests its whole input at every commit. Taking these passes out needs a message to keep one identity from the session log to Model, with what is derived from it kept once: a mechanism across four domains, a candidate on #1667',
+        },
       },
     },
   },
