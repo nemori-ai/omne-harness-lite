@@ -32,14 +32,7 @@ import { keptDataOf } from './view/kept-data.ts'
 import { handedNames, installOn, presentIn, type Code } from './install.ts'
 import { createWear, memoryLookStore, type LookStore, type Wear } from './looks.ts'
 import { createRefusals, systemClock, troublesOf, type Clock } from './refusals.ts'
-import {
-  beforeRevisionFour,
-  beforeRevisionThree,
-  createReporter,
-  describedOf,
-  reportsOf,
-  type Reported,
-} from './report.ts'
+import { createReporter, describedOf, reportsOf, type Reported, ladderOf } from './report.ts'
 import { SkinChoice } from './view/skin-choice.tsx'
 import { PLUGIN_CATEGORY, PluginPage } from './view/plugin-page.tsx'
 import type { PluginGovernance } from './view/plugin-port.ts'
@@ -168,11 +161,12 @@ function loadFor(
         },
         async reported => {
           const send = (told: Reported) => client['report-loaded']({ tenant, client: id, ...told })
-          for (const told of [reported, beforeRevisionFour(reported)]) {
+          const ladder = ladderOf(reported)
+          for (const told of ladder.slice(0, -1)) {
             const answer = await send(told)
             if (answer.outcome !== 'unavailable') return answer.outcome === 'succeeded'
           }
-          return (await send(beforeRevisionThree(reported))).outcome === 'succeeded'
+          return (await send(ladder.at(-1) as Reported)).outcome === 'succeeded'
         },
       )
   let listed = false

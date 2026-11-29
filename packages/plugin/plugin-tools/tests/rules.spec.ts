@@ -216,6 +216,32 @@ describe('show a part: a member to copy for each depth', () => {
     )
   })
 
+  it('a part that keeps a depth closed says which and why, in show and in the tree (C112)', async () => {
+    const gate = {
+      name: 'shell.gate',
+      label: '登录门',
+      summary: '没登录时屏幕中间的一块',
+      depths: ['tokens', 'style'] as const,
+      within: null,
+      closed: { why: 'no-tenant', note: 'Nobody is signed in while the gate shows.' },
+    }
+    const seen = sighted(world({ clients: [shell({ parts: [...shell().parts, gate] })] }))
+    const shown = await seen.text('show', { name: 'shell.gate' })
+    expect(shown.split('\n').slice(1, 7)).toEqual([
+      'shell.gate   part, client   登录门',
+      '没登录时屏幕中间的一块',
+      'depths, shallow first:',
+      '  tokens   data   member: {"point":"shell.tokens","key":"shell.gate","data":{"--accent":"#1f8f4e"}}',
+      '    names: OmneExtensionPoints show shell.tokens lists the 3 token names and their values now.',
+      '  style    data   member: {"point":"shell.part-style","key":"shell.gate","data":{"base":{"color":"red"}}}',
+    ])
+    expect(shown).toContain(
+      '\nrender closed (no-tenant): Nobody is signed in while the gate shows.\n',
+    )
+    const tree = await seen.text('tree', { side: 'client' })
+    expect(tree).toMatch(/shell\.gate +part +登录门 +tokens style; render closed \(no-tenant\)/u)
+  })
+
   it.each([
     ['not JSON', 'member: shell.tokens / x'],
     ['not an object', '["shell.tokens"]'],

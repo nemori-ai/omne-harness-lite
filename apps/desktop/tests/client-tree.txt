@@ -289,7 +289,7 @@ system
         identity-ui#1  [effective]
       shell.icon  [keyed-one]
       shell.keymap  [keyed-one, v2.1]
-      shell.layout  [keyed-one]
+      shell.layout  [keyed-one, v1.2]
       shell.pages  [list, v1.2]
         conversation  [effective, session-ui#1]
         history-search  [effective, session-ui#1]
@@ -302,7 +302,7 @@ system
         settings  [effective, assets-ui#1]
         commands-and-keys  [effective, slash-command-ui#1]
         usage  [effective, usage-ui#1]
-      shell.parts  [keyed-one, v1.2]
+      shell.parts  [keyed-one, v1.3]
         assets.asset
           assets-ui#1  [effective]
         assets.asset.actions

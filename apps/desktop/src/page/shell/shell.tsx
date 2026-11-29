@@ -422,6 +422,7 @@ function Workspace(
   const focus = useWatched(state.page.focus)
   const scope = useWatched(state.scope)
   const face = useWatched(state.face)
+  const side = useWatched(state.side)
   const [back] = useSlot(state.slots, 'back')
   const [backConflict] = useConflicts(state.slots, 'back')
   const onBack = face === 'back'
@@ -446,19 +447,21 @@ function Workspace(
         ref={front}
         className="shell-face shell-front"
         data-face="front"
+        data-side={side}
         data-flip-leaving={leaving === 'front' ? '' : undefined}
         inert={onBack}
       >
         {wide ? (
           <Sidebar
             {...props}
+            side={side}
             width={width}
             setWidth={setWidth}
             sidebar={sidebar}
             told={<ToldAtHome state={state} sidebar={sidebar} />}
           />
         ) : (
-          <NarrowNavigation {...props} covering={setCovered} />
+          <NarrowNavigation {...props} side={side} covering={setCovered} />
         )}
         <main
           id="shell-content"

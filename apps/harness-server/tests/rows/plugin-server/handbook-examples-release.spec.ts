@@ -70,6 +70,7 @@ describe('the developer handbook the release brings (extending-the-app)', () => 
           for (const path of [
             'examples/weather-protocol/plugin.json',
             'examples/send-button-look/plugin.json',
+            'examples/sidebar-right/plugin.json',
             'examples/notes-page/plugin.json',
             'examples/notes-page/page.js',
             'examples/notes-page/protocol.js',

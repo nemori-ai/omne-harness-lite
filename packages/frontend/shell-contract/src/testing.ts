@@ -7,6 +7,7 @@ import {
   PHRASE_POINT,
   STYLE_POINT,
   TOKENS_POINT,
+  type LayoutItem,
   type PartStyle,
   type PhraseItem,
 } from './change.ts'
@@ -200,7 +201,8 @@ const DATA: Readonly<Record<string, Put>> = {
   [TOKENS_POINT]: (shell, key, data: Readonly<Record<string, string>>, scope) =>
     shell.putTokens(key, data, scope),
   [STYLE_POINT]: (shell, key, data: PartStyle, scope) => shell.putStyle(key, data, scope),
-  [LAYOUT_POINT]: (shell, key, data: readonly string[], scope) => shell.putLayout(key, data, scope),
+  [LAYOUT_POINT]: (shell, key, data: unknown, scope) =>
+    shell.putLayout(key, (Array.isArray(data) ? { order: data } : data) as LayoutItem, scope),
   [PHRASE_POINT]: (shell, key, data: PhraseItem, scope) => shell.putPhrase(key, data, scope),
 }
 

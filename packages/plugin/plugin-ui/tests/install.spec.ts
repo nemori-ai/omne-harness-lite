@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import type { Member } from '@omne-harness/plugin-protocol'
@@ -108,6 +109,24 @@ describe('putting the members of one plugin on the points', () => {
     expect(changes.layouts).toEqual({ 'shell.pages': ['b', 'a'] })
   })
 
+  it('installs the handbook example that puts the sidebar on the right, as it is written (C112)', async () => {
+    const t = await world()
+    const file = new URL(
+      '../../plugin-host-local/skills/extending-the-app/examples/sidebar-right/plugin.json',
+      import.meta.url,
+    )
+    const written = JSON.parse(await readFile(file, 'utf8')) as { client: { members: Member[] } }
+    expect(t.shell.changes().side).toBe('start')
+    const outcome = await t.install({
+      name: 'sidebar-right',
+      version: 'v1',
+      members: written.client.members,
+    })
+    expect(outcome.kind).toBe('installed')
+    expect(t.shell.changes().side).toBe('end')
+    expect(t.shell.changes().refused).toEqual([])
+  })
+
   it('puts them in the scope it is given: another tenant, and nobody signed in, do not see them', async () => {
     const t = await world()
     await t.install(brand(red))
@@ -175,7 +194,7 @@ describe('putting the members of one plugin on the points', () => {
     [
       'an order that is not a list',
       { point: LAYOUT_POINT, key: 'shell.pages', data: { first: 'a' } },
-      `member 2 (${LAYOUT_POINT} shell.pages): the data is not a list of ids`,
+      `member 2 (${LAYOUT_POINT} shell.pages): the data is not a list of page ids (shell.pages) nor {"side":"start"|"end"} (shell.sidebar)`,
     ],
     [
       'phrases that are not a record',

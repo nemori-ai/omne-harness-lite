@@ -722,6 +722,10 @@ export declare const pluginProtocol: {
                 readonly client: string;
                 readonly handed?: readonly string[];
                 readonly parts: readonly {
+                    readonly closed?: {
+                        readonly note: string;
+                        readonly why: "locked" | "no-tenant" | "speaks-as-system";
+                    };
                     readonly depths: readonly ("render" | "style" | "tokens")[];
                     readonly label: string;
                     readonly name: string;
@@ -791,6 +795,10 @@ export declare const pluginProtocol: {
                         readonly client: string;
                         readonly handed?: readonly string[];
                         readonly parts: readonly {
+                            readonly closed?: {
+                                readonly note: string;
+                                readonly why: "locked" | "no-tenant" | "speaks-as-system";
+                            };
                             readonly depths: readonly ("render" | "style" | "tokens")[];
                             readonly label: string;
                             readonly name: string;

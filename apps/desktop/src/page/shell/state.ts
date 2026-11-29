@@ -8,6 +8,7 @@ import {
   type ScopeSource,
   type ShellLogin,
   type ShellSlots,
+  type SidebarSide,
   type SlotConflict,
   type SlotName,
   type Toast,
@@ -223,6 +224,7 @@ export type ShellState = {
   readonly outside: OutsideRelay
   readonly fallen: Watched<readonly Fallen[]> & { set(fallen: readonly Fallen[]): void }
   readonly appTokens: Watched<Tokens> & { set(tokens: Tokens): void }
+  readonly side: Watched<SidebarSide> & { set(side: SidebarSide): void }
   readonly knowsToken: (name: string) => boolean
   readonly tokens: () => readonly TokenNow[]
   dispose(): void
@@ -438,6 +440,7 @@ export function createShellState(
     outside: outsideRelay(),
     fallen: cell<readonly Fallen[]>([]),
     appTokens: cell<Tokens>({}),
+    side: cell<SidebarSide>('start'),
     knowsToken: options.knowsToken ?? (() => false),
     tokens: options.tokens ?? (() => []),
     dispose() {

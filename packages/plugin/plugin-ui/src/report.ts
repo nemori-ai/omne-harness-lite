@@ -93,7 +93,20 @@ export function reportsOf(
     .sort((left, right) => (left.name < right.name ? -1 : 1))
 }
 
-export function beforeRevisionFour(reported: Reported): Reported {
+/** The same report for a server before revision 6 of plugin/v1: a part does not say why its other depths are closed. */
+export function beforeRevisionSix(reported: Reported): Reported {
+  return { ...reported, parts: reported.parts.map(({ closed: _closed, ...part }) => part) }
+}
+
+export const ladderOf = (reported: Reported): readonly Reported[] => [
+  reported,
+  beforeRevisionSix(reported),
+  beforeRevisionFour(reported),
+  beforeRevisionThree(reported),
+]
+
+export function beforeRevisionFour(told: Reported): Reported {
+  const reported = beforeRevisionSix(told)
   return {
     ...reported,
     plugins: reported.plugins.map(({ refused: _refused, ...rest }) => rest),

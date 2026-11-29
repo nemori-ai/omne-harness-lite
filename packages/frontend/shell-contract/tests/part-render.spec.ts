@@ -217,6 +217,29 @@ describe('the drawing of a part', () => {
     expect((failure as Error).message).toContain('a part of the shell does not open render')
   })
 
+  it('a drawing put on a part that says why it is closed is refused with that reason, and described() carries it (C112)', async () => {
+    const closed = { why: 'speaks-as-system', note: 'the system speaks here' } as const
+    class Closing extends Framed {
+      constructor(ctx: Context) {
+        super(ctx)
+        this.declareOwn([{ ...app, name: 'shell.told', depths: ['tokens', 'style'], closed }])
+      }
+    }
+    const { root, shell } = await startShellOf(Closing)
+    shell.tenant = ALICE
+    await place(root, 'brand', ctx => void ctx.shell.putRender('shell.told', shout, alice))
+    expect(shell.changes().refused.map(out => [out.key, out.reason])).toEqual([
+      [
+        'shell.told',
+        'the part shell.told does not open render (speaks-as-system): the system speaks here',
+      ],
+    ])
+    expect(shell.described().parts.find(part => part.name === 'shell.told')?.closed).toEqual(closed)
+    expect(shell.described().parts.find(part => part.name === 'shell.app')).not.toHaveProperty(
+      'closed',
+    )
+  })
+
   it('tells the other watchers of the changes when one of them throws, and says so', async () => {
     const w = await world()
     let told = 0

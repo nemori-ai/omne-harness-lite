@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   beforeRevisionFour,
+  beforeRevisionSix,
   beforeRevisionThree,
   createReporter,
   describedOf,
@@ -105,6 +106,37 @@ describe('the tree, as the protocol tells it', () => {
     expect(beforeRevisionFour(told).points[0]?.contract).toEqual(
       expect.objectContaining({ revision: 3, key: 'a part' }),
     )
+  })
+})
+
+describe('why a part is closed, as it is told (C112)', () => {
+  it('says why the other depths of a part are closed to a server at revision 6, and nothing of it to one before', () => {
+    const closed = { why: 'locked', note: 'On the way to remove a plugin.' } as const
+    const part = {
+      name: 'shell.sidebar',
+      label: '侧栏',
+      summary: '一列',
+      depths: ['tokens' as const],
+      within: null,
+    }
+    const told: Reported = {
+      ...describedOf({
+        parts: [
+          { ...part, closed },
+          { ...part, name: 'notes.title' },
+        ],
+        points: [],
+        troubles: [],
+      }),
+      plugins: [],
+    }
+    expect(told.parts.map(each => each.closed)).toEqual([closed, undefined])
+    for (const older of [
+      beforeRevisionSix(told),
+      beforeRevisionFour(told),
+      beforeRevisionThree(told),
+    ])
+      expect(older.parts).toEqual([part, { ...part, name: 'notes.title' }])
   })
 })
 

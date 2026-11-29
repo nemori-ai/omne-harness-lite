@@ -42,7 +42,8 @@ export type StyleItem = Readonly<{ style: PartStyle; files?: string }>
 
 export type RenderItem = Readonly<{ render: PartRender; source?: DrawingSource }>
 
-export type LayoutItem = Readonly<{ order: readonly string[] }>
+export type SidebarSide = 'start' | 'end'
+export type LayoutItem = Readonly<{ order: readonly string[] }> | Readonly<{ side: SidebarSide }>
 
 export type PhraseItem = Readonly<{ label: string; words: string; order?: number }>
 export type KeyItem = Readonly<{ keys: string }>
@@ -75,6 +76,7 @@ export type Changes = Readonly<{
   conflicts: readonly Conflict[]
   renders: ReadonlyMap<string, PartRender>
   layouts: Readonly<Record<string, readonly string[]>>
+  side: SidebarSide
   app: Readonly<Record<string, string>>
 }>
 
@@ -156,23 +158,26 @@ export const renderContract: Contract = {
 
 export const layoutContract: Contract = {
   name: LAYOUT_POINT,
-  title: '页面的次序',
+  title: '外壳的版式',
   tree: 'client',
   arity: 'keyed-one',
   keyFrom: null,
-  key: 'what is laid out: only shell.pages, the pages in the navigation',
-  gives: 'nothing: the item is data, a list of page ids',
-  item: { kind: 'data', fields: { order: 'array' } },
+  key: 'what is laid out: shell.pages, the order of the pages in the navigation; shell.sidebar, the edge of the window the sidebar is on',
+  gives:
+    'nothing: the item is data: under shell.pages a list of page ids, under shell.sidebar {"side":"end"} or {"side":"start"}',
+  item: { kind: 'data', fields: {} },
   resolve: 'most-specific',
   binding: 'run',
-  onError: 'a layout the rule refuses does not count, and the order the modules gave stands',
+  onError:
+    'a layout the rule refuses does not count, and the shell keeps its own: the order the modules gave, the sidebar at the start',
   version: 1,
-  revision: 1,
+  revision: 2,
   keys: 'private',
-  conformance: 'the order is ids of pages, each once; an id that no page has is skipped',
+  conformance:
+    'under shell.pages ids of pages, each once, and an id that no page has is skipped; under shell.sidebar a side that is start or end',
   summary:
-    'The order of the pages in the navigation: the page ids an item names come first, in its order, and the other pages follow as they were.',
-  example: '{"point":"shell.layout","key":"shell.pages","data":["assets","conversation"]}',
+    'How the shell lays out what it draws. Under shell.pages the page ids an item names come first, in its order, and the other pages follow as they were. Under shell.sidebar the side end puts the sidebar on the right of the window, and start, the default, on the left; in a narrow window the menu and its sheet move to the other edge with it. The order of the parts inside the sidebar does not open: the home is the seat of the figure, and the way to remove a plugin goes through the navigation and the foot of the sidebar.',
+  example: '{"point":"shell.layout","key":"shell.sidebar","data":{"side":"end"}}',
 }
 
 export const phraseContract: Contract = {
@@ -350,12 +355,7 @@ export function renderEntry(
   return { point, key, id: '', scope, rank: 0, digest: by, item }
 }
 
-export function layoutEntry(
-  key: string,
-  order: readonly string[],
-  scope: Scope,
-): Entry<LayoutItem> {
-  const item = { order }
+export function layoutEntry(key: string, item: LayoutItem, scope: Scope): Entry<LayoutItem> {
   return { point: LAYOUT_POINT, key, id: '', scope, rank: 0, digest: JSON.stringify(item), item }
 }
 
@@ -394,9 +394,11 @@ type Kind<I> = Readonly<{
 function partFaultOf(key: string, depth: string, parts: readonly DeclaredPart[]): string | null {
   const part = parts.find(found => found.name === key)
   if (part === undefined) return `no part is declared as ${key}`
-  return (part.depths as readonly string[]).includes(depth)
-    ? null
-    : `the part ${key} does not open ${depth}`
+  if ((part.depths as readonly string[]).includes(depth)) return null
+  const { closed } = part
+  return closed === null
+    ? `the part ${key} does not open ${depth}`
+    : `the part ${key} does not open ${depth} (${closed.why}): ${closed.note}`
 }
 
 const selectorOf = (key: string): string => (key === APP ? ':root' : `[${PART_ATTRIBUTE}="${key}"]`)
@@ -504,10 +506,15 @@ function styleRules(key: string, item: StyleItem): string {
   }).join('')
 }
 
-const LAID_OUT: readonly string[] = ['shell.pages']
+const SIDES: readonly string[] = ['start', 'end']
 
 function layoutFault(key: string, item: LayoutItem): string | null {
-  if (!LAID_OUT.includes(key)) return `there is nothing to lay out under ${key}`
+  if (key === 'shell.sidebar')
+    return 'side' in item && SIDES.includes(item.side)
+      ? null
+      : 'the side of the sidebar is not start or end'
+  if (key !== 'shell.pages') return `there is nothing to lay out under ${key}`
+  if (!('order' in item) || !Array.isArray(item.order)) return 'the order is not a list of page ids'
   const order: readonly unknown[] = item.order
   const odd = order.find(id => typeof id !== 'string' || id === '')
   if (odd !== undefined)
@@ -680,15 +687,18 @@ export function readChanges(
   const app = Object.fromEntries(tint.map(([name, value]) => [name, value.trim()]))
   const drawn = standingOn(RENDER, asked)
   const renders = new Map(Array.from(drawn, ([key, item]) => [key, item.render] as const))
+  const laid = standingOn(LAYOUT, asked)
   const layouts = Object.fromEntries(
-    Array.from(standingOn(LAYOUT, asked), ([key, item]) => [key, item.order] as const),
+    Array.from(laid, ([key, item]) => ('order' in item ? [[key, item.order] as const] : [])).flat(),
   )
+  const sidebar = laid.get('shell.sidebar')
+  const side = sidebar !== undefined && 'side' in sidebar ? sidebar.side : 'start'
   const phrases = phrasesAsked(asked)
   const keys = Object.fromEntries(
     Array.from(standingOn(KEY, asked), ([action, item]) => [action, item.keys] as const),
   )
   found.refused.sort((left, right) => (placeOf(left) < placeOf(right) ? -1 : 1))
-  const changes = { css: `@layer ${LAYER}{${css}}`, ...found, renders, layouts, app }
+  const changes = { css: `@layer ${LAYER}{${css}}`, ...found, renders, layouts, side, app }
   return { changes, drawn, phrases, keys }
 }
 
@@ -778,10 +788,15 @@ export const shellGuestForms: Readonly<Record<string, ClientGuestForm>> = {
   },
   [LAYOUT_POINT]: {
     form: given => {
-      if (!Array.isArray(given)) throw new Error('the data is not a list of ids')
-      return { order: given }
+      if (Array.isArray(given)) return { order: given }
+      if (isEntries(given) && typeof given['side'] === 'string')
+        return { side: given['side'] as SidebarSide }
+      throw new Error(
+        'the data is not a list of page ids (shell.pages) nor {"side":"start"|"end"} (shell.sidebar)',
+      )
     },
-    gives: 'data: the ids of the pages, the first ones first',
+    gives:
+      'data: under shell.pages the ids of the pages, the first ones first; under shell.sidebar {"side":"end"}',
     example: layoutContract.example ?? '',
   },
   [KEYMAP_POINT]: {

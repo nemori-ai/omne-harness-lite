@@ -28,6 +28,7 @@ import {
   keyEntry,
   keymapContract,
   type KeyItem,
+  type LayoutItem,
   phraseContract,
   phraseEntry,
   readChanges,
@@ -293,12 +294,13 @@ export abstract class ShellService extends Service implements ShellSlots {
         })
         .sort((left, right) => (left.name < right.name ? -1 : 1)),
       parts: (parts.kind === 'read' ? parts.parts : [])
-        .map(({ name, label, summary, depths, within }) => ({
+        .map(({ name, label, summary, depths, within, closed }) => ({
           name,
           label,
           summary,
           depths,
           within,
+          ...(closed !== null && { closed }),
         }))
         .sort((left, right) => (left.name < right.name ? -1 : 1)),
       troubles: this.troubles(),
@@ -329,8 +331,8 @@ export abstract class ShellService extends Service implements ShellSlots {
     ])
   }
 
-  putLayout(key: string, order: readonly string[], scope: Scope = []): () => unknown {
-    return this.ctx.dynamis.put([layoutEntry(key, order, scope)])
+  putLayout(key: string, item: LayoutItem, scope: Scope = []): () => unknown {
+    return this.ctx.dynamis.put([layoutEntry(key, item, scope)])
   }
 
   putPhrase(key: string, item: PhraseItem, scope: Scope = []): () => unknown {

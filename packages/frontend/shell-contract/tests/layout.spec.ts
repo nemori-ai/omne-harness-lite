@@ -52,7 +52,7 @@ describe('the order of the pages', () => {
     })
     let take: (() => unknown) | undefined
     await place(w.root, 'brand', ctx => {
-      take = ctx.shell.putLayout('shell.pages', ['notifications', 'gone', 'chat'], alice)
+      take = ctx.shell.putLayout('shell.pages', { order: ['notifications', 'gone', 'chat'] }, alice)
     })
     expect(w.ids()).toEqual(['notifications', 'chat', 'decisions', 'settings'])
     expect(told).toBe(1)
@@ -70,7 +70,7 @@ describe('the order of the pages', () => {
     await place(
       w.root,
       'brand',
-      ctx => void ctx.shell.putLayout('shell.pages', ['settings'], alice),
+      ctx => void ctx.shell.putLayout('shell.pages', { order: ['settings'] }, alice),
     )
     expect(w.ids()).toEqual(['settings', 'chat', 'decisions', 'notifications'])
     w.shell.show(BOB)
@@ -90,7 +90,7 @@ describe('the order of the pages', () => {
     await place(
       w.root,
       'brand',
-      ctx => void ctx.shell.putLayout('shell.pages', ['settings'], alice),
+      ctx => void ctx.shell.putLayout('shell.pages', { order: ['settings'] }, alice),
     )
     expect(w.ids()).toEqual(['settings', 'chat', 'decisions', 'notifications'])
     expect(w.shell.items('sidebar').map(item => item.id)).toEqual(['chat', 'settings'])
@@ -98,11 +98,15 @@ describe('the order of the pages', () => {
 
   it('two layouts at one scope are a conflict, and the pages keep the order the modules gave', async () => {
     const w = await world()
-    await place(w.root, 'a', ctx => void ctx.shell.putLayout('shell.pages', ['settings'], alice))
+    await place(
+      w.root,
+      'a',
+      ctx => void ctx.shell.putLayout('shell.pages', { order: ['settings'] }, alice),
+    )
     await place(
       w.root,
       'b',
-      ctx => void ctx.shell.putLayout('shell.pages', ['notifications'], alice),
+      ctx => void ctx.shell.putLayout('shell.pages', { order: ['notifications'] }, alice),
     )
     expect(w.ids()).toEqual(['chat', 'decisions', 'notifications', 'settings'])
     expect(w.shell.changes().conflicts).toEqual([
@@ -111,17 +115,63 @@ describe('the order of the pages', () => {
   })
 
   it.each([
-    ['shell.sidebar', ['a'], 'there is nothing to lay out under shell.sidebar'],
-    ['shell.pages', ['chat', 7], 'the order names 7, which is not the id of a page'],
-    ['shell.pages', ['chat', ''], 'the order names "", which is not the id of a page'],
-    ['shell.pages', ['chat', 'settings', 'chat'], 'the order names chat twice'],
-  ])('a layout the rule refuses does not count: %s %j', async (key, order, reason) => {
+    ['shell.footer', { order: ['a'] }, 'there is nothing to lay out under shell.footer'],
+    ['shell.pages', { side: 'end' }, 'the order is not a list of page ids'],
+    ['shell.pages', { order: ['chat', 7] }, 'the order names 7, which is not the id of a page'],
+    ['shell.pages', { order: ['chat', ''] }, 'the order names "", which is not the id of a page'],
+    ['shell.pages', { order: ['chat', 'settings', 'chat'] }, 'the order names chat twice'],
+    ['shell.sidebar', { side: 'left' }, 'the side of the sidebar is not start or end'],
+    ['shell.sidebar', { order: ['chat'] }, 'the side of the sidebar is not start or end'],
+  ])('a layout the rule refuses does not count: %s %j', async (key, item, reason) => {
     const w = await world()
-    await place(w.root, 'operator', ctx => void ctx.shell.putLayout('shell.pages', ['settings']))
-    await place(w.root, 'brand', ctx => void ctx.shell.putLayout(key, order as never, alice))
+    await place(
+      w.root,
+      'operator',
+      ctx => void ctx.shell.putLayout('shell.pages', { order: ['settings'] }),
+    )
+    await place(w.root, 'brand', ctx => void ctx.shell.putLayout(key, item as never, alice))
     expect(w.ids()).toEqual(['settings', 'chat', 'decisions', 'notifications'])
+    expect(w.shell.changes().side).toBe('start')
     expect(
       w.shell.changes().refused.map(item => [item.point, item.key, item.by, item.reason]),
     ).toEqual([[LAYOUT_POINT, key, 'brand', reason]])
+  })
+})
+
+describe('the side of the sidebar (C111)', () => {
+  it('is the start while nobody put one; end for the tenant who put it; the start again once it is taken off', async () => {
+    const w = await world()
+    expect(w.shell.changes().side).toBe('start')
+    let take: (() => unknown) | undefined
+    await place(w.root, 'right', ctx => {
+      take = ctx.shell.putLayout('shell.sidebar', { side: 'end' }, alice)
+    })
+    expect(w.shell.changes().side).toBe('end')
+    expect(w.ids()).toEqual(['chat', 'decisions', 'notifications', 'settings'])
+    w.shell.show(BOB)
+    expect(w.shell.changes().side).toBe('start')
+    w.shell.show(ALICE)
+    expect(w.shell.changes().side).toBe('end')
+    await take?.()
+    await settle()
+    expect(w.shell.changes().side).toBe('start')
+  })
+
+  it('two sides at one scope are a conflict, and the sidebar stays at the start', async () => {
+    const w = await world()
+    await place(
+      w.root,
+      'a',
+      ctx => void ctx.shell.putLayout('shell.sidebar', { side: 'end' }, alice),
+    )
+    await place(
+      w.root,
+      'b',
+      ctx => void ctx.shell.putLayout('shell.sidebar', { side: 'start' }, alice),
+    )
+    expect(w.shell.changes().side).toBe('start')
+    expect(w.shell.changes().conflicts).toEqual([
+      { point: LAYOUT_POINT, key: 'shell.sidebar', by: ['a', 'b'] },
+    ])
   })
 })

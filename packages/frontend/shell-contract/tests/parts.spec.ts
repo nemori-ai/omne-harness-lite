@@ -108,6 +108,22 @@ describe('the declaration of a part, checked against the module that makes it', 
     )
   })
 
+  it('takes a reason the depths it does not open are closed, from the four kinds, with a note (C112)', () => {
+    const note = '人靠它判断是不是系统在说话'
+    expect(
+      partFault({ ...composer, closed: { why: 'speaks-as-system', note } }, 'notes'),
+    ).toBeNull()
+    expect(partFault({ ...composer, closed: { why: 'shy' as never, note } }, 'notes')).toBe(
+      'the reason shy is not one of no-tenant, speaks-as-system, locked',
+    )
+    expect(partFault({ ...composer, closed: { why: 'locked', note: ' ' } }, 'notes')).toBe(
+      'the note of why the part is closed is empty',
+    )
+    expect(partFault({ ...send, closed: { why: 'locked', note } }, 'notes')).toBe(
+      'the part opens every depth, so nothing is closed',
+    )
+  })
+
   it('refuses a part with no label or no summary', () => {
     expect(partFault({ ...composer, label: ' ' }, 'notes')).toBe('the label is empty')
     expect(partFault({ ...composer, summary: '' }, 'notes')).toBe('the summary is empty')
@@ -130,13 +146,13 @@ describe('a part a view module declares', () => {
     expect(partsOn(shell.registry())).toEqual({
       kind: 'read',
       parts: [
-        { ...composer, within: null, when: null, by: ['notes-ui'] },
-        { ...send, when: null, by: ['notes-ui'] },
+        { ...composer, within: null, when: null, closed: null, by: ['notes-ui'] },
+        { ...send, when: null, closed: null, by: ['notes-ui'] },
       ],
       conflicts: [],
     })
     const drawn = render(tree(shell.registry(), []).root)
-    expect(drawn).toContain(`${PARTS_POINT}  [keyed-one, v1.2]`)
+    expect(drawn).toContain(`${PARTS_POINT}  [keyed-one, v1.3]`)
     expect(drawn).toContain('notes.composer.send')
   })
 
@@ -209,7 +225,7 @@ describe('a part a view module declares', () => {
     const { root, shell } = await startShellOf(Framed)
     const read = partsOn(shell.registry())
     expect(read.kind === 'read' && read.parts).toEqual([
-      { ...frame, within: null, when: null, by: ['Framed'] },
+      { ...frame, within: null, when: null, closed: null, by: ['Framed'] },
     ])
     const error = await failure(root, 'shell-extras-ui', ctx =>
       definePart({ ...frame, name: 'shell.sidebar' }).declare(ctx.shell),

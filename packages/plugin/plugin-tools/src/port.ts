@@ -45,6 +45,7 @@ export type ClientTree = Readonly<{
     summary: string
     depths: readonly Depth[]
     within: string | null
+    closed?: Readonly<{ why: string; note: string }>
   }>[]
   plugins: readonly Readonly<{
     name: string
