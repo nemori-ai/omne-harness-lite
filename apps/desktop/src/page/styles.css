@@ -204,6 +204,17 @@ html[data-face='back'] .booting {
   display: contents;
 }
 
+.shell-page-ask {
+  display: grid;
+  gap: var(--omne-space-block);
+}
+
+.shell-page-ask-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--omne-space-inline);
+}
+
 /* The two scrollers of the column reach out by the ring room and take it back as their padding (S15, K1): a raised
    control at the column's edge keeps its edge, shadow and ring, and nothing in the column moves. */
 .shell-navigation-content {

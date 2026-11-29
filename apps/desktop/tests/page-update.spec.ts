@@ -32,6 +32,7 @@ function world(input: World, started: Serving = BUILTIN) {
       pointer = { current: version, previous: 'builtin', settled: false }
       return { outcome: 'moved', pointer }
     },
+    previous: () => (pointer.previous === pointer.current ? undefined : pointer.previous),
     tell(version, kind) {
       did.push(`${kind} ${version}`)
       if (kind === 'settled') pointer = { current: version, previous: version, settled: true }
@@ -188,6 +189,7 @@ describe('换一版页面', () => {
             outcome: 'moved',
             pointer: { current: version, previous: 'builtin', settled: false },
           }),
+          previous: () => undefined,
           tell: version => ({
             outcome: 'moved',
             pointer: { current: version, previous: version, settled: true },

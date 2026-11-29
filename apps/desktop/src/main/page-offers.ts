@@ -53,6 +53,7 @@ export type PageOffers = Readonly<{
     event: Readonly<{ kind: 'now' | 'later'; offered: Offered }> | Readonly<{ kind: 'idle' }>,
   ): void
   resume(): void
+  waiting(): boolean
 }>
 
 const messageOf = (error: unknown): string =>
@@ -140,6 +141,7 @@ export function pageOffers(ctx: OffersContext): PageOffers {
     },
     answer: apply,
     resume: () => apply({ kind: 'restarted' }),
+    waiting: () => update.state.kind === 'asking' || update.state.kind === 'waiting',
   }
 }
 
@@ -180,7 +182,7 @@ type ServerOffersInput = Readonly<{
 /** The offers of the connected server as the app runs them: downloads under the user data directory, the update kept beside the versions. */
 export function serverOffers(
   input: ServerOffersInput,
-): Pick<OffersContext, 'feed' | 'store' | 'incoming' | 'servingDigest' | 'ask' | 'withdraw'> {
+): Pick<OffersContext, 'feed' | 'store' | 'incoming' | 'servingDigest'> {
   const versions = join(input.userData, PAGE_VERSIONS_DIR)
   return {
     feed: pageFeed(input),
@@ -198,7 +200,5 @@ export function serverOffers(
         return ''
       }
     },
-    ask: offered => input.log.info({ offered }, 'page version: ready, the person is to be asked'),
-    withdraw: offered => input.log.info({ offered }, 'page version: the question is taken back'),
   }
 }

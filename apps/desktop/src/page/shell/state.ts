@@ -1,3 +1,4 @@
+import { createPageAskStore, type PageAskStore } from './page-version.ts'
 import {
   createFigureStore,
   type Fallen,
@@ -211,6 +212,7 @@ export type ShellState = {
   readonly redraw: RedrawRelay
   readonly phrases: PhraseRelay
   readonly told: ToldBoard
+  readonly pageAsk: PageAskStore
   readonly figure: FigureStore
   /** The modules that put each page, by page id. A page on show has one: that module is in front. */
   readonly pageOwners: Map<string, readonly object[]>
@@ -428,6 +430,7 @@ export function createShellState(
     palette: paletteSwitch(),
     phrases: phraseRelay(),
     told,
+    pageAsk: createPageAskStore(),
     figure: createFigureStore(),
     pageOwners: new Map(),
     login: watchedLogin(inner, notice),

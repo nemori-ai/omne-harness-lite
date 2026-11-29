@@ -8,10 +8,12 @@ import {
   ipcMain,
   Menu,
   nativeTheme,
+  powerMonitor,
   safeStorage,
   session,
   shell,
   type BrowserWindow,
+  type WebContents,
 } from 'electron'
 import { PAGE_VERSION_EVENT } from '../shared/page-version.ts'
 import { DEFAULT_SERVER } from '../shared/server.ts'
@@ -48,8 +50,9 @@ import { createLogger, type Logger } from './log.ts'
 import { tryCandidate } from './page-candidate.ts'
 import { serverOffers } from './page-offers.ts'
 import { watchMount, watchStable } from './page-mount.ts'
-import { PAGE_TRIAL, pageSettings } from './page-settings.ts'
-import { installRequest, pageUpdates } from './page-update.ts'
+import { lookForIdle } from './page-idle.ts'
+import { PAGE_TRIAL, pageSettings, type PageSettings } from './page-settings.ts'
+import { installRequest, pageUpdates, type PageUpdates } from './page-update.ts'
 import { pageVersions } from './page-versions.ts'
 import type { UtilityState } from './recovery.ts'
 import { refuseRemoteDebugging } from './remote-debugging.ts'
@@ -93,6 +96,35 @@ function utilityWatch(retry: () => void): UtilityWatch & { set(state: UtilitySta
   }
 }
 
+const PAGE_BACK = 'page-back'
+const PAGE_BUSY = 'globalThis.omnePageBusy?.() ?? true'
+const pageBack = { run: (): void => undefined, can: (): boolean => false }
+
+function refreshPageBack(): void {
+  const item = Menu.getApplicationMenu()?.getMenuItemById(PAGE_BACK)
+  if (item !== null && item !== undefined) item.enabled = pageBack.can()
+}
+
+function followPageUpdates(
+  updates: PageUpdates,
+  settings: PageSettings,
+  page: () => WebContents | undefined,
+): void {
+  pageBack.run = () => void updates.back().finally(refreshPageBack)
+  pageBack.can = updates.canGoBack
+  refreshPageBack()
+  setInterval(() => void updates.offer(), settings.checkEveryMs).unref()
+  const look = () =>
+    void lookForIdle({
+      thresholdMs: settings.idleMs,
+      idleSeconds: () => powerMonitor.getSystemIdleTime(),
+      pageBusy: async () => (await page()?.executeJavaScript(PAGE_BUSY, true)) !== false,
+      waiting: updates.waiting,
+      idle: () => updates.answer({ kind: 'idle' }),
+    })
+  setInterval(look, Math.min(30_000, settings.idleMs)).unref()
+}
+
 function setAppMenu(): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
@@ -104,6 +136,7 @@ function setAppMenu(): void {
         submenu: [
           { role: 'reload' },
           { role: 'forceReload' },
+          { id: PAGE_BACK, label: '回到上一版界面', enabled: false, click: () => pageBack.run() },
           ...(OMNE_BUILD_PROFILE === 'release' ? [] : [{ role: 'toggleDevTools' as const }]),
           { type: 'separator' },
           { role: 'togglefullscreen' },
@@ -158,10 +191,12 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
         await forwarding.restart()
         contents()?.reloadIgnoringCache()
       },
-      nudge: () =>
+      nudge() {
+        refreshPageBack()
         void contents()
           ?.executeJavaScript(`window.dispatchEvent(new Event('${PAGE_VERSION_EVENT}'))`, true)
-          .catch(() => {}),
+          .catch(() => {})
+      },
       candidate: root =>
         tryCandidate({ pageRoot: root, server, utilityPath, deadlineMs: settings.mountMs, log }),
       window: {
@@ -211,7 +246,7 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     .ready()
     .then(() => updates.offer())
     .catch(() => {})
-  setInterval(() => void updates.offer(), settings.checkEveryMs).unref()
+  followPageUpdates(updates, settings, contents)
 
   let window: BrowserWindow | undefined
   const visual = createVisualMirror(app.getPath('userData'), { log })

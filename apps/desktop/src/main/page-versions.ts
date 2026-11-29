@@ -32,6 +32,7 @@ export type PageVersions = Readonly<{
   /** Checks and installs a version directory; the label starts its local name. */
   install(directory: string, label?: string): Promise<Installed>
   switchTo(version: string): Told
+  previous(): string | undefined
   tell(started: string, kind: 'settled' | 'fell-to-limit'): Told
 }>
 
@@ -62,6 +63,11 @@ export function pageVersions(options: Options): PageVersions {
       return { kind: 'installed', version: installVersion(root, directory, label).version }
     },
     switchTo: version => switchVersion(root, version, BUILTIN),
+    previous() {
+      const { pointer } = readVersions(root, BUILTIN)
+      const previous = pointer?.previous ?? undefined
+      return previous === undefined || previous === pointer?.current ? undefined : previous
+    },
     tell: (started, kind) => tellVersions(root, started, kind, BUILTIN),
   }
 }

@@ -6,6 +6,7 @@ const given = {
   OMNE_PAGE_MOUNT_MS: '800',
   OMNE_PAGE_STABLE_MS: '900',
   OMNE_PAGE_CHECK_MS: '1000',
+  OMNE_PAGE_IDLE_MS: '2000',
 }
 
 afterEach(() => void vi.unstubAllGlobals())
@@ -18,6 +19,7 @@ describe('页面包的设定', () => {
       mountMs: 15_000,
       stableMs: 10_000,
       checkEveryMs: 1_800_000,
+      idleMs: 300_000,
     })
   })
 
@@ -29,6 +31,7 @@ describe('页面包的设定', () => {
         mountMs: 800,
         stableMs: 900,
         checkEveryMs: 1000,
+        idleMs: 2000,
       })
     }
   })
@@ -40,6 +43,7 @@ describe('页面包的设定', () => {
       mountMs: 15_000,
       stableMs: 10_000,
       checkEveryMs: 1_800_000,
+      idleMs: 300_000,
     }
     expect(pageSettings({})).toEqual(byDefault)
     expect(pageSettings({ OMNE_PAGE_PUBLISHER_KEY: '' })).toEqual(byDefault)

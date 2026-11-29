@@ -17,7 +17,7 @@ import { storedFloatPlaces } from './shell/float-place.ts'
 import { hostFigure } from './shell/desk/device.ts'
 import { Shell } from './shell/shell.tsx'
 import { createVisualManager, desktopVisualSource } from './shell/visual.ts'
-import { tellPageVersion } from './shell/page-version.ts'
+import { pageBusy, tellPageVersion } from './shell/page-version.ts'
 import { LOGIN_EXPIRED_TEXT, createShellState } from './shell/state.ts'
 import { markWindowChrome } from './shell/window-chrome.ts'
 import { VIEWING, memoryStorage, viewLooks, viewWatch } from './shell/view.ts'
@@ -181,7 +181,10 @@ async function main(): Promise<void> {
       signedIn: () => bridge.loginState.state() === 'signed-in',
       gate: text => gate(text),
       told: state.told,
+      asking: state.pageAsk,
     })
+  // The main process asks before it switches at idle: a turn running or words unsent keep the page as it is.
+  Object.assign(globalThis, { omnePageBusy: () => pageBusy(state.figure, document) })
   window.addEventListener(PAGE_VERSION_EVENT, tellVersion)
   tellVersion()
 }
