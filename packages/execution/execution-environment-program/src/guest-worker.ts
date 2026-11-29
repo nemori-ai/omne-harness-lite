@@ -111,6 +111,8 @@ function failureOf(error: unknown): Failure {
   return { name: 'Error', message: error instanceof Error ? error.message : String(error) }
 }
 
+const told = (failure: Failure): string => `${failure.name}: ${failure.message}`
+
 function carryOut(unit: Unit, value: JSValueHandle): Carried | Failure {
   const { vm } = unit
   const told = vm.callFunction(unit.carry, vm.undefined, value)
@@ -273,7 +275,7 @@ async function load(message: Extract<ToWorker, { type: 'load' }>): Promise<void>
     const source = decoder.decode(files.get(message.entry) ?? new Uint8Array())
     module = within(unit, call, () => vm.evalCode(source, message.entry, EvalFlags.TYPE_MODULE))
   } catch (error) {
-    fail(failureOf(error).message)
+    fail(told(failureOf(error)))
     return
   }
   if (module.promiseState === 0) {
@@ -284,14 +286,14 @@ async function load(message: Extract<ToWorker, { type: 'load' }>): Promise<void>
   const evaluated = await vm.resolvePromise(module)
   module.dispose()
   if ('error' in evaluated) {
-    fail(failureOf(evaluated.error).message)
+    fail(told(failureOf(evaluated.error)))
     return
   }
   let exports: Carried | Failure
   try {
     exports = within(unit, call, () => carryOut(unit, evaluated.value))
   } catch (error) {
-    fail(failureOf(error).message)
+    fail(told(failureOf(error)))
     return
   } finally {
     evaluated.value.dispose()

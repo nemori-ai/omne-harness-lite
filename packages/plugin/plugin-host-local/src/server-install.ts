@@ -189,7 +189,7 @@ async function madeBy(
     throw new Error(`${file.path} exports no function named ${member.export}`)
   let given: unknown
   try {
-    given = traced(() => (made as (host: typeof HOST) => unknown)(HOST))
+    given = await traced(() => (made as (host: typeof HOST) => unknown)(HOST))
   } catch (error) {
     throw new Error(`${member.export} threw: ${reasonOf(error)}`)
   }

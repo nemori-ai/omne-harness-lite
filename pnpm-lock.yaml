@@ -6599,6 +6599,9 @@ importers:
       '@omne-harness/dynamis':
         specifier: workspace:*
         version: link:../../dynamis/dynamis
+      '@omne-harness/execution-environment-contract':
+        specifier: workspace:*
+        version: link:../../execution/execution-environment-contract
       '@omne-harness/json-text':
         specifier: workspace:*
         version: link:../../common/json-text
