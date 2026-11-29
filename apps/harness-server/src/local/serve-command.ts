@@ -1,3 +1,4 @@
+import { parsePublisherKeys } from '@omne-harness/assembly-cordis'
 import { chmodSync, statSync } from 'node:fs'
 import { stat, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -34,11 +35,11 @@ const PUBLISHER_KEYS = fileURLToPath(new URL('../../config/publisher-keys.json',
 
 /** The public keys the release ships: a version directory signed with one of them is taken as the publisher's. */
 async function publisherKeys(): Promise<string[]> {
-  const shipped = (await readJson('publisher keys', PUBLISHER_KEYS, true)) as { keys?: unknown }
-  const { keys } = shipped
-  if (!Array.isArray(keys) || keys.some(key => typeof key !== 'string'))
-    throw new UsageError('publisher-keys.json: expected { keys: string[] }')
-  return keys as string[]
+  const shipped = parsePublisherKeys(
+    JSON.stringify(await readJson('publisher keys', PUBLISHER_KEYS, true)),
+  )
+  if (!shipped.ok) throw new UsageError(`publisher-keys.json: ${shipped.reason}`)
+  return shipped.keys
 }
 
 export const COMMON_OPTIONS = {

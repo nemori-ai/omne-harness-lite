@@ -51,7 +51,7 @@ import { tryCandidate } from './page-candidate.ts'
 import { serverOffers } from './page-offers.ts'
 import { watchMount, watchStable } from './page-mount.ts'
 import { lookForIdle } from './page-idle.ts'
-import { PAGE_TRIAL, pageSettings, type PageSettings } from './page-settings.ts'
+import { PAGE_TRIAL, pageSettings, shippedKeys, type PageSettings } from './page-settings.ts'
 import { installRequest, pageUpdates, type PageUpdates } from './page-update.ts'
 import { pageVersions } from './page-versions.ts'
 import type { UtilityState } from './recovery.ts'
@@ -151,7 +151,12 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
   await app.whenReady()
   setAppMenu()
   const builtinRoot = fileURLToPath(new URL('../page/', import.meta.url))
-  const settings = pageSettings(process.env)
+  const shipped = shippedKeys(
+    fileURLToPath(new URL('../config/publisher-keys.json', import.meta.url)),
+  )
+  if (shipped.problem !== undefined)
+    log.error({ problem: shipped.problem }, 'page version: no keys')
+  const settings = pageSettings(process.env, shipped.keys)
   const versions = pageVersions({
     userData: app.getPath('userData'),
     builtinRoot,
