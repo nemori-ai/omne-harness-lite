@@ -32,7 +32,7 @@ describe('an Agent definition an agent wrote, on the release tree', () => {
         expect(said).toContain('done OmneExtensions publish')
         expect(said).toMatch(/AgentDefinition reviewer\s+sha256:[0-9a-f]{64}\s+enabled/u)
         const placed = await ask([points('show', { name: 'agent.definitions' })])
-        expect(placed).toMatch(/reviewer\s+tenant-assets#1 this tenant/u)
+        expect(placed).toMatch(/智能体「reviewer」\s+tenant-assets#1 this tenant/u)
 
         // What help gives to copy is published as it stands.
         const helped = await ask([

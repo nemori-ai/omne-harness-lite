@@ -71,8 +71,11 @@ function examiners() {
     return limit.ms
   }
   const { history } = w
-  const open = () =>
-    createSessionExamining({ ...w.calls, ...own }, { now: () => clock.now, wait, limitMs, history })
+  const open = (calls: Partial<typeof w.calls> = {}) =>
+    createSessionExamining(
+      { ...w.calls, ...calls, ...own },
+      { now: () => clock.now, wait, limitMs, history },
+    )
   return { ...w, made, own: state, clock, open, examining: open(), waited, works, limit }
 }
 
@@ -264,8 +267,8 @@ describe('what became of the round an examining session gave a batch', () => {
     expect(await ended()).toBe('unknown')
     w.state.work = { kind: 'read', value: quiet() }
     expect(await w.examining.ended(TENANT, { ...out, examiner: null })).toBe('unknown')
-    w.calls.work = () => Promise.reject(new Error('down'))
-    expect(await w.open().ended(TENANT, out)).toBe('unknown')
+    const down = w.open({ work: () => Promise.reject(new Error('down')) })
+    expect(await down.ended(TENANT, out)).toBe('unknown')
   })
 
   it('an examination that takes longer than the tenant allows is stopped, once that is known: its round is then over with nothing handed in', async () => {

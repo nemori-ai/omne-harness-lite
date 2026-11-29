@@ -13,14 +13,14 @@ const CHECK = { tenant: TENANT, subject: 'check' }
 const AGENT = { tenant: TENANT, subject: 'agent' }
 const EXAMINER = `examiner-of-${SESSION}`
 const BATCH = 'examine/1/1/call-1'
-const SNAKE: GoalDraft = {
+const SNAKE = {
   purpose: '做一个能玩的贪吃蛇',
   criteria: [
     { statement: '验收脚本通过', evidence: { kind: 'rerun', command: 'node accept.js' } },
     { statement: '方向键能控制蛇', evidence: { kind: 'examination', method: '用 node 走一局' } },
     { statement: '写了说明', evidence: { kind: 'file', path: 'README.md' } },
   ],
-}
+} as const satisfies GoalDraft
 const write = (order: number, path = 'README.md'): ObservedCall => ({
   ref: `call-${String(order)}`,
   order,

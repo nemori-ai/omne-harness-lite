@@ -1,6 +1,6 @@
 // @module-tag slow
 import { fork, type ChildProcess } from 'node:child_process'
-import { existsSync, watch } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { once } from 'node:events'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,7 +15,7 @@ function crashPoint(child: ChildProcess, root: string, marker: string, phase: st
     })
     const finish = (error?: Error) => {
       clearTimeout(timer)
-      observer.close()
+      clearInterval(observer)
       child.off('exit', earlyExit)
       if (error === undefined) resolve()
       else reject(error)
@@ -25,9 +25,10 @@ function crashPoint(child: ChildProcess, root: string, marker: string, phase: st
       () => finish(new Error(`Crash marker timeout after 15000 ms: ${stderr}`)),
       15000,
     )
-    const observer = watch(root, () => {
+    // A directory event can be merged or missed (macOS): look for the marker on a timer.
+    const observer = setInterval(() => {
       if (phase === 'in-transaction' && existsSync(marker)) finish()
-    })
+    }, 20)
     child.once('exit', earlyExit)
     child.once('message', message => {
       if (phase === 'after-commit') {
