@@ -185,8 +185,25 @@ function sizeRelay(): SizeRelay {
   }
 }
 
+export type KeyRelay = Readonly<{
+  changes(): Readonly<Record<string, string | null>>
+  bind(source: () => Readonly<Record<string, string | null>>): () => void
+}>
+
+function keyRelay(): KeyRelay {
+  let source: (() => Readonly<Record<string, string | null>>) | undefined
+  return {
+    changes: () => source?.() ?? {},
+    bind(next) {
+      source = next
+      return () => void (source === next && (source = undefined))
+    },
+  }
+}
+
 export type ShellState = {
   readonly slots: SlotRelay
+  readonly keys: KeyRelay
   readonly size: SizeRelay
   readonly palette: PaletteSwitch
   readonly lacks: LackRelay
@@ -402,6 +419,7 @@ export function createShellState(
   })
   return {
     slots,
+    keys: keyRelay(),
     lacks: lackRelay(),
     redraw: redrawRelay(),
     size: sizeRelay(),

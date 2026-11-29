@@ -28,7 +28,7 @@ export function shellKeys(state: ShellState) {
     state.told.show(KEYS, { id, tone: 'attention', title })
   return {
     mac: MAC,
-    changes: () => state.slots.items('keymap')[0]?.changes() ?? {},
+    changes: () => state.keys.changes(),
     actions: (): readonly ActionItem[] => state.slots.items('actions'),
     refused: (action: ActionItem, reason: string) => tell(action.id, reason),
     failed: (action: ActionItem, error: unknown) => {

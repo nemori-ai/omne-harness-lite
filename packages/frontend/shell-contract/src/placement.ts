@@ -22,7 +22,6 @@ const POINT = {
   back: 'shell.back',
   say: 'shell.say',
   actions: 'shell.actions',
-  keymap: 'shell.keymap',
 } as const
 
 const FIXED = 'Fixed when the app is built: a plugin cannot add to it while the app runs.'
@@ -84,13 +83,6 @@ const EXAMPLE = {
     [
       "export const refresh = () => ({ id: 'weather.refresh', title: 'Refresh the forecast', group: 'weather',",
       "  kind: 'command', order: 50, available: () => true, run: () => undefined })",
-    ],
-  ),
-  keymap: copied(
-    '{"point":"shell.keymap","key":"","module":"keys.js","export":"keys"}',
-    'keys.js',
-    [
-      "export const keys = () => ({ id: 'my-keys', changes: () => ({}), subscribe: () => () => undefined })",
     ],
   ),
 } as const
@@ -234,22 +226,6 @@ export const actionsContract: Contract = {
   example: EXAMPLE.actions,
 }
 
-export const keymapContract: Contract = {
-  ...SHARED,
-  name: POINT.keymap,
-  arity: 'one',
-  revision: 2,
-  item: { kind: 'pure', fields: { id: 'string', changes: 'function', subscribe: 'function' } },
-  gives: 'nothing',
-  resolve: 'most-specific',
-  binding: 'run',
-  onError: 'the keys are the ones the actions come with',
-  summary:
-    "The account's changes to the keys of the actions: what the dispatcher and the palette read.",
-  title: '键位',
-  example: EXAMPLE.keymap,
-}
-
 function attachedExample(name: string, keyed: boolean): string {
   const anchor = keyed ? `${name}:<key>` : name
   return copied(
@@ -332,7 +308,6 @@ const SPOT: { readonly [K in SlotName]: (item: ItemOf<K>) => Spot } = {
   say: () => ({ point: POINT.say, key: '', id: '', rank: 0 }),
   attached: item => ({ ...anchored(item.anchor), id: item.id, rank: item.order }),
   actions: item => ({ point: POINT.actions, key: '', id: item.id, rank: item.order }),
-  keymap: () => ({ point: POINT.keymap, key: '', id: '', rank: 0 }),
 }
 
 /** A render function has no digest of its own: the instance that put it stands for its content. */
@@ -360,7 +335,7 @@ function conflictOf(slot: SlotName, entries: readonly Placed[]): SlotConflict {
   return { slot, anchor: first.item.anchor, id: first.id, by }
 }
 
-function oneView<K extends 'gate' | 'back' | 'say' | 'keymap'>(
+function oneView<K extends 'gate' | 'back' | 'say'>(
   registry: Registry,
   slot: K,
   asker: Scope,
@@ -418,7 +393,6 @@ const VIEW: { readonly [K in SlotName]: (registry: Registry, asker: Scope) => Sl
   say: (registry, asker) => oneView(registry, 'say', asker),
   attached: attachedView,
   actions: (registry, asker) => listView(registry, 'actions', POINT.actions, asker),
-  keymap: (registry, asker) => oneView(registry, 'keymap', asker),
 }
 
 export function viewOf<K extends SlotName>(

@@ -25,6 +25,9 @@ import {
   layoutEntry,
   pluginContracts,
   lookScope,
+  keyEntry,
+  keymapContract,
+  type KeyItem,
   phraseContract,
   phraseEntry,
   readChanges,
@@ -73,7 +76,6 @@ import { projectionOn, type Projection, type ProjectionRange } from './projectio
 import type { ServiceKey } from './service-key.ts'
 import {
   actionsContract,
-  keymapContract,
   entryOf,
   sameView,
   shellContracts,
@@ -85,6 +87,7 @@ import {
   slots,
   type AttachedLayout,
   type ItemOf,
+  type PersonKeys,
   type ShellSlots,
   type SlotConflict,
   type SlotName,
@@ -173,6 +176,14 @@ export abstract class ShellService extends Service implements ShellSlots {
   private readonly fell = new Map<string, Fallen['why']>()
   private readonly changeWatchers = new Set<() => void>()
   private worn: string | undefined
+  private readonly personKeySources: PersonKeys[] = []
+  private keysMade:
+    | Readonly<{
+        given: object
+        person: object | undefined
+        keys: Readonly<Record<string, string | null>>
+      }>
+    | undefined
   private read:
     | Readonly<{
         registry: Registry
@@ -324,6 +335,28 @@ export abstract class ShellService extends Service implements ShellSlots {
 
   putPhrase(key: string, item: PhraseItem, scope: Scope = []): () => unknown {
     return this.ctx.dynamis.put([phraseEntry(key, item, scope)])
+  }
+
+  putKey(action: string, item: KeyItem, scope: Scope = []): () => unknown {
+    return this.ctx.dynamis.put([keyEntry(action, item, scope)])
+  }
+
+  personKeys(keys: PersonKeys): () => void {
+    const held = this.personKeySources
+    held.push(keys)
+    const remove = (): void => void (held.includes(keys) && held.splice(held.indexOf(keys), 1))
+    this.ctx.effect(() => remove, 'shell.person-keys')
+    return remove
+  }
+
+  keyChanges(): Readonly<Record<string, string | null>> {
+    const given = this.answer().keys
+    const person = this.personKeySources.at(-1)?.changes()
+    const made = this.keysMade
+    if (made?.given === given && made.person === person) return made.keys
+    const keys = { ...given, ...person }
+    this.keysMade = { given, person, keys }
+    return keys
   }
 
   /** Opens scope `name` under the caller; after `after`, what it puts stands by and takes that one's place in one step. */
