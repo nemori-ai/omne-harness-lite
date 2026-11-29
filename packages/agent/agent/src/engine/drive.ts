@@ -35,6 +35,7 @@ import {
 } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentDependencies } from '../construction.ts'
+import { askTool } from '../loop/contact.ts'
 import { agentEvidence, stepOf, toolConsumption } from '../loop/identities.ts'
 import {
   deniedCandidate,
@@ -127,6 +128,7 @@ export type DriveFor<P> = Readonly<{
 export class LoopDrive<P, B extends ContentBlock> {
   private readonly answers = new Map<number, LoopData>()
   readonly requested = new Set<string>()
+  private readonly contacted = new Set<ActionId>()
   private readonly models = new ModelSteps<P, B>(this)
   private readonly points = new PointSteps<P, B>(this)
   private readonly controls = new ControlSteps<P, B>(this)
@@ -601,7 +603,21 @@ export class LoopDrive<P, B extends ContentBlock> {
       return this.results.present(read, call, entry.consumption, result, rewritten ?? candidate)
     }
     if (pending.association === 'intent') return this.handOver(read, call, effect, open)
-    return 'idle'
+    return this.askToolOnce(read, call, effect, pending, open)
+  }
+
+  private async askToolOnce(
+    read: LoopRecordRead,
+    call: number,
+    effect: EffectIntent,
+    pending: Extract<PendingCall, { kind: 'tool'; association: 'associated' }>,
+    open: ReadonlySet<ActionId>,
+  ): Promise<Step> {
+    if (this.contacted.has(effect.action)) return 'idle'
+    const asked = await askTool(this.deps, this.access, pending)
+    if ('failure' in asked) return this.unless(asked.failure)
+    this.contacted.add(effect.action)
+    return asked.ok === 'not-accepted' ? this.handOver(read, call, effect, open) : 'idle'
   }
 
   private async actionOf(

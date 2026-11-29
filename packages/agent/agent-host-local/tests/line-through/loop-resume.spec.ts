@@ -93,39 +93,45 @@ describe('a loop execution whose live drive is lost with its process', () => {
       deployedTenants: [TENANT],
     })
     const after = landedOn(w)
-    await w.until(async () => {
-      const now = await attachmentOf(w, execution)
-      return now !== null && now.executionAttachment !== lost.executionAttachment
-    }, 60_000)
-    const pushed = await w.toolReceiver.push({
-      access: w.agentAccess,
-      delivery: {
-        kind: 'result',
-        key: {
-          kind: 'result',
-          producer: 'tool',
-          reference: pending.reference,
-          result: ok(decodeToolResultVersion('result-before-restart')),
-        },
-        consumer: pending.position,
-        delivery: ok(decodeToolDeliveryId('delivery-before-restart')),
-        relation: 'original',
-        terminal: { kind: 'completed' },
-        actualTerminal: null,
-        effect: { kind: 'not-occurred', evidence: evidenceOf('w2/tool/effect/restart') },
-        source: evidenceOf('w2/tool/result/restart'),
-        value: {
-          content: [replyText('read', 'read')],
-          data: { kind: 'none' },
-          original: { kind: 'none' },
-          attachments: [],
-        },
-        account: null,
-      },
-      signal: new AbortController().signal,
+    // Tool does not scan for the calls another process started: the new drive asks it about the call,
+    // and Tool takes the call back and settles it, its result going the usual way (Tool SPEC 活体、失联与收场).
+    const pushes: Promise<unknown>[] = []
+    w.tools.queries.contact.always(async () => {
+      pushes.push(settle())
+      return { ok: { kind: 'settled' as const } }
     })
-    expect(pushed).toHaveProperty('ok')
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    const settle = () =>
+      w.toolReceiver.push({
+        access: w.agentAccess,
+        delivery: {
+          kind: 'result',
+          key: {
+            kind: 'result',
+            producer: 'tool',
+            reference: pending.reference,
+            result: ok(decodeToolResultVersion('result-before-restart')),
+          },
+          consumer: pending.position,
+          delivery: ok(decodeToolDeliveryId('delivery-before-restart')),
+          relation: 'original',
+          terminal: { kind: 'completed' },
+          actualTerminal: null,
+          effect: { kind: 'not-occurred', evidence: evidenceOf('w2/tool/effect/restart') },
+          source: evidenceOf('w2/tool/result/restart'),
+          value: {
+            content: [replyText('read', 'read')],
+            data: { kind: 'none' },
+            original: { kind: 'none' },
+            attachments: [],
+          },
+          account: null,
+        },
+        signal: new AbortController().signal,
+      })
+    await w.until(() => w.endedRuns().length === 1, 60_000)
+    expect(await Promise.all(pushes)).toContainEqual(
+      expect.objectContaining({ ok: expect.anything() }),
+    )
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(w.tools.invoke.calls).toHaveLength(0)
     expect(straight.length).toBeGreaterThan(0)
