@@ -120,8 +120,7 @@ describe('the account changes the keys (C16)', () => {
       name: 'changed',
       needs: {},
       apply(shell) {
-        shell.contribute('keymap', {
-          id: 'test.keymap',
+        shell.personKeys({
           changes: () => ({ 'demo.stop': 'Mod+Shift+S' }),
           subscribe: () => () => undefined,
         })

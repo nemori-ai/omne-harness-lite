@@ -1,12 +1,14 @@
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import type { UsageQuery, UsageSource } from '@omne-harness/usage-contract'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import {
   UsageSessionScopeService,
+  UsageSourcesService,
   usageKey,
   usageSourcesKey,
 } from '@omne-harness/usage-cordis-contract/cordis'
-import { UsageSourcesProvider, createUsagePlugin } from '@omne-harness/usage/cordis'
+import { createUsagePlugin } from '@omne-harness/usage/cordis'
 
 const LIMITS = { page: 10, pages: 10, buckets: 48 }
 const tenant = { organization: { text: 'org' }, account: { text: 'acc' } } as never
@@ -31,16 +33,21 @@ class FixedScope extends UsageSessionScopeService<unknown> {
 }
 
 describe('the usage entry for Cordis', () => {
-  it('exports the registry and the query plugin only', async () => {
+  it('exports the query plugin only', async () => {
     const cordis = (await import('@omne-harness/usage/cordis')) as Record<string, unknown>
-    expect(Object.keys(cordis).sort()).toEqual(['UsageSourcesProvider', 'createUsagePlugin'])
+    expect(Object.keys(cordis)).toEqual(['createUsagePlugin'])
   })
 
   it('queries the sources registered in the tree, and takes the session scope at each query', async () => {
     const ctx = new Context()
-    await ctx.plugin(UsageSourcesProvider)
+    await ctx.plugin(DynamisService)
+    await ctx.plugin(UsageSourcesService)
     await ctx.plugin(createUsagePlugin({ limits: LIMITS }))
-    expect(ctx.get(usageSourcesKey)?.register(empty)).toMatchObject({ kind: 'registered' })
+    await ctx.plugin({
+      name: 'model',
+      inject: [usageSourcesKey],
+      apply: (inner: Context) => inner.usageSources.register(empty),
+    })
     const usage = ctx.get(usageKey)
     if (usage === undefined) throw new Error('the usage service did not start')
     expect(await usage.query(query({ kind: 'tenant' }))).toMatchObject({
@@ -57,9 +64,10 @@ describe('the usage entry for Cordis', () => {
 
   it('does not start the query service without a registry', async () => {
     const ctx = new Context()
+    await ctx.plugin(DynamisService)
     await ctx.plugin(createUsagePlugin({ limits: LIMITS }))
     expect(ctx.get(usageKey)).toBeUndefined()
-    const registry = await ctx.plugin(UsageSourcesProvider)
+    const registry = await ctx.plugin(UsageSourcesService)
     expect(ctx.get(usageKey)).toBeDefined()
     await registry.dispose()
     expect(ctx.get(usageKey)).toBeUndefined()

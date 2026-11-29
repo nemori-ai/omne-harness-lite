@@ -332,7 +332,7 @@ describe('the drawing of a part in the desktop shell', () => {
     const sea = await t.module('sea')
     await act(async () => {
       sea.shell.putTokens('shell.app', { '--omne-accent': '#0a7' }, lookScope(ALICE, 'sea'))
-      sea.shell.putLayout('shell.pages', ['settings', 'chat'], lookScope(ALICE, 'sea'))
+      sea.shell.putLayout('shell.pages', { order: ['settings', 'chat'] }, lookScope(ALICE, 'sea'))
       await settle()
     })
     expect(t.service.items('pages').map(page => page.id)).toEqual(['chat', 'settings'])
@@ -356,7 +356,7 @@ describe('the drawing of a part in the desktop shell', () => {
     expect(ids()).toEqual(['chat', 'settings'])
     const brand = await t.module('brand')
     await act(async () => {
-      brand.shell.putLayout('shell.pages', ['settings', 'chat'], tenantScope(ALICE))
+      brand.shell.putLayout('shell.pages', { order: ['settings', 'chat'] }, tenantScope(ALICE))
       await settle()
     })
     expect(ids()).toEqual(['chat', 'settings'])
@@ -366,6 +366,26 @@ describe('the drawing of a part in the desktop shell', () => {
     })
     expect(ids()).toEqual(['settings', 'chat'])
     expect(drawn()).toEqual(['settings', 'chat'])
+  })
+
+  it('the sidebar goes to the end of the window for the tenant who put it there, and back once it is taken off (C111)', async () => {
+    const t = await setup({ login: 'signed-in' })
+    await t.provide(CHAT)
+    const side = () => document.querySelector('.shell-front')?.getAttribute('data-side')
+    expect(side()).toBe('start')
+    const brand = await t.module('brand')
+    let take: (() => unknown) | undefined
+    await act(async () => {
+      take = brand.shell.putLayout('shell.sidebar', { side: 'end' }, tenantScope(ALICE))
+      t.state.scope.set(ALICE)
+      await settle()
+    })
+    expect(side()).toBe('end')
+    await act(async () => {
+      await take?.()
+      await settle()
+    })
+    expect(side()).toBe('start')
   })
 })
 

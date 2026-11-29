@@ -2,6 +2,7 @@ import { judgeMessage, type Message, type MessageContentBlock } from '@omne-harn
 import type { InputId, SessionAccess, SessionOperationId } from './identity.ts'
 import type { InputSourceName } from './input-sources.ts'
 import { digestOf } from './operations.ts'
+import type { TenantId } from '@omne-harness/legal-identity'
 
 type ContentBlock = MessageContentBlock
 type BlockId = ContentBlock['id']
@@ -28,26 +29,34 @@ export type IntakeProcessor<P> = Readonly<{
 
 export type BeforeIntakeRegistry<P> = Readonly<{
   register(processor: IntakeProcessor<P>): () => void
-  current(): readonly IntakeProcessor<P>[]
+  current(tenant: TenantId): readonly IntakeProcessor<P>[] | null
 }>
 
 const NAME = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/u
 
+export function checkedProcessor<P>(processor: IntakeProcessor<P>): IntakeProcessor<P> {
+  const { name } = processor
+  if (typeof name !== 'string' || !NAME.test(name))
+    throw new TypeError(`"${String(name)}" is not a processor name <domain>.<name>`)
+  if (typeof processor.run !== 'function') throw new TypeError(`processor ${name} cannot run`)
+  return processor
+}
+
 export function createBeforeIntakeRegistry<P>(): BeforeIntakeRegistry<P> {
-  const registered = new Map<string, IntakeProcessor<P>>()
+  let held: readonly Readonly<{ processor: IntakeProcessor<P> }>[] = []
   return Object.freeze({
     register(processor: IntakeProcessor<P>) {
-      const { name } = processor
-      if (typeof name !== 'string' || !NAME.test(name))
-        throw new TypeError(`"${String(name)}" is not a processor name <domain>.<name>`)
-      if (typeof processor.run !== 'function') throw new TypeError(`processor ${name} cannot run`)
-      if (registered.has(name)) throw new Error(`processor ${name} is already registered`)
-      registered.set(name, processor)
+      const mine = { processor: checkedProcessor(processor) }
+      held = [...held, mine]
       return () => {
-        if (registered.get(name) === processor) registered.delete(name)
+        held = held.filter(each => each !== mine)
       }
     },
-    current: () => [...registered.values()].sort((a, b) => (a.name < b.name ? -1 : 1)),
+    current: () => {
+      const all = held.map(each => each.processor)
+      if (new Set(all.map(each => each.name)).size !== all.length) return null
+      return [...all].sort((a, b) => (a.name < b.name ? -1 : 1))
+    },
   })
 }
 

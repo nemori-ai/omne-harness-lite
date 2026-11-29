@@ -62,11 +62,11 @@ const DERIVED: Readonly<Record<DerivedInputKind, InputSourceDeclaration['name']>
 }
 
 export function testingDerivedInputs(
-  sources: Pick<InputSourceRegistry, 'lookup'> = testingInputSources(),
+  sources: Pick<InputSourceRegistry, 'official'> = testingInputSources(),
 ): SessionDerivedInputs {
   return {
     admission(kind) {
-      const found = sources.lookup(DERIVED[kind])
+      const found = sources.official(DERIVED[kind])
       return found.kind === 'absent'
         ? null
         : {

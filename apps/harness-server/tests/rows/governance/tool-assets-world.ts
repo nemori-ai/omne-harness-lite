@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createCategoryPoint } from '@omne-harness/assets'
+import { contractsFor, createCategoryPoint } from '@omne-harness/assets'
 import { toolCategoryDisplay } from '@omne-harness/tool-contract'
 import {
   assetsPublicationCommand,
@@ -178,7 +178,12 @@ export async function toolAssetsWorld(
     point: 'tool.tools',
   })
   for (const category of options.categories ?? []) categories.contribute(category)
-  const owner = createAssetsLocal({ ...combination, domain, storage: made.storage, categories })
+  const owner = createAssetsLocal({
+    ...combination,
+    domain,
+    storage: made.storage,
+    categories: contractsFor(categories, null),
+  })
   const target: SettingsTargetProjection['target'] = toolAssetTarget(entry, domain.scope.tenant)
   let closed = false
   return {

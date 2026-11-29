@@ -6,6 +6,7 @@ it('exports the toast store, the figure store, the assembly error, the slot tabl
   expect(Object.keys(root).sort()).toEqual([
     'FLOAT_GRIP_ATTRIBUTE',
     'GRANTS_ITSELF',
+    'KEYMAP_POINT',
     'LAYOUT_POINT',
     'NO_TENANT',
     'PARTS_POINT',
@@ -53,7 +54,7 @@ it('exports the toast store, the figure store, the assembly error, the slot tabl
   ])
 })
 
-it('declares nine slots, four that hold one and five lists', () => {
+it('declares eight slots, three that hold one and five lists', () => {
   expect(slots).toEqual({
     gate: { kind: 'one' },
     pages: { kind: 'list' },
@@ -63,7 +64,6 @@ it('declares nine slots, four that hold one and five lists', () => {
     say: { kind: 'one' },
     attached: { kind: 'list' },
     actions: { kind: 'list' },
-    keymap: { kind: 'one' },
   })
   expect(ShellAssemblyError.prototype).toBeInstanceOf(Error)
 })

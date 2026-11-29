@@ -41,7 +41,7 @@ const DERIVED: Readonly<Record<DerivedInputKind, string>> = {
 }
 const derived: SessionDerivedInputs = {
   admission(kind) {
-    const found = registry.lookup(inputSourceName(DERIVED[kind]))
+    const found = registry.official(inputSourceName(DERIVED[kind]))
     return found.kind === 'absent'
       ? null
       : { declaration: found.declaration, subject: { kind: 'system', component: COMPONENT } }

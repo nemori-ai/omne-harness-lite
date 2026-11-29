@@ -6,7 +6,7 @@ import type {
   ProtocolKey,
 } from '@omne-harness/access-cordis-contract'
 import type { Scope } from '@omne-harness/dynamis'
-import type { ScopedProtocol } from './table.ts'
+import type { ScopedKeys, ScopedProtocol } from './table.ts'
 import type {
   ObservationContract,
   OperationContract,
@@ -75,6 +75,7 @@ export type RegistryForPipeline = {
   readonly enter: (key: ProtocolKey, name: string, scope?: Scope) => Entered | Refusal
   readonly subscribe: (listener: (change: AvailabilityChange) => void) => AvailabilitySubscription
   readonly scoped: (asker: Scope) => readonly ScopedProtocol[] | undefined
+  readonly scopedKeys: (asker: Scope) => readonly ScopedKeys[] | undefined
 }
 
 type Mount = <P extends ProtocolContract>(

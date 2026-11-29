@@ -1,6 +1,8 @@
+import type { Outcome } from '@omne-harness/operation-result'
 import { PORTS_POINT, type PortCaller } from '@omne-harness/plugin-host-local'
-import type { PortFactory } from '@omne-harness/plugin-protocol'
-import { fetchPage, type WebFetchOptions } from '@omne-harness/tool-host-local/web'
+import type { PortAnswer, PortData, PortFactory } from '@omne-harness/plugin-protocol'
+import type { WebFailure } from '@omne-harness/tool-definitions'
+import { fetchBytes, fetchPage, type WebFetchOptions } from '@omne-harness/tool-host-local/web'
 
 export const WEB_PORT = 'web'
 
@@ -10,24 +12,45 @@ const urlOf = (input: unknown): string | undefined => {
   return typeof url === 'string' ? url : undefined
 }
 
+const INVALID = { outcome: 'refused', reason: 'invalid-url' } as const
+
+/** One answer of the Web provider as the port answers it: done with what `done` makes of it, else the reason Web gives. */
+function answered<T>(answer: Outcome<T, WebFailure>, done: (value: T) => PortData): PortAnswer {
+  if ('ok' in answer) return { outcome: 'done', value: done(answer.ok) }
+  const { failure } = answer
+  if (failure.kind === 'unavailable') return { outcome: 'unavailable', reason: failure.diagnostic }
+  return { outcome: 'refused', reason: failure.kind, ...failure }
+}
+
 /** Tool's own Web provider lent to the code of plugins: one GET, under the limits the Web tool fetches with. */
 export function webPort(limits: WebFetchOptions): PortFactory<PortCaller> {
+  const never = () => new AbortController().signal
   return () => ({
     async fetch(input: unknown) {
       const url = urlOf(input)
-      if (url === undefined) return { outcome: 'refused', reason: 'invalid-url' }
-      const answer = await fetchPage({ url }, limits, new AbortController().signal)
-      if ('ok' in answer) {
-        const { finalUrl, mediaType, markdown, truncated } = answer.ok
-        return { outcome: 'done', value: { finalUrl, mediaType, text: markdown, truncated } }
-      }
-      const { failure } = answer
-      if (failure.kind === 'unavailable')
-        return { outcome: 'unavailable', reason: failure.diagnostic }
-      return { outcome: 'refused', reason: failure.kind, ...failure }
+      if (url === undefined) return INVALID
+      return answered(await fetchPage({ url }, limits, never()), page => ({
+        finalUrl: page.finalUrl,
+        mediaType: page.mediaType,
+        text: page.markdown,
+        truncated: page.truncated,
+      }))
+    },
+    async 'fetch-bytes'(input: unknown) {
+      const url = urlOf(input)
+      if (url === undefined) return INVALID
+      return answered(await fetchBytes({ url }, limits, never()), got => ({
+        finalUrl: got.finalUrl,
+        mediaType: got.mediaType,
+        data: Buffer.from(got.bytes).toString('base64'),
+        bytes: got.bytes.byteLength,
+      }))
     },
   })
 }
+
+const REFUSALS =
+  'invalid-url, redirect-limit, timeout, upstream with its status, network with its diagnostic'
 
 export const webPortEntry = (limits: WebFetchOptions) => ({
   point: PORTS_POINT,
@@ -41,8 +64,11 @@ export const webPortEntry = (limits: WebFetchOptions) => ({
     methods: {
       fetch: {
         takes: '{ url }: one http or https address; only GET is sent',
-        answers:
-          'done with { finalUrl, mediaType, text, truncated }: HTML as Markdown, JSON and other text as it is; refused with the reason the Web tool gives (invalid-url, redirect-limit, timeout, too-large, not-text with its mediaType, upstream with its status, network); unavailable',
+        answers: `done with { finalUrl, mediaType, text, truncated }: HTML as Markdown, JSON and other text as it is; a body longer than the Web tool reads is cut there and truncated is true; refused with the reason the Web tool gives (${REFUSALS}, not-text with its mediaType); unavailable`,
+      },
+      'fetch-bytes': {
+        takes: '{ url }: one http or https address; only GET is sent',
+        answers: `done with { finalUrl, mediaType, data, bytes }: data is the whole body in base64, never cut, of any media type; bytes is how many there are; refused with the reason the Web tool gives (${REFUSALS}); unavailable`,
       },
     },
   },

@@ -1,9 +1,12 @@
 import { Context } from '@deepseek-ai/cordis'
 import type { EnabledExtension, ExtensionInput } from '@omne-harness/agent-contract'
+import { list } from '@omne-harness/dynamis'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { describe, expect, it } from 'vitest'
 import {
   SYSTEM_EXTENSIONS_KEY,
+  SYSTEM_EXTENSIONS_POINT,
   systemExtensionsOf,
   systemExtensionsRow,
   type SystemExtensionProvider,
@@ -31,8 +34,16 @@ function provider(name: string, ...members: readonly EnabledExtension[]) {
   return { contributed, calls }
 }
 
+const contributor = (name: string, contributed: SystemExtensionProvider) => ({
+  name,
+  inject: [SYSTEM_EXTENSIONS_KEY],
+  apply: (ctx: Context) =>
+    (ctx.get(SYSTEM_EXTENSIONS_KEY) as SystemExtensionsRegistry).contribute(contributed),
+})
+
 async function registryOf(declared: readonly string[]) {
   const root = new Context()
+  await root.plugin(DynamisService)
   await root.plugin(systemExtensionsRow, { declared })
   const registry = root.get(SYSTEM_EXTENSIONS_KEY) as SystemExtensionsRegistry
   return { root, registry }
@@ -40,44 +51,85 @@ async function registryOf(declared: readonly string[]) {
 
 describe('the registry of the trusted system extensions', () => {
   it('gives the members in the order the release declares them, whatever order they were contributed in', async () => {
-    const { root, registry } = await registryOf(['first', 'second'])
+    const { registry } = await registryOf(['first', 'second'])
     const [a, b, c] = [member('a'), member('b'), member('c')]
-    registry.contribute(root, provider('second', c).contributed)
-    registry.contribute(root, provider('first', a, b).contributed)
+    registry.contribute(provider('second', c).contributed)
+    registry.contribute(provider('first', a, b).contributed)
     expect(registry.members()).toEqual({ ok: [a, b, c] })
   })
 
   it('answers that a declared contribution is away, never that it has no member', async () => {
-    const { root, registry } = await registryOf(['first', 'second'])
+    const { registry } = await registryOf(['first', 'second'])
     expect(registry.members()).toMatchObject({
       failure: { kind: 'unavailable', diagnostic: 'the system extensions of first are away' },
     })
-    registry.contribute(root, provider('first', member('a')).contributed)
+    registry.contribute(provider('first', member('a')).contributed)
     expect(registry.members()).toMatchObject({
       failure: { diagnostic: 'the system extensions of second are away' },
     })
   })
 
   it('leaves a contribution nobody declared out of what it gives', async () => {
-    const { root, registry } = await registryOf([])
-    registry.contribute(root, provider('stray', member('a')).contributed)
+    const { registry } = await registryOf([])
+    registry.contribute(provider('stray', member('a')).contributed)
     expect(registry.members()).toEqual({ ok: [] })
   })
 
-  it('takes one contribution under a name, and lets it go with the scope that made it', async () => {
-    const { root, registry } = await registryOf(['first'])
+  it('lets a contribution go with the scope of its caller', async () => {
+    const { root } = await registryOf(['first'])
     const a = member('a')
-    const fiber = await root.plugin({
-      name: 'contributor',
-      apply: ctx => registry.contribute(ctx, provider('first', a).contributed),
-    })
+    const fiber = await root.plugin(contributor('contributor', provider('first', a).contributed))
+    const registry = root.get(SYSTEM_EXTENSIONS_KEY) as SystemExtensionsRegistry
     expect(registry.members()).toEqual({ ok: [a] })
-    expect(() => registry.contribute(root, provider('first', a).contributed)).toThrow(
-      'contributed already',
-    )
     await fiber.dispose()
     expect(registry.members()).toMatchObject({ failure: { kind: 'unavailable' } })
     expect(registry.find(a)).toBeUndefined()
+  })
+
+  it('holds two contributions of one name and runs neither, whatever came first; withdrawing one, the other counts', async () => {
+    const { root, registry } = await registryOf(['first'])
+    const [a, b] = [member('a'), member('b')]
+    const one = await root.plugin(contributor('one', provider('first', a).contributed))
+    await root.plugin(contributor('two', provider('first', b).contributed))
+    expect(registry.members()).toEqual({
+      failure: {
+        kind: 'unavailable',
+        owner: 'systemExtensions',
+        diagnostic: 'the system extensions of first are contributed twice',
+      },
+    })
+    expect([registry.find(a), registry.find(b)]).toEqual([undefined, undefined])
+    await one.dispose()
+    expect(registry.members()).toEqual({ ok: [b] })
+  })
+
+  it('is closed: a contribution a tenant puts is not read', async () => {
+    const { root, registry } = await registryOf(['first'])
+    const a = member('a')
+    await root.plugin({
+      name: 'plugin of t1',
+      inject: ['dynamis'],
+      apply(ctx: Context) {
+        ctx.dynamis.put(by => [
+          {
+            point: SYSTEM_EXTENSIONS_POINT,
+            key: 'first',
+            id: '',
+            scope: ['tenant', 't1'],
+            rank: 0,
+            digest: `first@${by.fiber}`,
+            item: provider('first', a).contributed,
+          },
+        ])
+      },
+    })
+    expect(registry.members()).toMatchObject({
+      failure: { diagnostic: 'the system extensions of first are away' },
+    })
+    expect(registry.find(a)).toBeUndefined()
+    const asTenant = list(root.dynamis.registry(), SYSTEM_EXTENSIONS_POINT, null, ['tenant', 't1'])
+    const reasons = asTenant.kind === 'read' ? asTenant.filtered.map(out => out.reason) : asTenant
+    expect(reasons).toEqual(['closed'])
   })
 })
 
@@ -96,7 +148,7 @@ describe('the system source the Agent host reads', () => {
     expect(await source.read({} as never)).toMatchObject({ failure: { kind: 'unavailable' } })
     const a = member('a')
     const first = provider('first', a)
-    registry.contribute(root, first.contributed)
+    registry.contribute(first.contributed)
     expect(await source.read({} as never)).toEqual({ ok: [a] })
     const resolved = await source.resolve({ passage: a, principal: 'p', tenant: TENANT } as never)
     if (!('ok' in resolved)) throw new Error('not resolved')

@@ -2,24 +2,10 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { UsageSessionScope } from '@omne-harness/usage-contract'
 import {
   UsageService,
-  UsageSourcesService,
   usageSessionScopeKey,
   usageSourcesKey,
 } from '@omne-harness/usage-cordis-contract/cordis'
-import { createUsage, createUsageSources, type UsageLimits } from './index.ts'
-
-/** The registry of usage sources in this tree. */
-export class UsageSourcesProvider extends UsageSourcesService<unknown> {
-  readonly register: UsageSourcesService<unknown>['register']
-  readonly current: UsageSourcesService<unknown>['current']
-
-  constructor(ctx: Context) {
-    super(ctx)
-    const sources = createUsageSources<unknown>()
-    this.register = source => sources.register(source)
-    this.current = () => sources.current()
-  }
-}
+import { createUsage, type UsageLimits } from './index.ts'
 
 export type UsagePluginClass = {
   new (ctx: Context): UsageService<unknown>

@@ -30,29 +30,40 @@ import {
   openPorts,
 } from './doubles.ts'
 
-it('refuses a second declaration of a key and keeps the first; a stale removal leaves the new one', async () => {
+it('offers a key declared twice by neither; withdrawing one, the other is offered, and a stale removal removes nothing', async () => {
   const registry = createEnvironmentRegistry<string>({ ...openPorts(), recovery })
   registry.registerProvider(scriptedProvider())
   const removeFirst = registry.registerFacility(commandFacility)
-  expect(() => registry.registerFacility(commandFacility)).toThrow(
-    'Facility command is already registered',
-  )
+  const removeSecond = registry.registerFacility(commandFacility)
+  expect(await registry.resolvePlacement(accessA, want(requirement([host])))).toMatchObject({
+    kind: 'rejected',
+  })
+  await removeFirst()
   expect(await registry.resolvePlacement(accessA, want(requirement([host])))).toMatchObject({
     kind: 'placement',
   })
   await removeFirst()
-  registry.registerFacility(commandFacility)
-  await removeFirst()
   expect(await registry.resolvePlacement(accessA, want(requirement([host])))).toMatchObject({
     kind: 'placement',
+  })
+  await removeSecond()
+  expect(await registry.resolvePlacement(accessA, want(requirement([host])))).toMatchObject({
+    kind: 'rejected',
   })
 })
 
-it('refuses a provider with the same name and generation, but takes a new generation', () => {
-  const registry = registryWith([scriptedProvider({ generation: '1' })])
-  expect(() => registry.registerProvider(scriptedProvider({ generation: '1' }))).toThrow(
-    'Provider scripted@1 is already registered',
-  )
+it('places on no provider registered twice with one name and generation; withdrawing one, the other serves', async () => {
+  const registry = createEnvironmentRegistry<string>({ ...openPorts(), recovery })
+  registry.registerFacility(commandFacility)
+  const removeFirst = registry.registerProvider(scriptedProvider({ generation: '1' }))
+  registry.registerProvider(scriptedProvider({ generation: '1' }))
+  expect(await registry.resolvePlacement(accessA, want(requirement([host])))).toMatchObject({
+    kind: 'rejected',
+  })
+  await removeFirst()
+  expect(await registry.resolvePlacement(accessA, want(requirement([host])))).toMatchObject({
+    kind: 'placement',
+  })
   expect(() => registry.registerProvider(scriptedProvider({ generation: '2' }))).not.toThrow()
 })
 

@@ -39,7 +39,7 @@ export function toolEffectOf(ctx: Context, deployed: (name: string) => boolean):
           const line = { mark: going ? '-' : '+', of: null, point: POINT, key: name, says } as const
           return { kind: 'changes', lines: [line], loads: null, advice: null }
         }
-        const contract = ctx.get(assetCategoriesKey)?.view.lookup(TOOL_CATEGORY)
+        const contract = ctx.get(assetCategoriesKey)?.view.lookup(TOOL_CATEGORY, null)
         if (contract === undefined)
           return { kind: 'unavailable', reason: 'the tool category is not there now' }
         const judged =

@@ -229,6 +229,7 @@ export {
   workspaceSelection,
   type WorkspaceSelection,
 } from './workspace-selection.ts'
+export { loopSelection } from './loop-selection.ts'
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts'
 export { batchEvidence } from './batch-evidence.ts'
 export {
@@ -399,6 +400,7 @@ export {
   withIntakeTerms,
   intakeTermsOf,
   parseInputSourceName,
+  checkedDeclaration,
   type AdmittedSource,
   type DerivedAdmission,
   type DerivedInputKind,
@@ -479,6 +481,7 @@ export {
   type WaitingCall,
 } from './intake-reads.ts'
 export {
+  checkedProcessor,
   createBeforeIntakeRegistry,
   judgeIntakeBlocks,
   bringsOrigin,
@@ -503,6 +506,7 @@ export {
 export { originalModelRows } from './model-originals.ts'
 
 export {
+  checkedResolver,
   createUtteranceResolverRegistry,
   type OperationAsked,
   type OperationRequest,

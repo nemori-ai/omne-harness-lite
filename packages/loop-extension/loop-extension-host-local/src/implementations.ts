@@ -1,6 +1,7 @@
 import type {
   ExtensionImplementations,
   Failure,
+  ExtensionPosition,
   LoopExtensionDeclaration,
   LoopExtensionImplementation,
   Reply,
@@ -25,7 +26,7 @@ export type CommandImplementations<P> = (
   input: Readonly<{
     access: Access<P>
     member: Member
-    declaration: LoopExtensionDeclaration
+    declaration: LoopExtensionDeclaration<ExtensionPosition>
   }>,
 ) => Reply<LoopExtensionImplementation['invoke']>
 
@@ -34,6 +35,13 @@ const unavailable = (diagnostic: string): Failure => ({
   owner: 'loop-extension',
   diagnostic,
 })
+
+const NOT_REGISTERED = 'the builtin implementation is not registered'
+const BUILTIN_MISSING = {
+  absent: NOT_REGISTERED,
+  conflict: `${NOT_REGISTERED}: two implementations of this name conflict`,
+  unavailable: 'the builtin implementations cannot be read',
+} as const
 
 async function held(sources: TenantExtensionSources, member: Member): Promise<boolean> {
   const capability = capabilityId(LOOP_EXTENSION_CATEGORY, member.capability)
@@ -52,7 +60,7 @@ async function held(sources: TenantExtensionSources, member: Member): Promise<bo
 export function createExtensionImplementations<P>(
   input: Readonly<{
     sources: ExtensionSources<P>
-    builtins: Pick<BuiltinExtensions, 'get'>
+    builtins: Pick<BuiltinExtensions, 'lookup'>
     commands?: CommandImplementations<P>
   }>,
 ): ExtensionImplementations<P> {
@@ -74,10 +82,10 @@ export function createExtensionImplementations<P>(
       return input.commands === undefined
         ? fail(unavailable('this host runs no command implementation'))
         : input.commands({ access, member, declaration })
-    const builtin = input.builtins.get(declaration.implementation.builtinName)
-    return builtin === undefined
-      ? fail(unavailable('the builtin implementation is not registered'))
-      : succeed(builtin)
+    const builtin = input.builtins.lookup(declaration.implementation.builtinName, access.tenant)
+    return builtin.kind === 'registered'
+      ? succeed(builtin.invoke)
+      : fail(unavailable(BUILTIN_MISSING[builtin.kind]))
   }
   return {
     async resolve({ passage, principal, tenant }) {

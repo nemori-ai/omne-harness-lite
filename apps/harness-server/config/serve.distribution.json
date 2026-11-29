@@ -146,6 +146,11 @@
               "tool": "Code"
             },
             {
+              "id": "loops",
+              "effect": "allow",
+              "tool": "Loops"
+            },
+            {
               "id": "held-tools",
               "effect": "allow",
               "definitionOwner": "@omne-harness/assets"
@@ -478,7 +483,7 @@
               "owner": "harness-server-release",
               "name": "coding",
               "revision": "1",
-              "digest": "sha256:f1ec898613e50a275e90f226006724a95bae50b52dcbb54bfc2e03ba0afec08a"
+              "digest": "sha256:7ab7c63fb4a33149f08fb380a9500d6b663a6b2872470c16d0c72ca8e20ae877"
             },
             "execution": {
               "owner": "harness-server-release",
@@ -664,6 +669,13 @@
                     "name": "Code"
                   },
                   "resident": true
+                },
+                {
+                  "capability": {
+                    "category": "tool",
+                    "name": "Loops"
+                  },
+                  "resident": false
                 },
                 {
                   "capability": {
@@ -864,6 +876,11 @@
           }
         }
       }
+    },
+    {
+      "id": "agent-loops",
+      "plugin": "agentLoopsRow",
+      "config": {}
     },
     {
       "id": "adoption-sources",
@@ -1330,6 +1347,11 @@
     {
       "id": "plugin-server",
       "plugin": "pluginServerRow",
+      "config": {}
+    },
+    {
+      "id": "plugin-storage",
+      "plugin": "pluginStorageRow",
       "config": {}
     }
   ]

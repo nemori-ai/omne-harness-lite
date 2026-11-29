@@ -1,7 +1,10 @@
+import {
+  sessionExecutionStatusKey,
+  type ReadExecutionStatus,
+} from '../src/cordis/execution-status.ts'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
 import type {
-  AgentJournal,
   AgentJournalEntries,
   AgentMaterials,
   Material,
@@ -118,7 +121,7 @@ function entriesKinds(s: ToolScene): string[] {
 }
 
 type Wraps = Partial<{
-  load: AgentJournal<string>['load']
+  load: ReadExecutionStatus<string>
   entries: AgentJournalEntries<string>['read']
   read: AgentMaterials<string, ContentBlock>['read']
   commitEntries: SessionTransactionPort<string>['commitEntries']
@@ -172,9 +175,14 @@ async function assembled(s: ToolScene, options: Options = {}) {
     constructor(scope: Context) {
       super(scope, agentJournalKey)
     }
-    readonly load: AgentJournal<string>['load'] = input => {
+  }
+  class Status extends Service {
+    constructor(scope: Context) {
+      super(scope, sessionExecutionStatusKey)
+    }
+    readonly read: ReadExecutionStatus<string> = input => {
       reads.load += 1
-      return (wraps.load ?? s.view.journal.load)(input)
+      return (wraps.load ?? s.view.status)(input)
     }
   }
   class Entries extends Service {
@@ -207,6 +215,7 @@ async function assembled(s: ToolScene, options: Options = {}) {
   const services = { Session, Journal, Materials, Transactions } as const
   for (const name of mountOnly) await mount(ctx, services[name])
   await mount(ctx, Entries)
+  await mount(ctx, Status)
   const consumption = createSessionToolLogConsumptionPlugin({
     toolDeliveries: options.reader === undefined ? reader : options.reader,
     ...(options.coordinator === undefined ? {} : { coordinator: options.coordinator }),

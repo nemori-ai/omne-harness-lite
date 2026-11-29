@@ -8,13 +8,32 @@ const named = (name: string): UsageSource<unknown> => ({
   list: () => Promise.resolve({ ok: { entries: [], undated: 0, next: null } }),
 })
 
-describe('the registry of usage sources', () => {
-  it('refuses a second source of a taken name and keeps the first', () => {
+describe('the registry of usage sources held in memory', () => {
+  it('keeps both sources of one name and the sources cannot be read, whatever came first; withdrawing one, the other counts', () => {
     const registry = createUsageSources<unknown>()
+    const tool = named('tool')
+    registry.register(tool)
     const first = named('model')
-    expect(registry.register(first)).toMatchObject({ kind: 'registered' })
-    expect(registry.register(named('model'))).toEqual({ kind: 'conflict', name: 'model' })
-    expect(registry.current()).toEqual([first])
+    const withdrawFirst = registry.register(first)
+    const second = named('model')
+    registry.register(second)
+    expect(registry.current()).toEqual({
+      kind: 'unreadable',
+      what: 'model',
+      why: 'two sources share this name',
+    })
+    withdrawFirst()
+    expect(registry.current()).toEqual({ kind: 'read', sources: [tool, second] })
+  })
+
+  it('one source put twice is one source', () => {
+    const registry = createUsageSources<unknown>()
+    const model = named('model')
+    registry.register(model)
+    const again = registry.register(model)
+    expect(registry.current()).toEqual({ kind: 'read', sources: [model] })
+    again()
+    expect(registry.current()).toEqual({ kind: 'read', sources: [model] })
   })
 
   it('withdraws only its own registration, once, and frees the name', () => {
@@ -22,12 +41,11 @@ describe('the registry of usage sources', () => {
     const model = registry.register(named('model'))
     const tool = named('tool')
     registry.register(tool)
-    if (model.kind !== 'registered') throw new Error('registration')
-    model.withdraw()
-    model.withdraw()
-    expect(registry.current()).toEqual([tool])
+    model()
+    model()
+    expect(registry.current()).toEqual({ kind: 'read', sources: [tool] })
     const again = named('model')
-    expect(registry.register(again)).toMatchObject({ kind: 'registered' })
-    expect(registry.current()).toEqual([tool, again])
+    registry.register(again)
+    expect(registry.current()).toEqual({ kind: 'read', sources: [tool, again] })
   })
 })

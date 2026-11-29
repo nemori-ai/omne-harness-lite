@@ -1,0 +1,92 @@
+import type { ContentBlock } from '@omne-harness/content-block'
+import type { Message } from '@omne-harness/message'
+import type { ToolDelivery } from '@omne-harness/tool-contract'
+import type {
+  AgentPoint,
+  LoopCall,
+  LoopData,
+  LoopEffectTarget,
+  LoopFailure,
+  LoopFinishTarget,
+  LoopRecordEntry,
+  LoopRecordView,
+} from '@omne-harness/agent-contract'
+
+// What the engine reads off results and records: answers for the decider, whether an end is asked, what ends the execution.
+
+export const isAskedEnd = (call: LoopCall): boolean =>
+  call.kind === 'issued' &&
+  !call.fed &&
+  call.target.kind === 'finish' &&
+  call.target.outcome.kind === 'complete'
+
+export const textOf = (message: Message): string =>
+  message.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n')
+
+export function toolAnswer(
+  delivery: Extract<ToolDelivery<ContentBlock>, { kind: 'result' }>,
+): LoopData {
+  const text = delivery.value.content
+    .flatMap(block => (block.kind === 'text' ? [block.text] : []))
+    .join('\n')
+  const { data } = delivery.value
+  return {
+    ok: delivery.terminal.kind === 'completed',
+    text: delivery.terminal.kind === 'failed' ? `${text}\n${delivery.terminal.diagnostic}` : text,
+    data: data.kind === 'json' ? (data.value as LoopData) : null,
+  }
+}
+
+export const sameTarget = (
+  left: LoopEffectTarget | LoopFinishTarget,
+  right: LoopEffectTarget,
+): boolean => JSON.stringify(left) === JSON.stringify(right)
+
+export function asideOf(
+  entries: readonly LoopRecordEntry[],
+): Readonly<{ category: LoopFailure['category']; reason: string }> | null {
+  for (const entry of entries) {
+    if (entry.kind !== 'agent-member') continue
+    const output = (
+      entry.conclusion as Readonly<{ output?: Readonly<{ kind?: unknown; reason?: unknown }> }>
+    ).output
+    if (output?.kind === 'stop')
+      return {
+        category: 'exception',
+        reason: `${entry.point}: an extension stopped the execution: ${String(output.reason ?? 'no reason')}`,
+      }
+  }
+  return null
+}
+
+const BEFORE_THE_REQUEST: readonly AgentPoint[] = [
+  'execution_started',
+  'before_model_call',
+  'before_terminal',
+]
+
+export type OwedReminder = Readonly<{
+  call: number
+  point: AgentPoint
+  index: number
+  message: Message
+}>
+
+/** The first injected reminder not in history yet that is due: its pass ended, and the call it serves is answered unless the point precedes the request. */
+export function owedReminder(
+  view: LoopRecordView,
+  entries: readonly LoopRecordEntry[],
+): OwedReminder | null {
+  for (const entry of entries) {
+    if (entry.kind !== 'agent-member') continue
+    const { call, point, index } = entry
+    const output = (entry.conclusion as Readonly<{ output?: Readonly<{ kind?: unknown }> }>).output
+    if (output?.kind !== 'inject') continue
+    const pass = view.passes.find(item => item.call === call && item.point === point)
+    if (pass === undefined || pass.outcome === null || pass.reminded.includes(index)) continue
+    if (!BEFORE_THE_REQUEST.includes(point) && view.calls[call - 1]?.fed === false) continue
+    const { message } = output as Readonly<{ message: Message }>
+    return { call, point, index, message }
+  }
+  return null
+}

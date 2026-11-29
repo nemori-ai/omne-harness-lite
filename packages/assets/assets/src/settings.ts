@@ -1,6 +1,6 @@
 import { defineSettings, type SettingDefinitions } from '@omne-harness/settings'
 import type { PinnedBody } from './adoption.ts'
-import type { CategoryView } from './category-point.ts'
+import type { CategoryContracts } from './category-point.ts'
 import { readSnapshot } from './read-body.ts'
 
 export type AssetSettingsProjection =
@@ -18,7 +18,7 @@ export type AssetSettingsProjection =
     }>
 
 export function projectAssetSettings(
-  categories: Pick<CategoryView, 'lookup'>,
+  categories: CategoryContracts,
   input: Readonly<{ assetRef: string; pinned: PinnedBody }>,
 ): AssetSettingsProjection {
   if (!input.assetRef || readSnapshot(input.pinned.body) === undefined)

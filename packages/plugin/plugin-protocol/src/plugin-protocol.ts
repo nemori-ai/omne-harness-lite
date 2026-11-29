@@ -108,6 +108,14 @@ const reported = {
         summary: { rule: text },
         depths: { rule: array(literal('tokens', 'style', 'render')) },
         within: { rule: oneOf(text, nothing) },
+        closed: {
+          rule: object({
+            why: { rule: literal('no-tenant', 'speaks-as-system', 'locked') },
+            note: { rule: text },
+          }),
+          optional: true,
+          since: 6,
+        },
       }),
     ),
   },
@@ -167,6 +175,27 @@ export const pluginProtocol = defineProtocol({
           object({ clients: { rule: array(object({ ...ofClient, ...reported })) } }),
         ),
       },
+    },
+    'describe-data': {
+      ...read,
+      since: 5,
+      body: ruleCodec(object({ ...ofTenant, name: { rule: text } })),
+      outcomes: {
+        succeeded: ruleCodec(
+          object({
+            entries: { rule: count },
+            bytes: { rule: count },
+            updated: { rule: oneOf(count, nothing) },
+          }),
+        ),
+      },
+    },
+    'clear-data': {
+      ...read,
+      effect: 'commit',
+      since: 5,
+      body: ruleCodec(object({ ...ofTenant, name: { rule: text } })),
+      outcomes: { succeeded: ruleCodec(object({ deleted: { rule: count } })) },
     },
   },
   observations: {

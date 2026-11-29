@@ -324,6 +324,7 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
       Agents: { resultMaxBytes: 1_048_576 },
       Goal: { resultMaxBytes: 1_048_576 },
       SwitchWorkspace: { resultMaxBytes: 65_536 },
+      Loops: { resultMaxBytes: 65_536 },
       OmneExtensionPoints: { resultMaxBytes: 131_072 },
       OmneExtensions: { resultMaxBytes: 131_072 },
       Screen: { resultMaxBytes: 65_536, ...LOCAL_SCREEN_LIMITS },

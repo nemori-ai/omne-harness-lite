@@ -142,15 +142,13 @@ describe('the schedule row on the release tree', () => {
             inject: [scheduleProgramsKey],
             apply(ctx: Context) {
               const programs = ctx.get(scheduleProgramsKey) as ScheduleProgramsService
-              ctx.effect(() =>
-                programs.register({
-                  name: 'probe',
-                  run: async (_input, { jobId }) => {
-                    ran.push(jobId)
-                    return { result: true }
-                  },
-                }),
-              )
+              programs.register({
+                name: 'probe',
+                run: async (_input, { jobId }) => {
+                  ran.push(jobId)
+                  return { result: true }
+                },
+              })
             },
           },
         }),

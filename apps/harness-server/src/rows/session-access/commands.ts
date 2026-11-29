@@ -13,6 +13,8 @@ import {
   commandEntrySourcesKey,
   type CommandEntrySourcesService,
 } from '@omne-harness/slash-command-cordis-contract/cordis'
+import { heldLoops, LOOP_CATEGORY } from '../agent-loops/catalog.ts'
+import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 
 const SESSION = Object.freeze({ name: 'session', major: 1 })
 const MODEL = Object.freeze({ name: 'model', major: 1 })
@@ -93,6 +95,7 @@ export function sessionCommandsPlugin(facts: PrincipalFacts): Plugin.Object {
     inject: [commandEntrySourcesKey],
     apply(ctx: Context) {
       const ask = asking(ctx, facts)
+      const loopLayersOf = askerLayersOf(ctx, LOOP_CATEGORY)
       const located = (asker: Asker<unknown>) => ({ tenant: asker.tenant, session: asker.session })
       const source = createSessionCommandSource<unknown>({
         // A read the operation refuses gives no revision: the change is then refused by the operation itself.
@@ -115,6 +118,23 @@ export function sessionCommandsPlugin(facts: PrincipalFacts): Plugin.Object {
             reasoningEffort?: string
           }
           return succeed({ model, ...(reasoningEffort === undefined ? {} : { reasoningEffort }) })
+        },
+        async loops(asker) {
+          const layers = await loopLayersOf({ tenant: asker.tenant })
+          const held = layers === undefined ? fail('unavailable' as const) : await heldLoops(layers)
+          if (!('ok' in held)) return held
+          return succeed(
+            held.ok.map(one =>
+              one.kind === 'held'
+                ? { name: one.name, summary: one.definition.summary }
+                : { name: one.name, unavailable: '租户停用了它' },
+            ),
+          )
+        },
+        async selectedLoop(asker) {
+          const read = await ask(asker, SESSION, 'read-loop-selection', located(asker))
+          if (!('ok' in read) || read.ok.outcome !== 'succeeded') return fail('unavailable')
+          return succeed((read.ok.body as { loop: string | null }).loop)
         },
       })
       const sources = ctx.get(commandEntrySourcesKey) as CommandEntrySourcesService<unknown>

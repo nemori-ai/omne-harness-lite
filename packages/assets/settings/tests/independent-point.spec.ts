@@ -46,17 +46,17 @@ describe('the contribution point of independent settings (table five)', () => {
   it('contributing a valid declaration lists it and takes one registry lease', () => {
     const { registry, point } = open()
     point.contribute(declaration('calendar', 'environment'))
-    expect(point.list()).toEqual([declaration('calendar', 'environment')])
+    expect(point.list('tenant')).toEqual([declaration('calendar', 'environment')])
     expect(registry.snapshot()).toMatchObject({ revision: 1 })
   })
 
-  it('a second declaration under the same key throws and leaves the first in place', () => {
+  it('two declarations under the same key are both there and the key is left out; withdrawing one, the other stands', () => {
     const { point } = open()
-    point.contribute(declaration('calendar', 'environment'))
-    expect(() =>
-      point.contribute({ ...declaration('calendar', 'environment'), version: '2' }),
-    ).toThrow(/already contributed/)
-    expect(point.list()).toEqual([declaration('calendar', 'environment')])
+    const first = point.contribute(declaration('calendar', 'environment'))
+    point.contribute({ ...declaration('calendar', 'environment'), version: '2' })
+    expect(point.list('tenant')).toEqual([])
+    first()
+    expect(point.list('tenant')).toMatchObject([{ version: '2' }])
   })
 
   it.each([
@@ -114,7 +114,7 @@ describe('the contribution point of independent settings (table five)', () => {
   ])('%s throws and changes nothing', (_case, value, refusal) => {
     const { registry, point } = open()
     expect(() => point.contribute(value)).toThrow(refusal)
-    expect(point.list()).toEqual([])
+    expect(point.list('tenant')).toEqual([])
     expect(registry.snapshot().revision).toBe(0)
   })
 
@@ -124,25 +124,25 @@ describe('the contribution point of independent settings (table five)', () => {
     expect(() => closed.point.contribute(declaration('calendar', 'environment'))).toThrow(
       /not registered: closing/,
     )
-    expect(closed.point.list()).toEqual([])
+    expect(closed.point.list('tenant')).toEqual([])
     const full = open(1)
     full.point.contribute(declaration('calendar', 'environment'))
     expect(() => full.point.contribute(declaration('schedule', 'agent-authoring'))).toThrow(
       /not registered: limit_exceeded/,
     )
-    expect(full.point.list()).toEqual([declaration('calendar', 'environment')])
+    expect(full.point.list('tenant')).toEqual([declaration('calendar', 'environment')])
   })
 
   it('withdrawing releases the lease; withdrawing twice changes nothing more', () => {
     const { registry, point } = open()
     const withdraw = point.contribute(declaration('calendar', 'environment'))
     withdraw()
-    expect(point.list()).toEqual([])
+    expect(point.list('tenant')).toEqual([])
     expect(registry.snapshot()).toEqual({ revision: 2, definitions: [] })
     withdraw()
     expect(registry.snapshot().revision).toBe(2)
     point.contribute(declaration('calendar', 'environment'))
-    expect(point.list()).toEqual([declaration('calendar', 'environment')])
+    expect(point.list('tenant')).toEqual([declaration('calendar', 'environment')])
   })
 
   it('a withdrawn handle never withdraws the contribution that took its key afterwards', () => {
@@ -151,7 +151,7 @@ describe('the contribution point of independent settings (table five)', () => {
     first()
     point.contribute(declaration('calendar', 'environment'))
     first()
-    expect(point.list()).toEqual([declaration('calendar', 'environment')])
+    expect(point.list('tenant')).toEqual([declaration('calendar', 'environment')])
   })
 
   it('lists by provider, then definition, in code-unit order', () => {
@@ -162,7 +162,7 @@ describe('the contribution point of independent settings (table five)', () => {
       ['calendar', 'Zone'],
     ] as const)
       point.contribute(declaration(provider, definition))
-    expect(point.list().map(d => [d.providerId, d.definitionId])).toEqual([
+    expect(point.list('tenant').map(d => [d.providerId, d.definitionId])).toEqual([
       ['calendar', 'Zone'],
       ['calendar', 'environment'],
       ['schedule', 'agent-authoring'],
@@ -181,7 +181,7 @@ describe('the contribution point of independent settings (table five)', () => {
       const { point } = open()
       for (const [provider, definition] of order)
         point.contribute(declaration(provider, definition))
-      expect(point.list().map(d => `${d.providerId}/${d.definitionId}`)).toEqual([
+      expect(point.list('tenant').map(d => `${d.providerId}/${d.definitionId}`)).toEqual([
         'a/x',
         'a/y',
         'b/x',

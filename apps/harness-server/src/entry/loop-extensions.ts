@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { DurableEvidence, EnabledExtensions, Failure } from '@omne-harness/agent-contract'
 import type { PrincipalVerifier } from '@omne-harness/identity'
 import type { TenantId } from '@omne-harness/legal-identity'
-import { membersAt } from '@omne-harness/loop-extension'
+import { membersAt, membersAtPoint } from '@omne-harness/loop-extension'
 import {
   ENABLED_EXTENSIONS_BLOCK,
   ENABLED_EXTENSIONS_REQUEST,
@@ -71,24 +71,25 @@ async function viewOfTenant(
 // The view is a fact of the tenant: read from the tenant-level scope, for the work of a session of
 // this tenant. Unreadable is unavailable, never an empty chain.
 export function createEnabledExtensions(ports: EnabledExtensionsPorts): EnabledExtensions<unknown> {
+  async function members<T>(
+    input: Readonly<{ principal: unknown; tenant: TenantId }>,
+    pick: (view: EnabledExtensionsView) => T,
+  ): Promise<Outcome<Readonly<{ members: T; basis: DurableEvidence }>, Failure>> {
+    if (sessionWorkOf(input.principal, input.tenant) === undefined)
+      return fail({ kind: 'denied', action: 'enabled-extensions' })
+    try {
+      const view = await viewOfTenant(ports, input.tenant)
+      if ('failure' in view) return view
+      return succeed({ members: pick(view.ok), basis: basisOf(view.ok) })
+    } catch (cause) {
+      return unavailable(
+        `the read threw: ${cause instanceof Error ? cause.message : String(cause)}`,
+      )
+    }
+  }
   return {
-    async read(input) {
-      if (sessionWorkOf(input.principal, input.tenant) === undefined)
-        return fail({ kind: 'denied', action: 'enabled-extensions' })
-      try {
-        const view = await viewOfTenant(ports, input.tenant)
-        if ('failure' in view) return view
-        const { position, dimension } = input
-        return succeed({
-          members: membersAt(view.ok, { position, dimension }),
-          basis: basisOf(view.ok),
-        })
-      } catch (cause) {
-        return unavailable(
-          `the read threw: ${cause instanceof Error ? cause.message : String(cause)}`,
-        )
-      }
-    },
+    read: input => members(input, view => membersAt(view, input)),
+    readPoint: input => members(input, view => membersAtPoint(view, input.point)),
   }
 }
 

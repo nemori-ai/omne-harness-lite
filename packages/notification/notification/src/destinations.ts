@@ -11,6 +11,7 @@ import {
   type NewDestination,
   type NotificationDestinations,
   type RecipientRef,
+  type TenantId,
 } from '@omne-harness/notification-contract'
 import { ask, type NotificationAuthority } from './ports.ts'
 import type { NotificationChannels } from './registries.ts'
@@ -61,10 +62,10 @@ function parseNew(input: NewDestination): NewTarget | null {
 }
 
 export function createDestinations(deps: DestinationsDependencies): NotificationDestinations {
-  function view(destination: Destination): DestinationView {
+  function view(tenant: TenantId, destination: Destination): DestinationView {
     const { recipient, id, channel, address, minLevel, builtin, blockedSince, enabled } =
       destination
-    const present = deps.channels.lookup(channel).kind === 'registered'
+    const present = deps.channels.lookup(channel, tenant).kind === 'registered'
     const state = !present ? 'channel-absent' : enabled ? 'enabled' : 'disabled'
     return { recipient, id, channel, address, minLevel, builtin, blockedSince, state }
   }
@@ -84,16 +85,23 @@ export function createDestinations(deps: DestinationsDependencies): Notification
   const uncommitted = (answer: Exclude<StoreAnswer<unknown>, { kind: 'committed' }>) =>
     answer.kind === 'rolled-back' ? UNAVAILABLE : ({ kind: 'unknown' } as const)
 
-  const done = (result: Readonly<{ kind: 'written' | 'recalled'; destination: Destination }>) =>
+  const done = (
+    tenant: TenantId,
+    result: Readonly<{ kind: 'written' | 'recalled'; destination: Destination }>,
+  ) =>
     ({
       kind: 'done',
       recalled: result.kind === 'recalled',
-      value: view(result.destination),
+      value: view(tenant, result.destination),
     }) as const
 
   /** Whether the channel takes this address. A channel that is absent or cannot answer: unavailable. */
-  function addressAccepted(name: ChannelName, address: string): boolean | 'unavailable' {
-    const channel = deps.channels.lookup(name)
+  function addressAccepted(
+    tenant: TenantId,
+    name: ChannelName,
+    address: string,
+  ): boolean | 'unavailable' {
+    const channel = deps.channels.lookup(name, tenant)
     if (channel.kind !== 'registered') return 'unavailable'
     try {
       return channel.channel.address.accepts(address)
@@ -114,12 +122,12 @@ export function createDestinations(deps: DestinationsDependencies): Notification
       if (target === null) return refuse('invalid-request')
       const blocked = await gate(ctx, 'manage-destinations', target.recipient)
       if (blocked !== null) return blocked
-      const accepted = addressAccepted(target.channel, target.address)
+      const accepted = addressAccepted(ctx.tenant, target.channel, target.address)
       if (accepted === 'unavailable') return UNAVAILABLE
       if (!accepted) return refuse('invalid-address')
       const command = { kind: 'add', ...target, defaults: deps.defaults } as const
       const answer = await deps.store.destination(ctx.tenant, command)
-      return answer.kind === 'committed' ? done(answer.value) : uncommitted(answer)
+      return answer.kind === 'committed' ? done(ctx.tenant, answer.value) : uncommitted(answer)
     },
 
     async change(ctx, input, given) {
@@ -131,7 +139,9 @@ export function createDestinations(deps: DestinationsDependencies): Notification
       const command = { kind: 'change', ref, patch, defaults: deps.defaults } as const
       const answer = await deps.store.destination(ctx.tenant, command)
       if (answer.kind !== 'committed') return uncommitted(answer)
-      return answer.value.kind === 'not-found' ? refuse('not-found') : done(answer.value)
+      return answer.value.kind === 'not-found'
+        ? refuse('not-found')
+        : done(ctx.tenant, answer.value)
     },
 
     async remove(ctx, input) {
@@ -155,7 +165,7 @@ export function createDestinations(deps: DestinationsDependencies): Notification
       const stored = await deps.store.destinations(ctx.tenant, recipient.ok)
       if (stored.kind === 'unavailable') return UNAVAILABLE
       const all = withBuiltin(recipient.ok, stored.value, deps.defaults)
-      return { kind: 'done', recalled: false, value: all.map(view) }
+      return { kind: 'done', recalled: false, value: all.map(each => view(ctx.tenant, each)) }
     },
   }
 }

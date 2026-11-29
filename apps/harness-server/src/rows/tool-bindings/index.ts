@@ -45,6 +45,7 @@ import { bindReleaseSessions } from './sessions.ts'
 import { bindReleaseAgents } from './agents.ts'
 import { bindReleaseGoal } from './goal.ts'
 import { bindReleaseSwitchWorkspace } from './switch-workspace.ts'
+import { bindReleaseLoops } from './loops.ts'
 import { bindReleaseExtensionPoints } from './extension-points.ts'
 import { bindReleaseExtensions } from './extensions.ts'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
@@ -75,6 +76,7 @@ const DOMAIN_TOOLS = [
   ['Agents', bindReleaseAgents],
   ['Goal', bindReleaseGoal],
   ['SwitchWorkspace', bindReleaseSwitchWorkspace],
+  ['Loops', bindReleaseLoops],
   ['OmneExtensionPoints', bindReleaseExtensionPoints],
   ['OmneExtensions', bindReleaseExtensions],
 ] as const
@@ -192,7 +194,7 @@ export function bundleSettle(ctx: Context): Input['settle'] {
 
 const bindingsPlugin: Plugin.Object = {
   name: 'tool-bindings',
-  inject: [toolContributionAuthorityKey],
+  inject: [toolContributionAuthorityKey, dynamisKey],
   Config: toolBindingsConfig,
   apply(ctx: Context, raw: unknown) {
     const config = toolBindingsConfig.parse(raw)
@@ -249,7 +251,7 @@ export const toolBindingsRow = defineRow({
   implementation: 'real',
   manifest: {
     provides: [toolBindingsKey, toolCatalogKey, toolReleaseDetailsKey],
-    injects: [toolContributionAuthorityKey],
+    injects: [toolContributionAuthorityKey, dynamisKey],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },

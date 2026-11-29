@@ -1,3 +1,5 @@
+import { isAddressName } from '@omne-harness/public-contract'
+
 export type Address = Readonly<{
   path: string
   protocol: string
@@ -5,7 +7,7 @@ export type Address = Readonly<{
   name: string
 }>
 
-const ADDRESS = /^\/api\/([a-z0-9-]+)\/v([1-9][0-9]*)\/([a-z0-9-]+)$/
+const ADDRESS = /^\/api\/([^/?#]+)\/v([1-9][0-9]*)\/([^/?#]+)$/
 
 export function parseAddress(target: string): Address | undefined {
   const match = ADDRESS.exec(target)
@@ -13,6 +15,7 @@ export function parseAddress(target: string): Address | undefined {
   const [, protocol, digits, name] = match
   const major = Number(digits)
   if (protocol === undefined || name === undefined || !Number.isSafeInteger(major)) return undefined
+  if (!isAddressName(protocol) || !isAddressName(name)) return undefined
   return { path: target, protocol, major, name }
 }
 

@@ -5,6 +5,9 @@ import { inputOpen } from './inputs.ts'
 import {
   emptyExecutionView,
   handoffKey,
+  heldBatchOf,
+  loopOwedActions,
+  loopUnprocessed,
   type CustodyView,
   type HandoffView,
   type HoldView,
@@ -140,7 +143,9 @@ export function held(view: ExecutionView, kind: HoldKind, id: string): boolean {
 }
 
 const intentHeld = (item: IntentView, view: ExecutionView): boolean =>
-  held(view, 'action', item.action)
+  held(view, 'action', item.action) ||
+  loopOwedActions(view).has(item.action) ||
+  loopUnprocessed(view, item.pending.consumption)
 
 export const materialHeld = (item: MaterialView, view: ExecutionView, key: string): boolean =>
   held(view, 'material', materialHold(key)) || item.pub > view.holdsJudged
@@ -197,9 +202,9 @@ export const ITEM_FAMILIES: readonly ItemFamily[] = [
   {
     family: 'step',
     holder: list(at('steps'), item => `${item.step}#${item.batch.id}`, byPub),
-    // Only the latest step of the batch the cursor has taken is read: a later step closes it.
+    // Only the latest step of the batch the execution holds is read: a later step closes it.
     open: (item: ExecutionView['steps'][number], view: ExecutionView) =>
-      view.cursor.inputBatch === item.batch.id &&
+      heldBatchOf(view) === item.batch.id &&
       !view.steps.some(other => other.batch.id === item.batch.id && other.pub > item.pub),
   },
   // A step can adopt again under the same attempt: a request is its model invocation.
@@ -210,6 +215,11 @@ export const ITEM_FAMILIES: readonly ItemFamily[] = [
       item.step === view.cursor.step || item === fallbackRequest(view),
   },
   { family: 'voided', holder: list(at('voided'), keyOf, byPubOrd), open: always },
+  {
+    family: 'loop',
+    holder: list(at('loop'), item => String(item.index), byPubOrd),
+    open: always,
+  },
   {
     family: 'intent',
     holder: table(at('intents')),

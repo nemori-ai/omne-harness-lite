@@ -86,7 +86,7 @@ async function located<P>(
   key: ContextBlockKey,
 ): Promise<Located | PerReadEntry> {
   const found = world.registration(e.scope, key)
-  const d = world.descriptors.get(key)
+  const d = world.descriptor(e, key)
   if (!found || !d || world.incompatible.has(found.s.scope.ref + '\0' + key)) return NO_VALUE(key)
   const crossing = found.s.scope.ref === e.scope.ref ? 'open' : await hop(world, found.s, e)
   if (crossing === 'closed') return FENCED(key)
@@ -127,7 +127,7 @@ async function inheritedValue<P>(
 
 export function createReaders<P>(world: World<P>, supplier: Supplier<P>) {
   function allowed(e: Eligibility<P>, key: ContextBlockKey) {
-    const d = world.descriptors.get(key)
+    const d = world.descriptor(e, key)
     return e.keys.includes(key) && !!d?.consumers.includes(e.consumer)
   }
 
@@ -316,7 +316,7 @@ export function createReaders<P>(world: World<P>, supplier: Supplier<P>) {
   async function stableItems(checked: Checked<P>): Promise<Map<ContextBlockKey, Item>> {
     const items = new Map<ContextBlockKey, Item>()
     for (const key of checked.e.keys) {
-      if (world.descriptors.get(key)?.volatility === 'per-read') continue
+      if (world.descriptor(checked.e, key)?.volatility === 'per-read') continue
       const item = await readBlock(checked.e, key)
       items.set(key, item)
       if (!cacheable(item)) break
@@ -392,9 +392,7 @@ export function createReaders<P>(world: World<P>, supplier: Supplier<P>) {
           return {
             kind: 'refused',
             reason:
-              world.descriptors.get(key)?.disclosure === 'plain'
-                ? 'no-registration'
-                : 'unauthorized',
+              world.descriptor(e, key)?.disclosure === 'plain' ? 'no-registration' : 'unauthorized',
           }
       }
       const stable = await readStable(checked)
@@ -402,7 +400,7 @@ export function createReaders<P>(world: World<P>, supplier: Supplier<P>) {
         missing: MissingItem[] = [],
         perReadEntries: PerReadEntry[] = []
       for (const key of e.keys) {
-        const d = world.descriptors.get(key)
+        const d = world.descriptor(e, key)
         const item = d?.volatility === 'per-read' ? await readBlock(e, key) : stable.get(key)
         if (!item) continue
         if (item.kind === 'refused') return item
@@ -474,7 +472,7 @@ export function createReaders<P>(world: World<P>, supplier: Supplier<P>) {
         return {
           kind: 'refused',
           reason:
-            world.descriptors.get(ref.key)?.disclosure === 'plain'
+            world.descriptor(e, ref.key)?.disclosure === 'plain'
               ? 'no-registration'
               : 'unauthorized',
         }
@@ -484,7 +482,7 @@ export function createReaders<P>(world: World<P>, supplier: Supplier<P>) {
       if (binding.translate) {
         if (
           !e.bindings.some(b => b.key === ref.key && b.need === ref.need) ||
-          !world.descriptors.get(ref.key)?.consumers.includes(binding.integrator)
+          !world.descriptor(e, ref.key)?.consumers.includes(binding.integrator)
         )
           return { kind: 'refused', reason: 'unauthorized' }
       } else if (!allowed(e, ref.key)) return { kind: 'refused', reason: 'unauthorized' }

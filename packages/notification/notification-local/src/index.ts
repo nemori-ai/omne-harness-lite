@@ -13,6 +13,7 @@ export {
   type NotificationFaces,
   type NotificationLocalApplication,
   type NotificationLocalOptions,
+  type Own,
 } from './application.ts'
 export { IN_APP } from './changes.ts'
 export type { Timers } from './hints.ts'

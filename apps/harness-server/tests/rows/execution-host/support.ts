@@ -1,3 +1,4 @@
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { mkdtemp, realpath, mkdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -77,6 +78,7 @@ export async function hostFixture(
     }
   }
   const root = new Context()
+  await root.plugin(DynamisService)
   await root.plugin(Registry)
   const { plugin } = createExecutionHostBinding(runtime)
   const declaration = rowDeclarationOf(plugin)

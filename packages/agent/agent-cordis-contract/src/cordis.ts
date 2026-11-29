@@ -31,6 +31,10 @@ import {
   type MessageHandoff,
   type ModelReceptionTargets,
   type ToolReceptionTargets,
+  type AgentLoopJournal,
+  type LoopDefinitions,
+  type LoopPrograms,
+  type LoopSelection,
   type ModelSelection,
   type NestedActionAdmission,
   type RegisteredReads,
@@ -90,6 +94,18 @@ export abstract class AgentJournalService<P> extends Service implements AgentJou
 export const agentJournalKey = AgentJournalService.provide
 
 /** @owner packages/agent/agent-cordis-contract */
+export abstract class LoopJournalService<P> extends Service implements AgentLoopJournal<P> {
+  static readonly provide = 'agentLoopJournal'
+  constructor(ctx: Context) {
+    super(ctx, LoopJournalService.provide)
+  }
+  abstract readonly openLoop: AgentLoopJournal<P>['openLoop']
+  abstract readonly appendLoop: AgentLoopJournal<P>['appendLoop']
+  abstract readonly loadLoop: AgentLoopJournal<P>['loadLoop']
+}
+export const agentLoopJournalKey = LoopJournalService.provide
+
+/** @owner packages/agent/agent-cordis-contract */
 export abstract class AgentAccessCheckService<P> extends Service implements AgentAccessCheck<P> {
   static readonly provide = 'agentAccessCheck'
   constructor(ctx: Context) {
@@ -108,6 +124,36 @@ export abstract class ModelSelectionService<P> extends Service implements ModelS
   abstract readonly select: ModelSelection<P>['select']
 }
 export const agentModelSelectionKey = ModelSelectionService.provide
+
+/** @owner packages/agent/agent-cordis-contract */
+export abstract class LoopSelectionService<P> extends Service implements LoopSelection<P> {
+  static readonly provide = 'agentLoopSelection'
+  constructor(ctx: Context) {
+    super(ctx, LoopSelectionService.provide)
+  }
+  abstract readonly read: LoopSelection<P>['read']
+}
+export const agentLoopSelectionKey = LoopSelectionService.provide
+
+/** @owner packages/agent/agent-cordis-contract */
+export abstract class LoopDefinitionsService<P> extends Service implements LoopDefinitions<P> {
+  static readonly provide = 'agentLoopDefinitions'
+  constructor(ctx: Context) {
+    super(ctx, LoopDefinitionsService.provide)
+  }
+  abstract readonly resolve: LoopDefinitions<P>['resolve']
+}
+export const agentLoopDefinitionsKey = LoopDefinitionsService.provide
+
+/** @owner packages/agent/agent-cordis-contract */
+export abstract class LoopProgramsService<P> extends Service implements LoopPrograms<P> {
+  static readonly provide = 'agentLoopPrograms'
+  constructor(ctx: Context) {
+    super(ctx, LoopProgramsService.provide)
+  }
+  abstract readonly run: LoopPrograms<P>['run']
+}
+export const agentLoopProgramsKey = LoopProgramsService.provide
 
 /** @owner packages/agent/agent-cordis-contract */
 export abstract class ActionAdmissionService<P> extends Service implements ActionAdmission<P> {
@@ -296,6 +342,7 @@ export abstract class AgentExecutionRecoveryService<P>
   }
   abstract readonly query: AgentExecutionRecovery<P>['query']
   abstract readonly load: AgentExecutionRecovery<P>['load']
+  abstract readonly status: AgentExecutionRecovery<P>['status']
   abstract readonly reconcile: AgentExecutionRecovery<P>['reconcile']
   abstract readonly detach: AgentExecutionRecovery<P>['detach']
   abstract readonly handOver: AgentExecutionRecovery<P>['handOver']
@@ -849,8 +896,12 @@ export const agentInstancesPlugin = {
 declare module '@deepseek-ai/cordis' {
   interface Context {
     agentJournal: AgentJournalService<unknown>
+    agentLoopJournal: LoopJournalService<unknown>
     agentAccessCheck: AgentAccessCheckService<unknown>
     agentModelSelection: ModelSelectionService<unknown>
+    agentLoopSelection: LoopSelectionService<unknown>
+    agentLoopDefinitions: LoopDefinitionsService<unknown>
+    agentLoopPrograms: LoopProgramsService<unknown>
     agentActionAdmission: ActionAdmissionService<unknown>
     agentDecisionCards: DecisionCardsService<unknown>
     agentMessageHandoff: MessageHandoffService<unknown>
@@ -901,4 +952,10 @@ export const agentDefinitionsPoint = heldPoint({
   name: 'agent.definitions',
   key: 'the definition name',
   summary: 'The Agent definitions each layer holds, by name.',
+})
+
+export const agentLoopsPoint = heldPoint({
+  name: 'agent.loops',
+  key: 'the loop definition name',
+  summary: 'The loop definitions each layer holds, by name.',
 })

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import type { LoopExtensionDeclaration, Passage } from '@omne-harness/agent-contract'
 import {
   capabilityId,
+  contractsFor,
   createCategoryPoint,
   createHeldBook,
   heldLayerSource,
@@ -207,7 +208,7 @@ export async function openTenant(tenant: TenantId) {
     domain: opened.domain,
     combinationVersion: opened.combination.combinationVersion,
     manifestDigest: opened.combination.manifestDigest,
-    categories,
+    categories: contractsFor(categories, null),
     packageRoot: join(root, 'packages'),
     held: book,
     onCommitted: () => listeners.forEach(listener => listener()),

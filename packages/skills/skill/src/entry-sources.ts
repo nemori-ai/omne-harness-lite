@@ -1,17 +1,17 @@
 import type { Access } from '@omne-harness/legal-identity'
 import { fail, type Outcome } from '@omne-harness/operation-result'
-import type {
-  CatalogEntry,
-  RankedDocument,
-  SkillEntrySource,
-  SkillSourceEntry,
+import {
+  isSkillSourcePrefix,
+  type CatalogEntry,
+  type RankedDocument,
+  type SkillEntrySource,
+  type SkillSourceEntry,
 } from '@omne-harness/skill-contract'
-
-const SOURCED = /^[a-z][a-z0-9]*__./u
 
 /** Whether a name is of the shape a source gives: its prefix, then more. Asset Skill names never are. */
 export function isSourcedSkillName(name: string): boolean {
-  return SOURCED.test(name)
+  const end = name.indexOf('__') + 2
+  return end > 2 && name.length > end && isSkillSourcePrefix(name.slice(0, end))
 }
 
 /** The one source whose prefix starts this name; none when no source, or two, claim it. */

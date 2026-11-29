@@ -17,6 +17,7 @@ it('exports the identity text codecs, the common contract, the user message and 
     'guestContract',
     'guestContractData',
     'guestContractOfTree',
+    'isAddressName',
     'livesAt',
     'pathText',
     'projectRule',

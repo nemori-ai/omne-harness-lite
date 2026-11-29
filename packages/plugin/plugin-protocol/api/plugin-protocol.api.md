@@ -8,6 +8,7 @@
 
 - `Absent` · `side-state.d.ts`
 - `Bound` · `ports.d.ts`
+- `Caller` · `judge-member.d.ts`
 - `DataMember` · `manifest.d.ts`
 - `DirectoryMember` · `manifest.d.ts`
 - `FILE_SUFFIXES` · `package.d.ts`
@@ -57,9 +58,11 @@
 - `Wanted` · `wanted.d.ts`
 - `Way` · `judge-member.d.ts`
 - `bindPorts` · `ports.d.ts`
+- `callerBound` · `judge-member.d.ts`
 - `createLoader` · `loader.d.ts`
 - `fiberOf` · `floor.d.ts`
 - `fileRefs` · `package.d.ts`
+- `floorKeyOf` · `floor.d.ts`
 - `genericItem` · `judge-member.d.ts`
 - `heldOf` · `floor.d.ts`
 - `imageFault` · `package.d.ts`
@@ -71,6 +74,7 @@
 - `memberKind` · `manifest.d.ts`
 - `memberName` · `member-name.d.ts`
 - `membersOf` · `package.d.ts`
+- `pluginOfFiber` · `floor.d.ts`
 - `pluginProtocol` · `plugin-protocol.d.ts`
 - `readManifest` · `manifest.d.ts`
 - `reasonText` · `judge-member.d.ts`
@@ -89,13 +93,15 @@ export type FloorPort = Readonly<{
         held: boolean;
         stopped?: readonly string[];
     }>;
-    want(tenant: string, fiber: string): void;
-    unwant(tenant: string, fiber: string): void;
+    want(tenant: string, key: string): void;
+    unwant(tenant: string, key: string): void;
     settle(tenant: string): void;
 }>;
 export declare const NO_FLOOR: FloorPort;
-export declare const fiberOf: (name: string, version: string) => string;
-export declare function heldOf(fibers: readonly string[]): ReadonlyMap<string, string>;
+export declare const fiberOf: (name: string) => string;
+export declare const pluginOfFiber: (fiber: string) => string | undefined;
+export declare const floorKeyOf: (name: string, version: string) => string;
+export declare function heldOf(keys: readonly string[]): ReadonlyMap<string, string>;
 export type FloorStanding = Readonly<{
     wanted: ReadonlySet<string>;
     held: ReadonlySet<string>;
@@ -111,11 +117,11 @@ export { MANIFEST_FILE, MANIFEST_SCHEMA, insidePackage, memberKind, readManifest
 export { FILE_SUFFIXES, IMAGE_HEAD_BYTES, IMAGE_SUFFIXES, fileRefs, imageFault, judgePackage, memberDigest, membersOf, type PackageFile, type PackageJudgment, type PlacedMember, } from './package.ts';
 export { pluginProtocol, type PluginProtocol, type ReportedPoint, type PluginRefusal, type ReportedPointContract, } from './plugin-protocol.ts';
 export { UNWANTED, lacksText, stepSide, type Absent, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
-export { NO_FLOOR, fiberOf, heldOf, standingOf, type FloorPort, type FloorStanding, } from './floor.ts';
+export { NO_FLOOR, fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf, type FloorPort, type FloorStanding, } from './floor.ts';
 export { createLoader, type Kept, type Listed, type Loader, type LoaderDeps, type Outcome, } from './loader.ts';
 export { memberName, type Named } from './member-name.ts';
 export { wantedOf, type Offered, type Wanted } from './wanted.ts';
-export { genericItem, judgeMember, reasonText, wayOf, type Judgment, type PointRules, type Reason, type Target, type Way, } from './judge-member.ts';
+export { callerBound, genericItem, judgeMember, reasonText, wayOf, type Caller, type Judgment, type PointRules, type Reason, type Target, type Way, } from './judge-member.ts';
 export { bindPorts, type Bound, type Port, type PortAnswer, type PortData, type PortFactory, } from './ports.ts';
 ```
 
@@ -123,6 +129,7 @@ export { bindPorts, type Bound, type Port, type PortAnswer, type PortData, type 
 
 ```ts
 import type { Member } from './manifest.ts';
+import type { Bound } from './ports.ts';
 import type { Absent } from './side-state.ts';
 type FieldKind = 'string' | 'number' | 'boolean' | 'function' | 'object' | 'array';
 export type PointRules = Readonly<{
@@ -136,6 +143,11 @@ export type PointRules = Readonly<{
         why: string;
         note: string;
     }>;
+    caller?: Caller;
+}>;
+export type Caller = 'none' | Readonly<{
+    argument: number;
+    field: string;
 }>;
 export type Target = Readonly<{
     kind: 'absent';
@@ -193,6 +205,7 @@ export declare function genericItem(rules: PointRules, given: unknown, spot?: Re
 }>): Readonly<{
     item: object;
 }> | Reason;
+export declare function callerBound(item: object, caller: Caller | undefined, bind: (principal: unknown) => Bound): object;
 export {};
 ```
 
@@ -233,6 +246,7 @@ export type Loader = Readonly<{
     states(): ReadonlyMap<string, Kept>;
     held(): ReadonlyMap<string, string>;
     appeared(name: string): void;
+    lost(name: string, lacks: readonly Absent[]): void;
     watch(listener: () => void): () => void;
     idle(): Promise<void>;
     stop(): Promise<void>;
@@ -708,6 +722,10 @@ export declare const pluginProtocol: {
                 readonly client: string;
                 readonly handed?: readonly string[];
                 readonly parts: readonly {
+                    readonly closed?: {
+                        readonly note: string;
+                        readonly why: "locked" | "no-tenant" | "speaks-as-system";
+                    };
                     readonly depths: readonly ("render" | "style" | "tokens")[];
                     readonly label: string;
                     readonly name: string;
@@ -777,6 +795,10 @@ export declare const pluginProtocol: {
                         readonly client: string;
                         readonly handed?: readonly string[];
                         readonly parts: readonly {
+                            readonly closed?: {
+                                readonly note: string;
+                                readonly why: "locked" | "no-tenant" | "speaks-as-system";
+                            };
                             readonly depths: readonly ("render" | "style" | "tokens")[];
                             readonly label: string;
                             readonly name: string;
@@ -847,6 +869,47 @@ export declare const pluginProtocol: {
             readonly limit: 'small';
             readonly countsAsAccess: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'describe-data': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly bytes: number;
+                    readonly entries: number;
+                    readonly updated: number | null;
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 5;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly name: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'clear-data': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly deleted: number;
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: "commit";
+            readonly since: 5;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly name: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
@@ -954,6 +1017,9 @@ export type SideEvent = Readonly<{
     lacks: readonly Absent[];
 }> | Readonly<{
     kind: 'appeared';
+}> | Readonly<{
+    kind: 'lost';
+    lacks: readonly Absent[];
 }> | Readonly<{
     kind: 'held';
 }>;

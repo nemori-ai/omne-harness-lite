@@ -46,9 +46,11 @@ export type ProgramOutcome =
 export type ProgramRun = Readonly<{
   /** Settles after the domain is confirmed stopped. It says nothing about calls already handed out. */
   outcome: Promise<ProgramOutcome>
-  answer(ordinal: number, answer: ProgramAnswer): 'delivered' | 'not-waiting'
+  answer(ordinal: number, answer: ProgramAnswer, at?: number): 'delivered' | 'not-waiting'
   abort(): void
 }>
+
+export type ProgramDeterminism = Readonly<{ startedAt: number; seed: number }>
 
 export type ProgramRunRequest<P> = FacilityRequest<P> &
   Readonly<{
@@ -58,6 +60,7 @@ export type ProgramRunRequest<P> = FacilityRequest<P> &
     entries: readonly string[]
     failures: readonly string[]
     limits: ProgramLimits
+    deterministic?: ProgramDeterminism
     onCall(call: ProgramCall): void
     onIdle(issued: number): void
   }>

@@ -34,13 +34,24 @@ export function createProgramExecutor(
       ended: null,
     }
     runs.set(job.jobId, run)
-    void program.run(input, { signal: run.controller.signal, jobId: job.jobId }).then(
-      ({ result }) => {
+    // A program may be a tenant's code: a throw, or an answer that is no `{ result }`, ends the run as failed.
+    void Promise.resolve()
+      .then(() =>
+        program.run(input, {
+          signal: run.controller.signal,
+          jobId: job.jobId,
+          principal: job.owner,
+        }),
+      )
+      .then(answer => {
+        if (typeof answer !== 'object' || answer === null || !('result' in answer))
+          throw new TypeError('the program answered no result')
+        const { result } = answer
         run.ended = run.controller.signal.aborted
           ? { kind: 'ended', report: 'stopped', result, reason: 'stopped' }
           : { kind: 'ended', report: 'succeeded', result, reason: 'done' }
-      },
-      (error: unknown) => {
+      })
+      .catch((error: unknown) => {
         run.ended = run.controller.signal.aborted
           ? { kind: 'ended', report: 'stopped', result: false, reason: 'stopped' }
           : {
@@ -49,8 +60,7 @@ export function createProgramExecutor(
               result: false,
               reason: String(error instanceof Error ? error.message : error),
             }
-      },
-    )
+      })
     return run
   }
 

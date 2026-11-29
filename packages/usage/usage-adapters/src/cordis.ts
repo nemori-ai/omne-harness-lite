@@ -52,13 +52,7 @@ export function createUsageAdaptersPlugin(input: UsageAdaptersInput) {
           input.limits.tool,
         ),
       ]
-      for (const source of sources)
-        ctx.effect(() => {
-          const registration = ctx.usageSources.register(source)
-          if (registration.kind === 'conflict')
-            throw new Error(`a usage source named ${registration.name} is already registered`)
-          return () => registration.withdraw()
-        }, `usage source ${source.name}`)
+      for (const source of sources) ctx.usageSources.register(source)
       ctx.plugin(SessionScope)
     },
   }

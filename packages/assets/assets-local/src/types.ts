@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import type { CapabilityId, CategoryView, HeldPort, PinnedBody } from '@omne-harness/assets'
+import type { CapabilityId, CategoryContracts, HeldPort, PinnedBody } from '@omne-harness/assets'
 import type { LocalPackages, PackageDurability, PackageStep } from './packages.ts'
 import type { PublicationRecall } from './results.ts'
 import type { LocalUploads, UploadPolicy } from './uploads.ts'
@@ -30,7 +30,7 @@ export type AssetsLocalOptions = Readonly<{
   domain: DomainRef
   combinationVersion: string
   manifestDigest: string
-  categories: Pick<CategoryView, 'lookup'>
+  categories: CategoryContracts
   packageRoot?: string
   afterPackageStep?: (step: PackageStep) => void | Promise<void>
   packageDurability?: PackageDurability

@@ -8,10 +8,14 @@ import { normalizeControls } from './control.ts'
 import { createFrontier, commandScope, defaultBudget, runStartInputs } from './frontier.ts'
 import { emptyHistory } from './empty-history.ts'
 import { sessionView } from './session-view.ts'
+import { askedEnd, endRefusal, stepOf } from './execution-progress.ts'
+import { GRANTING, grantOf, initialInputs } from './journal-open.ts'
 import {
   type AcceptedInput,
   type AgentJournal,
+  type AgentLoopJournal,
   type AgentExecutionId,
+  type LoopJournalCommit,
   type DurableEvidence,
   type ExecutionMutation,
   type Failure,
@@ -54,6 +58,7 @@ import {
   createJournal,
   outrunParticipation,
   type JointDecision,
+  type JointWrite,
   type JournalWrite,
   type MemoryAgentJournalOptions,
   type MemoryExecution,
@@ -78,14 +83,6 @@ import { jointCommandOf, joinsSession, type JointState } from '../joint-command.
 
 type OpenInput<P> = Parameters<AgentJournal<P>['open']>[0]
 type AttachInput<P> = Parameters<AgentJournal<P>['attach']>[0]
-
-function grantOf<P>(input: OpenInput<P> | AttachInput<P>): DurableEvidence | null {
-  return 'runtime' in input ? input.runtime.grant : input.grant
-}
-
-function initialOf<P>(input: OpenInput<P>): readonly AcceptedInput[] {
-  return input.originals.map(({ entry }) => (entry.kind === 'invoke' ? entry.initial : entry.value))
-}
 
 export type MemorySessionJournalOptions<P> = Readonly<{
   initialization: InitializationSource
@@ -234,19 +231,17 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
               normalizedResult(root, execution, value.consumption, value.result)
           }
           if (execution && run) {
-            if (method === 'commit') {
-              const value = input as Parameters<AgentJournal<P>['commit']>[0]
+            if (method === 'commit' || method === 'appendLoop') {
+              const value = input as Parameters<AgentJournal<P>['commit']>[0] | LoopJournalCommit<P>
               for (const effect of value.effects) {
                 const key = `${execution.id}\0${effect.action}`
                 if (!root.agent.effectSteps.has(key))
-                  root.agent.effectSteps.set(key, value.checkpoint.step)
+                  root.agent.effectSteps.set(key, stepOf(execution))
               }
-              const fragments = captureModelSettlement(
-                root,
-                execution,
-                receipt,
-                value.replyAdmission,
-              )
+              const fragments =
+                'replyAdmission' in value
+                  ? captureModelSettlement(root, execution, receipt, value.replyAdmission)
+                  : []
               if (fragments.length)
                 root.agent.modelSettlements.set(execution.id, [
                   ...(root.agent.modelSettlements.get(execution.id) ?? []),
@@ -301,21 +296,21 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
             root.agent.batches.set(input.execution, batches)
             root.agent.indexedEvents.set(input.execution, execution.events.length)
           }
-          if (method === 'open' || method === 'submit') {
+          if (method === 'open' || method === 'openLoop' || method === 'submit') {
             const admitted =
-              method === 'open'
-                ? initialOf(input as OpenInput<P>)
-                : [(input as Parameters<AgentJournal<P>['submit']>[0]).value]
+              method === 'submit'
+                ? [(input as Parameters<AgentJournal<P>['submit']>[0]).value]
+                : initialInputs((input as OpenInput<P>).originals)
             const root = cell.state(),
               state = root.session
             if (!state) throw new Error('admission without Session')
             const execution = root.agent.executions.get(executionKey(root, input.execution))
             const attachment = execution?.attachments.at(-1)?.authority
-            const prior =
-              method === 'open'
-                ? (input as OpenInput<P>)
-                : (records.findLast(item => item.method === 'open' || item.method === 'attach')
-                    ?.input as OpenInput<P> | AttachInput<P> | undefined)
+            const prior = (
+              method !== 'submit'
+                ? input
+                : records.findLast(item => GRANTING.has(item.method))?.input
+            ) as Parameters<typeof grantOf<P>>[0] | undefined
             const grant = prior === undefined ? undefined : grantOf(prior)
             if (!attachment || !grant) throw new Error('admission without original grant')
             const attempt = grantAttempt(cell.state(), input.execution, grant)
@@ -380,7 +375,7 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
   async function qualifyJoint(
     cell: JournalCell<P>,
     input: ExecutionMutation<P>,
-    method: 'commit' | 'recordResult',
+    method: JointWrite,
     receipt: CommandReceipt,
   ): Promise<Outcome<JointDecision, Failure>> {
     let derived: Outcome<SessionCommand, Failure> | undefined
@@ -416,7 +411,7 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
     root: CommonRoot,
     execution: AgentExecutionId,
     grant: DurableEvidence | null,
-    method: 'open' | 'attach',
+    method: 'open' | 'openLoop' | 'attach',
   ): boolean {
     const state = root.session
     if (!state || grant === null) return false
@@ -514,12 +509,12 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
   ): Failure | undefined {
     const state = cell.state().session
     if (!state) return denied(method)
-    if (method === 'open' || method === 'attach') {
+    if (method === 'open' || method === 'openLoop' || method === 'attach') {
       const value = input as OpenInput<P> | AttachInput<P>
       if (!grantHoldsFor(cell.state(), input.execution, grantOf(value), method))
         return denied(method)
-      if (method === 'open' && !initialOf(value as OpenInput<P>).every(admittedBy(state.inputs)))
-        return denied(method)
+      const initial = method === 'attach' ? [] : initialInputs((value as OpenInput<P>).originals)
+      if (!initial.every(admittedBy(state.inputs))) return denied(method)
     }
     if (method === 'submit') {
       const value = input as Parameters<AgentJournal<P>['submit']>[0]
@@ -530,18 +525,9 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
       )
         return { kind: 'terminal' }
     }
-    if (method === 'tryFinish') {
-      const { intent, authorization } = input as Parameters<AgentJournal<P>['tryFinish']>[0]
-      const ended = intent.conclusion.kind === 'fail' ? 'failed' : intent.conclusion.kind
-      const checked = judgeCompletion(state.snapshot, input.execution, ended)
-      if (authorization.kind === 'cancel' && checked.kind === 'cancelled') {
-        if (
-          ended !== 'cancelled' ||
-          cancellationDriveOf(checked.terminal, input.execution) !== String(authorization.control)
-        )
-          return { kind: 'changed' }
-      } else if (checked.kind !== 'allowed') return { kind: 'changed' }
-    }
+    const ended = askedEnd(method, input, cell.state().agent.executions.values())
+    const refused = ended === null ? undefined : endRefusal(state.snapshot, input.execution, ended)
+    if (refused !== undefined) return refused
     const derived = jointCommand(cell, input, method, receipt)
     if (derived === undefined) return undefined
     if ('failure' in derived) return derived.failure
@@ -803,18 +789,22 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
     }
     const journal: AgentJournal<P> = {
       ...view.provider.journal,
-      open: input => admitted(input, initialOf(input), () => view!.port.open(input)),
+      open: input => admitted(input, initialInputs(input.originals), () => view!.port.open(input)),
       submit: input => admitted(input, [input.value], () => view!.port.submit(input)),
     }
     return {
       ...view.provider,
       journal,
+      loopJournal: {
+        ...view.loopPort,
+        openLoop: input =>
+          admitted(input, initialInputs(input.originals), () => view!.loopPort.openLoop(input)),
+      } satisfies AgentLoopJournal<P>,
+      status: view.status,
       controls: {
         ...view.receiving,
-        resultPreparationOperation: (
-          input: ExecutionMutation<P>,
-          method: 'commit' | 'recordResult',
-        ) => preparationOperation(cell, input, method),
+        resultPreparationOperation: (input: ExecutionMutation<P>, method: JointWrite) =>
+          preparationOperation(cell, input, method),
         historyAvailable: cell.historyAvailable,
         loseHumanMaterial(execution: AgentExecutionId, sequence: string) {
           cell.mutate(() => {

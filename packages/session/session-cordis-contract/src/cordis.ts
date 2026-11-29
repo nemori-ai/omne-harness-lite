@@ -1,20 +1,9 @@
-import { type Context, type Plugin, Service } from '@deepseek-ai/cordis'
+import { type Context, Service } from '@deepseek-ai/cordis'
 import type { TenantId } from '@omne-harness/legal-identity'
-import {
-  createBeforeIntakeRegistry,
-  createUtteranceResolverRegistry,
-  type UtteranceResolver,
-  type UtteranceResolverRegistry,
-  createInputSourceRegistry,
-  type BeforeIntakeRegistry,
-  type DerivedAdmission,
-  type DerivedInputKind,
-  type InputSourceDeclaration,
-  type InputSourceLookup,
-  type InputSourceName,
-  type InputSources,
-  type IntakeProcessor,
-  type SessionDerivedInputs,
+import type {
+  DerivedAdmission,
+  DerivedInputKind,
+  SessionDerivedInputs,
 } from '@omne-harness/session-contract'
 import type {
   AgentDrivePort,
@@ -48,6 +37,11 @@ import type { SessionAdoptedRequests } from './adopted-request.ts'
 import type { SessionExecutionLog } from './execution-log.ts'
 import type { SessionCursorSigning } from './cursor-signing.ts'
 import type { SessionReplayFacts, SessionScopeLookup } from './context-facts.ts'
+import type {
+  SessionBeforeIntakeService,
+  SessionInputSourcesService,
+  SessionUtteranceResolverService,
+} from './points.ts'
 
 export * from './history-search.ts'
 
@@ -449,95 +443,7 @@ export abstract class SessionExecutionLogService extends Service implements Sess
 }
 export const sessionExecutionLogKey = SessionExecutionLogService.provide
 
-/**
- * The registration point `session.input-sources`: a deployment's declared input sources, keyed by
- * name. A source says who may send as it and whether its inputs wake; Session computes every
- * other value of an input from the subject kind the access check gives. Session takes a
- * declaration at each intake (`ctx.get`), and an absent service or name is `unavailable`.
- *
- * @owner packages/session/session-contract
- */
-export class SessionInputSourcesService extends Service implements InputSources {
-  static readonly provide = 'sessionInputSources'
-  private readonly registry = createInputSourceRegistry()
-  constructor(ctx: Context) {
-    super(ctx, SessionInputSourcesService.provide)
-  }
-
-  /** Registration is an effect of the caller's fiber (IC-13). A second declaration of a name throws. */
-  register(declaration: InputSourceDeclaration): void {
-    this.ctx.effect(() => this.registry.register(declaration), 'sessionInputSources.register')
-  }
-
-  lookup(name: InputSourceName): InputSourceLookup {
-    return this.registry.lookup(name)
-  }
-}
-export const sessionInputSourcesKey = SessionInputSourcesService.provide
-
-export const sessionInputSourcesPlugin: Plugin.Object = {
-  name: 'session-input-sources',
-  apply(ctx: Context) {
-    new SessionInputSourcesService(ctx)
-  },
-}
-
-/**
- * The registration point `session.before-intake`: the processors an input of a screened source
- * goes through before it is accepted, keyed by name and run in the order of their names. Session
- * takes the list at each intake (`ctx.get`); an absent service is `unavailable`, not a pass.
- *
- * @owner packages/session/session-contract
- */
-export class SessionBeforeIntakeService
-  extends Service
-  implements Pick<BeforeIntakeRegistry<unknown>, 'current'>
-{
-  static readonly provide = 'sessionBeforeIntake'
-  private readonly registry = createBeforeIntakeRegistry<unknown>()
-  constructor(ctx: Context) {
-    super(ctx, SessionBeforeIntakeService.provide)
-  }
-
-  /** Registration is an effect of the caller's fiber (IC-13). A second processor of a name throws. */
-  register(processor: IntakeProcessor<unknown>): void {
-    this.ctx.effect(() => this.registry.register(processor), 'sessionBeforeIntake.register')
-  }
-
-  current(): readonly IntakeProcessor<unknown>[] {
-    return this.registry.current()
-  }
-}
-export const sessionBeforeIntakeKey = SessionBeforeIntakeService.provide
-
-/** The registration point `session.utterance-resolver`: at most one resolver of a member's words, read at each intake. */
-export class SessionUtteranceResolverService
-  extends Service
-  implements Pick<UtteranceResolverRegistry<unknown>, 'current'>
-{
-  static readonly provide = 'sessionUtteranceResolver'
-  private readonly registry = createUtteranceResolverRegistry<unknown>()
-  constructor(ctx: Context) {
-    super(ctx, SessionUtteranceResolverService.provide)
-  }
-
-  register(resolver: UtteranceResolver<unknown>): void {
-    this.ctx.effect(() => this.registry.register(resolver), 'sessionUtteranceResolver.register')
-  }
-
-  current(): UtteranceResolver<unknown> | null {
-    return this.registry.current()
-  }
-}
-export const sessionUtteranceResolverKey = SessionUtteranceResolverService.provide
-
-export const sessionBeforeIntakePlugin: Plugin.Object = {
-  name: 'session-before-intake',
-  apply(ctx: Context) {
-    new SessionBeforeIntakeService(ctx)
-    new SessionUtteranceResolverService(ctx)
-  },
-}
+export * from './points.ts'
 
 /**
  * The admissions of the inputs Session derives from a fact of its own log. The adapter that

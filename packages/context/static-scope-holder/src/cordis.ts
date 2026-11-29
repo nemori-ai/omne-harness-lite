@@ -17,7 +17,7 @@ class TenantScopeProvider extends RuntimeContextTenantScopeService<unknown> {
     this.holder = createStaticScopeHolder<unknown>({
       kind: TENANT_SCOPE_KIND,
       runtime: ctx[runtimeContextKey],
-      registration: () => ctx[runtimeContextTenantBlocksKey].current(),
+      registration: tenant => ctx[runtimeContextTenantBlocksKey].current(tenant),
       // Runtime Context binds a reader only for a caller that declares the reader's class.
       bindAs: (consumer, id) =>
         ctx.intercept(runtimeContextKey, { consumer }).get(runtimeContextKey)?.bind(id) ??

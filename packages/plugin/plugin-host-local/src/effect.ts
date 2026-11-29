@@ -6,6 +6,7 @@ import {
   type PluginManifest,
   type SideName,
 } from '@omne-harness/plugin-protocol'
+import { CATALOG } from '@omne-harness/dynamis'
 
 export type PluginHeld = Readonly<{ name: string; manifest: PluginManifest; enabled: boolean }>
 
@@ -13,6 +14,7 @@ export type KnownPoint = Readonly<{
   name: string
   side: SideName
   takes: 'data' | 'directory' | 'code' | null
+  form?: true
   when: 'running' | 'build' | null
   /** The names the data of a member may use, where the point lists them; absent when any name may be used. */
   dataKeys?: readonly string[]
@@ -45,6 +47,12 @@ const wayOf = (member: Member): 'data' | 'directory' | 'code' =>
   'module' in member ? 'code' : 'directory' in member ? 'directory' : 'data'
 const said = (way: 'data' | 'directory' | 'code'): string =>
   way === 'directory' ? WAYS.directory : way
+function wrongWay(point: KnownPoint, member: Member): string | undefined {
+  const { takes, name } = point
+  const way = wayOf(member)
+  if (takes === null || takes === way || (way === 'data' && point.form === true)) return undefined
+  return `→ ${name} takes ${said(takes)}; this member gives ${said(way)}. OmneExtensionPoints show ${name} says what a member must give.`
+}
 
 export const placedOf = (manifest: PluginManifest): readonly Placed[] =>
   membersOf(manifest).map(({ side, member }) => ({ side, member }))
@@ -166,12 +174,8 @@ function arriving(input: PluginImpactInput, placed: Placed): Told {
       '!',
       `→ ${reasonText({ kind: 'closed', ...point.closed }).replace(/\.$/u, '')}. It would not be in effect.`,
     )
-  const way = wayOf(member)
-  if (point.takes !== null && point.takes !== way)
-    return one(
-      '!',
-      `→ ${point.name} takes ${said(point.takes)}; this member gives ${said(way)}. OmneExtensionPoints show ${point.name} says what a member must give.`,
-    )
+  const wrong = wrongWay(point, member)
+  if (wrong !== undefined) return one('!', wrong)
   if (point.when === 'build')
     return one('!', '→ late: this point is fixed when the app is built. It would not show.')
   const stray = strayName(member, point)
@@ -223,6 +227,29 @@ function loadsOf(manifest: PluginManifest): string {
   return `loads on: ${sides.join(', ')}.${sides.includes('server') ? '' : ' Server: nothing to load.'}`
 }
 
+function waitersOn(input: PluginImpactInput, now: readonly Placed[]): readonly ImpactLine[] {
+  const declared = new Set(
+    now
+      .filter(({ side, member }) => side === 'server' && member.point === CATALOG)
+      .map(({ member }) => member.key),
+  )
+  if (declared.size === 0) return []
+  return input.held
+    .filter(other => other.enabled && other.name !== input.name)
+    .flatMap(other =>
+      placedOf(other.manifest)
+        .filter(({ side, member }) => side === 'server' && declared.has(member.point))
+        .map(placed =>
+          line(
+            '~',
+            placed,
+            '→ waits: its point leaves with this plugin; it is put again once the point is back',
+            other.name,
+          ),
+        ),
+    )
+}
+
 /** What a change of one plugin would do to the points, told from its manifest alone: nothing of it is run. */
 export function pluginImpact(input: PluginImpactInput): PluginImpact {
   const { manifest, change } = input
@@ -237,8 +264,13 @@ export function pluginImpact(input: PluginImpactInput): PluginImpact {
           .filter(old => !now.some(placed => same(placed, old)))
           .map(old => line('-', old, '→ goes away: the new version does not write it'))
   const members = [...now, ...(before === undefined ? [] : placedOf(before.manifest))]
+  const waits = going ? waitersOn(input, now) : []
   return {
-    lines: named([...told.flatMap(each => each.lines), ...dropped], members, input.points),
+    lines: named(
+      [...told.flatMap(each => each.lines), ...dropped, ...waits],
+      members,
+      input.points,
+    ),
     loads: loadsOf(manifest),
     advice: told.find(each => each.advice !== null)?.advice ?? null,
   }

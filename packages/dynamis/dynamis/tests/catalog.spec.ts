@@ -15,7 +15,7 @@ import {
   type Entry,
   type Registry,
 } from '../src/index.ts'
-import { contract, entry, inst, mustInstall, registryOf } from './support.ts'
+import { below, contract, entry, inst, mustInstall, pick, randomOf, registryOf } from './support.ts'
 
 const POINT = 'memory.stores'
 /** Built inside each case, so a broken `declare` fails cases instead of the whole file. */
@@ -44,6 +44,13 @@ describe('declare：声明一个点就是往目录里放一项', () => {
 
   it('可以声明在一个作用域里', () => {
     expect(declare(contract(POINT), ['org']).scope).toEqual(['org'])
+  })
+
+  it('整个部署这一层的声明缺省带锁；更深一层的不带；可以写明', () => {
+    expect([host().lock, declare(contract(POINT), ['org']).lock]).toEqual([true, undefined])
+    expect(declare(contract(POINT), [], { lock: false }).lock).toBeUndefined()
+    expect(declare(contract(POINT), ['org'], { lock: true }).lock).toBe(true)
+    expect(declare(contract(POINT), [], { lock: false }).digest).toBe(host().digest)
   })
 
   it('带副作用的项撤下要排空，其余立刻', () => {
@@ -84,11 +91,6 @@ describe('standingOf：一个点的四种状态', () => {
       keys: 'private',
       conformance: null,
       summary: 'The catalog: one item declares one extension point and carries its contract.',
-      scopes: {
-        only: 'deployment',
-        why: 'one-per-process',
-        note: 'The hosts read the declarations of the whole deployment: a point is declared by the code of its host.',
-      },
     })
     expect(Object.isFrozen(catalogContract) && Object.isFrozen(catalogContract.item.fields)).toBe(
       true,
@@ -626,5 +628,145 @@ describe('report：一个实例放的每一项的回执', () => {
   it('回执按这一项自己的作用域问', () => {
     const scoped = mustInstall(hosted(), inst('a'), [put('graph', { scope: ['org'] })])
     expect(stateOf(scoped, 'a')).toEqual([`${POINT}/graph: effective`])
+  })
+})
+
+const TENANT = ['tenant', 'alice']
+const OTHER = ['tenant', 'bob']
+const ASKERS = [deployment, TENANT, [...TENANT, 'skin'], OTHER, ['tenant']]
+
+/** What reading the point gives one asker: its standing and contract, one key, and the whole list. */
+function readOf(registry: Registry, asker: readonly string[]): string {
+  const standing = standingOf(registry, POINT, asker)
+  const answer = ask(registry, POINT, 'graph', asker)
+  const listing = list(registry, POINT, null, asker)
+  return JSON.stringify([
+    standing.kind === 'declared' ? [standing.contract, standing.holders] : standing,
+    answer.kind === 'one' ? [answer.entry.digest, answer.filtered] : answer,
+    listing.kind === 'read'
+      ? [listing.items.map(item => item.entry.digest), listing.conflicts]
+      : listing,
+  ])
+}
+
+describe('目录开着：声明放在哪一层，就对那一层之下的发问者算数', () => {
+  const mine = declare(contract(POINT, { gives: 'the tenant says' }), TENANT)
+
+  it('租户的声明只对这个租户算数：别的租户与整个部署看不见', () => {
+    const registry = registryOf(
+      ['plugin:a', [mine]],
+      ['plugin:b', [put('graph', { scope: TENANT })]],
+    )
+    expect(standingOf(registry, POINT, TENANT)).toMatchObject({
+      kind: 'declared',
+      contract: mine.item,
+    })
+    expect(standingOf(registry, POINT, OTHER)).toEqual({ kind: 'undeclared' })
+    expect(standingOf(registry, POINT, deployment)).toEqual({ kind: 'undeclared' })
+    expect(ask(registry, POINT, 'graph', TENANT).kind).toBe('one')
+    expect(ask(registry, POINT, 'graph', OTHER)).toEqual({
+      kind: 'unavailable',
+      reason: 'undeclared',
+      detail: POINT,
+    })
+    expect(report(registry, inst('plugin:a')).map(one => one.state)).toEqual(['effective'])
+    expect(list(registry, CATALOG, null, TENANT)).toMatchObject({ kind: 'read', filtered: [] })
+  })
+
+  it('整个部署的声明带锁：同名的租户声明被锁住出局，点仍是整个部署那一份，不是声明了两次', () => {
+    const registry = hosted(['plugin:a', [mine]])
+    expect(standingOf(registry, POINT, TENANT)).toEqual({
+      kind: 'declared',
+      contract: contract(POINT),
+      holders: [inst('host')],
+    })
+    expect(report(registry, inst('plugin:a')).map(one => [one.state, one.detail])).toEqual([
+      ['locked', 'host'],
+    ])
+  })
+
+  it('不带锁的整个部署的声明挡不住：内容不同的租户声明使这个租户读到声明了两次', () => {
+    const open = declare(contract(POINT), [], { lock: false })
+    const registry = registryOf(['host', [open]], ['plugin:a', [mine]])
+    expect(standingOf(registry, POINT, TENANT).kind).toBe('ambiguous')
+    expect(standingOf(registry, POINT, OTHER).kind).toBe('declared')
+  })
+})
+
+describe('DY-18：目录照锁答', () => {
+  it('带锁的整个部署的声明在时，任取同名、更深的声明加进来或拿走，对任何发问者读这个点都不变', () => {
+    const random = randomOf(18)
+    const seen = new Set<string>()
+    let differing = 0
+    for (let run = 0; run < 2000; run += 1) {
+      const deeper = Array.from({ length: 1 + below(random, 4) }, () =>
+        declare(
+          contract(POINT, { gives: pick(random, ['nothing', 'other', 'third']) }),
+          pick(random, ASKERS.slice(1)),
+        ),
+      ).map((each, n) => [`plugin:d${String(n)}`, [each]] as const)
+      const placed = Array.from({ length: below(random, 4) }, (_unused, n) =>
+        put('graph', { digest: `e${String(n)}`, scope: pick(random, ASKERS) }),
+      ).map((each, n) => [`p${String(n)}`, [each]] as const)
+      const without = hosted(...placed)
+      const withThem = hosted(...placed, ...deeper)
+      seen.add(JSON.stringify([deeper, placed]))
+      if (deeper.some(([, [each]]) => each.digest !== host().digest)) differing += 1
+      for (const asker of ASKERS) expect(readOf(withThem, asker)).toBe(readOf(without, asker))
+    }
+    console.log(
+      `DY-18 locked: ${String(seen.size)} distinct inputs of 2000, ${String(differing)} with a differing deeper declaration`,
+    )
+    expect(seen.size).toBeGreaterThan(1500)
+    expect(differing).toBeGreaterThan(1000)
+  })
+
+  it('一份声明只对作用域以它为前缀的发问者算数', () => {
+    const random = randomOf(1818)
+    let declaredSome = 0
+    for (let run = 0; run < 2000; run += 1) {
+      const scopes = Array.from({ length: 1 + below(random, 3) }, () =>
+        pick(random, ASKERS.slice(1)),
+      )
+      const registry = registryOf(
+        ...scopes.map(
+          (scope, n) => [`plugin:d${String(n)}`, [declare(contract(POINT), scope)]] as const,
+        ),
+      )
+      for (const asker of ASKERS) {
+        const sees = scopes.some(scope => scope.every((part, at) => part === asker[at]))
+        expect(standingOf(registry, POINT, asker).kind).toBe(sees ? 'declared' : 'undeclared')
+        if (sees) declaredSome += 1
+      }
+    }
+    expect(declaredSome).toBeGreaterThan(1000)
+  })
+})
+
+describe('caller：一个交函数的点说一次调用的调用者从哪来（DY-19）', () => {
+  const standingWith = (caller: unknown) =>
+    standingOf(
+      registryOf(['host', [declare({ ...contract(POINT), caller } as never)]]),
+      POINT,
+      deployment,
+    ).kind
+  it('不写、写 none、写第几个实参的哪个字段，声明都算数', () => {
+    expect(standingWith(undefined)).toBe('declared')
+    expect(standingWith('none')).toBe('declared')
+    expect(standingWith({ argument: 0, field: 'principal' })).toBe('declared')
+    expect(standingWith({ argument: 1, field: 'subject' })).toBe('declared')
+  })
+  it('别的写法的声明不算数', () => {
+    for (const caller of [
+      'all',
+      {},
+      { argument: 1 },
+      { field: 'principal' },
+      { argument: -1, field: 'principal' },
+      { argument: 1.5, field: 'principal' },
+      { argument: 1, field: '' },
+      { argument: 1, field: 'principal', more: true },
+    ])
+      expect(standingWith(caller), JSON.stringify(caller)).toBe('undeclared')
   })
 })

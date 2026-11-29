@@ -16,6 +16,7 @@ import {
   type ExtensionsCallSource,
   type ExtensionsFaces,
   type HeldSettings,
+  type KeptData,
 } from '@omne-harness/assets-tools'
 import { tenantCodec, workspaceCodec } from '@omne-harness/legal-identity'
 import {
@@ -27,6 +28,7 @@ import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract
 import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
 import { tenantActingSettingsKey } from '../governance/tenant-settings-service.ts'
 import { settingsSecretItemsKey } from '../settings/index.ts'
+import { pluginDataKey, type PluginDataService } from '../plugin-storage/service.ts'
 import { publishStandingOf } from '../tenant-assets/held-standing.ts'
 import { admittedDirectory } from '../tool-runtime/environment.ts'
 import { heldSettingsOf } from './extension-settings.ts'
@@ -42,6 +44,7 @@ export type ExtensionsPorts = Readonly<{
   workingDirectory(): Promise<Working | 'absent' | 'unavailable'>
   /** The settings of the tenant layer for this call; undefined when they cannot be had now. */
   settings(): HeldSettings | undefined
+  pluginData(): KeptData | undefined
   revision(): string | null
 }>
 
@@ -55,11 +58,11 @@ export function createExtensionsSource(
   const effectOf = (category: string): CategoryEffect | undefined => {
     const faces = ports.faces()
     if (faces === undefined) return undefined
-    const told = faces.categories.effectOf(category)
+    const told = faces.categories.effectOf(category, tenant)
     if (told !== undefined) return told
     return heldEffect({
       point(named) {
-        const listing = faces.categories.describe(named)
+        const listing = faces.categories.describe(named, tenant)
         return listing !== undefined && 'point' in listing ? listing.point : undefined
       },
       async standing(capability) {
@@ -77,7 +80,7 @@ export function createExtensionsSource(
         kind: 'unavailable',
         reason: 'whether a wider layer holds this name cannot be read now',
       } as const
-    const listing = ports.faces()?.categories.describe(capability.category)
+    const listing = ports.faces()?.categories.describe(capability.category, tenant)
     const point = listing !== undefined && 'point' in listing ? listing.point : capability.category
     const says = `→ would be refused: ${refused.reason}`
     const line = { mark: '!', of: null, point, key: capability.name, says } as const
@@ -114,6 +117,7 @@ export function createExtensionsSource(
         (await effectOf(input.capability.category)?.placement.of({ ...input, tenant })) ?? UNREAD,
     },
     settings: () => ports.settings(),
+    pluginData: () => ports.pluginData(),
     revision: () => ports.revision(),
   }
 }
@@ -147,6 +151,21 @@ export function bindReleaseExtensions(
           : { categories, management, publishing }
       },
       standing: (capability, tenant) => publishStandingOf(ctx, capability, tenant),
+      pluginData() {
+        const data = ctx.get(pluginDataKey, false) as PluginDataService | undefined
+        if (data === undefined) return undefined
+        const kept = { kind: 'unavailable' } as const
+        return {
+          async describe(name) {
+            const read = await data.describe(tenantText, name)
+            return read.kind === 'done' ? { kind: 'done', ...read.value } : kept
+          },
+          async clear(name) {
+            const cleared = await data.clear(tenantText, name)
+            return cleared.kind === 'done' ? { kind: 'done', ...cleared.value } : cleared
+          },
+        }
+      },
       settings() {
         const acting = ctx.get(tenantActingSettingsKey, false)
         const management = ctx.get(assetManagementKey)?.management

@@ -31,11 +31,12 @@ const legal: readonly LegalProvider<ToolBindingRegistryFixture<string>>[] = [
 const NAMES = {
   answers: 'register answers the key, a token and an ordinal, and the entry is live',
   recognised: 'the same fiber registering the same key with the same digest is recognised',
-  conflict: 'another digest or another fiber on a held key is a conflict and the original stands',
+  conflict:
+    'another digest from the same fiber is a conflict; another fiber is held too, and a key of two digests is bound to neither until one is released',
   successor:
     'a successor registers once the original released, with a new token and a later ordinal',
   lateRelease: 'a late release of the original removes nothing and leaves the successor',
-  race: 'two fibers racing for one key: the first in the ordering domain wins, the other conflicts',
+  race: 'two fibers registering one key with one digest are both held, and the key is bound once',
   fiberEnd: 'the end of a fiber withdraws its contribution once',
   twoKeys: 'two keys of one capability are separate contributions',
   refused: 'a refused origin registers nothing, and the failure keeps its kind',
@@ -62,13 +63,16 @@ const variants: readonly Variant<Fixture>[] = [
     NAMES.fiberEnd,
   ]),
   variant('same fiber and digest not recognised', { recogniseNothing: true }, [NAMES.recognised]),
-  variant('a conflict overwrites the holder', { overwriteOnConflict: true }, [
+  variant('a conflict overwrites the holder', { overwriteOnConflict: true }, [NAMES.conflict]),
+  variant('the first holder wins and the other fiber is refused', { firstWins: true }, [
     NAMES.conflict,
     NAMES.race,
   ]),
   variant('release removes by key, not by token', { releaseByKey: true }, [
     NAMES.lateRelease,
     NAMES.fiberEnd,
+    NAMES.conflict,
+    NAMES.race,
   ]),
   variant('the end of the fiber withdraws nothing', { fiberEndKeepsEntry: true }, [NAMES.fiberEnd]),
   variant('the key ignores the asset version', { keyIgnoresAsset: true }, [

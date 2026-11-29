@@ -15,15 +15,26 @@ const services = [
   ],
 ] as const
 
-it('gives the custody, the store registry and each port one service identity', () => {
+it('gives the custody, the two points and each port one service identity', () => {
   for (const [service, key, name] of services) {
     expect(key).toBe(name)
     expect(service.provide).toBe(key)
     expect(service.prototype).toBeInstanceOf(Service)
   }
   expect(new Set(services.map(([, key]) => key)).size).toBe(services.length)
-  expect(Object.keys(entry).filter(name => name !== 'mediaConvertersPoint')).toHaveLength(
+  const points = [
+    'MEDIA_ENGINES_POINT',
+    'MEDIA_STORES_POINT',
+    'mediaConvertersPoint',
+    'mediaEnginesPlugin',
+    'mediaStoresPlugin',
+  ]
+  expect(Object.keys(entry).filter(name => !points.includes(name))).toHaveLength(
     services.length * 2,
   )
   expect(entry.mediaConvertersPoint.name).toBe('media.converters')
+  expect([entry.MEDIA_STORES_POINT, entry.MEDIA_ENGINES_POINT]).toEqual([
+    'media.stores',
+    'media.engines',
+  ])
 })

@@ -77,6 +77,23 @@ describe('one tenant’s canvas is not another’s', () => {
   )
 })
 
+describe('a kind is read in the scope of the tenant who draws', () => {
+  it('a kind one tenant brought is listed and put on for it, and undeclared for another', async () => {
+    const w = world()
+    w.kinds.declare(kind('notes.card'), 'plugin notes', T1.tenant)
+    const card = { kind: 'notes.card', ref: 'c1' }
+    expect(await w.canvas.kinds(T1)).toMatchObject({ value: [{ name: 'notes.card' }] })
+    expect(await w.canvas.kinds(T2)).toEqual({ kind: 'done', value: [] })
+    expect(await w.canvas.place(T2, { canvas: 'main', reference: card })).toEqual({
+      kind: 'conflict',
+      reason: 'kind-undeclared',
+    })
+    expect(await w.canvas.place(T1, { canvas: 'main', reference: card })).toMatchObject({
+      kind: 'done',
+    })
+  })
+})
+
 describe('a locked item is the same to a person and to an agent', () => {
   const ATTEMPTS: readonly (readonly [string, (w: World) => Promise<unknown>])[] = [
     ['place it again', w => w.canvas.place(w.ctx, { canvas: 'main', reference: media('a') })],

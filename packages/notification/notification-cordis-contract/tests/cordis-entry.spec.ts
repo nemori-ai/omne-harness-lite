@@ -30,5 +30,17 @@ it('gives each face and each extension point one service identity', () => {
   }
   expect(new Set(services.map(([, key]) => key)).size).toBe(services.length)
   expect(entry.NOTIFICATION_SOURCES_POINT).toBe('notification.sources')
-  expect(Object.keys(entry)).toHaveLength(services.length * 2 + 1)
+  expect(entry.NOTIFICATION_CHANNELS_POINT).toBe('notification.channels')
+  expect(Object.keys(entry).sort()).toEqual(
+    [
+      ...services.flatMap(([service, key]) => [service.name, `${key}Key`]),
+      'CHANNEL_EXAMPLE',
+      'NOTIFICATION_CHANNELS_POINT',
+      'NOTIFICATION_SOURCES_POINT',
+      'channelsOn',
+      'putChannel',
+      'putSource',
+      'sourcesOn',
+    ].sort(),
+  )
 })

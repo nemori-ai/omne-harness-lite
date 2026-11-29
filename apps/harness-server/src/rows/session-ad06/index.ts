@@ -10,6 +10,7 @@ import {
   createSessionToolLogConsumptionPlugin,
   type SessionToolLogConsumptionConfig,
   type ToolLogTarget,
+  sessionExecutionStatusKey,
 } from '@omne-harness/session-adapters/cordis'
 import {
   sessionKey,
@@ -39,6 +40,7 @@ const INJECTS = [
   sessionWorkPrincipalsKey,
   sessionKey,
   agentJournalKey,
+  sessionExecutionStatusKey,
   agentJournalEntriesKey,
   agentMaterialsKey,
   sessionTransactionsKey,

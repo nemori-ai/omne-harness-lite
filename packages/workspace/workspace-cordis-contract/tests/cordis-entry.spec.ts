@@ -17,5 +17,11 @@ it('gives each face and the extension point one service identity', () => {
     expect(service.prototype).toBeInstanceOf(Service)
   }
   expect(new Set(services.map(([, key]) => key)).size).toBe(services.length)
-  expect(Object.keys(entry)).toHaveLength(services.length * 2)
+  expect(Object.keys(entry).sort()).toEqual(
+    [
+      ...services.flatMap(([service, key]) => [service.name, `${key}Key`]),
+      'WORKSPACE_TYPES_POINT',
+      'workspaceTypesPlugin',
+    ].sort(),
+  )
 })

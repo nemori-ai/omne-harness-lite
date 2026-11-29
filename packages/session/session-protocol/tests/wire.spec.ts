@@ -50,6 +50,11 @@ const validBodies: Samples = {
   'archive-session': [{ ...target, controlId: 'control' }],
   'unarchive-session': [{ ...target, controlId: 'control' }],
   'reload-session': [{ ...target, controlId: 'control' }],
+  'select-loop': [
+    { ...target, controlId: 'control', loop: 'careful' },
+    { ...target, controlId: 'control', loop: null },
+  ],
+  'read-loop-selection': [{ ...target }],
   'stop-call': [
     { ...target, controlId: 'control', producer },
     { ...target, controlId: 'control', producer, reason: 'not needed' },
@@ -84,6 +89,12 @@ const invalidBodies: Samples = {
   'archive-session': [{ ...target }, { ...target, controlId: 'control', run: 'run-1' }],
   'unarchive-session': [{ ...target, controlId: '' }],
   'reload-session': [{ ...target, controlId: '' }],
+  'select-loop': [
+    { ...target, controlId: 'control' },
+    { ...target, controlId: 'control', loop: 7 },
+    { ...target, controlId: '', loop: 'careful' },
+  ],
+  'read-loop-selection': [{ tenant }],
   'stop-call': [
     { ...target, controlId: 'control', producer: { kind: 'agent', call: 'c' } },
     { ...target, controlId: 'control', producer, reason: 7 },
@@ -126,6 +137,14 @@ const successBodies: Samples = {
     { kind: 'not-archived', controlId: 'control' },
   ],
   'reload-session': [{ kind: 'handed-over' }, { kind: 'adopted' }, { kind: 'no-change' }],
+  'select-loop': [
+    { controlId: 'control', loop: 'careful' },
+    { controlId: 'control', loop: null },
+  ],
+  'read-loop-selection': [
+    { loop: 'careful', revision: '7' },
+    { loop: null, revision: '7' },
+  ],
   'cancel-run': [
     { kind: 'requested', controlId: 'control', run: 'run-1' },
     {
@@ -238,10 +257,36 @@ describe('outcome bodies', () => {
         if (outcome === 'succeeded' || outcome === 'limited' || codec === true) continue
         if (name === 'reload-session' && ['invalid', 'frozen', 'conflict'].includes(outcome))
           continue
+        if (name === 'select-loop' && ['invalid', 'no-change'].includes(outcome)) continue
         expect(expectRoundTrip(codec, {})).toEqual({})
         if (outcome === 'invalid' && (name === 'send-input' || name === 'interrupt-input')) continue
         expect(readNew(codec, { reason: 'x' }).ok).toBe(false)
       }
+  })
+})
+
+describe('select-loop', () => {
+  it('says the loop it left unchanged, and why a name cannot be chosen', () => {
+    const { outcomes } = sessionProtocol.operations['select-loop']
+    expect(expectRoundTrip(outcomes['no-change'], { loop: 'careful' })).toEqual({ loop: 'careful' })
+    expect(expectRoundTrip(outcomes['no-change'], { loop: null })).toEqual({ loop: null })
+    for (const reason of ['unknown-name', 'disabled'])
+      expect(expectRoundTrip(outcomes.invalid, { reason, detail: null })).toEqual({
+        reason,
+        detail: null,
+      })
+    expect(
+      expectRoundTrip(outcomes.invalid, { reason: 'disabled', detail: 'the tenant disabled it' }),
+    ).toEqual({ reason: 'disabled', detail: 'the tenant disabled it' })
+    expect(readNew(outcomes.invalid, { reason: 'missing', detail: null })).toMatchObject({
+      ok: false,
+      rejection: { at: ['reason'] },
+    })
+  })
+
+  it('is new in revision 6, with the read of the selection', () => {
+    expect(sessionProtocol.operations['select-loop'].since).toBe(6)
+    expect(sessionProtocol.operations['read-loop-selection'].since).toBe(6)
   })
 })
 

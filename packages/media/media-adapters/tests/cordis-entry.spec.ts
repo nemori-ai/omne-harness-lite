@@ -8,6 +8,7 @@ import {
 import type { Custody } from '@omne-harness/media-contract'
 import { MediaService } from '@omne-harness/media-cordis-contract/cordis'
 import { sessionBeforeIntakePlugin } from '@omne-harness/session-cordis-contract/cordis'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 
 const holds: unknown[] = []
 const opens: unknown[] = []
@@ -35,7 +36,9 @@ class Media extends MediaService {
     },
   } as Pick<Custody, 'hold' | 'put'> as Custody
 }
-const names = (root: Context) => root.sessionBeforeIntake.current().map(each => each.name)
+const POINTS = { scopeOf: (tenant: unknown) => ['tenant', String(tenant)] }
+const names = (root: Context) =>
+  root.sessionBeforeIntake.current('t' as never)?.map(each => each.name) ?? []
 
 describe('the ./cordis entry', () => {
   it('exports the plugins of the intake adapter, the media source of Model and the converter category', async () => {
@@ -101,7 +104,8 @@ describe('the ./cordis entry', () => {
 
   it('registers media.references while media and the registration point are there', async () => {
     const root = new Context()
-    await root.plugin(sessionBeforeIntakePlugin)
+    await root.plugin(DynamisService)
+    await root.plugin(sessionBeforeIntakePlugin, POINTS)
     root.plugin(mediaIntakePlugin)
     expect(names(root)).toEqual([])
     const media = await root.plugin(Media)
@@ -116,10 +120,10 @@ describe('the ./cordis entry', () => {
       request: { input: 'in-1', operation: 'op-1' },
       access: { principal: null, tenant: 't', session: 's' },
     } as never
-    const verdict = await root.sessionBeforeIntake.current()[0]!.run(screening)
+    const verdict = await root.sessionBeforeIntake.current('t' as never)![0]!.run(screening)
     expect(verdict).toMatchObject({ kind: 'pass', effective: { blocks: [{ facts: {} }] } })
     expect(holds).toEqual([ref])
-    const [inFlight] = root.sessionBeforeIntake.current()
+    const [inFlight] = root.sessionBeforeIntake.current('t' as never)!
     await media.dispose()
     expect(names(root)).toEqual([])
     expect(await inFlight!.run(screening)).toMatchObject({ kind: 'unavailable' })
@@ -128,10 +132,11 @@ describe('the ./cordis entry', () => {
 
   it('stays out while the registration point is not there', async () => {
     const root = new Context()
+    await root.plugin(DynamisService)
     await root.plugin(Media)
     root.plugin(mediaIntakePlugin)
     expect(root.get('sessionBeforeIntake')).toBeUndefined()
-    await root.plugin(sessionBeforeIntakePlugin)
+    await root.plugin(sessionBeforeIntakePlugin, POINTS)
     expect(names(root)).toEqual(['media.references'])
   })
 })

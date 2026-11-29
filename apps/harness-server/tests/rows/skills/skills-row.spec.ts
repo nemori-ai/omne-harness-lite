@@ -263,7 +263,7 @@ async function world() {
   const assets = governanceStorageCombinations(materials).assets
   return {
     capture,
-    governed: governedCapture(categories),
+    governed: governedCapture(categories, null),
     alpha: bound(alpha, 'session-alpha'),
     beta: bound(beta, 'session-beta'),
     publish: (name: string, enabled = true) => publish(alpha, name, enabled),

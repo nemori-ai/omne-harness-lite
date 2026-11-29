@@ -162,13 +162,13 @@ describe('what the client tells the server of itself', () => {
           name: 'brand',
           version: 'v1',
           state: 'loaded',
-          reason: `${STYLE_POINT} notes.send is put as well by plugin:other@v1: neither counts`,
+          reason: `${STYLE_POINT} notes.send is put as well by plugin:other: neither counts`,
         },
         {
           name: 'other',
           version: 'v1',
           state: 'loaded',
-          reason: `${STYLE_POINT} notes.send is put as well by plugin:brand@v1: neither counts`,
+          reason: `${STYLE_POINT} notes.send is put as well by plugin:brand: neither counts`,
         },
       ]),
     )

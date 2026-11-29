@@ -1,12 +1,14 @@
 system
   server
     dynamis
-      dynamis.points  [keyed-one, closed: one-per-process]
+      dynamis.points  [keyed-one]
         assets.category
           assets-ui#1  [effective]
         assets.category-page
           assets-ui#1  [effective]
         assets.control
+          assets-ui#1  [effective]
+        assets.create-form
           assets-ui#1  [effective]
         assets.governance
           assets-ui#1  [effective]
@@ -112,6 +114,9 @@ system
       assets.category-page  [list, v1.2]
         mcp  [effective, mcp-ui#1]
         plugin  [effective, plugin-ui.view#1]
+      assets.create-form  [keyed-list, v1.2]
+        mcp
+          mcp-ui.create  [effective, mcp-ui#1]
       assets.governance  [one, closed: grants-itself]
         assets-ui#1  [effective]
       assets.holding  [keyed-list, v1.2]
@@ -196,6 +201,8 @@ system
       notification.inbox-sections  [list, v1.2]
     plugin
       plugin.guest-forms  [keyed-one, build, closed: grants-itself]
+        shell.keymap
+          DesktopShell#1  [effective]
         shell.layout
           DesktopShell#1  [effective]
         shell.part-style
@@ -281,9 +288,8 @@ system
       shell.gate  [one, build, closed: no-tenant]
         identity-ui#1  [effective]
       shell.icon  [keyed-one]
-      shell.keymap  [one, v1.2]
-        slash-command-ui#1  [effective]
-      shell.layout  [keyed-one]
+      shell.keymap  [keyed-one, v2.1]
+      shell.layout  [keyed-one, v1.2]
       shell.pages  [list, v1.2]
         conversation  [effective, session-ui#1]
         history-search  [effective, session-ui#1]
@@ -296,7 +302,7 @@ system
         settings  [effective, assets-ui#1]
         commands-and-keys  [effective, slash-command-ui#1]
         usage  [effective, usage-ui#1]
-      shell.parts  [keyed-one, v1.2]
+      shell.parts  [keyed-one, v1.3]
         assets.asset
           assets-ui#1  [effective]
         assets.asset.actions
@@ -405,6 +411,8 @@ system
           identity-ui#1  [effective]
         identity.login.submit
           identity-ui#1  [effective]
+        mcp.create
+          mcp-ui#1  [effective]
         mcp.endpoint
           mcp-ui#1  [effective]
         mcp.endpoint.actions

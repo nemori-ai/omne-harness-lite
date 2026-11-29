@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
-import { readBodyText, type AssetLayerSource, type JsonValue } from '@omne-harness/assets'
-import type { AssetsLocal } from '@omne-harness/assets-local'
-import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import { readBodyText, type JsonValue } from '@omne-harness/assets'
+import type { TenantId } from '@omne-harness/legal-identity'
 import {
   CONVERTER_CATEGORY,
   parseConverterBody,
@@ -59,29 +58,21 @@ export function officialConverterBody(asset: string): JsonValue | undefined {
   return byRef(asset)?.body
 }
 
-type TenantAssets = Pick<AssetsLocal, 'readVersion'>
+/** Where the layers of one tenant's converter definitions are read; undefined while they cannot be read. */
+export type ConverterLayersOf = (
+  asker: Readonly<{ tenant: TenantId }>,
+) => Promise<
+  Readonly<{ sources: ConverterLayers['sources']; body: ConverterLayers['body'] }> | undefined
+>
 
-/** The layers a tenant's converter definitions are evaluated over, and where the body of a candidate is read. */
-export function converterLayersOf(
-  open: (tenantRef: string) => Promise<TenantAssets | undefined>,
-  sourcesOf: (tenantRef: string) => readonly AssetLayerSource[] | undefined,
-) {
+/** The layers a tenant's converter definitions are evaluated over: a release converter's body is its own, any other is read as the layers read it (a version, or a value inside a plugin's package). */
+export function converterLayersOf(layersOf: ConverterLayersOf) {
   return async (tenant: TenantId): Promise<ConverterLayers | undefined> => {
-    const ref = tenantCodec.encode(tenant)
-    const assets = ref.ok ? await open(ref.value) : undefined
-    const sources = ref.ok ? sourcesOf(ref.value) : undefined
-    if (assets === undefined || sources === undefined) return undefined
+    const layers = await layersOf({ tenant })
+    if (layers === undefined) return undefined
     return {
-      sources,
-      async body(candidate) {
-        const shipped = officialConverterBody(candidate.asset)
-        if (shipped !== undefined) return shipped
-        const read = await assets.readVersion({
-          assetRef: candidate.asset,
-          version: candidate.version,
-        })
-        return read.kind === 'version' ? read.version.body : undefined
-      },
+      sources: layers.sources,
+      body: async candidate => officialConverterBody(candidate.asset) ?? layers.body(candidate),
     }
   }
 }

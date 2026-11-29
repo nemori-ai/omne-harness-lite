@@ -89,6 +89,7 @@
 - `ProcessHandle` · `facilities/command.d.ts`
 - `ProgramAnswer` · `facilities/program.d.ts`
 - `ProgramCall` · `facilities/program.d.ts`
+- `ProgramDeterminism` · `facilities/program.d.ts`
 - `ProgramFacility` · `facilities/program.d.ts`
 - `ProgramLimitName` · `facilities/program.d.ts`
 - `ProgramLimits` · `facilities/program.d.ts`
@@ -967,8 +968,12 @@ export type ProgramOutcome = Readonly<{
 }>;
 export type ProgramRun = Readonly<{
     outcome: Promise<ProgramOutcome>;
-    answer(ordinal: number, answer: ProgramAnswer): 'delivered' | 'not-waiting';
+    answer(ordinal: number, answer: ProgramAnswer, at?: number): 'delivered' | 'not-waiting';
     abort(): void;
+}>;
+export type ProgramDeterminism = Readonly<{
+    startedAt: number;
+    seed: number;
 }>;
 export type ProgramRunRequest<P> = FacilityRequest<P> & Readonly<{
     source: string;
@@ -976,6 +981,7 @@ export type ProgramRunRequest<P> = FacilityRequest<P> & Readonly<{
     entries: readonly string[];
     failures: readonly string[];
     limits: ProgramLimits;
+    deterministic?: ProgramDeterminism;
     onCall(call: ProgramCall): void;
     onIdle(issued: number): void;
 }>;
@@ -1244,7 +1250,7 @@ export type { TerminalFacility, TerminalInformation, TerminalRef, TerminalRetent
 export { imagePointOnScreen, screenFacility, screenPointOnDesktop } from './facilities/screen.ts';
 export type { ScreenFacility, ScreenFrame, ScreenId, ScreenInfo, ScreenPoint, ScreenRegion, ScreenSize, } from './facilities/screen.ts';
 export { isProgramEntry, isProgramFailureName, programFacility } from './facilities/program.ts';
-export type { ProgramAnswer, ProgramCall, ProgramFacility, ProgramLimitName, ProgramLimits, ProgramOutcome, ProgramRun, ProgramRunRequest, } from './facilities/program.ts';
+export type { ProgramAnswer, ProgramCall, ProgramDeterminism, ProgramFacility, ProgramLimitName, ProgramLimits, ProgramOutcome, ProgramRun, ProgramRunRequest, } from './facilities/program.ts';
 export { createRecoveryAccess } from './ports.ts';
 export type { FacilityGuard, ManagedResource, RecoveryAccess, RecoveryAuthority, ResourceLedger, RetainedProcessLedger, RetainedTerminalLedger, ScopeTerminalRetention, } from './ports.ts';
 export type { AcquisitionInspection, AcquisitionQuery, AcquisitionState, Acquired, AllocationCleanup, AllocationFailed, LookupUnknown, OriginalAcquisition, OriginalInspection, RecoveryInspection, UnknownAcquisition, EnvironmentAdoption, EnvironmentLease, FacilitySet, InstanceIdentity, LeaseInvalidation, LeaseRelease, Pending, Placement, ProviderIdentity, RegistryInvalidationReason, RejectReason, Rejected, } from './lease.ts';
@@ -1918,7 +1924,8 @@ export declare const programConformanceNames: readonly [
     'program.thrown-lines',
     'program.abort',
     'program.answers',
-    'program.refusals'
+    'program.refusals',
+    'program.deterministic'
 ];
 export declare function programFacilityConformance(options: ProgramConformanceOptions): readonly ConformanceCase[];
 ```

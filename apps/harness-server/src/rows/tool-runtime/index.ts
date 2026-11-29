@@ -1,4 +1,5 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { observeToolLedgerCommit } from '@omne-harness/tool'
 import { telemetryKey } from '@omne-harness/telemetry-cordis-contract/cordis'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
@@ -38,6 +39,7 @@ import { compositeManifestDigest } from '../session-storage/composite.ts'
 import { storageCatalog } from '../storage/catalog.ts'
 import { mountToolHitl } from '../tool-hitl/mount.ts'
 import { ensureToolRuntimeBundle, type ToolLostContact } from './bundle.ts'
+import { declareDecisionRoutes } from './decision-routes.ts'
 import { toolRuntimeConfigSchema, type ToolRuntimeConfig } from './config.ts'
 import { awaitBundle, toolRuntimeHolder } from './holder.ts'
 
@@ -94,10 +96,12 @@ const recordsPluginOf = (input: ToolRecordsRowInput): Plugin.Object => ({
     tenantDomainsKey,
     TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
     telemetryKey,
+    dynamisKey,
   ],
   Config: toolRuntimeConfigSchema,
   async apply(ctx: Context, value: unknown) {
     const config = toolRuntimeConfigSchema.parse(value)
+    declareDecisionRoutes(ctx)
     mountSql(ctx, config)
     const holder = toolRuntimeHolder(ctx)
     const body = createReleaseBodySchemas()
@@ -132,6 +136,7 @@ export function createToolRecordsRow(input: ToolRecordsRowInput = {}) {
         tenantDomainsKey,
         TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
         telemetryKey,
+        dynamisKey,
       ],
       sameProviderGroup: 'tool-start',
     },

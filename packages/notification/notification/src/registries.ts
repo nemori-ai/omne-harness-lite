@@ -1,130 +1,98 @@
 import {
-  channelNameSchema,
-  eventTypeNameSchema,
-  sourceNameSchema,
+  admitSource,
+  holdChannel,
   type ChannelContribution,
   type ChannelLookup,
   type ChannelName,
-  type DeliveryResult,
   type SourceDeclaration,
   type SourceLookup,
   type SourceName,
+  type TenantId,
 } from '@omne-harness/notification-contract'
 
-export class NotificationRegistrationError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'NotificationRegistrationError'
-  }
-}
+export {
+  CHANNEL_WITHDRAWN,
+  NotificationRegistrationError,
+} from '@omne-harness/notification-contract'
 
-/** The extension point `notification.sources`. Registering is the effect; the result undoes it. */
+/** The sources a tenant can send as and subscribe to: the deployment's and its own. A name with two declarations answers `unreadable`. */
 export interface NotificationSources {
-  register(declaration: SourceDeclaration): () => void
-  lookup(name: SourceName): SourceLookup
-  /** Every source registered right now. A source that cannot be read answers `unreadable`. */
-  list(): readonly SourceLookup[]
+  lookup(name: SourceName, tenant: TenantId): SourceLookup
+  /** Every source there for this tenant now, a name with two declarations left out. */
+  list(tenant: TenantId): readonly SourceLookup[]
 }
 
-function checkDeclaration(declaration: SourceDeclaration): void {
-  if (!sourceNameSchema.safeParse(declaration.name).success)
-    throw new NotificationRegistrationError(`invalid source name: ${String(declaration.name)}`)
-  const names = new Set<string>()
-  for (const type of declaration.types) {
-    if (!eventTypeNameSchema.safeParse(type.name).success || names.has(type.name))
-      throw new NotificationRegistrationError(
-        `invalid or repeated event type in ${declaration.name}: ${String(type.name)}`,
-      )
-    names.add(type.name)
-  }
-}
-
-/** The extension point `notification.channels`. */
+/** The channels deliveries of a tenant go through. A name with two channels is absent. */
 export interface NotificationChannels {
-  /** The result withdraws: absent at once, settled and the name free when no delivery is in flight. */
-  register(channel: ChannelContribution): () => Promise<void>
-  lookup(name: ChannelName): ChannelLookup
-  list(): readonly ChannelContribution[]
+  lookup(name: ChannelName, tenant: TenantId): ChannelLookup
+  list(tenant: TenantId): readonly ChannelContribution[]
 }
 
-export const CHANNEL_WITHDRAWN: DeliveryResult = Object.freeze({
-  kind: 'failed',
-  reason: 'channel-withdrawn',
-  retryable: true,
-})
+export type SourceRegistry = NotificationSources &
+  Readonly<{ register(declaration: SourceDeclaration): () => void }>
 
-type ChannelEntry = {
-  offered: ChannelContribution
-  open: boolean
-  flights: Set<Promise<unknown>>
+export type ChannelRegistry = NotificationChannels &
+  Readonly<{
+    /** The result withdraws: absent at once, settled when no delivery is in flight. */
+    register(channel: ChannelContribution): () => Promise<void>
+  }>
+
+function only<T>(all: readonly T[]): T | 'none' | 'two' {
+  if (all.length === 0) return 'none'
+  return all.length === 1 ? (all[0] as T) : 'two'
 }
 
-function offer(channel: ChannelContribution): ChannelEntry {
-  const entry: ChannelEntry = { offered: channel, open: true, flights: new Set() }
-  entry.offered = {
-    ...channel,
-    deliver(delivery) {
-      if (!entry.open) return Promise.resolve(CHANNEL_WITHDRAWN)
-      const flight = (async () => channel.deliver(delivery))()
-      const landed = () => void entry.flights.delete(flight)
-      entry.flights.add(flight)
-      flight.then(landed, landed)
-      return flight
-    },
-  }
-  return entry
-}
-
-export function createChannelRegistry(onChange: () => void = () => {}): NotificationChannels {
-  const entries = new Map<ChannelName, ChannelEntry>()
-  return {
-    register(channel) {
-      if (!channelNameSchema.safeParse(channel.name).success)
-        throw new NotificationRegistrationError(`invalid channel name: ${String(channel.name)}`)
-      if (entries.has(channel.name))
-        throw new NotificationRegistrationError(`channel already registered: ${channel.name}`)
-      const entry = offer(channel)
-      entries.set(channel.name, entry)
-      onChange()
-      let withdrawn: Promise<void> | undefined
-      const withdraw = (): Promise<void> => {
-        entry.open = false
-        onChange()
-        const free = () => void entries.delete(channel.name)
-        if (entry.flights.size === 0) return Promise.resolve(free())
-        return Promise.allSettled(entry.flights).then(free)
-      }
-      return () => (withdrawn ??= withdraw())
-    },
-    lookup(name) {
-      const entry = entries.get(name)
-      return entry?.open ? { kind: 'registered', channel: entry.offered } : { kind: 'absent' }
-    },
-    list: () => [...entries.values()].filter(entry => entry.open).map(entry => entry.offered),
-  }
-}
-
-export function createSourceRegistry(onChange: () => void = () => {}): NotificationSources {
-  const entries = new Map<SourceName, SourceDeclaration>()
+/** The sources held in memory, for a use without the registry: every tenant sees them all. */
+export function createSourceRegistry(onChange: () => void = () => {}): SourceRegistry {
+  let held: readonly Readonly<{ declaration: SourceDeclaration }>[] = []
+  const named = (name: SourceName) => held.filter(({ declaration }) => declaration.name === name)
   return {
     register(declaration) {
-      checkDeclaration(declaration)
-      if (entries.has(declaration.name))
-        throw new NotificationRegistrationError(`source already registered: ${declaration.name}`)
-      entries.set(declaration.name, declaration)
+      const mine = { declaration: admitSource(declaration) }
+      held = [...held, mine]
       onChange()
       return () => {
-        if (entries.get(declaration.name) !== declaration) return
-        entries.delete(declaration.name)
+        if (!held.includes(mine)) return
+        held = held.filter(each => each !== mine)
         onChange()
       }
     },
     lookup(name) {
-      const declaration = entries.get(name)
-      return declaration === undefined ? { kind: 'absent' } : { kind: 'registered', declaration }
+      const one = only(named(name))
+      if (one === 'none') return { kind: 'absent' }
+      return one === 'two' ? { kind: 'unreadable' } : { kind: 'registered', ...one }
     },
     list() {
-      return [...entries.values()].map(declaration => ({ kind: 'registered', declaration }))
+      return held
+        .filter(({ declaration }) => named(declaration.name).length === 1)
+        .map(({ declaration }) => ({ kind: 'registered', declaration }))
     },
+  }
+}
+
+/** The channels held in memory, for a use without the registry: every tenant sees them all. */
+export function createChannelRegistry(onChange: () => void = () => {}): ChannelRegistry {
+  let open: readonly ChannelContribution[] = []
+  const named = (name: ChannelName) => open.filter(channel => channel.name === name)
+  return {
+    register(channel) {
+      const held = holdChannel(channel)
+      open = [...open, held.offered]
+      onChange()
+      let withdrawn: Promise<void> | undefined
+      return () =>
+        (withdrawn ??= (() => {
+          open = open.filter(each => each !== held.offered)
+          onChange()
+          return held.close()
+        })())
+    },
+    lookup(name) {
+      const one = only(named(name))
+      return one === 'none' || one === 'two'
+        ? { kind: 'absent' }
+        : { kind: 'registered', channel: one }
+    },
+    list: () => open.filter(channel => named(channel.name).length === 1),
   }
 }

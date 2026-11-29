@@ -64,6 +64,7 @@ export class DesktopShell extends ShellService {
     turn()
     ctx.effect(() => state.face.two.subscribe(turn), 'desktop-shell.turn')
     ctx.effect(() => state.login.subscribe(turn), 'desktop-shell.turn-login')
+    ctx.effect(() => state.keys.bind(() => this.keyChanges()), 'desktop-shell.keys')
     ctx.effect(
       () =>
         state.phrases.bind({
@@ -158,10 +159,11 @@ export class DesktopShell extends ShellService {
   }
 
   private restyle(): void {
-    const { css, refused, conflicts, app } = this.changes()
+    const { css, refused, conflicts, app, side } = this.changes()
     const projection = this.projection(projectedRange)
     this.state.sheet.set(css)
     this.state.appTokens.set(app)
+    this.state.side.set(side)
     this.state.projection.set(projection)
     const said = [
       ...refused.map(

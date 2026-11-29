@@ -375,6 +375,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Files',
       'Goal',
       'Jobs',
+      'Loops',
       'Notifications',
       'OmneExtensionPoints',
       'OmneExtensions',
@@ -412,6 +413,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Notifications',
       'Canvas',
       'SwitchWorkspace',
+      'Loops',
       'Screen',
     ])
       expect(bounds[tool]?.resultMaxBytes, tool).toBeLessThanOrEqual(inline)

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   capabilityId,
+  contractsFor,
   createCategoryPoint,
   createTenantManagement,
   createTenantPublishing,
@@ -125,7 +126,9 @@ async function world() {
     official: () => [],
     storeOf: async tenant =>
       tenant === 'tenant-a'
-        ? createTenantLayerStore(opened.owner, 'tenant-a', categories, [opened.tenantLayer])
+        ? createTenantLayerStore(opened.owner, 'tenant-a', contractsFor(categories, null), [
+            opened.tenantLayer,
+          ])
         : undefined,
   })
   async function publish(

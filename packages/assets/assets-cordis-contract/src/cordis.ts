@@ -13,6 +13,7 @@ import {
   type HeldPoint,
   type HeldReading,
   type CategoryReading,
+  type CategoryAsker,
   type CategoryView,
   type TenantManagement,
   type TenantPublishing,
@@ -26,13 +27,19 @@ import {
   type Contract,
   type Entry,
   type Instance,
+  list,
   type Registry,
+  type Scope,
+  standingOf,
 } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
-import type {
-  IndependentSettingsPoint,
-  IndependentSettingsView,
-  SettingDefinitions,
+import {
+  independentDefinition,
+  onePerKey,
+  settingsKeyOf,
+  type createSettingsRegistry,
+  type IndependentSettingsView,
+  type SettingDefinitions,
 } from '@omne-harness/settings'
 import {
   ASSET_CATEGORIES_POINT,
@@ -53,6 +60,7 @@ const categoriesContract: Contract = Object.freeze({
   keyFrom: null,
   key: 'the category name',
   gives: 'the contribution of one category: its body contract, how it is shown, and its point',
+  caller: 'none',
   item: Object.freeze({
     kind: 'pure',
     fields: Object.freeze({
@@ -64,17 +72,32 @@ const categoriesContract: Contract = Object.freeze({
   }),
   resolve: 'conflict',
   binding: 'run',
-  onError: 'a category with two contributions gives no contract, and neither is called',
+  onError:
+    "a category with two contributions gives no contract, and neither is called; a tenant's category that is not one of its key, or takes the point or namespace of the deployment's, is not there",
   version: 1,
-  revision: 1,
+  revision: 2,
   keys: 'public',
   conformance: null,
-  scopes: {
-    only: 'deployment',
-    why: 'one-per-process',
-    note: 'The table of categories is read for the whole deployment, not for the tenant who asks, so a category a tenant put here would not be listed.',
-  } as const,
-  summary: 'The asset categories now registered: each item is the contribution of one category.',
+  summary:
+    'The asset categories now registered: each item is the contribution of one category. Read in the scope of the tenant who asks; a category of the deployment is locked.',
+  example: [
+    '{"point":"assets.categories","key":"note","module":"category.js","export":"category"}',
+    'category.js:',
+    'export function category() {',
+    '  return {',
+    '    category: "note",',
+    '    point: "note.notes",',
+    '    contract: {',
+    '      category: "note",',
+    '      schema: { kind: "object", entries: [{ key: "type", value: { kind: "string", value: "string" } }] },',
+    '      judge: body => (body?.kind === "string" ? { ok: true } : { ok: false, rejected: "a note is a text" }),',
+    '      deriveDeclarations: () => ({ entries: [] }),',
+    '      references: () => [],',
+    '    },',
+    '    display: { title: "便签", summary: "A short note of the tenant." },',
+    '  }',
+    '}',
+  ].join('\n'),
 })
 
 const UNREAD: HeldReading = Object.freeze({ kind: 'unavailable' })
@@ -112,13 +135,76 @@ function contributed(contribution: CategoryContribution, by: Instance): Entry<Co
     rank: 0,
     digest: `${category}@${by.fiber}#${by.generation}`,
     item: Object.freeze({ ...contribution, category }),
+    lock: true,
   }
 }
 
-function readingOf(registry: Registry): CategoryReading {
-  const read = candidates<Contributed>(registry, ASSET_CATEGORIES_POINT, null, deployment)
+const askerScope = (asker: CategoryAsker) =>
+  asker === null ? deployment : scopeOfLayer('tenant', asker)
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+const isText = (value: unknown): value is string => typeof value === 'string' && value !== ''
+const BODY_FUNCTIONS = ['judge', 'deriveDeclarations', 'references'] as const
+
+function shapedLayout(layout: unknown): boolean {
+  return (
+    layout === undefined ||
+    (isRecord(layout) &&
+      isText(layout['namespace']) &&
+      isRecord(layout['limits']) &&
+      typeof layout['inspect'] === 'function')
+  )
+}
+
+function shapedCategory(key: string, item: unknown): CategoryContribution | undefined {
+  if (!isRecord(item) || item['category'] !== key) return undefined
+  const { contract, display, effect, generalCreation } = item
+  if (!isRecord(contract) || contract['category'] !== key || !shapedLayout(contract['layout']))
+    return undefined
+  if (BODY_FUNCTIONS.some(name => typeof contract[name] !== 'function')) return undefined
+  const optional = [contract['settings'], contract['summarize']]
+  if (optional.some(given => given !== undefined && typeof given !== 'function')) return undefined
+  if (!isRecord(display) || !isText(display['title']) || !isText(display['summary']))
+    return undefined
+  if (!(effect === undefined || isRecord(effect))) return undefined
+  if (!(generalCreation === undefined || generalCreation === 'closed')) return undefined
+  try {
+    return admitCategory(item as unknown as CategoryContribution)
+  } catch {
+    return undefined
+  }
+}
+
+const tenantCategories = new WeakMap<object, CategoryContribution | null>()
+
+function tenantCategory(
+  registry: Registry,
+  entry: Readonly<{ key: string; item: Contributed }>,
+  official: readonly CategoryContribution[],
+): CategoryContribution | undefined {
+  const known = tenantCategories.get(entry.item)
+  const shaped = known === undefined ? shapedCategory(entry.key, entry.item) : (known ?? undefined)
+  if (known === undefined) tenantCategories.set(entry.item, shaped ?? null)
+  if (shaped === undefined) return undefined
+  const space = shaped.contract.layout?.namespace
+  const taken = official.some(
+    held =>
+      held.point === shaped.point ||
+      (space !== undefined && held.contract.layout?.namespace === space),
+  )
+  const declared = standingOf(registry, shaped.point, deployment).kind !== 'undeclared'
+  return taken || declared ? undefined : shaped
+}
+
+function readingOf(registry: Registry, asker: CategoryAsker): CategoryReading {
+  const read = candidates<Contributed>(registry, ASSET_CATEGORIES_POINT, null, askerScope(asker))
   if (read.kind !== 'read') return { kind: 'unavailable', detail: read.detail }
-  return { kind: 'read', contributions: read.entries.map(entry => entry.item) }
+  const official = read.entries.filter(entry => entry.scope.length === 0).map(each => each.item)
+  const tenants = read.entries
+    .filter(entry => entry.scope.length > 0)
+    .flatMap(entry => tenantCategory(registry, entry, official) ?? [])
+  return { kind: 'read', contributions: [...official, ...tenants] }
 }
 
 /** @owner packages/assets/assets-cordis-contract */
@@ -137,10 +223,10 @@ export class AssetCategoriesService extends Service {
     const tree = ctx.get(dynamisKey) as DynamisService
     tree.put([declare(categoriesContract)])
     this.tree = tree
-    const view = categoryViewOf(() => readingOf(tree.registry()))
+    const view = categoryViewOf(asker => readingOf(tree.registry(), asker))
     this.view = view
     this.held = ({ category, name }, tenant) => {
-      const listing = view.describe(category)
+      const listing = view.describe(category, tenant)
       if (listing === undefined || !('point' in listing)) return UNREAD
       const asker = scopeOfLayer('tenant', tenant)
       const read = candidates<HeldItem>(tree.registry(), listing.point, name, asker)
@@ -148,7 +234,7 @@ export class AssetCategoriesService extends Service {
     }
   }
 
-  /** A category and its point go on the tree together, put as the one who contributes, for as long as its scope lives. */
+  /** A category and its point go on the tree together, for the whole deployment and locked, put as the one who contributes, for as long as its scope lives. */
   contribute(category: Omit<CategoryContribution, 'point'>, point: HeldPoint): void {
     const admitted = admitCategory({ ...category, point: point.name })
     // Read from `this`, not captured: Cordis gives the caller its own view, so the items are put as the caller.
@@ -172,7 +258,7 @@ export class AssetCategoriesService extends Service {
     return createHeldSync({
       put: entry => tree.put([entry]),
       pointOf(category) {
-        const listing = view.describe(category)
+        const listing = view.describe(category, tenant)
         return listing !== undefined && 'point' in listing ? listing.point : undefined
       },
       scope: scopeOfLayer('tenant', tenant),
@@ -199,7 +285,7 @@ export class AssetCategoriesService extends Service {
   official(): readonly OfficialAsset[] | 'unavailable' {
     const registry = this.tree.registry()
     const found: OfficialAsset[] = []
-    for (const { category, point } of this.view.list()) {
+    for (const { category, point } of this.view.list(null)) {
       const read = candidates<HeldItem>(registry, point, null, scopeOfLayer('official'))
       if (read.kind !== 'read') return 'unavailable'
       const entries = [...read.entries].sort((left, right) => (left.key < right.key ? -1 : 1))
@@ -263,19 +349,155 @@ export class AssetChangesService extends Service implements AssetChanges {
   }
 }
 
+export const INDEPENDENT_SETTINGS_POINT = 'settings.independent'
+
+const INDEPENDENT_EXAMPLE = JSON.stringify({
+  point: INDEPENDENT_SETTINGS_POINT,
+  key: '["plugin:notes","display"]',
+  data: {
+    providerId: 'plugin:notes',
+    definitionId: 'display',
+    version: '1',
+    groups: [
+      { id: 'display', parentId: null, title: '便签', description: '便签怎样显示。', order: 0 },
+    ],
+    items: [
+      {
+        id: 'compact',
+        groupId: 'display',
+        category: 'preference',
+        presentation: {
+          title: '紧凑显示',
+          description: '便签少占几行。',
+          impact: '下一次读起照新值显示。',
+          clear: '回到默认：不紧凑。',
+          adoption: 'next-read',
+        },
+        valueSchema: { type: 'boolean' },
+        default: { kind: 'value', value: false },
+        merge: 'override',
+        sensitivity: 'ordinary',
+      },
+    ],
+  },
+})
+
+const independentContract: Contract = Object.freeze({
+  name: INDEPENDENT_SETTINGS_POINT,
+  title: '独立设置',
+  tree: 'server',
+  arity: 'keyed-one',
+  keyFrom: null,
+  key: 'the provider and the definition, as a JSON pair',
+  gives: 'nothing: the item is a declaration of settings, without governance or secret items',
+  item: Object.freeze({
+    kind: 'data',
+    fields: Object.freeze({ providerId: 'string', definitionId: 'string', items: 'array' }),
+  }),
+  resolve: 'conflict',
+  binding: 'run',
+  onError:
+    "a key with two declarations is not opened for the tenant; the other keys are. A tenant's declaration that is not one, is under another key, carries a governance or secret item, or names a provider other than the one that put it (a plugin is plugin:<its name>) is not opened",
+  version: 1,
+  revision: 1,
+  keys: 'private',
+  conformance: null,
+  summary:
+    'The settings a domain brings outside any asset. Read in the scope of the tenant whose settings are opened; a declaration of the deployment is locked.',
+  example: INDEPENDENT_EXAMPLE,
+})
+
+const tenantDeclarations = new WeakMap<object, SettingDefinitions | null>()
+
+function tenantDeclaration(
+  entry: Readonly<{ key: string; item: SettingDefinitions }>,
+): SettingDefinitions | undefined {
+  const known = tenantDeclarations.get(entry.item)
+  if (known !== undefined) return known ?? undefined
+  let checked: SettingDefinitions | null
+  try {
+    checked = independentDefinition(entry.item)
+  } catch {
+    checked = null
+  }
+  const taken = checked !== null && settingsKeyOf(checked) === entry.key ? checked : null
+  tenantDeclarations.set(entry.item, taken)
+  return taken ?? undefined
+}
+
+type SettingsRegistry = Pick<
+  ReturnType<typeof createSettingsRegistry>,
+  'registerContribution' | 'releaseContribution'
+>
+
 /** @owner packages/assets/assets-cordis-contract */
 export class IndependentSettingsService extends Service {
   static readonly provide = independentSettingsKey
   readonly view: IndependentSettingsView
-  protected readonly point: IndependentSettingsPoint
-  constructor(ctx: Context, point: IndependentSettingsPoint) {
+  protected readonly tree: DynamisService
+  protected readonly registry: SettingsRegistry
+  constructor(
+    ctx: Context,
+    registry: SettingsRegistry,
+    scopeOf: (tenant: string) => Scope,
+    mayProvide?: (providerId: string, fibers: readonly string[]) => boolean,
+  ) {
     super(ctx, IndependentSettingsService.provide)
-    this.point = point
-    this.view = Object.freeze({ list: point.list })
+    const tree = ctx.get(dynamisKey) as DynamisService
+    tree.put([declare(independentContract)])
+    this.tree = tree
+    this.registry = registry
+    this.view = Object.freeze({
+      list(tenant: string) {
+        const read = list<SettingDefinitions>(
+          tree.registry(),
+          INDEPENDENT_SETTINGS_POINT,
+          null,
+          scopeOf(tenant),
+        )
+        if (read.kind !== 'read') return []
+        return onePerKey(
+          read.items.flatMap(({ entry, holders }) => {
+            if (entry.scope.length === 0) return entry.item
+            const taken = tenantDeclaration(entry)
+            const fibers = holders.map(holder => holder.fiber)
+            return taken !== undefined && (mayProvide?.(taken.providerId, fibers) ?? true)
+              ? taken
+              : []
+          }),
+        )
+      },
+    })
   }
 
   contribute(definition: SettingDefinitions): void {
-    this.ctx.effect(() => this.point.contribute(definition), 'independentSettings.contribute')
+    const checked = independentDefinition(definition)
+    const { tree, registry } = this
+    this.ctx.effect(() => {
+      const registered = registry.registerContribution(checked)
+      if (registered.kind !== 'registered' && registered.kind !== 'conflict')
+        throw new Error(
+          `independent settings ${settingsKeyOf(checked)} not registered: ${registered.kind}`,
+        )
+      const key = settingsKeyOf(checked)
+      const off = tree.put(by => [
+        {
+          point: INDEPENDENT_SETTINGS_POINT,
+          key,
+          id: '',
+          scope: deployment,
+          rank: 0,
+          digest: `${key}@${by.fiber}#${by.generation}`,
+          item: checked,
+          lock: true,
+        },
+      ])
+      return () => {
+        off()
+        if (registered.kind === 'registered')
+          registry.releaseContribution(registered.registrationId)
+      }
+    }, 'independentSettings.contribute')
   }
 }
 

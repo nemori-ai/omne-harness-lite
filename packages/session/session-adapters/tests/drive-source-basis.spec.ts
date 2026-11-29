@@ -97,6 +97,12 @@ async function assembled(s: SqlScene) {
       s.view.journal.query({ ...s.access, execution: input.execution, operation: input.operation })
     readonly load: AgentExecutionRecoveryService<unknown>['load'] = async () =>
       fail({ kind: 'unsupported' })
+    readonly status: AgentExecutionRecoveryService<unknown>['status'] = async input => {
+      const loaded = await this.load(input)
+      if ('failure' in loaded) return loaded
+      const { execution, revision, state, history, executionAttachment } = loaded.ok
+      return { ok: { execution, revision, state, history, executionAttachment } }
+    }
     readonly reconcile: AgentExecutionRecoveryService<unknown>['reconcile'] = async () =>
       fail({ kind: 'unsupported' })
     readonly detach: AgentExecutionRecoveryService<unknown>['detach'] = async () =>

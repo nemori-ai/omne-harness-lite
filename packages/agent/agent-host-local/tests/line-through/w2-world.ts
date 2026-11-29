@@ -29,6 +29,7 @@ import {
   decodeResultVersion,
   type DispatchId,
   type ModelDelivery,
+  type ModelFault,
   type ResultPart,
 } from '@omne-harness/model-contract'
 import { historySessionOf } from '@omne-harness/session-adapters'
@@ -49,6 +50,10 @@ import {
   encodeToolInvocationRef,
   decodeToolCallId,
   decodeToolOperationId,
+  encodeToolOperationRef,
+  resolveToolInvocationRef,
+  type BackgroundSource,
+  type ToolOperationId,
   type ToolDelivery,
   type ToolInvokeOutcome,
   type ToolInvokeRequest,
@@ -68,6 +73,7 @@ import {
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import { createLocalToolReceiver, createToolReceiverState } from '../../src/index.ts'
 import { createAgentHostPlugin } from '../../src/host-plugin.ts'
+import type { LostContact } from '../../src/host.ts'
 import {
   type LineWorldOptions,
   COORDINATOR,
@@ -154,6 +160,8 @@ export type ModelStep = Readonly<{
   outputTokens?: string
   partial?: readonly ContentBlock[]
   hold?: Promise<unknown>
+  /** The call ends failed with this fault instead of completing. */
+  fault?: ModelFault
 }>
 
 export type ModelScript = (admission: ModelAdmission) => ModelStep
@@ -175,6 +183,8 @@ export type ToolStep = Readonly<{
   background?: true
   /** After this, the call pushes one more result version, marked late. */
   late?: Promise<unknown>
+  /** Tool moves the call to the background when asked to: its placeholder is pushed then. Needs `movableTools`. */
+  movable?: true
 }>
 export type ToolScript = (index: number, request: ToolInvokeRequest) => ToolStep
 
@@ -302,6 +312,17 @@ export type W2Options = Readonly<{
   report?: (report: JournalPublicationReport) => void
   wrapStorage?: NonNullable<LineWorldOptions['wrapStorage']>
   receivedCommit?: (commit: (input: never) => Promise<unknown>, input: never) => Promise<unknown>
+  loops?: LineWorldOptions['loops']
+  wrapModels?: LineWorldOptions['wrapModels']
+  /** Tool answers a background control for a movable call; every other control stays unscripted. */
+  movableTools?: true
+  /** The host reports an instance lost when this answers evidence: Session's recovery takes the execution back. */
+  lostContact?: LostContact
+  deployedTenants?: LineWorldOptions['deployedTenants']
+  /** The Tool process the calls of this world are made in: a later process names its calls apart. */
+  toolProcess?: string
+  enabledExtensions?: Dependencies['enabledExtensions']
+  systemExtensions?: Dependencies['systemExtensions']
 }>
 
 const LONG_RUN_LIMITS = {
@@ -392,9 +413,25 @@ export async function openW2World(options: W2Options) {
     },
     ...(options.receiverRecords === undefined ? {} : { receiverRecords: options.receiverRecords }),
     ...(options.root === undefined ? {} : { root: options.root }),
+    ...(options.loops === undefined ? {} : { loops: options.loops }),
+    ...(options.wrapModels === undefined ? {} : { wrapModels: options.wrapModels }),
+    ...(options.deployedTenants === undefined ? {} : { deployedTenants: options.deployedTenants }),
     ...(options.progression === undefined ? {} : { progression: options.progression }),
     storageLimits: { ...LONG_RUN_LIMITS, ...options.storageLimits },
-    hostPlugin: observedHost(options, toolRequestSource, observe, clockWatch),
+    hostPlugin: observedHost(
+      options,
+      {
+        toolRequests: toolRequestSource,
+        ...(options.enabledExtensions === undefined
+          ? {}
+          : { enabledExtensions: options.enabledExtensions }),
+        ...(options.systemExtensions === undefined
+          ? {}
+          : { systemExtensions: options.systemExtensions }),
+      },
+      observe,
+      clockWatch,
+    ),
     ...(earlier === 'session' ? { holder: 'external' as const } : {}),
     sessionProvider: ObservedSession,
     contextPlugin: createAgentContextPlugin({ measure: observe }),
@@ -505,7 +542,10 @@ export async function openW2World(options: W2Options) {
         pusher.controller.settle({
           ...target,
           version: version.ok,
-          termination: { kind: 'completed', reason: step.reason },
+          termination:
+            step.fault === undefined
+              ? { kind: 'completed', reason: step.reason }
+              : { kind: 'failed', fault: step.fault },
           parts: step.parts.map(block => ({ kind: 'sealed' as const, trims: [], block })) as never,
           source: evidenceOf(`w2/model/${call}`),
           pageSize: 10,
@@ -644,17 +684,46 @@ export async function openW2World(options: W2Options) {
   const toolScript: ToolScript =
     options.tool ?? (() => ({ content: [text('blk_tool_result', 'tool result')] }))
 
+  const movable = new Map<string, (operation: ToolOperationId) => Promise<unknown>>()
+  if (options.movableTools === true)
+    w.tools.commands.control.always(async input => {
+      const move = input.intent.kind === 'background' ? movable.get(input.reference) : undefined
+      if (move === undefined)
+        return {
+          kind: 'rejected',
+          failure: {
+            kind: 'unavailable',
+            dependency: 'toolRuntime',
+            diagnostic: 'toolRuntime has no scripted answer',
+          },
+        }
+      movable.delete(input.reference)
+      const parts = ok(resolveToolInvocationRef(input.reference, TENANT))
+      const operation = ok(decodeToolOperationId(`top_w2_background_${parts.call}`))
+      await move(operation)
+      return {
+        kind: 'committed',
+        operation: ok(encodeToolOperationRef({ ...parts, operation })),
+        receipt: {
+          operation,
+          state: {} as ToolState,
+          progress: { kind: 'accepted', evidence: evidenceOf(`w2/tool/background/${parts.call}`) },
+        },
+      }
+    })
+
   let toolInvokes = 0
+  const toolProcess = options.toolProcess ?? 'w2'
   w.tools.invoke.always(async ({ request }): Promise<ToolInvokeOutcome> => {
     counters.toolInvoke()
     const index = (toolInvokes += 1) - 1
     const step = toolScript(index, request)
-    const call = `tcall_w2_${index}`
+    const call = `tcall_${toolProcess}_${index}`
     const reference = ok(
       encodeToolInvocationRef({
         tenant: TENANT,
         call: ok(decodeToolCallId(call)),
-        admission: ok(decodeToolOperationId(`top_w2_${index}`)),
+        admission: ok(decodeToolOperationId(`top_${toolProcess}_${index}`)),
       }),
     )
     toolPushes.push(deliver(index, call, reference, request, step))
@@ -670,7 +739,6 @@ export async function openW2World(options: W2Options) {
   ): Promise<unknown> {
     const definedDelay = step.delayMs ?? delay
     const actualStart = performance.now()
-    await sleep(definedDelay)
     const pushed = async (delivery: ToolDelivery<ContentBlock>) => {
       let answer: Awaited<ReturnType<typeof toolReceiver.push>> | null = null
       for (let attempt = 0; attempt < 200; attempt += 1) {
@@ -684,13 +752,13 @@ export async function openW2World(options: W2Options) {
       }
       return answer
     }
-    if (step.background === true) {
+    const place = async (source: BackgroundSource) => {
       const placed = await pushed({
         kind: 'placeholder',
         key: { kind: 'placeholder', producer: 'tool', reference },
         consumer: request.consumer,
         delivery: ok(decodeToolDeliveryId(`placeholder-w2-${index}`)),
-        source: { kind: 'launched' },
+        source,
         label: { intent: 'wait', tool: 'read_file', command: null, preview: '' },
         evidence: evidenceOf(`w2/tool/placeholder/${index}`),
       })
@@ -698,6 +766,10 @@ export async function openW2World(options: W2Options) {
         throw new Error(`the placeholder was not saved: ${JSON.stringify(placed)}`)
       afterSave()
     }
+    if (step.movable === true)
+      movable.set(reference, operation => place({ kind: 'control', operation }))
+    await sleep(definedDelay)
+    if (step.background === true) await place({ kind: 'launched' })
     if (step.hold !== undefined) await step.hold
     const delivery: ToolDelivery<ContentBlock> = {
       kind: 'result',
@@ -999,6 +1071,7 @@ export async function openW2World(options: W2Options) {
     counters,
     replies,
     toolRequests,
+    toolRequestSource,
     modelCalls,
     receivedFailures,
     receivedEntries,
@@ -1021,37 +1094,42 @@ export async function openW2World(options: W2Options) {
 // The host the world runs: the production runtime with the doubles' tool requests, the test's handoff observer and
 // dependency wrapper, and every host receiver kept. A run that waits on Session's history marks `watch`.
 function observedHost(
-  options: Pick<W2Options, 'onHandoff' | 'wrapAgentDependencies'>,
-  toolRequests: NonNullable<Dependencies['toolRequests']>,
+  options: Pick<W2Options, 'onHandoff' | 'wrapAgentDependencies' | 'lostContact'>,
+  supplied: Pick<Dependencies, 'toolRequests' | 'enabledExtensions' | 'systemExtensions'>,
   observe: (event: unknown) => void,
   watch: { historyWait: boolean },
 ) {
-  return createAgentHostPlugin((dependencies: Dependencies, runtimeOptions, extras) => {
-    const observed: Dependencies = {
-      ...dependencies,
-      toolRequests,
-      handoff: {
-        ...dependencies.handoff,
-        prepare: async input => {
-          const answer = await dependencies.handoff.prepare(input)
-          options.onHandoff?.(input, answer)
-          return answer
+  return createAgentHostPlugin(
+    (dependencies: Dependencies, runtimeOptions, extras) => {
+      const observed: Dependencies = {
+        ...dependencies,
+        handoff: {
+          ...dependencies.handoff,
+          prepare: async input => {
+            const answer = await dependencies.handoff.prepare(input)
+            options.onHandoff?.(input, answer)
+            return answer
+          },
         },
-      },
-    }
-    return createAgentRuntime(
-      options.wrapAgentDependencies?.(observed) ?? observed,
-      runtimeOptions,
-      {
-        ...extras,
-        waiting: event => {
-          if (event.owner === 'session-history') watch.historyWait = true
-          extras.waiting(event)
+      }
+      return createAgentRuntime(
+        options.wrapAgentDependencies?.(observed) ?? observed,
+        runtimeOptions,
+        {
+          ...extras,
+          waiting: event => {
+            if (event.owner === 'session-history') watch.historyWait = true
+            extras.waiting(event)
+          },
+          measure: observe,
         },
-        measure: observe,
-      },
-    )
-  })
+      )
+    },
+    {
+      supplied,
+      ...(options.lostContact === undefined ? {} : { lostContact: options.lostContact }),
+    },
+  )
 }
 
 function headOf(evidence: DurableEvidence) {
@@ -1061,7 +1139,7 @@ function headOf(evidence: DurableEvidence) {
     : null
 }
 
-function evidenceOf(record: string): DurableEvidence {
+export function evidenceOf(record: string): DurableEvidence {
   return { owner: 'w2', record, revision: '1', digest: `w2:${record}` }
 }
 

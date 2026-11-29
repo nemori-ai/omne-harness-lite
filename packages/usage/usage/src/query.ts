@@ -2,6 +2,7 @@
 // statistics and occupancy read every source in full, records a page at a time.
 import { tenantCodec, type Access } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import type { SourcesNow } from '@omne-harness/usage-cordis-contract'
 import {
   checkUsageQuery,
   fold,
@@ -23,7 +24,7 @@ import {
 export type UsageLimits = Readonly<{ page: number; pages: number; buckets: number }>
 
 export type UsageDeps<P> = Readonly<{
-  sources: () => readonly UsageSource<P>[]
+  sources: () => SourcesNow<P>
   sessionScope: () => UsageSessionScope<P> | undefined
   limits: UsageLimits
 }>
@@ -143,6 +144,13 @@ function checkedLimits(limits: UsageLimits): UsageLimits {
   return limits
 }
 
+function sourcesOf<P>(deps: UsageDeps<P>): Outcome<readonly UsageSource<P>[], UsageFailure> {
+  const now = deps.sources()
+  if (now.kind === 'read') return succeed(now.sources)
+  const dependency = { kind: 'source', name: now.what } as const
+  return fail({ kind: 'unavailable', dependency, diagnostic: now.why })
+}
+
 export function createUsage<P>(deps: UsageDeps<P>): Usage<P> {
   const limits = checkedLimits(deps.limits)
   return {
@@ -151,7 +159,9 @@ export function createUsage<P>(deps: UsageDeps<P>): Usage<P> {
       if ('failure' in checked) return checked
       const consumers = await consumerOf(deps, input)
       if ('failure' in consumers) return consumers
-      const sources = deps.sources()
+      const known = sourcesOf(deps)
+      if ('failure' in known) return known
+      const sources = known.ok
       const { principal, tenant } = input
       const read = await readAll(
         sources,
@@ -168,7 +178,9 @@ export function createUsage<P>(deps: UsageDeps<P>): Usage<P> {
       if ('failure' in start) return start
       const consumers = await consumerOf(deps, input)
       if ('failure' in consumers) return consumers
-      const sources = [...deps.sources()].sort((a, b) => (a.name < b.name ? -1 : 1))
+      const known = sourcesOf(deps)
+      if ('failure' in known) return known
+      const sources = [...known.ok].sort((a, b) => (a.name < b.name ? -1 : 1))
       const { range } = start.ok
       const access = { principal: input.principal, tenant: input.tenant, range }
       const to = Date.parse(range.to)
@@ -205,7 +217,9 @@ export function createUsage<P>(deps: UsageDeps<P>): Usage<P> {
       if ('failure' in consumers) return consumers
       const { principal, tenant } = input
       const request = { principal, tenant, range: null, consumers: consumers.ok }
-      const read = await readAll(deps.sources(), request, limits)
+      const known = sourcesOf(deps)
+      if ('failure' in known) return known
+      const read = await readAll(known.ok, request, limits)
       return 'failure' in read ? read : succeed(occupancyOf(read.ok.facts))
     },
   }

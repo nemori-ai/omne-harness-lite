@@ -40,6 +40,7 @@ export { decodeSessionSlotRef, encodeSessionSlotRef } from './slot-ref.ts'
 export type { SessionSlot, SessionSlotRefFailure } from './slot-ref.ts'
 export {
   createSessionCommandSource,
+  type LoopChoice,
   type ModelChoice,
   SESSION_COMMANDS,
   type SelectedModel,

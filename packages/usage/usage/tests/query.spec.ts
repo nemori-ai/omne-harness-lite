@@ -117,7 +117,11 @@ function usageOver(
   scope?: UsageSessionScope<unknown>,
   limits: UsageLimits = LIMITS,
 ) {
-  return createUsage<unknown>({ sources: () => sources, sessionScope: () => scope, limits })
+  return createUsage<unknown>({
+    sources: () => ({ kind: 'read', sources }),
+    sessionScope: () => scope,
+    limits,
+  })
 }
 
 describe('a usage query over the registered sources (C22)', () => {
@@ -172,14 +176,37 @@ describe('a usage query over the registered sources (C22)', () => {
     })
   })
 
+  it('gives no total while two sources share a name, and names it; withdrawing one, it does', async () => {
+    const registry = createUsageSources<unknown>()
+    const first = source('model', [fact('model', 'm1', hour(1))])
+    const second = source('model', [fact('model', 'm2', hour(1))])
+    registry.register(first.self)
+    const withdraw = registry.register(second.self)
+    const usage = createUsage<unknown>({
+      sources: () => registry.current(),
+      sessionScope: () => undefined,
+      limits: LIMITS,
+    })
+    const unavailable = {
+      failure: {
+        kind: 'unavailable',
+        dependency: { kind: 'source', name: 'model' },
+        diagnostic: 'two sources share this name',
+      },
+    }
+    expect(await usage.query(query())).toEqual(unavailable)
+    expect([first.asked, second.asked]).toEqual([[], []])
+    withdraw()
+    expect(await usage.query(query())).toMatchObject({ ok: { total: { units: 1 } } })
+  })
+
   it('does not count or name a source that was withdrawn', async () => {
     const registry = createUsageSources<unknown>()
     const model = source('model', [fact('model', 'm1', hour(1))])
     const tool = source('tool', [fact('tool', 't1', hour(1))])
     registry.register(model.self)
-    const registration = registry.register(tool.self)
-    if (registration.kind !== 'registered') throw new Error('registration')
-    registration.withdraw()
+    const withdraw = registry.register(tool.self)
+    withdraw()
     const usage = createUsage<unknown>({
       sources: () => registry.current(),
       sessionScope: () => undefined,

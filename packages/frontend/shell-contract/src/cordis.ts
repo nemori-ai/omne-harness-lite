@@ -1,4 +1,4 @@
-import { CordisError, Service, type Context, type Plugin } from '@deepseek-ai/cordis'
+import { CordisError, Service, type Context, type Fiber, type Plugin } from '@deepseek-ai/cordis'
 import {
   CATALOG,
   adopt,
@@ -25,6 +25,10 @@ import {
   layoutEntry,
   pluginContracts,
   lookScope,
+  keyEntry,
+  keymapContract,
+  type KeyItem,
+  type LayoutItem,
   phraseContract,
   phraseEntry,
   readChanges,
@@ -73,7 +77,6 @@ import { projectionOn, type Projection, type ProjectionRange } from './projectio
 import type { ServiceKey } from './service-key.ts'
 import {
   actionsContract,
-  keymapContract,
   entryOf,
   sameView,
   shellContracts,
@@ -85,6 +88,7 @@ import {
   slots,
   type AttachedLayout,
   type ItemOf,
+  type PersonKeys,
   type ShellSlots,
   type SlotConflict,
   type SlotName,
@@ -155,6 +159,7 @@ function checkedPart(declaration: PartDeclaration, host: string): Entry {
 
 /** @owner packages/frontend/shell-contract */
 const hostedScopes = new WeakMap<object, Scope>()
+const hostedFibers = new WeakMap<Hosted, Fiber>()
 
 export abstract class ShellService extends Service implements ShellSlots {
   static readonly provide = 'shell'
@@ -172,6 +177,14 @@ export abstract class ShellService extends Service implements ShellSlots {
   private readonly fell = new Map<string, Fallen['why']>()
   private readonly changeWatchers = new Set<() => void>()
   private worn: string | undefined
+  private readonly personKeySources: PersonKeys[] = []
+  private keysMade:
+    | Readonly<{
+        given: object
+        person: object | undefined
+        keys: Readonly<Record<string, string | null>>
+      }>
+    | undefined
   private read:
     | Readonly<{
         registry: Registry
@@ -281,12 +294,13 @@ export abstract class ShellService extends Service implements ShellSlots {
         })
         .sort((left, right) => (left.name < right.name ? -1 : 1)),
       parts: (parts.kind === 'read' ? parts.parts : [])
-        .map(({ name, label, summary, depths, within }) => ({
+        .map(({ name, label, summary, depths, within, closed }) => ({
           name,
           label,
           summary,
           depths,
           within,
+          ...(closed !== null && { closed }),
         }))
         .sort((left, right) => (left.name < right.name ? -1 : 1)),
       troubles: this.troubles(),
@@ -317,20 +331,45 @@ export abstract class ShellService extends Service implements ShellSlots {
     ])
   }
 
-  putLayout(key: string, order: readonly string[], scope: Scope = []): () => unknown {
-    return this.ctx.dynamis.put([layoutEntry(key, order, scope)])
+  putLayout(key: string, item: LayoutItem, scope: Scope = []): () => unknown {
+    return this.ctx.dynamis.put([layoutEntry(key, item, scope)])
   }
 
   putPhrase(key: string, item: PhraseItem, scope: Scope = []): () => unknown {
     return this.ctx.dynamis.put([phraseEntry(key, item, scope)])
   }
 
+  putKey(action: string, item: KeyItem, scope: Scope = []): () => unknown {
+    return this.ctx.dynamis.put([keyEntry(action, item, scope)])
+  }
+
+  personKeys(keys: PersonKeys): () => void {
+    const held = this.personKeySources
+    held.push(keys)
+    const remove = (): void => void (held.includes(keys) && held.splice(held.indexOf(keys), 1))
+    this.ctx.effect(() => remove, 'shell.person-keys')
+    return remove
+  }
+
+  keyChanges(): Readonly<Record<string, string | null>> {
+    const given = this.answer().keys
+    const person = this.personKeySources.at(-1)?.changes()
+    const made = this.keysMade
+    if (made?.given === given && made.person === person) return made.keys
+    const keys = { ...given, ...person }
+    this.keysMade = { given, person, keys }
+    return keys
+  }
+
+  /** Opens scope `name` under the caller; after `after`, what it puts stands by and takes that one's place in one step. */
   async host(
     name: string,
     apply: (shell: ShellService) => void,
     scope: Scope = [],
+    after?: Hosted,
   ): Promise<Hosted> {
     let placed: Instance = { fiber: name, generation: 0 }
+    const previous = after === undefined ? undefined : hostedFibers.get(after)
     const fiber = this.ctx.plugin({
       name,
       inject: [ShellService.provide, 'dynamis'],
@@ -340,17 +379,27 @@ export abstract class ShellService extends Service implements ShellSlots {
         apply(ctx.shell)
       },
     })
+    if (previous !== undefined) this.ctx.dynamis.succeed(fiber, previous)
     try {
       await fiber
     } catch (error) {
       await fiber.dispose()
       throw error
     }
-    return {
+    if (previous !== undefined) {
+      const rolled = this.ctx.dynamis.rollout(fiber)
+      if (rolled.kind === 'refused') {
+        await fiber.dispose()
+        throw new Error(`the new generation could not take the place of the old: ${rolled.detail}`)
+      }
+    }
+    const hosted: Hosted = {
       by: placed.fiber,
       dispose: () => fiber.dispose(),
       effects: () => report(this.registry(), placed),
     }
+    hostedFibers.set(hosted, fiber)
+    return hosted
   }
 
   changes(): Changes {

@@ -85,6 +85,7 @@ export async function scene(
   qualification: SceneQualification = { agent: true, session: true },
   finishing: SceneFinishing = {},
   tenant: 'own' | 'other' = 'own',
+  record: 'checkpoint' | 'loop' = 'checkpoint',
 ) {
   const access =
     tenant === 'other' ? memoryOtherAccess('intruder', session) : memoryAccess('tester', session)
@@ -190,7 +191,11 @@ export async function scene(
     initial,
     checkpoint: opening,
   })
-  const opened = ok(await view.journal.open(input))
+  const { checkpoint: _opening, ...looped } = input
+  const opened =
+    record === 'loop'
+      ? ok(await view.loopJournal.openLoop({ ...looped, adoption: LOOP_ADOPTION }))
+      : ok(await view.journal.open(input))
   return {
     access,
     accessCheck,
@@ -211,6 +216,12 @@ const HANDOFF_PROVIDER = {
   digest: 'test:message-handoff',
 }
 const DEFINITION = { owner: 'test', name: 'definition', revision: '1', digest: 'test:definition' }
+export const LOOP_ADOPTION = {
+  name: 'careful',
+  version: 'sha256:careful-v1',
+  startedAt: 1_700_000_000_000,
+  seed: 7,
+}
 
 export function openInput(
   fields: Readonly<{

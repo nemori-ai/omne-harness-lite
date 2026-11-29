@@ -24,7 +24,11 @@ async function moduleFiles(): Promise<string[]> {
 
 it('exports the registry factory and the retirement error from the package root', async () => {
   const root: Record<string, unknown> = await import('@omne-harness/execution-environment')
-  expect(Object.keys(root).sort()).toEqual(['RetirementPending', 'createEnvironmentRegistry'])
+  expect(Object.keys(root).sort()).toEqual([
+    'RetirementPending',
+    'createEnvironmentRegistry',
+    'heldInMemory',
+  ])
   expect(typeof root['createEnvironmentRegistry']).toBe('function')
 })
 

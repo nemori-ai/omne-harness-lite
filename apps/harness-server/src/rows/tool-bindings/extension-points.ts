@@ -31,16 +31,17 @@ export type ExtensionSightPorts = Readonly<{
   onChanged(listener: (registry: Registry) => void): () => void
   /** What names this process in a revision. */
   process: string
-  admission?: ExtensionSight['admission']
-  membersOf?: (fiber: string) => readonly Member[] | undefined
+  admission?: (tenant: string) => NonNullable<ExtensionSight['admission']>
+  membersOf?: (tenant: string, fiber: string) => readonly Member[] | undefined
 }>
 
 const titleFrom =
   (
     membersOf: NonNullable<ExtensionSightPorts['membersOf']>,
+    tenant: string,
   ): NonNullable<ExtensionSight['memberTitle']> =>
   (fiber, point, key, id) =>
-    membersOf(fiber)?.find(
+    membersOf(tenant, fiber)?.find(
       member => member.point === point && member.key === key && (member.id ?? '') === id,
     )?.title
 
@@ -64,11 +65,11 @@ export function createExtensionSights(ports: ExtensionSightPorts): ExtensionSigh
         server: () => ports.registry() ?? 'unavailable',
         clients: () => ports.reportsOf(tenant) ?? 'unavailable',
         revisions,
-        ...(ports.admission !== undefined && { admission: ports.admission }),
+        ...(ports.admission !== undefined && { admission: ports.admission(tenant) }),
         protocol: (name, major) => protocolOf(ports.registry(), name, major, scope),
         protocols: () => protocolKeys(ports.registry(), scope),
         ...(ports.membersOf !== undefined && {
-          memberTitle: titleFrom(ports.membersOf),
+          memberTitle: titleFrom(ports.membersOf, tenant),
         }),
       }
     },
@@ -92,29 +93,30 @@ const judgedRules = (rules: PointRules) => ({
   ...(rules.scopes !== undefined && { scopes: rules.scopes }),
 })
 
-function admissionOf(ctx: Context): NonNullable<ExtensionSight['admission']> {
-  return (side, name, rules, form): Admission => {
-    const point = side === 'server' ? serverPointOf(ctx, name) : undefined
-    if (side === 'server' && point === undefined)
-      return { open: false, reason: `${name} is not a point now` }
-    const target: Target =
-      point?.kind === 'category'
-        ? targetOf(point)
-        : { kind: 'point', rules: point?.rules ?? (judgedRules(rules) as never), form }
-    const way =
-      target.kind === 'category'
-        ? target.takes === 'none'
-          ? 'directory'
-          : target.takes
-        : rules.item.kind === 'data'
-          ? 'data'
-          : 'code'
-    const judged = judgeMember(target, { point: name, ...PROBES[way] } as Member)
-    if (judged.kind === 'not') return { open: false, reason: reasonText(judged.reason) }
-    return point?.kind === 'category'
-      ? { open: true, way, category: point.category }
-      : { open: true, way }
-  }
+function admissionOf(ctx: Context): NonNullable<ExtensionSightPorts['admission']> {
+  return tenant =>
+    (side, name, rules, form): Admission => {
+      const point = side === 'server' ? serverPointOf(ctx, name, tenant) : undefined
+      if (side === 'server' && point === undefined)
+        return { open: false, reason: `${name} is not a point now` }
+      const target: Target =
+        point?.kind === 'category'
+          ? targetOf(point)
+          : { kind: 'point', rules: point?.rules ?? (judgedRules(rules) as never), form }
+      const way =
+        target.kind === 'category'
+          ? target.takes === 'none'
+            ? 'directory'
+            : target.takes
+          : rules.item.kind === 'data'
+            ? 'data'
+            : 'code'
+      const judged = judgeMember(target, { point: name, ...PROBES[way] } as Member)
+      if (judged.kind === 'not') return { open: false, reason: reasonText(judged.reason) }
+      return point?.kind === 'category'
+        ? { open: true, way, category: point.category }
+        : { open: true, way }
+    }
 }
 
 const sights = new WeakMap<Context, ExtensionSights>()
@@ -131,8 +133,8 @@ function sightsOf(ctx: Context): ExtensionSights {
     onChanged: listener => ctx.on('dynamis-cordis/changed', listener),
     process: randomBytes(2).toString('hex'),
     admission: admissionOf(ctx),
-    membersOf: fiber =>
-      (ctx.get(pluginServerKey) as PluginServerService | undefined)?.members(fiber),
+    membersOf: (tenant, fiber) =>
+      (ctx.get(pluginServerKey) as PluginServerService | undefined)?.members(tenant, fiber),
   })
   sights.set(ctx, made)
   ctx.effect(() => () => made.close(), 'tool-bindings.extension-points.close')

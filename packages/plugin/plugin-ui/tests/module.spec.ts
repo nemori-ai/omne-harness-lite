@@ -64,7 +64,7 @@ describe('the loader on the client tree', () => {
   it('brings what the signed-in tenant is to load onto the points, in the scope of that tenant', async () => {
     const t = await world()
     t.source.set(ALICE, [given('brand', 'v1', colored('red'))])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
     expect(t.css()).toContain('color:red')
     expect(t.styles(BOB)).toEqual([])
     expect(t.styles('')).toEqual([])
@@ -73,10 +73,11 @@ describe('the loader on the client tree', () => {
   it('follows the source: another version takes the place of the one before; a plugin that left is taken away', async () => {
     const t = await world()
     t.source.set(ALICE, [given('brand', 'v1', colored('red'))])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
     t.source.set(ALICE, [given('brand', 'v2', colored('blue'))])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand@v2']))
-    expect(t.css()).toContain('color:blue')
+    // The next version is the next generation of the same scope: its name is the same, its colour is the new one.
+    await vi.waitFor(() => expect(t.css()).toContain('color:blue'))
+    expect(t.styles()).toEqual(['plugin:brand'])
     t.source.set(ALICE, [])
     await vi.waitFor(() => expect(t.styles()).toEqual([]))
   })
@@ -84,17 +85,17 @@ describe('the loader on the client tree', () => {
   it('leaves what is loaded as it is while the source cannot be read', async () => {
     const t = await world()
     t.source.set(ALICE, [given('brand', 'v1', colored('red'))])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
     const before = t.source.asked.length
     t.source.set(ALICE, 'unavailable')
     await vi.waitFor(() => expect(t.source.asked.length).toBeGreaterThan(before + 1))
-    expect(t.styles()).toEqual(['plugin:brand@v1'])
+    expect(t.styles()).toEqual(['plugin:brand'])
   })
 
   it('takes everything away when the tenant signs out, and asks the source nothing for nobody', async () => {
     const t = await world()
     t.source.set(ALICE, [given('brand', 'v1', colored('red'))])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
     t.shell.scope.set(undefined)
     await vi.waitFor(() => expect(t.styles(ALICE)).toEqual([]))
     const asked = t.source.asked.length
@@ -107,7 +108,7 @@ describe('the loader on the client tree', () => {
     const t = await world()
     t.source.set(ALICE, [given('brand', 'v1', colored('red'))])
     t.source.set(BOB, [given('brand', 'v1', colored('green'))])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
     t.shell.scope.set(BOB)
     await vi.waitFor(() => expect(t.css()).toContain('color:green'))
     expect(t.styles(ALICE)).toEqual([])
@@ -121,13 +122,13 @@ describe('the loader on the client tree', () => {
     expect(t.styles()).toEqual([])
     expect(t.source.asked).toEqual([])
     await t.serve()
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
   })
 
   it('takes away what it loaded when the protocol is withdrawn', async () => {
     const t = await world()
     t.source.set(ALICE, [given('brand', 'v1', colored('red'))])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
     await t.protocol?.dispose()
     await vi.waitFor(() => expect(t.styles()).toEqual([]))
   })
@@ -135,7 +136,7 @@ describe('the loader on the client tree', () => {
   it('takes away what it loaded when the module leaves', async () => {
     const t = await world()
     t.source.set(ALICE, [given('brand', 'v1', colored('red'))])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
     await t.module.dispose()
     expect(t.styles()).toEqual([])
     const asked = t.source.asked.length
@@ -148,21 +149,21 @@ describe('the loader on the client tree', () => {
   it('does not start over when it is told again of the tenant it already loads for', async () => {
     const t = await world()
     t.source.set(ALICE, [given('brand', 'v1', colored('red'))])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
     const asked = t.source.asked.length
     t.shell.scope.set(ALICE)
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(t.source.asked.length).toBe(asked)
-    expect(t.styles()).toEqual(['plugin:brand@v1'])
+    expect(t.styles()).toEqual(['plugin:brand'])
   })
 
   it('does not load for a tenant that left again before its turn came', async () => {
     const t = await world()
     t.source.set(ALICE, [given('brand', 'v1', colored('red'))])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
     t.shell.scope.set(BOB)
     t.shell.scope.set(ALICE)
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(t.source.asked).not.toContain(BOB)
   })
@@ -175,13 +176,13 @@ describe('the loader on the client tree', () => {
     ])
     await vi.waitFor(() =>
       expect(t.shell.changes().conflicts).toEqual([
-        { point: STYLE_POINT, key: 'notes.send', by: ['plugin:brand@v1', 'plugin:other@v1'] },
+        { point: STYLE_POINT, key: 'notes.send', by: ['plugin:brand', 'plugin:other'] },
       ]),
     )
     expect(t.styles()).toEqual([])
     expect(t.css()).not.toContain('color:')
     t.source.set(ALICE, [given('other', 'v1', colored('blue'))])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:other@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:other']))
     expect(t.css()).toContain('color:blue')
   })
 
@@ -197,7 +198,7 @@ describe('the loader on the client tree', () => {
       given('brand', 'v1', colored('red')),
       given('broken', 'v1', { point: STYLE_POINT, key: 'notes.nowhere', data: {} }),
     ])
-    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand@v1']))
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
     await new Promise(resolve => setTimeout(resolve, 10))
     expect(t.shell.changes().refused).toEqual([])
   })

@@ -17,7 +17,7 @@ import type {
   ServedProtocol,
   StandaloneRegistry,
 } from './registry.ts'
-import { noPoints, points } from './points.ts'
+import { noPoints, points, type Points } from './points.ts'
 import {
   PROTOCOLS,
   busy,
@@ -29,6 +29,7 @@ import {
   open,
   protocolItem,
   protocolsContract,
+  scopedKeysOn,
   scopedOn,
   scopedSignature,
   type Open,
@@ -157,15 +158,20 @@ export function createDesk(read: () => Registry, options: DeskOptions = {}): Pro
       declared = facts
       // The points are not counted: a change of them resends the snapshot at the same revision.
       if (!same) tell({ revision, change: 'points', points: declared.facts })
-      const signature = scopedSignature(registry)
+      const signature = scopedSignature(registry, publicOf(declared))
       if (signature === seen) return
       seen = signature
       scoped += 1
       tell({ revision, change: 'scoped', scoped })
     },
     scoped: asker => scopedOn(read(), asker),
+    scopedKeys: asker => scopedKeysOn(read(), asker, publicOf(declared)),
   }
 }
+
+/** The points whose keys are public, as last read. */
+const publicOf = (points: Points): ReadonlySet<string> =>
+  new Set(points.facts.filter(fact => fact.keys !== undefined).map(fact => fact.name))
 
 function mustInstall(
   registry: Registry,
@@ -191,6 +197,7 @@ export function createStandaloneRegistry(options: DeskOptions = {}): StandaloneR
     enter: desk.enter,
     subscribe: desk.subscribe,
     scoped: desk.scoped,
+    scopedKeys: desk.scopedKeys,
     own: contribution => mount(contribution),
     mount,
   }

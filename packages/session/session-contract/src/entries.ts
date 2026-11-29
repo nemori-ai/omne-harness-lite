@@ -229,6 +229,7 @@ export type SessionEntry =
       kind:
         | 'session.mode-changed'
         | 'session.model-selected'
+        | 'session.loop-selected'
         | 'session.declaration-adopted'
         | 'session.context-registration-changed'
         | 'session.recovery-input-adopted'
@@ -590,6 +591,7 @@ export const SESSION_ENTRY_KINDS: readonly SessionEntryKind[] = Object.freeze([
   'session.prompt-segment-admitted',
   'session.mode-changed',
   'session.model-selected',
+  'session.loop-selected',
   'session.declaration-adopted',
   'session.permission-assigned',
   'session.authorization-expressed',

@@ -1,3 +1,4 @@
+import { sessionExecutionStatusKey } from './execution-status.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type {
   AgentExecutionId,
@@ -270,13 +271,13 @@ function createModelLogConsumption<P>(
       tenant: access.tenant,
       execution: target.execution,
     }
-    const loaded = await ports.load(reading)
+    const loaded = await ports.status(reading)
     if ('failure' in loaded) return agentFailure('load', loaded.failure)
     const { revision } = loaded.ok
     const saved = savedProgress(work.ok, run, target.execution, CHANNEL)
     const read = await entriesAfter(ports.entries, reading, saved?.position ?? null)
     if ('failure' in read) return agentFailure('load', read.failure)
-    const again = await ports.load(reading)
+    const again = await ports.status(reading)
     if ('failure' in again) return agentFailure('load', again.failure)
     const window = read.ok.filter(isModelItem)
     if (again.ok.revision !== revision)
@@ -365,6 +366,7 @@ export function createSessionModelLogConsumptionPlugin<P>(
       name: 'session-ad05',
       inject: {
         [agentJournalKey]: null,
+        [sessionExecutionStatusKey]: null,
         [agentJournalEntriesKey]: null,
         [agentMaterialsKey]: null,
         [sessionTransactionsKey]: null,
@@ -382,7 +384,7 @@ export function createSessionModelLogConsumptionPlugin<P>(
         const consume = createModelLogConsumption<P>(input, {
           readWork: access => session.work.readWork(access),
           readCall: (access, producer) => session.work.readCall({ ...access, producer }),
-          load: value => journal.load(value),
+          status: value => ctx[sessionExecutionStatusKey].read(value),
           acknowledge: value => journal.acknowledge(value),
           warn,
           entries: value => entries.read(value),

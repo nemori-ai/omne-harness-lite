@@ -1,5 +1,5 @@
 import { fork } from 'node:child_process'
-import { existsSync, watch } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { once } from 'node:events'
@@ -27,17 +27,18 @@ it.each(['in-transaction', 'after-commit'])(
     try {
       await new Promise<void>((resolve, reject) => {
         const timer = setTimeout(() => {
-          observer.close()
+          clearInterval(observer)
           reject(new Error(`Child did not reach crash point: ${stderr}`))
         }, 10000)
         const finish = () => {
           clearTimeout(timer)
-          observer.close()
+          clearInterval(observer)
           resolve()
         }
-        const observer = watch(initial.root, () => {
+        // A directory event can be merged or missed (macOS): look for the marker on a timer.
+        const observer = setInterval(() => {
           if (phase === 'in-transaction' && existsSync(marker)) finish()
-        })
+        }, 20)
         child.once('message', message => {
           if (phase === 'after-commit') {
             expect(message).toMatchObject({ kind: 'result', result: { kind: 'recorded' } })
@@ -46,7 +47,7 @@ it.each(['in-transaction', 'after-commit'])(
         })
         child.once('exit', () => {
           clearTimeout(timer)
-          observer.close()
+          clearInterval(observer)
           reject(new Error(`Child exited before crash: ${stderr}`))
         })
         if (phase === 'in-transaction' && existsSync(marker)) finish()

@@ -9,7 +9,6 @@ export const slots = {
   say: { kind: 'one' },
   attached: { kind: 'list' },
   actions: { kind: 'list' },
-  keymap: { kind: 'one' },
 } as const
 
 export type SlotName = keyof typeof slots
@@ -145,8 +144,7 @@ export type ActionItem = Readonly<{
   run: () => void | Promise<void>
 }>
 
-export type KeymapItem = Readonly<{
-  id: string
+export type PersonKeys = Readonly<{
   changes: () => Readonly<Record<string, string | null>>
   subscribe: (listener: () => void) => () => void
 }>
@@ -162,7 +160,6 @@ export type SlotItems = {
   say: SayItem
   attached: AttachedItem
   actions: ActionItem
-  keymap: KeymapItem
 }
 
 export type ItemOf<K extends SlotName> = SlotItems[K]

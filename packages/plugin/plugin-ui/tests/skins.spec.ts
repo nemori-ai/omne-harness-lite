@@ -95,11 +95,11 @@ describe('skins on the client tree', () => {
       given('brand', 'v1', colored('red')),
     ])
     await vi.waitFor(() => expect(t.shell.look()).toBe('sea'))
-    expect(t.standing()).toEqual([['plugin:sea@v1', lookScope(ALICE, 'sea')]])
+    expect(t.standing()).toEqual([['plugin:sea', lookScope(ALICE, 'sea')]])
     expect(t.css()).toContain('color:blue')
     expect(t.store.get(ALICE)).toEqual(named('sea'))
     t.shell.wear(undefined)
-    expect(t.standing()).toEqual([['plugin:brand@v1', tenantScope(ALICE)]])
+    expect(t.standing()).toEqual([['plugin:brand', tenantScope(ALICE)]])
   })
 
   it('two skins on one key are not a conflict: with nothing chosen none is worn, and the interface is as without a skin', async () => {
@@ -122,7 +122,7 @@ describe('skins on the client tree', () => {
       givenSkin('ink', 'v1', colored('black')),
     ])
     await vi.waitFor(() => expect(t.shell.look()).toBe('ink'))
-    expect(t.standing()).toEqual([['plugin:ink@v1', lookScope(ALICE, 'ink')]])
+    expect(t.standing()).toEqual([['plugin:ink', lookScope(ALICE, 'ink')]])
     expect(t.css()).toContain('color:black')
     expect(t.css()).not.toContain('color:blue')
   })

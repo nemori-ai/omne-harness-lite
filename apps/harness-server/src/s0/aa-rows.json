@@ -49,6 +49,7 @@
     "session-conditions",
     "agent-journal",
     "agent-adoptions",
+    "agent-loops",
     "adoption-sources",
     "agent-model-selection",
     "agent-cards",
@@ -128,7 +129,8 @@
     "plugin-access",
     "plugin-host",
     "plugin-notification",
-    "plugin-server"
+    "plugin-server",
+    "plugin-storage"
   ],
   "trusted": [
     {
@@ -456,6 +458,14 @@
       ]
     },
     {
+      "row": "plugin-storage",
+      "names": [
+        "storage",
+        "tenantDomainLookup",
+        "tenantDomainRegistration"
+      ]
+    },
+    {
       "row": "mcp",
       "names": [
         "settingsSecretCustody",
@@ -479,6 +489,13 @@
     },
     {
       "row": "agent-model-selection",
+      "names": [
+        "storage",
+        "tenantDomainLookup"
+      ]
+    },
+    {
+      "row": "agent-loops",
       "names": [
         "storage",
         "tenantDomainLookup"

@@ -3,6 +3,7 @@ import {
   type AgentJournal,
   type CallerCommit,
   type ExecutionMutation,
+  type LoopJournalCommit,
 } from '@omne-harness/agent-contract'
 import {
   type HistoryEntry,
@@ -17,8 +18,8 @@ import { canonical } from './session-values.ts'
 
 export function sessionCaller<P>(input: ExecutionMutation<P>, method: JournalWrite): CallerCommit {
   const caller =
-    method === 'commit'
-      ? (input as Parameters<AgentJournal<P>['commit']>[0]).caller
+    method === 'commit' || method === 'appendLoop'
+      ? (input as Parameters<AgentJournal<P>['commit']>[0] | LoopJournalCommit<P>).caller
       : method === 'recordResult'
         ? (input as Parameters<AgentJournal<P>['recordResult']>[0]).transfer
         : { kind: 'none' as const }

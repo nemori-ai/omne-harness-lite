@@ -72,6 +72,32 @@ describe('a scope a module opens under itself', () => {
     expect(t.styles()).toEqual([])
   })
 
+  it('opened after another, takes its place in one step: at no change both stand, and none is left out', async () => {
+    const t = await world()
+    const first = await t.shell.host('guest:a', shell => shell.putStyle('notes.send', red))
+    const seen: string[][] = []
+    const stop = t.root.on('dynamis-cordis/changed', () => void seen.push(t.styles()))
+    const second = await t.shell.host(
+      'guest:a',
+      shell => shell.putStyle('notes.send', blue),
+      [],
+      first,
+    )
+    await first.dispose()
+    stop()
+    expect(second.by).toBe(first.by)
+    expect(seen.length).toBeGreaterThan(0)
+    expect(seen.filter(each => each.length !== 1)).toEqual([])
+    const placed = t.shell
+      .registry()
+      .placed.filter(each => each.point === STYLE_POINT)
+      .map(each => JSON.stringify(each.item))
+    expect(placed).toHaveLength(1)
+    expect(placed[0]).toContain('blue')
+    await second.dispose()
+    expect(t.styles()).toEqual([])
+  })
+
   it('leaves with the module that opened it', async () => {
     const t = await world()
     await t.shell.host('guest:a', shell => shell.putStyle('notes.send', red))

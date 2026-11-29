@@ -52,6 +52,7 @@ identity.account.rail | 窄条里的账号钮 | 侧栏收成窄条时的账号 |
 identity.login | 登录的卡 | 登录门里的那张卡 | shell.gate | tokens style | 没登录时 | identity-ui
 identity.login.form | 登录的表单 | 填登录名与密码 | identity.login | tokens style | 没登录时 | identity-ui
 identity.login.submit | 登录按钮 | 提交登录或注册 | identity.login.form | tokens style | 没登录时 | identity-ui
+mcp.create | 新建接入点 | 一次填完名字、地址与认证的表 | assets.panel | tokens style | 在 MCP 页签点了「新建」时 | mcp-ui
 mcp.endpoint | 接入点 | 一个 MCP 接入点 | mcp.page | tokens style | 有接入点时 | mcp-ui
 mcp.endpoint.actions | 动作清单 | 这个接入点的动作，或清单为什么还没取得 | mcp.endpoint | tokens style | 这个接入点的状态读到时 | mcp-ui
 mcp.endpoint.connect | 连接 | OAuth 接入点在浏览器里连上、等你同意或断开 | mcp.endpoint | tokens style | 这个接入点用 OAuth 且状态读到时 | mcp-ui
@@ -121,26 +122,26 @@ session.transcript.failure | 失败的通知 | 一轮失败了，可以重试 | 
 session.transcript.reasoning | 推理行 | Agent 想的过程 | session.transcript | tokens style | 有推理内容时 | session-ui
 session.transcript.tool-call | 工具调用行 | 一次工具调用的过程行 | session.transcript | tokens style | 有工具调用时 | session-ui
 session.transcript.user-message | 你的消息 | 你说的一条话 | session.transcript | tokens style render | 有消息时 | session-ui
-shell.app | 整个应用 | 窗口里的一切。换主题、换品牌色，就是给它放令牌。 | – | tokens style | 一直在 | DesktopShell
-shell.back | 反面 | 应用翻过来的一面的外框，里面是放在反面的那一样 | shell.app | tokens style | 有反面时 | DesktopShell
-shell.figure | 形 | Agent 的形：在窗口里，也在拿出窗口之后的桌面上 | shell.app | tokens style | 一直在 | DesktopShell
-shell.figure.frame | 观测框 | 按着 ⌘ 拿着形时，圈住手下那个窗口的框 | shell.app | tokens style | 按着 ⌘ 拿着形经过一个窗口时 | DesktopShell
-shell.figure.label | 签 | 拿着形时写在旁边的一两行：松手会去哪，按着 ⌘ 看的是哪个窗口 | shell.app | tokens style | 形在桌面上被拿着时 | DesktopShell
-shell.figure.note | 说话笺 | 对 Agent 说一句话的笺，只有一块：桌面上单击形、窗口里按随身入口，开的都是它 | shell.app | tokens style | 说话笺开着时 | DesktopShell
-shell.figure.told | 告知笺 | 形在家里说给人听的一句：一个模块的提示 | shell.sidebar | tokens style | 有提示时 | DesktopShell
-shell.gate | 登录门 | 没登录时屏幕中间的一块 | shell.app | tokens style | 没登录时 | DesktopShell
-shell.sidebar | 侧栏 | 左边放家、导航与账号的一列 | shell.app | tokens style | 登录之后 | DesktopShell
-shell.sidebar.appearance | 外观钮 | 换主题与字号 | shell.sidebar.footer | tokens style | 登录之后 | DesktopShell
-shell.sidebar.fold | 侧栏折叠钮 | 把侧栏收成窄条或展开 | shell.sidebar | tokens style | 宽窗口时 | DesktopShell
-shell.sidebar.footer | 侧栏底栏 | 账号与外观所在的一行 | shell.sidebar | tokens style | 登录之后 | DesktopShell
-shell.sidebar.home | 家 | Agent 的形平时在的地方，点了回对话 | shell.sidebar | tokens style | 登录之后 | DesktopShell
-shell.sidebar.menu | 导航开关 | 窄窗口里打开导航 | shell.sidebar | tokens style | 窄窗口时 | DesktopShell
-shell.sidebar.nav | 导航 | 各个页面的入口 | shell.sidebar | tokens style | 登录之后 | DesktopShell
-shell.sidebar.nav.row | 导航的一行 | 一个页面的入口 | shell.sidebar.nav | tokens style | 登录之后 | DesktopShell
-shell.sidebar.turn | 翻面的记号 | 侧栏底栏里「翻到反面」的钮 | shell.sidebar.footer | tokens style | 有反面时 | DesktopShell
-shell.sidebar.utility | 靠下的导航 | 不常去的页面的入口 | shell.sidebar | tokens style | 有这样的页面时 | DesktopShell
-shell.workspace | 主区 | 右边放页面的地方 | shell.app | tokens style | 登录之后 | DesktopShell
-shell.workspace.page | 一页 | 主区里一个页面的容器 | shell.workspace | tokens style | 登录之后 | DesktopShell
+shell.app | 整个应用 | 窗口里的一切。换主题、换品牌色，就是给它放令牌。 | – | tokens style (others closed: locked) | 一直在 | DesktopShell
+shell.back | 反面 | 应用翻过来的一面的外框，里面是放在反面的那一样 | shell.app | tokens style (others closed: locked) | 有反面时 | DesktopShell
+shell.figure | 形 | Agent 的形：在窗口里，也在拿出窗口之后的桌面上 | shell.app | tokens style (others closed: speaks-as-system) | 一直在 | DesktopShell
+shell.figure.frame | 观测框 | 按着 ⌘ 拿着形时，圈住手下那个窗口的框 | shell.app | tokens style (others closed: speaks-as-system) | 按着 ⌘ 拿着形经过一个窗口时 | DesktopShell
+shell.figure.label | 签 | 拿着形时写在旁边的一两行：松手会去哪，按着 ⌘ 看的是哪个窗口 | shell.app | tokens style (others closed: speaks-as-system) | 形在桌面上被拿着时 | DesktopShell
+shell.figure.note | 说话笺 | 对 Agent 说一句话的笺，只有一块：桌面上单击形、窗口里按随身入口，开的都是它 | shell.app | tokens style (others closed: speaks-as-system) | 说话笺开着时 | DesktopShell
+shell.figure.told | 告知笺 | 形在家里说给人听的一句：一个模块的提示 | shell.sidebar | tokens style (others closed: speaks-as-system) | 有提示时 | DesktopShell
+shell.gate | 登录门 | 没登录时屏幕中间的一块 | shell.app | tokens style (others closed: no-tenant) | 没登录时 | DesktopShell
+shell.sidebar | 侧栏 | 窗口一边放家、导航与账号的一列，缺省在左边 | shell.app | tokens style (others closed: locked) | 登录之后 | DesktopShell
+shell.sidebar.appearance | 外观钮 | 换主题与字号 | shell.sidebar.footer | tokens style (others closed: locked) | 登录之后 | DesktopShell
+shell.sidebar.fold | 侧栏折叠钮 | 把侧栏收成窄条或展开 | shell.sidebar | tokens style (others closed: locked) | 宽窗口时 | DesktopShell
+shell.sidebar.footer | 侧栏底栏 | 账号与外观所在的一行 | shell.sidebar | tokens style (others closed: locked) | 登录之后 | DesktopShell
+shell.sidebar.home | 家 | Agent 的形平时在的地方，点了回对话 | shell.sidebar | tokens style (others closed: locked) | 登录之后 | DesktopShell
+shell.sidebar.menu | 导航开关 | 窄窗口里打开导航 | shell.sidebar | tokens style (others closed: locked) | 窄窗口时 | DesktopShell
+shell.sidebar.nav | 导航 | 各个页面的入口 | shell.sidebar | tokens style (others closed: locked) | 登录之后 | DesktopShell
+shell.sidebar.nav.row | 导航的一行 | 一个页面的入口 | shell.sidebar.nav | tokens style (others closed: locked) | 登录之后 | DesktopShell
+shell.sidebar.turn | 翻面的记号 | 侧栏底栏里「翻到反面」的钮 | shell.sidebar.footer | tokens style (others closed: locked) | 有反面时 | DesktopShell
+shell.sidebar.utility | 靠下的导航 | 不常去的页面的入口 | shell.sidebar | tokens style (others closed: locked) | 有这样的页面时 | DesktopShell
+shell.workspace | 主区 | 右边放页面的地方 | shell.app | tokens style (others closed: locked) | 登录之后 | DesktopShell
+shell.workspace.page | 一页 | 主区里一个页面的容器 | shell.workspace | tokens style (others closed: locked) | 登录之后 | DesktopShell
 tool.call-children | 子调用 | 一次调用之下每个子调用的一行 | session.side.background-call | tokens style | 调用发起过子调用时 | tool-ui
 tool.call-output | 调用的输出 | 一项后台调用写出的文字 | session.side.background-call | tokens style | 调用有文字输出时 | tool-ui
 tool.code-card | Code 的调用 | 对话里一次 Code 调用：过程行、程序与子调用 | session.transcript | tokens style | 对话里有 Code 的调用时 | tool-ui

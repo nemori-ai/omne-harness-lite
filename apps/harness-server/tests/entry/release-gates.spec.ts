@@ -67,12 +67,17 @@ const EXPECTED: Readonly<
     ['submit', 'auto', ['submit']],
   ],
   SwitchWorkspace: [['invoke', 'ask', []]],
+  Loops: [
+    ['read', 'auto', ['help', 'list', 'show', 'current']],
+    ['select', 'auto', ['use']],
+  ],
   OmneExtensionPoints: [['read', 'auto', ['help', 'tree', 'find', 'show', 'changes']]],
   OmneExtensions: [
     ['read', 'auto', ['help', 'categories', 'list', 'show', 'impact', 'result', 'settings']],
     ['change', 'auto', ['publish', 'enable', 'disable', 'remove']],
     ['export', 'auto', ['export']],
     ['configure', 'ask', ['configure']],
+    ['clear-data', 'ask', ['clear-data']],
   ],
   Screen: [
     ['read', 'auto', ['help']],

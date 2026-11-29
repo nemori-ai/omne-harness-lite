@@ -44,6 +44,8 @@
 - `RuntimeContextTenantBlocksService` · `cordis.d.ts`
 - `RuntimeContextTenantScopeService` · `cordis.d.ts`
 - `RuntimeContextTrustService` · `cordis.d.ts`
+- `TENANT_BLOCKS_EXAMPLE` · `cordis.d.ts`
+- `TENANT_BLOCKS_POINT` · `cordis.d.ts`
 - `runtimeContextKey` · `cordis.d.ts`
 - `runtimeContextReaderEligibilityKey` · `cordis.d.ts`
 - `runtimeContextScopeKey` · `cordis.d.ts`
@@ -65,6 +67,9 @@
 ```ts
 import { type Context, type Plugin, Service } from '@deepseek-ai/cordis';
 import type { StaticContribution, StaticRegistration, StaticScopeHolder, ConsumerClass, ContextBlockKey, ReaderEligibilityHandoff, RuntimeContextOperations, RuntimeContextTrust, ScopeRef, ViewRevision } from '@omne-harness/runtime-context-contract';
+import { type Scope } from '@omne-harness/dynamis';
+import { type DynamisService } from '@omne-harness/dynamis-cordis/cordis';
+import type { TenantId } from '@omne-harness/legal-identity';
 type Operation<P, O extends keyof RuntimeContextOperations<P>> = {
     args: Parameters<RuntimeContextOperations<P>[O]>;
     result: ReturnType<RuntimeContextOperations<P>[O]>;
@@ -103,12 +108,15 @@ export declare abstract class RuntimeContextReaderEligibilityService<P = unknown
     abstract current(...args: Parameters<ReaderEligibilityHandoff<P>['current']>): ReturnType<ReaderEligibilityHandoff<P>['current']>;
 }
 export declare const runtimeContextReaderEligibilityKey = "runtimeContextReaderEligibility";
+export declare const TENANT_BLOCKS_POINT = "runtime-context.tenant-blocks";
+export declare const TENANT_BLOCKS_EXAMPLE: string;
 export declare class RuntimeContextTenantBlocksService extends Service {
     static readonly provide = "runtimeContextTenantBlocks";
-    private readonly registry;
-    constructor(ctx: Context);
+    protected readonly tree: DynamisService;
+    private readonly scopeOf;
+    constructor(ctx: Context, scopeOf: (tenant: TenantId) => Scope);
     register(contribution: StaticContribution): void;
-    current(): StaticRegistration;
+    current(tenant: TenantId): StaticRegistration;
 }
 export declare const runtimeContextTenantBlocksKey = "runtimeContextTenantBlocks";
 export declare const runtimeContextTenantBlocksPlugin: Plugin.Object;
@@ -151,7 +159,31 @@ export type { ScopeRef, ScopeText, ContextBlockKey, ConsumerClass, ContextBlocks
 ## 声明文件 `tenant-blocks.d.ts`
 
 ```ts
-import { type StaticContribution, type StaticRegistration } from '@omne-harness/runtime-context-contract';
+import { type ContextBlockKey, type NeedBinding, type StaticBlock, type StaticContribution, type StaticRegistration } from '@omne-harness/runtime-context-contract';
+export type TenantBlockItem = Readonly<{
+    kind: 'block';
+    block: StaticBlock;
+}> | Readonly<{
+    kind: 'need';
+    binding: NeedBinding;
+}>;
+export declare function placeOf(item: TenantBlockItem): Readonly<{
+    key: ContextBlockKey;
+    id: string;
+    digest: string;
+}>;
+export declare function counts(entry: Readonly<{
+    key: string;
+    id: string;
+    scope: readonly string[];
+    item: unknown;
+}>): boolean;
+export declare function withJudgedBindings(registration: StaticRegistration, entries: readonly Readonly<{
+    scope: readonly string[];
+    item: TenantBlockItem;
+}>[]): StaticRegistration;
+export declare const itemsOf: (contribution: StaticContribution) => readonly TenantBlockItem[];
+export declare function registrationOf(items: readonly TenantBlockItem[], conflicting: ReadonlySet<ContextBlockKey>): StaticRegistration;
 export interface StaticRegistry {
     register(contribution: StaticContribution): () => void;
     current(): StaticRegistration;

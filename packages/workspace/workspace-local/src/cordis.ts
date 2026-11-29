@@ -1,8 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
+import { typeLookup } from '@omne-harness/workspace'
 import type {
-  ManagementType,
-  ManagementTypes,
   WorkspaceCatalog,
   WorkspaceGovernance,
   WorkspaceInstances,
@@ -13,12 +12,12 @@ import {
   WorkspaceGovernanceService,
   WorkspaceInstancesService,
   WorkspaceSourcesService,
-  WorkspaceTypesService,
+  workspaceTypesKey,
 } from '@omne-harness/workspace-cordis-contract/cordis'
 import { createWorkspaceLocalApplication, type WorkspaceLocalOptions } from './application.ts'
 
-/** What the assembly gives: everything but the storage, which is injected. */
-export type WorkspaceLocalConfiguration = Omit<WorkspaceLocalOptions<unknown>, 'sql'> &
+/** What the assembly gives: everything but the storage, which is injected, and the types, read on the point. */
+export type WorkspaceLocalConfiguration = Omit<WorkspaceLocalOptions<unknown>, 'sql' | 'types'> &
   Readonly<{ sql: Omit<WorkspaceLocalOptions<unknown>['sql'], 'storage'> }>
 
 class LocalGovernance extends WorkspaceGovernanceService {
@@ -79,18 +78,6 @@ class LocalSources extends WorkspaceSourcesService {
   }
 }
 
-class LocalTypes extends WorkspaceTypesService {
-  private readonly registry: ManagementTypes
-  constructor(ctx: Context, registry: ManagementTypes) {
-    super(ctx)
-    this.registry = registry
-  }
-  protected add(type: ManagementType) {
-    const contribution = this.registry.contribute(type)
-    return () => contribution.release()
-  }
-}
-
 export function createWorkspaceLocalPlugin() {
   return {
     name: 'workspace-local',
@@ -99,13 +86,13 @@ export function createWorkspaceLocalPlugin() {
       const application = createWorkspaceLocalApplication({
         ...config,
         sql: { ...config.sql, storage: ctx.storage },
+        types: typeLookup(tenant => ctx.get(workspaceTypesKey)?.current(tenant) ?? []),
       })
       const bound = [
         ctx.plugin(LocalGovernance, application.governance),
         ctx.plugin(LocalInstances, application.instances),
         ctx.plugin(LocalCatalog, application.catalog),
         ctx.plugin(LocalSources, application.sources),
-        ctx.plugin(LocalTypes, application.types),
       ]
       await Promise.all(bound.map(fiber => fiber.await()))
     },

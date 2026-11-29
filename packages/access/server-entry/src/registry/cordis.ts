@@ -63,4 +63,5 @@ export class AccessRegistryProvider extends AccessRegistryService implements Reg
     this.desk.enter(key, name, scope)
   readonly subscribe: RegistryForPipeline['subscribe'] = listener => this.desk.subscribe(listener)
   readonly scoped: RegistryForPipeline['scoped'] = asker => this.desk.scoped(asker)
+  readonly scopedKeys: RegistryForPipeline['scopedKeys'] = asker => this.desk.scopedKeys(asker)
 }

@@ -573,3 +573,116 @@ describe('the registry with no Cordis under it', () => {
     expect(heard).toEqual(['mounted'])
   })
 })
+
+/** A point with public keys, as a domain declares one. */
+const KINDS = Object.freeze({
+  name: 'demo.kinds',
+  title: '演示的种类',
+  tree: 'server',
+  arity: 'keyed-one',
+  keyFrom: null,
+  key: 'the name of a kind',
+  gives: 'nothing: the item is data',
+  item: Object.freeze({ kind: 'data', fields: Object.freeze({}) }),
+  resolve: 'conflict',
+  binding: 'run',
+  onError: 'a key with two items is no kind',
+  version: 1,
+  revision: 1,
+  keys: 'public',
+  conformance: null,
+  summary: 'The kinds there are.',
+} as const)
+
+describe('the keys a tenant puts on a point with public keys', () => {
+  it('are answered to that tenant by scopedKeys and to no one else; a new one moves the count of the scoped', async () => {
+    const root = new Context()
+    await root.plugin(DynamisService)
+    await root.plugin(AccessRegistryProvider)
+    const registry = root.accessRegistry as unknown as AccessRegistryProvider
+    const put = (name: string, key: string, scope: readonly string[]) =>
+      root.plugin({
+        name,
+        inject: ['dynamis'],
+        apply(ctx: Context) {
+          ctx.dynamis.put(by => [
+            {
+              point: KINDS.name,
+              key,
+              id: '',
+              scope,
+              rank: 0,
+              digest: `${key}@${by.fiber}`,
+              item: {},
+            },
+          ])
+        },
+      })
+    await root.plugin({
+      name: 'kinds-host',
+      inject: ['dynamis'],
+      apply: ctx => void ctx.dynamis.put([declare(KINDS)]),
+    })
+    await put('deployment', 'shared', []).await()
+    await flush()
+    const counted = registry.subscribe(() => undefined)
+    const before = counted.scoped
+    counted.unsubscribe()
+    await put('acme plugin', 'notes', ['tenants', 'acme']).await()
+    await flush()
+    expect(registry.scopedKeys(['tenants', 'acme'])).toEqual([
+      { name: 'demo.kinds', keys: ['notes'] },
+    ])
+    expect(registry.scopedKeys(['tenants', 'beta'])).toEqual([])
+    expect(registry.scopedKeys([])).toEqual([])
+    const after = registry.subscribe(() => undefined)
+    expect(after.scoped).toBeGreaterThan(before)
+    after.unsubscribe()
+  })
+
+  it('on a point a tenant declared itself, are answered to that tenant alone, and move the count (C25)', async () => {
+    const root = new Context()
+    await root.plugin(DynamisService)
+    await root.plugin(AccessRegistryProvider)
+    const registry = root.accessRegistry as unknown as AccessRegistryProvider
+    const acme = ['tenants', 'acme']
+    const mine = { ...KINDS, name: 'acme.kinds' }
+    await root
+      .plugin({
+        name: 'acme plugin',
+        inject: ['dynamis'],
+        apply: ctx => void ctx.dynamis.put([declare(mine, acme)]),
+      })
+      .await()
+    await flush()
+    const counted = registry.subscribe(() => undefined)
+    const before = counted.scoped
+    counted.unsubscribe()
+    await root
+      .plugin({
+        name: 'acme other plugin',
+        inject: ['dynamis'],
+        apply(ctx: Context) {
+          ctx.dynamis.put([
+            {
+              point: mine.name,
+              key: 'park',
+              id: '',
+              scope: acme,
+              rank: 0,
+              digest: 'park',
+              item: {},
+            },
+          ])
+        },
+      })
+      .await()
+    await flush()
+    expect(registry.scopedKeys(acme)).toEqual([{ name: 'acme.kinds', keys: ['park'] }])
+    expect(registry.scopedKeys(['tenants', 'beta'])).toEqual([])
+    const after = registry.subscribe(() => undefined)
+    expect(after.scoped).toBeGreaterThan(before)
+    expect(after.points.map(point => point.name)).not.toContain('acme.kinds')
+    after.unsubscribe()
+  })
+})

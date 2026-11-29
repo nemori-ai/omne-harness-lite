@@ -49,9 +49,9 @@ export type SkillEntrySource<P> = Readonly<{
   >
 }>
 
-const PREFIX = /^[a-z][a-z0-9]*__$/u
+const PREFIX = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*__$/u
 
-/** A prefix is lower-case letters and digits ending in two underscores, as `mcp__`. */
+/** A prefix is a name of lower-case letters, digits and single hyphens, ending in two underscores, as `mcp__` or `desk-notes__`. */
 export function isSkillSourcePrefix(value: string): boolean {
   return PREFIX.test(value)
 }

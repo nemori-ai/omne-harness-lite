@@ -2,6 +2,7 @@ import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context, type Message } from '@deepseek-ai/cordis'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { afterEach, expect, it, vi } from 'vitest'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import {
@@ -517,6 +518,7 @@ it('logs nothing when the unload drains', async () => {
 
 it('answers unavailable for ordinary access while the two access port services are absent', async () => {
   const ctx = new Context()
+  await ctx.plugin(DynamisService)
   await ctx.plugin(ExecutionEnvironmentRegistry)
   await ctx.plugin(filesFacilityPlugin)
   await ctx.plugin(hostPlugin())

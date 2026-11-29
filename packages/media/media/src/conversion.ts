@@ -191,7 +191,7 @@ export function createConversion(deps: MediaDependencies, objects: Objects) {
     const { definition } = resolved
     const kept = await index.readRepresentation({ tenant: row.tenant, key: row.key, definition })
     if ('ok' in kept && kept.ok !== null) return done(kept.ok)
-    const lease = deps.engines()?.borrow(resolved.engine) ?? null
+    const lease = deps.engines()?.borrow(resolved.engine, access.tenant) ?? null
     if (lease === null) return failed('engine-unavailable')
     try {
       return await withEngine(access, todo, lease, stop)

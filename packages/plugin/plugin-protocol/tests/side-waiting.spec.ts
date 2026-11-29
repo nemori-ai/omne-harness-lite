@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   createLoader,
-  fiberOf,
+  floorKeyOf,
   standingOf,
   stepSide,
   UNWANTED,
@@ -87,7 +87,7 @@ describe('等着对底算有了结局，不算要装的', () => {
       held: new Set(),
       loading: false,
     })
-    expect(fiberOf('tidy', 'v1')).toBe('plugin:tidy@v1')
+    expect(floorKeyOf('tidy', 'v1')).toBe('plugin:tidy@v1')
   })
 })
 
@@ -127,5 +127,49 @@ describe('回路：缺口的一份等着，出现了再装', () => {
     loader.appeared('nobody')
     await loader.idle()
     expect(installs).toEqual(['tidy'])
+  })
+})
+
+const GONE: readonly Absent[] = [{ kind: 'point', name: 'skins.sources' }]
+const LOST: SideEvent = { kind: 'lost', lacks: GONE }
+
+describe('装上的一份站着的点没了', () => {
+  it('装上：等着，记缺的点，卸下这一版', () => {
+    expect(stepSide({ kind: 'loaded', version: 'v1' }, LOST)).toEqual({
+      state: { kind: 'waiting', version: 'v1', lacks: GONE },
+      effects: [unload('v1')],
+    })
+  })
+
+  it.each([
+    ['不要', UNWANTED],
+    ['在装：装载的结局说了算', loading('v2', { over: 'v1' })],
+    ['装失败', { kind: 'failed', version: 'v1', reason: 'the file is gone' }],
+    ['等着', waiting('v1')],
+    ['被底停掉', { kind: 'held', version: 'v1' }],
+  ] as const)('%s：不变', (_, state) => {
+    expect(stepSide(state as SideState, LOST)).toEqual({ state, effects: [] })
+  })
+
+  it('回路：卸下这一版，等着；点回来了说「出现了」，用同一版再装，这次装上', async () => {
+    const installs: string[] = []
+    const removed: string[] = []
+    const loader = createLoader({
+      install: async listed => {
+        installs.push(listed.version)
+        return { kind: 'installed', remove: () => void removed.push(listed.version) }
+      },
+    })
+    loader.converge([{ name: 'more', version: 'v1', members: [] }])
+    await loader.idle()
+    loader.lost('more', GONE)
+    loader.lost('nobody', GONE)
+    await loader.idle()
+    expect(loader.states().get('more')).toEqual({ kind: 'waiting', version: 'v1', lacks: GONE })
+    expect(removed).toEqual(['v1'])
+    loader.appeared('more')
+    await loader.idle()
+    expect(loader.states().get('more')).toEqual({ kind: 'loaded', version: 'v1' })
+    expect(installs).toEqual(['v1', 'v1'])
   })
 })

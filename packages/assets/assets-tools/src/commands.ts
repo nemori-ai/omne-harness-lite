@@ -1,8 +1,8 @@
 import {
   capabilityId,
   digestBytes,
+  type AskedCategories,
   type CapabilityId,
-  type CategoryView,
   type HeldFiles,
   type HoldingOutcome,
   type JsonValue,
@@ -14,7 +14,7 @@ import {
 } from '@omne-harness/assets'
 import { readJsonText, writeJsonText } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { ExtensionsCallSource, ExtensionsFaces, Placed } from './port.ts'
+import type { CallFaces, ExtensionsCallSource, Placed } from './port.ts'
 import { limits, type ArgumentsOf, type ExtensionsCommandName } from './protocol.ts'
 import { configure, settings } from './settings-commands.ts'
 import {
@@ -46,7 +46,7 @@ type Asset = Extract<ManagedAsset, Readonly<{ kind: 'asset' }>>
 /** What one call has: the source the binding gave, and the faces of the assets read at this call. */
 export type Ready = Readonly<{
   source: ExtensionsCallSource
-  faces: ExtensionsFaces
+  faces: CallFaces
   scope: Readonly<{ tenant: string; principal: unknown }>
 }>
 
@@ -139,11 +139,40 @@ const show: Handler<'show'> = async (ready, { category, name }) => {
     source.placement.of({ tenant: scope.tenant, capability }),
   )) ?? { kind: 'unavailable' as const, reason: 'the placement did not answer' }
   const creation = 'creation' in listing ? listing.creation : 'data'
+  const kept = category === PLUGIN ? await keptLines(ready, name) : []
   return done(
     'show',
-    [...assetHead(asset), ...placedLines(placed), ...sourceLines(asset, creation)],
+    [...assetHead(asset), ...placedLines(placed), ...kept, ...sourceLines(asset, creation)],
     revisionOf(source),
   )
+}
+
+const PLUGIN = 'plugin'
+const sizeOf = (bytes: number) =>
+  bytes < 1024 ? `${String(bytes)} bytes` : `${(bytes / 1024).toFixed(1)} KiB`
+
+async function keptLines(ready: Ready, name: string): Promise<readonly string[]> {
+  const data = ready.source.pluginData()
+  const kept = data === undefined ? undefined : await settle(() => data.describe(name))
+  if (kept === undefined || kept.kind !== 'done') return ['data: cannot be read now']
+  if (kept.entries === 0) return ['data: keeps nothing']
+  const last = kept.updated === null ? '' : `, last written ${new Date(kept.updated).toISOString()}`
+  return [`data: ${String(kept.entries)} keys, ${sizeOf(kept.bytes)}${last}`]
+}
+
+const clearData: Handler<'clear-data'> = async (ready, { category, name }) => {
+  if (category !== PLUGIN)
+    return invalid(
+      `clear-data is only for the category plugin; ${category} keeps no data of its own`,
+    )
+  const data = ready.source.pluginData()
+  if (data === undefined) return unavailable('clear-data')
+  const cleared = await settle(() => data.clear(name))
+  if (cleared === undefined) return unknown('clear-data')
+  if (cleared.kind === 'unavailable') return unavailable('clear-data')
+  if (cleared.kind === 'unknown') return unknown('clear-data')
+  const said = `cleared: ${String(cleared.deleted)} keys that ${name} kept in this tenant are gone; it starts again with nothing kept`
+  return done('clear-data', [said], revisionOf(ready.source))
 }
 
 const BODY_FILE = 'body.json'
@@ -328,7 +357,7 @@ async function earlier(
 const receipt = (value: Readonly<Record<string, unknown>>) => JSON.stringify(value)
 
 /** Where the layout of a category is said, when its owner says it; said after a problem with what was written. */
-function layoutPointer(listing: ReturnType<CategoryView['describe']>, category: string): string {
+function layoutPointer(listing: ReturnType<AskedCategories['describe']>, category: string): string {
   const said = listing !== undefined && 'display' in listing && listing.display.authoring
   return said
     ? `. For how a ${category} is written: help with name publish and category ${category}.`
@@ -336,7 +365,7 @@ function layoutPointer(listing: ReturnType<CategoryView['describe']>, category: 
 }
 
 function refusedPublish(
-  faces: ExtensionsFaces,
+  faces: CallFaces,
   params: ArgumentsOf<'publish'>['params'],
   outcome: Exclude<TenantPublishOutcome, Readonly<{ kind: 'published' }>>,
 ): Answer {
@@ -362,7 +391,7 @@ function refusedPublish(
 }
 
 /** The general entry's own refusals say how this category is made; the category's refusals pass as it wrote them. */
-function publishRefusal(categories: CategoryView, category: string, reason: string): string {
+function publishRefusal(categories: AskedCategories, category: string, reason: string): string {
   switch (reason) {
     case 'creation-closed':
       return `category ${category} is not made through here; nothing was changed. categories says how each is made.`
@@ -578,4 +607,5 @@ export const HANDLERS: { readonly [K in Reaching]: Handler<K> } = {
   result,
   settings,
   configure,
+  'clear-data': clearData,
 }
