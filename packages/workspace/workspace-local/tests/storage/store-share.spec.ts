@@ -62,8 +62,9 @@ it('commits to the shared workspace domain on the share of the tenant of the com
       recall: 'never',
     },
   })
-  expect(first?.['commands']).toHaveLength(1)
-  expect((first?.['commands'] as { participant: string; facts: unknown }[])[0]?.facts).toEqual({
+  const commands = (first?.['commands'] ?? []) as { participant: string; facts: unknown }[]
+  expect(commands).toHaveLength(1)
+  expect(commands[0]?.facts).toEqual({
     script: 'register',
     command: { tenant: 'tenant-a', operation: 'op', digest: 'x' },
   })
