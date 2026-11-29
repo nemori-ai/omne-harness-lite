@@ -586,10 +586,14 @@ const answeredCard = (round: string): LoopRecordEntry => ({
   round: roundOf(round),
   answer: { allow: true },
 })
+const URGENT = 'op-urgent' as AgentOperationId
 const closed = (
   round: string,
   why: Extract<LoopRecordEntry, { kind: 'card-closed' }>['why'],
-): LoopRecordEntry => ({ kind: 'card-closed', round: roundOf(round), why })
+): LoopRecordEntry =>
+  why === 'released'
+    ? { kind: 'card-closed', round: roundOf(round), why, control: URGENT }
+    : { kind: 'card-closed', round: roundOf(round), why }
 const BATCH_ENTRIES = [
   act(1, 'a', 'b'),
   allowed(1, 'a', true),
@@ -861,6 +865,17 @@ describe('cards on a loop execution record', () => {
       at: 4,
       rule: 'closing-reason',
     })
+  })
+
+  it('keep the urgent input that closed a card, and let no other closing name one', () => {
+    const released = closed('r1', 'released')
+    expect(breaks([ADOPTED, act(1, 'a'), opened('r1'), presented('r1'), released])).toBeNull()
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(released)))).toEqual({ ok: released })
+    const { control: _, ...bare } = released as Extract<LoopRecordEntry, { why: 'released' }>
+    expect(decodeLoopRecordEntry(bare)).toMatchObject({ failure: expect.any(String) })
+    expect(decodeLoopRecordEntry({ ...closed('r1', 'superseded'), control: URGENT })).toMatchObject(
+      { failure: expect.any(String) },
+    )
   })
 
   it('tell Session what the execution waits on a person for: the cards presented and not settled', () => {

@@ -65,7 +65,7 @@ import {
   vetoReason,
   type PassAt,
 } from './passes.ts'
-import { ControlSteps } from './control-steps.ts'
+import { ControlSteps, type Urgent } from './control-steps.ts'
 import { EndSteps } from './end-steps.ts'
 import { ResultSteps, toolResultOf } from './result-steps.ts'
 import { ModelSteps } from './model-steps.ts'
@@ -167,6 +167,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   private cursor: string | null = null
   private poked: (() => void) | null = null
   private awaitsPerson = false
+  private readonly urgent: Urgent[] = []
 
   constructor(deps: LoopEngineDependencies<P, B>, of: DriveFor<P>) {
     this.deps = deps
@@ -182,6 +183,11 @@ export class LoopDrive<P, B extends ContentBlock> {
 
   poke(): void {
     this.poked?.()
+  }
+
+  release(urgent: Urgent): void {
+    if (!this.urgent.some(held => held.operation === urgent.operation)) this.urgent.push(urgent)
+    this.poke()
   }
 
   async run(signal: AbortSignal): Promise<Failure | null> {
@@ -219,6 +225,12 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (cancel !== undefined) return this.controls.cancel(read.ok, view, cancel)
     if (state.kind === 'cancelled')
       throw new TypeError(`the record is cancelled by ${state.control}, a control it does not hold`)
+    const [urgent] = this.urgent
+    if (urgent !== undefined) {
+      const released = await this.controls.release(read.ok, view, urgent)
+      if (released !== null) return released
+      this.urgent.shift()
+    }
     const owed = view.calls.flatMap(call =>
       call.kind === 'issued' && call.target.kind !== 'finish' && !call.fed && !call.held
         ? [{ ...call, target: call.target }]

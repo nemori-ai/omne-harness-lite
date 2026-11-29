@@ -516,7 +516,7 @@ export function createControlWriter<P>(ports: ControlPorts<P>): AgentJournal<P>[
     )
 }
 
-function releaseCommand<P>(
+export function releaseCommand<P>(
   access: Access<P>,
   pending: PendingCall,
   reason: CommandReceipt['evidence'],

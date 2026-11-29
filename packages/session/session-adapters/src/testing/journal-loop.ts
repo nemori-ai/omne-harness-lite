@@ -271,6 +271,16 @@ function standing<P>(
     : refusal({ kind: 'changed' })
 }
 
+function strayRelease(execution: LoopExecution, entry: LoopRecordEntry): boolean {
+  if (entry.kind !== 'card-closed' || entry.why !== 'released') return false
+  return !execution.handoffs.some(
+    ({ handoff }) =>
+      handoff.kind === 'input' &&
+      handoff.entry === entry.control &&
+      execution.inputs.some(each => each.id === handoff.input && each.priority === 'urgent'),
+  )
+}
+
 function appendedOf<P>(
   execution: LoopExecution,
   input: LoopJournalCommit<P>,
@@ -280,6 +290,8 @@ function appendedOf<P>(
   const extended = extendLoopRecord(execution.loop.view, entries.ok)
   if (!('ok' in extended))
     return fail(invalid('append', `entry ${extended.failure.at} breaks ${extended.failure.rule}`))
+  if (entries.ok.some(entry => strayRelease(execution, entry)))
+    return fail(invalid('append', 'a card is released only for an urgent input of the execution'))
   const takes = takesOf(input)
   if (!('ok' in takes)) return takes
   const effects = effectsOf(execution, input.effects, input.operation)

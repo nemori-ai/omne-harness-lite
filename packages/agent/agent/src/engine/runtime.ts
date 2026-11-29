@@ -75,7 +75,10 @@ function handleOf<P, B extends ContentBlock>(
         if ('failure' in passed) return passed
         if (input.execution !== execution) return fail(foreign)
         const answer = await submitAccepting(deps, input, ended)
-        if ('ok' in answer) drive.poke()
+        if (!('ok' in answer)) return answer
+        if (input.value.priority === 'urgent')
+          drive.release({ operation: answer.ok.operation, reason: answer.ok.evidence })
+        else drive.poke()
         return answer
       },
     },

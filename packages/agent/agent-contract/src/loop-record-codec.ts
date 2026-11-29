@@ -491,7 +491,7 @@ const CARD_OPENED: readonly [readonly string[], Decode] = [
 const CARD_FIELDS: Readonly<Record<string, readonly string[]>> = {
   'card-presented': ['kind', 'round', 'cards'],
   'card-answered': ['kind', 'round', 'answer'],
-  'card-closed': ['kind', 'round', 'why'],
+  'card-closed': ['kind', 'round', 'why', 'control'],
 }
 
 function cardRound(value: Plain): Read<LoopRecordEntry> {
@@ -516,7 +516,15 @@ function cardRound(value: Plain): Read<LoopRecordEntry> {
     return 'ok' in given ? succeed({ kind, round: round.ok, answer: given.ok }) : given
   }
   const why = oneOf(value['why'], LOOP_CARD_CLOSINGS, 'the closing')
-  return 'ok' in why ? succeed({ kind: 'card-closed', round: round.ok, why: why.ok }) : why
+  if (!('ok' in why)) return why
+  if (why.ok !== 'released')
+    return 'control' in value
+      ? fail('only a released card names a control')
+      : succeed({ kind: 'card-closed', round: round.ok, why: why.ok })
+  const control = identity(decodeAgentOperationId, value['control'], 'the control')
+  return 'ok' in control
+    ? succeed({ kind: 'card-closed', round: round.ok, why: why.ok, control: control.ok })
+    : control
 }
 
 function agentPoint(value: unknown): Read<AgentPoint> {

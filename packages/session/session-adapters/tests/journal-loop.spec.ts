@@ -649,6 +649,41 @@ describe('what the writer refuses of a loop execution', () => {
     ).toMatchObject({ failure: { kind: 'conflict' } })
   })
 
+  it('refuses a card released for a submit that is no urgent input of the execution', async () => {
+    const s = await loopScene('loop-stray-release')
+    ok(await append(s, 'take', (await taking(s, 1)).write))
+    const action = 'loop-call-2' as ActionId
+    const round = 'round-1' as Extract<LoopRecordEntry, { kind: 'card-opened' }>['round']
+    const card: LoopRecordEntry = {
+      kind: 'card-opened',
+      call: 2,
+      action: null,
+      point: 'before_action',
+      passage: 'passage-1' as Extract<LoopRecordEntry, { kind: 'card-opened' }>['passage'],
+      round,
+      request: { ask: 'read it?' },
+    }
+    ok(
+      await append(s, 'card', {
+        append: [...asking(2, { kind: 'tool', tool: 'Files', action }), card],
+      }),
+    )
+    const stray: LoopRecordEntry = {
+      kind: 'card-closed',
+      round,
+      why: 'released',
+      control: operation('take'),
+    }
+    expect(await append(s, 'released', { append: [stray] })).toMatchObject({
+      failure: {
+        kind: 'invalid',
+        field: 'append',
+        reason: expect.stringContaining('urgent input'),
+      },
+    })
+    expect((await read(s)).entries.at(-1)).toEqual(card)
+  })
+
   it('Session refuses a complete end while it holds an input the loop has not taken', async () => {
     const s = await loopScene('loop-end-untaken')
     ok(await append(s, 'take', (await taking(s, 1)).write))

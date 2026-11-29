@@ -102,6 +102,8 @@ function dataOf(tree: ActionToolCall['arguments']): LoopData {
 
 /** What the decider hears of a model call: the reply's text and the actions it proposes, or why there is none. */
 export function modelAnswer(result: ModelResult): LoopData {
+  if (result.kind === 'interrupted')
+    return { ok: false, interrupted: true, text: 'the model call was interrupted', actions: [] }
   if (result.kind !== 'reply')
     return { ok: false, text: `the model gave no usable reply (${result.kind})`, actions: [] }
   const { blocks } = result.reply

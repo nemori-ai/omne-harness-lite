@@ -1,7 +1,9 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
   loopObligations,
+  type AgentOperationId,
   type ControlRecord,
+  type DurableEvidence,
   type Failure,
   type LoopObligation,
   type LoopRecordEntry,
@@ -14,6 +16,7 @@ import {
   advanceToolControl,
   controlOperation,
   establishCancellation,
+  releaseCommand,
   toolControlOf,
 } from '../control.ts'
 import { contactMainCall } from '../loop/contact.ts'
@@ -25,6 +28,8 @@ import { modelReceived } from './model-call.ts'
 // sleeps; each call still waited for is told, handed to the custodian, and the end waits on no call of unknown fate.
 
 type Fate = 'handed' | 'unknown' | Readonly<{ kind: 'lost'; failure: Failure }>
+
+export type Urgent = Readonly<{ operation: AgentOperationId; reason: DurableEvidence }>
 
 export class ControlSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
@@ -91,6 +96,36 @@ export class ControlSteps<P, B extends ContentBlock> {
     return append.length > 0
       ? this.host.commit(read, 0, `cancel-${view.length}`, { append })
       : 'idle'
+  }
+
+  async release(read: LoopRecordRead, view: LoopRecordView, urgent: Urgent): Promise<Step | null> {
+    const { deps, access, execution } = this.host
+    for (const owed of loopObligations(view)) {
+      if (owed.kind === 'card')
+        return this.host.cards.release(read, view, owed.round, urgent.operation)
+      const pending = this.pendingOf(read, owed)
+      if (pending === null) continue
+      const command = releaseCommand(access, pending, urgent.reason)
+      if ('failure' in command) return this.host.unless(command.failure)
+      if (command.ok === null) continue
+      const operation = controlOperation(
+        execution,
+        urgent.operation,
+        `release/${pending.reference}`,
+      )
+      if (read.controls.some(control => control.operation === operation)) continue
+      const accepted = await deps.journal.control({
+        ...access,
+        execution,
+        operation,
+        command: command.ok,
+      })
+      // A call that settled since the read has nothing left to free.
+      if (!('failure' in accepted)) return 'progress'
+      if (accepted.failure.kind !== 'invalid' && accepted.failure.kind !== 'terminal')
+        return this.host.unless(accepted.failure)
+    }
+    return null
   }
 
   // The control that tells a callee it is no longer held, one per call, accepted before the call is handed over.

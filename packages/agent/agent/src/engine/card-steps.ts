@@ -4,6 +4,7 @@ import {
   decodeAgentOperationId,
   loopHumanWaits,
   type ActionId,
+  type AgentOperationId,
   type CardReply,
   type CardRequest,
   type CardRoundId,
@@ -137,10 +138,8 @@ export class CardSteps<P, B extends ContentBlock> {
       if (reply.ok.kind === 'invalidated') return this.close(read, view, card, 'invalidated')
       replied.push({ identity: requests[index]?.identity ?? '', card: shown, response: reply.ok })
     }
-    return this.host.commit(read, card.call, `answered-${card.round}`, {
-      append: [{ kind: 'card-answered', round: card.round, answer: plainData(replied) }],
-      events: [{ kind: 'waiting', waits: this.waitsWithout(read, view, card) }],
-    })
+    const answer = plainData(replied)
+    return this.settle(read, view, card, { kind: 'card-answered', round: card.round, answer })
   }
 
   /** A member that asks waits on its round, is called again with the answered rounds, and takes a close as a veto. */
@@ -170,11 +169,40 @@ export class CardSteps<P, B extends ContentBlock> {
     read: LoopRecordRead,
     view: LoopRecordView,
     card: LoopCard,
-    why: LoopCardClosing,
+    why: Exclude<LoopCardClosing, 'released'>,
   ): Promise<Step> {
-    const closed: LoopRecordEntry = { kind: 'card-closed', round: card.round, why }
-    return this.host.commit(read, card.call, `closed-${card.round}`, {
-      append: [closed],
+    return this.settle(read, view, card, { kind: 'card-closed', round: card.round, why })
+  }
+
+  async release(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+    round: CardRoundId,
+    control: AgentOperationId,
+  ): Promise<Step> {
+    const card = view.cards.find(each => each.round === round)
+    if (card === undefined) throw new TypeError(`round ${round} was never opened`)
+    const left = await this.withdraw(read, view, round, 'released')
+    if (typeof left !== 'object' || !('answered' in left)) return left
+    return this.settle(
+      read,
+      view,
+      card,
+      left.answered === null
+        ? { kind: 'card-closed', round, why: 'released', control }
+        : { kind: 'card-answered', round, answer: plainData(left.answered) },
+    )
+  }
+
+  private settle(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+    card: LoopCard,
+    entry: Extract<LoopRecordEntry, { kind: 'card-answered' | 'card-closed' }>,
+  ): Promise<Step> {
+    const phase = entry.kind === 'card-answered' ? 'answered' : 'closed'
+    return this.host.commit(read, card.call, `${phase}-${card.round}`, {
+      append: [entry],
       events: [{ kind: 'waiting', waits: this.waitsWithout(read, view, card) }],
     })
   }

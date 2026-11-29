@@ -177,7 +177,17 @@ export type LoopRecordEntry =
     }>
   | Readonly<{ kind: 'card-presented'; round: CardRoundId; cards: readonly DurableEvidence[] }>
   | Readonly<{ kind: 'card-answered'; round: CardRoundId; answer: LoopData }>
-  | Readonly<{ kind: 'card-closed'; round: CardRoundId; why: LoopCardClosing }>
+  | Readonly<{
+      kind: 'card-closed'
+      round: CardRoundId
+      why: Exclude<LoopCardClosing, 'released'>
+    }>
+  | Readonly<{
+      kind: 'card-closed'
+      round: CardRoundId
+      why: 'released'
+      control: AgentOperationId
+    }>
   | Readonly<{ kind: 'fed'; call: CallNo; answer: LoopAnswer }>
   | Readonly<{ kind: 'compaction-needed'; call: CallNo; preparation: NeededCompaction }>
   | Readonly<{ kind: 'compacting'; call: CallNo; task: LoopCompactionTask }>

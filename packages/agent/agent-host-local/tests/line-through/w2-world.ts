@@ -30,6 +30,7 @@ import {
   type DispatchId,
   type ModelDelivery,
   type ModelFault,
+  type ModelOperationId,
   type ResultPart,
 } from '@omne-harness/model-contract'
 import { historySessionOf } from '@omne-harness/session-adapters'
@@ -162,6 +163,8 @@ export type ModelStep = Readonly<{
   hold?: Promise<unknown>
   /** The call ends failed with this fault instead of completing. */
   fault?: ModelFault
+  /** Once `hold` lets go, the call ends interrupted by the stop this answers, as Model ends a call it was asked to stop. */
+  stoppedBy?: () => ModelOperationId
 }>
 
 export type ModelScript = (admission: ModelAdmission) => ModelStep
@@ -553,9 +556,11 @@ export async function openW2World(options: W2Options) {
           ...target,
           version: version.ok,
           termination:
-            step.fault === undefined
-              ? { kind: 'completed', reason: step.reason }
-              : { kind: 'failed', fault: step.fault },
+            step.stoppedBy !== undefined
+              ? { kind: 'interrupted', control: step.stoppedBy() }
+              : step.fault === undefined
+                ? { kind: 'completed', reason: step.reason }
+                : { kind: 'failed', fault: step.fault },
           parts: step.parts.map(block => ({ kind: 'sealed' as const, trims: [], block })) as never,
           source: evidenceOf(`w2/model/${call}`),
           pageSize: 10,
