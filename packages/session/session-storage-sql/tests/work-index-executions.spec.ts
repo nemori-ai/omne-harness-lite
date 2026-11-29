@@ -108,6 +108,15 @@ describe('the settled executions of a snapshot travel once', () => {
     expect(sizes[1]).toBe(sizes[0])
   })
 
+  it('a session with no settled execution is never asked a second time for its list', async () => {
+    const { a, port, asked } = await warmed(0)
+    ok(await accept(port, a, 'input-later'))
+    const held = await readWork(port, a)
+    expect(asked.length).toBeGreaterThan(0)
+    expect(asked.filter(one => one.kind === 'executions-needed')).toEqual([])
+    expect(held.executions ?? []).toEqual([])
+  })
+
   it('a round that starts and ends: the list is asked for once, then not again', async () => {
     const { a, port, asked, over } = await warmed(2)
     ok(await startRun(over, 'start-run-3'))

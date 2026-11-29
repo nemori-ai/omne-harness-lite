@@ -85,3 +85,87 @@ describe('admitting a request the judge has judged', () => {
     expect(refused).toEqual(judgeAdmit({ ...root, request: structuredClone(judged) }))
   })
 })
+
+const withSchema = (argumentsSchema: unknown) => ({
+  ...request,
+  tools: [{ name: 'tool', description: '', argumentsSchema }],
+})
+
+const listOf = (items: readonly unknown[]) => ({ kind: 'array', items })
+
+const nested = (levels: number): unknown =>
+  levels === 0 ? { kind: 'null' } : listOf([nested(levels - 1)])
+
+const nulls = (length: number) => listOf(Array.from({ length }, () => ({ kind: 'null' })))
+
+function lists(size: number) {
+  const whole = Math.floor(size / MODEL_INPUT_LIMITS.maxArrayLength)
+  return listOf([
+    ...Array.from({ length: whole }, () => nulls(MODEL_INPUT_LIMITS.maxArrayLength)),
+    nulls(size % MODEL_INPUT_LIMITS.maxArrayLength),
+  ])
+}
+
+type Sized = Readonly<{ name: string; of: (size: number) => unknown; ceiling: number }>
+
+const SIZED: readonly Sized[] = [
+  {
+    name: 'members',
+    of: size => withSchema(lists(size)),
+    ceiling: MODEL_INPUT_LIMITS.maxNodes,
+  },
+  {
+    name: 'text',
+    of: size => requestOf(['y'.repeat(MODEL_INPUT_LIMITS.maxStringLength), 'x'.repeat(size)]),
+    ceiling: MODEL_INPUT_LIMITS.maxStringLength,
+  },
+  { name: 'depth', of: size => withSchema(nested(size)), ceiling: MODEL_INPUT_LIMITS.maxDepth },
+]
+
+function largest(taken: (size: number) => boolean, ceiling: number): number {
+  let low = 0
+  let high = ceiling
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2)
+    if (taken(middle)) low = middle
+    else high = middle - 1
+  }
+  return low
+}
+
+describe.each(SIZED)('a judged request at the edge of the budget: $name', ({ of, ceiling }) => {
+  const root = admission('edge')
+  const admitted = (size: number) => judgeAdmit({ ...root, request: of(size) })
+  const edge = largest(size => 'ok' in admitted(size), ceiling)
+
+  it('is shared when a copy of it is the largest the admission takes', () => {
+    const judged = must(judgeFixedModelRequest(of(edge)))
+    expect(must(judgeAdmit({ ...root, request: judged })).request).toBe(judged)
+  })
+
+  it('is refused one size up and at the largest size it was judged at alone, as a copy is', () => {
+    const alone = largest(size => 'ok' in judgeFixedModelRequest(of(size)), ceiling)
+    expect(alone).toBeGreaterThan(edge)
+    for (const size of [edge + 1, alone]) {
+      const judged = must(judgeFixedModelRequest(of(size)))
+      const refused = judgeAdmit({ ...root, request: judged })
+      expect(refused).toHaveProperty('failure')
+      expect(refused).toEqual(judgeAdmit({ ...root, request: structuredClone(judged) }))
+    }
+  })
+
+  it('is shared again when the admission that judged it takes it a second time', () => {
+    const first = must(admitted(edge))
+    expect(must(judgeAdmit({ ...root, request: first.request })).request).toBe(first.request)
+  })
+
+  it('is charged at its own size, not at that of what follows it, when what follows it grows', () => {
+    const first = must(admitted(edge))
+    const grown = {
+      ...root,
+      consumer: { ...root.consumer, purpose: `${root.consumer.purpose}${'x'.repeat(64)}` },
+    }
+    const again = judgeAdmit({ ...grown, request: first.request })
+    expect(again).toEqual(judgeAdmit({ ...grown, request: structuredClone(first.request) }))
+  })
+})

@@ -64,4 +64,13 @@ describe('the witness of the messages a request carried', () => {
     expect(witnessed({ count: -1, digest: '' }, [])).toBeNull()
     expect(witnessed({ count: 1.5, digest: '' }, ['msg_a'] as unknown as MessageId[])).toBeNull()
   })
+
+  it('tells of nothing when its count is not that of the messages its digest is of', () => {
+    const [a, b, c] = ['a', 'b', 'c'].map(name => `msg_${name.repeat(22)}` as MessageId)
+    if (a === undefined || b === undefined || c === undefined) throw new Error('three identities')
+    const digestOf = (list: readonly MessageId[]): string => messagesWitness(list).digest
+    expect(witnessed({ count: 3, digest: digestOf([a, b]) }, [a, b])).toBeNull()
+    expect(witnessed({ count: -1, digest: digestOf([a, b]) }, [a, b, c])).toBeNull()
+    expect(witnessed({ count: 1.5, digest: digestOf([a]) }, [a, b])).toBeNull()
+  })
 })
