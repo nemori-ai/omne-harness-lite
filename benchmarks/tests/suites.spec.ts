@@ -350,7 +350,8 @@ describe('what a trajectory comes to', () => {
       'reads of a step': READ_ALLOWANCE,
       'commit bytes of a step': BYTE_ALLOWANCE,
     })
-    for (const suite of SUITES) expect(suite.changes).toBe(CHANGES)
+    for (const suite of SUITES.filter(suite => suite.id !== 'two-tenants'))
+      expect(suite.changes).toBe(CHANGES)
   })
 
   it('names who committed and who read in the middle step of the top rung, not who did so once on its own clock', () => {
@@ -558,7 +559,7 @@ describe('what a run leaves at the edge of the measurement', () => {
   })
 })
 
-describe('the session suites', () => {
+describe('the suites', () => {
   it('are registered, each with a short and a full tier, a workload and the paths that move it', () => {
     expect(SUITES.map(suite => suite.id)).toEqual([
       'multi-step',
@@ -569,6 +570,7 @@ describe('the session suites', () => {
       'tool-result',
       'background-calls',
       'attachments',
+      'two-tenants',
     ])
     for (const suite of SUITES) {
       expect(suite.tiers).toEqual(['short', 'full'])
