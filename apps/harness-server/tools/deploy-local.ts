@@ -36,9 +36,12 @@ export function prunable(shown: Shown): string[] {
 }
 
 const MODES = ['no-switch', 'rollback', 'list', 'prune'] as const
+type Mode = (typeof MODES)[number]
 
-/** Exit 0: done. 3: refused, with the reason. 2: usage. Another: what the versions command answered. */
-export async function deployLocal(argv: readonly string[], io: DeployIo): Promise<number> {
+/** The install root and the one mode asked for; undefined when the line is not a use of the command. */
+function asked(
+  argv: readonly string[],
+): Readonly<{ root: string; mode: Mode | undefined }> | undefined {
   // `pnpm run deploy:local -- server …` hands the separator on as the first argument.
   const { values, positionals } = parseArgs({
     args: argv[0] === '--' ? argv.slice(1) : [...argv],
@@ -56,49 +59,71 @@ export async function deployLocal(argv: readonly string[], io: DeployIo): Promis
     root === undefined ||
     !isAbsolute(root) ||
     modes.length > 1
-  ) {
-    io.err(DEPLOY_USAGE)
-    return 2
-  }
-  const versions = (bin: string, args: readonly string[]) => {
+  )
+    return undefined
+  return { root, mode: modes[0] }
+}
+
+function versionsOn(io: DeployIo, root: string) {
+  return (bin: string, args: readonly string[]) => {
     const done = io.versions(bin, [...args, '--install-root', root])
     if (done.answer !== undefined) io.out(JSON.stringify(done.answer))
     return done
   }
-  const [mode] = modes
-  if (mode === 'list' || mode === 'rollback' || mode === 'prune') {
-    const shown = io.versions(io.checkoutBin, ['show', '--install-root', root])
-    if (shown.status !== 0 || shown.answer === undefined)
-      return shown.status === 0 ? 1 : shown.status
-    const read = shown.answer as unknown as Shown
-    if (mode === 'list') {
-      io.out(JSON.stringify(shown.answer))
-      return 0
-    }
-    if (mode === 'prune') {
-      const removed = prunable(read)
-      for (const version of removed) await io.remove(join(root, 'versions', version))
-      io.out(JSON.stringify({ kind: 'versions-pruned', removed }))
-      return 0
-    }
-    const { current, previous } = read.pointer ?? { current: undefined, previous: undefined }
-    if (previous === undefined || previous === current) {
-      io.err('deploy:local: there is no version to go back to')
-      return 3
-    }
-    return versions(io.checkoutBin, ['switch', previous]).status
+}
+
+/** What builds nothing reads the install root with the server of this checkout. */
+async function onInstalled(
+  mode: Exclude<Mode, 'no-switch'>,
+  root: string,
+  io: DeployIo,
+): Promise<number> {
+  const shown = io.versions(io.checkoutBin, ['show', '--install-root', root])
+  if (shown.status !== 0 || shown.answer === undefined) return shown.status === 0 ? 1 : shown.status
+  if (mode === 'list') {
+    io.out(JSON.stringify(shown.answer))
+    return 0
   }
+  const read = shown.answer as unknown as Shown
+  if (mode === 'prune') {
+    const removed = prunable(read)
+    for (const version of removed) await io.remove(join(root, 'versions', version))
+    io.out(JSON.stringify({ kind: 'versions-pruned', removed }))
+    return 0
+  }
+  const { current, previous } = read.pointer ?? { current: undefined, previous: undefined }
+  if (previous === undefined || previous === current) {
+    io.err('deploy:local: there is no version to go back to')
+    return 3
+  }
+  return versionsOn(io, root)(io.checkoutBin, ['switch', previous]).status
+}
+
+/** Builds a server, installs it with its own versions command and, when asked, switches to it; the staging goes. */
+async function install(root: string, switching: boolean, io: DeployIo): Promise<number> {
+  const versions = versionsOn(io, root)
   const app = await io.stage(root)
   try {
     const bin = join(app, 'dist', 'bin.js')
     const installed = versions(bin, ['install', '--from', app, '--label', SERVER_ARTIFACT.version])
     const version = installed.answer?.['version']
     if (installed.status !== 0 || typeof version !== 'string') return installed.status || 1
-    if (mode === 'no-switch') return 0
-    return versions(bin, ['switch', version]).status
+    return switching ? versions(bin, ['switch', version]).status : 0
   } finally {
     await io.remove(dirname(app))
   }
+}
+
+/** Exit 0: done. 3: refused, with the reason. 2: usage. Another: what the versions command answered. */
+export async function deployLocal(argv: readonly string[], io: DeployIo): Promise<number> {
+  const ask = asked(argv)
+  if (ask === undefined) {
+    io.err(DEPLOY_USAGE)
+    return 2
+  }
+  if (ask.mode === undefined || ask.mode === 'no-switch')
+    return install(ask.root, ask.mode === undefined, io)
+  return onInstalled(ask.mode, ask.root, io)
 }
 
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url))
