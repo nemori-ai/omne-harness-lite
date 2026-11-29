@@ -17,6 +17,7 @@ import { canonicalText, encodeValue } from '../src/codec.ts'
 import { createSessionStorage } from '../src/index.ts'
 import { workFoldCounts, type WorkCacheBounds, type WorkFoldCounts } from '../src/work-cache.ts'
 import { NO_FOCUS, readHistory } from '../src/worker/history-index.ts'
+import { settledDigest } from '../src/worker/settled-executions.ts'
 import { PROTOCOL } from '../src/worker/schema.ts'
 import { app, textOf, TENANT_A, type App } from './fixtures/app.ts'
 import { packText, unpacked } from './fixtures/packed.ts'
@@ -329,6 +330,7 @@ describe('the basis of a batch is read again as it was before the batch', () => 
         inputs: encodeValue(scope),
         focus: encodeValue(NO_FOCUS),
         snapshot: encodeValue(stored),
+        executions: { digest: settledDigest([]), list: encodeValue([]) },
       },
     })
     if (read.kind !== 'read') throw new Error(`the read failed: ${read.kind}`)
