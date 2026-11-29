@@ -164,6 +164,7 @@ export const systemExtensionsConfig = z.strictObject({ declared: z.array(z.strin
 export const systemExtensionsRow = defineRow({
   row: 'system-extensions',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [SYSTEM_EXTENSIONS_KEY],
     injects: [dynamisKey],

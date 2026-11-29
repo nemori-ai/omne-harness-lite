@@ -257,6 +257,7 @@ const bindingsPlugin: Plugin.Object = {
 export const toolBindingsRow = defineRow({
   row: 'tool-bindings',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [toolBindingsKey, toolCatalogKey, toolReleaseDetailsKey],
     injects: [toolContributionAuthorityKey, dynamisKey],

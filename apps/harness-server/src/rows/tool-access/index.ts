@@ -35,6 +35,7 @@ const plugin = createToolAccessPlugin({ principals: toolPrincipals, faces: faces
 export const toolAccessRow = defineRow({
   row: 'tool-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey, principalIssuerKey],

@@ -8,6 +8,7 @@ import { defineRow } from '../../row.ts'
 export const modelInstancesRow = defineRow({
   row: 'model-instances',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [modelInstancesKey],
     injects: [modelPublicationAuthorityKey],

@@ -1,11 +1,18 @@
 export type SwapWay = 'implementation' | 'rerun' | 'restart'
 
+/** The most a row supports; a row that takes a new process says why. */
+export type Swap = 'implementation' | 'rerun' | Readonly<{ way: 'restart'; why: string }>
+
+export const wayOf = (swap: Swap): SwapWay => (typeof swap === 'string' ? swap : swap.way)
+
+const UNDECLARED: Swap = { way: 'restart', why: 'the row declares no swap' }
+
 export type RowSpec = Readonly<{
   name: string
   layer: 'official'
   provides: readonly string[]
   injects: readonly string[]
-  swap: SwapWay
+  swap: Swap
   contracts: Readonly<Record<string, string>>
 }>
 
@@ -37,7 +44,7 @@ export function declareRow(
     layer: 'official',
     provides: row.provides ?? [],
     injects: row.injects ?? [],
-    swap: row.swap ?? 'restart',
+    swap: row.swap ?? UNDECLARED,
     contracts: row.contracts ?? {},
   }
 }
@@ -49,8 +56,8 @@ const refused = (reason: Refused['reason'], detail: readonly string[]): Refused 
 })
 
 const WEAKNESS: Readonly<Record<SwapWay, number>> = { implementation: 0, rerun: 1, restart: 2 }
-const weaker = (one: SwapWay, other: SwapWay): SwapWay =>
-  WEAKNESS[one] >= WEAKNESS[other] ? one : other
+const weaker = (one: Swap, other: Swap): Swap =>
+  WEAKNESS[wayOf(one)] >= WEAKNESS[wayOf(other)] ? one : other
 
 function dependents(graph: readonly RowSpec[], names: ReadonlySet<string>): RowSpec[] {
   const keys = new Set(graph.filter(row => names.has(row.name)).flatMap(row => row.provides))
@@ -143,16 +150,17 @@ function settle(
   const down = closure(graph, new Set(seed))
   if (spared !== undefined) down.delete(spared)
   const reruns = ordered(graph, down)
-  const swapOf = (name: string): SwapWay => (graph.find(row => row.name === name) as RowSpec).swap
-  const restartOnly = [
-    ...judged.filter(row => row.swap === 'restart').map(row => row.name),
-    ...reruns.filter(name => !judged.some(row => row.name === name) && swapOf(name) === 'restart'),
-  ]
+  const rowOf = (name: string): RowSpec =>
+    judged.find(row => row.name === name) ?? (graph.find(row => row.name === name) as RowSpec)
+  const restartOnly = [...new Set([...judged.map(row => row.name), ...reruns])].flatMap(name => {
+    const { swap } = rowOf(name)
+    return typeof swap === 'string' ? [] : [`restart-only:${name}: ${swap.why}`]
+  })
   return {
     kind: 'impact',
     way: restartOnly.length > 0 ? 'restart' : 'rerun',
     reruns,
-    reasons: [...why, ...restartOnly.map(name => `restart-only:${name}`)],
+    reasons: [...why, ...restartOnly],
   }
 }
 

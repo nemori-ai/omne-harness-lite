@@ -28,5 +28,6 @@ it('exports the close protocol and the pure parts of the process-level assembly'
     'stopsAfter',
     'supervise',
     'superviseRow',
+    'wayOf',
   ])
 })

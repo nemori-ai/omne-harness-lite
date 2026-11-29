@@ -6,6 +6,7 @@ import { defineRow } from '../../row.ts'
 export const sessionAd09Row = defineRow({
   row: 'session-ad09',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [sessionIdentityKey],
     injects: [principalVerifierKey],

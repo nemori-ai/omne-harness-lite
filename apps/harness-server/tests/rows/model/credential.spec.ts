@@ -85,6 +85,7 @@ describe('the model-credential row', () => {
     expect(rowDeclarationOf(modelCredentialRow)).toEqual({
       row: 'model-credential',
       implementation: 'real',
+      swap: 'rerun',
       manifest: {
         provides: ['modelCredential', 'modelPreferences'],
         injects: ['settingsSecretCustody'],

@@ -67,6 +67,7 @@ const plugin: Plugin.Object<SessionToolLogConsumptionConfig | undefined> = {
 export const sessionAd06Row = defineRow({
   row: 'session-ad06',
   implementation: 'real',
+  swap: 'implementation',
   manifest: { provides: [], injects: INJECTS, sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin,

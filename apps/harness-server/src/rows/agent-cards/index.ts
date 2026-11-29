@@ -46,6 +46,7 @@ const plugin: Plugin.Object = {
 export const agentCardsRow = defineRow({
   row: 'agent-cards',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [agentDecisionCardsKey],
     injects: [sessionKey],

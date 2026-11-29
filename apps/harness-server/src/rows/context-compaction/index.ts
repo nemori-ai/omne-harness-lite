@@ -35,6 +35,7 @@ export function createContextCompactionRow(input: ContextCompactionRowInput) {
   return defineRow({
     row: 'context-compaction',
     implementation: 'real',
+    swap: 'rerun',
     manifest: {
       provides: [agentCompactionKey, ...(input.provides ?? [])],
       injects: inject,

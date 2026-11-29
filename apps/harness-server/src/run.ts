@@ -33,7 +33,7 @@ import {
   type StartResult,
 } from './loader.ts'
 import { loadTree, type ResolvedTree } from './plugin-tree.ts'
-import { STUB_EXPORT, s0Profile, serveProfile, type Profile } from './profile.ts'
+import { PLACEHOLDER_SWAP, STUB_EXPORT, s0Profile, serveProfile, type Profile } from './profile.ts'
 import type { LoadedRow } from './readiness.ts'
 import { checkSuspensionCommandBound } from './rows/tool-runtime/suspension-bound.ts'
 import { LAST_FALL_KEY, takeLastFall } from './process-fall.ts'
@@ -575,6 +575,7 @@ function rowSpecOf(
       manifest,
       plugin: stubRowPlugin(row.id, manifest, probes),
       implementation: 's0-double',
+      swap: PLACEHOLDER_SWAP,
     }
   }
   const declared = profile.declarations.get(row.plugin)

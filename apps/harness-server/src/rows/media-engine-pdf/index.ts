@@ -7,6 +7,7 @@ import { defineRow } from '../../row.ts'
 export const mediaEnginePdfRow = defineRow({
   row: 'media-engine-pdf',
   implementation: 'real',
+  swap: 'implementation',
   manifest: { provides: [], injects: [mediaEnginesKey], sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin: {

@@ -42,6 +42,7 @@ const plugin = createAssetsAccessPlugin({
 export const assetsAccessRow = defineRow({
   row: 'assets-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey, principalIssuerKey],

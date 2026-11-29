@@ -1,4 +1,5 @@
 import type { Plugin } from '@deepseek-ai/cordis'
+import type { Swap } from '@omne-harness/assembly'
 import * as cordisExports from './cordis.ts'
 import { rowDeclarationOf, type RowDeclaration } from './row.ts'
 import { trustedScopes, visibility as s0Visibility } from './s0/rows.ts'
@@ -6,6 +7,11 @@ import { rowManifests as s0Manifests } from './s0/stubs.ts'
 import type { RowId, RowManifest, ServiceName, Visibility } from './types.ts'
 
 export const STUB_EXPORT = 'stubPlugin'
+
+export const PLACEHOLDER_SWAP: Swap = {
+  way: 'restart',
+  why: 'a placeholder row that stands in for one not built yet',
+}
 
 export type Mode = 's0' | 'serve'
 

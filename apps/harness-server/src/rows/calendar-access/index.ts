@@ -62,6 +62,7 @@ const plugin = createCalendarAccessPlugin({
 export const calendarAccessRow = defineRow({
   row: 'calendar-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey, principalIssuerKey],

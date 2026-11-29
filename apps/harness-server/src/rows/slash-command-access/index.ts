@@ -57,6 +57,7 @@ function portsOf(ctx: Context): SlashCommandAccessPorts {
 export const slashCommandAccessRow = defineRow({
   row: 'slash-command-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey, principalIssuerKey],

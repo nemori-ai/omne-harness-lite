@@ -34,6 +34,7 @@ const plugin = createWorkspaceAccessPlugin({ principals: principalsOf, faces: fa
 export const workspaceAccessRow = defineRow({
   row: 'workspace-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey, principalIssuerKey],

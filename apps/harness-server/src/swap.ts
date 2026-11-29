@@ -1,5 +1,10 @@
 import type { Fiber, Plugin } from '@deepseek-ai/cordis'
-import { declareRow, planChange, type RowSpec as DeclaredRow } from '@omne-harness/assembly'
+import {
+  declareRow,
+  planChange,
+  type RowSpec as DeclaredRow,
+  type Swap,
+} from '@omne-harness/assembly'
 import { loadVersion, type Trust } from '@omne-harness/assembly-cordis'
 import { swapRow } from '@omne-harness/assembly-cordis/cordis'
 import { z } from 'zod'
@@ -15,7 +20,7 @@ type VersionRow = Readonly<{
     row: string
     provides: readonly string[]
     injects: readonly string[]
-    swap?: 'implementation' | 'rerun' | 'restart'
+    swap?: Swap
     contracts?: Readonly<Record<string, string>>
   }>
   plugin: Plugin.Object
@@ -60,7 +65,12 @@ const versionRow = z.strictObject({
     row: z.string(),
     provides: z.array(z.string()),
     injects: z.array(z.string()),
-    swap: z.enum(['implementation', 'rerun', 'restart']).optional(),
+    swap: z
+      .union([
+        z.enum(['implementation', 'rerun']),
+        z.strictObject({ way: z.literal('restart'), why: z.string().min(1) }),
+      ])
+      .optional(),
     contracts: z.record(z.string(), z.string()).optional(),
   }),
   plugin: z.custom<Plugin.Object>(
@@ -143,7 +153,7 @@ export function createSwapper(input: SwapInput) {
       return refuse(
         tell,
         'needs-new-process',
-        `this change is not a swap of the implementation (${plan.way}): install it as a version of the server and restart`,
+        `this change is not a swap of the implementation (${plan.way}: ${plan.reasons.join('; ')}): install it as a version of the server and restart`,
       )
     const before = input.applied.length
     const next = input.wrap(live.id, { ...plugin, name: row })

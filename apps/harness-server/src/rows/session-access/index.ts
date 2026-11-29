@@ -208,6 +208,7 @@ const plugin = createSessionAccessPlugin({
 export const sessionAccessRow = defineRow({
   row: 'session-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey, principalIssuerKey],

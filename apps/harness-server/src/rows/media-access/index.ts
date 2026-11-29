@@ -23,6 +23,7 @@ const plugin = createMediaAccessPlugin({ principals, media: ctx => ctx.get(media
 export const mediaAccessRow = defineRow({
   row: 'media-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey, principalIssuerKey],

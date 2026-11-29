@@ -342,6 +342,7 @@ const mcpPlugin: Plugin.Object = {
 export const mcpRow = defineRow({
   row: 'mcp',
   implementation: 'real',
+  swap: { way: 'restart', why: 'its callback receiver holds a listening port' },
   manifest: {
     provides: [
       mcpActionDiscoveryKey,

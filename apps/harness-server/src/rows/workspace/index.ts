@@ -44,6 +44,7 @@ export async function workspaceCombination(): Promise<WorkspaceBinding> {
 export const workspaceRow = defineRow({
   row: 'workspace',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [
       workspaceGovernanceKey,

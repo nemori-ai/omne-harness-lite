@@ -12,6 +12,7 @@ import { defineRow } from '../../row.ts'
 export const sessionBeforeIntakeRow = defineRow({
   row: 'session-before-intake',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [sessionBeforeIntakeKey, sessionUtteranceResolverKey],
     injects: [dynamisKey],

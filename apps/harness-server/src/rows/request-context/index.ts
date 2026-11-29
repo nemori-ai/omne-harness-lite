@@ -42,6 +42,7 @@ const plugin: Plugin.Object = {
 export const requestContextRow = defineRow({
   row: 'request-context',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [requestContextKey],
     injects: [requestContextTrustKey, dynamisKey],

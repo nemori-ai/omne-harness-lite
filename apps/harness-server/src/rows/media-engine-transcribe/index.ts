@@ -14,6 +14,7 @@ export const mediaEngineTranscribeConfig = z.strictObject({
 export const mediaEngineTranscribeRow = defineRow({
   row: 'media-engine-transcribe',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [mediaEnginesKey, settingsSecretCustodyKey],

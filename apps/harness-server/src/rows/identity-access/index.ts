@@ -5,6 +5,7 @@ import { defineRow } from '../../row.ts'
 export const identityAccessRow = defineRow({
   row: 'identity-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey],
