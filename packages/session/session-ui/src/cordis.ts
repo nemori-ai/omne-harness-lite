@@ -6,6 +6,7 @@ export {
   sessionComposerIntakeKey,
   sessionComposerKey,
   sessionModelChoiceKey,
+  sessionPickerKey,
   sessionUiModule,
   type SessionUiOptions,
 } from './module.tsx'
@@ -36,7 +37,11 @@ export type {
   PaperPickerSubject,
   PaperReference,
 } from './model/paper.ts'
+export type { SessionChoice, SessionChoiceListing, SessionPicker } from './model/session-picker.ts'
 export type {
+  DrbChoice,
+  DrbChoiceListing,
+  DrbChoiceSource,
   WorkspaceChoice,
   WorkspaceChoiceHolder,
   WorkspaceChoiceListing,

@@ -1,6 +1,7 @@
 import { assetsProtocol } from '@omne-harness/assets-protocol'
 import { calendarProtocol } from '@omne-harness/calendar-protocol'
 import { canvasProtocol } from '@omne-harness/canvas-protocol'
+import { drbProtocol } from '@omne-harness/drb-protocol'
 import { goalProtocol } from '@omne-harness/goal-protocol'
 import { humanInterventionProtocol } from '@omne-harness/human-intervention-protocol'
 import { identityProtocol } from '@omne-harness/identity-protocol'
@@ -38,5 +39,6 @@ export const domainProtocols: readonly ProtocolContract[] = [
   pluginProtocol,
   mcpProtocol,
   canvasProtocol,
+  drbProtocol,
   interfaceProtocol,
 ]

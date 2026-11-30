@@ -25,14 +25,15 @@ export function actorText(actor: DrbActorBody): string {
   return actor.kind === 'person' ? '人' : `agent（会话 ${actor.consumer}）`
 }
 
-export function availabilityText(availability: DrbAvailabilityBody): string {
+/** What a person reads of an availability besides its state word: none for ready, the reason or next step else. */
+export function availabilityText(availability: DrbAvailabilityBody): string | null {
   switch (availability.state) {
     case 'ready':
-      return '可用'
+      return null
     case 'missing':
       return `缺 ${availability.condition}：${availability.next}`
     case 'unavailable':
-      return `不可用：${availability.reason}`
+      return `：${availability.reason}`
     case 'basis-unavailable':
       return `此刻问不到：${availability.reason}`
   }

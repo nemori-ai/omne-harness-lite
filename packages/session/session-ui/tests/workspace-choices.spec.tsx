@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import type { Context } from '@deepseek-ai/cordis'
 import { afterEach, beforeAll, expect, it } from 'vitest'
-import type { WorkspaceChoiceSource } from '../src/cordis.ts'
+import type { DrbChoiceSource, WorkspaceChoiceSource } from '../src/cordis.ts'
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
 import { listed, listPage, page } from './fixtures/frames.ts'
 import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
@@ -290,30 +290,132 @@ it('while the session protocol is away the module is not adopted, whatever is pr
 
 const DRB = { kind: 'drb', drb: 'drb_00000000000000000000000001' }
 
-it('a session at a DRB: the heading names the DRB and its first root, and offers it as no workspace', async () => {
+const ROOTS = [
+  { member: 'repo', directory: '/srv/drb/repo' },
+  { member: 'notes', directory: '/srv/drb/notes' },
+]
+const OTHER = 'drb_00000000000000000000000002'
+const drbs = (title: (drb: string) => Promise<string | null>): DrbChoiceSource => ({
+  list: async () => ({
+    kind: 'listed',
+    choices: [
+      { drb: DRB.drb, label: '写论文', selectable: true, note: null },
+      { drb: OTHER, label: '修房子', selectable: true, note: null },
+    ],
+  }),
+  title: async (_tenant, drb) => title(drb),
+})
+const optionTexts = async (trigger: HTMLElement) => {
+  fireEvent.keyDown(trigger, { key: 'Enter' })
+  const options = await screen.findAllByRole('option')
+  const texts = options.map(option => [option.textContent, option.getAttribute('aria-disabled')])
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+  await settle()
+  return texts
+}
+
+it('nobody lists DRBs: a session at one is named by its identity, its first root is the directory, every root is in the hint', async () => {
   const fake = createFakeClient()
   const { root } = await mountModule(fake.client, TENANT)
   await act(async () => {
     holderOf(root).attach(list)
   })
-  const roots = [
-    { member: 'repo', directory: '/srv/drb/repo' },
-    { member: 'notes', directory: '/srv/drb/notes' },
-  ]
-  await opened(fake, { resource: DRB, state: 'drb', directory: '/srv/drb/repo', roots })
-  expect(screen.getByText(`DRB ${DRB.drb} · 工作目录：/srv/drb/repo`)).toBeTruthy()
+  await opened(fake, { resource: DRB, state: 'drb', directory: '/srv/drb/repo', roots: ROOTS })
+  const place = screen.getByText('工作目录：/srv/drb/repo')
+  expect(place.getAttribute('title')).toBe('repo：/srv/drb/repo\nnotes：/srv/drb/notes')
   expect(heading()!.textContent).toBe(`DRB ${DRB.drb}`)
-  fireEvent.keyDown(heading()!, { key: 'Enter' })
-  const options = await screen.findAllByRole('option')
-  expect(options.map(option => [option.textContent, option.getAttribute('aria-disabled')])).toEqual(
-    [
-      [`DRB ${DRB.drb}`, 'true'],
-      ['不选工作区', null],
-      ['blog', null],
-      ['shop', null],
-      ['old（实例用不了）', 'true'],
-    ],
+  expect(await optionTexts(heading()!)).toEqual([
+    ['不选工作区', null],
+    ['blog', null],
+    ['shop', null],
+    ['old（实例用不了）', 'true'],
+    [`DRB ${DRB.drb}（不在现在的列表里）`, 'true'],
+  ])
+})
+
+it('DRBs are listed beside workspaces: the heading writes the title, and a DRB is selected as a workspace is', async () => {
+  const fake = createFakeClient()
+  const { root } = await mountModule(fake.client, TENANT)
+  await act(async () => {
+    holderOf(root).attach(list)
+    providerOf(root, TAKEN.drbChoices).attach(drbs(async () => '写论文'))
+  })
+  await opened(fake, { resource: DRB, state: 'drb', directory: '/srv/drb/repo', roots: ROOTS })
+  expect(heading()!.textContent).toBe('写论文')
+  expect(screen.getByText('工作目录：/srv/drb/repo')).toBeTruthy()
+  expect(await optionTexts(heading()!)).toEqual([
+    ['不选工作区', null],
+    ['blog', null],
+    ['shop', null],
+    ['old（实例用不了）', 'true'],
+    ['写论文', null],
+    ['修房子', null],
+  ])
+  await pickOption(heading()!, /修房子/u)
+  const moved = await fake.next('select-resource')
+  expect(moved.body).toEqual({
+    tenant: expect.anything(),
+    session: 'ses_a',
+    controlId: expect.any(String),
+    resource: { kind: 'drb', drb: OTHER },
+  })
+  moved.answer({ outcome: 'invalid', body: { reason: 'not-in-use' } })
+  await settle()
+  ;(await fake.next('read-resource-selection')).answer({
+    outcome: 'succeeded',
+    body: {
+      resource: DRB,
+      state: 'drb',
+      directory: '/srv/drb/repo',
+      roots: ROOTS,
+      reason: null,
+      revision: '2',
+    },
+  })
+  await settle()
+  expect(screen.getByText('没有换：这份 DRB 不在用')).toBeTruthy()
+  await pickOption(heading()!, /blog/u)
+  expect((await fake.next('select-resource')).body).toMatchObject({ resource: at(BLOG) })
+})
+
+it('the title of the DRB cannot be read: the heading writes its identity', async () => {
+  const fake = createFakeClient()
+  const { root } = await mountModule(fake.client, TENANT)
+  await act(async () => {
+    providerOf(root, TAKEN.drbChoices).attach(drbs(async () => null))
+  })
+  await opened(fake, {
+    resource: DRB,
+    state: 'drb',
+    directory: '/srv/drb/repo',
+    roots: ROOTS.slice(0, 1),
+  })
+  expect(heading()!.textContent).toBe(`DRB ${DRB.drb}`)
+  expect(screen.getByText('工作目录：/srv/drb/repo').getAttribute('title')).toBe(
+    '工作目录：/srv/drb/repo',
   )
+})
+
+it('a new session can start at a DRB picked beside the workspaces', async () => {
+  const fake = createFakeClient()
+  const { root } = await mountModule(fake.client, TENANT)
+  await act(async () => {
+    providerOf(root, TAKEN.drbChoices).attach(drbs(async () => null))
+  })
+  await settle()
+  expect(await optionTexts(picker()!)).toEqual([
+    ['不选工作区', null],
+    ['写论文', null],
+    ['修房子', null],
+  ])
+  await pickOption(picker()!, /修房子/u)
+  expect(picker()!.textContent).toContain('修房子')
+  fireEvent.click(screen.getByRole('button', { name: '新建会话' }))
+  expect((await fake.next('create-session')).body).toEqual({
+    createCallId: expect.any(String),
+    purpose: '',
+    resource: { kind: 'drb', drb: OTHER },
+  })
 })
 
 it('a DRB that cannot be used is said with its reason, not as no workspace', async () => {

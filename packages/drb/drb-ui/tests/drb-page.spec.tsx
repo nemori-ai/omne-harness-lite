@@ -222,6 +222,38 @@ it('has no handing to a session without the picker, and says so when no session 
   expect(screen.getByText('没有能用它的会话：先开一个会话再交。')).toBeTruthy()
 })
 
+it('a session that cannot take it is said with the reason, and an answer that is not known says not to hand it again', async () => {
+  const picker: DrbSessionPicker = {
+    list: async () => ({ kind: 'listed', sessions: [{ session: 'session-8', label: '回信' }] }),
+  }
+  const answers = [
+    { outcome: 'invalid', body: refusal('not-usable', '那个会话已归档', '换一个会话') },
+    { outcome: 'basis-unavailable' },
+    { outcome: 'unknown' },
+  ]
+  const { fake, page } = await opened(
+    'Spring',
+    { use: () => answers.shift()! },
+    { sessions: readerOf(picker) },
+  )
+  fireEvent.click(page.getByRole('button', { name: '交给某个会话' }))
+  await settle()
+  fireEvent.click(screen.getByRole('radio', { name: /回信/ }))
+  for (const text of [
+    '那个会话已归档。下一步：换一个会话',
+    '服务端暂时取不到依据，这次没有交。',
+    '不知道那个会话选上它没有。看「谁在用」，不要换一个会话再交。',
+  ]) {
+    fireEvent.click(screen.getByRole('button', { name: '交给它' }))
+    await settle()
+    expect(screen.getByText(text)).toBeTruthy()
+  }
+  expect(fake.sent.filter(each => each.name === 'use').map(each => each.body)).toEqual(
+    Array(3).fill({ tenant: expect.anything(), drb: SPRING.id, session: 'session-8' }),
+  )
+  expect(screen.queryByText('那个会话下一轮起用它。')).toBeNull()
+})
+
 it('releases after the impact: who uses it, who subscribed, what is unfinished, what stays; on a changed impact shows the new one', async () => {
   let basis = 'basis-1'
   const { fake, page } = await opened('Spring', {
