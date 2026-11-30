@@ -1185,6 +1185,11 @@
       "config": {}
     },
     {
+      "id": "notification-session",
+      "plugin": "notificationSessionRow",
+      "config": {}
+    },
+    {
       "id": "goal-command",
       "plugin": "goalCommandRow",
       "config": {}

@@ -1,7 +1,7 @@
 import type { MaintenanceGrant, MaintenanceGrantSource } from '@omne-harness/authorization'
 import type { SystemPurpose } from './cells.ts'
 
-export const MAINTENANCE_GRANT_REVISION = '9'
+export const MAINTENANCE_GRANT_REVISION = '10'
 
 export const AGENT_HOST_COMPONENT = 'agent-host'
 export const TOOL_RESIDENCY_COMPONENT = 'toolResidencyPrincipal'
@@ -10,6 +10,7 @@ export const SESSION_MAINTAINER_COMPONENT = 'sessionPrincipals.maintainer'
 export const DISPATCH_COMPONENT = 'dispatch'
 export const GOAL_COMPONENT = 'goal'
 export const SCHEDULE_COMPONENT = 'schedule'
+export const NOTIFICATION_COMPONENT = 'notification'
 
 export type GrantHolder =
   | typeof AGENT_HOST_COMPONENT
@@ -19,6 +20,7 @@ export type GrantHolder =
   | typeof DISPATCH_COMPONENT
   | typeof GOAL_COMPONENT
   | typeof SCHEDULE_COMPONENT
+  | typeof NOTIFICATION_COMPONENT
 
 export type ReleaseGrant = MaintenanceGrant & Readonly<{ purposes: readonly SystemPurpose[] }>
 
@@ -44,6 +46,7 @@ export const MAINTENANCE_GRANTS: Readonly<Record<GrantHolder, ReleaseGrant>> = O
   ]),
   [GOAL_COMPONENT]: record(GOAL_COMPONENT, ['session-create', 'session-input']),
   [SCHEDULE_COMPONENT]: record(SCHEDULE_COMPONENT, ['session-create']),
+  [NOTIFICATION_COMPONENT]: record(NOTIFICATION_COMPONENT, ['session-input']),
   [AGENT_HOST_COMPONENT]: record(AGENT_HOST_COMPONENT, [
     'agent-instance-publish',
     'agent-instance-quiesce',
@@ -63,6 +66,7 @@ export const ROW_INSTALLED_GRANTS: ReadonlySet<GrantHolder> = new Set([
   DISPATCH_COMPONENT,
   GOAL_COMPONENT,
   SCHEDULE_COMPONENT,
+  NOTIFICATION_COMPONENT,
 ])
 
 export function releaseMaintenanceGrants(

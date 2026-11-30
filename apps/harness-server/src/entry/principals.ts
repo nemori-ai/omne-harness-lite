@@ -23,6 +23,7 @@ import {
 import {
   DISPATCH_COMPONENT,
   GOAL_COMPONENT,
+  NOTIFICATION_COMPONENT,
   SCHEDULE_COMPONENT,
   SESSION_MAINTAINER_COMPONENT,
 } from '../rows/authorization/grants.ts'
@@ -42,6 +43,7 @@ export const ENTRY_COMPONENTS = Object.freeze({
   dispatch: DISPATCH_COMPONENT,
   goal: GOAL_COMPONENT,
   schedule: SCHEDULE_COMPONENT,
+  notification: NOTIFICATION_COMPONENT,
 })
 
 type EntryPrincipals = Readonly<{
@@ -58,6 +60,7 @@ type EntryPrincipals = Readonly<{
   dispatchActor: SystemPrincipal
   goalActor: SystemPrincipal
   scheduleActor: SystemPrincipal
+  notificationActor: SystemPrincipal
 }>
 
 function issueSystem(issuer: PrincipalIssuer, component: string): SystemPrincipal {
@@ -85,6 +88,7 @@ function createEntryPrincipals(): EntryPrincipals {
     dispatchActor: issueSystem(issuer, ENTRY_COMPONENTS.dispatch),
     goalActor: issueSystem(issuer, ENTRY_COMPONENTS.goal),
     scheduleActor: issueSystem(issuer, ENTRY_COMPONENTS.schedule),
+    notificationActor: issueSystem(issuer, ENTRY_COMPONENTS.notification),
   })
 }
 
@@ -181,6 +185,11 @@ export function goalPrincipalOf(env: EntryEnv): SystemPrincipal {
 /** The system principal Jobs work as: it creates the session of a Job and is the owner of the goal it sets there. */
 export function schedulePrincipalOf(env: EntryEnv): SystemPrincipal {
   return principalsOf(env).scheduleActor
+}
+
+/** The system principal notifications work as: it puts a delivery unit into the session it is for, and nothing else. */
+export function notificationPrincipalOf(env: EntryEnv): SystemPrincipal {
+  return principalsOf(env).notificationActor
 }
 
 export type SessionWorkIssue = (

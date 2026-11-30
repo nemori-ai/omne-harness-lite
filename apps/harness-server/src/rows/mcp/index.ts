@@ -47,6 +47,7 @@ import {
 } from '@omne-harness/tool-cordis-contract/cordis'
 import { gatedCategoryContract } from '../../entry/category-gates.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
+import { OUTBOUND_GATE_KEY } from '../../outbound-gate.ts'
 import { defineRow } from '../../row.ts'
 import { provideResidentEndpoints, residentEndpointsKey } from './resident-endpoints.ts'
 import {
@@ -266,6 +267,7 @@ const mcpPlugin: Plugin.Object = {
     toolEntrySourcesKey,
     TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
     dynamisKey,
+    OUTBOUND_GATE_KEY,
   ],
   Config: mcpRowConfig,
   apply(ctx: Context, raw: unknown) {
@@ -363,6 +365,7 @@ export const mcpRow = defineRow({
       toolEntrySourcesKey,
       TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
       dynamisKey,
+      OUTBOUND_GATE_KEY,
     ],
     sameProviderGroup: null,
   },

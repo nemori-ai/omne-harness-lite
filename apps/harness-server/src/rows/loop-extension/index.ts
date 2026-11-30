@@ -15,10 +15,12 @@ import {
   loopExtensionPlugin,
 } from '@omne-harness/loop-extension-host-local/cordis'
 import { runtimeContextTenantBlocksKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
+import { storageSyncKey } from '@omne-harness/sql-contract/cordis'
 import { z } from 'zod'
 import { EntryRunLocations } from '../../entry/loop-extensions.ts'
 import { tenantScope } from '../../entry/tenant-scope.ts'
 import { currentScope, sessionWorkReaderOf } from '../../entry/tool-requests.ts'
+import { outboundGateOf } from '../../outbound-gate.ts'
 import { defineRow } from '../../row.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 
@@ -47,7 +49,7 @@ export const loopExtensionRow = defineRow({
       loopExtensionRunLocationsKey,
       agentExtensionsKey,
     ],
-    injects: [runtimeContextTenantBlocksKey, dynamisKey],
+    injects: [runtimeContextTenantBlocksKey, dynamisKey, storageSyncKey],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },
@@ -80,6 +82,7 @@ export const loopExtensionRow = defineRow({
         verifier: () => toolRuntimeHolder(ctx).verifier(),
         scope: (tenant, principal, session) => currentScope(scopePorts, tenant, principal, session),
         workspace: () => commands?.workspace,
+        beforeRun: outboundGateOf(ctx),
       })
       if (commands === undefined) return void (await ctx.plugin(loopExtensionPlugin, {}))
       const { workspace: _workspace, ...host } = commands

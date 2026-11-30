@@ -461,7 +461,7 @@ const CANVAS_POLICY = {
 
 export const LOCAL_GOVERNANCE_OPENING = { installationConcurrency: 8 } as const
 
-/** A person gets every notification on the application's own surfaces. An agent has no destination until sessions take input from notifications. */
+/** A person gets every notification on the application's own surfaces, an entrusted agent as an input of its session. */
 const NOTIFICATION_POLICY = {
   bodyLength: 16_384,
   causalDepth: 3,
@@ -471,8 +471,14 @@ const NOTIFICATION_POLICY = {
   deliverTimeoutMs: 10_000,
   beat: { defaultMinutes: 60, minMinutes: 5, maxMinutes: 1_440 },
   scanIntervalMs: 60_000,
-  recipients: { person: { channel: 'in-app', minLevel: 'weak' }, agent: null },
+  recipients: {
+    person: { channel: 'in-app', minLevel: 'weak' },
+    agent: { channel: 'session-input', minLevel: 'weak' },
+  },
 }
+
+/** Two strong units into one session lie at least this far apart; what comes in between goes in one unit. */
+const NOTIFICATION_SESSION = { minIntervalMs: 600_000 }
 
 const TELEMETRY_BUDGETS = {
   maxRecordBytes: 16_384,
@@ -645,6 +651,9 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ...(rows.has('skills') ? ([['skills', { ranking: SEARCH_RANKING }]] as const) : []),
     ...(rows.has('notification')
       ? ([['notification', { policy: NOTIFICATION_POLICY }]] as const)
+      : []),
+    ...(rows.has('notification-session')
+      ? ([['notification-session', NOTIFICATION_SESSION]] as const)
       : []),
     ...(rows.has('dispatch') ? ([['dispatch', { policy: DISPATCH_POLICY }]] as const) : []),
     ...(rows.has('goal') ? ([['goal', { policy: GOAL_POLICY }]] as const) : []),

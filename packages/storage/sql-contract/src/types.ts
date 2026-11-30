@@ -384,18 +384,28 @@ export type StorageParticipantCount = Readonly<{
 
 export type StorageQueryCount = Readonly<{ domain: string; answered: number; unknown: number }>
 
+export type StorageSyncCount = Readonly<{ domain: string; synced: number; failed: number }>
+
 /** What a provider counted at its port since it was created. The counts only grow; a reader takes two and subtracts. */
 export type StorageReadings = Readonly<{
   reads: readonly StorageReadCount[]
   commits: readonly StorageCommitCount[]
   participants: readonly StorageParticipantCount[]
   queries: readonly StorageQueryCount[]
+  syncs: readonly StorageSyncCount[]
 }>
+
+export type StorageSyncResult =
+  | Readonly<{ kind: 'synced' }>
+  | Readonly<{ kind: 'unknown'; diagnostic: StorageDiagnostic }>
 
 export interface StorageControl {
   close(input: Readonly<{ initiator: CloseInitiator }>): Promise<StorageCloseResult>
   assemblyReportSettled(): void
   readings(): StorageReadings
+  /** Answers `synced` once every write that had taken effect when it was called survives a power loss.
+   *  With a tenant, only the domains of that tenant and the system domains are covered. */
+  sync(input?: Readonly<{ tenant?: string }>): Promise<StorageSyncResult>
 }
 
 export interface StorageHost {

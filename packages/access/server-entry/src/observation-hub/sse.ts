@@ -1,15 +1,18 @@
 import type { ServerResponse } from 'node:http'
+import { OPEN_GATE, type OutboundGate } from '../pipeline/answer.ts'
 import type { Clock } from '../settle/settle.ts'
 
 const HEARTBEAT = ': heartbeat\n\n'
 const END = Symbol('end')
-type Chunk = Readonly<{ text: string; frameBytes: number }> | typeof END
+const HEADERS = Symbol('headers')
+type Chunk = Readonly<{ text: string; frameBytes: number }> | typeof END | typeof HEADERS
 const encoder = new TextEncoder()
 
 export class SseStream {
   readonly #res: ServerResponse
   readonly #heartbeatMs: number
   readonly #clock: Clock
+  readonly #pass: OutboundGate
   readonly #queue: Chunk[] = []
   readonly #closeListeners: (() => void)[] = []
   readonly #writtenWaiters: (() => void)[] = []
@@ -22,10 +25,16 @@ export class SseStream {
   readonly finished: Promise<void>
   #resolveFinished: () => void = () => {}
 
-  constructor(res: ServerResponse, heartbeatMs: number, clock: Clock) {
+  constructor(
+    res: ServerResponse,
+    heartbeatMs: number,
+    clock: Clock,
+    pass: OutboundGate = OPEN_GATE,
+  ) {
     this.#res = res
     this.#heartbeatMs = heartbeatMs
     this.#clock = clock
+    this.#pass = pass
     this.finished = new Promise(resolve => {
       this.#resolveFinished = resolve
     })
@@ -61,8 +70,7 @@ export class SseStream {
       this.#event(firstEvent)
       return
     }
-    this.#res.flushHeaders()
-    this.#armHeartbeat()
+    this.#enqueue(HEADERS)
   }
 
   event(text: string): void {
@@ -88,7 +96,7 @@ export class SseStream {
 
   #enqueue(chunk: Chunk): void {
     if (this.#closed) return
-    if (chunk !== END) this.#queuedFrameBytes += chunk.frameBytes
+    if (chunk !== END && chunk !== HEADERS) this.#queuedFrameBytes += chunk.frameBytes
     this.#queue.push(chunk)
     this.#pump()
   }
@@ -99,18 +107,32 @@ export class SseStream {
     if (next === undefined) return
     this.#clearHeartbeat()
     this.#writing = true
+    void this.#pass().then(
+      () => this.#write(next),
+      () => this.#res.destroy(),
+    )
+  }
+
+  #write(next: Chunk): void {
+    if (this.#closed) return
     if (next === END) {
       this.#res.end(() => this.#onClosed())
       return
     }
-    this.#res.write(next.text, () => {
+    const written = (frameBytes: number): void => {
       this.#writing = false
       if (this.#closed) return
-      this.#queuedFrameBytes -= next.frameBytes
+      this.#queuedFrameBytes -= frameBytes
       if (this.#queuedFrameBytes === 0) this.#settleWritten()
       this.#armHeartbeat()
       this.#pump()
-    })
+    }
+    if (next === HEADERS) {
+      this.#res.flushHeaders()
+      written(0)
+      return
+    }
+    this.#res.write(next.text, () => written(next.frameBytes))
   }
 
   #armHeartbeat(): void {

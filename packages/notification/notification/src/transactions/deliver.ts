@@ -5,7 +5,9 @@ import {
   planStrong,
   redact,
   unitId,
+  wakeDepth,
   type BeatSlot,
+  type BoxEntry,
   type DeliveryResult,
   type DeliveryUnit,
   type Destination,
@@ -64,12 +66,21 @@ function insert(
   kind: UnitKind,
   key: string | number,
   body: UnitBody,
-  members: DeliveryUnit['members'],
+  entries: readonly BoxEntry[],
   now: Instant,
 ): StoredUnit {
   const ref = { recipient: destination.recipient, id: destination.id }
+  const members = entries.map(entry => entry.identity)
+  const depth = wakeDepth(entries)
   const unit = { id: unitId(ref, kind, key), destination: ref, kind, members, body, formedAt: now }
-  const stored: StoredUnit = { ...unit, attempts: 0, state: 'pending', dueAt: now, last: null }
+  const stored: StoredUnit = {
+    ...unit,
+    depth,
+    attempts: 0,
+    state: 'pending',
+    dueAt: now,
+    last: null,
+  }
   txn.putUnit(stored)
   return stored
 }
@@ -87,8 +98,7 @@ export function formStrongUnit(txn: NotificationTxn, command: FormStrongCommand)
     command.disclosure,
   )
   const strongUnits = destination.strongUnits + 1
-  const members = plan.members.map(entry => entry.identity)
-  const unit = insert(txn, destination, 'strong', strongUnits, body, members, command.now)
+  const unit = insert(txn, destination, 'strong', strongUnits, body, plan.members, command.now)
   txn.putDestination({
     ...destination,
     lastStrongAt: command.now,
@@ -109,8 +119,7 @@ export function formBeatUnit(txn: NotificationTxn, command: FormBeatCommand): Fo
   const plan = planBeat(command.slot, facts, box, command.standingOpen)
   if (plan.kind !== 'form') return plan
   const body = composeBody('beat', plan.members, command.listLimit, plan.standingOpen)
-  const members = plan.members.map(entry => entry.identity)
-  const unit = insert(txn, destination, 'beat', command.slot.index, body, members, command.now)
+  const unit = insert(txn, destination, 'beat', command.slot.index, body, plan.members, command.now)
   return { kind: 'formed', unit: unitOf(unit) }
 }
 

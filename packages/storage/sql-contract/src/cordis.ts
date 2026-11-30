@@ -1,5 +1,11 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
-import type { SqlStorage, StorageHost, TenantDomainLookup, TenantDomains } from './types.ts'
+import type {
+  SqlStorage,
+  StorageControl,
+  StorageHost,
+  TenantDomainLookup,
+  TenantDomains,
+} from './types.ts'
 
 /**
  * The storage capability seam. Key `storage` (IC-7). Providers extend this class and do not
@@ -42,6 +48,23 @@ export abstract class StorageHostService extends Service implements StorageHost 
 export const storageHostKey = StorageHostService.provide
 
 /**
+ * Asks the storage of this assembly to put on disk what took effect. A row whose effects leave the
+ * process injects it and waits for `synced` before each of them. Only the assembly entry provides
+ * it. It carries no fact of any domain, so every row may see it.
+ * @owner packages/storage/sql-contract
+ */
+export abstract class StorageSyncService extends Service {
+  static readonly provide = 'storageSync'
+
+  constructor(ctx: Context) {
+    super(ctx, StorageSyncService.provide)
+  }
+
+  abstract readonly sync: StorageControl['sync']
+}
+export const storageSyncKey = StorageSyncService.provide
+
+/**
  * Public deployment enumeration. The definition lives here until Context r3 may move it.
  * @owner packages/storage/sql-contract
  */
@@ -77,6 +100,7 @@ declare module '@deepseek-ai/cordis' {
   interface Context {
     storage: StorageService
     storageHost: StorageHostService
+    storageSync: StorageSyncService
     tenantDomains: TenantDomainsService<unknown>
     tenantDomainLookup: TenantDomainLookupService
   }

@@ -232,6 +232,8 @@ export function createCommit(core: Core): SqlStorage['commit'] {
         }
         if (!sameScope(ready.scope, identity.scope)) return reject('combination_unregistered')
         if (ready.wal.state === 'write-stopped') return reject('domain_unavailable')
+        if (ready.scope.kind === 'system' && (await core.durability.sync()).kind !== 'synced')
+          return reject('domain_unavailable')
         let reply: CommitReply
         const admission = await core.barrier.enterWrite(identity.transactionDomain, {
           signal: withdraw.signal,

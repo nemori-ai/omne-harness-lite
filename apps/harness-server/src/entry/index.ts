@@ -6,6 +6,7 @@ import { agentHostPrincipal } from './agent-host-principal.ts'
 import { cursorSigning } from './cursor-signing.ts'
 import { dispatchPrincipal } from './dispatch-principal.ts'
 import { goalPrincipal } from './goal-principal.ts'
+import { notificationPrincipal } from './notification-principal.ts'
 import { schedulePrincipal } from './schedule-principal.ts'
 import { executionAuthorities, scopedRuntimeContextTrust } from './execution-wiring.ts'
 import { identityClock } from './identity-clock.ts'
@@ -19,7 +20,7 @@ import { sessionClock } from './session-clock.ts'
 import { sessionCustodySource, sessionProductionSource } from './session-evidence-sources.ts'
 import { sessionModesPrincipals } from './session-modes-principals.ts'
 import { sessionWorkPrincipals } from './session-work-principals.ts'
-import { storageHost } from './storage-host.ts'
+import { storageHost, storageSync } from './storage-host.ts'
 import { toolContributionAuthority, toolReleaseRegistrant } from './tool-release.ts'
 import { toolResidencyPrincipal } from './tool-residency-principal.ts'
 import { tenantDomainScannerPrincipal } from './tenant-domain-scanner.ts'
@@ -37,6 +38,7 @@ export const entryObjects: readonly EntryObjectModule[] = [
   dispatchPrincipal,
   goalPrincipal,
   schedulePrincipal,
+  notificationPrincipal,
   toolReleaseRegistrant,
   toolContributionAuthority,
   toolClock,
@@ -57,5 +59,6 @@ export const entryObjects: readonly EntryObjectModule[] = [
   modelPublicationAuthority,
   modelHostAuthority,
   storageHost,
+  storageSync,
   cursorSigning,
 ]

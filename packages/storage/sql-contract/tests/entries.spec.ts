@@ -51,15 +51,17 @@ describe('runtime exports of the entries', () => {
     expect(Object.keys(worker).sort()).toEqual(['packText', 'unpackText'])
   })
 
-  it('the cordis entry exports the four services and their keys', async () => {
+  it('the cordis entry exports the five services and their keys', async () => {
     const cordis = await import('@omne-harness/sql-contract/cordis')
     expect(Object.keys(cordis).sort()).toEqual([
       'StorageHostService',
       'StorageService',
+      'StorageSyncService',
       'TenantDomainLookupService',
       'TenantDomainsService',
       'storageHostKey',
       'storageKey',
+      'storageSyncKey',
       'tenantDomainLookupKey',
       'tenantDomainsKey',
     ])

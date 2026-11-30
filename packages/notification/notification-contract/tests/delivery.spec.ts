@@ -9,6 +9,7 @@ import {
   remindable,
   unitId,
   UNMARKED,
+  wakeDepth,
   type BoxEntry,
   type DestinationFacts,
   type Marks,
@@ -34,6 +35,7 @@ function entry(eventId: string, overrides: Partial<BoxEntry> = {}): BoxEntry {
     body: `Body of ${eventId}`,
     locator: { kind: 'thing', ref: eventId },
     external: false,
+    origin: null,
     ...overrides,
   }
 }
@@ -160,9 +162,23 @@ describe('planBeat', () => {
   })
 })
 
+describe('wakeDepth', () => {
+  it('is one for members no agent emitted, and for no members', () => {
+    expect(wakeDepth([entry('e1'), entry('e2')])).toBe(1)
+    expect(wakeDepth([])).toBe(1)
+  })
+
+  it('is one more than the deepest member', () => {
+    const deep = (depth: number) => entry(`d${depth}`, { origin: { emitter: agent('a1'), depth } })
+    expect(wakeDepth([deep(0)])).toBe(1)
+    expect(wakeDepth([deep(1), entry('e1'), deep(3), deep(2)])).toBe(4)
+  })
+})
+
 describe('composeBody', () => {
   it('gives one strong notification in full', () => {
-    const only = entry('e1', { external: true, cause: { kind: 'named' } })
+    const origin = { emitter: agent('a1'), depth: 2 }
+    const only = entry('e1', { external: true, cause: { kind: 'named' }, origin })
     expect(composeBody('strong', [only], 3, null)).toEqual({
       kind: 'single',
       entry: {
@@ -170,6 +186,7 @@ describe('composeBody', () => {
         source,
         type: typeName,
         title: 'Title e1',
+        emitter: agent('a1'),
         body: 'Body of e1',
         locator: { kind: 'thing', ref: 'e1' },
         cause: { kind: 'named' },
@@ -188,6 +205,7 @@ describe('composeBody', () => {
         source,
         type: typeName,
         title: `Title e${n}`,
+        emitter: null,
       })),
       standingOpen: null,
     })
