@@ -72,6 +72,7 @@ import {
   dispatchFactsMigration,
   modelMigration,
   pendingHandler,
+  requestChunkMigration,
   requestHandler,
   type SqlModelCommandsOptions,
 } from '@omne-harness/model-storage-sql'
@@ -355,6 +356,7 @@ function sqliteStorage(): SqlStorage {
     modelMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     dispatchFactsMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     dispatchFactEffortMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
+    requestChunkMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     const domain = { db, receipts: new Map<string, Receipt>() }
     domains.set(name, domain)
     return domain

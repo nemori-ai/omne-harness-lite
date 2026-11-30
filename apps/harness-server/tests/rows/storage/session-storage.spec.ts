@@ -368,7 +368,7 @@ describe('the composite declaration (acceptance 6)', () => {
     expect(SESSION_COMPOSITE_PARTICIPANTS).toContain(MODEL_PARTICIPANT)
     const catalog = storageCatalog()
     expect(catalog.migrations.map(item => item.owner)).toContain(MODEL_PARTICIPANT)
-    expect(COMBINATION_VERSION).toBe('session-composite/30')
+    expect(COMBINATION_VERSION).toBe('session-composite/31')
   })
 
   test('the version and the manifest digest move together: a new digest needs a new version', () => {
@@ -377,8 +377,8 @@ describe('the composite declaration (acceptance 6)', () => {
       { combinationVersion, manifestDigest },
       'the participants changed: bump COMBINATION_VERSION and serve.distribution.json, then pin the new digest here',
     ).toEqual({
-      combinationVersion: 'session-composite/30',
-      manifestDigest: '69b8861ca3169999d8915f4d6c83727e86bf2e23bef9fbc7d0b13b65c574cb3a',
+      combinationVersion: 'session-composite/31',
+      manifestDigest: '3b45bacd42c396322e496c4abc73a3ac23e4eb220ec1a1a82e86e051e1ccd017',
     })
   })
 

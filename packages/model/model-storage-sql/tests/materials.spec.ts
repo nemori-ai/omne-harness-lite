@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   CALL_HANDLER,
+  CHUNK_MIGRATION,
   DIAGNOSTICS_HANDLER,
   DISPATCH_FACT,
   DISPATCH_FACTS_HANDLER,
@@ -15,6 +16,7 @@ import {
   MODEL_TABLES,
   PENDING_HANDLER,
   PROTOCOL,
+  REQUEST_CHUNK,
   modelStorageMaterials,
 } from '@omne-harness/model-storage-sql'
 import type {
@@ -38,12 +40,17 @@ async function defaultOf<T>(url: string): Promise<T> {
 describe('the materials of the Model records', () => {
   it('describe one participant `model` that owns the `md_` tables, the record migration and the facts migration after it', () => {
     expect(materials.participants.map(item => item.participant)).toEqual([MODEL_PARTICIPANT])
-    expect(materials.participants[0]?.ownedTables).toEqual([...MODEL_TABLES, DISPATCH_FACT.name])
+    expect(materials.participants[0]?.ownedTables).toEqual([
+      ...MODEL_TABLES,
+      DISPATCH_FACT.name,
+      REQUEST_CHUNK.name,
+    ])
     for (const table of materials.participants[0]?.ownedTables ?? []) expect(table).toMatch(/^md_/u)
     expect(materials.migrations.map(item => [item.owner, item.id, item.requires])).toEqual([
       [MIGRATION.owner, MIGRATION.id, []],
       [FACT_MIGRATION.owner, FACT_MIGRATION.id, [{ owner: MIGRATION.owner, id: MIGRATION.id }]],
       [FACT_EFFORT_MIGRATION.owner, FACT_EFFORT_MIGRATION.id, [{ ...FACT_MIGRATION }]],
+      [CHUNK_MIGRATION.owner, CHUNK_MIGRATION.id, [{ ...FACT_EFFORT_MIGRATION }]],
     ])
   })
 
@@ -59,16 +66,19 @@ describe('the materials of the Model records', () => {
     const record = { owner: MIGRATION.owner, id: MIGRATION.id }
     const facts = { owner: FACT_MIGRATION.owner, id: FACT_MIGRATION.id }
     const effort = { ...FACT_EFFORT_MIGRATION }
+    const chunks = { ...CHUNK_MIGRATION }
+    const required: Readonly<Record<string, readonly object[]>> = {
+      [DISPATCH_FACTS_HANDLER]: [record, facts, effort],
+      'model.request': [record, chunks],
+    }
     for (const handler of materials.readHandlers) {
       expect(handler.protocol).toBe(PROTOCOL)
-      expect(handler.requiresMigrations).toEqual(
-        handler.handler === DISPATCH_FACTS_HANDLER ? [record, facts, effort] : [record],
-      )
+      expect(handler.requiresMigrations).toEqual(required[handler.handler] ?? [record])
       expect(handler.maxOutputBytes).toBeLessThanOrEqual(4 * 1024 * 1024)
       if (handler.handler === DISPATCH_FACTS_HANDLER)
         expect(handler.maxRowsRead).toBe(DISPATCH_FACTS_PAGE_MAX + 2)
       for (const table of handler.readTables)
-        expect([...MODEL_TABLES, DISPATCH_FACT.name]).toContain(table)
+        expect([...MODEL_TABLES, DISPATCH_FACT.name, REQUEST_CHUNK.name]).toContain(table)
     }
   })
 
@@ -78,7 +88,7 @@ describe('the materials of the Model records', () => {
       ...materials.migrations.map(item => [item.moduleUrl, item.checksum] as const),
       ...materials.readHandlers.map(item => [item.moduleUrl, item.codeDigest] as const),
     ]
-    expect(new Set(modules.map(([url]) => url)).size).toBe(9)
+    expect(new Set(modules.map(([url]) => url)).size).toBe(10)
     for (const [url, digest] of modules) {
       expect(url.startsWith('file:')).toBe(true)
       expect(sha256(url)).toBe(digest)

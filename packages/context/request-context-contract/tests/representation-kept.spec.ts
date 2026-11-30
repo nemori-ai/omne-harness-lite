@@ -70,7 +70,11 @@ describe('a frozen message chooses once under one policy and one capability', ()
 
   it('freezes what it chose all the way down', () => {
     const chosen = messagesOf(
-      chooseRepresentations({ messages: [freezeMessage(message(0, 'one'))], capability: TEXT, policy }),
+      chooseRepresentations({
+        messages: [freezeMessage(message(0, 'one'))],
+        capability: TEXT,
+        policy,
+      }),
     )[0]
     expect(Object.isFrozen(chosen)).toBe(true)
     expect(Object.isFrozen(chosen?.blocks)).toBe(true)

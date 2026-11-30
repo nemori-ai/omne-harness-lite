@@ -33,3 +33,29 @@ export function chunksOf(text: string, bytes: number): readonly string[] {
 export function requestChunks(request: FixedModelRequest, bytes: number): readonly string[] {
   return chunksOf(JSON.stringify(request), bytes)
 }
+
+export type RequestPiece = Readonly<{ seq: number; text: string; chunk: string }>
+
+const KEPT_CHUNKS = 4096
+
+export class StoredChunks {
+  readonly #byTenant = new Map<string, Set<string>>()
+
+  missing(tenant: string, pieces: readonly RequestPiece[]): readonly RequestPiece[] {
+    const known = this.#byTenant.get(tenant)
+    return known === undefined ? pieces : pieces.filter(piece => !known.has(piece.chunk))
+  }
+
+  keep(tenant: string, chunks: readonly string[]): void {
+    const known = this.#byTenant.get(tenant)
+    if (known === undefined || known.size + chunks.length > KEPT_CHUNKS) {
+      this.#byTenant.set(tenant, new Set(chunks))
+      return
+    }
+    for (const chunk of chunks) known.add(chunk)
+  }
+
+  forget(tenant: string): void {
+    this.#byTenant.delete(tenant)
+  }
+}

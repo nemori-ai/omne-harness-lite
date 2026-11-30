@@ -1,3 +1,4 @@
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import type { LlmModelRequest } from '@omne-harness/model-contract'
 import { messagesWitness } from '@omne-harness/model-contract/provider'
@@ -5,7 +6,8 @@ import { ofKind } from '@omne-harness/model-contract/testing'
 import { createSqlModelCommands } from '@omne-harness/model-storage-sql'
 import type { CommitRequestV2, CommitResultV2, SqlStorage } from '@omne-harness/sql-contract'
 import { unpackText } from '@omne-harness/sql-contract/worker'
-import { chunksOf } from '../src/request-body.ts'
+import { chunkDigest } from '../src/body-facts.ts'
+import { chunksOf, requestChunks } from '../src/request-body.ts'
 import {
   DIGEST,
   REQUEST,
@@ -36,10 +38,13 @@ function requestOf(length: number): LlmModelRequest {
 
 type Intercept = (request: CommitRequestV2, intent: unknown) => CommitResultV2 | null
 
+type Extra = Readonly<{ clock?: Readonly<{ now: () => string }>; requestChunkGraceMs?: number }>
+
 function process(
   sqlite: ReturnType<typeof sqliteStorage>,
   intercept: Intercept = () => null,
   chunkBytes = CHUNK_BYTES,
+  extra: Extra = {},
 ) {
   const sizes: { intent: unknown; bytes: number; recall: string | undefined }[] = []
   const reads: { handler: string; bytes: number }[] = []
@@ -65,6 +70,7 @@ function process(
   const core = coreOptions([A])
   const { commands } = createSqlModelCommands<Principal>({
     ...core.options,
+    ...extra,
     storage,
     domains: lookup([textOf(A)], DOMAIN),
     requestChunkBytes: chunkBytes,
@@ -83,6 +89,34 @@ function chunkRows(sqlite: ReturnType<typeof sqliteStorage>, call: string) {
     'SELECT seq, total FROM md_request WHERE tenant = ? AND call = ? ORDER BY seq',
     [textOf(A), call],
   )
+}
+
+const CHUNK_OF_SEQ_0 = 'SELECT chunk FROM md_request WHERE seq = 0 LIMIT 1'
+
+function longer(request: LlmModelRequest, extra: string): LlmModelRequest {
+  const copy: { messages: { blocks: { text?: string }[] }[] } = JSON.parse(JSON.stringify(request))
+  const block = copy.messages[0]?.blocks[0]
+  if (block?.text === undefined) throw new Error('fixture request')
+  block.text += extra
+  return copy as unknown as LlmModelRequest
+}
+
+const chunksOfRequest = (request: LlmModelRequest): readonly string[] =>
+  requestChunks(request, CHUNK_BYTES).map(chunkDigest)
+
+async function readFresh(
+  sqlite: ReturnType<typeof sqliteStorage>,
+  input: ReturnType<ReturnType<typeof process>['admit']>,
+) {
+  const fresh = process(sqlite)
+  return fresh.commands.loadRequest({
+    ...input,
+    principal: fresh.admit('fresh', REQUEST).principal,
+  })
+}
+
+function storedChunkDigests(sqlite: ReturnType<typeof sqliteStorage>): ReadonlySet<string> {
+  return new Set(sqlite.rows(DOMAIN, 'SELECT chunk FROM md_chunk', []).map(row => String(row[0])))
 }
 
 const unknownOf = (request: CommitRequestV2): CommitResultV2 => ({
@@ -226,7 +260,7 @@ describe('the body of an admitted call', () => {
     expect(p.reads.filter(read => read.handler === 'model.request')).toEqual([])
   })
 
-  it('does not admit on the chunks of another input', async () => {
+  it('admits on the chunks its own list names, whatever another list says', async () => {
     const sqlite = sqliteStorage()
     let once = true
     const p = process(sqlite, (_request, intent) => {
@@ -236,10 +270,9 @@ describe('the body of an admitted call', () => {
       }
       return null
     })
-    expect(await p.commands.admit(p.admit('other', requestOf(5000)))).toMatchObject({
-      failure: { kind: 'unavailable', diagnostic: 'the request body was not whole at the commit' },
-    })
-    expect(sqlite.rows(DOMAIN, 'SELECT call FROM md_call', [])).toEqual([])
+    const input = p.admit('other', requestOf(5000))
+    expect(await p.commands.admit(input)).toHaveProperty('ok')
+    expect(await readFresh(sqlite, input)).toEqual({ ok: input.request })
   })
 
   it('keeps no chunk of an admission with another input for a call that exists', async () => {
@@ -268,28 +301,43 @@ describe('the body of an admitted call', () => {
     expect(chunkRows(sqlite, 'mcall_again')).toEqual([])
   })
 
-  it('refuses the admission when a chunk is missing at the commit, keeps nothing, and admits on the retry', async () => {
+  it('uploads again when a chunk it counted on is gone at the commit, and then admits', async () => {
     const sqlite = sqliteStorage()
     let once = true
     const p = process(sqlite, (_request, intent) => {
       if (intent === 'write' && once) {
         once = false
-        sqlite.seed(DOMAIN, 'DELETE FROM md_request WHERE seq = 0', [])
+        sqlite.seed(DOMAIN, `DELETE FROM md_chunk WHERE chunk = (${CHUNK_OF_SEQ_0})`, [])
       }
       return null
     })
     const input = p.admit('gap', requestOf(5000))
-    expect(await p.commands.admit(input)).toEqual({
-      failure: {
-        kind: 'unavailable',
-        dependency: 'model-records',
-        diagnostic: 'the request body was not whole at the commit',
-      },
-    })
-    expect(sqlite.rows(DOMAIN, 'SELECT call FROM md_call', [])).toEqual([])
-    expect(chunkRows(sqlite, 'mcall_gap')).toEqual([])
     expect(await p.commands.admit(input)).toHaveProperty('ok')
-    expect(await p.commands.loadRequest(input)).toEqual({ ok: input.request })
+    const rows = chunkRows(sqlite, 'mcall_gap')
+    expect(rows).toEqual(rows.map((_, seq) => [BigInt(seq), BigInt(rows.length)]))
+    expect(await readFresh(sqlite, input)).toEqual({ ok: input.request })
+  })
+
+  it('uploads again when a chunk an earlier admission stored is gone, and then admits', async () => {
+    const sqlite = sqliteStorage()
+    let armed = false
+    const p = process(sqlite, (_request, intent) => {
+      if (intent === 'write' && armed) {
+        armed = false
+        sqlite.seed(DOMAIN, `DELETE FROM md_chunk WHERE chunk = (${CHUNK_OF_SEQ_0})`, [])
+      }
+      return null
+    })
+    const first = requestOf(5000)
+    expect(await p.commands.admit(p.admit('one', first))).toHaveProperty('ok')
+    armed = true
+    p.sizes.length = 0
+    const input = p.admit('two', longer(first, 'x'.repeat(40)))
+    expect(await p.commands.admit(input)).toHaveProperty('ok')
+    expect(p.sizes.filter(size => size.intent === 'body-chunk').length).toBeGreaterThanOrEqual(
+      chunksOfRequest(input.request).length,
+    )
+    expect(await readFresh(sqlite, input)).toEqual({ ok: input.request })
   })
 
   it('answers unavailable when a chunk commit is not confirmed, and the retry leaves one body', async () => {
@@ -339,5 +387,101 @@ describe('the body of an admitted call', () => {
     expect(await next.commands.loadRequest({ ...kept, principal: other.principal })).toEqual({
       ok: kept.request,
     })
+  })
+})
+
+describe('the chunks two admissions share', () => {
+  it('are stored once; the later admission writes only its new chunks', async () => {
+    const sqlite = sqliteStorage()
+    const p = process(sqlite)
+    const first = p.admit('one', requestOf(5000))
+    const second = p.admit('two', longer(first.request, 'x'.repeat(40)))
+    expect(await p.commands.admit(first)).toHaveProperty('ok')
+    p.sizes.length = 0
+    expect(await p.commands.admit(second)).toHaveProperty('ok')
+    const before = new Set(chunksOfRequest(first.request))
+    const fresh = chunksOfRequest(second.request).filter(chunk => !before.has(chunk))
+    expect(fresh.length).toBeLessThan(chunksOfRequest(second.request).length)
+    expect(p.sizes.map(size => size.intent)).toEqual(
+      fresh.length <= 1 ? ['write'] : [...fresh.map(() => 'body-chunk'), 'write'],
+    )
+    expect(storedChunkDigests(sqlite)).toEqual(new Set([...before, ...fresh]))
+    expect(await readFresh(sqlite, first)).toEqual({ ok: first.request })
+    expect(await readFresh(sqlite, second)).toEqual({ ok: second.request })
+  })
+
+  it('keeps a chunk no call lists through the grace, deletes it after, and keeps one listed again', async () => {
+    const sqlite = sqliteStorage()
+    let at = Date.parse('2026-10-19T00:00:00.000Z')
+    const clock = { now: () => new Date(at).toISOString() }
+    const p = process(sqlite, undefined, CHUNK_BYTES, { clock, requestChunkGraceMs: 60_000 })
+    const released = p.admit('released', requestOf(5000))
+    const listedAgain = p.admit('listed', requestOf(3000))
+    expect(await p.commands.admit(released)).toHaveProperty('ok')
+    expect(await p.commands.admit(listedAgain)).toHaveProperty('ok')
+    for (const call of ['mcall_released', 'mcall_listed']) {
+      sqlite.seed(DOMAIN, 'UPDATE md_call SET request = NULL WHERE call = ?', [call])
+      sqlite.seed(DOMAIN, 'DELETE FROM md_request WHERE call = ?', [call])
+    }
+    const only = (request: LlmModelRequest, other: LlmModelRequest) => {
+      const others = new Set(chunksOfRequest(other))
+      return chunksOfRequest(request).filter(chunk => !others.has(chunk))
+    }
+    const goneLater = only(released.request, listedAgain.request)
+    const keptLater = only(listedAgain.request, released.request)
+
+    at += 1_000
+    expect(await p.commands.admit(p.admit('marks', REQUEST))).toHaveProperty('ok')
+    for (const chunk of [...goneLater, ...keptLater])
+      expect(storedChunkDigests(sqlite)).toContain(chunk)
+
+    at += 1_000
+    const again = p.admit('again', listedAgain.request)
+    expect(await p.commands.admit(again)).toHaveProperty('ok')
+
+    at += 120_000
+    expect(await p.commands.admit(p.admit('sweeps', REQUEST))).toHaveProperty('ok')
+    const left = storedChunkDigests(sqlite)
+    for (const chunk of goneLater) expect(left).not.toContain(chunk)
+    for (const chunk of keptLater) expect(left).toContain(chunk)
+    expect(await readFresh(sqlite, again)).toEqual({ ok: again.request })
+  })
+
+  it('read back as admitted for every call that holds its request, in any order of admissions, releases and time', async () => {
+    const step = fc.oneof(
+      fc.record({ op: fc.constant('admit' as const), base: fc.nat(3), extra: fc.nat(300) }),
+      fc.record({ op: fc.constant('release' as const), pick: fc.nat(20) }),
+      fc.record({ op: fc.constant('wait' as const), ms: fc.integer({ min: 0, max: 120_000 }) }),
+    )
+    await fc.assert(
+      fc.asyncProperty(fc.array(step, { maxLength: 10 }), async steps => {
+        const sqlite = sqliteStorage()
+        let at = Date.parse('2026-10-19T00:00:00.000Z')
+        const clock = { now: () => new Date(at).toISOString() }
+        const p = process(sqlite, undefined, CHUNK_BYTES, { clock, requestChunkGraceMs: 60_000 })
+        const held: ReturnType<typeof p.admit>[] = []
+        for (const [n, item] of steps.entries()) {
+          if (item.op === 'wait') at += item.ms
+          if (item.op === 'admit') {
+            const input = p.admit(
+              `c${String(n)}`,
+              longer(requestOf(2000 + 1000 * item.base), 'y'.repeat(item.extra)),
+            )
+            expect(await p.commands.admit(input)).toHaveProperty('ok')
+            held.push(input)
+          }
+          if (item.op === 'release' && held.length > 0) {
+            const [gone] = held.splice(item.pick % held.length, 1)
+            sqlite.seed(DOMAIN, 'UPDATE md_call SET request = NULL WHERE call = ?', [
+              String(gone?.call),
+            ])
+            sqlite.seed(DOMAIN, 'DELETE FROM md_request WHERE call = ?', [String(gone?.call)])
+          }
+        }
+        for (const input of held)
+          expect(await readFresh(sqlite, input)).toEqual({ ok: input.request })
+      }),
+      { numRuns: 15 },
+    )
   })
 })
