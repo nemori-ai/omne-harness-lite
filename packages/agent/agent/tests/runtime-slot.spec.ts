@@ -159,6 +159,33 @@ describe('the slot of a runtime', () => {
     expect(slot.state()).toMatchObject({ kind: 'occupied', execution: A })
   })
 
+  it('shows an observer each change of its state: reserved, occupied, idle once the drive stops (Agent SPEC 183)', async () => {
+    const slot = slotOf()
+    const watch = new AbortController()
+    const seen = slot.observe(watch.signal)
+    const next = async () => (await seen.next()).value
+    expect(await next()).toEqual({ kind: 'state', value: { kind: 'idle', instance: HERE } })
+    const a = fakeDrive(A)
+    const gate = Promise.withResolvers<Attempt<SlotDrive, string>>()
+    const admitting = slot.admit(admitted(), () => gate.promise)
+    expect(await next()).toEqual({ kind: 'state', value: { kind: 'reserved', instance: HERE } })
+    gate.resolve({ kind: 'driven', drive: a.drive })
+    await admitting
+    expect(await next()).toMatchObject({ kind: 'state', value: { kind: 'occupied', execution: A } })
+    a.end()
+    expect(await next()).toEqual({ kind: 'state', value: { kind: 'idle', instance: HERE } })
+    watch.abort()
+    expect(await next()).toEqual({ kind: 'ended', reason: 'closed' })
+  })
+
+  it('ends the observation as retired once a quiesce drained the slot', async () => {
+    const slot = slotOf()
+    const seen = slot.observe(new AbortController().signal)
+    await seen.next()
+    await slot.quiesce(passes, QUIESCE, evidence('reason'))
+    expect((await seen.next()).value).toEqual({ kind: 'ended', reason: 'retired' })
+  })
+
   it('an attachment recognised under another instance is not driven here (Agent SPEC 109)', async () => {
     const slot = slotOf()
     const elsewhere = fakeDrive(A, instance('instance-2'))

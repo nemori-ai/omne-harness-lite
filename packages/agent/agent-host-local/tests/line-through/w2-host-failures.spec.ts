@@ -3,9 +3,18 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentExecutionId, AgentLoopJournal } from '@omne-harness/agent-contract'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { ModelFault } from '@omne-harness/model-contract'
+import { fail, succeed } from '@omne-harness/operation-result'
+import { testEvidence } from '@omne-harness/agent/testing'
 import { entriesOf, loopJournal } from './loop-world.ts'
 import { TENANT, ok } from './world.ts'
-import { openW2World, replyText, type ModelStep, type W2World } from './w2-world.ts'
+import {
+  hostService,
+  openW2World,
+  replyText,
+  toolCallBlock,
+  type ModelStep,
+  type W2World,
+} from './w2-world.ts'
 
 const worlds: W2World[] = []
 afterEach(async () => {
@@ -16,6 +25,7 @@ const STORAGE_REFUSED = { kind: 'invalid', field: 'storage', reason: 'command_li
 const warned = (w: W2World, prefix: string) => w.warnings.filter(text => text.startsWith(prefix))
 const stopped = (w: W2World) => warned(w, 'agent run stopped on a failure')
 const endedFailed = (w: W2World) => warned(w, 'agent run ended with a failure')
+const waited = (w: W2World) => warned(w, 'agent run waits for a dependency')
 
 // A Run whose record refuses the take and every write after it: the node failure cannot be written as an end, so
 // the drive stops.
@@ -102,5 +112,67 @@ describe('a run that ends with a failure', () => {
     expect(more).toEqual([])
     expect(record).toContain('failure=no-reply fault=none ')
     expect(w.modelCalls).toHaveLength(1)
+  })
+})
+
+describe('a run that waits on a dependency', () => {
+  const answered = (text: string): ModelStep => ({
+    parts: [replyText('said', text)],
+    reason: 'stop',
+  })
+
+  it('warns once for the wait, however often the drive checks it again, naming the owner and why', async () => {
+    const w = await openW2World({ model: () => answered('conditions came back') })
+    worlds.push(w)
+    const conditions = hostService(w, 'conditions')
+    const read = conditions.read.bind(conditions)
+    let down = 3
+    conditions.read = input => {
+      if (down === 0) return read(input)
+      down -= 1
+      const why = {
+        kind: 'unavailable',
+        owner: 'agentConditions',
+        diagnostic: 'conditions are down',
+      } as const
+      return Promise.resolve(fail(why))
+    }
+    await w.createSession('waits-once')
+    await w.runRound(1, 'go', 15_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(down).toBe(0)
+    const execution = await w.execution()
+    const [record, ...more] = waited(w)
+    expect(more).toEqual([])
+    expect(record).toContain(`execution=${execution} step=call-0 node=loop `)
+    expect(record).toContain('owner=agentConditions diagnostic=conditions are down')
+  })
+
+  it('warns once while admission cannot answer for the actions the model proposed', async () => {
+    const w = await openW2World({
+      model: a =>
+        a.index === 0
+          ? { parts: [toolCallBlock('call-read')], reason: 'tool-suggestions' }
+          : answered('read it'),
+      tool: () => ({ content: [replyText('readme', 'the readme')] }),
+    })
+    worlds.push(w)
+    let down = 3
+    w.admission.always(async input => {
+      if (down === 0)
+        return succeed({ kind: 'allow', evidence: testEvidence(`allow/${input.action}`) })
+      down -= 1
+      return succeed({ kind: 'unavailable', diagnostic: 'admission is down' })
+    })
+    await w.createSession('admission-waits')
+    await w.runRound(1, 'read the readme', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(down).toBe(0)
+    // Other waits of the run (Tool asked whether it still holds the call) are their own.
+    const admission = waited(w).filter(line => line.includes('owner=agentActionAdmission'))
+    expect(admission).toHaveLength(1)
+    expect(admission[0]).toContain(
+      'node=loop owner=agentActionAdmission diagnostic=admission is down',
+    )
   })
 })

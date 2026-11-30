@@ -50,6 +50,9 @@ export const sourceHalt = (
       ? { kind: 'undecidable', reason: 'the port refused to judge this action' }
       : null
 
+export const admissionDown = (diagnostic: string) =>
+  ({ kind: 'unavailable', owner: 'agentActionAdmission', diagnostic }) as const
+
 type ToolRequests = NonNullable<LoopDrive<unknown, ContentBlock>['deps']['toolRequests']>
 
 /** The request the trusted source prepares for an allowed action is that action as judged; any other is invalid (Agent SPEC 256). */

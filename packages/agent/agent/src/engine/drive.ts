@@ -24,6 +24,7 @@ import {
   type LoopHumanWait,
   type LoopIssueTarget,
   type LoopJournalCommit,
+  type LoopOutcome,
   type LoopPrograms,
   type LoopRecordEntry,
   type LoopRecordRead,
@@ -41,7 +42,13 @@ import { agentEvidence, stepOf } from '../loop/identities.ts'
 import { attemptOf } from './model-call.ts'
 import { placeholderCandidate, toolResultCandidate } from '../loop/tools.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
-import { admissionPlace, admitAsking, allowedRequest, sourceHalt } from './admission-steps.ts'
+import {
+  admissionDown,
+  admissionPlace,
+  admitAsking,
+  allowedRequest,
+  sourceHalt,
+} from './admission-steps.ts'
 import { BatchSteps } from './batch-steps.ts'
 import { CardSteps, plainData } from './card-steps.ts'
 import type { AgentMeasurer } from '../measure.ts'
@@ -149,8 +156,11 @@ export type DriveFor<P> = Readonly<{
   toolConcurrency: number
   nested: () => readonly NestedRequest[]
   endedFailed: (failure: LoopFailure) => void
+  waiting: (failure: Unavailable, calls: number) => void
   measurer: AgentMeasurer
 }>
+
+type Unavailable = Extract<Failure, { kind: 'unavailable' }>
 
 export class LoopDrive<P, B extends ContentBlock> {
   readonly answers = new Answers<P, B>(this)
@@ -177,7 +187,10 @@ export class LoopDrive<P, B extends ContentBlock> {
   private readonly callLimit: number
   readonly compactionProvider: CompactionProviderBinding
   readonly toolConcurrency: number
-  readonly endedFailed: (failure: LoopFailure) => void
+  private readonly endedFailed: (failure: LoopFailure) => void
+  private endReported = false
+  private readonly waiting: (failure: Unavailable, calls: number) => void
+  private reportedWait: string | null = null
   private readonly measurer: AgentMeasurer
   private stopped: LoopFailure | null = null
   private lastRead: LoopRecordRead | null = null
@@ -204,6 +217,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.compactionProvider = of.compactionProvider
     this.toolConcurrency = of.toolConcurrency
     this.endedFailed = of.endedFailed
+    this.waiting = of.waiting
     this.measurer = of.measurer
     this.cards = new CardSteps(this)
     this.nested = new NestedSteps(this, of.nested)
@@ -670,10 +684,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     const { decision, effectiveArguments } = judged
     if (decision.kind === 'deny') return blocked('admission', decision.reason)
     if (decision.kind === 'undecidable') return blocked('admission', decision.diagnostic)
-    if (decision.kind === 'unavailable') {
-      const owner = 'agentActionAdmission'
-      return this.unless({ kind: 'unavailable', owner, diagnostic: decision.diagnostic })
-    }
+    if (decision.kind === 'unavailable') return this.unless(admissionDown(decision.diagnostic))
     const allowed = { action, original: tool.original, effectiveArguments, definition }
     const prepared = await allowedRequest(this, requests, allowed)
     if ('unprepared' in prepared) return unjudged(prepared.unprepared)
@@ -890,10 +901,26 @@ export class LoopDrive<P, B extends ContentBlock> {
     return this.halt('exception', '')
   }
 
+  ended(outcome: LoopOutcome): void {
+    if (outcome.kind !== 'fail' || this.endReported) return
+    this.endReported = true
+    this.endedFailed(outcome.failure)
+  }
+
+  waits(failure: Unavailable): void {
+    const wait = `${this.reached}|${failure.owner}|${failure.diagnostic}`
+    if (wait === this.reportedWait) return
+    this.reportedWait = wait
+    this.waiting(failure, this.reached)
+  }
+
   // Each kind of failure a port answers has one handling, whichever port it came from.
   unless(failure: Failure): Step | Promise<Step> {
     switch (failure.kind) {
       case 'unavailable':
+        this.waits(failure)
+        this.dependency = true
+        return 'idle'
       case 'not-ready':
       case 'busy':
       case 'commit-unknown':

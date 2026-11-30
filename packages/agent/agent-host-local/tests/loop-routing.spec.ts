@@ -5,12 +5,14 @@ import type {
   AgentExecutionId,
   AgentInstanceId,
   AgentOperationId,
+  AgentState,
   QuiesceResult,
 } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
+import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { createHaltLedger, DEFAULT_HALT_LIMIT, HALT_LEDGER_EXECUTIONS } from '../src/halt-ledger.ts'
-import { engineReports, withLoops, type HostLoops } from '../src/loop-routing.ts'
+import { engineReports, routingHold, withLoops, type HostLoops } from '../src/loop-routing.ts'
 import { caller, scope, tenants } from './host-support.ts'
 
 const INSTANCE = 'agent-instance-routing' as AgentInstanceId
@@ -36,6 +38,12 @@ function routed(
       },
       handOver: async () => fail({ kind: 'stale-advance' }),
     },
+    observation: {
+      instance: INSTANCE,
+      async *observe() {
+        yield { kind: 'ended', reason: 'closed' }
+      },
+    },
   } as unknown as AgentProvider<unknown>
   const access = createScriptedAccessCheck<unknown>()
   const dependencies = { access: access.port } as unknown as AgentDependencies<
@@ -55,7 +63,13 @@ function routed(
           : fail({ kind: 'invalid', field: 'execution', reason: 'none' }),
     },
   } as unknown as HostLoops
-  const host = { hold() {}, release() {}, report() {}, warn: (line: string) => warned.push(line) }
+  const host = {
+    hold() {},
+    release() {},
+    report() {},
+    warn: (line: string) => warned.push(line),
+    failed() {},
+  }
   const halts = createHaltLedger({ limit: DEFAULT_HALT_LIMIT, capacity: HALT_LEDGER_EXECUTIONS })
   const provider = withLoops(current, dependencies, options, loops, host, { halts })
   return { provider, asked, warned, halts, access }
@@ -112,16 +126,61 @@ describe("the host's split of an instance's controls", () => {
       failure: { kind: 'unavailable', diagnostic: expect.stringContaining('draining') },
     })
   })
+
+  it("serves the engine's observation, not the current provider's: idle, then retired once a quiesce drained it", async () => {
+    const { provider } = routed({ kind: 'none' })
+    const watch = new AbortController()
+    const seen = provider.observation.observe({ ...caller('a'), signal: watch.signal })
+    const next = async () => (await seen[Symbol.asyncIterator]().next()).value
+    expect(await next()).toEqual({ kind: 'state', value: { kind: 'idle', instance: INSTANCE } })
+    await provider.control.quiesce({
+      ...caller('a'),
+      operation: 'quiesce-3' as AgentOperationId,
+      reason,
+    })
+    expect(await next()).toEqual({ kind: 'ended', reason: 'retired' })
+  })
 })
 
 describe('what the host does with the reports of the loop engine', () => {
   const binding = { instance: INSTANCE, tenant: tenants.a }
+  const named = tenantCodec.encode(tenants.a)
+  const tenantText = named.ok ? named.value : 'unencodable'
+
+  it('warns for each dependency wait the engine reports, naming the step, the node, the owner and why', () => {
+    const halts = createHaltLedger({ limit: DEFAULT_HALT_LIMIT, capacity: HALT_LEDGER_EXECUTIONS })
+    const warned: string[] = []
+    const host = { warn: (line: string) => warned.push(line), failed() {} }
+    const reports = engineReports(binding, host, { halts }, () => undefined)
+    const down = { kind: 'unavailable', owner: 'agentConditions', diagnostic: 'down' } as const
+    reports.waiting(EXECUTION, down, 0)
+    expect(warned).toEqual([
+      `agent run waits for a dependency: tenant=${tenantText} instance=${INSTANCE} ` +
+        `execution=${EXECUTION} step=call-0 node=loop owner=agentConditions diagnostic=down`,
+    ])
+    expect(halts.refusal(EXECUTION)).toBeNull()
+  })
+
+  it('keeps the node and the failure of each stop by execution, as the quiesce record names them', () => {
+    const halts = createHaltLedger({ limit: DEFAULT_HALT_LIMIT, capacity: HALT_LEDGER_EXECUTIONS })
+    const entry = {
+      reported: { kind: 'idle' } as AgentState,
+      failedRuns: new Map<string, string>(),
+    }
+    const keep = { arm() {}, disarm() {}, warn() {} }
+    const reports = engineReports(binding, routingHold(entry, keep), { halts }, () => undefined)
+    reports.stopped(EXECUTION, null, 2)
+    expect(entry.failedRuns.size).toBe(0)
+    reports.stopped(EXECUTION, REFUSED, 2)
+    expect([...entry.failedRuns]).toEqual([[EXECUTION, 'node=loop failure=invalid']])
+  })
 
   it('warns once per stop and counts the stops at one step against haltLimit; a failed end forgets them', () => {
     const halts = createHaltLedger({ limit: DEFAULT_HALT_LIMIT, capacity: HALT_LEDGER_EXECUTIONS })
     const warned: string[] = []
     let settled = 0
-    const reports = engineReports(binding, { warn: line => warned.push(line) }, { halts }, () => {
+    const host = { warn: (line: string) => warned.push(line), failed() {} }
+    const reports = engineReports(binding, host, { halts }, () => {
       settled += 1
     })
     reports.stopped(EXECUTION, null, 2)
@@ -146,7 +205,8 @@ describe('what the host does with the reports of the loop engine', () => {
 
   it('starts the count again when the record moved on between two stops', () => {
     const halts = createHaltLedger({ limit: DEFAULT_HALT_LIMIT, capacity: HALT_LEDGER_EXECUTIONS })
-    const reports = engineReports(binding, { warn: () => undefined }, { halts }, () => undefined)
+    const host = { warn: () => undefined, failed() {} }
+    const reports = engineReports(binding, host, { halts }, () => undefined)
     reports.stopped(EXECUTION, REFUSED, 2)
     reports.stopped(EXECUTION, REFUSED, 2)
     reports.stopped(EXECUTION, REFUSED, 3)

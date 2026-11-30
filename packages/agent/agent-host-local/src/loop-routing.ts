@@ -30,9 +30,12 @@ export type RoutingHold = Readonly<{
   /** The state the instance reports: the execution a loop drive holds here, else idle. */
   report(state: AgentState): void
   warn(line: string): void
+  failed(execution: AgentExecutionId, why: string): void
 }>
 
-export function routingHold<E extends { reported: AgentState }>(
+export function routingHold<
+  E extends { reported: AgentState; readonly failedRuns: Map<string, string> },
+>(
   entry: E,
   keep: Readonly<{ arm(entry: E): void; disarm(entry: E): void; warn(line: string): void }>,
 ): RoutingHold {
@@ -43,6 +46,9 @@ export function routingHold<E extends { reported: AgentState }>(
       entry.reported = state
     },
     warn: keep.warn,
+    failed: (execution, why) => {
+      entry.failedRuns.set(execution, why)
+    },
   }
 }
 
@@ -88,7 +94,7 @@ export type EngineHost = Readonly<{ halts: HaltLedger; measure?: AgentMeasure }>
 
 export function engineReports(
   binding: Pick<AgentRuntimeOptions['binding'], 'instance' | 'tenant'>,
-  host: Pick<RoutingHold, 'warn'>,
+  host: Pick<RoutingHold, 'warn' | 'failed'>,
   { halts, measure }: EngineHost,
   settle: () => void,
 ): LoopRuntimeReports {
@@ -101,6 +107,7 @@ export function engineReports(
       if (failure !== null) {
         const step = `call-${calls}`
         halts.record(execution, { step, node: LOOP_NODE, failure: failure.kind })
+        host.failed(execution, `node=${LOOP_NODE} failure=${failure.kind}`)
         host.warn(
           `agent run stopped on a failure: ${where(execution)} step=${step} node=${LOOP_NODE} ` +
             `failure=${failure.kind} diagnostic=${failureText(failure)}`,
@@ -119,6 +126,12 @@ export function engineReports(
       host.warn(
         `agent run ended with a failure: ${where(execution)} failure=${failure.kind}${detail} ` +
           `diagnostic=${failure.diagnostic}`,
+      )
+    },
+    waiting(execution, { owner, diagnostic }, calls) {
+      host.warn(
+        `agent run waits for a dependency: ${where(execution)} step=call-${calls} ` +
+          `node=${LOOP_NODE} owner=${owner} diagnostic=${diagnostic}`,
       )
     },
   }
@@ -163,6 +176,7 @@ export function withLoops(
   const { runtime, control, nested } = current
   return {
     ...current,
+    observation: engine.observation,
     nested: {
       async admit(input) {
         const { principal, tenant, execution } = input

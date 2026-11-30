@@ -1,6 +1,7 @@
 import type {
   AgentExecutionId,
   AgentInstanceId,
+  AgentObservation,
   AgentOperationId,
   AgentState,
   Authority,
@@ -75,6 +76,7 @@ export class RuntimeSlot<D extends SlotDrive, O> {
   private accepted: Admitted | null = null
   private draining: Draining | null = null
   private checking = 0
+  private readonly watchers = new Set<() => void>()
   private readonly instance: AgentInstanceId
   private readonly stopped: (execution: AgentExecutionId, drive: D, failure: Failure | null) => void
 
@@ -92,6 +94,20 @@ export class RuntimeSlot<D extends SlotDrive, O> {
     if (held.kind !== 'occupied') return { kind: 'reserved', instance }
     const { execution, executionAttachment } = held.drive.authority
     return { kind: 'occupied', instance, execution, executionAttachment }
+  }
+
+  async *observe(signal: AbortSignal): AsyncGenerator<AgentObservation, void, undefined> {
+    let shown: string | null = null
+    while (!signal.aborted && !this.retired()) {
+      const state = this.state()
+      const now = canonical(state)
+      if (now === shown) await this.changed(signal)
+      else {
+        shown = now
+        yield { kind: 'state', value: state }
+      }
+    }
+    yield { kind: 'ended', reason: this.retired() ? 'retired' : 'closed' }
   }
 
   driveOf(execution: AgentExecutionId): D | undefined {
@@ -125,13 +141,13 @@ export class RuntimeSlot<D extends SlotDrive, O> {
   ): Promise<Outcome<null, Failure>> {
     const before = this.held
     const outcome = Promise.withResolvers<Outcome<null, Failure>>()
-    this.held = { ...admitted, kind: 'admitting', outcome: outcome.promise }
+    this.hold({ ...admitted, kind: 'admitting', outcome: outcome.promise })
     try {
       const landed = this.landed(admitted, await attempt())
       outcome.resolve(landed)
       return landed
     } catch (error) {
-      this.held = before
+      this.hold(before)
       outcome.resolve(
         fail({ kind: 'unavailable', owner: 'loop-engine', diagnostic: String(error) }),
       )
@@ -189,6 +205,31 @@ export class RuntimeSlot<D extends SlotDrive, O> {
     return draining.step
   }
 
+  private retired(): boolean {
+    return this.draining !== null && this.draining.result !== null
+  }
+
+  private hold(next: Held<D, O>): void {
+    this.held = next
+    this.wake()
+  }
+
+  private wake(): void {
+    for (const watcher of this.watchers) watcher()
+  }
+
+  private changed(signal: AbortSignal): Promise<void> {
+    return new Promise(resolve => {
+      const done = () => {
+        this.watchers.delete(done)
+        signal.removeEventListener('abort', done)
+        resolve()
+      }
+      this.watchers.add(done)
+      signal.addEventListener('abort', done, { once: true })
+    })
+  }
+
   private drains(): boolean {
     return this.draining !== null || this.checking > 0
   }
@@ -210,23 +251,26 @@ export class RuntimeSlot<D extends SlotDrive, O> {
       reason: draining.reason,
     })
     const result = { kind, remaining, evidence } as const
-    if (kind === 'drained') draining.result = result
+    if (kind === 'drained') {
+      draining.result = result
+      this.wake()
+    }
     return succeed(result)
   }
 
   private landed(admitted: Admitted, attempt: Attempt<D, O>): Outcome<null, Failure> {
     switch (attempt.kind) {
       case 'unknown':
-        this.held = { ...admitted, kind: 'reserved', opening: attempt.opening }
+        this.hold({ ...admitted, kind: 'reserved', opening: attempt.opening })
         return fail(attempt.failure)
       case 'not-taken':
-        this.held = FREE
+        this.hold(FREE)
         return fail(attempt.failure)
       case 'driven':
         if (admitted.asked !== null) this.accepted = admitted
         // An attachment recognised under another instance is not driven here (Agent SPEC 109).
         if (attempt.drive.authority.instance !== this.instance) {
-          this.held = FREE
+          this.hold(FREE)
           return succeed(null)
         }
         this.start(admitted.execution, attempt.drive)
@@ -238,9 +282,9 @@ export class RuntimeSlot<D extends SlotDrive, O> {
     const stop = new AbortController()
     const left = Promise.withResolvers<void>()
     const held: Occupied<D> = { kind: 'occupied', execution, drive, stop, left: left.promise }
-    this.held = held
+    this.hold(held)
     const leave = (failure: Failure | null) => {
-      if (this.held === held) this.held = FREE
+      if (this.held === held) this.hold(FREE)
       left.resolve()
       this.stopped(execution, drive, failure)
     }

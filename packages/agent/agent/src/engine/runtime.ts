@@ -6,6 +6,7 @@ import {
   type Adoption,
   type AgentExecutionHandle,
   type AgentExecutionId,
+  type AgentHandle,
   type AgentInstanceId,
   type DurableEvidence,
   type AgentRuntime,
@@ -45,6 +46,7 @@ export type LoopInvoke<P> = Parameters<AgentRuntime<P>['invoke']>[0] & Readonly<
 export type LoopRuntime<P> = AgentRuntimeControl<P> &
   Readonly<{
     nested: NestedActionAdmission<P>
+    observation: AgentHandle<P>
     invoke(input: LoopInvoke<P>): Reply<AgentExecutionHandle<P>>
     resume(input: Parameters<AgentRuntime<P>['resume']>[0]): Reply<AgentExecutionHandle<P>>
     /** Idle; reserved while an opening it submitted has an unknown commit; occupied by the execution it drives. */
@@ -57,8 +59,11 @@ export type LoopRuntimeDependencies<P, B extends ContentBlock> = LoopEngineDepen
 export type LoopRuntimeReports = Readonly<{
   stopped(execution: AgentExecutionId, failure: Failure | null, calls: number): void
   endedFailed(execution: AgentExecutionId, failure: LoopFailure): void
+  waiting(execution: AgentExecutionId, failure: Unavailable, calls: number): void
   measure?: AgentMeasure
 }>
+
+type Unavailable = Extract<Failure, { kind: 'unavailable' }>
 
 const foreign: Failure = {
   kind: 'invalid',
@@ -128,6 +133,9 @@ function handleOf<P, B extends ContentBlock>(
     },
   }
 }
+
+const endedReason = ({ kind }: Failure) =>
+  kind === 'denied' || kind === 'invalid' ? ('denied' as const) : ('unavailable' as const)
 
 // Every initial input passes message admission before the execution opens with them.
 type Opening<P> = Readonly<{ request: LoopJournalOpen<P>; loop: ResolvedLoop; asked: string }>
@@ -221,6 +229,7 @@ function drivesOf<P, B extends ContentBlock>(
       toolConcurrency: configuration.toolConcurrency,
       nested: () => inbox.pending(execution),
       endedFailed: failure => reports.endedFailed(execution, failure),
+      waiting: (failure, calls) => reports.waiting(execution, failure, calls),
       measurer,
     })
 }
@@ -351,6 +360,14 @@ export function createLoopRuntime<P, B extends ContentBlock>(
     nested: inbox.guarded(input =>
       guard(input, 'submit', { kind: 'execution', execution: input.execution }),
     ),
+    observation: {
+      instance,
+      async *observe(input) {
+        const passed = await guard(input, 'observe', { kind: 'instance', instance })
+        if ('failure' in passed) return yield { kind: 'ended', reason: endedReason(passed.failure) }
+        yield* slot.observe(input.signal)
+      },
+    },
     state: () => slot.state(),
   }
 

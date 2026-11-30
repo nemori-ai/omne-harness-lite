@@ -58,8 +58,7 @@ export class Writes<P, B extends ContentBlock> {
     if ('failure' in committed)
       return committed.failure.kind === 'changed' ? 'changed' : this.drive.unless(committed.failure)
     const ended = input.append.find(entry => entry.kind === 'finished')
-    if (ended?.kind === 'finished' && ended.outcome.kind === 'fail')
-      this.drive.endedFailed(ended.outcome.failure)
+    if (ended?.kind === 'finished') this.drive.ended(ended.outcome)
     return 'progress'
   }
 

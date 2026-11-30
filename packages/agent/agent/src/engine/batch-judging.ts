@@ -14,6 +14,7 @@ import {
   type LoopVerdict,
 } from '@omne-harness/agent-contract'
 import {
+  admissionDown,
   admissionPlace,
   allowedRequest,
   askAdmission,
@@ -262,12 +263,17 @@ export class BatchJudging<P, B extends ContentBlock> {
     let refusal: string | null = null
     for (const { ask, last } of asks) {
       const asked = await askAdmission(this.host, read, last, ask, mark)
-      if ('failure' in asked)
+      if ('failure' in asked) {
+        if (asked.failure.kind === 'unavailable') this.host.waits(asked.failure)
         return (
           sourceHalt(asked.failure) ?? { kind: 'step', step: await this.host.unless(asked.failure) }
         )
+      }
       const { decision } = asked.ok
-      if (decision.kind === 'unavailable') return { kind: 'wait' }
+      if (decision.kind === 'unavailable') {
+        this.host.waits(admissionDown(decision.diagnostic))
+        return { kind: 'wait' }
+      }
       if (decision.kind === 'undecidable') refusal ??= decision.diagnostic
       decisions.push(decision.kind === 'undecidable' ? null : decision)
       settled.push(asked.ok.effectiveArguments)
