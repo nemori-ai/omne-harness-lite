@@ -207,6 +207,37 @@ describe('the inbox of the calling agent', () => {
     })
   })
 
+  it('snoozes one for some minutes, shows the time in the inbox, and takes it back', async () => {
+    const { a } = await withTwo()
+    const later = new Date(Date.parse(NOW) + 90 * 60_000).toISOString()
+    expect(await a.ok('snooze', { ...ref('e1'), minutes: 90 })).toEqual({
+      head: 'done Notifications snooze',
+      value: { snoozedUntil: later, recalled: false },
+    })
+    expect(await a.ok('snooze', { ...ref('e1'), minutes: 90 })).toMatchObject({
+      value: { recalled: true },
+    })
+    expect(await a.ok('inbox')).toMatchObject({
+      value: { notifications: [{ event: 'e1', snoozedUntil: later }, { event: 'e2' }] },
+    })
+    expect(await a.ok('read', ref('e1'))).toMatchObject({ value: { snoozedUntil: later } })
+    expect(await a.ok('snooze', { ...ref('e1'), clear: true })).toMatchObject({
+      value: { snoozedUntil: null, recalled: false },
+    })
+    expect(await a.ok('read', ref('e1'))).not.toHaveProperty('value.snoozedUntil')
+    const misfit = { kind: 'invalid', reason: 'invalid-request: give minutes, or clear: true' }
+    for (const params of [{}, { minutes: 5, clear: true }, { clear: false }])
+      expect(await a.failure('snooze', { ...ref('e1'), ...params })).toEqual(misfit)
+    expect(await a.failure('snooze', { ...ref('e1'), minutes: 43_201 })).toMatchObject({
+      kind: 'invalid',
+    })
+    await a.ok('done', ref('e1'))
+    expect(await a.failure('snooze', { ...ref('e1'), minutes: 5 })).toEqual({
+      kind: 'conflict',
+      reason: expect.stringMatching(/^restore-first: /),
+    })
+  })
+
   it('reads one in full, resolves it, and takes that back', async () => {
     const { a } = await withTwo()
     expect(await a.ok('read', ref('e1'))).toMatchObject({
@@ -389,6 +420,7 @@ describe('a call that cannot reach the notification services', () => {
     'done',
     'dismiss',
     'restore',
+    'snooze',
     'subscribe',
     'unsubscribe',
     'strategy',
@@ -401,6 +433,7 @@ describe('a call that cannot reach the notification services', () => {
     done: { source: 'demo.things', event: 'e1' },
     dismiss: { source: 'demo.things', event: 'e1' },
     restore: { source: 'demo.things', event: 'e1' },
+    snooze: { source: 'demo.things', event: 'e1', minutes: 60 },
     sources: {},
     subscriptions: {},
     subscribe: { ...changed, level: 'weak' },

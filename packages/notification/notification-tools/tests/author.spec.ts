@@ -77,7 +77,7 @@ describe('the author of Notifications', () => {
       .map(line => line.replace(/ Returns string .*$/, ''))
     expect([...lines, '', definition.guide].join('\n')).toMatchInlineSnapshot(`
       "Call with {"command": <name>, "params": {…fields}}. In signatures, ? marks an optional field and a|b lists the allowed values.
-      help {name?=help|send|sent|inbox|read|done|dismiss|restore|sources|subscriptions|subscribe|unsubscribe|strategy} - Read command usage.
+      help {name?=help|send|sent|inbox|read|done|dismiss|restore|snooze|sources|subscriptions|subscribe|unsubscribe|strategy} - Read command usage.
       send {id, title, body?, locator?, replace?, renotify?} - Post one item to the owner. The same id again is the same post and writes nothing; replace supersedes your earlier post with that key.
       sent {id} - Whether a post was accepted, and how each recipient disposed it.
       inbox {filter?=unresolved|all, after?, limit?} - List your own inbox, oldest first. Unresolved only unless filter is all.
@@ -85,13 +85,14 @@ describe('the author of Notifications', () => {
       done {source, event} - Mark a notification of your inbox as handled.
       dismiss {source, event} - Mark a notification of your inbox as not needing action.
       restore {source, event} - Take back done or dismiss.
+      snooze {source, event, minutes?, clear?} - Be reminded of one notification of your inbox later: it stays in the inbox and is not among the reminders until then. clear takes it back.
       sources {} - List the sources and event types you can subscribe to, with the subject each takes.
       subscriptions {} - List your own subscriptions.
       subscribe {source, type, level=off|weak|strong, scope?, note?, term?} - Set your subscription to one event type.
       unsubscribe {source, type, scope?} - Return one subscription to the default of its event type.
       strategy {action=show|set|default, kind?, params?} - Read or set when you are reminded of what is in your inbox. show returns your strategy as kind and params; set takes params of that shape; default returns to the default.
 
-      You act as yourself: a post is from you, and inbox, read, done, dismiss, restore and subscriptions are about your own inbox. A post goes to the owner; other agents get it only if they subscribed to you.
+      You act as yourself: a post is from you, and inbox, read, done, dismiss, restore, snooze and subscriptions are about your own inbox. A post goes to the owner; other agents get it only if they subscribed to you.
 
       Give every post an id of your own. After a failure that says unknown, send the same command with the same id: a post that was accepted is recalled, not posted twice.
 

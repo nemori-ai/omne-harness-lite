@@ -44,6 +44,7 @@ const NOTIFICATIONS_GATE_OF: Readonly<Record<NotificationsCommandName, string>> 
   done: 'triage',
   dismiss: 'triage',
   restore: 'triage',
+  snooze: 'triage',
   unsubscribe: 'triage',
   send: 'send',
   subscribe: 'subscribe',
@@ -57,7 +58,7 @@ const encoder = new TextEncoder()
 const utf8 = (text: string) => encoder.encode(text)
 
 const guide = [
-  'You act as yourself: a post is from you, and inbox, read, done, dismiss, restore and subscriptions are about your own inbox. A post goes to the owner; other agents get it only if they subscribed to you.',
+  'You act as yourself: a post is from you, and inbox, read, done, dismiss, restore, snooze and subscriptions are about your own inbox. A post goes to the owner; other agents get it only if they subscribed to you.',
   'Give every post an id of your own. After a failure that says unknown, send the same command with the same id: a post that was accepted is recalled, not posted twice.',
   'A notification is named by its source and event, as inbox lists them. Done and dismiss both resolve it; restore takes either back.',
   'Subscribe sets one subscription: level off, weak or strong; scope all, one subject or a subject prefix; term standing, once or until an instant. See sources for the subject each event type takes.',

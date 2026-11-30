@@ -1,4 +1,5 @@
 import {
+  instantSchema,
   TIERED_KIND,
   type CatalogSource,
   type Marks,
@@ -33,6 +34,7 @@ const entryOf = (entry: NotificationSummary) => ({
   acceptedAt: entry.acceptedAt,
   seen: entry.marks.seenAt !== null,
   state: resolutionOf(entry.marks),
+  ...(entry.marks.snoozedUntil === null ? {} : { snoozedUntil: entry.marks.snoozedUntil }),
 })
 
 /** A subscription without its recipient: the agent only ever sees its own. */
@@ -156,6 +158,23 @@ const dispose =
       (marks, recalled) => ({ state: resolutionOf(marks), recalled }),
     )
 
+const ONE_OF = 'invalid-request: give minutes, or clear: true'
+
+const snooze: Handler<'snooze'> = async (reached, params, bound) => {
+  const { minutes, clear, ...ref } = params
+  if ((minutes === undefined) === (clear === undefined) || clear === false)
+    return fail({ kind: 'invalid', reason: ONE_OF })
+  const until =
+    minutes === undefined
+      ? null
+      : instantSchema.parse(new Date(Date.parse(bound.now()) + minutes * 60_000).toISOString())
+  return writing(
+    'snooze',
+    () => reached.faces.inbox.snooze(reached.context, refOf(reached, ref), until),
+    (marks, recalled) => ({ snoozedUntil: marks.snoozedUntil, recalled }),
+  )
+}
+
 const sources: Handler<'sources'> = ({ faces, context }) =>
   reading(
     'sources',
@@ -246,6 +265,7 @@ export const HANDLERS: { readonly [K in Reaching]: Handler<K> } = {
   done: dispose('done'),
   dismiss: dispose('dismiss'),
   restore: dispose('restore'),
+  snooze,
   sources,
   subscriptions,
   subscribe,
