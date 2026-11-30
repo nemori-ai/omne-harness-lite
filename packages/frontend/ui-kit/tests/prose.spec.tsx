@@ -172,6 +172,20 @@ it('lets the owning view handle a link, while unlinked content remains inert', a
   rerender(
     <Prose
       text="[report](https://example.org/report)"
+      onLink={href => {
+        calls.push('second:' + href)
+        return false
+      }}
+    />,
+  )
+  await settle()
+  const forwarded = new MouseEvent('click', { bubbles: true, cancelable: true })
+  container.querySelector('a')?.dispatchEvent(forwarded)
+  expect(calls.at(-1)).toBe('second:https://example.org/report')
+  expect(forwarded.defaultPrevented).toBe(false)
+  rerender(
+    <Prose
+      text="[report](https://example.org/report)"
       unlinked
       onLink={href => {
         calls.push(href)
@@ -181,5 +195,5 @@ it('lets the owning view handle a link, while unlinked content remains inert', a
   )
   await settle()
   expect(container.querySelector('a')).toBeNull()
-  expect(calls).toHaveLength(1)
+  expect(calls).toHaveLength(2)
 })

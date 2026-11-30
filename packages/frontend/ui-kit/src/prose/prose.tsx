@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { type Components, Streamdown, type StreamdownTranslations } from 'streamdown'
 
 import { MARKDOWN_PLUGINS } from './code-highlight.ts'
@@ -7,9 +7,24 @@ import { PROSE_TRANSLATIONS } from './translations.ts'
 
 const EXTERNAL_REL = 'noreferrer noopener'
 
-const UNLINKED_COMPONENTS: Components = {
-  a: function LinkWords({ children }) {
-    return <span>{children as ReactNode}</span>
+const LinkContext = createContext<Pick<ProseProps, 'onLink' | 'unlinked'>>({})
+const LINK_COMPONENTS: Components = {
+  a: function ProseLink({ children, href }) {
+    const { onLink, unlinked } = useContext(LinkContext)
+    if (unlinked) return <span>{children as ReactNode}</span>
+    const destination = typeof href === 'string' ? href : undefined
+    return (
+      <a
+        href={destination}
+        target="_blank"
+        rel={EXTERNAL_REL}
+        onClick={event => {
+          if (destination !== undefined && onLink?.(destination)) event.preventDefault()
+        }}
+      >
+        {children as ReactNode}
+      </a>
+    )
   },
 }
 
@@ -38,46 +53,29 @@ export function Prose({
   translations = PROSE_TRANSLATIONS,
   onLink,
 }: ProseProps): React.JSX.Element {
-  const components = useMemo<Components>(
-    () => ({
-      a: function PreviewLink({ href, children }) {
-        const destination = typeof href === 'string' ? href : undefined
-        return (
-          <a
-            href={destination}
-            target="_blank"
-            rel={EXTERNAL_REL}
-            onClick={event => {
-              if (destination !== undefined && onLink?.(destination)) event.preventDefault()
-            }}
-          >
-            {children as ReactNode}
-          </a>
-        )
-      },
-    }),
-    [onLink],
-  )
+  const linkOptions = useMemo(() => ({ unlinked, ...(onLink && { onLink }) }), [unlinked, onLink])
   const hasDiagrams = DIAGRAM_FENCE.test(text)
   const diagrams = useDiagramOptions(hasDiagrams)
   if (ownWords && !isMarkdownShaped(text)) {
     return <span className="whitespace-pre-wrap">{text}</span>
   }
   return (
-    <Streamdown
-      key={hasDiagrams ? diagrams.config?.theme : 'prose'}
-      className="omne-prose"
-      plugins={MARKDOWN_PLUGINS}
-      mermaid={diagrams}
-      translations={translations}
-      lineNumbers={false}
-      tableMaxHeight={0}
-      mode={isAnimating ? 'streaming' : 'static'}
-      animated={isAnimating}
-      isAnimating={isAnimating}
-      components={unlinked ? UNLINKED_COMPONENTS : components}
-    >
-      {text}
-    </Streamdown>
+    <LinkContext.Provider value={linkOptions}>
+      <Streamdown
+        key={hasDiagrams ? diagrams.config?.theme : 'prose'}
+        className="omne-prose"
+        plugins={MARKDOWN_PLUGINS}
+        mermaid={diagrams}
+        translations={translations}
+        lineNumbers={false}
+        tableMaxHeight={0}
+        mode={isAnimating ? 'streaming' : 'static'}
+        animated={isAnimating}
+        isAnimating={isAnimating}
+        components={LINK_COMPONENTS}
+      >
+        {text}
+      </Streamdown>
+    </LinkContext.Provider>
   )
 }

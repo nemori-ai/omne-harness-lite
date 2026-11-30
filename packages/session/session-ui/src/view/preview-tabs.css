@@ -63,7 +63,8 @@
     overflow: auto;
   }
   .omne-preview-pane[data-preview-kind='web'] {
-    overflow: hidden;
+    overflow: clip;
+    overflow-clip-margin: var(--omne-ring-room);
   }
   .omne-preview-pane[data-preview-kind='web']:not([hidden]) {
     display: flex;
