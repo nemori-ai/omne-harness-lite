@@ -5,7 +5,7 @@ export function reconciliationDelayAt(delaysMs: readonly number[], quietWakes: n
 }
 
 export type ReconciliationPacer = Readonly<{
-  delayAt(revision: ExecutionRevision | null): number
+  delayAt(revision: ExecutionRevision): number
   timerWoke(): void
 }>
 

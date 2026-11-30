@@ -1,7 +1,11 @@
 import type { Access, AgentExecutionId, ExecutionRevision } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { AgentDependencies } from '../construction.ts'
-import { reconciliationPacer, type ReconciliationPacer } from '../loop/reconciliation.ts'
+import {
+  reconciliationDelayAt,
+  reconciliationPacer,
+  type ReconciliationPacer,
+} from '../loop/reconciliation.ts'
 
 type Reads<P> = Pick<AgentDependencies<P, ContentBlock>, 'journal' | 'cards'>
 
@@ -11,6 +15,7 @@ export class ChangeWait<P> {
   private readonly access: Access<P>
   private readonly execution: AgentExecutionId
   private readonly pacer: ReconciliationPacer
+  private readonly delaysMs: readonly number[]
   /** Whether each callee still holds the call it took: the check a quiet wait makes instead of a read. */
   private readonly held: () => Promise<boolean>
   private cursor: string | null = null
@@ -31,7 +36,14 @@ export class ChangeWait<P> {
     this.access = access
     this.execution = execution
     this.pacer = reconciliationPacer(delaysMs)
+    this.delaysMs = delaysMs
     this.held = held
+  }
+
+  private delay(): number {
+    return this.revision === null
+      ? reconciliationDelayAt(this.delaysMs, 0)
+      : this.pacer.delayAt(this.revision)
   }
 
   poke(): void {
@@ -49,7 +61,7 @@ export class ChangeWait<P> {
       timer = setTimeout(() => {
         this.pacer.timerWoke()
         this.held().then(held => (held && !wait.signal.aborted ? arm() : stop()), stop)
-      }, this.pacer.delayAt(this.revision))
+      }, this.delay())
     }
     arm()
     if (this.awaitsPerson) this.replied(wait).catch(() => undefined)

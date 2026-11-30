@@ -13,7 +13,7 @@ import {
 } from '@omne-harness/agent-contract'
 import type { ModelCallId, ModelFault } from '@omne-harness/model-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
-import { askModel, contactMainCall } from '../loop/contact.ts'
+import { contactMainCall } from '../loop/contact.ts'
 import { invocationParts, stepOf } from '../loop/identities.ts'
 import { noReplyReason } from '../loop/model-result.ts'
 import { beforeModelCall, preparedBy } from '../loop/extension-positions.ts'
@@ -218,7 +218,13 @@ export class ModelSteps<P, B extends ContentBlock> {
 
   async holds(pending: ModelPending): Promise<boolean | null> {
     if (this.acceptance.get(pending.action) !== 'accepted') return null
-    const asked = await askModel(this.host.deps, this.host.access, pending)
+    let asked
+    try {
+      const at = { ...this.host.access, reference: pending.reference }
+      asked = await this.host.deps.models.calls.contact(at)
+    } catch {
+      return true
+    }
     if ('failure' in asked || asked.ok.kind === 'unknown' || asked.ok.kind === 'holding')
       return true
     if (asked.ok.kind !== 'settled') this.acceptance.set(pending.action, 'unknown')

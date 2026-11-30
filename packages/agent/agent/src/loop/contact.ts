@@ -21,7 +21,7 @@ export type MainContact =
   | Readonly<{ kind: 'journal-failed'; failure: Failure }>
   | Readonly<{ kind: 'model-failed'; failure: M.ModelFailure }>
 
-export async function askModel<P>(
+async function askModel<P>(
   ports: Pick<LoopPorts<P>, 'models'>,
   access: Access<P>,
   pending: ModelPendingCall,
