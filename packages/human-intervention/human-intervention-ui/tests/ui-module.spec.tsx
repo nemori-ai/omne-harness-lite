@@ -21,10 +21,20 @@ const dock = definePoint<{ readonly session: string }>({
   subject: { encode: value => value.session, decode: text => ({ session: text }) },
 })
 
+const INBOX = 'notification.inbox-sections'
+const inbox = definePoint<{ readonly recipient: 'person' }>({
+  title: 'test',
+  name: INBOX,
+  subject: {
+    encode: value => value.recipient,
+    decode: text => (text === 'person' ? { recipient: text } : undefined),
+  },
+})
+
 /** The host of these points is not on this tree: the case stands in for it and declares them. */
 async function startShell() {
   const started = await startBare()
-  for (const point of [dock]) point.declare(started.shell)
+  for (const point of [dock, inbox]) point.declare(started.shell)
   return started
 }
 
@@ -54,12 +64,13 @@ it('U1 协议客户端在：放「待你决定」一页，次序 10，带张数�
   expect(shell.items('gate')).toEqual([])
 })
 
-it('U1b 模块声明它的十二个部位，协议客户端在不在都一样', async () => {
+it('U1b 模块声明它的十三个部位，协议客户端在不在都一样', async () => {
   const { root, shell } = await startShell()
   await root.plugin(createHumanInterventionUiModule())
   const read = partsOn(shell.registry())
   expect(read.kind === 'read' && read.conflicts).toEqual([])
   expect(read.kind === 'read' && read.parts.map(part => [part.name, part.within])).toEqual([
+    ['human-intervention.inbox', 'notification.inbox-sections'],
     ['human-intervention.page', 'shell.workspace.page'],
     ['human-intervention.page.group', 'human-intervention.page'],
     ['human-intervention.paper', null],
@@ -261,4 +272,56 @@ it('U13 待答数跟着外壳的租户：没有租户报零，租户来了读它
   act(() => shell.setTenant(undefined))
   expect(shell.reports.at(-1)).toEqual({ doing: 'idle', waiting: 0 })
   expect(fake.observations[0]!.signal.aborted).toBe(true)
+})
+
+it('U14 给了通知页的拓展点：放一栏，标识 decisions-in-inbox，不带 label；没给时不放', async () => {
+  const bare = await startShell()
+  await serveProtocol(bare.root, humanInterventionProtocol, createFakeClient().client)
+  await bare.root.plugin(createHumanInterventionUiModule({ sessionDock: dock }))
+  expect(bare.shell.items('attached').filter(item => item.anchor === INBOX)).toEqual([])
+
+  const { root, shell } = await startShell()
+  const fake = createFakeClient()
+  await serveProtocol(root, humanInterventionProtocol, fake.client)
+  shell.tenant = TENANT
+  await root.plugin(createHumanInterventionUiModule({ inboxSections: inbox }))
+  const placed = shell.items('attached').filter(item => item.anchor === INBOX)
+  expect(placed.map(({ id, order, label }) => ({ id, order, label }))).toEqual([
+    { id: 'decisions-in-inbox', order: 0, label: undefined },
+  ])
+  const view = render(<>{shell.attached(INBOX, 'person')}</>)
+  await settle()
+  ;(await fake.next('list-cards')).answer(page([questionItem()]))
+  await settle()
+  expect(view.getByRole('region', { name: '等你决定' })).toBeTruthy()
+})
+
+it('U15 模块卸下：通知页里的这一栏撤掉', async () => {
+  const { root, shell } = await startShell()
+  const served = await serveProtocol(root, humanInterventionProtocol, createFakeClient().client)
+  await root.plugin(createHumanInterventionUiModule({ inboxSections: inbox }))
+  const placed = () => shell.items('attached').map(item => `${item.anchor}/${item.id}`)
+  expect(placed()).toEqual([`${INBOX}/decisions-in-inbox`])
+  await served.dispose()
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(placed()).toEqual([])
+})
+
+it('U16 通知页的一栏与「待你决定」页读同一份：一次列表，一个观察', async () => {
+  const { root, shell } = await startShell()
+  const fake = createFakeClient()
+  await serveProtocol(root, humanInterventionProtocol, fake.client)
+  shell.tenant = TENANT
+  await root.plugin(createHumanInterventionUiModule({ inboxSections: inbox }))
+  render(
+    <>
+      {shell.items('pages')[0]!.render({ scope: TENANT })}
+      {shell.attached(INBOX, 'person')}
+    </>,
+  )
+  await settle()
+  ;(await fake.next('list-cards')).answer(page([questionItem()]))
+  await settle()
+  expect(fake.calls.map(call => call.operation)).toEqual(['list-cards'])
+  expect(fake.observations).toHaveLength(1)
 })
