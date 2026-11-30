@@ -2,7 +2,7 @@
 id: PD-drb
 title: DRB
 status: draft
-revision: 1
+revision: 2
 relations:
   supersedes: []
   depends-on: []

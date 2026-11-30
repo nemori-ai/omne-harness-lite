@@ -1376,7 +1376,7 @@
 > **EN**: One entry in one recipient's inbox. It is the record that an accepted notification event left for that recipient. It carries the level, cause and note that were fixed when the event was accepted, and the marks that the recipient put on it. One send leaves at most one notification for one recipient.
 
 - **形态**：对象
-- **出处**：[通知：几样东西分别成立](../../product/notifications/design.md#model)（rev 7）
+- **出处**：[通知：几样东西分别成立](../../product/notifications/design.md#model)（rev 8）
 - **别混**：不是会话规格里指「提交之后的唤醒」的那个通知；不是运行时 context 给模型的变化提醒；不是[复制通知](circulation-and-entitlement.md#ul-copy-notice--复制通知--copy-notice)。
 - **注意**：它在收件箱里就是已送达。往界面、会话或外面推的结果不改这一点。
 
@@ -1388,9 +1388,9 @@
 > **EN**: Something that produces notification events and is registered with the notification domain. It declares its name and a set of notification event types. The registration is a fact of the deployment. It is not per tenant, and it gives no principal the right to send.
 
 - **形态**：对象
-- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 7）
+- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 8）
 - **别混**：不是会话的输入来源。输入来源说一条输入是谁送进会话的；通知来源说一件事是哪里发生的。
-- **注意**：系统里的领域、agent、通知自己都可以是通知来源。[连接件](capabilities-and-composition.md#ul-connector--连接件--connector)恢复之后也是一种。
+- **注意**：系统里的领域、agent、通知自己都可以是通知来源；MCP 接入点（经适配）与 Plugin 带来的也是。[连接件](capabilities-and-composition.md#ul-connector--连接件--connector)不恢复。
 
 
 ### UL-notification-event-type · 通知事件类型 · Notification Event Type
@@ -1400,18 +1400,18 @@
 > **EN**: One kind of occurrence that a notification source declares. There are two kinds. A one-off event is sent by the source. A standing item is published by the source as runtime data and is never sent. The declaration says which recipient kinds can subscribe, whether a recipient can be named, the default level for each recipient kind, and whether the content comes from outside the system.
 
 - **形态**：属性
-- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 7）
+- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 8）
 - **别混**：[连接件事件类型](capabilities-and-composition.md#ul-connector-event-type--连接件事件类型--connector-event-type)是连接件这一种来源的事件类型。
 
 
 ### UL-notification-event · 通知事件 · Notification Event
 
-> **中**：一个通知来源交来的一次性事件的一次发生。它的身份是租户、来源与来源给的事件标识；同一个身份再交一次得到原来的结果。它带事件类型、它关于来源里的哪个对象、时刻与内容。
+> **中**：一个通知来源交来的一次性事件的一次发生。它的身份是租户、来源与来源给的事件标识；同一个身份再交一次得到原来的结果。它带事件类型、它关于来源里的哪一样或哪几样对象、时刻与内容。
 >
-> **EN**: One occurrence of a one-off event that a notification source hands over. Its identity is the tenant, the source and the event id that the source gives. A second send with the same identity returns the first result. It carries the event type, the subject in the source that it is about, the time and the content.
+> **EN**: One occurrence of a one-off event that a notification source hands over. Its identity is the tenant, the source and the event id that the source gives. A second send with the same identity returns the first result. It carries the event type, the subject or subjects in the source that it is about, the time and the content.
 
 - **形态**：对象
-- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 7）
+- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 8）
 - **别混**：不是内核总线上的事件，也不是会话日志里发生的事。「事件」裸用不是术语，见[冲突 C-11](../conflicts.md)。
 
 
@@ -1422,7 +1422,7 @@
 > **EN**: Something on a notification source's side that is still open and needs the recipient, for example a card that waits for a decision or a blocked schedule. Only the source decides whether it is open or closed. The source publishes the items that are open now. The notification domain reads them to remind the recipient and does not store them.
 
 - **形态**：视图
-- **出处**：[通知：还开着的事](../../product/notifications/design.md#j-no08)（rev 7）
+- **出处**：[通知：还开着的事](../../product/notifications/design.md#j-no08)（rev 8）
 - **别混**：不是[通知](#ul-notification--通知--notification)。它不进收件箱，收件人不能划掉它；了结它要在来源那里把事办了。
 
 
@@ -1433,8 +1433,8 @@
 > **EN**: The party that notifications are given to. There are two kinds: a person, which is the tenant itself, or an entrusted agent. To the notification domain an entrusted agent is an opaque reference that only the delivery channel able to reach it understands. A recipient exists within one tenant.
 
 - **形态**：对象
-- **出处**：[通知：agent 订阅一类事件](../../product/notifications/design.md#j-no05)（rev 7）
-- **注意**：两种收件人用同一套通知订阅、收件箱、强度与节拍。
+- **出处**：[通知：agent 订阅一类事件](../../product/notifications/design.md#j-no05)（rev 8）
+- **注意**：两种收件人用同一套通知订阅、收件箱、强度与注意力策略。
 
 
 ### UL-notification-inbox · 收件箱 · Notification Inbox
@@ -1444,30 +1444,30 @@
 > **EN**: All notifications of one notification recipient. For a person, the inbox is the "new" section of the panel in the interface.
 
 - **形态**：视图
-- **出处**：[通知：回来之后，在一个面板上看和处置](../../product/notifications/design.md#j-no02)（rev 7）
+- **出处**：[通知：回来之后，在一个面板上看和处置](../../product/notifications/design.md#j-no02)（rev 8）
 - **别混**：不是人工介入规格里「原等待的答复箱」，见冲突 C-88。
 
 
 ### UL-notification-subscription · 通知订阅 · Notification Subscription
 
-> **中**：一个通知收件人对一类通知事件、在一个范围里的选择：不收、弱或强。它还带一句备注、一个期限，以及它的创建者：user、agent 或 system，agent 时带它所在的会话与那一次工具调用。范围是全部、对象等于某个引用，或对象以某一段开头；越具体越优先。agent 的订阅许不许，在 agent 发起时由放行判断判过，订阅不另记同意。
+> **中**：一个通知收件人对一类通知事件、在一个范围里的选择：不收、弱或强。它还带一句备注、一个期限，以及它的创建者：user、agent 或 system，agent 时带它所在的会话与那一次工具调用。范围是全部、对象等于某个引用，或对象以某一段开头；它还可以带按来源声明的属性筛的条件，筛只收窄。越具体越优先：先比范围，再比有没有条件；一件事关于几样对象时，每个收件人在全部对象上取最具体的一条。agent 的订阅许不许，在 agent 发起时由放行判断判过，订阅不另记同意。
 >
-> **EN**: The choice that one notification recipient makes for one notification event type within a scope: off, weak or strong. It also carries a note, a term and its creator: user, agent or system; for an agent, the session it runs in and the tool call that made it. The scope is everything, a subject equal to a reference, or a subject that starts with a prefix. The most specific scope wins. Whether an agent may subscribe is judged by the admission decision when the agent starts the action; the subscription records no consent of its own.
+> **EN**: The choice that one notification recipient makes for one notification event type within a scope: off, weak or strong. It also carries a note, a term and its creator: user, agent or system; for an agent, the session it runs in and the tool call that made it. The scope is everything, a subject equal to a reference, or a subject that starts with a prefix. It may also carry a filter on attributes that the source declares; a filter only narrows. The most specific one wins: scope first, then whether it has a filter. When an event is about several subjects, each recipient takes the most specific subscription across all of them. Whether an agent may subscribe is judged by the admission decision when the agent starts the action; the subscription records no consent of its own.
 
 - **形态**：对象
-- **出处**：[通知：我定哪些要收](../../product/notifications/design.md#j-no03)（rev 7）
+- **出处**：[通知：我定哪些要收](../../product/notifications/design.md#j-no03)（rev 8）
 - **别混**：[事件订阅](capabilities-and-composition.md#ul-event-subscription--事件订阅--event-subscription)是连接件持有上的设置，定哪几种外部事件进系统，agent 不在运行时改它。通知订阅定进来之后谁收，agent 可以为自己订。
 - **别混**：[日程订阅](execution-and-outcome.md#ul-schedule-subscription--日程订阅--schedule-subscription)订的是系统提供的定时功能，不是事件。
 
 
 ### UL-notification-level · 通知强度 · Notification Level
 
-> **中**：通知订阅的取值，也是一条通知上定下的值。强：入箱之后立刻投递。弱：入箱之后不单独投递，等节拍。不收只是订阅的取值：这类事件不为这个收件人留下通知。
+> **中**：通知订阅的取值，也是一条通知上定下的值。强与弱各在什么时候提醒，由收件人的[注意力策略](#ul-attention-strategy--注意力策略--attention-strategy)定；缺省的策略里，强的入箱之后立刻投递，弱的不单独投递，等节拍。不收只是订阅的取值：这类事件不为这个收件人留下通知。
 >
-> **EN**: The value of a notification subscription, and the value fixed on a notification. Strong: the notification is delivered immediately after it enters the inbox. Weak: it is not delivered by itself and waits for the beat. Off is a subscription value only: no notification is left for this recipient.
+> **EN**: The value of a notification subscription, and the value fixed on a notification. When strong and weak notifications are brought up is decided by the recipient's attention strategy. In the default strategy a strong notification is delivered immediately after it enters the inbox, and a weak one is not delivered by itself and waits for the beat. Off is a subscription value only: no notification is left for this recipient.
 
 - **形态**：属性
-- **出处**：[通知：我定哪些要收](../../product/notifications/design.md#j-no03)（rev 7）
+- **出处**：[通知：我定哪些要收](../../product/notifications/design.md#j-no03)（rev 8）
 - **注意**：来源只给缺省强度，之后归收件人。被点名的收件人选了不收时按弱。
 
 
@@ -1478,28 +1478,28 @@
 > **EN**: One place where a notification recipient receives deliveries: a delivery channel, an address that the channel understands, the lowest level it takes, and whether it is enabled. One notification is delivered to every enabled destination of the recipient, and each delivery has its own result.
 
 - **形态**：对象
-- **出处**：[通知：同一条通知同时到几个地方](../../product/notifications/design.md#j-no04)（rev 7）
+- **出处**：[通知：同一条通知同时到几个地方](../../product/notifications/design.md#j-no04)（rev 8）
 - **别混**：连接件的[投递目标](#ul-inbound-target--投递目标--inbound-target)说外部事件送进哪个会话，见冲突 C-87。
 
 
 ### UL-delivery-channel · 投递渠道 · Delivery Channel
 
-> **中**：一种把通知推给收件人的办法，在通知这里登记过。它声明认哪种地址、出不出本系统，并承诺同一次投递再做一遍不产生第二份效果。
+> **中**：一种把通知推给收件人的办法，在通知这里登记过。它声明认哪种地址、出不出本系统，并承诺同一次投递再做一遍不产生第二份效果。应用内与会话输入两种是系统自带的；出本系统的由连接（一份 Plugin 或一个接入点）带来。
 >
-> **EN**: A way to deliver notifications to a recipient, registered with the notification domain. It declares which addresses it understands and whether it leaves the system. It promises that a repeated delivery with the same identity has no second effect.
+> **EN**: A way to deliver notifications to a recipient, registered with the notification domain. It declares which addresses it understands and whether it leaves the system. It promises that a repeated delivery with the same identity has no second effect. The in-app and session-input channels come with the system; channels that leave the system are brought by a connection (a Plugin or an MCP endpoint).
 
 - **形态**：对象
-- **出处**：[通知：同一条通知同时到几个地方](../../product/notifications/design.md#j-no04)（rev 7）
+- **出处**：[通知：同一条通知同时到几个地方](../../product/notifications/design.md#j-no04)（rev 8）
 
 
 ### UL-delivery-unit · 投递单元 · Delivery Unit
 
-> **中**：一次投递的单位：为一个投递去处定下的一组通知。强通知按最小间隔合成单元，节拍把当时该提醒的合成单元。单元的成员与内容在形成时定下，之后每次重投都是同一个单元。
+> **中**：一次投递的单位：为一个投递去处定下的一组通知。什么时候形成单元、带哪些，由收件人的注意力策略定，宿主守提醒上界与叫醒上界；缺省的策略里，强通知按最小间隔合成单元，节拍把当时该提醒的合成单元。单元的成员与内容在形成时定下，之后每次重投都是同一个单元。
 >
-> **EN**: The unit of one delivery: a set of notifications fixed for one delivery destination. Strong notifications are grouped into units under the minimum interval. A beat groups everything that needs a reminder at that time. The members and content of a unit are fixed when it is formed, and every retry delivers the same unit.
+> **EN**: The unit of one delivery: a set of notifications fixed for one delivery destination. The recipient's attention strategy decides when a unit is formed and what it holds, while the host keeps the reminder bound and the wake ceiling. In the default strategy strong notifications are grouped into units under the minimum interval, and a beat groups everything that needs a reminder at that time. The members and content of a unit are fixed when it is formed, and every retry delivers the same unit.
 
 - **形态**：对象
-- **出处**：[通知：agent 把事攒着](../../product/notifications/design.md#j-no06)（rev 7）
+- **出处**：[通知：agent 把事攒着](../../product/notifications/design.md#j-no06)（rev 8）
 
 
 ### UL-notification-delivered · 通知送达 · Notification Delivered
@@ -1509,7 +1509,7 @@
 > **EN**: A notification is in the recipient's inbox and the recipient can retrieve it at any time. This holds from the moment the notification event is accepted. No delivery result to any destination changes it.
 
 - **形态**：状态
-- **出处**：[通知：几样东西分别成立](../../product/notifications/design.md#model)（rev 7）
+- **出处**：[通知：几样东西分别成立](../../product/notifications/design.md#model)（rev 8）
 - **别混**：不是已投递、看过或了结；也不是模型与工具的[交付责任解除](execution-and-outcome.md#ul-delivery-release--交付责任解除--delivery-release)。
 
 
@@ -1520,18 +1520,92 @@
 > **EN**: A key that a send can carry. When a new notification with the same recipient, source and key enters the inbox, the earlier ones are marked as superseded by it and cannot be restored. By default the superseding notification is not delivered again.
 
 - **形态**：属性
-- **出处**：[通知：agent 写一条给人看](../../product/notifications/design.md#j-no07)（rev 7）
+- **出处**：[通知：agent 写一条给人看](../../product/notifications/design.md#j-no07)（rev 8）
 
 
 ### UL-notification-beat · 通知节拍 · Notification Beat
 
-> **中**：一个通知收件人的定时点。到点时收件箱里有该提醒的，就把它们合成一份摘要投递一次；没有就什么都不做。间隔由 owner 定。
+> **中**：缺省[注意力策略](#ul-attention-strategy--注意力策略--attention-strategy)里的那一个[通知批](#ul-notification-batch--通知批--notification-batch)：一个收件人按固定间隔的定时点。到点时收件箱里有该提醒的，就把它们合成一份摘要投递一次；没有就什么都不做。
 >
-> **EN**: A recurring point in time of one notification recipient. When it comes and the inbox has something that needs a reminder, those notifications are composed into one digest and delivered once. Otherwise nothing happens. The owner sets the interval.
+> **EN**: The one notification batch in the default attention strategy: a recurring point in time, at a fixed interval, of one notification recipient. When it comes and the inbox has something that needs a reminder, those notifications are composed into one digest and delivered once. Otherwise nothing happens.
 
 - **形态**：属性
-- **出处**：[通知：agent 把事攒着](../../product/notifications/design.md#j-no06)（rev 7）
+- **出处**：[通知：agent 把事攒着](../../product/notifications/design.md#j-no06)（rev 8）
 - **别混**：节拍只提醒已有的通知，不带任何工作。定期要 agent 做一件事归日程。
+
+### UL-attention-strategy · 注意力策略 · Attention Strategy
+
+> **中**：一个通知收件人的一份设定，决定命中它的通知什么时候、怎样提醒：一个[注意力策略种类](#ul-attention-strategy-kind--注意力策略种类--attention-strategy-kind)加这一种的参数，带修订号；没配过的收件人用缺省策略。它只管提醒，不管收不收：命中订阅的通知一定入箱。它是机械的，不调模型，也不按内容的意思判。
+>
+> **EN**: One setting of a notification recipient that decides when and how the notifications that match it are brought to its attention: an attention strategy kind plus that kind's parameters, with a revision number. A recipient that never set one uses the default strategy. It decides only on reminders, never on receipt: a notification that matches a subscription always enters the inbox. It is mechanical: it calls no model and does not judge content by meaning.
+
+- **形态**：属性
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+- **别混**：不是[通知订阅](#ul-notification-subscription--通知订阅--notification-subscription)。订阅定「收不收、强还是弱」，策略定「强的、弱的各在什么时候提醒」。
+- **注意**：不论策略怎样定，宿主守三条：每一条在它的[提醒上界](#ul-reminder-bound--提醒上界--reminder-bound)内被提醒（或已被顶替、了结）；agent 不被叫醒超过它的[叫醒上界](#ul-wake-ceiling--叫醒上界--wake-ceiling)；每次提醒捎带在下一次许可之前就会到期的。
+
+
+### UL-attention-strategy-kind · 注意力策略种类 · Attention Strategy Kind
+
+> **中**：一类注意力策略的做法，是拓展点 `notification.strategies` 上的一项，身份是它在这个点上的键，随放它的那份贡献挂上与撤下。它交参数的形状、核参数的规则，与一个纯的「此刻提醒哪些、下一次什么时候再看」。官方带一种「分级与分批」；一份 Plugin 可以带来别的。
+>
+> **EN**: One way of doing attention strategies: one item on the extension point `notification.strategies`. Its identity is its key on that point, and it appears and disappears with the contribution that carries it. It provides the shape of its parameters, the rule that checks them, and a pure decision of which notifications to remind now and when to look again. The official one is "tiered and batched"; a Plugin can bring others.
+
+- **形态**：对象
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+- **注意**：一种出错、超时或被撤下时，用它的收件人按缺省策略提醒，不丢、不停。
+
+
+### UL-notification-batch · 通知批 · Notification Batch
+
+> **中**：官方「分级与分批」策略里的一组通知：有名字、一张时刻表（星期几的几点）与一个提醒上界。归进这一批的弱通知（或写明进批的强通知）攒着，到时刻表上的点合成一份摘要提醒一次；没有该提醒的就不提醒。
+>
+> **EN**: A group of notifications in the official "tiered and batched" strategy. It has a name, a timetable (which days, at what times) and a reminder bound. The weak notifications routed into it (and strong ones routed into it on purpose) wait, and at each point of the timetable they are composed into one digest and brought up once. When nothing needs a reminder, nothing is brought up.
+
+- **形态**：属性
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+- **别混**：不是[投递单元](#ul-delivery-unit--投递单元--delivery-unit)。批是一项设定；单元是到点那一次实际形成、去投递的那一份。
+
+
+### UL-reminder-bound · 提醒上界 · Reminder Bound
+
+> **中**：一条待提醒的通知最晚什么时候必须被提醒：从它入箱（或收件人换策略）那一刻起，再过它所在批的这段时长。到了就提醒，不再等时刻表、安静时段或忙闲。它不小于叫醒上界的窗口。
+>
+> **EN**: The latest time by which a pending notification must be brought up: the duration set for its batch, counted from when it entered the inbox (or when the recipient switched strategy). When it is reached the notification is brought up, without waiting any longer for the timetable, quiet hours or busy state. It is never shorter than the window of the wake ceiling.
+
+- **形态**：属性
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+
+
+### UL-wake-ceiling · 叫醒上界 · Wake Ceiling
+
+> **中**：owner 给一个受托 agent 收件人定的上限：一个窗口里至多被提醒几次。agent 自己配的策略越不过它。
+>
+> **EN**: The limit that the owner sets for an entrusted agent recipient: at most so many reminders within one window. A strategy that the agent sets for itself cannot go beyond it.
+
+- **形态**：属性
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+
+
+### UL-quiet-hours · 安静时段 · Quiet Hours
+
+> **中**：注意力策略里的一段时间（星期几、从几点到几点）。段内只有点名的通知与写明能突破的事件类型立刻提醒，其余攒到段末一起提醒。
+>
+> **EN**: A span of time in an attention strategy (which days, from when to when). Inside it only notifications addressed by name and event types marked as able to break through are brought up at once; the rest wait and are brought up together when the span ends.
+
+- **形态**：属性
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+
+
+### UL-snooze · 稍后再提醒 · Snooze
+
+> **中**：收件人对收件箱里的一条说「到某个时刻再提醒我」。到那时之前这一条不进任何投递单元，到时照常提醒。它是收件人的处置：这一条仍在收件箱里，不算了结。
+>
+> **EN**: A recipient's request on one notification in its inbox: bring this up again at a given time. Until then the notification is in no delivery unit; at that time it is brought up as usual. It is a disposition by the recipient: the notification stays in the inbox and is not settled.
+
+- **形态**：过程
+- **出处**：[通知：回来之后，在一个面板上看和处置](../../product/notifications/design.md#j-no02)（rev 8）
+
 
 ### UL-command-name · 全名与短名 · Command Name
 

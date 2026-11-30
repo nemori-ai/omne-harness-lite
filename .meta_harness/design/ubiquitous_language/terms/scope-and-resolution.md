@@ -117,7 +117,7 @@
 > **EN**: The one resource that a session uses at a time: a workspace or a DRB. A session has at most one, and may have none. A user or an agent chooses it explicitly, and the session records the choice. The session's working directory, its selected resource layer and the matching settings cell all come from it. When the chosen DRB is released or deleted, the choice does not change by itself; the session just gets nothing through it.
 
 - **形态**：属性
-- **出处**：[会话与工作：产品需求描述](../../product/sessions-and-work/design.md#产品需求描述)（rev 14） · [DRB：用户拥有，会话选用](../../product/drb/design.md#用户拥有会话选用)（rev 1）
+- **出处**：[会话与工作：产品需求描述](../../product/sessions-and-work/design.md#产品需求描述)（rev 14） · [DRB：用户拥有，会话选用](../../product/drb/design.md#用户拥有会话选用)（rev 2）
 - **别混**：不是订阅。选用一份 DRB 不等于订了它的变化。
 - **注意**：要同时用几样资源，把它们放进一份 DRB，选那一份。
 

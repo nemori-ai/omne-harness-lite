@@ -507,7 +507,14 @@
 | [UL-delivery-unit](terms/interaction-and-dispatch.md#ul-delivery-unit--投递单元--delivery-unit) | 投递单元 | Delivery Unit | 一次投递的单位：为一个投递去处定下的一组通知 |
 | [UL-notification-delivered](terms/interaction-and-dispatch.md#ul-notification-delivered--通知送达--notification-delivered) | 通知送达 | Notification Delivered | 一条通知在收件人的收件箱里，收件人随时取得回 |
 | [UL-replace-key](terms/interaction-and-dispatch.md#ul-replace-key--替换键--replace-key) | 替换键 | Replace Key | 发送通知事件时可带的一个键 |
-| [UL-notification-beat](terms/interaction-and-dispatch.md#ul-notification-beat--通知节拍--notification-beat) | 通知节拍 | Notification Beat | 一个通知收件人的定时点 |
+| [UL-notification-beat](terms/interaction-and-dispatch.md#ul-notification-beat--通知节拍--notification-beat) | 通知节拍 | Notification Beat | 缺省注意力策略里的那一个批：按固定间隔到点，箱里有该提醒的才合成一份摘要 |
+| [UL-attention-strategy](terms/interaction-and-dispatch.md#ul-attention-strategy--注意力策略--attention-strategy) | 注意力策略 | Attention Strategy | 一个收件人决定命中的通知什么时候、怎样提醒的设定：策略种类加参数；**只管提醒，不管收不收**；机械的 |
+| [UL-attention-strategy-kind](terms/interaction-and-dispatch.md#ul-attention-strategy-kind--注意力策略种类--attention-strategy-kind) | 注意力策略种类 | Attention Strategy Kind | `notification.strategies` 上的一项：参数形状、校验与纯的「此刻提醒哪些、下一次何时再看」；Plugin 能带来 |
+| [UL-notification-batch](terms/interaction-and-dispatch.md#ul-notification-batch--通知批--notification-batch) | 通知批 | Notification Batch | 官方策略里的一组通知：名字、时刻表、提醒上界；**不是投递单元** |
+| [UL-reminder-bound](terms/interaction-and-dispatch.md#ul-reminder-bound--提醒上界--reminder-bound) | 提醒上界 | Reminder Bound | 待提醒的一条最晚何时必须提醒：入箱或换策略起再过这段时长；不小于叫醒上界的窗口 |
+| [UL-wake-ceiling](terms/interaction-and-dispatch.md#ul-wake-ceiling--叫醒上界--wake-ceiling) | 叫醒上界 | Wake Ceiling | owner 给 agent 收件人定的一个窗口里至多提醒几次；agent 自配的策略越不过它 |
+| [UL-quiet-hours](terms/interaction-and-dispatch.md#ul-quiet-hours--安静时段--quiet-hours) | 安静时段 | Quiet Hours | 策略里的一段时间：只有点名的与能突破的立刻提醒，其余到段末 |
+| [UL-snooze](terms/interaction-and-dispatch.md#ul-snooze--稍后再提醒--snooze) | 稍后再提醒 | Snooze | 收件人让箱里的一条到某个时刻再提醒；仍在箱里，**不算了结** |
 | [UL-command-name](terms/interaction-and-dispatch.md#ul-command-name--全名与短名--command-name) | 全名与短名 | Command Name | 全名「空间:名字」不相撞；短名按位置解析：开头命令先于 Skill，句中只认 Skill |
 | [UL-slash-reference](terms/interaction-and-dispatch.md#ul-slash-reference--斜杠引用--slash-reference) | 斜杠引用 | Slash Reference | 一句话里绑到一份 Skill 的 `/名字`；人的话原样一块，正文另成一块带来路标记 |
 | [UL-sender-view](terms/interaction-and-dispatch.md#ul-sender-view--发送方所见--sender-view) | 发送方所见 | Sender View | 提交时随输入带上的识别结果；受理侧再认，不等就整条不受理 |
