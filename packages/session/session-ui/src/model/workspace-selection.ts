@@ -4,13 +4,14 @@ import type { SessionProtocol } from '@omne-harness/session-protocol'
 import { Cells, OfferedChoices, type ChoicesView, type Listing } from './offered-choices.ts'
 import { notSent } from './session-driver.ts'
 
-type Client = Pick<ClientOf<SessionProtocol>, 'read-workspace-selection' | 'select-workspace'>
+type Client = Pick<ClientOf<SessionProtocol>, 'read-resource-selection' | 'select-resource'>
 type Answer<K extends keyof Client> =
   | Awaited<ReturnType<Client[K]>>
   | Readonly<{ outcome: 'unavailable' }>
-type Read = Extract<Answer<'read-workspace-selection'>, { outcome: 'succeeded' }>['body']
+type Read = Extract<Answer<'read-resource-selection'>, { outcome: 'succeeded' }>['body']
 
 export type WorkspaceTarget = Readonly<{ workspace: string; instance: string }>
+export type SelectedResource = NonNullable<Read['resource']>
 /** One instance a session may stand at; the label is what a person reads for it. */
 export type WorkspaceChoice = WorkspaceTarget &
   Readonly<{ label: string; selectable: boolean; note: string | null }>
@@ -37,11 +38,12 @@ const UNREAD = { kind: 'unread' } as const
 const REASONS: Readonly<Record<string, string>> = {
   'not-permitted': '没有在这个工作区里工作的权限',
   'instance-unavailable': '这个实例现在用不了',
+  'not-in-use': '这份 DRB 不在用',
 }
 
 export const reasonText = (reason: string): string => REASONS[reason] ?? reason
 
-export function selectText(answer: Answer<'select-workspace'>): string {
+export function selectText(answer: Answer<'select-resource'>): string {
   switch (answer.outcome) {
     case 'succeeded':
       return answer.body.directory === null
@@ -61,6 +63,12 @@ export function selectText(answer: Answer<'select-workspace'>): string {
       return `没有换成：${answer.outcome}`
   }
 }
+
+/** The instance a session stands at; null when it stands at none, or at a DRB. */
+export const workspaceAt = (resource: Read['resource']): WorkspaceTarget | null =>
+  resource?.kind === 'workspace'
+    ? { workspace: resource.workspace, instance: resource.instance }
+    : null
 
 export const sameTarget = (a: WorkspaceTarget | null, b: WorkspaceTarget | null): boolean =>
   a === null || b === null ? a === b : a.workspace === b.workspace && a.instance === b.instance
@@ -90,7 +98,7 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
     const answer =
       owner === undefined
         ? ({ outcome: 'invalid' } as const)
-        : await notSent(() => this.client['read-workspace-selection']({ tenant: owner, session }))
+        : await notSent(() => this.client['read-resource-selection']({ tenant: owner, session }))
     this.selections.show(
       keyOf(tenant, session),
       answer.outcome === 'succeeded'
@@ -107,11 +115,11 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
     const owner = readTenantText(tenant)
     if (owner === undefined) return '没有送达：租户读不懂'
     const answer = await notSent(() =>
-      this.client['select-workspace']({
+      this.client['select-resource']({
         tenant: owner,
         session,
         controlId: this.newId(),
-        workspace,
+        resource: workspace === null ? null : { kind: 'workspace', ...workspace },
       }),
     )
     await this.load(tenant, session)

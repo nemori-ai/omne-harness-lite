@@ -12,6 +12,7 @@ import { useOffered } from './use-offered.ts'
 import {
   reasonText,
   sameTarget,
+  workspaceAt,
   type WorkspaceChoice,
   type WorkspaceSelectionStore,
   type WorkspaceSelectionView,
@@ -20,6 +21,7 @@ import {
 import { sessionHeaderWorkspace } from '../parts.ts'
 
 const NONE = '::none'
+const DRB = '::drb'
 const OPTION = 'omne-session-workspace-option'
 const valueOf = (target: WorkspaceTarget | null): string =>
   target === null ? NONE : JSON.stringify([target.workspace, target.instance])
@@ -33,24 +35,32 @@ function WorkspaceSelect({
   label,
   value,
   shown,
+  drb = null,
   choices,
   onValueChange,
 }: {
   readonly label: string
   readonly value: WorkspaceTarget | null
   readonly shown: string
+  /** The DRB the session stands at: it is shown, and picking it again is not offered here. */
+  readonly drb?: string | null
   readonly choices: readonly WorkspaceChoice[]
   readonly onValueChange: (value: WorkspaceTarget | null) => void
 }) {
   return (
     <Select
-      value={valueOf(value)}
+      value={drb === null ? valueOf(value) : DRB}
       onValueChange={picked => onValueChange(targetOf(choices, picked))}
     >
       <SelectTrigger aria-label={label} size="sm">
         <SelectValue>{shown}</SelectValue>
       </SelectTrigger>
       <SelectContent>
+        {drb === null ? null : (
+          <SelectItem className={OPTION} value={DRB} disabled>
+            {drbLabel(drb)}
+          </SelectItem>
+        )}
         <SelectItem className={OPTION} value={NONE}>
           不选工作区
         </SelectItem>
@@ -74,18 +84,25 @@ function WorkspaceSelect({
 
 type Read = Extract<WorkspaceSelectionView, { kind: 'read' }>
 
+const drbLabel = (drb: string): string => `DRB ${drb}`
+const drbOf = (view: Read): string | null =>
+  view.resource?.kind === 'drb' ? view.resource.drb : null
+
 // The instance a session stands at stays in the list even when nobody offers it any more.
 function withCurrent(choices: readonly WorkspaceChoice[], view: Read): readonly WorkspaceChoice[] {
-  const at = view.workspace
+  const at = workspaceAt(view.resource)
   if (at === null || choices.some(choice => sameTarget(choice, at))) return choices
   const label = view.directory ?? at.instance
   return [{ ...at, label, selectable: false, note: '不在现在的列表里' }, ...choices]
 }
 
-const placeText = (view: Read): string =>
-  view.state === 'unusable'
-    ? `工作区用不了：${reasonText(view.reason ?? '')}`
-    : `工作目录：${view.directory ?? ''}`
+function placeText(view: Read): string {
+  const drb = drbOf(view)
+  const owner = drb === null ? '工作区' : drbLabel(drb)
+  if (view.state === 'unusable') return `${owner}用不了：${reasonText(view.reason ?? '')}`
+  const place = `工作目录：${view.directory ?? ''}`
+  return drb === null ? place : `${owner} · ${place}`
+}
 
 type Props = Readonly<{ store: WorkspaceSelectionStore; tenant: string; session: string }>
 
@@ -119,7 +136,12 @@ export function WorkspaceAction({ store, tenant, session }: Props) {
     )
   }
   const choices = listing.kind === 'listed' ? withCurrent(listing.choices, view) : null
-  const shown = choices?.find(choice => sameTarget(choice, view.workspace))?.label ?? '不选工作区'
+  const at = workspaceAt(view.resource)
+  const drb = drbOf(view)
+  const shown =
+    drb === null
+      ? (choices?.find(choice => sameTarget(choice, at))?.label ?? '不选工作区')
+      : drbLabel(drb)
   const place = placeText(view)
   const select = (target: WorkspaceTarget | null, tell: (text: string) => void) =>
     void store.select(tenant, session, target).then(tell)
@@ -131,8 +153,9 @@ export function WorkspaceAction({ store, tenant, session }: Props) {
           {choices === null ? null : (
             <WorkspaceSelect
               label="工作区"
-              value={view.workspace}
+              value={at}
               shown={shown}
+              drb={drb}
               choices={choices}
               onValueChange={target => select(target, say)}
             />
@@ -148,9 +171,10 @@ export function WorkspaceAction({ store, tenant, session }: Props) {
           {choices === null ? null : (
             <FoldedChoice
               label="工作区"
-              value={valueOf(view.workspace)}
+              value={drb === null ? valueOf(at) : DRB}
               shown={shown}
               options={[
+                ...(drb === null ? [] : [{ value: DRB, label: drbLabel(drb), disabled: true }]),
                 { value: NONE, label: '不选工作区' },
                 ...choices.map(choice => ({
                   value: valueOf(choice),
