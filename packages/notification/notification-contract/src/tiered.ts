@@ -6,6 +6,7 @@ import {
   type PendingNotification,
   type StrategyKind,
   type StrategyRecord,
+  type WakeCeiling,
   type StrategyValidation,
   type StrategyView,
 } from './attention.ts'
@@ -15,7 +16,6 @@ import { dayAround, instantAt, instantOf, minuteOf } from './zoned.ts'
 
 export const TIERED_KIND = 'notification.tiered'
 export const BEAT_BATCH = 'beat'
-/** With no beat the kind never reminds a weak one; the host's deadline does, once a day at the latest. */
 export const NO_BEAT_BOUND_MS = 24 * 60 * 60_000
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/u)
@@ -108,10 +108,17 @@ const EPOCH = new Date(0).toISOString() as Instant
 export function effectiveStrategy(
   record: StrategyRecord | null,
   beatMinutes: number | null,
+  ceiling: WakeCeiling | null = null,
 ): AttentionStrategy {
   const { chosen, revision, since } = record ?? { chosen: null, revision: 0, since: EPOCH }
-  const { kind, params } = chosen ?? { kind: TIERED_KIND, params: tieredDefaults(beatMinutes) }
-  return { kind, params, revision, since }
+  if (chosen !== null) return { ...chosen, revision, since }
+  const defaults = tieredDefaults(beatMinutes)
+  const window = ceiling?.windowMs ?? 0
+  const batches = defaults.batches.map(batch => ({
+    ...batch,
+    boundMs: Math.max(batch.boundMs, window),
+  }))
+  return { kind: TIERED_KIND, params: { ...defaults, batches }, revision, since }
 }
 
 const parsed = (params: unknown): TieredParams | null => {
@@ -325,6 +332,42 @@ function validate(
       }
 }
 
+const DAY_MS = 86_400_000
+
+function mostIn(minutes: readonly number[], windowMs: number): number {
+  const sorted = [...new Set(minutes)].sort((a, b) => a - b)
+  const days = Math.floor(windowMs / DAY_MS)
+  const rest = windowMs - days * DAY_MS
+  const around = [...sorted, ...sorted.map(minute => minute + 1440)]
+  const from = (start: number) =>
+    sorted.filter((_, more) => (around[start + more]! - sorted[start]!) * 60_000 < rest).length
+  return days * sorted.length + Math.max(0, ...sorted.map((_, start) => from(start)))
+}
+
+function firesWithin(schedule: Schedule, windowMs: number): number {
+  if (schedule.kind === 'none') return 0
+  if (schedule.kind === 'every') return Math.ceil(windowMs / (schedule.minutes * 60_000))
+  return mostIn(schedule.times.map(minuteOf), windowMs)
+}
+
+/** An upper bound: weekdays are not counted, and every batch is, used or not. */
+function wakesWithin(given: unknown, windowMs: number): number {
+  const params = parsed(given)
+  if (params === null) return Infinity
+  const byRate =
+    params.rate === null ? Infinity : Math.ceil(windowMs / params.rate.windowMs) * params.rate.max
+  if (params.strong.kind === 'now') return byRate
+  const byBatches = params.batches.reduce(
+    (sum, batch) => sum + firesWithin(batch.schedule, windowMs),
+    0,
+  )
+  const byQuiet = params.quiet.reduce(
+    (sum, quiet) => sum + mostIn([minuteOf(quiet.to)], windowMs),
+    0,
+  )
+  return Math.min(byRate, byBatches + byQuiet)
+}
+
 export const tieredKind: StrategyKind = {
   title: 'Strong at once, the rest at the times of its batch',
   batches: params => {
@@ -334,6 +377,7 @@ export const tieredKind: StrategyKind = {
   batchOf: (params, entry) => batchOf(parsed(params) ?? tieredDefaults(null), entry),
   validate,
   plan,
+  wakesWithin,
   usesZone: params => {
     const read = parsed(params)
     return (

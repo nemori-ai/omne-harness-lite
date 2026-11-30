@@ -191,6 +191,50 @@ describe('the strategy in effect for a recipient', () => {
   })
 })
 
+describe('under a wake ceiling', () => {
+  const HOUR = 3_600_000
+  const twiceADay = {
+    name: 'daily',
+    schedule: { kind: 'weekly', weekdays: [0, 1, 2, 3, 4, 5, 6], times: ['09:00', '18:00'] },
+    boundMs: 86_400_000,
+  } as const
+  const toBatch = (over: Partial<TieredParams>) =>
+    params({ strong: { kind: 'batch', batch: 'beat' }, ...over })
+
+  it('the default stretches the bound of its beat to the window, and a chosen strategy is left as it is', () => {
+    const wide = { windowMs: 2 * HOUR, max: 1 }
+    expect(effectiveStrategy(null, 30, wide).params).toEqual({
+      ...tieredDefaults(30),
+      batches: [{ name: 'beat', schedule: { kind: 'every', minutes: 30 }, boundMs: 2 * HOUR }],
+    })
+    expect(effectiveStrategy(null, 30, { windowMs: 600_000, max: 1 }).params).toEqual(
+      tieredDefaults(30),
+    )
+    const chosen = { kind: 'notification.tiered', params: tieredDefaults(5) }
+    const since = t('2026-12-01T00:00:00.000Z')
+    expect(effectiveStrategy({ chosen, revision: 2, since }, 30, wide).params).toEqual(
+      tieredDefaults(5),
+    )
+  })
+
+  it('counts the most units its params can ask for in one window', () => {
+    const most = (given: unknown, windowMs: number) => tieredKind.wakesWithin?.(given, windowMs)
+    expect(most(tieredDefaults(30), HOUR)).toBe(Infinity)
+    expect(most(toBatch({ batches: [every30] }), HOUR)).toBe(2)
+    expect(most(toBatch({ batches: [every30] }), 600_000)).toBe(1)
+    expect(most(toBatch({}), HOUR)).toBe(0)
+    const rated = params({ rate: { windowMs: HOUR, max: 1 } })
+    expect([HOUR / 2, HOUR, 2 * HOUR].map(window => most(rated, window))).toEqual([1, 1, 2])
+    const daily = toBatch({ batches: [none, twiceADay] })
+    expect([HOUR, 10 * HOUR, 24 * HOUR, 34 * HOUR].map(window => most(daily, window))).toEqual([
+      1, 2, 2, 4,
+    ])
+    expect(most(toBatch({ quiet: nightly([]) }), HOUR)).toBe(1)
+    expect(most(toBatch({ batches: [every30], rate: { windowMs: HOUR, max: 5 } }), HOUR)).toBe(2)
+    expect(most({ not: 'params' }, HOUR)).toBe(Infinity)
+  })
+})
+
 describe('whether the kind counts the wall clock of the recipient', () => {
   it('does for a weekly batch or a quiet stretch, and not for the defaults', () => {
     const weeklyBatch = {

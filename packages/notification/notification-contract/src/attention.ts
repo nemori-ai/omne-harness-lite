@@ -16,6 +16,8 @@ export type StrategyReading = Readonly<{
   focus: boolean
 }>
 
+export type StrategyFailure = Readonly<{ kind: string; reason: string; at: Instant }>
+
 export type PendingNotification = Readonly<{
   id: string
   level: 'strong' | 'weak'
@@ -61,6 +63,7 @@ export interface StrategyKind {
   validate(params: unknown, ceiling: WakeCeiling | null): StrategyValidation
   plan(view: StrategyView): StrategyAnswer
   usesZone?(params: unknown): boolean
+  wakesWithin?(params: unknown, windowMs: number): number
 }
 
 export function boundsHold(batches: readonly Batch[], ceiling: WakeCeiling | null): boolean {

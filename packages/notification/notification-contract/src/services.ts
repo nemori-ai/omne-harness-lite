@@ -17,7 +17,7 @@ import type {
   sendIdentitySchema,
   sendRequestSchema,
 } from './values.ts'
-import type { StrategyChoice, StrategyReading } from './attention.ts'
+import type { StrategyChoice, StrategyReading, WakeCeiling } from './attention.ts'
 import type { MarkOperation } from './decide-mark.ts'
 import type { Destination, DestinationRef, MinLevel } from './delivery-model.ts'
 import type {
@@ -132,6 +132,8 @@ export type StrategyRefusal =
   | RecipientRefusal
   | 'unknown-kind'
   | Readonly<{ kind: 'not-usable'; why: string }>
+  | Readonly<{ kind: 'over-ceiling'; ceiling: WakeCeiling }>
+export type CeilingRefusal = RecipientRefusal | Readonly<{ kind: 'bound-shorter'; batch: string }>
 
 export interface NotificationSubscriptions {
   /** Sets one subscription. It affects sends accepted afterwards, never what is in an inbox. */
