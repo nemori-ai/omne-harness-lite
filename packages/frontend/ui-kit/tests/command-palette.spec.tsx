@@ -147,3 +147,31 @@ it('a group heading starts on the line the names of its rows start on', () => {
   expect(rule('.omne-palette-group')).toMatch(/padding: 0 var\(--omne-row-padding\);/)
   expect(rule('.omne-palette-row')).toMatch(/padding: 0 var\(--omne-row-padding\);/)
 })
+
+it('with nothing to pick it is a table to read: no row is chosen or pressable, and ↓ and Enter choose nothing', () => {
+  const shut: boolean[] = []
+  render(
+    <CommandPalette
+      open
+      onOpenChange={open => shut.push(!open)}
+      label="此刻能按的键"
+      placeholder="找一个键"
+      items={ITEMS}
+      empty="没有"
+    />,
+  )
+  const table = screen.getByRole('region', { name: '此刻能按的键' })
+  const field = screen.getByRole('textbox', { name: '找一个键' })
+  expect(screen.queryAllByRole('option')).toEqual([])
+  expect(screen.getAllByRole('listitem').map(row => row.firstChild?.textContent)).toEqual([
+    '停止这一轮',
+    '重试',
+    '换模型',
+  ])
+  expect(table.querySelectorAll('[aria-selected], .is-selected, [data-glide-row]').length).toBe(0)
+  fireEvent.keyDown(field, { key: 'ArrowDown' })
+  fireEvent.keyDown(field, { key: 'Enter' })
+  fireEvent.mouseDown(screen.getAllByRole('listitem')[0]!)
+  expect(table.querySelectorAll('[aria-selected], .is-selected').length).toBe(0)
+  expect(shut).toEqual([])
+})
