@@ -34,11 +34,11 @@ function outOfOrder(log: readonly Readonly<{ kind: string; payload: unknown }>[]
 }
 
 it.each([
-  ['the routed journal', 'routed', 0],
-  ['the Agent journal', undefined, 20],
+  ['at once', 0],
+  ['after 20 ms', 20],
 ] as const)(
-  'Tool results that come back before the Agent waits for them: the Run completes through %s, and the session log binds each call before its delivery and delivers before it processes',
-  async (_label, reception, delay) => {
+  'Tool results that come back before the Agent waits for them, %s: the Run completes, and the session log binds each call before its delivery and delivers before it processes',
+  async (_label, delay) => {
     const w = await openW2World({
       model: admission =>
         admission.index < ROUNDS
@@ -47,11 +47,10 @@ it.each([
       tool: index => ({ content: [replyText(`tool-${index}`, `the content of file ${index}`)] }),
       defaultDelayMs: delay,
       earlier: 'session',
-      ...(reception === undefined ? {} : { reception }),
       maxRunSteps: 1000,
     })
     worlds.push(w)
-    await w.createSession(`early-result-${reception ?? 'journal'}`)
+    await w.createSession(`early-result-${delay}`)
     await w.runRound(1, `read the ${ROUNDS} files one by one`, 30_000, 'settled')
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.tools.invoke.calls).toHaveLength(ROUNDS)

@@ -215,7 +215,7 @@ describe('a loop execution over its budget', () => {
         },
       },
     }
-    const w = await openW2World({ reception: 'routed', model: silent, loops: limited })
+    const w = await openW2World({ model: silent, loops: limited })
     worlds.push(w)
     limited.choose('script')
     const appended: LoopRecordEntry[] = []

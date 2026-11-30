@@ -63,6 +63,7 @@ import { deadlineOf, nestedEntry } from './nested-entry.ts'
 import { stagePort } from './stage-ports.ts'
 import { failureText } from './failure-text.ts'
 import { heldByLoop, routingHold, withLoopControls, withLoops } from './loop-routing.ts'
+import type { EngineHost } from './loop-routing.ts'
 
 export type RuntimeFactory = (
   dependencies: AgentDependencies<unknown, ContentBlock>,
@@ -82,6 +83,8 @@ export type HostInput = Readonly<{
   factory: RuntimeFactory
   statics: HostStatics
   principal: unknown
+  /** What the loop engine gets besides its dependencies: the stop count of `haltLimit` and the observer. */
+  engine: EngineHost
   lostContact?: LostContact
 }>
 
@@ -257,7 +260,7 @@ function factoryConfiguration(config: AgentHostConfig): AgentConfiguration {
 }
 
 export function createHost(input: HostInput): Host {
-  const { ctx, config, factory, statics, principal } = input
+  const { ctx, config, factory, statics, principal, engine } = input
   const records = new Map<string, InstanceRecord>()
   const reserves = new Map<string, Readonly<{ text: string; answer: Reserved }>>()
   const withdrawals = new Map<string, Readonly<{ text: string; answer: Registration }>>()
@@ -762,7 +765,7 @@ export function createHost(input: HostInput): Host {
         return created
       }
       const kept = routingHold(entry, { arm, disarm, warn: line => record('warn', line) })
-      entry.provider = withLoops(created.ok, dependencies, options, statics.loops, kept)
+      entry.provider = withLoops(created.ok, dependencies, options, statics.loops, kept, engine)
       const host: Access<unknown> = { principal, tenant: slot.tenant }
       const refused = await qualify(host, 'publish', { kind: 'instance', instance })
       const operation = mintOperation('publish')

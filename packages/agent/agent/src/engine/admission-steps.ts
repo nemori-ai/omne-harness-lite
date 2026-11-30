@@ -109,6 +109,13 @@ export async function askAdmission<P, B extends ContentBlock>(
 export const CLOSED_UNANSWERED = 'the card was closed with no answer'
 export const ASKED_AGAIN = 'admission asked the card a person just answered again'
 
+/** The words a person answered the last round with instead of a decision; they follow the denial of the action. */
+export function guidanceWords(read: LoopRecordRead, last: LoopCard | undefined): string | null {
+  if (last?.state !== 'answered') return null
+  const answer = handBackOf(repliesOf(read, last.round))?.answer
+  return answer?.kind === 'remark' ? answer.text : null
+}
+
 /** The arguments a person chose: admission's card proposed a rewrite and the answer to its last round picked it. */
 export function chosenArguments(read: LoopRecordRead, last: LoopCard | undefined): string | null {
   if (last?.state !== 'answered') return null

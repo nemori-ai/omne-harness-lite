@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { operationId } from '@omne-harness/session-contract/testing'
 import { intakeAccess, ok } from './world.ts'
 import { replyText, toolCallBlock, openW2World, type W2World } from './w2-world.ts'
+import { loopJournal } from './loop-world.ts'
 
 const worlds: W2World[] = []
 afterEach(async () => {
@@ -21,7 +22,6 @@ describe('J3: cancelling the Run stops new Model requests and Tool actions', () 
   it('J3 cancels from Session: the Run ends cancelled, the intent is established, nothing new is sent', async () => {
     const release = gate()
     const w = await openW2World({
-      reception: 'routed',
       model: a =>
         a.index === 0
           ? {
@@ -50,7 +50,7 @@ describe('J3: cancelling the Run stops new Model requests and Tool actions', () 
       terminal: { outcome: 'cancelled' },
     })
     const cancelControl = async () =>
-      ok(await w.journal().load({ ...w.agentAccess, execution })).controls.find(
+      ok(await loopJournal(w).loadLoop({ ...w.agentAccess, execution })).controls.find(
         record => record.command.kind === 'cancel',
       )
     await w
@@ -83,7 +83,6 @@ describe('J4: stopCall interrupts one call and leaves the rest alone', () => {
     const stopped = gate()
     const never = new Promise<void>(() => undefined)
     const w = await openW2World({
-      reception: 'routed',
       progression: 'continue',
       model: a =>
         a.index === 0
@@ -124,7 +123,7 @@ describe('J4: stopCall interrupts one call and leaves the rest alone', () => {
     const receipt = first
     expect(receipt.answer).toMatchObject({ kind: 'requested' })
     const interrupt = async () =>
-      ok(await w.journal().load({ ...w.agentAccess, execution })).controls.find(
+      ok(await loopJournal(w).loadLoop({ ...w.agentAccess, execution })).controls.find(
         record => record.command.kind === 'interrupt-model',
       )
     await w
@@ -143,7 +142,6 @@ describe('J4: stopCall interrupts one call and leaves the rest alone', () => {
   it('J4 answers not-found for a Tool target the session does not hold, the same as a Model target, and leaves the Run alone', async () => {
     const hold = gate()
     const w = await openW2World({
-      reception: 'routed',
       model: a =>
         a.index === 0
           ? { parts: [toolCallBlock('tc-j4')], reason: 'tool-suggestions' }

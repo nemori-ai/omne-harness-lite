@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { ModelCallId, ModelFault } from '@omne-harness/model-contract'
 import {
   decodeLoopRecordEntry,
   extendLoopRecord,
@@ -129,11 +130,17 @@ const custody = (call: number, why: 'background' | 'cancel'): LoopRecordEntry =>
 })
 const CANCELLED: LoopRecordEntry = { kind: 'cancelled', control: 'op-cancel' as AgentOperationId }
 const FAILURE = {
+  kind: 'node-failed',
   category: 'rejected',
   failureKind: 'invalid',
   diagnostic: 'x',
   at: '2026-11-28T09:00:00.000Z',
 } as const
+const FAULT: ModelFault = {
+  cause: 'upstream-unavailable',
+  diagnostic: 'connect-timeout',
+  upstreamStatus: null,
+}
 const finished = (outcome: 'complete' | 'cancelled' | 'fail'): LoopRecordEntry => ({
   kind: 'finished',
   outcome: outcome === 'fail' ? { kind: 'fail', failure: FAILURE } : { kind: outcome },
@@ -1059,7 +1066,12 @@ describe('compaction on a loop execution record', () => {
     const failed = (call: number): LoopRecordEntry => ({
       kind: 'fed',
       call,
-      answer: { kind: 'failed', consumption: null, cause: 'cannot fit' },
+      answer: {
+        kind: 'failed',
+        consumption: null,
+        cause: { kind: 'cannot-fit', reason: 'fixed' },
+        diagnostic: 'cannot fit',
+      },
     })
     expect(breaks([ADOPTED, asked(1, MODEL(1)), blockedFor(1), failed(1)])).toBeNull()
     expect(breaks([ADOPTED, ...needs(1), ...compact(2), failed(2)])).toBeNull()
@@ -1071,15 +1083,52 @@ describe('compaction on a loop execution record', () => {
       saved(1),
       asking(2),
       adopted(2),
-      { kind: 'fed', call: 2, answer: { kind: 'failed', consumption: null, cause: 'cannot fit' } },
+      {
+        kind: 'fed',
+        call: 2,
+        answer: {
+          kind: 'failed',
+          consumption: null,
+          cause: { kind: 'cannot-fit', reason: 'after-compaction' },
+          diagnostic: 'cannot fit',
+        },
+      },
       {
         kind: 'fed',
         call: 3,
-        answer: { kind: 'failed', consumption: 'c-3' as ConsumptionId, cause: 'unavailable' },
+        answer: {
+          kind: 'failed',
+          consumption: 'c-3' as ConsumptionId,
+          cause: { kind: 'no-reply', call: 'mcall_3' as ModelCallId, fault: FAULT },
+          diagnostic: 'unavailable',
+        },
+      },
+      {
+        kind: 'fed',
+        call: 4,
+        answer: {
+          kind: 'failed',
+          consumption: null,
+          cause: { kind: 'no-reply', call: 'mcall_4' as ModelCallId, fault: null },
+          diagnostic: 'cut off',
+        },
       },
     ]
     for (const entry of entries)
       expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
+    const told = (cause: unknown) =>
+      decodeLoopRecordEntry({
+        kind: 'fed',
+        call: 3,
+        answer: { kind: 'failed', consumption: null, cause, diagnostic: 'x' },
+      })
+    for (const cause of [
+      'unavailable',
+      { kind: 'no-reply', call: 'mcall_3', fault: { ...FAULT, cause: 'no-such-cause' } },
+      { kind: 'cannot-fit', reason: 'protected-floor' },
+      { kind: 'compaction-failed', reason: 'extra' },
+    ])
+      expect(told(cause)).toHaveProperty('failure')
     expect(
       decodeLoopRecordEntry({ ...saved(1), preparation: { ...PREPARED, kind: 'ready' } }),
     ).toMatchObject({ failure: expect.any(String) })

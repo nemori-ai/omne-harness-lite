@@ -1,5 +1,10 @@
 export { createAgentRuntime } from './runtime.ts'
-export { createLoopRuntime, type LoopRuntime, type LoopInvoke } from './engine/runtime.ts'
+export {
+  createLoopRuntime,
+  type LoopRuntime,
+  type LoopInvoke,
+  type LoopRuntimeReports,
+} from './engine/runtime.ts'
 export type { LoopEngineDependencies, LoopEnginePorts } from './engine/drive.ts'
 export { agentCheckpointSchema, agentEvaluator } from './loop/evaluator.ts'
 export { advanceControl } from './control.ts'

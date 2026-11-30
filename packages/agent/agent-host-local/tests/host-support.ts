@@ -1,5 +1,5 @@
 import { Context, type Fiber } from '@deepseek-ai/cordis'
-import { createAgentRuntime } from '@omne-harness/agent'
+import { createAgentRuntime, type AgentProvider } from '@omne-harness/agent'
 import {
   createTestAgentDependencies,
   type TestAgentControls,
@@ -16,9 +16,11 @@ import {
   type AgentJournal,
   type AgentJournalEntries,
   type AgentJournalEntry,
+  type AgentLoopJournal,
   type AgentRegistrationHandle,
   type AgentState,
   type Failure,
+  type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import {
   ActionAdmissionService,
@@ -138,6 +140,8 @@ export function ok<T>(outcome: Outcome<T, unknown>): T {
   if ('failure' in outcome) throw new Error(`expected success, got ${JSON.stringify(outcome)}`)
   return outcome.ok
 }
+
+type Runtime = AgentProvider<unknown>['runtime']
 
 function present<T>(value: T | undefined, key: string): T {
   if (value === undefined) throw new Error(`the world provides no ${key}`)
@@ -268,6 +272,8 @@ export type World = Readonly<{
   quiesceAnswers: QuiesceScript[]
   plugin: AgentHostPlugin
   receivers: ModelResultReceiverTable<unknown>
+  /** The current loop's runtime the factory made for `instance`, invoked past the host's split. */
+  currentRuntime(instance: AgentInstanceId): Runtime
   refuseNext(operation: string, principal?: Principal): void
   advance(ms: number): void
   dispose(): Promise<void>
@@ -358,6 +364,42 @@ function withRuntimeDuties(
         },
       },
     })
+  }
+}
+
+/** A loop journal that opens `execution` and reads back `entries`, and takes no commit: the engine drives it no further. */
+export function recordedLoop(
+  execution: AgentExecutionId,
+  entries: readonly LoopRecordEntry[],
+): AgentLoopJournal<unknown> {
+  const evidence = { owner: 'test-loops', record: 'r', revision: '1', digest: 'sha256:r' }
+  return {
+    openLoop: async input =>
+      succeed({
+        receipt: {
+          operation: input.operation,
+          execution,
+          revision: '1',
+          evidence,
+          state: 'applied',
+        },
+        authority: {
+          execution,
+          executionAttachment: ok(decodeExecutionAttachmentId('loop-attachment')),
+          instance: input.runtime.instance,
+          generation: '1',
+          source: evidence,
+        },
+      }) as never,
+    appendLoop: async () => fail({ kind: 'unavailable', owner: 'test-loops', diagnostic: 'none' }),
+    loadLoop: async () =>
+      succeed({
+        revision: '1',
+        entries,
+        inputWatermark: evidence,
+        effects: [],
+        controls: [],
+      }) as never,
   }
 }
 
@@ -463,10 +505,18 @@ export async function openWorld(options: WorldOptions = {}): Promise<World> {
   const handles = new Map<AgentInstanceId, AgentRegistrationHandle<unknown>>()
   const quiesced: AgentInstanceId[] = []
   const quiesceAnswers: QuiesceScript[] = []
-  const factory: RuntimeFactory =
+  const made: RuntimeFactory =
     options.factory === 'duties'
       ? withRuntimeDuties({ handles, quiesced, quiesceAnswers })
       : (deps, opts, extras) => createAgentRuntime(deps, opts, extras)
+  // The current loop's runtime of each instance, until segment C removes it: the receiver tests start their executions on
+  // it, since this host has no Session to record a loop execution in.
+  const currents = new Map<string, Runtime>()
+  const factory: RuntimeFactory = async (deps, opts, extras) => {
+    const created = await made(deps, opts, extras)
+    if ('ok' in created) currents.set(String(opts.binding.instance), created.ok.runtime)
+    return created
+  }
   const configured = 'config' in options
   const plugin =
     options.plugin ??
@@ -516,6 +566,9 @@ export async function openWorld(options: WorldOptions = {}): Promise<World> {
     quiesceAnswers,
     plugin,
     receivers,
+    currentRuntime(instance) {
+      return present(currents.get(String(instance)), `the current runtime of ${instance}`)
+    },
     refuseNext(operation, principal) {
       refusals.push({ operation, principal })
     },

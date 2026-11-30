@@ -91,7 +91,7 @@ export class EndSteps<P, B extends ContentBlock> {
     const step = await this.host.write(read, call, 'finish', {
       append: [...observers.ok, finished],
     })
-    return step === 'changed' ? this.refused(read, call) : step
+    return step === 'changed' ? this.refused(read) : step
   }
 
   // The observers of the end are pinned in the commit that writes it: the Journal holds the record until they ran.
@@ -131,11 +131,10 @@ export class EndSteps<P, B extends ContentBlock> {
     return typeof passed === 'object' && 'effect' in passed ? 'progress' : passed
   }
 
-  // Session keeps an end it cannot take now (an input not taken): the decider hears the veto.
-  private async refused(read: LoopRecordRead, call: number): Promise<Step> {
+  // Session keeps an end while an input is on its way in: the end waits, and is vetoed once the input can be taken.
+  private async refused(read: LoopRecordRead): Promise<Step> {
     const again = await this.host.deps.loops.journal.loadLoop(this.host.at())
-    if ('failure' in again || again.ok.revision !== read.revision) return 'progress'
-    return this.vetoed(read, call, NOT_TAKEN)
+    return 'failure' in again || again.ok.revision !== read.revision ? 'progress' : 'idle'
   }
 
   private vetoed(read: LoopRecordRead, call: number, veto: string): Promise<Step> {

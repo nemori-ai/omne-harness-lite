@@ -164,9 +164,8 @@ describe('the reclaim guard point', () => {
     const runtime = ok(await host.directory.resolve({ ...caller('a'), instance }))
     await turns()
     host.advance(IDLE_MS + 1)
-    await Promise.resolve()
-    await Promise.resolve()
-    await Promise.resolve()
+    // The reclaim reaches the runtime's quiesce in a few turns: the engine is asked first.
+    for (let turn = 0; turn < 50 && host.quiesced.length === 0; turn += 1) await Promise.resolve()
     expect(host.quiesced).toEqual([instance])
     const late = await runtime.invoke({
       ...caller('a'),

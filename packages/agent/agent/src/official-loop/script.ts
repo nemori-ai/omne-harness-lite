@@ -9,7 +9,7 @@ export const OFFICIAL_SCRIPT = `for (;;) {
     await extend({ point: 'after_compaction', object: {} })
     reply = await model()
   }
-  if (reply.rejected !== undefined) continue
+  if (reply.rejected !== undefined || reply.lost) continue
   if (reply.ok && reply.actions.length > 0) {
     const done = await act({ ids: reply.actions.map(action => action.id) })
     if (done.outcomes.some(outcome => outcome.kind !== 'denied'))

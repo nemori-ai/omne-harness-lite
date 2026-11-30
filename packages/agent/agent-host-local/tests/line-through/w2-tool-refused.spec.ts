@@ -1,6 +1,6 @@
 // @module-tag slow
 import { expect, it } from 'vitest'
-import { ok } from './world.ts'
+import { entriesOf } from './loop-world.ts'
 import { openW2World, replyText, toolCallBlock } from './w2-world.ts'
 
 it('completes the Run after the Tool refused an action for good', async () => {
@@ -24,10 +24,10 @@ it('completes the Run after the Tool refused an action for good', async () => {
     await w.createSession('tool-refused')
     round = w.runRound(1, 'use the tool and finish', 15_000)
     await w.until(() => w.modelCalls.length === 2, 15_000)
-    const asking = ok(await w.probeLog.load({ ...w.agentAccess, execution: await w.execution() }))
-    expect(asking.checkpoint.voided).toMatchObject([
-      { kind: 'tool', step: 'step-1', cause: 'not-accepted' },
-    ])
+    const slots = (await entriesOf(w, await w.execution())).flatMap(entry =>
+      entry.kind === 'slot' ? [entry.slot] : [],
+    )
+    expect(slots).toMatchObject([{ kind: 'refused' }])
     answer.resolve()
     await round
     expect(await w.lastOutcome()).toBe('completed')

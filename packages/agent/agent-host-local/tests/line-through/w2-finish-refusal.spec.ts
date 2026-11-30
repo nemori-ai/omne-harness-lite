@@ -1,7 +1,8 @@
 // @module-tag slow
 import { expect, it } from 'vitest'
+import { entriesOf } from './loop-world.ts'
 import { intakeAccess, ok } from './world.ts'
-import { openW2World, replyText } from './w2-world.ts'
+import { hostService, openW2World, replyText } from './w2-world.ts'
 
 it('waits on Session pending input without replacing the completion candidate', async () => {
   let injected = false
@@ -9,33 +10,28 @@ it('waits on Session pending input without replacing the completion candidate', 
   const first = Promise.withResolvers<void>()
   const second = Promise.withResolvers<void>()
   const w = await openW2World({
-    reception: 'routed',
     model: a => ({
       parts: [replyText(`reply-${a.index}`, 'recovered answer')],
       reason: 'stop',
       hold: a.index === 0 ? first.promise : second.promise,
     }),
-    wrapAgentDependencies: dependencies => ({
-      ...dependencies,
-      handoff: {
-        ...dependencies.handoff,
-        async prepare(input) {
-          if (input.kind === 'submit' && String(input.request.reference.input) === 'in-3')
-            await handIn.promise
-          return dependencies.handoff.prepare(input)
-        },
-      },
-      conditions: {
-        read(input) {
-          if (!injected) {
-            injected = true
-            throw new Error('fail before taking the original input')
-          }
-          return dependencies.conditions.read(input)
-        },
-      },
-    }),
   })
+  const handoff = hostService(w, 'handoff')
+  const prepare = handoff.prepare.bind(handoff)
+  handoff.prepare = async input => {
+    if (input.kind === 'submit' && String(input.request.reference.input) === 'in-3')
+      await handIn.promise
+    return prepare(input)
+  }
+  const conditions = hostService(w, 'conditions')
+  const read = conditions.read.bind(conditions)
+  conditions.read = input => {
+    if (!injected) {
+      injected = true
+      throw new Error('fail before taking the original input')
+    }
+    return read(input)
+  }
   try {
     await w.createSession('finish-refusal')
     await w.runRound(1, 'recover this input', 10_000)
@@ -54,25 +50,27 @@ it('waits on Session pending input without replacing the completion candidate', 
     first.resolve()
     const active = await w.execution()
     expect(active).not.toBe(failed)
-    const access = { ...w.agentAccess, execution: active }
+    const ends = async () =>
+      (await entriesOf(w, active)).filter(
+        entry => entry.kind === 'issued' && entry.target.kind === 'finish',
+      )
+    // The end passed before_terminal and waits: Session holds in-3, which is not handed yet.
     await w.until(async () => {
-      const read = await w.fresh().load(access)
-      return 'ok' in read && read.ok.state.kind === 'settling' && w.clock.pending().length > 0
+      const entries = await entriesOf(w, active)
+      const last = entries.at(-1)
+      return last?.kind === 'agent-passed' && last.point === 'before_terminal'
     }, 10_000)
-    const snapshot = ok(await w.fresh().load(access))
-    expect(snapshot.settlement.candidates).toHaveLength(1)
-    expect(snapshot.settlement.candidate?.conclusion.kind).toBe('complete')
-    expect(snapshot.checkpoint.inputBatch?.ordered).toEqual(['in-1', 'in-2'])
+    expect(await ends()).toMatchObject([{ target: { outcome: { kind: 'complete' } } }])
     const work = ok(await w.probe.readWork(intakeAccess))
-    expect(work.run.kind).toBe('active')
+    if (work.run.kind !== 'active') throw new Error('the second Run is not active')
+    expect(await w.batchesTaken(work.run.run)).toEqual([['in-1', 'in-2']])
     expect(work.pending).toContain('in-3')
     expect(work.handed).not.toContain('in-3')
     expect(w.modelCalls).toHaveLength(1)
 
     handIn.resolve()
     await w.until(() => w.modelCalls.length === 2, 10_000)
-    const asking = ok(await w.probeLog.load(access))
-    expect(asking.checkpoint.inputBatch?.ordered).toEqual(['in-3'])
+    expect((await w.batchesTaken(work.run.run)).at(-1)).toEqual(['in-3'])
     second.resolve()
     await w.until(async () => (await w.lastOutcome()) === 'completed', 10_000)
     expect(w.modelCalls).toHaveLength(2)
@@ -80,9 +78,7 @@ it('waits on Session pending input without replacing the completion candidate', 
     expect(ended?.execution).toBe(active)
     expect(await w.runEnd(ended!.run)).toEqual({ conclusion: 'complete', failure: null })
     expect(ok(await w.probe.readWork(intakeAccess)).pending).toHaveLength(0)
-    expect(ok(await w.fresh().load({ ...w.agentAccess, execution: failed })).state.kind).toBe(
-      'ended',
-    )
+    expect(await w.runEnd(failedEnd.run)).toMatchObject({ conclusion: 'fail' })
   } finally {
     handIn.resolve()
     first.resolve()

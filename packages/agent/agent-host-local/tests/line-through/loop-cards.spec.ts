@@ -352,7 +352,6 @@ describe('a member that asks a person', () => {
     }
     const loops = scriptedLoops<unknown>({ careful }, { careful: [REVIEW] })
     const w = await openW2World({
-      reception: 'routed',
       model: readingModel(),
       tool: reads,
       loops,

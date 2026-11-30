@@ -17,7 +17,6 @@ it('a Run of 40 tool rounds completes when the receivers write through the route
     tool: index => ({ content: [replyText(`tool-${index}`, `the content of file ${index}`)] }),
     defaultDelayMs: 0,
     earlier: 'session',
-    reception: 'routed',
     maxRunSteps: 1000,
   })
   worlds.push(w)

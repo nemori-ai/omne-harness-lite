@@ -22,6 +22,7 @@ import {
   decodeAgentExecutionId,
   type AgentExecutionId,
   type AgentJournal,
+  type AgentLoopJournal,
   type AgentReceivedProvider,
   type DurableEvidence,
   type RuntimeConditions,
@@ -50,6 +51,7 @@ import {
   agentInstancesPlugin,
   agentJournalEntriesKey,
   agentJournalKey,
+  agentLoopJournalKey,
   agentMaterialsKey,
   agentModelReceptionTargetsKey,
   agentReceivedCommitsKey,
@@ -81,7 +83,7 @@ import {
   ModelRequestPreparationService,
   ModelRuntimeService,
 } from '@omne-harness/model-cordis-contract/cordis'
-import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   createDefaultCompactionPolicy,
   createDefaultRepresentationPolicy,
@@ -206,6 +208,7 @@ import {
   type AgentModelReceiver,
 } from '../../src/index.ts'
 import { agentHostPlugin, type AgentHostConfig } from '../../src/cordis.ts'
+import { defaultLoops } from './official-script.ts'
 
 const COMBINATION = 'c1'
 export const SESSION = 'cp3-session'
@@ -447,8 +450,6 @@ export type LineWorldOptions = Readonly<{
   wrapProvider?: <T extends object>(provider: T) => T
   wrapModels?: (models: ModelRuntime<unknown>) => ModelRuntime<unknown>
   wrapModelReceiver?: (receiver: AgentModelReceiver<unknown>) => AgentModelReceiver<unknown>
-  // 'routed': the receivers find their targets and write their results through the Cordis-routed journal, as agent-host does in production.
-  reception?: 'routed'
   journalReport?: (report: JournalPublicationReport) => void
   // The loop ports beside the Session's loop journal; without them no session chooses a loop.
   loops?: Omit<ReturnType<typeof unchosenLoops<unknown>>, 'journal'>
@@ -686,6 +687,11 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     if (found === undefined) throw new Error('agentJournal is not provided')
     return found as AgentJournal<unknown>
   }
+  const loopJournal = (): AgentLoopJournal<unknown> => {
+    const found = ctx.get(agentLoopJournalKey)
+    if (found === undefined) throw new Error('agentLoopJournal is not provided')
+    return found
+  }
   const sessionLog = createSessionLogJournal<unknown>({
     storage,
     tenantDomainLookup: lookup,
@@ -705,7 +711,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
       throw new Error('the routed Agent journal services are not provided')
     return { journal, entries, materials, received } as AgentReceivedProvider<unknown, ContentBlock>
   }
-  const receivedProvider = options.reception === 'routed' ? routedProvider() : sessionLog
+  const receivedProvider = routedProvider()
 
   const probeView = createSessionLogJournal<unknown>({
     storage: seeing,
@@ -733,7 +739,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
   const handoff = createScriptedMessageHandoff<unknown>()
   const conditions = createTableConditions<unknown>()
   const selection = createScriptedModelSelection<unknown>()
-  const loops = options.loops ?? unchosenLoops<unknown>()
+  const loops = options.loops ?? defaultLoops()
   const admission = createScriptedActionAdmission<unknown>()
   const cards = createScriptedDecisionCards<unknown>()
   const extensions = createScriptedExtensions<unknown>()
@@ -1001,50 +1007,18 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     {
       provider: options.wrapProvider?.(receivedProvider) ?? receivedProvider,
       access: access.port,
-      targets:
-        options.reception === 'routed'
-          ? {
-              forExecution(input) {
-                const targets = ctx.get(agentModelReceptionTargetsKey)
-                if (targets === undefined)
-                  throw new Error('agentModelReceptionTargets is not provided')
-                return targets.forExecution(input)
-              },
-              resolve(input) {
-                const targets = ctx.get(agentModelReceptionTargetsKey)
-                if (targets === undefined)
-                  throw new Error('agentModelReceptionTargets is not provided')
-                return targets.resolve(input)
-              },
-            }
-          : {
-              async forExecution(input) {
-                const loaded = await probeLog.load({ ...input.access, execution: input.execution })
-                if ('failure' in loaded) return loaded
-                const instance = loaded.ok.executionAttachment?.instance
-                return succeed(
-                  loaded.ok.effects.flatMap(effect =>
-                    effect.pending.kind === 'model' && instance !== undefined
-                      ? [{ execution: input.execution, instance, pending: effect.pending }]
-                      : [],
-                  ),
-                )
-              },
-              async resolve(input) {
-                const execution = await runExecution()
-                if (execution !== null) {
-                  const loaded = await probeLog.load({ ...input.access, execution })
-                  if ('failure' in loaded) return loaded
-                  const pending = loaded.ok.effects
-                    .map(effect => effect.pending)
-                    .find(item => item.kind === 'model' && item.reference === input.reference)
-                  const instance = loaded.ok.executionAttachment?.instance
-                  if (pending !== undefined && pending.kind === 'model' && instance !== undefined)
-                    return succeed({ execution, instance, pending })
-                }
-                return fail({ kind: 'denied', action: 'resolve' })
-              },
-            },
+      targets: {
+        forExecution(input) {
+          const targets = ctx.get(agentModelReceptionTargetsKey)
+          if (targets === undefined) throw new Error('agentModelReceptionTargets is not provided')
+          return targets.forExecution(input)
+        },
+        resolve(input) {
+          const targets = ctx.get(agentModelReceptionTargetsKey)
+          if (targets === undefined) throw new Error('agentModelReceptionTargets is not provided')
+          return targets.resolve(input)
+        },
+      },
       models: scripted.provider.runtime.calls,
       capacity: () => ({
         records: options.receiverRecords ?? 10000,
@@ -1199,6 +1173,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     intake,
     bindings,
     journal,
+    loopJournal,
     fresh: () =>
       createSessionLogJournal<unknown>({
         storage,
@@ -1206,6 +1181,13 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
         sessionAccessCheck: sessionChecks as never,
         combination,
       }).forSession({ tenant: TENANT, session: sessionId(SESSION) as SessionId }).journal,
+    freshLoop: () =>
+      createSessionLogJournal<unknown>({
+        storage,
+        tenantDomainLookup: lookup,
+        sessionAccessCheck: sessionChecks as never,
+        combination,
+      }).forSession({ tenant: TENANT, session: sessionId(SESSION) as SessionId }).loopJournal,
     freshEntries: () =>
       createSessionLogJournal<unknown>({
         storage,

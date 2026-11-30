@@ -1,4 +1,5 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import type { ModelCallId, ModelFault } from '@omne-harness/model-contract'
 import type { Failure } from './evaluation.ts'
 import { nestedActionOf } from './identity.ts'
 import type {
@@ -41,12 +42,21 @@ export type LoopActTarget = Readonly<{ kind: 'act'; actions: readonly ActionId[]
 
 export type LoopEffectTarget = LoopIssueTarget | LoopActTarget
 
-export type LoopFailure = Readonly<{
-  category: 'exception' | 'invariant' | 'rejected'
-  failureKind: Failure['kind']
-  diagnostic: string
-  at: string
-}>
+/** Why a call ends its execution as failed, in the kinds a Run's end tells: a call with no usable reply carries the fault Model gave, or none when it was cut off or empty. */
+export type LoopFailureCause =
+  | Readonly<{ kind: 'no-reply'; call: ModelCallId; fault: ModelFault | null }>
+  | Readonly<{ kind: 'cannot-fit'; reason: 'fixed' | 'after-compaction' }>
+  | Readonly<{ kind: 'compaction-failed' | 'message-rejected' }>
+export type LoopFailure = Readonly<{ diagnostic: string; at: string }> &
+  (
+    | Readonly<{
+        kind: 'node-failed'
+        category: 'exception' | 'invariant' | 'rejected'
+        failureKind: Failure['kind']
+      }>
+    | Readonly<{ kind: 'extension-stop' }>
+    | LoopFailureCause
+  )
 
 export type LoopFinishTarget = Readonly<{
   kind: 'finish'
@@ -60,7 +70,12 @@ export type LoopAnswer =
   | Readonly<{ kind: 'inline'; value: LoopData }>
   | Readonly<{ kind: 'slots' }>
   /** The call ends the execution as failed: a model unavailable, a request that cannot fit, a compaction that failed. */
-  | Readonly<{ kind: 'failed'; consumption: ConsumptionId | null; cause: string }>
+  | Readonly<{
+      kind: 'failed'
+      consumption: ConsumptionId | null
+      cause: LoopFailureCause
+      diagnostic: string
+    }>
 
 export type NeededCompaction = Extract<Preparation, { kind: 'needs-compaction' }>
 

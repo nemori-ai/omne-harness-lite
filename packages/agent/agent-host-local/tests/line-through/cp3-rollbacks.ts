@@ -24,6 +24,13 @@ export function sessionOnlyRollbackExplained(
   if (session.length === 0) return false
   if (JSON.stringify(session).includes(INPUT_NOT_PENDING)) return true
   if (!session.every(response => TRANSIENT.has(failureKindOf(response.reply) ?? ''))) return false
+  const { operation } = seen.result.identity
+  const retried = commits
+    .slice(position + 1)
+    .some(
+      later => later.result.kind === 'committed' && later.result.identity.operation === operation,
+    )
+  if (retried) return true
   const log = seen.log
   if (log === null || log.sequence === null) return false
   const { execution, sequence } = log

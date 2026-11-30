@@ -113,7 +113,6 @@ async function tiersOf(name: string, scenario: Scenario): Promise<Counts[]> {
     },
     defaultDelayMs: 0,
     earlier: 'session',
-    reception: 'routed',
     maxRunSteps: 1000,
     wrapStorage: inner => {
       storage = inner
@@ -126,7 +125,12 @@ async function tiersOf(name: string, scenario: Scenario): Promise<Counts[]> {
   expect(await w.lastOutcome()).toBe('completed')
   const tiers = scenario.tiers.map(tier => counted.get(tier))
   expect(tiers.every(item => item !== undefined)).toBe(true)
-  return tiers as Counts[]
+  return (tiers as Counts[]).map(withoutRecord)
+}
+
+// The record and the answers it references grow with the Run by design: the engine replays the program over them.
+function withoutRecord({ loop: _loop, material: _material, ...rest }: Counts): Counts {
+  return rest
 }
 
 describe('the store holds the open work of a long Run only', () => {

@@ -23,6 +23,7 @@ import type {
   StepId,
   Waiting,
   LoopRecordEntry,
+  LoopRecordView,
 } from '@omne-harness/agent-contract'
 import type { ModelInvocationRef } from '@omne-harness/model-contract'
 import type { ToolInvocationRef, ToolOperationRef } from '@omne-harness/tool-contract'
@@ -450,19 +451,52 @@ export function heldBatchOf(view: ExecutionView): string | null {
   return view.cursor.inputBatch ?? null
 }
 
+const folds = new WeakMap<readonly LoopEntryView[], LoopRecordView | null>()
+
+function loopFold(view: ExecutionView): LoopRecordView | null {
+  if (folds.has(view.loop)) return folds.get(view.loop) ?? null
+  const entries = [...view.loop].sort((a, b) => a.index - b.index).map(item => item.entry)
+  const folded = entries.length === 0 ? null : foldLoopRecord(entries)
+  if (folded !== null && !('ok' in folded))
+    throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
+  const record = folded === null ? null : folded.ok
+  folds.set(view.loop, record)
+  return record
+}
+
 const owedActions = new WeakMap<readonly LoopEntryView[], ReadonlySet<string>>()
 
 export function loopOwedActions(view: ExecutionView): ReadonlySet<string> {
   const known = owedActions.get(view.loop)
   if (known !== undefined) return known
-  const entries = [...view.loop].sort((a, b) => a.index - b.index).map(item => item.entry)
-  const folded = entries.length === 0 ? null : foldLoopRecord(entries)
-  if (folded !== null && !('ok' in folded))
-    throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
-  const owed = folded === null ? [] : loopObligations(folded.ok)
+  const folded = loopFold(view)
+  const owed = folded === null ? [] : loopObligations(folded)
   const actions = new Set(owed.flatMap(item => ('action' in item ? [item.action] : [])))
   owedActions.set(view.loop, actions)
   return actions
+}
+
+export function loopCustodyKept(view: ExecutionView): boolean {
+  const folded = loopFold(view)
+  if (folded === null) return true
+  const held = [
+    ...folded.calls.flatMap(call =>
+      call.held && call.kind === 'issued' && call.target.kind !== 'finish'
+        ? [call.target.action]
+        : [],
+    ),
+    ...folded.acts.flatMap(act => (act.held ? [act.action] : [])),
+  ]
+  if (held.length === 0) return true
+  const received = new Set(
+    [...view.results.values()].flatMap(item =>
+      item.received === null ? [] : [item.consumption as string],
+    ),
+  )
+  return held.every(action => {
+    const consumption = view.intents.get(action)?.pending.consumption
+    return consumption !== undefined && received.has(consumption)
+  })
 }
 
 export function loopUnprocessed(view: ExecutionView, consumption: string): boolean {

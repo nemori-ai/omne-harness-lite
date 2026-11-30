@@ -55,7 +55,6 @@ async function openLooped(
 ) {
   const loops = scriptedLoops<unknown>(scripts)
   const w = await openW2World({
-    reception: 'routed',
     model,
     ...(wrapModels === undefined ? {} : { wrapModels }),
     ...(enabledExtensions === undefined ? {} : { enabledExtensions }),
@@ -718,7 +717,6 @@ function critic(w: W2World, answer: (input: LoopPointInput) => unknown) {
 async function openCareful(script: LoopScript, enabled: W2Options['enabledExtensions']) {
   const loops = scriptedLoops<unknown>({ careful: script }, { careful: [REVIEW] })
   const w = await openW2World({
-    reception: 'routed',
     model: silent,
     enabledExtensions: enabled,
     tool: slowRead,
@@ -971,7 +969,14 @@ describe("Agent's points on the new loop", () => {
     )
     await w.createSession('loop-model-failed')
     await w.runRound(1, 'say something', 30_000)
-    expect(await failureOf(w)).toContain('the model is down')
+    expect(JSON.parse(await failureOf(w))).toEqual({
+      conclusion: 'fail',
+      failure: { kind: 'extension-stop' },
+    })
+    const warned = w.warnings.filter(line => line.startsWith('agent run ended with a failure'))
+    expect(warned).toHaveLength(1)
+    expect(warned[0]).toContain('failure=extension-stop ')
+    expect(warned[0]).toContain('the model is down')
   })
 
   it('brings a reminder a member injects into history once, after the result of the call it serves', async () => {
@@ -1071,7 +1076,6 @@ describe('what the new loop keeps across calls and runs', () => {
       }
     const loops = scriptedLoops<unknown>({ first: saying('first'), second: saying('second') })
     const w = await openW2World({
-      reception: 'routed',
       model: silent,
       tool: () => ({ content: [replyText('readme', README)], hold: release.promise }),
       loops,

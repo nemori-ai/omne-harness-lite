@@ -1,19 +1,25 @@
 import {
+  OFFICIAL_LOOP,
   createLoopRuntime,
   type AgentDependencies,
   type AgentProvider,
   type AgentRuntimeOptions,
   type LoopEnginePorts,
+  type AgentMeasure,
+  type LoopRuntimeReports,
 } from '@omne-harness/agent'
 import type {
+  AgentExecutionId,
   AgentExecutionControl,
   AgentState,
   ExecutionControl,
   LoopSelection,
 } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
+import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail } from '@omne-harness/operation-result'
 import { failureText } from './failure-text.ts'
+import type { HaltLedger } from './halt-ledger.ts'
 
 export type HostLoops = LoopEnginePorts<unknown> & Readonly<{ selection: LoopSelection<unknown> }>
 
@@ -76,28 +82,68 @@ export function withLoopControls(
   }
 }
 
-/** The one place executions split: an invoke goes to the loop the session chose, a resume to the loop its record keeps, else to the current loop. */
+const LOOP_NODE = 'loop'
+
+export type EngineHost = Readonly<{ halts: HaltLedger; measure?: AgentMeasure }>
+
+export function engineReports(
+  binding: Pick<AgentRuntimeOptions['binding'], 'instance' | 'tenant'>,
+  host: Pick<RoutingHold, 'warn'>,
+  { halts, measure }: EngineHost,
+  settle: () => void,
+): LoopRuntimeReports {
+  const named = tenantCodec.encode(binding.tenant)
+  const where = (execution: AgentExecutionId) =>
+    `tenant=${named.ok ? named.value : 'unknown'} instance=${binding.instance} execution=${execution}`
+  return {
+    ...(measure === undefined ? {} : { measure }),
+    stopped(execution, failure, calls) {
+      if (failure !== null) {
+        const step = `call-${calls}`
+        halts.record(execution, { step, node: LOOP_NODE, failure: failure.kind })
+        host.warn(
+          `agent run stopped on a failure: ${where(execution)} step=${step} node=${LOOP_NODE} ` +
+            `failure=${failure.kind} diagnostic=${failureText(failure)}`,
+        )
+      }
+      settle()
+    },
+    endedFailed(execution, failure) {
+      halts.forget(execution)
+      const detail =
+        failure.kind === 'node-failed'
+          ? ` category=${failure.category}`
+          : failure.kind === 'no-reply'
+            ? ` fault=${failure.fault?.cause ?? 'none'}`
+            : ''
+      host.warn(
+        `agent run ended with a failure: ${where(execution)} failure=${failure.kind}${detail} ` +
+          `diagnostic=${failure.diagnostic}`,
+      )
+    },
+  }
+}
+
+/** The one place executions split: an invoke goes to the loop the session chose, `default` when none; a resume goes to the loop its record keeps, else to the current loop. */
 export function withLoops(
   current: AgentProvider<unknown>,
   dependencies: AgentDependencies<unknown, ContentBlock>,
   options: AgentRuntimeOptions,
   loops: HostLoops,
   host: RoutingHold,
+  engineHost: EngineHost,
 ): AgentProvider<unknown> {
   // While the choice is read or a loop execution runs, the instance is not idle: no reclaim.
   let routing = 0
-  let reported: string | null = null
+  let reported = JSON.stringify({ kind: 'idle', instance: current.runtime.instance })
   const settle = () => {
-    const held = engine.held()
-    const now = held === null ? null : JSON.stringify(held)
+    const state = engine.state()
+    const now = JSON.stringify(state)
     if (now !== reported) {
-      const { instance } = current.runtime
-      host.report(
-        held === null ? { kind: 'idle', instance } : { kind: 'occupied', instance, ...held },
-      )
+      host.report(state)
       reported = now
     }
-    if (routing === 0 && held === null) host.release()
+    if (routing === 0 && state.kind === 'idle') host.release()
   }
   async function held<T>(work: () => Promise<T>): Promise<T> {
     routing += 1
@@ -109,13 +155,11 @@ export function withLoops(
       settle()
     }
   }
-  const engine = createLoopRuntime({ ...dependencies, loops }, options, (execution, failure) => {
-    if (failure !== null)
-      host.warn(
-        `loop engine stopped execution=${execution} failure=${failure.kind} diagnostic=${failureText(failure)}`,
-      )
-    settle()
-  })
+  const engine = createLoopRuntime(
+    { ...dependencies, loops },
+    options,
+    engineReports(options.binding, host, engineHost, settle),
+  )
   const { runtime, control, nested } = current
   return {
     ...current,
@@ -142,16 +186,18 @@ export function withLoops(
       async resume(input) {
         const { principal, tenant, execution } = input
         const kept = await held(() => loops.journal.loadLoop({ principal, tenant, execution }))
-        return 'ok' in kept ? held(() => engine.resume(input)) : runtime.resume(input)
+        if (!('ok' in kept)) return runtime.resume(input)
+        const refused = engineHost.halts.refusal(execution)
+        if (refused === null) return held(() => engine.resume(input))
+        host.warn(`agent run is not resumed: execution=${execution} ${refused.reason}`)
+        return fail(refused)
       },
       async invoke(input) {
         const { principal, tenant, execution } = input
         const choice = await held(() => loops.selection.read({ principal, tenant, execution }))
         if ('failure' in choice) return choice
-        const { ok } = choice
-        return ok.kind === 'named'
-          ? held(() => engine.invoke({ ...input, loop: ok.name }))
-          : runtime.invoke(input)
+        const loop = choice.ok.kind === 'named' ? choice.ok.name : OFFICIAL_LOOP.name
+        return held(() => engine.invoke({ ...input, loop }))
       },
     },
   }

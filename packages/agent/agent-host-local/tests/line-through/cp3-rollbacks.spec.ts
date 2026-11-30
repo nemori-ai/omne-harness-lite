@@ -8,6 +8,7 @@ import {
 import type { SeenCommit } from './world.ts'
 
 const EXECUTION = 'run_1/execution'
+const TAKE = 'sop_take'
 
 const reply = (failure: Record<string, unknown>) => ({
   participant: 'session',
@@ -21,35 +22,41 @@ const rolledBack = (
   participants: readonly string[] = ['session'],
 ): SeenCommit => ({
   participants,
-  result: { kind: 'rolled_back', responses: [reply(failure)] } as unknown as CommitResultV2,
+  result: {
+    kind: 'rolled_back',
+    identity: { operation: TAKE },
+    responses: [reply(failure)],
+  } as unknown as CommitResultV2,
   log,
 })
 
 const rolledBackWithBasis = (
   failure: Record<string, unknown>,
   basisReply: Record<string, unknown> = { kind: 'participated', response: null },
+  log: SeenCommit['log'] = { execution: EXECUTION, sequence: '1' },
 ): SeenCommit => ({
   participants: ['session', SESSION_ORDINARY_BASIS],
   result: {
     kind: 'rolled_back',
+    identity: { operation: TAKE },
     responses: [
       { participant: SESSION_ORDINARY_BASIS, protocol: '1', reply: basisReply },
       reply(failure),
     ],
   } as unknown as CommitResultV2,
-  log: { execution: EXECUTION, sequence: '1' },
+  log,
 })
 
-const committed = (log: SeenCommit['log']): SeenCommit => ({
+const committed = (log: SeenCommit['log'], operation = 'sop_later'): SeenCommit => ({
   participants: ['session'],
-  result: { kind: 'committed' } as unknown as CommitResultV2,
+  result: { kind: 'committed', identity: { operation } } as unknown as CommitResultV2,
   log,
 })
 
 const changed = { kind: 'changed', revision: '4' }
 const nothingRead = (): string | null => '0'
 
-describe('CP3: a rolled-back Session-only commit is explained only in the two accepted ways', () => {
+describe('CP3: a rolled-back Session-only commit is explained only in the accepted ways', () => {
   it('accepts a rollback whose input another path took', () => {
     const commits = [
       rolledBack({ kind: 'invalid', field: 'fact.input', reason: INPUT_NOT_PENDING }),
@@ -120,6 +127,25 @@ describe('CP3: a rolled-back Session-only commit is explained only in the two ac
       basis: { reason: 'not an ordinary Session command' },
     })
     expect(sessionOnlyRollbackExplained([refused, later], 0, () => '1')).toBe(false)
+  })
+
+  it('accepts a rollback with no log once the same operation committed later; without that it stays red', () => {
+    const unavailable = rolledBackWithBasis(
+      {
+        kind: 'unavailable',
+        owner: 'session-history',
+        diagnostic: `history.prefix.${EXECUTION}.committedConsequences: required original material is missing`,
+      },
+      undefined,
+      null,
+    )
+    expect(sessionOnlyRollbackExplained([unavailable, committed(null, TAKE)], 0, () => '0')).toBe(
+      true,
+    )
+    expect(sessionOnlyRollbackExplained([unavailable, committed(null)], 0, () => '9')).toBe(false)
+    expect(sessionOnlyRollbackExplained([committed(null, TAKE), unavailable], 1, () => '9')).toBe(
+      false,
+    )
   })
 
   it('a rollback with another participant, a commit that did not roll back, or no log is red', () => {

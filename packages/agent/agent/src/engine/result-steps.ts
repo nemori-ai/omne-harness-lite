@@ -3,6 +3,7 @@ import {
   decodeAgentOperationId,
   type Failure,
   type LoopAct,
+  type LoopFailureCause,
   type LoopRecordEntry,
   type LoopRecordRead,
   type ProducedResult,
@@ -107,13 +108,14 @@ export class ResultSteps<P, B extends ContentBlock> {
     call: number,
     consumption: ReceivedEntry['consumption'],
     result: ProducedResult,
-    cause: string,
+    cause: LoopFailureCause,
+    diagnostic: string,
   ): Promise<Step> {
     const place = { call, index: undefined }
     const fed: LoopRecordEntry = {
       kind: 'fed',
       call,
-      answer: { kind: 'failed', consumption, cause },
+      answer: { kind: 'failed', consumption, cause, diagnostic },
     }
     return this.processedBy(read, place, {
       append: [fed],

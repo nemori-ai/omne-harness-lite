@@ -144,7 +144,8 @@ async function waitingAtM1(given: HostOptions = {}) {
   host.controls.conditions.define(EXECUTION, conditions)
   host.controls.selection.select.always(() => ({ ok: selected }))
   const { instance } = ok(await host.provision.acquire(slotOf('a')))
-  const runtime = ok(await host.directory.resolve({ ...caller('a'), instance }))
+  // The receiver does not depend on the loop that made the call: the current loop's runtime makes it here.
+  const runtime = host.currentRuntime(instance)
   ok(
     await runtime.invoke({
       ...caller('a'),

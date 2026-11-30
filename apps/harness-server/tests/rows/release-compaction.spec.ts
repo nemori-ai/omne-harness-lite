@@ -6,6 +6,7 @@ import {
   agentMaterialsKey,
   agentRequestsKey,
   agentJournalKey,
+  agentLoopJournalKey,
   agentToolReceptionTargetsKey,
   agentMessageHandoffKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
@@ -28,7 +29,8 @@ const WATCHED = [
   [agentReceivedCommitsKey, ['commit', 'query']],
   [agentMaterialsKey, ['read']],
   [agentRequestsKey, ['prepare', 'assessCompaction', 'resume']],
-  [agentJournalKey, ['commit', 'load', 'query', 'recordResult', 'recordHandoff']],
+  [agentJournalKey, ['commit', 'query', 'recordResult', 'recordHandoff']],
+  [agentLoopJournalKey, ['openLoop', 'appendLoop', 'loadLoop']],
   [agentToolReceptionTargetsKey, ['resolve']],
   [agentMessageHandoffKey, ['prepare', 'lookup']],
 ] as const

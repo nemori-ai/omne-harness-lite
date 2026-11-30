@@ -3,6 +3,7 @@ import type {
   CompactionResultIdentity,
   CompactionState,
   LoopCompaction,
+  LoopFailureCause,
   LoopIssueTarget,
   LoopRecordEntry,
   LoopRecordRead,
@@ -80,6 +81,7 @@ export class CompactSteps<P, B extends ContentBlock> {
         read,
         call,
         consumed,
+        { kind: 'compaction-failed' },
         `the compaction ${outcome.kind}: ${causeOf(outcome)}`,
       )
     const assessed = await deps.requests.assessCompaction({
@@ -98,6 +100,7 @@ export class CompactSteps<P, B extends ContentBlock> {
         read,
         call,
         consumed,
+        { kind: 'cannot-fit', reason: 'after-compaction' },
         `cannot fit (after-compaction): ${assessed.ok.diagnostic}`,
       )
     return this.adopt(read, call, assessed.ok.value, outcome.message)
@@ -144,6 +147,7 @@ export class CompactSteps<P, B extends ContentBlock> {
         read,
         call,
         consumed,
+        { kind: 'message-rejected' },
         `the compaction message was rejected: ${said.rejected}`,
         {
           ...said.parts,
@@ -164,13 +168,14 @@ export class CompactSteps<P, B extends ContentBlock> {
     read: LoopRecordRead,
     call: number,
     consumed: Consumed,
-    cause: string,
+    cause: LoopFailureCause,
+    diagnostic: string,
     parts: Commit = { caller: this.processed(call, consumed) },
   ): Promise<Step> {
     const fed: LoopRecordEntry = {
       kind: 'fed',
       call,
-      answer: { kind: 'failed', consumption: consumed.consumption, cause },
+      answer: { kind: 'failed', consumption: consumed.consumption, cause, diagnostic },
     }
     return this.host.commit(read, call, 'failed', { ...parts, append: [fed] })
   }

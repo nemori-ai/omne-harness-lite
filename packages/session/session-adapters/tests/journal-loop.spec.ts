@@ -4,6 +4,7 @@ import type {
   HandoffOutcome,
   InputBatch,
   LoopJournalCommit,
+  LoopOutcome,
   LoopRecordEntry,
   PassageId,
   PendingHandoff,
@@ -279,6 +280,7 @@ describe('a loop execution in the Session log', () => {
     const s = await loopScene('loop-fail')
     ok(await append(s, 'take', (await taking(s, 1)).write))
     const failure = {
+      kind: 'node-failed' as const,
       category: 'rejected' as const,
       failureKind: 'invalid' as const,
       diagnostic: 'call 3 is not the one recorded',
@@ -324,11 +326,71 @@ describe('a loop execution in the Session log', () => {
   })
 })
 
+describe('a loop execution that a call ended as failed', () => {
+  async function endedOn(name: string, failure: Readonly<Record<string, unknown>>) {
+    const s = await loopScene(name)
+    ok(await append(s, 'take', (await taking(s, 1)).write))
+    const stamp = { diagnostic: 'call 2: the model call failed', at: '2026-11-28T09:00:00.000Z' }
+    const outcome = { kind: 'fail', failure: { ...failure, ...stamp } } as unknown as LoopOutcome
+    ok(await append(s, 'fail', { append: [{ kind: 'finished', outcome }] }))
+    const events = ok(await s.view.journal.output.read({ ...at(s), after: null, limit: 10 }))
+    if (events.kind !== 'page') throw new Error('the events are unavailable')
+    for (const event of events.events)
+      ok(
+        await s.backend.controls.interpret({
+          ...at(s),
+          sequence: event.sequence,
+          operation: operationId(`interpret-${event.sequence}`),
+        }),
+      )
+    return s.backend.controls
+      .entriesOf(s.access.tenant, s.access.session)
+      .filter(row => row.kind === 'run.terminal')
+      .map(row => rowData(row)['end'])
+  }
+
+  it('ends the Run as no-reply with the fault Model gave, and with no fault when the reply was cut off', async () => {
+    const fault = {
+      cause: 'upstream-unavailable',
+      diagnostic: 'connect-timeout',
+      upstreamStatus: null,
+    }
+    const call = 'mcall_loop_failed'
+    expect(await endedOn('loop-no-reply', { kind: 'no-reply', call, fault })).toEqual([
+      {
+        conclusion: 'fail',
+        failure: {
+          kind: 'no-reply',
+          cause: 'upstream-unavailable',
+          upstreamStatus: null,
+          diagnostic: 'connect-timeout',
+        },
+      },
+    ])
+    expect(await endedOn('loop-cut-off', { kind: 'no-reply', call, fault: null })).toEqual([
+      {
+        conclusion: 'fail',
+        failure: { kind: 'no-reply', cause: null, upstreamStatus: null, diagnostic: null },
+      },
+    ])
+  })
+
+  it('ends the Run as cannot-fit with its reason, and an extension stop as its kind', async () => {
+    expect(
+      await endedOn('loop-cannot-fit', { kind: 'cannot-fit', reason: 'after-compaction' }),
+    ).toEqual([{ conclusion: 'fail', failure: { kind: 'cannot-fit', reason: 'after-compaction' } }])
+    expect(await endedOn('loop-stopped', { kind: 'extension-stop' })).toEqual([
+      { conclusion: 'fail', failure: { kind: 'extension-stop' } },
+    ])
+  })
+})
+
 describe("the observers of a loop execution's end", () => {
   it('owe the end: after it the record takes what they concluded, at whatever revision, and nothing else', async () => {
     const s = await loopScene('loop-observed')
     ok(await append(s, 'take', (await taking(s, 1)).write))
     const failure = {
+      kind: 'node-failed' as const,
       category: 'rejected' as const,
       failureKind: 'invalid' as const,
       diagnostic: 'the loop gave up',

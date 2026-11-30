@@ -141,6 +141,7 @@ describe('a loop execution on SQL storage', () => {
     ok(await handed(s, String(s.initial.id), receipt.receipt.evidence))
     const at = { ...s.access, execution: s.execution }
     const failure = {
+      kind: 'node-failed' as const,
       category: 'rejected' as const,
       failureKind: 'invalid' as const,
       diagnostic: 'the loop gave up',

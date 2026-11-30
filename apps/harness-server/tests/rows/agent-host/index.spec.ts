@@ -1,14 +1,13 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
 import { agentEvaluator, type AgentMeasureEvent } from '@omne-harness/agent'
-import { testAdoption, testToolDefinition } from '@omne-harness/agent/testing'
+import { testAdoption } from '@omne-harness/agent/testing'
 import {
   decodeAgentExecutionId,
   decodeAgentOperationId,
   decodeInputId,
   type AcceptedInput,
   type AgentExecutionId,
-  type ExecutionSnapshot,
   type RuntimeConditions,
   type SelectedModel,
 } from '@omne-harness/agent-contract'
@@ -23,30 +22,11 @@ import {
   type AgentInstancesService,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import { agentHostPlugin } from '@omne-harness/agent-host-local/cordis'
-import {
-  decodeDispatchId,
-  decodeProviderName,
-  decodeResultVersion,
-  resolveModelInvocationRef,
-} from '@omne-harness/model-contract'
 import type { Outcome } from '@omne-harness/operation-result'
-import {
-  decodeToolCallId,
-  decodeToolOperationId,
-  encodeToolInvocationRef,
-  type ToolInvokeOutcome,
-  type ToolInvokeRequest,
-  type ToolState,
-} from '@omne-harness/tool-contract'
-import { judgeToolInvokeRequest } from '@omne-harness/tool-contract/provider'
 import type { Plugin } from '@deepseek-ai/cordis'
 import { rowDeclarationOf } from '../../../src/row.ts'
 import { serveProfile } from '../../../src/profile.ts'
-import {
-  agentHostRow,
-  createAgentHostRow,
-  type AgentToolRequests,
-} from '../../../src/rows/agent-host/index.ts'
+import { agentHostRow, createAgentHostRow } from '../../../src/rows/agent-host/index.ts'
 import { agentInstancesRow } from '../../../src/rows/agent-instances/index.ts'
 import type { RowId } from '../../../src/types.ts'
 import { declared, loadTree, makeBase, type LoadedTree } from '../session-fixtures/tree.ts'
@@ -107,14 +87,6 @@ function ok<T>(outcome: Outcome<T, unknown>): T {
   return outcome.ok
 }
 
-async function until(probe: () => boolean | Promise<boolean>, ms = 10_000): Promise<void> {
-  const end = Date.now() + ms
-  while (!(await probe())) {
-    if (Date.now() > end) throw new Error('the condition never held')
-    await new Promise(resolve => setTimeout(resolve, 5))
-  }
-}
-
 async function turns(count = 20): Promise<void> {
   for (let turn = 0; turn < count; turn += 1) await new Promise(resolve => setTimeout(resolve, 0))
 }
@@ -145,6 +117,14 @@ describe('the agent-host row: declaration and configuration', () => {
       },
       lifecycle: { kind: 'body', phase: 'business' },
       swap: 'implementation',
+      contracts: {
+        agentExecutionControl: 'agentExecutionControl/1',
+        agentExecutionRecovery: 'agentExecutionRecovery/1',
+        agentInstanceProvision: 'agentInstanceProvision/1',
+        agentNestedActions: 'agentNestedActions/1',
+        agentPublicationAuthority: 'agentPublicationAuthority/1',
+        toolProgramAdmission: 'toolProgramAdmission/1',
+      },
       entries: [
         'agentPublicationAuthority',
         'agentExecutionRecovery',
@@ -187,7 +167,7 @@ describe('the agent-host row: declaration and configuration', () => {
   })
 })
 
-describe('the agent-host row: on test stand-ins of its eighteen injects', () => {
+describe('the agent-host row: on test stand-ins of its injects', () => {
   it('is ACTIVE and provides the faces of the page', { timeout: 60_000 }, async () => {
     const { tree } = await start({ omit: null })
     expect(tree.allActive).toBe(true)
@@ -292,77 +272,6 @@ function acceptedInput(): AcceptedInput {
   }
 }
 
-type SealedBlock = Parameters<HostDoubles['controls']['models']['settle']>[0]['parts'][number]
-
-function toolCall(): SealedBlock {
-  return {
-    kind: 'sealed',
-    trims: [],
-    block: {
-      id: 'blk_tool_call_1',
-      visibility: { toHuman: true, toModel: true },
-      kind: 'tool_call',
-      callId: 'tool-call-1',
-      name: 'read_file',
-      arguments: { kind: 'object', entries: [] },
-    },
-  } as unknown as SealedBlock
-}
-
-function fixedRequest(consumer: ToolInvokeRequest['consumer']): ToolInvokeRequest {
-  const judged = judgeToolInvokeRequest({
-    availability: {
-      kind: 'available',
-      definition: adoption('read_file'),
-      name: 'read_file',
-      executor: adoption('executor'),
-      layer: { kind: 'official' },
-    },
-    command: null,
-    arguments: { original: '{}', effective: '{}', complete: true },
-    label: { intent: null, tool: 'read_file', command: null, preview: '' },
-    settings: adoption('settings'),
-    context: adoption('context'),
-    workspace: null,
-    requesterScope: { ref: 'tool-scope' },
-    resources: [],
-    scope: { owner: 'test-scope', key: 'one', grant: evidence('scope-grant') },
-    consumer,
-    batchDecision: null,
-    mode: 'foreground',
-    limits: { concurrency: 1, scopeBudget: null, foregroundMs: null, backgroundAfterMs: null },
-  } as never)
-  return ok(judged as never)
-}
-
-function countingSource() {
-  const seen = { describe: 0, prepare: 0 }
-  const source = {
-    async describe() {
-      seen.describe += 1
-      return {
-        ok: { kind: 'tool' as const, definition: testToolDefinition(adoption('read_file')) },
-      }
-    },
-    async prepare(request: { consumer: ToolInvokeRequest['consumer'] }) {
-      seen.prepare += 1
-      return { ok: fixedRequest(request.consumer) }
-    },
-  } satisfies AgentToolRequests
-  return { seen, source }
-}
-
-function acceptedInvoke(): ToolInvokeOutcome {
-  const reference = ok(
-    encodeToolInvocationRef({
-      tenant: caller.tenant,
-      call: ok(decodeToolCallId('tcall_row_test')),
-      admission: ok(decodeToolOperationId('top_row_test')),
-    }),
-  )
-  return { kind: 'accepted', reference, state: {} as ToolState, recovered: false }
-}
-
 async function invoke(row: Plugin, execution: AgentExecutionId) {
   const started = await start({ omit: null, directory: true, row })
   const { tree, doubles } = started
@@ -381,7 +290,6 @@ async function invoke(row: Plugin, execution: AgentExecutionId) {
   })
   controls.conditions.define(execution, conditions)
   controls.selection.select.always(() => ({ ok: selected }))
-  controls.tools.invoke.always(() => acceptedInvoke())
   const provision = tree.service<AgentInstanceProvisionService<string>>(agentInstanceProvisionKey)!
   const directory = tree.service<AgentInstancesService<string>>(agentInstancesKey)!
   const { instance } = ok(await provision.acquire({ ...caller, scope, definition }))
@@ -394,65 +302,6 @@ async function invoke(row: Plugin, execution: AgentExecutionId) {
     grant: evidence('grant'),
   })
   return { ...started, answer }
-}
-
-async function suggestTool(row: Plugin) {
-  const execution = ok(decodeAgentExecutionId('row-tool-execution'))
-  const started = await invoke(row, execution)
-  ok(started.answer)
-  const { controls } = started.doubles
-  const load = async (): Promise<ExecutionSnapshot> =>
-    ok(await controls.journal.port.load({ ...caller, execution }))
-  let pending: ExecutionSnapshot['checkpoint']['calls'][number] | undefined
-  await until(async () => {
-    pending = (await load()).checkpoint.calls.find(call => call.kind === 'model')
-    return pending !== undefined
-  })
-  if (pending?.kind !== 'model') throw new Error('no Model call is open')
-  const { call, admission } = ok(resolveModelInvocationRef(pending.reference, caller.tenant))
-  const dispatch = ok(decodeDispatchId('mdisp_row_test'))
-  controls.models.start({ ...caller, call, dispatch, firstContent: 'observed' })
-  controls.models.recordDispatch({
-    ...caller,
-    call,
-    record: {
-      dispatch,
-      supplier: {
-        adoption: adoption('supplier'),
-        provider: ok(decodeProviderName('recipient')),
-        model: 'model',
-        credential: { layer: 'official' },
-      },
-      intent: admission,
-      send: 'started',
-      firstContent: 'observed',
-      terminal: { kind: 'completed', reason: 'tool-suggestions' },
-      account: {
-        subject: { kind: 'model_call', id: call },
-        usage: [{ name: 'input', state: 'known', lexeme: '17', unit: 'token' }],
-        cost: [],
-        trimmed: { state: 'unknown', unit: 'token' },
-        place: 'suite',
-        duration: { state: 'unknown' },
-        receipt: 'received',
-        revision: '0',
-      },
-      materialization: null,
-    },
-  })
-  controls.models.settle({
-    ...caller,
-    call,
-    version: ok(decodeResultVersion('mrver_row_test')),
-    termination: { kind: 'completed', reason: 'tool-suggestions' },
-    parts: [toolCall()],
-    source: evidence('model-tool-request'),
-    pageSize: 10,
-    pageTargetBytes: 65536,
-  })
-  if (controls.pusher === null) throw new Error('the Model pusher is missing')
-  await controls.pusher.settled({ ...caller, call })
-  return { ...started, load }
 }
 
 describe('the agent-host row: construction inputs reach the runtimes it builds', () => {
@@ -471,45 +320,6 @@ describe('the agent-host row: construction inputs reach the runtimes it builds',
       const accept = events.filter(event => event.pass === 'accept')
       expect(accept.map(event => event.phase)).toEqual(['start', 'end'])
       expect(accept.every(event => event.execution === execution)).toBe(true)
-    },
-  )
-
-  it(
-    'admits and invokes a Tool action through the source `toolRequestsOf` builds from the row context',
-    { timeout: 60_000 },
-    async () => {
-      const { seen, source } = countingSource()
-      const contexts: unknown[] = []
-      const { doubles } = await suggestTool(
-        createAgentHostRow({
-          toolRequestsOf: ctx => {
-            contexts.push(ctx)
-            return source
-          },
-        }),
-      )
-      await until(() => doubles.controls.tools.invoke.calls.length > 0, 5_000)
-      await turns()
-      expect(contexts).toHaveLength(1)
-      expect(seen).toEqual({ describe: 1, prepare: 1 })
-      expect(doubles.controls.tools.invoke.calls).toHaveLength(1)
-    },
-  )
-
-  it(
-    'without a Tool request source denies the Tool action, invokes no Tool and goes on to the next Model request',
-    { timeout: 60_000 },
-    async () => {
-      const { doubles, load } = await suggestTool(agentHostRow)
-      await until(
-        async () =>
-          (await load()).checkpoint.calls.some(
-            call => call.kind === 'model' && call.action === 'step-2/main',
-          ),
-        5_000,
-      )
-      await turns(100)
-      expect(doubles.controls.tools.invoke.calls).toHaveLength(0)
     },
   )
 })

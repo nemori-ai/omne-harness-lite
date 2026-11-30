@@ -30,7 +30,7 @@ import {
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { askedAction, type ActCall } from './model-call.ts'
-import { admissionPlace, chosenArguments } from './admission-steps.ts'
+import { admissionPlace, chosenArguments, guidanceWords } from './admission-steps.ts'
 import { BatchJudging } from './batch-judging.ts'
 import { isSaid } from './message-steps.ts'
 import { conclusionsOf, effectOf, rewrittenArguments } from './passes.ts'
@@ -46,7 +46,6 @@ type Sent = Readonly<{ act: LoopAct; effect: EffectIntent; index: number }>
 
 export class BatchSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
-  private readonly contacted = new Set<ActionId>()
 
   private readonly judging: BatchJudging<P, B>
 
@@ -92,10 +91,12 @@ export class BatchSteps<P, B extends ContentBlock> {
     if ('failure' in proposed) return { kind: 'lost', failure: proposed.failure }
     const { action, act } = proposed.ok
     if (verdict?.kind !== 'denied') throw new TypeError(`call ${call} denies ${action} unjudged`)
+    const last = this.host.cards.rounds(this.host.folded(read), admissionPlace(call, action)).at(-1)
+    const words = verdict.category === 'guidance' ? guidanceWords(read, last) : null
     const message =
       verdict.category === null
         ? uncheckedCandidate(this.host.execution, act)
-        : deniedCandidate(this.host.execution, act, { category: verdict.category, words: null })
+        : deniedCandidate(this.host.execution, act, { category: verdict.category, words })
     const evidence = agentEvidence(`${this.host.execution}/${action}/denied`, verdict)
     const source = { kind: 'action-denied' as const, action, evidence }
     const said = await this.host.messages.say(
@@ -210,10 +211,10 @@ export class BatchSteps<P, B extends ContentBlock> {
     if (placeholder !== undefined) return this.background(read, batch, sent, placeholder)
     const result = delivered('result')
     if (result !== undefined) return this.result(read, batch, sent, pending, result)
-    if (this.contacted.has(act.action)) return 'idle'
+    if (this.host.contacted.has(act.action)) return 'idle'
     const asked = await askTool(this.host.deps, this.host.access, pending)
     if ('failure' in asked) return this.host.unless(asked.failure)
-    this.contacted.add(act.action)
+    this.host.contacted.add(act.action)
     return asked.ok === 'not-accepted' ? this.invoke(read, batch, sent, open) : 'idle'
   }
 

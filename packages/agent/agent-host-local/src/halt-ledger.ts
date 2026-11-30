@@ -1,4 +1,4 @@
-import type { AgentExecutionId, Failure, StepId } from '@omne-harness/agent-contract'
+import type { AgentExecutionId, Failure } from '@omne-harness/agent-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { RuntimeFactory } from './host.ts'
 import type { AgentHostConfig } from './host-config.ts'
@@ -6,7 +6,7 @@ import type { AgentHostConfig } from './host-config.ts'
 export const DEFAULT_HALT_LIMIT = 3
 export const HALT_LEDGER_EXECUTIONS = 256
 
-export type Halt = Readonly<{ step: StepId | null; node: string | null; failure: Failure['kind'] }>
+export type Halt = Readonly<{ step: string | null; node: string | null; failure: Failure['kind'] }>
 
 export type HaltLedger = Readonly<{
   record(execution: AgentExecutionId, halt: Halt): void

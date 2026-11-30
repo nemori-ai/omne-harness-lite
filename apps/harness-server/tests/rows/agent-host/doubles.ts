@@ -1,8 +1,13 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { createTestAgentDependencies, type TestAgentControls } from '@omne-harness/agent/testing'
-import type { Access } from '@omne-harness/agent-contract'
+import {
+  decodeExecutionAttachmentId,
+  type Access,
+  type AgentLoopJournal,
+} from '@omne-harness/agent-contract'
 import {
   createTestCancellationPolicy,
+  scriptedLoops,
   testCancellationPolicyInstallation,
 } from '@omne-harness/agent-contract/testing'
 import {
@@ -19,6 +24,10 @@ import {
   CurrentConditionsService,
   DecisionCardsService,
   ExtensionImplementationsService,
+  LoopDefinitionsService,
+  LoopJournalService,
+  LoopProgramsService,
+  LoopSelectionService,
   MessageHandoffService,
   ModelReceptionTargetsService,
   ModelSelectionService,
@@ -31,6 +40,7 @@ import {
 } from '@omne-harness/agent-cordis-contract/cordis'
 import { accountCodec, organizationCodec, tenant as tenantOf } from '@omne-harness/legal-identity'
 import { ModelRuntimeService } from '@omne-harness/model-cordis-contract/cordis'
+import { fail, succeed } from '@omne-harness/operation-result'
 import type { RowSpec } from '../../../src/loader.ts'
 import { defineRow } from '../../../src/row.ts'
 import type { EntryObjectModule } from '../../../src/types.ts'
@@ -86,6 +96,10 @@ export const INJECTS = [
   'agentMessageHandoff',
   'modelRuntime',
   'agentClock',
+  'agentLoopJournal',
+  'agentLoopSelection',
+  'agentLoopDefinitions',
+  'agentLoopPrograms',
   'agentHostPrincipal',
 ] as const
 export type Inject = (typeof INJECTS)[number]
@@ -108,6 +122,50 @@ const definitions: Readonly<Record<ServiceInject, unknown>> = {
   agentMessageHandoff: MessageHandoffService,
   modelRuntime: ModelRuntimeService,
   agentClock: AgentClockService,
+  agentLoopJournal: LoopJournalService,
+  agentLoopSelection: LoopSelectionService,
+  agentLoopDefinitions: LoopDefinitionsService,
+  agentLoopPrograms: LoopProgramsService,
+}
+
+/** A record the loop engine opens and reads back empty, and never writes to: it runs an execution up to its acceptance. An execution it did not open has no loop record. */
+function openingOnly(): AgentLoopJournal<unknown> {
+  const evidence = { owner: 'test-loops', record: 'r', revision: '1', digest: 'sha256:r' }
+  const attachment = decodeExecutionAttachmentId('loop-attachment')
+  if ('failure' in attachment) throw new Error('fixture attachment does not parse')
+  const opened = new Set<string>()
+  return {
+    openLoop: async input => {
+      opened.add(input.execution)
+      return succeed({
+        receipt: {
+          operation: input.operation,
+          execution: input.execution,
+          revision: '1',
+          evidence,
+          state: 'applied',
+        },
+        authority: {
+          execution: input.execution,
+          executionAttachment: attachment.ok,
+          instance: input.runtime.instance,
+          generation: '1',
+          source: evidence,
+        },
+      }) as never
+    },
+    appendLoop: async () => fail({ kind: 'unavailable', owner: 'test-loops', diagnostic: 'none' }),
+    loadLoop: async input =>
+      opened.has(input.execution)
+        ? (succeed({
+            revision: '1',
+            entries: [],
+            inputWatermark: evidence,
+            effects: [],
+            controls: [],
+          }) as never)
+        : fail({ kind: 'invalid', field: 'execution', reason: 'no loop record' }),
+  }
 }
 
 const stages = [
@@ -151,6 +209,7 @@ export function hostDoubles(omit: Inject | null): HostDoubles {
     evidence: { ...scope, record: `access/${input.operation}` },
   }))
   const loads: unknown[] = []
+  const loops = scriptedLoops<string>({})
   const ports: Readonly<Record<ServiceInject, object>> = {
     agentJournal: {
       ...controls.journal.port,
@@ -173,6 +232,10 @@ export function hostDoubles(omit: Inject | null): HostDoubles {
     agentMessageHandoff: controls.handoff.port,
     modelRuntime: dependencies.models,
     agentClock: controls.clock.port,
+    agentLoopJournal: openingOnly(),
+    agentLoopSelection: loops.selection,
+    agentLoopDefinitions: loops.definitions,
+    agentLoopPrograms: loops.programs,
   }
   const keys = (Object.keys(definitions) as ServiceInject[]).filter(key => key !== omit)
   const stageKeys = [

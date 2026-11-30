@@ -1,3 +1,4 @@
+import { decodeModelCallId, faultProblem, type ModelFault } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { Failure } from './evaluation.ts'
 import {
@@ -22,6 +23,7 @@ import {
   type LoopData,
   type LoopEffectTarget,
   type LoopFailure,
+  type LoopFailureCause,
   type LoopFinishTarget,
   type LoopIssueTarget,
   type LoopOutcome,
@@ -36,6 +38,8 @@ type Plain = Readonly<Record<string, unknown>>
 type Read<T> = Outcome<T, string>
 
 const CATEGORIES = ['exception', 'invariant', 'rejected'] as const
+const CAUSES = ['no-reply', 'cannot-fit', 'compaction-failed', 'message-rejected'] as const
+const FITS = ['fixed', 'after-compaction'] as const
 const DENIALS = [
   'rule',
   'not-released',
@@ -113,18 +117,51 @@ function adoption(value: unknown): Read<LoopAdoptionPin> {
   return succeed({ name: named.ok, version: versioned.ok, startedAt: at.ok, seed: seeded.ok })
 }
 
+function cause(value: Plain, extra: readonly string[]): Read<LoopFailureCause> {
+  const kind = oneOf(value['kind'], CAUSES, 'the cause')
+  if (!('ok' in kind)) return kind
+  if (kind.ok === 'no-reply') {
+    const read = fields(value, ['kind', 'call', 'fault', ...extra], 'the cause')
+    if (!('ok' in read)) return read
+    const call = identity(decodeModelCallId, value['call'], 'the model call')
+    if (!('ok' in call)) return call
+    const fault = value['fault']
+    const problem = fault === null ? null : faultProblem(fault)
+    if (problem !== null) return fail(`the fault has no valid ${problem}`)
+    return succeed({ kind: kind.ok, call: call.ok, fault: fault as ModelFault | null })
+  }
+  if (kind.ok === 'cannot-fit') {
+    const read = fields(value, ['kind', 'reason', ...extra], 'the cause')
+    if (!('ok' in read)) return read
+    const reason = oneOf(value['reason'], FITS, 'the reason it cannot fit')
+    return 'ok' in reason ? succeed({ kind: kind.ok, reason: reason.ok }) : reason
+  }
+  const read = fields(value, ['kind', ...extra], 'the cause')
+  return 'ok' in read ? succeed({ kind: kind.ok }) : read
+}
+
 function failure(value: unknown): Read<LoopFailure> {
-  const read = fields(value, ['category', 'failureKind', 'diagnostic', 'at'], 'the failure')
+  if (!isPlain(value)) return fail('the failure is not an object')
+  const { diagnostic } = value
+  if (typeof diagnostic !== 'string') return fail('the diagnostic is not text')
+  const at = text(value['at'], 'the instant of the failure')
+  if (!('ok' in at)) return at
+  const common = { diagnostic, at: at.ok }
+  if (value['kind'] === 'extension-stop') {
+    const read = fields(value, ['kind', 'diagnostic', 'at'], 'the failure')
+    return 'ok' in read ? succeed({ kind: 'extension-stop', ...common }) : read
+  }
+  if (value['kind'] !== 'node-failed') {
+    const caused = cause(value, ['diagnostic', 'at'])
+    return 'ok' in caused ? succeed({ ...caused.ok, ...common }) : caused
+  }
+  const read = fields(value, ['kind', 'category', 'failureKind', 'diagnostic', 'at'], 'the failure')
   if (!('ok' in read)) return read
   const category = oneOf(read.ok['category'], CATEGORIES, 'the failure category')
   if (!('ok' in category)) return category
   const kind = oneOf(read.ok['failureKind'], FAILURE_KINDS, 'the failure kind')
   if (!('ok' in kind)) return kind
-  const diagnostic = read.ok['diagnostic']
-  if (typeof diagnostic !== 'string') return fail('the diagnostic is not text')
-  const at = text(read.ok['at'], 'the instant of the failure')
-  if (!('ok' in at)) return at
-  return succeed({ category: category.ok, failureKind: kind.ok, diagnostic, at: at.ok })
+  return succeed({ kind: 'node-failed', category: category.ok, failureKind: kind.ok, ...common })
 }
 
 function outcome(value: unknown, kinds: readonly LoopOutcome['kind'][]): Read<LoopOutcome> {
@@ -207,16 +244,19 @@ function answer(value: unknown): Read<LoopAnswer> {
       : consumption
   }
   if (value['kind'] === 'failed') {
-    const read = fields(value, ['kind', 'consumption', 'cause'], 'the answer')
+    const read = fields(value, ['kind', 'consumption', 'cause', 'diagnostic'], 'the answer')
     if (!('ok' in read)) return read
     const given = value['consumption']
     const consumption =
       given === null ? succeed(null) : identity(decodeConsumptionId, given, 'the consumption')
     if (!('ok' in consumption)) return consumption
-    const cause = value['cause']
-    return typeof cause === 'string'
-      ? succeed({ kind: 'failed', consumption: consumption.ok, cause })
-      : fail('the cause is not text')
+    const { diagnostic } = value
+    if (typeof diagnostic !== 'string') return fail('the diagnostic is not text')
+    const caused = isPlain(value['cause'])
+      ? cause(value['cause'], [])
+      : fail('the cause is not an object')
+    if (!('ok' in caused)) return caused
+    return succeed({ kind: 'failed', consumption: consumption.ok, cause: caused.ok, diagnostic })
   }
   if (value['kind'] === 'rejected') {
     const read = fields(value, ['kind', 'consumption', 'reason'], 'the answer')

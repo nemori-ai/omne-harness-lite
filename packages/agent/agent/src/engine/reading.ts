@@ -6,7 +6,7 @@ import type {
   ActionId,
   LoopCall,
   LoopData,
-  LoopFailure,
+  LoopFailureCause,
   LoopRecordEntry,
   LoopRecordView,
 } from '@omne-harness/agent-contract'
@@ -36,20 +36,22 @@ export function toolAnswer(
   }
 }
 
-export function asideOf(
-  entries: readonly LoopRecordEntry[],
-): Readonly<{ category: LoopFailure['category']; reason: string }> | null {
+/** A failure the record already holds, not yet stamped with the instant the execution ends on it. */
+export type Aside = Readonly<{ diagnostic: string }> &
+  (LoopFailureCause | Readonly<{ kind: 'extension-stop' }>)
+
+export function asideOf(entries: readonly LoopRecordEntry[]): Aside | null {
   for (const entry of entries) {
     if (entry.kind === 'fed' && entry.answer.kind === 'failed')
-      return { category: 'exception', reason: `call ${entry.call}: ${entry.answer.cause}` }
+      return { ...entry.answer.cause, diagnostic: `call ${entry.call}: ${entry.answer.diagnostic}` }
     if (entry.kind !== 'agent-member') continue
     const output = (
       entry.conclusion as Readonly<{ output?: Readonly<{ kind?: unknown; reason?: unknown }> }>
     ).output
     if (output?.kind === 'stop')
       return {
-        category: 'exception',
-        reason: `${entry.point}: an extension stopped the execution: ${String(output.reason ?? 'no reason')}`,
+        kind: 'extension-stop',
+        diagnostic: `${entry.point}: an extension stopped the execution: ${String(output.reason ?? 'no reason')}`,
       }
   }
   return null

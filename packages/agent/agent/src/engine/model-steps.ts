@@ -13,8 +13,9 @@ import {
 } from '@omne-harness/agent-contract'
 import type { ModelCallId, ModelFault } from '@omne-harness/model-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
-import { contactMainCall } from '../loop/contact.ts'
+import { askModel, contactMainCall } from '../loop/contact.ts'
 import { invocationParts, stepOf } from '../loop/identities.ts'
+import { noReplyReason } from '../loop/model-result.ts'
 import { beforeModelCall, preparedBy } from '../loop/extension-positions.ts'
 import { lastAnswered } from './compact-steps.ts'
 import type { AskedEntry, LoopDrive, Step } from './drive.ts'
@@ -35,7 +36,7 @@ import { loopAction } from './requests.ts'
 
 export class ModelSteps<P, B extends ContentBlock> {
   private readonly modelRequests = new Map<number, ReadyRequest['request']>()
-  private readonly acceptance = new Map<number, 'accepted' | 'unknown'>()
+  private readonly acceptance = new Map<ActionId, 'accepted' | 'unknown'>()
   private readonly assembled = new Map<number, Outcome<Preparation, Failure>>()
   private readonly host: LoopDrive<P, B>
   private readonly backedOff = new Set<number>()
@@ -201,16 +202,27 @@ export class ModelSteps<P, B extends ContentBlock> {
       })
     }
     if (preparation.kind !== 'needs-compaction' && preparation.kind !== 'cannot-fit') return null
-    const cause =
+    const reason = preparation.kind === 'cannot-fit' ? preparation.reason : 'after-compaction'
+    const diagnostic =
       preparation.kind === 'cannot-fit'
-        ? `cannot fit (${preparation.reason}): ${preparation.diagnostic}`
+        ? `cannot fit (${reason}): ${preparation.diagnostic}`
         : 'cannot fit (after-compaction): the request needs compaction again'
+    const cause = { kind: 'cannot-fit', reason } as const
     return this.host.commit(read, call, 'cannot-fit', {
       append: [
-        { kind: 'blocked', call, target, by: 'cannot-fit', reason: cause },
-        { kind: 'fed', call, answer: { kind: 'failed', consumption: null, cause } },
+        { kind: 'blocked', call, target, by: 'cannot-fit', reason: diagnostic },
+        { kind: 'fed', call, answer: { kind: 'failed', consumption: null, cause, diagnostic } },
       ],
     })
+  }
+
+  async holds(pending: ModelPending): Promise<boolean | null> {
+    if (this.acceptance.get(pending.action) !== 'accepted') return null
+    const asked = await askModel(this.host.deps, this.host.access, pending)
+    if ('failure' in asked || asked.ok.kind === 'unknown' || asked.ok.kind === 'holding')
+      return true
+    if (asked.ok.kind !== 'settled') this.acceptance.set(pending.action, 'unknown')
+    return false
   }
 
   async settle(read: LoopRecordRead, call: number, action: ActionId): Promise<Step> {
@@ -222,7 +234,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     if ('failure' in received) return { kind: 'lost', failure: received.failure }
     if (received.ok !== null) return this.feed(read, call, pending, received.ok)
     const request = this.modelRequests.get(call)
-    const known = this.acceptance.get(call)
+    const known = this.acceptance.get(action)
     if (request !== undefined && known === undefined) return this.admit(call, pending, request)
     if (known === 'accepted') return 'idle'
     const contact = await contactMainCall(this.host.deps, this.host.access, pending, () =>
@@ -235,7 +247,7 @@ export class ModelSteps<P, B extends ContentBlock> {
         return 'progress'
       case 'holding':
       case 'settled':
-        this.acceptance.set(call, 'accepted')
+        this.acceptance.set(action, 'accepted')
         return 'idle'
       case 'lost':
       case 'not-accepted': {
@@ -243,15 +255,12 @@ export class ModelSteps<P, B extends ContentBlock> {
         const kept = contact.kind === 'lost' ? null : await this.requestOf(call, pending)
         if (kept !== null && 'failure' in kept) return this.host.unless(kept.failure)
         if (kept?.ok) return this.admit(call, pending, kept.ok)
-        const text = contact.kind === 'lost' ? 'the model call was lost' : 'the model took no call'
+        const value =
+          contact.kind === 'lost'
+            ? { ok: false, lost: true, text: 'the model call was lost', actions: [] }
+            : { ok: false, text: 'the model took no call', actions: [] }
         return this.host.commit(read, call, contact.kind, {
-          append: [
-            {
-              kind: 'fed',
-              call,
-              answer: { kind: 'inline', value: { ok: false, text, actions: [] } },
-            },
-          ],
+          append: [{ kind: 'fed', call, answer: { kind: 'inline', value } }],
         })
       }
       case 'unknown':
@@ -266,7 +275,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     request: ReadyRequest['request'],
   ): Promise<Step> {
     const { call: model, admission } = invocationParts(pending.reference, this.host.access.tenant)
-    this.acceptance.set(call, 'unknown')
+    this.acceptance.set(pending.action, 'unknown')
     const admitted = await this.host.deps.models.calls
       .admit({
         ...this.host.access,
@@ -277,7 +286,7 @@ export class ModelSteps<P, B extends ContentBlock> {
       })
       .catch(() => null)
     if (admitted !== null && 'ok' in admitted && admitted.ok.reference === pending.reference)
-      this.acceptance.set(call, 'accepted')
+      this.acceptance.set(pending.action, 'accepted')
     return 'progress'
   }
 
@@ -371,16 +380,26 @@ export class ModelSteps<P, B extends ContentBlock> {
     if (termination.kind === 'failed' && producer.kind === 'model') {
       const failed = await this.failed(read, call, pending, producer.call, termination.fault)
       if (failed !== null && !(typeof failed === 'object' && 'unformed' in failed)) return failed
-      const { cause, diagnostic } = termination.fault
+      const { fault } = termination
       const unformed = failed === null ? '' : `; ${failed.unformed}`
       return this.host.results.fail(
         read,
         call,
         entry.consumption,
         result.ok.produced,
-        `the model call failed (${cause}): ${diagnostic}${unformed}`,
+        { kind: 'no-reply', call: producer.call, fault },
+        `the model call failed (${fault.cause}): ${fault.diagnostic}${unformed}`,
       )
     }
+    if (result.ok.kind === 'unusable' && producer.kind === 'model')
+      return this.host.results.fail(
+        read,
+        call,
+        entry.consumption,
+        result.ok.produced,
+        { kind: 'no-reply', call: producer.call, fault: null },
+        `the model call gave no usable reply (${noReplyReason(result.ok)})`,
+      )
     const message =
       result.ok.kind === 'reply' && producer.kind === 'model'
         ? {

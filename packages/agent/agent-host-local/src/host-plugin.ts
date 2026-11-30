@@ -208,13 +208,17 @@ function toolReceptionChild(
   }
 }
 
+export type AgentHostPluginOptions = Readonly<{
+  lostContact?: LostContact
+  deferReception?: boolean
+  supplied?: HostSupplied
+  /** The observer of each acceptance and drive of the loop engine; the factory gives its runtime its own. */
+  measure?: AgentMeasure
+}>
+
 export function createAgentHostPlugin(
   factory: RuntimeFactory,
-  options: Readonly<{
-    lostContact?: LostContact
-    deferReception?: boolean
-    supplied?: HostSupplied
-  }> = {},
+  options: AgentHostPluginOptions = {},
 ): AgentHostPlugin {
   const live = new Set<Host>()
   const deferred = deferral<Host>(options.deferReception === true)
@@ -275,6 +279,7 @@ export function createAgentHostPlugin(
         ctx,
         config,
         factory: haltBounded(factory, halts, message => ctx.logger('agent-host').warn(message)),
+        engine: { halts, ...(options.measure === undefined ? {} : { measure: options.measure }) },
         statics: {
           ...options.supplied,
           journal: ctx.agentJournal,
@@ -391,6 +396,7 @@ export function createAgentHostLocalPlugin(input: AgentHostLocalPluginInput = {}
       ),
     {
       supplied,
+      ...(measure === undefined ? {} : { measure }),
       ...(lostContact === undefined ? {} : { lostContact }),
       ...(input.deferReception === undefined ? {} : { deferReception: input.deferReception }),
     },

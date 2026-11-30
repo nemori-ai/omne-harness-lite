@@ -1,15 +1,26 @@
-import { agentEvaluator, type AgentMeasureEvent } from '@omne-harness/agent'
+import { OFFICIAL_LOOP, agentEvaluator, type AgentMeasureEvent } from '@omne-harness/agent'
 import {
   decodeAgentExecutionId,
   decodeAgentOperationId,
   decodeInputId,
   type AcceptedInput,
+  type LoopRecordEntry,
   type RuntimeConditions,
 } from '@omne-harness/agent-contract'
+import { unchosenLoops } from '@omne-harness/agent-contract/testing'
 import { judgeMessage, parseMessageId } from '@omne-harness/message'
 import { afterEach, describe, expect, it } from 'vitest'
 import { agentHostPlugin, createAgentHostLocalPlugin } from '../src/cordis.ts'
-import { caller, definitions, ok, openWorld, slotOf, turns, type World } from './host-support.ts'
+import {
+  caller,
+  definitions,
+  ok,
+  openWorld,
+  recordedLoop,
+  slotOf,
+  turns,
+  type World,
+} from './host-support.ts'
 
 const opened: World[] = []
 afterEach(async () => {
@@ -58,10 +69,19 @@ const conditions: RuntimeConditions = {
   segments: [],
 }
 
+// The invoke goes to the loop engine, as an invoke of a session that chose no loop does.
 async function invokeThrough(plugin: ReturnType<typeof createAgentHostLocalPlugin>) {
-  const made = await openWorld({ plugin })
-  opened.push(made)
   const execution = ok(decodeAgentExecutionId('measured-execution'))
+  const adopted: LoopRecordEntry = {
+    kind: 'adopted',
+    adoption: { name: OFFICIAL_LOOP.name, version: OFFICIAL_LOOP.version, startedAt: 0, seed: 1 },
+  }
+  const loops = unchosenLoops<unknown>()
+  const made = await openWorld({
+    plugin,
+    loops: { ...loops, journal: recordedLoop(execution, [adopted]) },
+  })
+  opened.push(made)
   made.controls.adoptions.define(definitions.first, {
     definition: {
       category: 'AgentDefinition',

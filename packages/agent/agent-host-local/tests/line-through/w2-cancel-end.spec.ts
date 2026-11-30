@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { operationId } from '@omne-harness/session-contract/testing'
 import { intakeAccess, ok } from './world.ts'
 import { replyText, openW2World, type W2World } from './w2-world.ts'
+import { loopJournal } from './loop-world.ts'
 
 const worlds: W2World[] = []
 afterEach(async () => {
@@ -13,7 +14,6 @@ const gate = () => Promise.withResolvers<void>()
 
 async function openHeld(holds: readonly Promise<void>[]): Promise<W2World> {
   const w = await openW2World({
-    reception: 'routed',
     model: a => {
       const hold = holds[a.index]
       if (hold === undefined) throw new Error(`no gate for the Model call ${String(a.index)}`)
@@ -33,7 +33,7 @@ async function endOf(w: W2World, release: () => void, control: () => Promise<unk
   const execution = await w.execution()
   await control()
   release()
-  const state = async () => ok(await w.journal().load({ ...w.agentAccess, execution })).state
+  const state = async () => ok(await loopJournal(w).loadLoop({ ...w.agentAccess, execution })).state
   await w.until(async () => (await state()).kind === 'ended').catch(() => undefined)
   return state()
 }

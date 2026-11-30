@@ -3,6 +3,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { LoopData, LoopExtensionDeclaration } from '@omne-harness/agent-contract'
 import type { LoopScript } from '@omne-harness/agent-contract/testing'
 import { succeed } from '@omne-harness/operation-result'
+import {
+  createScriptedMessageHandoff,
+  testAdoption,
+  testEvidence,
+} from '@omne-harness/agent/testing'
 import { scriptedCompaction } from './compaction-world.ts'
 import { appendedTo, openLoop, openOfficial as officialIn } from './loop-world.ts'
 import { intakeAccess, ok } from './world.ts'
@@ -200,5 +205,40 @@ describe('the official loop default', () => {
     expect(await w.lastOutcome()).toBe('completed')
     expect(model.asked()).toBe(2)
     expect(await assistantTexts(w)).toEqual(['first try', 'second try'])
+  })
+
+  it('sends a rejected reply again after the backoff as a new step, and keeps only the admitted one', async () => {
+    const model = counted(input =>
+      input.index === 0
+        ? { parts: [replyText('bad', 'a reply admission rejects')], reason: 'stop' }
+        : { parts: [replyText('good', 'a fine reply')], reason: 'stop' },
+    )
+    const w = await openOfficial({
+      model,
+      tool: () => ({ content: [] }),
+      handoff: 'scripted',
+      denialBackoffMs: 50,
+    })
+    let rejected = false
+    const fallback = createScriptedMessageHandoff<unknown>().port.prepare
+    w.handoff.prepare.always(async input => {
+      const { request } = input
+      const isReply = request.kind === 'execution' && request.source.kind === 'model-reply'
+      if (!isReply || rejected) return fallback(input)
+      rejected = true
+      return succeed({
+        request,
+        origin: null,
+        provider: testAdoption('message-handoff'),
+        qualification: testEvidence('qualification/reply'),
+        record: testEvidence('handoff-record/reply'),
+        decision: { kind: 'rejected', reason: 'shape', evidence: testEvidence('rejected/reply') },
+      })
+    })
+    await w.createSession('official-rejected')
+    await w.runRound(1, 'say something', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(model.asked()).toBe(2)
+    expect(await assistantTexts(w)).toEqual(['a fine reply'])
   })
 })

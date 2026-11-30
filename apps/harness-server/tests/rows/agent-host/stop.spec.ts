@@ -9,10 +9,12 @@ import {
   decodeInputId,
   type AcceptedInput,
   type AgentInstanceId,
+  type AgentLoopJournal,
   type AgentRegistrationHandle,
 } from '@omne-harness/agent-contract'
 import {
   agentInstanceProvisionKey,
+  agentLoopJournalKey,
   agentInstancesKey,
   type AgentInstanceProvisionService,
   type AgentInstancesService,
@@ -192,10 +194,8 @@ describe('the agent-host row: ordered stop with the Agent factory of this releas
         evaluator: agentEvaluator,
         extensions: [],
       })
-      started.doubles.controls.journal.failNext('open', {
-        kind: 'commit-unknown',
-        outcome: 'pending',
-      })
+      const loops = started.tree.service<AgentLoopJournal<string>>(agentLoopJournalKey)!
+      loops.openLoop = async input => fail({ kind: 'commit-unknown', operation: input.operation })
       const invoked = await runtime.invoke({
         ...caller,
         execution: ok(decodeAgentExecutionId('row-stop-execution')),

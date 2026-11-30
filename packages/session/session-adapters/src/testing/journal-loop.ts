@@ -27,6 +27,7 @@ import {
   type StepId,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import type { RunFailure } from '@omne-harness/session-contract'
 import type { FactBody } from '../journal/facts.ts'
 import { canonical } from './canonical.ts'
 import type { ExecutionView } from '../journal/view.ts'
@@ -439,15 +440,21 @@ function ended<P>(
   )
 }
 
-export function loopFailureOf(
+const failureOf = (loop: LoopExecution['loop']) => {
+  const finished = loop.view.state
+  return finished.kind === 'finished' && finished.outcome.kind === 'fail'
+    ? finished.outcome.failure
+    : null
+}
+
+function loopFailureOf(
   loop: LoopExecution['loop'],
   source: DurableEvidence,
 ): FailureCandidate | null {
-  const finished = loop.view.state
-  if (finished.kind !== 'finished' || finished.outcome.kind !== 'fail') return null
-  const { failure } = finished.outcome
+  const failure = failureOf(loop)
+  if (failure?.kind !== 'node-failed') return null
   return {
-    kind: 'node-failed',
+    kind: failure.kind,
     node: `loop:${loop.view.adoption.name}`,
     category: failure.category,
     failureKind: failure.failureKind,
@@ -455,6 +462,35 @@ export function loopFailureOf(
     step: null,
     at: failure.at,
     source: copy(source),
+  }
+}
+
+export function loopRunFailureOf(loop: LoopExecution['loop']): RunFailure | null {
+  const failure = failureOf(loop)
+  if (failure === null) return null
+  switch (failure.kind) {
+    case 'node-failed':
+      return {
+        kind: failure.kind,
+        node: `loop:${loop.view.adoption.name}`,
+        category: failure.category,
+        failureKind: failure.failureKind,
+        diagnostic: failure.diagnostic,
+      }
+    case 'no-reply': {
+      const { fault } = failure
+      return {
+        kind: failure.kind,
+        cause: fault?.cause ?? null,
+        upstreamStatus: fault?.upstreamStatus ?? null,
+        diagnostic: fault?.diagnostic ?? null,
+        ...(fault?.throttled === true ? { throttled: true as const } : {}),
+      }
+    }
+    case 'cannot-fit':
+      return { kind: failure.kind, reason: failure.reason }
+    default:
+      return { kind: failure.kind }
   }
 }
 

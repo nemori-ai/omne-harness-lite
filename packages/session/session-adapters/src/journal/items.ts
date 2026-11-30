@@ -6,6 +6,8 @@ import {
   emptyExecutionView,
   handoffKey,
   heldBatchOf,
+  isLoopRecord,
+  loopCustodyKept,
   loopOwedActions,
   loopCompacting,
   loopUnprocessed,
@@ -109,7 +111,7 @@ export function settled(view: ExecutionView | undefined): boolean {
   if (view === undefined || view.finish.ended === null || view.acknowledged < view.emitted)
     return false
   for (const obligation of view.finish.obligations.values()) if (!obligation.settled) return false
-  return true
+  return loopCustodyKept(view)
 }
 
 type Open = (entry: Entry, view: ExecutionView, item: string) => boolean
@@ -142,6 +144,9 @@ export function held(view: ExecutionView, kind: HoldKind, id: string): boolean {
   }
   return set.has(holdText([kind, id]))
 }
+
+const loopExecution = (view: ExecutionView): boolean =>
+  view.opened !== null && isLoopRecord(view.opened.schema)
 
 const intentHeld = (item: IntentView, view: ExecutionView): boolean =>
   held(view, 'action', item.action) ||
@@ -239,7 +244,7 @@ export const ITEM_FAMILIES: readonly ItemFamily[] = [
       item => [item.sequence],
     ),
     open: (item: AdmissionView, view: ExecutionView) =>
-      item.sequence >= (view.cursor.admissionsFrom ?? 0),
+      !loopExecution(view) && item.sequence >= (view.cursor.admissionsFrom ?? 0),
   },
   { family: 'handoff', holder: table(at('handoffs')), open: handoffOpen },
   {

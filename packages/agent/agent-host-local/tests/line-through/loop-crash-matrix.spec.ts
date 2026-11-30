@@ -8,10 +8,12 @@ import type {
   AgentLoopJournal,
   ConsumptionId,
   DecisionCardDraft,
+  DecisionCards,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
 import {
+  agentDecisionCardsKey,
   agentExecutionRecoveryKey,
   agentJournalEntriesKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
@@ -112,7 +114,6 @@ async function openProcess(process: Process) {
     worker: compacting === undefined ? worker : compactingWorker,
   })
   const w = await openW2World({
-    reception: 'routed',
     model: readingModel(asked, calls, compacting !== undefined),
     ...(compacting === undefined
       ? {}
@@ -149,7 +150,7 @@ type Commit = Readonly<{
 
 const never = () => new Promise<never>(() => {})
 
-/** After the given commit the process is gone: its drive asks nothing more of the Model, Tool or its record. */
+/** After the given commit the process is gone: its drive asks nothing more of the Model, Tool, a person or its record. */
 function goneAfter(w: W2World, commits: readonly Commit[], freezeAfter: number): void {
   const gone = () => commits.length >= freezeAfter
   const calls = (w.ctx.get(modelRuntimeKey) as ModelRuntime<unknown>).calls
@@ -158,6 +159,9 @@ function goneAfter(w: W2World, commits: readonly Commit[], freezeAfter: number):
   const tools = w.ctx.get(toolRuntimeKey) as ToolRuntime<unknown, ContentBlock>
   const invoke = tools.invoke.bind(tools)
   tools.invoke = input => (gone() ? never() : invoke(input))
+  const cards = w.ctx.get(agentDecisionCardsKey) as DecisionCards<unknown>
+  const present = cards.present.bind(cards)
+  cards.present = input => (gone() ? never() : present(input))
 }
 
 /** Every commit that landed on the record, in order; after the given one the drive writes nothing more. */

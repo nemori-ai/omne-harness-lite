@@ -25,6 +25,7 @@ export function runtimeControl<P, B extends ContentBlock>(
   instance: AgentInstanceId,
   drives: ReadonlyMap<AgentExecutionId, Readonly<{ drive: LoopDrive<P, B> }>>,
   drain: Drain,
+  unresolved: () => readonly AgentExecutionId[],
 ): AgentRuntimeControl<P> {
   return {
     async quiesce(input) {
@@ -37,7 +38,7 @@ export function runtimeControl<P, B extends ContentBlock>(
           'ok' in (await drive.handExecutionOver({ operation, reason })) ? [] : [execution],
         ),
       )
-      const remaining = left.flat()
+      const remaining = [...left.flat(), ...unresolved()]
       const kind = remaining.length === 0 ? 'drained' : 'unresolved'
       const evidence = agentEvidence(`quiesce/${instance}/${operation}`, {
         kind,
