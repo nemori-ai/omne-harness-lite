@@ -1,6 +1,12 @@
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { judgeMessage, type Message, type MessageId } from '@omne-harness/message'
-import { projectReplay, type ReplayProjectionInput } from '@omne-harness/model-contract/provider'
+import {
+  judgeModelMessage,
+  projectReplay,
+  type ReplayProjectionInput,
+} from '@omne-harness/model-contract/provider'
+import { must } from './scripted-support.ts'
 
 const seen = { toHuman: true, toModel: true }
 const hidden = { toHuman: false, toModel: true }
@@ -161,5 +167,39 @@ describe('the prefix string', () => {
       expect(project([user('a')], { tools }).prefix).toMatch(
         /^h:[0-9a-f]{32}\.s:[0-9a-f]{32}\.t:[0-9a-f]{32}\.p:[0-9a-f]{32}$/,
       )
+  })
+})
+
+describe('the history digest of judged messages, kept by the message', () => {
+  it('projects a history of judged messages as it projects plain copies, step after step', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.tuple(fc.boolean(), fc.string({ maxLength: 12 })), { minLength: 1, maxLength: 9 }),
+        fc.integer({ min: 1, max: 4 }),
+        (shape, rounds) => {
+          const letters = 'abcdefghjkmnpqrstvwxyz'
+          const plain = shape.map(([isUser, text], at) =>
+            isUser ? user(letters[at]!, text || 'q') : reply(letters[at]!),
+          )
+          const judged = plain.map(message => must(judgeModelMessage(message)))
+          for (let round = 1; round <= rounds; round += 1) {
+            const upto = Math.ceil((plain.length * round) / rounds)
+            expect(project(judged.slice(0, upto))).toEqual(
+              project(structuredClone(plain.slice(0, upto))),
+            )
+          }
+        },
+      ),
+      { numRuns: 60 },
+    )
+  })
+
+  it('tells two histories apart that differ in one message before the end', () => {
+    const a = [user('a', 'one'), user('b', 'two'), user('c', 'three')].map(message =>
+      must(judgeModelMessage(message)),
+    )
+    const b = [a[0]!, must(judgeModelMessage(user('b', 'other'))), a[2]!]
+    expect(project(a).prefix).not.toBe(project(b).prefix)
+    expect(project(a).prefix).toBe(project(a).prefix)
   })
 })

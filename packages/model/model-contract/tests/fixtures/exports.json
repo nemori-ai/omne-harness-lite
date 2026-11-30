@@ -1252,6 +1252,16 @@
               "pending": false
             },
             {
+              "name": "isJudgedModelMessage",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "judgeModelMessage",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "judgeStoredModelRequest",
               "kind": "value",
               "pending": false

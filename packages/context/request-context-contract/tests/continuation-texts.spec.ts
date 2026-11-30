@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { judgeMessage, type Message } from '@omne-harness/message'
 import type * as M from '@omne-harness/model-contract'
-import { digest } from '../src/internal.js'
+import { judgeModelMessage } from '@omne-harness/model-contract/provider'
+import { canonical, digestOfText } from '../src/internal.js'
 import { continuationFacts, lineageFor, messageTexts } from '../src/model-input.js'
 import type { AdoptedRequestFact, ContinuationBasis, SelectedModel } from '../src/values.js'
-import { callId, tenantOf, text } from './fixtures.js'
+import { callId, must, tenantOf, text } from './fixtures.js'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -47,11 +48,35 @@ function adoptedAfter(messages: readonly Message[]): AdoptedRequestFact {
   return { call, committed: fixed, continuation: basis } as unknown as AdoptedRequestFact
 }
 
+// The definition: a chain over the canonical text of each message, so a prefix has its own digest.
+function chainOf(messages: readonly Message[]): string {
+  let previous = digestOfText('visibility/2')
+  for (const message of messages) previous = digestOfText(`${previous},${canonical(message)}`)
+  return previous
+}
+
 describe('the texts of the messages of a request', () => {
   it('give the evidence of what the request shows the digest its definition gives', () => {
     const messages = [user(1), user(2), user(3)]
-    expect(factsOf(messages).facts.visibility.digest).toBe(digest(messages))
-    expect(factsOf([]).facts.visibility.digest).toBe(digest([]))
+    expect(factsOf(messages).facts.visibility.digest).toBe(chainOf(messages))
+    expect(factsOf([]).facts.visibility.digest).toBe(chainOf([]))
+    expect(messageTexts(messages)[1]).toBe(chainOf(messages.slice(0, 2)))
+  })
+
+  it.each([
+    [[]],
+    [['one']],
+    [['one', 'two', 'three']],
+    [['x', 'same', 'same', 'a longer thing said', '"quoted", and, commas']],
+  ])('give judged messages the chain their plain copies give, request after request: %j', said => {
+    const plain = said.map((words, at) => user(at, words))
+    const judged = plain.map(message => must(judgeModelMessage(message)))
+    for (let upto = 0; upto <= plain.length; upto += 1) {
+      expect(messageTexts(judged.slice(0, upto))).toEqual(
+        messageTexts(structuredClone(plain.slice(0, upto))),
+      )
+      expect(messageTexts(judged.slice(0, upto))).toEqual(messageTexts(judged.slice(0, upto)))
+    }
   })
 
   it('tell a request that begins with the one before from one whose beginning changed', () => {

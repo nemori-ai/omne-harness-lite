@@ -1,5 +1,6 @@
 import type * as M from '@omne-harness/model-contract'
 import { replaySourceCall } from '@omne-harness/model-contract'
+import { isJudgedModelMessage } from '@omne-harness/model-contract/provider'
 import type { Message, MessageId } from '@omne-harness/message'
 import { tenantEquals } from '@omne-harness/legal-identity'
 import type { Access, DurableEvidence } from './refs.js'
@@ -36,10 +37,30 @@ export function buildModelInput(
 function evidenceOf(record: string, value: unknown): DurableEvidence {
   return { owner: 'request-context-contract', record, revision: '1', digest: digest(value) }
 }
+/** The visibility digest after each message: a chain, so a prefix has its digest and a judged message is digested once. */
 export type MessageTexts = readonly string[]
-export const messageTexts = (messages: readonly Message[]): MessageTexts =>
-  messages.map(message => canonical(message))
-const digestOfTexts = (texts: MessageTexts): string => digestOfText(`[${texts.join(',')}]`)
+const VISIBILITY_START = digestOfText('visibility/2')
+const visibilityAfter = new WeakMap<Message, Map<string, string>>()
+
+function nextVisibility(previous: string, message: Message): string {
+  if (!isJudgedModelMessage(message)) return digestOfText(`${previous},${canonical(message)}`)
+  let after = visibilityAfter.get(message)
+  if (after === undefined) {
+    after = new Map()
+    visibilityAfter.set(message, after)
+  }
+  const known = after.get(previous)
+  if (known !== undefined) return known
+  const next = digestOfText(`${previous},${canonical(message)}`)
+  after.set(previous, next)
+  return next
+}
+
+export function messageTexts(messages: readonly Message[]): MessageTexts {
+  let previous = VISIBILITY_START
+  return messages.map(message => (previous = nextVisibility(previous, message)))
+}
+const digestOfTexts = (texts: MessageTexts): string => texts.at(-1) ?? VISIBILITY_START
 
 export type ContinuationFacts = Omit<ContinuationBasis, 'call' | 'fixed'>
 export function continuationFacts(

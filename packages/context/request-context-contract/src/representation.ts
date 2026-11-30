@@ -6,11 +6,13 @@ import {
   type ContentReference,
   type InconvertibleReason,
 } from '@omne-harness/content-block'
-import { judgeMessage, type Message, type MessageId, type MessagePart } from '@omne-harness/message'
+import { judgeModelMessage } from '@omne-harness/model-contract/provider'
+import type { Message, MessageId, MessagePart } from '@omne-harness/message'
 import { judgeMediaType, type Modality } from '@omne-harness/modality'
 import type { RepresentationChoice, RepresentationOption } from './values.js'
 import type { RepresentationPolicyPort } from './ports.js'
 import { blockIdentity, textBlock, nonEmpty } from './internal.js'
+import { isFrozenMessage } from './frozen-messages.js'
 
 /** What a model takes as it is: the input modalities of its profile and the file types it lists. */
 export type NativeCapability = Pick<M.ModelProfileDefinition<'llm'>, 'input' | 'fileTypes'>
@@ -204,25 +206,61 @@ function requirementOf(
   }
 }
 
+type ChosenMessage = Readonly<{
+  message: Message
+  choices: readonly RepresentationChoice[]
+  deferred: readonly ContentReference[]
+  needs: readonly Need[]
+}>
+
+// What a frozen message chose under one policy and one capability: the same choose the same (CX-48).
+const chosenFor = new WeakMap<Message, Readonly<{ key: string; chosen: ChosenMessage }>>()
+
+function chooseMessage(
+  message: Message,
+  input: RepresentationInput,
+  key: string,
+): ChosenMessage | Unavailable {
+  const kept = chosenFor.get(message)
+  if (kept !== undefined && kept.key === key) return kept.chosen
+  const blocks: MessagePart[] = []
+  const choices: RepresentationChoice[] = []
+  const deferred: ContentReference[] = []
+  const needs: Need[] = []
+  for (const part of message.blocks) {
+    const chosen = choosePart(message, part, input)
+    if (chosen.kind === 'unavailable') return chosen
+    blocks.push(...chosen.parts)
+    deferred.push(...chosen.deferred)
+    needs.push(...chosen.needs)
+    if (chosen.choice !== null) choices.push(chosen.choice)
+  }
+  const judged = judgeModelMessage({ ...message, blocks })
+  if ('failure' in judged)
+    throw new Error(`Representation policy produced an invalid message: ${judged.failure.reason}`)
+  const chosen = { message: judged.ok, choices, deferred, needs }
+  if (isFrozenMessage(message)) chosenFor.set(message, { key, chosen })
+  return chosen
+}
+
 /** Reads the messages only: the same history and the same capability choose the same (CX-48). */
 export function chooseRepresentations(input: RepresentationInput): RepresentationResult {
+  const key = JSON.stringify([
+    input.policy.identity.digest,
+    input.capability.input,
+    input.capability.fileTypes,
+  ])
   const choices: RepresentationChoice[] = []
   const messages: Message[] = []
   const deferred: ContentReference[] = []
   const needs: Need[] = []
   for (const message of input.messages) {
-    const blocks: MessagePart[] = []
-    for (const part of message.blocks) {
-      const chosen = choosePart(message, part, input)
-      if (chosen.kind === 'unavailable') return chosen
-      blocks.push(...chosen.parts)
-      deferred.push(...chosen.deferred)
-      needs.push(...chosen.needs)
-      if (chosen.choice !== null) choices.push(chosen.choice)
-    }
-    const judged = judgeMessage({ ...message, blocks })
-    if ('ok' in judged) messages.push(judged.ok)
-    else throw new Error(`Representation policy produced an invalid message: ${judged.rejected}`)
+    const chosen = chooseMessage(message, input, key)
+    if ('kind' in chosen) return chosen
+    messages.push(chosen.message)
+    choices.push(...chosen.choices)
+    deferred.push(...chosen.deferred)
+    needs.push(...chosen.needs)
   }
   return {
     kind: 'chosen',

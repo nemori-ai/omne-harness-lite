@@ -131,6 +131,13 @@ export class InputTree {
       : null
   }
   copy(value: unknown, field: string, depth = 1): Outcome<unknown, ModelInputRejection> {
+    const known = typeof value === 'object' && value !== null ? judgedTrees.get(value) : undefined
+    if (known !== undefined && this.fits(known, depth)) {
+      this.nodes += known.nodes
+      this.strings += known.strings
+      this.deepest = Math.max(this.deepest, depth + known.depth - 1)
+      return succeed(value)
+    }
     this.nodes += 1
     if (this.nodes > MODEL_INPUT_LIMITS.maxNodes) return rejected(field, 'budget-nodes')
     if (typeof value === 'string') return this.copyString(value, field)

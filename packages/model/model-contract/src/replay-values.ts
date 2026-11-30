@@ -17,6 +17,7 @@ import type {
 import type { ModelFailure } from './result.ts'
 import { equalityDigest } from './equality-digest.ts'
 import { decodeModelCallId } from './identity-values.ts'
+import { isJudgedMessage } from './judged-messages.ts'
 import type { ModelCallId } from './root.ts'
 
 const FOREIGN_THINKING: readonly ForeignThinking[] = ['omit', 'text', 'adapter']
@@ -151,6 +152,23 @@ function changedPart(recorded: string, current: string): ReplayOmission | null {
 
 // The prefix is four digests in our own form: the history before a message, the system prompt,
 // the tool declarations, and the carry decisions taken so far.
+// The history digest after a judged message, by the digest before it: a judged message never changes.
+const historyAfter = new WeakMap<Message, Map<string, string>>()
+
+function nextHistory(history: string, message: Message): string {
+  if (!isJudgedMessage(message)) return digest([history, message])
+  let after = historyAfter.get(message)
+  if (after === undefined) {
+    after = new Map()
+    historyAfter.set(message, after)
+  }
+  const known = after.get(history)
+  if (known !== undefined) return known
+  const next = digest([history, message])
+  after.set(history, next)
+  return next
+}
+
 function createPrefix(system: unknown, tools: unknown) {
   let history = digest(['history'])
   let projection = digest(['projection'])
@@ -158,7 +176,7 @@ function createPrefix(system: unknown, tools: unknown) {
   return {
     current: () => `h:${history}.${fixed}.p:${projection}`,
     add(message: Message, carried: boolean | null) {
-      history = digest([history, message])
+      history = nextHistory(history, message)
       if (carried !== null) projection = digest([projection, message.id, carried])
     },
   }

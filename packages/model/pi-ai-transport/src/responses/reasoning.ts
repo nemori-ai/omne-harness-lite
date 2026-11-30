@@ -84,8 +84,38 @@ function entryOf(value: JsonValue): ItemEntry | null {
   return read === undefined ? null : read(members)
 }
 
-/** The output items of a payload, or null when it is not one this engine sealed. */
+function freezeTree<T>(value: T): T {
+  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
+  for (const child of Object.values(value)) freezeTree(child)
+  return Object.freeze(value)
+}
+
+const KEPT_PAYLOAD_CHARACTERS = 16 * 1024 * 1024
+const keptPayloads = new Map<string, readonly ItemEntry[] | null>()
+let keptCharacters = 0
+
+/** The output items of a payload, or null when it is not one this engine sealed. A payload is read once: the history carries the same payloads from request to request. */
 export function readItems(payload: string): readonly ItemEntry[] | null {
+  const kept = keptPayloads.get(payload)
+  if (kept !== undefined || keptPayloads.has(payload)) {
+    keptPayloads.delete(payload)
+    keptPayloads.set(payload, kept ?? null)
+    return kept ?? null
+  }
+  const read = readItemsOnce(payload)
+  const frozen = read === null ? null : freezeTree(read)
+  if (payload.length > KEPT_PAYLOAD_CHARACTERS) return frozen
+  keptPayloads.set(payload, frozen)
+  keptCharacters += payload.length
+  for (const [oldest] of keptPayloads) {
+    if (keptCharacters <= KEPT_PAYLOAD_CHARACTERS) break
+    keptPayloads.delete(oldest)
+    keptCharacters -= oldest.length
+  }
+  return frozen
+}
+
+function readItemsOnce(payload: string): ItemEntry[] | null {
   const bound = Math.max(1, payload.length)
   const read = readJsonText(payload, {
     maxBytes: bound * 4,
