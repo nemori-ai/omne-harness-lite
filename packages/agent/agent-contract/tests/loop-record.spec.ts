@@ -413,6 +413,33 @@ describe("Agent's points on a loop execution record", () => {
       rule: 'settled',
     })
     expect(breaks([ADOPTED, reminded])).toEqual({ at: 1, rule: 'not-a-pass' })
+  })
+
+  it("keeps the reminders a loop point's pass wrote, each once, after the decider is answered", () => {
+    const concluded = [ADOPTED, pass(1, ['a']), member(1, 0)]
+    const answered: LoopRecordEntry = {
+      kind: 'fed',
+      call: 1,
+      answer: { kind: 'inline', value: { object: {} } },
+    }
+    const remind: LoopRecordEntry = {
+      kind: 'reminded',
+      call: 1,
+      point: 'careful.review',
+      action: null,
+      index: 0,
+    }
+    expect(breaks([...concluded, remind])).toEqual({ at: 3, rule: 'member-out-of-order' })
+    expect(view([...concluded, answered, remind]).calls[0]).toMatchObject({ reminded: [0] })
+    expect(breaks([...concluded, answered, remind, remind])).toEqual({ at: 5, rule: 'settled' })
+    expect(breaks([...concluded, answered, { ...remind, point: 'other' }])).toEqual({
+      at: 4,
+      rule: 'not-a-pass',
+    })
+    expect(breaks([...concluded, answered, { ...remind, index: 1 }])).toEqual({
+      at: 4,
+      rule: 'member-out-of-order',
+    })
     expect(breaks([ADOPTED, CANCELLED, agentPass(0, started)])).toEqual({
       at: 2,
       rule: 'after-cancel',

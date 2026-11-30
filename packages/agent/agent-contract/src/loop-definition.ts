@@ -8,7 +8,7 @@ import { summaryProblem } from './judge-definition.ts'
 export const LOOP_FILE = 'LOOP.md'
 export const LOOP_SCRIPT = 'loop.ts'
 
-export const LOOP_POINT_ALLOWS = ['rewrite', 'veto', 'ask'] as const
+export const LOOP_POINT_ALLOWS = ['rewrite', 'inject', 'veto', 'ask'] as const
 export type LoopPointAllow = (typeof LOOP_POINT_ALLOWS)[number]
 
 export type LoopPointDeclaration = Readonly<{

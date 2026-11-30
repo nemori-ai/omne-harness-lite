@@ -75,6 +75,7 @@ export type ExtensionInput = Readonly<{
 export type LoopPointObject = Readonly<{ [key: string]: unknown }>
 export type LoopPointOutput =
   | Readonly<{ kind: 'observed' }>
+  | Extract<ExtensionOutput, { kind: 'inject' }>
   | Readonly<{ kind: 'rewrite'; subject: LoopPointObject }>
   | Readonly<{ kind: 'veto'; reason: string }>
 /** What a member at a loop point concluded; `error` says why it is not the member's own output. */

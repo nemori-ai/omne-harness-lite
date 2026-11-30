@@ -443,6 +443,7 @@
 - `judgeExtensionDeclaration` · `judge-extensions.d.ts`
 - `judgeExtensionOutput` · `judge-output.d.ts`
 - `judgeHandoffPrepare` · `judge-handoff.d.ts`
+- `judgeInjectedReminder` · `judge-output.d.ts`
 - `judgeInputOrigin` · `judge-handoff.d.ts`
 - `judgeLoopExtensions` · `judge-extensions.d.ts`
 - `loopBodyContract` · `loop-package.d.ts`
@@ -1938,6 +1939,8 @@ export type LoopPointObject = Readonly<{
 }>;
 export type LoopPointOutput = Readonly<{
     kind: 'observed';
+}> | Extract<ExtensionOutput, {
+    kind: 'inject';
 }> | Readonly<{
     kind: 'rewrite';
     subject: LoopPointObject;
@@ -2819,7 +2822,7 @@ export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POSITION
 export { judgeAgentDefinition } from './judge-definition.ts';
 export { judgeExtensionDeclaration, judgeLoopExtensions } from './judge-extensions.ts';
 export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts';
-export { DECISION_CARD_DRAFT_SCHEMA, POSITION_OUTPUTS, cardDraftOf, cardRequestOf, judgeCardDraft, judgeExtensionOutput, } from './judge-output.ts';
+export { DECISION_CARD_DRAFT_SCHEMA, POSITION_OUTPUTS, cardDraftOf, cardRequestOf, judgeCardDraft, judgeExtensionOutput, judgeInjectedReminder, } from './judge-output.ts';
 export type { ExtensionOutputJudgeInput, PositionOutputKey, PositionOutputs, } from './judge-output.ts';
 export type { AgentDefinition, AgentDefinitionListing, AgentType, AssetReference, AttributeDeclaration, AttributeItem, CapabilityRef, InstructionSection, } from './definition.ts';
 export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
@@ -3185,7 +3188,11 @@ export type ExtensionOutputJudgeInput = Readonly<{
     subject: Subject;
     output: unknown;
 }>;
+type InjectedMessage = Extract<ExtensionOutput, {
+    kind: 'inject';
+}>['message'];
 export declare function judgeExtensionOutput(input: ExtensionOutputJudgeInput): Judgment<ExtensionOutput, OutputRefusalReason>;
+export declare function judgeInjectedReminder(value: unknown): InjectedMessage | null;
 export declare function judgeCardDraft(value: unknown): DecisionCardDraft | null;
 export declare const DECISION_CARD_DRAFT_SCHEMA: Adoption;
 export declare function cardRequestOf(identity: string, draft: DecisionCardDraft): CardRequest;
@@ -3279,6 +3286,7 @@ export declare const LOOP_FILE = "LOOP.md";
 export declare const LOOP_SCRIPT = "loop.ts";
 export declare const LOOP_POINT_ALLOWS: readonly [
     'rewrite',
+    'inject',
     'veto',
     'ask'
 ];
@@ -3667,7 +3675,7 @@ export type LoopRecordEntry = Readonly<{
 }> | Readonly<{
     kind: 'reminded';
     call: number;
-    point: AgentPoint;
+    point: string;
     action: ActionId | null;
     index: number;
 }> | Readonly<{
@@ -3779,6 +3787,7 @@ export type LoopCall = (CallOpening & CallSettling) | (Readonly<{
     chain: readonly string[];
 }> & CallSettling & Readonly<{
     members: number;
+    reminded: readonly number[];
 }>);
 export type LoopNested = Readonly<{
     call: CallNo;
@@ -4126,8 +4135,12 @@ export interface ExtensionImplementations<P> {
 }
 export interface SystemExtensions<P> {
     resolve(input: Access<P> & Readonly<{
-        passage: Passage;
+        passage: Passage | LoopPointPassage;
     }>): Reply<LoopExtensionImplementation>;
+    readPoint(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+        point: LoopPointPosition;
+    }>): Reply<readonly EnabledExtension<LoopPointPosition>[]>;
     read(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
         position: Position;

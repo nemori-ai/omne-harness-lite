@@ -41,6 +41,7 @@ export {
   cardRequestOf,
   judgeCardDraft,
   judgeExtensionOutput,
+  judgeInjectedReminder,
 } from './judge-output.ts'
 export type {
   ExtensionOutputJudgeInput,

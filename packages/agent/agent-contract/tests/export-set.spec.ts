@@ -78,6 +78,7 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'judgeExtensionDeclaration',
     'judgeExtensionOutput',
     'judgeHandoffPrepare',
+    'judgeInjectedReminder',
     'judgeInputOrigin',
     'judgeLoopExtensions',
     'loopBodyContract',

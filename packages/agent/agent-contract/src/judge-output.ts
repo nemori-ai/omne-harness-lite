@@ -404,6 +404,13 @@ export function judgeExtensionOutput(
   return { kind: 'accepted', value: freezeDeep(build(parsed)) }
 }
 
+/** A reminder a member at a loop point injects, judged by the same shape as at Agent's points. */
+export function judgeInjectedReminder(value: unknown): InjectedMessage | null {
+  const parsed = parseOutput({ kind: 'inject', message: value })
+  if (parsed?.kind !== 'inject' || !isReminder(parsed.message)) return null
+  return freezeDeep(asOwnerTyped<InjectedMessage>(parsed.message))
+}
+
 /** A card a member at a loop point asks a person with, judged by the same shape as at Agent's points. */
 export function judgeCardDraft(value: unknown): DecisionCardDraft | null {
   const copied = copyPlain(value, OUTPUT_LIMITS)

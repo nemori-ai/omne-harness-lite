@@ -735,7 +735,7 @@ const AGENT: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
   reminded: [
     ['point', 'index', 'action'],
     (entry, call) => {
-      const point = agentPoint(entry['point'])
+      const point = text(entry['point'], 'the point')
       if (!('ok' in point)) return point
       const index = whole(entry['index'], 0, 'the member index')
       if (!('ok' in index)) return index

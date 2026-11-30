@@ -30,6 +30,9 @@ function systemSource(members: readonly EnabledExtension[]) {
         })
       return succeed(members.filter(member => member.declaration.position === input.position))
     },
+    async readPoint() {
+      return succeed([])
+    },
     async resolve({ passage }) {
       const { declaration, implementation } = passage
       return succeed({

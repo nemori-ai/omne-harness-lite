@@ -1,6 +1,7 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
   judgeCardDraft,
+  judgeInjectedReminder,
   loopPointPosition,
   pointObjectProblem,
   type DecisionCardDraft,
@@ -28,7 +29,7 @@ import { loopAction } from './requests.ts'
 
 // A pass at a point the loop declares is a call of the decider: its chain is read once as it opens, its members conclude in order, and the reduction is its answer.
 
-type Member = EnabledExtension<LoopPointPosition>
+type Member = EnabledExtension<LoopPointPosition> & Readonly<{ source?: 'tenant' | 'system' }>
 type OpenPass = Extract<LoopCall, { kind: 'pass' }>
 type Asks = Readonly<{ asks: DecisionCardDraft; passage: PassageId }>
 type Concluded = LoopPointConclusion | Asks | 'unresolved'
@@ -38,8 +39,8 @@ type Outcome =
 
 const POWER_OUTPUTS = {
   observe: ['observed'],
-  rewrite: ['observed', 'rewrite'],
-  veto: ['observed', 'rewrite', 'veto', 'ask'],
+  rewrite: ['observed', 'inject', 'rewrite'],
+  veto: ['observed', 'inject', 'rewrite', 'veto', 'ask'],
 } as const
 
 const isObject = (value: unknown): value is LoopPointObject =>
@@ -95,6 +96,12 @@ function outputOf(
   switch (kind) {
     case 'observed':
       return { kind: 'observed' }
+    case 'inject': {
+      const message = judgeInjectedReminder(value['message'])
+      return message === null
+        ? 'bad_output: an injected message is a system reminder'
+        : { kind, message }
+    }
     case 'rewrite': {
       const subject = value['subject']
       const kept = (each: unknown) => canonical(point.rewritable.reduce(withoutPath, each))
@@ -181,14 +188,17 @@ export class PointSteps<P, B extends ContentBlock> {
       return this.host.halt('invariant', `${asked}: the loop ${loop.name} declares no such point`)
     const problem = await pointObjectProblem(point, object)
     if (problem !== null) return this.host.halt('invariant', `${asked}: ${problem}`)
-    const position = loopPointPosition(loop.name, name)
-    const enabled = this.host.deps.enabledExtensions
-    const members =
-      enabled?.readPoint === undefined
-        ? null
-        : await enabled.readPoint({ ...this.host.at(), point: position })
-    if (members !== null && 'failure' in members) return this.host.unless(members.failure)
-    const chain = distinct(members?.ok.members ?? []).map(member => JSON.stringify(member))
+    const at = { ...this.host.at(), point: loopPointPosition(loop.name, name) }
+    const { enabledExtensions, systemExtensions } = this.host.deps
+    const tenant =
+      enabledExtensions?.readPoint === undefined ? null : await enabledExtensions.readPoint(at)
+    if (tenant !== null && 'failure' in tenant) return this.host.unless(tenant.failure)
+    const system = systemExtensions === undefined ? null : await systemExtensions.readPoint(at)
+    if (system !== null && 'failure' in system) return this.host.unless(system.failure)
+    const chain = distinct([
+      ...(tenant?.ok.members ?? []).map(member => ({ source: 'tenant' as const, ...member })),
+      ...(system?.ok ?? []).map(member => ({ source: 'system' as const, ...member })),
+    ]).map(member => JSON.stringify(member))
     const opened: LoopRecordEntry = { kind: 'pass-opened', call, point: name, object, chain }
     if (chain.length > 0) this.host.passes.opened(`loop/${call}`)
     const answer = { object } as const
@@ -285,7 +295,9 @@ export class PointSteps<P, B extends ContentBlock> {
       const given = concluded(point, member, objectAfter(object, earlier), asked.given, replay)
       return given === 'unresolved' || 'asks' in given ? 'unresolved' : said(given)
     }
-    const resolved = await this.host.deps.extensions?.resolve({ ...this.host.access, passage })
+    const owner =
+      member.source === 'system' ? this.host.deps.systemExtensions : this.host.deps.extensions
+    const resolved = await owner?.resolve({ ...this.host.access, passage })
     const subject = objectAfter(object, earlier)
     const input: LoopPointInput = {
       position,

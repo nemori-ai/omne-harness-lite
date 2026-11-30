@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   judgeExtensionOutput,
+  judgeInjectedReminder,
   type EnabledExtension,
   type ExtensionInput,
   type ExtensionInvocationResult,
+  type ExtensionPosition,
+  type LoopPointInput,
 } from '@omne-harness/agent-contract'
 import type {
   CheckAnswer,
@@ -24,7 +27,10 @@ if (!encoded.ok) throw new Error('the test tenant has no text')
 const TENANT = encoded.value
 const WORK = Object.freeze({ subject: 'the work of session-1' })
 const ACCESS = { principal: WORK, tenant: LEGAL }
-const [TERMINAL, COMPACTED] = GOAL_CHECK_MEMBERS as [EnabledExtension, EnabledExtension]
+const [TERMINAL, COMPACTED] = GOAL_CHECK_MEMBERS as [
+  EnabledExtension,
+  EnabledExtension<ExtensionPosition>,
+]
 
 const input = (subject: unknown, passage = 'cand-1/before_terminal/call/0'): ExtensionInput =>
   ({
@@ -101,7 +107,7 @@ describe('the two trusted system extensions of goals', () => {
       },
       {
         name: 'goal_after_compaction',
-        position: 'after_compaction',
+        position: 'default.after_compaction',
         power: 'rewrite',
         implementation: { kind: 'builtin', builtinName: 'goal_after_compaction' },
         unavailability: 'skip',
@@ -231,15 +237,21 @@ describe('the check before a round ends', () => {
 })
 
 describe('the reminder after a compaction', () => {
-  const compaction = input({ transition: {} }, 'prep-1/after_compaction/call/0')
+  const compaction = {
+    position: 'default.after_compaction',
+    subject: {},
+    earlier: [],
+    execution: 'exec-1',
+    passage: 'loop-call-4/after_compaction/call/0',
+  } as unknown as LoopPointInput
 
   it('gives the agent the note of the goal in progress, shown to the model only', async () => {
     const w = world()
     w.state.compacted = done<string | null>('Purpose: 写 CHANGELOG')
     const result = await w.check.invoke(ACCESS, COMPACTED, compaction)
-    const accepted = judged(COMPACTED, result)
-    if (accepted.kind !== 'accepted' || accepted.value.kind !== 'inject') throw new Error('refused')
-    expect(accepted.value.message.blocks).toMatchObject([
+    if (result.kind !== 'output') throw new Error(`no output: ${result.kind}`)
+    const { message } = result.value as Readonly<{ message?: unknown }>
+    expect(judgeInjectedReminder(message)?.blocks).toMatchObject([
       { text: 'Purpose: 写 CHANGELOG', visibility: { toHuman: false, toModel: true } },
     ])
     expect(w.observed).toEqual([[{ tenant: TENANT, subject: { check: WORK } }, 'session-1']])

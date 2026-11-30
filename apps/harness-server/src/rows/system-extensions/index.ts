@@ -2,11 +2,14 @@ import { Service, type Context } from '@deepseek-ai/cordis'
 import type {
   EnabledExtension,
   ExtensionInput,
+  ExtensionPosition,
   ExtensionInvocationResult,
   Failure,
   LoopPointInput,
+  LoopPointPosition,
   SystemExtensions,
 } from '@omne-harness/agent-contract'
+import { isLoopPointPosition } from '@omne-harness/agent-contract'
 import {
   declare,
   deployment,
@@ -27,10 +30,10 @@ const OWNER = 'systemExtensions'
 /** One contribution to the trusted system extensions of this release: its members and how each is run. */
 export type SystemExtensionProvider = Readonly<{
   name: string
-  members: readonly EnabledExtension[]
+  members: readonly EnabledExtension<ExtensionPosition>[]
   invoke(
     access: Readonly<{ principal: unknown; tenant: TenantId }>,
-    member: EnabledExtension,
+    member: EnabledExtension<ExtensionPosition>,
     input: ExtensionInput | LoopPointInput,
   ): Promise<ExtensionInvocationResult>
 }>
@@ -99,7 +102,7 @@ export class SystemExtensionsRegistry extends Service {
   }
 
   /** The members in the declared order. A declared contribution that is away or put twice is a failure, never no member. */
-  members(): Outcome<readonly EnabledExtension[], Failure> {
+  members(): Outcome<readonly EnabledExtension<ExtensionPosition>[], Failure> {
     const { held, twice } = this.read()
     const away = this.declared.find(name => !held.has(name))
     if (away === undefined)
@@ -110,7 +113,7 @@ export class SystemExtensionsRegistry extends Service {
   }
 
   /** The contribution a recorded member belongs to, by its declaration and its exact implementation. */
-  find(member: EnabledExtension): SystemExtensionProvider | undefined {
+  find(member: EnabledExtension<ExtensionPosition>): SystemExtensionProvider | undefined {
     const { held } = this.read()
     return [...held.values()].find(provider => provider.members.some(own => same(own, member)))
   }
@@ -143,7 +146,23 @@ export function systemExtensionsOf(ctx: Context): SystemExtensions<unknown> {
   const registry = () => ctx.get(SYSTEM_EXTENSIONS_KEY) as SystemExtensionsRegistry | undefined
   return {
     async read() {
-      return registry()?.members() ?? succeed([])
+      const members = registry()?.members() ?? succeed([])
+      if ('failure' in members) return members
+      return succeed(
+        members.ok.filter(
+          (member): member is EnabledExtension => !isLoopPointPosition(member.declaration.position),
+        ),
+      )
+    },
+    async readPoint({ point }) {
+      const members = registry()?.members() ?? succeed([])
+      if ('failure' in members) return members
+      return succeed(
+        members.ok.filter(
+          (member): member is EnabledExtension<LoopPointPosition> =>
+            member.declaration.position === point,
+        ),
+      )
     },
     async resolve({ passage, principal, tenant }) {
       const { declaration, implementation } = passage

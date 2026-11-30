@@ -87,28 +87,39 @@ const BEFORE_THE_REQUEST: readonly AgentPoint[] = [
 
 export type OwedReminder = Readonly<{
   call: number
-  point: AgentPoint
+  point: string
   action: ActionId | null
   index: number
   message: Message
 }>
 
-/** The first injected reminder not in history yet that is due: its pass ended, and the call it serves is answered unless the point precedes the request. */
+const injected = (conclusion: LoopData): Message | null => {
+  const { output } = conclusion as Readonly<{ output?: Readonly<{ kind?: unknown }> }>
+  return output?.kind === 'inject' ? (output as Readonly<{ message: Message }>).message : null
+}
+
+/** The first injected reminder not in history yet that is due: its pass ended, and the call it serves is answered unless the point precedes the request; at a loop's point, once the decider is answered. */
 export function owedReminder(
   view: LoopRecordView,
   entries: readonly LoopRecordEntry[],
 ): OwedReminder | null {
   for (const entry of entries) {
+    if (entry.kind === 'member') {
+      const pass = view.calls[entry.call - 1]
+      const message = injected(entry.conclusion)
+      if (pass?.kind !== 'pass' || !pass.fed || message === null) continue
+      if (pass.reminded.includes(entry.index)) continue
+      return { call: entry.call, point: pass.point, action: null, index: entry.index, message }
+    }
     if (entry.kind !== 'agent-member') continue
     const { call, point, action, index } = entry
-    const output = (entry.conclusion as Readonly<{ output?: Readonly<{ kind?: unknown }> }>).output
-    if (output?.kind !== 'inject') continue
+    const message = injected(entry.conclusion)
+    if (message === null) continue
     const pass = view.passes.find(
       item => item.call === call && item.point === point && item.action === action,
     )
     if (pass === undefined || pass.outcome === null || pass.reminded.includes(index)) continue
     if (!BEFORE_THE_REQUEST.includes(point) && view.calls[call - 1]?.fed === false) continue
-    const { message } = output as Readonly<{ message: Message }>
     return { call, point, action, index, message }
   }
   return null

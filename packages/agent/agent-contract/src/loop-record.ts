@@ -139,7 +139,7 @@ export type LoopRecordEntry =
   | Readonly<{
       kind: 'reminded'
       call: number
-      point: AgentPoint
+      point: string
       action: ActionId | null
       index: number
     }>
@@ -219,7 +219,7 @@ export type LoopCall =
       chain: readonly string[]
     }> &
       CallSettling &
-      Readonly<{ members: number }>)
+      Readonly<{ members: number; reminded: readonly number[] }>)
 
 export type LoopNested = Readonly<{
   call: CallNo
@@ -452,6 +452,7 @@ const RULES: { readonly [K in LoopRecordEntry['kind']]: Rule<K> } = {
       object,
       chain,
       members: 0,
+      reminded: [],
       fed: false,
       held: false,
     }),
@@ -637,7 +638,7 @@ const isAnswered = (
 const sameTarget = (left: LoopEffectTarget, right: LoopIssueTarget): boolean =>
   JSON.stringify(left) === JSON.stringify(right)
 
-const passAt = (draft: Draft, call: number, point: AgentPoint, action: ActionId | null): number =>
+const passAt = (draft: Draft, call: number, point: string, action: ActionId | null): number =>
   draft.passes.findIndex(
     item => item.call === call && item.point === point && item.action === action,
   )
@@ -712,6 +713,7 @@ function observed(draft: Draft, entry: LoopRecordEntry): Step {
 }
 
 function reminded(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'reminded' }>): Step {
+  if (draft.calls[entry.call - 1]?.kind === 'pass') return loopReminded(draft, entry)
   const at = passAt(draft, entry.call, entry.point, entry.action)
   const found = draft.passes[at]
   if (found === undefined) return 'not-a-pass'
@@ -719,6 +721,18 @@ function reminded(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'reminde
   if (found.reminded.includes(entry.index)) return 'settled'
   draft.passes[at] = { ...found, reminded: [...found.reminded, entry.index] }
   return null
+}
+
+function loopReminded(
+  draft: Draft,
+  { call, point, action, index }: Extract<LoopRecordEntry, { kind: 'reminded' }>,
+): Step {
+  return settle(draft, call, found => {
+    if (found.kind !== 'pass' || found.point !== point || action !== null) return 'not-a-pass'
+    if (!found.fed || index >= found.members) return 'member-out-of-order'
+    if (found.reminded.includes(index)) return 'settled'
+    return { ...found, reminded: [...found.reminded, index] }
+  })
 }
 
 function judged(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'judged' }>): Step {

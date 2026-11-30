@@ -225,7 +225,12 @@ export interface ExtensionImplementations<P> {
   ): Reply<LoopExtensionImplementation>
 }
 export interface SystemExtensions<P> {
-  resolve(input: Access<P> & Readonly<{ passage: Passage }>): Reply<LoopExtensionImplementation>
+  resolve(
+    input: Access<P> & Readonly<{ passage: Passage | LoopPointPassage }>,
+  ): Reply<LoopExtensionImplementation>
+  readPoint(
+    input: Access<P> & Readonly<{ execution: AgentExecutionId; point: LoopPointPosition }>,
+  ): Reply<readonly EnabledExtension<LoopPointPosition>[]>
   read(
     input: Access<P> &
       Readonly<{

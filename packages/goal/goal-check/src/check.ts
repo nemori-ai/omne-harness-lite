@@ -5,9 +5,13 @@ import type {
   EnabledExtension,
   ExtensionInput,
   ExtensionInvocationResult,
+  ExtensionPosition,
   LoopExtensionDeclaration,
+  LoopPointInput,
+  LoopPointPosition,
 } from '@omne-harness/agent-contract'
 import type { CheckAnswer, GoalCaller, GoalChecking } from '@omne-harness/goal-contract'
+import { isLoopPointPosition } from '@omne-harness/agent-contract'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 
 export const GOAL_CHECK_OWNER = '@omne-harness/goal-check'
@@ -28,16 +32,16 @@ const TERMINAL: LoopExtensionDeclaration = Object.freeze({
   onError: 'treat_as_veto',
   unavailability: 'veto',
 })
-const COMPACTED: LoopExtensionDeclaration = Object.freeze({
+const COMPACTED: LoopExtensionDeclaration<LoopPointPosition> = Object.freeze({
   name: 'goal_after_compaction',
-  position: 'after_compaction',
+  position: 'default.after_compaction',
   power: 'rewrite',
   implementation: Object.freeze({ kind: 'builtin', builtinName: 'goal_after_compaction' }),
   unavailability: 'skip',
 })
 
 /** The two trusted system extensions of goals: the check before a round ends, and the reminder after a compaction. */
-export const GOAL_CHECK_MEMBERS: readonly EnabledExtension[] = Object.freeze([
+export const GOAL_CHECK_MEMBERS: readonly EnabledExtension<ExtensionPosition>[] = Object.freeze([
   Object.freeze({ declaration: TERMINAL, implementation: adoptionOf('goal_check') }),
   Object.freeze({ declaration: COMPACTED, implementation: adoptionOf('goal_after_compaction') }),
 ])
@@ -53,11 +57,11 @@ export type GoalCheckPorts<P> = Readonly<{
 
 type Access<P> = Readonly<{ principal: P; tenant: TenantId }>
 export type GoalCheck<P> = Readonly<{
-  members: readonly EnabledExtension[]
+  members: readonly EnabledExtension<ExtensionPosition>[]
   invoke(
     access: Access<P>,
-    member: EnabledExtension,
-    input: ExtensionInput,
+    member: EnabledExtension<ExtensionPosition>,
+    input: ExtensionInput | LoopPointInput,
   ): Promise<ExtensionInvocationResult>
 }>
 
@@ -65,7 +69,9 @@ const OBSERVED: ExtensionInvocationResult = { kind: 'output', value: { kind: 'ob
 const UNAVAILABLE: ExtensionInvocationResult = { kind: 'notStartedUnavailable' }
 
 /** The basis of the check is away or its write is not known: the Agent waits and asks the same check again. */
-function unresolved(input: ExtensionInput): ExtensionInvocationResult {
+type Passed = Pick<ExtensionInput, 'execution' | 'passage'>
+
+function unresolved(input: Passed): ExtensionInvocationResult {
   const recovery: DurableEvidence = {
     owner: GOAL_CHECK_OWNER,
     record: input.passage,
@@ -75,11 +81,7 @@ function unresolved(input: ExtensionInput): ExtensionInvocationResult {
   return { kind: 'invocationUnresolved', start: { kind: 'unknown' }, recovery }
 }
 
-function reminder(
-  input: ExtensionInput,
-  text: string,
-  toHuman: boolean,
-): ExtensionInvocationResult {
+function reminder(input: Passed, text: string, toHuman: boolean): ExtensionInvocationResult {
   const id = sha256(`${GOAL_CHECK_OWNER}/${input.execution}/${input.passage}`)
   const message = {
     id: `msg_${id.slice(0, 40)}`,
@@ -113,7 +115,7 @@ export function createGoalCheck<P>(ports: GoalCheckPorts<P>): GoalCheck<P> {
     return { kind: 'errored', error } satisfies ExtensionInvocationResult
   }
 
-  async function compacted(caller: GoalCaller, session: string, input: ExtensionInput) {
+  async function compacted(caller: GoalCaller, session: string, input: Passed) {
     const outcome = await ports.checking()?.compacted(caller, session)
     if (outcome?.kind !== 'done') return UNAVAILABLE
     return outcome.value === null ? OBSERVED : reminder(input, outcome.value, false)
@@ -121,15 +123,19 @@ export function createGoalCheck<P>(ports: GoalCheckPorts<P>): GoalCheck<P> {
 
   return {
     members: GOAL_CHECK_MEMBERS,
-    async invoke(access, member, input) {
+    async invoke(access, _member, input) {
       const tenant = tenantCodec.encode(access.tenant)
       if (!tenant.ok) return OBSERVED
-      const atTerminal = member.declaration.position === 'before_terminal'
       const session = await ports.sessionOf(access.principal, access.tenant)
       if (session === null) return OBSERVED
-      if (session === 'unavailable') return atTerminal ? unresolved(input) : UNAVAILABLE
+      if (session === 'unavailable') return atLoopPoint(input) ? UNAVAILABLE : unresolved(input)
       const caller = ports.callerOf(access.principal, tenant.value)
-      return atTerminal ? terminal(caller, session, input) : compacted(caller, session, input)
+      return atLoopPoint(input)
+        ? compacted(caller, session, input)
+        : terminal(caller, session, input)
     },
   }
 }
+
+const atLoopPoint = (input: ExtensionInput | LoopPointInput): input is LoopPointInput =>
+  isLoopPointPosition(input.position)

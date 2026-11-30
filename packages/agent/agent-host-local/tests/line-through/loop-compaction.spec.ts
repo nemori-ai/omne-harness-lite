@@ -1,6 +1,12 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
-import type { LoopData, LoopRecordEntry } from '@omne-harness/agent-contract'
+import type {
+  LoopData,
+  LoopExtensionDeclaration,
+  LoopPointInput,
+  LoopPointPosition,
+  LoopRecordEntry,
+} from '@omne-harness/agent-contract'
 import type { LoopScript } from '@omne-harness/agent-contract/testing'
 import {
   createScriptedMessageHandoff,
@@ -10,7 +16,14 @@ import {
 import { succeed } from '@omne-harness/operation-result'
 import { scriptedCompaction, type CompactionStep } from './compaction-world.ts'
 import { appendedTo, cancelRun, openLoop, resolvedBy } from './loop-world.ts'
-import { replyText, toolCallBlock, type ModelScript, type W2World } from './w2-world.ts'
+import {
+  openW2World,
+  replyText,
+  toolCallBlock,
+  type ModelScript,
+  type W2Options,
+  type W2World,
+} from './w2-world.ts'
 
 const worlds: W2World[] = []
 afterEach(async () => {
@@ -300,5 +313,85 @@ describe('a model call that fails', () => {
         record: expect.stringMatching(/\/step-\d+\/model-truncated$/u),
       },
     ])
+  })
+})
+
+describe("a system extension at the official loop's after_compaction", () => {
+  const NOTE = 'after the compaction: the goal is still to read it'
+  const NOTER: LoopExtensionDeclaration<LoopPointPosition> = {
+    name: 'noter',
+    position: 'default.after_compaction',
+    power: 'rewrite',
+    implementation: { kind: 'builtin', builtinName: 'noter' },
+  }
+  const NOTER_VERSION = { owner: 'test', name: 'noter', revision: '1', digest: 'test:noter' }
+  const reminder = {
+    id: 'msg_0123456789abcdef0123456789abcdef01234567',
+    role: 'system_reminder',
+    blocks: [
+      {
+        kind: 'text',
+        id: 'blk_0123456789abcdef0123456789abcdef',
+        visibility: { toHuman: false, toModel: true },
+        text: NOTE,
+      },
+    ],
+  }
+
+  it('writes the reminder it injects into the history before the model is asked again', async () => {
+    const heard: string[] = []
+    const system: NonNullable<W2Options['systemExtensions']> = {
+      read: async () => succeed([]),
+      readPoint: async input =>
+        succeed(
+          input.point === NOTER.position
+            ? [{ declaration: NOTER, implementation: NOTER_VERSION }]
+            : [],
+        ),
+      resolve: async () =>
+        succeed({
+          implementation: NOTER_VERSION,
+          invoke: async input => {
+            heard.push((input as LoopPointInput).position)
+            return { kind: 'output' as const, value: { kind: 'inject', message: reminder } }
+          },
+        }),
+    }
+    const requests: unknown[] = []
+    const model = longThenDone()
+    const w = await openW2World({
+      model,
+      tool: () => ({ content: [replyText('readme', 'the readme says hello')] }),
+      compaction: scriptedCompaction(() => 'summary').service,
+      earlier: 'session',
+      measure: input => Math.ceil(JSON.stringify(input).length / 4),
+      systemExtensions: system,
+      wrapModels: models => ({
+        ...models,
+        calls: {
+          ...models.calls,
+          admit: async input => {
+            requests.push(input.request)
+            return models.calls.admit(input)
+          },
+        },
+      }),
+    })
+    worlds.push(w)
+    const landed = appendedTo(w)
+    await w.createSession('loop-after-compaction')
+    await w.runRound(1, 'read it', 60_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(heard).toEqual(['default.after_compaction'])
+    expect(model.asked()).toBe(2)
+    expect(JSON.stringify(requests[0])).not.toContain(NOTE)
+    expect(JSON.stringify(requests[1])).toContain(NOTE)
+    expect(landed).toContainEqual({
+      kind: 'reminded',
+      call: expect.any(Number),
+      point: 'after_compaction',
+      action: null,
+      index: 0,
+    })
   })
 })

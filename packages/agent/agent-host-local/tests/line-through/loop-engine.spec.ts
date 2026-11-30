@@ -481,6 +481,9 @@ describe('a session that chose a loop', () => {
             : []
         return succeed(members)
       },
+      async readPoint() {
+        return succeed([])
+      },
       async resolve() {
         return succeed({
           implementation: WARDEN_VERSION,
@@ -971,6 +974,9 @@ describe('a chain of the new loop', () => {
         return succeed(
           input.position === 'before_action' ? [{ declaration: GUARD, implementation: other }] : [],
         )
+      },
+      async readPoint() {
+        return succeed([])
       },
       async resolve() {
         return succeed({
