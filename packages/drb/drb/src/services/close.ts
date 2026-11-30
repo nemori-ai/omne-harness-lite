@@ -42,10 +42,7 @@ function tracked(operations: Operations) {
 const NOTHING = { kind: 'read' as const, value: [] }
 type Standing = Omit<Impact, 'unsettled'> & Readonly<{ calls: readonly string[] }>
 
-/**
- * Who uses it, who follows it, which schedules intend it and which of its calls are not settled. A port this deployment
- * does not adapt has nothing of its own to add; a port that is adapted and cannot be read makes the whole of it unknown.
- */
+// A port the deployment does not adapt adds nothing; one it adapts and cannot read makes all of this unknown.
 async function standingAt(
   deps: DrbDependencies,
   asker: Asker,
