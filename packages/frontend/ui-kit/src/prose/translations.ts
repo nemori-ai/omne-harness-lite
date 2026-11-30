@@ -36,3 +36,5 @@ export const PROSE_TRANSLATIONS: StreamdownTranslations = {
   zoomIn: '放大',
   zoomOut: '缩小',
 }
+
+export const PROSE_COPY_FAILED = '没有复制成'

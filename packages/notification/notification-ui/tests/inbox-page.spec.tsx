@@ -579,14 +579,13 @@ describe('the inbox page', () => {
     expect(region('未了结').getAllByRole('listitem')).toHaveLength(20)
   })
 
-  it('says that updates are down while it reconnects, and that it has no access when refused', async () => {
+  it('says that updates are down while it reconnects in the neutral inline notice every page uses (UR-0589), and that it has no access when refused', async () => {
     const { fake } = await shown([entry('e1', 1)])
     await act(async () => fake.observations[0]!.end({ kind: 'unavailable' }))
     await settle()
-    const down = screen.getByText(/更新暂时连不上/)
-    expect(down.getAttribute('role')).toBe('status')
-    expect(down.closest('[data-inline-notice]')).toBeNull()
-    expect(down.classList.contains('notification-quiet')).toBe(true)
+    const down = screen.getByText(/更新暂时连不上/).closest<HTMLElement>('[data-inline-notice]')
+    expect(down?.getAttribute('role')).toBe('status')
+    expect(down?.dataset['tone']).toBe('neutral')
     expect(region('未了结').getAllByRole('listitem')).toHaveLength(1)
     cleanup()
     const refused = await shown([entry('e1', 1)])

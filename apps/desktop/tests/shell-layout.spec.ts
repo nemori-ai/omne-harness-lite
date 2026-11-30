@@ -8,7 +8,7 @@ const RULES = cssRules(readFileSync(new URL('../src/page/styles.css', import.met
 
 const RAIL = ".shell-navigation-content[data-expanded='false']"
 const EXPANDED = ".shell-navigation-content[data-expanded='true']"
-const NARROW = normalise('@media (max-width: 767px)')
+const NARROW = ".shell-front[data-layout='narrow'] > .shell-sidebar"
 
 /** The value of `property` in the one rule with this selector, inside these at-rules. */
 function value(selector: string, property: string, context: readonly string[] = []): string {
@@ -90,9 +90,10 @@ describe('外壳的版式：窄条', () => {
 })
 
 describe('外壳的版式：窄窗口（OD-19）', () => {
-  it('窄于 768 时侧栏是页面角上并排的家与抽屉的开关', () => {
-    expect(value('.shell-sidebar', 'position', [NARROW])).toBe('fixed')
-    expect(value('.shell-sidebar', 'flex-direction', [NARROW])).toBe('row')
-    expect(value('.shell-sidebar', 'width', [NARROW])).toBe('auto')
+  it('窄于 768 时侧栏是页面角上并排的家与抽屉的开关；版式跟外壳画的那一种走，不另用媒体查询（UR-0057）', () => {
+    expect(value(NARROW, 'position')).toBe('fixed')
+    expect(value(NARROW, 'flex-direction')).toBe('row')
+    expect(value(NARROW, 'width')).toBe('auto')
+    expect(RULES.some(rule => rule.context.some(part => /76[78]px/u.test(part)))).toBe(false)
   })
 })

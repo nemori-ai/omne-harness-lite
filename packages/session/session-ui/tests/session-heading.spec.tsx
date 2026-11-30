@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
@@ -289,6 +290,17 @@ it('对话头：页头里放形的座位，名字 header、优先级 2，在正�
  * side. The title and the end each have a side column, (row − 120 − 2 × 16) / 2: the end wants 398, 240 with the
  * permissions folded, 32 with both.
  */
+/** A receipt is as wide as a long model name; where the stylesheet puts it is read from the stylesheet. */
+const RECEIPT_WIDTH = 300
+const STYLES = readFileSync('src/view/session-ui.css', 'utf8')
+const ruleOf = (selector: string): string =>
+  new RegExp(`\\n\\s*${selector.replace(/[[\]().]/gu, '\\$&')} \\{([^}]*)\\}`, 'u').exec(
+    STYLES,
+  )?.[1] ?? ''
+const RECEIPT_POSITION = /position: absolute;/u.test(ruleOf('.omne-session-receipt'))
+  ? 'absolute'
+  : 'static'
+
 const CHOICE_WIDTHS = [
   ['.omne-session-model', 200],
   ['.omne-session-workspace', 180],
@@ -299,10 +311,17 @@ function layOut(row: number, corner = 0): void {
     element.matches('[aria-label="更多"]') ||
     (element.parentElement?.classList.contains('omne-session-bar-end') === true &&
       element.querySelector('[aria-label="更多"]') !== null)
+  const inFlow = (receipt: Element) => window.getComputedStyle(receipt).position !== 'absolute'
+  const said = (element: HTMLElement): number =>
+    [...element.querySelectorAll('.omne-session-receipt')].filter(inFlow).length * RECEIPT_WIDTH
   const width = (element: HTMLElement): number => {
     if (element.classList.contains('omne-session-figure')) return 120
+    if (element.classList.contains('omne-session-receipt')) return RECEIPT_WIDTH
     if (element.classList.contains('omne-session-choice'))
-      return CHOICE_WIDTHS.find(([name]) => element.querySelector(name) !== null)?.[1] ?? 150
+      return (
+        (CHOICE_WIDTHS.find(([name]) => element.querySelector(name) !== null)?.[1] ?? 150) +
+        said(element)
+      )
     return isMore(element) ? 32 : 0
   }
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
@@ -322,7 +341,9 @@ function layOut(row: number, corner = 0): void {
       ? { columnGap: '16px' }
       : element.classList.contains('omne-session-bar-end')
         ? { columnGap: '8px', marginInlineEnd: `${corner}px` }
-        : {}
+        : element.classList.contains('omne-session-receipt')
+          ? { position: RECEIPT_POSITION }
+          : {}
     return new Proxy(real, {
       get: (target, key) => {
         if (typeof key === 'string' && key in own) return own[key]
@@ -420,6 +441,92 @@ it('头部在宽窄之间来回：缩回同一个宽度，收进「更多」的�
     expect(shownInBar()).toEqual(['模型', '权限处理'])
     resize(800)
     expect(shownInBar()).toEqual(['模型'])
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('页头的宽度由什么变都停在一种排法上（UR-0585）：回执不在控件那一行里，收起的选择照它自己的宽量', async () => {
+  expect(ruleOf('.omne-session-choice[data-folded]')).toContain('width: max-content;')
+  expect(RECEIPT_POSITION).toBe('absolute')
+  const watched: { observed: Set<Element>; changed: () => void }[] = []
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      readonly observed = new Set<Element>()
+      constructor(readonly changed: () => void) {
+        watched.push(this)
+      }
+      observe(element: Element) {
+        this.observed.add(element)
+      }
+      unobserve(element: Element) {
+        this.observed.delete(element)
+      }
+      disconnect() {
+        this.observed.clear()
+      }
+    },
+  )
+  const measured = () => {
+    act(() => {
+      for (const observer of watched) if (observer.observed.size > 0) observer.changed()
+    })
+    return shownInBar()
+  }
+  try {
+    layOut(1000)
+    const fake = createFakeClient()
+    const root = await openLong(fake)
+    const model = 'test/reasoner'
+    await act(async () => {
+      providerOf(root, TAKEN.modelChoices).attach({
+        list: async () => ({
+          kind: 'listed',
+          choices: [
+            { route: model, selectable: true, note: null, reasoningEfforts: ['high', 'xhigh'] },
+            { route: 'test/other', selectable: true, note: null, reasoningEfforts: ['high'] },
+          ],
+        }),
+      })
+    })
+    ;(await fake.next('read-model-selection')).answer({
+      outcome: 'succeeded',
+      body: { model, revision: '1', reasoningEffort: 'high' },
+    })
+    ;(await fake.next('read-permission-mode')).answer({
+      outcome: 'succeeded',
+      body: { mode: 'auto_permission', revision: '1' },
+    })
+    await settle()
+    expect(shownInBar()).toEqual(['模型', '权限处理'])
+    const pick = async (name: string, option: string, revision: string, body: object) => {
+      fireEvent.keyDown(within(heading()).getByRole('combobox', { name }), { key: 'Enter' })
+      fireEvent.click(await screen.findByRole('option', { name: new RegExp(option, 'u') }))
+      ;(await fake.next('select-model')).answer({
+        outcome: 'succeeded',
+        body: { controlId: `c${revision}`, model, credential: 'available' },
+      })
+      await settle()
+      ;(await fake.next('read-model-selection')).answer({
+        outcome: 'succeeded',
+        body: { revision, ...body },
+      })
+      await settle()
+    }
+    await pick('推理强度', '极高', '2', { model, reasoningEffort: 'xhigh' })
+    expect(within(heading()).getByRole('status').textContent).toBe('推理强度已设为极高')
+    expect([measured(), measured(), measured()]).toEqual([
+      ['模型', '权限处理'],
+      ['模型', '权限处理'],
+      ['模型', '权限处理'],
+    ])
+    await pick('模型', 'other', '3', { model: 'test/other', reasoningEffort: 'high' })
+    expect([measured(), measured(), measured()]).toEqual([
+      ['模型', '权限处理'],
+      ['模型', '权限处理'],
+      ['模型', '权限处理'],
+    ])
   } finally {
     vi.unstubAllGlobals()
   }

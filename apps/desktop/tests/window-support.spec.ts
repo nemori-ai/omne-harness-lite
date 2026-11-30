@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { externalTarget } from '../src/main/external-links.ts'
-import { onlyMicrophone } from '../src/main/permissions.ts'
+import { granted } from '../src/main/permissions.ts'
 import {
   RELOAD_CYCLE_MS,
   createRecovery,
@@ -342,13 +342,29 @@ describe('页面的恢复', () => {
 })
 
 describe('the permissions of the page', () => {
-  it('only the microphone is granted: video with it, no media type, and every other permission are refused', () => {
-    expect(onlyMicrophone('media', ['audio'])).toBe(true)
-    expect(onlyMicrophone('media', ['video'])).toBe(false)
-    expect(onlyMicrophone('media', ['audio', 'video'])).toBe(false)
-    expect(onlyMicrophone('media', ['unknown'])).toBe(false)
-    expect(onlyMicrophone('media', [])).toBe(false)
+  const page = 'omne-app://app/'
+  it('the microphone is granted: video with it, no media type, and every other permission are refused', () => {
+    expect(granted('media', ['audio'], page)).toBe(true)
+    expect(granted('media', ['video'], page)).toBe(false)
+    expect(granted('media', ['audio', 'video'], page)).toBe(false)
+    expect(granted('media', ['unknown'], page)).toBe(false)
+    expect(granted('media', [], page)).toBe(false)
     for (const other of ['geolocation', 'notifications', 'display-capture', 'clipboard-read'])
-      expect(onlyMicrophone(other, ['audio'])).toBe(false)
+      expect(granted(other, ['audio'], page)).toBe(false)
+  })
+
+  it('writing to the clipboard is granted to the app own page only', () => {
+    expect(granted('clipboard-sanitized-write', [], page)).toBe(true)
+    expect(granted('clipboard-sanitized-write', [], 'omne-app://app/assets?x=1')).toBe(true)
+    for (const other of [
+      'omne-app://app.example/',
+      'omne-app://other/',
+      'https://app/',
+      'file:///etc/hosts',
+      'about:blank',
+      '',
+    ])
+      expect(granted('clipboard-sanitized-write', [], other)).toBe(false)
+    expect(granted('clipboard-read', [], page)).toBe(false)
   })
 })

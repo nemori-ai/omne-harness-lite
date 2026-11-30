@@ -101,6 +101,7 @@ export class FigureStore {
   }
   private placement: Placement = { x: -200, y: -200 }
   private seat: string | null = null
+  private sitting: HTMLElement | null = null
   private going: Placement | null = null
   private pressed = false
   private hovering = false
@@ -498,13 +499,14 @@ export class FigureStore {
   private appear(seat: Seat | null, home: Placement | null): void {
     if (seat === null || home === null) return
     this.seat = seat.id
+    this.sitting = seat.options.element
     this.place(home)
     this.set({ phase: 'seated', present: true, size: this.ownSize(), seat: seat.id, point: home })
     this.body.writeAnew()
   }
 
   private staySeated(seat: Seat, home: Placement): void {
-    if (seat.id !== this.seat) {
+    if (seat.id !== this.seat || seat.options.element !== this.sitting) {
       this.fly()
       return
     }
@@ -533,6 +535,7 @@ export class FigureStore {
   private fly(settle?: number): boolean {
     const seat = this.activeSeat()
     this.seat = seat?.id ?? null
+    this.sitting = seat?.options.element ?? null
     const home = this.home()
     if (home === null) return false
     this.set({ phase: 'flying', seat: this.seat, point: home })

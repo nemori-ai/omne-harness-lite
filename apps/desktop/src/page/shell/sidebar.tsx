@@ -71,6 +71,7 @@ export type ThemeSwitch = {
 export type SizeSwitch = Pick<SizeController, 'current' | 'set' | 'subscribe'>
 
 export const RECONNECTING_TEXT = '连不上服务。正在重连……'
+export const CONNECTING_TEXT = '正在连接服务……'
 
 const THEMES: readonly (readonly [ThemeChoice, string])[] = [
   ['light', '浅色'],
@@ -363,6 +364,7 @@ function SidebarBody(props: SidebarProps & { expanded: boolean; choose: (id: str
   const rest = pages.slice(1)
   const primary = rest.filter(page => segmentOf(page) === 'primary')
   const utility = rest.filter(page => segmentOf(page) === 'utility')
+  const primaryItems = items.filter(item => segmentOf(item) === 'primary')
   const entries = (segment: Segment) =>
     items
       .filter(item => segmentOf(item) === segment)
@@ -386,7 +388,13 @@ function SidebarBody(props: SidebarProps & { expanded: boolean; choose: (id: str
     >
       <div className="shell-navigation-main">
         {rows('页面', primary, false)}
-        <div className="shell-sidebar-primary">{entries('primary')}</div>
+        <div className="shell-sidebar-primary">
+          {expanded && props.connectivity !== 'connected' && primaryItems.length === 0 ? (
+            <LoadingState className="shell-connecting" label={CONNECTING_TEXT} />
+          ) : (
+            entries('primary')
+          )}
+        </div>
       </div>
       <div className="shell-secondary">
         {utility.length === 0 ? null : rows('次要页面', utility, true)}

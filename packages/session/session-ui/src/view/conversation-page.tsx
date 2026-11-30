@@ -72,6 +72,7 @@ import {
   HeadingEntriesContext,
   HeadingRevisionContext,
   useHeadingFold,
+  useSaidOnce,
   type HeadingFold,
 } from './heading-fold.tsx'
 import { useModelChoiceAsked } from '../model/model-choice-ask.ts'
@@ -428,24 +429,11 @@ function SessionMore({
   )
 }
 
-function useSaidOnce(said: string | null, say: (text: string | null) => void): void {
-  useEffect(() => {
-    if (said === null) return undefined
-    const next = (): void => say(null)
-    document.addEventListener('pointerdown', next, true)
-    document.addEventListener('keydown', next, true)
-    return () => {
-      document.removeEventListener('pointerdown', next, true)
-      document.removeEventListener('keydown', next, true)
-    }
-  }, [said, say])
-}
-
 const COPIED_SHOWN_MS = 1500
 const COPY_LABEL = {
   idle: '复制会话标识',
   copied: '已复制会话标识',
-  failed: '没有复制成功',
+  failed: '没有复制成',
 } as const
 
 function CopyItem({ value }: { readonly value: string }) {

@@ -93,7 +93,12 @@ export function InlineNotice({
           </Disclosure>
         )}
         {action !== undefined && (
-          <Button type="button" variant="ghost" className="-ml-2 mt-1" onClick={action.onClick}>
+          <Button
+            type="button"
+            variant="ghost"
+            className="-ml-2 mt-1 [&_svg]:text-ink-muted hover:[&_svg]:text-ink-primary focus-visible:[&_svg]:text-ink-primary"
+            onClick={action.onClick}
+          >
             {action.icon !== undefined && <action.icon aria-hidden="true" />}
             {action.label}
           </Button>

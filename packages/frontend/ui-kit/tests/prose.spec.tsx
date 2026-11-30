@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render } from '@testing-library/react'
-import { afterEach, expect, it } from 'vitest'
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
 import { PROSE_TRANSLATIONS, Prose } from '../src/index.ts'
 
 afterEach(cleanup)
@@ -196,4 +196,30 @@ it('lets the owning view handle a link, while unlinked content remains inert', a
   await settle()
   expect(container.querySelector('a')).toBeNull()
   expect(calls).toHaveLength(2)
+})
+
+it('copies a code block with the shared copy button, which says so in its own place either way', async () => {
+  const writeText = vi.fn(async (_text: string) => undefined)
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  const { container } = await renderProse('```ts\nconst x = 1\n```')
+  const copy = () =>
+    within(container.querySelector<HTMLElement>('[data-streamdown="code-block"]')!).getByRole(
+      'button',
+      { name: /复制/u },
+    )
+  await act(async () => {
+    fireEvent.click(copy())
+  })
+  expect(writeText).toHaveBeenCalledWith('const x = 1\n')
+  expect(copy().getAttribute('aria-label')).toBe(PROSE_TRANSLATIONS.copied)
+  cleanup()
+  writeText.mockRejectedValueOnce(new Error('Write permission denied.'))
+  const refused = await renderProse('```ts\nconst y = 2\n```')
+  const button = within(
+    refused.container.querySelector<HTMLElement>('[data-streamdown="code-block"]')!,
+  ).getByRole('button', { name: PROSE_TRANSLATIONS.copyCode })
+  await act(async () => {
+    fireEvent.click(button)
+  })
+  expect(button.getAttribute('aria-label')).toBe('没有复制成')
 })

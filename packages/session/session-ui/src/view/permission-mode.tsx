@@ -12,7 +12,13 @@ import {
   type PermissionMode,
   type PermissionModeStore,
 } from '../model/permission-mode.ts'
-import { FOLD_RANK, FoldedChoice, HeadingChoice, useHeadingRead } from './heading-fold.tsx'
+import {
+  FOLD_RANK,
+  FoldedChoice,
+  HeadingChoice,
+  useHeadingRead,
+  useSaidOnce,
+} from './heading-fold.tsx'
 import { sessionHeaderPermission } from '../parts.ts'
 
 type Props = Readonly<{ store: PermissionModeStore; tenant: string; session: string }>
@@ -43,6 +49,7 @@ export function PermissionModeAction({ store, tenant, session }: Props) {
   )
   const view = useSyncExternalStore(subscribe, () => store.read(tenant, session))
   const [said, say] = useState<string | null>(null)
+  useSaidOnce(said, say)
   if (view.kind === 'unread') return null
   if (view.kind === 'unreadable') {
     const reason = `权限处理读不到：${view.reason}`
@@ -87,7 +94,11 @@ export function PermissionModeAction({ store, tenant, session }: Props) {
               ))}
             </SelectContent>
           </Select>
-          {said === null ? null : <span role="status">{said}</span>}
+          {said === null ? null : (
+            <span className="omne-session-receipt" role="status">
+              {said}
+            </span>
+          )}
         </span>
       }
       menu={tell => (

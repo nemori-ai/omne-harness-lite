@@ -105,9 +105,9 @@ function LiveLine({ state }: { readonly state: State }): JSX.Element | null {
     )
   if (state.live.kind === 'retrying')
     return (
-      <p className="notification-quiet notification-live" role="status">
-        更新暂时连不上，列表可能不是最新的，正在重连。
-      </p>
+      <InlineNotice tone="neutral" role="status">
+        <p>更新暂时连不上，列表可能不是最新的，正在重连。</p>
+      </InlineNotice>
     )
   return null
 }
