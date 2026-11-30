@@ -74,7 +74,10 @@
         "packages/workspace/workspace-protocol",
         "packages/schedule/schedule-protocol",
         "packages/goal/goal-protocol",
-        "packages/slash-command/slash-command-protocol"
+        "packages/slash-command/slash-command-protocol",
+        "packages/drb/drb-contract",
+        "packages/drb/drb-cordis-contract",
+        "packages/drb/drb-protocol"
       ]
     },
     {
