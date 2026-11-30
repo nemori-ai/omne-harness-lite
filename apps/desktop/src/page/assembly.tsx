@@ -41,7 +41,7 @@ import {
   createModelUiModule,
   modelChoicesKey,
 } from '@omne-harness/model-ui/cordis'
-import { notificationUiModule } from '@omne-harness/notification-ui/cordis'
+import { createNotificationUiModule } from '@omne-harness/notification-ui/cordis'
 import '@omne-harness/notification-ui/notification-ui.css'
 import type { InspectionResult } from '@omne-harness/interface-protocol'
 import { measure, waitFor } from '@omne-harness/interface-ui'
@@ -189,7 +189,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         runsEnded: sessionRunsEndedKey,
       }),
       createGoalUiModule({ sessionSide, conversation: conversationTarget }),
-      notificationUiModule,
+      createNotificationUiModule({ sessions: sessionPickerKey }),
       createScheduleUiModule({
         releaseDetail,
         conversation: conversationTarget,

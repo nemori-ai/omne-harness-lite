@@ -8,6 +8,7 @@ it('the cordis entry gives the interface module, the page id and order, and the 
     'NOTIFICATION_OBJECT_PICKER',
     'PAGE_ID',
     'PAGE_ORDER',
+    'createNotificationUiModule',
     'inboxSections',
     'notificationEntry',
     'notificationObjectPicker',

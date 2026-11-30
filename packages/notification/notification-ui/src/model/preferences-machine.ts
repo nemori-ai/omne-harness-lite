@@ -142,6 +142,7 @@ export const subscriptionLanding = (source: string, type: string, scope: Scope):
 export const STRATEGY_LANDING = 'strategy'
 export const FOCUS_LANDING = 'focus'
 export const destinationLanding = (id: string): string => JSON.stringify(['destination', id])
+const ADDING = 'new-destination'
 
 function landingOf(state: State, write: Write): string {
   switch (write.kind) {
@@ -153,7 +154,7 @@ function landingOf(state: State, write: Write): string {
     case 'focus':
       return FOCUS_LANDING
     case 'add-destination':
-      return JSON.stringify(['new-destination', state.tokens + 1])
+      return JSON.stringify([ADDING, state.tokens + 1])
     case 'change-destination':
     case 'remove-destination':
       return destinationLanding(write.id)
@@ -529,6 +530,11 @@ export function destinationsOf(state: State): readonly Destination[] {
   }
   return list
 }
+
+export const latestAddOf = (state: State): Attachment | undefined =>
+  Object.entries(state.attachments).findLast(([landing]) =>
+    landing.startsWith(`["${ADDING}",`),
+  )?.[1]
 
 export const channelsOf = (state: State): readonly NotificationChannelBody[] =>
   state.destinations.value?.channels ?? []

@@ -1,4 +1,15 @@
-export { notificationUiModule, PAGE_ID, PAGE_ORDER } from './module.tsx'
+export {
+  createNotificationUiModule,
+  notificationUiModule,
+  PAGE_ID,
+  PAGE_ORDER,
+  type NotificationUiOptions,
+} from './module.tsx'
+export type {
+  NotificationSessionChoice,
+  NotificationSessionListing,
+  NotificationSessionPicker,
+} from './model/sessions.ts'
 export {
   INBOX_SECTIONS,
   NOTIFICATION_ENTRY,

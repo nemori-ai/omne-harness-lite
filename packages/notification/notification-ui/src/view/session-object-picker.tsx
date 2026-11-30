@@ -1,0 +1,101 @@
+import type { Reader } from '@omne-harness/shell-contract'
+import {
+  AddIcon,
+  ChoiceList,
+  ChoiceRow,
+  IconButton,
+  InlineNotice,
+  LoadingState,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@omne-harness/ui-kit'
+import { useEffect, useState, useSyncExternalStore, type JSX } from 'react'
+import type { NotificationSessionListing, NotificationSessionPicker } from '../model/sessions.ts'
+import type { ObjectPickerSubject } from '../points.ts'
+
+export type SessionObjectPickerProps = Readonly<{
+  sessions: Reader<NotificationSessionPicker>
+  subject: ObjectPickerSubject
+}>
+
+function useListing(
+  picker: NotificationSessionPicker | undefined,
+  tenant: string,
+  wanted: boolean,
+): NotificationSessionListing | null {
+  const [listing, setListing] = useState<NotificationSessionListing | null>(null)
+  useEffect(() => {
+    if (picker === undefined || !wanted) return undefined
+    let live = true
+    picker.list(tenant).then(
+      value => live && setListing(value),
+      () => live && setListing({ kind: 'unavailable', reason: '会话的清单读不出来。' }),
+    )
+    return () => {
+      live = false
+    }
+  }, [picker, tenant, wanted])
+  return listing
+}
+
+function Choosing({
+  listing,
+  subject,
+}: { listing: NotificationSessionListing | null } & Pick<SessionObjectPickerProps, 'subject'>) {
+  if (listing === null) return <LoadingState label="读取会话" />
+  if (listing.kind === 'unavailable')
+    return <InlineNotice tone="caution">{listing.reason}</InlineNotice>
+  if (listing.sessions.length === 0) return <InlineNotice tone="neutral">还没有会话。</InlineNotice>
+  return (
+    <ChoiceList label="只订哪个会话写的" value={undefined} onValueChange={subject.pick}>
+      {listing.sessions.map(each => (
+        <ChoiceRow key={each.session} value={each.session} label={each.label} />
+      ))}
+    </ChoiceList>
+  )
+}
+
+/** For the posts of agents: names the session picked, or lets the person pick the one session whose posts they subscribe to. */
+export function SessionObjectPicker({
+  sessions,
+  subject,
+}: SessionObjectPickerProps): JSX.Element | null {
+  const picker = useSyncExternalStore(
+    listener => sessions.subscribe(listener),
+    () => sessions.get(),
+  )
+  const [open, setOpen] = useState(false)
+  const named = subject.picked !== null
+  const listing = useListing(picker, subject.tenant, named || open)
+  if (picker === undefined) return named ? <span>{subject.picked}</span> : null
+  if (named) {
+    const known = listing?.kind === 'listed' ? listing.sessions : []
+    return (
+      <span>{known.find(each => each.session === subject.picked)?.label ?? subject.picked}</span>
+    )
+  }
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <IconButton label="只订一个会话写的" size="icon-compact">
+          <AddIcon aria-hidden="true" />
+        </IconButton>
+      </PopoverTrigger>
+      <PopoverContent align="end">
+        {open ? (
+          <Choosing
+            listing={listing}
+            subject={{
+              ...subject,
+              pick: session => {
+                setOpen(false)
+                subject.pick(session)
+              },
+            }}
+          />
+        ) : null}
+      </PopoverContent>
+    </Popover>
+  )
+}

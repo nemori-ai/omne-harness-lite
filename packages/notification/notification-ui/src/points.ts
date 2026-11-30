@@ -62,10 +62,10 @@ export const notificationObjectPicker: RenderPoint<ObjectPickerSubject> = define
   title: '挑一个对象来订',
   key: 'the name of the source, as the server registers it on notification.sources: OmneExtensionPoints show notification.sources lists the names',
   summary:
-    'How a person picks one object of a source, to subscribe to the events about that object alone. A source with no picker can only be subscribed to as a whole.',
+    'How a person picks one object of a source, to subscribe to the events about that object alone, and how an object picked before is named. A source with no picker can only be subscribed to as a whole.',
   keysFrom: NOTIFICATION_SOURCES,
   subject:
-    'tenant, the tenant the person is, as text; type, the name of the event type being subscribed to; picked, the subject picked now or null; and pick(subject), which hands back the subject of the object the person chose, as the source writes it on its events',
+    'tenant, the tenant the person is, as text; type, the name of the event type being subscribed to; picked, null where the person is to pick, or the subject of an object picked before, which the drawing then names for a person; and pick(subject), which hands back the subject of the object the person chose, as the source writes it on its events',
   example: [
     '{"point":"notification.object-picker","key":"agent.posts","module":"pick-session.js","export":"pick"}',
     'pick-session.js:',

@@ -83,6 +83,11 @@ model.provider.models.row | 一个模型 | 一个型号的事实、开关与缺�
 notification.page | 通知页 | 各处发来的通知 | shell.workspace.page | tokens style | 一直在 | notification-ui
 notification.page.filter | 通知的筛选 | 只看没了结的，或看全部 | notification.page | tokens style | 一直在 | notification-ui
 notification.page.group | 通知的分组 | 没了结的一组，或已了结的一组 | notification.page | tokens style | 这一组有通知时 | notification-ui
+notification.page.preferences-toggle | 订阅与提醒的开关 | 打开或收起订阅与提醒 | notification.page | tokens style | 一直在 | notification-ui
+notification.preferences | 订阅与提醒 | 订什么、怎样提醒、送到哪 | notification.page | tokens style | 打开订阅与提醒之后 | notification-ui
+notification.preferences.pane | 三格里的一格 | 这一格的内容 | notification.preferences | tokens style | 打开订阅与提醒之后 | notification-ui
+notification.preferences.tabs | 订阅与提醒的三格 | 订阅、提醒、去处 | notification.preferences | tokens style | 打开订阅与提醒之后 | notification-ui
+notification.preferences.tabs.tab | 三格里的一格的名字 | 点一下看这一格 | notification.preferences.tabs | tokens style | 打开订阅与提醒之后 | notification-ui
 notification.row | 一条通知 | 列表里的一条 | notification.page.group | tokens style | 有通知时 | notification-ui
 notification.row.actions | 通知的动作 | 办完、划掉、恢复 | notification.row | tokens style | 有通知时 | notification-ui
 notification.row.detail | 通知的正文 | 点开之后的内容 | notification.row | tokens style | 点开一条之后 | notification-ui

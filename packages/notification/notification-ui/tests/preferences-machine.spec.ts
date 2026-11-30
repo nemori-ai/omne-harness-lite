@@ -7,6 +7,7 @@ import {
   TEXTS,
   destinationLanding,
   destinationsOf,
+  latestAddOf,
   shownStrategyOf,
   step,
   subscriptionLanding,
@@ -466,5 +467,45 @@ describe('the params of a strategy as a JSON tree', () => {
       ],
     })
     expect(() => treeOf(Number.NaN)).toThrow(TypeError)
+  })
+})
+
+describe('the destination added last', () => {
+  const add = (address: string): Event => ({
+    kind: 'write',
+    write: { kind: 'add-destination', channel: 'mail', address, minLevel: 'weak' },
+  })
+  const refused = (landing: string): Event => ({
+    kind: 'written',
+    landing,
+    write: 'add-destination',
+    answer: { outcome: 'invalid', body: { reason: 'address' } } as never,
+  })
+
+  it('is nothing before any is added, and waits while the first is on its way', () => {
+    expect(latestAddOf(READY)).toBeUndefined()
+    const first = add('a')
+    expect(latestAddOf(run([first], READY).state)).toEqual({
+      kind: 'pending',
+      write: (first as Extract<Event, { kind: 'write' }>).write,
+    })
+  })
+
+  it('is what became of the latest one, whatever became of those before it', () => {
+    const one = JSON.stringify(['new-destination', 4])
+    const two = JSON.stringify(['new-destination', 5])
+    const failed = run([add('a'), refused(one)], READY).state
+    expect(latestAddOf(failed)).toEqual({ kind: 'failed', text: TEXTS.address })
+    const again = run([add('b')], failed).state
+    expect(latestAddOf(again)).toMatchObject({ kind: 'pending' })
+    expect(latestAddOf(run([refused(two)], again).state)).toEqual({
+      kind: 'failed',
+      text: TEXTS.address,
+    })
+    const changed = run(
+      [{ kind: 'write', write: { kind: 'remove-destination', id: 'd1' } }],
+      failed,
+    ).state
+    expect(latestAddOf(changed)).toEqual({ kind: 'failed', text: TEXTS.address })
   })
 })

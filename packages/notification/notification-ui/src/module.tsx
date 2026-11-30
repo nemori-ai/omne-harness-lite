@@ -3,12 +3,14 @@ import {
   type NotificationProtocol,
 } from '@omne-harness/notification-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
-import { needProtocol } from '@omne-harness/shell-contract'
+import { needPoint, needProtocol, type ServiceKey } from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { InboxHub } from './model/inbox-hub.ts'
+import { AGENT_POSTS_SOURCE, type NotificationSessionPicker } from './model/sessions.ts'
 import { watchStrongArrivals } from './model/strong-arrivals.ts'
 import { inboxSections, notificationEntry, notificationObjectPicker } from './points.ts'
 import { InboxPage } from './view/inbox-page.tsx'
+import { SessionObjectPicker } from './view/session-object-picker.tsx'
 import { UnresolvedBadge } from './view/unresolved-badge.tsx'
 import { notificationParts } from './parts.ts'
 
@@ -57,26 +59,40 @@ function contribute(shell: ShellService, hub: InboxHub): void {
   })
 }
 
+/** What the assembly hands in: where the sessions of a tenant are listed, as the session interface provides it. Without it the posts of agents can only be subscribed to as a whole. */
+export type NotificationUiOptions = Readonly<{ sessions?: ServiceKey<NotificationSessionPicker> }>
+
 /** The notification page with its count, its page is there always, its count only while `notification/v2` is served. */
-export const notificationUiModule = defineUiModule({
-  name: 'notification-ui',
-  needs: { notification: needProtocol<ClientOf<NotificationProtocol>>(notificationProtocol) },
-  apply(shell, { notification: client }) {
-    const hub = new InboxHub({ client })
-    for (const part of notificationParts) part.declare(shell)
-    inboxSections.declare(shell)
-    notificationEntry.declare(shell)
-    notificationObjectPicker.declare(shell)
-    contribute(shell, hub)
-    const stopArrivals = watchStrongArrivals({
-      hub,
-      scope: shell.scope,
-      page: PAGE_ID,
-      toast: toast => shell.toast(toast),
-    })
-    return () => {
-      stopArrivals()
-      hub.dispose()
-    }
-  },
-})
+export function createNotificationUiModule(options: NotificationUiOptions = {}) {
+  return defineUiModule({
+    name: 'notification-ui',
+    needs: {
+      notification: needProtocol<ClientOf<NotificationProtocol>>(notificationProtocol),
+      sessions: needPoint(options.sessions, { optional: true }),
+    },
+    apply(shell, { notification: client, sessions }) {
+      const hub = new InboxHub({ client })
+      for (const part of notificationParts) part.declare(shell)
+      inboxSections.declare(shell)
+      notificationEntry.declare(shell)
+      notificationObjectPicker.declare(shell)
+      if (sessions !== undefined)
+        notificationObjectPicker.put(shell, AGENT_POSTS_SOURCE, ({ subject }) => (
+          <SessionObjectPicker sessions={sessions} subject={subject} />
+        ))
+      contribute(shell, hub)
+      const stopArrivals = watchStrongArrivals({
+        hub,
+        scope: shell.scope,
+        page: PAGE_ID,
+        toast: toast => shell.toast(toast),
+      })
+      return () => {
+        stopArrivals()
+        hub.dispose()
+      }
+    },
+  })
+}
+
+export const notificationUiModule = createNotificationUiModule()
