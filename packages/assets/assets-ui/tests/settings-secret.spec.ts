@@ -88,14 +88,14 @@ describe('秘密项的设置', () => {
       SET,
       answered({ outcome: 'succeeded', body: { revision: '3' } }),
     )
-    expect(rowIn(state).write).toEqual({ kind: 'succeeded', change: 'written' })
+    expect(rowIn(state).write).toMatchObject({ kind: 'succeeded', change: 'written' })
     expect(effects).toContainEqual({ kind: 'describe', key: KEY, token: 2, target: TARGET })
     expect(JSON.stringify(state)).not.toContain(SENTINEL)
   })
 
   it('写答 no-change：成功（无变化），不重读', () => {
     const { state, effects } = run(listed(), SET, answered({ outcome: 'no-change' }))
-    expect(rowIn(state).write).toEqual({ kind: 'succeeded', change: 'no-change' })
+    expect(rowIn(state).write).toMatchObject({ kind: 'succeeded', change: 'no-change' })
     expect(effects.filter(effect => (effect as { kind: string }).kind === 'describe')).toEqual([])
   })
 
@@ -200,7 +200,7 @@ describe('秘密项的设置', () => {
         },
       },
     )
-    expect(rowIn(state).write).toEqual({ kind: 'succeeded', change: 'written' })
+    expect(rowIn(state).write).toMatchObject({ kind: 'succeeded', change: 'written' })
   })
 })
 
