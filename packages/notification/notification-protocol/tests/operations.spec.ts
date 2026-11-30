@@ -47,6 +47,7 @@ const destination = {
 }
 const READS = [
   'list-inbox',
+  'list-standing',
   'read-notification',
   'query-send',
   'list-subscriptions',
@@ -72,7 +73,7 @@ const COMMITS = [
 ]
 
 describe('notification/v2', () => {
-  it('is notification major 2 with nine reads, twelve commits and one observation', () => {
+  it('is notification major 2 with ten reads, twelve commits and one observation', () => {
     expect([notificationProtocol.name, notificationProtocol.major]).toEqual(['notification', 2])
     expect(Object.keys(operations).sort()).toEqual([...READS, ...COMMITS].sort())
     expect(Object.keys(observations)).toEqual(['observe-changes'])
@@ -121,6 +122,36 @@ describe('the inbox', () => {
       { ...body, extra: true },
     ])
       expect(readSample(operations['list-inbox'].body, bad).ok).toBe(false)
+  })
+
+  it('lists the open standing items of one recipient, each with its level', () => {
+    const standing = operations['list-standing']
+    expect(standing.since).toBe(2)
+    expectRoundTrip(standing.body, { tenant, recipient: person })
+    const item = {
+      id: 'i1',
+      source: 'demo.calendar',
+      type: 'feed-broken',
+      subject: 'cal/a',
+      title: 'Calendar feed is broken',
+      locator: { kind: 'calendar', ref: 'a' },
+      since: instant,
+      level: 'strong',
+    }
+    expectRoundTrip(standing.outcomes.succeeded, { items: [item] })
+    expectRoundTrip(standing.outcomes.succeeded, {
+      items: [{ ...item, subject: null, locator: null, level: 'weak' }],
+    })
+    expectRoundTrip(standing.outcomes.succeeded, { items: [] })
+    expect(Object.keys(standing.outcomes).sort()).toEqual(
+      ['basis-unavailable', 'denied', 'invalid', 'protocol-rejected', 'succeeded'].sort(),
+    )
+    for (const bad of [
+      { ...item, level: 'off' },
+      { ...item, since: 'yesterday' },
+    ])
+      expect(readSample(standing.outcomes.succeeded, { items: [bad] }).ok).toBe(false)
+    expect(readSample(standing.body, { tenant, recipient: { kind: 'team' } }).ok).toBe(false)
   })
 
   it('reads one notification in full, with every kind of cause and every mark', () => {
@@ -473,6 +504,7 @@ describe('the observation', () => {
 describe('the invalid outcome', () => {
   const INVALID: Record<string, readonly string[]> = {
     'list-inbox': [],
+    'list-standing': [],
     'read-notification': [],
     mark: [],
     'snooze-notification': [],

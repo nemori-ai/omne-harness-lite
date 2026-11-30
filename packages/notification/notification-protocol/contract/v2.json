@@ -1,7 +1,7 @@
 {
   "digests": {
     "1": "sha256:10ae6c8f1c40944c018d7c2640c6920831d59545f4fcae60e4447fcb88ed9df4",
-    "2": "sha256:907704bd25b43662d178a7bb7702cf5c1c38f63839a936d8f13e3566d88f00d1"
+    "2": "sha256:cc2059f2ae27994944576edf011afc3e183e91e741d0538dfabaa54a4d03c12e"
   },
   "major": 2,
   "name": "notification",
@@ -1419,6 +1419,166 @@
             "kind": "object"
           }
         }
+      },
+      "list-standing": {
+        "body": {
+          "fields": {
+            "recipient": {
+              "rule": {
+                "kind": "one-of",
+                "rules": [
+                  {
+                    "fields": {
+                      "kind": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "person"
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  {
+                    "fields": {
+                      "kind": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "agent"
+                          ]
+                        }
+                      },
+                      "ref": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  }
+                ]
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "invalid": {
+            "fields": {
+              "reason": {
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "request"
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "items": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "id": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "level": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "weak",
+                            "strong"
+                          ]
+                        }
+                      },
+                      "locator": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "fields": {
+                                "kind": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "ref": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "since": {
+                        "rule": {
+                          "kind": "instant"
+                        }
+                      },
+                      "source": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "subject": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "title": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "type": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 2
       },
       "list-subscriptions": {
         "body": {

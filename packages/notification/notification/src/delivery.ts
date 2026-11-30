@@ -1,11 +1,9 @@
 import {
   beatSlot,
-  findEventType,
   planBeat,
   planStrong,
   recipientKey,
   sameRecipient,
-  selectRecipients,
   type Beat,
   type BoxEntry,
   type ChannelContribution,
@@ -18,7 +16,6 @@ import {
   type RetryPolicy,
   type SendIdentity,
   type StandingItem,
-  type StandingRead,
   type TenantId,
 } from '@omne-harness/notification-contract'
 import { gateOf, type Batched } from './attention-gate.ts'
@@ -31,6 +28,7 @@ import type {
 import type { DeliveryState, NotificationStore, StoreAnswer } from './store.ts'
 import type { FormResult } from './transactions/deliver.ts'
 import { withBuiltin, type RecipientDefaults } from './transactions/destinations.ts'
+import { standingFor } from './standing-for.ts'
 import { unitOf } from './txn.ts'
 
 export type DeliveryConfig = Readonly<{
@@ -150,31 +148,12 @@ function passOf(
   }
 }
 
-/** Who a standing item is for. Null: it cannot be decided now. */
-async function addressees(deps: DeliveryDependencies, pass: Pass, item: StandingItem) {
-  const source = deps.sources.lookup(item.source, pass.tenant)
-  const declared =
-    source.kind === 'registered' ? findEventType(source.declaration, item.type) : null
-  if (declared?.kind.kind !== 'standing') return []
-  const subscriptions = await deps.store.subscriptionsFor(pass.tenant, item.source, item.type)
-  if (subscriptions.kind === 'unavailable') return null
-  const addressing = { subject: item.subject, named: [], origin: null }
-  return selectRecipients(addressing, declared, pass.recipients, subscriptions.value, pass.now)
-}
-
 async function readStanding(deps: DeliveryDependencies, pass: Pass): Promise<Standing> {
-  let read: StandingRead
-  try {
-    read = await deps.standing.read(pass.tenant)
-  } catch {
-    return UNREADABLE
-  }
-  if (read.kind !== 'ok') return UNREADABLE
+  const addressed = await standingFor(deps, pass.tenant, pass.recipients, pass.now)
+  if (addressed === null) return UNREADABLE
   const open = new Map<string, Instant[]>()
   const strongItems: Reminder[] = []
-  for (const item of read.items) {
-    const selected = await addressees(deps, pass, item)
-    if (selected === null) return UNREADABLE
+  for (const { item, selected } of addressed) {
     for (const { recipient, level } of selected) {
       const key = recipientKey(recipient)
       open.set(key, [...(open.get(key) ?? []), item.since])

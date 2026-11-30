@@ -4,6 +4,7 @@ export {
   type NotificationProtocol,
   type NotificationChannelBody,
   type NotificationSourceBody,
+  type NotificationStandingBody,
   type NotificationStrategyBody,
   type NotificationSubscriptionBody,
   type NotificationSummaryBody,

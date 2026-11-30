@@ -83,6 +83,16 @@ const view = object({
   body: { rule: string },
   locator: { rule: locator },
 })
+const standingItem = object({
+  id: { rule: text },
+  source: { rule: text },
+  type: { rule: text },
+  subject: { rule: nullable(text) },
+  title: { rule: text },
+  locator: { rule: locator },
+  since: { rule: instant },
+  level: { rule: literal('weak', 'strong') },
+})
 const received = ruleCodec(object({ recipients: { rule: array(recipient) } }))
 const subscriptionKey = {
   recipient: { rule: recipient },
@@ -235,6 +245,15 @@ export const notificationProtocol = defineProtocol({
         ),
         invalid: invalid(),
         'not-found': none,
+      },
+    },
+    'list-standing': {
+      ...read,
+      since: 2,
+      body: ruleCodec(object(ofRecipient)),
+      outcomes: {
+        succeeded: ruleCodec(object({ items: { rule: array(standingItem) } })),
+        invalid: invalid(),
       },
     },
     'read-notification': {
@@ -446,6 +465,7 @@ export const notificationProtocol = defineProtocol({
 export type NotificationProtocol = typeof notificationProtocol
 export type NotificationSummaryBody = RuleValue<typeof summary>
 export type NotificationViewBody = RuleValue<typeof view>
+export type NotificationStandingBody = RuleValue<typeof standingItem>
 export type NotificationSubscriptionBody = RuleValue<typeof subscription>
 export type NotificationDestinationBody = RuleValue<typeof destination>
 export type NotificationSourceBody = RuleValue<typeof source>

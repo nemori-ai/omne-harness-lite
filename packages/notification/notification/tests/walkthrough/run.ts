@@ -47,7 +47,8 @@ const sending = createSending({
   limits: { bodyLength: 4000, causalDepth: 3 },
   defaults,
 })
-const inbox = createInbox({ authority, store, clock, pageLimit: 50 })
+const standing = fakeStanding()
+const inbox = createInbox({ authority, store, standing, sources, clock, pageLimit: 50 })
 const creators = fakeCreators()
 const subscriptions = createSubscriptions({
   authority,
@@ -69,7 +70,7 @@ const delivery = createDelivery({
   channels,
   sources,
   authority,
-  standing: fakeStanding(),
+  standing,
   clock,
   hints,
   defaults,

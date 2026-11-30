@@ -10,6 +10,7 @@
 - `NotificationDestinationBody` · `notification-protocol.d.ts`
 - `NotificationProtocol` · `notification-protocol.d.ts`
 - `NotificationSourceBody` · `notification-protocol.d.ts`
+- `NotificationStandingBody` · `notification-protocol.d.ts`
 - `NotificationStrategyBody` · `notification-protocol.d.ts`
 - `NotificationSubscriptionBody` · `notification-protocol.d.ts`
 - `NotificationSummaryBody` · `notification-protocol.d.ts`
@@ -25,7 +26,7 @@
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { notificationProtocol, type NotificationDestinationBody, type NotificationProtocol, type NotificationChannelBody, type NotificationSourceBody, type NotificationStrategyBody, type NotificationSubscriptionBody, type NotificationSummaryBody, type NotificationViewBody, } from './notification-protocol.ts';
+export { notificationProtocol, type NotificationDestinationBody, type NotificationProtocol, type NotificationChannelBody, type NotificationSourceBody, type NotificationStandingBody, type NotificationStrategyBody, type NotificationSubscriptionBody, type NotificationSummaryBody, type NotificationViewBody, } from './notification-protocol.ts';
 export { TIERED_BEAT_BATCH, TIERED_STRATEGY_KIND, isTieredParams, type TieredParamsBody, type TieredSchedule, type TieredScope, } from './tiered-params.ts';
 ```
 
@@ -648,6 +649,83 @@ declare const view: {
                     {
                         readonly kind: 'null';
                     }
+                ];
+            };
+        };
+    };
+};
+declare const standingItem: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly id: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly source: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly type: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly subject: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly title: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly locator: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                            readonly ref: {
+                                rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly since: {
+            rule: {
+                readonly kind: 'instant';
+            };
+        };
+        readonly level: {
+            rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "weak",
+                    "strong"
                 ];
             };
         };
@@ -1378,6 +1456,45 @@ export declare const notificationProtocol: {
                 readonly after: number | null;
                 readonly filter: "all" | "unresolved";
                 readonly limit: number;
+                readonly recipient: {
+                    readonly kind: "person";
+                } | {
+                    readonly kind: "agent";
+                    readonly ref: string;
+                };
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'list-standing': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly items: readonly {
+                        readonly id: string;
+                        readonly level: "strong" | "weak";
+                        readonly locator: {
+                            readonly kind: string;
+                            readonly ref: string;
+                        } | null;
+                        readonly since: import("@omne-harness/utc-instant").Instant;
+                        readonly source: string;
+                        readonly subject: string | null;
+                        readonly title: string;
+                        readonly type: string;
+                    }[];
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "request";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 2;
+            readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly recipient: {
                     readonly kind: "person";
                 } | {
@@ -2446,6 +2563,7 @@ export declare const notificationProtocol: {
 export type NotificationProtocol = typeof notificationProtocol;
 export type NotificationSummaryBody = RuleValue<typeof summary>;
 export type NotificationViewBody = RuleValue<typeof view>;
+export type NotificationStandingBody = RuleValue<typeof standingItem>;
 export type NotificationSubscriptionBody = RuleValue<typeof subscription>;
 export type NotificationDestinationBody = RuleValue<typeof destination>;
 export type NotificationSourceBody = RuleValue<typeof source>;

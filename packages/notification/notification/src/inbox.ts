@@ -12,13 +12,23 @@ import {
   instantSchema,
   type TenantId,
 } from '@omne-harness/notification-contract'
-import { ask, type AuthorityAction, type Clock, type NotificationAuthority } from './ports.ts'
+import {
+  ask,
+  type AuthorityAction,
+  type Clock,
+  type NotificationAuthority,
+  type StandingItems,
+} from './ports.ts'
+import { standingFor } from './standing-for.ts'
+import type { NotificationSources } from './registries.ts'
 import type { NotificationStore, StoreAnswer } from './store.ts'
 import type { SnoozeResult } from './transactions/mark.ts'
 
 export type InboxDependencies = Readonly<{
   authority: NotificationAuthority
   store: NotificationStore
+  standing: StandingItems
+  sources: NotificationSources
   clock: Clock
   pageLimit: number
   /** Told after a commit that changes when a tenant's notifications are remindable. */
@@ -84,6 +94,19 @@ export function createInbox(deps: InboxDependencies): NotificationInbox {
       const page = await deps.store.box(ctx.tenant, query)
       if (page.kind === 'unavailable') return UNAVAILABLE
       return { kind: 'done', recalled: false, value: page.value }
+    },
+
+    async standing(ctx, input) {
+      const recipient = parseWith(recipientRefSchema, input)
+      if (!('ok' in recipient)) return refuse('invalid-request')
+      const blocked = await gate(ctx, 'read-inbox', recipient.ok)
+      if (blocked !== null) return blocked
+      const addressed = await standingFor(deps, ctx.tenant, [recipient.ok], deps.clock.now())
+      if (addressed === null) return UNAVAILABLE
+      const value = addressed.flatMap(({ item, selected }) =>
+        selected.map(({ level }) => ({ ...item, level })),
+      )
+      return { kind: 'done', recalled: false, value }
     },
 
     async read(ctx, input) {
