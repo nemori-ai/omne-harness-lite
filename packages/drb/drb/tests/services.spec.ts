@@ -1,0 +1,528 @@
+import { describe, expect, it } from 'vitest'
+import type { DrbId, MemberId } from '@omne-harness/drb-contract'
+import { AGENT, ASKER, codeOf, dir, inner, OTHER, PERSON, role, valueOf, world } from './world.ts'
+
+const m = (n: number) => `m${String(n)}` as MemberId
+
+describe('building and reading a DRB', () => {
+  it('makes a DRB once per request key, and says of each member whether it can be used', async () => {
+    const w = world()
+    const made = valueOf(
+      await w.services.manage.create(ASKER, AGENT, {
+        title: 'Spring',
+        purpose: 'the campaign',
+        scope: 'this year',
+        members: [
+          { ref: dir('/materials'), role: role('materials') },
+          { ref: dir('/offline/x'), role: role('archive') },
+        ],
+        request: 'r1',
+      }),
+    )
+    expect([made.recalled, made.drb.createdBy, made.drb.definition.sleep]).toEqual([
+      false,
+      AGENT,
+      { kind: 'never', reason: 'no sleep policy was given' },
+    ])
+    expect(made.members.map(each => [each.member.role.name, each.availability])).toEqual([
+      ['materials', { state: 'ready' }],
+      ['archive', { state: 'unavailable', reason: 'the disk is away' }],
+    ])
+    const input = {
+      title: 'Spring',
+      purpose: 'the campaign',
+      scope: 'this year',
+      members: [],
+      request: 'r1',
+    }
+    expect(codeOf(await w.services.manage.create(ASKER, AGENT, input))).toBe('request-conflict')
+  })
+
+  it('refuses a member the asker cannot see by its place and role, and one whose kind is not there as not checkable', async () => {
+    const w = world()
+    const create = (ref: Parameters<typeof dir>[0] | { kind: string; identity: string }) =>
+      w.services.manage.create(ASKER, AGENT, {
+        title: 't',
+        purpose: '',
+        scope: '',
+        members: [
+          { ref: dir('/ok'), role: role('ok') },
+          { ref: typeof ref === 'string' ? dir(ref) : ref, role: role('second') },
+        ],
+        request: 'r',
+      })
+    expect(await create('/hidden')).toEqual({
+      kind: 'refused',
+      refusal: {
+        code: 'member-not-found',
+        reason: 'member 2 "second" (workspace) is not there, or you may not see it',
+        next: 'name a resource you can see',
+      },
+    })
+    expect(await create({ kind: 'mail', identity: 'x' })).toEqual({
+      kind: 'basis-unavailable',
+      reason:
+        'member 2 "second" (mail) cannot be checked now: no resource kind "mail" is there now',
+    })
+    expect(w.store.commits()).toBe(0)
+  })
+
+  it('shows each member by what its kind answers; a kind that throws leaves only its member unknown', async () => {
+    const w = world()
+    const id = await w.make('Spring', [
+      ['materials', dir('/materials')],
+      ['odd', { kind: 'broken', identity: 'b' }],
+    ])
+    w.ports.selected.set('session-1', id)
+    const view = valueOf(await w.services.manage.show(ASKER, id))
+    expect([
+      view.standing,
+      view.aggregate && [view.aggregate.ready, view.aggregate.notReady, view.aggregate.unknown],
+    ]).toEqual(['awake', [1, 0, 1]])
+    const [materials, odd] = view.members ?? []
+    expect(materials?.operations).toEqual([
+      expect.objectContaining({ name: 'search', effect: 'internal', conditions: [] }),
+      expect.objectContaining({ name: 'write', effect: 'internal' }),
+      expect.objectContaining({ name: 'send', effect: 'external' }),
+    ])
+    expect([materials?.resolved.state, materials?.changes]).toEqual([
+      'found',
+      { state: 'query-only', how: 'search reads it again' },
+    ])
+    expect([odd?.availability, odd?.operations]).toEqual([
+      { state: 'basis-unavailable', reason: 'the resource kind "broken" did not answer: boom' },
+      { unsupported: 'the resource kind "broken" did not answer: boom' },
+    ])
+    expect(view.users).toEqual({ kind: 'read', value: [{ ref: 'session-1', idleSince: null }] })
+    expect(view.recent.map(entry => entry.what.kind)).toEqual(['created'])
+  })
+
+  it('answers a DRB of another tenant and one that never was as not found, and says so when the users cannot be read', async () => {
+    const w = world()
+    const id = await w.make('Spring', [])
+    expect(codeOf(await w.services.manage.show(OTHER, id))).toBe('not-found')
+    expect(codeOf(await w.services.manage.show(ASKER, 'drb_zzzzzzzz' as DrbId))).toBe('not-found')
+    w.ports.without('consumers', 'subscriptions')
+    const view = valueOf(await w.services.manage.show(ASKER, id))
+    expect([view.users, view.subscribers]).toEqual([
+      { kind: 'unavailable', reason: 'nothing adapts the port "consumers" of DRB now' },
+      { kind: 'unavailable', reason: 'nothing adapts the port "subscriptions" of DRB now' },
+    ])
+    w.store.unreadable(true)
+    expect(await w.services.manage.show(ASKER, id)).toEqual({
+      kind: 'basis-unavailable',
+      reason: 'the DRB storage cannot be read now',
+    })
+  })
+
+  it('adjusts at the revision read, and says the revision it stands at and the cycle it would make', async () => {
+    const w = world()
+    const a = await w.make('a', [['materials', dir('/materials')]])
+    const b = await w.make('b', [['all of a', inner(a)]])
+    const adjusted = valueOf(
+      await w.services.manage.adjust(ASKER, PERSON, a, 1, {
+        add: [{ ref: dir('/drafts'), role: role('drafts') }],
+      }),
+    )
+    expect([adjusted.drb.definition.revision, adjusted.added]).toEqual([2, [m(2)]])
+    expect(await w.services.manage.adjust(ASKER, PERSON, a, 1, { title: 'x' })).toMatchObject({
+      refusal: { code: 'stale-revision', detail: { current: 2 } },
+    })
+    expect(
+      await w.services.manage.adjust(ASKER, PERSON, a, 2, {
+        add: [{ ref: inner(b), role: role('b') }],
+      }),
+    ).toMatchObject({
+      refusal: { code: 'cycle', detail: { through: [a, b, a] } },
+    })
+    const unseen = { add: [{ ref: dir('/hidden'), role: role('h') }] }
+    expect(codeOf(await w.services.manage.adjust(ASKER, PERSON, a, 2, unseen))).toBe(
+      'member-not-found',
+    )
+    expect(
+      valueOf(await w.services.manage.history(ASKER, a, 0, 10)).map(entry => [
+        entry.what.kind,
+        entry.by.kind,
+      ]),
+    ).toEqual([
+      ['created', 'agent'],
+      ['adjusted', 'person'],
+    ])
+  })
+
+  it('derives a new DRB that keeps, replaces or holds what it came from, and takes over nothing else', async () => {
+    const w = world()
+    const from = await w.make('Spring', [
+      ['materials', dir('/materials')],
+      ['drafts', dir('/drafts')],
+    ])
+    const derived = valueOf(
+      await w.services.manage.derive(ASKER, PERSON, {
+        from,
+        title: 'Autumn',
+        purpose: 'next one',
+        scope: '',
+        keep: [{ member: m(1) }, { member: m(2), ref: dir('/drafts-2'), role: role('new drafts') }],
+        reference: true,
+        add: [{ ref: dir('/finals'), role: role('finals') }],
+        request: 'd1',
+      }),
+    )
+    expect(derived.drb.id).not.toBe(from)
+    expect(derived.drb.derivedFrom).toEqual({ drb: from, revision: 1 })
+    expect(
+      derived.drb.definition.members.map(member => [member.role.name, member.ref.identity]),
+    ).toEqual([
+      ['materials', '/materials'],
+      ['new drafts', '/drafts-2'],
+      ['Spring', from],
+      ['finals', '/finals'],
+    ])
+    const base = { from, title: 'x', purpose: '', scope: '', keep: [], add: [], request: 'd2' }
+    expect(
+      codeOf(
+        await w.services.manage.derive(ASKER, PERSON, {
+          ...base,
+          reference: false,
+          keep: [{ member: m(9) }],
+        }),
+      ),
+    ).toBe('unknown-member')
+    const basis = valueOf(await w.services.close.impact(ASKER, from, 'release')).basis
+    valueOf(await w.services.close.release(ASKER, PERSON, from, basis))
+    expect(
+      codeOf(await w.services.manage.derive(ASKER, PERSON, { ...base, reference: true })),
+    ).toBe('released')
+    const after = valueOf(
+      await w.services.manage.derive(ASKER, PERSON, {
+        ...base,
+        reference: false,
+        keep: [{ member: m(1) }],
+      }),
+    )
+    expect(after.drb.definition.members.map(member => member.ref.identity)).toEqual(['/materials'])
+  })
+})
+
+describe('doing something through a DRB', () => {
+  const setup = async () => {
+    const w = world()
+    const inside = await w.make('inner', [['notes', dir('/notes')]])
+    const id = await w.make('Spring', [
+      ['materials', dir('/root', 'materials')],
+      ['drafts', dir('/root/drafts')],
+      ['more', inner(inside)],
+    ])
+    const run = (operation: string, input: object, request: string | null = null) =>
+      w.services.operate.do(ASKER, AGENT, { drb: id, operation, input: input as never, request })
+    return { ...w, id, inside, run }
+  }
+
+  it('binds the input to the scope of the member, records the operation, calls the tool once in the name of the caller, and gives its result as it is', async () => {
+    const w = await setup()
+    const done = valueOf(await w.run('drafts.write', { path: 'a/../poster.md', text: 'hi' }))
+    expect(done).toEqual({
+      call: 'call-1',
+      result: { did: 'write', args: { path: '/root/drafts/poster.md', text: 'hi' } },
+      recalled: false,
+    })
+    expect(w.ports.calls).toEqual([
+      {
+        asker: ASKER,
+        target: { tool: 'Files', command: 'write' },
+        args: { path: '/root/drafts/poster.md', text: 'hi' },
+      },
+    ])
+    expect(
+      valueOf(await w.services.manage.history(ASKER, w.id, 1, 10)).map(entry => entry.what),
+    ).toEqual([
+      {
+        kind: 'operation',
+        member: [m(2)],
+        operation: 'write',
+        request: null,
+        intent: expect.any(String),
+      },
+      { kind: 'call', of: 2, call: 'call-1' },
+    ])
+    expect(valueOf(await w.run('m1.search', { path: 'logo.png' })).result).toEqual({
+      did: 'find',
+      args: { path: '/root/materials/logo.png' },
+    })
+    expect(valueOf(await w.run('more/notes.search', { path: 'x' })).result).toEqual({
+      did: 'find',
+      args: { path: '/notes/x' },
+    })
+  })
+
+  it('refuses what leaves the scope, what names no member or no operation, and an outside effect without a request key, before anything is recorded or called', async () => {
+    const w = await setup()
+    const refusals = [
+      await w.run('drafts.write', { path: '../materials/logo.png' }),
+      await w.run('drafts.write', { path: '/etc/passwd' }),
+      await w.run('nobody.write', { path: 'a' }),
+      await w.run('drafts.fly', { path: 'a' }),
+      await w.run('more.search', { path: 'a' }),
+      await w.run('drafts', { path: 'a' }),
+      await w.run('drafts/.write', { path: 'a' }),
+      await w.run('drafts.send', { path: 'a' }),
+    ]
+    expect(refusals.map(codeOf)).toEqual([
+      'out-of-scope',
+      'out-of-scope',
+      'unknown-member',
+      'unknown-operation',
+      'unsupported',
+      'invalid-operation',
+      'invalid-operation',
+      'request-required',
+    ])
+    expect([w.ports.calls, valueOf(await w.services.manage.history(ASKER, w.id, 1, 10))]).toEqual([
+      [],
+      [],
+    ])
+  })
+
+  it('does an outside effect once per request key: asked again it answers what the first call came to, and another intent is a conflict', async () => {
+    const w = await setup()
+    const first = valueOf(await w.run('drafts.send', { path: 'poster.md' }, 'k1'))
+    w.ports.live.add('call-1')
+    const again = valueOf(await w.run('drafts.send', { path: 'poster.md' }, 'k1'))
+    expect([first.call, again]).toEqual([
+      'call-1',
+      { call: 'call-1', result: { outcomeOf: 'call-1', ended: false }, recalled: true },
+    ])
+    expect(codeOf(await w.run('drafts.send', { path: 'other.md' }, 'k1'))).toBe('request-conflict')
+    expect(w.ports.calls).toHaveLength(1)
+  })
+
+  it('keeps an outcome that is not known as not known, and a call the tool refused as not made', async () => {
+    const w = await setup()
+    w.ports.answerCalls(() => ({ kind: 'unknown', call: null }))
+    expect(await w.run('drafts.send', { path: 'a' }, 'k1')).toEqual({ kind: 'unknown' })
+    w.ports.answerCalls(null)
+    expect(await w.run('drafts.send', { path: 'a' }, 'k1')).toEqual({ kind: 'unknown' })
+    expect(w.ports.calls).toHaveLength(1)
+    w.ports.answerCalls(() => ({ kind: 'refused', reason: 'the person said no' }))
+    expect(await w.run('drafts.send', { path: 'b' }, 'k2')).toMatchObject({
+      refusal: { code: 'refused-by-tool', reason: 'the person said no' },
+    })
+    expect(codeOf(await w.run('drafts.send', { path: 'b' }, 'k2'))).toBe('not-made')
+    w.ports.answerCalls(() => {
+      throw new Error('the wire broke')
+    })
+    expect(await w.run('drafts.write', { path: 'c' })).toEqual({ kind: 'unknown' })
+    expect(valueOf(await w.services.close.impact(ASKER, w.id, 'release')).impact.unsettled).toEqual(
+      ['operation #2', 'operation #5'],
+    )
+  })
+
+  it('does nothing through a released DRB, nor through an inner one that was released', async () => {
+    const w = await setup()
+    const basis = valueOf(await w.services.close.impact(ASKER, w.inside, 'release')).basis
+    valueOf(await w.services.close.release(ASKER, PERSON, w.inside, basis))
+    expect(codeOf(await w.run('more/notes.search', { path: 'x' }))).toBe('unknown-member')
+    const outer = valueOf(await w.services.close.impact(ASKER, w.id, 'release')).basis
+    valueOf(await w.services.close.release(ASKER, PERSON, w.id, outer))
+    expect(codeOf(await w.run('drafts.write', { path: 'a' }))).toBe('unknown-member')
+    expect(w.ports.calls).toEqual([])
+  })
+})
+
+describe('using, handing over and ending a DRB', () => {
+  it('asks the consumer to select it and records who began and stopped using it; a consumer that refuses changes nothing', async () => {
+    const w = world()
+    const id = await w.make('Spring', [])
+    valueOf(await w.services.use.use(ASKER, AGENT, 'session-1', id))
+    expect(w.ports.selected.get('session-1')).toBe(id)
+    w.ports.answers.select = { kind: 'refused', reason: 'the session is archived' }
+    expect(await w.services.use.use(ASKER, AGENT, 'session-2', id)).toMatchObject({
+      refusal: { code: 'refused-by-consumer', reason: 'the session is archived' },
+    })
+    w.ports.answers.select = { kind: 'done' }
+    expect(valueOf(await w.services.use.leave(ASKER, AGENT, 'session-1'))).toBe(id)
+    expect(valueOf(await w.services.use.leave(ASKER, AGENT, 'session-1'))).toBeNull()
+    expect(
+      valueOf(await w.services.manage.history(ASKER, id, 1, 10)).map(entry => entry.what),
+    ).toEqual([
+      { kind: 'used', consumer: 'session-1' },
+      { kind: 'left', consumer: 'session-1' },
+    ])
+    expect(w.ports.pruned.at(-1)).toEqual({ consumer: 'session-1', drbs: [id] })
+  })
+
+  it('hands over to the consumer named and to no other, and subscribes only while it is in use', async () => {
+    const w = world()
+    const id = await w.make('Spring', [])
+    const input = { drb: id, to: 'session-2', request: 'h1', words: 'please go on' }
+    w.ports.answers.hand = { kind: 'refused', reason: 'it cannot take over' }
+    expect(codeOf(await w.services.use.handoff(ASKER, PERSON, input))).toBe('refused-by-consumer')
+    w.ports.answers.hand = { kind: 'done' }
+    valueOf(await w.services.use.handoff(ASKER, PERSON, input))
+    expect(w.ports.handed).toEqual([{ to: 'session-2', input: 'h1', words: 'please go on' }])
+    valueOf(await w.services.use.subscribe(ASKER, 'session-1', id, null))
+    expect([...(w.ports.subscribed.get(id) ?? [])]).toEqual(['session-1'])
+    w.ports.without('subscriptions', 'handoffs')
+    expect(await w.services.use.subscribe(ASKER, 'session-1', id, null)).toEqual({
+      kind: 'basis-unavailable',
+      reason: 'nothing adapts the port "subscriptions" of DRB now',
+    })
+    expect((await w.services.use.handoff(ASKER, PERSON, input)).kind).toBe('basis-unavailable')
+  })
+
+  it('reads the impact with a basis that does not depend on the order of what was read, and releases only on the basis that holds now', async () => {
+    const w = world()
+    const id = await w.make('Spring', [
+      ['drafts', dir('/drafts')],
+      ['slow', dir('/stuck/x')],
+    ])
+    w.ports.selected.set('session-2', id).set('session-1', id)
+    w.ports.subscribed.set(id, new Set(['session-1']))
+    w.ports.scheduled.set(id, ['schedule-7'])
+    valueOf(
+      await w.services.operate.do(ASKER, AGENT, {
+        drb: id,
+        operation: 'drafts.write',
+        input: { path: 'a' },
+        request: null,
+      }),
+    )
+    w.ports.live.add('call-1')
+    const impact = valueOf(await w.services.close.impact(ASKER, id, 'release'))
+    expect(impact.impact).toEqual({
+      users: ['session-2', 'session-1'],
+      subscribers: ['session-1'],
+      schedules: ['schedule-7'],
+      unsettled: ['call-1'],
+    })
+    w.ports.selected.delete('session-2')
+    w.ports.selected.set('session-2', id)
+    expect(valueOf(await w.services.close.impact(ASKER, id, 'release')).basis).toBe(impact.basis)
+    expect(valueOf(await w.services.close.impact(ASKER, id, 'delete')).basis).not.toBe(impact.basis)
+    w.ports.selected.set('session-3', id)
+    const changed = await w.services.close.release(ASKER, PERSON, id, impact.basis)
+    expect(changed).toMatchObject({
+      refusal: { code: 'impact-changed', detail: { basis: expect.stringMatching(/^sha256:/u) } },
+    })
+    const basis = valueOf(await w.services.close.impact(ASKER, id, 'release')).basis
+    const released = valueOf(await w.services.close.release(ASKER, PERSON, id, basis))
+    expect([released.drb.life.state, released.pending]).toEqual(['released', ['slow']])
+    expect(
+      valueOf(await w.services.manage.history(ASKER, id, 3, 10)).map(entry => entry.what),
+    ).toEqual([
+      { kind: 'unsettled-at-release', call: 'call-1' },
+      { kind: 'released', revision: 1 },
+    ])
+    const view = valueOf(await w.services.manage.show(ASKER, id))
+    expect([
+      view.standing,
+      view.members,
+      view.pending.map(each => [each.member, each.event, each.reason]),
+    ]).toEqual(['released', null, [[m(2), 'release', 'still busy']]])
+    expect(codeOf(await w.services.close.release(ASKER, PERSON, id, basis))).toBe(
+      'already-released',
+    )
+    expect(codeOf(await w.services.close.impact(ASKER, id, 'release'))).toBe('already-released')
+    expect(codeOf(await w.services.use.use(ASKER, AGENT, 'session-9', id))).toBe('released')
+  })
+
+  it('deletes only what is of the DRB itself, a DRB in use with what a release takes, and then it is not found', async () => {
+    const w = world()
+    const id = await w.make('Spring', [['drafts', dir('/drafts')]])
+    expect(codeOf(await w.services.close.delete(ASKER, PERSON, id, 'not the basis'))).toBe(
+      'impact-changed',
+    )
+    const basis = valueOf(await w.services.close.impact(ASKER, id, 'delete')).basis
+    const deleted = valueOf(await w.services.close.delete(ASKER, PERSON, id, basis))
+    expect([deleted.drb.life.state, deleted.pending]).toEqual(['deleted', []])
+    expect(codeOf(await w.services.manage.show(ASKER, id))).toBe('not-found')
+    expect(codeOf(await w.services.manage.history(ASKER, id, 0, 10))).toBe('not-found')
+    expect(codeOf(await w.services.close.delete(ASKER, PERSON, id, basis))).toBe('already-deleted')
+    const kept = await w.make('Kept', [])
+    valueOf(
+      await w.services.close.release(
+        ASKER,
+        PERSON,
+        kept,
+        valueOf(await w.services.close.impact(ASKER, kept, 'release')).basis,
+      ),
+    )
+    expect(valueOf(await w.services.close.delete(ASKER, PERSON, kept, '')).drb.life.state).toBe(
+      'deleted',
+    )
+  })
+
+  it('does not say a commit happened when it is not known, nor that it did not', async () => {
+    const w = world()
+    const id = await w.make('Spring', [])
+    w.store.failNext('unknown')
+    expect(await w.services.manage.adjust(ASKER, PERSON, id, 1, { title: 'x' })).toEqual({
+      kind: 'unknown',
+    })
+    w.store.failNext('rolled-back')
+    expect(await w.services.manage.adjust(ASKER, PERSON, id, 2, { title: 'y' })).toEqual({
+      kind: 'basis-unavailable',
+      reason: 'the DRB storage did not commit',
+    })
+  })
+
+  it('lets a DRB sleep and wake, and its members finish what that asks', async () => {
+    const w = world()
+    const id = await w.make('Spring', [
+      ['slow', dir('/stuck/x')],
+      ['drafts', dir('/drafts')],
+    ])
+    const slept = valueOf(await w.services.close.sleep(ASKER, PERSON, id))
+    expect([slept.drb.life, slept.pending]).toEqual([
+      { state: 'open', sleep: 'sleeping' },
+      ['slow'],
+    ])
+    expect(valueOf(await w.services.close.sleep(ASKER, PERSON, id)).pending).toEqual([])
+    expect(valueOf(await w.services.close.wake(ASKER, PERSON, id)).drb.life).toEqual({
+      state: 'open',
+      sleep: 'awake',
+    })
+  })
+})
+
+describe('what a session that selected a DRB gets', () => {
+  it('takes the roots and the sources of every member it reaches, once each in member order, and names the members that could not be read', async () => {
+    const w = world()
+    const inside = await w.make('inner', [
+      ['notes', dir('/notes')],
+      ['again', dir('/materials')],
+    ])
+    const id = await w.make('Spring', [
+      ['materials', dir('/materials')],
+      ['more', inner(inside)],
+      ['odd', { kind: 'broken', identity: 'b' }],
+    ])
+    expect(valueOf(await w.services.selection.of(ASKER, id))).toEqual({
+      state: 'usable',
+      revision: 1,
+      roots: [
+        {
+          directory: '/materials',
+          scope: { read: ['/materials'], write: ['/materials'] },
+          from: [m(1)],
+        },
+        { directory: '/notes', scope: { read: ['/notes'], write: ['/notes'] }, from: [m(2), m(1)] },
+      ],
+      layer: [
+        { key: 'guidance:/materials', source: '/materials', from: [m(1)] },
+        { key: 'guidance:/notes', source: '/notes', from: [m(2), m(1)] },
+      ],
+      unread: [[m(3)]],
+    })
+    const basis = valueOf(await w.services.close.impact(ASKER, id, 'release')).basis
+    valueOf(await w.services.close.release(ASKER, PERSON, id, basis))
+    expect(valueOf(await w.services.selection.of(ASKER, id))).toEqual({
+      state: 'unusable',
+      reason: 'this DRB was released: nothing is done through it any more',
+    })
+    expect(valueOf(await w.services.selection.of(OTHER, id))).toEqual({
+      state: 'unusable',
+      reason: 'no such DRB',
+    })
+  })
+})
