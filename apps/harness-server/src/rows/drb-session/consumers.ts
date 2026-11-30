@@ -90,7 +90,7 @@ function legalTenant(tenant: DrbTenantId): TenantId | null {
 /** DRB's consumers port over Session: the sessions not archived that selected a DRB, each read once. */
 export function sessionConsumers(reads: ConsumerReads): Consumers {
   return {
-    async using(tenant, drb) {
+    async using(tenant, drbs) {
       const legal = legalTenant(tenant)
       if (legal === null) return unread('the tenant is no tenant of Session')
       const items = await unarchived(reads, legal)
@@ -101,7 +101,7 @@ export function sessionConsumers(reads: ConsumerReads): Consumers {
         const work = await workOf(reads, legal, item.session)
         if ('kind' in work) return work
         const { selection } = work
-        if (selection?.kind !== 'drb' || selection.drb !== drb) continue
+        if (selection?.kind !== 'drb' || !drbs.includes(selection.drb as DrbId)) continue
         const since = idleSince(work, item)
         if (since !== null && typeof since === 'object') return since
         using.push({ ref: item.session, idleSince: since })

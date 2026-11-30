@@ -7,9 +7,9 @@ export type PortRead<T> =
   | Readonly<{ kind: 'unavailable'; reason: string }>
 
 export type Consumer = Readonly<{ ref: string; idleSince: Instant | null }>
-/** The consumers (sessions) whose selected resource reaches a DRB now. The selection is theirs; this only reads it. */
+/** The consumers (sessions) whose selected resource is one of these DRBs now. The selection is theirs; this only reads it. */
 export interface Consumers {
-  using(tenant: TenantId, drb: DrbId): Promise<PortRead<readonly Consumer[]>>
+  using(tenant: TenantId, drbs: readonly DrbId[]): Promise<PortRead<readonly Consumer[]>>
   select(asker: Asker, consumer: string, drb: DrbId | null): Promise<PortAnswer>
   selected(tenant: TenantId, consumer: string): Promise<PortRead<DrbId | null>>
 }

@@ -11,6 +11,7 @@ import type {
   Consumer,
 } from '@omne-harness/drb-contract'
 import {
+  reachedFrom,
   admit,
   aggregate,
   canonicalIntent,
@@ -95,7 +96,8 @@ async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Ou
     : null
   const none = <T>(name: string): PortRead<T> => ({ kind: 'unavailable', reason: NO_PORT(name) })
   const [users, subscribers] = await Promise.all([
-    ports.consumers?.using(asker.tenant, drb.id) ?? none<readonly Consumer[]>('consumers'),
+    ports.consumers?.using(asker.tenant, reachedFrom(live.value.tenant, drb.id)) ??
+      none<readonly Consumer[]>('consumers'),
     ports.subscriptions?.of(asker.tenant, drb.id) ?? none<readonly string[]>('subscriptions'),
   ])
   return done({

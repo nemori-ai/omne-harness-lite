@@ -117,6 +117,7 @@
 - `pathBetween` · `adjust.d.ts`
 - `pruneSubscriptions` · `derive.d.ts`
 - `reach` · `derive.d.ts`
+- `reachedFrom` · `derive.d.ts`
 - `refusal` · `values.d.ts`
 - `resourceRefSchema` · `values.d.ts`
 - `roleSchema` · `values.d.ts`
@@ -212,6 +213,7 @@ export type Leaf = Readonly<{
 }>;
 export declare function leavesOf(tenant: Tenant, selection: ResourceRef | null, onExpand?: (drb: DrbId) => void): readonly Leaf[];
 export declare function reach(tenant: Tenant, selection: ResourceRef | null): readonly DrbId[];
+export declare function reachedFrom(tenant: Tenant, id: DrbId): readonly DrbId[];
 export type Derived = Readonly<{
     roots: readonly (DirectoryRoot & Readonly<{
         from: MemberPath;
@@ -279,7 +281,7 @@ export type Consumer = Readonly<{
     idleSince: Instant | null;
 }>;
 export interface Consumers {
-    using(tenant: TenantId, drb: DrbId): Promise<PortRead<readonly Consumer[]>>;
+    using(tenant: TenantId, drbs: readonly DrbId[]): Promise<PortRead<readonly Consumer[]>>;
     select(asker: Asker, consumer: string, drb: DrbId | null): Promise<PortAnswer>;
     selected(tenant: TenantId, consumer: string): Promise<PortRead<DrbId | null>>;
 }

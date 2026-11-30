@@ -397,6 +397,32 @@ describe('using, handing over and ending a DRB', () => {
     }
   })
 
+  it('counts a session that selected an outer DRB among the users of the inner ones it reaches, and not past one that is released', async () => {
+    const w = world()
+    const inside = await w.make('inside', [['drafts', dir('/drafts')]])
+    const middle = await w.make('middle', [['inside', inner(inside)]])
+    const outer = await w.make('outer', [['middle', inner(middle)]])
+    const apart = await w.make('apart', [['notes', dir('/notes')]])
+    w.ports.selected.set('session-outer', outer).set('session-inside', inside)
+    w.ports.selected.set('session-apart', apart)
+    const users = async (id: typeof inside) =>
+      valueOf(await w.services.close.impact(ASKER, id, 'release')).impact.users
+    expect(await users(inside)).toEqual(['session-outer', 'session-inside'])
+    expect(await users(middle)).toEqual(['session-outer'])
+    expect(await users(apart)).toEqual(['session-apart'])
+    const shown = valueOf(await w.services.manage.show(ASKER, inside))
+    expect(shown.users).toEqual({
+      kind: 'read',
+      value: [
+        { ref: 'session-outer', idleSince: null },
+        { ref: 'session-inside', idleSince: null },
+      ],
+    })
+    const basis = valueOf(await w.services.close.impact(ASKER, middle, 'release')).basis
+    valueOf(await w.services.close.release(ASKER, PERSON, middle, basis))
+    expect(await users(inside)).toEqual(['session-inside'])
+  })
+
   it('reads the impact with a basis that does not depend on the order of what was read, and releases only on the basis that holds now', async () => {
     const w = world()
     const id = await w.make('Spring', [

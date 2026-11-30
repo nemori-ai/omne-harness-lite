@@ -41,6 +41,13 @@ export function reach(tenant: Tenant, selection: ResourceRef | null): readonly D
   return reached
 }
 
+export function reachedFrom(tenant: Tenant, id: DrbId): readonly DrbId[] {
+  const through = [...tenant.keys()].filter(
+    each => each !== id && reach(tenant, { kind: DRB_KIND, identity: each }).includes(id),
+  )
+  return [id, ...through]
+}
+
 export type Derived = Readonly<{
   roots: readonly (DirectoryRoot & Readonly<{ from: MemberPath }>)[]
   layer: readonly (LayerSource & Readonly<{ from: MemberPath }>)[]

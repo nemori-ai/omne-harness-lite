@@ -90,7 +90,7 @@ describe('the consumers port: the sessions not archived that selected a DRB now'
         ses_4: selecting(OTHER_DRB),
       },
     })
-    expect(await sessionConsumers(port).using(TENANT, DRB)).toEqual({
+    expect(await sessionConsumers(port).using(TENANT, [DRB])).toEqual({
       kind: 'read',
       value: [
         { ref: 'ses_1', idleSince: '2026-11-30T10:00:00.000Z' },
@@ -106,35 +106,35 @@ describe('the consumers port: the sessions not archived that selected a DRB now'
       pages: [page([item('ses_1', null), item('ses_2', null)])],
       works: { ses_1: selecting(null), ses_2: selecting(OTHER_DRB) },
     })
-    expect(await sessionConsumers(port).using(TENANT, DRB)).toEqual({ kind: 'read', value: [] })
+    expect(await sessionConsumers(port).using(TENANT, [DRB])).toEqual({ kind: 'read', value: [] })
   })
 
   it('answers unavailable when the directory, a page, or one session cannot be read: unread is not none', async () => {
     const consumers = (world: World) => sessionConsumers(reads(world).port)
-    expect(await consumers({ pages: 'refused', works: {} }).using(TENANT, DRB)).toEqual({
+    expect(await consumers({ pages: 'refused', works: {} }).using(TENANT, [DRB])).toEqual({
       kind: 'unavailable',
       reason: 'the session directory answered denied',
     })
     expect(
-      await consumers({ pages: [page([], null, 'partial')], works: {} }).using(TENANT, DRB),
+      await consumers({ pages: [page([], null, 'partial')], works: {} }).using(TENANT, [DRB]),
     ).toEqual({ kind: 'unavailable', reason: 'the session directory gave a partial list' })
     expect(
       await consumers({ pages: [page([item('ses_1', null)])], works: { ses_1: 'denied' } }).using(
         TENANT,
-        DRB,
+        [DRB],
       ),
     ).toEqual({ kind: 'unavailable', reason: 'session ses_1 answered denied' })
     expect(
       await consumers({
         pages: [page([item('ses_1', null)])],
         works: { ses_1: selecting(DRB) },
-      }).using(TENANT, DRB),
+      }).using(TENANT, [DRB]),
     ).toEqual({ kind: 'unavailable', reason: 'session ses_1 has no last activity time' })
     const absent = sessionConsumers({
       ...reads({ pages: [], works: {} }).port,
       directory: () => undefined,
     })
-    expect(await absent.using(TENANT, DRB)).toEqual({
+    expect(await absent.using(TENANT, [DRB])).toEqual({
       kind: 'unavailable',
       reason: 'the session directory is not there',
     })
