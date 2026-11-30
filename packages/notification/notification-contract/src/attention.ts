@@ -90,7 +90,7 @@ export type HostDecision = Readonly<{ form: readonly string[] | null; lookAt: In
 const earliest = (instants: readonly (Instant | null)[]): Instant | null =>
   instants.filter((each): each is Instant => each !== null).sort()[0] ?? null
 
-/** What the host does whatever the kind answered: force at a deadline, keep the wake ceiling, take along what would expire. */
+/** What the host does whatever the kind answered: force at a deadline, keep the wake ceiling, take along what would expire. While the ceiling blocks, nothing forms before the next allowed wake, so that is when it looks again. */
 export function hostDecision(
   input: Readonly<{
     now: Instant
@@ -107,7 +107,7 @@ export function hostDecision(
   const asked = answer.remind.filter(id => due.some(each => each.id === id))
   const wanted = [...new Set([...reached, ...asked])]
   const soonest = earliest(due.map(each => each.deadline))
-  if (allowed > now) return { form: null, lookAt: earliest([answer.askAgainAt, soonest, allowed]) }
+  if (allowed > now) return { form: null, lookAt: allowed }
   if (wanted.length === 0) return { form: null, lookAt: earliest([answer.askAgainAt, soonest]) }
   const after = nextAllowed(now, ceiling, [...unitsInWindow, now])
   const alongside = due.filter(each => each.deadline < after).map(each => each.id)
