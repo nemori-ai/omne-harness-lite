@@ -263,3 +263,52 @@ it.each([false, true])(
     }
   },
 )
+
+it('after a node fault only closes: a model call the Model never took is answered so, not sent again', async () => {
+  let admits = 0
+  let faulted = false
+  const w = await openW2World({
+    model: () => ({ parts: [replyText('r', 'never')], reason: 'stop' }),
+    wrapModels: models => ({
+      ...models,
+      calls: {
+        ...models.calls,
+        async admit(input) {
+          admits += 1
+          throw new Error(`the answer of admission ${String(input.call)} was lost on the way back`)
+        },
+        async contact() {
+          return { ok: { kind: faulted ? 'not-accepted' : 'unknown' } }
+        },
+      },
+    }),
+  })
+  worlds.push(w)
+  const entries = w.ctx.get('agentJournalEntries') as {
+    receivedOf: (input: unknown) => Promise<unknown>
+  }
+  const receivedOf = entries.receivedOf.bind(entries)
+  entries.receivedOf = input => {
+    if (admits === 0 || faulted) return receivedOf(input)
+    faulted = true
+    return Promise.resolve({
+      failure: { kind: 'invalid', field: 'consumption', reason: 'damaged' },
+    })
+  }
+  const landed = appendedTo(w)
+  await w.createSession('fault-closes')
+  await w.accept('in-1', 'say something')
+  await w.until(async () => (await w.lastOutcome()) === 'failed', 15_000)
+  expect(admits).toBe(1)
+  expect(landed.filter(entry => entry.kind === 'fed' && entry.call === 2)).toEqual([
+    {
+      kind: 'fed',
+      call: 2,
+      answer: { kind: 'inline', value: expect.objectContaining({ ok: false }) },
+    },
+  ])
+  expect(landed.at(-1)).toMatchObject({
+    kind: 'finished',
+    outcome: { kind: 'fail', failure: { kind: 'node-failed', failureKind: 'invalid' } },
+  })
+})

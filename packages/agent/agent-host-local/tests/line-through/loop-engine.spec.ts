@@ -325,6 +325,7 @@ describe('a session that chose a loop', () => {
         ? { kind: 'veto', reason: 'not this one' }
         : { kind: 'observed' },
     )
+    const landed = appendedTo(w)
     await w.createSession('loop-batch')
     await w.runRound(1, 'read twice', 30_000)
     expect(await w.lastOutcome()).toBe('completed')
@@ -338,7 +339,7 @@ describe('a session that chose a loop', () => {
         ],
       },
     ])
-    const kinds = (await recordOf(w)).entries.flatMap(entry =>
+    const kinds = landed.flatMap(entry =>
       entry.kind === 'judged' || entry.kind === 'sent' || entry.kind === 'slot'
         ? [`${entry.kind}:${entry.action.slice(-1)}`]
         : [],

@@ -209,15 +209,29 @@ const refusal = (failure: Failure): Attempt<CommandReceipt> => ({
   value: fail(failure),
 })
 
+function recognised(execution: LoopExecution, effect: EffectIntent): boolean {
+  const known = execution.effects.find(existing => existing.action === effect.action)
+  return (
+    known?.pending.kind === 'tool' &&
+    known.pending.association === 'intent' &&
+    effect.pending.kind === 'tool' &&
+    effect.pending.association === 'associated' &&
+    semanticKey('effect', known) ===
+      semanticKey('effect', { ...effect, pending: unassociated(effect.pending) })
+  )
+}
+
 function closesCancel<P>(execution: LoopExecution, input: LoopJournalCommit<P>): boolean {
   const cancels = new Set(
     execution.controls.flatMap(control =>
       control.command.kind === 'cancel' ? [control.operation] : [],
     ),
   )
-  if (cancels.size === 0 || input.append.length === 0) return false
-  if (input.events.length > 0 || input.effects.length > 0 || input.caller.kind !== 'none')
-    return false
+  if (cancels.size === 0 || input.caller.kind !== 'none') return false
+  if (input.events.some(body => body.kind !== 'waiting')) return false
+  if (!input.effects.every(effect => recognised(execution, effect))) return false
+  if (input.append.length === 0) return input.effects.length > 0
+  const { calls } = execution.loop.view
   return input.append.every(entry => {
     switch (entry.kind) {
       case 'cancelled':
@@ -228,6 +242,13 @@ function closesCancel<P>(execution: LoopExecution, input: LoopJournalCommit<P>):
         return entry.why === 'cancelled'
       case 'finished':
         return entry.outcome.kind === 'cancelled'
+      case 'slot':
+        return entry.slot.kind === 'refused'
+      case 'fed': {
+        const call = calls[entry.call - 1]
+        const outside = call?.kind === 'issued' && call.target.kind !== 'finish'
+        return entry.answer.kind === 'inline' && outside
+      }
       default:
         return false
     }
@@ -249,7 +270,7 @@ function observesEnd<P>(input: LoopJournalCommit<P>): boolean {
 const observationId = (call: number): string =>
   canonical(['terminal-observation', `${call}/after_terminal`])
 
-// Whether the commit stands where the execution is: its own events, its authority (or the cancel it closes out), its revision.
+// Whether the commit stands: its own events, its authority or else only what closes a cancel out (Agent SPEC「取消与责任」), its revision.
 function standing<P>(
   hooks: LoopHooks<P>,
   input: LoopJournalCommit<P>,

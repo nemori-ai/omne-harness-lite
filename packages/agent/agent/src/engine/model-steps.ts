@@ -17,6 +17,7 @@ import { contactMainCall } from '../loop/contact.ts'
 import { invocationParts, stepOf } from '../loop/identities.ts'
 import { noReplyReason } from '../loop/model-result.ts'
 import { beforeModelCall, preparedBy } from '../loop/extension-positions.ts'
+import type { OutsideCall, Stance, Standing } from './call-life.ts'
 import { clockDefect, waitOn } from './change-wait.ts'
 import { lastAnswered } from './compact-steps.ts'
 import type { AskedEntry, LoopDrive, Step } from './drive.ts'
@@ -233,47 +234,73 @@ export class ModelSteps<P, B extends ContentBlock> {
     return false
   }
 
-  async settle(read: LoopRecordRead, call: number, action: ActionId): Promise<Step> {
-    const effect = read.effects.find(item => item.action === action)
-    if (effect?.pending.kind !== 'model')
-      throw new TypeError(`call ${call} was issued without its model effect`)
-    const pending = effect.pending
+  async settle(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+    owed: OutsideCall,
+    stance: Stance,
+  ): Promise<Step> {
+    const standing = await this.host.life.stand(read, view, owed, stance)
+    switch (standing.kind) {
+      case 'arrived': {
+        const effect = read.effects.find(item => item.action === owed.action)
+        if (effect?.pending.kind !== 'model')
+          throw new TypeError(`call ${owed.call} was issued without its model effect`)
+        return this.feed(read, owed.call, effect.pending, standing.entry)
+      }
+      case 'placeholder':
+        throw new TypeError(`call ${owed.call}: a model call does not move to the background`)
+      case 'unanswered':
+        return this.host.life.unanswered(read, view, owed, standing)
+      case 'moved':
+        return standing.step
+      case 'held':
+      case 'unknown':
+        return 'idle'
+    }
+  }
+
+  async stand(
+    read: LoopRecordRead,
+    call: number,
+    pending: ModelPending,
+    stance: Stance,
+  ): Promise<Standing> {
+    const { action } = pending
     const received = await modelReceived(this.host.deps, this.host.at(), pending)
-    if ('failure' in received) return this.host.unless(received.failure)
-    if (received.ok !== null) return this.feed(read, call, pending, received.ok)
+    if ('failure' in received)
+      return { kind: 'moved', step: await this.host.unless(received.failure) }
+    if (received.ok !== null) return { kind: 'arrived', entry: received.ok }
     const request = this.modelRequests.get(call)
     const known = this.acceptance.get(action)
-    if (request !== undefined && known === undefined) return this.admit(call, pending, request)
-    if (known === 'accepted') return 'idle'
+    if (stance === 'advancing' && request !== undefined && known === undefined)
+      return { kind: 'moved', step: await this.admit(call, pending, request) }
+    if (known === 'accepted') return { kind: 'held' }
     const contact = await contactMainCall(this.host.deps, this.host.access, pending, () =>
       modelReceived(this.host.deps, this.host.at(), pending),
     )
     switch (contact.kind) {
       case 'journal-failed':
-        return { kind: 'lost', failure: contact.failure }
+        return { kind: 'moved', step: { kind: 'lost', failure: contact.failure } }
       case 'received':
-        return 'progress'
+        return { kind: 'moved', step: 'progress' }
       case 'holding':
       case 'settled':
         this.acceptance.set(action, 'accepted')
-        return 'idle'
+        return { kind: 'held' }
       case 'lost':
+        return { kind: 'unanswered', why: 'lost', reason: 'the model call was lost' }
       case 'not-accepted': {
-        // The Model never took it, so the request a lost drive kept is sent now under the original call.
-        const kept = contact.kind === 'lost' ? null : await this.requestOf(call, pending)
-        if (kept !== null && 'failure' in kept) return this.host.unless(kept.failure)
-        if (kept?.ok) return this.admit(call, pending, kept.ok)
-        const value =
-          contact.kind === 'lost'
-            ? { ok: false, lost: true, text: 'the model call was lost', actions: [] }
-            : { ok: false, text: 'the model took no call', actions: [] }
-        return this.host.commit(read, call, contact.kind, {
-          append: [{ kind: 'fed', call, answer: { kind: 'inline', value } }],
-        })
+        // The Model never took it: advancing sends the request a lost drive kept under the original call.
+        const kept = stance === 'advancing' ? await this.requestOf(call, pending) : null
+        if (kept !== null && 'failure' in kept)
+          return { kind: 'moved', step: await this.host.unless(kept.failure) }
+        if (kept?.ok) return { kind: 'moved', step: await this.admit(call, pending, kept.ok) }
+        return { kind: 'unanswered', why: 'not-taken', reason: 'the model took no call' }
       }
       case 'unknown':
       case 'model-failed':
-        return 'idle'
+        return { kind: 'unknown' }
     }
   }
 

@@ -17,7 +17,7 @@ import type { NestedRequest } from '../loop/nested-steps.ts'
 import { json } from '../receiving-values.ts'
 import { admissionPlace, admitAsking } from './admission-steps.ts'
 import { asking, plainData } from './card-steps.ts'
-import type { LoopDrive, Step } from './drive.ts'
+import type { Closing, LoopDrive, Step } from './drive.ts'
 import { rewrittenArguments, vetoReason } from './passes.ts'
 import { loopConsumer } from './requests.ts'
 
@@ -27,7 +27,10 @@ import { loopConsumer } from './requests.ts'
 const GONE = 'the tool call that made this action is no longer waiting'
 const REWRITTEN = 'an extension rewrote an action the program fixed'
 const NOT_NAMED: NestedActionVerdict = { kind: 'denied', reason: 'the position cannot be named' }
-const CANCELLED: NestedActionVerdict = { kind: 'denied', reason: 'the run was cancelled' }
+const CLOSED: Readonly<Record<Exclude<Closing, null>, NestedActionVerdict>> = {
+  cancel: { kind: 'denied', reason: 'the run was cancelled' },
+  fault: { kind: 'denied', reason: 'the execution is ending after a fault' },
+}
 const WITHDRAWN: NestedActionVerdict = {
   kind: 'unanswerable',
   diagnostic: 'the position was withdrawn',
@@ -53,10 +56,8 @@ export class NestedSteps<P, B extends ContentBlock> {
     this.pending = pending
   }
 
-  async next(read: LoopRecordRead, view: LoopRecordView): Promise<Step | null> {
-    const cancelling =
-      view.state.kind !== 'open' || read.controls.some(control => control.command.kind === 'cancel')
-    if (!cancelling) {
+  async next(read: LoopRecordRead, view: LoopRecordView, closing: Closing): Promise<Step | null> {
+    if (closing !== 'cancel') {
       const orphan = view.nested.find(
         item => !waits(view, item.parent) && cardsOf(view, item).length > 0,
       )
@@ -74,8 +75,8 @@ export class NestedSteps<P, B extends ContentBlock> {
         continue
       }
       const parent = view.acts.find(act => act.action === request.parent)
-      if (cancelling || parent === undefined || !waits(view, request.parent)) {
-        request.answer(cancelling ? CANCELLED : { kind: 'denied', reason: GONE })
+      if (closing !== null || parent === undefined || !waits(view, request.parent)) {
+        request.answer(closing === null ? { kind: 'denied', reason: GONE } : CLOSED[closing])
         continue
       }
       if (position === undefined) {

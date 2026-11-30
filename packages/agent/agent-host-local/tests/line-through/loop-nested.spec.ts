@@ -38,7 +38,14 @@ import {
   type Person,
 } from './loop-world.ts'
 import { TENANT, ok } from './world.ts'
-import { evidenceOf, replyText, toolCallBlock, type W2Options, type W2World } from './w2-world.ts'
+import {
+  evidenceOf,
+  nextCheck,
+  replyText,
+  toolCallBlock,
+  type W2Options,
+  type W2World,
+} from './w2-world.ts'
 
 const worlds: W2World[] = []
 const roots: string[] = []
@@ -238,6 +245,31 @@ describe('a program that asks for an action under a waiting call of the batch', 
     })
     expect([w, cancelled.w].map(each => each.cards.present.calls.length)).toEqual([0, 0])
     cancelled.release()
+  })
+
+  it('is refused with no record once a node fault ended the business: the execution only closes', async () => {
+    const { w, landed, execution, parent, release } = await codeWorld()
+    const entries = w.ctx.get('agentJournalEntries') as {
+      receivedOf: (input: unknown) => Promise<unknown>
+    }
+    const receivedOf = entries.receivedOf.bind(entries)
+    let faulted = false
+    entries.receivedOf = input => {
+      if (faulted) return receivedOf(input)
+      faulted = true
+      return Promise.resolve({
+        failure: { kind: 'invalid', field: 'consumption', reason: 'damaged' },
+      })
+    }
+    await nextCheck(w)
+    await w.until(() => faulted, 15_000)
+    expect(await asker(w, execution, parent)(1)).toEqual({
+      kind: 'denied',
+      reason: 'the execution is ending after a fault',
+    })
+    expect(nestedOf(landed)).toEqual([])
+    release()
+    await w.until(async () => (await w.lastOutcome()) === 'failed', 30_000)
   })
 
   it('withdrawn by the program while a person has its card: the card is closed and no conclusion is given', async () => {

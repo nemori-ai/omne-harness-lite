@@ -4,7 +4,6 @@ import {
   type AgentOperationId,
   type ControlRecord,
   type DurableEvidence,
-  type Failure,
   type LoopObligation,
   type LoopRecordEntry,
   type LoopRecordRead,
@@ -19,15 +18,13 @@ import {
   releaseCommand,
   toolControlOf,
 } from '../control.ts'
-import { contactMainCall } from '../loop/contact.ts'
 import { cancelInterrupt } from '../loop/coordinator-helpers.ts'
 import type { LoopDrive, Step } from './drive.ts'
-import { modelReceived } from './model-call.ts'
 
 // Controls live on the record: each one on a call goes to its callee once, whoever asked. After a cancel the decider
 // sleeps; each call still waited for is told, handed to the custodian, and the end waits on no call of unknown fate.
 
-type Fate = 'handed' | 'unknown' | Readonly<{ kind: 'lost'; failure: Failure }>
+type Fate = 'handed' | 'unknown' | Step
 
 export type Urgent = Readonly<{ operation: AgentOperationId; reason: DurableEvidence }>
 
@@ -86,8 +83,8 @@ export class ControlSteps<P, B extends ContentBlock> {
         const left = await this.host.compacts.cancel(view, owed.call)
         if (left !== null) return left
       }
-      const fate = await this.fateOf(this.pendingOf(read, owed))
-      if (typeof fate === 'object') return fate
+      const fate = await this.fateOf(read, view, owed)
+      if (fate !== 'handed' && fate !== 'unknown') return fate
       if (fate === 'unknown') unknown = true
       else {
         const action = owed.kind === 'act' ? owed.action : null
@@ -159,25 +156,26 @@ export class ControlSteps<P, B extends ContentBlock> {
     return read.effects.find(item => item.action === owed.action)?.pending ?? null
   }
 
-  // A call is handed over unless whether its callee took it is not known: that one holds the end.
-  private async fateOf(pending: PendingCall | null): Promise<Fate> {
-    if (pending === null) return 'handed'
-    if (pending.kind === 'tool')
-      return pending.association === 'associated' && pending.acceptance === 'unknown'
-        ? 'unknown'
-        : 'handed'
-    const { deps, access } = this.host
-    const contact = await contactMainCall(deps, access, pending, () =>
-      modelReceived(deps, this.host.at(), pending),
-    )
-    switch (contact.kind) {
-      case 'journal-failed':
-        return { kind: 'lost', failure: contact.failure }
-      case 'unknown':
-      case 'model-failed':
-        return 'unknown'
-      default:
+  // A call whose result is there or held goes to the custodian; no result coming is its answer; unknown holds the end.
+  private async fateOf(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+    owed: LoopObligation,
+  ): Promise<Fate> {
+    if (!('action' in owed) || !read.effects.some(item => item.action === owed.action))
+      return 'handed'
+    const standing = await this.host.life.stand(read, view, owed, 'closing')
+    switch (standing.kind) {
+      case 'arrived':
+      case 'placeholder':
+      case 'held':
         return 'handed'
+      case 'unknown':
+        return 'unknown'
+      case 'unanswered':
+        return this.host.life.unanswered(read, view, owed, standing)
+      case 'moved':
+        return standing.step
     }
   }
 }

@@ -2,7 +2,6 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import { resolveToolInvocationRef, type ToolDefinition } from '@omne-harness/tool-contract'
 import {
   loopSendable,
-  type ActionId,
   type ConsumptionId,
   type EffectIntent,
   type Failure,
@@ -17,7 +16,6 @@ import {
   type ReceivedEntry,
 } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
-import { askTool } from '../loop/contact.ts'
 import { agentEvidence, toolConsumption } from '../loop/identities.ts'
 import {
   deniedCandidate,
@@ -28,6 +26,7 @@ import {
   uncheckedCandidate,
 } from '../loop/tools.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
+import type { OutsideCall, Stance } from './call-life.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { askedAction, type ActCall } from './model-call.ts'
 import { admissionPlace, chosenArguments, guidanceWords } from './admission-steps.ts'
@@ -190,54 +189,31 @@ export class BatchSteps<P, B extends ContentBlock> {
     read: LoopRecordRead,
     view: LoopRecordView,
     act: LoopAct,
-    open: ReadonlySet<ActionId>,
+    owed: OutsideCall,
+    stance: Stance,
   ): Promise<Step> {
+    const standing = await this.host.life.stand(read, view, owed, stance)
+    switch (standing.kind) {
+      case 'moved':
+        return standing.step
+      case 'held':
+      case 'unknown':
+        return 'idle'
+      case 'unanswered':
+        return this.host.life.unanswered(read, view, owed, standing)
+      case 'placeholder':
+      case 'arrived':
+        break
+    }
     const batch = batchAt(view, act.call)
     const index = view.acts.filter(item => item.call === act.call).indexOf(act)
     const effect = read.effects.find(item => item.action === act.action)
-    if (effect?.pending.kind !== 'tool')
-      throw new TypeError(`${act.action} was sent without its tool effect`)
+    if (effect?.pending.kind !== 'tool' || effect.pending.association !== 'associated')
+      throw new TypeError(`${act.action} has a delivery but no associated tool effect`)
     const sent = { act, effect, index }
-    const { pending } = effect
-    if (pending.association === 'intent') return this.invoke(read, batch, sent, open)
-    const received = await this.host.deps.entries.receivedOf({
-      ...this.host.at(),
-      consumption: pending.consumption,
-    })
-    if ('failure' in received) return this.host.unless(received.failure)
-    const delivered = (kind: 'placeholder' | 'result') =>
-      received.ok.find(item => item.delivery.producer === 'tool' && item.delivery.key.kind === kind)
-    const placeholder = delivered('placeholder')
-    if (placeholder !== undefined) return this.background(read, batch, sent, placeholder)
-    const result = delivered('result')
-    if (result !== undefined) return this.result(read, batch, sent, pending, result)
-    if (this.host.contacted.has(act.action)) return 'idle'
-    const asked = await askTool(this.host.deps, this.host.access, pending)
-    if ('failure' in asked) return this.host.unless(asked.failure)
-    this.host.contacted.add(act.action)
-    return asked.ok === 'not-accepted' ? this.invoke(read, batch, sent, open) : 'idle'
-  }
-
-  private async invoke(
-    read: LoopRecordRead,
-    batch: BatchCall,
-    { act, effect, index }: Sent,
-    open: ReadonlySet<ActionId>,
-  ): Promise<Step> {
-    const invoked = await this.host.invoke(effect)
-    if (typeof invoked !== 'object' || invoked.kind === 'lost') return invoked
-    if (invoked.kind === 'rejected')
-      return this.host.commit(read, batch.call, `refused-${index}`, {
-        append: [
-          {
-            kind: 'slot',
-            call: batch.call,
-            action: act.action,
-            slot: { kind: 'refused', reason: JSON.stringify(invoked.failure) },
-          },
-        ],
-      })
-    return this.host.keepAssociation(read, batch.call, invoked.accepted, open, `accepted-${index}`)
+    return standing.kind === 'placeholder'
+      ? this.background(read, batch, sent, standing.entry)
+      : this.result(read, batch, sent, effect.pending, standing.entry)
   }
 
   private async background(
