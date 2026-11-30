@@ -265,3 +265,68 @@ describe('a cancel in a batch', () => {
     expect(landed.at(-1)).toMatchObject({ kind: 'finished', outcome: { kind: 'cancelled' } })
   })
 })
+
+describe('what admission answered goes with the action', () => {
+  const ONCE = 'This permission counts for this call only.'
+  const OWNER = 'Ask the owner to allow it.'
+  // The last words of the tool message answering each call the model made, by its call id.
+  const endings = async (w: W2World) =>
+    Object.fromEntries(
+      (await w.modelView()).flatMap(message => {
+        const answers = message.blocks.flatMap(block =>
+          block.kind === 'tool_result' ? [block.callId] : [],
+        )
+        const words = message.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : []))
+        return message.role === 'tool' ? [[answers[0], words.at(-1)]] : []
+      }),
+    )
+
+  it('keeps the evidence admission judged by and ends each tool message with its notice', async () => {
+    const released = testEvidence('admission/released-once')
+    const denied = testEvidence('admission/denied')
+    const { w, landed } = await openBatch({ presented: new Map(), reply: PENDING }, input =>
+      second(input)
+        ? { kind: 'deny', category: 'rule', reason: 'not here', evidence: denied, notice: OWNER }
+        : { kind: 'allow', evidence: released, notice: ONCE },
+    )
+    await w.createSession('loop-batch-notice')
+    await w.runRound(1, 'read twice', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    const admissions = landed.flatMap(entry =>
+      entry.kind === 'judged' ? [entry.verdict.admission] : [],
+    )
+    expect(admissions).toEqual([
+      { evidence: released, notice: ONCE },
+      { evidence: denied, notice: OWNER },
+    ])
+    expect(await endings(w)).toEqual({ 'call-a': ONCE, 'call-b': OWNER })
+  })
+
+  it('ends the denial with the words a person answered the card with', async () => {
+    const WORDS = 'Read the changelog instead.'
+    const { w } = await openBatch({ presented: new Map(), reply: PENDING }, input =>
+      !second(input)
+        ? allow
+        : input.decision === null
+          ? ask
+          : {
+              kind: 'deny',
+              category: 'guidance',
+              reason: 'the person gave guidance',
+              evidence: testEvidence('admission/guided'),
+            },
+    )
+    let spoke = false
+    w.cards.read.always(async () =>
+      succeed(spoke ? { kind: 'remark', text: WORDS, evidence: testEvidence('remark') } : PENDING),
+    )
+    await w.createSession('loop-batch-guidance')
+    const round = w.runRound(1, 'read twice', 30_000)
+    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    spoke = true
+    w.cards.changes.emit()
+    await round
+    expect(await w.lastOutcome()).toBe('completed')
+    expect((await endings(w))['call-b']).toContain(WORDS)
+  })
+})

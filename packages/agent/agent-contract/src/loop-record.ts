@@ -11,7 +11,7 @@ import type {
   InputBatchId,
   PassageId,
 } from './identity.ts'
-import type { DenialCategory } from './passages.ts'
+import type { LoopSlot, LoopVerdict } from './loop-act.ts'
 import type { Preparation } from './request.ts'
 import type { CompactionTaskIdentity } from './compaction.ts'
 import type { ConsumerRef } from './identity.ts'
@@ -89,21 +89,6 @@ export type LoopOutcome =
   | Readonly<{ kind: 'complete' }>
   | Readonly<{ kind: 'cancelled' }>
   | Readonly<{ kind: 'fail'; failure: LoopFailure }>
-
-export type LoopVerdict =
-  | Readonly<{ kind: 'allowed'; concurrent: boolean; request: DurableEvidence | null }>
-  | Readonly<{
-      kind: 'denied'
-      by: string
-      reason: string
-      category: DenialCategory | null
-    }>
-
-export type LoopSlot =
-  | Readonly<{ kind: 'received'; consumption: ConsumptionId }>
-  | Readonly<{ kind: 'background' }>
-  | Readonly<{ kind: 'denied' }>
-  | Readonly<{ kind: 'refused'; reason: string }>
 
 export const LOOP_CARD_CLOSINGS = [
   'invalidated',
@@ -409,7 +394,6 @@ export function foldLoopRecord(
   return extendLoopRecord(start, rest)
 }
 
-/** The view with these entries appended, judged by the same rules; the given view is not changed. */
 export function extendLoopRecord(
   view: LoopRecordView,
   entries: readonly LoopRecordEntry[],

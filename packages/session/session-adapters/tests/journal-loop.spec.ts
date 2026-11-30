@@ -256,7 +256,15 @@ describe('a loop execution in the Session log', () => {
         kind: 'judged',
         call: 2,
         action,
-        verdict: { kind: 'allowed', concurrent: false, request: null },
+        verdict: {
+          kind: 'allowed',
+          concurrent: false,
+          request: null,
+          admission: {
+            evidence: { owner: 'agent', record: 'admitted', revision: '1', digest: 'sha256:a' },
+            notice: null,
+          },
+        },
       },
     ]
     const batch: LoopRecordEntry = {

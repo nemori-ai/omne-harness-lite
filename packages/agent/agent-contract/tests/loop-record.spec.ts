@@ -26,6 +26,8 @@ import {
 } from '@omne-harness/agent-contract'
 
 const action = (text: string) => text as ActionId
+const EVIDENCE = { owner: 'agent', record: 'admitted', revision: '1', digest: 'sha256:admitted' }
+const ADMITTED = { evidence: EVIDENCE, notice: null }
 const ADOPTED: LoopRecordEntry = {
   kind: 'adopted',
   adoption: { name: 'careful', version: 'sha256:v1', startedAt: 1_700_000_000_000, seed: 7 },
@@ -511,6 +513,7 @@ describe('reading a stored entry', () => {
           kind: 'allowed',
           concurrent: false,
           request: { owner: 'agent', record: 'kept', revision: '1', digest: 'sha256:kept' },
+          admission: { evidence: EVIDENCE, notice: 'counts once' },
         },
       },
       CANCELLED,
@@ -565,13 +568,19 @@ const allowed = (call: number, name: string, concurrent = false): LoopRecordEntr
   kind: 'judged',
   call,
   action: action(name),
-  verdict: { kind: 'allowed', concurrent, request: null },
+  verdict: { kind: 'allowed', concurrent, request: null, admission: ADMITTED },
 })
 const denied = (call: number, name: string): LoopRecordEntry => ({
   kind: 'judged',
   call,
   action: action(name),
-  verdict: { kind: 'denied', by: 'admission', reason: 'not here', category: 'rule' },
+  verdict: {
+    kind: 'denied',
+    by: 'admission',
+    reason: 'not here',
+    category: 'rule',
+    admission: ADMITTED,
+  },
 })
 const sent = (call: number, name: string): LoopRecordEntry => ({
   kind: 'sent',
@@ -1174,8 +1183,19 @@ describe('nested actions on a loop execution record', () => {
     ordinal,
     verdict,
   })
-  const ALLOW: LoopVerdict = { kind: 'allowed', concurrent: false, request: null }
-  const DENY: LoopVerdict = { kind: 'denied', by: 'admission', reason: 'no', category: 'rule' }
+  const ALLOW: LoopVerdict = {
+    kind: 'allowed',
+    concurrent: false,
+    request: null,
+    admission: ADMITTED,
+  }
+  const DENY: LoopVerdict = {
+    kind: 'denied',
+    by: 'admission',
+    reason: 'no',
+    category: 'rule',
+    admission: null,
+  }
   const out = [ADOPTED, act(1, 'a'), ...beforeAct(1, 'a'), allowed(1, 'a'), sent(1, 'a')]
   const nestedPass = [
     agentPass(1, 'before_action', [], 'a/nested/1'),

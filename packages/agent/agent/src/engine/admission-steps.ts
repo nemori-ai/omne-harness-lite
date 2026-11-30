@@ -12,6 +12,7 @@ import {
   type LoopCard,
   type LoopRecordRead,
   type LoopRecordView,
+  type LoopVerdict,
   type PassageId,
 } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
@@ -70,6 +71,21 @@ export async function allowedRequest<P, B extends ContentBlock>(
   const reason = `the request for ${action} is not the allowed action`
   return { unprepared: { kind: 'invalid', field: 'toolRequests', reason } }
 }
+
+type Decided = Exclude<AdmissionDecision, { kind: 'need-decision' | 'unavailable' | 'undecidable' }>
+
+export const verdictOf = (decision: Decided, concurrent: boolean): LoopVerdict => {
+  const admission = { evidence: decision.evidence, notice: decision.notice ?? null }
+  if (decision.kind === 'allow') return { kind: 'allowed', concurrent, request: null, admission }
+  const { reason, category } = decision
+  return { kind: 'denied', by: 'admission', reason, category, admission }
+}
+
+export const deniedBy = (
+  by: string,
+  reason: string,
+  category: DenialCategory | null,
+): LoopVerdict => ({ kind: 'denied', by, reason, category, admission: null })
 
 export type Admitted =
   | Readonly<{ kind: 'step'; step: Step }>

@@ -28,9 +28,8 @@ import {
   type LoopIssueTarget,
   type LoopOutcome,
   type LoopRecordEntry,
-  type LoopSlot,
-  type LoopVerdict,
 } from './loop-record.ts'
+import type { LoopAdmissionAnswer, LoopSlot, LoopVerdict } from './loop-act.ts'
 import type { DenialCategory } from './passages.ts'
 import { judgeNeededCompaction } from './compaction-codec.ts'
 
@@ -485,18 +484,22 @@ function position(entry: Plain): Read<Readonly<{ parent: ActionId; ordinal: numb
 function verdict(value: unknown): Read<LoopVerdict> {
   if (!isPlain(value)) return fail('the verdict is not an object')
   if (value['kind'] === 'allowed') {
-    const read = fields(value, ['kind', 'concurrent', 'request'], 'the verdict')
+    const read = fields(value, ['kind', 'concurrent', 'request', 'admission'], 'the verdict')
     if (!('ok' in read)) return read
     const { concurrent } = read.ok
     if (typeof concurrent !== 'boolean') return fail('the concurrency is not a boolean')
-    if (read.ok['request'] === null) return succeed({ kind: 'allowed', concurrent, request: null })
-    const request = judgeEvidence(read.ok['request'])
-    if (!('ok' in request)) return fail('the allowed request is not evidence')
-    return succeed({ kind: 'allowed', concurrent, request: request.ok })
+    const admission = admissionAnswer(read.ok['admission'])
+    if (!('ok' in admission)) return admission
+    const kept = read.ok['request'] === null ? succeed(null) : judgeEvidence(read.ok['request'])
+    if (!('ok' in kept)) return fail('the allowed request is not evidence')
+    return succeed({ kind: 'allowed', concurrent, request: kept.ok, admission: admission.ok })
   }
   if (value['kind'] !== 'denied') return fail('the verdict is unknown')
-  const read = fields(value, ['kind', 'by', 'reason', 'category'], 'the verdict')
+  const read = fields(value, ['kind', 'by', 'reason', 'category', 'admission'], 'the verdict')
   if (!('ok' in read)) return read
+  const admission =
+    read.ok['admission'] === null ? succeed(null) : admissionAnswer(read.ok['admission'])
+  if (!('ok' in admission)) return admission
   const by = text(read.ok['by'], 'the denier')
   if (!('ok' in by)) return by
   const reason = read.ok['reason']
@@ -504,7 +507,23 @@ function verdict(value: unknown): Read<LoopVerdict> {
   const raw = read.ok['category']
   const category = raw === null ? succeed(null) : oneOf(raw, DENIALS, 'the denial category')
   if (!('ok' in category)) return category
-  return succeed({ kind: 'denied', by: by.ok, reason, category: category.ok })
+  return succeed({
+    kind: 'denied',
+    by: by.ok,
+    reason,
+    category: category.ok,
+    admission: admission.ok,
+  })
+}
+
+function admissionAnswer(value: unknown): Read<LoopAdmissionAnswer> {
+  const read = fields(value, ['evidence', 'notice'], 'the admission answer')
+  if (!('ok' in read)) return read
+  const evidence = judgeEvidence(read.ok['evidence'])
+  if (!('ok' in evidence)) return fail('the admission evidence is not evidence')
+  const notice = read.ok['notice']
+  if (notice !== null && typeof notice !== 'string') return fail('the notice is not text')
+  return succeed({ evidence: evidence.ok, notice })
 }
 
 function slot(value: unknown): Read<LoopSlot> {

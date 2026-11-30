@@ -3,6 +3,7 @@ import { resolveToolInvocationRef } from '@omne-harness/tool-contract'
 import type { Message } from '@omne-harness/message'
 import {
   loopSendable,
+  type Action,
   type ActionId,
   type ConsumptionId,
   type DurableEvidence,
@@ -15,6 +16,7 @@ import {
   type LoopRecordEntry,
   type LoopRecordRead,
   type LoopRecordView,
+  type LoopVerdict,
   type PendingCall,
   type ReceivedEntry,
 } from '@omne-harness/agent-contract'
@@ -73,12 +75,17 @@ export class BatchSteps<P, B extends ContentBlock> {
     })
   }
 
-  async proposed(batch: BatchCall, index: number): Promise<Outcome<ActCall, Failure>> {
+  /** The action as the model proposed it, carrying its recorded verdict: its tool message ends with admission's notice. */
+  async proposed(
+    batch: BatchCall,
+    index: number,
+    verdict: LoopVerdict | null = null,
+  ): Promise<Outcome<ActCall, Failure>> {
     const found = await askedAction(this.host.deps, this.host.at(), batch.request, index)
     if ('failure' in found) return found
     if (found.ok === null)
       throw new TypeError(`call ${batch.call} acts action ${index}, which no model call proposed`)
-    return succeed(found.ok)
+    return succeed({ ...found.ok, act: judgedAs(found.ok.act, verdict) })
   }
 
   private async deny(
@@ -88,7 +95,7 @@ export class BatchSteps<P, B extends ContentBlock> {
     index: number,
   ): Promise<Step> {
     const { call } = batch
-    const proposed = await this.proposed(batch, index)
+    const proposed = await this.proposed(batch, index, verdict)
     if ('failure' in proposed) return this.host.unless(proposed.failure)
     const { action, act } = proposed.ok
     if (verdict?.kind !== 'denied') throw new TypeError(`call ${call} denies ${action} unjudged`)
@@ -119,7 +126,8 @@ export class BatchSteps<P, B extends ContentBlock> {
       return this.host.commit(read, call, `refused-${index}`, {
         append: [{ kind: 'slot', call, action, slot }],
       })
-    const proposed = await this.proposed(batchAt(view, call), index)
+    const verdict = view.acts.find(item => item.action === action)?.verdict ?? null
+    const proposed = await this.proposed(batchAt(view, call), index, verdict)
     if ('failure' in proposed) return this.host.unless(proposed.failure)
     const { execution } = this.host
     const { act } = proposed.ok
@@ -212,7 +220,7 @@ export class BatchSteps<P, B extends ContentBlock> {
     { act, index }: Sent,
     entry: ReceivedEntry,
   ): Promise<Step> {
-    const notice = await this.placeholderOf(batch, index, entry)
+    const notice = await this.placeholderOf(batch, index, entry, act.verdict)
     if ('failure' in notice) return this.host.unless(notice.failure)
     const { message, call, result } = notice.ok
     const source = { kind: 'tool-result' as const, action: act.action, call, result }
@@ -243,7 +251,7 @@ export class BatchSteps<P, B extends ContentBlock> {
     if (delivery?.kind !== 'result')
       throw new TypeError(`the result of ${act.action} is not readable`)
     const result = toolResultOf(host.access.tenant, pending.reference, delivery)
-    const proposed = await this.proposed(batch, index)
+    const proposed = await this.proposed(batch, index, act.verdict)
     if ('failure' in proposed) return this.host.unless(proposed.failure)
     const candidate = toolResultCandidate(host.execution, proposed.ok.act, delivery.value.content)
     const id = act.action
@@ -276,7 +284,12 @@ export class BatchSteps<P, B extends ContentBlock> {
     })
   }
 
-  private async placeholderOf(batch: BatchCall, index: number, entry: ReceivedEntry) {
+  private async placeholderOf(
+    batch: BatchCall,
+    index: number,
+    entry: ReceivedEntry,
+    verdict: LoopVerdict | null,
+  ) {
     const { host } = this
     const { material: source, ...expected } = entry
     const material = await host.deps.materials.read({ ...host.access, source })
@@ -284,7 +297,7 @@ export class BatchSteps<P, B extends ContentBlock> {
     const delivery = readToolDeliveryMaterial(host.access, material.ok, expected)
     if (delivery?.kind !== 'placeholder')
       throw new TypeError(`the placeholder of call ${batch.call} is not readable`)
-    const proposed = await this.proposed(batch, index)
+    const proposed = await this.proposed(batch, index, verdict)
     if ('failure' in proposed) return proposed
     const { delivery: received } = entry
     if (received.producer !== 'tool' || received.key.kind !== 'placeholder')
@@ -357,7 +370,7 @@ export class BatchSteps<P, B extends ContentBlock> {
       'placeholder',
     )
     if ('failure' in entry) return entry
-    const notice = await this.placeholderOf(batch, index, entry.ok)
+    const notice = await this.placeholderOf(batch, index, entry.ok, act.verdict)
     if ('failure' in notice) return notice
     const text = notice.ok.message.blocks.flatMap(block =>
       block.kind === 'text' ? [block.text] : [],
@@ -405,6 +418,20 @@ type Answered = Readonly<{
   evidence: DurableEvidence
   slot: Extract<LoopRecordEntry, { kind: 'slot' }>['slot']
 }>
+
+function judgedAs(act: Action, verdict: LoopVerdict | null): Action {
+  const admission = verdict?.admission ?? null
+  if (verdict === null || admission === null || admission.notice === null) return act
+  const { evidence, notice } = admission
+  const { request } = verdict.kind === 'allowed' ? verdict : { request: null }
+  return {
+    ...act,
+    judgment:
+      request === null
+        ? { kind: 'denied', evidence, notice }
+        : { kind: 'allowed', evidence, request, notice },
+  }
+}
 
 function batchAt(view: LoopRecordView, call: number): BatchCall {
   const found = view.calls[call - 1]

@@ -19,9 +19,11 @@ import {
   askAdmission,
   ASKED_AGAIN,
   CLOSED_UNANSWERED,
+  deniedBy,
   type AdmissionAsk,
   type Asked,
   sourceHalt,
+  verdictOf,
 } from './admission-steps.ts'
 import { toolRequestMaterial } from '../loop/tools.ts'
 import type { BatchCall, BatchSteps } from './batch-steps.ts'
@@ -109,7 +111,7 @@ export class BatchJudging<P, B extends ContentBlock> {
     if (asking(last)) sorted.waiting.push({ ...chained, last })
     else if (last?.state === 'closed')
       sorted.entries.push(
-        judged(call, chained.ask.action, denial(CLOSED_UNANSWERED, 'card-closed')),
+        judged(call, chained.ask.action, deniedBy('admission', CLOSED_UNANSWERED, 'card-closed')),
       )
     else sorted.asks.push({ ...chained, last })
   }
@@ -145,7 +147,7 @@ export class BatchJudging<P, B extends ContentBlock> {
       if (decision.kind !== 'need-decision')
         entries.push(judged(call, ask.action, verdictOf(decision, concurrent)))
       else if (cards.repeats(read, view, place, decision.card))
-        entries.push(judged(call, ask.action, denial(ASKED_AGAIN, 'rule')))
+        entries.push(judged(call, ask.action, deniedBy('admission', ASKED_AGAIN, 'rule')))
       else {
         const asked = plainData(decision)
         const { entry, round } = cards.opening(
@@ -195,7 +197,7 @@ export class BatchJudging<P, B extends ContentBlock> {
       return {
         kind: 'verdict',
         action,
-        verdict: { kind: 'denied', by: 'tool-requests', reason: described.ok.text, category: null },
+        verdict: deniedBy('tool-requests', described.ok.text, null),
       }
     const { definition } = described.ok
     const place = { id: `${action}/before_action`, action, position: 'before_action' as const }
@@ -218,12 +220,7 @@ export class BatchJudging<P, B extends ContentBlock> {
       return {
         kind: 'verdict',
         action,
-        verdict: {
-          kind: 'denied',
-          by: 'extension',
-          reason: vetoReason(before.effect),
-          category: 'rule',
-        },
+        verdict: deniedBy('extension', vetoReason(before.effect), 'rule'),
       }
     const left = rewrittenArguments(before.effect) ?? effectiveArguments
     return {
@@ -323,14 +320,7 @@ export class BatchJudging<P, B extends ContentBlock> {
     }
     for (const act of view.acts)
       if (act.call === batch.call && act.verdict === null)
-        entries.push(
-          judged(batch.call, act.action, {
-            kind: 'denied',
-            by: 'admission',
-            reason,
-            category: null,
-          }),
-        )
+        entries.push(judged(batch.call, act.action, deniedBy('admission', reason, null)))
     return this.save(read, view, batch.call, entries)
   }
 
@@ -413,17 +403,3 @@ const judged = (call: number, action: ActionId, verdict: LoopVerdict): LoopRecor
   action,
   verdict,
 })
-
-const denial = (
-  reason: string,
-  category: Extract<LoopVerdict, { kind: 'denied' }>['category'],
-): LoopVerdict => ({ kind: 'denied', by: 'admission', reason, category })
-
-function verdictOf(
-  decision: Exclude<AdmissionDecision, { kind: 'need-decision' | 'unavailable' | 'undecidable' }>,
-  concurrent: boolean,
-): LoopVerdict {
-  return decision.kind === 'allow'
-    ? { kind: 'allowed', concurrent, request: null }
-    : { kind: 'denied', by: 'admission', reason: decision.reason, category: decision.category }
-}

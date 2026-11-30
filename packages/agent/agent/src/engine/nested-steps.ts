@@ -15,7 +15,7 @@ import {
 } from '@omne-harness/agent-contract'
 import type { NestedRequest } from '../loop/nested-steps.ts'
 import { json } from '../receiving-values.ts'
-import { admissionPlace, admitAsking, sourceHalt } from './admission-steps.ts'
+import { admissionPlace, admitAsking, deniedBy, sourceHalt, verdictOf } from './admission-steps.ts'
 import { asking, plainData } from './card-steps.ts'
 import type { Closing, LoopDrive, Step } from './drive.ts'
 import { rewrittenArguments, vetoReason } from './passes.ts'
@@ -40,12 +40,7 @@ const UNANSWERABLE: NestedActionVerdict = {
   diagnostic: 'the admission cannot answer now',
 }
 
-const denial = (by: string, reason: string): LoopVerdict => ({
-  kind: 'denied',
-  by,
-  reason,
-  category: 'rule',
-})
+const denial = (by: string, reason: string): LoopVerdict => deniedBy(by, reason, 'rule')
 
 export class NestedSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
@@ -164,27 +159,20 @@ export class NestedSteps<P, B extends ContentBlock> {
     const admitted = await admitAsking(host, read, view, admissionPlace(call, action), ask)
     if (admitted.kind === 'step') return admitted.step
     if (admitted.kind === 'refused')
-      return this.conclude(read, position, {
-        kind: 'denied',
-        by: 'admission',
-        reason: admitted.reason,
-        category: admitted.category,
-      })
+      return this.conclude(
+        read,
+        position,
+        deniedBy('admission', admitted.reason, admitted.category),
+      )
     const { decision } = admitted
     switch (decision.kind) {
       case 'unavailable':
         return 'unanswerable'
       case 'undecidable':
-        return this.conclude(read, position, denial('admission', decision.diagnostic))
+        return this.conclude(read, position, deniedBy('admission', decision.diagnostic, null))
       case 'deny':
-        return this.conclude(read, position, {
-          kind: 'denied',
-          by: 'admission',
-          reason: decision.reason,
-          category: decision.category,
-        })
       case 'allow':
-        return this.conclude(read, position, { kind: 'allowed', concurrent: false, request: null })
+        return this.conclude(read, position, verdictOf(decision, false))
     }
   }
 

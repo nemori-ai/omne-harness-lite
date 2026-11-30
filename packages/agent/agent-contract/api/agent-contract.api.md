@@ -232,6 +232,7 @@
 - `LegacyInvocationReturn` · `finishing.d.ts`
 - `LoopAct` · `loop-record.d.ts`
 - `LoopActTarget` · `loop-record.d.ts`
+- `LoopAdmissionAnswer` · `loop-act.d.ts`
 - `LoopAdoptionPin` · `loop-record.d.ts`
 - `LoopAnswer` · `loop-record.d.ts`
 - `LoopCall` · `loop-record.d.ts`
@@ -279,8 +280,8 @@
 - `LoopRecordState` · `loop-record.d.ts`
 - `LoopRecordView` · `loop-record.d.ts`
 - `LoopSelection` · `loop-ports.d.ts`
-- `LoopSlot` · `loop-record.d.ts`
-- `LoopVerdict` · `loop-record.d.ts`
+- `LoopSlot` · `loop-act.d.ts`
+- `LoopVerdict` · `loop-act.d.ts`
 - `Material` · `passages.d.ts`
 - `MaterialDescription` · `passages.d.ts`
 - `MaterialReaders` · `passages.d.ts`
@@ -2821,6 +2822,7 @@ export type * from './passages.ts';
 export type * from './receiving.ts';
 export type * from './request.ts';
 export type * from './loop-ports.ts';
+export type * from './loop-act.ts';
 export type * from './loop-record.ts';
 export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
@@ -3205,6 +3207,40 @@ export declare const AGENT_FILE = "AGENT.md";
 export declare const agentDefinitionLayout: PackageLayout;
 ```
 
+## 声明文件 `loop-act.d.ts`
+
+```ts
+import type { ConsumptionId, DurableEvidence } from './identity.ts';
+import type { DenialCategory } from './passages.ts';
+export type LoopAdmissionAnswer = Readonly<{
+    evidence: DurableEvidence;
+    notice: string | null;
+}>;
+export type LoopVerdict = Readonly<{
+    kind: 'allowed';
+    concurrent: boolean;
+    request: DurableEvidence | null;
+    admission: LoopAdmissionAnswer;
+}> | Readonly<{
+    kind: 'denied';
+    by: string;
+    reason: string;
+    category: DenialCategory | null;
+    admission: LoopAdmissionAnswer | null;
+}>;
+export type LoopSlot = Readonly<{
+    kind: 'received';
+    consumption: ConsumptionId;
+}> | Readonly<{
+    kind: 'background';
+}> | Readonly<{
+    kind: 'denied';
+}> | Readonly<{
+    kind: 'refused';
+    reason: string;
+}>;
+```
+
 ## 声明文件 `loop-definition.d.ts`
 
 ```ts
@@ -3392,7 +3428,7 @@ import { type Outcome } from '@omne-harness/operation-result';
 import type { ModelCallId, ModelFault } from '@omne-harness/model-contract';
 import type { Failure } from './evaluation.ts';
 import type { ActionId, AgentOperationId, CardRoundId, ConsumptionId, DurableEvidence, InputBatchId, PassageId } from './identity.ts';
-import type { DenialCategory } from './passages.ts';
+import type { LoopSlot, LoopVerdict } from './loop-act.ts';
 import type { Preparation } from './request.ts';
 import type { CompactionTaskIdentity } from './compaction.ts';
 import type { ConsumerRef } from './identity.ts';
@@ -3484,27 +3520,6 @@ export type LoopOutcome = Readonly<{
 }> | Readonly<{
     kind: 'fail';
     failure: LoopFailure;
-}>;
-export type LoopVerdict = Readonly<{
-    kind: 'allowed';
-    concurrent: boolean;
-    request: DurableEvidence | null;
-}> | Readonly<{
-    kind: 'denied';
-    by: string;
-    reason: string;
-    category: DenialCategory | null;
-}>;
-export type LoopSlot = Readonly<{
-    kind: 'received';
-    consumption: ConsumptionId;
-}> | Readonly<{
-    kind: 'background';
-}> | Readonly<{
-    kind: 'denied';
-}> | Readonly<{
-    kind: 'refused';
-    reason: string;
 }>;
 export declare const LOOP_CARD_CLOSINGS: readonly [
     'invalidated',
