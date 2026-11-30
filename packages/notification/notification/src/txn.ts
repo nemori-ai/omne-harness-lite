@@ -15,6 +15,7 @@ import type {
   SourceName,
   Subscription,
   SubscriptionKey,
+  UnitKind,
 } from '@omne-harness/notification-contract'
 
 export type SendRecord = Readonly<{
@@ -34,6 +35,13 @@ export type StoredUnit = DeliveryUnit &
     dueAt: Instant
     last: DeliveryResult | null
   }>
+
+export type UnitMembership = Readonly<{
+  id: string
+  destination: DestinationRef
+  kind: UnitKind
+  formedAt: Instant
+}>
 
 /** One tenant's facts inside one storage transaction. Synchronous: a script runs to completion in the storage worker. */
 export interface NotificationTxn {
@@ -62,8 +70,8 @@ export interface NotificationTxn {
     replaceKey: string,
   ): readonly NotificationRecord[]
   currentSequence(): number
-  /** Unresolved strong notifications past a position that may be pushed, in inbox order. */
-  pendingStrong(recipient: RecipientRef, after: number): readonly BoxEntry[]
+  /** Unresolved strong notifications past a position that may be pushed and are in no strong unit of the destination, in inbox order. */
+  pendingStrong(destination: DestinationRef, after: number): readonly BoxEntry[]
   unresolved(recipient: RecipientRef): readonly BoxEntry[]
 
   destinations(recipient: RecipientRef): readonly Destination[]
@@ -72,6 +80,9 @@ export interface NotificationTxn {
 
   unit(id: string): StoredUnit | null
   putUnit(unit: StoredUnit): void
+  noteMembers(unit: UnitMembership, members: readonly SendIdentity[]): void
+  lastUnitAt(recipient: RecipientRef, identity: SendIdentity): Instant | null
+  recentUnits(recipient: RecipientRef, limit: number): readonly Instant[]
 
   reminded(recipient: RecipientRef, item: string): boolean
   insertReminder(recipient: RecipientRef, item: string, at: Instant): void

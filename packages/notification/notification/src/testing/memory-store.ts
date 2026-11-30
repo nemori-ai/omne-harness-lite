@@ -5,6 +5,7 @@ import {
   type Destination,
   type DestinationRef,
   type InboxPage,
+  type Instant,
   type InboxQuery,
   type Marks,
   type NotificationRecord,
@@ -40,8 +41,19 @@ export type TenantFacts = {
   destinations: Map<string, Destination>
   units: Map<string, StoredUnit>
   reminders: Set<string>
+  members: Map<string, Member>
   sequence: number
 }
+
+type Member = Readonly<{
+  recipient: string
+  destination: string
+  source: string
+  eventId: string
+  unit: string
+  kind: string
+  formedAt: Instant
+}>
 
 const emptyFacts = (): TenantFacts => ({
   sends: new Map(),
@@ -52,8 +64,38 @@ const emptyFacts = (): TenantFacts => ({
   destinations: new Map(),
   units: new Map(),
   reminders: new Set(),
+  members: new Map(),
   sequence: 0,
 })
+
+const membersOf = (facts: TenantFacts, recipient: RecipientRef) =>
+  [...facts.members.values()].filter(member => member.recipient === recipientKey(recipient))
+
+function inStrongUnit(facts: TenantFacts, ref: DestinationRef, identity: SendIdentity): boolean {
+  return membersOf(facts, ref.recipient).some(
+    member =>
+      member.destination === ref.id &&
+      member.kind === 'strong' &&
+      member.source === identity.source &&
+      member.eventId === identity.eventId,
+  )
+}
+
+function lastUnitAt(facts: TenantFacts, recipient: RecipientRef, identity: SendIdentity) {
+  const times = membersOf(facts, recipient)
+    .filter(member => member.source === identity.source && member.eventId === identity.eventId)
+    .map(member => member.formedAt)
+    .sort()
+  return times.at(-1) ?? null
+}
+
+function recentUnits(facts: TenantFacts, recipient: RecipientRef, limit: number): Instant[] {
+  const units = new Map(membersOf(facts, recipient).map(member => [member.unit, member.formedAt]))
+  const sorted = [...units.entries()].sort(([a, at], [b, bt]) =>
+    at === bt ? (a < b ? -1 : 1) : at < bt ? -1 : 1,
+  )
+  return sorted.slice(Math.max(0, sorted.length - limit)).map(([, at]) => at)
+}
 
 const sendKey = (source: string, eventId: string) => JSON.stringify([source, eventId])
 const notificationKey = (recipient: RecipientRef, identity: SendIdentity) =>
@@ -132,10 +174,11 @@ export function memoryTxn(facts: TenantFacts): NotificationTxn {
         record => record.identity.source === source && record.replaceKey === replaceKey,
       ),
     currentSequence: () => facts.sequence,
-    pendingStrong: (recipient, after) =>
-      boxOf(recipient)
+    pendingStrong: (destination, after) =>
+      boxOf(destination.recipient)
         .filter(record => record.level === 'strong' && !record.quiet && record.sequence > after)
         .filter(record => unresolved(record.marks))
+        .filter(record => !inStrongUnit(facts, destination, record.identity))
         .sort((a, b) => a.sequence - b.sequence)
         .map(record => boxEntry(facts, record)),
     unresolved: recipient =>
@@ -157,6 +200,24 @@ export function memoryTxn(facts: TenantFacts): NotificationTxn {
     putUnit(unit) {
       facts.units.set(unit.id, unit)
     },
+    noteMembers(unit, members) {
+      const recipient = recipientKey(unit.destination.recipient)
+      for (const { source, eventId } of members) {
+        const member = {
+          recipient,
+          destination: unit.destination.id,
+          source,
+          eventId,
+          unit: unit.id,
+          kind: unit.kind,
+          formedAt: unit.formedAt,
+        }
+        const key = JSON.stringify([recipient, member.destination, source, eventId, unit.id])
+        facts.members.set(key, member)
+      }
+    },
+    lastUnitAt: (recipient, identity) => lastUnitAt(facts, recipient, identity),
+    recentUnits: (recipient, limit) => recentUnits(facts, recipient, limit),
     reminded: (recipient, item) => facts.reminders.has(reminderKey(recipient, item)),
     insertReminder(recipient, item) {
       facts.reminders.add(reminderKey(recipient, item))
@@ -278,10 +339,13 @@ export function createMemoryStore(): MemoryStore {
       read(tenant, facts => {
         const txn = memoryTxn(facts)
         const destination = txn.destinations(ref.recipient).find(entry => entry.id === ref.id)
-        return destination === undefined
-          ? []
-          : txn.pendingStrong(ref.recipient, destination.strongCursor)
+        return destination === undefined ? [] : txn.pendingStrong(ref, destination.strongCursor)
       }),
+    attention: async (tenant, recipient, identities, limit) =>
+      read(tenant, facts => ({
+        lastUnitAt: identities.map(identity => lastUnitAt(facts, recipient, identity)),
+        recentUnits: recentUnits(facts, recipient, limit),
+      })),
     unresolved: async (tenant, recipient) =>
       read(tenant, facts => memoryTxn(facts).unresolved(recipient)),
     subscriptionsFor: async (tenant, source, type) =>

@@ -91,4 +91,16 @@ export interface NotificationStore {
     type: EventTypeName,
   ): Promise<StoreRead<readonly Subscription[]>>
   reminded(tenant: TenantId, recipient: RecipientRef): Promise<StoreRead<readonly string[]>>
+  /** For each of these notifications the latest a unit held it, and the latest `limit` units of the recipient. */
+  attention(
+    tenant: TenantId,
+    recipient: RecipientRef,
+    identities: readonly SendIdentity[],
+    limit: number,
+  ): Promise<StoreRead<AttentionFacts>>
 }
+
+export type AttentionFacts = Readonly<{
+  lastUnitAt: readonly (Instant | null)[]
+  recentUnits: readonly Instant[]
+}>

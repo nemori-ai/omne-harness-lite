@@ -7,6 +7,7 @@ import {
   type NotificationSummary,
   type NotificationView,
   type RecipientRef,
+  type SendIdentity,
 } from '@omne-harness/notification-contract'
 import type { DeliveryState, SendView } from '@omne-harness/notification'
 import type { JsonValue } from '@omne-harness/sql-contract'
@@ -15,6 +16,8 @@ import { z } from 'zod'
 import {
   beatOf,
   BOX,
+  lastUnitAt,
+  recentUnits,
   notificationOf,
   recipientsOf,
   select,
@@ -129,9 +132,18 @@ const READS = {
   pendingStrong(port: SqlPort, ref: DestinationRef) {
     const txn = sqlTxn(port)
     const destination = txn.destinations(ref.recipient).find(entry => entry.id === ref.id)
-    return destination === undefined
-      ? []
-      : txn.pendingStrong(ref.recipient, destination.strongCursor)
+    return destination === undefined ? [] : txn.pendingStrong(ref, destination.strongCursor)
+  },
+  attention(
+    port: SqlPort,
+    recipient: RecipientRef,
+    identities: readonly SendIdentity[],
+    limit: number,
+  ) {
+    return {
+      lastUnitAt: identities.map(identity => lastUnitAt(port, recipient, identity)),
+      recentUnits: recentUnits(port, recipient, limit),
+    }
   },
   unresolved: (port: SqlPort, recipient: RecipientRef) => sqlTxn(port).unresolved(recipient),
 } as const

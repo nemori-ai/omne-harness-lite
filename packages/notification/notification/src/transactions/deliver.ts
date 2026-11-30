@@ -82,6 +82,7 @@ function insert(
     last: null,
   }
   txn.putUnit(stored)
+  txn.noteMembers(unit, members)
   return stored
 }
 
@@ -89,7 +90,7 @@ function insert(
 export function formStrongUnit(txn: NotificationTxn, command: FormStrongCommand): FormResult {
   const destination = target(txn, command)
   if (destination === null) return { kind: 'nothing' }
-  const pending = txn.pendingStrong(destination.recipient, destination.strongCursor)
+  const pending = txn.pendingStrong(destination, destination.strongCursor)
   const facts = { ...destination, channelPresent: true, minIntervalMs: command.minIntervalMs }
   const plan = planStrong(command.now, facts, pending)
   if (plan.kind !== 'form') return plan

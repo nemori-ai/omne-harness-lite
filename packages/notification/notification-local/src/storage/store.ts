@@ -99,5 +99,7 @@ export function createSqlNotificationStore(options: NotificationSqlOptions): Not
     unresolved: (tenant, recipient) => read(tenant, 'unresolved', recipient),
     subscriptionsFor: (tenant, source, type) => read(tenant, 'subscriptionsFor', source, type),
     reminded: (tenant, recipient) => read(tenant, 'reminded', recipient),
+    attention: (tenant, recipient, identities, limit) =>
+      read(tenant, 'attention', recipient, identities, limit),
   }
 }

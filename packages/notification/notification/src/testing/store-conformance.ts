@@ -611,6 +611,54 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
     },
   },
   {
+    name: 'the units a notification went into are indexed with the unit: its latest, the recent ones, and its strong destinations',
+    async run(create) {
+      const store = await create()
+      const mail = { recipient: PERSON, channel: MAIL, address: 'a', minLevel: 'strong' } as const
+      const added = committed(
+        await store.destination(T1, { kind: 'add', ...mail, defaults: DEFAULTS }),
+      )
+      if (added.kind !== 'written') throw new Error(added.kind)
+      const other = { recipient: PERSON, id: added.destination.id }
+      committed(await store.accept(T1, strong('s1')))
+      const id = (eventId: string) => command(eventId).request.identity
+      const facts = async (limit: number) =>
+        value(await store.attention(T1, PERSON, [id('s1'), id('never')], limit))
+      assert.deepEqual(await facts(5), { lastUnitAt: [null, null], recentUnits: [] })
+      committed(await store.formStrong(T1, { ...FORM, now: at(2) }))
+      assert.deepEqual(
+        value(await store.pendingStrong(T1, INBOX)).map(entry => entry.identity.eventId),
+        [],
+      )
+      assert.deepEqual(
+        value(await store.pendingStrong(T1, other)).map(entry => entry.identity.eventId),
+        ['s1'],
+      )
+      const beat = {
+        destination: INBOX,
+        slot: { index: 1, start: at(5) },
+        now: at(6),
+        listLimit: 3,
+        standingOpen: 0,
+        defaults: DEFAULTS,
+      }
+      committed(await store.formBeat(T1, beat))
+      assert.deepEqual(await facts(5), { lastUnitAt: [at(6), null], recentUnits: [at(2), at(6)] })
+      assert.deepEqual(await facts(1), { lastUnitAt: [at(6), null], recentUnits: [at(6)] })
+      assert.deepEqual(
+        value(await store.attention(T1, { kind: 'agent', ref: 'a1' }, [id('s1')], 5)),
+        {
+          lastUnitAt: [null],
+          recentUnits: [],
+        },
+      )
+      assert.deepEqual(value(await store.attention(T2, PERSON, [id('s1')], 5)), {
+        lastUnitAt: [null],
+        recentUnits: [],
+      })
+    },
+  },
+  {
     name: 'a beat unit is formed once per slot and never empty',
     async run(create) {
       const store = await create()

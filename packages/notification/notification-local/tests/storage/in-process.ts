@@ -3,6 +3,7 @@ import type { NotificationStore, StoreAnswer, StoreRead } from '@omne-harness/no
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import migration from '../../src/storage/migration.ts'
+import members from '../../src/storage/migration-members.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 
@@ -38,6 +39,7 @@ export function createInProcessStore(): NotificationStore {
     if (db === undefined) {
       db = new DatabaseSync(':memory:')
       migration.up(portOf(db))
+      members.up(portOf(db))
       databases.set(tenant, db)
     }
     return db
@@ -94,5 +96,7 @@ export function createInProcessStore(): NotificationStore {
     unresolved: (tenant, recipient) => read(tenant, 'unresolved', recipient),
     subscriptionsFor: (tenant, source, type) => read(tenant, 'subscriptionsFor', source, type),
     reminded: (tenant, recipient) => read(tenant, 'reminded', recipient),
+    attention: (tenant, recipient, identities, limit) =>
+      read(tenant, 'attention', recipient, identities, limit),
   }
 }
