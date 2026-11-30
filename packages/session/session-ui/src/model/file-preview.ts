@@ -53,6 +53,24 @@ function filesFromEntries(
 export const deliveredFiles = (entries: readonly HistoryEntry[]): readonly DeliveredFile[] =>
   filesFromEntries(entries, false)
 
+/** What the picker says under a delivered file: its size, and which version when the name repeats. */
+export function fileNote(file: DeliveredFile, files: readonly DeliveredFile[]): string {
+  const ref = isRecord(file.source.content) ? file.source.content['ref'] : undefined
+  const count = Number(isRecord(ref) ? ref['bytes'] : undefined)
+  const size = !Number.isFinite(count)
+    ? ''
+    : count < 1024
+      ? `${String(count)} B`
+      : count < 1024 * 1024
+        ? `${(count / 1024).toFixed(1)} KB`
+        : `${(count / 1024 / 1024).toFixed(1)} MB`
+  const versions = [
+    ...new Set(files.filter(item => item.name === file.name).map(item => item.digest)),
+  ]
+  const version = versions.length > 1 ? `第 ${String(versions.indexOf(file.digest) + 1)} 版` : ''
+  return [size, version].filter(Boolean).join(' · ')
+}
+
 export function visibleFile(
   entries: readonly HistoryEntry[],
   source: BlockSource,

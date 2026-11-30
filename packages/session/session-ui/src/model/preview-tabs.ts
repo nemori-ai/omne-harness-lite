@@ -19,7 +19,11 @@ export function previewKey(target: PreviewTarget): string {
   ])
 }
 
-export function openPreview(state: PreviewTabs, target: PreviewTarget): PreviewTabs {
+export function openPreview(
+  state: PreviewTabs,
+  target: PreviewTarget,
+  from: string | null = null,
+): PreviewTabs {
   const key = previewKey(target)
   const existing = state.tabs.find(
     tab =>
@@ -27,8 +31,6 @@ export function openPreview(state: PreviewTabs, target: PreviewTarget): PreviewT
       (target.kind === 'web' && tab.target.kind === 'web' && target.url === tab.target.url),
   )
   if (existing) return { ...state, active: existing.key }
-  const origin = state.tabs.find(tab => tab.key === state.active)
-  const from = origin?.target.kind === 'file' ? origin.key : (origin?.from ?? null)
   return { tabs: [...state.tabs, { key, target, from }], active: key }
 }
 
