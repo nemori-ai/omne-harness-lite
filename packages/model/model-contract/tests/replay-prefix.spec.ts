@@ -1,5 +1,5 @@
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { judgeMessage, type Message, type MessageId } from '@omne-harness/message'
 import {
   judgeModelMessage,
@@ -174,7 +174,10 @@ describe('the history digest of judged messages, kept by the message', () => {
   it('projects a history of judged messages as it projects plain copies, step after step', () => {
     fc.assert(
       fc.property(
-        fc.array(fc.tuple(fc.boolean(), fc.string({ maxLength: 12 })), { minLength: 1, maxLength: 9 }),
+        fc.array(fc.tuple(fc.boolean(), fc.string({ maxLength: 12 })), {
+          minLength: 1,
+          maxLength: 9,
+        }),
         fc.integer({ min: 1, max: 4 }),
         (shape, rounds) => {
           const letters = 'abcdefghjkmnpqrstvwxyz'
@@ -201,5 +204,21 @@ describe('the history digest of judged messages, kept by the message', () => {
     const b = [a[0]!, must(judgeModelMessage(user('b', 'other'))), a[2]!]
     expect(project(a).prefix).not.toBe(project(b).prefix)
     expect(project(a).prefix).toBe(project(a).prefix)
+  })
+
+  it('writes each judged message out once, however often its history is projected', () => {
+    const judged = [user('a', 'one'), user('b', 'two'), user('c', 'three')].map(message =>
+      must(judgeModelMessage(message)),
+    )
+    const read = vi.spyOn(Object, 'entries')
+    try {
+      const first = project(judged)
+      expect(project(judged)).toEqual(first)
+      project(judged.slice(0, 2))
+      for (const message of judged)
+        expect(read.mock.calls.filter(([of]) => of === message)).toHaveLength(1)
+    } finally {
+      read.mockRestore()
+    }
   })
 })

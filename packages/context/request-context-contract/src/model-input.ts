@@ -37,7 +37,7 @@ export function buildModelInput(
 function evidenceOf(record: string, value: unknown): DurableEvidence {
   return { owner: 'request-context-contract', record, revision: '1', digest: digest(value) }
 }
-/** The visibility digest after each message: a chain, so a prefix has its digest and a judged message is digested once. */
+
 export type MessageTexts = readonly string[]
 const VISIBILITY_START = digestOfText('visibility/2')
 const visibilityAfter = new WeakMap<Message, Map<string, string>>()

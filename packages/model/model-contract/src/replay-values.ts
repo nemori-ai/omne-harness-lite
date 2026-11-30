@@ -152,7 +152,6 @@ function changedPart(recorded: string, current: string): ReplayOmission | null {
 
 // The prefix is four digests in our own form: the history before a message, the system prompt,
 // the tool declarations, and the carry decisions taken so far.
-// The history digest after a judged message, by the digest before it: a judged message never changes.
 const historyAfter = new WeakMap<Message, Map<string, string>>()
 
 function nextHistory(history: string, message: Message): string {

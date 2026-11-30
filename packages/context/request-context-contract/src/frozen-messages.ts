@@ -8,7 +8,6 @@ function freezeTree(value: unknown): void {
   Object.freeze(value)
 }
 
-/** Freezes a message all the way down and remembers it: what is derived from it may be kept by the object. */
 export function freezeMessage<T extends Message>(message: T): T {
   if (frozen.has(message)) return message
   freezeTree(message)

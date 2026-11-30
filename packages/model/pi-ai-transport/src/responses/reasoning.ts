@@ -94,7 +94,7 @@ const KEPT_PAYLOAD_CHARACTERS = 16 * 1024 * 1024
 const keptPayloads = new Map<string, readonly ItemEntry[] | null>()
 let keptCharacters = 0
 
-/** The output items of a payload, or null when it is not one this engine sealed. A payload is read once: the history carries the same payloads from request to request. */
+/** The output items of a payload, or null when it is not one this engine sealed. */
 export function readItems(payload: string): readonly ItemEntry[] | null {
   const kept = keptPayloads.get(payload)
   if (kept !== undefined || keptPayloads.has(payload)) {

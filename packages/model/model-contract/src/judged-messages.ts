@@ -8,7 +8,6 @@ const judgedMessages = new WeakSet<object>()
 export const isJudgedMessage = (value: unknown): value is Message =>
   typeof value === 'object' && value !== null && judgedMessages.has(value)
 
-/** A message judged as a request judges its messages, frozen, with what it costs the budget: a request made of such messages keeps them as they are. */
 export function judgeModelMessage(value: unknown): Outcome<Message, ModelInputRejection> {
   if (isJudgedMessage(value)) return succeed(value)
   const taken = new InputTree().take(value, '')
