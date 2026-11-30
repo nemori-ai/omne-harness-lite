@@ -74,7 +74,6 @@ export function placeOf(asked: Asked, kept: Place | undefined, screens: Screens)
   return { display, edge, bounds: { x: Math.round(x), y: Math.round(y), width, height } }
 }
 
-/** The place to keep for a widget whose full bounds are these on this screen. */
 export function placeAt(bounds: Rect, display: Display, edge: Edge | null): Place {
   const area = display.workArea
   return {
@@ -85,7 +84,6 @@ export function placeAt(bounds: Rect, display: Display, edge: Edge | null): Plac
   }
 }
 
-/** The edge a widget dropped with these bounds snaps to on this screen, if it is near one. */
 export function edgeNear(bounds: Rect, area: Rect): Edge | null {
   if (bounds.x - area.x <= SNAP_PX) return 'left'
   if (area.x + area.width - (bounds.x + bounds.width) <= SNAP_PX) return 'right'
@@ -126,16 +124,78 @@ type Grip = {
   stillSince: number
 }
 
+const shown = (one: Moving): Rect =>
+  one.dock.look === 'tucked' ? tabOf(one.full, one.display.workArea, one.edge) : one.full
+
+function step(one: Moving, event: DockEvent): void {
+  const before = one.dock.look
+  one.dock = stepDock(one.dock, event)
+  if (one.dock.look === before) return
+  if (one.dock.look !== 'hidden') one.window.place(shown(one))
+  one.insideSince = undefined
+  one.outsideSince = undefined
+  one.wasInside = false
+}
+
+/** A tab opens after the cursor rested on it; an open widget tucks after the cursor came in and left. */
+function hover(one: Moving, cursor: Point, now: number): void {
+  const within = inside(shown(one), cursor)
+  if (one.dock.look === 'tucked') {
+    one.insideSince = within ? (one.insideSince ?? now) : undefined
+    if (one.insideSince !== undefined && now - one.insideSince >= REST_MS)
+      step(one, { kind: 'rest' })
+    return
+  }
+  if (one.dock.look !== 'open') return
+  if (within) {
+    one.wasInside = true
+    one.outsideSince = undefined
+    step(one, { kind: 'entered' })
+    return
+  }
+  if (!one.wasInside) return
+  one.outsideSince ??= now
+  if (now - one.outsideSince >= LEAVE_MS) step(one, { kind: 'left' })
+}
+
+function moved(
+  asked: Asked,
+  place: Place | undefined,
+  screens: Screens,
+  window: WidgetWindow,
+): Moving {
+  const { display, edge, bounds } = placeOf(asked, place, screens)
+  return {
+    window,
+    asked,
+    dock: edge === null ? FREE : OPEN,
+    edge,
+    display,
+    full: bounds,
+    insideSince: undefined,
+    outsideSince: undefined,
+    wasInside: false,
+  }
+}
+
+function replaced(one: Moving, screens: Screens): void {
+  const placed = placeOf(one.asked, placeAt(one.full, one.display, one.edge), screens)
+  one.display = placed.display
+  one.edge = placed.edge
+  one.full = placed.bounds
+  one.dock = placed.edge === null ? FREE : one.dock.look === 'free' ? OPEN : one.dock
+  one.window.place(shown(one))
+}
+
 export type DeskMotion = Readonly<{
   add(key: string, asked: Asked, kept: Place | undefined, window: WidgetWindow): void
-  /** Stops moving the widget and answers where it is, to keep. */
   remove(key: string): Place | undefined
   grip(key: string): void
   drop(key: string): void
   /** The host page said something: a lifted widget is still held by a live page. */
   heard(): void
-  summon(): void
-  release(): void
+  /** The shortcut: summons every widget, or lets go of them when they are held already. */
+  summonOrRelease(): void
   displaysChanged(): void
   clear(): void
 }>
@@ -149,20 +209,7 @@ export function deskMotion(
   let grip: Grip | undefined
   let cancel: (() => void) | undefined
 
-  const shown = (one: Moving): Rect =>
-    one.dock.look === 'tucked' ? tabOf(one.full, one.display.workArea, one.edge) : one.full
   const kept = (key: string, one: Moving) => keep(key, placeAt(one.full, one.display, one.edge))
-
-  const step = (one: Moving, event: DockEvent): void => {
-    const before = one.dock.look
-    one.dock = stepDock(one.dock, event)
-    if (one.dock.look !== before && one.dock.look !== 'hidden') one.window.place(shown(one))
-    if (one.dock.look !== before) {
-      one.insideSince = undefined
-      one.outsideSince = undefined
-      one.wasInside = false
-    }
-  }
 
   const finishDrop = (): void => {
     const held = grip
@@ -190,26 +237,6 @@ export function deskMotion(
     one.full = { ...one.full, x: cursor.x - held.offset.x, y: cursor.y - held.offset.y }
     one.window.place(one.full)
     if (now - held.heard >= GRIP_SILENT_MS && now - held.stillSince >= GRIP_SILENT_MS) finishDrop()
-  }
-
-  const hover = (one: Moving, cursor: Point, now: number): void => {
-    const within = inside(shown(one), cursor)
-    if (one.dock.look === 'tucked') {
-      one.insideSince = within ? (one.insideSince ?? now) : undefined
-      if (one.insideSince !== undefined && now - one.insideSince >= REST_MS)
-        step(one, { kind: 'rest' })
-      return
-    }
-    if (one.dock.look !== 'open') return
-    if (within) {
-      one.wasInside = true
-      one.outsideSince = undefined
-      step(one, { kind: 'entered' })
-      return
-    }
-    if (!one.wasInside) return
-    one.outsideSince ??= now
-    if (now - one.outsideSince >= LEAVE_MS) step(one, { kind: 'left' })
   }
 
   const watched = () =>
@@ -245,20 +272,9 @@ export function deskMotion(
 
   return {
     add(key, asked, place, window) {
-      const { display, edge, bounds } = placeOf(asked, place, screens)
-      const one: Moving = {
-        window,
-        asked,
-        dock: edge === null ? FREE : OPEN,
-        edge,
-        display,
-        full: bounds,
-        insideSince: undefined,
-        outsideSince: undefined,
-        wasInside: false,
-      }
+      const one = moved(asked, place, screens, window)
       moving.set(key, one)
-      window.place(bounds)
+      window.place(one.full)
       window.show()
       schedule()
     },
@@ -294,27 +310,21 @@ export function deskMotion(
     heard() {
       if (grip !== undefined) grip.heard = timer.now()
     },
-    summon() {
-      settleGrip()
-      for (const one of moving.values()) step(one, { kind: 'summon' })
-      schedule()
-    },
-    release() {
+    summonOrRelease() {
       settleGrip()
       const cursor = screens.cursor()
+      const held = [...moving.values()].some(one => one.dock.held)
       for (const one of moving.values())
-        step(one, { kind: 'release', inside: inside(shown(one), cursor) })
+        step(
+          one,
+          held ? { kind: 'release', inside: inside(shown(one), cursor) } : { kind: 'summon' },
+        )
       schedule()
     },
     displaysChanged() {
       settleGrip()
       for (const [key, one] of moving) {
-        const placed = placeOf(one.asked, placeAt(one.full, one.display, one.edge), screens)
-        one.display = placed.display
-        one.edge = placed.edge
-        one.full = placed.bounds
-        one.dock = placed.edge === null ? FREE : one.dock.look === 'free' ? OPEN : one.dock
-        one.window.place(shown(one))
+        replaced(one, screens)
         kept(key, one)
       }
       schedule()

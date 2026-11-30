@@ -1,4 +1,6 @@
 import type { Edge } from './widget-dock.ts'
+import { bindingsOf, deskKeys, type Shortcuts } from './widget-keys.ts'
+import { EMPTY_TRAY, trayReport, type TrayState } from './widget-tray.ts'
 import {
   deskMotion,
   type Asked,
@@ -22,6 +24,10 @@ export type DeskHostDeps = Readonly<{
   token: string
   screens: Screens
   timer: Timer
+  shortcuts: Shortcuts
+  warn(fields: Record<string, unknown>, text: string): void
+  /** The menu bar item shows this now. */
+  tray(state: TrayState): void
   read(): Saved
   write(saved: Saved): void
 }>
@@ -34,6 +40,8 @@ export type DeskHost = Readonly<{
   mayOpen(url: string, frameName: string): boolean
   created(key: string, window: WidgetWindow): void
   displaysChanged(): void
+  /** A person picked this widget in the menu: the host page decides whether it opens or closes. */
+  toggle(key: string): void
   hostGone(): void
 }>
 
@@ -69,8 +77,14 @@ export function deskHost(deps: DeskHostDeps): DeskHost {
     })
   }
   const motion = deskMotion(deps.screens, deps.timer, (key, place) => keep(key, place))
+  const keys = deskKeys(deps.shortcuts, deps.warn, line => lease?.(line))
+  let reported: Omit<TrayState, 'refused'> = EMPTY_TRAY
+  const showTray = (): void => deps.tray({ ...reported, refused: keys.refused() })
   const closeAll = (): void => {
     motion.clear()
+    keys.clear()
+    reported = EMPTY_TRAY
+    showTray()
     for (const window of windows.values()) if (!window.gone()) window.close()
     windows.clear()
     asked.clear()
@@ -127,6 +141,24 @@ export function deskHost(deps: DeskHostDeps): DeskHost {
       if (by === 'person') keep(key, { closed: true })
       return json(200)
     }
+    if (path === 'keys') {
+      const bindings = bindingsOf(body)
+      if (bindings === undefined || owner === undefined) return json(400)
+      keys.set(bindings)
+      showTray()
+      return json(200)
+    }
+    if (path === 'tray') {
+      const report = trayReport(body)
+      if (report === undefined || owner === undefined) return json(400)
+      reported = report
+      showTray()
+      return json(200)
+    }
+    if (path === 'summon') {
+      motion.summonOrRelease()
+      return json(200)
+    }
     if (path === 'grip') {
       const { key, phase } = (body ?? {}) as { key?: unknown; phase?: unknown }
       if (typeof key !== 'string' || (phase !== 'grip' && phase !== 'drop')) return json(400)
@@ -162,6 +194,9 @@ export function deskHost(deps: DeskHostDeps): DeskHost {
     },
     displaysChanged() {
       motion.displaysChanged()
+    },
+    toggle(key) {
+      lease?.({ kind: 'toggle', key })
     },
     hostGone() {
       lease = undefined

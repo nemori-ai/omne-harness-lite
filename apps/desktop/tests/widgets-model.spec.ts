@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { tenantScope } from '@omne-harness/shell-contract'
+import { keymapOf, tenantScope } from '@omne-harness/shell-contract'
 import { startShellOf } from '@omne-harness/shell-contract/testing'
 import { trayTitleNow, widgetsNow } from '../src/page/widgets/model.ts'
-import { TRAY_TITLE_POINT, WIDGET_POINT, edgeOf, sizeOf } from '../src/page/widgets/points.ts'
+import {
+  SUMMON,
+  TRAY_TITLE_POINT,
+  WIDGET_POINT,
+  edgeOf,
+  sizeOf,
+} from '../src/page/widgets/points.ts'
 import { scopeStore, WidgetShell } from '../src/page/widgets/shell.ts'
 
 const ALICE = 'alice'
@@ -72,9 +78,36 @@ describe('the widgets that stand for a tenant', () => {
     expect(trayTitleNow(t.shell.registry(), ALICE)).toBeUndefined()
   })
 
-  it('carries only the desk points and tells its name', async () => {
+  it('reads the actions again for the tenant once one signs in', async () => {
+    const scope = scopeStore()
+    const { shell } = await startShellOf(WidgetShell, { login, scope })
+    const key = { point: 'shell.actions', key: '' }
+    await shell.host(
+      'plugin:clock',
+      inside =>
+        void inside.putItem(key, { ...SUMMON, run: () => undefined }, tenantScope(ALICE), true),
+      [],
+    )
+    expect(shell.items('actions')).toEqual([])
+    scope.set(ALICE)
+    expect(shell.items('actions').map(action => action.id)).toEqual(['desk.summon'])
+  })
+
+  it('takes the key a plugin gives the summoning on shell.keymap', async () => {
+    const t = await world()
+    await t.shell.host(
+      'widget-host',
+      host => void host.contribute('actions', { ...SUMMON, run: () => undefined }, { lock: true }),
+    )
+    await t.put('keys', 'shell.keymap', 'desk.summon', { keys: 'Ctrl+Alt+K' })
+    const rows = keymapOf(t.shell.items('actions'), t.shell.keyChanges(), true)
+    expect(rows).toEqual([{ layer: 'system', chord: 'Ctrl+Alt+K', action: 'desk.summon' }])
+  })
+
+  it('carries the desk points and the keymap, nothing else, and tells its name', async () => {
     const t = await world()
     expect(t.shell.carries(WIDGET_POINT)).toBe(true)
+    expect(t.shell.carries('shell.keymap')).toBe(true)
     expect(t.shell.carries('shell.pages')).toBe(false)
     expect(t.shell.form()).toBe('desk-widgets')
   })

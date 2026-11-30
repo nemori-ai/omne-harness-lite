@@ -40,6 +40,9 @@ test('closing the main window leaves the widgets; activating the app opens it ag
     expect(await app.evaluate(() => process.pid)).toBeGreaterThan(0)
     expect(await titled(app, '番茄钟')).toBeDefined()
     expect(await host!.evaluate(() => Reflect.get(globalThis, 'stillTheSamePage'))).toBe(true)
+    expect(
+      await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Control+Alt+Space')),
+    ).toBe(true)
   })
 
   await test.step('activating the app opens a main window, signed in as before', async () => {

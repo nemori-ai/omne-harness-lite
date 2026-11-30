@@ -13,6 +13,12 @@ import { assetsOf, publish } from './tenant-publish.ts'
 test.skip(process.platform !== 'darwin', 'desk widgets are on macOS only')
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/tenant-plugins/', import.meta.url))
+const POMODORO = fileURLToPath(
+  new URL(
+    '../../../packages/plugin/plugin-host-local/skills/widget-authoring/examples/pomodoro',
+    import.meta.url,
+  ),
+)
 const NOTES_PAGE = fileURLToPath(
   new URL(
     '../../../packages/plugin/plugin-host-local/skills/extending-the-app/examples/notes-page',
@@ -66,6 +72,14 @@ test('a widget from a tenant plugin opens on the desktop, takes a new version in
     await expect(page.locator('[data-desk-clock="chip"]')).toHaveText('时钟', { timeout: 30_000 })
   })
 
+  await test.step('the operating system holds the key that summons the widgets while a tenant is signed in', async () => {
+    await expect
+      .poll(() =>
+        app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Control+Alt+Space')),
+      )
+      .toBe(true)
+  })
+
   await test.step('a window as narrow as a tab draws only the tab and keeps the drawing mounted', async () => {
     const resize = (width: number) =>
       app.evaluate(({ BrowserWindow }, wide) => {
@@ -116,6 +130,24 @@ test('a widget reads what another plugin keeps on its server side', async ({
   await expect(first.locator('[data-desk-notes="first"]')).toHaveText('Buy milk', {
     timeout: 30_000,
   })
+})
+
+test('the example of the skill widget-authoring installs as it is, and its button sets the menu bar title', async ({
+  launchApp,
+  server,
+}) => {
+  const { app, page } = await launchApp()
+  const name = await signUp(page)
+  const { tenant, assets } = await assetsOf(server, name)
+  await publish(assets, tenant, 'plugin', 'pomodoro', POMODORO)
+  const timer = await windowTitled(app, '番茄钟')
+  await expect(timer.locator('[data-pomodoro="left"]')).toHaveText('25:00', { timeout: 30_000 })
+  await timer.getByRole('button', { name: '开始' }).click()
+  await expect
+    .poll(() => app.evaluate(() => globalThis.desktopTray?.title() ?? ''), { timeout: 10_000 })
+    .toMatch(/^专注 2[45]:[0-5][0-9]$/u)
+  await timer.getByRole('button', { name: '暂停' }).click()
+  await expect.poll(() => app.evaluate(() => globalThis.desktopTray?.title() ?? '')).toBe('')
 })
 
 test('only the host page opens windows, only blank ones, and only it reaches the desk routes', async ({

@@ -1,5 +1,10 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
-import type { AttachedLayout, ScopeSource, ShellLogin } from '@omne-harness/shell-contract'
+import {
+  KEYMAP_POINT,
+  type AttachedLayout,
+  type ScopeSource,
+  type ShellLogin,
+} from '@omne-harness/shell-contract'
 import { ShellService } from '@omne-harness/shell-contract/cordis'
 import type { ReactNode } from 'react'
 import { isDeskPoint } from '../../shared/desk-points.ts'
@@ -27,7 +32,7 @@ export function scopeStore(): ScopeSource {
 
 export type WidgetShellState = Readonly<{ login: ShellLogin; scope: ScopeSource }>
 
-/** The shell of the widget host page: it carries the desk points and nothing of the main window. */
+/** The shell of the widget host page: it carries the desk points and the keymap, which can change its global key. */
 export class WidgetShell extends ShellService {
   readonly login: ShellLogin
   readonly scope: ScopeSource
@@ -38,10 +43,11 @@ export class WidgetShell extends ShellService {
     this.scope = state.scope
     widgetPoint.declare(this)
     trayTitlePoint.declare(this)
+    ctx.effect(() => state.scope.subscribe(() => this.rescope()), 'widget-shell.scope')
   }
 
   override carries(point: string): boolean {
-    return isDeskPoint(point)
+    return isDeskPoint(point) || point === KEYMAP_POINT
   }
 
   override form(): string {

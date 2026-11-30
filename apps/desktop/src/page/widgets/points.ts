@@ -1,5 +1,8 @@
+import type { ActionItem } from '@omne-harness/shell-contract'
 import { defineRenderPoint, type RenderPoint } from '@omne-harness/shell-contract'
-import { DESK_HOST } from '../../shared/desk-points.ts'
+import { DESK_HOST, MAX_TRAY_TITLE } from '../../shared/desk-points.ts'
+
+export { MAX_TRAY_TITLE }
 
 export const WIDGET_POINT = `${DESK_HOST}.widget`
 export const TRAY_TITLE_POINT = `${DESK_HOST}.tray-title`
@@ -80,7 +83,6 @@ export const trayTitlePoint = {
   declare: (shell: Parameters<typeof tray.declare>[0]) => shell.declare(trayTitlePoint.contract),
 }
 
-export const MAX_TRAY_TITLE = 24
 export const LIMITS = { minWidth: 160, minHeight: 120, maxWidth: 480, maxHeight: 640 } as const
 
 /** The window size of an item, held to the limits; an item outside them is not refused, it is held in. */
@@ -97,3 +99,14 @@ export function sizeOf(
 
 export const edgeOf = (item: Pick<WidgetItem, 'edge'>): Edge =>
   item.edge === 'left' ? 'left' : 'right'
+
+/** The one action of the widget host: summon every widget from any application; its key is the system's. */
+export const SUMMON = {
+  id: 'desk.summon',
+  title: '唤出桌面小组件',
+  group: 'desk',
+  kind: 'control',
+  order: 10,
+  keys: [{ chord: 'Ctrl+Alt+Space', layer: 'system' }],
+  available: () => true,
+} as const satisfies Omit<ActionItem, 'run'>

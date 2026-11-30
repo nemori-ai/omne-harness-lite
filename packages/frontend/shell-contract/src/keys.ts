@@ -190,10 +190,13 @@ export function judgeBinding(
   if (RESERVED_CHORDS.includes(chord))
     return { ok: false, why: `${chord} 是系统或编辑的键，不能绑` }
   const layer = action.keys?.[0]?.layer ?? 'global'
+  if (layer === 'system' && bareChord(chord))
+    return { ok: false, why: '在任何应用里都按得到的键要带修饰键' }
   if (layer !== 'page' && printable(chord))
     return { ok: false, why: '不带修饰键的字符键会挡住打字，只能绑在「没有打字时」的动作上' }
   const sees = (other: ActionLayer): boolean =>
-    other === layer || other === 'global' || layer === 'global'
+    other === layer ||
+    (layer !== 'system' && other !== 'system' && (other === 'global' || layer === 'global'))
   const clash = keymap.find(
     row => row.chord === chord && row.action !== action.id && sees(row.layer),
   )

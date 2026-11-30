@@ -250,6 +250,25 @@ describe('lifting a widget by its title bar', () => {
   })
 })
 
+describe('the shortcut', () => {
+  it('opens a tucked widget and holds it; pressed again it lets go and tucks what the cursor is not in', () => {
+    const t = world()
+    const window = t.window()
+    t.motion.add('clock.face', CLOCK, undefined, window)
+    t.moveTo({ x: 1300, y: 100 })
+    t.pass(POLL_MS.near)
+    t.moveTo({ x: 100, y: 800 })
+    t.pass(400)
+    expect(window.placed.at(-1)?.width).toBe(TAB_PX)
+    t.motion.summonOrRelease()
+    expect(window.placed.at(-1)?.width).toBe(220)
+    t.pass(1_000)
+    expect(window.placed.at(-1)?.width).toBe(220)
+    t.motion.summonOrRelease()
+    expect(window.placed.at(-1)?.width).toBe(TAB_PX)
+  })
+})
+
 describe('when the screens change', () => {
   it('moves each widget back to the same share of its screen, or to the primary one at its own edge', () => {
     const t = world()

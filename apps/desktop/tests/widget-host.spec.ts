@@ -6,6 +6,7 @@ import {
   type WidgetWindow,
 } from '../src/main/widget-host.ts'
 import type { Display, Rect } from '../src/main/widget-motion.ts'
+import type { TrayState } from '../src/main/widget-tray.ts'
 
 const SCREEN: Display = { id: 1, workArea: { x: 0, y: 25, width: 1440, height: 875 } }
 const CLOCK = {
@@ -16,8 +17,11 @@ const CLOCK = {
   edge: 'right' as const,
 }
 
-function world(saved: Saved = {}) {
+function world(saved: Saved = {}, taken: readonly string[] = []) {
   let kept = saved
+  const registered = new Map<string, () => void>()
+  const warned: string[] = []
+  const trays: TrayState[] = []
   const host = deskHost({
     token: 'secret',
     screens: {
@@ -27,6 +31,16 @@ function world(saved: Saved = {}) {
       cursor: () => ({ x: 700, y: 400 }),
     },
     timer: { now: () => 0, after: () => () => undefined },
+    shortcuts: {
+      register: (accelerator, pressed) => {
+        if (taken.includes(accelerator)) return false
+        registered.set(accelerator, pressed)
+        return true
+      },
+      unregister: accelerator => void registered.delete(accelerator),
+    },
+    warn: (_fields, text) => void warned.push(text),
+    tray: state => void trays.push(state),
     read: () => kept,
     write: next => {
       kept = next
@@ -61,7 +75,7 @@ function world(saved: Saved = {}) {
     }
     return window
   }
-  return { host, post, lines, fake, kept: () => kept }
+  return { host, post, lines, fake, kept: () => kept, registered, warned, trays }
 }
 
 describe('the desk routes', () => {
@@ -164,5 +178,60 @@ describe('the desk routes', () => {
     t.host.hostGone()
     expect(next.closed).toBe(true)
     expect(Object.keys(t.kept())).toEqual(['alice', 'bob'])
+  })
+
+  it('register the keys of the system layer, tell a press and a refusal on the lease, and take them off', async () => {
+    const t = world({}, ['Control+Alt+Space'])
+    const response = await t.post('lease', { owner: 'alice' })
+    const reader = response!.body!.getReader()
+    const decoder = new TextDecoder()
+    const read = async () => JSON.parse(decoder.decode((await reader.read()).value)) as object
+    expect(await read()).toEqual({ kind: 'started', closed: [] })
+    const bindings = [
+      { action: 'desk.summon', chord: 'Ctrl+Alt+Space' },
+      { action: 'desk.other', chord: 'Mod+Shift+K' },
+    ]
+    expect((await t.post('keys', { bindings }))?.status).toBe(200)
+    expect([...t.registered.keys()]).toEqual(['CommandOrControl+Shift+K'])
+    expect(t.trays.at(-1)?.refused).toEqual(['Ctrl+Alt+Space'])
+    expect(t.warned).toEqual(['desk widgets: a global key was not registered'])
+    expect(await read()).toEqual({ kind: 'refused', chord: 'Ctrl+Alt+Space' })
+    t.registered.get('CommandOrControl+Shift+K')?.()
+    expect(await read()).toEqual({ kind: 'pressed', action: 'desk.other' })
+    await t.post('keys', { bindings: [{ action: 'desk.other', chord: 'Alt+F2' }] })
+    expect([...t.registered.keys()]).toEqual(['Alt+F2'])
+    t.host.hostGone()
+    expect(t.registered.size).toBe(0)
+  })
+
+  it('refuse keys before a lease and keys it cannot read', async () => {
+    const t = world()
+    const one = { bindings: [{ action: 'desk.summon', chord: 'Ctrl+Alt+Space' }] }
+    expect((await t.post('keys', one))?.status).toBe(400)
+    await t.post('lease', { owner: 'alice' })
+    expect((await t.post('keys', { bindings: [{ action: 'x', chord: '' }] }))?.status).toBe(400)
+    expect((await t.post('keys', { bindings: 'Ctrl+Alt+Space' }))?.status).toBe(400)
+    expect(t.registered.size).toBe(0)
+  })
+
+  it('show what the host page reports in the menu bar, and only the two last rows once the owner goes', async () => {
+    const t = world()
+    expect((await t.post('tray', { title: 'x', rows: [] }))?.status).toBe(400)
+    await t.post('lease', { owner: 'alice' })
+    const rows = [{ key: 'clock.face', title: '番茄钟', open: true }]
+    expect((await t.post('tray', { title: '专注 25:00', rows }))?.status).toBe(200)
+    expect(t.trays.at(-1)).toEqual({ title: '专注 25:00', rows, refused: [] })
+    expect((await t.post('tray', { title: 1, rows }))?.status).toBe(400)
+    t.host.hostGone()
+    expect(t.trays.at(-1)).toEqual({ title: '', rows: [], refused: [] })
+  })
+
+  it('tell the host page a widget picked in the menu', async () => {
+    const t = world()
+    const reader = (await t.post('lease', { owner: 'alice' }))!.body!.getReader()
+    await reader.read()
+    t.host.toggle('clock.face')
+    const line = new TextDecoder().decode((await reader.read()).value)
+    expect(JSON.parse(line)).toEqual({ kind: 'toggle', key: 'clock.face' })
   })
 })

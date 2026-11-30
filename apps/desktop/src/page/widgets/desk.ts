@@ -23,6 +23,7 @@ export type DeskClient = Readonly<{
   open(widget: Opened): Promise<boolean>
   close(key: string, by: 'person' | 'gone'): Promise<boolean>
   grip(key: string, phase: 'grip' | 'drop'): Promise<boolean>
+  summon(): Promise<boolean>
   tray(title: string, rows: readonly TrayRow[]): Promise<boolean>
   keys(bindings: readonly Readonly<{ action: string; chord: string }>[]): Promise<boolean>
   lease(owner: string, onLine: (line: DeskLine) => void): () => void
@@ -48,6 +49,7 @@ export function deskClient(token: string, fetcher: typeof fetch = fetch): DeskCl
     open: widget => post('open', widget),
     close: (key, by) => post('close', { key, by }),
     grip: (key, phase) => post('grip', { key, phase }),
+    summon: () => post('summon', {}),
     tray: (title, rows) => post('tray', { title, rows }),
     keys: bindings => post('keys', { bindings }),
     lease(owner, onLine) {

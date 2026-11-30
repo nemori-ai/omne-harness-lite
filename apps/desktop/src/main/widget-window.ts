@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs'
 import {
   BrowserWindow,
+  globalShortcut,
+  Menu,
+  nativeImage,
+  Tray,
+  type MenuItemConstructorOptions,
   screen,
   type BrowserWindowConstructorOptions,
   type Cookie,
@@ -12,6 +17,7 @@ import { nodeFs, writeDurably } from './atomic-file.ts'
 import type { Logger } from './log.ts'
 import { deskHost, type DeskHost, type Saved, type WidgetWindow } from './widget-host.ts'
 import type { Screens, Timer } from './widget-motion.ts'
+import { inkDot, trayMenu, type TrayLine, type TrayState } from './widget-tray.ts'
 import { harden, LOAD_ABORTED, windowOptions } from './window.ts'
 
 const RESTART_MS = 2_000
@@ -86,6 +92,67 @@ export function keptFile(path: string, log: Pick<Logger, 'warn'>) {
   }
 }
 
+const TRAY_DOT_PX = 32
+
+export type TrayActions = Readonly<{ showMain(): void; quit(): void; toggle(key: string): void }>
+
+/** The menu bar item: an ink dot as a template image, the sentence a plugin gives, and its menu. */
+function menuBarItem(
+  actions: TrayActions,
+): Readonly<{ show(state: TrayState): void; destroy(): void }> {
+  const image = nativeImage.createFromBitmap(inkDot(TRAY_DOT_PX), {
+    width: TRAY_DOT_PX,
+    height: TRAY_DOT_PX,
+    scaleFactor: 2,
+  })
+  image.setTemplateImage(true)
+  const tray = new Tray(image)
+  tray.setToolTip('Omne')
+  let title: string | undefined
+  let menu: string | undefined
+  const item = (line: TrayLine): MenuItemConstructorOptions => {
+    switch (line.kind) {
+      case 'row':
+        return {
+          type: 'checkbox',
+          label: line.label,
+          checked: line.checked,
+          click: () => actions.toggle(line.key),
+        }
+      case 'refused':
+        return { label: line.label, enabled: false }
+      case 'separator':
+        return { type: 'separator' }
+      case 'main':
+        return { label: line.label, click: () => actions.showMain() }
+      case 'quit':
+        return { label: line.label, click: () => actions.quit() }
+    }
+  }
+  let lines: readonly TrayLine[] = []
+  if (OMNE_BUILD_PROFILE !== 'release')
+    globalThis.desktopTray = {
+      title: () => title ?? '',
+      labels: () => lines.flatMap(line => ('label' in line ? [line.label] : [])),
+      click: label => {
+        const found = lines.find(line => 'label' in line && line.label === label)
+        const click = found === undefined ? undefined : item(found).click
+        if (click !== undefined) (click as () => void)()
+      },
+    }
+  return {
+    show(state) {
+      if (state.title !== title) tray.setTitle((title = state.title))
+      lines = trayMenu(state)
+      const text = JSON.stringify(lines)
+      if (text === menu) return
+      menu = text
+      tray.setContextMenu(Menu.buildFromTemplate(lines.map(item)))
+    },
+    destroy: () => tray.destroy(),
+  }
+}
+
 export type WidgetHostWindow = Readonly<{ desk: DeskHost; close(): void }>
 
 /** Opens the hidden widget host page; a change of login starts it again, since it reads the login once. */
@@ -93,12 +160,20 @@ export function openWidgetHost(
   kept: ReturnType<typeof keptFile>,
   cookies: Cookies,
   log: Pick<Logger, 'warn'>,
+  app: Readonly<{ showMain(): void; quit(): void }>,
 ): WidgetHostWindow {
+  let bar: ReturnType<typeof menuBarItem> | undefined
   const token = crypto.randomUUID()
   const desk = deskHost({
     token,
     screens: electronScreens,
     timer: nodeTimer,
+    shortcuts: {
+      register: (accelerator, pressed) => globalShortcut.register(accelerator, pressed),
+      unregister: accelerator => globalShortcut.unregister(accelerator),
+    },
+    warn: (fields, text) => log.warn(fields, text),
+    tray: state => bar?.show(state),
     ...kept,
   })
   let host: BrowserWindow | undefined
@@ -157,6 +232,8 @@ export function openWidgetHost(
       host.webContents.reload()
     }, LOGIN_SETTLE_MS)
   }
+  bar = menuBarItem({ ...app, toggle: key => desk.toggle(key) })
+  bar.show({ title: '', rows: [], refused: [] })
   cookies.on('changed', loginChanged)
   const displaysChanged = (): void => desk.displaysChanged()
   screen.on('display-added', displaysChanged)
@@ -168,6 +245,8 @@ export function openWidgetHost(
     close() {
       closing = true
       clearTimeout(settle)
+      bar?.destroy()
+      bar = undefined
       cookies.off('changed', loginChanged)
       screen.off('display-added', displaysChanged)
       screen.off('display-removed', displaysChanged)

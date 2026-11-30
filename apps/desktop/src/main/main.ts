@@ -148,13 +148,14 @@ function setAppMenu(): void {
   )
 }
 
-function deskWidgets(cookies: Electron.Cookies, log: Logger): WidgetHostWindow | undefined {
+function deskWidgets(
+  cookies: Electron.Cookies,
+  log: Logger,
+  showMain: () => void,
+): WidgetHostWindow | undefined {
   if (process.platform !== 'darwin') return undefined
-  return openWidgetHost(
-    keptFile(join(app.getPath('userData'), 'desk-widgets.json'), log),
-    cookies,
-    log,
-  )
+  const kept = keptFile(join(app.getPath('userData'), 'desk-widgets.json'), log)
+  return openWidgetHost(kept, cookies, log, { showMain, quit: () => app.quit() })
 }
 
 async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
@@ -290,7 +291,7 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     if (directory !== undefined) void updates.install(directory)
   }
   install(process.argv)
-  widgets = deskWidgets(appSession.cookies, log)
+  widgets = deskWidgets(appSession.cookies, log, () => focus(window ?? openMain()))
   checkCookieKey(log, cookieKey)
   developmentHost?.watchPage(builtinRoot, () => window?.webContents.reloadIgnoringCache())
   followAppEvents(() => window, openMain, install)

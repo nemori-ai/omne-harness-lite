@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { ShellService } from '@omne-harness/shell-contract/cordis'
+import { keymapOf } from '@omne-harness/shell-contract'
+import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { domainProtocols } from '../../shared/protocols.ts'
 import { connectPageBridge, httpChannel } from '../bridge.ts'
 import { watchConnectivity } from '../connectivity.ts'
@@ -9,7 +10,7 @@ import { pluginOf, widgetModules } from './assembly.tsx'
 import { deskClient, tokenOf, type DeskClient } from './desk.ts'
 import { Frames } from './frames.tsx'
 import { trayTitleNow, widgetsNow } from './model.ts'
-import { MAX_TRAY_TITLE } from './points.ts'
+import { MAX_TRAY_TITLE, SUMMON } from './points.ts'
 import { scopeStore, widgetShellPlugin, WidgetShell } from './shell.ts'
 import './widgets.css'
 
@@ -56,6 +57,33 @@ function followTray(
   }
 }
 
+const MAC = /Mac/u.test(navigator.platform)
+
+/** Tells the main process the keys of the system layer each time the actions or their keys change. */
+function followKeys(shell: ShellService, desk: DeskClient): () => void {
+  let told: string | undefined
+  const tell = (): void => {
+    const bindings = keymapOf(shell.items('actions'), shell.keyChanges(), MAC)
+      .filter(row => row.layer === 'system')
+      .map(({ action, chord }) => ({ action, chord }))
+    const text = JSON.stringify(bindings)
+    if (text === told) return
+    told = text
+    void desk.keys(bindings)
+  }
+  const stops = [shell.subscribe('actions', tell), shell.watchChanges(tell)]
+  tell()
+  return () => {
+    for (const stop of stops) stop()
+  }
+}
+
+/** Runs an action the main process says was pressed, when it is there and may run now. */
+function pressed(shell: ShellService, id: string): void {
+  const action = shell.items('actions').find(each => each.id === id)
+  if (action !== undefined && action.available() === true) void action.run()
+}
+
 function Host({ shell, desk }: Readonly<{ shell: ShellService; desk: DeskClient }>) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
   const tenant = useSyncExternalStore(
@@ -70,17 +98,26 @@ function Host({ shell, desk }: Readonly<{ shell: ShellService; desk: DeskClient 
       setClosed(next)
     }
     const stopTray = followTray(shell, desk, () => now)
+    let stopKeys: (() => void) | undefined
     const stopLease = desk.lease(tenant, line => {
-      if (line.kind === 'started') set(new Set(line.closed))
+      if (line.kind === 'started') {
+        set(new Set(line.closed))
+        stopKeys ??= followKeys(shell, desk)
+      }
+      if (line.kind === 'pressed') pressed(shell, line.action)
       if (line.kind === 'closed') set(new Set([...now, line.key]))
       if (line.kind === 'toggle') {
         const next = new Set(now)
-        if (!next.delete(line.key)) next.add(line.key)
+        if (!next.delete(line.key)) {
+          next.add(line.key)
+          void desk.close(line.key, 'person')
+        }
         set(next)
       }
     })
     return () => {
       stopTray()
+      stopKeys?.()
       stopLease()
     }
   }, [shell, desk, tenant])
@@ -125,6 +162,15 @@ async function main(): Promise<void> {
       queueMicrotask(stop)
     })
   })
+  await tree.install(
+    defineUiModule({
+      name: 'desk-summon',
+      needs: {},
+      apply(host) {
+        host.contribute('actions', { ...SUMMON, run: () => void desk.summon() }, { lock: true })
+      },
+    }),
+  )
   for (const module of widgetModules(() => window.localStorage)) await tree.install(module)
   createRoot(element).render(
     <StrictMode>

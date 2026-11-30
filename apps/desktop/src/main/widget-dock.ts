@@ -21,10 +21,7 @@ export const OPEN: Dock = { look: 'open', held: false, entered: false }
 
 const as = (look: Look, held = false): Dock => ({ look, held, entered: false })
 
-/**
- * The next look of a widget. The cells the spec writes as unreachable answer the look unchanged: a tab has no
- * title bar to lift or close it by, and a closed widget has no window for the cursor to rest on or leave.
- */
+/** The next look of a widget; a cell the spec writes as unreachable answers the look unchanged. */
 export function stepDock(dock: Dock, event: DockEvent): Dock {
   const { look } = dock
   switch (event.kind) {
