@@ -5,7 +5,7 @@
   body {
     height: 100%;
     margin: 0;
-    background: var(--omne-surface-panel);
+    background: transparent;
     color: var(--omne-ink-primary);
     overflow: clip;
     overflow-clip-margin: var(--omne-ring-room);
@@ -16,6 +16,9 @@
     inset-block: 0;
     display: grid;
     grid-template-rows: auto 1fr;
+    background: var(--omne-surface-panel);
+    border: 1px solid var(--omne-line-subtle);
+    border-radius: var(--omne-radius-window);
   }
 
   .widget-frame[data-anchor='left'] {
@@ -24,6 +27,11 @@
 
   .widget-frame[data-anchor='right'] {
     inset-inline-end: 0;
+  }
+
+  .widget-frame[data-tucked] {
+    background: transparent;
+    border: 0;
   }
 
   .widget-bar {
@@ -63,20 +71,13 @@
   .widget-tab {
     position: fixed;
     inset: 0;
-    display: grid;
-    place-items: center;
+    box-sizing: border-box;
     background: var(--omne-surface-panel);
+    border: 1px solid var(--omne-line-subtle);
+    border-radius: var(--omne-radius-pill);
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--omne-motion-state) var(--omne-motion-ease);
-  }
-
-  .widget-tab::after {
-    content: '';
-    inline-size: var(--omne-rule-width);
-    block-size: min(40%, var(--omne-control-height));
-    border-radius: var(--omne-radius-pill);
-    background: var(--omne-ink-faint);
   }
 
   .widget-frame[data-tucked] > .widget-tab {
