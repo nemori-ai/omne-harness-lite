@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import {
   decodeModelCallId,
-  type FixedModelRequest,
   type ModelCallId,
   type ModelFailure,
   type ModelOperationId,
@@ -62,6 +61,7 @@ import {
   type DomainOf,
   type PendingPage,
 } from './reads.ts'
+import { AdmittedBodies, refOf, type AdmittedBody } from './admitted-bodies.ts'
 import { callViewOf, type CallViewBounds } from './call-view.ts'
 import { requestChunks } from './request-body.ts'
 import { DISPATCH_FACT_KEPT_COLUMNS, dispatchFactRows } from './dispatch-facts.ts'
@@ -153,25 +153,12 @@ const stagedCallId = (staged: Staged): ModelCallId =>
 
 const noDocuments = (): TenantDocuments => ({ calls: new Map(), operations: new Map() })
 
-type AdmittedBody = Readonly<{
-  tenant: string
-  call: ModelCallId
-  digest: string
-  request: FixedModelRequest
-}>
-
 function admittedBody(tenant: string, staged: Staged): AdmittedBody | null {
   if (staged.kind !== 'commit' || staged.write.body === undefined) return null
   const call = staged.write.call
   if (call === undefined) return null
   return { tenant, call: call.state.call, digest: call.requestDigest, request: staged.write.body }
 }
-
-const refOf = (body: AdmittedBody) => ({
-  tenant: body.tenant,
-  call: body.call,
-  digest: body.digest,
-})
 
 class Attempt {
   staged: Staged | null = null
@@ -593,6 +580,16 @@ const withoutReceipt = (domain: DomainRef, operation: string, key: string): SqlI
 const generation = (domain: DomainRef, operation: ModelOperationId, at: number): SqlIdentity =>
   withoutReceipt(domain, operation, `${operation}#${at}`)
 
+const generationsKey = (domain: DomainRef, operation: ModelOperationId): string =>
+  JSON.stringify([
+    domain.scope.kind === 'tenant' ? domain.scope.tenant : null,
+    domain.transactionDomain,
+    operation,
+  ])
+
+const releasedBy = (tenant: string, staged: Staged) =>
+  stagedCall(staged)?.request === null ? { tenant, call: stagedCallId(staged) } : null
+
 export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModelStorage {
   const { rounds, unresolved: unresolvedLimit } = checkOptions(options)
   const { storage, domains, combination, limits } = options
@@ -600,19 +597,13 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
   const unresolved = new Unresolved(unresolvedLimit)
   const generations = new Generations()
   const swept = new Set<string>()
+  const admittedBodies = new AdmittedBodies()
   let current: Attempt | null = null
 
   const active = (): Attempt => {
     if (current === null) throw new ScopeError('the storage is used outside a scoped run')
     return current
   }
-
-  const generationsKey = (domain: DomainRef, operation: ModelOperationId): string =>
-    JSON.stringify([
-      domain.scope.kind === 'tenant' ? domain.scope.tenant : null,
-      domain.transactionDomain,
-      operation,
-    ])
 
   async function settled(domain: DomainRef, operation: ModelOperationId): Promise<boolean> {
     const at = generations.first(generationsKey(domain, operation))
@@ -814,7 +805,11 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     const staged = face.staged
     if (staged === null) return done(outcome)
     if (ready === null) return done(fail(unavailable('the tenant has no registered domain')))
-    const settled = await commitStaged(ready, scope.tenant, staged, read.ok)
+    const settled = await admittedBodies.around(
+      admittedBody(scope.tenant, staged),
+      releasedBy(scope.tenant, staged),
+      () => commitStaged(ready, scope.tenant, staged, read.ok),
+    )
     if (settled.kind === 'again') return settled
     return done(settled.failure === null ? outcome : fail(settled.failure))
   }
@@ -858,6 +853,8 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     documents: tenant => active().documents(tenant),
     held: () => active().held(),
     readBody: async (tenant, call) => {
+      const kept = admittedBodies.take({ tenant, call })
+      if (kept !== undefined) return succeed(kept)
       const domain = await domainOf(domains, tenant)
       return 'failure' in domain ? domain : readRequestBody(storage, domain.ok, { tenant, call })
     },

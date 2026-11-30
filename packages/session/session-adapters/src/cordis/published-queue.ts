@@ -17,7 +17,8 @@ export type PublishedTarget = Readonly<{
 export type Wake = 'interpreted' | 'consumed'
 const WAKES = { interpreted: INTERPRETED, consumed: CONSUMED } as const
 
-// `work` answers its own failures and must not reject.
+// `work` answers its own failures and must not reject. A round of `work` takes what was published
+// before it began, so a notice for an execution whose round waits in the queue adds no round.
 export function subscribePublished(
   ctx: Context,
   stopped: () => boolean,
@@ -25,12 +26,20 @@ export function subscribePublished(
   also: readonly Wake[] = [],
 ): (target: PublishedTarget, run?: () => Promise<void>) => void {
   const queues = new Map<string, Promise<void>>()
-  const enqueue = (target: PublishedTarget, run = () => work(target)): void => {
+  const waiting = new Set<string>()
+  const enqueue = (target: PublishedTarget, run?: () => Promise<void>): void => {
     if (stopped()) return
     const text = tenantCodec.encode(target.tenant)
     if (!text.ok) return
     const key = JSON.stringify([text.value, target.session])
-    const next = (queues.get(key) ?? Promise.resolve()).then(() => (stopped() ? undefined : run()))
+    const round = run === undefined ? JSON.stringify([key, target.execution]) : null
+    if (round !== null && waiting.has(round)) return
+    if (round !== null) waiting.add(round)
+    const next = (queues.get(key) ?? Promise.resolve()).then(() => {
+      if (round !== null) waiting.delete(round)
+      if (stopped()) return undefined
+      return run === undefined ? work(target) : run()
+    })
     queues.set(key, next)
     void next.finally(() => {
       if (queues.get(key) === next) queues.delete(key)

@@ -1,5 +1,6 @@
 import {
   inputDigestV2,
+  inputDigestV2Written,
   type CommitOptions,
   type CommitRejectReason,
   type CommitRequestV2,
@@ -57,10 +58,13 @@ function commandsValid(commands: unknown): commands is CommitRequestV2['commands
 }
 
 // The facts are already judged strict JSON: what stands beside them is judged here, and the text is written once.
-function commandBytes(command: CommitRequestV2['commands'][number]): number {
+function commandText(command: CommitRequestV2['commands'][number]): string {
   canonicalJson({ ...command, facts: null })
-  return utf8Length(writeJson(command as unknown as JsonValue))
+  return writeJson(command as unknown as JsonValue)
 }
+
+// The text of a command with no member beside participant and facts is the one its input digest takes.
+const onlyParticipantAndFacts = (command: object): boolean => Object.keys(command).length === 2
 
 // The bytes of the canonical text of the whole request, from those of its commands.
 function wholeBytes(input: CommitRequestV2, commands: readonly number[]): number {
@@ -112,13 +116,16 @@ function judge(
           measured: `${limit} ${String(measured)} > ${String(config[limit])}${participant === undefined ? '' : ` (participant ${participant})`}`,
         }
   const bytes: number[] = []
+  const texts: string[] = []
   const limited =
     firstOf(commands, item =>
       over('maxJsonDepth', jsonShape(item.facts).depth, item.participant),
     ) ??
     over('maxCommandsPerCommit', commands.length) ??
     firstOf(commands, item => {
-      const measured = commandBytes(item)
+      const text = commandText(item)
+      const measured = utf8Length(text)
+      texts.push(text)
       bytes.push(measured)
       return over('maxCommandBytes', measured, item.participant)
     })
@@ -131,7 +138,9 @@ function judge(
     identity,
     share,
     requestBytes,
-    inputDigest: inputDigestV2(input),
+    inputDigest: commands.every(onlyParticipantAndFacts)
+      ? inputDigestV2Written(input, texts)
+      : inputDigestV2(input),
   }
 }
 
