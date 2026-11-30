@@ -1,7 +1,7 @@
+import type { Outcome, Clock, ResourceKinds, DrbPorts } from '@omne-harness/drb-contract'
 import type { Asker, Drb, DrbId, TenantId } from '@omne-harness/drb-contract'
 import { askingOf, type Asking } from '../asking.ts'
-import { unread, type Outcome } from '../outcome.ts'
-import type { Clock, DrbPorts, ResourceKinds } from '../ports.ts'
+import { unread } from '../outcome.ts'
 import type { DrbStore } from '../store.ts'
 
 export type DrbDependencies = Readonly<{

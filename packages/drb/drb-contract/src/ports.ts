@@ -1,11 +1,5 @@
-import type {
-  Asker,
-  DrbId,
-  Instant,
-  Json,
-  ResourceKind,
-  TenantId,
-} from '@omne-harness/drb-contract'
+import type { Asker, ResourceKind } from './resource.ts'
+import type { DrbId, Instant, Json, TenantId } from './values.ts'
 
 /** What a port read. Anything but `read` means it is not known: it never means there is none. */
 export type PortRead<T> =

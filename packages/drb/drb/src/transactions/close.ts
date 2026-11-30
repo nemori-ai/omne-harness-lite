@@ -1,3 +1,4 @@
+import type { PendingSettle } from '@omne-harness/drb-contract'
 import {
   decideClose,
   holdersOf,
@@ -10,7 +11,7 @@ import {
   type MemberId,
   type SettleEvent,
 } from '@omne-harness/drb-contract'
-import type { DrbTxn, PendingSettle } from '../txn.ts'
+import type { DrbTxn } from '../txn.ts'
 
 export type CloseCommand = Readonly<{
   action: 'release' | 'delete'

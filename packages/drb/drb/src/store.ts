@@ -1,3 +1,4 @@
+import type { OutboxItem, PendingSettle, ListQuery } from '@omne-harness/drb-contract'
 import type { AdjustResult, Drb, DrbId, RecordEntry, TenantId } from '@omne-harness/drb-contract'
 import type { CloseCommand, CloseResult, PendingCommand } from './transactions/close.ts'
 import type {
@@ -13,7 +14,7 @@ import type {
   OperationCommand,
   OperationResult,
 } from './transactions/operate.ts'
-import type { OperationEntry, OutboxItem, PendingSettle } from './txn.ts'
+import type { OperationEntry } from './txn.ts'
 
 /** What a commit answered. `unknown`: it is not known whether the facts were written. */
 export type StoreAnswer<T> =
@@ -23,13 +24,6 @@ export type StoreAnswer<T> =
 
 /** A read either returns the facts or says it could not read. It never answers empty instead. */
 export type StoreRead<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kind: 'unavailable' }>
-
-export type ListQuery = Readonly<{
-  state: 'open' | 'released'
-  /** Words that the title, the purpose or the scope must hold; empty: every DRB of the state. */
-  text: string
-  limit: number
-}>
 
 /** The repository, in the words of the domain. Each write is one commit of one tenant and runs one script. */
 export interface DrbStore {

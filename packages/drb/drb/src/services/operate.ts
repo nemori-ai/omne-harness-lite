@@ -1,3 +1,4 @@
+import type { Outcome, DoInput, Done } from '@omne-harness/drb-contract'
 import {
   canonicalIntent,
   memberAt,
@@ -11,17 +12,8 @@ import {
   type MemberPath,
   type Tenant,
 } from '@omne-harness/drb-contract'
-import { done, refused, unavailable, uncommitted, UNKNOWN, type Outcome } from '../outcome.ts'
+import { done, refused, unavailable, uncommitted, UNKNOWN } from '../outcome.ts'
 import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
-
-export type DoInput = Readonly<{
-  drb: DrbId
-  /** `<member>.<operation>`; nested: `<member>/<member>.<operation>`. A member is named by its id or by the name of its role. */
-  operation: string
-  input: Json
-  request: string | null
-}>
-export type Done = Readonly<{ call: string | null; result: Json; recalled: boolean }>
 
 const UNNAMED = refusal(
   'invalid-operation',

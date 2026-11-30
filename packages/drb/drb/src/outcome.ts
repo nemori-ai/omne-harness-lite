@@ -1,12 +1,6 @@
+import type { Outcome } from '@omne-harness/drb-contract'
 import type { Refusal } from '@omne-harness/drb-contract'
 import type { StoreAnswer, StoreRead } from './store.ts'
-
-/** The four answers every operation of DRB uses. A refusal is a value, never a throw. */
-export type Outcome<T> =
-  | Readonly<{ kind: 'done'; value: T }>
-  | Readonly<{ kind: 'refused'; refusal: Refusal }>
-  | Readonly<{ kind: 'basis-unavailable'; reason: string }>
-  | Readonly<{ kind: 'unknown' }>
 
 export const done = <T>(value: T): Outcome<T> => ({ kind: 'done', value })
 export const refused = (refusal: Refusal): Outcome<never> => ({ kind: 'refused', refusal })

@@ -1,3 +1,4 @@
+import type { OutboxItem, PendingSettle, ListQuery } from '@omne-harness/drb-contract'
 import type {
   Actor,
   Drb,
@@ -9,11 +10,11 @@ import type {
   SettleEvent,
   TenantId,
 } from '@omne-harness/drb-contract'
-import type { DrbStore, ListQuery, StoreAnswer, StoreRead } from '../store.ts'
+import type { DrbStore, StoreAnswer, StoreRead } from '../store.ts'
 import { closeDrb, dropOutbox, writePending } from '../transactions/close.ts'
 import { adjustDrb, createDrb, sleepDrb } from '../transactions/manage.ts'
 import { noteRecord, recordOperation } from '../transactions/operate.ts'
-import type { DrbTxn, OperationEntry, OutboxItem, PendingSettle, RequestRecord } from '../txn.ts'
+import type { DrbTxn, OperationEntry, RequestRecord } from '../txn.ts'
 
 export type TenantFacts = {
   drbs: Map<DrbId, Drb>

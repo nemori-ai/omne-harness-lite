@@ -1,3 +1,15 @@
+import type {
+  Consumer,
+  Consumers,
+  PortAnswer,
+  Subscriptions,
+  Handoffs,
+  Schedules,
+  CallOutcome,
+  ProgramCalls,
+  ResourceKinds,
+  DrbPorts,
+} from '@omne-harness/drb-contract'
 import {
   bindDirectoryPath,
   NO_CONTRIBUTION,
@@ -10,18 +22,6 @@ import {
   type ResourceRef,
   type TenantId,
 } from '@omne-harness/drb-contract'
-import type {
-  CallOutcome,
-  Consumer,
-  Consumers,
-  DrbPorts,
-  Handoffs,
-  PortAnswer,
-  ProgramCalls,
-  ResourceKinds,
-  Schedules,
-  Subscriptions,
-} from '../ports.ts'
 
 const DONE: PortAnswer = { kind: 'done' }
 const read = <T>(value: T) => ({ kind: 'read', value }) as const

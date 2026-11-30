@@ -1,3 +1,4 @@
+import type { Outcome, Selection } from '@omne-harness/drb-contract'
 import {
   admit,
   deriveSelection,
@@ -11,13 +12,8 @@ import {
   type DrbId,
   type MemberPath,
 } from '@omne-harness/drb-contract'
-import type { Outcome } from '../outcome.ts'
 import { done } from '../outcome.ts'
 import { liveOf, type DrbDependencies } from './context.ts'
-
-export type Selection =
-  | (Derived & Readonly<{ state: 'usable'; revision: number; unread: readonly MemberPath[] }>)
-  | Readonly<{ state: 'unusable'; reason: string }>
 
 /** What a consumer that selected a DRB gets from it now: its roots and the candidates of its layer, each member asked once. */
 export function createSelection(deps: DrbDependencies) {

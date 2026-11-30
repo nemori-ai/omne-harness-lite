@@ -1,3 +1,4 @@
+import type { Outcome, PortAnswer } from '@omne-harness/drb-contract'
 import {
   admit,
   pruneSubscriptions,
@@ -8,16 +9,7 @@ import {
   type DrbId,
   type Json,
 } from '@omne-harness/drb-contract'
-import {
-  done,
-  refused,
-  unavailable,
-  uncommitted,
-  unread,
-  UNKNOWN,
-  type Outcome,
-} from '../outcome.ts'
-import type { PortAnswer } from '../ports.ts'
+import { done, refused, unavailable, uncommitted, unread, UNKNOWN } from '../outcome.ts'
 import { NO_PORT, type DrbDependencies } from './context.ts'
 
 const ported = (answer: PortAnswer): Outcome<null> => {

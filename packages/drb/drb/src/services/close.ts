@@ -1,3 +1,4 @@
+import type { Outcome, ImpactView, Closed, PortRead } from '@omne-harness/drb-contract'
 import { createHash } from 'node:crypto'
 import {
   admit,
@@ -12,22 +13,8 @@ import {
   type Impact,
   type SettleEvent,
 } from '@omne-harness/drb-contract'
-import { done, refused, unavailable, uncommitted, unread, type Outcome } from '../outcome.ts'
-import type { PortRead } from '../ports.ts'
+import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
-
-export type ImpactView = Readonly<{
-  action: 'release' | 'delete'
-  impact: Impact
-  /** What the person confirms: the digest of the impact in its canonical text. */
-  basis: string
-  /** What stays as it is, said in words. */
-  stays: readonly string[]
-  seenSeq: number
-  /** The calls among `impact.unsettled` that Tool names; the rest are operations whose call is not known. */
-  calls: readonly string[]
-}>
-export type Closed = Readonly<{ drb: Drb; pending: readonly string[] }>
 
 const RECORDS = 100_000
 const STAYS = [

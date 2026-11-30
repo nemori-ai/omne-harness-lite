@@ -1,3 +1,4 @@
+import type { ResourceKinds } from '@omne-harness/drb-contract'
 import {
   DRB_KIND,
   innerAvailability,
@@ -16,7 +17,6 @@ import {
   type ResourceRef,
   type Supported,
 } from '@omne-harness/drb-contract'
-import type { ResourceKinds } from './ports.ts'
 
 export type Asking = Readonly<{
   resolve(ref: ResourceRef): Promise<Resolved>

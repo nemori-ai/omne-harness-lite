@@ -1,3 +1,4 @@
+import type { OutboxItem, PendingSettle } from '@omne-harness/drb-contract'
 import type {
   Actor,
   Drb,
@@ -9,33 +10,6 @@ import type {
   RecordWhat,
   SettleEvent,
 } from '@omne-harness/drb-contract'
-
-/** What a commit owes another domain; it is handed over after the commit, and again after a restart. */
-export type OutboxItem =
-  | Readonly<{
-      id: string
-      kind: 'source-closed'
-      drb: DrbId
-      how: 'released' | 'deleted'
-      at: Instant
-    }>
-  | Readonly<{
-      id: string
-      kind: 'member-life'
-      holder: DrbId
-      member: DrbId
-      how: 'released' | 'deleted'
-      at: Instant
-    }>
-
-/** A member whose kind has not finished what a sleep, a release or a delete asks of it. */
-export type PendingSettle = Readonly<{
-  drb: DrbId
-  member: MemberId
-  event: SettleEvent
-  since: Instant
-  reason: string
-}>
 
 export type RequestRecord = Readonly<{ intent: string; result: Json }>
 /** An operation of the record with what became of its call: the call, `none` when none was made, null while not known. */

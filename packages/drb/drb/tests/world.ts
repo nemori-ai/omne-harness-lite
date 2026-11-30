@@ -1,3 +1,4 @@
+import type { Outcome } from '@omne-harness/drb-contract'
 import {
   DRB_KIND,
   type Actor,
@@ -7,7 +8,7 @@ import {
   type ResourceRef,
   type TenantId,
 } from '@omne-harness/drb-contract'
-import { createDrbServices, type Outcome } from '../src/index.ts'
+import { createDrbServices } from '../src/index.ts'
 import {
   brokenKind,
   createMemoryStore,

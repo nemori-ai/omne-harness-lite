@@ -1,3 +1,15 @@
+import type {
+  Outcome,
+  MemberView,
+  DrbView,
+  NewMember,
+  CreateInput,
+  DeriveInput,
+  Created,
+  ListQuery,
+  PortRead,
+  Consumer,
+} from '@omne-harness/drb-contract'
 import {
   admit,
   aggregate,
@@ -24,57 +36,8 @@ import {
   type Standing,
 } from '@omne-harness/drb-contract'
 import type { Asking } from '../asking.ts'
-import { done, refused, unavailable, uncommitted, unread, type Outcome } from '../outcome.ts'
-import type { Consumer, PortRead } from '../ports.ts'
-import type { ListQuery } from '../store.ts'
-import type { PendingSettle } from '../txn.ts'
+import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
-
-export type OperationView = Readonly<{
-  name: string
-  summary: string
-  parameters: Json
-  effect: 'internal' | 'external'
-  conditions: readonly string[]
-}>
-export type MemberView = Readonly<{
-  member: Member
-  resolved: Resolved
-  availability: Availability
-  operations: readonly OperationView[] | Readonly<{ unsupported: string }>
-  changes: ChangesAnswer
-}>
-export type DrbView = Readonly<{
-  drb: Drb
-  standing: Standing
-  /** Null for a released DRB: its members are listed by its definition and not asked. */
-  members: readonly MemberView[] | null
-  aggregate: Aggregate | null
-  users: PortRead<readonly Consumer[]>
-  subscribers: PortRead<readonly string[]>
-  recent: readonly RecordEntry[]
-  pending: readonly PendingSettle[]
-}>
-
-export type NewMember = Readonly<{ ref: ResourceRef; role: Role }>
-export type CreateInput = Readonly<{
-  title: string
-  purpose: string
-  scope: string
-  members: readonly NewMember[]
-  sleep?: SleepPolicy
-  request: string
-}>
-export type DeriveInput = Omit<CreateInput, 'members'> &
-  Readonly<{
-    from: DrbId
-    /** Each member of the source that goes on: kept as it is, or with another resource in its place. */
-    keep: readonly Readonly<{ member: MemberId; ref?: ResourceRef; role?: Role }>[]
-    /** Holds the source itself as a member; it must be in use. */
-    reference: boolean
-    add: readonly NewMember[]
-  }>
-export type Created = Readonly<{ drb: Drb; recalled: boolean; members: readonly MemberView[] }>
 
 const RECENT = 20
 const DEFAULT_SLEEP: SleepPolicy = { kind: 'never', reason: 'no sleep policy was given' }
