@@ -227,13 +227,33 @@ describe('a gate whose ceiling is ask: skipping the ask is asking a person (å…³å
     })
   })
 
-  it('changes nothing but a release by skipping the ask, over every combination of facts', () => {
+  it('a grant for the session does not release at a gate with ceiling ask: the person is asked for this very action', () => {
+    const granted = read('ask-human', { sessionGrant: { basis: '7', source: GRANT } })
+    expect(decideRelease({ ...facts(required, granted), ceiling: 'ask' })).toEqual({
+      kind: 'ask',
+      basis,
+    })
+    expect(decideRelease(facts(required, granted))).toMatchObject({
+      kind: 'release',
+      by: 'session',
+    })
+    const once = read('ask-human', { once: ONCE, sessionGrant: { basis: '7', source: GRANT } })
+    expect(decideRelease({ ...facts(required, once), ceiling: 'ask' })).toMatchObject({
+      kind: 'release',
+      by: 'once',
+    })
+  })
+
+  it('decides as if the session had no grant and its policy asked where it skips, over every combination of facts', () => {
     for (const item of ALL) {
-      const plain = decideRelease(item)
+      const { session } = item
+      const bare =
+        session.kind === 'read' ? { ...item, session: { ...session, sessionGrant: null } } : item
+      const plain = decideRelease(bare)
       const bounded = decideRelease({ ...item, ceiling: 'ask' })
       const skipped = plain.kind === 'release' && plain.by === 'skip-ask'
       expect(bounded).toEqual(skipped ? { kind: 'ask', basis } : plain)
-      expect(decideRelease({ ...item, ceiling: 'deny' })).toEqual(plain)
+      expect(decideRelease({ ...item, ceiling: 'deny' })).toEqual(decideRelease(item))
     }
   })
 

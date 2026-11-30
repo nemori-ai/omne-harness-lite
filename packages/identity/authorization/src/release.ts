@@ -32,7 +32,7 @@ export type ReleaseFacts = Readonly<{
   session: SessionFacts
   holders: Readonly<{ tenant: string; session: string }>
   gate: GateRef
-  /** The ceiling the gate's owner gives it: at `ask`, skipping the ask is asking a person. */
+  /** The ceiling the gate's owner gives it: at `ask`, a grant for the session and skipping the ask are asking a person. */
   ceiling?: 'ask' | 'deny' | undefined
 }>
 
@@ -79,7 +79,7 @@ export function decideRelease(facts: ReleaseFacts): ReleaseDecision {
       basis,
       grant: { via: 'once', holder, source: session.once },
     }
-  const granted = session.sessionGrant
+  const granted = facts.ceiling === 'ask' ? null : session.sessionGrant
   if (granted !== null && granted.basis === verdict.revision) {
     const grant = { via: 'session-grant', holder, gate, source: granted.source } as const
     return { kind: 'release', by: 'session', basis, grant }

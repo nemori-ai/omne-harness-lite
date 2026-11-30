@@ -210,6 +210,7 @@ async function judgeGate(judging: Judging, gate: Judged): Promise<AdmissionDecis
       evidence: current.evidence,
       gate: current.gate,
       lasting,
+      alwaysAsks: of.ceiling === 'ask',
     })
   }
   if (current.kind !== 'allow') return current
