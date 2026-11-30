@@ -57,6 +57,7 @@ function boxOf(seed: number) {
         seenAt: random.chance(0.3) ? acceptedAt : null,
         resolved: random.chance(0.2) ? { how: 'done', at: acceptedAt } : null,
         supersededBy: random.chance(0.15) ? identity('newer') : null,
+        snoozedUntil: null,
       },
       replaceKey: null,
       quiet: false,
@@ -172,7 +173,12 @@ describe('the default of notification.tiered is today rules, box by box', () => 
           .filter(entry => !pendingStrong.has(entry.identity.eventId))
           .map(entry => [entry.identity.eventId, start]),
       )
-      const again = answered(box.filter(remindable), now, beatMinutes, taken)
+      const again = answered(
+        box.filter(entry => remindable(entry)),
+        now,
+        beatMinutes,
+        taken,
+      )
       expect([...again].filter(id => taken.has(id))).toEqual([])
     })
     process.stdout.write(`taken: ${String(distinct)} distinct boxes\n`)

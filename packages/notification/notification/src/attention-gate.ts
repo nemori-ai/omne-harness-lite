@@ -1,8 +1,11 @@
 import {
+  arrivedAt,
+  asleep,
   deadlineOf,
   effectiveStrategy,
   hostDecision,
   remindable,
+  snoozeDue,
   tieredDefaults,
   tieredKind,
   type AttentionStrategy,
@@ -100,7 +103,10 @@ const idOf = (identity: SendIdentity) => JSON.stringify([identity.source, identi
 function pendingOf(
   entry: BoxEntry,
   remindedAt: Instant | null,
+  now: Instant,
+  lastUnitAt: Instant | null,
 ): Omit<PendingNotification, 'batch'> {
+  const woken = snoozeDue(entry, now, lastUnitAt)
   return {
     id: idOf(entry.identity),
     level: entry.level,
@@ -108,10 +114,10 @@ function pendingOf(
     type: entry.type,
     attributes: {},
     subscribed: entry.cause.kind === 'subscription' ? entry.cause.scope : null,
-    acceptedAt: entry.acceptedAt,
+    acceptedAt: woken ? arrivedAt(entry) : entry.acceptedAt,
     replaceKey: entry.replaceKey,
     named: entry.cause.kind === 'named',
-    remindedAt,
+    remindedAt: woken ? null : remindedAt,
   }
 }
 
@@ -135,7 +141,8 @@ async function lastUnits(input: GateInput, first: readonly BoxEntry[], rest: rea
     return old ? earlier(entry.acceptedAt) : null
   })
   const { recentUnits, strategy, focus } = read.value
-  return { firstAt, remindedAt, recentUnits, strategy, focus, ceiling }
+  const lastAt = (at: number) => unitAt(at)
+  return { firstAt, remindedAt, lastAt, recentUnits, strategy, focus, ceiling }
 }
 
 type Known = NonNullable<Awaited<ReturnType<typeof lastUnits>>>
@@ -152,14 +159,29 @@ async function factsOf(input: GateInput, box: readonly BoxEntry[]): Promise<Fact
   const strongOf = new Map<string, readonly BoxEntry[]>()
   const first = new Map<string, BoxEntry>()
   for (const destination of input.destinations) {
-    const read = await input.store.pendingStrong(input.tenant, destination)
+    const read = await input.store.pendingStrong(input.tenant, destination, input.now)
     if (read.kind === 'unavailable') return null
     strongOf.set(destination.id, read.value)
     for (const entry of read.value) first.set(idOf(entry.identity), entry)
   }
-  const rest = box.filter(entry => remindable(entry) && !first.has(idOf(entry.identity)))
-  const known = await lastUnits(input, [...first.values()], rest)
-  return known === null ? null : { strongOf, first: [...first.values()], rest, known }
+  const open = box.filter(
+    entry => !asleep(entry, input.now) && remindable(entry, { now: input.now, lastUnitAt: null }),
+  )
+  const candidates = open.filter(entry => !first.has(idOf(entry.identity)))
+  const read = await lastUnits(input, [...first.values()], candidates)
+  if (read === null) return null
+  const at = (index: number) => first.size + index
+  const kept = candidates.flatMap((entry, index) =>
+    remindable(entry, { now: input.now, lastUnitAt: read.lastAt(at(index)) }) ? [index] : [],
+  )
+  const known = {
+    ...read,
+    remindedAt: kept.map(index => read.remindedAt[index] ?? null),
+    lastAt: (index: number) =>
+      index < first.size ? read.lastAt(index) : read.lastAt(at(kept[index - first.size]!)),
+  }
+  const rest = kept.map(index => candidates[index]!)
+  return { strongOf, first: [...first.values()], rest, known }
 }
 
 async function viewOf(input: GateInput, facts: Facts, pending: readonly Pending[], zoned: boolean) {
@@ -232,8 +254,17 @@ export async function gateOf(input: GateInput): Promise<Gate> {
   const { ceiling, recentUnits } = facts.known
   const { strategy, kind, params } = kindFor(input, facts.known.strategy, ceiling)
   const pending: Pending[] = [
-    ...facts.first.map((entry, at) => pendingOf(entry, facts.known.firstAt[at] ?? null)),
-    ...facts.rest.map((entry, at) => pendingOf(entry, facts.known.remindedAt[at] ?? null)),
+    ...facts.first.map((entry, at) =>
+      pendingOf(entry, facts.known.firstAt[at] ?? null, input.now, facts.known.lastAt(at)),
+    ),
+    ...facts.rest.map((entry, at) =>
+      pendingOf(
+        entry,
+        facts.known.remindedAt[at] ?? null,
+        input.now,
+        facts.known.lastAt(facts.first.length + at),
+      ),
+    ),
   ].map(entry => ({ ...entry, batch: kind.batchOf(params, entry) }))
   if (pending.length === 0) return null
   const batches = kind.batches(params) ?? []

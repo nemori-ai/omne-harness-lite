@@ -59,6 +59,7 @@ export function inAppChannel(changes: NotificationChanges): ChannelContribution 
 const WRITES = [
   'accept',
   'mark',
+  'snooze',
   'subscribe',
   'setBeat',
   'setStrategy',

@@ -45,10 +45,29 @@ export function beatSlot(now: Instant, intervalMinutes: number): BeatSlot {
   return { index, start: new Date(index * intervalMs).toISOString() as Instant }
 }
 
-/** A person is reminded of what it has not seen; an entrusted agent of what is not resolved. */
-export function remindable(entry: BoxEntry): boolean {
+export const asleep = ({ marks }: Pick<BoxEntry, 'marks'>, now: Instant): boolean =>
+  marks.snoozedUntil !== null && now < marks.snoozedUntil
+
+export const snoozeDue = (
+  { marks }: Pick<BoxEntry, 'marks'>,
+  now: Instant,
+  lastUnitAt: Instant | null,
+): boolean =>
+  marks.snoozedUntil !== null &&
+  marks.snoozedUntil <= now &&
+  (lastUnitAt === null || lastUnitAt < marks.snoozedUntil)
+
+export const arrivedAt = ({ marks, acceptedAt }: Pick<BoxEntry, 'marks' | 'acceptedAt'>) =>
+  marks.snoozedUntil !== null && marks.snoozedUntil > acceptedAt ? marks.snoozedUntil : acceptedAt
+
+export type ReminderTime = Readonly<{ now: Instant; lastUnitAt: Instant | null }>
+
+/** A person is reminded of what it has not seen; an entrusted agent of what is not resolved. A snooze holds it back until its time, then it is remindable once, seen or not. */
+export function remindable(entry: BoxEntry, time?: ReminderTime): boolean {
   const { marks, recipient } = entry
   if (marks.resolved !== null || marks.supersededBy !== null) return false
+  if (time !== undefined && asleep(entry, time.now)) return false
+  if (time !== undefined && snoozeDue(entry, time.now, time.lastUnitAt)) return true
   return recipient.kind === 'agent' || marks.seenAt === null
 }
 
@@ -62,9 +81,14 @@ export function planBeat(
   destination: DestinationFacts,
   box: readonly BoxEntry[],
   standingOpen: number | null,
+  lastUnitAt: (entry: BoxEntry) => Instant | null = () => null,
 ): BeatPlan {
   if (!usable(destination) || destination.minLevel !== 'weak') return { kind: 'nothing' }
-  const members = box.filter(entry => remindable(entry) && entry.acceptedAt <= slot.start)
+  const members = box.filter(
+    entry =>
+      remindable(entry, { now: slot.start, lastUnitAt: lastUnitAt(entry) }) &&
+      arrivedAt(entry) <= slot.start,
+  )
   if (members.length === 0 && (standingOpen ?? 0) === 0) return { kind: 'nothing' }
   return { kind: 'form', members, standingOpen }
 }

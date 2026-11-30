@@ -232,6 +232,24 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
     },
   },
   {
+    name: 'a snooze time is kept with the marks, and a strong one is not pending before it',
+    async run(create) {
+      const store = await create()
+      committed(await store.accept(T1, strong('later')))
+      const ref = { recipient: PERSON, identity: command('later').request.identity }
+      const marks = { ...UNMARKED, snoozedUntil: at(20) }
+      const snoozed = committed(await store.snooze(T1, { ref, until: at(20), now: at(2) }))
+      assert.deepEqual(snoozed, { kind: 'applied', marks })
+      assert.deepEqual(value(await store.notification(T1, ref))?.marks, marks)
+      assert.deepEqual(value(await store.pendingStrong(T1, INBOX, at(19))), [])
+      const due = value(await store.pendingStrong(T1, INBOX, at(20)))
+      assert.deepEqual(
+        due.map(entry => entry.identity.eventId),
+        ['later'],
+      )
+    },
+  },
+  {
     name: 'a disposition is kept, and the unresolved filter leaves resolved and superseded out',
     async run(create) {
       const store = await create()
@@ -596,7 +614,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       committed(await store.accept(T1, strong('live')))
       committed(await mark('done', 'done'))
       committed(await mark('dismissed', 'dismiss'))
-      const pending = value(await store.pendingStrong(T1, INBOX))
+      const pending = value(await store.pendingStrong(T1, INBOX, at(9)))
       assert.deepEqual(
         pending.map(entry => entry.identity.eventId),
         ['loud', 'live'],
@@ -606,8 +624,11 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         open.map(entry => entry.identity.eventId),
         ['weak', 'quiet', 'loud', 'live'],
       )
-      assert.deepEqual(value(await store.pendingStrong(T1, { recipient: PERSON, id: 'nope' })), [])
-      assert.deepEqual(value(await store.pendingStrong(T2, INBOX)), [])
+      assert.deepEqual(
+        value(await store.pendingStrong(T1, { recipient: PERSON, id: 'nope' }, at(9))),
+        [],
+      )
+      assert.deepEqual(value(await store.pendingStrong(T2, INBOX, at(9))), [])
     },
   },
   {
@@ -633,11 +654,11 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       })
       committed(await store.formStrong(T1, { ...FORM, now: at(2) }))
       assert.deepEqual(
-        value(await store.pendingStrong(T1, INBOX)).map(entry => entry.identity.eventId),
+        value(await store.pendingStrong(T1, INBOX, at(9))).map(entry => entry.identity.eventId),
         [],
       )
       assert.deepEqual(
-        value(await store.pendingStrong(T1, other)).map(entry => entry.identity.eventId),
+        value(await store.pendingStrong(T1, other, at(9))).map(entry => entry.identity.eventId),
         ['s1'],
       )
       const beat = {

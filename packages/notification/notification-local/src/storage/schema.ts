@@ -170,6 +170,7 @@ export const ROW_LIMIT = 20_000
 export const SCRIPTS = [
   'accept',
   'mark',
+  'snooze',
   'subscribe',
   'setBeat',
   'setStrategy',

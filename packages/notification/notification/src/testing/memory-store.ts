@@ -27,9 +27,10 @@ import {
   formStrongUnit,
   recordDelivery,
   remindStanding,
+  strongPendingAt,
 } from '../transactions/deliver.ts'
 import { writeDestination } from '../transactions/destinations.ts'
-import { markNotification } from '../transactions/mark.ts'
+import { markNotification, snoozeNotification } from '../transactions/mark.ts'
 import {
   writeBeat,
   writeCeiling,
@@ -339,6 +340,7 @@ export function createMemoryStore(): MemoryStore {
     facts: factsOf,
     accept: (tenant, command) => commit(tenant, txn => acceptSend(txn, command)),
     mark: (tenant, command) => commit(tenant, txn => markNotification(txn, command)),
+    snooze: (tenant, command) => commit(tenant, txn => snoozeNotification(txn, command)),
     subscribe: (tenant, command) => commit(tenant, txn => writeSubscription(txn, command)),
     setBeat: (tenant, command) =>
       commit(tenant, txn => {
@@ -374,11 +376,11 @@ export function createMemoryStore(): MemoryStore {
           unit => unit.state === 'pending' && unit.dueAt <= now,
         ),
       })),
-    pendingStrong: async (tenant, ref) =>
+    pendingStrong: async (tenant, ref, now) =>
       read(tenant, facts => {
         const txn = memoryTxn(facts)
         const destination = txn.destinations(ref.recipient).find(entry => entry.id === ref.id)
-        return destination === undefined ? [] : txn.pendingStrong(ref, destination.strongCursor)
+        return destination === undefined ? [] : strongPendingAt(txn, destination, now)
       }),
     attention: async (tenant, recipient, identities, limit) =>
       read(tenant, facts => ({

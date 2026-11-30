@@ -100,7 +100,14 @@ export function world(...types: EventTypeDeclaration[]) {
     defaults,
     accepted: tenant => wakes.push(tenant),
   })
-  const inbox = createInbox({ authority, store, clock, pageLimit: 50 })
+  const changes: TenantId[] = []
+  const inbox = createInbox({
+    authority,
+    store,
+    clock,
+    pageLimit: 50,
+    changed: tenant => changes.push(tenant),
+  })
   const creators = fakeCreators()
   const subscriptions = createSubscriptions({
     authority,
@@ -156,6 +163,7 @@ export function world(...types: EventTypeDeclaration[]) {
     wakes,
     sending,
     inbox,
+    changes,
     creators,
     subscriptions,
     channels,

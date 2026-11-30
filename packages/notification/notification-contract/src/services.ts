@@ -113,6 +113,11 @@ export interface NotificationInbox {
     ref: NotificationRefInput,
     operation: MarkOperation,
   ): Promise<Outcome<Marks, InboxRefusal>>
+  snooze(
+    ctx: CallContext,
+    ref: NotificationRefInput,
+    until: Instant | null,
+  ): Promise<Outcome<Marks, InboxRefusal>>
 }
 
 export type SubscriptionChangeInput = z.input<typeof subscriptionChangeSchema>

@@ -2,6 +2,7 @@ import {
   recipientKey,
   type DestinationRef,
   type InboxPage,
+  type Instant,
   type InboxQuery,
   type NotificationRef,
   type NotificationSummary,
@@ -9,7 +10,7 @@ import {
   type RecipientRef,
   type SendIdentity,
 } from '@omne-harness/notification-contract'
-import type { DeliveryState, SendView } from '@omne-harness/notification'
+import { strongPendingAt, type DeliveryState, type SendView } from '@omne-harness/notification'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { ReadHandlerModule } from '@omne-harness/sql-contract/worker'
 import { z } from 'zod'
@@ -134,10 +135,10 @@ const READS = {
   strategy: strategyOf,
   focus: focusOf,
   destinations: (port: SqlPort, recipient: RecipientRef) => sqlTxn(port).destinations(recipient),
-  pendingStrong(port: SqlPort, ref: DestinationRef) {
+  pendingStrong(port: SqlPort, ref: DestinationRef, now: Instant) {
     const txn = sqlTxn(port)
     const destination = txn.destinations(ref.recipient).find(entry => entry.id === ref.id)
-    return destination === undefined ? [] : txn.pendingStrong(ref, destination.strongCursor)
+    return destination === undefined ? [] : strongPendingAt(txn, destination, now)
   },
   attention(
     port: SqlPort,

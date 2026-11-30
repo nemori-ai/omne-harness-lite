@@ -3,6 +3,7 @@ import {
   formBeatUnit,
   formStrongUnit,
   markNotification,
+  snoozeNotification,
   recordDelivery,
   remindStanding,
   writeBeat,
@@ -22,6 +23,7 @@ import { PARTICIPANT, PROTOCOL, SCRIPTS, type ScriptName } from './schema.ts'
 const RUN: Record<ScriptName, (txn: NotificationTxn, command: never) => unknown> = {
   accept: acceptSend,
   mark: markNotification,
+  snooze: snoozeNotification,
   subscribe: writeSubscription,
   setBeat: (txn, command) => {
     writeBeat(txn, command)

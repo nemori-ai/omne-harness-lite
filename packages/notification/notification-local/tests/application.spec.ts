@@ -248,11 +248,20 @@ describe('wake-ups', () => {
       defaults: policy().recipients,
       now: '2026-11-18T06:00:30.000Z' as never,
     })
-    const before = await first.world.store.pendingStrong(T1, { recipient: person, id: 'default' })
+    const NOW = '2026-11-18T06:01:00.000Z' as never
+    const before = await first.world.store.pendingStrong(
+      T1,
+      { recipient: person, id: 'default' },
+      NOW,
+    )
     expect(before.kind === 'read' && before.value).toHaveLength(1)
     await first.application.close()
     const second = await open({ world: first.world, channel: null })
-    const after = await second.world.store.pendingStrong(T1, { recipient: person, id: 'default' })
+    const after = await second.world.store.pendingStrong(
+      T1,
+      { recipient: person, id: 'default' },
+      NOW,
+    )
     expect(after.kind === 'read' && after.value).toEqual([])
     expect(await titles(second)).toEqual(['Build b1 failed'])
   })

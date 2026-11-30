@@ -30,7 +30,7 @@ import type {
   RemindCommand,
 } from './transactions/deliver.ts'
 import type { DestinationCommand, DestinationResultOf } from './transactions/destinations.ts'
-import type { MarkCommand, MarkResult } from './transactions/mark.ts'
+import type { MarkCommand, MarkResult, SnoozeCommand, SnoozeResult } from './transactions/mark.ts'
 import type {
   BeatCommand,
   FocusCommand,
@@ -65,6 +65,7 @@ export type SendView = Readonly<{
 export interface NotificationStore {
   accept(tenant: TenantId, command: AcceptCommand): Promise<StoreAnswer<AcceptResult>>
   mark(tenant: TenantId, command: MarkCommand): Promise<StoreAnswer<MarkResult>>
+  snooze(tenant: TenantId, command: SnoozeCommand): Promise<StoreAnswer<SnoozeResult>>
   subscribe(tenant: TenantId, command: SubscribeCommand): Promise<StoreAnswer<SubscribeResult>>
   setBeat(tenant: TenantId, command: BeatCommand): Promise<StoreAnswer<null>>
   setStrategy(tenant: TenantId, command: StrategyCommand): Promise<StoreAnswer<StrategyRecord>>
@@ -97,7 +98,11 @@ export interface NotificationStore {
   ): Promise<StoreRead<readonly Destination[]>>
   /** What the delivery has to look at now: every destination, every beat, the units that are due. */
   delivery(tenant: TenantId, now: Instant): Promise<StoreRead<DeliveryState>>
-  pendingStrong(tenant: TenantId, ref: DestinationRef): Promise<StoreRead<readonly BoxEntry[]>>
+  pendingStrong(
+    tenant: TenantId,
+    ref: DestinationRef,
+    now: Instant,
+  ): Promise<StoreRead<readonly BoxEntry[]>>
   unresolved(tenant: TenantId, recipient: RecipientRef): Promise<StoreRead<readonly BoxEntry[]>>
   subscriptionsFor(
     tenant: TenantId,

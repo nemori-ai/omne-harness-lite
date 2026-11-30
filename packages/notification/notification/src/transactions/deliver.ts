@@ -1,9 +1,11 @@
 import {
+  asleep,
   composeBody,
   planBeat,
   planRetry,
   planStrong,
   redact,
+  snoozeDue,
   unitId,
   wakeDepth,
   type BeatSlot,
@@ -56,9 +58,28 @@ function prefixCursor(cursor: number, pending: readonly BoxEntry[], members: rea
   let reached = cursor
   for (const entry of [...pending].sort((a, b) => a.sequence - b.sequence)) {
     if (!members.includes(entry)) break
-    reached = entry.sequence
+    reached = Math.max(reached, entry.sequence)
   }
   return reached
+}
+
+const sameId = (a: BoxEntry) => (b: BoxEntry) =>
+  a.identity.source === b.identity.source && a.identity.eventId === b.identity.eventId
+
+export function strongPendingAt(
+  txn: NotificationTxn,
+  destination: Destination,
+  now: Instant,
+): BoxEntry[] {
+  const { recipient } = destination
+  const beyond = txn.pendingStrong(destination, destination.strongCursor)
+  const woken = txn
+    .unresolved(recipient)
+    .filter(entry => entry.level === 'strong' && !entry.quiet && !beyond.some(sameId(entry)))
+    .filter(entry => snoozeDue(entry, now, txn.lastUnitAt(recipient, entry.identity)))
+  return [...beyond.filter(entry => !asleep(entry, now)), ...woken].sort(
+    (a, b) => a.sequence - b.sequence,
+  )
 }
 
 export type FormResult =
@@ -109,7 +130,7 @@ function insert(
 export function formStrongUnit(txn: NotificationTxn, command: FormStrongCommand): FormResult {
   const destination = target(txn, command)
   if (destination === null) return { kind: 'nothing' }
-  const all = txn.pendingStrong(destination, destination.strongCursor)
+  const all = strongPendingAt(txn, destination, command.now)
   const pending = command.only === undefined ? all : all.filter(within(command.only))
   const facts = { ...destination, channelPresent: true, minIntervalMs: command.minIntervalMs }
   const plan = planStrong(command.now, facts, pending)
@@ -125,7 +146,7 @@ export function formStrongUnit(txn: NotificationTxn, command: FormStrongCommand)
     lastStrongAt: command.now,
     strongCursor:
       command.only === undefined
-        ? Math.max(...plan.members.map(entry => entry.sequence))
+        ? Math.max(destination.strongCursor, ...plan.members.map(entry => entry.sequence))
         : prefixCursor(destination.strongCursor, all, plan.members),
     strongUnits,
   })
@@ -143,7 +164,9 @@ export function formBeatUnit(txn: NotificationTxn, command: FormBeatCommand): Fo
   const box = txn.unresolved(destination.recipient)
   const plan =
     command.only === undefined
-      ? planBeat(command.slot, facts, box, command.standingOpen)
+      ? planBeat(command.slot, facts, box, command.standingOpen, entry =>
+          txn.lastUnitAt(destination.recipient, entry.identity),
+        )
       : chosenBeat(box.filter(within(command.only)), command.standingOpen)
   if (plan.kind !== 'form') return plan
   const body = composeBody('beat', plan.members, command.listLimit, plan.standingOpen)

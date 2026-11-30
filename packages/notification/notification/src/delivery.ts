@@ -255,6 +255,15 @@ function batchCommand(pass: Pass, destination: Destination, standing: Standing, 
   return { command, nextSlot }
 }
 
+const earliest = (a: Instant | null, b: Instant | null) =>
+  a === null ? b : b === null || a <= b ? a : b
+
+const wakeOf = (box: readonly BoxEntry[] | null, now: Instant) =>
+  (box ?? [])
+    .map(entry => entry.marks.snoozedUntil)
+    .filter((at): at is Instant => at !== null && at > now)
+    .reduce<Instant | null>(earliest, null)
+
 export function createDelivery(deps: DeliveryDependencies): NotificationDelivery {
   const { store, channels, config, defaults } = deps
 
@@ -300,7 +309,7 @@ export function createDelivery(deps: DeliveryDependencies): NotificationDelivery
     channel: ChannelContribution,
     only?: readonly SendIdentity[],
   ) {
-    const pending = await store.pendingStrong(pass.tenant, destination)
+    const pending = await store.pendingStrong(pass.tenant, destination, pass.now)
     if (pending.kind === 'unavailable') return
     const minIntervalMs = channel.defaultMinIntervalMs
     const facts = { ...destination, channelPresent: true, minIntervalMs }
@@ -374,7 +383,7 @@ export function createDelivery(deps: DeliveryDependencies): NotificationDelivery
         for (const batch of gate.beats(destination))
           if (batch.members.length > 0) await batched(pass, destination, standing, batch)
       }
-      const lookAt = gate?.lookAt ?? null
+      const lookAt = earliest(gate?.lookAt ?? null, wakeOf(await pass.box(recipient), pass.now))
       if (lookAt !== null && !pass.woken.has(lookAt)) wake(pass, lookAt)
     }
     for (const reminder of standing.strong) await remind(pass, reminder)

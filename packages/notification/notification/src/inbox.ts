@@ -9,6 +9,8 @@ import {
   type NotificationRef,
   type NotificationRefInput,
   type RecipientRef,
+  instantSchema,
+  type TenantId,
 } from '@omne-harness/notification-contract'
 import { ask, type AuthorityAction, type Clock, type NotificationAuthority } from './ports.ts'
 import type { NotificationStore } from './store.ts'
@@ -18,6 +20,8 @@ export type InboxDependencies = Readonly<{
   store: NotificationStore
   clock: Clock
   pageLimit: number
+  /** Told after a commit that changes when a tenant's notifications are remindable. */
+  changed?: (tenant: TenantId) => void
 }>
 
 const UNAVAILABLE = { kind: 'basis-unavailable' } as const
@@ -89,6 +93,24 @@ export function createInbox(deps: InboxDependencies): NotificationInbox {
       const result = answer.value
       if (result.kind === 'not-found') return refuse('not-found')
       if (result.kind === 'refused') return refuse(result.reason)
+      return { kind: 'done', recalled: result.kind === 'recalled', value: result.marks }
+    },
+
+    async snooze(ctx, input, until) {
+      const ref = parseRef(input)
+      const time = until === null ? null : instantSchema.safeParse(until)
+      if (ref === null || time?.success === false) return refuse('invalid-request')
+      const blocked = await gate(ctx, 'dispose', ref.recipient)
+      if (blocked !== null) return blocked
+      if (ref.identity.tenant !== ctx.tenant) return refuse('not-found')
+      const command = { ref, until: time?.data ?? null, now: deps.clock.now() }
+      const answer = await deps.store.snooze(ctx.tenant, command)
+      if (answer.kind === 'rolled-back') return UNAVAILABLE
+      if (answer.kind === 'unknown') return { kind: 'unknown' }
+      const result = answer.value
+      if (result.kind === 'not-found') return refuse('not-found')
+      if (result.kind === 'refused') return refuse(result.reason)
+      if (result.kind === 'applied') deps.changed?.(ctx.tenant)
       return { kind: 'done', recalled: result.kind === 'recalled', value: result.marks }
     },
   }
