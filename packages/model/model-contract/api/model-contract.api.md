@@ -1991,6 +1991,11 @@ export interface ModelRequestRules {
         parameters: readonly ParameterAdoption[];
         representation: MeterRepresentation;
     }>, TransportFailure>;
+    parameters?(input: Readonly<{
+        profile: ModelProfile<'llm'>;
+        supplier: Supplier;
+        assembled: AssembledModelInput;
+    }>): Outcome<readonly ParameterAdoption[], TransportFailure>;
 }
 export type ModelPreparationLease = Readonly<{
     bindings: readonly [
