@@ -478,6 +478,8 @@ const NOTIFICATION_POLICY = {
   },
 }
 
+const DRB = { kindTimeoutMs: 10_000 }
+
 /** Two strong units into one session lie at least this far apart; what comes in between goes in one unit. */
 const NOTIFICATION_SESSION = { minIntervalMs: 600_000 }
 
@@ -552,6 +554,7 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   Schedules: { resultMaxBytes: 65_536 },
   Jobs: { resultMaxBytes: 65_536 },
   Notifications: { resultMaxBytes: 65_536 },
+  DRB: { resultMaxBytes: 65_536 },
   Canvas: { resultMaxBytes: 65_536 },
   AppView: { resultMaxBytes: 65_536, ...LOCAL_IMAGE_BUDGET },
   Sessions: { resultMaxBytes: 131_072 },
@@ -660,6 +663,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ...(rows.has('goal') ? ([['goal', { policy: GOAL_POLICY }]] as const) : []),
     ...(rows.has('goal-decisions') ? ([['goal-decisions', GOAL_DECISIONS_POLICY]] as const) : []),
     ...(rows.has('canvas') ? ([['canvas', { policy: CANVAS_POLICY }]] as const) : []),
+    ...(rows.has('drb') ? ([['drb', DRB]] as const) : []),
     ...(rows.has('workspace') ? ([['workspace', { node: LOCAL_NODE }]] as const) : []),
     ['execution-host', { stateDirectory: locations.hostFilesDir }],
     [

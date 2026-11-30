@@ -32,6 +32,23 @@ function fenced(
   return environment
 }
 
+const ACROSS =
+  'the paths are under two different roots of the files this session may reach, and this machine cannot move or copy across them'
+
+/** A machine that can do no move at all: what it answers when a rename would cross two volumes. */
+function unsupporting(scope: FilesScope | undefined): FilesAuthorEnvironment {
+  const fixture = filesFixture({ '/n/a.txt': 'a' })
+  return {
+    directory: '/n',
+    media: fixture.environment.media,
+    ...(scope === undefined ? {} : { scope }),
+    files: {
+      ...fixture.environment.files,
+      move: async () => ({ kind: 'rejected', requestId: 'host', reason: 'unsupported' }),
+    },
+  }
+}
+
 const author = value(createFilesAuthor(filesConstruction()))
 const read = (environment: FilesAuthorEnvironment, path: string) =>
   run(author, 'read', { path }, environment)
@@ -91,6 +108,24 @@ describe('a refusal of the fence, said by the files this call may reach', () => 
     expect(await read(fenced({ read: '/work' }, 'invalidInput'), '/etc/passwd')).toBe(
       'rejected request="host" reason=invalidInput',
     )
+  })
+
+  it('says that a move the machine cannot do lies across two roots, when no root holds both paths', async () => {
+    const across = unsupporting({ read: ['/n', '/b'], write: ['/n', '/b'] })
+    expect(await run(author, 'move', { path: '/n/a.txt', target: '/b/a.txt' }, across)).toBe(
+      `rejected request="host" reason=unsupported ${ACROSS}`,
+    )
+    // Inside one root the machine has its own reason, and nested roots still share the outer one.
+    expect(await run(author, 'move', { path: '/n/a.txt', target: '/n/b.txt' }, across)).toBe(
+      'rejected request="host" reason=unsupported',
+    )
+    const nested = unsupporting({ read: '/n', write: ['/n', '/n/deep'] })
+    expect(await run(author, 'move', { path: '/n/a.txt', target: '/n/deep/a.txt' }, nested)).toBe(
+      'rejected request="host" reason=unsupported',
+    )
+    expect(
+      await run(author, 'move', { path: '/n/a.txt', target: '/b/a.txt' }, unsupporting(undefined)),
+    ).toBe('rejected request="host" reason=unsupported')
   })
 
   it('does not touch an answer that is done', async () => {

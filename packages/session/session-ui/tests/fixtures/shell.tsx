@@ -23,6 +23,7 @@ import { Fragment, StrictMode, useEffect, useState, type ReactNode } from 'react
 import type { Context } from '@deepseek-ai/cordis'
 import {
   createSessionUiModule,
+  type DrbChoiceSource,
   type SessionUiOptions,
   type ModelChoiceSource,
   type WorkspaceChoiceSource,
@@ -34,6 +35,7 @@ import type { PictureIntake } from '../../src/model/pictures.ts'
 export const TAKEN = {
   modelChoices: serviceKey<ModelChoiceSource>('test.model-choices'),
   workspaceChoices: serviceKey<WorkspaceChoiceSource>('test.workspace-choices'),
+  drbChoices: serviceKey<DrbChoiceSource>('test.drb-choices'),
   blockReads: serviceKey<BlockReadsSource>('test.block-reads'),
   composerAssistant: serviceKey<ComposerAssistant>('test.composer-assistant'),
   pictureIntake: serviceKey<PictureIntake>('test.picture-intake'),

@@ -796,4 +796,19 @@ describe('the scope a Skills call names', () => {
     expect(turnScopeOf(snapshot({ changes: [at, away] }))).toEqual({ key: 'run_1' })
     expect(turnScopeOf(snapshot({ changes: [at], run: { kind: 'none' } }))).toBeNull()
   })
+
+  it('is the key of the running turn of a session that selected a DRB, marked so while the DRB is selected', () => {
+    const drb = { drb: 'drb_0123456789', basis: 'b' }
+    const toDrb = { kind: 'workspace', value: null, drb }
+    expect(turnScopeOf(snapshot({ creation: { workspace: null, drb } }))).toEqual({
+      key: 'run_1',
+      drb: 'drb_0123456789',
+    })
+    expect(turnScopeOf(snapshot({ changes: [toDrb] }))).toEqual({
+      key: 'run_1',
+      drb: 'drb_0123456789',
+    })
+    expect(turnScopeOf(snapshot({ changes: [toDrb, at] }))).toEqual({ key: 'run_1' })
+    expect(turnScopeOf(snapshot({ changes: [toDrb], run: { kind: 'none' } }))).toBeNull()
+  })
 })

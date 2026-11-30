@@ -125,6 +125,7 @@ describe('a round of card requests as HITL questions', () => {
         effectiveArguments: '{"command":"run","params":{"cmd":"ls"}}',
         gateTitle: '调用',
         lasting: { allow: false, deny: false },
+        alwaysAsks: false,
         evidence: decisionEvidence('cards-test', '1', {}),
       },
     )

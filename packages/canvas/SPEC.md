@@ -65,6 +65,7 @@ Canvas 包组回答一个问题：一个租户的[画布](../../.meta_harness/de
 | `canvas-access` | 协议的接入插件 |
 | `canvas-tools` | 给 agent 的多命令工具 `Canvas` |
 | `canvas-ui` | 界面模块：反面上的纸，与四个客户端的点 |
+| `canvas-drb` | DRB 的资源种类 `canvas.pile`（见[作为 DRB 的资源](#作为-drb-的资源)）：只依赖 `drb-contract` 与 `canvas-contract`，读一叠经 `look` 的端口 |
 
 本组每个成员都不依赖媒体、会话、Plugin 的任何成员。两个种类的服务端声明各是应用装配里的一行。界面模块之间不互相导入：`canvas-ui` 声明的点由应用的装配交给媒体、会话的界面模块。
 

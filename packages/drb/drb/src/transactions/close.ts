@@ -1,0 +1,110 @@
+import type { PendingSettle } from '@omne-harness/drb-contract'
+import {
+  decideClose,
+  holdersOf,
+  refusal,
+  type Actor,
+  type CloseResult as Decision,
+  type Drb,
+  type DrbId,
+  type Instant,
+  type MemberId,
+  type SettleEvent,
+} from '@omne-harness/drb-contract'
+import type { DrbTxn } from '../txn.ts'
+
+export type CloseCommand = Readonly<{
+  action: 'release' | 'delete'
+  id: DrbId
+  /** The basis the person confirmed, the basis of the impact read now, and the last record entry that impact saw. */
+  confirmed: string
+  current: string
+  seenSeq: number
+  /** The calls made through it that had not ended when the impact was read. */
+  unsettled: readonly string[]
+  by: Actor
+  at: Instant
+}>
+export type CloseResult =
+  | Readonly<{ kind: 'closed'; drb: Drb; wasOpen: boolean; holders: readonly DrbId[] }>
+  | Readonly<{ kind: 'already' }>
+  | Extract<Decision, { kind: 'refused' }>
+
+const RECORD_PAGE = 1000
+
+function operationSince(txn: DrbTxn, drb: DrbId, seenSeq: number): boolean {
+  return txn.records(drb, seenSeq, RECORD_PAGE).some(entry => entry.what.kind === 'operation')
+}
+
+/** Releases or deletes a DRB in one commit: its life, the record, a snapshot of each call that has not ended, and what is owed to those that subscribed to it and to the DRBs that hold it. An operation recorded after the impact was read makes the confirmed basis stale. / */
+export function closeDrb(txn: DrbTxn, command: CloseCommand): CloseResult {
+  const { action, id, confirmed, seenSeq, by, at } = command
+  const drb = txn.drb(id) ?? undefined
+  const stale = drb?.life.state === 'open' && operationSince(txn, id, seenSeq)
+  const decision = decideClose(
+    action,
+    drb,
+    confirmed,
+    stale ? `${command.current}+` : command.current,
+  )
+  if (decision.kind === 'already') return decision
+  if (decision.kind === 'refused')
+    return stale
+      ? {
+          kind: 'refused',
+          refusal: refusal(
+            'impact-changed',
+            'an operation was started through it since the impact was read',
+            'read the impact again and confirm the new basis',
+          ),
+        }
+      : decision
+  const open = drb as Drb
+  const wasOpen = open.life.state === 'open'
+  const how = action === 'release' ? 'released' : 'deleted'
+  const holders = holdersOf(new Map(txn.live().map(each => [each.id, each])), id)
+  const revision = open.definition.revision
+  if (wasOpen) {
+    for (const call of [...new Set(command.unsettled)].sort())
+      txn.appendRecord(id, at, by, { kind: 'unsettled-at-release', call })
+    txn.putOutbox({ id: `closed:${id}`, kind: 'source-closed', drb: id, how, at })
+  }
+  if (action === 'release') txn.appendRecord(id, at, by, { kind: how, revision })
+  for (const holder of holders)
+    txn.putOutbox({
+      id: `life:${holder}:${id}:${how}`,
+      kind: 'member-life',
+      holder,
+      member: id,
+      how,
+      at,
+    })
+  const life = { state: how, at, by } as const
+  if (action === 'release') {
+    const released: Drb = { ...open, life, updatedAt: at }
+    txn.putDrb(released)
+    return { kind: 'closed', drb: released, wasOpen, holders }
+  }
+  const emptied = { ...open.definition, title: '', purpose: '', scope: '', members: [] }
+  const deleted: Drb = { ...open, definition: emptied, life, updatedAt: at }
+  txn.dropRecords(id)
+  txn.dropAdoptions(id)
+  txn.putDrb(deleted)
+  txn.bumpGraph()
+  return { kind: 'closed', drb: deleted, wasOpen, holders }
+}
+
+export type PendingCommand =
+  | Readonly<{ kind: 'put'; pending: PendingSettle }>
+  | Readonly<{ kind: 'drop'; drb: DrbId; member: MemberId; event: SettleEvent }>
+
+export function writePending(txn: DrbTxn, command: PendingCommand): null {
+  if (command.kind === 'put') txn.putPending(command.pending)
+  else txn.dropPending(command.drb, command.member, command.event)
+  return null
+}
+
+export function dropOutbox(txn: DrbTxn, command: Readonly<{ id: string }>): null {
+  txn.dropOutbox(command.id)
+  return null
+}

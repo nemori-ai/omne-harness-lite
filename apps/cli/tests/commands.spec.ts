@@ -823,11 +823,12 @@ describe('session commands', () => {
     expect(await cli(['read-model-selection'])).toMatchObject({ code: 2 })
   })
 
-  it('read-workspace-selection reads the workspace one session stands at and its directory', async () => {
+  it('read-resource-selection reads the resource one session stands at and its directory', async () => {
     const body = {
-      workspace: null,
-      state: 'default',
-      directory: '/srv/default',
+      resource: { kind: 'drb', drb: 'drb_00000000000000000000000001' },
+      state: 'drb',
+      directory: '/srv/drb/repo',
+      roots: [{ member: 'repo', directory: '/srv/drb/repo' }],
       reason: null,
       revision: '4',
     }
@@ -837,21 +838,21 @@ describe('session commands', () => {
         : { outcome: 'succeeded', body },
     )
     await loginOwningSession(service)
-    const result = await cli(['read-workspace-selection', '--session', sessionId])
-    expect(service.seen.at(-1)?.path).toBe('/api/session/v1/read-workspace-selection')
+    const result = await cli(['read-resource-selection', '--session', sessionId])
+    expect(service.seen.at(-1)?.path).toBe('/api/session/v1/read-resource-selection')
     expect(service.seen.at(-1)?.body).toEqual({ tenant: tenantText, session: sessionId })
     expect(parsed(result.stdout)).toMatchObject({
       outcome: 'succeeded',
       body,
       request: { messageId: expect.any(String), tenant: tenantText },
     })
-    expect(await cli(['read-workspace-selection'])).toMatchObject({ code: 2 })
+    expect(await cli(['read-resource-selection'])).toMatchObject({ code: 2 })
     // A session this state directory never created needs its tenant named.
     const elsewhere = 'f'.repeat(64)
-    expect(await cli(['read-workspace-selection', '--session', elsewhere])).toMatchObject({
+    expect(await cli(['read-resource-selection', '--session', elsewhere])).toMatchObject({
       code: 2,
     })
-    await cli(['read-workspace-selection', '--session', elsewhere, '--tenant', tenantText])
+    await cli(['read-resource-selection', '--session', elsewhere, '--tenant', tenantText])
     expect(service.seen.at(-1)?.body).toEqual({ tenant: tenantText, session: elsewhere })
   })
 

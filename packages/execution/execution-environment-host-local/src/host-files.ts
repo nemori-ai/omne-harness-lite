@@ -5,11 +5,13 @@ import { constants } from 'node:fs'
 import { lstat, open } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import { dirname, isAbsolute } from 'node:path'
+import { scopeRoots } from '@omne-harness/execution-environment-contract'
 import type {
   EnvironmentBinding,
   FacilityResult,
   FileEffect,
   FileIdentity,
+  FileRoots,
   FilesScope,
   FileSystemFacility,
   FileVersion,
@@ -30,13 +32,21 @@ import { createMacosBatch } from './macos-files/batch.ts'
 import {
   createMacosPaths,
   createMacosRootIdentity,
-  type RootIdentity as MacosIdentity,
+  type MacosRootIdentity,
 } from './macos-files/paths.ts'
+import {
+  pickFences,
+  scopeFences,
+  type FenceSide,
+  type RootAt,
+  type ScopeFences,
+} from './scope-fences.ts'
 import { macosFilesPrerequisite } from './macos-files/prerequisite.ts'
 import {
   createCodes,
   createHostPathsCore,
   openCodes,
+  fail,
   failed,
   fdPath,
   gate,
@@ -50,6 +60,7 @@ import {
   versionOf,
   type FileStats,
   type CloseHandle,
+  type HostPaths,
   type HostPathsCore,
   type Located,
   type ScopedPaths,
@@ -154,21 +165,17 @@ function absolutePath(name: string, value: string | undefined): void {
     throw new TypeError(`${name} must be an absolute path`)
 }
 
-/** One value per effect, made once when both sides name the same root, so that root is recorded once. */
-function perEffect<T>(
-  scope: FilesScope,
-  make: (root: string | undefined) => T,
-): Readonly<Record<FileEffect, T>> {
-  const read = make(scope.read)
-  return { read, write: scope.write === scope.read ? read : make(scope.write) }
-}
+type RootRecord = Readonly<{
+  root: string
+  core: HostPathsCore
+  windows: () => Promise<string | undefined>
+  macos: MacosRootIdentity
+}>
 
 type CloseCheck = Readonly<{
   paths: ScopedPaths
-  scope: FilesScope
-  macosRootIdentity: Readonly<
-    Record<FileEffect, (() => Promise<MacosIdentity | undefined>) | undefined>
-  >
+  fences: ScopeFences<RootRecord>
+  macosRoots: Readonly<Record<FileEffect, RootAt<MacosRootIdentity> | undefined>>
   macosPrerequisite(): Promise<boolean>
 }>
 
@@ -177,24 +184,25 @@ type Below = (
   requestId: string,
   path: string,
   effect: FileEffect,
-  root: string,
 ) => Promise<FacilityResult<never> | undefined>
 
 const macosBelow: Below = async (check, requestId, path, effect) => {
-  const located = await createMacosPaths(check.macosRootIdentity[effect])(path)
+  const located = await createMacosPaths(check.macosRoots[effect])(path)
   if (!located.ok) return failed(requestId, located.failure, 'unresolved')
   return (await check.macosPrerequisite()) ? undefined : reject(requestId, 'unavailable')
 }
 
-const windowsBelow: Below = async (_check, requestId, path, _effect, root) =>
-  (await windowsSegmentsBelow(root, path)) === undefined
+const windowsBelow: Below = async (check, requestId, path, effect) => {
+  const found = check.fences[effect]?.at(path)
+  return found === undefined || (await windowsSegmentsBelow(found.root, path)) === undefined
     ? reject(requestId, 'notAuthorized')
     : undefined
+}
 
 const descriptorBelow: Below = (check, requestId, path, effect) =>
   gate(check.paths, requestId, [{ path, effect }])
 
-/** A handle is closed below either root of the scope: it was issued by a read or a write. */
+/** A handle is closed below any root of the scope: it was issued by a read or a write. */
 function createCloseCheck(check: CloseCheck) {
   const platform =
     process.platform === 'darwin'
@@ -202,10 +210,8 @@ function createCloseCheck(check: CloseCheck) {
       : process.platform === 'win32'
         ? windowsBelow
         : descriptorBelow
-  const below = (requestId: string, path: string, effect: FileEffect) => {
-    const root = check.scope[effect]
-    return root === undefined ? undefined : platform(check, requestId, path, effect, root)
-  }
+  const below = (requestId: string, path: string, effect: FileEffect) =>
+    check.fences[effect] === undefined ? undefined : platform(check, requestId, path, effect)
   return async (requestId: string, path: string): Promise<FacilityResult<never> | undefined> => {
     const refusal = await below(requestId, path, 'read')
     return refusal === undefined || (await below(requestId, path, 'write')) === undefined
@@ -214,39 +220,95 @@ function createCloseCheck(check: CloseCheck) {
   }
 }
 
-/** The paths of each effect for one owner; a scope with one root binds it once. */
-function bindScoped(cores: Readonly<Record<FileEffect, HostPathsCore>>, close: CloseHandle) {
-  const read = cores.read.bind(close)
-  const write = cores.write === cores.read ? read : cores.write.bind(close)
-  const paths: ScopedPaths = effect => (effect === 'read' ? read : write)
-  return paths
+/** The paths of a side of several roots: each path goes to the bound core of the root it lies below. */
+function fencedPaths(
+  side: FenceSide<RootRecord>,
+  bound: (core: HostPathsCore) => HostPaths,
+  unrooted: HostPaths,
+): HostPaths {
+  const at = (path: string) => {
+    const found = side.at(path)
+    return found === undefined ? undefined : bound(found.core)
+  }
+  const outside = fail('notAuthorized')
+  return Object.freeze({
+    rooted: true,
+    async available() {
+      const roots = await Promise.all(side.all.map(found => bound(found.core).available()))
+      return (await unrooted.available()) && roots.every(Boolean)
+    },
+    async checkPath(path) {
+      const found = at(path)
+      return found === undefined ? 'notAuthorized' : found.checkPath(path)
+    },
+    openDirectory: async (path, role) => at(path)?.openDirectory(path, role) ?? outside,
+    locate: async path => at(path)?.locate(path) ?? outside,
+    nearestAncestor: async path => at(path)?.nearestAncestor(path) ?? outside,
+  })
 }
 
-/** The roots of a scope, checked and bound once per effect: the path cores and each platform's identities. */
-function scopedRoots(options: HostFilesEngineOptions) {
-  const scope: FilesScope = Object.freeze({ ...options.scope })
-  if (options.expectedReadRoot !== undefined && scope.read === undefined)
-    throw new TypeError('a verified read root needs its absolute path')
-  absolutePath('scope.read', scope.read)
-  absolutePath('scope.write', scope.write)
-  absolutePath('stateDirectory', options.stateDirectory)
-  const expected = (root: string | undefined) =>
-    root === scope.read ? options.expectedReadRoot : undefined
-  const identities = <T>(make: (root: string, expected?: string) => T) =>
-    perEffect(scope, root => (root === undefined ? undefined : make(root, expected(root))))
-  return {
-    scope,
-    cores: perEffect(scope, root =>
-      createHostPathsCore({
-        root,
-        expectedRoot: expected(root),
-        probeDirectory: options.stateDirectory,
-      }),
-    ),
-    // Lazy: an identity is taken only when the platform's backend first asks for it.
-    windowsRootIdentity: identities(createWindowsRootIdentity),
-    macosRootIdentity: identities(createMacosRootIdentity),
+/** The paths of each effect for one owner; each root's core is bound once, whichever sides name it. */
+function bindScoped(
+  fences: ScopeFences<RootRecord>,
+  unrootedCore: HostPathsCore,
+  close: CloseHandle,
+): ScopedPaths {
+  const bindings = new Map<HostPathsCore, HostPaths>()
+  const bound = (core: HostPathsCore): HostPaths => {
+    const known = bindings.get(core)
+    if (known !== undefined) return known
+    const fresh = core.bind(close)
+    bindings.set(core, fresh)
+    return fresh
   }
+  const unrooted = bound(unrootedCore)
+  const side = (found: FenceSide<RootRecord> | undefined) => {
+    if (found === undefined) return unrooted
+    const [sole, ...others] = found.all
+    return sole !== undefined && others.length === 0
+      ? bound(sole.core)
+      : fencedPaths(found, bound, unrooted)
+  }
+  const read = side(fences.read)
+  const write = side(fences.write)
+  return effect => (effect === 'read' ? read : write)
+}
+
+function frozenScope(scope: FilesScope = {}): FilesScope {
+  const side = (roots: FileRoots | undefined) =>
+    roots === undefined || typeof roots === 'string' ? roots : Object.freeze([...roots])
+  const read = side(scope.read)
+  const write = side(scope.write)
+  return Object.freeze({
+    ...(read === undefined ? {} : { read }),
+    ...(write === undefined ? {} : { write }),
+  })
+}
+
+/** The roots of a scope, checked and recorded once each: its path core and each platform's identity. */
+function scopedRoots(options: HostFilesEngineOptions) {
+  const scope = frozenScope(options.scope)
+  const reads = scopeRoots(scope, 'read')
+  const verified = reads?.length === 1 ? reads[0] : undefined
+  if (options.expectedReadRoot !== undefined && verified === undefined)
+    throw new TypeError('a verified read root needs its absolute path')
+  for (const effect of ['read', 'write'] as const)
+    for (const root of scopeRoots(scope, effect) ?? []) absolutePath(`scope.${effect}`, root)
+  absolutePath('stateDirectory', options.stateDirectory)
+  const expected = (root: string) => (root === verified ? options.expectedReadRoot : undefined)
+  // Lazy: a root is opened only when an operation below it first asks for it.
+  const fences = scopeFences(scope, (root): RootRecord => ({
+    root,
+    core: createHostPathsCore({
+      root,
+      expectedRoot: expected(root),
+      probeDirectory: options.stateDirectory,
+    }),
+    windows: createWindowsRootIdentity(root, expected(root)),
+    macos: createMacosRootIdentity(root, expected(root)),
+  }))
+  const unrooted = createHostPathsCore({ probeDirectory: options.stateDirectory })
+  return { scope, fences, unrooted, macosRoots: pickFences(fences, found => found.macos) }
 }
 
 async function writeAll(handle: FileHandle, bytes: Uint8Array): Promise<boolean> {
@@ -263,7 +325,7 @@ export function createHostFilesEngine(
   options: HostFilesEngineOptions = {},
   limits?: Partial<HostFilesLimits>,
 ): HostFilesEngine {
-  const { scope, cores, windowsRootIdentity, macosRootIdentity } = scopedRoots(options)
+  const { scope, fences, unrooted, macosRoots } = scopedRoots(options)
   const bounds = hostFilesLimits(limits)
   const macosPrerequisite = macosFilesPrerequisite(options.stateDirectory)
   const generation = randomUUID()
@@ -335,8 +397,8 @@ export function createHostFilesEngine(
       }
     }
 
-    const paths = bindScoped(cores, closeOrTrack)
-    const closeCheck = createCloseCheck({ paths, scope, macosRootIdentity, macosPrerequisite })
+    const paths = bindScoped(fences, unrooted, closeOrTrack)
+    const closeCheck = createCloseCheck({ paths, fences, macosRoots, macosPrerequisite })
     const tree = createHostFileTree({
       paths,
       limits: bounds,
@@ -799,8 +861,7 @@ export function createHostFilesEngine(
 
     if (process.platform === 'win32') {
       const windows = createWindowsFiles({
-        scope,
-        rootIdentity: windowsRootIdentity,
+        roots: pickFences(fences, found => found),
         limits: bounds,
         issue,
       })
@@ -827,7 +888,7 @@ export function createHostFilesEngine(
 
     if (process.platform === 'darwin') {
       const macos = createMacosFiles({
-        rootIdentity: macosRootIdentity,
+        rootIdentity: macosRoots,
         unbounded: { read: operations.read, stat: operations.stat, write: operations.write },
         limits: bounds,
         prerequisite: macosPrerequisite,
@@ -842,7 +903,7 @@ export function createHostFilesEngine(
       const macosBatch = createMacosBatch({
         files: macos,
         prerequisite: macosPrerequisite,
-        ...(macosRootIdentity.write === undefined ? {} : { rootIdentity: macosRootIdentity.write }),
+        ...(macosRoots.write === undefined ? {} : { rootIdentity: macosRoots.write }),
         ...(options.stateDirectory === undefined ? {} : { stateDirectory: options.stateDirectory }),
         generation,
         running,

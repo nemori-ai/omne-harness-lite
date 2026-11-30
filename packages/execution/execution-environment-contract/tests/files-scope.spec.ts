@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   fileEffects,
+  filesScopeKey,
+  scopeRootOf,
+  scopeRoots,
   segmentsBelow,
   windowsPathSegments,
   withinScope,
@@ -8,6 +11,81 @@ import {
 } from '../src/index.ts'
 
 const blog: FilesScope = { read: '/home/a', write: '/home/a/blog' }
+
+describe('a side with several roots allows the union of what lies below each', () => {
+  const several: FilesScope = { read: ['/w/a', '/w/b', '/w/a/deep'], write: ['/w/b'] }
+
+  it('holds a path below any root and refuses one below none', () => {
+    expect(withinScope(several, 'read', '/w/a/x', 'linux')).toBe(true)
+    expect(withinScope(several, 'read', '/w/b/x', 'linux')).toBe(true)
+    expect(withinScope(several, 'read', '/w/c/x', 'linux')).toBe(false)
+    expect(withinScope(several, 'read', '/w', 'linux')).toBe(false)
+    expect(withinScope(several, 'write', '/w/a/x', 'linux')).toBe(false)
+    expect(withinScope(several, 'write', '/w/b/x', 'linux')).toBe(true)
+  })
+
+  it('names the root a path falls under, the deepest when several hold it', () => {
+    expect(scopeRootOf(several, 'read', '/w/a/x', 'linux')).toBe('/w/a')
+    expect(scopeRootOf(several, 'read', '/w/a/deep/x', 'linux')).toBe('/w/a/deep')
+    expect(scopeRootOf(several, 'read', '/w/a/deep', 'linux')).toBe('/w/a/deep')
+    expect(scopeRootOf(several, 'read', '/w/c', 'linux')).toBeUndefined()
+    expect(scopeRootOf({}, 'read', '/w/c', 'linux')).toBeUndefined()
+  })
+
+  it('names the deepest root whatever the order the roots are given in', () => {
+    const roots = ['/w/a', '/w/a/deep', '/w/a/deep/er', '/w/b']
+    for (const order of [roots, roots.toReversed(), [roots[1]!, roots[0]!, roots[3]!, roots[2]!]]) {
+      expect(scopeRootOf({ read: order }, 'read', '/w/a/deep/er/x', 'linux')).toBe('/w/a/deep/er')
+      expect(scopeRootOf({ write: order }, 'write', '/w/a/deep/x', 'linux')).toBe('/w/a/deep')
+      expect(scopeRootOf({ read: order }, 'read', '/w/a/x', 'linux')).toBe('/w/a')
+    }
+    expect(scopeRootOf({ read: ['C:\\w', 'c:\\w\\d'] }, 'read', 'C:\\W\\D\\x', 'win32')).toBe(
+      'c:\\w\\d',
+    )
+  })
+
+  it('keeps the root that comes first when two hold a path equally deep, however each is spelled', () => {
+    for (const roots of [
+      ['/w/a', '/w/a/'],
+      ['/w//a', '/w/a'],
+      ['/w/a', '/w/./a'],
+    ] as const) {
+      expect(scopeRootOf({ read: roots }, 'read', '/w/a/x', 'linux'), String(roots)).toBe(roots[0])
+      expect(scopeRootOf({ read: [...roots].reverse() }, 'read', '/w/a/x', 'linux')).toBe(
+        roots[roots.length - 1],
+      )
+    }
+  })
+
+  it('allows nothing on a side with no root at all, unlike a side left out', () => {
+    expect(withinScope({ read: [] }, 'read', '/w/a', 'linux')).toBe(false)
+    expect(withinScope({ read: [] }, 'write', '/w/a', 'linux')).toBe(true)
+    expect(scopeRoots({ read: [] }, 'read')).toEqual([])
+    expect(scopeRoots({ read: [] }, 'write')).toBeUndefined()
+  })
+
+  it('gives each root once and one root as itself', () => {
+    expect(scopeRoots({ read: '/w/a' }, 'read')).toEqual(['/w/a'])
+    expect(scopeRoots({ read: ['/w/a', '/w/b', '/w/a'] }, 'read')).toEqual(['/w/a', '/w/b'])
+  })
+
+  it('tells scopes apart by their roots and not by the order or the spelling of one root', () => {
+    expect(filesScopeKey(undefined)).toBeNull()
+    expect(filesScopeKey({})).toEqual([null, null])
+    expect(filesScopeKey({ read: '/w/a' })).toEqual(['/w/a', null])
+    expect(filesScopeKey({ read: ['/w/a'] })).toEqual(filesScopeKey({ read: '/w/a' }))
+    expect(filesScopeKey({ write: ['/w/b', '/w/a', '/w/b'] })).toEqual(
+      filesScopeKey({ write: ['/w/a', '/w/b'] }),
+    )
+    expect(filesScopeKey({ read: ['/w/a', '/w/b'] })).not.toEqual(filesScopeKey({ read: '/w/a' }))
+    expect(filesScopeKey({ read: [] })).not.toEqual(filesScopeKey({}))
+    expect(filesScopeKey({ write: '/w/b' })).toEqual([null, '/w/b'])
+    expect(filesScopeKey({ read: '/w/a', write: ['/w/c', '/w/b'] })).toEqual([
+      '/w/a',
+      ['/w/b', '/w/c'],
+    ])
+  })
+})
 
 describe('whether a path lies in a files scope, by segments only', () => {
   it('lets anything through on a side with no root', () => {

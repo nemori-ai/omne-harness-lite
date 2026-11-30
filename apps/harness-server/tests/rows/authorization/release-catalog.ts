@@ -30,6 +30,7 @@ const CONSTRUCTION: Readonly<Record<string, unknown>> = {
   Schedules: { resultMaxBytes: 64 },
   Jobs: { resultMaxBytes: 64 },
   Notifications: { resultMaxBytes: 64 },
+  DRB: { resultMaxBytes: 64 },
   Canvas: { resultMaxBytes: 64 },
   AppView: {
     resultMaxBytes: 4096,

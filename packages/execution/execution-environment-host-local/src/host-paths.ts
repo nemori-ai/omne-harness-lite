@@ -513,7 +513,9 @@ export async function gate(
     const refusal = paths(effect).rooted ? await paths(effect).checkPath(path) : undefined
     if (refusal !== undefined) return failed(requestId, refusal, 'notFound')
   }
+  // A rooted path's check already found its root recorded and the prerequisite satisfied.
   for (const effect of new Set(targets.map(target => target.effect)))
-    if (!(await paths(effect).available())) return reject(requestId, 'unavailable')
+    if (!paths(effect).rooted && !(await paths(effect).available()))
+      return reject(requestId, 'unavailable')
   return undefined
 }

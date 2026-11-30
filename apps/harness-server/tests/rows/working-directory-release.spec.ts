@@ -78,7 +78,7 @@ function driver(tree: ReleaseTree, session: string, ended = 0) {
       )
     },
     select: (target: readonly string[]) =>
-      ok(tree, ['select-workspace', '--session', session, ...target]),
+      ok(tree, ['select-resource', '--session', session, ...target]),
   }
 }
 

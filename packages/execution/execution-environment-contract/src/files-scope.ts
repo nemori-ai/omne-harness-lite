@@ -1,7 +1,9 @@
 import type { FileSystemFacility } from './facilities/files.ts'
 
-/** Where the file requests of one acquisition may read and where they may write. A side left out is not limited. */
-export type FilesScope = Readonly<{ read?: string; write?: string }>
+export type FileRoots = string | readonly string[]
+
+/** Where the file requests of one acquisition may read and write: a root or several per side, several allowing the union. A side left out is not limited. */
+export type FilesScope = Readonly<{ read?: FileRoots; write?: FileRoots }>
 
 export type FileEffect = 'read' | 'write'
 
@@ -84,13 +86,46 @@ export function segmentsBelow(
   return parts.slice(base.length)
 }
 
-/** Whether a path lies below the root of its effect; a side with no root is not limited. */
+export function scopeRoots(scope: FilesScope, effect: FileEffect): readonly string[] | undefined {
+  const side = scope[effect]
+  if (side === undefined) return undefined
+  return typeof side === 'string' ? [side] : [...new Set(side)]
+}
+
+/** The root of its effect a path lies below, the deepest when several hold it. Undefined: below none. */
+export function scopeRootOf(
+  scope: FilesScope,
+  effect: FileEffect,
+  path: string,
+  platform: NodeJS.Platform = process.platform,
+): string | undefined {
+  let found: Readonly<{ root: string; depth: number }> | undefined
+  for (const root of scopeRoots(scope, effect) ?? []) {
+    const below = segmentsBelow(root, path, platform)
+    if (below === undefined) continue
+    const depth = -below.length
+    if (found === undefined || depth > found.depth) found = { root, depth }
+  }
+  return found?.root
+}
+
 export function withinScope(
   scope: FilesScope,
   effect: FileEffect,
   path: string,
   platform: NodeJS.Platform = process.platform,
 ): boolean {
-  const root = scope[effect]
-  return root === undefined || segmentsBelow(root, path, platform) !== undefined
+  return scope[effect] === undefined || scopeRootOf(scope, effect, path, platform) !== undefined
+}
+
+type SideKey = string | readonly string[] | null
+const sideKey = (roots: readonly string[] | undefined): SideKey => {
+  if (roots === undefined) return null
+  const [only] = roots
+  return roots.length === 1 && only !== undefined ? only : roots.toSorted()
+}
+
+export function filesScopeKey(scope: FilesScope | undefined): readonly [SideKey, SideKey] | null {
+  if (scope === undefined) return null
+  return [sideKey(scopeRoots(scope, 'read')), sideKey(scopeRoots(scope, 'write'))]
 }

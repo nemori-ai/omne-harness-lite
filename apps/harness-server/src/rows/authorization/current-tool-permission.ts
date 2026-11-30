@@ -218,6 +218,7 @@ function interpretReading(
     evidence,
     holders: { tenant: tenantId, session: sessionId },
     gateRef: { capability: request.capabilityId, key: request.enforcementKey },
+    ...(input.gate.ceiling === undefined ? {} : { ceiling: input.gate.ceiling }),
     once: onceAuthorizationFor(input, read),
     gate: {
       capabilityId: request.capabilityId,
@@ -242,6 +243,7 @@ type Found = Readonly<{
   evidence: DecisionEvidence
   holders: ReleaseFacts['holders']
   gateRef: GateRef
+  ceiling?: ReleaseFacts['ceiling']
   once?: OnceAuthorization | null
   gate?: AskedGate
   sessionGrant?: Readonly<{ basis: string; source: DurableEvidence }> | null
@@ -254,8 +256,9 @@ export function permissionDecisionOf(
   found: Found,
 ): ToolPermissionDecision {
   const session = sessionFactsOf(inquiry, found.once?.source ?? null, found.sessionGrant ?? null)
-  const { holders, gateRef: gate } = found
-  return releaseDecision(decideRelease({ carrier, verdict, session, holders, gate }), found)
+  const { holders, gateRef: gate, ceiling } = found
+  const facts = { carrier, verdict, session, holders, gate, ceiling }
+  return releaseDecision(decideRelease(facts), found)
 }
 
 function sessionFactsOf(

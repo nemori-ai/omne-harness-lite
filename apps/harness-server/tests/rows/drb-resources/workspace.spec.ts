@@ -1,0 +1,88 @@
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import type { Asker, ResourceRef } from '@omne-harness/drb-contract'
+import { workspaceCodec } from '@omne-harness/legal-identity'
+import { succeed } from '@omne-harness/operation-result'
+import type { Verification } from '@omne-harness/workspace-contract'
+import { createWorkspaceKind } from '@omne-harness/workspace-drb'
+import { workspaceMemberPorts } from '../../../src/rows/drb-resources/workspace.ts'
+import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
+import { fixtureTenant } from '../../entry/support.ts'
+
+const INSTANCE = 'wsi_abcdefghjkmnpqrstvwxyz2345'
+const ASKER: Asker = { tenant: drbTenantOf(fixtureTenant('a'))!, principal: 'work' }
+
+function world() {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'drb-workspace-')))
+  const instance = join(base, 'instance')
+  const outside = join(base, 'outside')
+  mkdirSync(join(instance, 'docs'), { recursive: true })
+  mkdirSync(outside)
+  symlinkSync(outside, join(instance, 'away'))
+  const workspace = workspaceCodec.parse('wsp_00000000000000000000000001')
+  if (!workspace.ok) throw new Error('fixture: workspace')
+  const asked: unknown[] = []
+  const verified = {
+    kind: 'attachable',
+    directory: instance,
+    attachment: {},
+    evidence: {},
+  } as unknown as Verification
+  const ports = workspaceMemberPorts({
+    instances: () => ({
+      verify: async (_access, at) => {
+        asked.push(at)
+        return verified
+      },
+    }),
+    outsideFiles: () => ({ read: async () => succeed('none' as const) }),
+  })
+  const text = { value: 'wsp_00000000000000000000000001' }
+  const member = (directory?: string): ResourceRef => ({
+    kind: 'workspace',
+    identity: text.value,
+    scope: directory === undefined ? { instance: INSTANCE } : { instance: INSTANCE, directory },
+  })
+  return { kind: createWorkspaceKind(ports), ports, instance, outside, member, asked }
+}
+
+describe('the workspace kind of DRB over the workspace row', () => {
+  it('gives a directory under the instance as a root reaching the directory under the setting', async () => {
+    const w = world()
+    const given = await w.kind.contributes(w.member('docs'), ASKER)
+    const docs = join(w.instance, 'docs')
+    expect(given.roots).toEqual([{ directory: docs, scope: { read: docs, write: docs } }])
+    expect(w.asked).toEqual([{ workspace: expect.anything(), instance: INSTANCE }])
+  })
+
+  it('reads no root for a directory whose link leads outside the instance, and says so', async () => {
+    const w = world()
+    const away = join(w.instance, 'away')
+    await expect(w.kind.contributes(w.member('away'), ASKER)).rejects.toThrow(
+      `the directory ${away} leads outside its workspace instance ${w.instance}`,
+    )
+    expect(await w.ports.reach(ASKER, away, w.instance)).toEqual({
+      kind: 'unavailable',
+      diagnostic: `the directory ${away} leads outside its workspace instance ${w.instance}`,
+    })
+  })
+
+  it('answers not-permitted for a workspace that is no workspace identity, and unavailable without the row', async () => {
+    const w = world()
+    expect(await w.ports.verify(ASKER, { workspace: 'nope', instance: INSTANCE as never })).toEqual(
+      {
+        kind: 'not-permitted',
+      },
+    )
+    const absent = workspaceMemberPorts({
+      instances: () => undefined,
+      outsideFiles: () => undefined,
+    })
+    expect(await absent.verify(ASKER, { workspace: 'x', instance: INSTANCE as never })).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'the workspace row is not there',
+    })
+  })
+})

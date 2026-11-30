@@ -129,9 +129,7 @@ function Panel({
           {...sessionListNew.props}
           disabled={state.kind === 'creating'}
           onClick={() => {
-            driver.createSession(
-              place.workspace === undefined ? {} : { workspace: place.workspace },
-            )
+            driver.createSession(place.resource === undefined ? {} : { resource: place.resource })
             onShow()
           }}
         >

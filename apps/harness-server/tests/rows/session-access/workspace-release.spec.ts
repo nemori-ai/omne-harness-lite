@@ -72,11 +72,11 @@ describe('a session and the workspace it works in', () => {
         expect(JSON.stringify(ofKind(first, 'session.created'))).toContain(blog.instance)
         expect(ofKind(first, 'session.workspace-changed')).toEqual([])
         const read = async () =>
-          replyOf((await tree.cli(['read-workspace-selection', '--session', session])).stdout)
+          replyOf((await tree.cli(['read-resource-selection', '--session', session])).stdout)
         expect(await read()).toMatchObject({
           outcome: 'succeeded',
           body: {
-            workspace: { workspace: blog.workspace, instance: blog.instance },
+            resource: { kind: 'workspace', workspace: blog.workspace, instance: blog.instance },
             state: 'attached',
             directory: join(base, 'blog'),
             reason: null,
@@ -98,11 +98,11 @@ describe('a session and the workspace it works in', () => {
         const frank = await stranger(tree)
         const foreign = await frank(['create-session', '--definition', 'coding', ...blog.at])
         expect([foreign.status, replyOf(foreign.stdout).outcome]).toEqual([3, 'invalid'])
-        const peek = await frank(['read-workspace-selection', '--session', session])
+        const peek = await frank(['read-resource-selection', '--session', session])
         expect([peek.status === 0, peek.stdout.includes(blog.instance)]).toEqual([false, false])
 
         const select = (target: readonly string[]) =>
-          tree.cli(['select-workspace', '--session', session, ...target])
+          tree.cli(['select-resource', '--session', session, ...target])
         const moved = replyOf((await select(shop.at)).stdout)
         expect(moved).toMatchObject({
           outcome: 'succeeded',
@@ -120,7 +120,7 @@ describe('a session and the workspace it works in', () => {
         expect(await read()).toMatchObject({
           outcome: 'succeeded',
           body: {
-            workspace: { workspace: shop.workspace, instance: shop.instance },
+            resource: { kind: 'workspace', workspace: shop.workspace, instance: shop.instance },
             state: 'attached',
             directory: join(base, 'shop'),
           },
@@ -134,7 +134,7 @@ describe('a session and the workspace it works in', () => {
         const none = await read()
         expect(none).toMatchObject({
           outcome: 'succeeded',
-          body: { workspace: null, state: 'default' },
+          body: { resource: null, state: 'default' },
         })
         expect(none.body['directory']).toEqual(expect.any(String))
       })

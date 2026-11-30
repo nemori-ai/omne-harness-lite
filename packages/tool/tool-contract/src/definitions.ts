@@ -77,7 +77,13 @@ export type ToolProgramAccess =
   | Readonly<{ kind: 'open'; unless: readonly string[] }>
   | Readonly<{ kind: 'closed' }>
 export type ToolGateDefault = 'deny' | 'ask' | 'auto'
-export type ToolGate = Readonly<{ id: string; title: string; default: ToolGateDefault }>
+export type ToolGateCeiling = 'ask' | 'deny'
+export type ToolGate = Readonly<{
+  id: string
+  title: string
+  default: ToolGateDefault
+  ceiling?: ToolGateCeiling
+}>
 /** The kind of a typed release detail, with its major version, and the JSON Schema of its value. */
 export type ToolCommandReleaseDetail = Readonly<{ kind: string; schema: JsonValue }>
 /** `null` declares the command ungated. */

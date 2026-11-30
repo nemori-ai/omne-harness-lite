@@ -1,0 +1,219 @@
+import { Service, type Context } from '@deepseek-ai/cordis'
+import {
+  DRB_RESOURCES_POINT,
+  kindNameSchema,
+  type DrbPorts,
+  type DrbServices,
+  type KindLookup,
+  type ResourceKind,
+  type ResourceKinds,
+  type TenantId,
+} from '@omne-harness/drb-contract'
+import {
+  declare,
+  deployment,
+  list,
+  type Contract,
+  type Entry,
+  type Instance,
+  type Scope,
+} from '@omne-harness/dynamis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+
+/** @owner packages/drb/drb-cordis-contract */
+export abstract class DrbService extends Service implements DrbServices {
+  static readonly provide = 'drb'
+
+  constructor(ctx: Context) {
+    super(ctx, DrbService.provide)
+  }
+
+  abstract readonly manage: DrbServices['manage']
+  abstract readonly use: DrbServices['use']
+  abstract readonly operate: DrbServices['operate']
+  abstract readonly close: DrbServices['close']
+  abstract readonly selection: DrbServices['selection']
+  abstract readonly outbox: DrbServices['outbox']
+}
+export const drbKey = DrbService.provide
+
+export const RESOURCE_KIND_EXAMPLE = [
+  '{"point":"drb.resources","key":"notes.board","module":"kind.js","export":"kind"}',
+  'kind.js:',
+  'export function kind() {',
+  '  return {',
+  '    title: "Notes board",',
+  '    reference: \'a board by its id: {"kind":"notes.board","identity":"board-1"}\',',
+  '    resolve: async (ref, asker) => ({ state: "found", title: ref.identity, describe: "a board of notes" }),',
+  '    availability: async () => ({ state: "ready" }),',
+  '    operations: async () => ({ state: "unsupported", reason: "a board is read in its page" }),',
+  '    changes: async () => ({ state: "query-only", how: "open the board" }),',
+  '    contributes: async () => ({ roots: [], layer: [] }),',
+  '    settle: async () => ({ state: "done" }),',
+  '  }',
+  '}',
+].join('\n')
+
+const resourcesContract: Contract = Object.freeze({
+  name: DRB_RESOURCES_POINT,
+  title: 'DRB 的资源种类',
+  tree: 'server',
+  arity: 'keyed-one',
+  keyFrom: null,
+  key: 'the name of the resource kind: <domain> or <domain>.<kind>',
+  gives:
+    'the reference and the role of a member with who asks; when a member settles, also the event and the DRB',
+  item: Object.freeze({
+    kind: 'effect',
+    fields: Object.freeze({
+      title: 'string',
+      reference: 'string',
+      resolve: 'function',
+      availability: 'function',
+      operations: 'function',
+      changes: 'function',
+      contributes: 'function',
+      settle: 'function',
+    }),
+  }),
+  resolve: 'conflict',
+  binding: 'run',
+  onError:
+    'a kind that throws, runs out of time or gives no answer leaves only its member with a basis that is unavailable; a name with two kinds is absent, and so is a kind that does not hold',
+  version: 1,
+  revision: 2,
+  keys: 'public',
+  conformance: null,
+  summary:
+    'The kinds of resource a DRB can hold: each item answers for the members of its kind what they are, whether they can be used, what can be done with them, whether their changes can be subscribed to, what a session that selects the DRB gets, and what ends with it. Read in the scope of the tenant who asks; the kind of the deployment is locked.',
+  example: RESOURCE_KIND_EXAMPLE,
+})
+
+const FUNCTIONS = ['resolve', 'availability', 'operations', 'changes', 'contributes', 'settle']
+
+export function resourceKindProblem(item: unknown): string | null {
+  if (typeof item !== 'object' || item === null) return 'not a resource kind: no object'
+  const kind = item as Record<string, unknown>
+  if (typeof kind['title'] !== 'string') return 'not a resource kind: title is no text'
+  if (typeof kind['reference'] !== 'string' || kind['reference'] === '')
+    return 'not a resource kind: reference is no text'
+  const missing = FUNCTIONS.find(name => typeof kind[name] !== 'function')
+  return missing === undefined ? null : `not a resource kind: ${missing} is no function`
+}
+
+export type ScopeOf = (tenant: TenantId) => Scope
+
+const checked = new WeakMap<object, string | null>()
+function holds(item: unknown): item is ResourceKind {
+  if (typeof item !== 'object' || item === null) return false
+  if (!checked.has(item)) checked.set(item, resourceKindProblem(item))
+  return checked.get(item) === null
+}
+
+/** The point as a tenant reads it now: a key with two kinds, or with a kind that does not hold, is absent. */
+export function resourcesOn(
+  tree: Pick<DynamisService, 'registry'>,
+  scopeOf: ScopeOf,
+): ResourceKinds {
+  return {
+    lookup(name: string, tenant: TenantId): KindLookup {
+      const listing = list<ResourceKind>(
+        tree.registry(),
+        DRB_RESOURCES_POINT,
+        name,
+        scopeOf(tenant),
+      )
+      if (listing.kind !== 'read' || listing.conflicts.length > 0) return { kind: 'absent' }
+      const item = listing.items[0]?.entry.item
+      return holds(item) ? { kind: 'registered', resource: item } : { kind: 'absent' }
+    },
+    list(tenant: TenantId) {
+      const listing = list<ResourceKind>(
+        tree.registry(),
+        DRB_RESOURCES_POINT,
+        null,
+        scopeOf(tenant),
+      )
+      if (listing.kind !== 'read') return undefined
+      return listing.items.flatMap(({ entry }) =>
+        holds(entry.item) ? [{ name: entry.key, resource: entry.item }] : [],
+      )
+    },
+  }
+}
+
+function entryOf(key: string, item: object, by: Instance): Entry {
+  return {
+    point: DRB_RESOURCES_POINT,
+    key,
+    id: '',
+    scope: deployment,
+    rank: 0,
+    digest: `${key}@${by.fiber}#${by.generation}`,
+    item,
+    lock: true,
+  }
+}
+
+/** Puts a resource kind on the point for the whole deployment, locked, as an effect of the caller: it leaves with the caller's scope. */
+export function putResourceKind(ctx: Context, name: string, kind: ResourceKind): void {
+  if (!kindNameSchema.safeParse(name).success)
+    throw new TypeError(`"${name}" is no name of a resource kind: <domain> or <domain>.<kind>`)
+  const problem = resourceKindProblem(kind)
+  if (problem !== null) throw new TypeError(problem)
+  const tree = ctx.get(dynamisKey) as DynamisService
+  ctx.effect(() => tree.put(by => [entryOf(name, kind, by)]), 'drbResources.register')
+}
+
+export abstract class DrbResourcesService extends Service implements ResourceKinds {
+  static readonly provide = 'drbResources'
+
+  constructor(ctx: Context) {
+    super(ctx, DrbResourcesService.provide)
+    ;(ctx.get(dynamisKey) as DynamisService).put([declare(resourcesContract)])
+  }
+
+  register(name: string, kind: ResourceKind): void {
+    putResourceKind(this.ctx, name, kind)
+  }
+
+  abstract lookup(name: string, tenant: TenantId): KindLookup
+  abstract list(tenant: TenantId): ReturnType<ResourceKinds['list']>
+}
+export const drbResourcesKey = DrbResourcesService.provide
+
+/** The ports of DRB that other domains adapt. Attaching is the effect of the caller: the port leaves with the caller's scope. */
+export abstract class DrbPortsService extends Service {
+  static readonly provide = 'drbPorts'
+
+  constructor(ctx: Context) {
+    super(ctx, DrbPortsService.provide)
+  }
+
+  attach<K extends keyof DrbPorts>(name: K, port: NonNullable<DrbPorts[K]>): void {
+    this.ctx.effect(() => this.hold(name, port), `drbPorts.attach.${name}`)
+  }
+
+  /** Holds a port until the function it returns is called. Two adapters of one port: the later one answers. */
+  protected abstract hold<K extends keyof DrbPorts>(
+    name: K,
+    port: NonNullable<DrbPorts[K]>,
+  ): () => void
+
+  abstract current(): DrbPorts
+}
+export const drbPortsKey = DrbPortsService.provide
+
+export type DrbChangeListener = (tenant: TenantId) => void
+
+/** Tells that the DRBs of a tenant may have changed. It carries no content: who hears it reads again. */
+export abstract class DrbChangesService extends Service {
+  static readonly provide = 'drbChanges'
+
+  constructor(ctx: Context) {
+    super(ctx, DrbChangesService.provide)
+  }
+
+  abstract subscribe(listener: DrbChangeListener): () => void
+}
+export const drbChangesKey = DrbChangesService.provide

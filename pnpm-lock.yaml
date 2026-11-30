@@ -549,6 +549,12 @@ importers:
       '@omne-harness/client-assembly':
         specifier: workspace:*
         version: link:../../packages/access/client-assembly
+      '@omne-harness/drb-protocol':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb-protocol
+      '@omne-harness/drb-ui':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb-ui
       '@omne-harness/dynamis':
         specifier: workspace:*
         version: link:../../packages/dynamis/dynamis
@@ -787,6 +793,9 @@ importers:
       '@omne-harness/assets-cordis-contract':
         specifier: workspace:*
         version: link:../../packages/assets/assets-cordis-contract
+      '@omne-harness/assets-drb':
+        specifier: workspace:*
+        version: link:../../packages/assets/assets-drb
       '@omne-harness/assets-local':
         specifier: workspace:*
         version: link:../../packages/assets/assets-local
@@ -829,6 +838,9 @@ importers:
       '@omne-harness/canvas-cordis-contract':
         specifier: workspace:*
         version: link:../../packages/canvas/canvas-cordis-contract
+      '@omne-harness/canvas-drb':
+        specifier: workspace:*
+        version: link:../../packages/canvas/canvas-drb
       '@omne-harness/canvas-local':
         specifier: workspace:*
         version: link:../../packages/canvas/canvas-local
@@ -859,6 +871,21 @@ importers:
       '@omne-harness/dispatch-tools':
         specifier: workspace:*
         version: link:../../packages/dispatch/dispatch-tools
+      '@omne-harness/drb-access':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb-access
+      '@omne-harness/drb-contract':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb-contract
+      '@omne-harness/drb-cordis-contract':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb-cordis-contract
+      '@omne-harness/drb-local':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb-local
+      '@omne-harness/drb-tools':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb-tools
       '@omne-harness/dynamis':
         specifier: workspace:*
         version: link:../../packages/dynamis/dynamis
@@ -1330,6 +1357,9 @@ importers:
       '@omne-harness/workspace-cordis-contract':
         specifier: workspace:*
         version: link:../../packages/workspace/workspace-cordis-contract
+      '@omne-harness/workspace-drb':
+        specifier: workspace:*
+        version: link:../../packages/workspace/workspace-drb
       '@omne-harness/workspace-filesystem':
         specifier: workspace:*
         version: link:../../packages/workspace/workspace-filesystem
@@ -1364,6 +1394,9 @@ importers:
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../packages/common/content-block
+      '@omne-harness/drb':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb
       '@omne-harness/goal-protocol':
         specifier: workspace:*
         version: link:../../packages/goal/goal-protocol
@@ -2032,6 +2065,28 @@ importers:
         specifier: 'catalog:'
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  packages/assets/assets-drb:
+    dependencies:
+      '@omne-harness/assets':
+        specifier: workspace:*
+        version: link:../assets
+      '@omne-harness/drb-contract':
+        specifier: workspace:*
+        version: link:../../drb/drb-contract
+    devDependencies:
+      '@omne-harness/drb':
+        specifier: workspace:*
+        version: link:../../drb/drb
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
   packages/assets/assets-local:
     dependencies:
       '@omne-harness/assets':
@@ -2678,6 +2733,28 @@ importers:
         specifier: workspace:*
         version: link:../../dynamis/dynamis-cordis
     devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/canvas/canvas-drb:
+    dependencies:
+      '@omne-harness/canvas-contract':
+        specifier: workspace:*
+        version: link:../canvas-contract
+      '@omne-harness/drb-contract':
+        specifier: workspace:*
+        version: link:../../drb/drb-contract
+    devDependencies:
+      '@omne-harness/drb':
+        specifier: workspace:*
+        version: link:../../drb/drb
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
@@ -3601,6 +3678,266 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/drb/drb:
+    dependencies:
+      '@omne-harness/drb-contract':
+        specifier: workspace:*
+        version: link:../drb-contract
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.10.2
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/drb/drb-access:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@omne-harness/access-cordis-contract':
+        specifier: workspace:*
+        version: link:../../access/access-cordis-contract
+      '@omne-harness/drb-contract':
+        specifier: workspace:*
+        version: link:../drb-contract
+      '@omne-harness/drb-cordis-contract':
+        specifier: workspace:*
+        version: link:../drb-cordis-contract
+      '@omne-harness/drb-protocol':
+        specifier: workspace:*
+        version: link:../drb-protocol
+      '@omne-harness/json-text':
+        specifier: workspace:*
+        version: link:../../common/json-text
+      '@omne-harness/legal-identity':
+        specifier: workspace:*
+        version: link:../../common/legal-identity
+      '@omne-harness/utc-instant':
+        specifier: workspace:*
+        version: link:../../common/utc-instant
+    devDependencies:
+      '@omne-harness/drb':
+        specifier: workspace:*
+        version: link:../drb
+      '@omne-harness/public-contract':
+        specifier: workspace:*
+        version: link:../../access/public-contract
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/drb/drb-contract:
+    dependencies:
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.5
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.10.2
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/drb/drb-cordis-contract:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@omne-harness/drb-contract':
+        specifier: workspace:*
+        version: link:../drb-contract
+      '@omne-harness/dynamis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis
+      '@omne-harness/dynamis-cordis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis-cordis
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/drb/drb-local:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@omne-harness/drb':
+        specifier: workspace:*
+        version: link:../drb
+      '@omne-harness/drb-contract':
+        specifier: workspace:*
+        version: link:../drb-contract
+      '@omne-harness/drb-cordis-contract':
+        specifier: workspace:*
+        version: link:../drb-cordis-contract
+      '@omne-harness/dynamis-cordis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis-cordis
+      '@omne-harness/sql-contract':
+        specifier: workspace:*
+        version: link:../../storage/sql-contract
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.5
+    devDependencies:
+      '@omne-harness/dynamis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis
+      '@omne-harness/sqlite-provider':
+        specifier: workspace:*
+        version: link:../../storage/sqlite-provider
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/drb/drb-protocol:
+    dependencies:
+      '@omne-harness/public-contract':
+        specifier: workspace:*
+        version: link:../../access/public-contract
+    devDependencies:
+      '@omne-harness/json-text':
+        specifier: workspace:*
+        version: link:../../common/json-text
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/drb/drb-tools:
+    dependencies:
+      '@omne-harness/drb-contract':
+        specifier: workspace:*
+        version: link:../drb-contract
+      '@omne-harness/json-text':
+        specifier: workspace:*
+        version: link:../../common/json-text
+      '@omne-harness/operation-result':
+        specifier: workspace:*
+        version: link:../../common/operation-result
+      '@omne-harness/tool-contract':
+        specifier: workspace:*
+        version: link:../../tool/tool-contract
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.5
+    devDependencies:
+      '@omne-harness/drb':
+        specifier: workspace:*
+        version: link:../drb
+      '@omne-harness/tool':
+        specifier: workspace:*
+        version: link:../../tool/tool
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/drb/drb-ui:
+    dependencies:
+      '@omne-harness/client-assembly':
+        specifier: workspace:*
+        version: link:../../access/client-assembly
+      '@omne-harness/drb-protocol':
+        specifier: workspace:*
+        version: link:../drb-protocol
+      '@omne-harness/json-text':
+        specifier: workspace:*
+        version: link:../../common/json-text
+      '@omne-harness/public-contract':
+        specifier: workspace:*
+        version: link:../../access/public-contract
+      '@omne-harness/sdk':
+        specifier: workspace:*
+        version: link:../../access/sdk
+      '@omne-harness/shell-contract':
+        specifier: workspace:*
+        version: link:../../frontend/shell-contract
+      '@omne-harness/ui-kit':
+        specifier: workspace:*
+        version: link:../../frontend/ui-kit
+      '@omne-harness/utc-instant':
+        specifier: workspace:*
+        version: link:../../common/utc-instant
+      react:
+        specifier: 'catalog:'
+        version: 19.3.0
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.0(react@19.3.0)
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@testing-library/dom':
+        specifier: 'catalog:'
+        version: 10.4.2
+      '@testing-library/react':
+        specifier: 'catalog:'
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.0)
+      happy-dom:
+        specifier: 'catalog:'
+        version: 21.0.4
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -9214,6 +9551,28 @@ importers:
         specifier: workspace:*
         version: link:../workspace-contract
     devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/workspace/workspace-drb:
+    dependencies:
+      '@omne-harness/drb-contract':
+        specifier: workspace:*
+        version: link:../../drb/drb-contract
+      '@omne-harness/workspace-contract':
+        specifier: workspace:*
+        version: link:../workspace-contract
+    devDependencies:
+      '@omne-harness/drb':
+        specifier: workspace:*
+        version: link:../../drb/drb
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6

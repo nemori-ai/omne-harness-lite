@@ -16,9 +16,10 @@ import type {
   SessionHistory,
   SessionId,
   SessionManagement,
+  SelectedDrb,
+  SelectedResource,
   SessionWork,
   WorkspaceAttachment,
-  WorkspaceSelection,
 } from '@omne-harness/session-contract'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
 import type { QueuedRequest } from './request-queue.ts'
@@ -127,20 +128,25 @@ export type SessionAccessFaces = Readonly<{
 
 export type HeldWorkingDirectory =
   | Readonly<{ state: 'default' | 'attached'; directory: string }>
+  | Readonly<{
+      state: 'drb'
+      directory: string
+      roots: readonly Readonly<{ member: string; directory: string }>[]
+    }>
   | Readonly<{ state: 'unusable'; reason: string }>
 
-export type WorkspaceSelectionReading =
+export type ResourceSelectionReading =
   | Readonly<{
       kind: 'read'
-      selection: WorkspaceSelection | null
+      selection: SelectedResource | null
       directory: HeldWorkingDirectory
       revision: string
     }>
   | Readonly<{ kind: 'refused'; failure: SessionFailure }>
   | Readonly<{ kind: 'unavailable' }>
 
-export type WorkspaceSelections = Readonly<{
-  read(access: SessionAccess<Principal>): Promise<WorkspaceSelectionReading>
+export type ResourceSelections = Readonly<{
+  read(access: SessionAccess<Principal>): Promise<ResourceSelectionReading>
 }>
 
 export type LoopTargetCheck =
@@ -235,7 +241,7 @@ export interface ModelTargets {
   ): Promise<ModelTargetCheck>
 }
 
-/** Whether a tenant may attach an instance now: Workspace answers it, the release adapts. */
+/** Whether a tenant may attach an instance, or select a DRB, now: the owner answers, the release adapts. */
 export type WorkspaceTargetCheck =
   | Readonly<{
       kind: 'attachable'
@@ -256,4 +262,20 @@ export interface WorkspaceTargets {
       instance: string
     }>,
   ): Promise<WorkspaceTargetCheck>
+}
+
+export type DrbTargetCheck =
+  | Readonly<{
+      kind: 'selectable'
+      selected: SelectedDrb
+      basis: DurableEvidence
+      directory: string | null
+    }>
+  | Readonly<{ kind: 'refused'; reason: 'not-permitted' | 'not-in-use' }>
+  | Readonly<{ kind: 'unavailable' }>
+
+export interface DrbTargets {
+  check(
+    input: Readonly<{ principal: Principal; tenant: TenantId; drb: string }>,
+  ): Promise<DrbTargetCheck>
 }

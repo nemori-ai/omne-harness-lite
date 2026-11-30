@@ -1,6 +1,7 @@
 import { canvasConfig } from '../../src/rows/canvas/index.ts'
 import { notificationConfig } from '../../src/rows/notification/index.ts'
 import { notificationSessionConfig } from '../../src/rows/notification-session/index.ts'
+import { drbConfig } from '../../src/rows/drb/index.ts'
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -293,6 +294,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
               'goal',
               'goal-decisions',
               'canvas',
+              'drb',
               'workspace',
               'session-history-index',
               'media-storage-local',
@@ -300,6 +302,10 @@ describe('localOperatorLayer over the bundled distribution', () => {
             ].includes(id),
         ),
     )
+  })
+
+  it('gives the DRB row the bound of one question to a resource kind, as its schema takes it', () => {
+    expect(drbConfig.parse(configOf(layer, 'drb'))).toEqual({ kindTimeoutMs: 10_000 })
   })
 
   it('gives the row that puts deliveries into sessions the least time between two strong units, as its schema takes it', () => {
@@ -412,6 +418,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Calendar',
       'Canvas',
       'Code',
+      'DRB',
       'Files',
       'Goal',
       'Jobs',
@@ -451,6 +458,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Schedules',
       'Jobs',
       'Notifications',
+      'DRB',
       'Canvas',
       'SwitchWorkspace',
       'Loops',

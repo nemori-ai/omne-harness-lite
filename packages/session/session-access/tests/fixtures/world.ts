@@ -39,8 +39,10 @@ import type {
   SessionListPage,
   SessionPermissionModes,
   TargetTenantPrincipals,
-  WorkspaceSelectionReading,
-  WorkspaceSelections,
+  DrbTargetCheck,
+  DrbTargets,
+  ResourceSelectionReading,
+  ResourceSelections,
   LoopSelectionReading,
   LoopSelections,
   LoopTargetCheck,
@@ -145,7 +147,8 @@ type Port =
   | 'permissionModes'
   | 'modelTargets'
   | 'workspaceTargets'
-  | 'workspaceSelections'
+  | 'drbTargets'
+  | 'resourceSelections'
   | 'loopTargets'
   | 'loopSelections'
 
@@ -156,6 +159,8 @@ export type TargetScript = ModelTargetCheck | 'throw'
 export type TargetCall = Parameters<ModelTargets['check']>[0]
 export type WorkspaceScript = WorkspaceTargetCheck | 'throw'
 export type WorkspaceCall = Parameters<WorkspaceTargets['check']>[0]
+export type DrbScript = DrbTargetCheck | 'throw'
+export type DrbCall = Parameters<DrbTargets['check']>[0]
 
 /** The basis a selectable target answers with in these tests. */
 export const WORKSPACE = 'wsp_00000000000000000000000001'
@@ -168,6 +173,10 @@ export const WORKSPACE_BASIS = {
   revision: '1',
   digest: 'b'.repeat(64),
 }
+export const DRB = 'drb_00000000000000000000000001'
+export const DRB_DIRECTORY = '/srv/drb/repo'
+export const DRB_SELECTED = { drb: DRB, basis: 'drb-revision-3' }
+export const DRB_BASIS = { owner: 'drb', record: DRB, revision: '3', digest: 'c'.repeat(64) }
 export const TARGET_BASIS = {
   owner: 'model-profiles',
   record: 'anthropic/claude-sonnet-5',
@@ -175,16 +184,16 @@ export const TARGET_BASIS = {
   digest: 'a'.repeat(64),
 }
 
-export type SelectionScript = WorkspaceSelectionReading | 'throw'
+export type SelectionScript = ResourceSelectionReading | 'throw'
 export type LoopScript = LoopTargetCheck | 'throw'
 export type LoopCall = Parameters<LoopTargets['check']>[0]
 export type LoopSelectionScript = LoopSelectionReading | 'throw'
 
 export type World = Readonly<{
   session: SessionDouble
-  /** What the workspace selection port answers from now on. */
+  /** What the resource selection port answers from now on. */
   holdSelection(next: SelectionScript): void
-  /** Who asked the workspace selection port, in order. */
+  /** Who asked the resource selection port, in order. */
   selectionReads(): readonly SessionAccess<Principal>[]
   issue(login: FixtureLogin, target?: TenantId): Principal
   refuseTargets(refusal: 'denied' | 'basis-unavailable' | 'throw' | undefined): void
@@ -217,6 +226,11 @@ export type World = Readonly<{
   workspaces: Readonly<{
     calls(): readonly WorkspaceCall[]
     answer(script: WorkspaceScript): void
+  }>
+  /** The DRB target port: who asked it, and what it answers from now on. */
+  drbs: Readonly<{
+    calls(): readonly DrbCall[]
+    answer(script: DrbScript): void
   }>
   /** The loop target port: who asked it, and what it answers from now on. */
   loops: Readonly<{
@@ -382,6 +396,21 @@ export function createWorld(
     },
   }
 
+  const drbCalls: DrbCall[] = []
+  let drbChecked: DrbScript = {
+    kind: 'selectable',
+    selected: DRB_SELECTED,
+    basis: DRB_BASIS,
+    directory: DRB_DIRECTORY,
+  }
+  const drbTargets: DrbTargets = {
+    async check(call) {
+      drbCalls.push(call)
+      if (drbChecked === 'throw') throw new Error('drb fault')
+      return drbChecked
+    },
+  }
+
   const loopCalls: LoopCall[] = []
   let loopChecked: LoopScript = { kind: 'selectable' }
   const loopTargets: LoopTargets = {
@@ -409,7 +438,7 @@ export function createWorld(
     directory: { state: 'default', directory: '/srv/default' },
     revision: '1',
   }
-  const workspaceSelections: WorkspaceSelections = {
+  const resourceSelections: ResourceSelections = {
     async read(access) {
       selectionCalls.push(access)
       if (held === 'throw') throw new Error('selections fault')
@@ -479,8 +508,9 @@ export function createWorld(
       causes: () => (removed.has('causes') ? undefined : causes),
       modelTargets: () => (removed.has('modelTargets') ? undefined : modelTargets),
       workspaceTargets: () => (removed.has('workspaceTargets') ? undefined : workspaceTargets),
-      workspaceSelections: () =>
-        removed.has('workspaceSelections') ? undefined : workspaceSelections,
+      drbTargets: () => (removed.has('drbTargets') ? undefined : drbTargets),
+      resourceSelections: () =>
+        removed.has('resourceSelections') ? undefined : resourceSelections,
       loopTargets: () => (removed.has('loopTargets') ? undefined : loopTargets),
       loopSelections: () => (removed.has('loopSelections') ? undefined : loopSelections),
       permissionModes: () => (removed.has('permissionModes') ? undefined : permissionModes),
@@ -556,6 +586,12 @@ export function createWorld(
       calls: () => [...workspaceCalls],
       answer: next => {
         attached = next
+      },
+    },
+    drbs: {
+      calls: () => [...drbCalls],
+      answer: next => {
+        drbChecked = next
       },
     },
     loops: {

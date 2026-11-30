@@ -28,7 +28,8 @@ import type {
   PrincipalFacts,
   RequestJournal,
   ModelTargets,
-  WorkspaceSelections,
+  DrbTargets,
+  ResourceSelections,
   WorkspaceTargets,
   LoopSelections,
   LoopTargets,
@@ -53,10 +54,11 @@ export type SessionAccessPluginInput<S = SessionAccessSettings> = Readonly<{
   causes?: (ctx: Context) => RunFailureCauses | undefined
   /** How a model route resolves for a selection; the release adapts Model's profiles to it. */
   modelTargets?: (ctx: Context) => ModelTargets | undefined
-  /** Whether an instance may be attached; the release adapts Workspace's verification to it. */
+  /** Whether an instance, or a DRB, may be selected; the release adapts its owner's verification. */
   workspaceTargets?: (ctx: Context) => WorkspaceTargets | undefined
-  /** The workspace a session stands at and its working directory; the release reads them. */
-  workspaceSelections?: (ctx: Context) => WorkspaceSelections | undefined
+  drbTargets?: (ctx: Context) => DrbTargets | undefined
+  /** The resource a session stands at and its working directory; the release reads them. */
+  resourceSelections?: (ctx: Context) => ResourceSelections | undefined
   /** Whether a name is a loop definition the tenant can select now; the release asks Agent's assets. */
   loopTargets?: (ctx: Context) => LoopTargets | undefined
   /** The loop a session has selected; the release reads it from the work. */
@@ -146,7 +148,8 @@ export function createSessionAccessPlugin<S extends SessionAccessSettings>(
               causes: () => input.causes?.(ctx),
               modelTargets: () => input.modelTargets?.(ctx),
               workspaceTargets: () => input.workspaceTargets?.(ctx),
-              workspaceSelections: () => input.workspaceSelections?.(ctx),
+              drbTargets: () => input.drbTargets?.(ctx),
+              resourceSelections: () => input.resourceSelections?.(ctx),
               loopTargets: () => input.loopTargets?.(ctx),
               loopSelections: () => input.loopSelections?.(ctx),
               permissionModes: () => input.permissionModes?.(ctx),

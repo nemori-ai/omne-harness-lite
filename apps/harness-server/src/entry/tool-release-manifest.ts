@@ -40,6 +40,7 @@ export const WORKSPACE_TOOLS_PACKAGE = '@omne-harness/workspace-tools' as const
 export const PLUGIN_TOOLS_PACKAGE = '@omne-harness/plugin-tools' as const
 export const ASSETS_TOOLS_PACKAGE = '@omne-harness/assets-tools' as const
 export const AGENT_TOOLS_PACKAGE = '@omne-harness/agent-tools' as const
+export const DRB_TOOLS_PACKAGE = '@omne-harness/drb-tools' as const
 /** The packages a release tool may come from; each is checked by the digest of its own artifacts. */
 export const RELEASE_PACKAGES = Object.freeze([
   TOOL_DEFINITIONS_PACKAGE,
@@ -55,6 +56,7 @@ export const RELEASE_PACKAGES = Object.freeze([
   PLUGIN_TOOLS_PACKAGE,
   ASSETS_TOOLS_PACKAGE,
   AGENT_TOOLS_PACKAGE,
+  DRB_TOOLS_PACKAGE,
 ] as const)
 export type ReleasePackage = (typeof RELEASE_PACKAGES)[number]
 
@@ -221,6 +223,13 @@ export const RELEASE_TOOLS = Object.freeze([
     construction: Object.freeze(['resultMaxBytes']),
   }),
   Object.freeze({
+    name: 'DRB',
+    package: DRB_TOOLS_PACKAGE,
+    capabilities: Object.freeze(['drb.services']),
+    export: 'drbToolModule',
+    construction: Object.freeze(['resultMaxBytes']),
+  }),
+  Object.freeze({
     name: 'Screen',
     package: TOOL_DEFINITIONS_PACKAGE,
     capabilities: Object.freeze(['screen.read']),
@@ -256,6 +265,23 @@ export type ReleaseToolExport = (typeof RELEASE_TOOLS)[number]['export']
 
 export const RELEASE_UNGATED: Readonly<Partial<Record<string, readonly string[]>>> = Object.freeze({
   Ask: ['ask'],
+  // DRB asks only before it ends one: work through it is judged by the gate of the tool it calls.
+  DRB: [
+    'show',
+    'do',
+    'find',
+    'create',
+    'use',
+    'leave',
+    'adjust',
+    'subscribe',
+    'unsubscribe',
+    'handoff',
+    'history',
+    'impact',
+    'derive',
+    'help',
+  ],
 })
 /** The tools of the release a program may call. The commands they open are in their own definitions. */
 export const RELEASE_PROGRAMMABLE: readonly string[] = Object.freeze([

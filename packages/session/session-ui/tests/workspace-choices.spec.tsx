@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import type { Context } from '@deepseek-ai/cordis'
 import { afterEach, beforeAll, expect, it } from 'vitest'
-import type { WorkspaceChoiceSource } from '../src/cordis.ts'
+import type { DrbChoiceSource, WorkspaceChoiceSource } from '../src/cordis.ts'
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
 import { listed, listPage, page } from './fixtures/frames.ts'
 import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
@@ -12,6 +12,7 @@ const TENANT =
 const BLOG = { workspace: 'wsp_blog', instance: 'wsi_blog' }
 const SHOP = { workspace: 'wsp_shop', instance: 'wsi_shop' }
 const OLD = { workspace: 'wsp_old', instance: 'wsi_old' }
+const at = (target: typeof BLOG) => ({ kind: 'workspace', ...target })
 
 const list: WorkspaceChoiceSource = {
   list: async () => ({
@@ -66,8 +67,11 @@ async function openFromList(
   await settle()
   ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page([], '1') })
   await settle()
-  const read = await fake.next('read-workspace-selection')
-  read.answer({ outcome: 'succeeded', body: { revision: '1', reason: null, ...selection } })
+  const read = await fake.next('read-resource-selection')
+  read.answer({
+    outcome: 'succeeded',
+    body: { revision: '1', reason: null, roots: [], ...selection },
+  })
   await settle()
 }
 
@@ -78,9 +82,12 @@ async function opened(fake: FakeClient, selection: Record<string, unknown>): Pro
     body: { session: 'ses_a', recovered: false },
   })
   await settle()
-  const read = await fake.next('read-workspace-selection')
+  const read = await fake.next('read-resource-selection')
   expect(read.body).toMatchObject({ session: 'ses_a' })
-  read.answer({ outcome: 'succeeded', body: { revision: '1', reason: null, ...selection } })
+  read.answer({
+    outcome: 'succeeded',
+    body: { revision: '1', reason: null, roots: [], ...selection },
+  })
   await settle()
 }
 
@@ -90,7 +97,7 @@ it('nobody lists workspaces: the interface is whole, the heading names the direc
   await settle()
   expect(shell.items('pages').map(item => item.id)).toEqual(['conversation', 'history-search'])
   expect(picker()).toBeNull()
-  await opened(fake, { workspace: null, state: 'default', directory: '/srv/default' })
+  await opened(fake, { resource: null, state: 'default', directory: '/srv/default' })
   expect(fake.calls.find(call => call.operation === 'create-session')?.body).toEqual({
     createCallId: expect.any(String),
     purpose: '',
@@ -124,7 +131,7 @@ it('a list is handed over: a new session starts in the instance picked; taken aw
   expect(newRow()?.querySelector('.omne-sessions-new-place')?.textContent).toBe('shop')
   fireEvent.click(screen.getByRole('button', { name: '新建会话' }))
   const create = await fake.next('create-session')
-  expect(create.body).toEqual({ createCallId: expect.any(String), purpose: '', workspace: SHOP })
+  expect(create.body).toEqual({ createCallId: expect.any(String), purpose: '', resource: at(SHOP) })
 
   await act(async () => {
     withdraw()
@@ -141,27 +148,28 @@ it('the heading shows where the session works and changes it, to another instanc
   await act(async () => {
     holderOf(root).attach(list)
   })
-  await opened(fake, { workspace: BLOG, state: 'attached', directory: '/srv/blog' })
+  await opened(fake, { resource: at(BLOG), state: 'attached', directory: '/srv/blog' })
   expect(screen.getByText('工作目录：/srv/blog')).toBeTruthy()
   expect(heading()!.textContent).toContain('blog')
 
   await pickOption(heading()!, /shop/u)
-  const moved = await fake.next('select-workspace')
+  const moved = await fake.next('select-resource')
   expect(moved.body).toEqual({
     tenant: expect.anything(),
     session: 'ses_a',
     controlId: expect.any(String),
-    workspace: SHOP,
+    resource: at(SHOP),
   })
   moved.answer({ outcome: 'succeeded', body: { controlId: 'c', directory: '/srv/shop' } })
   await settle()
-  const reread = await fake.next('read-workspace-selection')
+  const reread = await fake.next('read-resource-selection')
   reread.answer({
     outcome: 'succeeded',
     body: {
-      workspace: SHOP,
+      resource: at(SHOP),
       state: 'attached',
       directory: '/srv/shop',
+      roots: [],
       reason: null,
       revision: '2',
     },
@@ -180,16 +188,17 @@ it('the heading shows where the session works and changes it, to another instanc
   await settle()
 
   await pickOption(heading()!, /不选工作区/u)
-  const cleared = await fake.next('select-workspace')
-  expect(cleared.body).toMatchObject({ session: 'ses_a', workspace: null })
+  const cleared = await fake.next('select-resource')
+  expect(cleared.body).toMatchObject({ session: 'ses_a', resource: null })
   cleared.answer({ outcome: 'succeeded', body: { controlId: 'c', directory: null } })
   await settle()
-  ;(await fake.next('read-workspace-selection')).answer({
+  ;(await fake.next('read-resource-selection')).answer({
     outcome: 'succeeded',
     body: {
-      workspace: null,
+      resource: null,
       state: 'default',
       directory: '/srv/default',
+      roots: [],
       reason: null,
       revision: '3',
     },
@@ -208,12 +217,12 @@ it('the heading shows where the session works and changes it, to another instanc
   await settle()
 
   await pickOption(heading()!, /blog/u)
-  ;(await fake.next('select-workspace')).answer({
+  ;(await fake.next('select-resource')).answer({
     outcome: 'invalid',
     body: { reason: 'not-permitted' },
   })
   await settle()
-  ;(await fake.next('read-workspace-selection')).answer({ outcome: 'unknown' })
+  ;(await fake.next('read-resource-selection')).answer({ outcome: 'unknown' })
   await settle()
   expect(screen.getByText('没有换：没有在这个工作区里工作的权限')).toBeTruthy()
   expect(screen.getByText('工作目录读不到：unknown')).toBeTruthy()
@@ -226,9 +235,10 @@ it('an instance it cannot work in now is said, and one nobody offers any more st
     holderOf(root).attach({ list: async () => ({ kind: 'listed', choices: [] }) })
   })
   await opened(fake, {
-    workspace: OLD,
+    resource: at(OLD),
     state: 'unusable',
     directory: null,
+    roots: [],
     reason: 'not-permitted',
   })
   const said = screen.getByText('工作区用不了：没有在这个工作区里工作的权限')
@@ -253,23 +263,24 @@ it('another session opened in the same page reads its own place, and what was sa
     listPage([listed('ses_a', '甲'), listed('ses_b', '乙')]),
   )
   await settle()
-  await openFromList(fake, '甲', { workspace: BLOG, state: 'attached', directory: '/srv/blog' })
+  await openFromList(fake, '甲', { resource: at(BLOG), state: 'attached', directory: '/srv/blog' })
   await pickOption(heading()!, /shop/u)
-  ;(await fake.next('select-workspace')).answer({ outcome: 'archived', body: {} })
+  ;(await fake.next('select-resource')).answer({ outcome: 'archived', body: {} })
   await settle()
-  ;(await fake.next('read-workspace-selection')).answer({
+  ;(await fake.next('read-resource-selection')).answer({
     outcome: 'succeeded',
     body: {
-      workspace: BLOG,
+      resource: at(BLOG),
       state: 'attached',
       directory: '/srv/blog',
+      roots: [],
       reason: null,
       revision: '2',
     },
   })
   await settle()
   expect(screen.getByText('没有换：会话已归档')).toBeTruthy()
-  await openFromList(fake, '乙', { workspace: SHOP, state: 'attached', directory: '/srv/shop' })
+  await openFromList(fake, '乙', { resource: at(SHOP), state: 'attached', directory: '/srv/shop' })
   expect(screen.getByText('工作目录：/srv/shop')).toBeTruthy()
   expect(screen.queryByText('没有换：会话已归档')).toBeNull()
 })
@@ -285,4 +296,146 @@ it('while the session protocol is away the module is not adopted, whatever is pr
   })
   await settle()
   expect(mounted.shell.adoption('session-ui')).toMatchObject({ kind: 'unavailable' })
+})
+
+const DRB = { kind: 'drb', drb: 'drb_00000000000000000000000001' }
+
+const ROOTS = [
+  { member: 'repo', directory: '/srv/drb/repo' },
+  { member: 'notes', directory: '/srv/drb/notes' },
+]
+const OTHER = 'drb_00000000000000000000000002'
+const drbs = (title: (drb: string) => Promise<string | null>): DrbChoiceSource => ({
+  list: async () => ({
+    kind: 'listed',
+    choices: [
+      { drb: DRB.drb, label: '写论文', selectable: true, note: null },
+      { drb: OTHER, label: '修房子', selectable: true, note: null },
+    ],
+  }),
+  title: async (_tenant, drb) => title(drb),
+})
+const optionTexts = async (trigger: HTMLElement) => {
+  fireEvent.keyDown(trigger, { key: 'Enter' })
+  const options = await screen.findAllByRole('option')
+  const texts = options.map(option => [option.textContent, option.getAttribute('aria-disabled')])
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+  await settle()
+  return texts
+}
+
+it('nobody lists DRBs: a session at one is named by its identity, its first root is the directory, every root is in the hint', async () => {
+  const fake = createFakeClient()
+  const { root } = await mountModule(fake.client, TENANT)
+  await act(async () => {
+    holderOf(root).attach(list)
+  })
+  await opened(fake, { resource: DRB, state: 'drb', directory: '/srv/drb/repo', roots: ROOTS })
+  const place = screen.getByText('工作目录：/srv/drb/repo')
+  expect(place.getAttribute('title')).toBe('repo：/srv/drb/repo\nnotes：/srv/drb/notes')
+  expect(heading()!.textContent).toBe(`DRB ${DRB.drb}`)
+  expect(await optionTexts(heading()!)).toEqual([
+    ['不选工作区', null],
+    ['blog', null],
+    ['shop', null],
+    ['old（实例用不了）', 'true'],
+    [`DRB ${DRB.drb}（不在现在的列表里）`, 'true'],
+  ])
+})
+
+it('DRBs are listed beside workspaces: the heading writes the title, and a DRB is selected as a workspace is', async () => {
+  const fake = createFakeClient()
+  const { root } = await mountModule(fake.client, TENANT)
+  await act(async () => {
+    holderOf(root).attach(list)
+    providerOf(root, TAKEN.drbChoices).attach(drbs(async () => '写论文'))
+  })
+  await opened(fake, { resource: DRB, state: 'drb', directory: '/srv/drb/repo', roots: ROOTS })
+  expect(heading()!.textContent).toBe('写论文')
+  expect(screen.getByText('工作目录：/srv/drb/repo')).toBeTruthy()
+  expect(await optionTexts(heading()!)).toEqual([
+    ['不选工作区', null],
+    ['blog', null],
+    ['shop', null],
+    ['old（实例用不了）', 'true'],
+    ['写论文', null],
+    ['修房子', null],
+  ])
+  await pickOption(heading()!, /修房子/u)
+  const moved = await fake.next('select-resource')
+  expect(moved.body).toEqual({
+    tenant: expect.anything(),
+    session: 'ses_a',
+    controlId: expect.any(String),
+    resource: { kind: 'drb', drb: OTHER },
+  })
+  moved.answer({ outcome: 'invalid', body: { reason: 'not-in-use' } })
+  await settle()
+  ;(await fake.next('read-resource-selection')).answer({
+    outcome: 'succeeded',
+    body: {
+      resource: DRB,
+      state: 'drb',
+      directory: '/srv/drb/repo',
+      roots: ROOTS,
+      reason: null,
+      revision: '2',
+    },
+  })
+  await settle()
+  expect(screen.getByText('没有换：这份 DRB 不在用')).toBeTruthy()
+  await pickOption(heading()!, /blog/u)
+  expect((await fake.next('select-resource')).body).toMatchObject({ resource: at(BLOG) })
+})
+
+it('the title of the DRB cannot be read: the heading writes its identity', async () => {
+  const fake = createFakeClient()
+  const { root } = await mountModule(fake.client, TENANT)
+  await act(async () => {
+    providerOf(root, TAKEN.drbChoices).attach(drbs(async () => null))
+  })
+  await opened(fake, {
+    resource: DRB,
+    state: 'drb',
+    directory: '/srv/drb/repo',
+    roots: ROOTS.slice(0, 1),
+  })
+  expect(heading()!.textContent).toBe(`DRB ${DRB.drb}`)
+  expect(screen.getByText('工作目录：/srv/drb/repo').getAttribute('title')).toBe(
+    '工作目录：/srv/drb/repo',
+  )
+})
+
+it('a new session can start at a DRB picked beside the workspaces', async () => {
+  const fake = createFakeClient()
+  const { root } = await mountModule(fake.client, TENANT)
+  await act(async () => {
+    providerOf(root, TAKEN.drbChoices).attach(drbs(async () => null))
+  })
+  await settle()
+  const menu = await placeMenu()
+  expect(
+    within(menu)
+      .getAllByRole('menuitemradio')
+      .map(item => item.textContent),
+  ).toEqual(['不选工作区', '写论文', '修房子'])
+  expect(within(menu).getByText('DRB')).toBeTruthy()
+  fireEvent.click(within(menu).getByRole('menuitemradio', { name: '修房子' }))
+  await settle()
+  expect(newRow()?.querySelector('.omne-sessions-new-place')?.textContent).toBe('修房子')
+  fireEvent.click(screen.getByRole('button', { name: /新建会话/u }))
+  expect((await fake.next('create-session')).body).toEqual({
+    createCallId: expect.any(String),
+    purpose: '',
+    resource: { kind: 'drb', drb: OTHER },
+  })
+})
+
+it('a DRB that cannot be used is said with its reason, not as no workspace', async () => {
+  const fake = createFakeClient()
+  await mountModule(fake.client, TENANT)
+  await settle()
+  await opened(fake, { resource: DRB, state: 'unusable', directory: null, reason: 'not-in-use' })
+  expect(screen.getByText(`DRB ${DRB.drb}用不了：这份 DRB 不在用`)).toBeTruthy()
+  expect(screen.queryByText(/不选工作区|工作区用不了/u)).toBeNull()
 })

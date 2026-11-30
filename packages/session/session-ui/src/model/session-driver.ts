@@ -80,13 +80,13 @@ const CALLS: Calls = {
       token,
       answer,
     })),
-  'create-session': ({ createCallId, model, workspace }, { client }) =>
+  'create-session': ({ createCallId, model, resource }, { client }) =>
     notSent(() =>
       client['create-session']({
         createCallId,
         purpose: '',
         ...(model === undefined ? {} : { model }),
-        ...(workspace === undefined ? {} : { workspace }),
+        ...(resource === undefined ? {} : { resource }),
       }),
     ).then(answer => ({
       kind: 'create-answered',
