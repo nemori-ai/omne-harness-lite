@@ -10,6 +10,7 @@ import {
   UNMARKED,
   type EventFacts,
   type RecipientRef,
+  type StrategyFailure,
   unitId,
   type DestinationRef,
   type SendRequest,
@@ -39,6 +40,10 @@ export const DEFAULTS: RecipientDefaults = {
 }
 const at = (minute: number) =>
   instantSchema.parse(new Date(Date.UTC(2026, 10, 18, 6, minute)).toISOString())
+const pendingIds = async (store: NotificationStore, on: DestinationRef, minute: number) =>
+  value(await store.pendingStrong(T1, on, at(minute))).map(entry => entry.identity.eventId)
+const UNCHOSEN = { strategy: null, focus: false, ceiling: null, failure: null } as const
+const failed = (reason: string, minute: number) => ({ kind: 'demo', reason, at: at(minute) })
 
 function request(
   eventId: string,
@@ -232,6 +237,29 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
     },
   },
   {
+    name: 'a snooze time is kept with the marks; a strong one is pending at it once on each destination',
+    async run(create) {
+      const store = await create()
+      const mail = { recipient: PERSON, channel: MAIL, address: 'a', minLevel: 'strong' } as const
+      const add = { kind: 'add', ...mail, defaults: DEFAULTS } as const
+      const added = committed(await store.destination(T1, add))
+      const other = { recipient: PERSON, id: added.kind === 'written' ? added.destination.id : '' }
+      committed(await store.accept(T1, strong('later')))
+      for (const destination of [INBOX, other])
+        committed(await store.formStrong(T1, { ...FORM, destination, now: at(1) }))
+      const ref = { recipient: PERSON, identity: command('later').request.identity }
+      const marks = { ...UNMARKED, snoozedUntil: at(20) }
+      const snoozed = committed(await store.snooze(T1, { ref, until: at(20), now: at(2) }))
+      assert.deepEqual(snoozed, { kind: 'applied', marks })
+      assert.deepEqual(value(await store.notification(T1, ref))?.marks, marks)
+      const ids = (on: DestinationRef, minute: number) => pendingIds(store, on, minute)
+      assert.deepEqual([await ids(INBOX, 19), await ids(other, 19)], [[], []])
+      assert.deepEqual([await ids(INBOX, 20), await ids(other, 20)], [['later'], ['later']])
+      committed(await store.formStrong(T1, { ...FORM, now: at(20) }))
+      assert.deepEqual([await ids(INBOX, 21), await ids(other, 21)], [[], ['later']])
+    },
+  },
+  {
     name: 'a disposition is kept, and the unresolved filter leaves resolved and superseded out',
     async run(create) {
       const store = await create()
@@ -398,6 +426,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         destinations: [],
         beats: [{ recipient: PERSON, beat: { kind: 'default' } }],
         due: [],
+        failures: [],
       })
       const agent: RecipientRef = { kind: 'agent', ref: 'a1' }
       committed(await store.accept(T1, command('e1', { named: [agent] })))
@@ -596,7 +625,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       committed(await store.accept(T1, strong('live')))
       committed(await mark('done', 'done'))
       committed(await mark('dismissed', 'dismiss'))
-      const pending = value(await store.pendingStrong(T1, INBOX))
+      const pending = value(await store.pendingStrong(T1, INBOX, at(9)))
       assert.deepEqual(
         pending.map(entry => entry.identity.eventId),
         ['loud', 'live'],
@@ -606,8 +635,93 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         open.map(entry => entry.identity.eventId),
         ['weak', 'quiet', 'loud', 'live'],
       )
-      assert.deepEqual(value(await store.pendingStrong(T1, { recipient: PERSON, id: 'nope' })), [])
-      assert.deepEqual(value(await store.pendingStrong(T2, INBOX)), [])
+      assert.deepEqual(
+        value(await store.pendingStrong(T1, { recipient: PERSON, id: 'nope' }, at(9))),
+        [],
+      )
+      assert.deepEqual(value(await store.pendingStrong(T2, INBOX, at(9))), [])
+    },
+  },
+  {
+    name: 'the units a notification went into are indexed with the unit: its latest, the recent ones, and its strong destinations',
+    async run(create) {
+      const store = await create()
+      const mail = { recipient: PERSON, channel: MAIL, address: 'a', minLevel: 'strong' } as const
+      const added = committed(
+        await store.destination(T1, { kind: 'add', ...mail, defaults: DEFAULTS }),
+      )
+      if (added.kind !== 'written') throw new Error(added.kind)
+      const other = { recipient: PERSON, id: added.destination.id }
+      committed(await store.accept(T1, strong('s1')))
+      const id = (eventId: string) => command(eventId).request.identity
+      const facts = async (limit: number) =>
+        value(await store.attention(T1, PERSON, [id('s1'), id('never')], limit))
+      assert.deepEqual(await facts(5), {
+        lastUnitAt: [null, null],
+        recentUnits: [],
+        ...UNCHOSEN,
+      })
+      committed(await store.formStrong(T1, { ...FORM, now: at(2) }))
+      const ids = (on: DestinationRef) => pendingIds(store, on, 9)
+      assert.deepEqual([await ids(INBOX), await ids(other)], [[], ['s1']])
+      const beat = {
+        destination: INBOX,
+        slot: { index: 1, start: at(5) },
+        now: at(6),
+        listLimit: 3,
+        standingOpen: 0,
+        defaults: DEFAULTS,
+      }
+      committed(await store.formBeat(T1, beat))
+      assert.deepEqual(await facts(5), {
+        lastUnitAt: [at(6), null],
+        recentUnits: [at(2), at(6)],
+        ...UNCHOSEN,
+      })
+      assert.deepEqual(await facts(1), {
+        lastUnitAt: [at(6), null],
+        recentUnits: [at(6)],
+        ...UNCHOSEN,
+      })
+      assert.deepEqual(
+        value(await store.attention(T1, { kind: 'agent', ref: 'a1' }, [id('s1')], 5)),
+        {
+          lastUnitAt: [null],
+          recentUnits: [],
+          ...UNCHOSEN,
+        },
+      )
+      assert.deepEqual(value(await store.attention(T2, PERSON, [id('s1')], 5)), {
+        lastUnitAt: [null],
+        recentUnits: [],
+        ...UNCHOSEN,
+      })
+    },
+  },
+  {
+    name: 'a unit without members is counted among the recent units, and holds no notification',
+    async run(create) {
+      const store = await create()
+      const item = {
+        id: 'i1',
+        source: SOURCE,
+        type: TYPE,
+        subject: null,
+        title: 'Open',
+        locator: null,
+        since: at(0),
+      }
+      committed(await store.remind(T1, { recipient: PERSON, item, defaults: DEFAULTS, now: at(1) }))
+      const identity = command('x').request.identity
+      assert.deepEqual(value(await store.attention(T1, PERSON, [identity], 5)), {
+        lastUnitAt: [null],
+        recentUnits: [at(1)],
+        ...UNCHOSEN,
+      })
+      assert.deepEqual(
+        value(await store.attention(T1, PERSON, [{ ...identity, eventId: '' }], 5)).lastUnitAt,
+        [null],
+      )
     },
   },
   {
@@ -782,6 +896,102 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       )
       assert.deepEqual(left, ['in-app', 'pager'])
       assert.deepEqual(value(await store.destinations(T2, PERSON)), [])
+    },
+  },
+  {
+    name: 'a recipient has at most one strategy record: each switch is the next revision from its instant, per recipient and tenant',
+    async run(create) {
+      const store = await create()
+      const agent: RecipientRef = { kind: 'agent', ref: 'a1' }
+      assert.equal(value(await store.strategy(T1, PERSON)), null)
+      const chosen = { kind: 'demo', params: { batches: [{ name: 'weekly', boundMs: 60_000 }] } }
+      const first = committed(await store.setStrategy(T1, { recipient: PERSON, chosen, at: at(1) }))
+      assert.deepEqual(first, { chosen, revision: 1, since: at(1) })
+      const back = { recipient: PERSON, chosen: null, at: at(2) }
+      const second = committed(await store.setStrategy(T1, back))
+      assert.deepEqual(second, { chosen: null, revision: 2, since: at(2) })
+      assert.deepEqual(value(await store.strategy(T1, PERSON)), second)
+      assert.deepEqual(value(await store.attention(T1, PERSON, [], 5)).strategy, second)
+      assert.equal(value(await store.strategy(T1, agent)), null)
+      assert.equal(value(await store.attention(T1, agent, [], 5)).strategy, null)
+      assert.equal(value(await store.strategy(T2, PERSON)), null)
+      const own = committed(await store.setStrategy(T2, { recipient: PERSON, chosen, at: at(3) }))
+      assert.deepEqual(own, { chosen, revision: 1, since: at(3) })
+      assert.deepEqual(value(await store.strategy(T1, PERSON)), second)
+    },
+  },
+  {
+    name: 'focus is a setting of its own per recipient: off until set, read back, and it leaves the strategy record alone',
+    async run(create) {
+      const store = await create()
+      const agent: RecipientRef = { kind: 'agent', ref: 'a1' }
+      assert.equal(value(await store.focus(T1, PERSON)), false)
+      const chosen = { kind: 'demo', params: {} }
+      const record = committed(
+        await store.setStrategy(T1, { recipient: PERSON, chosen, at: at(1) }),
+      )
+      committed(await store.setFocus(T1, { recipient: PERSON, on: true }))
+      assert.equal(value(await store.focus(T1, PERSON)), true)
+      assert.deepEqual(value(await store.strategy(T1, PERSON)), record)
+      assert.equal(value(await store.attention(T1, PERSON, [], 5)).focus, true)
+      assert.equal(value(await store.focus(T1, agent)), false)
+      assert.equal(value(await store.attention(T1, agent, [], 5)).focus, false)
+      assert.equal(value(await store.focus(T2, PERSON)), false)
+      committed(await store.setFocus(T1, { recipient: PERSON, on: false }))
+      assert.equal(value(await store.focus(T1, PERSON)), false)
+      assert.deepEqual(value(await store.strategy(T1, PERSON)), record)
+    },
+  },
+  {
+    name: 'a wake ceiling is one per recipient: none until set, read back, taken away, and it leaves strategy and focus alone',
+    async run(create) {
+      const store = await create()
+      const agent: RecipientRef = { kind: 'agent', ref: 'a1' }
+      const other: RecipientRef = { kind: 'agent', ref: 'a2' }
+      const ceilingOf = async (recipient: RecipientRef, tenant = T1) =>
+        value(await store.attention(tenant, recipient, [], 5)).ceiling
+      assert.equal(await ceilingOf(agent), null)
+      const chosen = { kind: 'demo', params: {} }
+      const record = committed(await store.setStrategy(T1, { recipient: agent, chosen, at: at(1) }))
+      const ceiling = { windowMs: 60 * MINUTE, max: 2 }
+      committed(await store.setCeiling(T1, { recipient: agent, ceiling }))
+      assert.deepEqual(await ceilingOf(agent), ceiling)
+      assert.deepEqual(value(await store.strategy(T1, agent)), record)
+      assert.equal(value(await store.focus(T1, agent)), false)
+      assert.equal(await ceilingOf(other), null)
+      assert.equal(await ceilingOf(agent, T2), null)
+      const wider = { windowMs: 120 * MINUTE, max: 1 }
+      committed(await store.setCeiling(T1, { recipient: other, ceiling: wider }))
+      assert.deepEqual(await ceilingOf(agent), ceiling)
+      committed(await store.setCeiling(T1, { recipient: agent, ceiling: null }))
+      assert.equal(await ceilingOf(agent), null)
+      assert.deepEqual(await ceilingOf(other), wider)
+      assert.deepEqual(value(await store.strategy(T1, agent)), record)
+    },
+  },
+  {
+    name: 'a strategy failure is one per recipient: noted, listed, replaced, cleared by a switch',
+    async run(create) {
+      const store = await create()
+      const [a1, f1, f2] = [
+        { kind: 'agent', ref: 'a1' } as const,
+        failed('boom', 1),
+        failed('x', 2),
+      ]
+      const note = async (recipient: RecipientRef, failure: StrategyFailure | null) =>
+        committed(await store.noteStrategyFailure(T1, { recipient, failure }))
+      const of = async (r: RecipientRef, t = T1) =>
+        value(await store.attention(t, r, [], 5)).failure
+      const listed = async () => value(await store.delivery(T1, at(0))).failures
+      await note(a1, f1)
+      assert.deepEqual([await of(a1), await of(PERSON), await of(a1, T2)], [f1, null, null])
+      await note(a1, f2)
+      await note(PERSON, f1)
+      await note(PERSON, null)
+      assert.deepEqual([await of(a1), await listed()], [f2, [{ recipient: a1, failure: f2 }]])
+      const chosen = { kind: 'other', params: {} }
+      committed(await store.setStrategy(T1, { recipient: a1, chosen, at: at(3) }))
+      assert.deepEqual([await of(a1), await listed()], [null, []])
     },
   },
 ]

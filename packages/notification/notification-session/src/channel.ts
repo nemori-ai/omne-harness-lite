@@ -43,11 +43,27 @@ function resultOf(answer: Accepted): DeliveryResult {
   return OPEN.has(answer.failure.kind) ? UNKNOWN : refused(`session-${answer.failure.kind}`)
 }
 
+/** Whether the session runs a turn now. Undefined: not known now. */
+export type SessionRunning = (tenant: TenantId, session: SessionId) => Promise<boolean | undefined>
+
+function busyOf(running: SessionRunning): NonNullable<ChannelContribution['busy']> {
+  return async ({ tenant, recipient, address }) => {
+    const legal = tenantCodec.parse(tenant)
+    if (recipient.kind !== 'agent' || !legal.ok) return 'unknown'
+    try {
+      return (await running(legal.value, address as SessionId)) ?? 'unknown'
+    } catch {
+      return 'unknown'
+    }
+  }
+}
+
 /** The channel that puts a delivery unit into the session of an entrusted agent. The address is that session. */
 export function sessionInputChannel(
-  deps: Readonly<{ intake: SessionIntake; minIntervalMs: number }>,
+  deps: Readonly<{ intake: SessionIntake; minIntervalMs: number; running?: SessionRunning }>,
 ): ChannelContribution {
   return {
+    ...(deps.running === undefined ? {} : { busy: busyOf(deps.running) }),
     name: SESSION_INPUT,
     label: '会话输入',
     address: { hint: '一个会话的标识', accepts: address => address !== '' },

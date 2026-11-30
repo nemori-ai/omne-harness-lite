@@ -1,6 +1,8 @@
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
 
-type Fields = Readonly<Record<string, { readonly rule: Rule; readonly optional?: true }>>
+type Fields = Readonly<
+  Record<string, { readonly rule: Rule; readonly optional?: true; readonly since?: number }>
+>
 
 const text = { kind: 'text' } as const
 const string = { kind: 'string' } as const
@@ -11,6 +13,7 @@ const positive = { kind: 'positive-integer' } as const
 const pageLimit = { kind: 'page-limit' } as const
 const boolean = { kind: 'boolean' } as const
 const nothing = { kind: 'null' } as const
+const json = { kind: 'json' } as const
 
 const object = <const F extends Fields>(fields: F) => ({ kind: 'object', fields }) as const
 const literal = <const V extends readonly string[]>(...values: V) =>
@@ -58,6 +61,7 @@ const marks = object({
     rule: nullable(object({ how: { rule: literal('done', 'dismissed') }, at: { rule: instant } })),
   },
   supersededBy: { rule: nullable(object(sendRef)) },
+  snoozedUntil: { rule: nullable(instant), optional: true, since: 2 },
 })
 const summaryFields = {
   ...sendRef,
@@ -102,6 +106,25 @@ const beat = oneOf(
   object({ kind: kind('off') }),
   object({ kind: kind('every'), minutes: { rule: positive } }),
 )
+const choice = object({ kind: { rule: text }, params: { rule: json } })
+const strategy = object({
+  chosen: { rule: nullable(choice) },
+  effective: {
+    rule: object({
+      kind: { rule: text },
+      params: { rule: json },
+      revision: { rule: count },
+      since: { rule: instant },
+    }),
+  },
+  focus: { rule: boolean },
+  ceiling: { rule: nullable(object({ windowMs: { rule: positive }, max: { rule: positive } })) },
+  failure: {
+    rule: nullable(
+      object({ kind: { rule: text }, reason: { rule: string }, at: { rule: instant } }),
+    ),
+  },
+})
 const minLevel = literal('strong', 'weak')
 const destination = object({
   recipient: { rule: recipient },
@@ -235,6 +258,18 @@ export const notificationProtocol = defineProtocol({
         conflict: reasons('restore-first', 'superseded'),
       },
     },
+    'snooze-notification': {
+      ...commit,
+      since: 2,
+      body: ruleCodec(object({ ...ofNotification, until: { rule: nullable(instant) } })),
+      outcomes: {
+        succeeded: ruleCodec(marks),
+        'no-change': ruleCodec(marks),
+        invalid: invalid(),
+        'not-found': none,
+        conflict: reasons('restore-first', 'superseded'),
+      },
+    },
     'query-send': {
       ...read,
       body: ruleCodec(object({ ...ofTenant, ...sendRef })),
@@ -287,6 +322,56 @@ export const notificationProtocol = defineProtocol({
         succeeded: ruleCodec(beat),
         'no-change': ruleCodec(beat),
         invalid: invalid('out-of-range'),
+      },
+    },
+    'read-strategy': {
+      ...read,
+      since: 2,
+      body: ruleCodec(object(ofRecipient)),
+      outcomes: { succeeded: ruleCodec(strategy), invalid: invalid() },
+    },
+    'set-strategy': {
+      ...commit,
+      since: 2,
+      body: ruleCodec(object({ ...ofRecipient, chosen: { rule: nullable(choice) } })),
+      outcomes: {
+        succeeded: ruleCodec(strategy),
+        'no-change': ruleCodec(strategy),
+        invalid: ruleCodec(
+          object({
+            reason: { rule: literal('request', 'unknown-kind', 'not-usable') },
+            why: { rule: string },
+          }),
+        ),
+      },
+    },
+    'set-focus': {
+      ...commit,
+      since: 2,
+      body: ruleCodec(object({ ...ofRecipient, on: { rule: boolean } })),
+      outcomes: {
+        succeeded: ruleCodec(strategy),
+        'no-change': ruleCodec(strategy),
+        invalid: invalid(),
+      },
+    },
+    'set-wake-ceiling': {
+      ...commit,
+      since: 2,
+      body: ruleCodec(
+        object({
+          ...ofRecipient,
+          ceiling: {
+            rule: nullable(object({ windowMs: { rule: positive }, max: { rule: positive } })),
+          },
+        }),
+      ),
+      outcomes: {
+        succeeded: ruleCodec(strategy),
+        'no-change': ruleCodec(strategy),
+        invalid: ruleCodec(
+          object({ reason: { rule: literal('request', 'bound-shorter') }, why: { rule: string } }),
+        ),
       },
     },
     'list-destinations': {
@@ -365,3 +450,4 @@ export type NotificationSubscriptionBody = RuleValue<typeof subscription>
 export type NotificationDestinationBody = RuleValue<typeof destination>
 export type NotificationSourceBody = RuleValue<typeof source>
 export type NotificationChannelBody = RuleValue<typeof channel>
+export type NotificationStrategyBody = RuleValue<typeof strategy>

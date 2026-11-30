@@ -104,14 +104,31 @@ test('a widget from a tenant plugin opens on the desktop, takes a new version in
     )
   })
 
-  await test.step('a new version of the plugin is drawn in the same window', async () => {
+  await test.step('a new version of the plugin, with a new title and size, is drawn in the same window', async () => {
+    const windowOf = () =>
+      app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()
+          .filter(each => each.getTitle().startsWith('番茄钟'))
+          .map(each => {
+            const { x, width, height } = each.getBounds()
+            return { id: each.id, title: each.getTitle(), x, width, height }
+          }),
+      )
+    const [before] = await windowOf()
     const next = testInfo.outputPath('desk-clock-next')
     cpSync(join(FIXTURES, 'desk-clock'), next, { recursive: true })
     const module = join(next, 'clock.js')
-    writeFileSync(module, readFileSync(module, 'utf8').replace("'25:00'", "'24:59'"))
+    const written = readFileSync(module, 'utf8')
+      .replace("'25:00'", "'24:59'")
+      .replace("title: '番茄钟'", "title: '番茄钟二'")
+      .replace('height: 150', 'height: 170')
+    writeFileSync(module, written)
     holding = await publish(assets, tenant, 'plugin', 'desk-clock', next, 'e2e-desk-clock-next')
     await expect(clock.locator('[data-desk-clock="face"]')).toHaveText('24:59', { timeout: 30_000 })
     expect(clock.isClosed()).toBe(false)
+    await expect
+      .poll(windowOf, { timeout: 30_000 })
+      .toEqual([{ ...before, title: '番茄钟二', height: 170 }])
   })
 
   await test.step('removing the plugin closes its widgets', async () => {

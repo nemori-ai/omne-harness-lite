@@ -113,10 +113,16 @@ export const marksSchema = z
       .readonly()
       .nullable(),
     supersededBy: sendIdentitySchema.nullable(),
+    snoozedUntil: instantSchema.nullable().default(null),
   })
   .readonly()
 export type Marks = z.infer<typeof marksSchema>
-export const UNMARKED: Marks = { seenAt: null, resolved: null, supersededBy: null }
+export const UNMARKED: Marks = {
+  seenAt: null,
+  resolved: null,
+  supersededBy: null,
+  snoozedUntil: null,
+}
 
 /** Where a click leads: a session, a card, a schedule, a job. Opaque here. */
 export const locatorSchema = z

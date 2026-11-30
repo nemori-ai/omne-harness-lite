@@ -7,6 +7,7 @@ import type {
 import { readJsonText, writeJsonText, type JsonLimits } from '@omne-harness/json-text'
 import {
   createCatalog,
+  createStrategyRegistry,
   createChannelRegistry,
   createDestinations,
   createInbox,
@@ -24,6 +25,8 @@ import {
   eventTypeNameSchema,
   sourceNameSchema,
   tenantIdSchema,
+  tieredKind,
+  TIERED_KIND,
   type Actor,
   type CallContext,
   type EventTypeDeclaration,
@@ -160,6 +163,8 @@ export function world() {
   channels.register(fakeChannel('in-app'))
   channels.register(fakeChannel('mail', { leavesSystem: true }))
   const limitsOf = { bodyLength: 1000, causalDepth: 3 }
+  const strategies = createStrategyRegistry()
+  strategies.register(TIERED_KIND, tieredKind)
   const sending = createSending({
     authority,
     store,
@@ -180,6 +185,8 @@ export function world() {
       clock,
       defaults,
       beatRange: { min: 5, max: 1440 },
+      strategies,
+      defaultBeatMinutes: 30,
     }),
     destinations: createDestinations({ authority, store, channels, defaults }),
     catalog: createCatalog({ authority, sources, channels }),

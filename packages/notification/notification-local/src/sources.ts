@@ -3,6 +3,8 @@ import {
   recipientKey,
   sourceNameSchema,
   type Destination,
+  type RecipientRef,
+  type StrategyFailure,
   type SourceDeclaration,
   type StandingItem,
 } from '@omne-harness/notification-contract'
@@ -28,6 +30,7 @@ export const AGENT_POSTS: SourceDeclaration = {
 
 const SYSTEM = sourceNameSchema.parse('notification.system')
 const DELIVERY_BLOCKED = eventTypeNameSchema.parse('delivery-blocked')
+const STRATEGY_UNAVAILABLE = eventTypeNameSchema.parse('strategy-unavailable')
 
 /** The standing items of this group itself. */
 export const NOTIFICATION_SYSTEM: SourceDeclaration = {
@@ -45,7 +48,37 @@ export const NOTIFICATION_SYSTEM: SourceDeclaration = {
       defaults: { person: 'weak', agent: 'off' },
       external: false,
     },
+    {
+      name: STRATEGY_UNAVAILABLE,
+      label: '策略不可用',
+      description: '某个收件人选的注意力策略这一次答不出，通知照缺省策略提醒。',
+      kind: { kind: 'standing', binding: 'notification.strategy-unavailable' },
+      subject: { presence: 'required', hint: '策略不可用的收件人' },
+      subscribable: ['person'],
+      nameable: [],
+      defaults: { person: 'weak', agent: 'off' },
+      external: false,
+    },
   ],
+}
+
+type Failed = Readonly<{ recipient: RecipientRef; failure: StrategyFailure }>
+
+/** One standing item for each recipient whose kind failed; it leaves when the failure is cleared. */
+export function unavailableItems(failures: readonly Failed[]): StandingItem[] {
+  return failures.map(({ recipient, failure }) => {
+    const subject = recipientKey(recipient)
+    const who = recipient.kind === 'person' ? '你' : recipient.ref
+    return {
+      id: `strategy-unavailable:${subject}`,
+      source: SYSTEM,
+      type: STRATEGY_UNAVAILABLE,
+      subject,
+      title: `注意力策略不可用：${who}选的「${failure.kind}」${failure.reason}，现在照缺省策略提醒`,
+      locator: null,
+      since: failure.at,
+    }
+  })
 }
 
 /** The standing items for the destinations that are blocked now: what this group publishes about itself. */

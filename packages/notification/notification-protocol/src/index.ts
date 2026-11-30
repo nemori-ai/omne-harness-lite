@@ -4,7 +4,15 @@ export {
   type NotificationProtocol,
   type NotificationChannelBody,
   type NotificationSourceBody,
+  type NotificationStrategyBody,
   type NotificationSubscriptionBody,
   type NotificationSummaryBody,
   type NotificationViewBody,
 } from './notification-protocol.ts'
+export {
+  TIERED_STRATEGY_KIND,
+  isTieredParams,
+  type TieredParamsBody,
+  type TieredSchedule,
+  type TieredScope,
+} from './tiered-params.ts'

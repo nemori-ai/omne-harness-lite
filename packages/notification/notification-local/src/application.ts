@@ -8,7 +8,10 @@ import {
   type NotificationSubscriptions,
   type SourceDeclaration,
   type StandingRead,
+  type StrategyKind,
   type TenantId,
+  tieredKind,
+  TIERED_KIND,
 } from '@omne-harness/notification-contract'
 import {
   createCatalog,
@@ -18,18 +21,20 @@ import {
   createInbox,
   createSending,
   createSourceRegistry,
+  createStrategyRegistry,
   createSubscriptions,
   type Clock,
   type NotificationAuthority,
   type NotificationChannels,
   type NotificationSources,
+  type NotificationStrategies,
   type StandingItems,
   type SubscriptionCreators,
 } from '@omne-harness/notification'
 import { createChanges, inAppChannel, observed } from './changes.ts'
 import { createWakeUps, type Timers } from './hints.ts'
 import { parsePolicy } from './policy.ts'
-import { AGENT_POSTS, blockedItems, NOTIFICATION_SYSTEM } from './sources.ts'
+import { AGENT_POSTS, blockedItems, NOTIFICATION_SYSTEM, unavailableItems } from './sources.ts'
 import { createSqlNotificationStore, type NotificationSqlOptions } from './storage/store.ts'
 
 export type NotificationLocalOptions = Readonly<{
@@ -44,6 +49,7 @@ export type NotificationLocalOptions = Readonly<{
     authority: NotificationAuthority
     creators: SubscriptionCreators
     standing: StandingItems
+    zone?: (tenant: TenantId) => Promise<string | null>
   }>
   clock: Clock
   timers: Timers
@@ -51,6 +57,7 @@ export type NotificationLocalOptions = Readonly<{
   registry?: Readonly<{
     sources: NotificationSources
     channels: NotificationChannels
+    strategies?: NotificationStrategies
     put(own: Own): () => unknown
   }>
 }>
@@ -58,6 +65,7 @@ export type NotificationLocalOptions = Readonly<{
 export type Own = Readonly<{
   sources: readonly SourceDeclaration[]
   channels: readonly ChannelContribution[]
+  strategies: readonly (readonly [string, StrategyKind])[]
 }>
 
 export type NotificationFaces = Readonly<{
@@ -74,8 +82,9 @@ export type NotificationLocalApplication = NotificationFaces &
     channels: NotificationChannels
     catalogChanged(): void
     changes: NotificationChangeFeed
-    /** The standing items this group publishes about itself for one tenant: its blocked destinations. */
+    /** The standing items this group publishes about itself for one tenant: its blocked destinations and the kinds that failed. */
     blocked(tenant: TenantId): Promise<StandingRead>
+    look(tenant: TenantId): void
     /** Does what is due for every tenant. Runs at start and on an interval, so a lost wake-up is made up. */
     scan(): Promise<void>
     /** Stops admitting, lets what is in flight end, then withdraws its registrations and timers. Facts stay. */
@@ -90,15 +99,18 @@ function standalone(
 ): Readonly<{
   sources: NotificationSources
   channels: NotificationChannels
+  strategies: NotificationStrategies
   withdraw: readonly (() => unknown)[]
 }> {
   const sources = createSourceRegistry(changed)
   const channels = createChannelRegistry(changed)
+  const strategies = createStrategyRegistry()
   const withdraw = [
     ...own.sources.map(source => sources.register(source)),
     ...own.channels.map(channel => channels.register(channel)),
+    ...own.strategies.map(([name, kind]) => strategies.register(name, kind)),
   ]
-  return { sources, channels, withdraw }
+  return { sources, channels, strategies, withdraw }
 }
 
 function createLifetime() {
@@ -143,9 +155,13 @@ export async function createNotificationLocalApplication(
   const changes = createChanges(report)
   const store = observed(createSqlNotificationStore(options.sql), changes)
   const catalogChanged = () => changes.emit({ kind: 'catalog' })
-  const own = { sources: [AGENT_POSTS, NOTIFICATION_SYSTEM], channels: [inAppChannel(changes)] }
+  const own: Own = {
+    sources: [AGENT_POSTS, NOTIFICATION_SYSTEM],
+    channels: [inAppChannel(changes)],
+    strategies: [[TIERED_KIND, tieredKind]],
+  }
   const held = options.registry === undefined ? standalone(own, catalogChanged) : undefined
-  const { sources, channels } = options.registry ?? held!
+  const { sources, channels, strategies } = options.registry ?? held!
   const lifetime = createLifetime()
 
   const advance = (tenant: TenantId) => {
@@ -161,6 +177,8 @@ export async function createNotificationLocalApplication(
     clock,
     hints,
     defaults,
+    ...(strategies === undefined ? {} : { strategies }),
+    ...(options.ports.zone === undefined ? {} : { zoneOf: options.ports.zone }),
     config: {
       listLimit: policy.listLimit,
       retry: policy.retry,
@@ -197,7 +215,7 @@ export async function createNotificationLocalApplication(
       defaults,
       accepted: advance,
     }),
-    inbox: createInbox({ authority, store, clock, pageLimit: policy.pageLimit }),
+    inbox: createInbox({ authority, store, clock, pageLimit: policy.pageLimit, changed: advance }),
     subscriptions: createSubscriptions({
       authority,
       store,
@@ -206,6 +224,9 @@ export async function createNotificationLocalApplication(
       clock,
       defaults,
       beatRange,
+      defaultBeatMinutes: policy.beat.defaultMinutes,
+      changed: advance,
+      ...(strategies === undefined ? {} : { strategies }),
     }),
     destinations: createDestinations({ authority, store, channels, defaults }),
     catalog: createCatalog({ authority, sources, channels }),
@@ -223,11 +244,13 @@ export async function createNotificationLocalApplication(
     sources,
     channels,
     catalogChanged,
+    look: advance,
     changes: { subscribe: changes.subscribe },
     async blocked(tenant) {
       const state = await store.delivery(tenant, clock.now())
       if (state.kind === 'unavailable') return { kind: 'unknown' }
-      return { kind: 'ok', items: blockedItems(state.value.destinations) }
+      const { destinations, failures } = state.value
+      return { kind: 'ok', items: [...blockedItems(destinations), ...unavailableItems(failures)] }
     },
     scan,
     close() {

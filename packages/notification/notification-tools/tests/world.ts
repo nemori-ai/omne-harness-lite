@@ -6,12 +6,15 @@ import {
   createSending,
   createSourceRegistry,
   createSubscriptions,
+  createStrategyRegistry,
 } from '@omne-harness/notification'
 import {
+  TIERED_KIND,
   channelNameSchema,
   eventTypeNameSchema,
   sourceNameSchema,
   tenantIdSchema,
+  tieredKind,
   type Actor,
   type CallContext,
   type EventTypeDeclaration,
@@ -96,6 +99,8 @@ export function domain() {
     types: [event('for-people', { subscribable: ['person'] }), event('changed')],
   })
   const channels = createChannelRegistry()
+  const strategies = createStrategyRegistry()
+  strategies.register(TIERED_KIND, tieredKind)
   channels.register(fakeChannel('in-app'))
   channels.register(fakeChannel('session'))
   const limits = { bodyLength: 1000, causalDepth: 3 }
@@ -108,18 +113,21 @@ export function domain() {
     defaults,
     accepted: () => {},
   })
+  const subscriptions = createSubscriptions({
+    authority,
+    store,
+    sources,
+    creators,
+    clock,
+    defaults,
+    beatRange: { min: 5, max: 1440 },
+    strategies,
+    defaultBeatMinutes: 60,
+  })
   const faces: NotificationToolFaces = {
     sending,
     inbox: createInbox({ authority, store, clock, pageLimit: 50 }),
-    subscriptions: createSubscriptions({
-      authority,
-      store,
-      sources,
-      creators,
-      clock,
-      defaults,
-      beatRange: { min: 5, max: 1440 },
-    }),
+    subscriptions,
     catalog: createCatalog({ authority, sources, channels }),
   }
   const contextOf = (actor: Actor, tenant = TENANT): CallContext => ({
@@ -151,7 +159,19 @@ export function domain() {
     if (page.kind !== 'done') throw new Error(`list answered ${page.kind}`)
     return page.value.entries
   }
-  return { store, authority, clock, creators, sources, faces, contextOf, owner, emit, boxOf }
+  return {
+    store,
+    authority,
+    clock,
+    creators,
+    sources,
+    faces,
+    subscriptions,
+    contextOf,
+    owner,
+    emit,
+    boxOf,
+  }
 }
 
 function scope() {

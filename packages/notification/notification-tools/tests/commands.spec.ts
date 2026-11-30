@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { tieredDefaults } from '@omne-harness/notification-contract'
 import { answerNotifications, type NotificationCallSource } from '@omne-harness/notification-tools'
 import { NOW, POSTS, TENANT, agent, author, caller, domain, person, unattached } from './world.ts'
 
@@ -206,6 +207,37 @@ describe('the inbox of the calling agent', () => {
     })
   })
 
+  it('snoozes one for some minutes, shows the time in the inbox, and takes it back', async () => {
+    const { a } = await withTwo()
+    const later = new Date(Date.parse(NOW) + 90 * 60_000).toISOString()
+    expect(await a.ok('snooze', { ...ref('e1'), minutes: 90 })).toEqual({
+      head: 'done Notifications snooze',
+      value: { snoozedUntil: later, recalled: false },
+    })
+    expect(await a.ok('snooze', { ...ref('e1'), minutes: 90 })).toMatchObject({
+      value: { recalled: true },
+    })
+    expect(await a.ok('inbox')).toMatchObject({
+      value: { notifications: [{ event: 'e1', snoozedUntil: later }, { event: 'e2' }] },
+    })
+    expect(await a.ok('read', ref('e1'))).toMatchObject({ value: { snoozedUntil: later } })
+    expect(await a.ok('snooze', { ...ref('e1'), clear: true })).toMatchObject({
+      value: { snoozedUntil: null, recalled: false },
+    })
+    expect(await a.ok('read', ref('e1'))).not.toHaveProperty('value.snoozedUntil')
+    const misfit = { kind: 'invalid', reason: 'invalid-request: give minutes, or clear: true' }
+    for (const params of [{}, { minutes: 5, clear: true }, { clear: false }])
+      expect(await a.failure('snooze', { ...ref('e1'), ...params })).toEqual(misfit)
+    expect(await a.failure('snooze', { ...ref('e1'), minutes: 43_201 })).toMatchObject({
+      kind: 'invalid',
+    })
+    await a.ok('done', ref('e1'))
+    expect(await a.failure('snooze', { ...ref('e1'), minutes: 5 })).toEqual({
+      kind: 'conflict',
+      reason: expect.stringMatching(/^restore-first: /),
+    })
+  })
+
   it('reads one in full, resolves it, and takes that back', async () => {
     const { a } = await withTwo()
     expect(await a.ok('read', ref('e1'))).toMatchObject({
@@ -383,7 +415,16 @@ describe('sources and subscriptions', () => {
 
 describe('a call that cannot reach the notification services', () => {
   const READS = ['sent', 'inbox', 'read', 'sources', 'subscriptions'] as const
-  const WRITES = ['send', 'done', 'dismiss', 'restore', 'subscribe', 'unsubscribe'] as const
+  const WRITES = [
+    'send',
+    'done',
+    'dismiss',
+    'restore',
+    'snooze',
+    'subscribe',
+    'unsubscribe',
+    'strategy',
+  ] as const
   const PARAMS: Record<(typeof READS)[number] | (typeof WRITES)[number], object> = {
     send: post('p1'),
     sent: { id: 'p1' },
@@ -392,10 +433,12 @@ describe('a call that cannot reach the notification services', () => {
     done: { source: 'demo.things', event: 'e1' },
     dismiss: { source: 'demo.things', event: 'e1' },
     restore: { source: 'demo.things', event: 'e1' },
+    snooze: { source: 'demo.things', event: 'e1', minutes: 60 },
     sources: {},
     subscriptions: {},
     subscribe: { ...changed, level: 'weak' },
     unsubscribe: changed,
+    strategy: { action: 'default' },
   }
   const ALL = [...READS, ...WRITES]
 
@@ -516,5 +559,91 @@ describe('a call that cannot reach the notification services', () => {
         operation: `Notifications.${command}`,
         reason: expect.stringContaining('not known whether this took effect'),
       })
+  })
+})
+
+describe('strategy', () => {
+  const held = { ...tieredDefaults(60), holdWhenBusy: true }
+
+  it('shows the default, sets one of the same shape, recalls the same one, and returns to the default', async () => {
+    const a = caller(domain())
+    expect(await a.ok('strategy', { action: 'show' })).toEqual({
+      head: 'done Notifications strategy',
+      value: {
+        chosen: false,
+        kind: 'notification.tiered',
+        params: tieredDefaults(60),
+        revision: 0,
+      },
+    })
+    const set = await a.ok('strategy', { action: 'set', params: held })
+    expect(set.value).toEqual({
+      chosen: true,
+      kind: 'notification.tiered',
+      params: held,
+      revision: 1,
+      recalled: false,
+    })
+    expect((await a.ok('strategy', { action: 'set', params: held })).value).toMatchObject({
+      revision: 1,
+      recalled: true,
+    })
+    expect((await a.ok('strategy', { action: 'show' })).value).toMatchObject({ chosen: true })
+    expect((await a.ok('strategy', { action: 'default' })).value).toEqual({
+      chosen: false,
+      kind: 'notification.tiered',
+      params: tieredDefaults(60),
+      revision: 2,
+      recalled: false,
+    })
+  })
+
+  it('is about the calling agent only: another agent still has the default', async () => {
+    const d = domain()
+    await caller(d, 'a1').ok('strategy', { action: 'set', params: held })
+    expect((await caller(d, 'a2').ok('strategy', { action: 'show' })).value).toMatchObject({
+      chosen: false,
+      revision: 0,
+    })
+  })
+
+  it('refuses params the kind cannot use with its words, a kind that is not there, and fields that do not fit the action', async () => {
+    const a = caller(domain())
+    expect(await a.failure('strategy', { action: 'set', params: { ...held, strong: 1 } })).toEqual({
+      kind: 'invalid',
+      reason: expect.stringMatching(/^not-usable: strong/),
+    })
+    expect(await a.failure('strategy', { action: 'set', kind: 'nope.kind', params: held })).toEqual(
+      { kind: 'invalid', reason: expect.stringMatching(/^unknown-kind: /) },
+    )
+    for (const params of [
+      { action: 'set' },
+      { action: 'show', params: held },
+      { action: 'default', kind: 'notification.tiered' },
+    ])
+      expect(await a.failure('strategy', params)).toEqual({
+        kind: 'invalid',
+        reason: expect.stringMatching(/^invalid-request: /),
+      })
+    expect((await a.ok('strategy', { action: 'show' })).value).toMatchObject({ revision: 0 })
+  })
+
+  it('shows the wake ceiling the owner set, and is refused a strategy that can wake more often, with the ceiling in the words', async () => {
+    const d = domain()
+    const a = caller(d)
+    const ceiling = { windowMs: 3_600_000, max: 1 }
+    expect(await d.subscriptions.setCeiling(d.owner, a.self, ceiling)).toMatchObject({
+      kind: 'done',
+    })
+    expect((await a.ok('strategy', { action: 'show' })).value).toMatchObject({ ceiling })
+    expect(await a.failure('strategy', { action: 'set', params: tieredDefaults(60) })).toEqual({
+      kind: 'unsupported',
+      reason: expect.stringMatching(/^over-ceiling: .*1 per 60 minutes/),
+    })
+    const batched = { ...tieredDefaults(60), strong: { kind: 'batch', batch: 'beat' } }
+    expect((await a.ok('strategy', { action: 'set', params: batched })).value).toMatchObject({
+      chosen: true,
+      ceiling,
+    })
   })
 })

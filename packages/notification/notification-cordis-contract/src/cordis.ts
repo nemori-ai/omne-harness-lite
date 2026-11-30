@@ -14,6 +14,7 @@ import {
   channelProblem,
   holdChannel,
   sourceProblem,
+  strategyProblem,
   type ChannelContribution,
   type ChannelLookup,
   type ChannelName,
@@ -27,6 +28,9 @@ import {
   type SourceLookup,
   type SourceName,
   type StandingRead,
+  type HostedStrategyKind,
+  type StrategyKind,
+  type StrategyLookup,
   type TenantId,
 } from '@omne-harness/notification-contract'
 
@@ -54,6 +58,7 @@ export abstract class NotificationInboxService extends Service implements Notifi
   abstract readonly list: NotificationInbox['list']
   abstract readonly read: NotificationInbox['read']
   abstract readonly mark: NotificationInbox['mark']
+  abstract readonly snooze: NotificationInbox['snooze']
 }
 export const notificationInboxKey = NotificationInboxService.provide
 
@@ -73,6 +78,10 @@ export abstract class NotificationSubscriptionsService
   abstract readonly list: NotificationSubscriptions['list']
   abstract readonly beat: NotificationSubscriptions['beat']
   abstract readonly setBeat: NotificationSubscriptions['setBeat']
+  abstract readonly strategy: NotificationSubscriptions['strategy']
+  abstract readonly setStrategy: NotificationSubscriptions['setStrategy']
+  abstract readonly setFocus: NotificationSubscriptions['setFocus']
+  abstract readonly setCeiling: NotificationSubscriptions['setCeiling']
 }
 export const notificationSubscriptionsKey = NotificationSubscriptionsService.provide
 
@@ -187,6 +196,57 @@ const channelsContract: Contract = Object.freeze({
   example: CHANNEL_EXAMPLE,
 })
 
+export const NOTIFICATION_STRATEGIES_POINT = 'notification.strategies'
+
+const STRATEGY_EXAMPLE = [
+  '{"point":"notification.strategies","key":"notes.hourly","module":"strategy.js","export":"strategy"}',
+  'strategy.js:',
+  'export function strategy() {',
+  '  const hour = 3600000',
+  '  return {',
+  '    title: "Everything once an hour",',
+  '    batches: params => [{ name: "all", boundMs: hour }],',
+  '    batchOf: (params, entry) => "all",',
+  '    validate: (params, ceiling) => ({ kind: "usable" }),',
+  '    plan: view => ({',
+  '      remind: Date.parse(view.now) % hour === 0 ? view.pending.map(entry => entry.id) : [],',
+  '      askAgainAt: new Date((Math.floor(Date.parse(view.now) / hour) + 1) * hour).toISOString(),',
+  '    }),',
+  '  }',
+  '}',
+].join('\n')
+
+const strategiesContract: Contract = Object.freeze({
+  name: NOTIFICATION_STRATEGIES_POINT,
+  title: '注意力策略种类',
+  tree: 'server',
+  arity: 'keyed-one',
+  keyFrom: null,
+  key: 'the name of the kind, <domain>.<name>',
+  gives: 'validate: the params and the wake ceiling; plan: the view of one recipient',
+  item: Object.freeze({
+    kind: 'pure',
+    fields: Object.freeze({
+      title: 'string',
+      batches: 'function',
+      batchOf: 'function',
+      validate: 'function',
+      plan: 'function',
+    }),
+  }),
+  resolve: 'conflict',
+  binding: 'run',
+  onError:
+    'a kind that throws, times out or answers out of shape leaves the recipient on the default strategy this time; a name with two kinds is absent, and so is an item that is no kind',
+  version: 1,
+  revision: 1,
+  keys: 'public',
+  conformance: null,
+  example: STRATEGY_EXAMPLE,
+  summary:
+    'The attention strategy kinds: each item answers which pending notifications of one recipient to remind now, by pure functions. Read in the scope of the tenant for each recipient it is asked about; the official notification.tiered is locked.',
+})
+
 function entryOf(point: string, key: string, item: object, by: Instance): Entry {
   return {
     point,
@@ -268,6 +328,37 @@ export function channelsOn(tree: Pick<DynamisService, 'registry'>, scopeOf: Scop
   }
 }
 
+export function strategiesOn(tree: Pick<DynamisService, 'registry'>, scopeOf: ScopeOf) {
+  return {
+    lookup(name: string, tenant: TenantId): StrategyLookup {
+      const listing = list<HostedStrategyKind>(
+        tree.registry(),
+        NOTIFICATION_STRATEGIES_POINT,
+        name,
+        scopeOf(tenant),
+      )
+      if (listing.kind !== 'read' || listing.conflicts.length > 0) return { kind: 'absent' }
+      const [one] = listing.items
+      return one !== undefined && strategyProblem(one.entry.item) === null
+        ? { kind: 'registered', strategy: one.entry.item }
+        : { kind: 'absent' }
+    },
+  }
+}
+
+export function putStrategies(
+  ctx: Context,
+  kinds: readonly (readonly [string, StrategyKind])[],
+): void {
+  const tree = ctx.get(dynamisKey) as DynamisService
+  ctx.effect(() => tree.put([declare(strategiesContract)]), 'notificationStrategies.declare')
+  for (const [name, kind] of kinds)
+    ctx.effect(
+      () => tree.put(by => [entryOf(NOTIFICATION_STRATEGIES_POINT, name, kind, by)]),
+      'notificationStrategies.register',
+    )
+}
+
 /** Puts a source on the point for the whole deployment, locked, as an effect of the caller: it leaves with the caller's scope. */
 export function putSource(ctx: Context, declaration: SourceDeclaration): void {
   const admitted = admitSource(declaration)
@@ -328,6 +419,7 @@ export abstract class NotificationChannelsService extends Service {
   }
 
   abstract lookup(name: ChannelName, tenant: TenantId): ChannelLookup
+  abstract placeChanged(tenant: TenantId): void
 }
 export const notificationChannelsKey = NotificationChannelsService.provide
 

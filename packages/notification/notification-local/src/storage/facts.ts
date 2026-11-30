@@ -1,23 +1,35 @@
 import { z } from 'zod'
 import {
+  instantSchema,
   recipientKey,
   recipientRefSchema,
+  wakeCeilingSchema,
   type Beat,
   type BoxEntry,
   type Marks,
   type NotificationRecord,
   type RecipientRef,
   type SendIdentity,
+  type StrategyFailure,
+  type StrategyRecord,
   type SubscriptionKey,
+  type WakeCeiling,
 } from '@omne-harness/notification-contract'
-import type { NotificationTxn, SendRecord } from '@omne-harness/notification'
+import type { NotificationTxn, SendRecord, UnitMembership } from '@omne-harness/notification'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
 import {
   beatSchema,
   destinationSchema,
   acceptedNotificationSchema,
   marksSchema,
+  MEMBERS_TABLE,
   ROW_LIMIT,
+  STRATEGIES_TABLE,
+  CEILINGS_TABLE,
+  FAILURES_TABLE,
+  FOCUS_TABLE,
+  strategyFailureRowSchema,
+  strategyRecordSchema,
   sendRecordSchema,
   storedUnitSchema,
   subscriptionSchema,
@@ -88,6 +100,44 @@ export function boxEntry(record: NotificationRecord, send: SendRecord): BoxEntry
   }
 }
 
+const IN_STRONG_UNIT = `SELECT 1 FROM ${MEMBERS_TABLE} m WHERE m.recipient = n.recipient AND m.destination = ? AND m.source = n.source AND m.event_id = n.event_id AND m.kind = 'strong'`
+
+function noteMembers(port: SqlPort, unit: UnitMembership, members: readonly SendIdentity[]) {
+  const sql = `INSERT OR IGNORE INTO ${MEMBERS_TABLE} (recipient, destination, source, event_id, unit, kind, formed_at) VALUES (?, ?, ?, ?, ?, ?, ?)`
+  const recipient = recipientKey(unit.destination.recipient)
+  const rows = members.length === 0 ? [{ source: '', eventId: '' }] : members
+  for (const { source, eventId } of rows)
+    port.execute(sql, [
+      recipient,
+      unit.destination.id,
+      source,
+      eventId,
+      unit.id,
+      unit.kind,
+      unit.formedAt,
+    ])
+}
+
+export function lastUnitAt(
+  port: SqlPort,
+  recipient: RecipientRef,
+  identity: SendIdentity,
+  on: string | null = null,
+) {
+  const where = on === null ? '' : ' AND destination = ?'
+  const sql = `SELECT MAX(formed_at) FROM ${MEMBERS_TABLE} WHERE recipient = ? AND source = ? AND event_id = ?${where}`
+  const params = [recipientKey(recipient), identity.source, identity.eventId]
+  const [row] = select(port, sql, on === null ? params : [...params, on])
+  return row?.[0] === null || row?.[0] === undefined ? null : instantSchema.parse(row[0])
+}
+
+export function recentUnits(port: SqlPort, recipient: RecipientRef, limit: number) {
+  if (limit <= 0) return []
+  const sql = `SELECT unit, MAX(formed_at) AS at FROM ${MEMBERS_TABLE} WHERE recipient = ? GROUP BY unit ORDER BY at DESC, unit DESC LIMIT ?`
+  const found = port.execute(sql, [recipientKey(recipient), limit]).rows
+  return found.map(row => instantSchema.parse(row[1])).reverse()
+}
+
 export const BOX =
   'SELECT n.record, n.marks, s.record FROM nt_notifications n JOIN nt_sends s ON s.source = n.source AND s.event_id = n.event_id'
 
@@ -105,6 +155,86 @@ export function sendOf(port: SqlPort, source: string, eventId: string): SendReco
 export function beatOf(port: SqlPort, recipient: RecipientRef): Beat {
   const sql = 'SELECT beat FROM nt_beats WHERE recipient = ?'
   return one(rows(port, beatSchema, sql, [recipientKey(recipient)])) ?? { kind: 'default' }
+}
+
+export function strategyOf(port: SqlPort, recipient: RecipientRef): StrategyRecord | null {
+  const sql = `SELECT record FROM ${STRATEGIES_TABLE} WHERE recipient = ?`
+  return one(rows(port, strategyRecordSchema, sql, [recipientKey(recipient)]))
+}
+
+export function focusOf(port: SqlPort, recipient: RecipientRef): boolean {
+  const sql = `SELECT 1 FROM ${FOCUS_TABLE} WHERE recipient = ?`
+  return select(port, sql, [recipientKey(recipient)]).length > 0
+}
+
+export function ceilingOf(port: SqlPort, recipient: RecipientRef): WakeCeiling | null {
+  const sql = `SELECT ceiling FROM ${CEILINGS_TABLE} WHERE recipient = ?`
+  return one(rows(port, wakeCeilingSchema, sql, [recipientKey(recipient)]))
+}
+
+export function failureOf(port: SqlPort, recipient: RecipientRef): StrategyFailure | null {
+  const sql = `SELECT record FROM ${FAILURES_TABLE} WHERE recipient = ?`
+  return one(rows(port, strategyFailureRowSchema, sql, [recipientKey(recipient)]))?.failure ?? null
+}
+
+export function failuresOf(port: SqlPort) {
+  return rows(
+    port,
+    strategyFailureRowSchema,
+    `SELECT record FROM ${FAILURES_TABLE} ORDER BY rowid`,
+    [],
+  )
+}
+
+type StrategyPart =
+  | 'strategy'
+  | 'putStrategy'
+  | 'focus'
+  | 'putFocus'
+  | 'ceiling'
+  | 'putCeiling'
+  | 'strategyFailure'
+  | 'putStrategyFailure'
+
+function strategyTxn(port: SqlPort): Pick<NotificationTxn, StrategyPart> {
+  return {
+    focus: recipient => focusOf(port, recipient),
+    putFocus(recipient, on) {
+      const sql = on
+        ? `INSERT INTO ${FOCUS_TABLE} (recipient) VALUES (?) ON CONFLICT(recipient) DO NOTHING`
+        : `DELETE FROM ${FOCUS_TABLE} WHERE recipient = ?`
+      port.execute(sql, [recipientKey(recipient)])
+    },
+    ceiling: recipient => ceilingOf(port, recipient),
+    putCeiling(recipient, ceiling) {
+      if (ceiling === null) {
+        port.execute(`DELETE FROM ${CEILINGS_TABLE} WHERE recipient = ?`, [recipientKey(recipient)])
+        return
+      }
+      port.execute(
+        `INSERT INTO ${CEILINGS_TABLE} (recipient, ceiling) VALUES (?, ?) ON CONFLICT(recipient) DO UPDATE SET ceiling = excluded.ceiling`,
+        [recipientKey(recipient), JSON.stringify(ceiling)],
+      )
+    },
+    strategyFailure: recipient => failureOf(port, recipient),
+    putStrategyFailure(recipient, failure) {
+      if (failure === null) {
+        port.execute(`DELETE FROM ${FAILURES_TABLE} WHERE recipient = ?`, [recipientKey(recipient)])
+        return
+      }
+      port.execute(
+        `INSERT INTO ${FAILURES_TABLE} (recipient, record) VALUES (?, ?) ON CONFLICT(recipient) DO UPDATE SET record = excluded.record`,
+        [recipientKey(recipient), JSON.stringify({ recipient, failure })],
+      )
+    },
+    strategy: recipient => strategyOf(port, recipient),
+    putStrategy(recipient, record) {
+      port.execute(
+        `INSERT INTO ${STRATEGIES_TABLE} (recipient, record) VALUES (?, ?) ON CONFLICT(recipient) DO UPDATE SET record = excluded.record`,
+        [recipientKey(recipient), JSON.stringify(record)],
+      )
+    },
+  }
 }
 
 /** The person is a recipient of every tenant, written or not, and always the first. */
@@ -184,6 +314,7 @@ export function sqlTxn(port: SqlPort): NotificationTxn {
         [recipientKey(recipient), JSON.stringify(beat)],
       )
     },
+    ...strategyTxn(port),
     nextSequence() {
       const next = currentSequence(port) + 1
       port.execute(
@@ -221,11 +352,11 @@ export function sqlTxn(port: SqlPort): NotificationTxn {
         replaceKey,
       ]),
     currentSequence: () => currentSequence(port),
-    pendingStrong: (recipient, after) =>
+    pendingStrong: (destination, after) =>
       entries(
         port,
-        'n.recipient = ? AND n.unresolved = 1 AND n.strong = 1 AND n.quiet = 0 AND n.sequence > ?',
-        [recipientKey(recipient), after],
+        `n.recipient = ? AND n.unresolved = 1 AND n.strong = 1 AND n.quiet = 0 AND n.sequence > ? AND NOT EXISTS (${IN_STRONG_UNIT})`,
+        [recipientKey(destination.recipient), after, destination.id],
       ),
     unresolved: recipient =>
       entries(port, 'n.recipient = ? AND n.unresolved = 1', [recipientKey(recipient)]),
@@ -253,6 +384,10 @@ export function sqlTxn(port: SqlPort): NotificationTxn {
         [unit.id, unit.state === 'pending' ? 1 : 0, unit.dueAt, JSON.stringify(unit)],
       )
     },
+    noteMembers: (unit, members) => noteMembers(port, unit, members),
+    lastUnitAt: (destination, identity) =>
+      lastUnitAt(port, destination.recipient, identity, destination.id),
+    recentUnits: (recipient, limit) => recentUnits(port, recipient, limit),
     reminded(recipient, item) {
       const sql = 'SELECT item FROM nt_reminders WHERE recipient = ? AND item = ?'
       return select(port, sql, [recipientKey(recipient), item]).length > 0
