@@ -8,7 +8,7 @@ import {
   settleLive,
   type Content,
 } from '../src/model/content.ts'
-import { conversationItems, type Part } from '../src/model/conversation.ts'
+import { conversationItems, joinFailures, type Item, type Part } from '../src/model/conversation.ts'
 import { toTree } from '../src/model/plain.ts'
 import {
   assistantEntry,
@@ -254,5 +254,36 @@ describe('对话的条目', () => {
     expect(
       sealed.kind === 'applied' && conversationItems(sealed.content, true).at(-1),
     ).toMatchObject({ parts: [] })
+  })
+})
+
+describe('相邻的失败合成一行', () => {
+  const failure = (key: string, run: string): Item => ({
+    kind: 'marker',
+    key,
+    label: '这一轮失败了',
+    failedRun: run,
+    run,
+  })
+  const cancelled: Item = { kind: 'marker', key: 'c', label: '这一轮已取消', failedRun: null }
+
+  it('中间没有别的条目：一行，写次数，位置与键取第一条，代表最后那一轮', () => {
+    expect(
+      joinFailures([failure('a', 'run_1'), failure('b', 'run_2'), failure('d', 'run_3')]),
+    ).toEqual([
+      {
+        kind: 'marker',
+        key: 'a',
+        label: '失败了 3 次',
+        failedRun: 'run_3',
+        run: 'run_3',
+        failures: 3,
+      },
+    ])
+  })
+
+  it('中间隔着别的条目：各是一行，不改', () => {
+    const items = [failure('a', 'run_1'), cancelled, failure('b', 'run_2')]
+    expect(joinFailures(items)).toEqual(items)
   })
 })

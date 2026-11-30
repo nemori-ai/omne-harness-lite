@@ -245,6 +245,8 @@ system
         usage.occupancy  [effective, usage-ui#1]
         schedule.job-provenance  [effective, schedule-ui#1]
       session.tool-call  [keyed-one]
+        Ask
+          tool-ui#1  [effective]
         Code
           tool-ui#1  [effective]
     shell

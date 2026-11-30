@@ -19,10 +19,32 @@ function staysAtEnd(followed: ScrollExtent | null, now: ScrollGeometry): boolean
   return followed !== null && isNearBottom({ ...followed, scrollTop: now.scrollTop })
 }
 
-/** `end` is what stands at the end of the transcript (the dock): its growing is followed like the scroller's own box. */
+function retrack(observer: ResizeObserver, records: readonly MutationRecord[]): void {
+  for (const record of records) {
+    for (const node of record.removedNodes) if (node instanceof Element) observer.unobserve(node)
+    for (const node of record.addedNodes) if (node instanceof Element) observer.observe(node)
+  }
+}
+
+function observeRows(element: HTMLElement, onResize: () => void): () => void {
+  if (typeof ResizeObserver === 'undefined') return () => {}
+  const observer = new ResizeObserver(onResize)
+  observer.observe(element)
+  for (const child of element.children) observer.observe(child)
+  const rows =
+    typeof MutationObserver === 'undefined'
+      ? null
+      : new MutationObserver(records => retrack(observer, records))
+  rows?.observe(element, { childList: true })
+  return () => {
+    rows?.disconnect()
+    observer.disconnect()
+  }
+}
+
+/** Keeps the end in view until the reader scrolls up: on each change named, and when the box or anything in it resizes. */
 export function useFollowBottom(...changes: readonly unknown[]) {
   const scroller = useRef<HTMLDivElement | null>(null)
-  const end = useRef<HTMLDivElement | null>(null)
   const pinned = useRef(true)
   const followed = useRef<ScrollExtent | null>(null)
   const follow = useCallback(() => {
@@ -38,11 +60,7 @@ export function useFollowBottom(...changes: readonly unknown[]) {
   useLayoutEffect(follow, changes)
   useLayoutEffect(() => {
     const element = scroller.current
-    if (element === null || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(follow)
-    observer.observe(element)
-    if (end.current !== null) observer.observe(end.current)
-    return () => observer.disconnect()
+    return element === null ? undefined : observeRows(element, follow)
   }, [follow])
-  return { scroller, onScroll, end }
+  return { scroller, onScroll }
 }

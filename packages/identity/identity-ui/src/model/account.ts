@@ -6,7 +6,7 @@ import type { ShellLoginState } from '@omne-harness/shell-contract'
 export type AccountState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'reading' }
-  | { readonly kind: 'read'; readonly tenant: string; readonly short: string }
+  | { readonly kind: 'read'; readonly tenant: string; readonly organization: string }
   | { readonly kind: 'failed'; readonly text: string; readonly tone: 'neutral' | 'caution' }
 
 export type TenantQuery = Pick<ClientOf<IdentityProtocol>, 'query-current-tenant'>
@@ -42,9 +42,6 @@ export function tenantText(tenant: TenantId): string {
   return text.value
 }
 
-const shorten = (text: string): string =>
-  text.length <= 14 ? text : `${text.slice(0, 8)}…${text.slice(-4)}`
-
 /** A known fact (the service is unavailable) is said in the attention tone; a result not known yet is neutral. */
 function failed(outcome: string): AccountState {
   if (outcome === 'denied') return { kind: 'failed', text: FAILED_TEXT.denied, tone: 'neutral' }
@@ -71,7 +68,7 @@ export function createAccountModel(ports: AccountPorts): AccountModel {
     if (answer.outcome !== 'succeeded') return enter(failed(answer.outcome))
     const tenant = tenantText(answer.body.tenantId)
     ports.scope.set(tenant)
-    enter({ kind: 'read', tenant, short: shorten(answer.body.tenantId.organization.text) })
+    enter({ kind: 'read', tenant, organization: answer.body.tenantId.organization.text })
   }
 
   function follow(login: ShellLoginState): void {

@@ -1164,6 +1164,9 @@ describe('资产页：类别带来自己的页面（MCP）', () => {
     expect(page().querySelector('.mcp-page')).toBeNull()
   })
 
+  /** React numbers `useId` by mount order, so the 详情 fold's region id is the one part that follows the order. */
+  const GENERATED_ID = /_r_[0-9a-z]+_/g
+
   it('资产协议、资产的界面模块、MCP 的界面模块按三种次序加载，资产页逐字相同', async () => {
     const modules = [fakeAssets, [assetsUiModule], [mcpUiModule]]
     const markups: string[] = []
@@ -1173,7 +1176,7 @@ describe('资产页：类别带来自己的页面（MCP）', () => {
       [1, 2, 0],
     ]) {
       await opened(order.flatMap(index => modules[index]!))
-      markups.push(page().outerHTML)
+      markups.push(page().outerHTML.replaceAll(GENERATED_ID, '_r_'))
       cleanup()
     }
     expect(markups[0]).toContain('mcp-page')

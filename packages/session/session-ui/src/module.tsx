@@ -66,7 +66,7 @@ import type { ToolCallPart } from './view/block-slot.ts'
 import { PartDrawContext } from './view/part-draw.ts'
 import { EntryFocusContext } from './view/shown-entry.ts'
 import { PermissionModeAction } from './view/permission-mode.tsx'
-import { SessionWork } from './view/session-work.tsx'
+import { QueuedInputs, SessionWork } from './view/session-work.tsx'
 import { sessionPaperItem, sessionPaperPick, sessionParts } from './parts.ts'
 import { sessionSayItem } from './say-item.ts'
 import { sessionKeys } from './session-keys.tsx'
@@ -185,6 +185,16 @@ function placesOf(shell: ShellService) {
     failure: (subject: SessionRunFailureSubject) =>
       sessionRunFailure.slot(shell, subject, fragments),
   }
+}
+
+function workOf(held: SessionWorkStore, scope: string | undefined) {
+  const drawn =
+    (View: typeof SessionWork) =>
+    (session: string, revision: string | null): ReactNode =>
+      scope === undefined ? null : (
+        <View store={held} tenant={scope} session={session} revision={revision} />
+      )
+  return { work: drawn(SessionWork), queue: drawn(QueuedInputs) }
 }
 
 // The composer reads how many calls wait for a person from what the session work last read; it asks nothing.
@@ -397,16 +407,7 @@ const apply = (
               <ConversationPage
                 workspaces={workspaces}
                 scope={scope}
-                work={(session, revision) =>
-                  scope === undefined ? null : (
-                    <SessionWork
-                      store={held}
-                      tenant={scope}
-                      session={session}
-                      revision={revision}
-                    />
-                  )
-                }
+                {...workOf(held, scope)}
                 heading={session =>
                   scope === undefined ? null : (
                     <>

@@ -1,7 +1,7 @@
 {
   "member": "notification",
   "model": "models/handoff/NotificationHandoff.tla",
-  "scope": "finite model NotificationHandoff: one tenant and two events of one source. Case one-recipient: one recipient, both events strong and sharing one replace key, a minimum interval of two ticks over three instants, at most two beats and two delivery tries for each unit. Case no-replace-key: one recipient, no replace key, one strong event, one delivery try, two beats; two notifications can be live together, so a beat can carry more than one. Case two-recipients: two recipients, one strong event, one delivery try, no beat; it checks that boxes, units and pacing of two recipients do not interfere. Each action is one commit of its owner. The session intake is modelled only as a set that recalls by submission id; subscriptions, qualification, several destinations for one recipient, retry back-off and standing items are not modelled. Safety only: nothing here shows that a strong notification is eventually delivered. No refinement proof to the implementation.",
+  "scope": "finite model NotificationHandoff: one tenant and two events of one source. Case one-recipient: one recipient, both events strong and sharing one replace key, a minimum interval of two ticks over three instants, at most two beats and two delivery tries for each unit. Case no-replace-key: one recipient, no replace key, one strong event, one delivery try, two beats; two notifications can be live together, so a beat can carry more than one. Case two-recipients: two recipients, one strong event, one delivery try, no beat; it checks that boxes, units and pacing of two recipients do not interfere. Each action is one commit of its owner. The session intake is modelled only as a set that recalls by submission id; subscriptions, qualification, several destinations for one recipient, retry back-off and standing items are not modelled. Safety only: nothing here shows that a strong notification is eventually delivered. No refinement proof to the implementation. Second model AttentionHost: one recipient, three notifications in two batches, wake window 2 or 3 ticks with a ceiling of 1 or 2 wakes, time 0..7 or 0..8, one strategy switch; the strategy is an adversary that may remind any subset or hold; the host forces a unit at each deadline, keeps the wake ceiling and takes along what would expire before the next allowed wake. Channel failures, digest content and the recipient's situation are not modelled beyond the adversary.",
   "workers": 4,
   "timeoutSeconds": 600,
   "cases": [
@@ -18,6 +18,18 @@
     {
       "name": "two-recipients",
       "config": "models/handoff/two-recipients.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "attention-holds",
+      "model": "models/attention/MCAttentionHost.tla",
+      "config": "models/attention/holds.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "attention-holds-cap2",
+      "model": "models/attention/MCAttentionHost.tla",
+      "config": "models/attention/holds-cap2.cfg",
       "expected": "complete"
     }
   ],
@@ -77,6 +89,32 @@
       "old": "PacingOk(r) == lastStrong[r] < 0 \\/ now >= lastStrong[r] + MinInterval",
       "new": "PacingOk(r) == TRUE",
       "invariant": "StrongPaced"
+    }
+  ],
+  "controls": [
+    {
+      "name": "attention-no-take-along",
+      "model": "models/attention/MCAttentionHost.tla",
+      "config": "models/attention/bad-no-take-along.cfg",
+      "expected": "DeadlineFeasible"
+    },
+    {
+      "name": "attention-no-force",
+      "model": "models/attention/MCAttentionHost.tla",
+      "config": "models/attention/bad-no-force.cfg",
+      "expected": "Bounded"
+    },
+    {
+      "name": "attention-bound-under-window",
+      "model": "models/attention/MCAttentionHost.tla",
+      "config": "models/attention/bad-bound-under-window.cfg",
+      "expected": "DeadlineFeasible"
+    },
+    {
+      "name": "attention-no-rebase",
+      "model": "models/attention/MCAttentionHost.tla",
+      "config": "models/attention/bad-no-rebase.cfg",
+      "expected": "Promised"
     }
   ]
 }
