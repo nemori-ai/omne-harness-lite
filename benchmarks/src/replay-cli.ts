@@ -8,6 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
+import { connect } from 'node:net'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { median } from '@omne-harness/perf-harness'
@@ -23,9 +24,10 @@ const USAGE = `Usage: replay <command>
   grow --shape <file> --data <directory> --states <directory> [--root <checkout>] [--until <tokens>]
         replay a shape from where the data directory stands, a chunk of rounds at a time; keep the
         steps and, each time the history passes a mark, the state
-  measure --shape <file> --state <mark> --states <directory> --out <file> [--root <checkout>]
-        [--steps <count>] [--profile <directory>]
-        take a kept state, go on for some steps with the build of a checkout, write the steps
+  measure --shape <file> --state <mark> --states <directory> --out <file> [--data <directory>]
+        [--root <checkout>] [--steps <count>] [--profile <directory>]
+        put a kept state back where it was kept from (--data: its content is replaced), go on for
+        some steps with the build of a checkout, write the steps; --state start needs no --data
   report --steps <file> [--steps <file> ...]
         print what a step costs by stretch, and the gates of a long session`
 
@@ -166,9 +168,8 @@ async function measure(given: Readonly<Record<string, string | undefined>>): Pro
     rounds.push(round)
     if (rounds.reduce((sum, one) => sum + one.steps.length, 0) >= wanted) break
   }
-  const directory = mkdtempSync(join(states, 'measure-'))
+  const directory = await placeOf(given['data'], state, states)
   try {
-    if (state !== 'start') unpacked(join(states, `state-${state}.tar.gz`), directory)
     const { steps } = await runRounds({ root, dataDirectory: directory }, rounds, {
       ...tier.setup,
       history: false,
@@ -182,8 +183,31 @@ async function measure(given: Readonly<Record<string, string | undefined>>): Pro
     writeFileSync(out, steps.map(step => `${JSON.stringify(step)}\n`).join(''))
     say(`${String(steps.length)} steps from ${state} written to ${out}`)
   } finally {
-    rmSync(directory, { recursive: true, force: true })
+    if (state === 'start') rmSync(directory, { recursive: true, force: true })
   }
+}
+
+const serving = (port: number): Promise<boolean> =>
+  new Promise(resolve => {
+    const socket = connect({ host: '127.0.0.1', port })
+    socket.once('connect', () => {
+      socket.destroy()
+      resolve(true)
+    })
+    socket.once('error', () => resolve(false))
+  })
+
+async function placeOf(data: string | undefined, state: string, states: string): Promise<string> {
+  if (state === 'start') return mkdtempSync(join(states, 'measure-'))
+  if (data === undefined)
+    throw new Error('measure from a kept state needs --data: the directory the state was kept from')
+  const port = join(data, 'port')
+  if (existsSync(port) && (await serving(Number(readFileSync(port, 'utf8').trim()))))
+    throw new Error(`a server answers from ${data}: stop it before its directory is replaced`)
+  rmSync(data, { recursive: true, force: true })
+  mkdirSync(data, { recursive: true })
+  unpacked(join(states, `state-${state}.tar.gz`), data)
+  return data
 }
 
 const QUANTITIES = [COMMITS, READS, OWN_BYTES, WALL, GATEWAY, OWN_TIME]
