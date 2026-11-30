@@ -36,6 +36,7 @@ import {
 import { fixtureTenant, okOf } from '../../entry/support.ts'
 import type { SessionAuthorizations } from '@omne-harness/session-storage-sql/participants'
 import { onceTarget } from '../../../src/rows/authorization/authorization-facts.ts'
+import { toolPermissionRelease } from '../../../src/entry/tool-permission-release.ts'
 
 const release = await loadProductionRelease()
 if (release.kind !== 'trusted') throw new Error('Production release unavailable')
@@ -766,4 +767,50 @@ it('denies an asking gate and says why when the session has nobody to ask', asyn
   const never = { ...w.inquiry, inquiry: { ...w.inquiry.inquiry, policy: refuse } }
   const plain = createCurrentToolPermission({ ...w.ports, inquiry: async () => never })
   expect(await plain.check(w.input)).not.toHaveProperty('notice')
+})
+
+describe('a gate whose ceiling is ask, in a session that skips asking (关口的上界, E)', () => {
+  const gates = entry.gates.map(gate =>
+    gate.id === 'run' ? { ...gate, ceiling: 'ask' as const } : gate,
+  )
+  const governance = toolPermissionRelease({
+    name: 'Shell',
+    adoption: entry.asset.adoption,
+    module: entry.module,
+    definition: entry.definition,
+    gates,
+  })
+  const run = governance.interpretations.find(v => v.binding.enforcementKey === 'tool.run')!
+
+  function bounded(pick: string, gate: ToolPermissionAction['gate']) {
+    const w = world()
+    w.request.definition = run.definition.reference
+    w.request.implementationRef = run.binding.implementationRef
+    w.current.evaluation.definition = run.definition.reference
+    w.current.evaluation.declaration = { kind: 'available', definition: run.definition }
+    w.current.evaluation.sources.tenant.definition = run.definition.reference
+    w.current.evaluation.sources.tenant.rule.pick = pick
+    const policy = { onAsk: 'skip-ask' } as const
+    const check = createCurrentToolPermission({
+      ...w.ports,
+      declarations: () => [{ ...releasedDeclaration(entry!), governance }],
+      inquiry: async () => ({ ...w.inquiry, inquiry: { ...w.inquiry.inquiry, policy } }),
+    })
+    return check.check({ ...w.input, gate })
+  }
+  const ceilinged = { id: 'run', title: '执行', default: 'ask', ceiling: 'ask' } as const
+  const plainGate = { id: 'run', title: '执行', default: 'ask' } as const
+
+  it('asks a person whether the tenant picked auto or ask, and refuses what it picked deny', async () => {
+    expect(await bounded('auto', ceilinged)).toMatchObject({ kind: 'ask' })
+    expect(await bounded('ask', ceilinged)).toMatchObject({ kind: 'ask' })
+    expect(await bounded('deny', ceilinged)).toMatchObject({ kind: 'deny' })
+  })
+
+  it('skips the ask as before when the gate the action belongs to carries no ceiling', async () => {
+    expect(await bounded('ask', plainGate)).toMatchObject({
+      kind: 'allow',
+      release: { by: 'skip-ask' },
+    })
+  })
 })

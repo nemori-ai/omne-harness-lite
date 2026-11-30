@@ -32,6 +32,8 @@ export type ReleaseFacts = Readonly<{
   session: SessionFacts
   holders: Readonly<{ tenant: string; session: string }>
   gate: GateRef
+  /** The ceiling the gate's owner gives it: at `ask`, skipping the ask is asking a person. */
+  ceiling?: 'ask' | 'deny' | undefined
 }>
 
 export type ReleaseBasis = Readonly<{ verdict: string; session: string | null }>
@@ -88,6 +90,7 @@ export function decideRelease(facts: ReleaseFacts): ReleaseDecision {
     case 'ask-human':
       return { kind: 'ask', basis }
     case 'skip-ask': {
+      if (facts.ceiling === 'ask') return { kind: 'ask', basis }
       const grant = { via: 'skip-ask', holder, source: session.policySource } as const
       return { kind: 'release', by: 'skip-ask', basis, grant }
     }
