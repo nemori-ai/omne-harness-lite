@@ -103,7 +103,7 @@ describe('the inbox page', () => {
     ])
     await named(fake, ['demo.things', '演示的来源'], ['agent.posts', 'agent 写的'])
     const open = region('未了结')
-    expect(open.queryByRole('heading')).toBeNull()
+    expect(open.getByRole('heading').textContent).toBe('未了结（2）')
     const rows = open.getAllByRole('listitem')
     expect(rows.map(row => within(row).getAllByRole('button')[0]!.textContent)).toEqual([
       'Title e2',
@@ -272,7 +272,7 @@ describe('the inbox page', () => {
     iconButton('Title done', '恢复', 'undo')
     iconButton('Title dismissed', '恢复', 'undo')
     const settled = region('已了结')
-    expect(settled.queryByRole('heading')).toBeNull()
+    expect(settled.getByRole('heading').textContent).toBe('已了结（3）')
     const labelOf = (title: string) =>
       screen
         .getByRole('button', { name: title })
@@ -612,10 +612,10 @@ describe('the inbox page', () => {
     },
   )
 
-  it('heads its two groups only under everything; under unresolved the list stands alone', async () => {
+  it('heads each group with its name and how many it holds, under either filter', async () => {
     const { fake } = await shown([entry('e1', 1)])
     expect(region('未了结').getAllByRole('listitem')).toHaveLength(1)
-    expect(screen.queryByRole('heading', { name: /未了结/ })).toBeNull()
+    expect(screen.getByRole('heading', { name: '未了结（1）' })).toBeTruthy()
     await click(screen.getByRole('button', { name: '全部', pressed: false }))
     await answer(fake, 'list-inbox', page([entry('e1', 1), entry('e2', 2, { marks: done })]))
     expect(screen.getByRole('heading', { name: '未了结（1）' })).toBeTruthy()

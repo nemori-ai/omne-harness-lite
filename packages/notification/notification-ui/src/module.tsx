@@ -35,7 +35,8 @@ function sectionsOf(shell: ShellService) {
   )
 }
 
-function contribute(shell: ShellService, hub: InboxHub): void {
+function contribute(shell: ShellService, hub: InboxHub, options: NotificationUiOptions): void {
+  const targets = options.targets ?? {}
   shell.contribute('pages', {
     id: PAGE_ID,
     title: '通知',
@@ -53,6 +54,12 @@ function contribute(shell: ShellService, hub: InboxHub): void {
           picker={(source, picked, none) =>
             notificationObjectPicker.draw(shell, source, picked, none)
           }
+          locate={locator => {
+            const target = Object.hasOwn(targets, locator.kind)
+              ? targets[locator.kind]?.(locator.ref)
+              : undefined
+            return target && (() => shell.navigate(target.page, target.subject))
+          }}
           {...(subject !== undefined && { focus: subject })}
         />
       ),
@@ -60,7 +67,11 @@ function contribute(shell: ShellService, hub: InboxHub): void {
 }
 
 /** What the assembly hands in: where the sessions of a tenant are listed, as the session interface provides it. Without it the posts of agents can only be subscribed to as a whole. */
-export type NotificationUiOptions = Readonly<{ sessions?: ServiceKey<NotificationSessionPicker> }>
+export type NotificationUiOptions = Readonly<{
+  sessions?: ServiceKey<NotificationSessionPicker>
+  /** By the kind of a locator: the page, and the subject on it, where a thing still open is dealt with. */
+  targets?: Readonly<Record<string, (ref: string) => Readonly<{ page: string; subject?: string }>>>
+}>
 
 /** The notification page with its count, its page is there always, its count only while `notification/v2` is served. */
 export function createNotificationUiModule(options: NotificationUiOptions = {}) {
@@ -80,7 +91,7 @@ export function createNotificationUiModule(options: NotificationUiOptions = {}) 
         notificationObjectPicker.put(shell, AGENT_POSTS_SOURCE, ({ subject }) => (
           <SessionObjectPicker sessions={sessions} subject={subject} />
         ))
-      contribute(shell, hub)
+      contribute(shell, hub, options)
       const stopArrivals = watchStrongArrivals({
         hub,
         scope: shell.scope,

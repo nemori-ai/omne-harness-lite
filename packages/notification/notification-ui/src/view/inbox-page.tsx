@@ -27,6 +27,7 @@ import { EntryRow, type RowDrawer } from './entry-row.tsx'
 import { useInbox, useTenant } from './use-inbox.ts'
 import type { ObjectPicker } from './pane.ts'
 import { PreferencesBlock } from './preferences-block.tsx'
+import { StandingSection, type Locate } from './standing-section.tsx'
 import {
   notificationPage,
   notificationPageFilter,
@@ -36,6 +37,7 @@ import {
 
 const OWN_ROW: RowDrawer = (_entry, generic) => generic()
 const NO_PICKER: ObjectPicker = (_source, _subject, none) => none()
+const NOWHERE: Locate = () => undefined
 
 export type InboxPageProps = Readonly<{
   hub: InboxHub
@@ -48,6 +50,8 @@ export type InboxPageProps = Readonly<{
   row?: RowDrawer
   /** What draws a source's picker of one object; a source with none can only be subscribed to as a whole. */
   picker?: ObjectPicker
+  /** Where the locator of a thing still open leads; without it the locator is written as text. */
+  locate?: Locate
 }>
 
 const FILTERS = [
@@ -74,6 +78,7 @@ export function InboxPage(props: InboxPageProps): JSX.Element {
       focus={props.focus}
       row={props.row ?? OWN_ROW}
       picker={props.picker ?? NO_PICKER}
+      locate={props.locate ?? NOWHERE}
     />
   )
 }
@@ -86,6 +91,7 @@ type InboxProps = Readonly<{
   focus: string | undefined
   row: RowDrawer
   picker: ObjectPicker
+  locate: Locate
 }>
 
 function Inbox(props: InboxProps): JSX.Element {
@@ -128,8 +134,14 @@ function Inbox(props: InboxProps): JSX.Element {
         ) : (
           <>
             <LiveLine state={state} />
-            <Body state={state} driver={driver} focus={focus} row={row} />
             {sections}
+            <StandingSection
+              driver={hub.standing(tenant)}
+              readAgain={state.read}
+              sourceLabel={source => labelOf(state, source)}
+              locate={props.locate}
+            />
+            <Body state={state} driver={driver} focus={focus} row={row} />
           </>
         )}
       </div>
@@ -172,7 +184,6 @@ function Section({
   row,
 }: BodyProps & { title: string; entries: readonly Entry[] }) {
   if (entries.length === 0) return null
-  const headed = state.filter === 'all'
   return (
     <section
       className="notification-section"
@@ -180,11 +191,9 @@ function Section({
       aria-label={title}
       {...notificationPageGroup.props}
     >
-      {headed ? (
-        <h3 className="notification-section-title">
-          {title}（{entries.length}）
-        </h3>
-      ) : null}
+      <h3 className="notification-section-title">
+        {title}（{entries.length}）
+      </h3>
       <GlideMenu>
         <ul className="notification-list">
           {entries.map(entry => (

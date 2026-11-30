@@ -509,6 +509,10 @@ system
           notification-ui#1  [effective]
         notification.page.preferences-toggle
           notification-ui#1  [effective]
+        notification.page.standing
+          notification-ui#1  [effective]
+        notification.page.standing.row
+          notification-ui#1  [effective]
         notification.preferences
           notification-ui#1  [effective]
         notification.preferences.destinations.add

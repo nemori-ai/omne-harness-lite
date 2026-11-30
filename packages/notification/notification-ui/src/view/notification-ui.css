@@ -134,6 +134,17 @@
   background-color: transparent;
 }
 
+.notification-standing-title {
+  margin: 0;
+  color: var(--omne-ink-primary);
+  font-family: var(--omne-font-reading);
+  font-size: var(--omne-text-body);
+  font-weight: var(--omne-weight-strong);
+  line-height: var(--omne-leading-reading);
+  letter-spacing: var(--omne-reading-tracking);
+  overflow-wrap: anywhere;
+}
+
 .notification-meta {
   margin: 0;
   color: var(--omne-ink-muted);

@@ -5,6 +5,7 @@ import '@omne-harness/assets-ui/assets-ui.css'
 import {
   assetGovernanceKey,
   assetsCategory,
+  ASSETS_PAGE,
   assetsCategoryPage,
   assetsCreateForm,
   assetsHolding,
@@ -12,7 +13,7 @@ import {
   assetsUiModule,
 } from '@omne-harness/assets-ui/cordis'
 import '@omne-harness/calendar-ui/calendar-ui.css'
-import { calendarUiModule } from '@omne-harness/calendar-ui/cordis'
+import { CALENDAR_PAGE_ID, calendarUiModule } from '@omne-harness/calendar-ui/cordis'
 import '@omne-harness/canvas-ui/canvas-ui.css'
 import {
   canvasElement,
@@ -149,6 +150,11 @@ export type PageOptions = Readonly<{
 }>
 
 /** Whether the page has put its own interface where the line it boots with stood. */
+const STANDING_TARGETS = {
+  calendar: () => ({ page: CALENDAR_PAGE_ID }),
+  extension: (ref: string) => ({ page: ASSETS_PAGE, subject: ref }),
+} as const
+
 function pageDrawn(): boolean {
   const root = document.getElementById('root')
   return root !== null && root.childElementCount > 0 && root.querySelector('.booting') === null
@@ -189,7 +195,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         runsEnded: sessionRunsEndedKey,
       }),
       createGoalUiModule({ sessionSide, conversation: conversationTarget }),
-      createNotificationUiModule({ sessions: sessionPickerKey }),
+      createNotificationUiModule({ sessions: sessionPickerKey, targets: STANDING_TARGETS }),
       createScheduleUiModule({
         releaseDetail,
         conversation: conversationTarget,

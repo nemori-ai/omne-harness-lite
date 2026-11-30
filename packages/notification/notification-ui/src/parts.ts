@@ -177,6 +177,24 @@ export const notificationStrategyQuiet = definePart({
   when: '策略里有安静时段时',
 })
 
+export const notificationStanding = definePart({
+  name: 'notification.page.standing',
+  label: '要你处理',
+  summary: '来源说现在还开着、要你去办的事',
+  within: 'notification.page',
+  depths: ['tokens', 'style'],
+  when: '有还开着的事，或这些事读不出时',
+})
+
+export const notificationStandingRow = definePart({
+  name: 'notification.page.standing.row',
+  label: '一件还开着的事',
+  summary: '事项、来源与它在哪里办',
+  within: 'notification.page.standing',
+  depths: ['tokens', 'style'],
+  when: '有还开着的事时',
+})
+
 export const notificationParts = [
   notificationPage,
   notificationPageFilter,
@@ -185,6 +203,8 @@ export const notificationParts = [
   notificationRowTitle,
   notificationRowActions,
   notificationRowDetail,
+  notificationStanding,
+  notificationStandingRow,
   notificationPreferencesToggle,
   notificationPreferences,
   notificationPreferencesTabs,

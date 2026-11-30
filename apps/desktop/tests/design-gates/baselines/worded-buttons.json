@@ -76,6 +76,9 @@
     "packages/notification/notification-ui/src/view/entry-row.tsx | {entry.title}": {
       "name": 1
     },
+    "packages/notification/notification-ui/src/view/standing-section.tsx | {item.title}": {
+      "name": 1
+    },
     "packages/plugin/plugin-ui/src/view/plugin-page.tsx | 在「 {member.categoryTitle ?? category} 」里看": {
       "name": 1
     },
