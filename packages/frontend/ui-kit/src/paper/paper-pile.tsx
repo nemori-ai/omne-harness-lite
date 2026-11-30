@@ -111,7 +111,7 @@ export function PaperPile({
   onOpenChange,
   onPlace,
   aside,
-  pending = false,
+  pending,
   roleDescription = '一叠',
   unnamedLabel = '没有名字的一叠',
   handleLabel,
@@ -137,7 +137,7 @@ export function PaperPile({
   readonly className?: string
 }): React.JSX.Element {
   const frame = usePaperFrame()
-  const carry = useCarry({ box, frame, onPlace, onPress: undefined, resizable: false })
+  const carry = useCarry({ box, frame, onPlace, onPress: undefined, resizable: false, pending })
   const title = name ?? unnamedLabel
   const drawn = open ? leaves : leaves.slice(0, SHOWN)
   const sizes = sizesOf(drawn, box)

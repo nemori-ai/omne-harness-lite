@@ -109,13 +109,14 @@ function drawOn(shell: TestShell, session: string, frame: PaperFrame = 'sheet') 
   )
 }
 
-function pickIn(shell: TestShell, query: string) {
+function pickIn(shell: TestShell, query: string, on: readonly string[] = []) {
   const picked: PaperReference[] = []
-  const view = render(
-    <div>
-      {picker.draw(shell, KIND, { query, pick: reference => picked.push(reference) }, () => null)}
-    </div>,
-  )
+  const subject = {
+    query,
+    pick: (reference: PaperReference) => picked.push(reference),
+    onSheet: (reference: PaperReference) => on.includes(reference.ref),
+  }
+  const view = render(<div>{picker.draw(shell, KIND, subject, () => null)}</div>)
   return { picked, view }
 }
 
@@ -515,6 +516,23 @@ describe('picking a session in the search', () => {
     ;(await fake.next('list-sessions')).answer(listPage(sessions.toReversed()))
     await settle()
     expect(rows(view)).toEqual(['第 0 个', '第 1 个', '第 2 个', '第 3 个', '第 4 个', '第 5 个'])
+  })
+
+  it('marks each row as a conversation, and says which are on the paper already', async () => {
+    const { fake, shell } = await mounted()
+    const { view } = pickIn(shell, '', ['ses_b'])
+    ;(await fake.next('list-sessions')).answer(
+      listPage([listed('ses_a', '甲'), listed('ses_b', '乙')]),
+    )
+    await settle()
+    const said = Array.from(view.container.querySelectorAll('.list-reading-row'), row => [
+      row.querySelector('.list-reading-row-mark svg') !== null,
+      row.querySelector('.list-reading-row-facts')?.textContent ?? '',
+    ])
+    expect(said).toEqual([
+      [true, ''],
+      [true, '已在纸上'],
+    ])
   })
 
   it('says there is none when the tenant has no sessions, or none hold the words', async () => {
