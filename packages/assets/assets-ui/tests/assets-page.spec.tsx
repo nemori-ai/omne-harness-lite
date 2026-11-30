@@ -138,7 +138,7 @@ it('A9 类别按标识的码元序排，和列表里的先后无关', async () =
   expect(tabTexts()).toEqual(['a-cat', 'b-cat', 'c-cat'])
   const marked = tabs()
     .getAllByRole('tab')
-    .map(tab => tab.getAttribute('data-active'))
+    .map(tab => tab.getAttribute('data-selected'))
   expect(marked).toEqual(['true', 'false', 'false'])
 })
 
@@ -166,10 +166,11 @@ it('A10 换租户：按新租户另读一份，旧租户迟到的答复不算数
   expect(screen.queryByRole('listitem', { name: 'shell' })).toBeNull()
 })
 
-it('A1 一个页签都没有：写一句说明', async () => {
+it('A1 一个页签都没有：一句说会出现什么，一句说为什么现在没有', async () => {
   await opened([], [])
   expect(screen.queryByRole('tablist')).toBeNull()
-  expect(screen.getByText('这一层还没有可以管的资产，也没有类别带来自己的页面。')).toBeTruthy()
+  expect(screen.getByText('资产的各个类别会列在这里。')).toBeTruthy()
+  expect(screen.getByText('这个部署还没有登记任何类别。')).toBeTruthy()
 })
 
 it('A2 页签是贡献的页面与类别列表的并集：贡献的照外壳排好的次序在前，其余按标识；同名的只有一个页签', async () => {
@@ -192,7 +193,8 @@ it('A2b 一类还没有任何资产时也有页签，页面写这一类还没有
   await opened([['skill', '技能']], [])
   expect(tabTexts()).toEqual(['技能'])
   await settle()
-  expect(screen.getByText('这一类还没有资产。')).toBeTruthy()
+  expect(screen.getByText('这一类的资产会列在这里。')).toBeTruthy()
+  expect(screen.queryByText('按「新建」加第一份。')).toBeNull()
 })
 
 it('A3 放进一项而原来一个都没有：它成为选中的', async () => {
@@ -218,6 +220,30 @@ it('A4 点一个页签：选中它；原来选中的贡献页面藏起来，不�
   expect(mounted).toEqual(['+mcp'])
 })
 
+it('A4b 换到别的类再换回：通用窗格不卸下，打开的那一份还开着', async () => {
+  await opened(
+    [
+      ['skill', '技能'],
+      ['tool', '工具'],
+    ],
+    [],
+    [assetRow('skill', 'walk-skill')],
+  )
+  fireEvent.click(within(screen.getByRole('listitem', { name: 'walk-skill' })).getByRole('button'))
+  await settle()
+  expect(screen.getByRole('button', { name: '回到列表' })).toBeTruthy()
+  fireEvent.click(tabs().getByRole('tab', { name: '工具' }))
+  await settle()
+  const kept = document.getElementById(
+    tabs().getByRole('tab', { name: '技能' }).getAttribute('aria-controls')!,
+  )!
+  expect(kept.hasAttribute('hidden')).toBe(true)
+  fireEvent.click(tabs().getByRole('tab', { name: '技能' }))
+  await settle()
+  expect(kept.hasAttribute('hidden')).toBe(false)
+  expect(within(kept).getByRole('button', { name: '回到列表' })).toBeTruthy()
+})
+
 it('A5 撤下没选中的一项：选中的不变', async () => {
   const { show } = await opened([['tool', '工具']], [entry('mcp', 'MCP'), entry('skill', 'Skill')])
   fireEvent.click(tabs().getByRole('tab', { name: 'Skill' }))
@@ -233,7 +259,7 @@ it('A6 撤下选中的一项：选中的改成剩下的里次序最前的；一�
   expect(selected()).toEqual(['MCP'])
   show([])
   expect(screen.queryByRole('tablist')).toBeNull()
-  expect(screen.getByText('这一层还没有可以管的资产，也没有类别带来自己的页面。')).toBeTruthy()
+  expect(screen.getByText('资产的各个类别会列在这里。')).toBeTruthy()
 })
 
 it('A7 点过的页签刚被撤下：这次点击不留下作用，选中的是剩下的里次序最前的；它再回来时也不自动选中它', async () => {

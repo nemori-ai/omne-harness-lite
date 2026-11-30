@@ -1,11 +1,10 @@
 import type { TenantId } from '@omne-harness/public-contract'
-import { RetryIcon } from '@omne-harness/ui-kit'
+import { RetryIcon, NoticeLine } from '@omne-harness/ui-kit'
 import { useRef, type JSX } from 'react'
 import { sheetOf } from '../model/cards-machine.ts'
 import type { CardsHub } from '../model/cards-hub.ts'
 import { CardArea } from './card-area.tsx'
 import { lastEditorOf, useFocusHandoff } from './handoff.ts'
-import { NoticeLine } from './notice.tsx'
 import { useCards, useTenant } from './use-cards.ts'
 import { humanInterventionSessionCards } from '../parts.ts'
 

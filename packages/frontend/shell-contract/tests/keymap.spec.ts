@@ -60,11 +60,11 @@ const chords = (shell: Showing) =>
 describe('the keys of an action come in three layers (FE-I74)', () => {
   it('a plugin that gives one action its keys changes that action and no other', async () => {
     const { root, shell } = await world()
-    await place(root, 'weather', ['weather.refresh', { keys: 'Mod+Shift+R' }])
+    await place(root, 'weather', ['weather.refresh', { keys: 'Mod+Shift+U' }])
     expect(chords(shell)).toEqual({
       'session.stop': 'Mod+.',
       'session.new': 'Mod+N',
-      'weather.refresh': 'Mod+Shift+R',
+      'weather.refresh': 'Mod+Shift+U',
     })
     shell.show(BOB)
     expect(chords(shell)['weather.refresh']).toBe('Mod+Shift+W')
@@ -82,11 +82,11 @@ describe('the keys of an action come in three layers (FE-I74)', () => {
       root,
       'extras',
       ['session.stop', { keys: 'Mod+Shift+J' }],
-      ['weather.refresh', { keys: 'Mod+Shift+R' }],
+      ['weather.refresh', { keys: 'Mod+Shift+U' }],
     )
     expect(chords(shell)).toEqual({
       'session.stop': 'Mod+Shift+S',
-      'weather.refresh': 'Mod+Shift+R',
+      'weather.refresh': 'Mod+Shift+U',
     })
   })
 

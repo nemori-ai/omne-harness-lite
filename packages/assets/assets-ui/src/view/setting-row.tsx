@@ -16,7 +16,9 @@ import {
   MoreIcon,
   RadioGroup,
   RadioGroupItem,
+  StateWord,
   Switch,
+  NoticeLine,
 } from '@omne-harness/ui-kit'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { RenderDrawer } from '@omne-harness/shell-contract'
@@ -42,7 +44,6 @@ import {
   enumLabelOf,
   heldSent,
   LOCK_REASON,
-  SECRET_WORD,
   shownPick,
   shownValue,
   sourceLine,
@@ -51,7 +52,6 @@ import {
 import { controlOf, valueKindOf, type ValueControl } from '../model/value-control.ts'
 import { assetsSetting, assetsSettingControl } from '../parts.ts'
 import { ControlDrawContext } from './control-draw.ts'
-import { NoticeLine } from './notice.tsx'
 import { WriteReceipt } from './write-receipt.tsx'
 import { Facts, hasOwn } from './setting-facts.tsx'
 
@@ -126,50 +126,52 @@ export function RowView({ row, driver }: Props): JSX.Element {
   }, [own])
   return (
     <li className="assets-setting" data-kind={view.kind} {...assetsSetting.props}>
-      <div className="assets-setting-main">
-        <div className="assets-setting-head">
-          <h4 className="assets-setting-title">{title}</h4>
-        </div>
-        <p className="assets-setting-purpose">{purpose}</p>
-      </div>
-      {failed ? null : (
-        <div
-          ref={control}
-          className="assets-setting-control"
-          aria-busy={busyOf(row)}
-          {...assetsSettingControl.props}
-        >
-          <SetPresent.Provider value={setPressable}>
-            <Controls row={row} driver={driver} />
-          </SetPresent.Provider>
-          <div className="assets-setting-foot">
-            {pressable ? <WriteReceipt write={row.write} /> : null}
-            <Source row={row} />
-            <ClearMenu
-              row={row}
-              driver={driver}
-              onClear={() => {
-                cleared.current = true
-              }}
-            />
+      <div className="assets-setting-grid">
+        <div className="assets-setting-main">
+          <div className="assets-setting-head">
+            <h4 className="assets-setting-title">{title}</h4>
           </div>
+          <p className="assets-setting-purpose">{purpose}</p>
         </div>
-      )}
-      {failed ? null : (
-        <Disclosure label="详情" className="assets-setting-detail">
-          <FactList>
-            <Facts view={view} />
-          </FactList>
-        </Disclosure>
-      )}
-      <div className="assets-setting-notice">
-        {row.read.kind === 'failed' ? (
-          <NoticeLine
-            notice={row.read.notice}
-            action={{ label: '重试', onClick: () => driver.retryRow(row.key) }}
-          />
-        ) : null}
-        <WriteLine row={row} driver={driver} />
+        {failed ? null : (
+          <div
+            ref={control}
+            className="assets-setting-control"
+            aria-busy={busyOf(row)}
+            {...assetsSettingControl.props}
+          >
+            <SetPresent.Provider value={setPressable}>
+              <Controls row={row} driver={driver} />
+            </SetPresent.Provider>
+            <div className="assets-setting-foot">
+              {pressable ? <WriteReceipt write={row.write} /> : null}
+              <Source row={row} />
+              <ClearMenu
+                row={row}
+                driver={driver}
+                onClear={() => {
+                  cleared.current = true
+                }}
+              />
+            </div>
+          </div>
+        )}
+        {failed ? null : (
+          <Disclosure label="详情" className="assets-setting-detail">
+            <FactList>
+              <Facts view={view} />
+            </FactList>
+          </Disclosure>
+        )}
+        <div className="assets-setting-notice">
+          {row.read.kind === 'failed' ? (
+            <NoticeLine
+              notice={row.read.notice}
+              action={{ label: '重试', onClick: () => driver.retryRow(row.key) }}
+            />
+          ) : null}
+          <WriteLine row={row} driver={driver} />
+        </div>
       </div>
     </li>
   )
@@ -211,12 +213,13 @@ function ClearMenu({
     <InlineConfirm
       className="assets-setting-clear"
       tone="default"
+      undoable
       size="compact"
       confirmLabel="清除"
       consequence={`清除之后：${view.declaration.clearEffect}`}
       pending={sentKind(row) === 'clear' && waiting(row)}
-      disabled={busy}
       onConfirm={() => {
+        if (busy) return
         onClear()
         driver.clear(row.key)
       }}
@@ -224,7 +227,7 @@ function ClearMenu({
       rest={arm => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <IconButton ref={more} label="更多" size="icon-compact" disabled={busy}>
+            <IconButton ref={more} label="更多" size="icon-compact" aria-busy={busy}>
               <MoreIcon aria-hidden="true" />
             </IconButton>
           </DropdownMenuTrigger>
@@ -309,8 +312,12 @@ function SetButton({
   return (
     <Button
       type={onPress === undefined ? 'submit' : 'button'}
-      disabled={disabled || busyOf(row)}
-      onClick={onPress}
+      disabled={disabled}
+      aria-busy={busyOf(row)}
+      onClick={event => {
+        if (busyOf(row)) event.preventDefault()
+        else onPress?.()
+      }}
     >
       {pending ? <LoadingIndicator size="sm" /> : null}
       设置
@@ -406,9 +413,7 @@ function SecretInput({ row, driver }: Props): JSX.Element | null {
   if (view.kind !== 'secret') return null
   return (
     <>
-      <span className="assets-setting-secret-word" data-own={view.own}>
-        {SECRET_WORD[view.own]}
-      </span>
+      <StateWord state={view.own} />
       <form
         className="assets-setting-secret"
         onSubmit={event => {

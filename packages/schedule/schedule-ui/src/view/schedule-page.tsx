@@ -14,13 +14,14 @@ import {
   RetryIcon,
   Segmented,
   TimeIcon,
+  ReadBlock,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { readOnce, useReading, type Answer } from '../model/reading.ts'
 import type { SessionTitlesReader } from '../model/session-titles.ts'
 import { useShownAgain } from './shown-again.ts'
 import { nextText, stateNote, type ScheduleCard, type Succeeded } from '../model/words.ts'
-import { Drawn } from './drawn.tsx'
+import { shown } from './shown.ts'
 import { ReadOnEnd } from './read-on-end.tsx'
 import { JobDetailView, type JobDetailProps } from './job-detail.tsx'
 import type { JobDetail } from '../model/jobs.ts'
@@ -159,11 +160,11 @@ function Schedules({
             </div>
           }
         >
-          <Drawn reading={first} reread={reread} refused={LIST_REFUSED}>
+          <ReadBlock read={shown(first, LIST_REFUSED)} onRetry={reread}>
             {value => (
               <Pages first={value} readPage={readPage} picked={picked} onPick={setPicked} />
             )}
-          </Drawn>
+          </ReadBlock>
         </ListReadingDirectory>
         <ListReadingMain {...scheduleReading.props}>
           {jumped !== undefined ? (
@@ -297,14 +298,14 @@ function LaterPage({
   Choice): JSX.Element {
   const [page, reread] = useReading<Page>(cursor, signal => readPage(cursor, signal))
   return (
-    <Drawn reading={page} reread={reread} refused={LIST_REFUSED}>
+    <ReadBlock read={shown(page, LIST_REFUSED)} onRetry={reread}>
       {value => (
         <>
           <Rows items={value.items} {...choice} />
           {last && <ReadOnEnd next={value.next} onEnd={onMore} />}
         </>
       )}
-    </Drawn>
+    </ReadBlock>
   )
 }
 

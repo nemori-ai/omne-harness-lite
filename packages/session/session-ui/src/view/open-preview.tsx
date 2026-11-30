@@ -1,6 +1,6 @@
 import {
-  AddIcon,
   ChoiceList,
+  FileIcon,
   ChoiceRow,
   IconButton,
   Input,
@@ -13,6 +13,7 @@ import {
 import { useContext, useState } from 'react'
 import { PreviewContext } from './preview.tsx'
 import { previewKey } from '../model/preview-tabs.ts'
+import { fileNote } from '../model/file-preview.ts'
 
 export function OpenPreview() {
   const preview = useContext(PreviewContext)
@@ -26,8 +27,8 @@ export function OpenPreview() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <IconButton label="打开文件或网页">
-          <AddIcon aria-hidden="true" />
+        <IconButton ref={preview.opener} label="打开文件或网页">
+          <FileIcon aria-hidden="true" />
         </IconButton>
       </PopoverTrigger>
       <PopoverContent align="end" className="omne-preview-open" aria-label="打开文件或网页">
@@ -54,7 +55,7 @@ export function OpenPreview() {
           </IconButton>
         </form>
         {error && <InlineNotice tone="caution">{error}</InlineNotice>}
-        <p>会话已交付的文件版本</p>
+        <p className="omne-preview-open-group">会话已交付的文件版本</p>
         {files.length === 0 ? (
           <p>此会话尚无可打开的文件。</p>
         ) : (
@@ -74,7 +75,7 @@ export function OpenPreview() {
                 key={previewKey({ kind: 'file', file })}
                 value={previewKey({ kind: 'file', file })}
                 label={file.name}
-                description={file.digest}
+                description={fileNote(file, files)}
               />
             ))}
           </ChoiceList>

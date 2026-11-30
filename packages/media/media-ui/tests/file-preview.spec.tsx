@@ -22,6 +22,31 @@ describe('会话文件阅读副本', () => {
     expect(copy.textContent).toContain('图 1')
     expect(copy.querySelector('img, form, input, script')).toBeNull()
   })
+  it('HTML 的 <title> 不进正文', () => {
+    const copy = readingCopy(
+      encode('<html><head><title>页面</title></head><body><h1>发布说明</h1></body></html>'),
+      'text/html',
+    )
+    expect(copy.textContent?.trim()).toBe('发布说明')
+  })
+  it('不能预览的格式点名「取回」', () => {
+    const service = fakeMedia()
+    render(
+      <FilePreview
+        client={service.client}
+        tenant={TENANT}
+        medium={{
+          mediaType: 'application/octet-stream',
+          storage: 'memory',
+          key: 'b',
+          digest: 'd',
+          bytes: '1',
+        }}
+        name="数据.bin"
+      />,
+    )
+    expect(screen.getByRole('status').textContent).toContain('「取回」')
+  })
   it('从所选版本读取 Markdown，来源链接送到当前会话，打印只收到所见正文', async () => {
     const service = fakeMedia(256)
     const bytes = encode('# Findings\n\n[原文](https://example.org/report)\n\n20 minutes.')

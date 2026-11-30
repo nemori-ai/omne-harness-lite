@@ -217,7 +217,7 @@ describe('the action slot of one asset', () => {
       { outcome: 'not-writable', body: { reason: 'official' } },
       {
         kind: 'refused',
-        notice: { kind: 'refused', text: '这一份是部署装的官方资产，不能停用或移除。' },
+        notice: { kind: 'refused', text: '这一份是部署装的官方资产，不能禁用或移除。' },
       },
       false,
     ],
@@ -292,7 +292,7 @@ describe('the action slot of one asset', () => {
       expect(unknown.state.actions.get('review')).toMatchObject({
         kind: 'unknown',
         confirming: false,
-        notice: { kind: 'unknown', text: '结果不明：可能已经改了，也可能没有。认回一下再决定。' },
+        notice: { kind: 'unknown', text: '结果不明：可能已经改了，也可能没有。先确认一次再决定。' },
       })
       expect(submitting(unknown.state, 'op-2').effects).toEqual([])
       const recall = run(unknown.state, { kind: 'confirm', name: 'review' })
@@ -337,7 +337,7 @@ describe('the action slot of one asset', () => {
       { outcome: 'not-writable', body: { reason: 'official' } },
       {
         kind: 'refused',
-        notice: { kind: 'refused', text: '这一份是部署装的官方资产，不能停用或移除。' },
+        notice: { kind: 'refused', text: '这一份是部署装的官方资产，不能禁用或移除。' },
       },
     ],
   ] as const)('a recall answered %s', (_label, answer, action) => {

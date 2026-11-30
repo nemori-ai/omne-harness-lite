@@ -29,6 +29,7 @@ export function InlineConfirm({
   confirmLabel,
   consequence,
   tone,
+  undoable = false,
   variant = 'ghost',
   size,
   pending = false,
@@ -43,6 +44,7 @@ export function InlineConfirm({
   readonly consequence?: React.ReactNode
 
   readonly tone: ConfirmTone
+  readonly undoable?: boolean
   readonly variant?: 'ghost' | 'outline' | 'secondary'
   readonly size?: 'default' | 'compact'
   readonly pending?: boolean
@@ -55,14 +57,15 @@ export function InlineConfirm({
   const group = useRef<HTMLSpanElement>(null)
   const resting = useRef<HTMLButtonElement>(null)
   const commit = useRef<HTMLButtonElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
   const restore = useRef(false)
   useSettleCue(group, armed)
 
   useEffect(() => {
-    if (armed) commit.current?.focus({ preventScroll: true })
+    if (armed) (undoable ? commit : cancel).current?.focus({ preventScroll: true })
     else if (restore.current) (restFocus ?? resting).current?.focus({ preventScroll: true })
     restore.current = false
-  }, [armed, restFocus])
+  }, [armed, restFocus, undoable])
 
   const disarm = (returnFocus: boolean): void => {
     restore.current = returnFocus
@@ -133,7 +136,13 @@ export function InlineConfirm({
             {pending && <LoadingIndicator size="sm" />}
             {confirmLabel}
           </Button>
-          <Button variant="ghost" size={size} disabled={pending} onClick={() => disarm(true)}>
+          <Button
+            ref={cancel}
+            variant="ghost"
+            size={size}
+            disabled={pending}
+            onClick={() => disarm(true)}
+          >
             {cancelLabel}
           </Button>
         </>

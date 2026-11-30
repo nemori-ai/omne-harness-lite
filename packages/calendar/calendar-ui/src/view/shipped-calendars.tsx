@@ -10,11 +10,12 @@ import {
   StateWord,
   StatusPill,
   type StateLabel,
+  ReadBlock,
 } from '@omne-harness/ui-kit'
 import type { JSX } from 'react'
 import type { Reading } from '../model/reading.ts'
 import { calendarShippedItem } from '../parts.ts'
-import { ReadNotice } from './drawn.tsx'
+import { shown } from './shown.ts'
 
 type Client = ClientOf<CalendarProtocol>
 type Succeeded<K extends keyof CalendarProtocol['operations']> = Extract<
@@ -160,7 +161,7 @@ export function ShippedCalendars({
       </div>
       {health.kind === 'reading' && <LoadingState label="读取中" />}
       {(health.kind === 'refused' || health.kind === 'unreadable') && (
-        <ReadNotice reading={health} reread={rereadHealth} refused={() => '读不出供应健康。'} />
+        <ReadBlock read={shown(health, () => '读不出供应健康。')} onRetry={rereadHealth} />
       )}
     </div>
   )

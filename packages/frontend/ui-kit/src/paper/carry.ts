@@ -36,10 +36,17 @@ export const KEY_SHORTCUTS = [
   'Alt+Shift+ArrowUp Alt+Shift+ArrowDown Alt+Shift+ArrowLeft Alt+Shift+ArrowRight',
 ].join(' ')
 
-function landing(frame: PaperFrame, from: PaperBox, grip: Grip, by: PaperPoint): PaperBox {
+function landing(
+  frame: PaperFrame,
+  from: PaperBox,
+  grip: Grip,
+  by: PaperPoint,
+  loose: boolean,
+): PaperBox {
+  const magnet = loose ? { ...frame.magnet, on: false } : frame.magnet
   return grip.gesture === 'move'
-    ? moveBox(from, by, frame.sheet, frame.magnet)
-    : resizeBox(from, grip.corner, by, frame.sheet, frame.limits, frame.magnet)
+    ? moveBox(from, by, frame.sheet, magnet)
+    : resizeBox(from, grip.corner, by, frame.sheet, frame.limits, magnet)
 }
 
 const pressed = (event: React.KeyboardEvent<HTMLElement>): boolean =>
@@ -135,7 +142,11 @@ export function useCarry({
       if (!hold.lifted && !pastSlop(by.x, by.y)) return
       if (!hold.lifted) capture(event.currentTarget, event.pointerId)
       const distance = { x: by.x / frame.scale, y: by.y / frame.scale }
-      setHold({ ...hold, lifted: true, at: landing(frame, hold.from, hold.grip, distance) })
+      setHold({
+        ...hold,
+        lifted: true,
+        at: landing(frame, hold.from, hold.grip, distance, event.altKey),
+      })
     },
     onPointerUp: event => {
       if (hold === null || event.pointerId !== hold.pointer) return
@@ -160,7 +171,7 @@ export function useCarry({
     event.preventDefault()
     if (event.shiftKey && !resizable) return
     const { grip: which, by } = arrowed(event, direction, frame.sheet.step)
-    const next = landing(frame, box, which, by)
+    const next = landing(frame, box, which, by, event.altKey)
     if (!same(next, box)) place(box, next, which.gesture)
   }
 

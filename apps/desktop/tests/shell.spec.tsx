@@ -815,7 +815,7 @@ describe('外壳：一项坏了只坏这一项', () => {
     await act(async () => {
       await settle()
     })
-    expect(section('settings')?.textContent).toContain('这一层还没有不属于资产的设置。')
+    expect(section('settings')?.textContent).toContain('不属于资产的设置会按组列在这里。')
   })
 
   it('侧栏区的一项抛出：只有它读不出，别的侧栏项与页面照常', async () => {

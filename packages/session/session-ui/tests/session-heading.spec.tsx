@@ -120,7 +120,12 @@ it('「更多」里归档：不问，按下就发；结果是页头里出现一�
   expect(said.map(node => [node.getAttribute('role'), node.textContent])).toEqual([
     ['status', '已归档；收起 1 轮，撤回 2 项后台调用'],
   ])
-  expect((await fake.next('list-sessions')).body).toMatchObject({ cursor: null })
+  const reread = await fake.next('list-sessions')
+  expect(reread.body).toMatchObject({ cursor: null })
+  reread.answer(listPage([]))
+  await settle()
+  expect(heading().textContent).toContain('say hello')
+  expect(heading().textContent).not.toContain('新会话')
   fireEvent.keyDown(document.body, { key: 'Tab' })
   expect(heading().querySelector('.omne-session-receipt')).toBeNull()
 })

@@ -13,6 +13,8 @@ import {
   OutOfTouch,
   RetryIcon,
   ValuePill,
+  NoticeLine,
+  InlineNotice,
 } from '@omne-harness/ui-kit'
 import type { AttachedEntry, Reader } from '@omne-harness/shell-contract'
 import {
@@ -71,7 +73,6 @@ import {
   type HeadingFold,
 } from './heading-fold.tsx'
 import { useModelChoiceAsked } from '../model/model-choice-ask.ts'
-import { NoticeLine } from './notice.tsx'
 import { PartDrawContext } from './part-draw.ts'
 import { ItemView, speakerOf } from './parts.tsx'
 import { useFollowBottom } from './scroll.ts'
@@ -227,7 +228,7 @@ function Page({
   const made = useMade(state)
   const [page, setPage] = useState<HTMLDivElement | null>(null)
   const frame = useSideFrame(page)
-  const title = titleOf(state, list)
+  const title = useTitle(state, list)
   const fold = useHeadingFold(frame.header, title)
   const known = state.kind === 'open' || state.kind === 'unavailable' ? state.session : null
   const open = state.kind === 'open' ? state.session : null
@@ -333,18 +334,17 @@ function Backdrop({ empty }: { readonly empty: boolean }) {
   )
 }
 
-function titleOf(state: State, list: SessionList): string {
-  switch (state.kind) {
-    case 'none':
-      return ''
-    case 'creating':
-      return '正在建会话'
-    case 'open':
-    case 'unavailable': {
-      const listed = shownBy(list)?.sessions.find(item => item.session === state.session)
-      return listed === undefined ? '新会话' : sessionName(listed)
-    }
-  }
+type Named = Readonly<{ session: string; title: string }>
+
+function useTitle(state: State, list: SessionList): string {
+  const [named, setNamed] = useState<Named | null>(null)
+  if (state.kind === 'none') return ''
+  if (state.kind === 'creating') return '正在建会话'
+  const listed = shownBy(list)?.sessions.find(item => item.session === state.session)
+  const title = listed === undefined ? undefined : sessionName(listed)
+  if (title !== undefined && (named?.session !== state.session || named.title !== title))
+    setNamed({ session: state.session, title })
+  return title ?? (named?.session === state.session ? named.title : '新会话')
 }
 
 const SHOWN_ID = 12
@@ -524,7 +524,7 @@ function Body({
     case 'unavailable':
       return (
         <>
-          <NoticeLine notice={state.notice} neutral />
+          <InlineNotice tone="neutral">{state.notice.text}</InlineNotice>
           <Conversation
             epoch={state.session}
             content={state.content}

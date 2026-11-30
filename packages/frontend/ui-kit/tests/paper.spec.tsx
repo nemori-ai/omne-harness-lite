@@ -265,7 +265,7 @@ describe('a page', () => {
     expect(onPress).toHaveBeenCalledTimes(1)
   })
 
-  it('moves and resizes by one unit with Alt, off the grid only while the magnet is off', () => {
+  it('moves and resizes by one unit with Alt, and Alt lets go of the magnet while held', () => {
     const loose = vi.fn<PlaceBox>()
     const { unmount } = render(
       <Board>
@@ -287,11 +287,20 @@ describe('a page', () => {
         <PaperPage box={BOX} name="报告" onPlace={snapped} />
       </Board>,
     )
-    fireEvent.keyDown(screen.getByRole('button', { name: '挪动报告' }), {
-      key: 'ArrowRight',
-      altKey: true,
-    })
-    expect(snapped).not.toHaveBeenCalled()
+    const held = screen.getByRole('button', { name: '挪动报告' })
+    fireEvent.keyDown(held, { key: 'ArrowRight', altKey: true })
+    fireEvent.keyDown(held, { key: 'ArrowRight' })
+    drag(held, [100, 100], [157, 131])
+    release(held, [157, 131])
+    fireEvent.pointerDown(held, { pointerId: 1, button: 0, clientX: 100, clientY: 100 })
+    fireEvent.pointerMove(held, { pointerId: 1, clientX: 157, clientY: 131, altKey: true })
+    release(held, [157, 131])
+    expect(snapped.mock.calls).toEqual([
+      [{ ...BOX, x: 97 }, 'move'],
+      [{ ...BOX, x: 112 }, 'move'],
+      [{ ...BOX, x: 160, y: 128 }, 'move'],
+      [{ ...BOX, x: 153, y: 127 }, 'move'],
+    ])
   })
 
   it('hands nothing over from the keyboard at the edge of the paper', () => {

@@ -5,12 +5,12 @@ import {
   DropdownMenuTrigger,
   EmptyState,
   IconButton,
-  InlineConfirm,
+  ImpactPanel,
   InlineNotice,
   LoadingState,
   MoreIcon,
+  NoticeLine,
   StatusPill,
-  type NoticeAction,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
 import { EndpointConnect } from './endpoint-connect.tsx'
@@ -27,7 +27,6 @@ import type {
   McpAssets,
   McpEndpoint,
   McpGovernance,
-  McpNotice,
   McpRow,
   McpStatus,
   McpView,
@@ -37,7 +36,6 @@ export const MCP_CATEGORY = 'mcp'
 
 const NO_ENDPOINT = '接进来的 MCP 接入点会列在这里。'
 const NO_ENDPOINT_HINT = '用「新建」填它的地址，或者在会话里让 agent 帮你接。'
-const TONE = { refused: 'danger', unavailable: 'caution', unknown: 'unknown' } as const
 
 export type McpPageProps = Readonly<{
   governance: McpGovernance
@@ -63,23 +61,9 @@ export function McpPage({ governance, tenant, status }: McpPageProps): JSX.Eleme
   return view === null ? null : <McpBody reach={{ view, status, tenant, changes }} />
 }
 
-function NoticeLine({
-  notice,
-  action,
-}: {
-  readonly notice: McpNotice
-  readonly action?: NoticeAction | undefined
-}): JSX.Element {
-  return (
-    <InlineNotice
-      tone={TONE[notice.kind]}
-      role={notice.kind === 'unknown' ? 'status' : 'alert'}
-      {...(action === undefined ? {} : { action })}
-    >
-      <p>{notice.text}</p>
-    </InlineNotice>
-  )
-}
+const ENDPOINTS = Object.entries(mcpEndpoint.props)
+  .map(([key, value]) => `[${key}="${value}"]`)
+  .join('')
 
 const assetOf = (assets: McpAssets, name: string): McpAsset | undefined =>
   assets.kind === 'read' ? assets.entries.find(entry => entry.row.name === name) : undefined
@@ -87,6 +71,21 @@ const assetOf = (assets: McpAssets, name: string): McpAsset | undefined =>
 function McpBody({ reach }: { readonly reach: Reach }): JSX.Element {
   const { view } = reach
   const snapshot = useSyncExternalStore(view.subscribe, view.getSnapshot)
+  const page = useRef<HTMLDivElement>(null)
+  const removing = useRef<Readonly<{ name: string; at: number }> | null>(null)
+  const holdings = snapshot.kind === 'read' ? snapshot.holdings : null
+  useEffect(() => {
+    const gone = removing.current
+    if (gone === null || holdings === null) return
+    if (holdings.some(endpoint => endpoint.name === gone.name)) return
+    removing.current = null
+    const left = page.current?.querySelectorAll<HTMLElement>(ENDPOINTS) ?? []
+    left[Math.min(gone.at, left.length - 1)]?.querySelector<HTMLElement>('button')?.focus()
+  }, [holdings])
+  const remove = (name: string): void => {
+    removing.current = { name, at: holdings?.findIndex(endpoint => endpoint.name === name) ?? 0 }
+    view.remove(name)
+  }
   switch (snapshot.kind) {
     case 'reading':
       return <LoadingState label="正在读取 MCP 的接入点……" />
@@ -94,7 +93,7 @@ function McpBody({ reach }: { readonly reach: Reach }): JSX.Element {
       return <NoticeLine notice={snapshot.notice} action={{ label: '重试', onClick: view.read }} />
     case 'read':
       return (
-        <div className="mcp-page" {...mcpPage.props}>
+        <div ref={page} className="mcp-page" {...mcpPage.props}>
           {snapshot.partial ? (
             <NoticeLine
               notice={{
@@ -111,6 +110,7 @@ function McpBody({ reach }: { readonly reach: Reach }): JSX.Element {
               endpoint={endpoint}
               asset={assetOf(snapshot.assets, endpoint.name)}
               reach={reach}
+              remove={remove}
             />
           ))}
         </div>
@@ -124,10 +124,12 @@ function Endpoint({
   endpoint,
   asset,
   reach,
+  remove,
 }: {
   readonly endpoint: McpEndpoint
   readonly asset: McpAsset | undefined
   readonly reach: Reach
+  readonly remove: (name: string) => void
 }): JSX.Element {
   const { view } = reach
   const DefaultRow = view.Row
@@ -144,7 +146,7 @@ function Endpoint({
       <div className="mcp-endpoint-head">
         <h3 className="mcp-endpoint-title">{endpoint.name}</h3>
         {asset === undefined || asset.row.origin === 'official' ? null : (
-          <AssetMenu name={endpoint.name} asset={asset} view={view} />
+          <AssetMenu name={endpoint.name} asset={asset} view={view} remove={remove} />
         )}
       </div>
       {asset?.row.enabled === false ? <StatusPill tone="neutral">已禁用</StatusPill> : null}
@@ -178,64 +180,57 @@ function Endpoint({
   )
 }
 
-const REMOVED = '移除不能撤销：这个接入点和它的设置都去掉，agent 不能再调它的动作。'
+const REMOVED = '不会保留：这个接入点和它的设置都去掉，agent 不能再调它的动作；移除不能撤销。'
 
 const inFlight = (action: McpAssetAction): boolean =>
   action.kind === 'submitting' || action.kind === 'unknown'
 
-/** Disable or enable at once, since it is undone the same way; removing asks once, with what goes. */
+/** Disable or enable at once, since it is undone the same way; removing asks once, in the impact panel, with what goes. */
 function AssetMenu({
   name,
   asset,
   view,
+  remove,
 }: {
   readonly name: string
   readonly asset: McpAsset
   readonly view: McpView
+  readonly remove: (name: string) => void
 }): JSX.Element {
   const more = useRef<HTMLButtonElement>(null)
-  const arming = useRef(false)
+  const [asking, setAsking] = useState(false)
   const busy = inFlight(asset.action)
   const { enabled } = asset.row
   return (
-    <InlineConfirm
-      tone="danger"
-      size="compact"
-      confirmLabel="确认移除"
-      consequence={REMOVED}
-      pending={asset.action.kind === 'submitting'}
-      disabled={busy}
-      onConfirm={() => view.remove(name)}
-      restFocus={more}
-      rest={arm => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <IconButton ref={more} label="更多" size="icon-compact" disabled={busy}>
-              <MoreIcon aria-hidden="true" />
-            </IconButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            onCloseAutoFocus={event => {
-              if (arming.current) event.preventDefault()
-              arming.current = false
-            }}
-          >
-            <DropdownMenuItem onSelect={() => view.setEnabled(name, !enabled)}>
-              {enabled ? '禁用' : '启用'}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => {
-                arming.current = true
-                arm()
-              }}
-            >
-              移除
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-    />
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton ref={more} label="更多" size="icon-compact" disabled={busy}>
+            <MoreIcon aria-hidden="true" />
+          </IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => view.setEnabled(name, !enabled)}>
+            {enabled ? '禁用' : '启用'}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setAsking(true)}>移除…</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ImpactPanel
+        open={asking}
+        onOpenChange={setAsking}
+        title={`移除「${name}」`}
+        kept={REMOVED}
+        confirmLabel="确认移除"
+        cancelLabel="不移除"
+        tone="danger"
+        returnFocus={() => more.current}
+        onConfirm={() => {
+          setAsking(false)
+          if (!inFlight(asset.action)) remove(name)
+        }}
+      />
+    </>
   )
 }
 

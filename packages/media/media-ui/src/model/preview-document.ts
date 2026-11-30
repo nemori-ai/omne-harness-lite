@@ -99,7 +99,7 @@ function inertMarkup(source: string, word: boolean): DocumentFragment {
     },
     protocols: { href: ['https', 'http'], src: ['data'] },
     clobber: [],
-    strip: ['script', 'style', 'iframe', 'object', 'template'],
+    strip: ['script', 'style', 'iframe', 'object', 'template', 'title'],
   })
   const template = document.createElement('template')
   template.innerHTML = toHtml(safe)

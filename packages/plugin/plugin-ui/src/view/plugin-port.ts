@@ -59,7 +59,7 @@ export type PluginEntry = Readonly<{
     enabled: boolean
     summary: Readonly<{ title: string; description: string }> | null
   }>
-  settings: readonly Readonly<{ key: string }>[]
+  settings: readonly Readonly<{ key: string; view: Readonly<{ kind: string }> }>[]
   detail: PluginDetail | null
   action:
     | Readonly<{ kind: 'none' | 'submitting' }>

@@ -1,6 +1,6 @@
 import type { ActionItem, ActionLayer } from './slots.ts'
 
-/** The keys of the system and of editing: copy, paste, undo, quit, close, and moving the focus. */
+/** The keys of the system and of editing: copy, paste, undo, reload, quit, close, and moving the focus. */
 export const RESERVED_CHORDS: readonly string[] = Object.freeze([
   'Mod+C',
   'Mod+V',
@@ -8,6 +8,8 @@ export const RESERVED_CHORDS: readonly string[] = Object.freeze([
   'Mod+A',
   'Mod+Z',
   'Mod+Shift+Z',
+  'Mod+R',
+  'Mod+Shift+R',
   'Mod+Q',
   'Mod+W',
   'Tab',

@@ -210,7 +210,13 @@
   .omne-media-pages nav {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
+    gap: var(--omne-space-inline);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-media-forward {
+    transform: rotate(180deg);
   }
 }
 

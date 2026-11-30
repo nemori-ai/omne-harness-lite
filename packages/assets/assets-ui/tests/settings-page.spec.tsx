@@ -239,7 +239,7 @@ it('读不了时一句话与「重试」，重试从头再读；没有一项时�
   expect(again.body).toMatchObject({ scope: INDEPENDENT, after: null })
   again.answer({ outcome: 'succeeded', body: { items: [], next: null, completeness: 'complete' } })
   await settle()
-  expect(screen.getByText('这一层还没有不属于资产的设置。')).toBeTruthy()
+  expect(screen.getByText('不属于资产的设置会按组列在这里。')).toBeTruthy()
 })
 
 it('P0 the settings page, its groups and its rows carry their parts', async () => {
@@ -247,6 +247,10 @@ it('P0 the settings page, its groups and its rows carry their parts', async () =
   const on = (name: string) => document.querySelectorAll(`[data-omne-part="${name}"]`)
   expect(on('assets.settings-page')[0]?.classList.contains('assets-settings')).toBe(true)
   expect(on('assets.settings-page.group')).toHaveLength(2)
+  expect([...on('assets.settings-page.group')].map(group => group.className)).toEqual([
+    'omne-section',
+    'omne-section',
+  ])
   expect(on('assets.setting')[0]?.tagName).toBe('LI')
   expect(on('assets.setting.control')[0]?.classList.contains('assets-setting-control')).toBe(true)
 })

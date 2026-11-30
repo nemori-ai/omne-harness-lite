@@ -28,6 +28,19 @@
     height: var(--omne-control-height);
   }
 
+  .canvas-bare {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    translate: -50% 0;
+    margin: var(--omne-space-section) 0 0;
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-ui);
+    color: var(--omne-ink-faint);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
   .canvas-thing {
     display: contents;
   }
@@ -82,10 +95,9 @@
     position: relative;
     height: 100%;
   }
-  .canvas-leaf > .canvas-more {
-    position: absolute;
-    top: 0;
-    right: 0;
+
+  .canvas-leaf-more {
+    display: contents;
   }
 
   .canvas-rename {

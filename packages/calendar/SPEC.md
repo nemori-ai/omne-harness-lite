@@ -182,7 +182,7 @@
 - 禁用：选「生效的日历」时版本字段不出现，不画灰掉的字段。日期为空时「查」不可点。
 - 内容过长：名字、说明与折叠里的原因换行，不截断。
 - 反馈：「查」的结果看得见，原地到达；在查的时候只有「查」显示等待，上一次的结果先让开。查不到时，一句行内通知写在这一行下面，表不出现。别的都是读，没有回执。
-- 用的件：`PageColumn`、`PageHeader`、`Section`；`SettingRow`；`FactList`、`FactRow`；`Disclosure`；`StatusPill`（「生效」）；`StateWord`（行尾的词）；`Input`、`Select`、`Button`；`LoadingState`、`LoadingIndicator`、`EmptyState`、`InlineNotice`。
+- 用的件：`PageColumn`、`PageHeader`、`Section`；`SettingRow`；`FactList`、`FactRow`；`Disclosure`；`StatusPill`（「生效」）；`StateWord`（行尾的词）；`Input`、`Select`、`Button`；`ReadBlock`（每节的一次读）；`LoadingState`、`LoadingIndicator`、`EmptyState`、`InlineNotice`。
 
 **通知与语气**（语气的规则见索引的 C3、C4 与 L7、L8）
 

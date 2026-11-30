@@ -40,7 +40,7 @@ import { useStay } from './desk/stay.ts'
 import { Float } from './float.tsx'
 import type { ShellNote } from './say-note.ts'
 import { useShellNote, useShutOnTurn } from './say-note-view.tsx'
-import { goHome, homeOf, mergedOf } from './home.ts'
+import { goHome, homeOf, mergedOf, waitingTitleOf } from './home.ts'
 import type { FloatPlaces } from './float-place.ts'
 import { useConflicts, useSlot, useWatched } from './hooks.ts'
 import { Item } from './item.tsx'
@@ -342,6 +342,7 @@ function Back(props: {
   scope: string | undefined
   item: BackItem | undefined
   conflict: SlotConflict | undefined
+  waitingTitle: string | undefined
   away: boolean
   leaving: boolean
   element: React.RefObject<HTMLElement | null>
@@ -366,7 +367,13 @@ function Back(props: {
           {backConflictText(conflict.by)}
         </InlineNotice>
       ) : item !== undefined ? (
-        <BackBody key={item.id} item={item} scope={scope} state={state} />
+        <BackBody
+          key={item.id}
+          item={item}
+          scope={scope}
+          state={state}
+          waitingTitle={props.waitingTitle}
+        />
       ) : null}
     </section>
   )
@@ -376,12 +383,15 @@ const BackBody = memo(function BackBody(props: {
   item: BackItem
   scope: string | undefined
   state: ShellState
+  waitingTitle: string | undefined
 }) {
-  const { item, scope, state } = props
+  const { item, scope, state, waitingTitle } = props
   return (
     <Item
       scope={scope}
-      render={() => item.render({ scope, turn: state.face.turn, home: () => goHome(state) })}
+      render={() =>
+        item.render({ scope, turn: state.face.turn, home: () => goHome(state), waitingTitle })
+      }
     />
   )
 })
@@ -449,6 +459,7 @@ function useFaceFocus(
 function Workspace(
   props: SidebarProps & {
     missing: readonly string[]
+    waitingTitle: string | undefined
     floats: FloatPlaces
     note: ShellNote | null
     settings: () => void
@@ -531,6 +542,7 @@ function Workspace(
         scope={scope}
         item={back}
         conflict={backConflict}
+        waitingTitle={props.waitingTitle}
         away={!onBack}
         leaving={leaving === 'back'}
         element={backFace}
@@ -619,6 +631,7 @@ export function Shell(props: ShellProps) {
                 pages={pages}
                 shown={shown}
                 homePage={homePage}
+                waitingTitle={waitingTitleOf(merged, pages)}
                 missing={missing}
                 floats={props.floats}
                 note={note}

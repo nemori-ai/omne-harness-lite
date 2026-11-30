@@ -8,8 +8,10 @@
     max-height: 50vh;
     overflow: auto;
   }
-  .omne-preview-open .omne-choice-description {
-    overflow-wrap: anywhere;
+  .omne-preview-open-group {
+    margin-block: var(--omne-space-block) var(--omne-space-inline);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
   }
   .omne-session-side-body > [data-side-pane='session.preview'] {
     height: 100%;
@@ -55,6 +57,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .omne-preview-back {
+    align-self: flex-start;
   }
   .omne-preview-pane {
     flex: 1;

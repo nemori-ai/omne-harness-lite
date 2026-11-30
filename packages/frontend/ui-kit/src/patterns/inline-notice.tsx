@@ -113,3 +113,28 @@ export function InlineNotice({
     </div>
   ))
 }
+
+export interface NoticeFact {
+  readonly kind: 'refused' | 'unavailable' | 'unknown'
+  readonly text: string
+}
+
+const FACT_NOTICE_TONE = { refused: 'danger', unavailable: 'caution', unknown: 'unknown' } as const
+
+export function NoticeLine({
+  notice,
+  action,
+}: {
+  readonly notice: NoticeFact
+  readonly action?: NoticeAction | undefined
+}): React.JSX.Element {
+  return (
+    <InlineNotice
+      tone={FACT_NOTICE_TONE[notice.kind]}
+      role={notice.kind === 'unknown' ? 'status' : 'alert'}
+      {...(action === undefined ? {} : { action })}
+    >
+      <p>{notice.text}</p>
+    </InlineNotice>
+  )
+}
