@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { ASSET_KIND, createAssetKind } from '@omne-harness/assets-drb'
-import { assetManagementKey } from '@omne-harness/assets-cordis-contract/cordis'
+import { assetManagementKey } from '@omne-harness/assets-cordis-contract'
 import { CANVAS_PILE_KIND, createCanvasPileKind } from '@omne-harness/canvas-drb'
 import { canvasKey } from '@omne-harness/canvas-cordis-contract/cordis'
 import { putResourceKind } from '@omne-harness/drb-cordis-contract/cordis'
@@ -34,7 +34,8 @@ export const drbResourcesRow = defineRow({
       putResourceKind(child, WORKSPACE_KIND, kind)
     })
     ctx.inject([dynamisKey, assetManagementKey], child => {
-      const { management } = child.get(assetManagementKey)
+      const management = child.get(assetManagementKey)?.management
+      if (management === undefined) return
       putResourceKind(
         child,
         ASSET_KIND,
@@ -43,6 +44,7 @@ export const drbResourcesRow = defineRow({
     })
     ctx.inject([dynamisKey, canvasKey], child => {
       const canvas = child.get(canvasKey)
+      if (canvas === undefined) return
       putResourceKind(
         child,
         CANVAS_PILE_KIND,

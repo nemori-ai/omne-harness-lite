@@ -1312,6 +1312,11 @@
       "config": {}
     },
     {
+      "id": "drb-access",
+      "plugin": "drbAccessRow",
+      "config": {}
+    },
+    {
       "id": "media-access",
       "plugin": "mediaAccessRow",
       "config": {}
@@ -1339,11 +1344,6 @@
     {
       "id": "canvas-access",
       "plugin": "canvasAccessRow",
-      "config": {}
-    },
-    {
-      "id": "drb-access",
-      "plugin": "drbAccessRow",
       "config": {}
     },
     {
