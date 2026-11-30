@@ -48,6 +48,8 @@ function listeners<T>(): Listeners<T> {
 
 type Tokens = Readonly<Record<string, string>>
 
+export type AppTokens = Readonly<{ tokens: Tokens; look: string | undefined }>
+
 export type Watched<T> = {
   get(): T
   subscribe(listener: (value: T) => void): () => void
@@ -238,7 +240,7 @@ export type ShellState = {
   readonly projection: Watched<Projection | undefined> & { set(projection: Projection): void }
   readonly outside: OutsideRelay
   readonly fallen: Watched<readonly Fallen[]> & { set(fallen: readonly Fallen[]): void }
-  readonly appTokens: Watched<Tokens> & { set(tokens: Tokens): void }
+  readonly appTokens: Watched<AppTokens> & { set(tokens: AppTokens): void }
   readonly side: Watched<SidebarSide> & { set(side: SidebarSide): void }
   readonly knowsToken: (name: string) => boolean
   readonly tokens: () => readonly TokenNow[]
@@ -488,7 +490,7 @@ export function createShellState(
     projection: cell<Projection | undefined>(undefined),
     outside: outsideRelay(),
     fallen: cell<readonly Fallen[]>([]),
-    appTokens: cell<Tokens>({}),
+    appTokens: cell<AppTokens>({ tokens: {}, look: undefined }),
     side: cell<SidebarSide>('start'),
     knowsToken: options.knowsToken ?? (() => false),
     tokens: options.tokens ?? (() => []),

@@ -1,13 +1,17 @@
 import { expect, it } from 'vitest'
 import { ShellAssemblyError, slots } from '@omne-harness/shell-contract'
 
-it('exports the toast store, the figure store, the assembly error, the slot table, the contracts of the six shell points and of the actions, the key functions, the attribute a floating item is dragged by, the two point declarations, the two needs and the point a protocol need refers to, the declaration of a part with its check and its reading, the projection of the changes, and nothing else at run time', async () => {
+it('exports the toast store, the figure store, the assembly error, the slot table, the contracts of the six shell points and of the actions, the key functions, the attribute a floating item is dragged by, the two point declarations, the two needs and the point a protocol need refers to, the declaration of a part with its check and its reading, the projection of the changes, the colours a look may not take for its own with how near is too near, and nothing else at run time', async () => {
   const root = (await import('@omne-harness/shell-contract')) as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
+    'ACTION_TOKENS',
+    'APP_PART',
+    'FELL_BACK',
     'FLOAT_GRIP_ATTRIBUTE',
     'GRANTS_ITSELF',
     'KEYMAP_POINT',
     'LAYOUT_POINT',
+    'NEAR_RESERVED',
     'NO_TENANT',
     'PARTS_POINT',
     'PART_ATTRIBUTE',
@@ -15,12 +19,14 @@ it('exports the toast store, the figure store, the assembly error, the slot tabl
     'READ_FOR_ALL',
     'RENDER_POINT',
     'RESERVED_CHORDS',
+    'RESERVED_TOKENS',
     'SPEAKS_AS_SYSTEM',
     'STYLE_POINT',
     'ShellAssemblyError',
     'TOKENS_POINT',
     'actionAt',
     'actionsContract',
+    'apart',
     'attachWhile',
     'bareChord',
     'changesOn',
@@ -50,6 +56,8 @@ it('exports the toast store, the figure store, the assembly error, the slot tabl
     'shellContracts',
     'slots',
     'tenantScope',
+    'tokensPutBy',
+    'tooNear',
     'valueFault',
   ])
 })

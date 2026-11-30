@@ -56,13 +56,13 @@ function world() {
 const TOKENS = { point: 'shell.tokens', key: 'shell.app', data: { '--omne-accent': '#0a7a4a' } }
 const PORT = { point: 'notes.cards', key: 'todo', data: { anything: 1 } }
 
-type Written = Readonly<{ kind?: string; server?: unknown }>
+type Written = Readonly<{ kind?: string; server?: unknown; summary?: string }>
 
-const manifest = ({ kind, server }: Written, name = 'sea'): string =>
+const manifest = ({ kind, server, summary = 'The sea.' }: Written, name = 'sea'): string =>
   JSON.stringify({
     schema: 1,
     name,
-    summary: 'The sea.',
+    summary,
     ...(kind !== undefined && { kind }),
     client: { members: [TOKENS] },
     ...(server !== undefined && { server }),
@@ -94,6 +94,12 @@ describe('the two categories of Plugin', () => {
     expect(categories.describe('plugin', null)).toMatchObject({ point: 'plugin.plugins' })
     expect(contracts.skin.layout?.namespace).toBe('skins')
     expect(contracts.plugin.layout?.namespace).toBe('plugins')
+  })
+
+  it('both tell the create form the name is in plugin.json, so it fills the name and warns on another (UR-0693)', () => {
+    const { contracts } = world()
+    expect(contracts.skin.layout?.nameAt).toBe('plugin.json#/name')
+    expect(contracts.plugin.layout?.nameAt).toBe('plugin.json#/name')
   })
 
   it('the text on how a skin is written gives a whole manifest the reader reads as a skin', () => {
@@ -172,6 +178,32 @@ describe('judging a body', () => {
     expect(contracts.plugin.judge(plain, { capabilityName: 'sea' })).toEqual({ ok: true })
     expect(contracts.plugin.judge(skin)).toEqual({ ok: false, rejected: IS_A_SKIN })
     expect(contracts.skin.judge(plain)).toEqual({ ok: false, rejected: NOT_A_SKIN })
+  })
+
+  it.each([
+    [
+      '深海女仆工坊：鲸鱼娘守在对话两侧。',
+      { title: '深海女仆工坊', description: '鲸鱼娘守在对话两侧。' },
+    ],
+    ['The sea.', { title: 'sea', description: 'The sea.' }],
+    ['：只有冒号后面', { title: 'sea', description: '：只有冒号后面' }],
+  ])(
+    'a skin goes by the words its summary opens with, up to the first full-width colon: %s (UR-0328)',
+    async (summary, summed) => {
+      const { contracts } = world()
+      const body = await bodyOf({ kind: 'skin', summary })
+      expect(await contracts.skin.summarize?.(body)).toEqual({ ...summed, facts: [] })
+    },
+  )
+
+  it('a plugin still goes by its name, whatever its summary opens with', async () => {
+    const { contracts } = world()
+    const body = await bodyOf({ summary: '整理：把东西收好。' })
+    expect(await contracts.plugin.summarize?.(body)).toEqual({
+      title: 'sea',
+      description: '整理：把东西收好。',
+      facts: [],
+    })
   })
 
   it('rejects a skin published under another name than its manifest writes', async () => {

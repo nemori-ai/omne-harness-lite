@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
-import type { PageItem, SidebarItem } from '@omne-harness/shell-contract'
+import { PART_ATTRIBUTE, type PageItem, type SidebarItem } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { bindRegionKeys } from '../src/page/shell/keys.ts'
 import { activeSeat } from '../src/page/shell/seats.ts'
@@ -447,6 +447,17 @@ describe('外壳：窄窗口的抽屉', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(activeSeat()).toBe(pageSeat())
     expect(pageSeat()).not.toBeNull()
+  })
+
+  it('窄窗口里侧栏这个部位是抽屉，不是右上角开关那一块（UR-0671）', async () => {
+    windowWidth(false)
+    await setup({ login: 'signed-in', modules: [PAGES] })
+    const corner = document.querySelector<HTMLElement>('.shell-sidebar[data-width="sheet"]')!
+    expect(corner.getAttribute(PART_ATTRIBUTE)).toBeNull()
+    fireEvent.click(within(corner).getByRole('button', { name: SHEET_LABEL }))
+    const sheet = await screen.findByRole('dialog')
+    expect(sheet.getAttribute(PART_ATTRIBUTE)).toBe('shell.sidebar')
+    expect(document.querySelectorAll(`[${PART_ATTRIBUTE}="shell.sidebar"]`)).toHaveLength(1)
   })
 
   it('连接断开时，抽屉关着那一行在页面上的家旁边，开着只在抽屉里，同一时刻只有一处（UR-0060）', async () => {

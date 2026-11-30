@@ -317,6 +317,7 @@ describe('its body is asked of the redraw under the figure key, as on the page (
     })
     expect(carried()?.querySelector('[data-mascot]')).not.toBeNull()
     expect(document.querySelector('[data-figure-ink]')).toBeNull()
+    expect(carried()?.lastElementChild?.matches('[data-figure-count]')).toBe(true)
     expect(carried()?.style.transform).toBe(translated([300, 200]))
     expect(reachable()).not.toBeNull()
   })
