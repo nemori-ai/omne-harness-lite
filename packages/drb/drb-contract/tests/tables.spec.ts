@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   admit,
   aggregate,
+  bindDirectoryPath,
   canonicalIntent,
   decideAdjust,
   decideClose,
@@ -12,8 +13,10 @@ import {
   innerAvailability,
   leavesOf,
   memberAt,
+  pathBetween,
   resourceRefSchema,
   standingOf,
+  type DrbId,
   type MemberId,
   type Operation,
   type Standing,
@@ -272,5 +275,215 @@ describe('members and what they answer', () => {
     expect(drbSchema.safeParse({ ...open, definition: emptied }).success).toBe(true)
     expect(definitionSchema.safeParse(emptied).success).toBe(false)
     expect(definitionSchema.safeParse(open.definition).success).toBe(true)
+  })
+})
+
+describe('the refusals say what and what next', () => {
+  const tenant = tenantOf(drb('a', [workspace('w1'), workspace('w2')]), drb('b'))
+  const refused = (change: Parameters<typeof decideAdjust>[3], at = 1) => {
+    const result = decideAdjust(tenant, id('a'), at, change, AT)
+    return result.kind === 'refused' ? result : undefined
+  }
+
+  it('says the whole of each refusal of an adjustment', () => {
+    expect(refused({ remove: [m(9)] })?.refusal).toEqual({
+      code: 'unknown-member',
+      reason: 'no member m9 in this DRB',
+      next: 'show lists the members',
+    })
+    expect(refused({}, 7)).toEqual({
+      kind: 'refused',
+      refusal: {
+        code: 'stale-revision',
+        reason: 'this DRB is at revision 1',
+        next: 'show reads it again',
+      },
+      current: 1,
+    })
+    const through = [id('b'), id('a'), id('b')]
+    const crossed = decideAdjust(
+      tenantOf(drb('a', [inner('b')]), drb('b')),
+      id('b'),
+      1,
+      { add: [{ ref: inner('a'), role: ROLE }] },
+      AT,
+    )
+    expect(crossed).toEqual({
+      kind: 'refused',
+      refusal: {
+        code: 'cycle',
+        reason: `adding it would make a cycle: ${through.join(' \u2192 ')}`,
+        next: 'leave one of them out',
+      },
+      through,
+    })
+    const add = Array.from({ length: 63 }, (_, n) => ({
+      ref: workspace(`x${String(n)}`),
+      role: ROLE,
+    }))
+    expect(refused({ add })).toEqual({
+      kind: 'refused',
+      refusal: {
+        code: 'too-many-members',
+        reason: 'a DRB holds at most 64 members',
+        next: 'put some of them into a DRB of their own',
+      },
+    })
+  })
+
+  it('says the whole of each refusal of a standing', () => {
+    expect(admit('view', 'absent')).toEqual({
+      kind: 'refused',
+      refusal: {
+        code: 'not-found',
+        reason: 'no such DRB',
+        next: 'find lists the DRBs of this tenant',
+      },
+    })
+    expect(admit('adjust', 'released')).toEqual({
+      kind: 'refused',
+      refusal: {
+        code: 'released',
+        reason: 'this DRB was released: nothing is done through it any more',
+        next: 'derive makes a new one from it; show reads what it was',
+      },
+    })
+  })
+})
+
+describe('where a member lands', () => {
+  const members = (at: number | undefined) => {
+    const result = decideAdjust(
+      tenantOf(drb('a', [workspace('w1'), workspace('w2')])),
+      id('a'),
+      1,
+      { add: [{ ref: workspace('x'), role: ROLE, ...(at === undefined ? {} : { at }) }] },
+      AT,
+    )
+    return result.kind === 'adjusted'
+      ? result.drb.definition.members.map(each => each.ref.identity)
+      : []
+  }
+
+  it('puts an added member at its place, at the end when there is no place or it is past the end, at the front when it is before it', () => {
+    expect(members(0)).toEqual(['x', 'w1', 'w2'])
+    expect(members(1)).toEqual(['w1', 'x', 'w2'])
+    expect(members(2)).toEqual(['w1', 'w2', 'x'])
+    expect(members(99)).toEqual(['w1', 'w2', 'x'])
+    expect(members(undefined)).toEqual(['w1', 'w2', 'x'])
+    expect(members(-3)).toEqual(['x', 'w1', 'w2'])
+  })
+
+  it('moves the first member like any other', () => {
+    const result = decideAdjust(
+      tenantOf(drb('a', [workspace('w1'), workspace('w2')])),
+      id('a'),
+      1,
+      { move: [{ id: m(1), to: 1 }] },
+      AT,
+    )
+    expect(
+      result.kind === 'adjusted' && result.drb.definition.members.map(each => each.id),
+    ).toEqual([m(2), m(1)])
+  })
+})
+
+describe('what is a DRB member and what only looks like one', () => {
+  const lookalike = workspace(id('b'))
+  const tenant = tenantOf(drb('a', [lookalike]), drb('b', [workspace('w')]))
+
+  it('follows only the members that are DRBs, and no edge leaves a DRB that is gone or not there', () => {
+    expect(pathBetween(tenant, id('a'), id('b'))).toBeNull()
+    expect(holdersOf(tenant, id('b'))).toEqual([])
+    expect(memberAt(tenant, id('a'), [m(1), m(1)])).toBeNull()
+    expect(leavesOf(tenant, inner('a')).map(each => each.member.ref)).toEqual([lookalike])
+    expect(pathBetween(tenantOf(drb('a', [inner('x')])), id('a'), id('b'))).toBeNull()
+    expect(leavesOf(tenantOf(drb('a', [inner('x'), workspace('w')])), inner('a')).length).toBe(1)
+    expect(
+      pathBetween(
+        tenantOf(drb('a', [inner('b')]), drb('b', [inner('c')], DELETED)),
+        id('a'),
+        id('c'),
+      ),
+    ).toBeNull()
+    expect(
+      pathBetween(
+        tenantOf(drb('a', [inner('b')]), drb('b', [inner('c')], RELEASED)),
+        id('a'),
+        id('c'),
+      ),
+    ).toEqual([id('a'), id('b'), id('c')])
+  })
+
+  it('ends a walk over a member graph that already holds a cycle', () => {
+    const ring = tenantOf(drb('a', [inner('b')]), drb('b', [inner('a')]), drb('c'))
+    expect(pathBetween(ring, id('a'), id('c') as DrbId)).toBeNull()
+    expect(pathBetween(ring, id('a'), id('b'))).toEqual([id('a'), id('b')])
+  })
+})
+
+describe('one intent from many keys', () => {
+  it('orders keys the same whichever way they came', () => {
+    const keys = Array.from({ length: 40 }, (_, n) => `k${String((n * 17) % 40).padStart(2, '0')}`)
+    const sorted = keys.toSorted()
+    const forward = Object.fromEntries(sorted.map((key, n) => [key, n]))
+    const backward = Object.fromEntries(sorted.toReversed().map((key, n) => [key, n]))
+    const shuffled = Object.fromEntries(keys.map(key => [key, sorted.indexOf(key)]))
+    expect(Object.keys(JSON.parse(canonicalIntent(forward)) as object)).toEqual(sorted)
+    expect(canonicalIntent(backward).startsWith('{"k00":39')).toBe(true)
+    expect(Object.keys(JSON.parse(canonicalIntent(shuffled)) as object)).toEqual(sorted)
+    expect(canonicalIntent({ a: 1, b: 2, c: 3 })).toBe('{"a":1,"b":2,"c":3}')
+    expect(canonicalIntent({ b: 2, c: 3, a: 1 })).toBe('{"a":1,"b":2,"c":3}')
+  })
+})
+
+describe('a path given to a directory member', () => {
+  const ROOT = '/r/s'
+  const bound = (input: string, root = ROOT) => {
+    const result = bindDirectoryPath(root, input)
+    return result.ok ? result.path : result.reason
+  }
+
+  it('is read below the root, and refused for what leaves it or names nothing', () => {
+    const table: readonly (readonly [string, string])[] = [
+      ['/x', 'absolute'],
+      ['\\x', 'absolute'],
+      ['~', 'absolute'],
+      ['~/x', 'absolute'],
+      ['C:\\x', 'absolute'],
+      ['c:/x', 'absolute'],
+      ['a:b', 'absolute'],
+      ['', 'empty'],
+      ['a\0b', 'nul'],
+      ['.', 'scope-root'],
+      ['./', 'scope-root'],
+      ['./.', 'scope-root'],
+      ['a/..', 'scope-root'],
+      ['a/./..', 'scope-root'],
+      ['a/../..', 'outside'],
+      ['..', 'outside'],
+      ['../x', 'outside'],
+      ['a/b/../../..', 'outside'],
+      ['a', '/r/s/a'],
+      ['a//b', '/r/s/a/b'],
+      ['a///b', '/r/s/a/b'],
+      ['a/./b', '/r/s/a/b'],
+      ['a/b/', '/r/s/a/b'],
+      ['a/b//', '/r/s/a/b'],
+      ['a\\b', '/r/s/a/b'],
+      ['a\\\\b', '/r/s/a/b'],
+      ['a/b/../c', '/r/s/a/c'],
+      ['a~b', '/r/s/a~b'],
+      ['ab:c', '/r/s/ab:c'],
+      ['1:x', '/r/s/1:x'],
+      ['.../x', '/r/s/.../x'],
+      ['a/.x', '/r/s/a/.x'],
+    ]
+    expect(table.map(([input]) => [input, bound(input)])).toEqual(table)
+  })
+
+  it('goes below a root however many slashes end it', () => {
+    expect(bound('a', '/r/s/')).toBe('/r/s/a')
+    expect(bound('a', '/r/s//')).toBe('/r/s/a')
   })
 })

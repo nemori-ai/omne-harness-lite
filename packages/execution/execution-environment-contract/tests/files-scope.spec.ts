@@ -32,6 +32,18 @@ describe('a side with several roots allows the union of what lies below each', (
     expect(scopeRootOf({}, 'read', '/w/c', 'linux')).toBeUndefined()
   })
 
+  it('names the deepest root whatever the order the roots are given in', () => {
+    const roots = ['/w/a', '/w/a/deep', '/w/a/deep/er', '/w/b']
+    for (const order of [roots, roots.toReversed(), [roots[1]!, roots[0]!, roots[3]!, roots[2]!]]) {
+      expect(scopeRootOf({ read: order }, 'read', '/w/a/deep/er/x', 'linux')).toBe('/w/a/deep/er')
+      expect(scopeRootOf({ write: order }, 'write', '/w/a/deep/x', 'linux')).toBe('/w/a/deep')
+      expect(scopeRootOf({ read: order }, 'read', '/w/a/x', 'linux')).toBe('/w/a')
+    }
+    expect(scopeRootOf({ read: ['C:\\w', 'c:\\w\\d'] }, 'read', 'C:\\W\\D\\x', 'win32')).toBe(
+      'c:\\w\\d',
+    )
+  })
+
   it('allows nothing on a side with no root at all, unlike a side left out', () => {
     expect(withinScope({ read: [] }, 'read', '/w/a', 'linux')).toBe(false)
     expect(withinScope({ read: [] }, 'write', '/w/a', 'linux')).toBe(true)
@@ -54,6 +66,11 @@ describe('a side with several roots allows the union of what lies below each', (
     )
     expect(filesScopeKey({ read: ['/w/a', '/w/b'] })).not.toEqual(filesScopeKey({ read: '/w/a' }))
     expect(filesScopeKey({ read: [] })).not.toEqual(filesScopeKey({}))
+    expect(filesScopeKey({ write: '/w/b' })).toEqual([null, '/w/b'])
+    expect(filesScopeKey({ read: '/w/a', write: ['/w/c', '/w/b'] })).toEqual([
+      '/w/a',
+      ['/w/b', '/w/c'],
+    ])
   })
 })
 

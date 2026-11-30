@@ -8,13 +8,15 @@ import {
   type ResourceRef,
   type TenantId,
 } from '@omne-harness/drb-contract'
-import { createDrbServices } from '../src/index.ts'
+import type { ResourceKind } from '@omne-harness/drb-contract'
+import { createDrbServices, type DrbStore } from '../src/index.ts'
 import {
   brokenKind,
   createMemoryStore,
   directoryKind,
   fakePorts,
   kindsOf,
+  type MemoryStore,
 } from '../src/testing/index.ts'
 
 export const TENANT = 'tenant-1' as TenantId
@@ -31,14 +33,25 @@ export const inner = (id: DrbId): ResourceRef => ({ kind: DRB_KIND, identity: id
 export const role = (name: string) => ({ name, purpose: `the ${name}` })
 
 /** The services over a memory store, a kind of directories, a kind that throws, and every port as a double. */
-export function world(hidden: readonly string[] = ['/hidden']) {
+export function world(
+  hidden: readonly string[] = ['/hidden'],
+  extra: Readonly<{
+    /** Answers of the repository the services see in place of the memory store's own. */
+    over?: (real: MemoryStore) => Partial<DrbStore>
+    kinds?: Readonly<Record<string, ResourceKind>>
+  }> = {},
+) {
   const store = createMemoryStore()
   const ports = fakePorts()
   let minted = 0
   let minute = 0
   const services = createDrbServices({
-    store,
-    kinds: kindsOf({ workspace: directoryKind(new Set(hidden)), broken: brokenKind }),
+    store: { ...store, ...extra.over?.(store) },
+    kinds: kindsOf({
+      workspace: directoryKind(new Set(hidden)),
+      broken: brokenKind,
+      ...extra.kinds,
+    }),
     ports: ports.ports,
     clock: {
       now: () => {
