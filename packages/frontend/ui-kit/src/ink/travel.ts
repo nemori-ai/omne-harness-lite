@@ -444,6 +444,7 @@ export class Journeys {
       held: false,
       along: along ?? null,
     })
+    this.emit()
     this.wake()
   }
 
@@ -453,6 +454,7 @@ export class Journeys {
     const origin = { x: at.x - size / 2, y: at.y - size / 2 }
     const remnant = this.add(left, OWN_PAPER, origin, 1, size)
     this.drying.set(remnant.id, { start: inkNow(), duration, from: 1 })
+    this.emit()
     this.wake()
   }
 

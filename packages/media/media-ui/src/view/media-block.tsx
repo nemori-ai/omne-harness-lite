@@ -88,26 +88,35 @@ type Shown =
   | Readonly<{ kind: 'shown'; url: string }>
   | Readonly<{ kind: 'unreadable'; reason: string }>
 
+const READING: Shown = { kind: 'reading' }
+
 /** The address of the bytes of a medium, read through the protocol: the original, or a thumbnail. */
 function useAddress(props: MediaBlockProps, ref: Reference, whole: boolean): Shown {
   const { client, tenant } = props
-  const [shown, setShown] = useState<Shown>({ kind: 'reading' })
+  const of = `${ref.storage} ${ref.key} ${ref.digest}`
+  const [read, setRead] = useState<{ of: string; shown: Shown }>({ of, shown: READING })
   useEffect(() => {
     let live = true
-    let url: string | null = null
-    setShown({ kind: 'reading' })
-    void readWhole({ client, tenant, ref, target: whole ? null : THUMBNAIL }).then(read => {
+    void readWhole({ client, tenant, ref, target: whole ? null : THUMBNAIL }).then(answer => {
       if (!live) return
-      if (read.kind === 'unreadable') return setShown(read)
-      url = URL.createObjectURL(new Blob([new Uint8Array(read.bytes)], { type: read.mediaType }))
-      setShown({ kind: 'shown', url })
+      if (answer.kind === 'unreadable') return setRead({ of, shown: answer })
+      const url = URL.createObjectURL(
+        new Blob([new Uint8Array(answer.bytes)], { type: answer.mediaType }),
+      )
+      setRead({ of, shown: { kind: 'shown', url } })
     })
     return () => {
       live = false
-      if (url !== null) URL.revokeObjectURL(url)
     }
-  }, [client, tenant, ref.storage, ref.key, ref.digest, whole])
-  return shown
+  }, [client, tenant, of, whole])
+  const url = read.shown.kind === 'shown' ? read.shown.url : null
+  useEffect(
+    () => () => {
+      if (url !== null) URL.revokeObjectURL(url)
+    },
+    [url],
+  )
+  return read.of === of ? read.shown : READING
 }
 
 const altOf = (read: Read): string => (read.size === null ? '图片' : `图片 ${read.size}`)

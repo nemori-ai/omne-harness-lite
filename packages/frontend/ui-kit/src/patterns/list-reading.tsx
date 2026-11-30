@@ -6,6 +6,7 @@ import { cn } from '../lib/utils.ts'
 import { type DataAttributes } from './ai/data-attributes.ts'
 import { GlideMenu } from './ai/glide-menu.tsx'
 import { IconButton } from './icon-button.tsx'
+import { useMotionCue } from '../motion/motion.ts'
 import { PageHeader } from './page-header.tsx'
 
 export function ListReadingPage({
@@ -170,15 +171,19 @@ export function ListReadingRow({
 }
 
 export function ListReadingMain({
+  reading = null,
   className,
   children,
   ...data
 }: DataAttributes & {
+  readonly reading?: string | null
   readonly className?: string
   readonly children: React.ReactNode
 }): React.JSX.Element {
+  const node = useRef<HTMLDivElement>(null)
+  useMotionCue(node, reading, { kind: 'content' })
   return (
-    <div {...data} className={cn('list-reading-main', className)}>
+    <div {...data} ref={node} className={cn('list-reading-main', className)}>
       {children}
     </div>
   )

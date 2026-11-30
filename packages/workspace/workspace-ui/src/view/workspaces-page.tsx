@@ -206,7 +206,7 @@ function Workspaces({ client, tenant, newId, onChange }: Props): JSX.Element {
             onShow={row => open({ kind: 'workspace', row })}
           />
         </ListReadingDirectory>
-        <ListReadingMain>
+        <ListReadingMain reading={registering ? 'register' : (showing?.summary.workspace ?? null)}>
           {registering ? (
             <Register
               client={client}
@@ -269,7 +269,8 @@ function WorkspaceRows({
   if (list.kind === 'unread') return <LoadingState label="正在读……" />
   if (list.kind === 'unreadable')
     return <InlineNotice tone="neutral">列不出：{list.reason}</InlineNotice>
-  if (list.value.length === 0) return <EmptyState title="还没有工作区。登记一个目录开始。" />
+  if (list.value.length === 0)
+    return <EmptyState icon={FolderIcon} title="还没有工作区。登记一个目录开始。" />
   return (
     <>
       {list.value.map(row => (

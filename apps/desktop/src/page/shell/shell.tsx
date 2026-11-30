@@ -33,6 +33,7 @@ import {
   type Box,
   type FaceFlip,
   type FigureControl,
+  ContactIcon,
 } from '@omne-harness/ui-kit'
 import type { Connectivity } from '../connectivity.ts'
 import { NO_FIGURE_DEVICE, type FigureDevice } from './desk/device.ts'
@@ -232,9 +233,9 @@ function Gate(props: { state: ShellState; connectivity: Connectivity }) {
         ) : gate !== undefined ? (
           <Item key={gate.id} render={() => gate.render({})} />
         ) : props.connectivity === 'connecting' ? (
-          <LoadingState className="shell-connecting" label={CONNECTING_TEXT} />
+          <LoadingState label={CONNECTING_TEXT} />
         ) : (
-          <EmptyState title={NO_LOGIN_TEXT} still />
+          <EmptyState icon={ContactIcon} title={NO_LOGIN_TEXT} still />
         )}
       </div>
     </div>
@@ -275,8 +276,7 @@ export function Lacks(props: { lacks: readonly Lack[]; slot: LackSlot }) {
   const said = props.lacks.flatMap(lack =>
     lack.kind === 'connecting' ? [] : [lackText(lack, props.slot)],
   )
-  if (said.length < props.lacks.length)
-    return <LoadingState className="shell-connecting" label={CONNECTING_TEXT} />
+  if (said.length < props.lacks.length) return <LoadingState label={CONNECTING_TEXT} />
   return [...new Set(said)].map(text => (
     <InlineNotice key={text} tone="caution" role="status" className="shell-page-lack" still>
       {text}

@@ -139,7 +139,7 @@ function Drbs({
             }
           </Drawn>
         </ListReadingDirectory>
-        <ListReadingMain {...drbReading.props}>
+        <ListReadingMain {...drbReading.props} reading={picked?.id ?? null}>
           {picked === null ? (
             <ReadingState>
               <EmptyState

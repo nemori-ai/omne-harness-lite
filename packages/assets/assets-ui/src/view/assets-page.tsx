@@ -7,6 +7,7 @@ import {
   PageHeader,
   RailPane,
   NoticeLine,
+  ResourceIcon,
 } from '@omne-harness/ui-kit'
 import { useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
 import type { CategoriesRead, CategoryNames } from '../model/category-names.ts'
@@ -209,7 +210,11 @@ function Rail({ entries, data, reading, chosen, choose, extras, generic, head }:
     return reading ? (
       <LoadingState label="正在读取资产……" />
     ) : (
-      <EmptyState title="资产的各个类别会列在这里。" hint="这个部署还没有登记任何类别。" />
+      <EmptyState
+        icon={ResourceIcon}
+        title="资产的各个类别会列在这里。"
+        hint="这个部署还没有登记任何类别。"
+      />
     )
   const labelOf = (category: string) => contributed.get(category)?.label ?? extras.label(category)
   const paneOf = (category: string): ReactNode => {

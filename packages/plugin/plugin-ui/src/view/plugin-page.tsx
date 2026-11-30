@@ -17,6 +17,7 @@ import {
   ReadingToolbar,
   StatusPill,
   Switch,
+  ResourceIcon,
 } from '@omne-harness/ui-kit'
 import { memberName } from '@omne-harness/plugin-protocol'
 import {
@@ -120,7 +121,7 @@ function PluginBody({ view, declared, pointAt, go, data }: BodyProps): JSX.Eleme
   return (
     <>
       {listed.entries.length === 0 ? (
-        <EmptyState title={NO_PLUGIN} hint={NO_PLUGIN_HINT} />
+        <EmptyState icon={ResourceIcon} title={NO_PLUGIN} hint={NO_PLUGIN_HINT} />
       ) : (
         <div hidden={entry !== undefined}>
           <GlideMenu>

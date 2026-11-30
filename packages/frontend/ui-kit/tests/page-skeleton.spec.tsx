@@ -27,6 +27,7 @@ import {
   Section,
   SettingRow,
   TooltipProvider,
+  TimeIcon,
 } from '../src/index.ts'
 
 /*
@@ -256,7 +257,7 @@ function Records({
         </ListReadingDirectory>
         <ListReadingMain>
           <ReadingState>
-            <EmptyState still title="选一个日程看它的安排。" />
+            <EmptyState icon={TimeIcon} still title="选一个日程看它的安排。" />
           </ReadingState>
         </ListReadingMain>
       </ListReadingWorkspace>

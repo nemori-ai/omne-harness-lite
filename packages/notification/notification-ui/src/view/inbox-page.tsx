@@ -8,6 +8,7 @@ import {
   PageHeader,
   RetryIcon,
   Segmented,
+  MailIcon,
 } from '@omne-harness/ui-kit'
 import type { JSX, ReactNode } from 'react'
 import type { InboxDriver } from '../model/inbox-driver.ts'
@@ -198,6 +199,7 @@ function Body({ state, driver, focus, row }: BodyProps): JSX.Element {
       />
       {!empty ? null : read.kind === 'ready' ? (
         <EmptyState
+          icon={MailIcon}
           role="status"
           title={state.filter === 'all' ? '收件箱是空的' : '没有未了结的通知'}
           hint="来源发给你的通知会列在这里。"
