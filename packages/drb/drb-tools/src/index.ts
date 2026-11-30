@@ -1,6 +1,6 @@
 export { answerDrb, createDrbAuthor, DRB_GATES, drbExecutor, drbToolModule } from './author.ts'
 export { attachDrbReleaseSource, attachDrbSource, drbSourceOf } from './port.ts'
-export type { DrbCallSource } from './port.ts'
+export type { DrbCallSource, DrbCaller } from './port.ts'
 export {
   drbAdoption,
   drbCommandNames,

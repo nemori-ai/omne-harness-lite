@@ -283,7 +283,7 @@ export type Consumer = Readonly<{
 }>;
 export interface Consumers {
     using(tenant: TenantId, drbs: readonly DrbId[]): Promise<PortRead<readonly Consumer[]>>;
-    select(asker: Asker, consumer: string, drb: DrbId | null): Promise<PortAnswer>;
+    select(asker: Asker, consumer: string, drb: DrbId | null, request: string): Promise<PortAnswer>;
     selected(tenant: TenantId, consumer: string): Promise<PortRead<DrbId | null>>;
 }
 export type PortAnswer = Readonly<{
@@ -644,8 +644,8 @@ export interface DrbManage {
     history(asker: Asker, id: DrbId, after: number, limit: number): Promise<Outcome<readonly RecordEntry[]>>;
 }
 export interface DrbUse {
-    use(asker: Asker, by: Actor, consumer: string, drb: DrbId): Promise<Outcome<null>>;
-    leave(asker: Asker, by: Actor, consumer: string): Promise<Outcome<DrbId | null>>;
+    use(asker: Asker, by: Actor, consumer: string, drb: DrbId, request: string): Promise<Outcome<null>>;
+    leave(asker: Asker, by: Actor, consumer: string, request: string): Promise<Outcome<DrbId | null>>;
     subscribe(asker: Asker, consumer: string, drb: DrbId, filter: Json | null): Promise<Outcome<null>>;
     unsubscribe(asker: Asker, consumer: string, drb: DrbId): Promise<Outcome<null>>;
     handoff(asker: Asker, by: Actor, input: Readonly<{

@@ -332,18 +332,35 @@ describe('doing something through a DRB', () => {
 })
 
 describe('using, handing over and ending a DRB', () => {
+  it('hands the consumer the request key of each use and leave, the same key again on a resend', async () => {
+    const w = world()
+    const id = await w.make('Spring', [])
+    w.ports.answers.select = { kind: 'unknown' }
+    expect(await w.services.use.use(ASKER, AGENT, 'session-1', id, 'u1')).toEqual({
+      kind: 'unknown',
+    })
+    w.ports.answers.select = { kind: 'done' }
+    valueOf(await w.services.use.use(ASKER, AGENT, 'session-1', id, 'u1'))
+    valueOf(await w.services.use.leave(ASKER, AGENT, 'session-1', 'l1'))
+    expect(w.ports.selecting).toEqual([
+      { consumer: 'session-1', drb: id, request: 'u1' },
+      { consumer: 'session-1', drb: id, request: 'u1' },
+      { consumer: 'session-1', drb: null, request: 'l1' },
+    ])
+  })
+
   it('asks the consumer to select it and records who began and stopped using it; a consumer that refuses changes nothing', async () => {
     const w = world()
     const id = await w.make('Spring', [])
-    valueOf(await w.services.use.use(ASKER, AGENT, 'session-1', id))
+    valueOf(await w.services.use.use(ASKER, AGENT, 'session-1', id, 'u1'))
     expect(w.ports.selected.get('session-1')).toBe(id)
     w.ports.answers.select = { kind: 'refused', reason: 'the session is archived' }
-    expect(await w.services.use.use(ASKER, AGENT, 'session-2', id)).toMatchObject({
+    expect(await w.services.use.use(ASKER, AGENT, 'session-2', id, 'u2')).toMatchObject({
       refusal: { code: 'refused-by-consumer', reason: 'the session is archived' },
     })
     w.ports.answers.select = { kind: 'done' }
-    expect(valueOf(await w.services.use.leave(ASKER, AGENT, 'session-1'))).toBe(id)
-    expect(valueOf(await w.services.use.leave(ASKER, AGENT, 'session-1'))).toBeNull()
+    expect(valueOf(await w.services.use.leave(ASKER, AGENT, 'session-1', 'l1'))).toBe(id)
+    expect(valueOf(await w.services.use.leave(ASKER, AGENT, 'session-1', 'l2'))).toBeNull()
     expect(
       valueOf(await w.services.manage.history(ASKER, id, 1, 10)).map(entry => entry.what),
     ).toEqual([
@@ -407,8 +424,8 @@ describe('using, handing over and ending a DRB', () => {
     const { manage, use, operate, close } = w.services
     const input = { title: 'x', purpose: '', scope: '', members: [], request: 'r-bad' }
     expect(await refusedAs(manage.create(ASKER, bad, input))).toBe('invalid-actor')
-    expect(await refusedAs(use.use(ASKER, bad, 'session-1', id))).toBe('invalid-actor')
-    expect(await refusedAs(use.leave(ASKER, bad, 'session-1'))).toBe('invalid-actor')
+    expect(await refusedAs(use.use(ASKER, bad, 'session-1', id, 'u1'))).toBe('invalid-actor')
+    expect(await refusedAs(use.leave(ASKER, bad, 'session-1', 'l1'))).toBe('invalid-actor')
     const doing = { drb: id, operation: 'drafts.write', input: { path: 'a' }, request: null }
     expect(await refusedAs(operate.do(ASKER, bad, doing))).toBe('invalid-actor')
     expect(await refusedAs(close.release(ASKER, bad, id, 'any'))).toBe('invalid-actor')
@@ -497,7 +514,7 @@ describe('using, handing over and ending a DRB', () => {
       'already-released',
     )
     expect(codeOf(await w.services.close.impact(ASKER, id, 'release'))).toBe('already-released')
-    expect(codeOf(await w.services.use.use(ASKER, AGENT, 'session-9', id))).toBe('released')
+    expect(codeOf(await w.services.use.use(ASKER, AGENT, 'session-9', id, 'u9'))).toBe('released')
   })
 
   it('deletes only what is of the DRB itself, a DRB in use with what a release takes, and then it is not found', async () => {

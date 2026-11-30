@@ -3407,6 +3407,7 @@ export declare const drbProtocol: {
             readonly countsAsAccess: true;
             readonly effect: 'commit';
             readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly controlId: string;
                 readonly drb: string;
                 readonly session: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
@@ -3445,6 +3446,7 @@ export declare const drbProtocol: {
             readonly countsAsAccess: true;
             readonly effect: 'commit';
             readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly controlId: string;
                 readonly session: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;

@@ -6,16 +6,21 @@ export type DrbCallSource = Readonly<{
   tenant: TenantId
   /** Who asks, as the DRB services judge what it may see and do. */
   principal: unknown
-  /** The agent the records of DRB name as having acted. */
-  agent: string
-  /** The session this call started in: it selects, leaves, subscribes and hands over. */
-  session: string
+  /** The verified agent the records name and the session this call started in; denied when the call is not a session's agent. */
+  caller(): Promise<DrbCaller>
+  /** This tool call's own identity: the request key of a change it asks the session for. */
+  call: string
   /** The application services of DRB, read at each call; undefined when they cannot be had now. */
   services(): DrbServices | undefined
   calling?: Calling
   /** The DRB the session of this call has selected now: null when it uses none. A fact of the session. */
   selected(): Promise<PortRead<DrbId | null>>
 }>
+
+export type DrbCaller =
+  | Readonly<{ kind: 'caller'; agent: string; session: string }>
+  | Readonly<{ kind: 'denied' }>
+  | Readonly<{ kind: 'unavailable'; reason: string }>
 
 const attachments = new WeakMap<AbortSignal, DrbCallSource>()
 

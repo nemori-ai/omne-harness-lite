@@ -105,6 +105,7 @@ export type Call = Readonly<{ asker: Asker; target: OperationSpec['target']; arg
 /** Every port of DRB as a double that keeps what it was asked and answers what the test sets. */
 export function fakePorts() {
   const selected = new Map<string, DrbId | null>()
+  const selecting: Readonly<{ consumer: string; drb: DrbId | null; request: string }>[] = []
   const idle = new Map<string, Instant | null>()
   const subscribed = new Map<DrbId, Set<string>>()
   const pruned: Readonly<{ consumer: string; drbs: readonly DrbId[] }>[] = []
@@ -121,7 +122,8 @@ export function fakePorts() {
         if (at !== null && drbs.includes(at)) using.push({ ref, idleSince: idle.get(ref) ?? null })
       return read(using)
     },
-    async select(_asker, consumer, drb) {
+    async select(_asker, consumer, drb, request) {
+      selecting.push({ consumer, drb, request })
       if (answers.select.kind === 'done') selected.set(consumer, drb)
       return answers.select
     },
@@ -171,6 +173,7 @@ export function fakePorts() {
       given = { ...all, ...Object.fromEntries(names.map(name => [name, undefined])) }
     },
     selected,
+    selecting,
     idle,
     subscribed,
     pruned,
