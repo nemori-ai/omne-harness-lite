@@ -14,12 +14,18 @@
 - `NotificationSubscriptionBody` · `notification-protocol.d.ts`
 - `NotificationSummaryBody` · `notification-protocol.d.ts`
 - `NotificationViewBody` · `notification-protocol.d.ts`
+- `TIERED_STRATEGY_KIND` · `tiered-params.d.ts`
+- `TieredParamsBody` · `tiered-params.d.ts`
+- `TieredSchedule` · `tiered-params.d.ts`
+- `TieredScope` · `tiered-params.d.ts`
+- `isTieredParams` · `tiered-params.d.ts`
 - `notificationProtocol` · `notification-protocol.d.ts`
 
 ## 声明文件 `index.d.ts`
 
 ```ts
 export { notificationProtocol, type NotificationDestinationBody, type NotificationProtocol, type NotificationChannelBody, type NotificationSourceBody, type NotificationStrategyBody, type NotificationSubscriptionBody, type NotificationSummaryBody, type NotificationViewBody, } from './notification-protocol.ts';
+export { TIERED_STRATEGY_KIND, isTieredParams, type TieredParamsBody, type TieredSchedule, type TieredScope, } from './tiered-params.ts';
 ```
 
 ## 声明文件 `notification-protocol.d.ts`
@@ -292,6 +298,21 @@ declare const summary: {
                             ];
                         };
                     };
+                    readonly snoozedUntil: {
+                        readonly rule: {
+                            readonly kind: 'one-of';
+                            readonly rules: readonly [
+                                {
+                                    readonly kind: 'instant';
+                                },
+                                {
+                                    readonly kind: 'null';
+                                }
+                            ];
+                        };
+                        readonly optional: true;
+                        readonly since: 2;
+                    };
                 };
             };
         };
@@ -562,6 +583,21 @@ declare const view: {
                                 }
                             ];
                         };
+                    };
+                    readonly snoozedUntil: {
+                        readonly rule: {
+                            readonly kind: 'one-of';
+                            readonly rules: readonly [
+                                {
+                                    readonly kind: 'instant';
+                                },
+                                {
+                                    readonly kind: 'null';
+                                }
+                            ];
+                        };
+                        readonly optional: true;
+                        readonly since: 2;
                     };
                 };
             };
@@ -915,6 +951,61 @@ declare const strategy: {
                 readonly kind: 'boolean';
             };
         };
+        readonly ceiling: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly windowMs: {
+                                rule: {
+                                    readonly kind: 'positive-integer';
+                                };
+                            };
+                            readonly max: {
+                                rule: {
+                                    readonly kind: 'positive-integer';
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly failure: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                            readonly reason: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                            readonly at: {
+                                rule: {
+                                    readonly kind: 'instant';
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
     };
 };
 declare const destination: {
@@ -1251,6 +1342,7 @@ export declare const notificationProtocol: {
                                 readonly how: "dismissed" | "done";
                             } | null;
                             readonly seenAt: import("@omne-harness/utc-instant").Instant | null;
+                            readonly snoozedUntil?: import("@omne-harness/utc-instant").Instant | null;
                             readonly supersededBy: {
                                 readonly event: string;
                                 readonly source: string;
@@ -1329,6 +1421,7 @@ export declare const notificationProtocol: {
                             readonly how: "dismissed" | "done";
                         } | null;
                         readonly seenAt: import("@omne-harness/utc-instant").Instant | null;
+                        readonly snoozedUntil?: import("@omne-harness/utc-instant").Instant | null;
                         readonly supersededBy: {
                             readonly event: string;
                             readonly source: string;
@@ -1378,6 +1471,7 @@ export declare const notificationProtocol: {
                         readonly how: "dismissed" | "done";
                     } | null;
                     readonly seenAt: import("@omne-harness/utc-instant").Instant | null;
+                    readonly snoozedUntil?: import("@omne-harness/utc-instant").Instant | null;
                     readonly supersededBy: {
                         readonly event: string;
                         readonly source: string;
@@ -1389,6 +1483,7 @@ export declare const notificationProtocol: {
                         readonly how: "dismissed" | "done";
                     } | null;
                     readonly seenAt: import("@omne-harness/utc-instant").Instant | null;
+                    readonly snoozedUntil?: import("@omne-harness/utc-instant").Instant | null;
                     readonly supersededBy: {
                         readonly event: string;
                         readonly source: string;
@@ -1423,6 +1518,62 @@ export declare const notificationProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
+        readonly 'snooze-notification': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly resolved: {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly how: "dismissed" | "done";
+                    } | null;
+                    readonly seenAt: import("@omne-harness/utc-instant").Instant | null;
+                    readonly snoozedUntil?: import("@omne-harness/utc-instant").Instant | null;
+                    readonly supersededBy: {
+                        readonly event: string;
+                        readonly source: string;
+                    } | null;
+                }>;
+                readonly 'no-change': import("@omne-harness/public-contract").Codec<{
+                    readonly resolved: {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly how: "dismissed" | "done";
+                    } | null;
+                    readonly seenAt: import("@omne-harness/utc-instant").Instant | null;
+                    readonly snoozedUntil?: import("@omne-harness/utc-instant").Instant | null;
+                    readonly supersededBy: {
+                        readonly event: string;
+                        readonly source: string;
+                    } | null;
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "request";
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "restore-first" | "superseded";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'commit';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 2;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly event: string;
+                readonly recipient: {
+                    readonly kind: "person";
+                } | {
+                    readonly kind: "agent";
+                    readonly ref: string;
+                };
+                readonly source: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly until: import("@omne-harness/utc-instant").Instant | null;
+            }>;
+        };
         readonly 'query-send': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
@@ -1434,6 +1585,7 @@ export declare const notificationProtocol: {
                                 readonly how: "dismissed" | "done";
                             } | null;
                             readonly seenAt: import("@omne-harness/utc-instant").Instant | null;
+                            readonly snoozedUntil?: import("@omne-harness/utc-instant").Instant | null;
                             readonly supersededBy: {
                                 readonly event: string;
                                 readonly source: string;
@@ -1769,6 +1921,10 @@ export declare const notificationProtocol: {
         readonly 'read-strategy': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly ceiling: {
+                        readonly max: number;
+                        readonly windowMs: number;
+                    } | null;
                     readonly chosen: {
                         readonly kind: string;
                         readonly params: import("@omne-harness/json-text").JsonValue;
@@ -1779,6 +1935,11 @@ export declare const notificationProtocol: {
                         readonly revision: number;
                         readonly since: import("@omne-harness/utc-instant").Instant;
                     };
+                    readonly failure: {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly kind: string;
+                        readonly reason: string;
+                    } | null;
                     readonly focus: boolean;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
@@ -1806,6 +1967,10 @@ export declare const notificationProtocol: {
         readonly 'set-strategy': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly ceiling: {
+                        readonly max: number;
+                        readonly windowMs: number;
+                    } | null;
                     readonly chosen: {
                         readonly kind: string;
                         readonly params: import("@omne-harness/json-text").JsonValue;
@@ -1816,9 +1981,18 @@ export declare const notificationProtocol: {
                         readonly revision: number;
                         readonly since: import("@omne-harness/utc-instant").Instant;
                     };
+                    readonly failure: {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly kind: string;
+                        readonly reason: string;
+                    } | null;
                     readonly focus: boolean;
                 }>;
                 readonly 'no-change': import("@omne-harness/public-contract").Codec<{
+                    readonly ceiling: {
+                        readonly max: number;
+                        readonly windowMs: number;
+                    } | null;
                     readonly chosen: {
                         readonly kind: string;
                         readonly params: import("@omne-harness/json-text").JsonValue;
@@ -1829,6 +2003,11 @@ export declare const notificationProtocol: {
                         readonly revision: number;
                         readonly since: import("@omne-harness/utc-instant").Instant;
                     };
+                    readonly failure: {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly kind: string;
+                        readonly reason: string;
+                    } | null;
                     readonly focus: boolean;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
@@ -1862,6 +2041,10 @@ export declare const notificationProtocol: {
         readonly 'set-focus': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly ceiling: {
+                        readonly max: number;
+                        readonly windowMs: number;
+                    } | null;
                     readonly chosen: {
                         readonly kind: string;
                         readonly params: import("@omne-harness/json-text").JsonValue;
@@ -1872,9 +2055,18 @@ export declare const notificationProtocol: {
                         readonly revision: number;
                         readonly since: import("@omne-harness/utc-instant").Instant;
                     };
+                    readonly failure: {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly kind: string;
+                        readonly reason: string;
+                    } | null;
                     readonly focus: boolean;
                 }>;
                 readonly 'no-change': import("@omne-harness/public-contract").Codec<{
+                    readonly ceiling: {
+                        readonly max: number;
+                        readonly windowMs: number;
+                    } | null;
                     readonly chosen: {
                         readonly kind: string;
                         readonly params: import("@omne-harness/json-text").JsonValue;
@@ -1885,6 +2077,11 @@ export declare const notificationProtocol: {
                         readonly revision: number;
                         readonly since: import("@omne-harness/utc-instant").Instant;
                     };
+                    readonly failure: {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly kind: string;
+                        readonly reason: string;
+                    } | null;
                     readonly focus: boolean;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
@@ -1902,6 +2099,80 @@ export declare const notificationProtocol: {
             readonly since: 2;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly on: boolean;
+                readonly recipient: {
+                    readonly kind: "person";
+                } | {
+                    readonly kind: "agent";
+                    readonly ref: string;
+                };
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'set-wake-ceiling': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly ceiling: {
+                        readonly max: number;
+                        readonly windowMs: number;
+                    } | null;
+                    readonly chosen: {
+                        readonly kind: string;
+                        readonly params: import("@omne-harness/json-text").JsonValue;
+                    } | null;
+                    readonly effective: {
+                        readonly kind: string;
+                        readonly params: import("@omne-harness/json-text").JsonValue;
+                        readonly revision: number;
+                        readonly since: import("@omne-harness/utc-instant").Instant;
+                    };
+                    readonly failure: {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly kind: string;
+                        readonly reason: string;
+                    } | null;
+                    readonly focus: boolean;
+                }>;
+                readonly 'no-change': import("@omne-harness/public-contract").Codec<{
+                    readonly ceiling: {
+                        readonly max: number;
+                        readonly windowMs: number;
+                    } | null;
+                    readonly chosen: {
+                        readonly kind: string;
+                        readonly params: import("@omne-harness/json-text").JsonValue;
+                    } | null;
+                    readonly effective: {
+                        readonly kind: string;
+                        readonly params: import("@omne-harness/json-text").JsonValue;
+                        readonly revision: number;
+                        readonly since: import("@omne-harness/utc-instant").Instant;
+                    };
+                    readonly failure: {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly kind: string;
+                        readonly reason: string;
+                    } | null;
+                    readonly focus: boolean;
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "bound-shorter" | "request";
+                    readonly why: string;
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'commit';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 2;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly ceiling: {
+                    readonly max: number;
+                    readonly windowMs: number;
+                } | null;
                 readonly recipient: {
                     readonly kind: "person";
                 } | {
@@ -2180,4 +2451,70 @@ export type NotificationSourceBody = RuleValue<typeof source>;
 export type NotificationChannelBody = RuleValue<typeof channel>;
 export type NotificationStrategyBody = RuleValue<typeof strategy>;
 export {};
+```
+
+## 声明文件 `tiered-params.d.ts`
+
+```ts
+export declare const TIERED_STRATEGY_KIND = "notification.tiered";
+export type TieredSchedule = Readonly<{
+    kind: 'every';
+    minutes: number;
+}> | Readonly<{
+    kind: 'weekly';
+    weekdays: readonly number[];
+    times: readonly string[];
+}> | Readonly<{
+    kind: 'none';
+}>;
+export type TieredScope = Readonly<{
+    kind: 'all';
+}> | Readonly<{
+    kind: 'subject';
+    equals: string;
+}> | Readonly<{
+    kind: 'subject-prefix';
+    prefix: string;
+}>;
+export type TieredParamsBody = Readonly<{
+    strong: Readonly<{
+        kind: 'now';
+    }> | Readonly<{
+        kind: 'batch';
+        batch: string;
+    }>;
+    batches: readonly Readonly<{
+        name: string;
+        schedule: TieredSchedule;
+        boundMs: number;
+    }>[];
+    assign: readonly Readonly<{
+        source: string;
+        type: string | null;
+        scope: TieredScope | null;
+        batch: string;
+    }>[];
+    quiet: readonly Readonly<{
+        weekdays: readonly number[];
+        from: string;
+        to: string;
+        breakthrough: Readonly<{
+            named: boolean;
+            types: readonly Readonly<{
+                source: string;
+                type: string;
+            }>[];
+        }>;
+    }>[];
+    holdWhenBusy: boolean;
+    rate: Readonly<{
+        windowMs: number;
+        max: number;
+    }> | null;
+    remind: Readonly<{
+        afterMs: number;
+    }> | null;
+    debounceMs: number;
+}>;
+export declare function isTieredParams(value: unknown): value is TieredParamsBody;
 ```
