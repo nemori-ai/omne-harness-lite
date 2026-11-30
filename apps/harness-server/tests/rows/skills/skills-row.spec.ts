@@ -73,7 +73,11 @@ import {
 
 const ranking = { k1: 1.2, b: 0.75 }
 const NO_OFFICIAL: OfficialSkillPorts = { assets: () => [], directoryOf: () => undefined }
-const NO_WORKSPACE = { sources: () => undefined, contractOf: () => undefined }
+const NO_WORKSPACE = {
+  sources: () => undefined,
+  contractOf: () => undefined,
+  selected: () => undefined,
+}
 const signal = new AbortController().signal
 const cleanups: (() => Promise<void> | void)[] = []
 

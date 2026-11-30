@@ -835,6 +835,12 @@ importers:
       '@omne-harness/dispatch-tools':
         specifier: workspace:*
         version: link:../../packages/dispatch/dispatch-tools
+      '@omne-harness/drb-contract':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb-contract
+      '@omne-harness/drb-cordis-contract':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb-cordis-contract
       '@omne-harness/dynamis':
         specifier: workspace:*
         version: link:../../packages/dynamis/dynamis

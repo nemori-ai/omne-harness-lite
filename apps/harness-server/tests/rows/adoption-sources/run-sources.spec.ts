@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { BodyContract, CategoryView } from '@omne-harness/assets'
-import { access, accountCodec, organizationCodec, tenant } from '@omne-harness/legal-identity'
+import {
+  access,
+  accountCodec,
+  organizationCodec,
+  tenant,
+  tenantCodec,
+  workspaceCodec,
+} from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   runIdOf,
@@ -12,10 +19,13 @@ import {
 } from '@omne-harness/session-contract'
 import { testingWorkspace } from '@omne-harness/session-contract/testing'
 import type { SourceAdoption, WorkspaceSources } from '@omne-harness/workspace-contract'
+import type { DrbServices } from '@omne-harness/drb-contract'
 import {
   adoptRunSources,
+  adoptWorkspace,
   type RunSourcesPorts,
 } from '../../../src/rows/adoption-sources/run-sources.ts'
+import { createSelectedTurns } from '../../../src/rows/tenant-assets/selected-turns.ts'
 
 const organization = organizationCodec.parse('org_0123456789abcdefghjkmnpqrs')
 const account = accountCodec.parse('acc_0123456789abcdefghjkmnpqrs')
@@ -30,6 +40,11 @@ const START = { kind: 'startRun', input: { entry: 'input' } } as unknown as Extr
   AdoptionEvidenceCommand,
   { kind: 'startRun' }
 >
+const workspaceText = (workspace: typeof WORKSPACE) => {
+  const encoded = workspaceCodec.encode(workspace)
+  if (!encoded.ok) throw new Error('workspace')
+  return encoded.value
+}
 const ADOPTED: SourceAdoption = {
   kind: 'adopted',
   reading: { workspace: WORKSPACE, instance: 'wsi_1' as never, revision: 1, packages: [] },
@@ -79,6 +94,8 @@ function world(read: RunSourcesPorts['readWork'], adopt?: WorkspaceSources<unkno
     readWork: read,
     sources: () => sources,
     categories: () => categories,
+    drb: () => undefined,
+    turns: createSelectedTurns(),
     report: reason => void reported.push(reason),
   }
   return { ports, adopted, reported }
@@ -159,5 +176,136 @@ describe('adopting the sources of the workspace when a run starts', () => {
       await adoptRunSources({ ...absent.ports, [missing]: () => undefined }, START, WHO)
       expect([absent.adopted, absent.reported]).toEqual([[], ['the workspace sources are absent']])
     }
+  })
+})
+
+describe('adopting the sources a DRB gives when a run starts', () => {
+  const DRB = 'drb_0123456789' as const
+  const atDrb = snapshot({
+    creation: { workspace: null, drb: { drb: DRB, basis: 'b' } },
+  })
+  const OTHER = testingWorkspace('wsp_bcdefghjkmnpqrstvwxyz23456')
+  const source = (workspace: typeof WORKSPACE, instance: string) => ({
+    key: `workspace:${instance}`,
+    source: { kind: 'workspace', workspace: workspaceText(workspace), instance },
+    from: [],
+  })
+  const usable = (layer: readonly unknown[], revision = 3, unread: readonly unknown[] = []) =>
+    ({
+      kind: 'done',
+      value: { state: 'usable', revision, roots: [], layer, unread },
+    }) as unknown as Awaited<ReturnType<DrbServices['selection']['of']>>
+
+  function drbWorld(answers: (() => Promise<unknown>)[]) {
+    const w = world(async () => succeed(atDrb))
+    const asked: unknown[] = []
+    const selection = {
+      of: async (asker: unknown, id: unknown) => {
+        asked.push({ asker, id })
+        const next = answers.shift()
+        if (next === undefined) throw new Error('asked once too often')
+        return next() as never
+      },
+    }
+    const ports: RunSourcesPorts = { ...w.ports, drb: () => ({ selection }) }
+    const tenant = tenantCodec.encode(WHO.tenant)
+    if (!tenant.ok) throw new Error('tenant')
+    const recall = (key: string) => ports.turns.recall(tenant.value, key)
+    return { ...w, ports, asked, recall }
+  }
+
+  it('asks the DRB once a turn, adopts each workspace it gives under its own key, and keeps the order and the revision', async () => {
+    const one = source(WORKSPACE, 'wsi_1')
+    const two = source(OTHER, 'wsi_2')
+    const asset = { key: 'asset:tenant/x', source: { kind: 'asset', asset: 'tenant/x' }, from: [] }
+    const w = drbWorld([async () => usable([two, asset, one]), async () => usable([one], 4)])
+    expect(await adoptWorkspace(w.ports, WHO, atDrb, 'run-1')).toBeNull()
+    expect(await adoptWorkspace(w.ports, WHO, atDrb, 'run-1')).toBeNull()
+    expect(w.asked).toEqual([
+      { asker: { tenant: expect.any(String), principal: 'caller' }, id: DRB },
+    ])
+    expect(w.adopted.map(each => (each as { input: { key: string } }).input.key)).toEqual([
+      'run-1\nworkspace:wsi_2',
+      'run-1\nworkspace:wsi_1',
+    ])
+    expect(w.recall('run-1')).toEqual({
+      state: 'adopted',
+      drb: DRB,
+      revision: 3,
+      members: [
+        { kind: 'workspace', key: 'workspace:wsi_2', workspace: OTHER, instance: 'wsi_2' },
+        { kind: 'asset', key: 'asset:tenant/x', asset: 'tenant/x' },
+        { kind: 'workspace', key: 'workspace:wsi_1', workspace: WORKSPACE, instance: 'wsi_1' },
+      ],
+    })
+    expect(await adoptWorkspace(w.ports, WHO, atDrb, 'run-2')).toBeNull()
+    expect(w.recall('run-2')).toMatchObject({ state: 'adopted', revision: 4 })
+    expect(w.recall('run-1')).toMatchObject({ state: 'adopted', revision: 3 })
+  })
+
+  it('records a DRB not in use as not applicable, and every answer it cannot read as unreadable', async () => {
+    const cases = [
+      [
+        async () => ({ kind: 'done', value: { state: 'unusable', reason: 'released' } }),
+        'not-applicable',
+        null,
+      ],
+      [
+        async () => ({ kind: 'basis-unavailable', reason: 'x' }),
+        'unreadable',
+        'the DRB selection answered basis-unavailable',
+      ],
+      [async () => ({ kind: 'unknown' }), 'unreadable', 'the DRB selection answered unknown'],
+      [
+        async () => usable([source(WORKSPACE, 'wsi_1')], 1, [['m']]),
+        'unreadable',
+        'some members of the DRB cannot be read now',
+      ],
+      [
+        async () => usable([{ key: 'k', source: { kind: 'printer' }, from: [] }]),
+        'unreadable',
+        'the source k is of no kind this layer knows',
+      ],
+      [
+        async () => {
+          throw new Error('gone')
+        },
+        'unreadable',
+        'asking the DRB threw: Error: gone',
+      ],
+    ] as const
+    for (const [answer, state, reported] of cases) {
+      const w = drbWorld([answer])
+      expect(await adoptWorkspace(w.ports, WHO, atDrb, 'run-1')).toBe(reported)
+      expect(w.recall('run-1')?.state).toBe(state)
+      expect(w.adopted).toEqual([])
+    }
+    const absent = drbWorld([])
+    const none = { ...absent.ports, drb: () => undefined }
+    expect(await adoptWorkspace(none, WHO, atDrb, 'run-1')).toBe('the DRB service is absent')
+    const failing = drbWorld([async () => usable([source(WORKSPACE, 'wsi_1')])])
+    const down = world(
+      async () => succeed(atDrb),
+      async () => ({ kind: 'unavailable', diagnostic: 'd' }),
+    )
+    const ports = { ...down.ports, drb: failing.ports.drb, turns: failing.ports.turns }
+    expect(await adoptWorkspace(ports, WHO, atDrb, 'run-1')).toBe(
+      'the workspace sources of workspace:wsi_1 answered unavailable',
+    )
+    expect(failing.recall('run-1')?.state).toBe('unreadable')
+  })
+
+  it('leaves a session at a workspace or at none as it was: the DRB is not asked', async () => {
+    const w = drbWorld([])
+    expect(await adoptWorkspace(w.ports, WHO, snapshot(), 'run-1')).toBeNull()
+    expect(
+      await adoptWorkspace(w.ports, WHO, snapshot({ creation: { workspace: null } }), 'run-2'),
+    ).toBeNull()
+    expect([w.asked, w.recall('run-1'), w.recall('run-2'), w.adopted.length]).toEqual([
+      [],
+      undefined,
+      undefined,
+      1,
+    ])
   })
 })

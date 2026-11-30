@@ -7,6 +7,7 @@ import {
   sessionKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { workspaceSourcesKey } from '@omne-harness/workspace-cordis-contract/cordis'
+import { drbKey, type DrbService } from '@omne-harness/drb-cordis-contract/cordis'
 import {
   canonicalText,
   contentDigest,
@@ -43,6 +44,7 @@ import { prepareInitialContext, type PreparedBlock } from './initial-context.ts'
 import { jsonOf } from './json.ts'
 import { recallInitialContext } from './recall-context.ts'
 import { lastTurnOf, madeFrom, type Turn } from '../tenant-assets/turn.ts'
+import { selectedTurnsOf } from '../tenant-assets/selected-turns.ts'
 import { plannedResidents, type PlannedResidents, type ResidentReport } from './residents.ts'
 import { TOOL_CATEGORY } from '../agent-adoptions/table.ts'
 import { adoptForStartedRun, adoptWorkspace, type RunSourcesPorts } from './run-sources.ts'
@@ -304,6 +306,8 @@ function runSourcesOf(ctx: Context, leftOut: ResidentReport | undefined): Adopti
     readWork: access => coordinator.get(sessionKey)?.work.readWork(access),
     sources: () => ctx.get(workspaceSourcesKey),
     categories: () => ctx.get(assetCategoriesKey)?.view,
+    drb: () => ctx.get(drbKey) as DrbService | undefined,
+    turns: selectedTurnsOf(ctx),
     report: reason => logger.warn('the run starts without a workspace layer: %s', reason),
     leftOut:
       leftOut ?? (reason => logger.warn('a resident is left out of the session: %s', reason)),
