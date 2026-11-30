@@ -109,7 +109,7 @@ type Fold = Readonly<{ from: Rect; to: Rect; at: number }>
 
 type Moving = {
   readonly window: WidgetWindow
-  readonly asked: Asked
+  asked: Asked
   dock: Dock
   edge: Edge | null
   display: Display
@@ -223,7 +223,8 @@ function moved(
   }
 }
 
-function replaced(one: Moving, screens: Screens): void {
+function replaced(one: Moving, screens: Screens, asked: Asked = one.asked): Moving {
+  one.asked = asked
   const placed = placeOf(one.asked, placeAt(one.full, one.display, one.edge), screens)
   one.display = placed.display
   one.edge = placed.edge
@@ -232,10 +233,12 @@ function replaced(one: Moving, screens: Screens): void {
   one.fold = undefined
   one.drawn = shown(one)
   one.window.place(one.drawn)
+  return one
 }
 
 export type DeskMotion = Readonly<{
   add(key: string, asked: Asked, kept: Place | undefined, window: WidgetWindow): void
+  update(key: string, asked: Asked): void
   remove(key: string): Place | undefined
   grip(key: string): void
   drop(key: string): void
@@ -335,6 +338,10 @@ export function deskMotion(
       window.show()
       schedule()
     },
+    update(key, asked) {
+      const one = moving.get(key)
+      if (one !== undefined) kept(key, replaced(one, screens, asked))
+    },
     remove(key) {
       if (grip?.key === key) grip = undefined
       const one = moving.get(key)
@@ -380,10 +387,7 @@ export function deskMotion(
     },
     displaysChanged() {
       settleGrip()
-      for (const [key, one] of moving) {
-        replaced(one, screens)
-        kept(key, one)
-      }
+      for (const [key, one] of moving) kept(key, replaced(one, screens))
       schedule()
     },
     clear() {
