@@ -10,6 +10,7 @@ import {
   RetryIcon,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+import { documentType } from '../model/document-types.ts'
 import {
   ACCEPTED_TYPES,
   AttachmentTray,
@@ -83,7 +84,10 @@ function useTray(props: AttachmentTrayProps): AttachmentTray | null {
 
 export const pickedOf = (file: File): PickedFile => ({
   name: file.name,
-  type: file.type,
+  type:
+    file.type === '' || file.type === 'application/octet-stream'
+      ? (documentType(file.name) ?? file.type)
+      : file.type,
   size: file.size,
   read: async () => new Uint8Array(await file.arrayBuffer()),
   blob: file,
@@ -307,7 +311,7 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
       <IconButton
         type="button"
         size="icon-compact"
-        label="附加图片、语音或 PDF"
+        label="选择会话附件"
         {...mediaTrayAttach.props}
         onClick={() => input.current?.click()}
       >

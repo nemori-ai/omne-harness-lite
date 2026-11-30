@@ -37,6 +37,8 @@ export interface MediaContentBlock {
 }
 
 export interface FileContentBlock {
+  readonly name?: string
+  readonly presentation?: 'preview'
   readonly kind: 'file'
   readonly id: BlockId
   readonly visibility: Visibility
@@ -86,7 +88,11 @@ export type ReferenceContentBlock = Readonly<{
   /** Given by whoever took the medium into custody; a block from a caller does not bring its own. */
   facts?: MediaFacts
   snapshot?: RepresentationSnapshot
-}>
+}> &
+  (
+    | Readonly<{ name?: never; presentation?: never }>
+    | Readonly<{ kind: 'file'; name: string; presentation?: 'preview' }>
+  )
 
 export type ContentBlock =
   | TextContentBlock
@@ -113,6 +119,8 @@ export type ContentBlockRejection =
   | 'facts'
   | 'snapshot'
   | 'origin'
+  | 'name'
+  | 'presentation'
 
 export type ContentBlockJudgment =
   | { readonly ok: ContentBlock }
@@ -201,6 +209,23 @@ function admitImage(
   return admitMedia('image', value, id, visibility)
 }
 
+function validFileName(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    !value.includes('/') &&
+    !value.includes('\\') &&
+    !Array.from(value).some(character => character.charCodeAt(0) < 32)
+  )
+}
+
+function validPresentation(value: Record<string, unknown>, visibility: Visibility): boolean {
+  return (
+    !Object.hasOwn(value, 'presentation') ||
+    (value.presentation === 'preview' && validFileName(value.name) && visibility.toHuman)
+  )
+}
+
 function admitFile(
   value: Record<string, unknown>,
   id: BlockId,
@@ -213,6 +238,8 @@ function admitFile(
   ) {
     return { rejected: 'file' }
   }
+  if (Object.hasOwn(value, 'name') && !validFileName(value.name)) return { rejected: 'name' }
+  if (!validPresentation(value, visibility)) return { rejected: 'presentation' }
   return {
     ok: {
       kind: 'file',
@@ -221,6 +248,8 @@ function admitFile(
       storage: value.storage,
       key: value.key,
       mediaType: value.mediaType,
+      ...(typeof value.name === 'string' ? { name: value.name } : {}),
+      ...(value.presentation === 'preview' ? { presentation: value.presentation } : {}),
     },
   }
 }
@@ -243,7 +272,11 @@ const BLOCKS: Readonly<Record<ContentBlockKind, BlockRule>> = {
     body: 'inline',
     admit: admitImage,
   },
-  file: { keys: ['kind', 'id', 'visibility', 'storage', 'key', 'mediaType'], admit: admitFile },
+  file: {
+    keys: ['kind', 'id', 'visibility', 'storage', 'key', 'mediaType'],
+    optional: ['name', 'presentation'],
+    admit: admitFile,
+  },
 }
 
 function headKeys(kind: ContentBlockKind): readonly string[] {
@@ -401,6 +434,9 @@ function admitReference(
   id: BlockId,
   visibility: Visibility,
 ): ContentBlockJudgment {
+  if (Object.hasOwn(value, 'name') && (kind !== 'file' || !validFileName(value.name)))
+    return { rejected: 'name' }
+  if (!validPresentation(value, visibility)) return { rejected: 'presentation' }
   const ref = referenceOf(value.ref)
   if ('rejected' in ref) return ref
   const transcript = value.transcript
@@ -409,16 +445,25 @@ function admitReference(
   if (facts === undefined) return { rejected: 'facts' }
   const snapshot = Object.hasOwn(value, 'snapshot') ? snapshotOf(value.snapshot) : null
   if (snapshot === undefined) return { rejected: 'snapshot' }
+  const block = {
+    kind,
+    id,
+    visibility,
+    ref: ref.ok,
+    transcript,
+    ...(facts === null ? {} : { facts }),
+    ...(snapshot === null ? {} : { snapshot }),
+  }
   return {
-    ok: {
-      kind,
-      id,
-      visibility,
-      ref: ref.ok,
-      transcript,
-      ...(facts === null ? {} : { facts }),
-      ...(snapshot === null ? {} : { snapshot }),
-    },
+    ok:
+      kind === 'file' && typeof value.name === 'string'
+        ? {
+            ...block,
+            kind,
+            name: value.name,
+            ...(value.presentation === 'preview' ? { presentation: value.presentation } : {}),
+          }
+        : block,
   }
 }
 
@@ -427,7 +472,15 @@ export function judgeContentBlock(value: unknown): ContentBlockJudgment {
   if (!isContentBlockKind(value.kind)) return { rejected: 'kind' }
   if (Object.hasOwn(value, 'ref')) {
     if (!isReferenceKind(value.kind)) return { rejected: 'kind' }
-    if (hasUnknownKey(value, REFERENCE_BLOCK_KEYS)) return { rejected: 'extra' }
+    if (
+      hasUnknownKey(
+        value,
+        value.kind === 'file'
+          ? [...REFERENCE_BLOCK_KEYS, 'name', 'presentation']
+          : REFERENCE_BLOCK_KEYS,
+      )
+    )
+      return { rejected: 'extra' }
     const identity = judgeBlockIdentity(value)
     if ('rejected' in identity) return { rejected: identity.rejected }
     return admitReference(value.kind, value, identity.ok.id, identity.ok.visibility)

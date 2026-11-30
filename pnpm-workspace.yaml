@@ -40,6 +40,14 @@ catalog:
   immutable: 5.1.9
   sharp: 0.35.3
   unpdf: 2.2.1
+  docx-preview: 0.4.1
+  xlsx: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
+  '@office-kit/pptx': 0.30.0
+  '@office-kit/pptx-preview': 0.23.0
+  hast-util-from-html: 2.1.0
+  hast-util-sanitize: 5.0.2
+  hast-util-to-html: 9.0.6
+  marked: 18.2.0
   node-screenshots: 0.2.8
   diff: 9.0.0
   node-pty: 1.1.0

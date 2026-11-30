@@ -1,0 +1,200 @@
+@import '@omne-harness/ui-kit/layers.css';
+
+@layer omne-builtin {
+  .omne-worksheet-reader {
+    min-width: 0;
+    border: 1px solid var(--omne-line-subtle);
+    background: var(--omne-surface-panel);
+    color: var(--omne-ink-primary);
+    font-family: var(--omne-font-ui);
+    font-size: var(--omne-text-ui);
+  }
+  .omne-worksheet-formula {
+    display: grid;
+    grid-template-columns: calc(var(--omne-control-height) * 2.5) auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--omne-space-inline);
+    padding: var(--omne-space-inline);
+    border-bottom: 1px solid var(--omne-line-subtle);
+  }
+  .omne-worksheet-formula input {
+    min-width: 0;
+    width: 100%;
+    height: var(--omne-control-height);
+    padding-inline: var(--omne-space-inline);
+    background: var(--omne-surface-field);
+    border: 1px solid var(--omne-line-subtle);
+    border-radius: var(--omne-radius-mark);
+    font: inherit;
+    color: inherit;
+  }
+  .omne-worksheet-formula input:first-child {
+    font-family: var(--omne-font-mono);
+    text-align: center;
+  }
+  .omne-worksheet-fx {
+    font-family: var(--omne-font-reading);
+    font-style: italic;
+    color: var(--omne-ink-muted);
+  }
+  .omne-worksheet-range {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--omne-space-inline);
+    padding: var(--omne-space-inline);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    background: var(--omne-surface-panel-soft);
+  }
+  .omne-worksheet-range > span:nth-child(2) {
+    margin-inline-start: auto;
+  }
+  .omne-worksheet-scroll {
+    overflow: auto;
+    max-height: 65vh;
+  }
+  .omne-worksheet-workbench {
+    position: relative;
+    min-width: 100%;
+    width: max-content;
+    min-height: calc(var(--omne-control-height-compact) * 19);
+  }
+  .omne-worksheet-blank-grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(
+        to right,
+        var(--omne-surface-panel-soft) calc(var(--omne-control-height) * 1.5),
+        transparent calc(var(--omne-control-height) * 1.5)
+      ),
+      repeating-linear-gradient(
+        to right,
+        transparent 0,
+        transparent calc(calc(var(--omne-control-height) * 3.5) - 1px),
+        var(--omne-line-subtle) calc(calc(var(--omne-control-height) * 3.5) - 1px),
+        var(--omne-line-subtle) calc(var(--omne-control-height) * 3.5)
+      ),
+      repeating-linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent calc(var(--omne-control-height-compact) - 1px),
+        var(--omne-line-subtle) calc(var(--omne-control-height-compact) - 1px),
+        var(--omne-line-subtle) var(--omne-control-height-compact)
+      );
+    background-position:
+      0 0,
+      calc(var(--omne-control-height) * 1.5) 0,
+      0 0;
+  }
+  .omne-worksheet-print {
+    position: relative;
+    padding: 0;
+    margin: 0;
+    font: inherit;
+  }
+  .omne-worksheet-caption {
+    display: none;
+  }
+  .omne-worksheet-reader table {
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+    width: max-content;
+    min-width: 0;
+    font: inherit;
+  }
+  .omne-worksheet-reader th,
+  .omne-worksheet-reader td {
+    height: var(--omne-control-height-compact);
+    width: calc(var(--omne-control-height) * 3.5);
+    min-width: calc(var(--omne-control-height) * 3.5);
+    max-width: calc(var(--omne-control-height) * 3.5);
+    box-sizing: border-box;
+    padding: 0 var(--omne-space-inline);
+    border-right: 1px solid var(--omne-line-subtle);
+    border-bottom: 1px solid var(--omne-line-subtle);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .omne-worksheet-reader th {
+    background: var(--omne-surface-panel-soft);
+    color: var(--omne-ink-muted);
+    text-align: center;
+    font-size: var(--omne-text-caption);
+    font-weight: 500;
+  }
+  .omne-worksheet-reader thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .omne-worksheet-reader tr > th:first-child {
+    position: sticky;
+    left: 0;
+    width: calc(var(--omne-control-height) * 1.5);
+    min-width: calc(var(--omne-control-height) * 1.5);
+    max-width: calc(var(--omne-control-height) * 1.5);
+    z-index: 1;
+  }
+  .omne-worksheet-reader thead th:first-child {
+    z-index: 3;
+  }
+  .omne-worksheet-reader td {
+    background: var(--omne-surface-panel);
+    cursor: cell;
+  }
+  .omne-worksheet-reader [data-control='gridcell']:hover {
+    background: var(--omne-hover);
+  }
+  .omne-worksheet-reader [data-control='gridcell']:focus-visible {
+    outline: var(--omne-ring-width) solid var(--omne-line-focus);
+    outline-offset: calc(0px - var(--omne-ring-width));
+  }
+  .omne-worksheet-reader [data-control='gridcell']:active {
+    background: var(--omne-accent-tint);
+  }
+  .omne-worksheet-reader td[data-numeric] {
+    text-align: end;
+  }
+  .omne-worksheet-reader td[aria-selected='true'] {
+    outline: var(--omne-ring-width) solid var(--omne-line-focus);
+    outline-offset: calc(0px - var(--omne-ring-width));
+    background: var(--omne-accent-tint);
+  }
+  .omne-worksheet-reader th[data-active] {
+    color: var(--omne-accent);
+    background: var(--omne-accent-tint);
+  }
+  .omne-worksheet-tabs {
+    display: flex;
+    align-items: stretch;
+    gap: var(--omne-space-inline);
+    overflow-x: auto;
+    padding-inline: var(--omne-space-inline);
+    border-top: 1px solid var(--omne-line-subtle);
+    background: var(--omne-surface-panel-soft);
+  }
+  .omne-worksheet-tabs button {
+    flex: none;
+    border: 0;
+    border-bottom: var(--omne-ring-width) solid transparent;
+    background: transparent;
+    padding: var(--omne-space-inline);
+    color: var(--omne-ink-muted);
+    font: inherit;
+    cursor: pointer;
+  }
+  .omne-worksheet-tabs button[aria-selected='true'] {
+    border-bottom-color: var(--omne-accent);
+    background: var(--omne-surface-panel);
+    color: var(--omne-accent);
+  }
+  .omne-worksheet-tabs button:focus-visible {
+    outline: var(--omne-ring-width) solid var(--omne-line-focus);
+    outline-offset: calc(0px - var(--omne-ring-width));
+  }
+}

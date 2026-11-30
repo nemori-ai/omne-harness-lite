@@ -78,6 +78,8 @@ export interface MediaContentBlock {
     readonly inline: string;
 }
 export interface FileContentBlock {
+    readonly name?: string;
+    readonly presentation?: 'preview';
     readonly kind: 'file';
     readonly id: BlockId;
     readonly visibility: Visibility;
@@ -134,9 +136,16 @@ export type ReferenceContentBlock = Readonly<{
     transcript: string | null;
     facts?: MediaFacts;
     snapshot?: RepresentationSnapshot;
-}>;
+}> & (Readonly<{
+    name?: never;
+    presentation?: never;
+}> | Readonly<{
+    kind: 'file';
+    name: string;
+    presentation?: 'preview';
+}>);
 export type ContentBlock = TextContentBlock | ThinkingContentBlock | MediaContentBlock | FileContentBlock | ReferenceContentBlock;
-export type ContentBlockRejection = 'kind' | 'extra' | 'id' | 'visibility' | 'text' | 'media' | 'file' | 'ref' | 'storage' | 'key' | 'mediaType' | 'bytes' | 'digest' | 'transcript' | 'facts' | 'snapshot' | 'origin';
+export type ContentBlockRejection = 'kind' | 'extra' | 'id' | 'visibility' | 'text' | 'media' | 'file' | 'ref' | 'storage' | 'key' | 'mediaType' | 'bytes' | 'digest' | 'transcript' | 'facts' | 'snapshot' | 'origin' | 'name' | 'presentation';
 export type ContentBlockJudgment = {
     readonly ok: ContentBlock;
 } | {

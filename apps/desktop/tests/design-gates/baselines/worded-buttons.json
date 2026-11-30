@@ -52,6 +52,18 @@
     "packages/media/media-ui/src/view/attachment-tray.tsx | 打开系统设置": {
       "primary": 1
     },
+    "packages/media/media-ui/src/view/file-preview.tsx | 导出 PDF": {
+      "primary": 1
+    },
+    "packages/media/media-ui/src/view/office-preview.tsx | 导出 PDF": {
+      "primary": 1
+    },
+    "packages/media/media-ui/src/view/word-reader.tsx | 导出 PDF": {
+      "primary": 1
+    },
+    "packages/media/media-ui/src/view/worksheet-reader.tsx | {item.name}": {
+      "name": 1
+    },
     "packages/model/model-ui/src/view/run-failure-remedy.tsx | 去填/换模型": {
       "primary": 1
     },
@@ -72,6 +84,9 @@
     },
     "packages/session/session-ui/src/view/composer.tsx | 按原样发送": {
       "commit": 1
+    },
+    "packages/session/session-ui/src/view/preview-tab-strip.tsx | {previewTitle(tab)}": {
+      "name": 1
     },
     "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话": {
       "primary": 1

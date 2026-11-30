@@ -18,6 +18,7 @@ import {
 } from 'react'
 import { usePressElsewhere } from './press-elsewhere.ts'
 import { SideFrameContext, type SideFrame } from './side-frame.tsx'
+import { SideDivider } from './side-divider.tsx'
 import { sessionSide } from '../parts.ts'
 
 /** An entry of the side content; the session's own entries may carry how many things they list. */
@@ -106,6 +107,7 @@ export function SidePanel({ entries }: { readonly entries: readonly SideEntry[] 
         inert={!open}
         aria-label={LABEL}
       >
+        {open && <SideDivider controls={frame?.sideId} preview={active.id === 'session.preview'} />}
         <div className="omne-session-side-sheet">{contents}</div>
       </aside>
     )
@@ -158,7 +160,7 @@ function useSeatBox(frame: SideFrame, on: boolean): SeatBox | null {
     look()
     window.addEventListener('resize', look)
     return () => window.removeEventListener('resize', look)
-  }, [control, header, on])
+  }, [control, header, on, frame.present])
   return box
 }
 

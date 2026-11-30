@@ -117,7 +117,7 @@ describe('边界', () => {
     expect(offending('main', bad)).toEqual([])
   })
 
-  it('主进程里只有入口、拒绝远程调试、窗口、截图的遮罩窗口、桌面层的窗口、试起页面包的窗口、看界面的窗口、小组件宿主页与小组件的窗口、utility 进程的启动与视觉镜像的两处导入 electron，其余换成替身就能测', () => {
+  it('主进程里只有入口、拒绝远程调试、窗口、截图的遮罩窗口、桌面层的窗口、试起页面包的窗口、看界面的窗口、小组件宿主页与小组件的窗口、utility 进程、视觉镜像与预览的浏览器、打印、策略及窄桥导入 electron，其余换成替身就能测', () => {
     const using = files(join(SRC, 'main'))
       .filter(file => imports(file).includes('electron'))
       .map(file => relative(join(SRC, 'main'), file))
@@ -127,6 +127,10 @@ describe('边界', () => {
       'look-window.ts',
       'main.ts',
       'page-candidate.ts',
+      'preview-browser.ts',
+      'preview-host.ts',
+      'preview-policy.ts',
+      'preview-print.ts',
       'remote-debugging.ts',
       'screen-overlay.ts',
       'utility-process.ts',
@@ -137,20 +141,30 @@ describe('边界', () => {
     ])
   })
 
-  it('只有视觉镜像经预加载脚本与两个进程间通信的通道，不用它们承载页面的请求；桌面应用不启动独立转发进程', () => {
+  it('只有视觉镜像和网页预览、打印窄桥经预加载脚本通信，不承载领域请求；桌面应用不启动独立转发进程', () => {
     for (const file of files(join(SRC, 'main'))) {
       const text = readFileSync(file, 'utf8')
       const name = relative(join(SRC, 'main'), file)
-      if (!['main.ts', 'visual-ipc.ts'].includes(name))
+      if (!['main.ts', 'visual-ipc.ts', 'preview-host.ts'].includes(name))
         expect(text, name).not.toMatch(/ipcMain|ipcRenderer|contextBridge/)
       expect(text, name).not.toMatch(/createServer|\.listen\(/)
     }
     const ipc = readFileSync(join(SRC, 'main', 'visual-ipc.ts'), 'utf8')
     const channels = [...ipc.matchAll(/ipc\.(?:on|handle)\(([^,]+),/g)].map(match => match[1])
     expect(channels).toEqual(['VISUAL_IPC.read', 'VISUAL_IPC.push'])
+    const preview = readFileSync(join(SRC, 'main', 'preview-host.ts'), 'utf8')
+    expect([...preview.matchAll(/ipc\.handle\(([^,]+),/g)].map(match => match[1])).toEqual([
+      'PREVIEW_IPC.web',
+      'PREVIEW_IPC.print',
+    ])
+    expect(preview.match(/isTrustedSender\(event, window\)/g)).toHaveLength(2)
     const preloads = files(join(SRC, 'preload'))
     expect(preloads.map(file => relative(SRC, file))).toEqual(['preload/preload.ts'])
-    expect(imports(preloads[0]!).toSorted()).toEqual(['../shared/desktop-bridge.ts', 'electron'])
+    expect(imports(preloads[0]!).toSorted()).toEqual([
+      '../shared/desktop-bridge.ts',
+      '../shared/preview-bridge.ts',
+      'electron',
+    ])
     const preload = readFileSync(preloads[0]!, 'utf8')
     expect([...preload.matchAll(/exposeInMainWorld\(([^,]+),/g)].map(match => match[1])).toEqual([
       "'omneDesktop'",
