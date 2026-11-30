@@ -75,14 +75,17 @@ async function phases(window) {
   say(`PHASE destroy ${(await cancelled(before + 3)) - before}`)
 }
 
-const isWidgetHost = window => window.webContents.getURL().includes('/widget.html')
+// The widget host page, also before its address commits: the main window has loaded by the time the probe counts.
+const isWidgetHost = window => {
+  const url = window.webContents.getURL()
+  return url === '' || url.includes('/widget.html')
+}
 
 app.on('browser-window-created', (_event, window) => {
   window.webContents.on('console-message', event => {
     if (event.message.startsWith('STEP ')) say(`PAGE ${event.message}`)
   })
   window.webContents.once('did-finish-load', async () => {
-    // The widget host page is not the window this probe looks at.
     if (isWidgetHost(window)) return
     let result
     try {
