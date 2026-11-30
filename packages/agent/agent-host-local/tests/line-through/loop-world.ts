@@ -36,6 +36,7 @@ export async function openLoop(
     | 'root'
     | 'deployedTenants'
     | 'enabledExtensions'
+    | 'toolRequests'
     | 'denialBackoffMs'
     | 'handoff'
     | 'compaction'

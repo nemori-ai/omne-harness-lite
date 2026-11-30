@@ -142,6 +142,7 @@ export type DriveFor<P> = Readonly<{
   backoffMs: number
   compactionProvider: CompactionProviderBinding
   delaysMs: readonly number[]
+  toolConcurrency: number
   nested: () => readonly NestedRequest[]
   endedFailed: (failure: LoopFailure) => void
   measurer: AgentMeasurer
@@ -170,6 +171,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly loop: LoopDefinition
   readonly backoffMs: number
   readonly compactionProvider: CompactionProviderBinding
+  readonly toolConcurrency: number
   readonly endedFailed: (failure: LoopFailure) => void
   private readonly measurer: AgentMeasurer
   private stopped: LoopFailure | null = null
@@ -194,6 +196,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.loop = of.loop
     this.backoffMs = of.backoffMs
     this.compactionProvider = of.compactionProvider
+    this.toolConcurrency = of.toolConcurrency
     this.endedFailed = of.endedFailed
     this.measurer = of.measurer
     this.cards = new CardSteps(this)

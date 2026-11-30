@@ -112,11 +112,12 @@ export class CallLife<P, B extends ContentBlock> {
   ): Promise<Step> {
     const { host } = this
     const consumer = loopConsumer(host.execution, action)
+    const limits = { ...request.limits, scopeBudget: host.toolConcurrency }
     const fixed = await host.deps.materials.preserve({
       ...host.at(),
       identity: `${host.execution}/${action}/request`,
       consumer,
-      value: toolRequestMaterial(request),
+      value: toolRequestMaterial({ ...request, limits }),
       readers: 'until-release',
     })
     if ('failure' in fixed) return host.unless(fixed.failure)

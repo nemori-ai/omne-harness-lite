@@ -15,6 +15,70 @@ const reader: LoopScript = async call => {
   return call('finish', 'read')
 }
 
+// What goes to Tool carries the run's scope budget; only an action of a model's batch carries the batch decision.
+it("hands a batch action over with the batch's decision and the scope budget, the program's own call with the budget alone", async () => {
+  const actor: LoopScript = async call => {
+    await call('take')
+    const reply = (await call('model')) as Readonly<{
+      actions: readonly Readonly<{ id: string }>[]
+    }>
+    await call('act', { ids: reply.actions.map(action => action.id) })
+    await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
+    return call('finish', 'read')
+  }
+  let asked = 0
+  const w = await openLoop(worlds, actor, {
+    model: () =>
+      asked++ === 0
+        ? { parts: [toolCallBlock('call-read')], reason: 'tool-suggestions' }
+        : { parts: [replyText('said', 'done')], reason: 'stop' },
+    tool: () => ({ content: [replyText('read', 'read')] }),
+  })
+  await w.createSession('tool-request-fields')
+  await w.accept('in-1', 'read it')
+  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  const sent = w.tools.invoke.calls.map(({ request }) => ({
+    budget: request.limits.scopeBudget,
+    decided: request.batchDecision !== null,
+  }))
+  expect(sent).toEqual([
+    { budget: 1, decided: true },
+    { budget: 1, decided: false },
+  ])
+})
+
+it('puts the answer a trusted source gave for a call into history as its result, not as a permission left undecided', async () => {
+  const USAGE = 'usage: read_file --path <file>'
+  const actor: LoopScript = async call => {
+    await call('take')
+    const reply = (await call('model')) as Readonly<{
+      actions: readonly Readonly<{ id: string }>[]
+    }>
+    await call('act', { ids: reply.actions.map(action => action.id) })
+    await call('model')
+    return call('finish', 'read')
+  }
+  let asked = 0
+  const w = await openLoop(worlds, actor, {
+    model: () =>
+      asked++ === 0
+        ? { parts: [toolCallBlock('call-read')], reason: 'tool-suggestions' }
+        : { parts: [replyText('said', 'done')], reason: 'stop' },
+    tool: () => ({ content: [replyText('read', 'read')] }),
+    toolRequests: { describe: async () => ({ ok: { kind: 'answered', text: USAGE } }) },
+  })
+  await w.createSession('tool-answered')
+  await w.accept('in-1', 'read it')
+  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  const texts = (await w.modelView()).flatMap(message =>
+    message.role === 'tool'
+      ? message.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : []))
+      : [],
+  )
+  expect(texts).toEqual([USAGE])
+  expect(w.tools.invoke.calls).toHaveLength(0)
+})
+
 // A hand-over Tool cannot answer now is waited on and sent again as it was; only a definite refusal answers the call.
 it('waits on a Tool that cannot answer now and sends the same request again: the action is not refused', async () => {
   const w = await openLoop(worlds, reader, {

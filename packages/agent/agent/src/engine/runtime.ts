@@ -216,6 +216,7 @@ function drivesOf<P, B extends ContentBlock>(
       backoffMs: configuration.denialBackoffMs,
       compactionProvider: configuration.compactionProvider,
       delaysMs: configuration.reconciliationDelaysMs,
+      toolConcurrency: configuration.toolConcurrency,
       nested: () => inbox.pending(execution),
       endedFailed: failure => reports.endedFailed(execution, failure),
       measurer,

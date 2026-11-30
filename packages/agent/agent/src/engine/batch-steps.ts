@@ -95,10 +95,13 @@ export class BatchSteps<P, B extends ContentBlock> {
     if (verdict?.kind !== 'denied') throw new TypeError(`call ${call} denies ${action} unjudged`)
     const last = this.host.cards.rounds(this.host.folded(read), admissionPlace(call, action)).at(-1)
     const words = verdict.category === 'guidance' ? guidanceWords(read, last) : null
+    const { execution } = this.host
     const message =
-      verdict.category === null
-        ? uncheckedCandidate(this.host.execution, act)
-        : deniedCandidate(this.host.execution, act, { category: verdict.category, words })
+      verdict.by === 'tool-requests'
+        ? answeredCandidate(execution, act, verdict.reason)
+        : verdict.category === null
+          ? uncheckedCandidate(execution, act)
+          : deniedCandidate(execution, act, { category: verdict.category, words })
     const evidence = agentEvidence(`${this.host.execution}/${action}/denied`, verdict)
     return this.answered(read, call, index, { action, message, evidence, slot: { kind: 'denied' } })
   }
@@ -169,7 +172,10 @@ export class BatchSteps<P, B extends ContentBlock> {
     const prepared = await requests.prepare({ ...input, effectiveArguments, definition })
     if ('failure' in prepared) return host.unless(prepared.failure)
     const sent: LoopRecordEntry = { kind: 'sent', call, action }
-    return host.life.intend(read, call, `sent-${index}`, action, prepared.ok, sent)
+    const verdicts = host.folded(read).acts.flatMap(act => (act.call === call ? [act.verdict] : []))
+    const batchDecision = agentEvidence(`${host.execution}/loop/call-${call}/batch`, verdicts)
+    const request = { ...prepared.ok, batchDecision }
+    return host.life.intend(read, call, `sent-${index}`, action, request, sent)
   }
 
   // The arguments go out as the before-call pass left them: recomputed from its recorded conclusions.
