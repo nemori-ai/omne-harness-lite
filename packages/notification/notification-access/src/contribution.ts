@@ -25,6 +25,7 @@ import {
   marksOf,
   plainOf,
   sourceOf,
+  standingOf,
   strategyOf,
   subscriptionOf,
   summaryOf,
@@ -207,6 +208,17 @@ function inboxHandlers(input: NotificationContributionInput) {
     )
   }
 
+  /** No authority to read the inbox answers `denied`: a recipient's standing items have no `not-found`. */
+  const listStanding: Handlers['list-standing'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    return reading(
+      () => ready.faces.inbox.standing(ready.ctx, body.recipient),
+      items => succeeded({ items: items.map(standingOf) }),
+      reason => (reason === 'not-found' ? DENIED : REQUEST),
+    )
+  }
+
   const readNotification: Handlers['read-notification'] = async (call, body) => {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
@@ -265,6 +277,7 @@ function inboxHandlers(input: NotificationContributionInput) {
 
   return {
     'list-inbox': listInbox,
+    'list-standing': listStanding,
     'read-notification': readNotification,
     mark,
     'snooze-notification': snooze,

@@ -53,12 +53,14 @@ class LocalSending extends NotificationSendingService {
 
 class LocalInbox extends NotificationInboxService {
   readonly list: NotificationInbox['list']
+  readonly standing: NotificationInbox['standing']
   readonly read: NotificationInbox['read']
   readonly mark: NotificationInbox['mark']
   readonly snooze: NotificationInbox['snooze']
   constructor(ctx: Context, face: NotificationInbox) {
     super(ctx)
     this.list = face.list
+    this.standing = face.standing
     this.read = face.read
     this.mark = face.mark
     this.snooze = face.snooze

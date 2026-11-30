@@ -101,9 +101,12 @@ export function world(...types: EventTypeDeclaration[]) {
     accepted: tenant => wakes.push(tenant),
   })
   const changes: TenantId[] = []
+  const standing = fakeStanding()
   const inbox = createInbox({
     authority,
     store,
+    standing,
+    sources,
     clock,
     pageLimit: 50,
     changed: tenant => changes.push(tenant),
@@ -125,7 +128,6 @@ export function world(...types: EventTypeDeclaration[]) {
   const removeSession = channels.register(session)
   const destinations = createDestinations({ authority, store, channels, defaults })
   const catalog = createCatalog({ authority, sources, channels })
-  const standing = fakeStanding()
   const hints = fakeHints()
   const delivery = createDelivery({
     store,

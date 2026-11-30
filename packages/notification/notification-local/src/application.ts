@@ -215,7 +215,15 @@ export async function createNotificationLocalApplication(
       defaults,
       accepted: advance,
     }),
-    inbox: createInbox({ authority, store, clock, pageLimit: policy.pageLimit, changed: advance }),
+    inbox: createInbox({
+      authority,
+      store,
+      standing,
+      sources,
+      clock,
+      pageLimit: policy.pageLimit,
+      changed: advance,
+    }),
     subscriptions: createSubscriptions({
       authority,
       store,
