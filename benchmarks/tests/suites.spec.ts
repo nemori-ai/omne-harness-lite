@@ -708,7 +708,7 @@ describe('the suites', () => {
     }
   })
 
-  it('judge the open background calls by what really running calls cost: the reads that rise stand as known, the commits are read by the clock', () => {
+  it('judge the open background calls by what really running calls cost: the reads that rise stand as known, the commits are read by the clock and hold no gate', () => {
     const measured = [296, 326, 394, 1500]
     const costs = (at: number): Partial<Step> => ({
       reads: measured[Math.ceil(Math.log2(at)) - 1] ?? 296,
@@ -736,7 +736,7 @@ describe('the suites', () => {
       'pass',
       '#1823',
     ])
-    expect(verdicts.find(item => item.gate.name === 'commits of a step')?.gate.state).toBe('pass')
+    expect(verdicts.find(item => item.gate.name === 'commits of a step')).toBeUndefined()
     expect(
       judgedOf.readings.find(
         reading => reading.name === 'commits of a step at open background calls 16',
