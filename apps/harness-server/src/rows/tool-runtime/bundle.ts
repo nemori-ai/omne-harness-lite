@@ -1,4 +1,5 @@
 import { defaultResultPolicy } from '@omne-harness/tool-contract/provider'
+import { PROGRAM_PARENTS } from '../../entry/tool-program-requests.ts'
 import { TOOL_READ_ARGUMENTS } from '../../entry/tool-read-budget.ts'
 import { releaseCatalogViewOf } from '../tool-bindings/catalog-view.ts'
 import type { Context } from '@deepseek-ai/cordis'
@@ -121,7 +122,8 @@ function inputFor(
     },
     programs: {
       authority: () => root.get(toolStartAuthorityKey, false),
-      isParent: request => isReleaseToolRequest(releaseOf(root), request, 'Code'),
+      isParent: request =>
+        PROGRAM_PARENTS.some(name => isReleaseToolRequest(releaseOf(root), request, name)),
       children: () => holder.bundle?.value.children(),
     },
   })

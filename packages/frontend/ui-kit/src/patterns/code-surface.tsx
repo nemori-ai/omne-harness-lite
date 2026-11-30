@@ -1,13 +1,36 @@
+import { useId, useLayoutEffect, useRef, useState } from 'react'
+
 import { CopyButton } from './ai/copy-button.tsx'
+import { DisclosureTrigger } from './disclosure.tsx'
+
+function useCapped(node: React.RefObject<HTMLPreElement | null>, text: string): boolean {
+  const [capped, setCapped] = useState(false)
+  useLayoutEffect(() => {
+    const pre = node.current
+    if (pre === null) return
+    const measure = (): void => {
+      if (pre.dataset['whole'] === 'true') return
+      setCapped(pre.scrollHeight > pre.clientHeight)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(pre)
+    return () => observer.disconnect()
+  }, [node, text])
+  return capped
+}
 
 export function CodeSurface({
   name,
   text,
   copy,
+  tail = false,
   ...rest
 }: {
   readonly name: string
   readonly text: string
+  readonly tail?: boolean
 
   readonly copy?: {
     readonly label: string
@@ -16,6 +39,10 @@ export function CodeSurface({
   }
   readonly 'data-testid'?: string
 }): React.JSX.Element {
+  const pre = useRef<HTMLPreElement>(null)
+  const [whole, setWhole] = useState(false)
+  const capped = useCapped(pre, text)
+  const region = useId()
   return (
     <div className="code-surface">
       <div className="code-surface-header">
@@ -29,7 +56,28 @@ export function CodeSurface({
           />
         )}
       </div>
-      <pre {...rest}>{text}</pre>
+      <pre
+        ref={pre}
+        id={region}
+        data-capped={capped && !whole ? 'true' : undefined}
+        data-whole={whole ? 'true' : undefined}
+        data-tail={tail ? 'true' : undefined}
+        {...rest}
+      >
+        {text}
+      </pre>
+      {capped || whole ? (
+        <div className="code-surface-more">
+          <DisclosureTrigger
+            open={whole}
+            controls={region}
+            onToggle={() => setWhole(!whole)}
+            size="compact"
+          >
+            <span>{whole ? '收起' : '看全部'}</span>
+          </DisclosureTrigger>
+        </div>
+      ) : null}
     </div>
   )
 }

@@ -85,7 +85,7 @@ it.each(['A', 'B'] as const)(
           expect(requests).toHaveLength(2)
           expect(existsSync(join(leaf, 'effect.txt'))).toBe(false)
           if (target === 'B') {
-            await command(tree, ['select-workspace', '--session', session, ...second])
+            await command(tree, ['select-resource', '--session', session, ...second])
             await run(tree, session, 2)
             expect(requests).toHaveLength(3)
             expect(requests[2]).toContain('BACKGROUND_B_ROOT_926')

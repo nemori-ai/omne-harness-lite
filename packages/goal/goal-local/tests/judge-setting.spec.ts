@@ -108,6 +108,21 @@ describe('the settings of examinations', () => {
       expect(labels.map(label => label.value)).toEqual(item.valueSchema['enum'])
       for (const label of labels) expect(label.description).not.toBe('')
     }
+    const titles = (id: string) =>
+      goalJudgeSettings.items
+        .find(item => item.id === id)
+        ?.presentation.enumLabels?.map(({ title, description }) => [title, description])
+    expect(titles(goalJudgeItems.maxExaminations)).toEqual(
+      ['1', '2', '3', '5'].map(n => [`${n} 次`, `一个目标至多查验 ${n} 次。`]),
+    )
+    expect(titles(goalJudgeItems.examinationMinutes)).toEqual(
+      ['5', '10', '20', '30'].map(n => [`${n} 分钟`, `一批查验到 ${n} 分钟还没交读数就停下。`]),
+    )
+    expect(titles(goalJudgeItems.jobAwaited)?.map(([title]) => title)).toEqual([
+      '都不许',
+      '只许复跑',
+      '复跑与查验都许',
+    ])
     expect(EXAMINERS.map(({ definition, model }) => [definition, model])).toEqual([
       ['examiner', 'anthropic/claude-haiku-5.5'],
       ['examiner', 'openai/gpt-6.1-sol'],

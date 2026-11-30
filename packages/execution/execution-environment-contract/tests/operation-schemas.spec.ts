@@ -634,7 +634,7 @@ it('marks the held-facility retirement case not applicable without the necessary
   expect(await runConformanceCase(test)).toMatchObject({ status: 'not-applicable' })
 })
 
-it('a placement and the request for one may name a files scope: a non-empty root for either side, or nothing', async () => {
+it('a placement and the request for one may name a files scope: a non-empty root or several for either side, or nothing', async () => {
   const wanted = { scope, requirement }
   const params = contract.resolvePlacementParamsSchema['~standard']
   const result = contract.resolvePlacementResultSchema['~standard']
@@ -642,6 +642,8 @@ it('a placement and the request for one may name a files scope: a non-empty root
     { read: '/srv/blog', write: '/srv/blog' },
     { write: '/srv/blog' },
     { read: '/srv' },
+    { read: ['/srv/blog', '/srv/notes'], write: ['/srv/blog'] },
+    { read: [] },
     {},
   ]) {
     expect(await params.validate([access, { ...wanted, filesScope }])).toMatchObject({
@@ -657,6 +659,8 @@ it('a placement and the request for one may name a files scope: a non-empty root
     { read: '' },
     { write: null },
     { read: 7 },
+    { read: ['/srv', ''] },
+    { write: ['/srv', 7] },
     { root: '/srv/blog' },
     '/srv/blog',
     null,

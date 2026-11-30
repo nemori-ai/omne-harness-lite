@@ -818,6 +818,37 @@ describe('观察结束与重连', () => {
     })
     expect(asOpen(back.state).observation).toEqual({ kind: 'live', generation: 2 })
   })
+  it('连接回来了：不等退避，换一代马上重开观察，旧一代的到点作废；没在重连时什么都不做', () => {
+    const waiting = step(running(), {
+      kind: 'observation-ended',
+      session: S,
+      generation: 1,
+      end: { kind: 'uncertain' },
+    }).state
+    const back = step(waiting, { kind: 'back-in-touch' })
+    expect(asOpen(back.state).observation).toEqual({ kind: 'connecting', generation: 3 })
+    expect(back.effects).toEqual([
+      { kind: 'stop-observing', generation: 2 },
+      { kind: 'observe', session: S, generation: 3 },
+    ])
+    expect(step(back.state, { kind: 'reconnect-due', session: S, generation: 2 }).effects).toEqual(
+      [],
+    )
+    const live = running()
+    expect(step(live, { kind: 'back-in-touch' })).toEqual({ state: live, effects: [] })
+  })
+  it('取消结果未知：通知里的钮名与钮上的一字不差', () => {
+    const unknown = step(cancelling(), {
+      kind: 'cancel-answered',
+      session: S,
+      controlId: 'k1',
+      answer: { outcome: 'uncertain' },
+    }).state
+    expect(asOpen(unknown).notice).toEqual({
+      kind: 'unknown',
+      text: '取消的结果未知。可以按「再确认停止」确认，用的是同一次取消。',
+    })
+  })
   it('作废：旧一代的到点不开观察', () => {
     const waiting = step(running(), {
       kind: 'observation-ended',
@@ -830,6 +861,46 @@ describe('观察结束与重连', () => {
 })
 
 describe('读历史', () => {
+  it('keeps the initial complete snapshot watermark when a newer read completes before rendering', () => {
+    const first = step(open(), {
+      kind: 'history-read',
+      session: S,
+      token: 1,
+      answer: {
+        outcome: 'succeeded',
+        body: page([userEntry('1', '1', 'old')], '1', 'older'),
+      },
+    }).state
+    expect(asOpen(first).openedThrough).toBeNull()
+    const initial = step(first, {
+      kind: 'history-read',
+      session: S,
+      token: 1,
+      answer: {
+        outcome: 'succeeded',
+        body: page([], '1'),
+      },
+    }).state
+    expect(asOpen(initial).openedThrough).toBe('1')
+    const requested = step(initial, {
+      kind: 'frame',
+      session: S,
+      generation: 1,
+      frame: stateFrame(null, '2'),
+    }).state
+    const newer = step(requested, {
+      kind: 'history-read',
+      session: S,
+      token: 2,
+      answer: {
+        outcome: 'succeeded',
+        body: page([userEntry('2', '2', 'new')], '2'),
+      },
+    }).state
+    expect(asOpen(newer).openedThrough).toBe('1')
+    expect(asOpen(newer).content.readThrough).toBe('2')
+  })
+
   it('一页没读到已知条目且没读完：接着读下一页', () => {
     const next = step(open(), {
       kind: 'history-read',

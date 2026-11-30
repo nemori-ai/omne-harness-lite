@@ -25,6 +25,31 @@
   font-weight: var(--omne-weight-strong);
 }
 
+/* Where a group's paper stood on the page, a moment after all of it is recorded: one line per section. */
+.hitl-receipts {
+  display: grid;
+  gap: var(--omne-space-inline);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hitl-receipt {
+  display: flex;
+  align-items: center;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+}
+
+.hitl-receipt-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .hitl-session-cards {
   display: grid;
   gap: var(--omne-space-inline);
@@ -57,6 +82,11 @@
 
 .hitl-pager + .omne-paged .hitl-kind {
   padding-top: calc(var(--spacing) * 1.5);
+}
+
+/* The paper is as tall as its tallest section with its folds shut; a fold opened on a section adds height only while that section shows. */
+.hitl-paper .omne-paged > [inert] :is(.omne-disclosure, .hitl-own) [data-expand] {
+  display: none;
 }
 
 /* `.decision-kind`: whose move it is; the glyph and the word are amber while the card waits on the person. */
@@ -131,7 +161,6 @@
   color: var(--omne-ink-muted);
   font-size: var(--omne-text-ui);
   line-height: var(--omne-leading-reading);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
@@ -220,7 +249,7 @@
   margin: calc(var(--spacing) * 2.5) calc(var(--spacing) * 2) 0;
 }
 
-/* A fold of answer rows (这一类动作, 自己写，或不回答) stands on the section's edge like 详情 (the source's
+/* A fold of answer rows (这一类动作) stands on the section's edge like 详情 (the source's
    `.decision-scope-fold` and `.decision-note`): past the rows' inset (8), the trigger's own pull (-6) comes back
    to 20. Its rows stay at the rows' inset; folds stand 6 apart. */
 .hitl-choice-fold > .omne-disclosure-trigger {
@@ -242,43 +271,47 @@
   gap: calc(var(--spacing) * 0.5);
 }
 
-/* What a chosen row opens below it stands under its label: the mark (16) and the gap (9) past the row's padding (6). */
-.hitl-field,
-.hitl-decline-text {
-  padding: var(--spacing) calc(var(--spacing) * 2) 0 calc(var(--spacing) * 7.75);
-}
-
-.hitl-answer > .hitl-field {
-  padding: 0;
+/* The last line of every card: one's own words, one line that grows as it is written, 不回答这一题 beside it and
+   what skipping means under both. Words that are not the chosen answer stay, in the muted ink. */
+.hitl-own {
   margin: calc(var(--spacing) * 2.5) calc(var(--spacing) * 5) 0;
 }
 
+.hitl-own-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--omne-space-inline);
+}
+
+.hitl-field {
+  flex: 1 1 calc(var(--spacing) * 60);
+  min-width: 0;
+}
+
 .hitl-field > textarea {
-  min-height: calc(var(--spacing) * 16);
+  min-height: var(--omne-control-height);
   max-height: calc(var(--spacing) * 60);
   font-size: var(--omne-text-ui);
   line-height: var(--omne-leading-reading);
 }
 
+.hitl-field[data-chosen='false'] > textarea {
+  color: var(--omne-ink-muted);
+}
+
+.hitl-decline-link {
+  min-height: var(--omne-control-height);
+  padding-inline: 0;
+}
+
 .hitl-decline-text {
   margin: 0;
+  padding-top: var(--spacing);
   color: var(--omne-ink-muted);
   font-size: var(--omne-text-caption);
   line-height: var(--omne-leading-wrapped);
   overflow-wrap: anywhere;
-}
-
-/* A card with no options: 不回答这一题 is a quiet link under the field, its consequence under it. */
-.hitl-decline {
-  margin: calc(var(--spacing) * 1.5) calc(var(--spacing) * 5) 0;
-}
-
-.hitl-decline-link {
-  padding-inline: 0;
-}
-
-.hitl-decline .hitl-decline-text {
-  padding: 0;
 }
 
 .hitl-outcome {
@@ -332,21 +365,19 @@
   text-align: right;
 }
 
-/* `.decision-arming`: why the submit is armed, in the danger ink of the one button that commits. */
+/* `.decision-arming`: why the submit is armed. A lasting choice can be changed again, so it is said in ink, not danger. */
 .hitl-arming {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: calc(var(--spacing) * 1.5);
-  color: var(--omne-danger-ink);
+  color: var(--omne-ink-muted);
+  font-weight: var(--omne-weight-strong);
 }
 
 .hitl-arming > svg {
   width: var(--omne-icon-compact);
   height: var(--omne-icon-compact);
   flex-shrink: 0;
-}
-
-.hitl-arming > strong {
-  font-weight: var(--omne-weight-strong);
 }
 }

@@ -33,14 +33,14 @@ export function CallChildren({
   const view = useSyncExternalStore(subscribe, () => store.read(tenant, reference))
   if (view.kind !== 'listed' || view.items.length === 0) return null
   return (
-    <ol aria-label="子调用" className="flex flex-col gap-1 text-xs" {...toolCallChildren.props}>
+    <ol aria-label="子调用" className="omne-process-facts" {...toolCallChildren.props}>
       {view.items.map(item => (
-        <li key={item.ordinal} className="flex items-baseline gap-2" data-child-state={item.state}>
-          <span className="font-mono text-ink-muted">{item.ordinal}</span>
-          <span className="font-mono">
+        <li key={item.ordinal} className="omne-process-row" data-child-state={item.state}>
+          <span className="omne-process-term">{item.ordinal}</span>
+          <span className="omne-process-term">
             {item.command === null ? item.tool : `${item.tool} ${item.command}`}
           </span>
-          <span className="min-w-0 flex-1 truncate text-ink-muted">{item.preview}</span>
+          <span className="omne-process-intent">{item.preview}</span>
           <StateWord state={WORD[item.state]} />
         </li>
       ))}

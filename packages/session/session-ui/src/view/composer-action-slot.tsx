@@ -17,7 +17,20 @@ const NAME: Readonly<Record<StopFace, string>> = {
   'confirm-stop': '再确认停止',
 }
 
-const STOP_CONSEQUENCE = '停止这一轮。还没答的问题会一起关掉。'
+const STOP_CONSEQUENCE = '有还没答的问题时会一起关掉。'
+const ACTION: Readonly<Record<StopFace, string>> = {
+  none: 'session.send',
+  stop: 'session.stop',
+  stopping: 'session.stop',
+  'confirm-stop': 'session.stop',
+}
+
+const TIP: Readonly<Record<StopFace, string>> = { ...NAME, stop: '停止这一轮' }
+
+function tipOf(face: StopFace, key: string | null): string {
+  const named = key === null || face === 'stopping' ? TIP[face] : `${TIP[face]}（${key}）`
+  return face === 'none' ? named : `${named}。${STOP_CONSEQUENCE}`
+}
 
 function Glyph({ face }: { readonly face: StopFace }) {
   switch (face) {
@@ -38,10 +51,12 @@ export function ComposerActionSlot({
   face,
   canSend,
   onStop,
+  keyOf,
 }: {
   readonly face: StopFace
   readonly canSend: boolean
   readonly onStop: () => void
+  readonly keyOf: (action: string) => string | null
 }) {
   const sending = face === 'none'
   const disabled = sending ? !canSend : face === 'stopping'
@@ -58,7 +73,7 @@ export function ComposerActionSlot({
   }, [sending, disabled])
   return (
     <>
-      <ActionTooltip label={sending ? NAME[face] : `${NAME[face]}：${STOP_CONSEQUENCE}`}>
+      <ActionTooltip label={tipOf(face, keyOf(ACTION[face]))}>
         <Button
           ref={button}
           onFocus={() => {

@@ -1,0 +1,101 @@
+import { randomUUID } from 'node:crypto'
+import type { TenantId } from '@omne-harness/drb-contract'
+import type { DrbStore, StoreAnswer, StoreRead } from '@omne-harness/drb'
+import type { JsonValue, SqlStorage } from '@omne-harness/sql-contract'
+import type { ReadName } from './read.ts'
+import { HANDLER, PARTICIPANT, PROTOCOL, type ScriptName } from './schema.ts'
+
+/** Where one tenant's DRBs are stored, and under which storage combination. */
+export type DrbTenantBinding = Readonly<{
+  transactionDomain: string
+  combinationVersion: string
+  manifestDigest: string
+}>
+
+export type DrbSqlOptions = Readonly<{
+  storage: SqlStorage
+  /** The binding of a tenant now. Null: the tenant has no storage domain to write to. */
+  bind(tenant: TenantId): Promise<DrbTenantBinding | null>
+}>
+
+/** How a store commits one script and runs one read for a tenant: over the storage, or in the test process. */
+export type StoreWays = Readonly<{
+  commit<T>(tenant: TenantId, script: ScriptName, command: unknown): Promise<StoreAnswer<T>>
+  read<T>(tenant: TenantId, name: ReadName, args: readonly unknown[]): Promise<StoreRead<T>>
+}>
+
+/** The repository port, each write one script and each read one request. */
+export function storeOver({ commit, read }: StoreWays): DrbStore {
+  return {
+    create: (tenant, command) => commit(tenant, 'create', command),
+    adjust: (tenant, command) => commit(tenant, 'adjust', command),
+    sleep: (tenant, command) => commit(tenant, 'sleep', command),
+    operation: (tenant, command) => commit(tenant, 'operation', command),
+    note: (tenant, command) => commit(tenant, 'note', command),
+    close: (tenant, command) => commit(tenant, 'close', command),
+    pending: (tenant, command) => commit(tenant, 'pending', command),
+    dropOutbox: (tenant, id) => commit(tenant, 'dropOutbox', { id }),
+    adopt: (tenant, command) => commit(tenant, 'adopt', command),
+    get: (tenant, id) => read(tenant, 'get', [id]),
+    live: tenant => read(tenant, 'live', []),
+    list: (tenant, query) => read(tenant, 'list', [query]),
+    records: (tenant, drb, after, limit) => read(tenant, 'records', [drb, after, limit]),
+    operations: (tenant, drb) => read(tenant, 'operations', [drb]),
+    outbox: tenant => read(tenant, 'outbox', []),
+    pendingOf: (tenant, drb) => read(tenant, 'pendingOf', [drb]),
+    adoption: (tenant, key) => read(tenant, 'adoption', [key]),
+  }
+}
+
+const json = (value: unknown): JsonValue => JSON.parse(JSON.stringify(value)) as JsonValue
+
+/** The repository over SQL, one transaction domain per tenant. A commit is not recalled by the storage: a script that is run again answers from the facts it reads. */
+export function createSqlDrbStore(options: DrbSqlOptions): DrbStore {
+  const scopeOf = (tenant: TenantId) => ({ kind: 'tenant', tenant }) as const
+  return storeOver({
+    async commit<T>(tenant: TenantId, script: ScriptName, command: unknown) {
+      try {
+        const binding = await options.bind(tenant)
+        if (binding === null) return { kind: 'rolled-back' }
+        const { transactionDomain, combinationVersion, manifestDigest } = binding
+        const result = await options.storage.commit({
+          identity: {
+            scope: scopeOf(tenant),
+            transactionDomain,
+            operation: `drb.${script}`,
+            protocolVersion: '2',
+            operationKey: randomUUID(),
+            recall: 'never',
+          },
+          combinationVersion,
+          manifestDigest,
+          commands: [{ participant: PARTICIPANT, facts: { script, command: json(command) } }],
+        })
+        if (result.kind === 'unknown') return { kind: 'unknown' }
+        if (result.kind !== 'committed') return { kind: 'rolled-back' }
+        return { kind: 'committed', value: result.responses[0].reply.response as T }
+      } catch {
+        return { kind: 'unknown' }
+      }
+    },
+    async read<T>(tenant: TenantId, name: ReadName, args: readonly unknown[]) {
+      try {
+        const binding = await options.bind(tenant)
+        if (binding === null) return { kind: 'unavailable' }
+        const requestKey = randomUUID()
+        const result = await options.storage.read({
+          domain: { scope: scopeOf(tenant), transactionDomain: binding.transactionDomain },
+          handler: HANDLER,
+          protocol: PROTOCOL,
+          requestKey,
+          input: json({ read: name, args }),
+        })
+        if (result.kind !== 'read' || result.requestKey !== requestKey)
+          return { kind: 'unavailable' }
+        return { kind: 'read', value: result.output as T }
+      } catch {
+        return { kind: 'unavailable' }
+      }
+    },
+  })
+}

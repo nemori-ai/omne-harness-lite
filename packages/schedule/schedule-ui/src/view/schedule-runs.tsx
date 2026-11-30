@@ -1,28 +1,31 @@
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ScheduleProtocol } from '@omne-harness/schedule-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
-import { Button, InlineNotice, Section } from '@omne-harness/ui-kit'
+import { Button, InlineNotice, Section, ReadBlock } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type JSX } from 'react'
 import {
   blockedText,
+  directFact,
+  jobWord,
   lapseText,
   slotFact,
   slotWord,
   type HistoryRow,
-  type SlotRow,
 } from '../model/jobs.ts'
-import { readOnce, useReading, type Reading } from '../model/reading.ts'
+import { READING, readOnce, useReading, type Answer, type Reading } from '../model/reading.ts'
 import {
   calendarText,
   localText,
+  sameBasis,
   unplannedText,
   type ScheduleCard,
   type Succeeded,
   type Upcoming,
 } from '../model/words.ts'
 import { scheduleHappened, scheduleRun, scheduleUpcoming } from '../parts.ts'
-import { Drawn } from './drawn.tsx'
+import { shown } from './shown.ts'
+import type { OpenedJob } from './job-detail.tsx'
 import { JobWord } from './job-word.tsx'
 import { ReadOnEnd } from './read-on-end.tsx'
 
@@ -68,14 +71,22 @@ export type RunsProps = Readonly<{
   reasons: readonly string[] | undefined
   /** The control of the schedule once its record is read: one not in effect has no planned times. */
   control: ScheduleCard['control'] | undefined
+  blocked: Upcoming | undefined
+  count: number
   round: number
-  onOpen: (row: SlotRow) => void
+  onOpen: (row: OpenedJob) => void
 }>
 
 /** The runs of one schedule: a notice when it is blocked, the next times as planned, then what happened, newest first. */
 export function ScheduleRuns(props: RunsProps): JSX.Element {
-  const { preview, rereadPreview, reasons, control } = props
+  const { preview, rereadPreview, reasons, control, count } = props
   const unplanned = control === undefined ? undefined : unplannedText(control)
+  const basis = preview.kind === 'read' ? preview.value.upcoming[0] : undefined
+  const basisText = basis === undefined ? undefined : calendarText(basis)
+  const room: CSSProperties =
+    preview.kind === 'reading'
+      ? { minBlockSize: `calc(${count} * (1lh + var(--spacing)) - var(--spacing))` }
+      : {}
   return (
     <Section id="schedule-runs" title="执行">
       {reasons !== undefined && reasons.length > 0 && (
@@ -84,13 +95,17 @@ export function ScheduleRuns(props: RunsProps): JSX.Element {
       <h3 className="schedule-runs-heading">
         接下来
         {unplanned === undefined && (
-          <span className="schedule-runs-aside">到点时按当时的定义重新核</span>
+          <span className="schedule-runs-aside">
+            {basisText === undefined ? '' : `按 ${basisText}；`}到点时按当时的定义重新核
+          </span>
         )}
       </h3>
       {unplanned === undefined ? (
-        <Drawn reading={preview} reread={rereadPreview} refused={previewRefusal}>
-          {value => <UpcomingList preview={value} />}
-        </Drawn>
+        <div style={room}>
+          <ReadBlock read={shown(preview, previewRefusal)} onRetry={rereadPreview}>
+            {value => <UpcomingList preview={value} />}
+          </ReadBlock>
+        </div>
       ) : (
         <p className="schedule-note">{unplanned}</p>
       )}
@@ -106,24 +121,25 @@ function previewRefusal(outcome: string): string {
   return '服务端不认这次预览请求。'
 }
 
-function Time({ item }: Readonly<{ item: Upcoming }>): JSX.Element {
-  const calendar = calendarText(item)
+function Time({ item, basis }: Readonly<{ item: Upcoming; basis: Upcoming }>): JSX.Element {
+  const calendar = sameBasis(item, basis) ? undefined : calendarText(item)
   return (
     <>
       {localText(item.local)}
-      {calendar !== undefined && <span className="schedule-calendar">{calendar}</span>}
+      {calendar !== undefined && <span className="schedule-calendar">（{calendar}）</span>}
     </>
   )
 }
 
 function UpcomingList({ preview }: Readonly<{ preview: Preview }>): JSX.Element {
-  if (preview.upcoming.length === 0) return <p className="schedule-note">没有接下来的时间。</p>
+  const [basis] = preview.upcoming
+  if (basis === undefined) return <p className="schedule-note">没有接下来的时间。</p>
   return (
     <>
       <ol className="schedule-upcoming" aria-label="时间表" {...scheduleUpcoming.props}>
         {preview.upcoming.map(item => (
           <li key={encodeInstant(item.at)}>
-            <Time item={item} />
+            <Time item={item} basis={basis} />
             <span className="schedule-run-word">计划中</span>
           </li>
         ))}
@@ -133,23 +149,22 @@ function UpcomingList({ preview }: Readonly<{ preview: Preview }>): JSX.Element 
   )
 }
 
-/** What happened, read page by page: the first page on open and on each change, earlier ones once the end is in view. */
-function Happened({ client, tenant, schedule, round, onOpen }: RunsProps): JSX.Element {
-  const [first, reread] = useReading<Page>(
-    schedule,
-    signal =>
-      client['list-jobs']({ tenant, schedule, cursor: null, limit: PAGE_LIMIT }, { signal }),
-    round,
-  )
-  const [earlier, setEarlier] = useState<readonly Page[]>([])
-  useEffect(() => setEarlier([]), [first])
+/** What happened, newest first: the first page on open and on each change, earlier ones once the end is in view. */
+function Happened({ client, tenant, schedule, round, blocked, onOpen }: RunsProps): JSX.Element {
+  const readPage: ReadPage = (cursor, signal) =>
+    client['list-jobs'](
+      { tenant, schedule, cursor, limit: PAGE_LIMIT },
+      signal === undefined ? {} : { signal },
+    )
+  const [first, reread] = useReading<Page>(schedule, signal => readPage(null, signal), round)
+  const earlier = useEarlier(readPage, first)
   return (
-    <Drawn reading={first} reread={reread} refused={() => '看不到这条日程。'}>
+    <ReadBlock read={shown(first, () => '看不到这条日程。')} onRetry={reread}>
       {page => {
-        const pages = [page, ...earlier]
+        const pages = [page, ...earlier.pages]
         const items = pages.flatMap(each => each.items)
-        const cursor = pages.at(-1)?.next ?? null
-        if (items.length === 0) return <p className="schedule-note">还没有到点。</p>
+        if (items.length === 0) return <p className="schedule-note">{quietText(blocked)}</p>
+        const { tail } = earlier
         return (
           <>
             <ol className="schedule-happened" aria-label="已发生" {...scheduleHappened.props}>
@@ -157,48 +172,91 @@ function Happened({ client, tenant, schedule, round, onOpen }: RunsProps): JSX.E
                 <RunRow key={row.row} row={row} onOpen={onOpen} />
               ))}
             </ol>
-            <ReadOnEnd
-              next={cursor}
-              onEnd={next =>
-                void readOnce<Page>(() =>
-                  client['list-jobs']({ tenant, schedule, cursor: next, limit: PAGE_LIMIT }),
-                ).then(reading => {
-                  if (reading.kind === 'read') setEarlier(pages => [...pages, reading.value])
-                })
-              }
-            />
+            {tail === undefined ? (
+              <ReadOnEnd next={pages.at(-1)?.next ?? null} onEnd={earlier.ask} />
+            ) : (
+              <ReadBlock
+                read={shown(tail.reading, () => '看不到这条日程。')}
+                onRetry={() => earlier.ask(tail.cursor)}
+              >
+                {() => null}
+              </ReadBlock>
+            )}
           </>
         )
       }}
-    </Drawn>
+    </ReadBlock>
   )
+}
+
+type ReadPage = (cursor: string | null, signal?: AbortSignal) => Promise<Answer>
+type Tail = Readonly<{ cursor: string; reading: Reading<Page> }>
+
+function useEarlier(readPage: ReadPage, first: Reading<Page>) {
+  const [pages, setPages] = useState<readonly Page[]>([])
+  const [tail, setTail] = useState<Tail | undefined>(undefined)
+  const generation = useRef(0)
+  useEffect(() => {
+    generation.current += 1
+    setPages([])
+    setTail(undefined)
+  }, [first])
+  const ask = (cursor: string): void => {
+    const asked = generation.current
+    setTail({ cursor, reading: READING })
+    void readOnce<Page>(() => readPage(cursor)).then(reading => {
+      if (asked !== generation.current) return
+      if (reading.kind !== 'read') return setTail({ cursor, reading })
+      setPages(list => [...list, reading.value])
+      setTail(undefined)
+    })
+  }
+  return { pages, tail, ask }
+}
+
+function quietText(blocked: Upcoming | undefined): string {
+  if (blocked === undefined) return '还没有到点。'
+  return `${localText(blocked.local)} 这一次受阻；接上之后，受阻的这一段按漏过处理。`
 }
 
 function RunRow({
   row,
   onOpen,
-}: Readonly<{ row: HistoryRow; onOpen: (row: SlotRow) => void }>): JSX.Element {
+}: Readonly<{ row: HistoryRow; onOpen: (row: OpenedJob) => void }>): JSX.Element {
   if (row.kind === 'lapse')
     return (
       <li className="schedule-run" {...scheduleRun.props}>
         <span className="schedule-run-fact">{lapseText(row)}</span>
       </li>
     )
-  if (row.kind === 'direct') return <></>
-  const word = slotWord(row)
+  const now = Date.now()
+  const shown =
+    row.kind === 'direct'
+      ? { time: '直接发起', word: jobWord(row.job), fact: directFact(row, now), local: null }
+      : {
+          time: localText(row.local),
+          word: slotWord(row),
+          fact: slotFact(row, now),
+          local: row.local,
+        }
   const body = (
     <>
-      <span className="schedule-run-time">{localText(row.local)}</span>
-      <JobWord word={word} />
-      <span className="schedule-run-fact">{slotFact(row, Date.now())}</span>
+      <span className="schedule-run-time">{shown.time}</span>
+      <JobWord word={shown.word} />
+      <span className="schedule-run-fact">{shown.fact}</span>
     </>
   )
+  const { job } = row
   return (
     <li className="schedule-run" {...scheduleRun.props}>
-      {row.job === null ? (
+      {job === null ? (
         body
       ) : (
-        <Button variant="ghost" className="schedule-run-open" onClick={() => onOpen(row)}>
+        <Button
+          variant="ghost"
+          className="schedule-run-open"
+          onClick={() => onOpen({ job: job.job, local: shown.local })}
+        >
           {body}
         </Button>
       )}

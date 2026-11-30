@@ -1,4 +1,5 @@
 @import '@omne-harness/ui-kit/layers.css';
+@import './preview-tabs.css';
 
 @layer omne-builtin {
   .omne-session-sidebar {
@@ -22,6 +23,37 @@
     line-height: var(--omne-leading-ui);
   }
   .omne-sessions-new:hover {
+    color: var(--omne-ink-primary);
+  }
+  /* The new session's workspace is chosen on this same row, so its coming and going moves nothing below. */
+  .omne-sessions-new-row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .omne-sessions-new-row > .omne-sessions-new {
+    flex: 1;
+    min-width: 0;
+  }
+  .omne-sessions-new-place {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+    text-overflow: ellipsis;
+  }
+  .omne-sessions-new-place-choice {
+    flex: none;
+    color: var(--omne-ink-muted);
+  }
+  /* On the rail it is one circle of the rail's column, as the account's is. */
+  .omne-sessions-new-rail {
+    width: var(--omne-nav-row-height);
+    height: var(--omne-nav-row-height);
+    border-radius: var(--omne-radius-pill);
+    color: var(--omne-ink-muted);
+  }
+  .omne-sessions-new-rail:hover {
     color: var(--omne-ink-primary);
   }
   .omne-sessions-new > svg {
@@ -101,9 +133,18 @@
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
   }
+  /* A kind with no sessions says so on the rows' own left edge, a block below the tabs. */
+  .omne-sessions > .omne-sessions-note {
+    margin-top: var(--omne-space-block);
+    padding: var(--omne-row-padding);
+    padding-block: 0;
+  }
   /* The archived sessions open in place under their row; a row cannot be opened, so it has no pointer and no hover. */
   .omne-archived {
     min-width: 0;
+  }
+  .omne-archived > .omne-disclosure > .omne-disclosure-trigger {
+    margin-inline-start: 0;
   }
   .omne-archived-find {
     margin-bottom: var(--omne-space-inline);
@@ -230,14 +271,15 @@
     }
   }
   /* Short of room, the choices fold into the `⋯`, the workspace first, then permissions: the end has only its own
-   column. A folded choice keeps its box out of the flow and unseen, so its width is known for when the room comes
-   back. */
+   column. A folded choice keeps its box out of the flow and unseen, and one in the bar does not shrink, so the width
+   measured is always its own: the head folds the same at a width however the window came to it. */
   .omne-session-choice {
     display: inline-flex;
-    min-width: 0;
+    flex: none;
   }
   .omne-session-choice[data-folded] {
     position: absolute;
+    width: max-content;
     inset-block-start: 0;
     inset-inline-end: 0;
     visibility: hidden;
@@ -271,12 +313,14 @@
     background: var(--omne-hover);
     color: var(--omne-ink-primary);
   }
-  .omne-session-model-option,
-  .omne-session-workspace-option {
+  /* A mode's name with what it does under it, in the faint ink of a description (W1 h-04). */
+  .omne-session-option-text {
     display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 8px;
+    flex-direction: column;
+  }
+  .omne-session-option-detail {
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
   }
   .omne-session-model-note {
     color: var(--omne-ink-muted);
@@ -294,7 +338,11 @@
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
   }
+  /* A receipt is said once under the end's controls, out of their row: it never decides what folds. */
   .omne-session-receipt {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-end: 0;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
     white-space: nowrap;
@@ -320,9 +368,15 @@
     min-width: 0;
     margin: 0;
   }
-  /* A broken observation is said once, under the heading; connecting and live say nothing. */
+  /* A broken observation is said once, under the heading, over the transcript's top edge: it comes and goes and moves
+   nothing. Connecting and live say nothing. */
   .omne-session-connection {
-    margin: 0;
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 0;
+    padding-block: var(--omne-space-inline);
+    background: var(--omne-surface-page);
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
     line-height: var(--omne-leading-wrapped);
@@ -381,7 +435,30 @@
     grid-template-columns: minmax(0, 1fr) calc(var(--spacing) * 80);
     column-gap: var(--omne-space-page);
   }
+  .omne-session-body[data-side-drag] {
+    transition: none;
+    user-select: none;
+  }
+  .omne-session-divider {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2;
+    width: var(--omne-space-inline);
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .omne-session-divider:is(:hover, :focus-visible)::after,
+  .omne-session-body[data-side-drag] .omne-session-divider::after {
+    content: '';
+    display: block;
+    height: 100%;
+    width: var(--omne-ring-width);
+    background-color: var(--omne-accent);
+  }
   .omne-session-side[data-presentation='docked'] {
+    position: relative;
     min-width: 0;
     min-height: 0;
     overflow: clip;
@@ -391,7 +468,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--omne-space-inline);
-    width: calc(var(--spacing) * 80);
+    width: 100%;
     height: 100%;
     padding: var(--omne-space-inline) 0 0 var(--omne-space-block);
     border-left: 1px solid var(--omne-line-subtle);
@@ -509,6 +586,9 @@
     font-size: var(--omne-text-caption);
     font-variant-numeric: tabular-nums;
   }
+  .omne-background-call-action > .omne-background-call-id {
+    margin-left: var(--omne-space-inline);
+  }
   .omne-background-call-trigger > .omne-background-call-intent {
     flex: 1 1 auto;
     overflow: hidden;
@@ -555,6 +635,7 @@
    leaves (conversation.css `.conversation-main`). What leads it under the heading's hairline, when it is not the
    transcript, stands as far below the line as the transcript's first row does. */
   .omne-session-main {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--omne-space-inline);
@@ -640,11 +721,6 @@
     flex-shrink: 0;
     min-width: 0;
   }
-  /* A code block in a reply lays out at its own height from the first frame: skipped while off screen, it would stand
-   at a guessed height and change size as the transcript is scrolled to its end (3.3). */
-  .omne-conversation [data-streamdown='code-block'] {
-    content-visibility: visible !important;
-  }
   .omne-conversation > * + * {
     margin-top: var(--omne-space-block);
   }
@@ -659,17 +735,16 @@
     gap: var(--omne-space-inline);
     color: var(--omne-ink-muted);
   }
-  /* No session: no header, and the one quiet line in the middle of the page (OD-42). */
+  /* No session: no header; the empty state stands at the start of the column the transcript would have, below where
+   the heading would be, as every other empty state stands. */
   .omne-session-page[data-empty] {
     grid-template-rows: minmax(0, 1fr);
-    place-items: center;
   }
   .omne-empty[data-empty='none'] {
-    align-items: center;
-    text-align: center;
-  }
-  .omne-empty[data-empty='none'] > p {
-    margin: 0;
+    width: 100%;
+    max-width: calc(var(--spacing) * 185);
+    margin: 0 auto;
+    padding-top: calc(var(--spacing) * 21);
   }
 
   /* A message: its words in bubbles, its reasoning and tool calls as process lines between them (C9: no card holds
@@ -764,107 +839,6 @@
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
   }
-  /* A process line (run-line.tsx in the source): the shared trace header on the column's own left edge, its label at
-   the interface size in weak ink, one line on a desk-sized window that wraps rather than being cut
-   (conversation.css `.conversation-run-line`). Machine strings in it are mono at the caption size, as the source's
-   tool names are (`font-mono text-xs`); the lightest line (a reminder) has no icon and no word. */
-  .omne-process {
-    min-width: 0;
-  }
-  .omne-process [data-trace-label] > span {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .omne-process-label {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 var(--omne-space-inline);
-    min-width: 0;
-  }
-  .omne-process[data-weight='light'] .omne-process-label {
-    font-size: var(--omne-text-caption);
-    font-weight: var(--omne-weight-regular);
-  }
-  .omne-process-name {
-    font-family: var(--omne-font-mono);
-    font-size: var(--omne-text-caption);
-    font-weight: var(--omne-weight-regular);
-  }
-  .omne-process-word {
-    color: var(--omne-ink-muted);
-    font-weight: var(--omne-weight-regular);
-  }
-  /* What a line unfolds reads under its words, past the chevron; it never widens the column, whatever it holds. */
-  .omne-process [data-expand-content] {
-    min-width: 0;
-  }
-  .omne-process-body {
-    display: flex;
-    flex-direction: column;
-    gap: var(--omne-space-inline);
-    min-width: 0;
-    padding: var(--spacing) 0 var(--omne-space-inline) calc(var(--spacing) * 5.5);
-  }
-  /* Reasoning: the reading face at the interface size in weak ink, no bubble, its own measure; headings inside it are
-   not raised (conversation.css `.conversation-run-reasoning`: 62ch in the source's face, which is 33em). */
-  .omne-process-reading {
-    min-width: 0;
-    max-width: 33em;
-    color: var(--omne-ink-muted);
-    font-family: var(--omne-font-reading);
-    font-size: var(--omne-text-ui);
-    line-height: var(--omne-leading-reading);
-    letter-spacing: var(--omne-reading-tracking);
-    overflow-wrap: anywhere;
-  }
-  .omne-process-reading .omne-prose :is(h1, h2, h3, h4) {
-    margin-block: 1em 0.3em;
-    font-size: 1em;
-  }
-  /* A reminder unfolds into a few lines of name and value in weak ink, never the text it gave the model. */
-  .omne-process-facts {
-    display: flex;
-    flex-direction: column;
-    margin: 0;
-    padding: 0;
-    color: var(--omne-ink-muted);
-    font-size: var(--omne-text-caption);
-    line-height: var(--omne-leading-wrapped);
-    list-style: none;
-    overflow-wrap: anywhere;
-  }
-  .omne-process-fact {
-    display: flex;
-    min-width: 0;
-  }
-  .omne-process-fact > .omne-process-term {
-    flex: none;
-    max-width: 50%;
-  }
-  .omne-process-fact > .omne-process-value {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  .omne-process-term,
-  .omne-process-value {
-    font-family: var(--omne-font-mono);
-  }
-  .omne-process-value {
-    white-space: pre-wrap;
-  }
-  /* A nested value is one line; the whole of it is in the hint. */
-  .omne-process-value[data-nested] {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .omne-process-note {
-    margin: 0;
-    color: var(--omne-ink-muted);
-    font-size: var(--omne-text-caption);
-  }
   /* The page's one raised sheet: the window radius, the composer's own light hairline and the field's paper. Focus
    deepens the hairline and draws no ring. It never grows past its cap; inside it only the words scroll
    (conversation-patterns.css `.assistant-composer`, conversation.css `.conversation-composer`). The source's px are
@@ -883,6 +857,19 @@
     background: var(--omne-surface-field);
     box-shadow: 0 0 0 1px var(--omne-line-subtle);
     transition: box-shadow var(--omne-motion-feedback) var(--omne-motion-ease);
+  }
+  /* An archived session keeps its transcript to read; one line where the composer stood says so and leads back. */
+  .omne-session-archived {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--omne-space-inline);
+    margin: calc(var(--spacing) * 3 - var(--omne-space-inline)) 0 0;
+    padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-ui);
   }
   .omne-composer:has([data-slot='textarea']:focus-visible) {
     box-shadow: 0 0 0 1px var(--omne-line-focus);
@@ -947,6 +934,7 @@
   }
   .omne-composer-menu {
     position: absolute;
+    z-index: var(--omne-layer-menu);
     right: 0;
     bottom: calc(100% + var(--omne-space-inline));
     left: 0;
@@ -964,13 +952,27 @@
   }
   .omne-composer-menu li {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: var(--omne-space-inline);
     min-height: var(--omne-control-height);
     padding: 0 calc(var(--spacing) * 2);
-    align-content: center;
-    flex-wrap: wrap;
+    white-space: nowrap;
     cursor: default;
+  }
+  .omne-composer-menu li > * {
+    flex: none;
+  }
+  .omne-composer-menu li > span:not([data-why]) {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .omne-composer-menu li[data-group] {
+    min-height: 0;
+    padding-block: var(--omne-space-inline) 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
   }
   .omne-composer-menu li[aria-disabled='true'] {
     color: var(--omne-ink-muted);
@@ -978,7 +980,6 @@
   .omne-composer-menu code {
     font-family: var(--omne-font-mono);
   }
-  .omne-composer-menu [data-kind],
   .omne-composer-menu p {
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
@@ -989,6 +990,33 @@
   }
   .omne-composer-menu p {
     margin: var(--omne-space-inline) calc(var(--spacing) * 2) 0;
+  }
+  /* The hard stop says under its name, in weak ink, what it costs that the plain stop does not. */
+  .omne-send-ways-force {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .omne-send-ways-force > span {
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  /* In a narrow window the field and its row stand side by side, so an empty composer does not take half the height
+   left to read (W1 n-01); what the helper says goes under both. */
+  @media (max-width: 767px) {
+    .omne-composer {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+    .omne-composer-field {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+    .omne-composer-blocked {
+      flex-basis: 100%;
+      order: 1;
+    }
   }
   .omne-composer-blocked {
     display: flex;
@@ -1012,6 +1040,11 @@
     flex: none;
     align-items: center;
     gap: var(--omne-space-inline);
+  }
+  .omne-composer-attachments {
+    display: flex;
+    align-items: center;
+    min-width: 0;
   }
   .omne-session-status {
     display: flex;
@@ -1107,12 +1140,31 @@
   .omne-paper-session[data-frame='sheet'] .list-reading-row-title {
     font-size: var(--omne-text-body);
   }
+  .omne-paper-session:not([data-frame='search']) {
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: 100%;
+    padding-block: calc(var(--spacing) * 1.5);
+  }
+  .omne-paper-session:not([data-frame='search']) .list-reading-row-body {
+    min-height: 0;
+    overflow: clip;
+    overflow-clip-margin: var(--omne-ring-room);
+  }
+  .omne-paper-session:not([data-frame='search']) .list-reading-row-title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
   .omne-paper-line {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--omne-space-inline);
     min-width: 0;
+  }
+  .omne-paper-on-sheet {
+    color: var(--omne-ink-faint);
   }
   .omne-paper-said,
   .omne-paper-pick-none {

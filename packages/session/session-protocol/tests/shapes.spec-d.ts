@@ -180,8 +180,8 @@ test('the operations are exactly the twenty-nine of session/v1', () => {
     | 'list-background-calls'
     | 'select-model'
     | 'read-model-selection'
-    | 'select-workspace'
-    | 'read-workspace-selection'
+    | 'select-resource'
+    | 'read-resource-selection'
     | 'read-permission-mode'
     | 'change-permission-mode'
     | 'select-loop'
@@ -238,13 +238,19 @@ test('list-sessions has a body and a success body of its own, and `invalid` is e
   expectTypeOf<Outcomes<'list-sessions'>['basis-unavailable']>().toEqualTypeOf<true>()
 })
 
-test('create-session differs only in that definition may be left out, and a model and a workspace may be named', () => {
+test('create-session differs only in that definition may be left out, and a model and a resource may be named', () => {
   expectTypeOf<BodyOf<'create-session'>>().toEqualTypeOf<
     Flat<
       Omit<SessionRequestBodies['create-session'], 'definition'> & {
         readonly definition?: string
         readonly model?: string
-        readonly workspace?: { readonly workspace: string; readonly instance: string }
+        readonly resource?:
+          | {
+              readonly kind: 'workspace'
+              readonly workspace: string
+              readonly instance: string
+            }
+          | { readonly kind: 'drb'; readonly drb: string }
       }
     >
   >()

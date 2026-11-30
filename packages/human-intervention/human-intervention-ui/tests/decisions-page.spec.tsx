@@ -51,13 +51,12 @@ const shownCard = (): Scope => within(screen.getByRole('article'))
 
 const section = (title: string): Scope => within(screen.getByRole('article', { name: title }))
 
-const OWN = new Set(['用自己的话回答', '不回答这一题'])
-
-/** Chooses a row; the person's own words and no answer are behind the fold 自己写，或不回答, opened first. */
+/** Chooses an answer: an option row, the always-there line for one's own words, or the link 不回答这一题 beside it. */
 const choose = (scope: Scope, label: string) => {
-  const fold = scope.getByRole('button', { name: '自己写，或不回答' })
-  if (OWN.has(label) && fold.getAttribute('aria-expanded') !== 'true') fireEvent.click(fold)
-  fireEvent.click(scope.getByRole('radio', { name: label }))
+  if (label === '用自己的话回答') fireEvent.pointerDown(scope.getByRole('textbox'))
+  else if (label === '不回答这一题')
+    fireEvent.click(scope.getByRole('button', { name: '不回答这一题' }))
+  else fireEvent.click(scope.getByRole('radio', { name: label }))
 }
 
 const write = (scope: Scope, text: string) =>
@@ -128,7 +127,7 @@ it('P0 读不懂租户的那一页也带页的部位', async () => {
   expect(document.querySelectorAll('[data-omne-part="human-intervention.page"]')).toHaveLength(1)
 })
 
-it('V2 问题卡是纸上的一节：种类行、标题、说明、谁在问，作答是一组选择行，自己写与不回答收在折叠里；没有题号条', async () => {
+it('V2 问题卡是纸上的一节：种类行、标题、说明、谁在问，作答是一组选择行，下面一行始终在的文本框，旁边是「不回答这一题」；没有题号条', async () => {
   await listed()
   const question = shownCard()
   const kind = question.getByText('需要你回答').closest('.hitl-kind') as HTMLElement
@@ -138,22 +137,22 @@ it('V2 问题卡是纸上的一节：种类行、标题、说明、谁在问，�
     'reading',
   )
   expect(question.getByText('有两个候选分支。')).toBeTruthy()
-  expect(question.getByText('Agent 在问你 · Ask')).toBeTruthy()
+  expect(question.getByText('Agent 在问你').className).toBe('hitl-who')
+  expect(question.queryByText(/Ask/)).toBeNull()
   expect(question.getByRole('radiogroup', { name: '作答' })).toBeTruthy()
   expect(
     question.getAllByRole('radio').map((radio: HTMLElement) => radio.getAttribute('aria-checked')),
   ).toEqual(['false', 'false'])
   for (const label of ['主干', '下一版'])
     expect(question.getByRole('radio', { name: label })).toBeTruthy()
-  expect(
-    question.getByRole('button', { name: '自己写，或不回答' }).getAttribute('aria-expanded'),
-  ).toBe('false')
-  for (const label of ['用自己的话回答', '不回答这一题'])
-    expect(question.getByRole('radio', { name: label, hidden: true })).toBeTruthy()
+  expect(question.queryByRole('button', { name: '自己写，或不回答' })).toBeNull()
+  expect(question.getByRole('textbox', { name: '用自己的话回答' })).toBeTruthy()
+  expect(question.getByRole('button', { name: '不回答这一题' }).getAttribute('aria-pressed')).toBe(
+    'false',
+  )
   expect(
     question.getByRole('radio', { name: '主干' }).getAttribute('aria-describedby'),
   ).toBeTruthy()
-  expect(question.queryByRole('textbox')).toBeNull()
   expect(submitButton().disabled).toBe(true)
   expect(screen.queryByRole('button', { name: /还差|另有/ })).toBeNull()
   expect(screen.queryByRole('tablist')).toBeNull()
@@ -211,7 +210,7 @@ it('V4 选一个选项提交：带修订号；决定了就去掉卡，这一组�
     card: questionItem().card.ref,
   })
   await settle()
-  expect(screen.getByText('正在提交……')).toBeTruthy()
+  expect(screen.getByRole('status', { name: '正在提交' })).toBeTruthy()
   call.answer(DECIDED(questionItem()))
   await settle()
   expect(screen.queryByRole('heading', { name: '用哪个分支发布？' })).toBeNull()
@@ -220,13 +219,14 @@ it('V4 选一个选项提交：带修订号；决定了就去掉卡，这一组�
   expect(screen.getByText('待答的问题会在这里等你。')).toBeTruthy()
 })
 
-it('V5 用自己的话：选中这一行才展开文本框，写了字才算答，只写空白不算', async () => {
+it('V5 用自己的话：在始终在的文本框里写字就是选它，写了字才算答，只写空白不算', async () => {
   const fake = await listed()
   const question = shownCard()
   choose(question, '主干')
   words(question, '   ')
-  expect(question.getByRole('radio', { checked: true }).getAttribute('aria-labelledby')).toBe(
-    question.getByText('用自己的话回答').id,
+  expect(question.queryByRole('radio', { checked: true })).toBeNull()
+  expect(question.getByRole('textbox').closest('.hitl-field')?.getAttribute('data-chosen')).toBe(
+    'true',
   )
   expect(submitButton().disabled).toBe(true)
   write(question, '先发主干')
@@ -236,14 +236,18 @@ it('V5 用自己的话：选中这一行才展开文本框，写了字才算答�
   })
 })
 
-it('V5b 选了别的行，文本框收起、写下的字留着，只发选中的那一行', async () => {
+it('V5b 改选一行，文本框留着、写下的字留着；点回文本框又选回自己的话；只发选中的那一个', async () => {
   const fake = await listed()
   const question = shownCard()
+  const field = () => question.getByRole('textbox') as HTMLTextAreaElement
   words(question, '先发主干')
   choose(question, '主干')
-  expect(question.queryByRole('textbox')).toBeNull()
+  expect(field().value).toBe('先发主干')
+  expect(field().closest('.hitl-field')?.getAttribute('data-chosen')).toBe('false')
   choose(question, '用自己的话回答')
-  expect((question.getByRole('textbox') as HTMLTextAreaElement).value).toBe('先发主干')
+  expect(field().value).toBe('先发主干')
+  expect(field().closest('.hitl-field')?.getAttribute('data-chosen')).toBe('true')
+  expect(question.queryByRole('radio', { checked: true })).toBeNull()
   choose(question, '下一版')
   fireEvent.click(submitButton())
   expect((await fake.next('submit-reply')).body).toMatchObject({
@@ -327,6 +331,38 @@ it('V12 一帧来了就重读，新的卡出现', async () => {
   await settle()
   await answer(fake, 'list-cards', page([questionItem()]))
   expect(screen.getByRole('heading', { name: '用哪个分支发布？' })).toBeTruthy()
+})
+
+it('V12b 这一题在别处答了：人写了字的那一节留着，写「已在别处答了」，字还在、不能再交，按「知道了」去掉；没写字的直接收起', async () => {
+  const a = titled('第一问', 'card-a')
+  const b = titled('第二问', 'card-b')
+  const fake = await listed([a, b])
+  words(section('第一问'), '我想想，先留着吧')
+  fake.observations[0]!.frame()
+  await settle()
+  await answer(fake, 'list-cards', page([]))
+  const read = await fake.next('read-card')
+  expect(read.body).toMatchObject({ card: a.card.ref })
+  expect(screen.queryByRole('article', { name: '第二问' })).toBeNull()
+  const closed = section('第一问')
+  expect(closed.getByText('已关闭')).toBeTruthy()
+  expect(closed.getByText('这次提问已经关掉。')).toBeTruthy()
+  const decision = {
+    ref: DECIDED(a).body.decisionRef,
+    reply: { kind: 'selection', optionId: 'main' },
+    basisRef: 'basis',
+    commitReceipt: 'receipt',
+  }
+  const card = { ...a.card, kind: 'decided', decision, delivery: { kind: 'pending' } }
+  read.answer({ outcome: 'succeeded', body: { item: { ...a, card } } })
+  await settle()
+  expect(closed.getByText('已在别处答了，这次的答复没有采用。')).toBeTruthy()
+  const box = closed.getByRole('textbox') as HTMLTextAreaElement
+  expect(box.value).toBe('我想想，先留着吧')
+  expect(box.disabled).toBe(true)
+  expect(screen.queryByRole('button', { name: '提交' })).toBeNull()
+  fireEvent.click(closed.getByRole('button', { name: '知道了' }))
+  expect(screen.queryByRole('article')).toBeNull()
 })
 
 it('V13 更新断了：说正在重连；被拒：说没有权限接收更新', async () => {
@@ -448,7 +484,7 @@ it('V15b 正在看的那一题被切掉时换成站到它位置上的那一题�
   expect(screen.queryByRole('tablist')).toBeNull()
 })
 
-it('V15c 提交中的圆点说正在提交，结果未知的说未确认；前面的卡切掉之后，正在看的再被切掉，换成站到它位置上的那一张', async () => {
+it('V15c 提交中的圆点说正在提交，记下的说已记下、原地留着，结果未知的说未确认；整次提交结束时记下的一起切掉，正在看的换成站到它位置上的那一张', async () => {
   const cards = ['第一问', '第二问', '第三问', '第四问', '第五问'].map((title, at) =>
     titled(title, `card-${at}`),
   )
@@ -462,13 +498,22 @@ it('V15c 提交中的圆点说正在提交，结果未知的说未确认；前�
   expect(dots()[0]?.dataset['mark']).toBe('filled')
   first.answer(DECIDED(cards[0]!))
   await settle()
+  expect(dots()[0]?.getAttribute('aria-label')).toBe('第 1 题：已记下')
+  expect(dots()).toHaveLength(5)
   await answer(fake, 'submit-reply', { outcome: 'denied' })
   expect(shownTitle()).toEqual(['第三问'])
   await answer(fake, 'submit-reply', DECIDED(cards[2]!))
-  expect(shownTitle()).toEqual(['第四问'])
+  expect(shownTitle()).toEqual(['第三问'])
+  expect(dots()).toHaveLength(5)
   await answer(fake, 'submit-reply', { outcome: 'unknown' })
-  expect(dots()[1]?.getAttribute('aria-label')).toBe('第 2 题：未确认')
-  expect(dots()[1]?.dataset['mark']).toBe('quiet')
+  expect(dots()[3]?.getAttribute('aria-label')).toBe('第 4 题：未确认')
+  expect(dots()[3]?.dataset['mark']).toBe('quiet')
+  await answer(fake, 'submit-reply', DECIDED(cards[4]!))
+  expect(dots().map(dot => dot.getAttribute('aria-label'))).toEqual([
+    '第 1 题：没有记上',
+    '第 2 题：未确认',
+  ])
+  expect(shownTitle()).toEqual(['第四问'])
 })
 
 it('V16 一组三题一次提交：每题各交一次、依次发出；结局逐题，没记上的留着人填的，点「知道了」去掉', async () => {
@@ -485,9 +530,9 @@ it('V16 一组三题一次提交：每题各交一次、依次发出；结局逐
   const first = await fake.next('submit-reply')
   await settle()
   expect(fake.calls.filter(call => call.operation === 'submit-reply')).toHaveLength(1)
-  expect(screen.getByText('正在提交……')).toBeTruthy()
   expect(submitButton().getAttribute('aria-busy')).toBe('true')
-  expect(submitButton().textContent).toBe('提交')
+  expect(submitButton().querySelector('[data-loading-indicator]')).not.toBeNull()
+  expect(document.querySelector('.hitl-quiet')).toBeNull()
   expect(section('第一问').getByText('正在提交')).toBeTruthy()
   expect(section('第二问').queryByText('正在提交')).toBeNull()
   expect((section('第三问').getByRole('textbox') as HTMLTextAreaElement).disabled).toBe(true)
@@ -538,8 +583,8 @@ it('V16 一组三题一次提交：每题各交一次、依次发出；结局逐
   ).toBeNull()
   expect(closed.getByText('已在别处答了，这次的答复没有采用。').className).toBe('hitl-closed-line')
   expect(closed.getByRole('button', { name: '知道了' }).textContent).toBe('')
-  expect(closed.queryByRole('radio')).toBeNull()
-  expect(closed.getByRole('radio', { checked: true, hidden: true })).toBeTruthy()
+  const kept = closed.getByRole('radio', { checked: true }) as HTMLInputElement
+  expect(kept.disabled).toBe(true)
   expect(screen.queryByRole('button', { name: '提交' })).toBeNull()
   fireEvent.click(closed.getByRole('button', { name: '知道了' }))
   expect(shownCard().getByText('这次提问已经关掉：那一轮被取消了。')).toBeTruthy()
@@ -562,4 +607,69 @@ it('V17 被关掉的一节留在它原来的位置，指针下的东西不动；
   await answer(fake, 'list-cards', page([b, titled('第三问', 'card-c')]))
   expect(titles()).toEqual(['第一问', '要执行 Shell run，放行吗？', '第三问'])
   expect(section('第一问').getByText('这次提问已经关掉：会话已归档。')).toBeTruthy()
+})
+
+it('V20 钮式作答记下后，这一组原地落成一行回执，再离开；焦点交给下一组的第一个钮，最后一组之后交给页头', async () => {
+  const mine = { ...questionItem(), origin: { kind: 'tool', sessionRef: OTHER_SESSION } }
+  document.documentElement.style.setProperty('--omne-motion-enter', '40ms')
+  const fake = await listed([questionItem('card-0'), mine] as HumanInterventionCardItem[])
+  const [first] = screen.getAllByRole('button', { name: '主干' })
+  act(() => first!.focus())
+  fireEvent.click(first!)
+  const call = await fake.next('submit-reply')
+  call.answer(DECIDED(questionItem('card-0')))
+  await act(async () => {
+    for (let round = 0; round < 5; round += 1) await Promise.resolve()
+  })
+  const receipt = screen.getByRole('status')
+  expect(receipt.textContent).toBe('用哪个分支发布？主干')
+  expect(receipt.querySelector('[data-receipt-pill]')?.getAttribute('data-outcome')).toBe(
+    'accepted',
+  )
+  expect(screen.getAllByRole('region')).toHaveLength(2)
+  expect(screen.getAllByRole('region')[0]?.contains(receipt)).toBe(true)
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: '主干' }))
+  await act(() => new Promise(resolve => setTimeout(resolve, 80)))
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(screen.getAllByRole('region')).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: '主干' }))
+  await answer(fake, 'submit-reply', DECIDED(mine as HumanInterventionCardItem))
+  await act(() => new Promise(resolve => setTimeout(resolve, 80)))
+  document.documentElement.style.removeProperty('--omne-motion-enter')
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: '待你决定' }))
+})
+
+it('V21 组头写会话的标题，不露标识；没有标题照会话列表写「未命名的会话」；读不到时退回会话引用', async () => {
+  const fake = createFakeClient()
+  const asked: string[][] = []
+  const source = {
+    read: async (_tenant: unknown, sessions: readonly string[]) => {
+      asked.push([...sessions])
+      return new Map<string, string | null>([
+        ['ses_0123456789abcdef', '整理资产页'],
+        ['ses_untitled000000', null],
+      ])
+    },
+  }
+  const titles = { get: () => source, subscribe: () => () => undefined }
+  render(<DecisionsPage hub={hubOf(fake)} tenant={TENANT} titles={titles} />)
+  const other = { ...questionItem('card-2'), origin: { kind: 'tool', sessionRef: OTHER_SESSION } }
+  const bare = {
+    ...questionItem('card-3'),
+    origin: { kind: 'tool', sessionRef: 'ses_untitled000000' },
+  }
+  await answer(
+    fake,
+    'list-cards',
+    page([questionItem(), other, bare] as HumanInterventionCardItem[]),
+  )
+  await settle()
+  const heads = () => screen.getAllByRole('heading', { level: 3 }).map(head => head.textContent)
+  expect(heads()).toContain('整理资产页')
+  expect(heads()).toContain('会话 ses_fedcba98…')
+  expect(heads()).toContain('未命名的会话 ses_unti')
+  expect(screen.getByRole('region', { name: '整理资产页' })).toBeTruthy()
+  expect(asked[0]?.sort()).toEqual(
+    ['ses_0123456789abcdef', OTHER_SESSION, 'ses_untitled000000'].sort(),
+  )
 })

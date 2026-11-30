@@ -7,19 +7,22 @@
     "apps/desktop/src/page/shell/page-ask.tsx | 空闲时换": {
       "choice": 1
     },
-    "packages/assets/assets-ui/src/view/assets-page.tsx | {labelOf(category)}": {
-      "R9": 1
-    },
     "packages/assets/assets-ui/src/view/category-head.tsx | 收起/新建": {
       "R9": 1
     },
     "packages/assets/assets-ui/src/view/create-form.tsx | 提交": {
       "commit": 2
     },
+    "packages/assets/assets-ui/src/view/create-form.tsx | 选择目录": {
+      "value": 1
+    },
     "packages/assets/assets-ui/src/view/setting-row.tsx | 设置": {
       "commit": 1
     },
     "packages/calendar/calendar-ui/src/view/calendar-page.tsx | 查": {
+      "commit": 1
+    },
+    "packages/drb/drb-ui/src/view/hand-to-session.tsx | 交给它": {
       "commit": 1
     },
     "packages/goal/goal-ui/src/view/goal-panel.tsx | 改成这样": {
@@ -46,11 +49,23 @@
     "packages/identity/identity-ui/src/view/login-card.tsx | 请稍候……/{TITLE[form.mode]}": {
       "commit": 1
     },
-    "packages/mcp/mcp-ui/src/create-form.tsx | 添加": {
+    "packages/mcp/mcp-ui/src/create-form.tsx | 新建": {
       "commit": 1
     },
     "packages/media/media-ui/src/view/attachment-tray.tsx | 打开系统设置": {
       "primary": 1
+    },
+    "packages/media/media-ui/src/view/file-preview.tsx | 导出 PDF": {
+      "primary": 1
+    },
+    "packages/media/media-ui/src/view/office-preview.tsx | 导出 PDF": {
+      "primary": 1
+    },
+    "packages/media/media-ui/src/view/word-reader.tsx | 导出 PDF": {
+      "primary": 1
+    },
+    "packages/media/media-ui/src/view/worksheet-reader.tsx | {item.name}": {
+      "name": 1
     },
     "packages/model/model-ui/src/view/run-failure-remedy.tsx | 去填/换模型": {
       "primary": 1
@@ -64,6 +79,9 @@
     "packages/schedule/schedule-ui/src/view/job-provenance.tsx | {words}": {
       "name": 1
     },
+    "packages/schedule/schedule-ui/src/view/schedule-detail.tsx | {named}": {
+      "name": 1
+    },
     "packages/schedule/schedule-ui/src/view/schedule-runs.tsx | {body}": {
       "name": 1
     },
@@ -73,25 +91,19 @@
     "packages/session/session-ui/src/view/composer.tsx | 按原样发送": {
       "commit": 1
     },
-    "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话": {
+    "packages/session/session-ui/src/view/conversation-page.tsx | 恢复": {
+      "commit": 1
+    },
+    "packages/session/session-ui/src/view/preview-tab-strip.tsx | {title(tab)}": {
+      "name": 1
+    },
+    "packages/session/session-ui/src/view/preview.tsx | 回到 {titleOf(lastFile)}": {
+      "name": 1
+    },
+    "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话 {place.place}": {
       "primary": 1
     },
     "packages/session/session-ui/src/view/side-frame.tsx | {seat} {name}": {
-      "name": 1
-    },
-    "packages/usage/usage-ui/src/view/panel.tsx | 上移": {
-      "R10": 1
-    },
-    "packages/usage/usage-ui/src/view/panel.tsx | 下移": {
-      "R10": 1
-    },
-    "packages/usage/usage-ui/src/view/panel.tsx | 去掉": {
-      "R10": 1
-    },
-    "packages/usage/usage-ui/src/view/panel.tsx | 恢复缺省": {
-      "R10": 1
-    },
-    "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | {item.workspace}": {
       "name": 1
     },
     "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 授予参与": {
@@ -100,8 +112,8 @@
     "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 登记": {
       "commit": 1
     },
-    "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 移除": {
-      "commit": 1
+    "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 登记目录": {
+      "primary": 1
     }
   }
 }

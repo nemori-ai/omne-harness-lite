@@ -6,6 +6,8 @@ import {
   localText,
   nextText,
   runnableText,
+  sameBasis,
+  sessionText,
   STANDING_WORDS,
   stateNote,
   unplannedText,
@@ -33,10 +35,17 @@ describe('the words a person reads for a schedule', () => {
 
   it.each([
     [{ kind: 'human' }, '你'],
-    [{ kind: 'agent', session: 'ses_1' }, 'agent（会话 ses_1）'],
     [{ kind: 'system' }, '系统'],
   ] as const)('the author %o reads as %s', (author, text) => {
     expect(authorText(author)).toBe(text)
+  })
+
+  it('a session is named by its title, or by the first eight characters of its reference', () => {
+    const session = 'a174d50a474c38d227643f017430e0f80cbe26e8098d55e33011be54e52c5ab9'
+    expect(sessionText(session, '帮我建一个月报日程')).toBe('「帮我建一个月报日程」')
+    expect(sessionText(session, null)).toBe('a174d50a')
+    expect(sessionText(session, undefined)).toBe('a174d50a')
+    expect(sessionText(session, '')).toBe('a174d50a')
   })
 
   it.each([
@@ -50,8 +59,9 @@ describe('the words a person reads for a schedule', () => {
   it('the next time of a schedule in effect reads as its local time, or says there is none', () => {
     const at = undefined as never
     const next = { at, local: '2026-11-30T17:00:00', calendar: null, version: null }
-    expect(nextText({ control: 'active', next })).toBe('2026-11-30 17:00')
-    expect(nextText({ control: 'active', next: null })).toBe('没有下一次')
+    expect(nextText({ control: 'active', standing: 'ready', next })).toBe('2026-11-30 17:00')
+    expect(nextText({ control: 'active', standing: 'ready', next: null })).toBe('没有下一次')
+    expect(nextText({ control: 'active', standing: 'blocked', next })).toBe('接上后再算')
   })
 
   it.each([
@@ -68,8 +78,8 @@ describe('the words a person reads for a schedule', () => {
       const stale = { at, local: '2026-11-30T17:00:00', calendar: null, version: null }
       for (const standing of ['ready', 'blocked', 'terminallyInvalidated'] as const)
         expect(runnableText({ control, standing })).toBe(runnable)
-      expect(nextText({ control, next: stale })).toBe(next)
-      expect(nextText({ control, next: null })).toBe(next)
+      expect(nextText({ control, standing: 'blocked', next: stale })).toBe(next)
+      expect(nextText({ control, standing: 'ready', next: null })).toBe(next)
       expect(unplannedText(control)).toBe(unplanned)
     },
   )
@@ -126,17 +136,13 @@ describe('the words a person reads for a schedule', () => {
 
   it('an upcoming time names its calendar and version, or neither when its days need no calendar', () => {
     const at = undefined as never
-    expect(
-      calendarText({
-        at,
-        local: '2026-11-30T17:00:00',
-        calendar: 'cn-legal-holidays',
-        version: null,
-      }),
-    ).toBe('（cn-legal-holidays，版本 未知）')
-    expect(
-      calendarText({ at, local: '2026-11-30T17:00:00', calendar: null, version: null }),
-    ).toBeUndefined()
+    expect(calendarText({ calendar: 'cn-legal-holidays', version: null })).toBe(
+      'cn-legal-holidays，版本 未知',
+    )
+    expect(calendarText({ calendar: null, version: null })).toBeUndefined()
+    const one = { at, local: '2026-11-30T17:00:00', calendar: 'cn', version: '1' }
+    expect(sameBasis(one, { ...one, local: '2026-12-01T17:00:00' })).toBe(true)
+    expect(sameBasis(one, { ...one, version: '2' })).toBe(false)
   })
 
   it.each([

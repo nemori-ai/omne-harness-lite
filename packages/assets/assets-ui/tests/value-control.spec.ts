@@ -37,8 +37,12 @@ describe('the control a declared value gets', () => {
     expect(controlOf(object({ type: text('boolean') }))).toEqual({ kind: 'switch' })
   })
 
+  it('a number or an integer is a number field', () => {
+    expect(controlOf(object({ type: text('integer') }))).toEqual({ kind: 'number' })
+    expect(controlOf(object({ type: text('number') }))).toEqual({ kind: 'number' })
+  })
+
   it.each([
-    ['an integer', object({ type: text('integer') })],
     [
       'an enum with a value that is not a string',
       object({ enum: array(text('a'), { kind: 'null' }) }),

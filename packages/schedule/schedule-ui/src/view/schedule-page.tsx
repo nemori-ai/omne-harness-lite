@@ -14,13 +14,17 @@ import {
   RetryIcon,
   Segmented,
   TimeIcon,
+  ReadBlock,
 } from '@omne-harness/ui-kit'
-import { useState, type JSX } from 'react'
-import { useReading, type Answer } from '../model/reading.ts'
+import { useEffect, useRef, useState, type JSX } from 'react'
+import { readOnce, useReading, type Answer } from '../model/reading.ts'
+import type { SessionTitlesReader } from '../model/session-titles.ts'
+import { useShownAgain } from './shown-again.ts'
 import { nextText, stateNote, type ScheduleCard, type Succeeded } from '../model/words.ts'
-import { Drawn } from './drawn.tsx'
+import { shown } from './shown.ts'
 import { ReadOnEnd } from './read-on-end.tsx'
 import { JobDetailView, type JobDetailProps } from './job-detail.tsx'
+import type { JobDetail } from '../model/jobs.ts'
 import { ScheduleDetailView, type Picked } from './schedule-detail.tsx'
 import {
   scheduleFilter,
@@ -38,7 +42,15 @@ type ReadPage = (cursor: string | null, signal: AbortSignal) => Promise<Answer>
 
 const PAGE_LIMIT = 50
 const TITLE = '日程'
-const DESCRIPTION = '命令行与 agent 建的日程，要改用 omne schedule。'
+const DESCRIPTION = 'agent 建的日程列在这里；要改，在会话里告诉 agent。'
+const NONE_YET = 'agent 建的日程会列在这里。'
+const NONE_CURRENT = '没有当前的日程；已结束的在「全部，含已结束的」里。'
+const ENDED: ReadonlySet<ScheduleCard['control']> = new Set([
+  'stopped',
+  'exhausted',
+  'discarded',
+  'superseded',
+])
 const LIST_REFUSED = () => '服务端不认这次列表请求。'
 
 export type SchedulePageProps = Readonly<{
@@ -47,10 +59,11 @@ export type SchedulePageProps = Readonly<{
   /** The Job a jump to this page names: the page opens on it. */
   job?: string
   onOpenSession?: JobDetailProps['onOpenSession']
+  titles?: SessionTitlesReader
 }>
 
 export function SchedulePage(props: SchedulePageProps): JSX.Element {
-  const { client, tenant, job, onOpenSession } = props
+  const { client, tenant, job, onOpenSession, titles } = props
   const id = readTenantText(tenant)
   if (id === undefined)
     return (
@@ -68,32 +81,52 @@ export function SchedulePage(props: SchedulePageProps): JSX.Element {
   const more = {
     ...(job === undefined ? {} : { job }),
     ...(onOpenSession === undefined ? {} : { onOpenSession }),
+    ...(titles === undefined ? {} : { titles }),
   }
   return <Schedules client={client} tenant={id} key={`${tenant} ${job ?? ''}`} {...more} />
 }
 
-/** The list and the reading pane. 刷新 reads the list and the open schedule again: the list does not follow the
- * server by itself. The first page decides whether the list is empty; the pages after it are read at its end. */
+/** The list and the reading pane, read again behind what is shown each time the page is shown again, and on 刷新. */
 function Schedules({
   client,
   tenant,
   job,
   onOpenSession,
+  titles,
 }: Readonly<{ client: Client; tenant: TenantId }> &
-  Pick<SchedulePageProps, 'job' | 'onOpenSession'>): JSX.Element {
+  Pick<SchedulePageProps, 'job' | 'onOpenSession' | 'titles'>): JSX.Element {
   const [span, setSpan] = useState<Span>('current')
   const [round, setRound] = useState(0)
+  const [quiet, setQuiet] = useState(0)
   const [picked, setPicked] = useState<Picked | undefined>(undefined)
   const [jumped, setJumped] = useState(job)
+  const page = useRef<HTMLDivElement>(null)
   const opener = onOpenSession === undefined ? {} : { onOpenSession }
   const readPage: ReadPage = (cursor, signal) =>
     client['list-schedules'](
       { tenant, control: null, terminal: span === 'all', cursor, limit: PAGE_LIMIT },
       { signal },
     )
-  const [first, reread] = useReading<Page>(`${span} ${round}`, signal => readPage(null, signal))
+  const [first, reread] = useReading<Page>(
+    `${span} ${round}`,
+    signal => readPage(null, signal),
+    quiet,
+  )
+  useShownAgain(page, () => setQuiet(value => value + 1))
+  useEndedSpan(client, tenant, job, setSpan)
   const empty = first.kind === 'read' && first.value.items.length === 0
   const open = picked !== undefined || jumped !== undefined
+  const [returning, setReturning] = useState<string | undefined>(undefined)
+  useEffect(() => {
+    if (returning === undefined || open) return
+    focusRow(page.current, returning)
+    setReturning(undefined)
+  }, [returning, open])
+  const back = (schedule: string | undefined) => {
+    setPicked(undefined)
+    setJumped(undefined)
+    setReturning(schedule)
+  }
   return (
     <ListReadingPage
       title={TITLE}
@@ -114,7 +147,7 @@ function Schedules({
         <ListReadingDirectory
           {...scheduleList.props}
           search={
-            <div className="schedule-span" {...scheduleFilter.props}>
+            <div ref={page} className="schedule-span" {...scheduleFilter.props}>
               <Segmented
                 label="范围"
                 value={span}
@@ -127,9 +160,11 @@ function Schedules({
             </div>
           }
         >
-          <Drawn reading={first} reread={reread} refused={LIST_REFUSED}>
-            {page => <Pages first={page} readPage={readPage} picked={picked} onPick={setPicked} />}
-          </Drawn>
+          <ReadBlock read={shown(first, LIST_REFUSED)} onRetry={reread}>
+            {value => (
+              <Pages first={value} readPage={readPage} picked={picked} onPick={setPicked} />
+            )}
+          </ReadBlock>
         </ListReadingDirectory>
         <ListReadingMain {...scheduleReading.props}>
           {jumped !== undefined ? (
@@ -137,18 +172,20 @@ function Schedules({
               key={`${jumped} ${round}`}
               client={client}
               tenant={tenant}
-              opened={{ job: jumped, local: null }}
+              opened={{ job: jumped, local: undefined }}
               backLabel="回到日程"
-              onBack={() => setJumped(undefined)}
-              round={round}
+              onBack={() => back(undefined)}
+              round={round + quiet}
               {...opener}
+              {...(titles === undefined ? {} : { titles })}
             />
           ) : picked === undefined ? (
             <ReadingState>
-              <EmptyState
-                icon={TimeIcon}
-                title={empty ? '命令行与 agent 建的日程会列在这里。' : '选一个日程看它的安排。'}
-              />
+              {empty ? (
+                <NoneHere client={client} tenant={tenant} span={span} again={round + quiet} />
+              ) : (
+                <EmptyState icon={TimeIcon} title="选一个日程看它的安排。" />
+              )}
             </ReadingState>
           ) : (
             <ScheduleDetailView
@@ -156,14 +193,67 @@ function Schedules({
               client={client}
               tenant={tenant}
               picked={picked}
-              onBack={() => setPicked(undefined)}
+              shown={quiet}
+              onBack={() => back(picked.schedule)}
               {...opener}
+              {...(titles === undefined ? {} : { titles })}
             />
           )}
         </ListReadingMain>
       </ListReadingWorkspace>
     </ListReadingPage>
   )
+}
+
+function focusRow(page: HTMLElement | null, schedule: string): void {
+  const list = page?.closest('.list-reading-directory')
+  const rows = list?.querySelectorAll<HTMLElement>('[data-schedule-row]') ?? []
+  for (const row of rows) if (row.dataset['scheduleRow'] === schedule) row.focus()
+}
+
+function useEndedSpan(
+  client: Client,
+  tenant: TenantId,
+  job: string | undefined,
+  setSpan: (span: Span) => void,
+): void {
+  useEffect(() => {
+    if (job === undefined) return undefined
+    const abort = new AbortController()
+    const { signal } = abort
+    void (async () => {
+      const read = await readOnce<JobDetail>(() => client['read-job']({ tenant, job }, { signal }))
+      const schedule = read.kind === 'read' ? read.value.schedule : null
+      if (schedule === null || signal.aborted) return
+      const found = await readOnce<ScheduleCard>(() =>
+        client['read-schedule']({ tenant, schedule }, { signal }),
+      )
+      if (!signal.aborted && found.kind === 'read' && ENDED.has(found.value.control)) setSpan('all')
+    })()
+    return () => abort.abort()
+  }, [client, tenant, job, setSpan])
+}
+
+function NoneHere({
+  client,
+  tenant,
+  span,
+  again,
+}: Readonly<{ client: Client; tenant: TenantId; span: Span; again: number }>): JSX.Element | null {
+  const [ended] = useReading<Page>(
+    span,
+    signal =>
+      span === 'all'
+        ? Promise.resolve({ outcome: 'succeeded', body: { items: [], next: null } })
+        : client['list-schedules'](
+            { tenant, control: null, terminal: true, cursor: null, limit: 1 },
+            { signal },
+          ),
+    again,
+  )
+  if (ended.kind === 'reading') return null
+  const some = ended.kind === 'read' && ended.value.items.length > 0
+  return <EmptyState icon={TimeIcon} title={some ? NONE_CURRENT : NONE_YET} />
 }
 
 type Choice = Readonly<{ picked: Picked | undefined; onPick: (picked: Picked) => void }>
@@ -209,14 +299,14 @@ function LaterPage({
   Choice): JSX.Element {
   const [page, reread] = useReading<Page>(cursor, signal => readPage(cursor, signal))
   return (
-    <Drawn reading={page} reread={reread} refused={LIST_REFUSED}>
+    <ReadBlock read={shown(page, LIST_REFUSED)} onRetry={reread}>
       {value => (
         <>
           <Rows items={value.items} {...choice} />
           {last && <ReadOnEnd next={value.next} onEnd={onMore} />}
         </>
       )}
-    </Drawn>
+    </ReadBlock>
   )
 }
 
@@ -232,6 +322,7 @@ function Rows({
         <ListReadingRow
           key={item.schedule}
           {...scheduleListRow.props}
+          data-schedule-row={item.schedule}
           mark={<TimeIcon />}
           title={item.label ?? '未命名'}
           facts={stateNote(item)?.word}

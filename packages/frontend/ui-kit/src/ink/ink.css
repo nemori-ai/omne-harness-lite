@@ -220,6 +220,18 @@
 
 .omne-say-to {
   align-self: flex-start;
+  max-inline-size: 100%;
+}
+
+.omne-say-to-list {
+  max-inline-size: var(--radix-select-content-available-width);
+}
+
+.omne-say-to-list [data-slot='select-item'] > span:last-child {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .omne-say-pictures {
@@ -254,12 +266,14 @@
 
 .omne-say-field {
   min-height: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
   resize: none;
   font-size: var(--omne-text-body);
   line-height: var(--omne-leading-wrapped);
+}
+
+.omne-say-field:focus-visible {
+  border-color: var(--omne-line-focus);
+  outline: none;
 }
 
 .omne-say-line {
@@ -286,7 +300,6 @@
   color: var(--omne-ink-primary);
   font-size: var(--omne-text-body);
   line-height: var(--omne-leading-wrapped);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 

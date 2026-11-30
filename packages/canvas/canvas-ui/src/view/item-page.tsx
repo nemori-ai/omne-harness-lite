@@ -6,7 +6,7 @@ import {
   type PaperGesture,
   type PaperPoint,
 } from '@omne-harness/ui-kit'
-import { memo, useRef, type JSX } from 'react'
+import { memo, useId, useRef, type JSX } from 'react'
 import type { KindStanding } from '../model/kinds.ts'
 import { canvasItem } from '../parts.ts'
 import { LockMark, ThingMenu, WhoSaid, type PileChoice } from './aside.tsx'
@@ -56,6 +56,8 @@ export const ItemPage = memo(function ItemPage(props: ItemPageProps): JSX.Elemen
   const under = useRef<PaperPoint | undefined>(undefined)
   const paperAt = usePaperAt()
   const name = kindName(item, standing)
+  const ids = useId()
+  const [verb, content] = [`${ids}-verb`, `${ids}-content`]
   const menu = (
     <ThingMenu
       label={`${name}的更多操作`}
@@ -99,10 +101,11 @@ export const ItemPage = memo(function ItemPage(props: ItemPageProps): JSX.Elemen
       <PaperPage
         box={box}
         name={name}
-        handleLabel={`挪动${name} ${item.reference.ref.slice(0, 8)}`}
+        handleLabelledBy={`${verb} ${content}`}
         edgeKey={item.id}
         aside={
           <>
+            <span id={verb} hidden>{`挪动${name}`}</span>
             <WhoSaid by={item.by} when={item.when} />
             {item.locked ? <LockMark onUnlock={() => acts.act(item, 'lock')} /> : null}
             {menu}
@@ -114,14 +117,16 @@ export const ItemPage = memo(function ItemPage(props: ItemPageProps): JSX.Elemen
         onPlace={(placed, gesture) => acts.place(item, placed, gesture, under.current)}
         onPress={() => acts.press(item, how.current)}
       >
-        <Element
-          host={host}
-          scope={scope}
-          item={item}
-          standing={standing}
-          frame="sheet"
-          round={round}
-        />
+        <div className="canvas-content" id={content}>
+          <Element
+            host={host}
+            scope={scope}
+            item={item}
+            standing={standing}
+            frame="sheet"
+            round={round}
+          />
+        </div>
       </PaperPage>
     </div>
   )

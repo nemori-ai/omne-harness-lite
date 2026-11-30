@@ -1,0 +1,179 @@
+import type { OutboxItem, PendingSettle, ListQuery } from '@omne-harness/drb-contract'
+import type {
+  Actor,
+  Drb,
+  DrbId,
+  Instant,
+  MemberId,
+  RecordEntry,
+  RecordWhat,
+  SettleEvent,
+  TenantId,
+} from '@omne-harness/drb-contract'
+import type { DrbStore, StoreAnswer, StoreRead } from '../store.ts'
+import { closeDrb, dropOutbox, writePending } from '../transactions/close.ts'
+import { adjustDrb, createDrb, sleepDrb } from '../transactions/manage.ts'
+import { noteRecord, recordOperation } from '../transactions/operate.ts'
+import { adoptSelection } from '../transactions/select.ts'
+import type { AdoptedSelection, DrbTxn, OperationEntry, RequestRecord } from '../txn.ts'
+
+export type TenantFacts = {
+  drbs: Map<DrbId, Drb>
+  graph: number
+  records: Map<DrbId, RecordEntry[]>
+  seqs: Map<DrbId, number>
+  requests: Map<string, RequestRecord>
+  outbox: Map<string, OutboxItem>
+  pending: Map<string, PendingSettle>
+  adoptions: Map<string, AdoptedSelection>
+}
+
+export const emptyFacts = (): TenantFacts => ({
+  drbs: new Map(),
+  graph: 0,
+  records: new Map(),
+  seqs: new Map(),
+  requests: new Map(),
+  outbox: new Map(),
+  pending: new Map(),
+  adoptions: new Map(),
+})
+
+const pendingKey = (drb: DrbId, member: MemberId, event: SettleEvent) =>
+  JSON.stringify([drb, member, event])
+
+/** The operations of a record with what became of the call of each. */
+export function operationsIn(records: readonly RecordEntry[]): OperationEntry[] {
+  const calls = new Map<number, string | 'none'>()
+  for (const { what } of records) {
+    if (what.kind === 'call') calls.set(what.of, what.call)
+    if (what.kind === 'no-call') calls.set(what.of, 'none')
+  }
+  return records
+    .filter(entry => entry.what.kind === 'operation')
+    .map(({ seq }) => ({ seq, call: calls.get(seq) ?? null }))
+}
+
+export function memoryTxn(facts: TenantFacts): DrbTxn {
+  const recordsOf = (drb: DrbId) => facts.records.get(drb) ?? []
+  return {
+    drb: id => facts.drbs.get(id) ?? null,
+    putDrb: drb => void facts.drbs.set(drb.id, drb),
+    live: () => [...facts.drbs.values()].filter(drb => drb.life.state !== 'deleted'),
+    bumpGraph: () => (facts.graph += 1),
+    appendRecord(drb: DrbId, at: Instant, by: Actor, what: RecordWhat) {
+      const seq = (facts.seqs.get(drb) ?? 0) + 1
+      facts.seqs.set(drb, seq)
+      facts.records.set(drb, [...recordsOf(drb), { drb, seq, at, by, what }])
+      return seq
+    },
+    records: (drb, after, limit) =>
+      recordsOf(drb)
+        .filter(entry => entry.seq > after)
+        .slice(0, limit),
+    operations: drb => operationsIn(recordsOf(drb)),
+    dropRecords: drb => void facts.records.delete(drb),
+    request: (scope, request) => facts.requests.get(JSON.stringify([scope, request])) ?? null,
+    putRequest: (scope, request, record) =>
+      void facts.requests.set(JSON.stringify([scope, request]), record),
+    adoption: key => facts.adoptions.get(key) ?? null,
+    putAdoption: (key, adoption) => void facts.adoptions.set(key, adoption),
+    dropAdoptions(drb) {
+      for (const [key, adoption] of facts.adoptions)
+        if (adoption.drb === drb) facts.adoptions.delete(key)
+    },
+    putOutbox: item => void facts.outbox.set(item.id, item),
+    outbox: () => [...facts.outbox.values()],
+    dropOutbox: id => void facts.outbox.delete(id),
+    pending: drb => [...facts.pending.values()].filter(each => each.drb === drb),
+    putPending: pending =>
+      void facts.pending.set(pendingKey(pending.drb, pending.member, pending.event), pending),
+    dropPending: (drb, member, event) => void facts.pending.delete(pendingKey(drb, member, event)),
+  }
+}
+
+const matches = (drb: Drb, { state, text }: ListQuery) => {
+  const { title, purpose, scope } = drb.definition
+  const words = text.toLowerCase().split(/\s+/u).filter(Boolean)
+  const hay = `${title}\n${purpose}\n${scope}`.toLowerCase()
+  return drb.life.state === state && words.every(word => hay.includes(word))
+}
+
+export type MemoryStore = DrbStore &
+  Readonly<{
+    /** The next commit answers this instead of committing: `unknown` commits it all the same. */
+    failNext(kind: 'rolled-back' | 'unknown'): void
+    unreadable(on: boolean): void
+    commits(): number
+    facts(tenant: TenantId): TenantFacts
+  }>
+
+/** The repository in memory: every script runs on a copy of the tenant's facts that is kept only when it returns. */
+export function createMemoryStore(): MemoryStore {
+  const tenants = new Map<TenantId, TenantFacts>()
+  let failing: 'rolled-back' | 'unknown' | null = null
+  let blind = false
+  let commits = 0
+  const factsOf = (tenant: TenantId) => {
+    const found = tenants.get(tenant) ?? emptyFacts()
+    tenants.set(tenant, found)
+    return found
+  }
+  const copy = (facts: TenantFacts): TenantFacts => ({
+    drbs: new Map(facts.drbs),
+    graph: facts.graph,
+    records: new Map(facts.records),
+    seqs: new Map(facts.seqs),
+    requests: new Map(facts.requests),
+    outbox: new Map(facts.outbox),
+    pending: new Map(facts.pending),
+    adoptions: new Map(facts.adoptions),
+  })
+  async function commit<T>(tenant: TenantId, run: (txn: DrbTxn) => T): Promise<StoreAnswer<T>> {
+    const fail = failing
+    failing = null
+    if (fail === 'rolled-back') return { kind: 'rolled-back' }
+    const draft = copy(factsOf(tenant))
+    const value = run(memoryTxn(draft))
+    tenants.set(tenant, draft)
+    commits += 1
+    return fail === 'unknown' ? { kind: 'unknown' } : { kind: 'committed', value }
+  }
+  async function read<T>(
+    tenant: TenantId,
+    run: (txn: DrbTxn, facts: TenantFacts) => T,
+  ): Promise<StoreRead<T>> {
+    if (blind) return { kind: 'unavailable' }
+    const facts = factsOf(tenant)
+    return { kind: 'read', value: run(memoryTxn(facts), facts) }
+  }
+  return {
+    create: (tenant, command) => commit(tenant, txn => createDrb(txn, command)),
+    adjust: (tenant, command) => commit(tenant, txn => adjustDrb(txn, command)),
+    sleep: (tenant, command) => commit(tenant, txn => sleepDrb(txn, command)),
+    operation: (tenant, command) => commit(tenant, txn => recordOperation(txn, command)),
+    note: (tenant, command) => commit(tenant, txn => noteRecord(txn, command)),
+    close: (tenant, command) => commit(tenant, txn => closeDrb(txn, command)),
+    pending: (tenant, command) => commit(tenant, txn => writePending(txn, command)),
+    dropOutbox: (tenant, id) => commit(tenant, txn => dropOutbox(txn, { id })),
+    adopt: (tenant, command) => commit(tenant, txn => adoptSelection(txn, command)),
+    get: (tenant, id) => read(tenant, txn => txn.drb(id)),
+    live: tenant => read(tenant, txn => txn.live()),
+    list: (tenant, query) =>
+      read(tenant, (_txn, facts) =>
+        [...facts.drbs.values()]
+          .filter(drb => matches(drb, query))
+          .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0))
+          .slice(0, query.limit),
+      ),
+    records: (tenant, drb, after, limit) => read(tenant, txn => txn.records(drb, after, limit)),
+    operations: (tenant, drb) => read(tenant, txn => txn.operations(drb)),
+    outbox: tenant => read(tenant, txn => txn.outbox()),
+    pendingOf: (tenant, drb) => read(tenant, txn => txn.pending(drb)),
+    adoption: (tenant, key) => read(tenant, txn => txn.adoption(key)),
+    failNext: kind => void (failing = kind),
+    unreadable: on => void (blind = on),
+    commits: () => commits,
+    facts: factsOf,
+  }
+}

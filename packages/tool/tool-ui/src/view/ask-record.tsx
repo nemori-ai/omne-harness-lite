@@ -1,12 +1,5 @@
-import {
-  DisclosureContent,
-  FactList,
-  FactRow,
-  QuestionIcon,
-  StateWord,
-  TraceHeader,
-} from '@omne-harness/ui-kit'
-import { useId, useState, type ReactNode } from 'react'
+import { FactList, FactRow, ProcessLine, QuestionIcon, StateWord } from '@omne-harness/ui-kit'
+import type { ReactNode } from 'react'
 import { answerWords, askRecord, askSummary, type AskRecord } from '../model/ask.ts'
 import type { ToolCallSubject } from './code-card.tsx'
 
@@ -21,39 +14,21 @@ function word(state: string): ReactNode {
 
 /** A process line (glyph, first question, state word) unfolding into each answer; a record, never a card to answer. */
 function Record({ record, state }: { readonly record: AskRecord; readonly state: string }) {
-  const [open, setOpen] = useState(false)
-  const region = useId()
   return (
-    <div className="omne-process">
-      <TraceHeader
-        state={state === 'working' ? 'live' : 'settled'}
-        quiet
-        announce={false}
-        icon={QuestionIcon}
-        label={
-          <span className="omne-process-label">
-            <span>{askSummary(record)}</span>
-            {word(state)}
-          </span>
-        }
-        expanded={open}
-        controls={region}
-        onToggle={() => setOpen(!open)}
-      />
-      <div id={region}>
-        <DisclosureContent open={open}>
-          <div className="omne-process-body">
-            <FactList aria-label="问与答">
-              {record.questions.map((question, at) => (
-                <FactRow key={at} term={question.title}>
-                  {question.answer === null ? '还没有回答' : answerWords(question.answer)}
-                </FactRow>
-              ))}
-            </FactList>
-          </div>
-        </DisclosureContent>
-      </div>
-    </div>
+    <ProcessLine
+      icon={QuestionIcon}
+      name={<span>{askSummary(record)}</span>}
+      word={word(state)}
+      live={state === 'working'}
+    >
+      <FactList aria-label="问与答">
+        {record.questions.map((question, at) => (
+          <FactRow key={at} term={question.title}>
+            {question.answer === null ? '还没有回答' : answerWords(question.answer)}
+          </FactRow>
+        ))}
+      </FactList>
+    </ProcessLine>
   )
 }
 

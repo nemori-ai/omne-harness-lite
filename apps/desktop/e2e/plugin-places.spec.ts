@@ -10,7 +10,7 @@ const RED = 'rgb(185, 28, 28)'
 /** Opens the session again and its side area, folded until asked for. */
 async function backToTheSession(page: Page): Promise<void> {
   await page
-    .getByRole('button', { name: /未命名的会话/u })
+    .getByRole('button', { name: /新会话/u })
     .first()
     .click()
   const figure = page.locator('button.omne-session-figure[aria-controls]')

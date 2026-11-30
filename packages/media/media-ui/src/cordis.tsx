@@ -11,6 +11,7 @@ import {
 } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { useMemo, type ReactNode } from 'react'
+import type { PrintDocument } from './model/preview-document.ts'
 import type { Drafts } from './model/attachment-tray.ts'
 import { MEDIA_OBJECT, type PlacedReference, type Placing } from './model/files-intake.ts'
 import { createPictureIntake, type PictureIntake } from './model/picture-intake.ts'
@@ -45,6 +46,10 @@ export type MediaBlockSubject = Readonly<{
   message: string
   block: string
   content: unknown
+  preview?: true
+  title?: true
+  openPreview?: () => void
+  openWeb?: (url: string) => void
   /** Which representation the model read of this block in its latest request, when known. */
   read?: string
 }>
@@ -57,6 +62,7 @@ export type MediaCanvasIntakeSubject = Readonly<{
 }>
 
 export type MediaUiOptions = Readonly<{
+  printDocument?: PrintDocument
   composerAttachments?: PointSink<MediaDraftSubject>
   block?: RenderPointSink<MediaBlockSubject>
   /** Where recordings come from; the browser's microphone when not given. */
@@ -128,6 +134,11 @@ export function createMediaUiModule(options: MediaUiOptions = {}) {
                 tenant={tenant}
                 content={subject.content}
                 modelRead={subject.read}
+                preview={subject.preview}
+                title={subject.title}
+                openPreview={subject.openPreview}
+                openWeb={subject.openWeb}
+                printDocument={options.printDocument}
               />
             )}
           </Scoped>

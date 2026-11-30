@@ -863,6 +863,40 @@ declare const settingView: {
                         ];
                     };
                 };
+                readonly enumLabels: {
+                    readonly rule: {
+                        readonly kind: 'array';
+                        readonly item: {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly value: {
+                                    rule: {
+                                        readonly kind: 'json';
+                                    };
+                                };
+                                readonly title: {
+                                    rule: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                                readonly description: {
+                                    rule: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 7;
+                };
+                readonly unit: {
+                    readonly rule: {
+                        readonly kind: 'string';
+                    };
+                    readonly optional: true;
+                    readonly since: 7;
+                };
             };
         },
         {
@@ -1465,6 +1499,11 @@ export declare const assetsProtocol: {
                                 readonly value: import("@omne-harness/json-text").JsonValue;
                             };
                         };
+                        readonly enumLabels?: readonly {
+                            readonly description: string;
+                            readonly title: string;
+                            readonly value: import("@omne-harness/json-text").JsonValue;
+                        }[];
                         readonly item: string;
                         readonly kind: "ordinary";
                         readonly lockedBy: "organization" | null;
@@ -1484,6 +1523,7 @@ export declare const assetsProtocol: {
                             readonly name: string;
                         };
                         readonly revision: string;
+                        readonly unit?: string;
                         readonly valueSchema: import("@omne-harness/json-text").JsonValue;
                     } | {
                         readonly bound: readonly string[] | null;
@@ -1629,6 +1669,11 @@ export declare const assetsProtocol: {
                                 readonly value: import("@omne-harness/json-text").JsonValue;
                             };
                         };
+                        readonly enumLabels?: readonly {
+                            readonly description: string;
+                            readonly title: string;
+                            readonly value: import("@omne-harness/json-text").JsonValue;
+                        }[];
                         readonly item: string;
                         readonly kind: "ordinary";
                         readonly lockedBy: "organization" | null;
@@ -1648,6 +1693,7 @@ export declare const assetsProtocol: {
                             readonly name: string;
                         };
                         readonly revision: string;
+                        readonly unit?: string;
                         readonly valueSchema: import("@omne-harness/json-text").JsonValue;
                     } | {
                         readonly bound: readonly string[] | null;

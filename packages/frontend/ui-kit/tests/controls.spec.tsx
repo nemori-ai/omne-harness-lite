@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import {
   Button,
@@ -34,6 +35,8 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableHead,
+  TableHeader,
   TableRow,
   Textarea,
   Tooltip,
@@ -211,9 +214,47 @@ it('Segmented marks the chosen segment and reports another choice', () => {
   expect(onValueChange).toHaveBeenCalledWith('grid')
 })
 
-it('Table renders rows and cells as table elements', () => {
+it('Segmented is one Tab stop, on the chosen segment; the arrows, Home and End choose and move the focus with the choice', () => {
+  function Held() {
+    const [value, setValue] = useState('list')
+    return (
+      <Segmented
+        label="视图"
+        value={value}
+        onValueChange={setValue}
+        options={[
+          { value: 'list', label: '列表' },
+          { value: 'grid', label: '网格' },
+          { value: 'board', label: '看板' },
+        ]}
+      />
+    )
+  }
+  render(<Held />)
+  const segment = (name: string) => screen.getByRole('button', { name })
+  expect(['列表', '网格', '看板'].map(name => segment(name).tabIndex)).toEqual([0, -1, -1])
+  act(() => segment('列表').focus())
+  fireEvent.keyDown(segment('列表'), { key: 'ArrowRight' })
+  expect(segment('网格').getAttribute('aria-pressed')).toBe('true')
+  expect(document.activeElement).toBe(segment('网格'))
+  expect(['列表', '网格', '看板'].map(name => segment(name).tabIndex)).toEqual([-1, 0, -1])
+  fireEvent.keyDown(segment('网格'), { key: 'End' })
+  expect(document.activeElement).toBe(segment('看板'))
+  fireEvent.keyDown(segment('看板'), { key: 'ArrowRight' })
+  expect(segment('列表').getAttribute('aria-pressed')).toBe('true')
+  fireEvent.keyDown(segment('列表'), { key: 'ArrowLeft' })
+  expect(document.activeElement).toBe(segment('看板'))
+})
+
+it('Table renders rows and cells as table elements; a header row names the columns', () => {
   render(
     <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>名称</TableHead>
+          <TableHead>值</TableHead>
+        </TableRow>
+      </TableHeader>
       <TableBody>
         <TableRow>
           <TableCell>名称</TableCell>
@@ -224,6 +265,7 @@ it('Table renders rows and cells as table elements', () => {
   )
   expect(screen.getByRole('table')).toBeTruthy()
   expect(screen.getAllByRole('cell').map(cell => cell.textContent)).toEqual(['名称', '值'])
+  expect(screen.getAllByRole('columnheader').map(head => head.textContent)).toEqual(['名称', '值'])
 })
 
 it('Tooltip shows its text when its trigger takes focus and names it as a tooltip', async () => {
@@ -243,6 +285,32 @@ it('Tooltip shows its text when its trigger takes focus and names it as a toolti
   })
   expect((await screen.findByRole('tooltip')).textContent).toContain('这是说明')
   expect(document.querySelector('[data-slot="tooltip-content"]')?.textContent).toContain('这是说明')
+})
+
+it('Tooltip stays shut when its trigger is given the focus back without a shown ring (a menu closed by the pointer)', async () => {
+  const matches = Element.prototype.matches
+  const spy = vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+    this: Element,
+    selector: string,
+  ) {
+    return selector === ':focus-visible' ? false : matches.call(this, selector)
+  })
+  render(
+    <TooltipProvider delayDuration={0}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button type="button">提示</button>
+        </TooltipTrigger>
+        <TooltipContent>这是说明</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>,
+  )
+  await act(async () => {
+    screen.getByRole('button', { name: '提示' }).focus()
+    await new Promise(resolve => setTimeout(resolve, 20))
+  })
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  spy.mockRestore()
 })
 
 it('Popover opens from its trigger and closes on a second press', async () => {
@@ -285,6 +353,40 @@ it('Select opens by keyboard and reports the chosen item', async () => {
   expect(onValueChange).toHaveBeenCalledWith('blue')
 })
 
+it('Select draws its options as the menus draw a chosen row: the same row, the tick before the words', async () => {
+  render(
+    <Select value="blue">
+      <SelectTrigger aria-label="颜色">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="red">红</SelectItem>
+        <SelectItem value="blue">蓝</SelectItem>
+      </SelectContent>
+    </Select>,
+  )
+  fireEvent.keyDown(screen.getByRole('combobox', { name: '颜色' }), { key: 'Enter' })
+  const option = await screen.findByRole('option', { name: '蓝' })
+  cleanup()
+  render(
+    <DropdownMenu open>
+      <DropdownMenuTrigger asChild>
+        <button type="button">颜色</button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuRadioGroup value="blue">
+          <DropdownMenuRadioItem value="blue">蓝</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>,
+  )
+  const row = await screen.findByRole('menuitemradio', { name: '蓝' })
+  expect(option.className).toBe(row.className)
+  expect(option.firstElementChild?.className).toBe(row.firstElementChild?.className)
+  expect(option.firstElementChild?.querySelector('svg')).not.toBeNull()
+  expect(option.lastElementChild?.textContent).toBe('蓝')
+})
+
 it('DropdownMenu opens from its trigger and runs the chosen item', async () => {
   const onSelect = vi.fn()
   render(
@@ -325,6 +427,43 @@ it('DropdownMenuRadioItem marks the chosen one with the kit check and only that 
   expect(chosen.getAttribute('aria-checked')).toBe('true')
   expect(chosen.querySelector('svg[data-icon="done"]')).not.toBeNull()
   expect(other.querySelector('svg[data-icon="done"]')).toBeNull()
+})
+
+function chooser() {
+  render(
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button">外观</button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuRadioGroup value="system">
+          <DropdownMenuRadioItem value="light">浅色</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="system">跟随系统</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="dark">深色</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>,
+  )
+  return screen.getByRole('button', { name: '外观' })
+}
+
+it('DropdownMenu opened by Enter, Space or ↓ puts the focus on the checked item', async () => {
+  for (const key of ['Enter', ' ', 'ArrowDown']) {
+    const trigger = chooser()
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key })
+    const chosen = await screen.findByRole('menuitemradio', { name: '跟随系统' })
+    await vi.waitFor(() => expect(document.activeElement).toBe(chosen))
+    cleanup()
+  }
+})
+
+it('DropdownMenu opened by ↑ puts the focus on the last item', async () => {
+  const trigger = chooser()
+  trigger.focus()
+  fireEvent.keyDown(trigger, { key: 'ArrowUp' })
+  const last = await screen.findByRole('menuitemradio', { name: '深色' })
+  await vi.waitFor(() => expect(document.activeElement).toBe(last))
 })
 
 it('Sheet opens as a dialog with a named close control', async () => {

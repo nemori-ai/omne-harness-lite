@@ -24,6 +24,7 @@ export class Recorder {
   #state: RecorderState = { kind: 'idle', problem: null }
   #capture: Capture | null = null
   #released = false
+  #discarded = false
   #disposed = false
   #recorded = 0
   readonly #listeners = new Set<() => void>()
@@ -43,8 +44,13 @@ export class Recorder {
   async press(): Promise<void> {
     if (this.#disposed || this.#state.kind !== 'idle') return
     this.#released = false
+    this.#discarded = false
     this.#set({ kind: 'opening' })
     const capture = await this.#deps.microphone.open().catch(() => null)
+    if (this.#discarded) {
+      capture?.cancel()
+      return
+    }
     if (capture === null) return this.#set({ kind: 'idle', problem: NO_MICROPHONE })
     if (this.#disposed || this.#released) {
       capture.cancel()
@@ -75,6 +81,15 @@ export class Recorder {
         size: bytes.byteLength,
         read: async () => bytes,
       })
+    this.#set({ kind: 'idle', problem: null })
+  }
+
+  /** Gives up the recording being held: nothing reaches the tray. Once encoding has begun it is too late. */
+  discard(): void {
+    if (this.#state.kind !== 'opening' && this.#state.kind !== 'recording') return
+    this.#discarded = true
+    this.#capture?.cancel()
+    this.#capture = null
     this.#set({ kind: 'idle', problem: null })
   }
 

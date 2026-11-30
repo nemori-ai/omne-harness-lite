@@ -155,10 +155,10 @@ const places: readonly Contract[] = [
     ...SHARED,
     name: POINT.back,
     arity: 'one',
-    revision: 2,
+    revision: 3,
     item: { kind: 'pure', fields: { id: 'string', render: 'function' } },
     gives:
-      "the tenant scope; turn, which turns the application to its other face; and home, which goes where the front's home goes",
+      "the tenant scope; turn, which turns the application to its other face; home, which goes where the front's home goes; and, while something waits for an answer, the title of the page home goes to for it (from revision 3)",
     binding: 'run',
     resolve: 'most-specific',
     onError: 'only this item shows that it cannot be read; the shell still turns to the front',

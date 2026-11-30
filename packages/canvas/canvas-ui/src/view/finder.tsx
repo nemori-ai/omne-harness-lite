@@ -39,6 +39,10 @@ export type FinderProps = Readonly<{
   at: PaperPoint
   /** Puts the reference near where the finder was opened. */
   place: PlaceNear
+  putBack: PlaceNear
+  docked: boolean
+  onSheet: (reference: CanvasItemBody['reference']) => boolean
+  placed: (item: CanvasItemBody) => void
   lookAway: (limit: number, before?: number) => Promise<Reading<AwayPage>>
   /** Closes the finder; the focus goes back where it was opened from unless the person pressed elsewhere. */
   close: (refocus: boolean) => void
@@ -96,9 +100,9 @@ function Group({ label, children }: Readonly<{ label: string; children: ReactNod
 
 function PickerGroup(
   props: Readonly<{ host: CanvasHost; scope: string; kind: string; label: string; query: string }> &
-    Readonly<{ round: number; pick: PlaceAs }>,
+    Readonly<{ round: number; pick: PlaceAs; onSheet: CanvasPickerSubject['onSheet'] }>,
 ) {
-  const { host, scope, kind, label, query, round, pick } = props
+  const { host, scope, kind, label, query, round, pick, onSheet } = props
   const fallback = (): ReactNode => {
     const owners = inConflict(host, CANVAS_PICKER, kind, scope)
     if (owners === undefined) return null
@@ -110,7 +114,7 @@ function PickerGroup(
   }
   return (
     <OneThing key={round} fallback={fallback}>
-      {canvasPicker.draw(host, kind, { query, pick }, fallback, drawn => (
+      {canvasPicker.draw(host, kind, { query, pick, onSheet }, fallback, drawn => (
         <Group label={label}>{drawn}</Group>
       ))}
     </OneThing>
@@ -182,7 +186,7 @@ const STEPS = new Map<string, 1 | -1>([
 
 /** One line written on the sheet where the finder was opened, and beneath it what can be put on the sheet. */
 export function Finder(props: FinderProps): JSX.Element {
-  const { host, scope, kinds, round, at, place, lookAway, close } = props
+  const { host, scope, kinds, round, at, place, putBack, lookAway, close, onSheet } = props
   const root = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const [why, setWhy] = useState<string | undefined>(undefined)
@@ -194,13 +198,20 @@ export function Finder(props: FinderProps): JSX.Element {
     window.addEventListener('pointerdown', down, true)
     return () => window.removeEventListener('pointerdown', down, true)
   }, [close])
-  const put: PlaceAs = (reference, placing) => {
-    setWhy(undefined)
-    void place(reference, placing).then(placed => {
-      if (placed.kind === 'not') setWhy(placed.why)
-      else close(true)
-    })
-  }
+  const putBy =
+    (placer: PlaceNear): PlaceAs =>
+    (reference, placing) => {
+      setWhy(undefined)
+      void placer(reference, placing).then(placed => {
+        if (placed.kind === 'not') {
+          setWhy(placed.why)
+          return
+        }
+        props.placed(placed.item)
+        close(false)
+      })
+    }
+  const put = putBy(place)
   const declared = kinds.kind === 'read' ? kinds.value.filter(kind => kind.kind === 'declared') : []
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     if (event.defaultPrevented || event.nativeEvent.isComposing || root.current === null) return
@@ -217,60 +228,66 @@ export function Finder(props: FinderProps): JSX.Element {
       root.current.querySelector<HTMLElement>(`.canvas-finder-found :is(${FOCUSABLE})`)?.click()
     }
   }
-  return (
-    <PaperSpot at={at} className="canvas-finder-spot">
+  const drawn = (
+    <div
+      ref={root}
+      className="canvas-finder"
+      role="dialog"
+      aria-label="查找"
+      {...canvasFinder.props}
+      onKeyDown={onKeyDown}
+    >
+      <Input
+        variant="line"
+        autoFocus
+        aria-label="查找要摆上来的东西"
+        placeholder="查找要摆上来的东西"
+        value={query}
+        onChange={event => setQuery(event.target.value)}
+      />
+      {why === undefined ? null : (
+        <InlineNotice tone="caution" role="status">
+          {why}
+        </InlineNotice>
+      )}
       <div
-        ref={root}
-        className="canvas-finder"
-        role="dialog"
-        aria-label="查找"
-        {...canvasFinder.props}
-        onKeyDown={onKeyDown}
+        className="canvas-finder-found"
+        onScroll={event => {
+          const list = event.currentTarget
+          if (list.scrollTop + list.clientHeight >= list.scrollHeight - 1) more()
+        }}
       >
-        <Input
-          variant="line"
-          autoFocus
-          aria-label="查找要摆上来的东西"
-          placeholder="查找要摆上来的东西"
-          value={query}
-          onChange={event => setQuery(event.target.value)}
-        />
-        {why === undefined ? null : (
-          <InlineNotice tone="caution" role="status">
-            {why}
-          </InlineNotice>
-        )}
-        <div
-          className="canvas-finder-found"
-          onScroll={event => {
-            const list = event.currentTarget
-            if (list.scrollTop + list.clientHeight >= list.scrollHeight - 1) more()
-          }}
-        >
-          {declared.map(kind => (
-            <PickerGroup
-              key={kind.name}
-              host={host}
-              scope={scope}
-              kind={kind.name}
-              label={kind.kind === 'declared' ? kind.label : kind.name}
-              query={query}
-              round={round}
-              pick={put}
-            />
-          ))}
-          <AwayGroup
+        {declared.map(kind => (
+          <PickerGroup
+            key={kind.name}
             host={host}
             scope={scope}
-            kinds={kinds}
+            kind={kind.name}
+            label={kind.kind === 'declared' ? kind.label : kind.name}
             query={query}
             round={round}
-            away={away}
-            more={more}
-            put={item => put(item.reference)}
+            pick={put}
+            onSheet={onSheet}
           />
-        </div>
+        ))}
+        <AwayGroup
+          host={host}
+          scope={scope}
+          kinds={kinds}
+          query={query}
+          round={round}
+          away={away}
+          more={more}
+          put={item => putBy(putBack)(item.reference)}
+        />
       </div>
+    </div>
+  )
+  return props.docked ? (
+    <div className="canvas-finder-dock">{drawn}</div>
+  ) : (
+    <PaperSpot at={at} className="canvas-finder-spot">
+      {drawn}
     </PaperSpot>
   )
 }

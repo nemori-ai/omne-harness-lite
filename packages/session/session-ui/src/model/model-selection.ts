@@ -13,6 +13,13 @@ type Answer<K extends keyof Client> =
 type Refusal = Extract<Answer<'select-model'>, { outcome: 'invalid' }>['body']['reason']
 
 export type ReasoningEffort = NonNullable<Parameters<Client['select-model']>[0]['reasoningEffort']>
+
+export const EFFORT_WORD: Readonly<Record<ReasoningEffort, string>> = {
+  low: '低',
+  medium: '中',
+  high: '高',
+  xhigh: '极高',
+}
 export type ModelChoice = Readonly<{
   route: string
   selectable: boolean
@@ -140,7 +147,7 @@ export class ModelSelectionStore implements ModelChoiceHolder {
     )
     await this.load(tenant, session)
     if (answer.outcome === 'succeeded' && previous.kind === 'read' && previous.model === model)
-      return `推理强度已设为 ${reasoningEffort ?? '模型默认'}`
+      return `推理强度已设为${reasoningEffort === undefined ? '模型默认' : EFFORT_WORD[reasoningEffort]}`
     if (answer.outcome === 'invalid' && answer.body.detail === 'unsupported-effort')
       await this.loadChoices({ tenant, session })
     return selectText(answer, entries)

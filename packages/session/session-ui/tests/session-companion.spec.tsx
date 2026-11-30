@@ -105,7 +105,7 @@ describe('随身入口：在哪、长什么样', () => {
     const last = seen.at(-1)!
     expect(last.sessions).toEqual([
       { session: 'ses_a', name: '甲' },
-      { session: 'ses_b', name: '未命名的会话 ses_b' },
+      { session: 'ses_b', name: '新会话' },
     ])
     expect(last).toMatchObject({
       current: null,

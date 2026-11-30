@@ -1,0 +1,42 @@
+{
+  "name": "@omne-harness/drb-tools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The DRB tool for agents and the official drb Skill: the commands an agent uses to make, use, work in, follow, hand over and end a DRB",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "skills"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@omne-harness/drb-contract": "workspace:*",
+    "@omne-harness/json-text": "workspace:*",
+    "@omne-harness/operation-result": "workspace:*",
+    "@omne-harness/tool-contract": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@omne-harness/drb": "workspace:*",
+    "@omne-harness/tool": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

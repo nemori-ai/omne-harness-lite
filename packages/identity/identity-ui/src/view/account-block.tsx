@@ -61,7 +61,12 @@ function hintOf(state: AccountState): string {
   return READING_TEXT
 }
 
-function AccountMenu(props: { side: 'top' | 'right'; state: AccountState; logout: () => void }) {
+function AccountMenu(props: {
+  side: 'top' | 'right'
+  state: AccountState
+  logout: () => void
+  retry?: (() => void) | undefined
+}) {
   return (
     <DropdownMenuContent side={props.side} align={props.side === 'top' ? 'start' : 'end'}>
       {props.state.kind === 'read' ? (
@@ -73,6 +78,9 @@ function AccountMenu(props: { side: 'top' | 'right'; state: AccountState; logout
             </dd>
           </dl>
         </DropdownMenuLabel>
+      ) : null}
+      {props.state.kind === 'failed' && props.retry !== undefined ? (
+        <DropdownMenuItem onSelect={props.retry}>重试</DropdownMenuItem>
       ) : null}
       <DropdownMenuItem onSelect={props.logout}>退出登录</DropdownMenuItem>
     </DropdownMenuContent>
@@ -120,7 +128,8 @@ export function AccountBlock(props: { ports: AccountPorts; logout: () => void })
 
 /** The account block on the rail: one circle with the glyph and the same menu; drawn alone, it still sets the tenant. */
 export function AccountRail(props: { ports: AccountPorts; logout: () => void }) {
-  const state = useAccountState(useAccountModel(props.ports))
+  const model = useAccountModel(props.ports)
+  const state = useAccountState(model)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -128,12 +137,13 @@ export function AccountRail(props: { ports: AccountPorts; logout: () => void }) 
           label={hintOf(state)}
           tooltipSide="right"
           className="identity-account-rail"
+          data-tone={state.kind === 'failed' ? state.tone : undefined}
           {...identityAccountRail.props}
         >
           {glyph}
         </IconButton>
       </DropdownMenuTrigger>
-      <AccountMenu side="right" state={state} logout={props.logout} />
+      <AccountMenu side="right" state={state} logout={props.logout} retry={() => model?.retry()} />
     </DropdownMenu>
   )
 }

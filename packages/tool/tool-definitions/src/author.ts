@@ -137,7 +137,7 @@ function tableEntry<E>(
     ...(command.background === undefined ? {} : { background: command.background }),
     ...(command.program === undefined ? {} : { program: programAccess(command.program) }),
     ...(gates === undefined ? {} : { release: releaseOf(gates, command.name) }),
-    ...(modalities === undefined ? {} : { modalities }),
+    ...(modalities === undefined || modalities.length === 0 ? {} : { modalities }),
     ...(command.readOnly === true ? { readOnly: true } : {}),
   }
 }

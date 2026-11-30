@@ -26,6 +26,10 @@ system
           served-protocols#1  [effective]
         connection.server-points
           served:connection.server-points#1  [effective]
+        desktop.session-titles
+          desktop-session-titles#1  [effective]
+        drb.choices
+          drb-ui#1  [effective]
         human-intervention.release-detail
           human-intervention-ui#1  [effective]
         identity.account-preferences
@@ -58,7 +62,11 @@ system
           session-ui#1  [effective]
         session.model-choice
           session-ui#1  [effective]
+        session.picker
+          session-ui#1  [effective]
         session.run-failure
+          session-ui#1  [effective]
+        session.runs-ended
           session-ui#1  [effective]
         session.side
           session-ui#1  [effective]
@@ -149,6 +157,8 @@ system
           served:calendar/v1#1  [effective]
         canvas/v1
           served:canvas/v1#1  [effective]
+        drbs/v1
+          served:drbs/v1#1  [effective]
         goal/v1
           served:goal/v1#1  [effective]
         human-intervention/v1
@@ -183,6 +193,12 @@ system
           served:workspace/v1#1  [effective]
       connection.server-points  [one, closed: grants-itself]
         served:connection.server-points#1  [effective]
+    desktop
+      desktop.session-titles  [one, closed: grants-itself]
+        desktop-session-titles#1  [effective]
+    drb
+      drb.choices  [one, closed: grants-itself]
+        drb-ui#1  [effective]
     human-intervention
       human-intervention.release-detail  [keyed-one, closed: speaks-as-system]
         schedule.activation@1
@@ -236,8 +252,12 @@ system
         background-calls  [effective, session-ui#1]
       session.model-choice  [one, closed: grants-itself]
         session-ui#1  [effective]
+      session.picker  [one, closed: grants-itself]
+        session-ui#1  [effective]
       session.run-failure  [list, v1.2]
         model-credential  [effective, model-ui#1]
+      session.runs-ended  [one, closed: grants-itself]
+        session-ui#1  [effective]
       session.side  [list, v1.2]
         goal  [effective, goal-ui#1]
         usage  [effective, usage-ui#1]
@@ -248,6 +268,8 @@ system
         Ask
           tool-ui#1  [effective]
         Code
+          tool-ui#1  [effective]
+        Shell
           tool-ui#1  [effective]
     shell
       shell.actions  [list, v1.2]
@@ -282,8 +304,7 @@ system
         session.side-panel  [effective, session-ui#1]
         shell.palette  [effective, DesktopShell#1]
         shell.shortcuts  [effective, DesktopShell#1]
-        shell.help  [effective, DesktopShell#1]
-      shell.back  [one, v1.2]
+      shell.back  [one, v1.3]
         canvas-ui#1  [effective]
       shell.float  [list, v1.2]
         companion  [effective, session-ui#1]
@@ -301,6 +322,7 @@ system
         calendar  [effective, calendar-ui#1]
         workspaces  [effective, workspace-ui#1]
         assets  [effective, assets-ui#1]
+        drbs  [effective, drb-ui#1]
         settings  [effective, assets-ui#1]
         commands-and-keys  [effective, slash-command-ui#1]
         usage  [effective, usage-ui#1]
@@ -375,6 +397,24 @@ system
           canvas-ui#1  [effective]
         canvas.view
           canvas-ui#1  [effective]
+        drb.hand
+          drb-ui#1  [effective]
+        drb.list
+          drb-ui#1  [effective]
+        drb.list.row
+          drb-ui#1  [effective]
+        drb.member
+          drb-ui#1  [effective]
+        drb.operation
+          drb-ui#1  [effective]
+        drb.page
+          drb-ui#1  [effective]
+        drb.reading
+          drb-ui#1  [effective]
+        drb.record
+          drb-ui#1  [effective]
+        drb.refresh
+          drb-ui#1  [effective]
         goal.panel
           goal-ui#1  [effective]
         human-intervention.page
@@ -602,6 +642,8 @@ system
         tool.call-output
           tool-ui#1  [effective]
         tool.code-card
+          tool-ui#1  [effective]
+        tool.shell-call
           tool-ui#1  [effective]
         usage.card
           usage-ui#1  [effective]

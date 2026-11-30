@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { memberName } from '@omne-harness/plugin-protocol'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PluginPage } from '../src/view/plugin-page.tsx'
@@ -45,9 +45,13 @@ const entryWith = (
   detail: PluginDetail | null,
   enabled: boolean,
   settings: readonly string[] = [],
+  ordinary: ReadonlySet<string> = new Set(),
 ): PluginEntry => ({
   row: { name: 'tool-kit', enabled, summary: null },
-  settings: settings.map(key => ({ key })),
+  settings: settings.map(key => ({
+    key,
+    view: { kind: ordinary.has(key) ? 'ordinary' : 'permission' },
+  })),
   detail,
   action: { kind: 'none' },
 })
@@ -75,13 +79,21 @@ function viewOf(
   enabled: boolean,
   settings: readonly string[] = [],
   declared = declaredOf({}),
+  ordinary: readonly string[] = [],
 ) {
   const listeners = new Set<() => void>()
   let snapshot: PluginSnapshot
+  let shownDetail = detail
+  let unadopted = new Set(ordinary)
   const hold = (next: PluginDetail | null): void => {
+    shownDetail = next
     snapshot = {
       kind: 'read',
-      assets: { kind: 'read', entries: [entryWith(next, enabled, settings)], partial: false },
+      assets: {
+        kind: 'read',
+        entries: [entryWith(next, enabled, settings, unadopted)],
+        partial: false,
+      },
     }
   }
   hold(detail)
@@ -106,8 +118,15 @@ function viewOf(
       for (const listener of listeners) listener()
     })
   }
+  const adopt = (): void => {
+    unadopted = new Set()
+    hold(shownDetail)
+    act(() => {
+      for (const listener of listeners) listener()
+    })
+  }
   const governance = { open: () => view, openIndependent: declared.openIndependent }
-  return { governance, setEnabled, move }
+  return { governance, setEnabled, move, adopt }
 }
 
 const shown = (detail: PluginDetail | null, enabled = true) => {
@@ -224,6 +243,44 @@ describe('the settings and permissions of one plugin', () => {
     expect(declared.asked).toEqual(['open t plugin:tool-kit', 'close plugin:tool-kit'])
   })
 
+  it('disabled, draws none of its rows and says they apply, and are changed here, once it is enabled', () => {
+    const declared = declaredOf({ 'plugin:tool-kit': ['greeting'] })
+    const fake = viewOf({ kind: 'read', asset: { effect: EFFECT } }, false, ['invoke'], declared)
+    render(
+      <PluginPage
+        governance={fake.governance}
+        tenant="t"
+        pointAt="tool-kit"
+        go={() => undefined}
+      />,
+    )
+    const region = screen.getByRole('region', { name: 'tool-kit' })
+    expect(screen.getByText('启用之后，它的设置与权限才生效，也在这里改。')).toBeTruthy()
+    expect([...region.querySelectorAll('p')].map(row => row.textContent)).not.toContain(
+      'asset invoke',
+    )
+    expect(screen.queryByText('它带来的东西都没有要设的。')).toBeNull()
+  })
+
+  it('enabled before governance adopts the gate of its tools, draws no row for it until it is a permission', () => {
+    const declared = declaredOf({})
+    const fake = viewOf({ kind: 'read', asset: { effect: EFFECT } }, true, ['invoke'], declared, [
+      'invoke',
+    ])
+    render(
+      <PluginPage
+        governance={fake.governance}
+        tenant="t"
+        pointAt="tool-kit"
+        go={() => undefined}
+      />,
+    )
+    expect(screen.queryByText('asset invoke')).toBeNull()
+    expect(screen.queryByText('它带来的东西都没有要设的。')).toBeNull()
+    fake.adopt()
+    expect(screen.getByText('asset invoke')).toBeTruthy()
+  })
+
   it('with neither, says it has nothing to set', () => {
     shown({ kind: 'read', asset: { effect: EFFECT } })
     expect(screen.getByText('它带来的东西都没有要设的。')).toBeTruthy()
@@ -274,7 +331,7 @@ describe('what the plugin keeps', () => {
   it('says how much it keeps, that it keeps nothing, or that this time it cannot be read; and that disabling or removing keeps it', async () => {
     keeping([read(3, 2048)])
     expect(await screen.findByText('3 条，共 2.0 KB。')).toBeTruthy()
-    expect(screen.getByText(/禁用或移除这份 Plugin 都不删这些/u)).toBeTruthy()
+    expect(screen.getByText(/禁用或移除这份插件都不删这些/u)).toBeTruthy()
     cleanup()
     keeping([read(0, 0)])
     expect(await screen.findByText('它没有存东西。')).toBeTruthy()
@@ -366,5 +423,124 @@ describe('enabling a plugin from its page (C307)', () => {
     fireEvent.click(screen.getByRole('switch', { name: '启用「tool-kit」' }))
     expect(screen.getByRole('dialog').textContent).toContain('正在读取它会装上什么……')
     expect(screen.getByRole('button', { name: '启用整份' }).hasAttribute('disabled')).toBe(true)
+  })
+})
+
+/** The page over a fixed snapshot of the plugins, with what was asked of it. */
+function pageOver(snapshot: PluginSnapshot, pointAt?: string) {
+  const setEnabled = vi.fn()
+  const read = vi.fn()
+  const view: PluginView = {
+    subscribe: () => () => undefined,
+    getSnapshot: () => snapshot,
+    read,
+    openAsset: () => undefined,
+    closeAsset: () => undefined,
+    setEnabled,
+    remove: () => undefined,
+    close: () => undefined,
+    Row: ({ rowKey }) => <p>asset {rowKey}</p>,
+  }
+  const governance = { open: () => view, openIndependent: declaredOf({}).openIndependent }
+  render(<PluginPage governance={governance} tenant="t" pointAt={pointAt} go={() => undefined} />)
+  return { setEnabled, read }
+}
+
+const listOf = (...entries: PluginEntry[]): PluginSnapshot => ({
+  kind: 'read',
+  assets: { kind: 'read', entries, partial: false },
+})
+const named = (name: string, action: PluginEntry['action'] = { kind: 'none' }): PluginEntry => ({
+  ...entryWith({ kind: 'read', asset: { effect: EFFECT } }, true),
+  row: { name, enabled: true, summary: null },
+  action,
+})
+
+describe('the list of the plugins and the way in and back', () => {
+  it('says once while it is read, what will be listed when there is none, and a refusal in the tone of its kind', () => {
+    pageOver({ kind: 'read', assets: { kind: 'reading' } })
+    expect(screen.getAllByRole('status').map(each => each.getAttribute('aria-label'))).toEqual([
+      '正在读取插件……',
+    ])
+    cleanup()
+    pageOver(listOf())
+    expect(screen.getByText('装上的插件会列在这里。')).toBeTruthy()
+    expect(screen.getByText('在会话里让 agent 写一份并发布。')).toBeTruthy()
+    cleanup()
+    const tones = (['refused', 'unavailable'] as const).map(kind => {
+      pageOver({ kind: 'unreadable', notice: { kind, text: kind } })
+      const tone = screen.getByRole('alert').getAttribute('data-tone')
+      cleanup()
+      return tone
+    })
+    expect(tones).toEqual(['danger', 'caution'])
+  })
+
+  it('opens one with the focus on the way back; Escape goes back to the list with the focus on that row', () => {
+    pageOver(listOf(named('alpha'), named('beta')))
+    const row = screen.getByRole('button', { name: /beta/u })
+    fireEvent.click(row)
+    const back = screen.getByRole('button', { name: '回到列表' })
+    expect(document.activeElement).toBe(back)
+    expect(document.querySelector('.list-reading-toolbar-name')?.textContent).toBe('插件 › beta')
+    fireEvent.keyDown(back, { key: 'Escape' })
+    expect(screen.queryByRole('button', { name: '回到列表' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /beta/u }))
+  })
+})
+
+describe('the switch and the panels of one plugin', () => {
+  it('gives the focus back to the switch when the panel is let go or confirmed', async () => {
+    const { setEnabled } = pageOver(listOf(named('tool-kit')), 'tool-kit')
+    const toggle = screen.getByRole('switch', { name: '启用「tool-kit」' })
+    fireEvent.click(toggle)
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(toggle))
+    fireEvent.click(toggle)
+    fireEvent.click(screen.getByRole('button', { name: '禁用整份' }))
+    expect(setEnabled.mock.calls).toEqual([['tool-kit', false]])
+    await waitFor(() => expect(document.activeElement).toBe(toggle))
+  })
+
+  it('while a change is on its way or not known, the switch is busy and a turn of it does nothing', () => {
+    const notice = { kind: 'unknown', text: '还不知道成没成。' }
+    for (const action of [{ kind: 'submitting' }, { kind: 'unknown', notice }] as const) {
+      const { setEnabled } = pageOver(listOf(named('tool-kit', action)), 'tool-kit')
+      const toggle = screen.getByRole('switch', { name: '启用「tool-kit」' })
+      expect(toggle.getAttribute('aria-busy')).toBe('true')
+      fireEvent.click(toggle)
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(setEnabled).not.toHaveBeenCalled()
+      cleanup()
+    }
+  })
+
+  it('removing says what does not stay and that it cannot be undone; let go, the focus is back on ⋯', async () => {
+    pageOver(listOf(named('tool-kit')), 'tool-kit')
+    fireEvent.pointerDown(screen.getByRole('button', { name: '更多' }), {
+      button: 0,
+      ctrlKey: false,
+    })
+    fireEvent.click(await screen.findByRole('menuitem', { name: '移除整份…' }))
+    const panel = await screen.findByRole('dialog')
+    expect(panel.textContent).toContain('不会保留：它的设置与权限随之退出；移除不能撤销。')
+    const more = screen.getByRole('button', { name: '更多', hidden: true })
+    fireEvent.click(within(panel).getByRole('button', { name: '不移除' }))
+    await waitFor(() => expect(document.activeElement).toBe(more))
+  })
+
+  it('a standing it does not know reads as not known, the word as it came kept aside', () => {
+    const effect: PluginEffect = {
+      ...EFFECT,
+      places: EFFECT.places.map(place => ({ ...place, standing: 'shadowed', says: '被挡住了' })),
+    }
+    pageOver(
+      listOf({ ...named('tool-kit'), detail: { kind: 'read', asset: { effect } } }),
+      'tool-kit',
+    )
+    const trouble = screen.getByText('还不知道').closest('.plugin-view-member-trouble')
+    expect(trouble?.getAttribute('title')).toBe('shadowed')
+    expect(screen.queryByText('shadowed')).toBeNull()
   })
 })

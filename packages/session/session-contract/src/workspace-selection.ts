@@ -1,5 +1,5 @@
 import type { WorkspaceId } from '@omne-harness/legal-identity'
-import type { DeclarationChange, WorkSnapshot, WorkspaceAttachment } from './values.ts'
+import type { DeclarationChange, SelectedDrb, WorkSnapshot, WorkspaceAttachment } from './values.ts'
 
 export type WorkspaceSelection = Readonly<{
   workspace: WorkspaceId
@@ -8,22 +8,36 @@ export type WorkspaceSelection = Readonly<{
 
 type WorkspaceChange = Extract<DeclarationChange, { kind: 'workspace' }>
 
-/** The workspace a session stands at: its last change, or what it was created with. Null: none. */
-export function workspaceSelection(
+/** What a session selects to work in: one workspace or one DRB, never both. */
+export type SelectedResource =
+  | (WorkspaceSelection & Readonly<{ kind: 'workspace' }>)
+  | (SelectedDrb & Readonly<{ kind: 'drb' }>)
+
+/** The resource a session stands at: its last change, or what it was created with. Null: none. */
+export function selectedResource(
   snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>,
-): WorkspaceSelection | null {
+): SelectedResource | null {
   const changed = snapshot.changes?.findLast(
     (change): change is WorkspaceChange => change.kind === 'workspace',
   )
-  const { workspace, workspaceAttachment } = snapshot.creation
-  // A workspace is committed with its attachment or not at all: the commands are judged so.
-  const [selected, attachment] =
+  const { creation } = snapshot
+  // A workspace is committed with its attachment or not at all, and never with a DRB: the commands are judged so.
+  const [workspace, attachment, drb] =
     changed === undefined
-      ? [workspace, workspaceAttachment]
-      : [changed.value, changed.workspaceAttachment]
-  return selected === null
+      ? [creation.workspace, creation.workspaceAttachment, creation.drb]
+      : [changed.value, changed.workspaceAttachment, changed.drb]
+  if (drb !== undefined) return { kind: 'drb', ...drb }
+  return workspace === null
     ? null
-    : { workspace: selected, attachment: attachment as WorkspaceAttachment }
+    : { kind: 'workspace', workspace, attachment: attachment as WorkspaceAttachment }
+}
+
+export function workspaceSelection(
+  snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>,
+): WorkspaceSelection | null {
+  const selected = selectedResource(snapshot)
+  if (selected?.kind !== 'workspace') return null
+  return { workspace: selected.workspace, attachment: selected.attachment }
 }
 
 /** Returning to the same instance starts a new binding after an intervening selection. */

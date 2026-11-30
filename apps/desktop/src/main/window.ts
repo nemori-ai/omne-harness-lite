@@ -25,7 +25,7 @@ import {
   type WindowState,
   type WindowStateFile,
 } from './window-state.ts'
-import { onlyMicrophone } from './permissions.ts'
+import { granted } from './permissions.ts'
 
 export function registerAppScheme(): void {
   protocol.registerSchemesAsPrivileged([
@@ -87,10 +87,20 @@ export function harden(contents: WebContents): void {
   })
   contents.on('will-attach-webview', event => event.preventDefault())
   contents.session.setPermissionRequestHandler((_contents, permission, callback, details) =>
-    callback(onlyMicrophone(permission, 'mediaTypes' in details ? (details.mediaTypes ?? []) : [])),
+    callback(
+      granted(
+        permission,
+        'mediaTypes' in details ? (details.mediaTypes ?? []) : [],
+        details.requestingUrl,
+      ),
+    ),
   )
   contents.session.setPermissionCheckHandler((_contents, permission, _origin, details) =>
-    onlyMicrophone(permission, details.mediaType === undefined ? [] : [details.mediaType]),
+    granted(
+      permission,
+      details.mediaType === undefined ? [] : [details.mediaType],
+      details.requestingUrl ?? '',
+    ),
   )
 }
 

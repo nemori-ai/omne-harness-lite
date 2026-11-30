@@ -6,6 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   EmptyState,
+  GlideMenu,
   IconButton,
   ImpactPanel,
   InlineNotice,
@@ -18,13 +19,22 @@ import {
   Switch,
 } from '@omne-harness/ui-kit'
 import { memberName } from '@omne-harness/plugin-protocol'
-import { useCallback, useEffect, useState, useSyncExternalStore, type JSX } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type JSX,
+  type KeyboardEvent,
+} from 'react'
 import type {
   DeclaredSettings,
   PlacedMember,
   PluginEffect,
   PluginEntry,
   PluginGovernance,
+  PluginNotice,
   PluginView,
   PublisherView,
   TakenBack,
@@ -33,6 +43,8 @@ import type { KeptDataFace } from './kept-data.ts'
 import { ClearPanel, KeptSection, useKept } from './kept-section.tsx'
 
 export const PLUGIN_CATEGORY = 'plugin'
+
+export const PLUGIN_TITLE = '插件'
 
 type Go = (category: string, name: string) => void
 
@@ -79,6 +91,8 @@ type BodyProps = Readonly<{
 function PluginBody({ view, declared, pointAt, go, data }: BodyProps): JSX.Element {
   const snapshot = useSyncExternalStore(view.subscribe, view.getSnapshot)
   const [shown, setShown] = useState<string | null>(pointAt ?? null)
+  const list = useRef<HTMLUListElement>(null)
+  const returnTo = useRef<string | null>(null)
   useEffect(() => {
     if (pointAt !== undefined) setShown(pointAt)
   }, [pointAt])
@@ -87,45 +101,78 @@ function PluginBody({ view, declared, pointAt, go, data }: BodyProps): JSX.Eleme
     view.openAsset(shown)
     return () => view.closeAsset(shown)
   }, [view, shown])
-  if (snapshot.kind === 'reading') return <LoadingState label="正在读取 Plugin……" />
-  if (snapshot.kind === 'unreadable')
-    return <Notice text={snapshot.notice.text} retry={view.read} />
-  const { assets } = snapshot
-  if (assets.kind === 'reading') return <LoadingState label="正在读取 Plugin……" />
-  if (assets.kind === 'unreadable') return <Notice text={assets.notice.text} retry={view.read} />
-  const entry = shown === null ? undefined : assets.entries.find(each => each.row.name === shown)
-  if (entry !== undefined)
-    return (
-      <PluginReading
-        entry={entry}
-        view={view}
-        declared={declared}
-        go={go}
-        data={data}
-        onBack={() => setShown(null)}
-      />
-    )
-  if (assets.entries.length === 0) return <EmptyState title="还没有 Plugin。" />
+  useEffect(() => {
+    const name = returnTo.current
+    if (shown !== null || name === null) return
+    returnTo.current = null
+    const rows = list.current?.querySelectorAll<HTMLElement>('[data-plugin-row]') ?? []
+    for (const row of rows) if (row.dataset['pluginRow'] === name) row.focus()
+  }, [shown])
+  const listed = snapshot.kind === 'read' ? snapshot.assets : snapshot
+  if (listed.kind === 'reading') return <LoadingState label={`正在读取${PLUGIN_TITLE}……`} />
+  if (listed.kind === 'unreadable') return <Notice notice={listed.notice} retry={view.read} />
+  const entry = shown === null ? undefined : listed.entries.find(each => each.row.name === shown)
+  const leave = (): void => {
+    returnTo.current = shown
+    setShown(null)
+  }
   return (
-    <ul className="plugin-view-list" aria-label="Plugin">
-      {assets.entries.map(({ row }) => (
-        <li key={row.name}>
-          <ListReadingRow
-            title={row.summary?.title ?? row.name}
-            {...(row.summary !== null && { facts: row.summary.description })}
-            {...(!row.enabled && { time: <StatusPill tone="neutral">已禁用</StatusPill> })}
-            onSelect={() => setShown(row.name)}
-          />
-        </li>
-      ))}
-    </ul>
+    <>
+      {listed.entries.length === 0 ? (
+        <EmptyState title={NO_PLUGIN} hint={NO_PLUGIN_HINT} />
+      ) : (
+        <div hidden={entry !== undefined}>
+          <GlideMenu>
+            <ul ref={list} className="plugin-view-list" aria-label={PLUGIN_TITLE}>
+              {listed.entries.map(({ row }) => (
+                <li key={row.name}>
+                  <ListReadingRow
+                    data-plugin-row={row.name}
+                    title={row.summary?.title ?? row.name}
+                    {...(row.summary !== null && { facts: row.summary.description })}
+                    {...(!row.enabled && {
+                      time: <StatusPill tone="neutral">已禁用</StatusPill>,
+                    })}
+                    onSelect={() => setShown(row.name)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </GlideMenu>
+        </div>
+      )}
+      {entry !== undefined && (
+        <PluginReading
+          key={entry.row.name}
+          entry={entry}
+          view={view}
+          declared={declared}
+          go={go}
+          data={data}
+          onBack={leave}
+        />
+      )}
+    </>
   )
 }
 
-function Notice({ text, retry }: Readonly<{ text: string; retry: () => void }>): JSX.Element {
+const NO_PLUGIN = `装上的${PLUGIN_TITLE}会列在这里。`
+const NO_PLUGIN_HINT = '在会话里让 agent 写一份并发布。'
+const TONE = { refused: 'danger', unavailable: 'caution', unknown: 'unknown' } as const
+
+const toneOf = (kind: string) => (kind in TONE ? TONE[kind as keyof typeof TONE] : 'caution')
+
+function Notice({
+  notice,
+  retry,
+}: Readonly<{ notice: PluginNotice; retry: () => void }>): JSX.Element {
   return (
-    <InlineNotice tone="caution" role="alert" action={{ label: '重试', onClick: retry }}>
-      <p>{text}</p>
+    <InlineNotice
+      tone={toneOf(notice.kind)}
+      role={notice.kind === 'unknown' ? 'status' : 'alert'}
+      action={{ label: '重试', onClick: retry }}
+    >
+      <p>{notice.text}</p>
     </InlineNotice>
   )
 }
@@ -139,12 +186,14 @@ const GROUPS = [
   },
 ] as const
 
-/** The standing a place has, in the words the page uses; one it does not know is shown as it came. */
+/** The standing a place has, in the words the page uses; one it does not know reads as not known. */
 const STANDING: Readonly<Record<string, string>> = {
   'not in effect': '没有生效',
   'not known': '还不知道',
   conflict: '撞键',
 }
+
+const standingOf = (standing: string): string => STANDING[standing] ?? '还不知道'
 
 /** What the page can tell of what the plugin brought: still being read the first time, or told (nothing when it cannot tell). */
 type Told =
@@ -214,40 +263,59 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
   const takenBack = asking === null || asking === 'enable' ? null : (effect?.[asking] ?? null)
   const brings = effect?.places.filter(place => place.code === true) ?? []
   const Row = view.Row
+  const busy = action.kind === 'submitting' || action.kind === 'unknown'
+  const back = useRef<HTMLButtonElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
+  const more = useRef<HTMLButtonElement>(null)
+  const askedFrom = useRef<HTMLElement | null>(null)
+  const ask = (kind: Exclude<Asking, null>): void => {
+    askedFrom.current = kind === 'remove' ? more.current : toggle.current
+    setAsking(kind)
+  }
+  useEffect(() => back.current?.focus(), [])
+  const leave = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return
+    event.preventDefault()
+    onBack()
+  }
   return (
-    <section aria-label={title}>
+    <section className="plugin-view-reading" aria-label={title} onKeyDown={leave}>
       <ReadingToolbar
         name={
           <>
-            Plugin<span aria-hidden="true"> › </span>
+            {PLUGIN_TITLE}
+            <span aria-hidden="true"> › </span>
             {title}
           </>
         }
         back={
-          <IconButton label="回到列表" onClick={onBack}>
+          <IconButton ref={back} label="回到列表" onClick={onBack}>
             <BackIcon aria-hidden="true" />
           </IconButton>
         }
       >
         <span className="plugin-view-standing">{row.enabled ? '启用着' : '已禁用'}</span>
         <Switch
+          ref={toggle}
           checked={row.enabled}
           aria-label={`启用「${title}」`}
+          aria-busy={busy}
           onCheckedChange={on => {
-            if (!on) setAsking('disable')
-            else if (told.kind === 'reading' || brings.length > 0) setAsking('enable')
+            if (busy) return
+            if (!on) ask('disable')
+            else if (told.kind === 'reading' || brings.length > 0) ask('enable')
             else view.setEnabled(row.name, true)
           }}
         />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <IconButton label="更多">
+            <IconButton ref={more} label="更多">
               <MoreIcon aria-hidden="true" />
             </IconButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setClearing(true)}>删掉它存的东西…</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setAsking('remove')}>移除整份…</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => ask('remove')}>移除整份…</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </ReadingToolbar>
@@ -260,7 +328,7 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
           <p className="plugin-view-description">{publishedBy(publisher)}</p>
         )}
         {(action.kind === 'refused' || action.kind === 'unknown') && (
-          <InlineNotice tone="caution" role="alert">
+          <InlineNotice tone={action.kind === 'unknown' ? 'unknown' : 'caution'} role="alert">
             <p>{action.notice.text}</p>
           </InlineNotice>
         )}
@@ -271,42 +339,24 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
         )}
         <h3 className="plugin-view-section">它带来了什么</h3>
         <p className="plugin-view-hint">
-          一起生效，一起收回，不能单独启用或禁用；要停一个工具，把这份 Plugin 的权限设成「不允许」。
+          一起生效，一起收回，不能单独启用或禁用；要停一个工具，把这份{PLUGIN_TITLE}
+          的权限设成「不允许」。
         </p>
-        {told.kind === 'reading' ? (
-          <LoadingState label="正在读取它带来的东西……" />
-        ) : effect === undefined ? (
-          <p className="plugin-view-hint">这一次说不出它带来了什么。</p>
-        ) : (
-          GROUPS.map(group => {
-            const members = effect.places.filter(group.holds)
-            return members.length === 0 ? null : (
-              <div key={group.title}>
-                <h4 className="plugin-view-group-title">{group.title}</h4>
-                <ul className="plugin-view-members">
-                  {members.map(member => (
-                    <Member
-                      key={`${member.point}\n${member.key}\n${member.id ?? ''}`}
-                      member={member}
-                      enabled={row.enabled}
-                      go={go}
-                    />
-                  ))}
-                </ul>
-              </div>
-            )
-          })
-        )}
+        <Brought told={told} enabled={row.enabled} go={go} />
         <h3 className="plugin-view-section">设置与权限</h3>
-        {settings.length === 0 && own.keys.length === 0 ? (
+        {!row.enabled ? (
+          <p className="plugin-view-hint">启用之后，它的设置与权限才生效，也在这里改。</p>
+        ) : settings.length === 0 && own.keys.length === 0 ? (
           <p className="plugin-view-hint">它带来的东西都没有要设的。</p>
         ) : (
-          <>
-            {settings.map(setting => (
-              <Row key={setting.key} rowKey={setting.key} />
-            ))}
+          <ul className="plugin-view-settings">
+            {settings
+              .filter(setting => setting.view.kind === 'permission')
+              .map(setting => (
+                <Row key={setting.key} rowKey={setting.key} />
+              ))}
             {OwnRow !== undefined && own.keys.map(key => <OwnRow key={key} rowKey={key} />)}
-          </>
+          </ul>
         )}
         <KeptSection amount={kept.amount} />
       </ReadingDocument>
@@ -325,6 +375,7 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
         reading={told.kind === 'reading'}
         brings={brings}
         takenBack={takenBack}
+        returnFocus={() => askedFrom.current}
         close={() => setAsking(null)}
         confirm={() => {
           if (asking === 'remove') view.remove(row.name)
@@ -333,6 +384,38 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
         }}
       />
     </section>
+  )
+}
+
+function Brought({
+  told,
+  enabled,
+  go,
+}: Readonly<{ told: Told; enabled: boolean; go: Go }>): JSX.Element {
+  if (told.kind === 'reading') return <LoadingState label="正在读取它带来的东西……" />
+  const { effect } = told
+  if (effect === undefined) return <p className="plugin-view-hint">这一次说不出它带来了什么。</p>
+  return (
+    <>
+      {GROUPS.map(group => {
+        const members = effect.places.filter(group.holds)
+        return members.length === 0 ? null : (
+          <div key={group.title}>
+            <h4 className="plugin-view-group-title">{group.title}</h4>
+            <ul className="plugin-view-members">
+              {members.map(member => (
+                <Member
+                  key={`${member.point}\n${member.key}\n${member.id ?? ''}`}
+                  member={member}
+                  enabled={enabled}
+                  go={go}
+                />
+              ))}
+            </ul>
+          </div>
+        )
+      })}
+    </>
   )
 }
 
@@ -347,9 +430,11 @@ function Member({
     <li className="plugin-view-member">
       <span>{memberName(member)}</span>
       {enabled && member.standing !== 'in effect' && (
-        <span className="plugin-view-member-trouble">
-          <StatusPill tone="caution">{STANDING[member.standing] ?? member.standing}</StatusPill>{' '}
-          {member.says}
+        <span
+          className="plugin-view-member-trouble"
+          {...(!(member.standing in STANDING) && { title: member.standing })}
+        >
+          <StatusPill tone="caution">{standingOf(member.standing)}</StatusPill> {member.says}
         </span>
       )}
       {category !== null && (
@@ -368,6 +453,7 @@ function AskingPanel({
   reading,
   brings,
   takenBack,
+  returnFocus,
   close,
   confirm,
 }: Readonly<{
@@ -376,6 +462,7 @@ function AskingPanel({
   reading: boolean
   brings: readonly PlacedMember[]
   takenBack: readonly TakenBack[] | null
+  returnFocus: () => HTMLElement | null
   close: () => void
   confirm: () => void
 }>): JSX.Element {
@@ -403,21 +490,25 @@ function AskingPanel({
           <TakenBackList lines={takenBack} />
         )
       }
-      kept={
-        asking === 'disable'
-          ? '它的设置与权限。再启用时原样回来。正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。'
-          : undefined
-      }
+      kept={KEPT[asking ?? 'enable']}
       confirmLabel={
         asking === 'enable' ? '启用整份' : asking === 'remove' ? '移除整份' : '禁用整份'
       }
       cancelLabel={asking === 'enable' ? '不启用' : asking === 'remove' ? '不移除' : '不禁用'}
       tone={asking === 'remove' ? 'danger' : 'default'}
       confirmDisabled={reading}
+      returnFocus={returnFocus}
       onConfirm={confirm}
     />
   )
 }
+
+const KEPT = {
+  enable: undefined,
+  disable:
+    '它的设置与权限。再启用时原样回来。正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。',
+  remove: '不会保留：它的设置与权限随之退出；移除不能撤销。',
+} as const
 
 function CodeList({ places }: Readonly<{ places: readonly PlacedMember[] }>): JSX.Element {
   if (places.length === 0) return <p>它只带数据，没有会运行的代码。</p>

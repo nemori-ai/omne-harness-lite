@@ -297,7 +297,10 @@ export const SESSION_POLICY = Object.freeze({
   'directory.list': row(
     member('RFC-0015 §8「列出会话」：登录的人按租户成员放行，不看租户角色。目标为租户分支'),
     member('工具 `Sessions` 列同租户的会话，发行应用规格「授权」，#1427 C9。目标为租户分支'),
-    deny(NO_SYSTEM_READ),
+    matrix(
+      'session-directory',
+      'DRB 的使用者端口列一个租户没归档的会话，packages/session/SPEC.md「所选资源是一份 DRB 时另守几条」，#1816。目标为租户分支',
+    ),
   ),
   references: row(
     deny(SYSTEM_ONLY),

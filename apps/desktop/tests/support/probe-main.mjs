@@ -75,11 +75,18 @@ async function phases(window) {
   say(`PHASE destroy ${(await cancelled(before + 3)) - before}`)
 }
 
+// The widget host page, also before its address commits: the main window has loaded by the time the probe counts.
+const isWidgetHost = window => {
+  const url = window.webContents.getURL()
+  return url === '' || url.includes('/widget.html')
+}
+
 app.on('browser-window-created', (_event, window) => {
   window.webContents.on('console-message', event => {
     if (event.message.startsWith('STEP ')) say(`PAGE ${event.message}`)
   })
   window.webContents.once('did-finish-load', async () => {
+    if (isWidgetHost(window)) return
     let result
     try {
       result = { ok: true, value: await window.webContents.executeJavaScript(script) }
@@ -89,7 +96,7 @@ app.on('browser-window-created', (_event, window) => {
     const preferences = window.webContents.getLastWebPreferences()
     say(
       `PROBE ${JSON.stringify({
-        windows: BrowserWindow.getAllWindows().length,
+        windows: BrowserWindow.getAllWindows().filter(each => !isWidgetHost(each)).length,
         sandbox: preferences.sandbox,
         contextIsolation: preferences.contextIsolation,
         nodeIntegration: preferences.nodeIntegration,

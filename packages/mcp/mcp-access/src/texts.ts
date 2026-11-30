@@ -2,6 +2,7 @@ import {
   commandOf,
   failureText,
   mcpActionExecutor,
+  PEER_MARK,
   unavailableText,
 } from '@omne-harness/mcp-bridge'
 import {
@@ -18,10 +19,13 @@ export { unavailableText }
 const SHAPE = { resultContract: mcpActionExecutor } as const
 const LISTING_FAILED = 'the actions of the endpoint could not be listed'
 
-/** The summary of an action as the command of the bridge says it; an action the bridge does not offer has none. */
+/** The summary of an action as the command of the bridge says it, without the mark that is there for the model; an action the bridge does not offer has none. */
 export function summaryOf(action: KnownAction): string {
   const made = commandOf(action, SHAPE)
-  return 'ok' in made ? made.ok.summary : ''
+  if (!('ok' in made)) return ''
+  const { summary } = made.ok
+  const marked = `${PEER_MARK} `
+  return summary.startsWith(marked) ? summary.slice(marked.length) : summary
 }
 
 export function blockedText(use: Extract<EndpointStatusView['use'], { kind: 'blocked' }>): string {

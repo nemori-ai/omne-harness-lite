@@ -1,0 +1,147 @@
+.omne-process {
+  min-width: 0;
+}
+.omne-process [data-trace-label] > span {
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--omne-ring-room);
+}
+.omne-process-label {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 0 var(--omne-space-inline);
+  min-width: 0;
+}
+.omne-process[data-weight='light'] .omne-process-label {
+  font-size: var(--omne-text-caption);
+  font-weight: var(--omne-weight-regular);
+}
+.omne-process-name {
+  font-family: var(--omne-font-mono);
+  font-size: var(--omne-text-caption);
+  font-weight: var(--omne-weight-regular);
+}
+.omne-process-word {
+  color: var(--omne-ink-muted);
+  font-weight: var(--omne-weight-regular);
+}
+.omne-process [data-expand-content] {
+  min-width: 0;
+}
+.omne-process-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+  padding: var(--spacing) 0 var(--omne-space-inline) calc(var(--spacing) * 5.5);
+}
+.omne-process-reading {
+  min-width: 0;
+  max-width: 33em;
+  color: var(--omne-ink-muted);
+  font-family: var(--omne-font-reading);
+  font-size: var(--omne-text-ui);
+  line-height: var(--omne-leading-reading);
+  letter-spacing: var(--omne-reading-tracking);
+  overflow-wrap: anywhere;
+}
+.omne-process-reading .omne-prose :is(h1, h2, h3, h4) {
+  margin-block: 1em 0.3em;
+  font-size: 1em;
+}
+.omne-process-facts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  line-height: var(--omne-leading-wrapped);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.omne-process-fact {
+  display: flex;
+  min-width: 0;
+}
+.omne-process-fact > .omne-process-term {
+  flex: none;
+  max-width: 50%;
+}
+.omne-process-fact > .omne-process-value {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.omne-process-term,
+.omne-process-value {
+  font-family: var(--omne-font-mono);
+}
+.omne-process-value {
+  white-space: pre-wrap;
+}
+.omne-process-value[data-nested] {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.omne-process-note {
+  margin: 0;
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+}
+.omne-process > .omne-process-note {
+  padding-left: calc(var(--spacing) * 5.5);
+}
+.omne-process-note[data-tone='danger'] {
+  color: var(--omne-danger-ink);
+}
+
+.omne-process-head {
+  display: flex;
+  align-items: center;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.omne-process-end {
+  display: inline-flex;
+  flex: none;
+  opacity: 0;
+  transition: opacity var(--omne-motion-feedback) var(--omne-motion-ease);
+}
+
+.omne-process-head:hover .omne-process-end,
+.omne-process-end:focus-within,
+.omne-process-end:has([data-state='open']) {
+  opacity: 1;
+}
+
+.omne-process-head > [data-trace-header] {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.omne-process-intent {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--omne-ink-muted);
+  font-weight: var(--omne-weight-regular);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.omne-process-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.omne-process-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
+import { TraceHeader } from '../src/patterns/ai/trace.tsx'
 import {
   ActionTooltip,
   Ago,
@@ -17,10 +18,13 @@ import {
   ImpactPanel,
   InlineConfirm,
   InlineNotice,
+  NoticeLine,
+  ReadBlock,
   LoadingIndicator,
   LoadingState,
   PageColumn,
   PageHeader,
+  ProcessLine,
   ReceiptPill,
   RetryIcon,
   SaveReceipt,
@@ -29,7 +33,6 @@ import {
   StatusMark,
   StatusPill,
   TooltipProvider,
-  TraceHeader,
   TraceRow,
   TraceRows,
   ValuePill,
@@ -64,6 +67,47 @@ it('IconButton is named by its label and reports a click', () => {
   expect(onClick).toHaveBeenCalledTimes(1)
 })
 
+it('IconButton rests in muted ink and takes the primary ink under the pointer, on focus and while open (I4)', () => {
+  render(
+    <TooltipProvider>
+      <IconButton label="更多" className="host">
+        <DoneIcon />
+      </IconButton>
+    </TooltipProvider>,
+  )
+  const classes = screen.getByRole('button', { name: '更多' }).className.split(' ')
+  expect(classes).toContain('text-ink-muted')
+  expect(classes).not.toContain('text-ink-primary')
+  for (const state of ['hover', 'focus-visible', 'aria-expanded', 'aria-pressed'])
+    expect(classes).toContain(`${state}:text-ink-primary`)
+  expect(classes).toContain('host')
+})
+
+it('IconButton reads its key each time its tooltip opens and draws it in a key cap after the name', async () => {
+  let keys: string | undefined = '⌘B'
+  fireEvent.keyDown(window, { key: 'Tab' })
+  render(
+    <IconButton label="收起侧栏" shortcut={() => keys}>
+      <DoneIcon aria-hidden="true" />
+    </IconButton>,
+  )
+  const button = screen.getByRole('button', { name: '收起侧栏' })
+  const shown = async () => {
+    await act(async () => button.focus())
+    await screen.findByRole('tooltip')
+    const tip = document.querySelector('[data-slot="tooltip-content"]')
+    const cap = tip?.querySelector('kbd.omne-keycap')?.textContent
+    await act(async () => button.blur())
+    await vi.waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+    return [tip?.firstChild?.textContent, cap]
+  }
+  expect(await shown()).toEqual(['收起侧栏', '⌘B'])
+  keys = '⌘⇧B'
+  expect(await shown()).toEqual(['收起侧栏', '⌘⇧B'])
+  keys = undefined
+  expect(await shown()).toEqual(['收起侧栏', undefined])
+})
+
 it('ActionTooltip wraps an existing control without renaming it', () => {
   render(
     <ActionTooltip label="去哪里">
@@ -76,7 +120,7 @@ it('ActionTooltip wraps an existing control without renaming it', () => {
 it('CopyButton writes the value to the clipboard and says it was copied', async () => {
   const writeText = vi.fn(async () => undefined)
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-  render(<CopyButton value="abc" label="复制" copiedLabel="已复制" />)
+  render(<CopyButton value="abc" label="复制" copiedLabel="已复制" failedLabel="没有复制成" />)
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: '复制' }))
   })
@@ -98,6 +142,20 @@ it('CopyButton says it failed when the clipboard refuses', async () => {
     fireEvent.click(screen.getByRole('button', { name: '复制' }))
   })
   expect(screen.getByRole('button', { name: '复制失败' })).toBeTruthy()
+})
+
+it('Disclosure under reduced motion unfolds at once: only a fade within the feedback time', () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('reduce'),
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }))
+  const { container } = render(<Disclosure label="详情">内部内容</Disclosure>)
+  const expand = container.querySelector<HTMLElement>('[data-expand]')!
+  expect(expand.style.transition).toBe(
+    'opacity var(--omne-motion-feedback) var(--omne-motion-ease-enter)',
+  )
+  vi.unstubAllGlobals()
 })
 
 it('Disclosure folds and unfolds its content and keeps aria-expanded true to it', () => {
@@ -136,6 +194,77 @@ it('InlineNotice carries its tone, title and body, and an alert role for a failu
   expect(notice.textContent).toContain('保存失败')
   expect(notice.textContent).toContain('磁盘已满')
   expect(screen.getByText('保存失败').className).toBe('')
+})
+
+it('InlineNotice draws a result not known in the neutral tone, as a status', () => {
+  render(<InlineNotice tone="unknown">结果不明</InlineNotice>)
+  render(<InlineNotice tone="neutral">中性</InlineNotice>)
+  const [unknown, neutral] = screen.getAllByRole('status')
+  expect(unknown?.getAttribute('data-tone')).toBe('neutral')
+  expect(unknown?.className).toBe(neutral?.className)
+})
+
+it('NoticeLine tells a refusal in red and an unavailable read in caution as alerts, and an unknown result neutral as a status', () => {
+  const onClick = vi.fn()
+  render(
+    <>
+      <NoticeLine notice={{ kind: 'refused', text: '拒绝了' }} />
+      <NoticeLine
+        notice={{ kind: 'unavailable', text: '读不出' }}
+        action={{ label: '重试', onClick }}
+      />
+      <NoticeLine notice={{ kind: 'unknown', text: '不知道' }} />
+    </>,
+  )
+  expect(screen.getAllByRole('alert').map(each => each.getAttribute('data-tone'))).toEqual([
+    'danger',
+    'caution',
+  ])
+  expect(screen.getByRole('status').getAttribute('data-tone')).toBe('neutral')
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  expect(onClick).toHaveBeenCalledTimes(1)
+})
+
+it('ReadBlock draws one read in its block: 读取中 while out, the value, a domain refusal neutral without retry, 读不出 with its tone and 重试', () => {
+  const onRetry = vi.fn()
+  const draw = (value: string) => <p>{value}</p>
+  const { rerender } = render(
+    <ReadBlock read={{ kind: 'reading' }} onRetry={onRetry}>
+      {draw}
+    </ReadBlock>,
+  )
+  expect(screen.getByText('读取中')).toBeTruthy()
+  expect(document.querySelector('p > div')).toBeNull()
+  rerender(
+    <ReadBlock read={{ kind: 'read', value: '三条' }} onRetry={onRetry}>
+      {draw}
+    </ReadBlock>,
+  )
+  expect(screen.getByText('三条')).toBeTruthy()
+  rerender(
+    <ReadBlock read={{ kind: 'refused', text: '看不到这条日程。' }} onRetry={onRetry}>
+      {draw}
+    </ReadBlock>,
+  )
+  const refused = screen.getByRole('status')
+  expect([refused.getAttribute('data-tone'), refused.textContent]).toEqual([
+    'neutral',
+    '看不到这条日程。',
+  ])
+  expect(screen.queryByRole('button', { name: '重试' })).toBeNull()
+  rerender(
+    <ReadBlock
+      read={{ kind: 'unreadable', tone: 'caution', text: '连不上服务端。' }}
+      onRetry={onRetry}
+    >
+      {draw}
+    </ReadBlock>,
+  )
+  const unreadable = screen.getByRole('alert')
+  expect(unreadable.getAttribute('data-tone')).toBe('caution')
+  expect(unreadable.textContent).toContain(`${STATE_LABELS.unreadable}：连不上服务端。`)
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  expect(onRetry).toHaveBeenCalledTimes(1)
 })
 
 it('InlineNotice runs its action, dismisses, and shows its detail behind a disclosure', () => {
@@ -207,6 +336,15 @@ it('SaveReceipt says saved once there is a time, and nothing before it', () => {
   expect(screen.getByTestId('save-receipt').textContent).toContain('已保存')
 })
 
+it('SaveReceipt is the lightest receipt: the receipt class, no tone of its own, one check', () => {
+  render(<SaveReceipt at={1} />)
+  const receipt = screen.getByTestId('save-receipt')
+  expect(receipt.classList.contains('omne-save-receipt')).toBe(true)
+  expect(receipt.querySelector('[data-tone]')).toBeNull()
+  expect(receipt.querySelectorAll('svg')).toHaveLength(1)
+  expect(receipt.textContent).toBe('已保存')
+})
+
 it('FactList renders its terms and values as a definition list', () => {
   render(
     <FactList aria-label="事实">
@@ -229,6 +367,53 @@ it('CodeSurface shows the format name and the text, with a copy control when ask
   expect(screen.getByText('json')).toBeTruthy()
   expect(container.querySelector('pre')?.textContent).toBe('{"a":1}')
   expect(screen.getByRole('button', { name: '复制' })).toBeTruthy()
+})
+
+it('CodeSurface past its height fades out and unfolds in place, never scrolling inside; a tail keeps the newest lines', () => {
+  const spy = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900)
+  const client = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(288)
+  const { container } = render(<CodeSurface name="结果" text={'一行\n'.repeat(80)} />)
+  const pre = container.querySelector('pre')!
+  expect(pre.getAttribute('data-capped')).toBe('true')
+  const more = screen.getByRole('button', { name: '看全部' })
+  expect(more.getAttribute('aria-controls')).toBe(pre.id)
+  fireEvent.click(more)
+  expect(pre.getAttribute('data-whole')).toBe('true')
+  expect(pre.hasAttribute('data-capped')).toBe(false)
+  expect(screen.getByRole('button', { name: '收起' }).getAttribute('aria-expanded')).toBe('true')
+  cleanup()
+  const tail = render(<CodeSurface name="输出" text={'一行\n'.repeat(80)} tail />)
+  const output = tail.container.querySelector('pre')!
+  expect(output.getAttribute('data-tail')).toBe('true')
+  expect(output.getAttribute('data-capped')).toBe('true')
+  spy.mockRestore()
+  client.mockRestore()
+  cleanup()
+  render(<CodeSurface name="短" text="一行" />)
+  expect(screen.queryByRole('button', { name: '看全部' })).toBeNull()
+})
+
+it('ProcessLine is one line that unfolds in place; its actions at its end and its note under it stay outside the fold', () => {
+  render(
+    <ProcessLine
+      name="Shell"
+      word="处理中"
+      end={<button type="button">这个调用</button>}
+      note={<p>已请求</p>}
+      data-omne-part="x.line"
+    >
+      正文
+    </ProcessLine>,
+  )
+  const line = screen.getByRole('button', { name: /Shell/ })
+  expect(line.getAttribute('aria-expanded')).toBe('false')
+  const action = screen.getByRole('button', { name: '这个调用' })
+  expect(action.closest('.omne-process-end')).not.toBeNull()
+  expect(action.closest('[aria-hidden="true"]')).toBeNull()
+  expect(line.closest('.omne-process')?.getAttribute('data-omne-part')).toBe('x.line')
+  expect(screen.getByText('已请求').closest('[aria-hidden="true"]')).toBeNull()
+  fireEvent.click(line)
+  expect(line.getAttribute('aria-expanded')).toBe('true')
 })
 
 it('Ago shows an age in words and keeps the instant on the element', () => {
@@ -543,6 +728,25 @@ it('InlineConfirm backs out with its cancel label and with Escape', () => {
   fireEvent.click(screen.getByRole('button', { name: '执行' }))
   fireEvent.keyDown(screen.getByRole('button', { name: '确定' }), { key: 'Escape' })
   expect(screen.getByRole('button', { name: '执行' })).toBeTruthy()
+  expect(onConfirm).not.toHaveBeenCalled()
+})
+
+it('InlineConfirm opens on cancel when it cannot be undone, and on the commit when it can', () => {
+  const onConfirm = vi.fn()
+  render(
+    <TooltipProvider>
+      <InlineConfirm tone="danger" confirmLabel="确认移除" onConfirm={onConfirm}>
+        移除
+      </InlineConfirm>
+      <InlineConfirm tone="default" undoable confirmLabel="确认停用" onConfirm={onConfirm}>
+        停用
+      </InlineConfirm>
+    </TooltipProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '移除' }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: '取消' }))
+  fireEvent.click(screen.getByRole('button', { name: '停用' }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: '确认停用' }))
   expect(onConfirm).not.toHaveBeenCalled()
 })
 

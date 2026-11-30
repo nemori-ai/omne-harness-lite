@@ -118,14 +118,14 @@ describe('一份草稿的附件区', () => {
     },
   )
 
-  it('图片、语音与 PDF 之外的文件不上传，直接说收哪几种', async () => {
+  it('不支持的附件不上传，并显示原因', async () => {
     const media = fakeMedia(2)
     const { tray, last } = trayOver(media)
-    tray.add([picked('notes.txt', [1, 2], 'text/plain')])
+    tray.add([picked('archive.zip', [1, 2], 'application/zip')])
     await settled()
     expect(tray.read()[0]?.state).toEqual({
       kind: 'failed',
-      reason: '只能附加图片、语音或 PDF',
+      reason: '此格式不能作为会话附件',
     })
     expect(media.calls).toEqual([])
     expect(last()).toMatchObject({ attachments: [], ready: false })

@@ -6,6 +6,7 @@ import {
   keyClashes,
   actionAt,
   keymapOf,
+  layersOf,
   normalChord,
   resolveKey,
   type ActionItem,
@@ -33,14 +34,16 @@ const action = (
     : never,
   kind: 'control' | 'ui' = 'ui',
 ) => ({ id, kind, keys: [{ chord, layer }] }) as const
-const MAP = keymapOf([
+const MAP_ACTIONS = [
   action('session.stop', 'Mod+.', 'global', 'control'),
   action('session.send-first', 'Mod+Enter', 'composer', 'control'),
   action('session.start-command', '/', 'page'),
   action('palette.close', 'Escape', 'overlay'),
   action('palette.toggle', 'Mod+K', 'overlay'),
   action('session.send', 'Enter', 'composer', 'control'),
-])
+  action('shell.prev-region', 'Shift+F6', 'global'),
+]
+const MAP = keymapOf(MAP_ACTIONS)
 
 describe('a key press as a chord', () => {
   it.each([
@@ -120,6 +123,12 @@ describe('where one key goes (表三)', () => {
       { kind: 'typed' },
     ],
     [
+      'in a field a function key types nothing: it is a command as anywhere',
+      'Shift+F6',
+      { ...idle, typing: true },
+      { kind: 'action', action: 'shell.prev-region', layer: 'global' },
+    ],
+    [
       'in a field Escape gives the focus back',
       'Escape',
       { ...idle, typing: true },
@@ -146,6 +155,45 @@ describe('where one key goes (表三)', () => {
     ['a key of the composer is not one of the page', 'Mod+Enter', idle, { kind: 'unbound' }],
     ['Escape with nothing to close does nothing', 'Escape', idle, { kind: 'nothing' }],
   ])('%s', (_name, chord, view, wanted) => expect(resolveKey(MAP, chord, view)).toEqual(wanted))
+})
+
+describe('a key the system holds', () => {
+  const summon = action('desk.summon', 'Ctrl+Alt+Space', 'system', 'control')
+  const withSystem = keymapOf([...MAP_ACTIONS, summon])
+
+  it('is a layer of its own: it clashes only with another key of the system', () => {
+    const stop = action('session.stop', 'Mod+.', 'global', 'control')
+    expect(judgeBinding(withSystem, stop, 'Ctrl+Alt+Space')).toEqual({
+      ok: true,
+      chord: 'Ctrl+Alt+Space',
+    })
+    expect(judgeBinding(withSystem, summon, 'Mod+K').ok).toBe(true)
+    expect(judgeBinding(withSystem, summon, 'Mod+.')).toEqual({ ok: true, chord: 'Mod+.' })
+    const other = action('desk.other', 'Ctrl+Alt+O', 'system', 'control')
+    expect(judgeBinding(withSystem, other, 'Ctrl+Alt+Space')).toMatchObject({
+      ok: false,
+      clash: 'desk.summon',
+    })
+  })
+
+  it('takes no key without a modifier, and no key of the system or of editing', () => {
+    expect(judgeBinding(withSystem, summon, 'Space')).toEqual({
+      ok: false,
+      why: '在任何应用里都按得到的键要带修饰键',
+    })
+    expect(judgeBinding(withSystem, summon, 'F5').ok).toBe(false)
+    expect(judgeBinding(withSystem, summon, 'Mod+Q').ok).toBe(false)
+    expect(judgeBinding(withSystem, summon, 'Ctrl+Shift+Space').ok).toBe(true)
+  })
+
+  it('never takes a key pressed in a page', () => {
+    for (const view of [
+      { composing: false, overlay: false, typing: false },
+      { composing: false, overlay: false, typing: true },
+      { composing: false, overlay: true, typing: false },
+    ])
+      expect(layersOf(view)).not.toContain('system')
+  })
 })
 
 describe('giving a key to an action', () => {
@@ -182,6 +230,8 @@ describe('giving a key to an action', () => {
     'Mod+A',
     'Mod+Z',
     'Mod+Shift+Z',
+    'Mod+R',
+    'Mod+Shift+R',
     'Mod+Q',
     'Mod+W',
     'Tab',
@@ -192,6 +242,11 @@ describe('giving a key to an action', () => {
       why: `${chord} 是系统或编辑的键，不能绑`,
     }),
   )
+
+  it('names a reserved key the way the caller writes keys', () =>
+    expect(
+      judgeBinding(MAP, stop, 'Mod+R', undefined, chord => chordLabel(chord, true)),
+    ).toMatchObject({ ok: false, why: '⌘R 是系统或编辑的键，不能绑' }))
 
   it('gives a key only to a control or an action of the interface, and a typing key only where nobody types', () => {
     const command = { id: 'slash-command.x', kind: 'command', keys: [] } as const
@@ -214,6 +269,11 @@ describe('giving a key to an action', () => {
       ok: false,
       why: '和 session.stop 撞了',
     })
+    expect(
+      judgeBinding(MAP, action('a.page', 'G', 'page'), 'Mod+.', id =>
+        id === 'session.stop' ? '停止这一轮' : undefined,
+      ),
+    ).toEqual({ ok: false, why: '和「停止这一轮」撞了', clash: 'session.stop' })
     expect(judgeBinding(MAP, action('a.all', 'G', 'global'), 'Mod+Enter')).toMatchObject({
       clash: 'session.send-first',
     })

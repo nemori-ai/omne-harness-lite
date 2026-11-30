@@ -205,11 +205,16 @@ describe('the store of a search', () => {
   })
 })
 
+const NAMES: Readonly<Record<string, { name: string; archived: boolean }>> = {
+  ses_a: { name: '甲', archived: false },
+  ses_b: { name: '乙', archived: true },
+}
+
 describe('the search page', () => {
   function shown(answers: readonly unknown[]) {
     const { store, search } = storeWith(answers)
     const onOpen = vi.fn()
-    const nameOf = (session: string) => (session === 'ses_a' ? '甲' : null)
+    const nameOf = (session: string) => NAMES[session] ?? null
     render(<HistorySearchPage store={store} tenant={TENANT} nameOf={nameOf} onOpen={onOpen} />)
     const ask = async (text: string) => {
       fireEvent.change(box(), { target: { value: text } })
@@ -290,7 +295,7 @@ describe('the search page', () => {
       rows.map(row => row.querySelector(`.list-reading-row-${name}`)?.textContent)
     expect(part('title')).toEqual(['甲', 'ses_unkn'])
     expect(part('facts')).toEqual(['关于受理的设计', '关于受理的设计'])
-    expect(part('time')).toEqual(['我 · 3 分钟前', '工具结果'])
+    expect(part('time')).toEqual(['你 · 3 分钟前', '工具结果'])
     const snippet = rows[0]!.querySelector('.list-reading-row-facts .omne-search-snippet')
     expect(snippet?.querySelector('mark')?.textContent).toBe('受理')
     expect(
@@ -298,6 +303,60 @@ describe('the search page', () => {
     ).not.toBeNull()
     fireEvent.click(rows[1]!)
     expect(onOpen).toHaveBeenCalledWith(tool)
+  })
+
+  it('names a hit of an archived session and says it is archived on the line of who and when', async () => {
+    const { ask } = shown([found([hit('4', { session: 'ses_b' })])])
+    await ask('受理')
+    const row = screen.getByRole('listitem')
+    expect(row.querySelector('.list-reading-row-title')?.textContent).toBe('乙')
+    expect(row.querySelector('.list-reading-row-time')?.textContent).toBe('你 · 已归档')
+  })
+
+  it('asks again at once when a switch or the way of asking changes with words in the field', async () => {
+    const { ask, search } = shown([found([hit('1')]), found([]), found([]), found([])])
+    fireEvent.click(screen.getByRole('checkbox', { name: '区分大小写' }))
+    expect(search).toHaveBeenCalledTimes(0)
+    await ask('向.葵')
+    fireEvent.click(screen.getByRole('checkbox', { name: '只看我说的' }))
+    await settle()
+    expect(search.mock.calls[1]![0]).toMatchObject({
+      content: { kind: 'literals', all: ['向.葵'], caseSensitive: true },
+      kinds: ['message.user'],
+    })
+    fireEvent.click(screen.getByRole('button', { name: '正则' }))
+    await settle()
+    expect(search.mock.calls[2]![0]).toMatchObject({
+      content: { kind: 'regex', pattern: '向.葵' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '词' }))
+    await settle()
+    expect(search).toHaveBeenCalledTimes(4)
+    expect(screen.queryByRole('listitem')).toBeNull()
+    expect(screen.getByText('没有匹配「向.葵」的记录。')).toBeTruthy()
+  })
+
+  it('gives the field the focus each time the page comes up, with the words it holds selected', async () => {
+    const { store } = storeWith([found([])])
+    const page = (on: boolean) => (
+      <HistorySearchPage
+        store={store}
+        tenant={TENANT}
+        nameOf={() => null}
+        onOpen={() => {}}
+        shown={on}
+      />
+    )
+    const view = render(page(false))
+    expect(document.activeElement).not.toBe(box())
+    view.rerender(page(true))
+    expect(document.activeElement).toBe(box())
+    fireEvent.change(box(), { target: { value: '向日葵' } })
+    box().blur()
+    view.rerender(page(false))
+    view.rerender(page(true))
+    expect(document.activeElement).toBe(box())
+    expect([box().selectionStart, box().selectionEnd]).toEqual([0, 3])
   })
 
   it('says it is searching, and when nothing matches says so in the list’s words, with 清除搜索', async () => {
@@ -509,6 +568,29 @@ describe('the row a hit is shown at', () => {
     expect(marked.map(node => node.getAttribute('data-entry'))).toEqual(['3'])
     expect(scrolled).toEqual(['3'])
     expect(marked[0]!.textContent).toContain('结果')
+  })
+
+  it('names a hit of a session the open list does not know from the archived list', async () => {
+    const fake = createFakeClient()
+    await mountModule(fake.client, TENANT)
+    ;(await fake.next('list-sessions')).answer(listPage([listed('ses_a', '甲')]))
+    await settle()
+    fireEvent.change(box(), { target: { value: '受理' } })
+    fireEvent.submit(box().form!)
+    ;(await fake.next('search-history')).answer(found([hit('4', { session: 'ses_gone' })]))
+    await settle()
+    ;(await fake.next('list-archived-sessions')).answer({
+      outcome: 'succeeded',
+      body: {
+        sessions: [{ ...listed('ses_gone', '旧的'), archivedAt: null, archivedBy: 'person' }],
+        next: null,
+        completeness: 'complete',
+      },
+    })
+    await settle()
+    const row = document.querySelector('.omne-search-hits li')!
+    expect(row.querySelector('.list-reading-row-title')?.textContent).toBe('旧的')
+    expect(row.querySelector('.list-reading-row-time')?.textContent).toBe('你 · 已归档')
   })
 
   it('keeps one ask at a time and gives it up once it is taken', () => {

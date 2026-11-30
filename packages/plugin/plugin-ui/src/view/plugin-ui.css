@@ -45,6 +45,31 @@
     list-style: none;
   }
 
+  .plugin-view-reading {
+    display: grid;
+    min-width: 0;
+  }
+
+  .plugin-view-reading .list-reading-toolbar {
+    padding-inline: 0;
+    border-bottom: 0;
+  }
+
+  .plugin-view-reading .list-reading-scroll {
+    padding-inline: 0;
+    overflow: visible;
+  }
+
+  .plugin-view-reading .list-reading-document {
+    max-width: none;
+  }
+
+  .plugin-view-settings {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
   .plugin-view-standing,
   .plugin-view-hint {
     color: var(--omne-ink-muted);

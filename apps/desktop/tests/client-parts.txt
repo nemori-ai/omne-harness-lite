@@ -16,8 +16,8 @@ assets.setting | 一条设置 | 一项设置的说明、值与控件 | – | tok
 assets.setting.control | 设置的控件 | 改这一项的地方 | assets.setting | tokens style | 这一项可以改时 | assets-ui
 assets.settings-page | 设置页 | 这个租户的全部设置 | shell.workspace.page | tokens style | 一直在 | assets-ui
 assets.settings-page.group | 设置的分组 | 带标题的一组设置 | assets.settings-page | tokens style | 有设置时 | assets-ui
-assets.tabs | 类别页签 | 一排资产的类别 | assets.page | tokens style | 有类别时 | assets-ui
-assets.tabs.tab | 一个页签 | 一类资产的页签 | assets.tabs | tokens style | 有类别时 | assets-ui
+assets.tabs | 类别栏 | 一列资产的类别，窄时是一条横条 | assets.page | tokens style | 有类别时 | assets-ui
+assets.tabs.tab | 栏里的一行 | 一类资产在栏里的一行 | assets.tabs | tokens style | 有类别时 | assets-ui
 calendar.environment | 生效的日历 | 现在用哪份日历与时区 | calendar.page | tokens style | 一直在 | calendar-ui
 calendar.lookup | 查一天 | 问某一天算不算工作日 | calendar.page | tokens style | 一直在 | calendar-ui
 calendar.lookup.ask | 查的按钮 | 按填的日期去查 | calendar.lookup | tokens style | 一直在 | calendar-ui
@@ -33,6 +33,15 @@ canvas.pile | 一摞 | 叠成一叠的几页：能挪、打开、改名、散开
 canvas.status | 状态栏 | 纸下沿的一条窄栏：查找、磁吸开关、远近的读数，与看着的那一样是什么、谁摆的、什么时候 | canvas.view | tokens style | 读到画布之后 | canvas-ui
 canvas.turn | 「翻到正面」的记号 | 反面一角的记号，按它翻到正面 | canvas.view | tokens style | 登录之后 | canvas-ui
 canvas.view | 画布 | 反面上的画布：纸面、它上面的提示，与下沿的状态栏 | shell.app | tokens style | 登录之后 | canvas-ui
+drb.hand | 交给会话 | 选一个会话，让它用这份 DRB | drb.reading | tokens style | 打开一份在用的之后 | drb-ui
+drb.list | DRB 列表 | 在用的或已释放的 DRB，按词找 | drb.page | tokens style | 一直在 | drb-ui
+drb.list.row | 一份 DRB | 列表里的一行 | drb.list | tokens style | 有 DRB 时 | drb-ui
+drb.member | 一样成员 | 它是什么、此刻能不能用、能做的操作 | drb.reading | tokens style | 打开一份之后 | drb-ui
+drb.operation | 做一个操作 | 填参数、发出、看结局 | drb.member | tokens style | 点了一样成员的一个操作之后 | drb-ui
+drb.page | DRB 页 | 这个租户的 DRB：找、打开、经它做事、交给会话、收场 | shell.workspace.page | tokens style | 一直在 | drb-ui
+drb.reading | DRB 的详情 | 一份 DRB 的说明、成员、谁在用与经手记录 | drb.page | tokens style | 打开一份之后 | drb-ui
+drb.record | 经手记录 | 谁在什么时候经它做了什么 | drb.reading | tokens style | 打开一份之后 | drb-ui
+drb.refresh | 刷新 | 重读列表与打开的那一份 | drb.page | tokens style | 一直在 | drb-ui
 goal.panel | 目标面板 | 这段会话的目标：差多少、正文、进展与来历 | session.side | tokens style | 打开一段会话时 | goal-ui
 human-intervention.page | 待你决定页 | 等你回答或放行的卡 | shell.workspace.page | tokens style | 一直在 | human-intervention-ui
 human-intervention.page.group | 一段会话的卡 | 同一段会话的卡放在一组 | human-intervention.page | tokens style | 有卡时 | human-intervention-ui
@@ -65,7 +74,7 @@ media.object | 纸上的媒体 | 纸上的一张图、一个文件或一段语�
 media.picture | 消息里的图 | 消息里的一张缩略图 | session.transcript | tokens style | 消息里有图时 | media-ui
 media.read | 模型读的 | 模型读的是原件还是转写 | session.transcript | tokens style | 知道模型读的是哪一份时 | media-ui
 media.tray | 附件区 | 输入区里放附件的地方 | session.composer | tokens style | 打开一段会话时 | media-ui
-media.tray.attach | 加附件 | 选图片、语音或 PDF | media.tray | tokens style | 打开一段会话时 | media-ui
+media.tray.attach | 加附件 | 选择会话附件 | media.tray | tokens style | 打开一段会话时 | media-ui
 media.tray.chip | 一个附件 | 选好要发的一个附件 | media.tray | tokens style | 有附件时 | media-ui
 media.tray.record | 录音 | 按住说话 | media.tray | tokens style | 打开一段会话时 | media-ui
 media.tray.screenshot | 截图 | 截一张屏幕，作为图片附件 | media.tray | tokens style | 宿主截得了这台机器的屏幕时 | media-ui
@@ -146,6 +155,7 @@ shell.workspace.page | 一页 | 主区里一个页面的容器 | shell.workspace
 tool.call-children | 子调用 | 一次调用之下每个子调用的一行 | session.side.background-call | tokens style | 调用发起过子调用时 | tool-ui
 tool.call-output | 调用的输出 | 一项后台调用写出的文字 | session.side.background-call | tokens style | 调用有文字输出时 | tool-ui
 tool.code-card | Code 的调用 | 对话里一次 Code 调用：过程行、程序与子调用 | session.transcript | tokens style | 对话里有 Code 的调用时 | tool-ui
+tool.shell-call | Shell 的调用 | 对话里一次跑完的 Shell 调用：过程行、命令、怎样结束与输出 | session.transcript | tokens style | 对话里有跑完的 Shell 调用时 | tool-ui
 usage.card | 用量的卡 | 面板里的一张图或一组数 | usage.panel | tokens style | 面板里有卡时 | usage-ui
 usage.occupancy | 上下文占用 | 这段会话的上下文用了百分之几 | – | tokens style | 读到占用时 | usage-ui
 usage.page | 用量页 | 这个租户用了多少 | shell.workspace.page | tokens style | 一直在 | usage-ui
@@ -157,4 +167,4 @@ workspace.instance | 一个实例 | 工作区的一个实例与它能不能用 |
 workspace.item | 一个工作区 | 列表里的一行 | workspace.list | tokens style | 有工作区时 | workspace-ui
 workspace.list | 工作区列表 | 这个租户的工作区 | workspace.page | tokens style | 一直在 | workspace-ui
 workspace.page | 工作区页 | 登记与管理工作区 | shell.workspace.page | tokens style | 一直在 | workspace-ui
-workspace.register | 登记工作区 | 填一个目录，登记成工作区 | workspace.page | tokens style | 一直在 | workspace-ui
+workspace.register | 登记工作区 | 填一个目录，登记成工作区 | workspace.page | tokens style | 还没有工作区，或按「登记目录」之后 | workspace-ui

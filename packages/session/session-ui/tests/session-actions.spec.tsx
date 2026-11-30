@@ -125,6 +125,43 @@ describe('the controls of the run on show (C14)', () => {
   })
 })
 
+describe('a control on the line of a call (C14)', () => {
+  it('acts on the call whose line it is, and says under that line why it did not take', async () => {
+    const calls = messageEntry('2', '1', 'assistant', [
+      toolCallBlock('call_1', 'Shell', { intent: '第一件' }),
+      toolCallBlock('call_2', 'Shell', { intent: '第二件' }),
+    ])
+    const { fake } = await opened('run_1', [calls])
+    const first = screen.getAllByRole('button', { name: '这个调用' })[0]!
+    expect(first.closest('.omne-process')?.textContent).toContain('第一件')
+    expect(first.closest('[aria-hidden="true"]')).toBeNull()
+    fireEvent.pointerDown(first, { button: 0, ctrlKey: false })
+    fireEvent.click(await screen.findByRole('menuitem', { name: '转到后台' }))
+    const moved = await fake.next('background-call')
+    expect(moved.body).toMatchObject({ producer: { kind: 'tool', call: 'call_1' } })
+    moved.answer({ outcome: 'denied' })
+    await settle()
+    const notes = [...document.querySelectorAll('.omne-process-note[data-tone="danger"]')]
+    expect(
+      notes.map(note => note.closest('.omne-process')?.textContent?.includes('第一件')),
+    ).toEqual([true])
+    expect(notes[0]?.textContent).toMatch(/^没有转到后台：/u)
+    expect(notes[0]?.closest('[aria-hidden="true"]')).toBeNull()
+    fireEvent.pointerDown(first, { button: 0, ctrlKey: false })
+    fireEvent.click(await screen.findByRole('menuitem', { name: '转到后台' }))
+    const again = await fake.next('background-call')
+    again.answer({
+      outcome: 'succeeded',
+      body: { kind: 'requested', controlId: 'c', producer: { kind: 'tool', call: 'call_1' } },
+    })
+    await settle()
+    const pending = [...document.querySelectorAll('.omne-process-note[role="status"]')]
+    expect(pending.map(note => [note.textContent, note.getAttribute('data-tone')])).toEqual([
+      ['已请求转到后台，工具还没接手', null],
+    ])
+  })
+})
+
 describe('one command, whatever triggers it (C15)', () => {
   it('the stop button and the stop action ask Session the same thing of the same run', async () => {
     const { fake, action } = await opened('run_1')
@@ -170,20 +207,26 @@ describe('the three ways to send (C14)', () => {
     expect(box().value).toBe('四')
   })
 
-  it('while a run goes on, each way and the hard stop are a press away without a key', async () => {
+  it('while a run goes on, each way and the hard stop are a press away; each way says its key, the hard stop what it costs', async () => {
     const { fake } = await opened('run_1')
     fireEvent.change(box(), { target: { value: '等一下再说' } })
     fireEvent.pointerDown(screen.getByRole('button', { name: '更多发法' }), {
       button: 0,
       ctrlKey: false,
     })
-    fireEvent.click(await screen.findByRole('menuitem', { name: '等这一轮结束再发' }))
+    expect((await screen.findAllByRole('menuitem')).map(item => item.textContent)).toEqual([
+      '发送：交进这一轮Enter',
+      '插队：排到别的待处理之前Ctrl+Enter',
+      '等这一轮结束再发Alt+Enter',
+      '强制停止这一轮不等调用收尾，做到一半的事可能停在半路',
+    ])
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^等这一轮结束再发/u }))
     expect((await fake.next('send-input')).body).toMatchObject({ afterRun: 'yes' })
     fireEvent.pointerDown(screen.getByRole('button', { name: '更多发法' }), {
       button: 0,
       ctrlKey: false,
     })
-    fireEvent.click(await screen.findByRole('menuitem', { name: '强制停止这一轮' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^强制停止这一轮/u }))
     expect((await fake.next('cancel-run')).body).toMatchObject({ urgency: 'force' })
   })
 
@@ -291,6 +334,30 @@ describe('the view actions press what a person would press', () => {
     act(() => action('session.details').run())
     expect(shown()).toEqual(['false', 'false'])
     expect(menus().every(state => state !== 'true')).toBe(true)
+  })
+
+  it('with no composer and no process line, the composer and details give their reasons like / does (UR-0450)', async () => {
+    const fake = createFakeClient()
+    const mounted = await mountModule(fake.client, TENANT)
+    ;(await fake.next('list-sessions')).answer(listPage([listed('ses_a', '甲')]))
+    await settle()
+    const available = (id: string) =>
+      mounted.shell
+        .items('actions')
+        .find(item => item.id === id)
+        ?.available?.()
+    expect(available('session.focus-composer')).toBe('没有打开的输入框')
+    expect(available('session.start-command')).toBe('没有打开的输入框')
+    expect(available('session.details')).toBe('对话页上现在没有这个控件')
+  })
+
+  it('details is not offered while its process lines are under a folded face', async () => {
+    const calls = messageEntry('2', '1', 'assistant', [toolCallBlock('call_1', 'shell', {})])
+    const { action } = await opened('run_1', [calls])
+    expect(action('session.details').available()).toBe(true)
+    expect(action('session.focus-composer').available()).toBe(true)
+    document.body.firstElementChild?.setAttribute('inert', '')
+    expect(action('session.details').available()).toBe('对话页上现在没有这个控件')
   })
 
   it('a control that is not on the page says so instead of doing something else', async () => {

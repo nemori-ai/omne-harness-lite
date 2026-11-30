@@ -28,6 +28,7 @@ import {
   workspaceAssetRef,
   workspaceBody,
   workspaceLayerSource,
+  workspaceMemberOf,
   workspaceReader,
 } from '../src/index.ts'
 
@@ -559,5 +560,55 @@ describe('listing by page', () => {
       layer: 'workspace',
       state: 'not-applicable',
     })
+  })
+})
+
+describe('several workspaces in one layer', () => {
+  const as = (s: Awaited<ReturnType<typeof setup>>, key: string, member: string) => {
+    const input = {
+      sources: s.sources,
+      access: ALICE,
+      key,
+      member,
+      contractOf: (category: string) => (category === 'gadget' ? gadget : undefined),
+    }
+    return {
+      source: workspaceLayerSource(input),
+      body: workspaceBody(input),
+      reader: workspaceReader(input),
+    }
+  }
+
+  it('names each package by the member it came from, so two of the same name do not collide', async () => {
+    const s = await setup()
+    s.p.write('.omne/gadgets/lamp/GADGET.md', 'name: lamp\nA lamp.')
+    await s.adopt('turn-1\na')
+    await s.adopt('turn-1\nb')
+    const [a, b] = [as(s, 'turn-1\na', 'workspace:w:1'), as(s, 'turn-1\nb', 'workspace:w:2')]
+    const fromA = await a.source.candidates(lamp.id)
+    const fromB = await b.source.candidates(lamp.id)
+    if (fromA.state !== 'read' || fromB.state !== 'read') throw new Error('read')
+    expect([fromA.candidates[0]?.asset, fromB.candidates[0]?.asset]).toEqual([
+      'workspace/workspace%3Aw%3A1/shared/gadget/lamp',
+      'workspace/workspace%3Aw%3A2/shared/gadget/lamp',
+    ])
+    const page = await a.source.list({ category: 'gadget', after: null, limit: 5 })
+    expect('page' in page && page.page.items.map(item => item.asset)).toEqual([
+      'workspace/workspace%3Aw%3A1/shared/gadget/lamp',
+    ])
+    expect(declared(await a.body(fromA.candidates[0]!))).toEqual(body('lamp', 'A lamp.'))
+    expect(await b.body(fromA.candidates[0]!)).toBeUndefined()
+    const at = { assetRef: fromA.candidates[0]!.asset, version: fromA.candidates[0]!.version }
+    expect(await b.reader(at).manifest()).toEqual({ failure: 'package-not-found' })
+    expect(await s.layer('turn-1\na').body(fromA.candidates[0]!)).toBeUndefined()
+  })
+
+  const placed = { root: 'shared', category: 'gadget', name: 'lamp' } as const
+  it('tells the member a ref names, none for a ref of the only workspace, and nothing for another ref', () => {
+    expect(workspaceMemberOf(workspaceAssetRef(placed, 'workspace:w:1'))).toBe('workspace:w:1')
+    expect(workspaceMemberOf(workspaceAssetRef(placed))).toBeNull()
+    expect(workspaceMemberOf('tenant/skill/x')).toBeUndefined()
+    expect(workspaceMemberOf('workspace/a/b/c/d/e')).toBeUndefined()
+    expect(workspaceMemberOf('workspace/%E0%A4%A/shared/gadget/lamp')).toBeUndefined()
   })
 })

@@ -784,6 +784,31 @@ describe('what it does stays long enough to be seen (doing.ts)', () => {
   })
 })
 
+describe('a seat drawn anew in another place (UR-0057)', () => {
+  it('is walked to from where the figure sat, not jumped to, though it keeps its name', () => {
+    const time = frameClock()
+    placeSeats()
+    const store = new FigureStore()
+    const wide = seatElement(HOME)
+    const leave = store.seatAt(HOME.name, { element: wide, priority: 1, beside: () => undefined })
+    time.wait(800)
+    expect(store.getSnapshot()).toMatchObject({ seat: HOME.name, phase: 'seated' })
+    wide.remove()
+    leave()
+    moved.set(HOME.name, [636, 28])
+    store.seatAt(HOME.name, { element: seatElement(HOME), priority: 1, beside: () => undefined })
+    expect(store.getSnapshot().phase).toBe('flying')
+    expect(store.journeys.travelling).toBe(true)
+    time.wait(3000)
+    expect(store.getSnapshot()).toMatchObject({
+      seat: HOME.name,
+      phase: 'seated',
+      point: { x: 636, y: 28 },
+    })
+    store.dispose()
+  })
+})
+
 describe('a seat that only moves (R4 slice 06)', () => {
   it('has the figure back on it by the next frame, the seat and the page keeping their size, with no frame asked for', () => {
     const time = frameClock()
@@ -824,6 +849,45 @@ describe('a seat that only moves (R4 slice 06)', () => {
     for (let frame = 0; frame < 4; frame += 1) page.frame()
     expect(page.frame(), 'still, it hears of nothing more').toBe(0)
   }
+
+  it('follows a seat its row carried off when the row changes width, whether or not the move was seen', () => {
+    const time = frameClock()
+    placeSeats()
+    const seatBox = vi.mocked(HTMLElement.prototype.getBoundingClientRect).getMockImplementation()!
+    let rowWidth = 900
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.tagName === 'HEADER' ? boxed(0, 40, rowWidth, 56) : seatBox.call(this)
+    })
+    const sized = resizes()
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        public observe(): void {}
+        public unobserve(): void {}
+        public disconnect(): void {}
+        public takeRecords(): IntersectionObserverEntry[] {
+          return []
+        }
+      },
+    )
+    render(
+      <FigureStage label="形在想">
+        <FigureSeat name={HOME.name} priority={HOME.priority} />
+        <header>
+          <FigureSeat name={HEAD.name} priority={HEAD.priority} />
+        </header>
+      </FigureStage>,
+    )
+    time.wait(3000)
+    act(() => void sized())
+    expect(carried().style.transform).toBe(translateTo(HEAD.at, FIGURE_SIZE))
+    rowWidth = 1100
+    moved.set(HEAD.name, [736, 68])
+    act(() => void sized())
+    expect(carried().style.transform).toBe(translateTo([736, 68], FIGURE_SIZE))
+  })
 
   it('rests on a seat half hidden by what holds it, and follows it when it moves', () => {
     const time = frameClock()

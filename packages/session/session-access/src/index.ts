@@ -29,8 +29,10 @@ export type {
   SessionListPage,
   SessionPermissionModes,
   TargetTenantPrincipals,
-  WorkspaceSelectionReading,
-  WorkspaceSelections,
+  DrbTargetCheck,
+  DrbTargets,
+  ResourceSelectionReading,
+  ResourceSelections,
   WorkspaceTargetCheck,
   WorkspaceTargets,
 } from './ports.ts'

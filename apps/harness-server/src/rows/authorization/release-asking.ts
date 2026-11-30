@@ -22,12 +22,15 @@ import type { LastingEffect } from './tenant-picks.ts'
 
 type Request = Parameters<ActionAdmission<unknown>['admit']>[0]
 
-// The lasting options are given only while the tenant's own setting of the gate can take them.
-function offerOf(lasting: Readonly<Record<LastingEffect, boolean>>): ReleaseOffer {
+// Lasting options: only what the tenant's setting of the gate can take; none for the session at a gate that always asks.
+function offerOf(
+  lasting: Readonly<Record<LastingEffect, boolean>>,
+  alwaysAsks: boolean,
+): ReleaseOffer {
   return {
     'deny-once': true,
     'allow-once': true,
-    'allow-session': true,
+    'allow-session': !alwaysAsks,
     'allow-always': lasting.allow,
     'deny-always': lasting.deny,
   }
@@ -110,6 +113,7 @@ export async function askedDecision(
     evidence: DecisionEvidence
     gate?: AskedGate | undefined
     lasting: Readonly<Record<LastingEffect, boolean>>
+    alwaysAsks: boolean
   }>,
 ): Promise<AdmissionDecision> {
   if (labeling === undefined)
@@ -135,7 +139,7 @@ export async function askedDecision(
       agent: input.execution,
       ...(input.nested === undefined ? {} : { program: true as const }),
     },
-    offerOf(asking.lasting),
+    offerOf(asking.lasting, asking.alwaysAsks),
   )
   const draft = draftOf(card, input.action, asking.gate)
   return { kind: 'need-decision', card: draft, evidence: asking.evidence }

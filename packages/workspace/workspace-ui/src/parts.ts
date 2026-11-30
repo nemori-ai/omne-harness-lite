@@ -32,6 +32,7 @@ export const workspaceRegister = definePart({
   summary: '填一个目录，登记成工作区',
   within: 'workspace.page',
   depths: ['tokens', 'style'],
+  when: '还没有工作区，或按「登记目录」之后',
 })
 
 export const workspaceList = definePart({

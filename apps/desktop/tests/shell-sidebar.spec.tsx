@@ -5,7 +5,7 @@ import type { PageItem, SidebarItem } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { bindRegionKeys } from '../src/page/shell/keys.ts'
 import { activeSeat } from '../src/page/shell/seats.ts'
-import { SHEET_LABEL } from '../src/page/shell/sidebar.tsx'
+import { CONNECTING_TEXT, RECONNECTING_TEXT, SHEET_LABEL } from '../src/page/shell/sidebar.tsx'
 import { bindSizeKeys } from '../src/page/shell/size.ts'
 import { WINDOW_CHROME_ATTRIBUTE, markWindowChrome } from '../src/page/shell/window-chrome.ts'
 import { current, home, navTitles, section, settle, setup } from './support/shell-setup.tsx'
@@ -134,15 +134,47 @@ describe('外壳：家与一处选中', () => {
   })
 })
 
+/** Every selected row stands below its column: what the column scrolled by to show it, and which row that was. */
+function revealedRows(): () => (readonly [string | null, string])[] {
+  const box = (top: number, height: number) =>
+    ({
+      top,
+      bottom: top + height,
+      left: 0,
+      right: 200,
+      x: 0,
+      y: top,
+      width: 200,
+      height,
+    }) as DOMRect
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this.matches('.shell-navigation-content')) return box(0, 100)
+    if (this.matches(".shell-nav-link[aria-current='page']")) return box(500, 40)
+    return box(0, 0)
+  })
+  const seen: (readonly [string | null, string])[] = []
+  const was = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')!
+  vi.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation(function (
+    this: Element,
+    value: number,
+  ) {
+    const row = this.querySelector(".shell-nav-link[aria-current='page']")
+    seen.push([
+      row?.textContent ?? null,
+      this.matches('.shell-navigation-content') && value > 0 ? 'column' : 'other',
+    ])
+    was.set?.call(this, value)
+  })
+  vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {
+    throw new Error('scrollIntoView scrolls the sidebar sideways')
+  })
+  return () => seen
+}
+
 describe('外壳：放不下时滚', () => {
   const revealed = () => {
-    const reveal = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined)
-    return () =>
-      reveal.mock.contexts.flatMap((row, at) =>
-        row instanceof HTMLElement && row.matches('.shell-nav-link')
-          ? [[row.textContent, reveal.mock.calls[at]![0]]]
-          : [],
-      )
+    const seen = revealedRows()
+    return () => seen().map(([row, column]) => [row, column])
   }
 
   it('换页时选中的一行进到视野里，只在它的那一段里上下挪', async () => {
@@ -153,8 +185,8 @@ describe('外壳：放不下时滚', () => {
     fireEvent.click(screen.getByRole('link', { name: '用量' }))
     fireEvent.click(home()!)
     expect(seen()).toEqual([
-      ['日程', { block: 'nearest', inline: 'nearest' }],
-      ['用量', { block: 'nearest', inline: 'nearest' }],
+      ['日程', 'column'],
+      ['用量', 'column'],
     ])
   })
 
@@ -190,7 +222,7 @@ describe('外壳：放不下时滚', () => {
     fireEvent.click(screen.getByRole('link', { name: '日程' }))
     const before = seen().length
     act(() => watched.get(document.querySelector('.shell-navigation-content')!)?.())
-    expect(seen().slice(before)).toEqual([['日程', { block: 'nearest', inline: 'nearest' }]])
+    expect(seen().slice(before)).toEqual([['日程', 'column']])
   })
 })
 
@@ -340,11 +372,10 @@ describe('外壳：窄窗口的抽屉', () => {
     await setup({ login: 'signed-in', modules: [PAGES] })
     fireEvent.click(screen.getByRole('button', { name: SHEET_LABEL }))
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('link', { name: '用量' }))
-    const reveal = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined)
+    const seen = revealedRows()
     fireEvent.click(screen.getByRole('button', { name: SHEET_LABEL }))
-    const row = within(await screen.findByRole('dialog')).getByRole('link', { name: '用量' })
-    expect(reveal.mock.contexts).toEqual([row])
-    expect(reveal).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' })
+    await screen.findByRole('dialog')
+    expect(seen()).toEqual([['用量', 'column']])
   })
 
   it('抽屉开着时，后面的页面不可用，形只能坐抽屉里的家；关上就还原', async () => {
@@ -416,6 +447,48 @@ describe('外壳：窄窗口的抽屉', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(activeSeat()).toBe(pageSeat())
     expect(pageSeat()).not.toBeNull()
+  })
+
+  it('连接断开时，抽屉关着那一行在页面上的家旁边，开着只在抽屉里，同一时刻只有一处（UR-0060）', async () => {
+    windowWidth(false)
+    const t = await setup({ login: 'signed-in', modules: [PAGES] })
+    act(() => t.connectivity.set('disconnected'))
+    const corner = document.querySelector<HTMLElement>('.shell-sidebar[data-width="sheet"]')!
+    const lines = () => screen.queryAllByRole('status', { name: RECONNECTING_TEXT })
+    expect(lines()).toHaveLength(1)
+    expect(lines()[0]!.parentElement).toBe(corner)
+    fireEvent.click(within(corner).getByRole('button', { name: SHEET_LABEL }))
+    const sheet = await screen.findByRole('dialog')
+    expect(lines()).toHaveLength(1)
+    expect(sheet.contains(lines()[0]!)).toBe(true)
+    fireEvent.keyDown(sheet, { key: 'Escape' })
+    await act(async () => {
+      await settle()
+    })
+    expect(lines()).toHaveLength(1)
+    expect(lines()[0]!.parentElement).toBe(corner)
+    act(() => t.connectivity.set('connected'))
+    expect(lines()).toHaveLength(0)
+  })
+
+  it('还没连上时，侧栏区那一段的位置写「正在连接服务……」，不留一块空白；连上、或那一段已经有项时不写（UR-0226）', async () => {
+    const t = await setup({ login: 'signed-in', modules: [PAGES] })
+    const primary = () => document.querySelector<HTMLElement>('.shell-sidebar-primary')!
+    const waiting = () => within(primary()).queryByRole('status', { name: CONNECTING_TEXT })
+    act(() => t.connectivity.set('connecting'))
+    expect(waiting()).not.toBeNull()
+    act(() => t.connectivity.set('disconnected'))
+    expect(waiting()).not.toBeNull()
+    act(() => t.connectivity.set('connected'))
+    expect(waiting()).toBeNull()
+    cleanup()
+    const listed = await setup({
+      login: 'signed-in',
+      modules: [PAGES, sideOf({ id: 'list', order: 0, text: '会话列表' })],
+    })
+    act(() => listed.connectivity.set('disconnected'))
+    expect(waiting()).toBeNull()
+    expect(primary().textContent).toContain('会话列表')
   })
 
   it('抽屉里点当前的那一页也关上', async () => {

@@ -13,6 +13,7 @@ import {
   ReadingDocument,
   ReadingToolbar,
   Section,
+  ReadBlock,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
 import { useRef, useState, type JSX } from 'react'
@@ -25,16 +26,17 @@ import {
   type JobDetail,
 } from '../model/jobs.ts'
 import { beganAt, deliveredOf, sessionOf } from '../model/job-session.ts'
-import { readOnce, useReading } from '../model/reading.ts'
+import { readOnce, UNREADABLE_TEXT, useReading, type Reading } from '../model/reading.ts'
+import { useSessionTitle, type SessionTitlesReader } from '../model/session-titles.ts'
 import { localText } from '../model/words.ts'
 import { scheduleJob, scheduleJobCancel } from '../parts.ts'
-import { Drawn } from './drawn.tsx'
+import { shown } from './shown.ts'
 import { JobWord } from './job-word.tsx'
 
 type Client = ClientOf<ScheduleProtocol>
 
-/** The Job a row opened, with the time the row showed, which the toolbar keeps while the Job is read. */
-export type OpenedJob = Readonly<{ job: string; local: string | null }>
+/** The Job opened, with the time its row showed (`undefined` when opened from elsewhere) until the Job is read. */
+export type OpenedJob = Readonly<{ job: string; local: string | null | undefined }>
 
 export type JobDetailProps = Readonly<{
   client: Client
@@ -45,10 +47,11 @@ export type JobDetailProps = Readonly<{
   round: number
   /** Opens the session a Job is carried out in, at the run its work began in; absent: sessions cannot be opened from here. */
   onOpenSession?: (session: string, run?: string) => void
+  titles?: SessionTitlesReader
 }>
 
-const titleOf = (local: string | null) =>
-  local === null ? '直接发起的作业' : `${localText(local)}的作业`
+const titleOf = (local: string | null | undefined) =>
+  local === undefined ? '作业' : local === null ? '直接发起的作业' : `${localText(local)}的作业`
 
 /** The second level of the reading pane: one Job, and 取消这一次 while it has not concluded. */
 export function JobDetailView(props: JobDetailProps): JSX.Element {
@@ -58,24 +61,45 @@ export function JobDetailView(props: JobDetailProps): JSX.Element {
     signal => client['read-job']({ tenant, job: opened.job }, { signal }),
     round,
   )
+  const [told, setTold] = useState<string | undefined>(undefined)
   const cancellable =
     detail.kind === 'read' && detail.value.state !== 'concluded' && detail.value.stop === 'none'
   return (
     <>
       <ReadingToolbar
-        name={titleOf(opened.local)}
+        name={titleOf(detail.kind === 'read' ? detail.value.local : opened.local)}
         back={
           <IconButton label={backLabel} onClick={onBack}>
             <BackIcon aria-hidden="true" />
           </IconButton>
         }
       >
-        {cancellable && <Cancel {...props} onDone={reread} />}
+        {told !== undefined ? (
+          <InlineNotice tone="neutral">{told}</InlineNotice>
+        ) : (
+          cancellable && (
+            <Cancel
+              {...props}
+              onDone={reread}
+              onTold={text => {
+                setTold(text)
+                reread()
+              }}
+            />
+          )
+        )}
       </ReadingToolbar>
       <ReadingDocument>
-        <Drawn reading={detail} reread={reread} refused={() => '看不到这份作业。'}>
-          {value => <Job detail={value} onOpenSession={props.onOpenSession} />}
-        </Drawn>
+        <ReadBlock read={shown(detail, () => '看不到这份作业。')} onRetry={reread}>
+          {value => (
+            <Job
+              detail={value}
+              tenant={tenant}
+              titles={props.titles}
+              onOpenSession={props.onOpenSession}
+            />
+          )}
+        </ReadBlock>
       </ReadingDocument>
     </>
   )
@@ -85,7 +109,31 @@ type Cancelling =
   | Readonly<{ kind: 'idle' }>
   | Readonly<{ kind: 'pending' }>
   | Readonly<{ kind: 'unknown'; actionId: string }>
-  | Readonly<{ kind: 'refused'; text: string }>
+
+type Told = Readonly<{ kind: 'refused'; text: string }>
+type CancelAnswer = Reading<Readonly<{ changed?: boolean; job?: JobDetail }> | JobDetail>
+
+/** What a cancel ends in. A cancel that changed nothing found the Job concluded or already asked to stop; a refusal is
+ * said by its reason; only an answer that may or may not have been carried out is unknown. */
+export function cancelling(reading: CancelAnswer, actionId: string): Cancelling | Told | 'done' {
+  if (reading.kind === 'read') {
+    const { value } = reading
+    if (!('changed' in value) || value.changed !== false) return 'done'
+    return value.job?.state === 'concluded'
+      ? { kind: 'refused', text: '这一次已经收场了，不用再取消。' }
+      : { kind: 'refused', text: '已经要求过它停下了。' }
+  }
+  if (reading.kind === 'refused') {
+    if (reading.outcome === 'not-committed') return { kind: 'idle' }
+    if (reading.outcome === 'not-visible') return { kind: 'refused', text: '看不到这份作业。' }
+    return { kind: 'unknown', actionId }
+  }
+  if (reading.kind === 'reading') return { kind: 'pending' }
+  if (reading.reason === 'denied') return { kind: 'refused', text: '这次登录不能取消这份作业。' }
+  if (reading.reason === 'not-sent' || reading.reason === 'protocol-rejected')
+    return { kind: 'refused', text: `取消没有发出：${UNREADABLE_TEXT[reading.reason]}` }
+  return { kind: 'unknown', actionId }
+}
 
 /** 取消这一次: asks once, then sends; an answer it cannot know is said, and 再确认一次 asks for the same cancel. */
 function Cancel({
@@ -93,19 +141,18 @@ function Cancel({
   tenant,
   opened,
   onDone,
-}: JobDetailProps & Readonly<{ onDone: () => void }>): JSX.Element {
+  onTold,
+}: JobDetailProps & Readonly<{ onDone: () => void; onTold: (text: string) => void }>): JSX.Element {
   const [state, setState] = useState<Cancelling>({ kind: 'idle' })
   const actionId = useRef(`cancel:${opened.job}:${Date.now().toString(36)}`)
   const send = async (operation: 'cancel-job' | 'query-cancel-job') => {
     setState({ kind: 'pending' })
     const body = { tenant, actionId: actionId.current, job: opened.job }
-    const reading = await readOnce(() => client[operation](body))
-    if (reading.kind === 'read') return onDone()
-    if (reading.kind === 'refused' && reading.outcome === 'not-committed')
-      return setState({ kind: 'idle' })
-    if (reading.kind === 'refused' && reading.outcome !== 'unknown')
-      return setState({ kind: 'refused', text: '看不到这份作业。' })
-    setState({ kind: 'unknown', actionId: actionId.current })
+    const next = cancelling(await readOnce(() => client[operation](body)), actionId.current)
+    if (next === 'done') return onDone()
+    if (next.kind !== 'refused') return setState(next)
+    setState({ kind: 'idle' })
+    onTold(next.text)
   }
   if (state.kind === 'unknown')
     return (
@@ -116,7 +163,6 @@ function Cancel({
         没有收到确定的答复
       </InlineNotice>
     )
-  if (state.kind === 'refused') return <InlineNotice tone="neutral">{state.text}</InlineNotice>
   return (
     <span {...scheduleJobCancel.props}>
       <InlineConfirm
@@ -134,12 +180,15 @@ function Cancel({
 
 type JobProps = Readonly<{
   detail: JobDetail
+  tenant: TenantId
+  titles: SessionTitlesReader | undefined
   onOpenSession: JobDetailProps['onOpenSession'] | undefined
 }>
 
-function Job({ detail, onOpenSession }: JobProps): JSX.Element {
+function Job({ detail, tenant, titles, onOpenSession }: JobProps): JSX.Element {
   const word = jobWord(detail)
   const place = sessionOf(detail.where)
+  const title = useSessionTitle(titles, tenant, place?.session)
   const began = beganAt(detail.events)
   const delivered = deliveredOf(detail.where)
   const open = place !== null && onOpenSession !== undefined && (
@@ -168,7 +217,7 @@ function Job({ detail, onOpenSession }: JobProps): JSX.Element {
         <FactRow term="依据">{basis}</FactRow>
         <FactRow term="要求">{`${requirementText(detail.work)}（受理时冻结）`}</FactRow>
         <FactRow term="承接">
-          {carriedText(detail.where)}
+          <span title={place?.session}>{carriedText(detail.where, title)}</span>
           {open}
         </FactRow>
       </FactList>

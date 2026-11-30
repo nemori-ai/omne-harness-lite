@@ -15,6 +15,14 @@
   border-bottom: 1px solid var(--omne-line-subtle);
 }
 
+.mcp-endpoint-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
 .mcp-endpoint-title {
   margin: 0;
   color: var(--omne-ink-primary);
@@ -29,36 +37,22 @@
   list-style: none;
 }
 
-.mcp-permission {
-  display: grid;
-  gap: var(--omne-space-inline);
-}
-
-.mcp-permission-control {
-  display: flex;
-  align-items: center;
-  gap: var(--omne-space-inline);
-}
-
-.mcp-permission-value {
-  margin: 0;
-  color: var(--omne-ink-primary);
-}
-
-.mcp-permission-closed {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--omne-space-inline);
-  margin: 0;
-  color: var(--omne-ink-muted);
-  font-size: var(--omne-text-caption);
-}
-
 .mcp-endpoint-status {
+  display: grid;
   margin: 0;
+  gap: var(--omne-space-inline);
   color: var(--omne-ink-muted);
   font-size: var(--omne-text-caption);
   overflow-wrap: anywhere;
+}
+
+.mcp-endpoint-status p {
+  margin: 0;
+}
+
+.mcp-endpoint-raw {
+  font-family: var(--omne-font-mono, monospace);
+  white-space: pre-wrap;
 }
 
 .mcp-endpoint-actions,
@@ -117,6 +111,12 @@
 .mcp-create-receipt {
   margin: 0;
   color: var(--omne-ink-faint);
+  font-size: var(--omne-text-caption);
+}
+
+.mcp-create-problem {
+  margin: 0;
+  color: var(--omne-danger-ink);
   font-size: var(--omne-text-caption);
 }
 

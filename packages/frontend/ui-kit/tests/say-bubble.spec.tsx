@@ -287,10 +287,51 @@ describe('what the line says', () => {
     expect(goTo()).toBeNull()
   })
 
+  it('not known, said to a conversation it knows: the last row has 去对话页', () => {
+    frameClock()
+    const { told: hands } = open({
+      ...NOTE,
+      target: 's1',
+      fate: { kind: 'unknown', openable: true },
+    })
+    expect(line().textContent).toBe('不知道有没有发出去，到对话页看一下')
+    fireEvent.click(goTo()!)
+    expect(hands.onOpen).toHaveBeenCalledOnce()
+  })
+
   it('says who it goes to', () => {
     frameClock()
     open({ ...NOTE, target: 's1' })
     expect(screen.getByRole('combobox', { name: '说给谁' }).textContent).toContain('周报')
+  })
+
+  it('names who it goes to with the list shut, the default as much as a choice', () => {
+    frameClock()
+    const { again } = open(NOTE)
+    const to = (): HTMLElement => screen.getByRole('combobox', { name: '说给谁' })
+    expect(to().textContent).toBe('新会话')
+    again({ ...NOTE, target: 's1' })
+    expect(to().textContent).toBe('周报')
+  })
+
+  it('opens its list under the choice from its start, kept to the note', () => {
+    const tick = frameClock()
+    open(NOTE)
+    fireEvent.keyDown(screen.getByRole('combobox', { name: '说给谁' }), { key: 'Enter' })
+    tick(50)
+    const list = screen.getByRole('listbox')
+    expect(list.dataset['align']).toBe('start')
+    expect(list.dataset['side']).toBe('bottom')
+    expect(list.classList.contains('omne-say-to-list')).toBe(true)
+  })
+
+  it('says 说给谁 rather than nothing when who it goes to is not among those it can name', () => {
+    frameClock()
+    const { again } = open({ ...NOTE, target: 'gone' })
+    const to = (): HTMLElement => screen.getByRole('combobox', { name: '说给谁' })
+    expect(to().textContent).toBe('说给谁')
+    again({ targets: undefined, target: 'new', text: '' })
+    expect(to().textContent).toBe('说给谁')
   })
 })
 
@@ -339,8 +380,24 @@ describe('where it opens', () => {
     expect(placed?.style.top).toBe(`${centre.y + NOTE_GAP.y}px`)
     expect(placed?.style.width).toBe(`${NOTE_WIDTH}px`)
     expect(document.activeElement).toBe(field())
+    height = 300
+    again({ ...NOTE, text: '很长的一段话\n'.repeat(10) })
+    expect(bubble()?.style.left).toBe(`${centre.x + NOTE_GAP.x}px`)
+    expect(bubble()?.style.top).toBe(`${centre.y + NOTE_GAP.y}px`)
+  })
+
+  it('grown past the bounds, it keeps its side and is pushed back in; it is never higher than the bounds', () => {
+    frameClock()
+    const { again } = open({ ...NOTE, text: '短' })
+    expect(bubble()?.style.maxHeight).toBe(`${BOUNDS.height}px`)
+    sendButton().focus()
     height = 700
     again({ ...NOTE, text: '很长的一段话\n'.repeat(30) })
+    expect(bubble()?.style.left).toBe(`${centre.x + NOTE_GAP.x}px`)
+    expect(bubble()?.style.top).toBe(`${BOUNDS.height - 700}px`)
+    expect(document.activeElement).toBe(sendButton())
+    height = 120
+    again({ ...NOTE, text: '短' })
     expect(bubble()?.style.left).toBe(`${centre.x + NOTE_GAP.x}px`)
     expect(bubble()?.style.top).toBe(`${centre.y + NOTE_GAP.y}px`)
   })
@@ -542,13 +599,15 @@ describe('what the agent says back (C3)', () => {
     expect(reply()).toBeNull()
   })
 
-  it('writes the words as they are: the lines kept, nothing read as Markdown or markup', () => {
+  it('writes the words as the conversation page does: Markdown read, no marks left', () => {
     frameClock()
-    const text = '**不是粗体**\n<b>不是标签</b>\n第三行'
+    const text = '## 迁移说明\n\n把 `config.json` 搬到 **settings.toml**：\n\n1. 先读出旧文件'
     open({ ...ACCEPTED, reply: { text, state: 'ended' } })
-    expect(reply()?.textContent).toBe(text)
-    expect(reply()?.querySelector('b, strong, em')).toBeNull()
-    expect(cssRule('.omne-say-reply')).toMatch(/white-space: pre-wrap/)
+    const box = reply()
+    expect(box?.querySelector('.omne-prose h2')?.textContent).toBe('迁移说明')
+    expect(box?.querySelector('code')?.textContent).toBe('config.json')
+    expect(box?.querySelector('ol li')?.textContent).toBe('先读出旧文件')
+    expect(box?.textContent).not.toMatch(/##|`|\*\*/)
   })
 
   it('still coming: it is busy, and says nothing of its own', () => {
@@ -859,5 +918,15 @@ describe('the inside of the frame, drawn by a redraw (C3)', () => {
     expect(document.activeElement).toBe(drawnField)
     key(drawnField, { key: 'Escape' })
     expect(hands.onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('its field (K3)', () => {
+  it('is a field like the others: its own line turns to the focus line, no ring around it', () => {
+    expect(cssRule('.omne-say-field')).not.toMatch(/border: 0|padding: 0|background: transparent/)
+    expect(cssRule('.omne-say-field:focus-visible')).toMatch(
+      /border-color: var\(--omne-line-focus\)/,
+    )
+    expect(cssRule('.omne-say-field:focus-visible')).toMatch(/outline: none/)
   })
 })

@@ -1,6 +1,6 @@
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { WorkspaceProtocol } from '@omne-harness/workspace-protocol'
-import { reasonText } from './words.ts'
+import { REASONS } from './words.ts'
 
 type Client = ClientOf<WorkspaceProtocol>
 export type CommitName = 'register' | 'grant-participation' | 'remove'
@@ -10,8 +10,17 @@ type Body<N extends CommitName> = Parameters<Client[N]>[0]
 /** A commit whose end is not known yet, kept so it can be asked again with the same body. */
 export type Pending = { [N in CommitName]: Readonly<{ name: N; body: Body<N> }> }[CommitName]
 
-/** What a person is told after a commit; `changed` asks the page to read the list again. */
-export type Told = Readonly<{ text: string; changed: boolean; pending: Pending | null }>
+/** The tone of what a person is told: a known end that did not happen is a failure, an end not known is neutral. */
+export type ToldTone = 'neutral' | 'danger' | 'caution' | 'unknown'
+
+/** What a person is told after a commit; `changed` asks the page to read the list again, `detail` keeps a raw code. */
+export type Told = Readonly<{
+  text: string
+  tone: ToldTone
+  changed: boolean
+  pending: Pending | null
+  detail?: string
+}>
 
 const VERBS: Readonly<Record<CommitName, string>> = {
   register: '登记',
@@ -26,24 +35,38 @@ const SAME: Readonly<Record<CommitName, string>> = {
 
 type Answer = Readonly<{ outcome: string; body?: unknown }>
 
+const said = (text: string, tone: ToldTone, changed = false, detail?: string): Told => ({
+  text,
+  tone,
+  changed,
+  pending: null,
+  ...(detail === undefined ? {} : { detail }),
+})
+
+function refusal(verb: string, reason: string): Told {
+  const known = REASONS[reason]
+  return known === undefined
+    ? said(`没有${verb}：服务端给的原因认不出`, 'danger', false, reason)
+    : said(`没有${verb}：${known}`, 'danger')
+}
+
 function toldOf(name: CommitName, answer: Answer): Told {
   const verb = VERBS[name]
-  const said = (text: string, changed = false): Told => ({ text, changed, pending: null })
   switch (answer.outcome) {
     case 'succeeded':
-      return said(`已${verb}`, true)
+      return said(`已${verb}`, 'neutral', true)
     case 'no-change':
-      return said(SAME[name], true)
+      return said(SAME[name], 'neutral', true)
     case 'invalid':
-      return said(`没有${verb}：${reasonText((answer.body as { reason: string }).reason)}`)
+      return refusal(verb, (answer.body as { reason: string }).reason)
     case 'conflict':
-      return said(`没有${verb}：和同时进行的改动冲突，读一遍再试`)
+      return said(`没有${verb}：和同时进行的改动冲突，读一遍再试`, 'danger')
     case 'denied':
-      return said(`没有${verb}：没有权限`)
+      return said(`没有${verb}：没有权限`, 'danger')
     case 'basis-unavailable':
-      return said(`没有${verb}：依据暂时读不到`)
+      return said(`没有${verb}：依据暂时读不到，稍后再试`, 'caution')
     default:
-      return said(`没有${verb}成：${answer.outcome}`)
+      return said(`没有${verb}成：服务端的答复认不出`, 'danger', false, answer.outcome)
   }
 }
 
@@ -62,11 +85,11 @@ export async function recheck(client: Client, pending: Pending): Promise<Told> {
   const verb = VERBS[pending.name]
   switch (answer.outcome) {
     case 'succeeded':
-      return { text: `查过了：已${verb}`, changed: true, pending: null }
+      return said(`查过了：已${verb}`, 'neutral', true)
     case 'not-committed':
-      return { text: `查过了：没有${verb}成`, changed: false, pending: null }
+      return said(`查过了：没有${verb}成`, 'danger')
     default:
-      return { text: `不知道${verb}成没有，可以再查一次`, changed: false, pending }
+      return { text: `不知道${verb}成没有`, tone: 'unknown', changed: false, pending }
   }
 }
 

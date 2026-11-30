@@ -1,7 +1,7 @@
 import type { SettingView } from '@omne-harness/assets-protocol'
-import { FactRow } from '@omne-harness/ui-kit'
+import { FactRow, StateWord } from '@omne-harness/ui-kit'
 import type { JSX } from 'react'
-import { choiceLabel, LOCK_REASON, plainValue, SECRET_WORD } from '../model/setting-display.ts'
+import { choiceLabel, LOCK_REASON, ordinaryValue } from '../model/setting-display.ts'
 
 type Layer = 'default' | 'organization' | 'tenant'
 
@@ -52,10 +52,12 @@ function OrdinaryFacts({ view }: { readonly view: Ordinary }): JSX.Element {
   const { value, source } = view.effective
   return (
     <>
-      <FactRow term="生效的值">{value.kind === 'set' ? plainValue(value.value) : '没有值'}</FactRow>
+      <FactRow term="生效的值">
+        {value.kind === 'set' ? ordinaryValue(view, value.value) : '没有值'}
+      </FactRow>
       <FactRow term="来源">{source === null ? '没有哪一层给值' : LAYER[source]}</FactRow>
       <FactRow term="这一层的值">
-        {view.own.kind === 'set' ? plainValue(view.own.value) : '未设置'}
+        {view.own.kind === 'set' ? ordinaryValue(view, view.own.value) : '未设置'}
       </FactRow>
     </>
   )
@@ -64,8 +66,12 @@ function OrdinaryFacts({ view }: { readonly view: Ordinary }): JSX.Element {
 function SecretFacts({ view }: { readonly view: Secret }): JSX.Element {
   return (
     <>
-      <FactRow term="这一层的秘密">{SECRET_WORD[view.own]}</FactRow>
-      <FactRow term="部署层的秘密">{SECRET_WORD[view.official]}</FactRow>
+      <FactRow term="这一层的秘密">
+        <StateWord state={view.own} />
+      </FactRow>
+      <FactRow term="部署层的秘密">
+        <StateWord state={view.official} />
+      </FactRow>
     </>
   )
 }

@@ -53,8 +53,10 @@ export type ClientTree = Readonly<{
     state: 'loaded' | 'failed' | 'held'
     reason: string | null
     waiting?: readonly string[]
+    elsewhere?: readonly Readonly<{ point: string; key: string; id?: string }>[]
   }>[]
   handed?: readonly string[]
+  form?: string
 }>
 
 /** The extension trees one call can see. The scope of the asker comes from the binding, for the acting tenant; the model cannot give it. */

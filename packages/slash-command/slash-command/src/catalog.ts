@@ -112,9 +112,19 @@ export function createCommandCatalog<P>(ports: CatalogPorts<P>): CommandCatalog<
         if (count > 1)
           errors.push(`${name}: offered by ${String(count)} sources; none of them counts`)
       const entries = answers
-        .flatMap(answer => ('entries' in answer ? answer.entries : []))
-        .filter(entry => counted.get(fullName(entry)) === 1)
-        .sort((a, b) => (fullName(a) < fullName(b) ? -1 : 1))
+        .flatMap(answer =>
+          'entries' in answer
+            ? answer.entries.map((entry, at) => ({ entry, source: answer.name, at }))
+            : [],
+        )
+        .filter(({ entry }) => counted.get(fullName(entry)) === 1)
+        .sort(
+          (a, b) =>
+            a.entry.space.localeCompare(b.entry.space, 'en') ||
+            a.source.localeCompare(b.source, 'en') ||
+            a.at - b.at,
+        )
+        .map(({ entry }) => entry)
       return { catalog: { entries, missing: [...missing].sort() }, errors }
     },
     async take(asker, naming, signal) {

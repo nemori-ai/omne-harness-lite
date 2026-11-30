@@ -18,6 +18,7 @@ import type {
 } from '@omne-harness/shell-contract'
 import {
   AppTooltipProvider,
+  EmptyState,
   RedrawProvider,
   FIGURE_SIZE,
   FigureSeat,
@@ -26,6 +27,7 @@ import {
   InkBubble,
   InlineNotice,
   LoadingState,
+  OutOfTouch,
   useFaceFlip,
   useSizeFactor,
   type Box,
@@ -38,7 +40,7 @@ import { useStay } from './desk/stay.ts'
 import { Float } from './float.tsx'
 import type { ShellNote } from './say-note.ts'
 import { useShellNote, useShutOnTurn } from './say-note-view.tsx'
-import { goHome, homeOf, mergedOf } from './home.ts'
+import { goHome, homeOf, mergedOf, waitingTitleOf } from './home.ts'
 import type { FloatPlaces } from './float-place.ts'
 import { useConflicts, useSlot, useWatched } from './hooks.ts'
 import { Item } from './item.tsx'
@@ -56,6 +58,7 @@ import {
 } from './parts.ts'
 import { pressSeat, useSeatedHome } from './seats.ts'
 import {
+  CONNECTING_TEXT,
   NarrowNavigation,
   RECONNECTING_TEXT,
   Sidebar,
@@ -68,6 +71,7 @@ import type { Face, PageFocus, ShellState } from './state.ts'
 import { ToldAtHome } from './told.tsx'
 
 export type { SizeSwitch, ThemeSwitch } from './sidebar.tsx'
+export { CONNECTING_TEXT }
 
 export type ConnectivitySource = {
   current(): Connectivity
@@ -230,7 +234,7 @@ function Gate(props: { state: ShellState; connectivity: Connectivity }) {
         ) : props.connectivity === 'connecting' ? (
           <LoadingState className="shell-connecting" label={CONNECTING_TEXT} />
         ) : (
-          <p className="shell-gate-closed">{NO_LOGIN_TEXT}</p>
+          <EmptyState title={NO_LOGIN_TEXT} still />
         )}
       </div>
     </div>
@@ -265,8 +269,6 @@ function Outside(props: {
     </main>
   )
 }
-
-export const CONNECTING_TEXT = '正在连接服务……'
 
 /** A page or gate whose module lacks something it needs: one sentence for each, or the wait for the connection. */
 export function Lacks(props: { lacks: readonly Lack[]; slot: LackSlot }) {
@@ -340,6 +342,7 @@ function Back(props: {
   scope: string | undefined
   item: BackItem | undefined
   conflict: SlotConflict | undefined
+  waitingTitle: string | undefined
   away: boolean
   leaving: boolean
   element: React.RefObject<HTMLElement | null>
@@ -364,7 +367,13 @@ function Back(props: {
           {backConflictText(conflict.by)}
         </InlineNotice>
       ) : item !== undefined ? (
-        <BackBody key={item.id} item={item} scope={scope} state={state} />
+        <BackBody
+          key={item.id}
+          item={item}
+          scope={scope}
+          state={state}
+          waitingTitle={props.waitingTitle}
+        />
       ) : null}
     </section>
   )
@@ -374,12 +383,15 @@ const BackBody = memo(function BackBody(props: {
   item: BackItem
   scope: string | undefined
   state: ShellState
+  waitingTitle: string | undefined
 }) {
-  const { item, scope, state } = props
+  const { item, scope, state, waitingTitle } = props
   return (
     <Item
       scope={scope}
-      render={() => item.render({ scope, turn: state.face.turn, home: () => goHome(state) })}
+      render={() =>
+        item.render({ scope, turn: state.face.turn, home: () => goHome(state), waitingTitle })
+      }
     />
   )
 })
@@ -410,9 +422,44 @@ const WorkspacePage = memo(function WorkspacePage(props: {
   )
 })
 
+/** Each face keeps where its focus was; showing it again gives that back, unless the focus has gone somewhere since. */
+function useFaceFocus(
+  face: Face,
+  faces: Readonly<Record<Face, React.RefObject<HTMLElement | null>>>,
+): void {
+  const kept = useRef<Partial<Record<Face, HTMLElement>>>({})
+  const { front, back } = faces
+  useEffect(() => {
+    const roots = [
+      ['front', front.current],
+      ['back', back.current],
+    ] as const
+    const listening = roots.flatMap(([side, root]) => {
+      if (root === null) return []
+      const keep = (event: FocusEvent): void => {
+        if (event.target instanceof HTMLElement) kept.current[side] = event.target
+      }
+      root.addEventListener('focusin', keep)
+      return [() => root.removeEventListener('focusin', keep)]
+    })
+    return () => {
+      for (const stop of listening) stop()
+    }
+  })
+  useEffect(() => {
+    const root = faces[face].current
+    const element = kept.current[face]
+    const now = document.activeElement
+    const lost = now === null || now === document.body || root?.contains(now) !== true
+    if (!lost || element === undefined || root?.contains(element) !== true) return
+    if (element.closest('[inert],[hidden]') === null) element.focus({ preventScroll: true })
+  }, [face, faces])
+}
+
 function Workspace(
   props: SidebarProps & {
     missing: readonly string[]
+    waitingTitle: string | undefined
     floats: FloatPlaces
     note: ShellNote | null
     settings: () => void
@@ -431,6 +478,10 @@ function Workspace(
   useShutOnTurn(note, flip, face)
   const front = useRef<HTMLDivElement>(null)
   const backFace = useRef<HTMLElement>(null)
+  useFaceFocus(
+    face,
+    useMemo(() => ({ front, back: backFace }), []),
+  )
   const wide = useWide()
   const [width, setWidth] = useState<SidebarWidth>('expanded')
   const [covered, setCovered] = useState(false)
@@ -447,6 +498,7 @@ function Workspace(
         ref={front}
         className="shell-face shell-front"
         data-face="front"
+        data-layout={wide ? 'wide' : 'narrow'}
         data-side={side}
         data-flip-leaving={leaving === 'front' ? '' : undefined}
         inert={onBack}
@@ -491,6 +543,7 @@ function Workspace(
         scope={scope}
         item={back}
         conflict={backConflict}
+        waitingTitle={props.waitingTitle}
         away={!onBack}
         leaving={leaving === 'back'}
         element={backFace}
@@ -526,7 +579,8 @@ export function Shell(props: ShellProps) {
   useEffect(() => state.size.bind(props.size), [state, props.size])
   useEffect(() => bindShellKeys(window, keys), [keys])
   const homePage = homeOf(merged, pages)
-  const doing = merged.doing === 'idle' ? undefined : merged.doing
+  const outOfTouch = login === 'signed-in' && connectivity === 'disconnected'
+  const doing = merged.doing === 'idle' || outOfTouch ? undefined : merged.doing
   const figureControl = useRef<FigureControl>(null)
   const device = props.figureDevice ?? NO_FIGURE_DEVICE
   const note = useShellNote(state)
@@ -545,55 +599,58 @@ export function Shell(props: ShellProps) {
   )
   return (
     <RedrawProvider value={state.redraw.draw}>
-      <AppTooltipProvider>
-        <FigureStage
-          doing={doing}
-          moment={merged.moment}
-          waiting={merged.waiting}
-          label={figureText(merged)}
-          onPress={pressSeat}
-          liftable
-          onHand={stay.hand}
-          away={stay.away}
-          awayLabel={RECALL_TEXT}
-          onRecall={stay.recall}
-          control={figureControl}
-          {...shellFigure.props}
-        >
-          <a
-            className="shell-skip"
-            href={login === 'signed-in' && face === 'back' ? '#shell-back' : '#shell-content'}
-            data-control="link"
+      <OutOfTouch.Provider value={outOfTouch}>
+        <AppTooltipProvider>
+          <FigureStage
+            doing={doing}
+            moment={merged.moment}
+            waiting={merged.waiting}
+            label={outOfTouch ? RECONNECTING_TEXT : figureText(merged)}
+            onPress={pressSeat}
+            liftable
+            onHand={stay.hand}
+            away={stay.away}
+            awayLabel={RECALL_TEXT}
+            onRecall={stay.recall}
+            control={figureControl}
+            {...shellFigure.props}
           >
-            跳到正文
-          </a>
-          {login === 'signed-in' ? (
-            <Workspace
-              appName={props.appName}
-              state={state}
-              connectivity={connectivity}
-              theme={props.theme}
-              size={props.size}
-              pages={pages}
-              shown={shown}
-              homePage={homePage}
-              missing={missing}
-              floats={props.floats}
-              note={note}
-              settings={device.settings}
-            />
-          ) : (
-            <Outside state={state} login={login} connectivity={connectivity} missing={missing} />
-          )}
-        </FigureStage>
-        <ShellPalette
-          palette={palette}
-          actions={keys.actions}
-          mac={keys.mac}
-          changes={keys.changes}
-          run={action => void runAction(action, keys)}
-        />
-      </AppTooltipProvider>
+            <a
+              className="shell-skip"
+              href={login === 'signed-in' && face === 'back' ? '#shell-back' : '#shell-content'}
+              data-control="link"
+            >
+              跳到正文
+            </a>
+            {login === 'signed-in' ? (
+              <Workspace
+                appName={props.appName}
+                state={state}
+                connectivity={connectivity}
+                theme={props.theme}
+                size={props.size}
+                pages={pages}
+                shown={shown}
+                homePage={homePage}
+                waitingTitle={waitingTitleOf(merged, pages)}
+                missing={missing}
+                floats={props.floats}
+                note={note}
+                settings={device.settings}
+              />
+            ) : (
+              <Outside state={state} login={login} connectivity={connectivity} missing={missing} />
+            )}
+          </FigureStage>
+          <ShellPalette
+            palette={palette}
+            actions={keys.actions}
+            mac={keys.mac}
+            changes={keys.changes}
+            run={action => void runAction(action, keys)}
+          />
+        </AppTooltipProvider>
+      </OutOfTouch.Provider>
     </RedrawProvider>
   )
 }

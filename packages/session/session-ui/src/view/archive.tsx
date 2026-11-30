@@ -11,7 +11,7 @@ import {
   useArrival,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
-import { Fragment, useCallback, useRef, useState, useSyncExternalStore } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   archivedByText,
   type ArchiveStore,
@@ -20,7 +20,7 @@ import {
 } from '../model/archive.ts'
 import { sessionName } from '../model/session-list.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
-import { ReadOnEnd } from './read-on-end.tsx'
+import { ReadOnEnd, scrollerOf } from './read-on-end.tsx'
 import { useSession } from './use-session.ts'
 import { sessionArchived, sessionArchivedItem } from '../parts.ts'
 
@@ -66,13 +66,14 @@ function ArchivedRow({
   readonly now: number
   readonly onUnarchive: () => void
 }) {
+  const by = archivedByText(item)
   return (
     <li className="omne-archived-row" {...sessionArchivedItem.props}>
       <span className="omne-archived-text">
         <span className="omne-archived-title">{sessionName(item)}</span>
         <span className="omne-archived-meta">
           {item.archivedAt === null ? null : <Ago at={encodeInstant(item.archivedAt)} now={now} />}
-          <span>{archivedByText(item)}</span>
+          {by === null ? null : <span>{by}</span>}
         </span>
       </span>
       <IconButton label="撤销归档" size="icon-compact" onClick={onUnarchive}>
@@ -147,6 +148,25 @@ function ArchivedList({
   )
 }
 
+/** Finding by title is offered once there are more rows than a glance takes in, or a find is under way. */
+const FIND_FROM = 6
+
+function findWorth(view: ArchivedView, title: string): boolean {
+  if (title !== '' || (view.kind !== 'unread' && view.title !== '')) return true
+  return (
+    view.kind === 'listed' && (view.page.next !== null || view.page.sessions.length >= FIND_FROM)
+  )
+}
+
+/** The section in the scroller's view: its top when it is taller than the view, else its whole. */
+function inView(section: HTMLElement): void {
+  const scroller = scrollerOf(section)
+  const port = scroller?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight }
+  const box = section.getBoundingClientRect()
+  if (box.top >= port.top && box.bottom <= port.bottom) return
+  section.scrollIntoView({ block: box.height > port.bottom - port.top ? 'start' : 'end' })
+}
+
 export function ArchivedSessions({ store, workspaces, tenant }: Props) {
   const subscribe = useCallback(
     (listener: () => void) => store.subscribe(tenant, listener),
@@ -156,32 +176,48 @@ export function ArchivedSessions({ store, workspaces, tenant }: Props) {
   const reload = useReloadList(workspaces, tenant)
   const [title, setTitle] = useState('')
   const [said, say] = useState<Said | null>(null)
+  const section = useRef<HTMLElement>(null)
+  const opened = useRef(false)
+  // Once opened and read, what it opened is brought into the sidebar's view, not left below its fold (W1 j02-11).
+  useEffect(() => {
+    if (!opened.current || view.kind === 'unread' || section.current === null) return
+    opened.current = false
+    inView(section.current)
+  }, [view])
   return (
-    <section className="omne-archived" aria-label="已归档的会话" {...sessionArchived.props}>
+    <section
+      ref={section}
+      className="omne-archived"
+      aria-label="已归档的会话"
+      {...sessionArchived.props}
+    >
       <Disclosure
         label="已归档"
         onOpenChange={open => {
           if (!open) return
+          opened.current = true
           say(null)
           void store.load(tenant, title)
         }}
       >
-        <form
-          className="omne-archived-find"
-          onSubmit={event => {
-            event.preventDefault()
-            say(null)
-            void store.load(tenant, title)
-          }}
-        >
-          <Input
-            aria-label="按标题里的字找"
-            placeholder="按标题里的字找"
-            value={title}
-            maxLength={200}
-            onChange={event => setTitle(event.target.value)}
-          />
-        </form>
+        {findWorth(view, title) ? (
+          <form
+            className="omne-archived-find"
+            onSubmit={event => {
+              event.preventDefault()
+              say(null)
+              void store.load(tenant, title)
+            }}
+          >
+            <Input
+              aria-label="按标题里的字找"
+              placeholder="按标题里的字找"
+              value={title}
+              maxLength={200}
+              onChange={event => setTitle(event.target.value)}
+            />
+          </form>
+        ) : null}
         <ArchivedList
           view={view}
           said={said}

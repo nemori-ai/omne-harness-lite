@@ -9,13 +9,14 @@ import { CallChildren } from './view/call-children.tsx'
 import { AskCall, ASK_TOOL } from './view/ask-record.tsx'
 import { CallOutput } from './view/call-output.tsx'
 import { CodeCard, type ToolCallSubject } from './view/code-card.tsx'
+import { SHELL_TOOL, ShellCall } from './view/shell-call.tsx'
 
 export const CALL_OUTPUT_ID = 'tool-call-output'
 export const CALL_CHILDREN_ID = 'tool-call-children'
 /** The tool whose calls in the conversation this module draws. */
 export const CODE_TOOL = 'Code'
 
-/** Where the module draws: under a call named by its reference, and on the calls of Code and Ask in the conversation. */
+/** Where the module draws: under a call named by its reference, and on the calls of Code, Ask and Shell in the conversation. */
 export type ToolUiOptions = Readonly<{
   callDetail?: PointSink<{ readonly session: string; readonly call: string }>
   toolCall?: RenderPointSink<ToolCallSubject>
@@ -48,6 +49,9 @@ export function createToolUiModule(options: ToolUiOptions = {}): UiModule {
       )
       options.toolCall?.put(shell, ASK_TOOL, ({ subject, generic }) => (
         <AskCall subject={subject} generic={generic} />
+      ))
+      options.toolCall?.put(shell, SHELL_TOOL, ({ subject, generic }) => (
+        <ShellCall subject={subject} generic={generic} />
       ))
       options.callDetail?.contribute(shell, {
         id: CALL_OUTPUT_ID,
