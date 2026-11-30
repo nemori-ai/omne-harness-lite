@@ -1,7 +1,7 @@
 import type { SettingView } from '@omne-harness/assets-protocol'
-import { FactRow } from '@omne-harness/ui-kit'
+import { FactRow, StateWord } from '@omne-harness/ui-kit'
 import type { JSX } from 'react'
-import { choiceLabel, LOCK_REASON, ordinaryValue, SECRET_WORD } from '../model/setting-display.ts'
+import { choiceLabel, LOCK_REASON, ordinaryValue } from '../model/setting-display.ts'
 
 type Layer = 'default' | 'organization' | 'tenant'
 
@@ -66,8 +66,12 @@ function OrdinaryFacts({ view }: { readonly view: Ordinary }): JSX.Element {
 function SecretFacts({ view }: { readonly view: Secret }): JSX.Element {
   return (
     <>
-      <FactRow term="这一层的秘密">{SECRET_WORD[view.own]}</FactRow>
-      <FactRow term="部署层的秘密">{SECRET_WORD[view.official]}</FactRow>
+      <FactRow term="这一层的秘密">
+        <StateWord state={view.own} />
+      </FactRow>
+      <FactRow term="部署层的秘密">
+        <StateWord state={view.official} />
+      </FactRow>
     </>
   )
 }

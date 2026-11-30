@@ -13,9 +13,12 @@ export type CardRef = HumanInterventionCardItem['card']['ref']
 export type CardsEnd = ObservationEnd<HumanInterventionProtocol['observations']['observe-cards']>
 
 export type Notice = Readonly<{
-  kind: 'done' | 'refused' | 'unavailable' | 'unknown'
+  kind: 'refused' | 'unavailable' | 'unknown'
   text: string
 }>
+
+/** Why a card closed without this reply: neutral, since being closed is not a failure. */
+export type ClosedReason = Readonly<{ kind: 'done'; text: string }>
 
 export type Live =
   | Readonly<{ kind: 'off' }>
@@ -56,7 +59,7 @@ export type Closed = Readonly<{
   key: string
   item: HumanInterventionCardItem
   draft: Draft
-  notice: Notice
+  notice: ClosedReason
 }>
 
 /** A section recorded while its submit still runs: it holds its place until the submit ends, then leaves with the rest. */
@@ -223,7 +226,7 @@ const INVALIDATED: Readonly<Record<string, string>> = {
   'continuity-lost': '这次提问已经关掉：提问的那一方接不上了。',
 }
 
-export const ALREADY_DECIDED: Notice = {
+export const ALREADY_DECIDED: ClosedReason = {
   kind: 'done',
   text: '已在别处答了，这次的答复没有采用。',
 }
@@ -373,7 +376,7 @@ function dropDraft(drafts: Readonly<Record<string, Draft>>, key: string) {
   return rest
 }
 
-function settled(state: State, entry: Entry, closedBy: Notice | null): Step {
+function settled(state: State, entry: Entry, closedBy: ClosedReason | null): Step {
   const remaining = state.entries.filter(candidate => candidate.key !== entry.key)
   const draft = state.drafts[entry.key] ?? EMPTY_DRAFT
   const running = state.batches[groupOf(entry.item)] !== undefined
@@ -404,7 +407,7 @@ function settled(state: State, entry: Entry, closedBy: Notice | null): Step {
 
 type Succeeded = Extract<ReplyAnswer, { outcome: 'succeeded' }>['body']
 
-function closedBy(result: Succeeded): Notice | null {
+function closedBy(result: Succeeded): ClosedReason | null {
   if (result.kind === 'decided') return null
   if (result.kind === 'already-decided') return ALREADY_DECIDED
   return { kind: 'done', text: INVALIDATED[result.reason] ?? INVALIDATED_OTHER }

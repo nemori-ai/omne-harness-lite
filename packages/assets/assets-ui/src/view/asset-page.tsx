@@ -20,6 +20,8 @@ import {
   Section,
   Switch,
   useSettleCue,
+  NoticeLine,
+  STATE_LABELS,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, type JSX, type KeyboardEvent, type ReactNode } from 'react'
 import { NO_CHANGE, type Action, type Described } from '../model/assets-machine.ts'
@@ -33,7 +35,6 @@ import {
   assetsAssetSettings,
   assetsAssetToolbar,
 } from '../parts.ts'
-import { NoticeLine } from './notice.tsx'
 import { RowView } from './setting-row.tsx'
 
 type AssetPageProps = Readonly<{
@@ -168,7 +169,7 @@ export function standingText(standing: AssetStandingView): string {
         ? FILTERED[standing.reason]
         : `${FILTERED[standing.reason]}（${standing.by}）`
     case 'unavailable':
-      return `不在用：${LAYER_NAMES[standing.layer] ?? standing.layer}读不出`
+      return `不在用：${LAYER_NAMES[standing.layer] ?? standing.layer}${STATE_LABELS.unreadable}`
   }
 }
 

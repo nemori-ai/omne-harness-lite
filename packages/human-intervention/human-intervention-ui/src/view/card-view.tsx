@@ -18,12 +18,12 @@ import {
   RetryIcon,
   StateWord,
   Textarea,
+  NoticeLine,
 } from '@omne-harness/ui-kit'
 import { useId, useState, type JSX, type ReactNode } from 'react'
 import type { CardsDriver } from '../model/cards-driver.ts'
 import type { Choice, Closed, Draft, Entry, Recorded } from '../model/cards-machine.ts'
 import { exposedOf, type Exposed } from '../model/verdict.ts'
-import { NoticeLine } from './notice.tsx'
 import { ReleaseDetailView } from './release-detail.tsx'
 import {
   humanInterventionPaperCard,

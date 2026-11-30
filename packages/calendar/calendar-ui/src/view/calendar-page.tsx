@@ -17,6 +17,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  ReadBlock,
 } from '@omne-harness/ui-kit'
 import { useEffect, useId, useRef, useState, type JSX } from 'react'
 import { READING, readOnce, useReading, type Reading } from '../model/reading.ts'
@@ -27,7 +28,7 @@ import {
   calendarPage,
   calendarShipped,
 } from '../parts.ts'
-import { Drawn, ReadNotice } from './drawn.tsx'
+import { shown } from './shown.ts'
 import { ShippedCalendars, type SupplyHealth } from './shipped-calendars.tsx'
 
 type Client = ClientOf<CalendarProtocol>
@@ -87,10 +88,9 @@ function CalendarFacts({
   return (
     <>
       <Section id="calendar-environment" title="生效的日历" {...calendarEnvironment.props}>
-        <Drawn
-          reading={environment}
-          reread={rereadEnvironment}
-          refused={() => '当前设置选的日历不在供应里。'}
+        <ReadBlock
+          read={shown(environment, () => '当前设置选的日历不在供应里。')}
+          onRetry={rereadEnvironment}
         >
           {value => (
             <FactList aria-label="当前环境">
@@ -99,10 +99,10 @@ function CalendarFacts({
               <FactRow term="版本">{value.version ?? '没有可用的版本'}</FactRow>
             </FactList>
           )}
-        </Drawn>
+        </ReadBlock>
       </Section>
       <Section id="calendar-shipped" title="供应的日历" {...calendarShipped.props}>
-        <Drawn reading={calendars} reread={rereadCalendars} refused={() => '读不出日历清单。'}>
+        <ReadBlock read={shown(calendars, () => '读不出日历清单。')} onRetry={rereadCalendars}>
           {value => (
             <ShippedCalendars
               calendars={value.calendars}
@@ -112,7 +112,7 @@ function CalendarFacts({
               titleOf={titleOf}
             />
           )}
-        </Drawn>
+        </ReadBlock>
       </Section>
       <Section id="calendar-lookup" title="查一天">
         <DayLookup client={client} tenant={tenant} calendars={shipped} key={tenantText} />
@@ -242,7 +242,7 @@ function DayLookup({
       <div ref={result} className="calendar-lookup-result">
         {answer?.kind === 'read' && <DayResult answer={answer.value} />}
         {(answer?.kind === 'refused' || answer?.kind === 'unreadable') && (
-          <ReadNotice reading={answer} reread={() => void ask()} refused={dayRefusal} />
+          <ReadBlock read={shown(answer, dayRefusal)} onRetry={() => void ask()} />
         )}
       </div>
     </div>

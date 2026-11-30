@@ -91,6 +91,7 @@ export {
   type NoticeFact,
 } from './patterns/inline-notice.tsx'
 export { LoadingIndicator, LoadingState, useLoopPause } from './patterns/loading-state.tsx'
+export { type BlockRead, ReadBlock } from './patterns/read-block.tsx'
 export {
   DirectorySearch,
   ListReadingDirectory,

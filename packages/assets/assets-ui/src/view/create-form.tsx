@@ -9,6 +9,7 @@ import {
   RadioGroupItem,
   Switch,
   Textarea,
+  NoticeLine,
 } from '@omne-harness/ui-kit'
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type JSX } from 'react'
 import type { LocalFile } from '../model/assets-driver.ts'
@@ -17,7 +18,6 @@ import type { Creating } from '../model/creation.ts'
 import type { CategoryGovernance } from '../model/governance.ts'
 import { formOf, type FormField } from '../model/value-control.ts'
 import { assetsCreate, assetsCreateSubmit } from '../parts.ts'
-import { NoticeLine } from './notice.tsx'
 
 type Creatable = Exclude<CreationDetail, { kind: 'none' }>
 type Limits = Extract<CreationDetail, { kind: 'directory' }>['limits']
