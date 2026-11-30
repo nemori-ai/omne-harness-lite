@@ -1,5 +1,11 @@
 import { z } from 'zod'
-import type { Drb, DrbId, ListQuery, RecordEntry } from '@omne-harness/drb-contract'
+import {
+  drbSchema,
+  type Drb,
+  type DrbId,
+  type ListQuery,
+  type RecordEntry,
+} from '@omne-harness/drb-contract'
 import type { DrbTxn, OperationEntry } from '@omne-harness/drb'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
 import {
@@ -8,7 +14,6 @@ import {
   recordEntrySchema,
   requestRecordSchema,
   ROW_LIMIT,
-  storedDrbSchema,
 } from './schema.ts'
 
 /** What both the participant and the read handler are given: one statement at a time, inside one transaction. */
@@ -47,7 +52,7 @@ export function listStatement(query: ListQuery): Readonly<{ sql: string; params:
 
 export function listOf(port: SqlPort, query: ListQuery): Drb[] {
   const { sql, params } = listStatement(query)
-  return port.execute(sql, params).rows.map(row => parsed(storedDrbSchema, row[0]))
+  return port.execute(sql, params).rows.map(row => parsed(drbSchema, row[0]))
 }
 
 /** The operations of a record with what became of the call of each: the call, `none`, or null while not known. */
@@ -68,7 +73,7 @@ const recordsSql = (where: string) =>
 /** One tenant's facts over one SQL transaction. The scripts of the domain run on it unchanged. */
 export function sqlTxn(port: SqlPort): DrbTxn {
   return {
-    drb: id => one(rows(port, storedDrbSchema, 'SELECT record FROM drb_drbs WHERE id = ?', [id])),
+    drb: id => one(rows(port, drbSchema, 'SELECT record FROM drb_drbs WHERE id = ?', [id])),
     putDrb(drb) {
       port.execute(
         'INSERT INTO drb_drbs (id, state, updated_at, hay, record) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at, hay = excluded.hay, record = excluded.record',
@@ -78,7 +83,7 @@ export function sqlTxn(port: SqlPort): DrbTxn {
     live: () =>
       rows(
         port,
-        storedDrbSchema,
+        drbSchema,
         "SELECT record FROM drb_drbs WHERE state <> 'deleted' ORDER BY rowid",
         [],
       ),

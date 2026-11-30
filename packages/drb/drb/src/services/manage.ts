@@ -18,22 +18,14 @@ import {
   standingOf,
   DRB_KIND,
   type Actor,
-  type Aggregate,
   type Asker,
-  type Availability,
   type Change,
-  type ChangesAnswer,
   type Drb,
   type DrbId,
-  type Json,
   type Member,
   type MemberId,
   type RecordEntry,
-  type Resolved,
-  type ResourceRef,
-  type Role,
   type SleepPolicy,
-  type Standing,
 } from '@omne-harness/drb-contract'
 import type { Asking } from '../asking.ts'
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'

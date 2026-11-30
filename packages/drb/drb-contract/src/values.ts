@@ -77,6 +77,10 @@ export const definitionSchema = z
   })
   .readonly()
 export type Definition = z.infer<typeof definitionSchema>
+const heldDefinitionSchema = definitionSchema
+  .unwrap()
+  .extend({ title: z.string().max(120) })
+  .readonly()
 
 const ref = z.string().min(1).max(500)
 export const actorSchema = z.discriminatedUnion('kind', [
@@ -96,8 +100,8 @@ export const drbSchema = z
   .strictObject({
     id: drbIdSchema,
     tenant: tenantIdSchema,
-    definition: definitionSchema,
-    /** How many member ids this DRB minted: an id is never used again. */
+    /** A deleted DRB keeps its identity with an emptied definition, so the title it holds may be empty. */
+    definition: heldDefinitionSchema,
     minted: z.number().int().min(0),
     createdBy: actorSchema,
     derivedFrom: z

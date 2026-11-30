@@ -6,6 +6,7 @@ import {
   decideAdjust,
   decideClose,
   deriveSelection,
+  definitionSchema,
   drbSchema,
   holdersOf,
   innerAvailability,
@@ -263,5 +264,13 @@ describe('members and what they answer', () => {
     for (const kind of ['Workspace', 'a.b.c', '', '.x'])
       expect(resourceRefSchema.safeParse({ kind, identity: 'x' }).success).toBe(false)
     expect(drbSchema.safeParse({ ...drb('a'), id: 'a' }).success).toBe(false)
+  })
+
+  it('holds a deleted DRB with its emptied definition, and asks a title of a definition that is given', () => {
+    const open = drb('a', [workspace('w1')])
+    const emptied = { ...open.definition, title: '', purpose: '', scope: '', members: [] }
+    expect(drbSchema.safeParse({ ...open, definition: emptied }).success).toBe(true)
+    expect(definitionSchema.safeParse(emptied).success).toBe(false)
+    expect(definitionSchema.safeParse(open.definition).success).toBe(true)
   })
 })

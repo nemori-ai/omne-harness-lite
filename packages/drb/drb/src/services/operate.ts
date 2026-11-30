@@ -6,7 +6,6 @@ import {
   type Actor,
   type Asker,
   type DrbId,
-  type Json,
   type Member,
   type MemberId,
   type MemberPath,

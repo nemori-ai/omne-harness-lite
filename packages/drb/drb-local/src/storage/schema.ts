@@ -2,11 +2,8 @@ import { z } from 'zod'
 import {
   actorSchema,
   drbIdSchema,
-  definitionSchema,
-  drbSchema,
   instantSchema,
   memberIdSchema,
-  type Drb,
   type Json,
   type OutboxItem,
   type PendingSettle,
@@ -26,17 +23,6 @@ export const TABLES = [
   'drb_pending',
   'drb_graph',
 ]
-
-/** A DRB as stored. A deleted one keeps its identity with an empty definition, so its title may be empty. */
-export const storedDrbSchema = drbSchema
-  .unwrap()
-  .extend({
-    definition: definitionSchema
-      .unwrap()
-      .extend({ title: z.string().max(120) })
-      .readonly(),
-  })
-  .readonly() as unknown as z.ZodType<Drb>
 
 const seq = z.number().int().positive()
 const text = z.string()

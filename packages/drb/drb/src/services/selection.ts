@@ -8,9 +8,7 @@ import {
   DRB_KIND,
   type Asker,
   type Contribution,
-  type Derived,
   type DrbId,
-  type MemberPath,
 } from '@omne-harness/drb-contract'
 import { done } from '../outcome.ts'
 import { liveOf, type DrbDependencies } from './context.ts'

@@ -89,7 +89,6 @@ const resourcesContract: Contract = Object.freeze({
 
 const FUNCTIONS = ['resolve', 'availability', 'operations', 'changes', 'contributes', 'settle']
 
-/** What does not hold in something put as a resource kind, or null. */
 export function resourceKindProblem(item: unknown): string | null {
   if (typeof item !== 'object' || item === null) return 'not a resource kind: no object'
   const kind = item as Record<string, unknown>
@@ -150,7 +149,6 @@ export function putResourceKind(ctx: Context, name: string, kind: ResourceKind):
   ctx.effect(() => tree.put(by => [entryOf(name, kind, by)]), 'drbResources.register')
 }
 
-/** The extension point `drb.resources`. Registering is the effect of the caller. */
 export abstract class DrbResourcesService extends Service implements ResourceKinds {
   static readonly provide = 'drbResources'
 
