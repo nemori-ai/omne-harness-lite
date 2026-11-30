@@ -25,6 +25,53 @@ const digest = (text: string) => `sha256:${createHash('sha256').update(text).dig
 const ALREADY = (how: string) =>
   refusal(`already-${how}`, `this DRB is ${how} already`, 'nothing is left to do')
 
+type Operations = Extract<
+  Awaited<ReturnType<DrbDependencies['store']['operations']>>,
+  { kind: 'read' }
+>['value']
+
+/** The calls its operations made, and the operations whose call is not known. */
+function tracked(operations: Operations) {
+  const made = operations.flatMap(({ call }) => (call === null || call === 'none' ? [] : [call]))
+  const blind = operations
+    .filter(({ call }) => call === null)
+    .map(({ seq }) => `operation #${String(seq)}`)
+  return { made, blind }
+}
+
+const NOTHING = { kind: 'read' as const, value: [] }
+type Standing = Omit<Impact, 'unsettled'> & Readonly<{ calls: readonly string[] }>
+
+/** Who uses it, who follows it, which schedules intend it and which of its calls are not settled: one port unread, and none of it is known. */
+async function standingAt(
+  deps: DrbDependencies,
+  asker: Asker,
+  id: DrbId,
+  made: readonly string[],
+): Promise<PortRead<Standing>> {
+  const { consumers, subscriptions, schedules, programCalls } = deps.ports()
+  const none = <T>(name: string): PortRead<T> => ({ kind: 'unavailable', reason: NO_PORT(name) })
+  const unsettled = () =>
+    programCalls?.unsettled(asker.tenant, made) ?? none<readonly string[]>('program-calls')
+  const [users, subscribers, intending, live] = await Promise.all([
+    consumers?.using(asker.tenant, id) ?? none<readonly { ref: string }[]>('consumers'),
+    subscriptions?.of(asker.tenant, id) ?? NOTHING,
+    schedules?.intending(asker.tenant, id) ?? NOTHING,
+    made.length === 0 ? NOTHING : unsettled(),
+  ])
+  if (users.kind === 'unavailable') return users
+  if (subscribers.kind === 'unavailable') return subscribers
+  if (intending.kind === 'unavailable') return intending
+  if (live.kind === 'unavailable') return live
+  const value = {
+    users: users.value.map(each => each.ref),
+    subscribers: subscribers.value,
+    schedules: intending.value,
+    calls: live.value,
+  }
+  return { kind: 'read', value }
+}
+
 /** What ends a DRB: the impact with its basis, the release and the delete that hold only on that basis, sleep and wake. */
 async function impactOf(
   deps: DrbDependencies,
@@ -32,47 +79,20 @@ async function impactOf(
   id: DrbId,
   action: 'release' | 'delete',
 ): Promise<Outcome<ImpactView>> {
-  const { consumers, subscriptions, schedules, programCalls } = deps.ports()
   const [operations, records] = await Promise.all([
     deps.store.operations(asker.tenant, id),
     deps.store.records(asker.tenant, id, 0, RECORDS),
   ])
   if (operations.kind === 'unavailable') return unread(operations)
   if (records.kind === 'unavailable') return unread(records)
-  const made = operations.value.flatMap(({ call }) =>
-    call === null || call === 'none' ? [] : [call],
-  )
-  const blind = operations.value
-    .filter(({ call }) => call === null)
-    .map(({ seq }) => `operation #${String(seq)}`)
-  const none = <T>(name: string): PortRead<T> => ({ kind: 'unavailable', reason: NO_PORT(name) })
-  const [users, subscribers, intending, live] = await Promise.all([
-    consumers?.using(asker.tenant, id) ?? none<readonly { ref: string }[]>('consumers'),
-    subscriptions?.of(asker.tenant, id) ?? { kind: 'read' as const, value: [] },
-    schedules?.intending(asker.tenant, id) ?? { kind: 'read' as const, value: [] },
-    made.length === 0
-      ? { kind: 'read' as const, value: [] }
-      : (programCalls?.unsettled(asker.tenant, made) ?? none<readonly string[]>('program-calls')),
-  ])
-  for (const read of [users, subscribers, intending, live])
-    if (read.kind === 'unavailable') return unavailable(read.reason)
-  const read = <T>(port: PortRead<T>) => (port as Extract<PortRead<T>, { kind: 'read' }>).value
-  const calls = read(live)
-  const impact: Impact = {
-    users: read(users).map(each => each.ref),
-    subscribers: read(subscribers),
-    schedules: read(intending),
-    unsettled: [...calls, ...blind],
-  }
+  const { made, blind } = tracked(operations.value)
+  const standing = await standingAt(deps, asker, id, made)
+  if (standing.kind === 'unavailable') return unavailable(standing.reason)
+  const { calls, ...rest } = standing.value
+  const impact: Impact = { ...rest, unsettled: [...calls, ...blind] }
   const basis = digest(`${id}\n${canonicalImpact(action, impact)}`)
-  return done({
-    action,
-    impact,
-    basis,
-    stays: STAYS,
-    seenSeq: records.value.at(-1)?.seq ?? 0,
-    calls,
-  })
+  const seenSeq = records.value.at(-1)?.seq ?? 0
+  return done({ action, impact, basis, stays: STAYS, seenSeq, calls })
 }
 
 /** Lets the kind of each member finish what the event asks; what does not finish is kept as pending and named. */
@@ -106,6 +126,31 @@ async function settle(
   return unfinished
 }
 
+const already = (action: 'release' | 'delete') =>
+  refused(ALREADY(action === 'release' ? 'released' : 'deleted'))
+
+type Admitted = Readonly<{ kind: 'admitted'; before: Drb | null; view: ImpactView | undefined }>
+
+/** The DRB as it stands, and its impact now when it is still open: what the close is judged against. */
+async function admitted(
+  deps: DrbDependencies,
+  action: 'release' | 'delete',
+  asker: Asker,
+  id: DrbId,
+): Promise<Admitted | Outcome<never>> {
+  const before = await deps.store.get(asker.tenant, id)
+  if (before.kind === 'unavailable') return unread(before)
+  const admission = admit(action, standingOf(before.value ?? undefined))
+  if (admission.kind === 'refused') return refused(admission.refusal)
+  if (admission.kind === 'idempotent') return already(action)
+  if (before.value?.life.state !== 'open')
+    return { kind: 'admitted', before: before.value, view: undefined }
+  const now = await impactOf(deps, asker, id, action)
+  return now.kind === 'done' ? { kind: 'admitted', before: before.value, view: now.value } : now
+}
+
+const UNSEEN = { basis: '', seenSeq: 0, calls: [] as readonly string[] }
+
 async function close(
   deps: DrbDependencies,
   action: 'release' | 'delete',
@@ -114,37 +159,27 @@ async function close(
   id: DrbId,
   confirmed: string,
 ): Promise<Outcome<Closed>> {
-  const before = await deps.store.get(asker.tenant, id)
-  if (before.kind === 'unavailable') return unread(before)
-  const admission = admit(action, standingOf(before.value ?? undefined))
-  if (admission.kind === 'refused') return refused(admission.refusal)
-  if (admission.kind === 'idempotent')
-    return refused(ALREADY(action === 'release' ? 'released' : 'deleted'))
-  const open = before.value?.life.state === 'open'
-  const now = open ? await impactOf(deps, asker, id, action) : null
-  if (now !== null && now.kind !== 'done') return now
-  const view = now?.value
+  const ready = await admitted(deps, action, asker, id)
+  if (ready.kind !== 'admitted') return ready
+  const { basis, seenSeq, calls } = ready.view ?? UNSEEN
   const answer = await deps.store.close(asker.tenant, {
     action,
     id,
-    confirmed: view === undefined ? '' : confirmed,
-    current: view?.basis ?? '',
-    seenSeq: view?.seenSeq ?? 0,
-    unsettled: view?.calls ?? [],
+    confirmed: ready.view === undefined ? '' : confirmed,
+    current: basis,
+    seenSeq,
+    unsettled: calls,
     by,
     at: deps.clock.now(),
   })
   if (answer.kind !== 'committed') return uncommitted(answer)
   const result = answer.value
-  if (result.kind === 'already')
-    return refused(ALREADY(action === 'release' ? 'released' : 'deleted'))
-  if (result.kind === 'refused')
-    return refused(
-      result.basis === undefined
-        ? result.refusal
-        : { ...result.refusal, detail: { basis: result.basis } },
-    )
-  const pending = result.wasOpen ? await settle(deps, asker, before.value as Drb, action) : []
+  if (result.kind === 'already') return already(action)
+  if (result.kind === 'refused') {
+    const detail = result.basis === undefined ? {} : { detail: { basis: result.basis } }
+    return refused({ ...result.refusal, ...detail })
+  }
+  const pending = result.wasOpen ? await settle(deps, asker, ready.before as Drb, action) : []
   return done({ drb: result.drb, pending })
 }
 
