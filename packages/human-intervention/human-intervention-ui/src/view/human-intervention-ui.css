@@ -161,7 +161,6 @@
   color: var(--omne-ink-muted);
   font-size: var(--omne-text-ui);
   line-height: var(--omne-leading-reading);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 

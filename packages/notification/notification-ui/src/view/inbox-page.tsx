@@ -93,18 +93,21 @@ function Inbox({ hub, tenant, sections, focus, row }: InboxProps): JSX.Element {
   )
 }
 
+const refused = (state: State): boolean =>
+  state.live.kind === 'denied' || (state.read.kind === 'failed' && state.read.reason === 'denied')
+
 function LiveLine({ state }: { readonly state: State }): JSX.Element | null {
-  if (state.live.kind === 'retrying')
+  if (refused(state))
     return (
-      <InlineNotice tone="caution" role="status">
-        <p>更新暂时连不上，列表可能不是最新的，正在重连。</p>
-      </InlineNotice>
-    )
-  if (state.live.kind === 'denied')
-    return (
-      <InlineNotice tone="danger" role="alert">
+      <InlineNotice tone="neutral" role="status">
         <p>没有权限看这个收件箱，或登录已失效。</p>
       </InlineNotice>
+    )
+  if (state.live.kind === 'retrying')
+    return (
+      <p className="notification-quiet notification-live" role="status">
+        更新暂时连不上，列表可能不是最新的，正在重连。
+      </p>
     )
   return null
 }
@@ -125,6 +128,7 @@ function Section({
   row,
 }: BodyProps & { title: string; entries: readonly Entry[] }) {
   if (entries.length === 0) return null
+  const headed = state.filter === 'all'
   return (
     <section
       className="notification-section"
@@ -132,9 +136,11 @@ function Section({
       aria-label={title}
       {...notificationPageGroup.props}
     >
-      <h3 className="notification-section-title">
-        {title}（{entries.length}）
-      </h3>
+      {headed ? (
+        <h3 className="notification-section-title">
+          {title}（{entries.length}）
+        </h3>
+      ) : null}
       <GlideMenu>
         <ul className="notification-list">
           {entries.map(entry => (
@@ -191,7 +197,11 @@ function Body({ state, driver, focus, row }: BodyProps): JSX.Element {
         row={row}
       />
       {!empty ? null : read.kind === 'ready' ? (
-        <EmptyState title={state.filter === 'all' ? '收件箱是空的' : '没有未了结的通知'} />
+        <EmptyState
+          role="status"
+          title={state.filter === 'all' ? '收件箱是空的' : '没有未了结的通知'}
+          hint="来源发给你的通知会列在这里。"
+        />
       ) : read.kind === 'failed' ? null : (
         <LoadingState label="正在读取……" />
       )}
