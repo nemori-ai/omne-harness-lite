@@ -20,7 +20,8 @@ const as = <P>(principal: P) => ({ principal, messageId: 'm-1', signal })
 
 const ALICE = fixtureLogin('a')
 const BOB = fixtureLogin('b')
-const TARGET = { workspace: WORKSPACE, instance: WORKSPACE_INSTANCE }
+const TARGET = { kind: 'workspace' as const, workspace: WORKSPACE, instance: WORKSPACE_INSTANCE }
+type Resource = typeof TARGET
 const parsed = workspaceCodec.parse(WORKSPACE)
 if (!parsed.ok) throw new Error('fixture workspace did not parse')
 const WORKSPACE_ID = parsed.value
@@ -42,21 +43,21 @@ async function created(world: World): Promise<SessionId> {
 const select = (
   world: World,
   session: string,
-  workspace: typeof TARGET | null = TARGET,
+  resource: Resource | null = TARGET,
   controlId = 'control-1',
   who = ALICE,
 ) =>
-  ops(world)['select-workspace'](as(loginIdentity(who)), {
+  ops(world)['select-resource'](as(loginIdentity(who)), {
     tenant: who.tenant,
     session,
     controlId,
-    workspace,
+    resource,
   })
 
 const calls = (world: World, method: string) =>
   world.session.controls.calls().filter(call => call.method === method)
 
-describe('select-workspace, row by row', () => {
+describe('select-resource of a workspace, row by row', () => {
   it('a login that cannot act for the tenant is refused before Workspace is asked', async () => {
     for (const [refusal, expected] of [
       ['denied', { outcome: 'denied' }],
@@ -111,7 +112,7 @@ describe('select-workspace, row by row', () => {
         workspaceAttachment: null,
         basis: {
           owner: 'session-access',
-          record: 'select-workspace/none',
+          record: 'select-resource/none',
           revision: '1',
           digest: '0'.repeat(64),
         },
@@ -222,7 +223,7 @@ describe('create-session with a workspace', () => {
 
   it('a verified target is created with the workspace and the attachment Workspace gave', async () => {
     const world = createWorld()
-    expect((await create(world, { workspace: TARGET })).outcome).toBe('succeeded')
+    expect((await create(world, { resource: TARGET })).outcome).toBe('succeeded')
     expect(creationOf(world)).toMatchObject({
       workspace: WORKSPACE_ID,
       workspaceAttachment: WORKSPACE_ATTACHMENT,
@@ -244,14 +245,14 @@ describe('create-session with a workspace', () => {
     async (_n, answer) => {
       const world = createWorld()
       world.workspaces.answer(answer)
-      expect(await create(world, { workspace: TARGET })).toEqual({ outcome: 'invalid', body: {} })
+      expect(await create(world, { resource: TARGET })).toEqual({ outcome: 'invalid', body: {} })
       expect(calls(world, 'create')).toEqual([])
     },
   )
 
   it('a text that is no workspace identity fails the creation', async () => {
     const world = createWorld()
-    expect(await create(world, { workspace: { ...TARGET, workspace: 'nope' } })).toEqual({
+    expect(await create(world, { resource: { ...TARGET, workspace: 'nope' } })).toEqual({
       outcome: 'invalid',
       body: {},
     })
@@ -265,18 +266,22 @@ describe('create-session with a workspace', () => {
   ])('%s: an unavailable basis and no session', async (_name, arrange) => {
     const world = createWorld()
     arrange(world)
-    expect(await create(world, { workspace: TARGET })).toEqual({ outcome: 'basis-unavailable' })
+    expect(await create(world, { resource: TARGET })).toEqual({ outcome: 'basis-unavailable' })
     expect(calls(world, 'create')).toEqual([])
   })
 })
 
-describe('read-workspace-selection', () => {
+describe('read-resource-selection', () => {
   const read = (world: World, session: string, who = ALICE) =>
-    ops(world)['read-workspace-selection'](as(loginIdentity(who)), {
+    ops(world)['read-resource-selection'](as(loginIdentity(who)), {
       tenant: who.tenant,
       session,
     })
-  const selected = { workspace: WORKSPACE_ID, attachment: WORKSPACE_ATTACHMENT }
+  const selected = {
+    kind: 'workspace',
+    workspace: WORKSPACE_ID,
+    attachment: WORKSPACE_ATTACHMENT,
+  } as const
 
   it('answers no workspace and the default directory when the session stands at none', async () => {
     const world = createWorld()
@@ -284,9 +289,10 @@ describe('read-workspace-selection', () => {
     expect(await read(world, session)).toEqual({
       outcome: 'succeeded',
       body: {
-        workspace: null,
+        resource: null,
         state: 'default',
         directory: '/srv/default',
+        roots: [],
         reason: null,
         revision: '1',
       },
@@ -301,17 +307,26 @@ describe('read-workspace-selection', () => {
     expect(await read(world, session)).toEqual({
       outcome: 'succeeded',
       body: {
-        workspace: TARGET,
+        resource: TARGET,
         state: 'attached',
         directory: WORKSPACE_DIRECTORY,
+        roots: [],
         reason: null,
         revision: '7',
       },
     })
     const unusable = { state: 'unusable', reason: 'not-permitted' } as const
     world.holdSelection({ kind: 'read', selection: selected, directory: unusable, revision: '8' })
-    expect(await read(world, session)).toMatchObject({
-      body: { workspace: TARGET, state: 'unusable', directory: null, reason: 'not-permitted' },
+    expect(await read(world, session)).toEqual({
+      outcome: 'succeeded',
+      body: {
+        resource: TARGET,
+        state: 'unusable',
+        directory: null,
+        roots: [],
+        reason: 'not-permitted',
+        revision: '8',
+      },
     })
     expect(world.selectionReads().map(({ tenant, session: id }) => [tenant, id])).toEqual([
       [ALICE.tenant, session],
@@ -339,7 +354,7 @@ describe('read-workspace-selection', () => {
     }
     const world = createWorld()
     const session = await created(world)
-    world.remove('workspaceSelections')
+    world.remove('resourceSelections')
     expect(await read(world, session)).toEqual({ outcome: 'basis-unavailable' })
   })
 

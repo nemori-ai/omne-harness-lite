@@ -86,7 +86,7 @@ const CALLS: Calls = {
         createCallId,
         purpose: '',
         ...(model === undefined ? {} : { model }),
-        ...(workspace === undefined ? {} : { workspace }),
+        ...(workspace === undefined ? {} : { resource: { kind: 'workspace', ...workspace } }),
       }),
     ).then(answer => ({
       kind: 'create-answered',

@@ -12,14 +12,21 @@ const SESSION = 'ses_a'
 const SHOP = { workspace: 'wsp_shop', instance: 'wsi_shop' }
 const read = (directory: string | null, workspace: typeof SHOP | null = SHOP) => ({
   outcome: 'succeeded' as const,
-  body: { workspace, state: 'attached' as const, directory, reason: null, revision: '3' },
+  body: {
+    resource: workspace === null ? null : { kind: 'workspace' as const, ...workspace },
+    state: 'attached' as const,
+    directory,
+    roots: [],
+    reason: null,
+    revision: '3',
+  },
 })
 
 function storeWith(reads: readonly unknown[], change: unknown = read('/srv/shop')) {
   const readSelection = vi.fn(async () => reads[readSelection.mock.calls.length - 1])
   const select = vi.fn(async () => change)
   let id = 0
-  const client = { 'read-workspace-selection': readSelection, 'select-workspace': select }
+  const client = { 'read-resource-selection': readSelection, 'select-resource': select }
   const store = new WorkspaceSelectionStore(client as never, () => `id-${String((id += 1))}`)
   return { store, readSelection, select }
 }
@@ -48,7 +55,12 @@ describe('the workspace of a session, as Session answered it last', () => {
     expect(store.read(TENANT, SESSION)).toMatchObject({ kind: 'read', directory: '/srv/blog' })
     expect(await store.select(TENANT, SESSION, SHOP)).toBe('已换到 /srv/shop')
     expect(select.mock.calls[0]).toEqual([
-      { tenant: expect.anything(), session: SESSION, controlId: 'id-1', workspace: SHOP },
+      {
+        tenant: expect.anything(),
+        session: SESSION,
+        controlId: 'id-1',
+        resource: { kind: 'workspace', ...SHOP },
+      },
     ])
     expect(readSelection).toHaveBeenCalledTimes(2)
     expect(store.read(TENANT, SESSION)).toMatchObject({ kind: 'read', directory: '/srv/shop' })

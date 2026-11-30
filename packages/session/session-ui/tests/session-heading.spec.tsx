@@ -460,6 +460,7 @@ it('收进「更多」的权限处理照样能改：选一个值就发；改成�
 
 const BLOG = { workspace: 'wsp_blog', instance: 'wsi_blog' }
 const SHOP = { workspace: 'wsp_shop', instance: 'wsi_shop' }
+const at = (target: typeof BLOG) => ({ kind: 'workspace', ...target })
 
 it('头部放不下：工作区最先收进「更多」，菜单里写当前的工作区与工作目录，照样能换', async () => {
   layOut(1000)
@@ -480,14 +481,15 @@ it('头部放不下：工作区最先收进「更多」，菜单里写当前的�
   const attached = (workspace: typeof BLOG, revision: string) => ({
     outcome: 'succeeded' as const,
     body: {
-      workspace,
+      resource: at(workspace),
       state: 'attached',
       directory: `/srv/${workspace.instance.slice(4)}`,
+      roots: [],
       reason: null,
       revision,
     },
   })
-  ;(await fake.next('read-workspace-selection')).answer(attached(BLOG, '1'))
+  ;(await fake.next('read-resource-selection')).answer(attached(BLOG, '1'))
   ;(await fake.next('read-model-selection')).answer({
     outcome: 'succeeded',
     body: { model: 'openai/gpt-x', revision: '1' },
@@ -509,11 +511,11 @@ it('头部放不下：工作区最先收进「更多」，菜单里写当前的�
       .map(item => item.textContent),
   ).toEqual(['不选工作区', 'blog', 'shop'])
   fireEvent.click(within(choices).getByRole('menuitemradio', { name: 'shop' }))
-  const moved = await fake.next('select-workspace')
-  expect(moved.body).toMatchObject({ session: LONG, workspace: SHOP })
+  const moved = await fake.next('select-resource')
+  expect(moved.body).toMatchObject({ session: LONG, resource: at(SHOP) })
   moved.answer({ outcome: 'succeeded', body: { controlId: 'c', directory: '/srv/shop' } })
   await settle()
-  ;(await fake.next('read-workspace-selection')).answer(attached(SHOP, '2'))
+  ;(await fake.next('read-resource-selection')).answer(attached(SHOP, '2'))
   await settle()
   expect(heading().querySelector('.omne-session-receipt')?.textContent).toBe('已换到 /srv/shop')
   expect(foldedItems(await openMore())).toEqual(['工作区shop'])
@@ -530,9 +532,10 @@ it.each([
     {
       outcome: 'succeeded',
       body: {
-        workspace: null,
+        resource: null,
         state: 'default',
         directory: '/srv/default',
+        roots: [],
         reason: null,
         revision: '1',
       },
@@ -544,7 +547,7 @@ it.each([
   layOut(1000)
   const fake = createFakeClient()
   await openLong(fake)
-  ;(await fake.next('read-workspace-selection')).answer(read)
+  ;(await fake.next('read-resource-selection')).answer(read)
   ;(await fake.next('read-model-selection')).answer({
     outcome: 'succeeded',
     body: { model: 'openai/gpt-x', revision: '1' },
@@ -577,7 +580,14 @@ it('头部跟着会话的修订号重读：谁改的都一样，观察到新的�
   })
   const workspaceAt = (workspace: typeof BLOG, revision: string) => ({
     outcome: 'succeeded' as const,
-    body: { workspace, state: 'attached', directory: '/srv/x', reason: null, revision },
+    body: {
+      resource: at(workspace),
+      state: 'attached',
+      directory: '/srv/x',
+      roots: [],
+      reason: null,
+      revision,
+    },
   })
   const answerAll = async (
     workspace: typeof BLOG,
@@ -585,7 +595,7 @@ it('头部跟着会话的修订号重读：谁改的都一样，观察到新的�
     mode: string,
     revision: string,
   ): Promise<void> => {
-    ;(await fake.next('read-workspace-selection')).answer(workspaceAt(workspace, revision))
+    ;(await fake.next('read-resource-selection')).answer(workspaceAt(workspace, revision))
     ;(await fake.next('read-model-selection')).answer({
       outcome: 'succeeded',
       body: { model, revision },
