@@ -1,13 +1,13 @@
 // @module-tag slow
 // Starts the release tree; the agent makes, shows, leaves and releases a DRB with the DRB tool.
-import { mkdtempSync, realpathSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { DrbServices, ResourceKind } from '@omne-harness/drb-contract'
+import { bindDirectoryPath, type DrbServices, type ResourceKind } from '@omne-harness/drb-contract'
 import { drbKey, putResourceKind } from '@omne-harness/drb-cordis-contract/cordis'
 import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
-import { pendingCard } from '../authorization/release-flow-support.ts'
+import { answerCard, pendingCard } from '../authorization/release-flow-support.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -51,7 +51,25 @@ const directoryKind: ResourceKind = {
   title: 'Test directory',
   resolve: async ref => ({ state: 'found', title: ref.identity, describe: 'a directory' }),
   availability: async () => ({ state: 'ready' }),
-  operations: async () => ({ state: 'unsupported', reason: 'files are worked with Files' }),
+  operations: async ref => ({
+    state: 'supported',
+    value: [
+      {
+        name: 'write',
+        summary: 'write a new file in this directory',
+        parameters: { type: 'object' },
+        target: { tool: 'Files', command: 'write' },
+        effect: 'internal',
+        bind(input) {
+          const { path, text } = input as { path: string; text: string }
+          const bound = bindDirectoryPath(ref.identity, path)
+          return bound.ok
+            ? { ok: true, arguments: { path: bound.path, text, mode: 'create' } }
+            : { ok: false, reason: bound.reason }
+        },
+      },
+    ],
+  }),
   changes: async () => ({ state: 'unsupported', reason: 'not in this test' }),
   contributes: async ref => ({
     roots: [{ directory: ref.identity, scope: { read: [ref.identity], write: [ref.identity] } }],
@@ -148,6 +166,101 @@ describe('an agent works with a DRB through the DRB tool', () => {
         const card = JSON.stringify(await pendingCard(tree, session, 'DRB release'))
         for (const label of ['释放 DRB', '受影响的会话', '订阅者', '没收场的操作', '依据'])
           expect(card).toContain(label)
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+})
+
+/** A session of the coding definition that made and selected a DRB of one directory, and its steps. */
+async function inOwnDrb(tree: ReleaseTree, directory: string) {
+  putResourceKind(tree.scope, KIND, directoryKind)
+  const created = await ok(tree, ['create-session', '--definition', 'coding'])
+  const session = String(created.body['session'])
+  let runs = 0
+  const send = (calls: readonly Call[]) =>
+    ok(tree, ['send-input', '--session', session, '--text', plan(calls)])
+  const step = async (...calls: readonly Call[]) => {
+    await send(calls)
+    runs += 1
+    const entries = await pollUntil(
+      `${String(runs)} runs end`,
+      () => historyOf(tree, session),
+      seen => seen.filter(entry => entry.kind === 'run.terminal').length >= runs,
+    )
+    return { entries, answers: toolResults(entries).join('\n') }
+  }
+  await step(
+    drbCall('create', {
+      title: 'drafts',
+      purpose: 'drafts of a poster',
+      scope: '',
+      members: [
+        { ref: { kind: KIND, identity: directory }, role: { name: 'drafts', purpose: 'drafts' } },
+      ],
+      request: 'make-drafts',
+      use: true,
+    }),
+  )
+  return { session, step, send, ran: () => runs, count: () => (runs += 1) }
+}
+
+const writing = (path: string, request: string) =>
+  drbCall('do', { operation: 'drafts.write', input: { path, text: 'first draft' }, request })
+
+describe('an agent does an operation of a member through the DRB tool', () => {
+  it(
+    'writes into the member, records the call, refuses a path outside it, and recalls a request instead of writing again',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const directory = realpathSync(mkdtempSync(join(tmpdir(), 'drb-do-')))
+      const exitCode = await onReleaseTree(options, async tree => {
+        const { step } = await inOwnDrb(tree, directory)
+        const done = await step(writing('a.md', 'w1'))
+        expect(done.answers).toContain('done DRB do')
+        const file = join(directory, 'a.md')
+        expect(readFileSync(file, 'utf8')).toBe('first draft')
+        const written = statSync(file).mtimeMs
+
+        const history = await step(drbCall('history', {}))
+        expect(history.answers).toMatch(/"kind":"call","of":\d+,"call":"[^"]+"/)
+
+        const outside = await step(writing('../outside.md', 'w2'))
+        expect(outside.answers).toContain('refused out-of-scope')
+        expect(existsSync(join(directory, '..', 'outside.md'))).toBe(false)
+        expect(readdirSync(directory)).toEqual(['a.md'])
+
+        const again = await step(writing('a.md', 'w1'))
+        expect(again.answers).toContain('"recalled":true')
+        expect(statSync(file).mtimeMs).toBe(written)
+        expect(readdirSync(directory)).toEqual(['a.md'])
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'asks with the card of the target tool when its gate asks, and does it once the person allows',
+    { tags: ['slow'], timeout: 180_000 },
+    async () => {
+      const directory = realpathSync(mkdtempSync(join(tmpdir(), 'drb-do-ask-')))
+      const asking = { ...options, permission: 'auto_permission' }
+      const exitCode = await onReleaseTree(asking, async tree => {
+        const { session, send, count } = await inOwnDrb(tree, directory)
+        await send([writing('b.md', 'w3')])
+        const runs = count()
+        const card = await pendingCard(tree, session, 'Files write')
+        expect(JSON.stringify(card.question)).toContain(
+          '"target":{"tool":"Files","command":"write"',
+        )
+        await answerCard(tree, card, ['--option', 'allow-once'], 'allow-files-write')
+        const entries = await pollUntil(
+          'the run of the operation to end',
+          () => historyOf(tree, session),
+          seen => seen.filter(entry => entry.kind === 'run.terminal').length >= runs,
+        )
+        expect(toolResults(entries).join('\n')).toContain('done DRB do')
+        expect(readFileSync(join(directory, 'b.md'), 'utf8')).toBe('first draft')
       })
       expect(exitCode).toBe(0)
     },

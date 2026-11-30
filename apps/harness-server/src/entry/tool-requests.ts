@@ -436,6 +436,7 @@ const CARRIES_DIRECTORY: ReadonlySet<string> = new Set([
   'SwitchWorkspace',
   'OmneExtensions',
   'Code',
+  'DRB',
 ])
 
 async function directoryOf(
