@@ -3,7 +3,6 @@ import {
   DeleteIcon,
   IconButton,
   InlineConfirm,
-  NoticeLine,
   ReadBlock,
   Section,
   Segmented,
@@ -14,7 +13,6 @@ import {
 import { encodeInstant } from '@omne-harness/utc-instant'
 import type { JSX, ReactNode } from 'react'
 import {
-  TEXTS,
   attachmentOf,
   subscriptionLanding,
   subscriptionsOf,
@@ -22,7 +20,6 @@ import {
   type Catalogue,
   type Level,
   type Scope,
-  type State,
   type Subscription,
   type TypeRow,
 } from '../model/preferences-machine.ts'
@@ -31,6 +28,8 @@ import {
   notificationPreferencesSubject,
   notificationPreferencesType,
 } from '../parts.ts'
+import { AGENT_POSTS_SOURCE } from '../model/sessions.ts'
+import { Landed } from './landed.tsx'
 import { blockReadOf, type PaneProps } from './pane.ts'
 
 const LEVEL_WORDS: Readonly<Record<Level, string>> = { off: '不收', weak: '弱', strong: '强' }
@@ -46,11 +45,20 @@ const scopeText = (scope: Scope): string =>
       ? scope.equals
       : `以 ${scope.prefix} 开头`
 
-function Landed({ state, landing }: Readonly<{ state: State; landing: string }>): ReactNode {
-  const held = attachmentOf(state, landing)
-  if (held?.kind !== 'failed') return null
-  const kind = held.text === TEXTS.unknown ? 'unknown' : 'refused'
-  return <NoticeLine notice={{ kind, text: held.text }} />
+const NOT_PICKING = (): void => undefined
+
+/** An object as its source names it for a person; its reference where the source put no drawing. */
+const objectName = (props: PaneProps, source: string, type: string, subject: string): ReactNode =>
+  props.picker(
+    source,
+    { tenant: props.tenant, type, picked: subject, pick: NOT_PICKING },
+    () => subject,
+  )
+
+function scopeName(props: PaneProps, item: Pick<Subscription, 'source' | 'type' | 'scope'>) {
+  return item.scope.kind === 'subject'
+    ? objectName(props, item.source, item.type, item.scope.equals)
+    : scopeText(item.scope)
 }
 
 function LevelChoice(
@@ -120,7 +128,7 @@ function TypeRowView({
           </IconButton>
         )}
       </div>
-      <Landed state={state} landing={landing} />
+      <Landed held={attachmentOf(state, landing)} />
       {row.subjects.length === 0 ? null : (
         <ul className="notification-subscriptions-subjects">
           {row.subjects.map(item => {
@@ -133,7 +141,9 @@ function TypeRowView({
                 {...notificationPreferencesSubject.props}
               >
                 <div className="notification-subscriptions-line">
-                  <span className="notification-subscriptions-name">{scopeText(item.scope)}</span>
+                  <span className="notification-subscriptions-name">
+                    {scopeName(props, { source, type, scope: item.scope })}
+                  </span>
                   <LevelChoice
                     label={`${named}的强度`}
                     value={item.level}
@@ -156,7 +166,7 @@ function TypeRowView({
                     }
                   />
                 </div>
-                <Landed state={state} landing={at} />
+                <Landed held={attachmentOf(state, at)} />
               </li>
             )
           })}
@@ -180,14 +190,27 @@ const termText = (term: Subscription['term']): ReactNode =>
     </>
   )
 
-const creatorText = (creator: Subscription['creator']): string =>
-  creator.kind === 'human' ? '你' : creator.kind === 'agent' ? `agent ${creator.session}` : '系统'
+const creatorName = (props: PaneProps, creator: Subscription['creator']): ReactNode =>
+  creator.kind === 'human' ? (
+    '你'
+  ) : creator.kind === 'system' ? (
+    '系统'
+  ) : (
+    <>agent {objectName(props, AGENT_POSTS_SOURCE, '', creator.session)}</>
+  )
 
 function MineRow({
   props,
   item,
   catalogue,
-}: Readonly<{ props: PaneProps; item: Subscription; catalogue: Catalogue }>): JSX.Element {
+  above,
+}: Readonly<{
+  props: PaneProps
+  item: Subscription
+  catalogue: Catalogue
+  /** Whether the same subscription has a row in the catalogue above, which then says what became of a write. */
+  above: boolean
+}>): JSX.Element {
   const source = catalogue.sources.find(known => known.name === item.source)
   const type = source?.types.find(known => known.name === item.type)
   const named = `${source?.label ?? item.source} · ${type?.label ?? item.type}`
@@ -197,8 +220,8 @@ function MineRow({
       <div className="notification-subscriptions-line">
         <span className="notification-subscriptions-name">{named}</span>
         <span className="notification-subscriptions-quiet">
-          {scopeText(item.scope)} · {LEVEL_WORDS[item.level]} · {termText(item.term)} ·{' '}
-          {creatorText(item.creator)}
+          {scopeName(props, item)} · {LEVEL_WORDS[item.level]} · {termText(item.term)} ·{' '}
+          {creatorName(props, item.creator)}
           {item.note === null ? null : ` · ${item.note}`}
         </span>
         {item.expired ? <StateWord state="expired" /> : null}
@@ -214,7 +237,7 @@ function MineRow({
           }
         />
       </div>
-      <Landed state={props.state} landing={landing} />
+      {above ? null : <Landed held={attachmentOf(props.state, landing)} />}
     </li>
   )
 }
@@ -255,6 +278,7 @@ function Subscriptions({
                 props={props}
                 item={item}
                 catalogue={catalogue}
+                above={rows.some(row => row.source === item.source && row.type === item.type)}
               />
             ))}
           </ul>

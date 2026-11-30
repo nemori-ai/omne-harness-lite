@@ -29,11 +29,14 @@ async function settle(): Promise<void> {
   })
 }
 
-const picks: ObjectPicker = (_source, subject) => (
-  <button type="button" onClick={() => subject.pick('s-1')}>
-    挑 {subject.type}
-  </button>
-)
+const picks: ObjectPicker = (_source, subject) =>
+  subject.picked === null ? (
+    <button type="button" onClick={() => subject.pick('s-1')}>
+      挑 {subject.type}
+    </button>
+  ) : (
+    `「${subject.picked}」`
+  )
 const noPicker: ObjectPicker = (_source, _subject, none) => none()
 
 function Shown({ driver, picker }: { driver: PreferencesDriver; picker: ObjectPicker }): ReactNode {
@@ -41,11 +44,15 @@ function Shown({ driver, picker }: { driver: PreferencesDriver; picker: ObjectPi
   return <SubscriptionsPane driver={driver} state={state} tenant={TENANT_TEXT} picker={picker} />
 }
 
-async function shown(subscriptions: unknown[] = [], picker: ObjectPicker = picks) {
+async function shown(
+  subscriptions: unknown[] = [],
+  picker: ObjectPicker = picks,
+  sources: unknown = SOURCES,
+) {
   const fake = createFakeClient()
   const driver = new PreferencesDriver({ client: fake.client, tenant })
   driver.open()
-  ;(await fake.next('list-sources')).answer(ok({ sources: SOURCES }))
+  ;(await fake.next('list-sources')).answer(ok({ sources }))
   ;(await fake.next('list-subscriptions')).answer(ok({ subscriptions }))
   render(<Shown driver={driver} picker={picker} />)
   await settle()
@@ -129,7 +136,7 @@ describe('the pane of subscriptions', () => {
     ;(await fake.next('remove-subscription')).answer(denied)
     await settle()
     expect(levelOf('类型 waiting的强度')).toBe('不收')
-    expect(alerts()).toEqual([TEXTS.denied, TEXTS.denied])
+    expect(alerts()).toEqual([TEXTS.denied])
   })
 
   it('an object picked with the picker is subscribed to as weak', async () => {
@@ -172,7 +179,7 @@ describe('the pane of subscriptions', () => {
     call.answer({ outcome: 'invalid', body: { reason: 'scope-does-not-fit' } })
     await settle()
     expect(levelOf('类型 done：s-1的强度')).toBe('弱')
-    expect(alerts()).toEqual([TEXTS['scope-does-not-fit'], TEXTS['scope-does-not-fit']])
+    expect(alerts()).toEqual([TEXTS['scope-does-not-fit']])
   })
 
   it('removing one object asks first, then removes it', async () => {
@@ -205,8 +212,8 @@ describe('the pane of subscriptions', () => {
     ].map(row => row.textContent)
     expect(rows).toEqual([
       '演示的来源 · 类型 done全部 · 强 · 一直 · 你 · 要紧',
-      '演示的来源 · 类型 done以 ses_ 开头 · 弱 · 一次 · agent ses_9',
-      '演示的来源 · 类型 waitingx · 不收 · 一直 · 系统已过期',
+      '演示的来源 · 类型 done以 ses_ 开头 · 弱 · 一次 · agent 「ses_9」',
+      '演示的来源 · 类型 waiting「x」 · 不收 · 一直 · 系统已过期',
     ])
   })
 
@@ -217,10 +224,32 @@ describe('the pane of subscriptions', () => {
     expect(call.body).toEqual({ ...target, source: 'demo.things', type: 'done', scope: ALL })
     call.answer(denied)
     await settle()
-    expect(alerts()).toEqual([TEXTS.denied, TEXTS.denied])
+    expect(alerts()).toEqual([TEXTS.denied])
     expect(
       document.querySelectorAll('[data-omne-part="notification.preferences.subscriptions.mine"]'),
     ).toHaveLength(1)
+  })
+
+  it('an object is named as its source draws it, and by its reference where the source draws none', async () => {
+    const subject = { kind: 'subject', equals: 's-1' } as const
+    await shown([subscription('done', subject, 'weak')])
+    const row = () =>
+      document.querySelector('[data-omne-part="notification.preferences.subscriptions.subject"]')
+    expect(row()?.querySelector('.notification-subscriptions-name')?.textContent).toBe('「s-1」')
+    cleanup()
+    await shown([subscription('done', subject, 'weak')], noPicker)
+    expect(row()?.querySelector('.notification-subscriptions-name')?.textContent).toBe('s-1')
+  })
+
+  it('a type whose events have no object is not offered a picker', async () => {
+    const [source] = SOURCES
+    const none = source!.types.map(type => ({
+      ...type,
+      subject: { presence: 'none', hint: '' },
+    }))
+    await shown([], picks, [{ ...source, types: none }])
+    expect(screen.queryAllByRole('button').filter(b => b.textContent?.startsWith('挑'))).toEqual([])
+    expect(screen.getAllByRole('group')).toHaveLength(2)
   })
 
   it('with no subscriptions it says so', async () => {

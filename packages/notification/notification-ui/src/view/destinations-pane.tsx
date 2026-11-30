@@ -6,7 +6,6 @@ import {
   InlineConfirm,
   InlineNotice,
   Input,
-  NoticeLine,
   ReadBlock,
   Segmented,
   Select,
@@ -18,41 +17,27 @@ import {
   type SegmentedOption,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
-import { useState, type JSX, type ReactNode } from 'react'
+import { useState, type JSX } from 'react'
 import {
-  TEXTS,
   attachmentOf,
   channelsOf,
   destinationLanding,
   destinationsOf,
-  type Attachment,
+  latestAddOf,
   type Destination,
   type MinLevel,
-  type State,
 } from '../model/preferences-machine.ts'
 import {
   notificationPreferencesAddDestination,
   notificationPreferencesDestination,
 } from '../parts.ts'
+import { Landed } from './landed.tsx'
 import { blockReadOf, type PaneProps } from './pane.ts'
 
 const MIN_LEVELS: readonly SegmentedOption<MinLevel>[] = [
   { value: 'weak', label: '弱' },
   { value: 'strong', label: '强' },
 ]
-
-/** The last destination being added, under its landing until the server names it. */
-export function latestAddOf(state: State): Attachment | undefined {
-  const adds = Object.keys(state.attachments).filter(key => key.startsWith('["new-destination"'))
-  const last = adds.at(-1)
-  return last === undefined ? undefined : state.attachments[last]
-}
-
-function Failed({ held }: Readonly<{ held: Attachment | undefined }>): ReactNode {
-  if (held?.kind !== 'failed') return null
-  const kind = held.text === TEXTS.unknown ? 'unknown' : 'refused'
-  return <NoticeLine notice={{ kind, text: held.text }} />
-}
 
 function DestinationRow({
   props,
@@ -104,7 +89,7 @@ function DestinationRow({
           </p>
         </InlineNotice>
       )}
-      <Failed held={held} />
+      <Landed held={held} />
     </li>
   )
 }
@@ -167,7 +152,7 @@ function AddDestination({ props }: Readonly<{ props: PaneProps }>): JSX.Element 
       <Button type="submit" aria-busy={held?.kind === 'pending' || undefined}>
         加上
       </Button>
-      <Failed held={held} />
+      <Landed held={held} />
     </form>
   )
 }
