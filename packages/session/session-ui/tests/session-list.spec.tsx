@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import type { Context } from '@deepseek-ai/cordis'
 import { formatInstant } from '@omne-harness/ui-kit'
 import { parseInstant, type Instant } from '@omne-harness/utc-instant'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { arrange, type ListedSession, type SessionList } from '../src/model/session-list.ts'
 import { BACK_SETTLE_MS } from '../src/model/session-driver.ts'
 import { SessionListView } from '../src/view/session-list-panel.tsx'
@@ -512,6 +512,41 @@ describe('the session list as a person sees it', () => {
     const D = item('f')
     rerender(view(listOf([D, A, B, C], null)))
     expect(arriving()).toEqual(['会话 f'])
+  })
+
+  it('a session that arrives above opens its own room first, then rises; no row is moved over another', () => {
+    const tokens = document.createElement('style')
+    tokens.textContent =
+      '* { --omne-motion-layout: 300ms; --omne-motion-enter: 240ms; --omne-motion-ease-enter: ease-out }'
+    document.head.append(tokens)
+    const played: { node: Element; frames: Keyframe[]; options: KeyframeAnimationOptions }[] = []
+    const animate = vi.spyOn(Element.prototype, 'animate').mockImplementation(function (
+      this: Element,
+      frames,
+      options,
+    ) {
+      played.push({
+        node: this,
+        frames: frames as Keyframe[],
+        options: options as KeyframeAnimationOptions,
+      })
+      return { cancel: () => undefined } as Animation
+    })
+    onTestFinished(() => {
+      animate.mockRestore()
+      tokens.remove()
+    })
+    const { rerender } = render(view(listOf([A, B], null)))
+    expect(played).toEqual([])
+    const D = item('f')
+    rerender(view(listOf([D, A, B], null)))
+    expect(played.map(({ node }) => node.textContent?.slice(0, 4))).toEqual(['会话 f'])
+    const [{ node, frames, options }] = played as [(typeof played)[number]]
+    expect(node.hasAttribute('data-glide-row')).toBe(true)
+    expect(frames[0]).toMatchObject({ height: '0px', paddingBlock: '0px', opacity: 0 })
+    expect(frames[1]).toMatchObject({ opacity: 0, offset: 300 / 540 })
+    expect(frames[2]).toMatchObject({ opacity: 1, translate: '0 0' })
+    expect(options.duration).toBe(540)
   })
 
   it('draws no relation tabs while every session is a main one; they come with the first other kind', () => {

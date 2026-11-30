@@ -194,7 +194,14 @@ describe('inspecting a package', () => {
 
   it('rejects a package without a manifest', async () => {
     const { answer } = await inspect({ 'main.js': '' })
-    expect(answer).toEqual(rejected('the package has no plugin.json'))
+    expect(answer).toEqual(rejected('manifest-missing: the package has no plugin.json'))
+  })
+
+  it('rejects a manifest that is not JSON with a code, naming the file and the line it broke on', async () => {
+    const broken = '{\n  "schema": 1,\n  "name": "tidy"\n  "summary": "x"\n}\n'
+    expect((await inspect({ 'plugin.json': broken })).answer).toEqual(
+      rejected('not-json: plugin.json line 4'),
+    )
   })
 
   it('rejects a manifest that cannot be read, with what is wrong with it', async () => {
@@ -316,7 +323,7 @@ describe('judging a body', () => {
     const { contract } = world()
     expect(contract.judge(await bodyOf(), { capabilityName: 'other' })).toEqual({
       ok: false,
-      rejected: 'the manifest names tidy; it is published as other',
+      rejected: 'name-mismatch: the manifest names tidy; it is published as other',
     })
   })
 

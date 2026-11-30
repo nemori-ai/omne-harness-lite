@@ -1,5 +1,6 @@
 import {
   memo,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -48,7 +49,7 @@ import { useShellNote, useShutOnTurn } from './say-note-view.tsx'
 import { goHome, homeOf, mergedOf, waitingTitleOf } from './home.ts'
 import type { FloatPlaces } from './float-place.ts'
 import { useConflicts, useSlot, useWatched } from './hooks.ts'
-import { Item } from './item.tsx'
+import { Item, PageFailed } from './item.tsx'
 import { runAction } from './dispatch.ts'
 import { bindShellKeys, keyOfAction, shellKeys } from './keys.ts'
 import { ShellPalette } from './palette.tsx'
@@ -419,8 +420,12 @@ const WorkspacePage = memo(function WorkspacePage(props: {
   scope: string | undefined
   focus: PageFocus | undefined
   lacks: readonly Lack[]
+  home: PageItem | undefined
+  goHome: () => void
 }) {
-  const { page, scope, focus, lacks } = props
+  const { page, scope, focus, lacks, home, goHome } = props
+  const way =
+    home === undefined || home.id === page.id ? undefined : { title: home.title, go: goHome }
   const toPage = focus?.page === page.id ? { scope, subject: focus.subject } : { scope }
   return (
     <section
@@ -433,7 +438,11 @@ const WorkspacePage = memo(function WorkspacePage(props: {
       {lacks.length > 0 ? (
         <Lacks lacks={lacks} slot="pages" />
       ) : (
-        <Item scope={scope} render={() => page.render(toPage)} />
+        <Item
+          scope={scope}
+          failed={error => <PageFailed title={page.title} error={error} home={way} />}
+          render={() => page.render(toPage)}
+        />
       )}
     </section>
   )
@@ -538,6 +547,8 @@ function Workspace(
   const [covered, setCovered] = useState(false)
   const sidebar = useRef<HTMLElement>(null)
   const home = useSeatedHome()
+  const homeItem = pages.find(page => page.id === props.homePage)
+  const toHome = useCallback(() => goHome(state), [state])
   const room = wide && width === 'expanded' && home
   const lacksOf = useLacks(state)
   useEffect(() => state.told.room(room), [state.told, room])
@@ -585,6 +596,8 @@ function Workspace(
               scope={scope}
               focus={focus}
               lacks={lacksOf('pages', page.id)}
+              home={homeItem}
+              goHome={toHome}
             />
           ))}
           {left !== undefined && shown === undefined ? (
