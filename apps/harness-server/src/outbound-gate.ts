@@ -24,6 +24,13 @@ export function outboundGateOf(ctx: Context): BeforeOutbound {
   }
 }
 
+/** Whether the effect may leave: for a row that answers a refusal in the words of its own port. */
+export const mayLeave = (pass: BeforeOutbound, scope?: OutboundScope): Promise<boolean> =>
+  pass(scope).then(
+    () => true,
+    () => false,
+  )
+
 /** The scope of an effect that rests on one tenant; a tenant that cannot be written as text asks for every domain. */
 export function scopeOfTenant(tenant: TenantId): OutboundScope {
   const text = tenantCodec.encode(tenant)

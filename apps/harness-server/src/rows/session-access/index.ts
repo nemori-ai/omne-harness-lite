@@ -39,7 +39,12 @@ import {
   type ContextCreation,
 } from '../../assembly/session-context-initialization.ts'
 import { LOCAL_HISTORY_KINDS } from '../../local/operator-defaults.ts'
-import { OUTBOUND_GATE_KEY, outboundGateOf, type BeforeOutbound } from '../../outbound-gate.ts'
+import {
+  OUTBOUND_GATE_KEY,
+  mayLeave,
+  outboundGateOf,
+  type BeforeOutbound,
+} from '../../outbound-gate.ts'
 import { defineRow } from '../../row.ts'
 import { sessionCommandsPlugin } from './commands.ts'
 import { accessIdentityOfCall, memberActingOfCall } from '../server-entry/identity.ts'
@@ -196,12 +201,7 @@ export function leavingOnDisk(journal: RequestJournal, pass: BeforeOutbound): Re
     pending: journal.pending,
     close: () => journal.close(),
     async append(record) {
-      if (record.kind !== 'left') return journal.append(record)
-      try {
-        await pass()
-      } catch {
-        return false
-      }
+      if (record.kind === 'left' && !(await mayLeave(pass))) return false
       return journal.append(record)
     },
   }

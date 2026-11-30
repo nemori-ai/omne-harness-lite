@@ -5,7 +5,12 @@ import type { ByteStore } from '@omne-harness/media-contract'
 import { createLocalByteStore } from '@omne-harness/media-storage-local'
 import { fail } from '@omne-harness/operation-result'
 import { z } from 'zod'
-import { OUTBOUND_GATE_KEY, outboundGateOf, type BeforeOutbound } from '../../outbound-gate.ts'
+import {
+  OUTBOUND_GATE_KEY,
+  mayLeave,
+  outboundGateOf,
+  type BeforeOutbound,
+} from '../../outbound-gate.ts'
 import { defineRow } from '../../row.ts'
 
 export const mediaStorageLocalConfig = z.strictObject({
@@ -17,11 +22,8 @@ export function removingOnDisk(store: ByteStore, pass: BeforeOutbound): ByteStor
   const after =
     <A>(act: (argument: A) => ReturnType<ByteStore['remove']>) =>
     async (argument: A): ReturnType<ByteStore['remove']> => {
-      try {
-        await pass()
-      } catch {
+      if (!(await mayLeave(pass)))
         return fail({ kind: 'unavailable', diagnostic: 'storage-not-on-disk' })
-      }
       return act(argument)
     }
   return {

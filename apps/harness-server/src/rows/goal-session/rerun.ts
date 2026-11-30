@@ -4,6 +4,7 @@ import { cp, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Ran } from '@omne-harness/goal-contract'
+import { mayLeave } from '../../outbound-gate.ts'
 
 export type Ended = Readonly<{ exit: number | null; tail: string }>
 /** Runs one command in a directory until it ends or its time is up. `exit` null: it did not come to an end. */
@@ -17,11 +18,8 @@ export type RerunPorts = Readonly<{ runner: Runner; timeoutMs: number }>
 export const afterGate =
   (runner: Runner, pass: () => Promise<void>): Runner =>
   async (command, options) => {
-    try {
-      await pass()
-    } catch {
+    if (!(await mayLeave(pass)))
       return { exit: null, tail: 'the command did not run: what took effect is not on disk' }
-    }
     return runner(command, options)
   }
 export type ToRun = Readonly<{ criterion: string; command: string }>

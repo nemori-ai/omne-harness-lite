@@ -18,7 +18,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { TenantDomains } from '@omne-harness/sql-contract'
 import { tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
-import { outboundGateOf } from '../../outbound-gate.ts'
+import { mayLeave, outboundGateOf } from '../../outbound-gate.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { createCallbackReceiver } from './callback-receiver.ts'
 import { endpointItemKey } from './credential.ts'
@@ -135,11 +135,8 @@ export function mountMcpOAuth(ctx: Context, config: McpOAuthConfig): McpAuthoriz
     awaiting: () => grants.awaiting(),
     answer: async query => {
       const outcome = await grants.callback(query, AbortSignal.timeout(config.requestMs))
-      if (outcome !== 'connected') return outcome
-      return pass().then(
-        () => outcome,
-        () => 'unknown' as const,
-      )
+      if (outcome !== 'connected' || (await mayLeave(pass))) return outcome
+      return 'unknown'
     },
   })
   ctx.effect(() => () => receiver.close(), 'mcp.oauth.receiver')

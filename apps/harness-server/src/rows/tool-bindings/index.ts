@@ -22,6 +22,7 @@ import { DEFAULT_ENTRY_SOURCE_POLICY } from '@omne-harness/tool-host-local'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import {
   OUTBOUND_GATE_KEY,
+  mayLeave,
   outboundGateOf,
   scopeOfTenant,
   type BeforeOutbound,
@@ -163,12 +164,8 @@ export function startAuthorityProxy(
     progress: Awaited<ReturnType<ToolStartAuthority<unknown>['inspect']>>,
   ): ReturnType<ToolStartAuthority<unknown>['inspect']> => {
     if ('failure' in progress || progress.ok.kind !== 'started') return progress
-    try {
-      await pass(scopeOfTenant(tenant))
-      return progress
-    } catch {
-      return succeed({ kind: 'unknown', diagnostic: NOT_ON_DISK })
-    }
+    if (await mayLeave(pass, scopeOfTenant(tenant))) return progress
+    return succeed({ kind: 'unknown', diagnostic: NOT_ON_DISK })
   }
   const current = (): ToolStartAuthorityService<unknown> | undefined => {
     const service: unknown = ctx.get(toolStartAuthorityKey)
@@ -277,7 +274,7 @@ const bindingsPlugin: Plugin.Object = {
     if (web !== undefined)
       ctx.inject([dynamisKey], child => {
         ;(child.get(dynamisKey) as DynamisService).put([
-          webPortEntry(web.fetch, outboundGateOf(child)),
+          webPortEntry(web.fetch, outboundGateOf(ctx)),
         ])
       })
   },

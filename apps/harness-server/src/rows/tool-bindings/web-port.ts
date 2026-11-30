@@ -3,15 +3,9 @@ import { PORTS_POINT, type PortCaller } from '@omne-harness/plugin-host-local'
 import type { PortAnswer, PortData, PortFactory } from '@omne-harness/plugin-protocol'
 import type { WebFailure } from '@omne-harness/tool-definitions'
 import { fetchBytes, fetchPage, type WebFetchOptions } from '@omne-harness/tool-host-local/web'
-import type { BeforeOutbound } from '../../outbound-gate.ts'
+import { mayLeave, type BeforeOutbound } from '../../outbound-gate.ts'
 
 const NOT_ON_DISK: PortAnswer = { outcome: 'unavailable', reason: 'storage-not-on-disk' }
-
-const mayLeave = (pass: BeforeOutbound): Promise<boolean> =>
-  pass().then(
-    () => true,
-    () => false,
-  )
 
 export const WEB_PORT = 'web'
 

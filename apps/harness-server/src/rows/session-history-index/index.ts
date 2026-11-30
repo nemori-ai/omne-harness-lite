@@ -9,6 +9,7 @@ import { fail } from '@omne-harness/operation-result'
 import { z } from 'zod'
 import {
   OUTBOUND_GATE_KEY,
+  mayLeave,
   outboundGateOf,
   scopeOfTenant,
   type BeforeOutbound,
@@ -27,11 +28,7 @@ export function indexingOnDisk(index: HistoryIndex, pass: BeforeOutbound): Histo
     adopt: (tenant, generation) => index.adopt(tenant, generation),
     compact: (tenant, pages) => index.compact(tenant, pages),
     async append(input) {
-      try {
-        await pass(scopeOfTenant(input.tenant))
-      } catch {
-        return fail('unavailable')
-      }
+      if (!(await mayLeave(pass, scopeOfTenant(input.tenant)))) return fail('unavailable')
       return index.append(input)
     },
   }
