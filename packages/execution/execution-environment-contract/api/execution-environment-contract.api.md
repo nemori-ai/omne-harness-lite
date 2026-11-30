@@ -57,6 +57,7 @@
 - `FileIdentity` · `facilities/files.d.ts`
 - `FileInformation` · `facilities/files.d.ts`
 - `FileRequest` · `facilities/files.d.ts`
+- `FileRoots` · `files-scope.d.ts`
 - `FileSystemFacility` · `facilities/files.d.ts`
 - `FileTarget` · `facilities/files.d.ts`
 - `FileVersion` · `facilities/files.d.ts`
@@ -174,6 +175,7 @@
 - `executionPlacementBlock` · `blocks.d.ts`
 - `fileEffects` · `files-scope.d.ts`
 - `filesFacility` · `facilities/files.d.ts`
+- `filesScopeKey` · `files-scope.d.ts`
 - `imagePointOnScreen` · `facilities/screen.d.ts`
 - `inspectAcquisitionParamsSchema` · `operation-schemas.d.ts`
 - `inspectAcquisitionResultSchema` · `operation-schemas.d.ts`
@@ -201,6 +203,8 @@
 - `releaseScopeResultSchema` · `operation-schemas.d.ts`
 - `resolvePlacementParamsSchema` · `operation-schemas.d.ts`
 - `resolvePlacementResultSchema` · `operation-schemas.d.ts`
+- `scopeRootOf` · `files-scope.d.ts`
+- `scopeRoots` · `files-scope.d.ts`
 - `screenFacility` · `facilities/screen.d.ts`
 - `screenPointOnDesktop` · `facilities/screen.d.ts`
 - `segmentsBelow` · `files-scope.d.ts`
@@ -1263,9 +1267,10 @@ export declare function describeFacility<K extends FacilityKey>(key: K, operatio
 
 ```ts
 import type { FileSystemFacility } from './facilities/files.ts';
+export type FileRoots = string | readonly string[];
 export type FilesScope = Readonly<{
-    read?: string;
-    write?: string;
+    read?: FileRoots;
+    write?: FileRoots;
 }>;
 export type FileEffect = 'read' | 'write';
 export type ScopedFileOperation = Exclude<keyof FileSystemFacility<unknown>, 'close'>;
@@ -1316,7 +1321,15 @@ export declare function windowsPathSegments(path: string): Readonly<{
     refusal: WindowsPathRefusal;
 }>;
 export declare function segmentsBelow(root: string, path: string, platform?: NodeJS.Platform): readonly string[] | undefined;
+export declare function scopeRoots(scope: FilesScope, effect: FileEffect): readonly string[] | undefined;
+export declare function scopeRootOf(scope: FilesScope, effect: FileEffect, path: string, platform?: NodeJS.Platform): string | undefined;
 export declare function withinScope(scope: FilesScope, effect: FileEffect, path: string, platform?: NodeJS.Platform): boolean;
+type SideKey = string | readonly string[] | null;
+export declare function filesScopeKey(scope: FilesScope | undefined): readonly [
+    SideKey,
+    SideKey
+] | null;
+export {};
 ```
 
 ## 声明文件 `identity.d.ts`
@@ -1343,8 +1356,8 @@ export type { BindingKind, EnvironmentBinding, EnvironmentContinuity } from './b
 export type { EnvironmentRequirement, IsolationClaim, IsolationClaims } from './requirement.ts';
 export { describeFacility } from './facility.ts';
 export type { EnvironmentFacilities, FacilityDescriptor, FacilityKey, FacilityOperation, FacilityReason, FacilityRequest, FacilityResult, } from './facility.ts';
-export { fileEffects, segmentsBelow, windowsPathSegments, withinScope } from './files-scope.ts';
-export type { FileEffect, FilesScope, ScopedFileOperation, WindowsPathRefusal, } from './files-scope.ts';
+export { fileEffects, filesScopeKey, scopeRootOf, scopeRoots, segmentsBelow, windowsPathSegments, withinScope, } from './files-scope.ts';
+export type { FileEffect, FileRoots, FilesScope, ScopedFileOperation, WindowsPathRefusal, } from './files-scope.ts';
 export { filesFacility } from './facilities/files.ts';
 export type { FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileEntry, FileIdentity, FileInformation, FileRequest, FileSystemFacility, FileTarget, FileVersion, FileWriteResult, HandleGeneration, ObjectToken, } from './facilities/files.ts';
 export { commandFacility } from './facilities/command.ts';
