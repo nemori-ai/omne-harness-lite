@@ -4,6 +4,7 @@ import { useEffect, useState, type JSX } from 'react'
 import type { EndpointState } from './endpoint-state.tsx'
 import { mcpEndpointConnect } from './parts.ts'
 import type { McpStatus } from './port.ts'
+import { reasonOf } from './reasons.ts'
 
 const POLL_MS = 2_000
 
@@ -25,6 +26,19 @@ const NOT_BEGUN: Readonly<Record<string, string>> = {
     '对方拒绝了自动登记：在对方那里登记一个应用，回跳地址填下面这个，客户端标识填进下面「客户端标识」一行。',
 }
 
+type Said = Readonly<{ text: string; raw?: string }>
+
+const LATER: Said = { text: '现在连不了，稍后再试。' }
+const NOT_ENDED: Said = { text: '没有断开，稍后再试。' }
+const END_UNKNOWN: Said = { text: '不知道断开没有：上面是重新读到的状态。' }
+
+function notBegun(reason: string, text: string): Said {
+  const known = NOT_BEGUN[reason]
+  return known === undefined
+    ? { text: `连不上：${reasonOf(text).said}。`, raw: text }
+    : { text: known }
+}
+
 type Props = Readonly<{
   status: McpStatus | null
   tenant: string
@@ -41,7 +55,8 @@ export function EndpointConnect({
   state,
   reread,
 }: Props): JSX.Element | null {
-  const [said, setSaid] = useState<string | null>(null)
+  const [said, setSaid] = useState<Said | null>(null)
+  const [ended, setEnded] = useState<Said | null>(null)
   const endpoint = state.kind === 'read' ? state.body.endpoint : undefined
   const connecting = endpoint?.connect === 'connecting'
   useEffect(() => {
@@ -61,16 +76,21 @@ export function EndpointConnect({
         else
           setSaid(
             answer.outcome === 'not-committed'
-              ? (NOT_BEGUN[answer.body.reason] ?? `连不上：${answer.body.text}`)
-              : '现在连不了，稍后再试。',
+              ? notBegun(answer.body.reason, answer.body.text)
+              : LATER,
           )
       })
-      .catch(() => setSaid('现在连不了，稍后再试。'))
+      .catch(() => setSaid(LATER))
       .finally(reread)
   }
   const disconnect = () => {
+    setEnded(null)
     void end?.({ tenant: owner, name })
-      .catch(() => undefined)
+      .then(answer => {
+        if (answer.outcome !== 'succeeded')
+          setEnded(answer.outcome === 'unknown' ? END_UNKNOWN : NOT_ENDED)
+      })
+      .catch(() => setEnded(NOT_ENDED))
       .finally(reread)
   }
   const present = endpoint.credentialState === 'present'
@@ -79,7 +99,7 @@ export function EndpointConnect({
     : present
       ? end === undefined
         ? {}
-        : { action: { label: '断开', onClick: disconnect } }
+        : { action: { label: ended === null ? '断开' : '重试', onClick: disconnect } }
       : begin === undefined
         ? {}
         : {
@@ -88,15 +108,24 @@ export function EndpointConnect({
               onClick: connect,
             },
           }
-  const text = connecting
-    ? '在浏览器里同意之后回到这里。'
+  const shown: Said = connecting
+    ? { text: '在浏览器里同意之后回到这里。' }
     : present
-      ? '已经经 OAuth 连上。'
-      : (said ?? '这个接入点要先经 OAuth 连上。')
+      ? (ended ?? { text: '已经经 OAuth 连上。' })
+      : (said ?? { text: '这个接入点要先经 OAuth 连上。' })
   return (
     <div className="mcp-endpoint-connect" aria-busy={connecting} {...mcpEndpointConnect.props}>
-      <InlineNotice tone="neutral" role="status" {...action}>
-        <p>{text}</p>
+      <InlineNotice
+        {...(present && ended === NOT_ENDED
+          ? { tone: 'danger' as const }
+          : {
+              tone: present && ended === END_UNKNOWN ? ('unknown' as const) : ('neutral' as const),
+              role: 'status' as const,
+            })}
+        {...action}
+        {...(shown.raw === undefined ? {} : { detail: shown.raw })}
+      >
+        <p>{shown.text}</p>
       </InlineNotice>
       {connecting ? <LoadingIndicator size="sm" /> : null}
       {present || endpoint.callback === undefined ? null : (

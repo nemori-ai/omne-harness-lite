@@ -200,7 +200,7 @@ describe('the form', () => {
     await settle()
     fill('名字（必填）', 'Docs')
     fill('地址（必填）', 'docs.example')
-    fireEvent.click(screen.getByRole('button', { name: '添加' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建' }))
     await settle()
     expect(screen.getByText('名字只能有小写字母、数字和短横，不超过 64 个字。')).toBeTruthy()
     expect(
@@ -228,7 +228,7 @@ describe('the form', () => {
     fireEvent.click(screen.getByRole('button', { name: '密钥' }))
     await settle()
     fill('密钥', 'sk-very-secret')
-    fireEvent.click(screen.getByRole('button', { name: '添加' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建' }))
     await settle()
     expect(fake.calls).toContain('create docs name=docs,transport=streamable-http,auth=static')
     act(() =>
@@ -271,7 +271,7 @@ describe('the form', () => {
     await settle()
     fill('名字（必填）', 'docs')
     fill('地址（必填）', 'https://docs.example/mcp')
-    fireEvent.click(screen.getByRole('button', { name: '添加' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建' }))
     await settle()
     act(() => fake.show(withCreating({ kind: 'refused', notice: notice('这一层不能新建。') })))
     await settle()
@@ -287,7 +287,7 @@ describe('the form', () => {
     await settle()
     fill('名字（必填）', 'docs')
     fill('地址（必填）', 'https://docs.example/mcp')
-    fireEvent.click(screen.getByRole('button', { name: '添加' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建' }))
     await settle()
     act(() =>
       fake.show(
@@ -351,7 +351,7 @@ describe('the edges the mutation found unguarded', () => {
     expect(screen.queryByText('名字只能有小写字母、数字和短横，不超过 64 个字。')).toBeNull()
     expect(screen.getByLabelText('名字（必填）').getAttribute('aria-invalid')).toBe('false')
     fill('地址（必填）', 'docs.example')
-    fireEvent.click(screen.getByRole('button', { name: '添加' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建' }))
     await settle()
     expect(screen.getByLabelText('名字（必填）').getAttribute('aria-invalid')).toBe('true')
     expect(screen.getByLabelText('地址（必填）').getAttribute('aria-invalid')).toBe('true')
@@ -363,12 +363,12 @@ describe('the edges the mutation found unguarded', () => {
     await settle()
     fill('名字（必填）', 'fresh')
     fill('地址（必填）', 'docs.example')
-    fireEvent.click(screen.getByRole('button', { name: '添加' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建' }))
     await settle()
     expect(screen.getByLabelText('名字（必填）').getAttribute('aria-invalid')).toBe('false')
     fill('名字（必填）', 'docs')
     fill('地址（必填）', 'https://docs.example/mcp')
-    fireEvent.click(screen.getByRole('button', { name: '添加' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建' }))
     await settle()
     expect(
       screen.getByText('已经有一个叫 docs 的接入点：换一个名字，或者到它那一段里改地址。'),
@@ -376,22 +376,109 @@ describe('the edges the mutation found unguarded', () => {
     expect(fake.calls.filter(call => call.startsWith('create'))).toEqual([])
   })
 
-  it('F1c while a 新建 is on its way 添加 cannot be pressed and the form says what it is doing', async () => {
+  it('F1c while a 新建 is on its way 新建 cannot be pressed and the form says what it is doing', async () => {
     const fake = fakeGovernance(readOf())
     render(<McpCreateForm governance={fake.governance} tenant={TENANT} status={null} />)
     await settle()
     fill('名字（必填）', 'docs')
     fill('地址（必填）', 'https://docs.example/mcp')
-    fireEvent.click(screen.getByRole('button', { name: '添加' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建' }))
     await settle()
-    expect((screen.getByRole('button', { name: '添加' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: '新建' }) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByText('正在加 docs……')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '添加' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建' }))
     expect(fake.calls.filter(call => call.startsWith('create'))).toHaveLength(1)
     act(() => fake.show(withCreating({ kind: 'done', text: '已新建 docs。' })))
     await settle()
     expect(screen.getByText('正在设 docs 的地址……')).toBeTruthy()
-    expect((screen.getByRole('button', { name: '添加' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: '新建' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('the form, refined', () => {
+  it('F8 its own name in the list while it is being made is not a clash: no red until it is done', async () => {
+    const fake = fakeGovernance(readOf())
+    render(<McpCreateForm governance={fake.governance} tenant={TENANT} status={null} />)
+    await settle()
+    fill('名字（必填）', 'docs')
+    fill('地址（必填）', 'https://docs.example/mcp')
+    fireEvent.click(screen.getByRole('button', { name: '新建' }))
+    await settle()
+    act(() =>
+      fake.show(withCreating({ kind: 'done', text: '已新建 docs。' }, endpoint('docs', rowsOf()))),
+    )
+    await settle()
+    expect(screen.getByText('正在设 docs 的地址……')).toBeTruthy()
+    expect(screen.queryByText(/已经有一个叫 docs/u)).toBeNull()
+    expect(screen.getByLabelText('名字（必填）').getAttribute('aria-invalid')).toBe('false')
+  })
+
+  it('F9 Enter in a field sends nothing; a wrong field says why in its own place, in red, and takes the focus; fixed, it is no longer red', async () => {
+    const fake = fakeGovernance(readOf())
+    render(<McpCreateForm governance={fake.governance} tenant={TENANT} status={null} />)
+    await settle()
+    fill('名字（必填）', 'docs')
+    fireEvent.submit(screen.getByRole('form', { name: '新建 MCP 接入点' }))
+    await settle()
+    expect(fake.calls.filter(call => call.startsWith('create'))).toEqual([])
+    expect(screen.getByLabelText('地址（必填）').getAttribute('aria-invalid')).toBe('false')
+    fireEvent.click(screen.getByRole('button', { name: '新建' }))
+    await settle()
+    const target = screen.getByLabelText('地址（必填）')
+    expect(target.getAttribute('aria-invalid')).toBe('true')
+    const problem = document.getElementById(target.getAttribute('aria-describedby') ?? '')
+    expect(problem?.className).toBe('mcp-create-problem')
+    expect(problem?.textContent).toMatch(/^地址要以 https:\/\/ 开头/u)
+    expect(screen.queryByText('服务的 MCP 地址，一般以 /mcp 结尾。')).toBeNull()
+    expect(document.activeElement).toBe(target)
+    fill('地址（必填）', 'https://docs.example/mcp')
+    expect(target.getAttribute('aria-invalid')).toBe('false')
+    expect(screen.getByText('服务的 MCP 地址，一般以 /mcp 结尾。')).toBeTruthy()
+  })
+
+  it('F10 the progress names the item being written: the address, then the key', async () => {
+    const fake = fakeGovernance(readOf())
+    render(<McpCreateForm governance={fake.governance} tenant={TENANT} status={null} />)
+    await settle()
+    fill('名字（必填）', 'docs')
+    fill('地址（必填）', 'https://docs.example/mcp')
+    fireEvent.click(screen.getByRole('button', { name: '密钥' }))
+    await settle()
+    fill('密钥', 'sk-very-secret')
+    fireEvent.click(screen.getByRole('button', { name: '新建' }))
+    await settle()
+    act(() =>
+      fake.show(withCreating({ kind: 'done', text: '已新建 docs。' }, endpoint('docs', rowsOf()))),
+    )
+    await settle()
+    expect(screen.getByText('正在设 docs 的地址……')).toBeTruthy()
+    act(() =>
+      fake.show(
+        withCreating(
+          { kind: 'done', text: '已新建 docs。' },
+          endpoint('docs', rowsOf({ target: { kind: 'succeeded' } })),
+        ),
+      ),
+    )
+    await settle()
+    expect(screen.getByText('正在设 docs 的密钥……')).toBeTruthy()
+  })
+})
+
+describe('a row read again after the write before it', () => {
+  it('F11 the key is sent once the credential row is read, not while it is read again', () => {
+    const phase: Phase = {
+      kind: 'placing',
+      name: 'docs',
+      placings: [{ item: 'credential', secret: true, value: 'sk' }],
+      sent: null,
+    }
+    const reading = otherRow('docs/credential', 'secret', 'credential', undefined, 'r2', {
+      kind: 'reading',
+    })
+    expect(advance(phase, readOf(endpoint('docs', [reading])))).toEqual({ phase })
+    const read = otherRow('docs/credential', 'secret', 'credential', undefined, 'r2')
+    expect(advance(phase, readOf(endpoint('docs', [read]))).act?.key).toBe('docs/credential')
   })
 })
 
@@ -419,7 +506,7 @@ describe('the form, second round of the mutation', () => {
     await settle()
     fill('名字（必填）', '  docs ')
     fill('地址（必填）', 'https://docs.example/mcp')
-    fireEvent.click(screen.getByRole('button', { name: '添加' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建' }))
     await settle()
     expect(fake.calls).toContain('create docs name=docs,transport=streamable-http,auth=none')
     act(() =>
@@ -438,13 +525,13 @@ describe('the form, second round of the mutation', () => {
     expect(screen.getByText('已加上 docs。它在下面，连上之后列出它的动作。')).toBeTruthy()
   })
 
-  it('F7 while the governance port is still reading the form is drawn and 添加 sends nothing', async () => {
+  it('F7 while the governance port is still reading the form is drawn and 新建 sends nothing', async () => {
     const fake = fakeGovernance({ kind: 'reading' })
     render(<McpCreateForm governance={fake.governance} tenant={TENANT} status={null} />)
     await settle()
     fill('名字（必填）', 'docs')
     fill('地址（必填）', 'https://docs.example/mcp')
-    fireEvent.click(screen.getByRole('button', { name: '添加' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建' }))
     await settle()
     expect(fake.calls.filter(call => call.startsWith('create'))).toEqual([])
   })
@@ -463,7 +550,7 @@ describe('the form, second round of the mutation', () => {
       fireEvent.click(screen.getByRole('button', { name: '密钥' }))
       await settle()
       fill('密钥', 'sk-1')
-      fireEvent.click(screen.getByRole('button', { name: '添加' }))
+      fireEvent.click(screen.getByRole('button', { name: '新建' }))
       await settle()
       const refused = { kind: 'refused', notice: notice('被拒了。') } as const
       const writes =
@@ -527,7 +614,7 @@ describe('the form, third round of the mutation', () => {
     await settle()
     fill('客户端标识', ' Iv1.abc ')
     fill('客户端密钥（对方给了才填）', 'cs-very-secret')
-    fireEvent.click(screen.getByRole('button', { name: '添加' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建' }))
     await settle()
     expect(fake.calls).toContain('create gh name=gh,transport=streamable-http,auth=oauth')
     const rows = (writes: Partial<Record<string, McpRow['write']>>) => [
