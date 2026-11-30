@@ -211,6 +211,7 @@ function ClearMenu({
     <InlineConfirm
       className="assets-setting-clear"
       tone="default"
+      undoable
       size="compact"
       confirmLabel="清除"
       consequence={`清除之后：${view.declaration.clearEffect}`}

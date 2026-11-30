@@ -18,6 +18,7 @@ import {
   ImpactPanel,
   InlineConfirm,
   InlineNotice,
+  NoticeLine,
   LoadingIndicator,
   LoadingState,
   PageColumn,
@@ -184,6 +185,27 @@ it('InlineNotice draws a result not known in the neutral tone, as a status', () 
   const [unknown, neutral] = screen.getAllByRole('status')
   expect(unknown?.getAttribute('data-tone')).toBe('neutral')
   expect(unknown?.className).toBe(neutral?.className)
+})
+
+it('NoticeLine tells a refusal in red and an unavailable read in caution as alerts, and an unknown result neutral as a status', () => {
+  const onClick = vi.fn()
+  render(
+    <>
+      <NoticeLine notice={{ kind: 'refused', text: '拒绝了' }} />
+      <NoticeLine
+        notice={{ kind: 'unavailable', text: '读不出' }}
+        action={{ label: '重试', onClick }}
+      />
+      <NoticeLine notice={{ kind: 'unknown', text: '不知道' }} />
+    </>,
+  )
+  expect(screen.getAllByRole('alert').map(each => each.getAttribute('data-tone'))).toEqual([
+    'danger',
+    'caution',
+  ])
+  expect(screen.getByRole('status').getAttribute('data-tone')).toBe('neutral')
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  expect(onClick).toHaveBeenCalledTimes(1)
 })
 
 it('InlineNotice runs its action, dismisses, and shows its detail behind a disclosure', () => {
@@ -647,6 +669,25 @@ it('InlineConfirm backs out with its cancel label and with Escape', () => {
   fireEvent.click(screen.getByRole('button', { name: '执行' }))
   fireEvent.keyDown(screen.getByRole('button', { name: '确定' }), { key: 'Escape' })
   expect(screen.getByRole('button', { name: '执行' })).toBeTruthy()
+  expect(onConfirm).not.toHaveBeenCalled()
+})
+
+it('InlineConfirm opens on cancel when it cannot be undone, and on the commit when it can', () => {
+  const onConfirm = vi.fn()
+  render(
+    <TooltipProvider>
+      <InlineConfirm tone="danger" confirmLabel="确认移除" onConfirm={onConfirm}>
+        移除
+      </InlineConfirm>
+      <InlineConfirm tone="default" undoable confirmLabel="确认停用" onConfirm={onConfirm}>
+        停用
+      </InlineConfirm>
+    </TooltipProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '移除' }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: '取消' }))
+  fireEvent.click(screen.getByRole('button', { name: '停用' }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: '确认停用' }))
   expect(onConfirm).not.toHaveBeenCalled()
 })
 

@@ -270,7 +270,7 @@ MCP 不拥有：接入点是否已采用、采用怎样求值（资产与装配�
 - 读不出：照实写原因，带「重试」。
 - 内容过长：接入点的名字换行，不截断。
 - 反馈：设置的回执是设置行自己的；启用、禁用与移除的回执在名字下面一句。
-- 用的件：`Section`（接入点的段）；`RecordMenu`（`⋯`）；`InlineConfirm`（移除）；`StatusPill`（已禁用）；资产治理口给的默认部件 `Row`；`LoadingState`、`EmptyState`、`InlineNotice`。
+- 用的件：`Section`（接入点的段）；`RecordMenu`（`⋯`）；`InlineConfirm`（移除）；`StatusPill`（已禁用）；资产治理口给的默认部件 `Row`；`LoadingState`、`EmptyState`、`InlineNotice`、`NoticeLine`（读不出、不全与动作的拒绝或结果未知）。
 
 通知与语气（规则见索引的 C3、C4 与 L7、L8）。通知的句子与种类由治理口给，种类与资产页的相同，语气也照[资产页的定法](../assets/SPEC.md#资产页与设置页的样子)：
 
