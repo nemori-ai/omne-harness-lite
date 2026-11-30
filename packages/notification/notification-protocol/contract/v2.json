@@ -1,7 +1,7 @@
 {
   "digests": {
     "1": "sha256:10ae6c8f1c40944c018d7c2640c6920831d59545f4fcae60e4447fcb88ed9df4",
-    "2": "sha256:0b105f6c741dd8efc883e6296adc9247a4425ca02b24d6298a898b9de99b4343"
+    "2": "sha256:907704bd25b43662d178a7bb7702cf5c1c38f63839a936d8f13e3566d88f00d1"
   },
   "major": 2,
   "name": "notification",
@@ -2929,6 +2929,36 @@
                   "kind": "object"
                 }
               },
+              "failure": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "at": {
+                          "rule": {
+                            "kind": "instant"
+                          }
+                        },
+                        "kind": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "reason": {
+                          "rule": {
+                            "kind": "string"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
               "focus": {
                 "rule": {
                   "kind": "boolean"
@@ -3822,6 +3852,36 @@
                   "kind": "object"
                 }
               },
+              "failure": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "at": {
+                          "rule": {
+                            "kind": "instant"
+                          }
+                        },
+                        "kind": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "reason": {
+                          "rule": {
+                            "kind": "string"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
               "focus": {
                 "rule": {
                   "kind": "boolean"
@@ -3908,6 +3968,36 @@
                     }
                   },
                   "kind": "object"
+                }
+              },
+              "failure": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "at": {
+                          "rule": {
+                            "kind": "instant"
+                          }
+                        },
+                        "kind": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "reason": {
+                          "rule": {
+                            "kind": "string"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
                 }
               },
               "focus": {
@@ -4102,6 +4192,36 @@
                   "kind": "object"
                 }
               },
+              "failure": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "at": {
+                          "rule": {
+                            "kind": "instant"
+                          }
+                        },
+                        "kind": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "reason": {
+                          "rule": {
+                            "kind": "string"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
               "focus": {
                 "rule": {
                   "kind": "boolean"
@@ -4188,6 +4308,36 @@
                     }
                   },
                   "kind": "object"
+                }
+              },
+              "failure": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "at": {
+                          "rule": {
+                            "kind": "instant"
+                          }
+                        },
+                        "kind": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "reason": {
+                          "rule": {
+                            "kind": "string"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
                 }
               },
               "focus": {
@@ -5075,6 +5225,36 @@
                   "kind": "object"
                 }
               },
+              "failure": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "at": {
+                          "rule": {
+                            "kind": "instant"
+                          }
+                        },
+                        "kind": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "reason": {
+                          "rule": {
+                            "kind": "string"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
               "focus": {
                 "rule": {
                   "kind": "boolean"
@@ -5161,6 +5341,36 @@
                     }
                   },
                   "kind": "object"
+                }
+              },
+              "failure": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "at": {
+                          "rule": {
+                            "kind": "instant"
+                          }
+                        },
+                        "kind": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "reason": {
+                          "rule": {
+                            "kind": "string"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
                 }
               },
               "focus": {

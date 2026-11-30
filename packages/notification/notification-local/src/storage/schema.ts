@@ -44,7 +44,15 @@ export const STRATEGY_MIGRATION = { owner: PARTICIPANT, id: 'notification-3' }
 export const STRATEGIES_TABLE = 'nt_strategies'
 export const FOCUS_TABLE = 'nt_focus'
 export const CEILINGS_TABLE = 'nt_ceilings'
-export const ALL_TABLES = [...TABLES, MEMBERS_TABLE, STRATEGIES_TABLE, FOCUS_TABLE, CEILINGS_TABLE]
+export const FAILURES_TABLE = 'nt_strategy_failures'
+export const ALL_TABLES = [
+  ...TABLES,
+  MEMBERS_TABLE,
+  STRATEGIES_TABLE,
+  FOCUS_TABLE,
+  CEILINGS_TABLE,
+  FAILURES_TABLE,
+]
 
 export const sendRecordSchema = z.strictObject({
   identity: sendIdentitySchema,
@@ -91,6 +99,11 @@ export const strategyRecordSchema = z.strictObject({
   revision: z.number().int().positive(),
   since: instantSchema,
 }) satisfies z.ZodType<StrategyRecord>
+
+export const strategyFailureRowSchema = z.strictObject({
+  recipient: recipientRefSchema,
+  failure: z.strictObject({ kind: z.string(), reason: z.string(), at: instantSchema }),
+})
 
 export const destinationSchema = z.strictObject({
   recipient: recipientRefSchema,
@@ -176,6 +189,7 @@ export const SCRIPTS = [
   'setStrategy',
   'setFocus',
   'setCeiling',
+  'noteStrategyFailure',
   'destination',
   'formStrong',
   'formBeat',

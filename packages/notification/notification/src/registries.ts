@@ -7,7 +7,7 @@ import {
   type SourceDeclaration,
   type SourceLookup,
   type SourceName,
-  type StrategyKind,
+  type HostedStrategyKind,
   type StrategyLookup,
   type TenantId,
 } from '@omne-harness/notification-contract'
@@ -104,10 +104,10 @@ export interface NotificationStrategies {
 }
 
 export type StrategyRegistry = NotificationStrategies &
-  Readonly<{ register(name: string, strategy: StrategyKind): () => void }>
+  Readonly<{ register(name: string, strategy: HostedStrategyKind): () => void }>
 
 export function createStrategyRegistry(): StrategyRegistry {
-  let held: readonly Readonly<{ name: string; strategy: StrategyKind }>[] = []
+  let held: readonly Readonly<{ name: string; strategy: HostedStrategyKind }>[] = []
   return {
     register(name, strategy) {
       const mine = { name, strategy }

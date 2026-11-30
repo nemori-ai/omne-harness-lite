@@ -342,12 +342,13 @@ describe('subscriptions and the beat', () => {
     expect(operations['set-strategy'].since).toBe(2)
     expectRoundTrip(operations['read-strategy'].body, { tenant, recipient: agent })
     for (const reading of [
-      { chosen, effective, focus, ceiling },
+      { chosen, effective, focus, ceiling, failure: null },
       {
         chosen: null,
         effective: { ...effective, params: [1, 'a'], revision: 0 },
         focus: true,
         ceiling: { windowMs: 3_600_000, max: 2 },
+        failure: { kind: 'demo.kind', reason: 'timed-out', at: instant },
       },
     ]) {
       expectRoundTrip(operations['read-strategy'].outcomes.succeeded, reading)

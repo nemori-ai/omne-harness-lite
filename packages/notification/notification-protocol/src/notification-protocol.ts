@@ -119,6 +119,11 @@ const strategy = object({
   },
   focus: { rule: boolean },
   ceiling: { rule: nullable(object({ windowMs: { rule: positive }, max: { rule: positive } })) },
+  failure: {
+    rule: nullable(
+      object({ kind: { rule: text }, reason: { rule: string }, at: { rule: instant } }),
+    ),
+  },
 })
 const minLevel = literal('strong', 'weak')
 const destination = object({

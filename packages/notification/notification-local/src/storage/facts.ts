@@ -10,6 +10,7 @@ import {
   type NotificationRecord,
   type RecipientRef,
   type SendIdentity,
+  type StrategyFailure,
   type StrategyRecord,
   type SubscriptionKey,
   type WakeCeiling,
@@ -25,7 +26,9 @@ import {
   ROW_LIMIT,
   STRATEGIES_TABLE,
   CEILINGS_TABLE,
+  FAILURES_TABLE,
   FOCUS_TABLE,
+  strategyFailureRowSchema,
   strategyRecordSchema,
   sendRecordSchema,
   storedUnitSchema,
@@ -162,7 +165,29 @@ export function ceilingOf(port: SqlPort, recipient: RecipientRef): WakeCeiling |
   return one(rows(port, wakeCeilingSchema, sql, [recipientKey(recipient)]))
 }
 
-type StrategyPart = 'strategy' | 'putStrategy' | 'focus' | 'putFocus' | 'ceiling' | 'putCeiling'
+export function failureOf(port: SqlPort, recipient: RecipientRef): StrategyFailure | null {
+  const sql = `SELECT record FROM ${FAILURES_TABLE} WHERE recipient = ?`
+  return one(rows(port, strategyFailureRowSchema, sql, [recipientKey(recipient)]))?.failure ?? null
+}
+
+export function failuresOf(port: SqlPort) {
+  return rows(
+    port,
+    strategyFailureRowSchema,
+    `SELECT record FROM ${FAILURES_TABLE} ORDER BY rowid`,
+    [],
+  )
+}
+
+type StrategyPart =
+  | 'strategy'
+  | 'putStrategy'
+  | 'focus'
+  | 'putFocus'
+  | 'ceiling'
+  | 'putCeiling'
+  | 'strategyFailure'
+  | 'putStrategyFailure'
 
 function strategyTxn(port: SqlPort): Pick<NotificationTxn, StrategyPart> {
   return {
@@ -182,6 +207,17 @@ function strategyTxn(port: SqlPort): Pick<NotificationTxn, StrategyPart> {
       port.execute(
         `INSERT INTO ${CEILINGS_TABLE} (recipient, ceiling) VALUES (?, ?) ON CONFLICT(recipient) DO UPDATE SET ceiling = excluded.ceiling`,
         [recipientKey(recipient), JSON.stringify(ceiling)],
+      )
+    },
+    strategyFailure: recipient => failureOf(port, recipient),
+    putStrategyFailure(recipient, failure) {
+      if (failure === null) {
+        port.execute(`DELETE FROM ${FAILURES_TABLE} WHERE recipient = ?`, [recipientKey(recipient)])
+        return
+      }
+      port.execute(
+        `INSERT INTO ${FAILURES_TABLE} (recipient, record) VALUES (?, ?) ON CONFLICT(recipient) DO UPDATE SET record = excluded.record`,
+        [recipientKey(recipient), JSON.stringify({ recipient, failure })],
       )
     },
     strategy: recipient => strategyOf(port, recipient),

@@ -17,6 +17,7 @@ import type {
   Subscription,
   SubscriptionKey,
   UnitKind,
+  StrategyFailure,
   WakeCeiling,
 } from '@omne-harness/notification-contract'
 
@@ -67,6 +68,8 @@ export interface NotificationTxn {
   putFocus(recipient: RecipientRef, on: boolean): void
   ceiling(recipient: RecipientRef): WakeCeiling | null
   putCeiling(recipient: RecipientRef, ceiling: WakeCeiling | null): void
+  strategyFailure(recipient: RecipientRef): StrategyFailure | null
+  putStrategyFailure(recipient: RecipientRef, failure: StrategyFailure | null): void
 
   nextSequence(): number
   notification(recipient: RecipientRef, identity: SendIdentity): NotificationRecord | null

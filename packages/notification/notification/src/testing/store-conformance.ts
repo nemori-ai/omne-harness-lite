@@ -10,6 +10,7 @@ import {
   UNMARKED,
   type EventFacts,
   type RecipientRef,
+  type StrategyFailure,
   unitId,
   type DestinationRef,
   type SendRequest,
@@ -39,6 +40,8 @@ export const DEFAULTS: RecipientDefaults = {
 }
 const at = (minute: number) =>
   instantSchema.parse(new Date(Date.UTC(2026, 10, 18, 6, minute)).toISOString())
+const UNCHOSEN = { strategy: null, focus: false, ceiling: null, failure: null } as const
+const failed = (reason: string, minute: number) => ({ kind: 'demo', reason, at: at(minute) })
 
 function request(
   eventId: string,
@@ -416,6 +419,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         destinations: [],
         beats: [{ recipient: PERSON, beat: { kind: 'default' } }],
         due: [],
+        failures: [],
       })
       const agent: RecipientRef = { kind: 'agent', ref: 'a1' }
       committed(await store.accept(T1, command('e1', { named: [agent] })))
@@ -648,9 +652,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       assert.deepEqual(await facts(5), {
         lastUnitAt: [null, null],
         recentUnits: [],
-        strategy: null,
-        focus: false,
-        ceiling: null,
+        ...UNCHOSEN,
       })
       committed(await store.formStrong(T1, { ...FORM, now: at(2) }))
       assert.deepEqual(
@@ -673,33 +675,25 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       assert.deepEqual(await facts(5), {
         lastUnitAt: [at(6), null],
         recentUnits: [at(2), at(6)],
-        strategy: null,
-        focus: false,
-        ceiling: null,
+        ...UNCHOSEN,
       })
       assert.deepEqual(await facts(1), {
         lastUnitAt: [at(6), null],
         recentUnits: [at(6)],
-        strategy: null,
-        focus: false,
-        ceiling: null,
+        ...UNCHOSEN,
       })
       assert.deepEqual(
         value(await store.attention(T1, { kind: 'agent', ref: 'a1' }, [id('s1')], 5)),
         {
           lastUnitAt: [null],
           recentUnits: [],
-          strategy: null,
-          focus: false,
-          ceiling: null,
+          ...UNCHOSEN,
         },
       )
       assert.deepEqual(value(await store.attention(T2, PERSON, [id('s1')], 5)), {
         lastUnitAt: [null],
         recentUnits: [],
-        strategy: null,
-        focus: false,
-        ceiling: null,
+        ...UNCHOSEN,
       })
     },
   },
@@ -721,9 +715,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       assert.deepEqual(value(await store.attention(T1, PERSON, [identity], 5)), {
         lastUnitAt: [null],
         recentUnits: [at(1)],
-        strategy: null,
-        focus: false,
-        ceiling: null,
+        ...UNCHOSEN,
       })
       assert.deepEqual(
         value(await store.attention(T1, PERSON, [{ ...identity, eventId: '' }], 5)).lastUnitAt,
@@ -974,6 +966,31 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       assert.equal(await ceilingOf(agent), null)
       assert.deepEqual(await ceilingOf(other), wider)
       assert.deepEqual(value(await store.strategy(T1, agent)), record)
+    },
+  },
+  {
+    name: 'a strategy failure is one per recipient: noted, listed, replaced, cleared by a switch',
+    async run(create) {
+      const store = await create()
+      const [a1, f1, f2] = [
+        { kind: 'agent', ref: 'a1' } as const,
+        failed('boom', 1),
+        failed('x', 2),
+      ]
+      const note = async (recipient: RecipientRef, failure: StrategyFailure | null) =>
+        committed(await store.noteStrategyFailure(T1, { recipient, failure }))
+      const of = async (r: RecipientRef, t = T1) =>
+        value(await store.attention(t, r, [], 5)).failure
+      const listed = async () => value(await store.delivery(T1, at(0))).failures
+      await note(a1, f1)
+      assert.deepEqual([await of(a1), await of(PERSON), await of(a1, T2)], [f1, null, null])
+      await note(a1, f2)
+      await note(PERSON, f1)
+      await note(PERSON, null)
+      assert.deepEqual([await of(a1), await listed()], [f2, [{ recipient: a1, failure: f2 }]])
+      const chosen = { kind: 'other', params: {} }
+      committed(await store.setStrategy(T1, { recipient: a1, chosen, at: at(3) }))
+      assert.deepEqual([await of(a1), await listed()], [null, []])
     },
   },
 ]

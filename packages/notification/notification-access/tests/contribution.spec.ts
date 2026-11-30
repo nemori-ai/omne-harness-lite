@@ -886,6 +886,7 @@ describe('the strategy of a recipient', () => {
         effective: { ...tiered, revision: 0, since: '1970-01-01T00:00:00.000Z' },
         focus: false,
         ceiling: null,
+        failure: null,
       },
     })
     const set = { recipient: person, chosen: tiered }
@@ -905,6 +906,19 @@ describe('the strategy of a recipient', () => {
     expect(await w.call('set-focus', { recipient: agent('a'), on: true })).toEqual({
       outcome: 'invalid',
       body: { reason: 'request' },
+    })
+  })
+
+  it('reads the failure of the chosen kind as it was noted', async () => {
+    const w = world()
+    const failure = { kind: 'demo.kind', reason: 'timed-out', at: '2026-11-18T06:02:00.000Z' }
+    await w.store.noteStrategyFailure(tenantIdSchema.parse(TENANT), {
+      recipient: person,
+      failure: failure as never,
+    })
+    expect(await w.call('read-strategy', { recipient: person })).toMatchObject({
+      outcome: 'succeeded',
+      body: { failure },
     })
   })
 

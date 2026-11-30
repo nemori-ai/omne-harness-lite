@@ -28,6 +28,7 @@ import {
   type SourceLookup,
   type SourceName,
   type StandingRead,
+  type HostedStrategyKind,
   type StrategyKind,
   type StrategyLookup,
   type TenantId,
@@ -330,7 +331,7 @@ export function channelsOn(tree: Pick<DynamisService, 'registry'>, scopeOf: Scop
 export function strategiesOn(tree: Pick<DynamisService, 'registry'>, scopeOf: ScopeOf) {
   return {
     lookup(name: string, tenant: TenantId): StrategyLookup {
-      const listing = list<StrategyKind>(
+      const listing = list<HostedStrategyKind>(
         tree.registry(),
         NOTIFICATION_STRATEGIES_POINT,
         name,

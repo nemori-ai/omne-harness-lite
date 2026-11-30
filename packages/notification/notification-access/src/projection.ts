@@ -146,6 +146,7 @@ export function strategyOf({
   effective,
   focus,
   ceiling,
+  failure,
 }: StrategyReading): NotificationStrategyBody {
   const { kind, params, revision, since } = effective
   return {
@@ -153,5 +154,9 @@ export function strategyOf({
     effective: { kind, params: treeOf(params), revision, since: instantOf(since) },
     focus,
     ceiling: ceiling === null ? null : { windowMs: ceiling.windowMs, max: ceiling.max },
+    failure:
+      failure === null
+        ? null
+        : { kind: failure.kind, reason: failure.reason, at: instantOf(failure.at) },
   }
 }

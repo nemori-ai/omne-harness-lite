@@ -34,7 +34,7 @@ import {
 import { createChanges, inAppChannel, observed } from './changes.ts'
 import { createWakeUps, type Timers } from './hints.ts'
 import { parsePolicy } from './policy.ts'
-import { AGENT_POSTS, blockedItems, NOTIFICATION_SYSTEM } from './sources.ts'
+import { AGENT_POSTS, blockedItems, NOTIFICATION_SYSTEM, unavailableItems } from './sources.ts'
 import { createSqlNotificationStore, type NotificationSqlOptions } from './storage/store.ts'
 
 export type NotificationLocalOptions = Readonly<{
@@ -82,7 +82,7 @@ export type NotificationLocalApplication = NotificationFaces &
     channels: NotificationChannels
     catalogChanged(): void
     changes: NotificationChangeFeed
-    /** The standing items this group publishes about itself for one tenant: its blocked destinations. */
+    /** The standing items this group publishes about itself for one tenant: its blocked destinations and the kinds that failed. */
     blocked(tenant: TenantId): Promise<StandingRead>
     look(tenant: TenantId): void
     /** Does what is due for every tenant. Runs at start and on an interval, so a lost wake-up is made up. */
@@ -249,7 +249,8 @@ export async function createNotificationLocalApplication(
     async blocked(tenant) {
       const state = await store.delivery(tenant, clock.now())
       if (state.kind === 'unavailable') return { kind: 'unknown' }
-      return { kind: 'ok', items: blockedItems(state.value.destinations) }
+      const { destinations, failures } = state.value
+      return { kind: 'ok', items: [...blockedItems(destinations), ...unavailableItems(failures)] }
     },
     scan,
     close() {

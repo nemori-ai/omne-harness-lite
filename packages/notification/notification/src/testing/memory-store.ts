@@ -15,6 +15,7 @@ import {
   type RecipientRef,
   type SendIdentity,
   type StrategyRecord,
+  type StrategyFailure,
   type WakeCeiling,
   type Subscription,
   type SubscriptionKey,
@@ -36,6 +37,7 @@ import {
   writeCeiling,
   writeFocus,
   writeStrategy,
+  writeStrategyFailure,
   writeSubscription,
 } from '../transactions/subscribe.ts'
 import type { NotificationTxn, SendRecord, StoredUnit } from '../txn.ts'
@@ -50,6 +52,7 @@ export type TenantFacts = {
   strategies: Map<string, StrategyRecord>
   focus: Set<string>
   ceilings: Map<string, WakeCeiling>
+  failures: Map<string, Readonly<{ recipient: RecipientRef; failure: StrategyFailure }>>
   destinations: Map<string, Destination>
   units: Map<string, StoredUnit>
   reminders: Set<string>
@@ -76,6 +79,7 @@ const emptyFacts = (): TenantFacts => ({
   strategies: new Map(),
   focus: new Set(),
   ceilings: new Map(),
+  failures: new Map(),
   destinations: new Map(),
   units: new Map(),
   reminders: new Set(),
@@ -191,6 +195,11 @@ export function memoryTxn(facts: TenantFacts): NotificationTxn {
     putCeiling(recipient, ceiling) {
       if (ceiling === null) facts.ceilings.delete(recipientKey(recipient))
       else facts.ceilings.set(recipientKey(recipient), ceiling)
+    },
+    strategyFailure: recipient => facts.failures.get(recipientKey(recipient))?.failure ?? null,
+    putStrategyFailure(recipient, failure) {
+      if (failure === null) facts.failures.delete(recipientKey(recipient))
+      else facts.failures.set(recipientKey(recipient), { recipient, failure })
     },
     nextSequence: () => ++facts.sequence,
     notification: (recipient, identity) =>
@@ -350,6 +359,8 @@ export function createMemoryStore(): MemoryStore {
     setStrategy: (tenant, command) => commit(tenant, txn => writeStrategy(txn, command)),
     setFocus: (tenant, command) => commit(tenant, txn => writeFocus(txn, command)),
     setCeiling: (tenant, command) => commit(tenant, txn => writeCeiling(txn, command)),
+    noteStrategyFailure: (tenant, command) =>
+      commit(tenant, txn => writeStrategyFailure(txn, command)),
     subscription: async (tenant, key) =>
       read(tenant, facts => facts.subscriptions.get(subscriptionKey(key)) ?? null),
     subscriptions: async (tenant, recipient) =>
@@ -375,6 +386,7 @@ export function createMemoryStore(): MemoryStore {
         due: [...facts.units.values()].filter(
           unit => unit.state === 'pending' && unit.dueAt <= now,
         ),
+        failures: [...facts.failures.values()],
       })),
     pendingStrong: async (tenant, ref, now) =>
       read(tenant, facts => {
@@ -389,6 +401,7 @@ export function createMemoryStore(): MemoryStore {
         strategy: strategyOf(facts, recipient),
         focus: facts.focus.has(recipientKey(recipient)),
         ceiling: facts.ceilings.get(recipientKey(recipient)) ?? null,
+        failure: facts.failures.get(recipientKey(recipient))?.failure ?? null,
       })),
     unresolved: async (tenant, recipient) =>
       read(tenant, facts => memoryTxn(facts).unresolved(recipient)),

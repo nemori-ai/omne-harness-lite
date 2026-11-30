@@ -16,6 +16,7 @@ export type StrategyReading = Readonly<{
   effective: AttentionStrategy
   focus: boolean
   ceiling: WakeCeiling | null
+  failure: StrategyFailure | null
 }>
 
 export type StrategyFailure = Readonly<{ kind: string; reason: string; at: Instant }>
@@ -71,6 +72,17 @@ export interface StrategyKind {
   usesZone?(params: unknown): boolean
   wakesWithin?(params: unknown, windowMs: number): number
 }
+
+type MaybeAsync<F> = F extends (...args: infer A) => infer R ? (...args: A) => R | Promise<R> : F
+export type HostedStrategyKind = Readonly<{
+  title: string
+  batches: MaybeAsync<StrategyKind['batches']>
+  batchOf: MaybeAsync<StrategyKind['batchOf']>
+  validate: MaybeAsync<StrategyKind['validate']>
+  plan: MaybeAsync<StrategyKind['plan']>
+  usesZone?: MaybeAsync<NonNullable<StrategyKind['usesZone']>>
+  wakesWithin?: MaybeAsync<NonNullable<StrategyKind['wakesWithin']>>
+}>
 
 export function boundsHold(batches: readonly Batch[], ceiling: WakeCeiling | null): boolean {
   return ceiling === null || batches.every(batch => batch.boundMs >= ceiling.windowMs)
@@ -145,7 +157,7 @@ export function hostDecision(
 }
 
 export type StrategyLookup =
-  | Readonly<{ kind: 'registered'; strategy: StrategyKind }>
+  | Readonly<{ kind: 'registered'; strategy: HostedStrategyKind }>
   | Readonly<{ kind: 'absent' }>
 
 const STRATEGY_FUNCTIONS = ['batches', 'batchOf', 'validate', 'plan'] as const

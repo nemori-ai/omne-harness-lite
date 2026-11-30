@@ -4,6 +4,7 @@ import {
   type Instant,
   type RecipientRef,
   type StrategyChoice,
+  type StrategyFailure,
   type StrategyRecord,
   type Subscription,
   type SubscriptionKey,
@@ -66,5 +67,16 @@ export function writeStrategy(txn: NotificationTxn, command: StrategyCommand): S
   const revision = (txn.strategy(command.recipient)?.revision ?? 0) + 1
   const record = { chosen: command.chosen, revision, since: command.at }
   txn.putStrategy(command.recipient, record)
+  txn.putStrategyFailure(command.recipient, null)
   return record
+}
+
+export type StrategyFailureCommand = Readonly<{
+  recipient: RecipientRef
+  failure: StrategyFailure | null
+}>
+
+export function writeStrategyFailure(txn: NotificationTxn, command: StrategyFailureCommand): null {
+  txn.putStrategyFailure(command.recipient, command.failure)
+  return null
 }

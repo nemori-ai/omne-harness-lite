@@ -21,6 +21,8 @@ import {
   recentUnits,
   strategyOf,
   ceilingOf,
+  failureOf,
+  failuresOf,
   focusOf,
   notificationOf,
   recipientsOf,
@@ -111,6 +113,7 @@ function delivery(port: SqlPort, now: string): DeliveryState {
     destinations: select(port, all, []).map(row => parsed(destinationSchema, row[0])),
     beats: recipientsOf(port).map(recipient => ({ recipient, beat: beatOf(port, recipient) })),
     due: select(port, due, [now]).map(row => parsed(storedUnitSchema, row[0])),
+    failures: failuresOf(port),
   }
 }
 
@@ -152,6 +155,7 @@ const READS = {
       strategy: strategyOf(port, recipient),
       focus: focusOf(port, recipient),
       ceiling: ceilingOf(port, recipient),
+      failure: failureOf(port, recipient),
     }
   },
   unresolved: (port: SqlPort, recipient: RecipientRef) => sqlTxn(port).unresolved(recipient),

@@ -65,6 +65,7 @@ const WRITES = [
   'setStrategy',
   'setFocus',
   'setCeiling',
+  'noteStrategyFailure',
   'destination',
 ] as const
 

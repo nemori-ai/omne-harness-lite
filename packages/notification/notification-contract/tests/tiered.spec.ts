@@ -9,6 +9,7 @@ import {
   tieredKind,
   type BoxEntry,
   type DestinationFacts,
+  type HostedStrategyKind,
   type Instant,
   type PendingNotification,
   type RecipientRef,
@@ -216,5 +217,14 @@ describe('validating the params of notification.tiered', () => {
             max: 1,
           }).kind === 'usable',
         )
+  })
+})
+
+describe('a kind as the host holds it', () => {
+  it('takes the synchronous official kind as it is', async () => {
+    const hosted: HostedStrategyKind = tieredKind
+    expect(await hosted.batches(tieredDefaults(null))).toEqual(
+      tieredKind.batches(tieredDefaults(null)),
+    )
   })
 })

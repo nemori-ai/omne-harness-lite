@@ -86,6 +86,7 @@ export function createSqlNotificationStore(options: NotificationSqlOptions): Not
     setStrategy: (tenant, command) => commit(tenant, 'setStrategy', command),
     setFocus: (tenant, command) => commit(tenant, 'setFocus', command),
     setCeiling: (tenant, command) => commit(tenant, 'setCeiling', command),
+    noteStrategyFailure: (tenant, command) => commit(tenant, 'noteStrategyFailure', command),
     destination: (tenant, command) => commit(tenant, 'destination', command),
     formStrong: (tenant, command) => commit(tenant, 'formStrong', command),
     formBeat: (tenant, command) => commit(tenant, 'formBeat', command),

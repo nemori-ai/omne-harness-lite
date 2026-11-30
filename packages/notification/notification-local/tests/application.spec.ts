@@ -5,6 +5,7 @@ import { fakeChannel } from '@omne-harness/notification/testing'
 import {
   AGENT_POSTS,
   createNotificationLocalApplication,
+  createSqlNotificationStore,
   IN_APP,
   NotificationPolicyError,
 } from '@omne-harness/notification-local'
@@ -212,6 +213,43 @@ describe('the builtin source, channel and standing items', () => {
     })
     expect(await unbound.blocked(T1)).toEqual({ kind: 'unknown' })
     await unbound.close()
+  })
+
+  it('publishes a failed attention strategy as a standing item of its own until the failure is cleared', async () => {
+    const app = await open()
+    const store = createSqlNotificationStore(app.local.sql)
+    const agent: RecipientRef = { kind: 'agent', ref: 'helper' }
+    const failure = { kind: 'demo.kind', reason: 'timed-out', at: '2026-11-18T06:02:00.000Z' }
+    for (const recipient of [person, agent])
+      await store.noteStrategyFailure(T1, { recipient, failure: failure as never })
+    const items = await app.application.blocked(T1)
+    expect(items).toEqual({
+      kind: 'ok',
+      items: [
+        {
+          id: 'strategy-unavailable:person',
+          source: 'notification.system',
+          type: 'strategy-unavailable',
+          subject: 'person',
+          title: '注意力策略不可用：你选的「demo.kind」timed-out，现在照缺省策略提醒',
+          locator: null,
+          since: '2026-11-18T06:02:00.000Z',
+        },
+        {
+          id: 'strategy-unavailable:agent:helper',
+          source: 'notification.system',
+          type: 'strategy-unavailable',
+          subject: 'agent:helper',
+          title: '注意力策略不可用：helper选的「demo.kind」timed-out，现在照缺省策略提醒',
+          locator: null,
+          since: '2026-11-18T06:02:00.000Z',
+        },
+      ],
+    })
+    expect(await app.application.blocked(T2)).toEqual({ kind: 'ok', items: [] })
+    for (const recipient of [person, agent])
+      await store.noteStrategyFailure(T1, { recipient, failure: null })
+    expect(await app.application.blocked(T1)).toEqual({ kind: 'ok', items: [] })
   })
 })
 

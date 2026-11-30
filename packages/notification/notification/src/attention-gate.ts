@@ -6,9 +6,9 @@ import {
   hostDecision,
   remindable,
   snoozeDue,
-  tieredDefaults,
   tieredKind,
-  type AttentionStrategy,
+  instantSchema,
+  type Batch,
   type BoxEntry,
   type Destination,
   type Due,
@@ -18,7 +18,9 @@ import {
   type RecipientRef,
   type SendIdentity,
   type StrategyAnswer,
-  type StrategyKind,
+  type HostedStrategyKind,
+  type StrategyFailure,
+  type StrategyView,
   type StrategyRecord,
   type TenantId,
   type WakeCeiling,
@@ -46,26 +48,103 @@ export type GateInput = Readonly<{
   box: readonly BoxEntry[] | null
 }>
 
-const ZERO = new Date(0).toISOString() as Instant
 const FAR = new Date(Date.UTC(9999, 0, 1)).toISOString() as Instant
 const earlier = (instant: Instant): Instant =>
   new Date(Date.parse(instant) - 1).toISOString() as Instant
 
-function kindFor(
+type Asked =
+  | Readonly<{
+      kind: 'asked'
+      batches: readonly Batch[]
+      pending: Pending[]
+      answer: StrategyAnswer
+    }>
+  | Readonly<{ kind: 'failed'; reason: string }>
+type ViewFor = (
+  pending: readonly Pending[],
+  zoned: boolean,
+) => Promise<Omit<StrategyView, 'params'>>
+
+const failed = (reason: string) => ({ kind: 'failed', reason }) as const
+const shapeOf = (batch: unknown) =>
+  typeof batch === 'object' &&
+  batch !== null &&
+  typeof (batch as Batch).name === 'string' &&
+  Number.isInteger((batch as Batch).boundMs) &&
+  (batch as Batch).boundMs > 0
+const instantOrNull = (value: unknown) => value === null || instantSchema.safeParse(value).success
+
+async function askKind(
+  kind: HostedStrategyKind,
+  params: unknown,
+  entries: readonly Omit<Pending, 'batch'>[],
+  viewFor: ViewFor,
+): Promise<Asked> {
+  try {
+    const batches: unknown = await kind.batches(params)
+    if (!Array.isArray(batches) || batches.length === 0 || !batches.every(shapeOf))
+      return failed('batches did not answer a non-empty list of batches')
+    const names = new Set((batches as Batch[]).map(batch => batch.name))
+    const pending: Pending[] = []
+    for (const entry of entries) {
+      const batch: unknown = await kind.batchOf(params, entry)
+      if (typeof batch !== 'string' || !names.has(batch))
+        return failed(`batchOf answered a batch that batches does not name: ${String(batch)}`)
+      pending.push({ ...entry, batch })
+    }
+    const zoned: unknown = (await kind.usesZone?.(params)) ?? true
+    if (typeof zoned !== 'boolean') return failed('usesZone did not answer a boolean')
+    const answer: unknown = await kind.plan({ ...(await viewFor(pending, zoned)), params })
+    const { remind, askAgainAt } = (answer ?? {}) as Partial<StrategyAnswer>
+    if (!Array.isArray(remind) || !remind.every(id => typeof id === 'string'))
+      return failed('plan answered a remind that is not a list of strings')
+    if (!instantOrNull(askAgainAt))
+      return failed('plan answered an askAgainAt that is not an instant')
+    return { kind: 'asked', batches: batches as Batch[], pending, answer: answer as StrategyAnswer }
+  } catch (error) {
+    return failed(error instanceof Error ? error.message : String(error))
+  }
+}
+
+async function chosenOrDefault(
   input: GateInput,
   record: StrategyRecord | null,
   ceiling: WakeCeiling | null,
-): Readonly<{
-  strategy: AttentionStrategy
-  kind: StrategyKind
-  params: unknown
-}> {
-  const defaults = tieredDefaults(input.beatMinutes)
+  entries: readonly Omit<Pending, 'batch'>[],
+  viewFor: ViewFor,
+): Promise<Readonly<{ asked: Asked; failure: string | null }>> {
   const strategy = effectiveStrategy(record, input.beatMinutes, ceiling)
   const found = input.strategies?.lookup(strategy.kind, input.tenant)
-  return found?.kind === 'registered'
-    ? { strategy, kind: found.strategy, params: strategy.params }
-    : { strategy: { ...strategy, since: ZERO }, kind: tieredKind, params: defaults }
+  const asked =
+    found?.kind === 'registered'
+      ? await askKind(found.strategy, strategy.params, entries, viewFor)
+      : failed('the kind is not on the point now')
+  if (asked.kind === 'asked') return { asked, failure: null }
+  const defaults = effectiveStrategy(null, input.beatMinutes, ceiling).params
+  const fallback = await askKind(tieredKind, defaults, entries, viewFor)
+  return { asked: fallback, failure: record?.chosen == null ? null : asked.reason }
+}
+
+async function noteFailure(
+  input: GateInput,
+  record: StrategyRecord | null,
+  known: StrategyFailure | null,
+  reason: string | null,
+): Promise<void> {
+  const kind = record?.chosen?.kind
+  if (kind === undefined) return
+  const next = reason === null ? null : { kind, reason, at: input.now }
+  const same =
+    next === null ? known === null : known?.kind === next.kind && known.reason === next.reason
+  if (same) return
+  try {
+    await input.store.noteStrategyFailure(input.tenant, {
+      recipient: input.recipient,
+      failure: next,
+    })
+  } catch {
+    return
+  }
 }
 
 async function zoneFor(input: GateInput, used: boolean): Promise<string | null> {
@@ -140,9 +219,9 @@ async function lastUnits(input: GateInput, first: readonly BoxEntry[], rest: rea
     const old = entry.level === 'strong' || entry.sequence <= floor
     return old ? earlier(entry.acceptedAt) : null
   })
-  const { recentUnits, strategy, focus } = read.value
+  const { recentUnits, strategy, focus, failure } = read.value
   const lastAt = (at: number) => unitAt(at)
-  return { firstAt, remindedAt, lastAt, recentUnits, strategy, focus, ceiling }
+  return { firstAt, remindedAt, lastAt, recentUnits, strategy, focus, ceiling, failure }
 }
 
 type Known = NonNullable<Awaited<ReturnType<typeof lastUnits>>>
@@ -252,8 +331,7 @@ export async function gateOf(input: GateInput): Promise<Gate> {
   const facts = input.box === null ? null : await factsOf(input, input.box)
   if (facts === null) return null
   const { ceiling, recentUnits } = facts.known
-  const { strategy, kind, params } = kindFor(input, facts.known.strategy, ceiling)
-  const pending: Pending[] = [
+  const entries = [
     ...facts.first.map((entry, at) =>
       pendingOf(entry, facts.known.firstAt[at] ?? null, input.now, facts.known.lastAt(at)),
     ),
@@ -265,20 +343,19 @@ export async function gateOf(input: GateInput): Promise<Gate> {
         facts.known.lastAt(facts.first.length + at),
       ),
     ),
-  ].map(entry => ({ ...entry, batch: kind.batchOf(params, entry) }))
-  if (pending.length === 0) return null
-  const batches = kind.batches(params) ?? []
+  ]
+  if (entries.length === 0) return null
+  const record = facts.known.strategy
+  const viewFor: ViewFor = (pending, zoned) => viewOf(input, facts, pending, zoned)
+  const { asked, failure } = await chosenOrDefault(input, record, ceiling, entries, viewFor)
+  await noteFailure(input, record, facts.known.failure, failure)
+  if (asked.kind === 'failed') return null
+  const { batches, pending, answer } = asked
+  const since = record?.since ?? effectiveStrategy(null, input.beatMinutes).since
   const due: Due[] = pending.map(entry => ({
     id: entry.id,
-    deadline: deadlineOf(entry, strategy, batches) ?? FAR,
+    deadline: deadlineOf(entry, { since }, batches) ?? FAR,
   }))
-  const view = await viewOf(input, facts, pending, kind.usesZone?.(params) ?? true)
-  let answer: StrategyAnswer
-  try {
-    answer = kind.plan({ ...view, params })
-  } catch {
-    answer = tieredKind.plan({ ...view, params: tieredDefaults(input.beatMinutes) })
-  }
   const { now } = input
   const unitsInWindow = inWindow(recentUnits, now, ceiling)
   const decision = hostDecision({ now, due, ceiling, unitsInWindow, answer })

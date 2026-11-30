@@ -258,6 +258,7 @@ describe('the strategy record of a recipient, read and set by the owner', () => 
         effective: { kind: TIERED_KIND, params: tieredDefaults(30), revision: 0, since: ZERO },
         focus: false,
         ceiling: null,
+        failure: null,
       },
     })
   })
@@ -267,7 +268,7 @@ describe('the strategy record of a recipient, read and set by the owner', () => 
     const chosen = { kind: TIERED_KIND, params: weeklyParams }
     w.clock.set('2026-11-18T06:05:00.000Z')
     const effective = { ...chosen, revision: 1, since: w.clock.now() }
-    const switched = { chosen, effective, focus: false, ceiling: null }
+    const switched = { chosen, effective, focus: false, ceiling: null, failure: null }
     expect(await w.subscriptions.setStrategy(w.ctx, PERSON, chosen)).toEqual({
       kind: 'done',
       recalled: false,

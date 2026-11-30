@@ -153,7 +153,7 @@ describe('the sources this group registers for itself', () => {
     })
   })
 
-  it('its own standing item: a blocked destination, for people only, that nobody can be named for', () => {
+  it('its own standing items: a blocked destination and a failed strategy, for people only, that nobody can be named for', () => {
     expect(NOTIFICATION_SYSTEM).toEqual({
       name: 'notification.system',
       label: '通知',
@@ -164,6 +164,17 @@ describe('the sources this group registers for itself', () => {
           description: '通知推不到某个投递去处。通知仍在收件箱里。',
           kind: { kind: 'standing', binding: 'notification.delivery-blocked' },
           subject: { presence: 'required', hint: '受阻的投递去处' },
+          subscribable: ['person'],
+          nameable: [],
+          defaults: { person: 'weak', agent: 'off' },
+          external: false,
+        },
+        {
+          name: 'strategy-unavailable',
+          label: '策略不可用',
+          description: '某个收件人选的注意力策略这一次答不出，通知照缺省策略提醒。',
+          kind: { kind: 'standing', binding: 'notification.strategy-unavailable' },
+          subject: { presence: 'required', hint: '策略不可用的收件人' },
           subscribable: ['person'],
           nameable: [],
           defaults: { person: 'weak', agent: 'off' },

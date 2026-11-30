@@ -218,39 +218,47 @@ async function reading(deps: SubscriptionsDependencies, ctx: CallContext, recipi
   const beat = await deps.store.beat(ctx.tenant, recipient)
   if (facts.kind === 'unavailable' || beat.kind === 'unavailable') return null
   const minutes = minutesOf(beat.value, deps.defaultBeatMinutes ?? null)
-  const { strategy: record, focus, ceiling } = facts.value
-  return { record, minutes, focus, ceiling }
+  const { strategy: record, focus, ceiling, failure } = facts.value
+  return { record, minutes, focus, ceiling, failure }
 }
 
 type Read = NonNullable<Awaited<ReturnType<typeof reading>>>
 
-function choiceRefusal(
+async function choiceRefusal(
   deps: SubscriptionsDependencies,
   ctx: CallContext,
   chosen: StrategyChoice,
   ceiling: WakeCeiling | null,
-): StrategyRefusal | null {
+): Promise<StrategyRefusal | null> {
   if (chosen === null) return null
   const found = deps.strategies?.lookup(chosen.kind, ctx.tenant)
   if (found?.kind !== 'registered') return 'unknown-kind'
-  const checked = found.strategy.validate(chosen.params, ceiling)
-  if (checked.kind === 'refused') return { kind: 'not-usable', why: checked.reason }
-  if (ctx.actor.kind !== 'agent' || ceiling === null) return null
-  const wakes = found.strategy.wakesWithin?.(chosen.params, ceiling.windowMs) ?? Infinity
-  return wakes > ceiling.max ? { kind: 'over-ceiling', ceiling } : null
+  try {
+    const checked = await found.strategy.validate(chosen.params, ceiling)
+    if (checked.kind === 'refused') return { kind: 'not-usable', why: checked.reason }
+    if (ctx.actor.kind !== 'agent' || ceiling === null) return null
+    const wakes = (await found.strategy.wakesWithin?.(chosen.params, ceiling.windowMs)) ?? Infinity
+    return wakes > ceiling.max ? { kind: 'over-ceiling', ceiling } : null
+  } catch (error) {
+    return { kind: 'not-usable', why: error instanceof Error ? error.message : String(error) }
+  }
 }
 
-function shorterBatch(
+async function shorterBatch(
   deps: SubscriptionsDependencies,
   ctx: CallContext,
   chosen: StrategyChoice,
   ceiling: WakeCeiling | null,
-): string | null {
+): Promise<string | null> {
   if (chosen === null || ceiling === null) return null
   const found = deps.strategies?.lookup(chosen.kind, ctx.tenant)
   if (found?.kind !== 'registered') return null
-  const batches = found.strategy.batches(chosen.params) ?? []
-  return batches.find(batch => batch.boundMs < ceiling.windowMs)?.name ?? null
+  try {
+    const batches = (await found.strategy.batches(chosen.params)) ?? []
+    return batches.find(batch => batch.boundMs < ceiling.windowMs)?.name ?? null
+  } catch {
+    return null
+  }
 }
 
 function strategyMethods(
@@ -281,7 +289,7 @@ function strategyMethods(
       const { recipient } = settled
       const current = await reading(deps, ctx, recipient)
       if (current === null) return UNAVAILABLE
-      const refusal = choiceRefusal(deps, ctx, chosen, current.ceiling)
+      const refusal = await choiceRefusal(deps, ctx, chosen, current.ceiling)
       if (refusal !== null) return refuse(refusal)
       if (sameChoice(current.record?.chosen ?? null, chosen))
         return { kind: 'done', recalled: true, value: readingOf(current) }
@@ -293,7 +301,7 @@ function strategyMethods(
       return {
         kind: 'done',
         recalled: false,
-        value: readingOf({ ...current, record: answer.value }),
+        value: readingOf({ ...current, record: answer.value, failure: null }),
       }
     },
 
@@ -322,7 +330,7 @@ function strategyMethods(
       if (blocked !== null) return blocked
       const current = await reading(deps, ctx, recipient.ok)
       if (current === null) return UNAVAILABLE
-      const batch = shorterBatch(deps, ctx, current.record?.chosen ?? null, ceiling)
+      const batch = await shorterBatch(deps, ctx, current.record?.chosen ?? null, ceiling)
       if (batch !== null) return refuse({ kind: 'bound-shorter', batch })
       if (sameCeiling(current.ceiling, ceiling))
         return { kind: 'done', recalled: true, value: readingOf(current) }
@@ -338,11 +346,12 @@ function strategyMethods(
 const sameCeiling = (a: WakeCeiling | null, b: WakeCeiling | null) =>
   a === null || b === null ? a === b : a.windowMs === b.windowMs && a.max === b.max
 
-const readingOf = ({ record, minutes, focus, ceiling }: Read): StrategyReading => ({
+const readingOf = ({ record, minutes, focus, ceiling, failure }: Read): StrategyReading => ({
   chosen: record?.chosen ?? null,
   effective: effectiveStrategy(record, minutes, ceiling),
   focus,
   ceiling,
+  failure,
 })
 
 function canonical(value: unknown): string {

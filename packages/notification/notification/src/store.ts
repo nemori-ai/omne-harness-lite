@@ -14,6 +14,7 @@ import type {
   RecipientRef,
   SendIdentity,
   SourceName,
+  StrategyFailure,
   StrategyRecord,
   WakeCeiling,
   Subscription,
@@ -36,6 +37,7 @@ import type {
   FocusCommand,
   CeilingCommand,
   StrategyCommand,
+  StrategyFailureCommand,
   SubscribeCommand,
   SubscribeResult,
 } from './transactions/subscribe.ts'
@@ -54,6 +56,7 @@ export type DeliveryState = Readonly<{
   destinations: readonly Destination[]
   beats: readonly Readonly<{ recipient: RecipientRef; beat: Beat }>[]
   due: readonly StoredUnit[]
+  failures: readonly Readonly<{ recipient: RecipientRef; failure: StrategyFailure }>[]
 }>
 
 export type SendView = Readonly<{
@@ -71,6 +74,7 @@ export interface NotificationStore {
   setStrategy(tenant: TenantId, command: StrategyCommand): Promise<StoreAnswer<StrategyRecord>>
   setFocus(tenant: TenantId, command: FocusCommand): Promise<StoreAnswer<null>>
   setCeiling(tenant: TenantId, command: CeilingCommand): Promise<StoreAnswer<null>>
+  noteStrategyFailure(tenant: TenantId, command: StrategyFailureCommand): Promise<StoreAnswer<null>>
   destination<C extends DestinationCommand>(
     tenant: TenantId,
     command: C,
@@ -96,7 +100,7 @@ export interface NotificationStore {
     tenant: TenantId,
     recipient: RecipientRef,
   ): Promise<StoreRead<readonly Destination[]>>
-  /** What the delivery has to look at now: every destination, every beat, the units that are due. */
+  /** What the delivery has to look at now: every destination, every beat, the units that are due, every recipient's strategy failure. */
   delivery(tenant: TenantId, now: Instant): Promise<StoreRead<DeliveryState>>
   pendingStrong(
     tenant: TenantId,
@@ -125,4 +129,5 @@ export type AttentionFacts = Readonly<{
   strategy: StrategyRecord | null
   focus: boolean
   ceiling: WakeCeiling | null
+  failure: StrategyFailure | null
 }>
