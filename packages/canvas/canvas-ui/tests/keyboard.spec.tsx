@@ -99,6 +99,7 @@ describe('everything a person does on the canvas, with the keyboard only', () =>
     expect(await sent(world, 'arrange', piled('周报'))).toEqual({
       piles: [{ pile: id, name: '周报' }],
     })
+    expect(document.activeElement).toBe(pileHandle())
 
     tabTo(pileHandle())
     press('Enter')
@@ -179,6 +180,9 @@ describe('a pile renamed from its menu with the pointer', () => {
     press('Escape')
     await settle()
     expect(screen.queryByRole('textbox', { name: '一叠的名字' })).toBeNull()
+    expect(document.activeElement).toBe(
+      within(screen.getByRole('group', { name: '没有名字的一叠' })).getAllByRole('button')[0],
+    )
     expect(world.fake.calls.filter(call => call.operation === 'arrange')).toHaveLength(1)
   })
 

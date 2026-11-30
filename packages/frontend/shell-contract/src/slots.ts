@@ -75,7 +75,12 @@ export type FloatItem = Readonly<{
   render: (props: FloatProps) => ReactNode
 }>
 
-export type BackProps = Readonly<{ scope: string | undefined; turn: () => void; home: () => void }>
+export type BackProps = Readonly<{
+  scope: string | undefined
+  turn: () => void
+  home: () => void
+  waitingTitle?: string | undefined
+}>
 
 export type BackItem = Readonly<{
   id: string

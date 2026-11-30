@@ -248,6 +248,13 @@ function EmptySeat({
     store.getSnapshot,
     store.getSnapshot,
   )
+  const handing = useRef(false)
+  useLayoutEffect(() => {
+    if (away || !handing.current) return
+    handing.current = false
+    const at = document.activeElement
+    if (at === null || at === document.body) store.seatControl()?.focus()
+  }, [store, away])
   if (!away || point === null) return null
   return (
     <button
@@ -256,7 +263,10 @@ function EmptySeat({
       data-control="figure"
       aria-label={label}
       style={{ width: size, height: size, transform: translate(point, size) }}
-      onClick={() => onRecall?.()}
+      onClick={event => {
+        handing.current = document.activeElement === event.currentTarget
+        onRecall?.()
+      }}
     />
   )
 }

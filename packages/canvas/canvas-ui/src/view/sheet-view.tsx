@@ -23,7 +23,14 @@ import {
   viewText,
   type CanvasPreferences,
 } from '../model/preferences.ts'
-import { itemBox, pageLimits, paperSheet, pileBox, ZOOM_LIMITS } from '../model/sheet.ts'
+import {
+  itemBox,
+  pageLimits,
+  paperSheet,
+  pileBox,
+  ZOOM_LIMITS,
+  type Sheet,
+} from '../model/sheet.ts'
 import { canvasHome, canvasPaper } from '../parts.ts'
 import type { AwayPage, Reading } from '../model/reading.ts'
 import type { CanvasHost } from './element.tsx'
@@ -47,6 +54,8 @@ import { useLatest, useSame, useSteady } from './steady.ts'
 /** The seat of the figure on the back is in the middle of the sheet, at the first priority. */
 const SEAT = 'canvas'
 
+export const BARE_TEXT = '这张纸上摆你和 agent 一起看的东西：按 @ 查找摆上来，或把文件拖进来。'
+
 export type SheetViewProps = Readonly<{
   host: CanvasHost
   scope: string
@@ -58,6 +67,7 @@ export type SheetViewProps = Readonly<{
   lookAway: (limit: number, before?: number) => Promise<Reading<AwayPage>>
   dismiss: () => void
   home: () => void
+  waitingTitle?: string | undefined
 }>
 
 /** Where this device looks and whether its magnet is on: kept on the device, never on the canvas. */
@@ -191,6 +201,24 @@ function watching(pointer: React.RefObject<PaperPoint | undefined>, looks: Looke
   }
 }
 
+function Seat(
+  props: Pick<SheetViewProps, 'waitingTitle' | 'home'> & Readonly<{ sheet: Sheet; bare: boolean }>,
+): JSX.Element {
+  const { sheet, waitingTitle } = props
+  return (
+    <PaperSpot at={{ x: sheet.width / 2, y: sheet.height / 2 }}>
+      <IconButton
+        label={waitingTitle === undefined ? '回到正面' : `去${waitingTitle}`}
+        {...canvasHome.props}
+        onClick={() => props.home()}
+      >
+        <FigureSeat name={SEAT} priority={1} className="canvas-seat" />
+      </IconButton>
+      {props.bare ? <p className="canvas-bare">{BARE_TEXT}</p> : null}
+    </PaperSpot>
+  )
+}
+
 /** The sheet of the canvas, with what the server last said lies on it. */
 export function SheetView(props: SheetViewProps): JSX.Element {
   const { host, scope, canvas, state, preferences, send, dismiss } = props
@@ -273,11 +301,7 @@ export function SheetView(props: SheetViewProps): JSX.Element {
           closed={layers.finder === undefined}
           open={layers.open}
         />
-        <PaperSpot at={{ x: sheet.width / 2, y: sheet.height / 2 }}>
-          <IconButton label="回到正面" {...canvasHome.props} onClick={() => props.home()}>
-            <FigureSeat name={SEAT} priority={1} className="canvas-seat" />
-          </IconButton>
-        </PaperSpot>
+        <Seat {...props} sheet={sheet} bare={loose.length === 0 && canvas.piles.length === 0} />
         {canvas.piles.map(pile => (
           <PileView
             key={pile.id}

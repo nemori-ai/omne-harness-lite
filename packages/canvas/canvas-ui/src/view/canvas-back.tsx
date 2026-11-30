@@ -22,6 +22,8 @@ export type CanvasBackProps = Readonly<{
   turn: () => void
   /** The shell's home on the front, pressed through the seat of the figure. */
   home: () => void
+  /** While something waits for an answer, the title of the page the home goes to for it. */
+  waitingTitle?: string | undefined
 }>
 
 /** The back of the application: the tenant's canvas, as the server last said it is. */
@@ -68,6 +70,7 @@ function Driven({
   preferences,
   followKinds,
   home,
+  waitingTitle,
 }: Omit<CanvasBackProps, 'client' | 'turn'> & Readonly<{ driver: CanvasDriver }>) {
   const state = useSyncExternalStore(driver.subscribe, driver.getState)
   const place = useCallback<Place>(
@@ -103,6 +106,7 @@ function Driven({
       lookAway={lookAway}
       dismiss={() => driver.dismiss()}
       home={home}
+      waitingTitle={waitingTitle}
     />
   )
 }

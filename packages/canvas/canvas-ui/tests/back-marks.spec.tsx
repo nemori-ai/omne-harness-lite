@@ -13,6 +13,8 @@ import {
   SHEET,
   settle,
 } from './fixtures/canvas.tsx'
+import { AppTooltipProvider } from '@omne-harness/ui-kit'
+import { BARE_TEXT } from '../src/view/sheet-view.tsx'
 
 beforeAll(stubAnimation)
 afterEach(cleanup)
@@ -59,6 +61,32 @@ describe('the seat of the figure', () => {
     expect(fireEvent.keyDown(seat, { key: ' ' })).toBe(true)
     expect(fireEvent.contextMenu(seat)).toBe(true)
     expect(world.shell.asked).toEqual([])
+    fireEvent.click(seat)
+    expect(world.shell.asked).toEqual(['home'])
+  })
+})
+
+describe('the bare sheet', () => {
+  it('says beside the seat what goes here and how, until the first thing lies on it', async () => {
+    await opened(canvas([item('gone', { state: 'off' })]))
+    const said = screen.getByText(BARE_TEXT)
+    expect(
+      said.closest('[data-slot="paper-spot"]')?.querySelector('[data-figure-seat]'),
+    ).not.toBeNull()
+    cleanup()
+    await opened(canvas([item('a')]))
+    expect(screen.queryByText(BARE_TEXT)).toBeNull()
+  })
+})
+
+describe('the name of the seat says where it goes', () => {
+  it('to the front, and to the page waiting for an answer while something waits there', async () => {
+    const world = await opened(canvas([]))
+    expect(screen.getByRole('button', { name: '回到正面' })).toBeTruthy()
+    world.shell.waitingTitle = '待你决定'
+    world.view.rerender(<AppTooltipProvider>{world.shell.back()}</AppTooltipProvider>)
+    const seat = screen.getByRole('button', { name: '去待你决定' })
+    expect(seat.querySelector('[data-figure-seat="canvas"]')).not.toBeNull()
     fireEvent.click(seat)
     expect(world.shell.asked).toEqual(['home'])
   })
