@@ -11,6 +11,7 @@ import {
   scopeOfLayer,
   type AssetLayerSource,
   type BodyContract,
+  type CategoryView,
   type HeldItem,
   type JsonValue,
   type PackageLayout,
@@ -33,12 +34,11 @@ import {
   type WorkspaceLayerPorts,
 } from '../../../src/rows/tenant-assets/layers.ts'
 import {
-  createSelectedTurns,
   memberKey,
   membersOf,
   type SelectedMember,
-  type SelectedTurn,
 } from '../../../src/rows/tenant-assets/selected-turns.ts'
+import { drbOverMemory, type Given } from './drb-support.ts'
 
 const ALICE = fakeAccess(1)
 const BOB = fakeAccess(2)
@@ -108,6 +108,29 @@ const workspaceName = (text: string) => {
   return parsed.value
 }
 
+/** The DRB a turn names when what it adopted is already recorded: which one it is does not matter then. */
+const SOME_DRB = 'drb_99999999'
+
+const categoriesOf = (contracts: readonly BodyContract[]): CategoryView => ({
+  list: () => contracts.map(each => ({ category: each.category }) as never),
+  lookup: category => contracts.find(each => each.category === category),
+  describe: () => undefined,
+  atPoint: () => undefined,
+  effectOf: () => undefined,
+})
+
+const givenOf = (member: SelectedMember): Given =>
+  member.kind === 'asset'
+    ? { key: member.key, source: { kind: 'asset', asset: member.asset } }
+    : {
+        key: member.key,
+        source: {
+          kind: 'workspace',
+          workspace: workspaceText(member.workspace),
+          instance: member.instance,
+        },
+      }
+
 async function world() {
   const things = fakeWorld()
   const types = createManagementTypes()
@@ -133,14 +156,18 @@ async function world() {
     }
     return { write, member }
   }
-  const turns = createSelectedTurns()
+  const drb = drbOverMemory()
   const ports: WorkspaceLayerPorts = {
     sources: () => sources,
     contractOf: category => (category === 'gadget' ? gadget : undefined),
-    selected: (tenant, key) => turns.recall(tenant, key),
+    drb: () => drb.services(),
+    categories: () => categoriesOf([gadget]),
   }
-  /** Adopts what a run start adopts for a DRB that gave these members, under the turn's key. */
+  /** What a run start does for a DRB whose members give these sources: the DRB records them under the turn's key, each workspace is adopted under its own. */
   const adopt = async (key: string, members: readonly SelectedMember[], who = ALICE) => {
+    const id = await drb.make(who, members.map(givenOf))
+    const answer = await drb.services().selection.adopt(drb.asker(who), id, key)
+    if (answer.kind !== 'done') throw new Error(JSON.stringify(answer))
     for (const member of members)
       if (member.kind === 'workspace')
         await sources.adopt(who, {
@@ -149,14 +176,8 @@ async function world() {
           key: memberKey(key, member.key),
           layouts: layoutsOf([gadget]),
         })
-    turns.remember(textOf(who), key, {
-      state: 'adopted',
-      drb: 'drb_00000001',
-      revision: 1,
-      members,
-    })
   }
-  return { project, ports, adopt, turns, sources, governance }
+  return { project, ports, adopt, drb, sources, governance }
 }
 
 const item = (asset: string, over: Partial<HeldItem> = {}): HeldItem => ({
@@ -306,28 +327,106 @@ describe('the selected-resource layer of a turn whose session selected a DRB (C2
     expect(await winner(layerOf('run-4', off), off)).toBe('none')
   })
 
-  it('reads as unavailable, not as empty, when the DRB could not be read or the record of the turn is not known', async () => {
+  it('keeps what the turn adopted across a restart, and reads as not applicable for a turn that adopted nothing', async () => {
     const w = await world()
-    const below = held([])
-    const unreadable: SelectedTurn = { state: 'unreadable', reason: 'the DRB service is absent' }
-    w.turns.remember(TENANT, 'run-1', unreadable)
-    w.turns.remember(TENANT, 'run-2', {
-      state: 'not-applicable',
-      reason: 'released',
-    })
-    const at = (key: string, drb = false) =>
-      workspaceLayer(w.ports, ALICE, key, below, drb).sources[0]!.candidates(lamp)
-    expect(await at('run-1')).toEqual({ layer: 'workspace', state: 'unavailable' })
-    expect(await at('run-2')).toEqual({ layer: 'workspace', state: 'not-applicable' })
-    expect(await at('run-3', true)).toEqual({ layer: 'workspace', state: 'unavailable' })
-    expect(await at('run-3')).toEqual({ layer: 'workspace', state: 'not-applicable' })
     const a = await w.project('a')
     a.write('.omne/gadgets/lamp/GADGET.md', 'name: lamp\nfrom a')
-    if (a.member.kind !== 'workspace') throw new Error('member')
-    const { workspace, instance } = a.member
-    const layouts = layoutsOf([gadget])
-    await w.sources.adopt(ALICE, { workspace, instance, key: 'run-4', layouts })
-    expect((await at('run-4', true)).state).toBe('read')
+    await w.adopt('run-1', [a.member])
+    const below = held([])
+    const before = await winner(workspaceLayer(w.ports, ALICE, 'run-1', below, SOME_DRB), below)
+    w.drb.reopen()
+    expect(await winner(workspaceLayer(w.ports, ALICE, 'run-1', below, SOME_DRB), below)).toBe(
+      before,
+    )
+    expect(before).toContain('from a')
+    const at = (key: string, drb: string | null = SOME_DRB, ports = w.ports) =>
+      workspaceLayer(ports, ALICE, key, below, drb ?? undefined).sources[0]!.candidates(lamp)
+    expect(await at('run-2', null)).toEqual({ layer: 'workspace', state: 'not-applicable' })
+    const { workspace, instance } = a.member as Extract<SelectedMember, { kind: 'workspace' }>
+    await w.sources.adopt(ALICE, {
+      workspace,
+      instance,
+      key: 'run-3',
+      layouts: layoutsOf([gadget]),
+    })
+    expect((await at('run-3')).state).toBe('read')
+  })
+
+  it('reads as unavailable, not as empty, when what the DRB recorded cannot be read or does not hold', async () => {
+    const w = await world()
+    const below = held([])
+    const a = await w.project('a')
+    a.write('.omne/gadgets/lamp/GADGET.md', 'name: lamp\nfrom a')
+    await w.adopt('run-1', [a.member])
+    const at = (key: string, drb: string | null = SOME_DRB, ports = w.ports) =>
+      workspaceLayer(ports, ALICE, key, below, drb ?? undefined).sources[0]!.candidates(lamp)
+    const absent = { ...w.ports, drb: () => undefined }
+    expect(await at('run-1', SOME_DRB, absent)).toEqual({
+      layer: 'workspace',
+      state: 'unavailable',
+    })
+    expect(await at('run-1', null, absent)).toEqual({
+      layer: 'workspace',
+      state: 'not-applicable',
+    })
+    w.drb.store.unreadable(true)
+    expect(await at('run-1')).toEqual({ layer: 'workspace', state: 'unavailable' })
+    w.drb.store.unreadable(false)
+    const odd = await w.drb.make(ALICE, [{ key: 'k', source: { kind: 'printer' } }])
+    await w.drb.services().selection.adopt(w.drb.asker(ALICE), odd, 'run-2')
+    expect(await at('run-2')).toEqual({ layer: 'workspace', state: 'unavailable' })
+    const b = await w.project('b')
+    const id = await w.drb.make(ALICE, [givenOf(b.member)])
+    await w.drb.services().selection.adopt(w.drb.asker(ALICE), id, 'run-3')
+    expect(await at('run-3')).toEqual({ layer: 'workspace', state: 'unavailable' })
+  })
+})
+
+describe('a turn whose DRB recorded nothing at the start of its run', () => {
+  async function failedAtStart() {
+    const w = await world()
+    const a = await w.project('a')
+    a.write('.omne/gadgets/lamp/GADGET.md', 'name: lamp\nfrom a')
+    const id = await w.drb.make(ALICE, [givenOf(a.member)])
+    w.drb.state.failing = true
+    const atStart = await w.drb.services().selection.adopt(w.drb.asker(ALICE), id, 'run-1')
+    expect(atStart.kind).toBe('basis-unavailable')
+    const below = held([])
+    const read = () =>
+      workspaceLayer(w.ports, ALICE, 'run-1', below, id).sources[0]!.candidates(lamp)
+    const recorded = () => w.drb.services().selection.adopted(w.drb.asker(ALICE), 'run-1')
+    return { w, a, id, read, recorded }
+  }
+
+  it('adopts it when the layer is read and the members answer now, and then reads the record without asking them', async () => {
+    const t = await failedAtStart()
+    t.w.drb.state.failing = false
+    const first = await t.read()
+    expect(first.state === 'read' && first.candidates.map(each => each.asset)).toEqual([
+      `workspace/${encodeURIComponent(t.a.member.key)}/shared/gadget/lamp`,
+    ])
+    expect((await t.recorded()).kind === 'done' && (await t.recorded())).toMatchObject({
+      value: { state: 'usable' },
+    })
+    const asked = t.w.drb.state.asked
+    expect(await t.read()).toEqual(first)
+    expect(t.w.drb.state.asked).toBe(asked)
+  })
+
+  it('reads as unavailable, not as not applicable, while the members still do not answer', async () => {
+    const t = await failedAtStart()
+    expect(await t.read()).toEqual({ layer: 'workspace', state: 'unavailable' })
+    expect(await t.recorded()).toEqual({ kind: 'done', value: null })
+  })
+
+  it('reads as not applicable once the DRB is released', async () => {
+    const t = await failedAtStart()
+    const asker = t.w.drb.asker(ALICE)
+    const impact = await t.w.drb.services().close.impact(asker, t.id, 'release')
+    if (impact.kind !== 'done') throw new Error(impact.kind)
+    const person = { kind: 'person', principal: 'p1' } as const
+    await t.w.drb.services().close.release(asker, person, t.id, impact.value.basis)
+    expect(await t.read()).toEqual({ layer: 'workspace', state: 'not-applicable' })
   })
 })
 

@@ -76,7 +76,8 @@ const NO_OFFICIAL: OfficialSkillPorts = { assets: () => [], directoryOf: () => u
 const NO_WORKSPACE = {
   sources: () => undefined,
   contractOf: () => undefined,
-  selected: () => undefined,
+  drb: () => undefined,
+  categories: () => undefined,
 }
 const signal = new AbortController().signal
 const cleanups: (() => Promise<void> | void)[] = []

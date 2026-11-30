@@ -1,9 +1,9 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
+import { drbKey, type DrbService } from '@omne-harness/drb-cordis-contract/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { workspaceSourcesKey } from '@omne-harness/workspace-cordis-contract/cordis'
 import { tenantLayers, turnLayers, type AssetLayers, type WorkspaceLayerPorts } from './layers.ts'
-import { selectedTurnsOf } from './selected-turns.ts'
 import { tenantAssetsKey } from './service.ts'
 import type { Turn } from './turn.ts'
 
@@ -27,7 +27,8 @@ export function askerLayersOf(
   const workspace: WorkspaceLayerPorts = {
     sources: () => ctx.get(workspaceSourcesKey),
     contractOf: (name, asker) => ctx.get(assetCategoriesKey)?.view.lookup(name, asker),
-    selected: (tenant, key) => selectedTurnsOf(ctx).recall(tenant, key),
+    drb: () => ctx.get(drbKey) as DrbService | undefined,
+    categories: () => ctx.get(assetCategoriesKey)?.view,
   }
   return async ({ tenant, turn }) => {
     const encoded = tenantCodec.encode(tenant)
@@ -43,7 +44,7 @@ export function askerLayersOf(
       service.official,
     )
     if (turn === undefined || (await relationEnded(ctx, turn))) return held
-    return turnLayers(held, workspace, turn.access, turn.key, turn.drb === true)
+    return turnLayers(held, workspace, turn.access, turn.key, turn.drb)
   }
 }
 

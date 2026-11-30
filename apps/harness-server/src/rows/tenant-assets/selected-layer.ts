@@ -61,13 +61,16 @@ function memberInput(
   return { sources, access, contractOf, key: memberKey(input.key, member.key), member: member.key }
 }
 
-/** Read, not unknown: a tenant no longer let into one of the workspaces reads nothing from it. */
-async function shutOut(input: WorkspaceLayerInput<unknown>): Promise<boolean> {
+/** A tenant no longer let into a workspace reads nothing from it; one the DRB gave but no reading was kept for is not known. */
+async function standingOf(
+  input: WorkspaceLayerInput<unknown>,
+): Promise<'shut' | 'missing' | 'there'> {
   try {
     const adopted = await input.sources.adopted(input.access, { key: input.key })
-    return adopted.kind === 'not-permitted'
+    if (adopted.kind === 'not-permitted') return 'shut'
+    return adopted.kind === 'none' ? 'missing' : 'there'
   } catch {
-    return false
+    return 'there'
   }
 }
 
@@ -77,7 +80,8 @@ async function workspacePart(
   capability: CapabilityId,
 ): Promise<Part> {
   const at = memberInput(input, member)
-  if (await shutOut(at)) return NOTHING
+  const standing = await standingOf(at)
+  if (standing !== 'there') return standing === 'shut' ? NOTHING : UNAVAILABLE
   return workspaceLayerSource(at).candidates(capability)
 }
 
@@ -120,7 +124,9 @@ async function gatherMember(
   gathered: Gathered,
 ): Promise<'unavailable' | 'invalid' | undefined> {
   const at = memberInput(input, member)
-  if (await shutOut(at)) return void (gathered.applicable = true)
+  const standing = await standingOf(at)
+  if (standing === 'missing') return 'unavailable'
+  if (standing === 'shut') return void (gathered.applicable = true)
   const source = workspaceLayerSource(at)
   let after: string | null = null
   do {

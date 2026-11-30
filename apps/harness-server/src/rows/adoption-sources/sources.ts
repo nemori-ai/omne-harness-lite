@@ -44,7 +44,6 @@ import { prepareInitialContext, type PreparedBlock } from './initial-context.ts'
 import { jsonOf } from './json.ts'
 import { recallInitialContext } from './recall-context.ts'
 import { lastTurnOf, madeFrom, type Turn } from '../tenant-assets/turn.ts'
-import { selectedTurnsOf } from '../tenant-assets/selected-turns.ts'
 import { plannedResidents, type PlannedResidents, type ResidentReport } from './residents.ts'
 import { TOOL_CATEGORY } from '../agent-adoptions/table.ts'
 import { adoptForStartedRun, adoptWorkspace, type RunSourcesPorts } from './run-sources.ts'
@@ -307,7 +306,6 @@ function runSourcesOf(ctx: Context, leftOut: ResidentReport | undefined): Adopti
     sources: () => ctx.get(workspaceSourcesKey),
     categories: () => ctx.get(assetCategoriesKey)?.view,
     drb: () => ctx.get(drbKey) as DrbService | undefined,
-    turns: selectedTurnsOf(ctx),
     report: reason => logger.warn('the run starts without a workspace layer: %s', reason),
     leftOut:
       leftOut ?? (reason => logger.warn('a resident is left out of the session: %s', reason)),

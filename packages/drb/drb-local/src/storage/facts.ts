@@ -9,6 +9,7 @@ import {
 import type { DrbTxn, OperationEntry } from '@omne-harness/drb'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
 import {
+  adoptedSelectionSchema,
   outboxItemSchema,
   pendingSettleSchema,
   recordEntrySchema,
@@ -137,6 +138,20 @@ export function sqlTxn(port: SqlPort): DrbTxn {
         'INSERT INTO drb_requests (scope, request, record) VALUES (?, ?, ?) ON CONFLICT(scope, request) DO UPDATE SET record = excluded.record',
         [scope, request, JSON.stringify(record)],
       )
+    },
+    adoption: key =>
+      one(
+        rows(port, adoptedSelectionSchema, 'SELECT record FROM drb_adoptions WHERE key = ?', [key]),
+      ),
+    putAdoption(key, adoption) {
+      port.execute('INSERT INTO drb_adoptions (key, drb, record) VALUES (?, ?, ?)', [
+        key,
+        adoption.drb,
+        JSON.stringify(adoption),
+      ])
+    },
+    dropAdoptions(drb) {
+      port.execute('DELETE FROM drb_adoptions WHERE drb = ?', [drb])
     },
     putOutbox(item) {
       port.execute(

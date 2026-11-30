@@ -14,17 +14,19 @@ import {
 import type { AssetsLocal } from '@omne-harness/assets-local'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { Access } from '@omne-harness/legal-identity'
+import type { DrbId, DrbServices, TenantId as DrbTenantId } from '@omne-harness/drb-contract'
 import type { WorkspaceSources } from '@omne-harness/workspace-contract'
 import { tenantText } from '../../entry/tenant-scope.ts'
 import { selectedLayer, type Chosen } from './selected-layer.ts'
-import type { SelectedTurn } from './selected-turns.ts'
+import { adoptMembers, membersOf, type MemberPorts, type SelectedTurn } from './selected-turns.ts'
 
 /** Where a turn's selected-resource layer comes from, looked up at each call. */
 export type WorkspaceLayerPorts = Readonly<{
   sources(): WorkspaceSources<unknown> | undefined
   contractOf(category: string, asker: CategoryAsker): BodyContract | undefined
-  selected(tenant: string, key: string): SelectedTurn | undefined
-}>
+  drb(): Pick<DrbServices, 'selection'> | undefined
+}> &
+  MemberPorts
 
 type Locator = Readonly<{ ref: string; digest: string }>
 
@@ -53,8 +55,10 @@ export function turnKeyOf(scope: unknown): string | null {
   return typeof key === 'string' ? key : null
 }
 
-export const selectsDrb = (scope: unknown): boolean =>
-  (scope as { drb?: unknown } | null)?.drb === true
+export function drbOfScope(scope: unknown): string | undefined {
+  const drb = (scope as { drb?: unknown } | null)?.drb
+  return typeof drb === 'string' ? drb : undefined
+}
 
 export const inWorkspace = (ref: string): boolean => ref.startsWith('workspace/')
 
@@ -146,21 +150,61 @@ export function tenantLayers(
   }
 }
 
+type DrbSelection = Pick<DrbServices, 'selection'>['selection']
+type Answer = Awaited<ReturnType<DrbSelection['adopt']>>
+
+const unreadable = (reason: string): SelectedTurn => ({ state: 'unreadable', reason })
+const NOTHING_ADOPTED: SelectedTurn = { state: 'not-applicable', reason: 'nothing adopted' }
+const UNKNOWN = { kind: 'unknown' } as const
+
+async function turnOfAnswer(
+  workspace: WorkspaceLayerPorts,
+  access: Access<unknown>,
+  key: string,
+  answer: Answer,
+  adopting: boolean,
+): Promise<SelectedTurn> {
+  if (answer.kind !== 'done') return unreadable(`the DRB answered ${answer.kind}`)
+  if (answer.value.state !== 'usable') return NOTHING_ADOPTED
+  const members = membersOf(answer.value.layer)
+  if (typeof members === 'string') return unreadable(members)
+  const failed = adopting ? await adoptMembers(workspace, access, members, key) : null
+  if (failed !== null) return unreadable(failed)
+  return { state: 'adopted', revision: answer.value.revision, members }
+}
+
+async function drbTurnOf(
+  workspace: WorkspaceLayerPorts,
+  selection: DrbSelection,
+  access: Access<unknown>,
+  key: string,
+  drb: string | undefined,
+): Promise<SelectedTurn> {
+  const who = { tenant: tenantText(access.tenant) as DrbTenantId, principal: access.principal }
+  const read = await selection.adopted(who, key).catch(() => UNKNOWN)
+  if (read.kind !== 'done') return unreadable(`the DRB answered ${read.kind}`)
+  if (read.value !== null)
+    return turnOfAnswer(workspace, access, key, { kind: 'done', value: read.value }, false)
+  if (drb === undefined) return NOTHING_ADOPTED
+  const adopted = await selection.adopt(who, drb as DrbId, key).catch(() => UNKNOWN)
+  return turnOfAnswer(workspace, access, key, adopted, true)
+}
+
 async function chosenOf(
   workspace: WorkspaceLayerPorts,
   sources: Pick<WorkspaceSources<unknown>, 'adopted'>,
   access: Access<unknown>,
   key: string,
-  drb: boolean,
+  drb: string | undefined,
 ): Promise<Chosen> {
-  const turn = workspace.selected(tenantText(access.tenant), key)
-  if (turn !== undefined) return turn
-  if (!drb) return 'workspace'
   try {
-    const adopted = await sources.adopted(access, { key })
-    if (adopted.kind !== 'none') return 'workspace'
-  } catch {}
-  return { state: 'unreadable', reason: 'what this turn adopted from its DRB is not known' }
+    if ((await sources.adopted(access, { key })).kind !== 'none') return 'workspace'
+  } catch {
+    return 'workspace'
+  }
+  const selection = workspace.drb()?.selection
+  if (selection !== undefined) return drbTurnOf(workspace, selection, access, key, drb)
+  return drb === undefined ? 'workspace' : unreadable('the DRB service is absent')
 }
 
 /** A turn's selected-resource layer; `held` is the layers under it, `drb` whether the session selects a DRB now. */
@@ -169,7 +213,7 @@ export function workspaceLayer(
   access: Access<unknown>,
   key: string,
   held: AssetLayers,
-  drb = false,
+  drb?: string,
 ): AssetLayers {
   const sources = workspace.sources() ?? ABSENT_SOURCES
   const asker = tenantText(access.tenant)
@@ -184,7 +228,7 @@ export function turnLayers(
   workspace: WorkspaceLayerPorts,
   access: Access<unknown>,
   key: string | null,
-  drb = false,
+  drb?: string,
 ): AssetLayers {
   if (key === null) return tenant
   const turn = workspaceLayer(workspace, access, key, tenant, drb)

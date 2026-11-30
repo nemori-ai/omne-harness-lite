@@ -1,3 +1,4 @@
+import { drbKey, type DrbService } from '@omne-harness/drb-cordis-contract/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 import type { CategoryAsker } from '@omne-harness/assets'
@@ -22,7 +23,6 @@ import { defineRow } from '../../row.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { officialSkillPorts, officialSkills } from './official-skills.ts'
 import { provideSessionSkills, sessionSkillsKey } from './session-skills.ts'
-import { selectedTurnsOf } from '../tenant-assets/selected-turns.ts'
 import { routedSkills, sessionSkillsOf, tenantSkills, TenantSkillsHost } from './tenant-skills.ts'
 
 export const skillsRowConfig = z.strictObject({
@@ -85,7 +85,8 @@ export const skillsRow = defineRow({
       sources: () => ctx.get(workspaceSourcesKey),
       contractOf: (category: string, asker: CategoryAsker) =>
         ctx.assetCategories.view.lookup(category, asker),
-      selected: (tenant: string, key: string) => selectedTurnsOf(ctx).recall(tenant, key),
+      drb: () => ctx.get(drbKey) as DrbService | undefined,
+      categories: () => ctx.assetCategories.view,
     }
     const host = new TenantSkillsHost({
       async open(tenant, tenantRef) {

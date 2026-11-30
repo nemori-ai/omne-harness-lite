@@ -14,7 +14,8 @@ import type { DrbStore, StoreAnswer, StoreRead } from '../store.ts'
 import { closeDrb, dropOutbox, writePending } from '../transactions/close.ts'
 import { adjustDrb, createDrb, sleepDrb } from '../transactions/manage.ts'
 import { noteRecord, recordOperation } from '../transactions/operate.ts'
-import type { DrbTxn, OperationEntry, RequestRecord } from '../txn.ts'
+import { adoptSelection } from '../transactions/select.ts'
+import type { AdoptedSelection, DrbTxn, OperationEntry, RequestRecord } from '../txn.ts'
 
 export type TenantFacts = {
   drbs: Map<DrbId, Drb>
@@ -24,6 +25,7 @@ export type TenantFacts = {
   requests: Map<string, RequestRecord>
   outbox: Map<string, OutboxItem>
   pending: Map<string, PendingSettle>
+  adoptions: Map<string, AdoptedSelection>
 }
 
 export const emptyFacts = (): TenantFacts => ({
@@ -34,6 +36,7 @@ export const emptyFacts = (): TenantFacts => ({
   requests: new Map(),
   outbox: new Map(),
   pending: new Map(),
+  adoptions: new Map(),
 })
 
 const pendingKey = (drb: DrbId, member: MemberId, event: SettleEvent) =>
@@ -73,6 +76,12 @@ export function memoryTxn(facts: TenantFacts): DrbTxn {
     request: (scope, request) => facts.requests.get(JSON.stringify([scope, request])) ?? null,
     putRequest: (scope, request, record) =>
       void facts.requests.set(JSON.stringify([scope, request]), record),
+    adoption: key => facts.adoptions.get(key) ?? null,
+    putAdoption: (key, adoption) => void facts.adoptions.set(key, adoption),
+    dropAdoptions(drb) {
+      for (const [key, adoption] of facts.adoptions)
+        if (adoption.drb === drb) facts.adoptions.delete(key)
+    },
     putOutbox: item => void facts.outbox.set(item.id, item),
     outbox: () => [...facts.outbox.values()],
     dropOutbox: id => void facts.outbox.delete(id),
@@ -118,6 +127,7 @@ export function createMemoryStore(): MemoryStore {
     requests: new Map(facts.requests),
     outbox: new Map(facts.outbox),
     pending: new Map(facts.pending),
+    adoptions: new Map(facts.adoptions),
   })
   async function commit<T>(tenant: TenantId, run: (txn: DrbTxn) => T): Promise<StoreAnswer<T>> {
     const fail = failing
@@ -146,6 +156,7 @@ export function createMemoryStore(): MemoryStore {
     close: (tenant, command) => commit(tenant, txn => closeDrb(txn, command)),
     pending: (tenant, command) => commit(tenant, txn => writePending(txn, command)),
     dropOutbox: (tenant, id) => commit(tenant, txn => dropOutbox(txn, { id })),
+    adopt: (tenant, command) => commit(tenant, txn => adoptSelection(txn, command)),
     get: (tenant, id) => read(tenant, txn => txn.drb(id)),
     live: tenant => read(tenant, txn => txn.live()),
     list: (tenant, query) =>
@@ -159,6 +170,7 @@ export function createMemoryStore(): MemoryStore {
     operations: (tenant, drb) => read(tenant, txn => txn.operations(drb)),
     outbox: tenant => read(tenant, txn => txn.outbox()),
     pendingOf: (tenant, drb) => read(tenant, txn => txn.pending(drb)),
+    adoption: (tenant, key) => read(tenant, txn => txn.adoption(key)),
     failNext: kind => void (failing = kind),
     unreadable: on => void (blind = on),
     commits: () => commits,

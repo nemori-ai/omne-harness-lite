@@ -10,7 +10,7 @@ import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 
-export type Turn = Readonly<{ access: Access<unknown>; key: string; drb?: true }>
+export type Turn = Readonly<{ access: Access<unknown>; key: string; drb?: string }>
 
 type Stood = Pick<WorkSnapshot, 'creation' | 'changes' | 'run'>
 
@@ -23,8 +23,10 @@ export function hasSelected(snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>
   )
 }
 
-export const drbMark = (snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>) =>
-  selectedResource(snapshot)?.kind === 'drb' ? ({ drb: true } as const) : {}
+export function drbMark(snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>) {
+  const selected = selectedResource(snapshot)
+  return selected?.kind === 'drb' ? { drb: selected.drb } : {}
+}
 
 /** The key of the turn a session is in, once it has had a selected resource; with `last`, of the last turn it had. */
 export function turnKeyOf(snapshot: Stood, last = false): string | null {

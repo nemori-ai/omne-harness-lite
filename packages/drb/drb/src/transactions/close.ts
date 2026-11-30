@@ -88,6 +88,7 @@ export function closeDrb(txn: DrbTxn, command: CloseCommand): CloseResult {
   const emptied = { ...open.definition, title: '', purpose: '', scope: '', members: [] }
   const deleted: Drb = { ...open, definition: emptied, life, updatedAt: at }
   txn.dropRecords(id)
+  txn.dropAdoptions(id)
   txn.putDrb(deleted)
   txn.bumpGraph()
   return { kind: 'closed', drb: deleted, wasOpen, holders }

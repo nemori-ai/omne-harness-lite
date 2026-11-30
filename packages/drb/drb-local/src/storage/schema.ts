@@ -9,7 +9,7 @@ import {
   type PendingSettle,
   type RecordEntry,
 } from '@omne-harness/drb-contract'
-import type { RequestRecord } from '@omne-harness/drb'
+import type { AdoptedSelection, RequestRecord } from '@omne-harness/drb'
 
 export const PARTICIPANT = 'drb.persistence'
 export const PROTOCOL = 'drb-persistence/1'
@@ -22,6 +22,7 @@ export const TABLES = [
   'drb_outbox',
   'drb_pending',
   'drb_graph',
+  'drb_adoptions',
 ]
 
 const seq = z.number().int().positive()
@@ -87,6 +88,14 @@ export const requestRecordSchema = z.strictObject({
   result: jsonSchema,
 }) as unknown as z.ZodType<RequestRecord>
 
+const from = z.array(memberIdSchema)
+export const adoptedSelectionSchema = z.strictObject({
+  drb: drbIdSchema,
+  revision: z.number().int().min(0),
+  roots: z.array(z.strictObject({ directory: text, scope: jsonSchema, from })),
+  layer: z.array(z.strictObject({ key: text, source: jsonSchema, from })),
+}) as unknown as z.ZodType<AdoptedSelection>
+
 /** The most rows one statement may return. More is a failure, never a shorter answer. */
 export const ROW_LIMIT = 20_000
 
@@ -100,5 +109,6 @@ export const SCRIPTS = [
   'close',
   'pending',
   'dropOutbox',
+  'adopt',
 ] as const
 export type ScriptName = (typeof SCRIPTS)[number]
