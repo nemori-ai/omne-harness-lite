@@ -24,6 +24,7 @@ import {
   NEW_QUIET,
   WEEKDAYS,
   batchInUse,
+  batchLabel,
   countOf,
   durationOf,
   durationText,
@@ -141,7 +142,7 @@ function Tiered({ params, change }: { params: Params; change: Change }): JSX.Ele
               { value: 'now', label: '立刻' },
               ...params.batches.map(batch => ({
                 value: `batch:${batch.name}`,
-                label: `归到${batch.name}`,
+                label: `归到「${batchLabel(batch.name)}」`,
               })),
             ]}
             onValueChange={value =>
@@ -228,18 +229,16 @@ function Limits({ params, change }: { params: Params; change: Change }): JSX.Ele
           <Switch
             id="notification-strategy-remind-switch"
             checked={remind !== null}
-            onCheckedChange={on =>
-              change({ ...params, remind: on ? { afterMs: 30 * 60_000 } : null })
-            }
+            onCheckedChange={on => change({ ...params, remind: on ? { afterMs: 0 } : null })}
           />
         </SettingRow>
         {remind !== null && (
           <DraftField
             id="notification-strategy-remind-after"
-            label="过多久再提醒（分钟）"
+            label="至少过多久再提醒（分钟；0 是到下一批就提醒）"
             text={durationText(remind.afterMs, 'minutes')}
-            parse={text => durationOf(text, 'minutes', 1)}
-            wrong={AT_LEAST_ONE}
+            parse={text => durationOf(text, 'minutes', 0)}
+            wrong={WHOLE}
             onCommit={afterMs => change({ ...params, remind: { afterMs } })}
           />
         )}
@@ -276,20 +275,21 @@ function BatchRow(props: { params: Params; batch: Batch; at: number; change: Cha
   const put = (next: Batch) => change(withBatch(params, at, next))
   const { schedule } = batch
   const id = `notification-strategy-batch-${at}`
+  const named = batchLabel(batch.name)
   return (
     <div className="notification-strategy-row" {...notificationStrategyBatch.props}>
       <SettingRow
-        label={batch.name}
+        label={named}
         {...(held ? { notice: <NoticeLine notice={{ kind: 'refused', text: IN_USE }} /> } : {})}
       >
         <Segmented
-          label={`${batch.name}的时刻表`}
+          label={`${named}的时刻表`}
           value={schedule.kind}
           options={SCHEDULE_KINDS}
           onValueChange={kind => put({ ...batch, schedule: NEW_SCHEDULE[kind] })}
         />
         <IconButton
-          label={`删掉${batch.name}`}
+          label={`删掉${named}`}
           onClick={() => {
             const using = batchInUse(params, batch.name)
             setHeld(using)
@@ -313,7 +313,7 @@ function BatchRow(props: { params: Params; batch: Batch; at: number; change: Cha
         {schedule.kind === 'weekly' && (
           <>
             <Weekdays
-              label={batch.name}
+              label={named}
               days={schedule.weekdays}
               pick={weekdays => put({ ...batch, schedule: { ...schedule, weekdays } })}
             />
@@ -422,7 +422,11 @@ function Assigned({ params, change }: { params: Params; change: Change }): JSX.E
       {params.assign.map((assigned, at) => {
         const what = `${assigned.source}${assigned.type === null ? '' : ` · ${assigned.type}`}`
         return (
-          <SettingRow key={`${what}-${at}`} label={what} hint={`归到${assigned.batch}`}>
+          <SettingRow
+            key={`${what}-${at}`}
+            label={what}
+            hint={`归到「${batchLabel(assigned.batch)}」`}
+          >
             <IconButton
               label={`删掉${what}的归批`}
               onClick={() =>

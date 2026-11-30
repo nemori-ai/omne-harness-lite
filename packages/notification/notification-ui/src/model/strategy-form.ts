@@ -1,4 +1,4 @@
-import type { TieredParamsBody } from '@omne-harness/notification-protocol'
+import { TIERED_BEAT_BATCH, type TieredParamsBody } from '@omne-harness/notification-protocol'
 
 export type Params = TieredParamsBody
 export type Batch = Params['batches'][number]
@@ -11,6 +11,9 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/u
 
 /** Weekday labels by number: 0 is Sunday, as the official kind reads a wall clock. */
 export const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const
+
+/** A batch as a person reads its name: the batch of the beat is called by its word. */
+export const batchLabel = (name: string): string => (name === TIERED_BEAT_BATCH ? '节拍' : name)
 
 export const durationText = (ms: number, unit: Unit): string => String(ms / MS[unit])
 

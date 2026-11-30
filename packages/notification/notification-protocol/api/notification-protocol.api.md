@@ -14,6 +14,7 @@
 - `NotificationSubscriptionBody` · `notification-protocol.d.ts`
 - `NotificationSummaryBody` · `notification-protocol.d.ts`
 - `NotificationViewBody` · `notification-protocol.d.ts`
+- `TIERED_BEAT_BATCH` · `tiered-params.d.ts`
 - `TIERED_STRATEGY_KIND` · `tiered-params.d.ts`
 - `TieredParamsBody` · `tiered-params.d.ts`
 - `TieredSchedule` · `tiered-params.d.ts`
@@ -25,7 +26,7 @@
 
 ```ts
 export { notificationProtocol, type NotificationDestinationBody, type NotificationProtocol, type NotificationChannelBody, type NotificationSourceBody, type NotificationStrategyBody, type NotificationSubscriptionBody, type NotificationSummaryBody, type NotificationViewBody, } from './notification-protocol.ts';
-export { TIERED_STRATEGY_KIND, isTieredParams, type TieredParamsBody, type TieredSchedule, type TieredScope, } from './tiered-params.ts';
+export { TIERED_BEAT_BATCH, TIERED_STRATEGY_KIND, isTieredParams, type TieredParamsBody, type TieredSchedule, type TieredScope, } from './tiered-params.ts';
 ```
 
 ## 声明文件 `notification-protocol.d.ts`
@@ -2457,6 +2458,7 @@ export {};
 
 ```ts
 export declare const TIERED_STRATEGY_KIND = "notification.tiered";
+export declare const TIERED_BEAT_BATCH = "beat";
 export type TieredSchedule = Readonly<{
     kind: 'every';
     minutes: number;

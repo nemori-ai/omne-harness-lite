@@ -4,7 +4,11 @@ import {
   tieredDefaults,
   tieredParamsSchema,
 } from '@omne-harness/notification-contract'
-import { TIERED_STRATEGY_KIND, isTieredParams } from '@omne-harness/notification-protocol'
+import {
+  TIERED_BEAT_BATCH,
+  TIERED_STRATEGY_KIND,
+  isTieredParams,
+} from '@omne-harness/notification-protocol'
 
 const weekly = {
   name: 'weekly',
@@ -38,6 +42,7 @@ const full = {
 describe('the shape of the official kind as a client knows it', () => {
   it('names the kind the domain registers', () => {
     expect(TIERED_STRATEGY_KIND).toBe(TIERED_KIND)
+    expect(tieredDefaults(30).batches.map(batch => batch.name)).toEqual([TIERED_BEAT_BATCH])
   })
 
   it('takes every value the kind takes', () => {

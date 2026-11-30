@@ -81,22 +81,22 @@ describe('the pane of reminders', () => {
   it('strong notifications go to a batch, and the control waits on the write', async () => {
     const fake = await opened()
     expect(pressed('强通知怎样来')).toEqual(['立刻'])
-    fireEvent.click(screen.getByRole('button', { name: '归到daily' }))
+    fireEvent.click(screen.getByRole('button', { name: '归到「daily」' }))
     await settle()
     const next: Params = { ...TIERED, strong: { kind: 'batch', batch: 'daily' } }
     const call = await sent(fake, next)
-    expect(pressed('强通知怎样来')).toEqual(['归到daily'])
+    expect(pressed('强通知怎样来')).toEqual(['归到「daily」'])
     expect([form().getAttribute('aria-busy'), form().disabled]).toEqual(['true', true])
     call.answer(ok(chosen(next)))
     await settle()
     expect([form().getAttribute('aria-busy'), form().disabled]).toEqual(['false', false])
-    expect(pressed('强通知怎样来')).toEqual(['归到daily'])
+    expect(pressed('强通知怎样来')).toEqual(['归到「daily」'])
     expect(alerts()).toEqual([])
   })
 
   it('a refusal with its reason stands at the top of the pane and the value goes back', async () => {
     const fake = await opened()
-    fireEvent.click(screen.getByRole('button', { name: '归到daily' }))
+    fireEvent.click(screen.getByRole('button', { name: '归到「daily」' }))
     await settle()
     ;(await sent(fake, { ...TIERED, strong: { kind: 'batch', batch: 'daily' } })).answer(REFUSED)
     await settle()
@@ -258,7 +258,7 @@ describe('the pane of reminders', () => {
     await settle()
 
     fireEvent.click(screen.getByRole('switch', { name: '没处理时再提醒一次' }))
-    const reminded: Params = { ...fewer, remind: { afterMs: 1_800_000 } }
+    const reminded: Params = { ...fewer, remind: { afterMs: 0 } }
     ;(await sent(fake, reminded)).answer(ok(chosen(reminded)))
     await settle()
     fireEvent.change(field('notification-strategy-remind-after'), { target: { value: '45' } })
@@ -266,7 +266,7 @@ describe('the pane of reminders', () => {
     const later: Params = { ...reminded, remind: { afterMs: 2_700_000 } }
     ;(await sent(fake, later)).answer(REFUSED)
     await settle()
-    expect(field('notification-strategy-remind-after').value).toBe('30')
+    expect(field('notification-strategy-remind-after').value).toBe('0')
 
     type('notification-strategy-debounce-seconds', '20')
     const debounced: Params = { ...reminded, debounceMs: 20_000 }

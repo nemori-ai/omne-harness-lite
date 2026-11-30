@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   NEW_QUIET,
   batchInUse,
+  batchLabel,
   countOf,
   durationOf,
   durationText,
@@ -90,5 +91,12 @@ describe('the lists', () => {
     expect(weekdaysWith([3, 1], 0, true)).toEqual([0, 1, 3])
     expect(weekdaysWith([0, 1], 0, false)).toEqual([1])
     expect(weekdaysWith([2], 2, false)).toBeNull()
+  })
+})
+
+describe('the name of a batch as a person reads it', () => {
+  it('calls the batch of the beat by its word and every other batch by its own name', () => {
+    expect(batchLabel('beat')).toBe('节拍')
+    expect(batchLabel('daily')).toBe('daily')
   })
 })

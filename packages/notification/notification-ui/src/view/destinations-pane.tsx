@@ -7,6 +7,7 @@ import {
   InlineNotice,
   Input,
   ReadBlock,
+  Section,
   Segmented,
   Select,
   SelectContent,
@@ -176,7 +177,9 @@ export function DestinationsPane(props: PaneProps): JSX.Element {
                 ))}
               </ul>
             )}
-            <AddDestination props={props} />
+            <Section id="notification-destinations-add" title="加一个去处">
+              <AddDestination props={props} />
+            </Section>
           </div>
         )
       }}

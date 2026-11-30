@@ -96,7 +96,7 @@ function Inbox(props: InboxProps): JSX.Element {
     <PageColumn className="notification-page" {...notificationPage.props}>
       <PageHeader title="通知" description="来源发给你的事件。" />
       <div className="notification-column">
-        <div className="notification-head">
+        <div className="notification-topline">
           {preferences ? (
             <h3 className="notification-section-title">订阅与提醒</h3>
           ) : (

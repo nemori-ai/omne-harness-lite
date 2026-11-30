@@ -82,7 +82,7 @@ export function SessionObjectPicker({
           <AddIcon aria-hidden="true" />
         </IconButton>
       </PopoverTrigger>
-      <PopoverContent align="end">
+      <PopoverContent align="start">
         {open ? (
           <Choosing
             listing={listing}

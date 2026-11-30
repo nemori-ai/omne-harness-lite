@@ -10,6 +10,7 @@ export {
   type NotificationViewBody,
 } from './notification-protocol.ts'
 export {
+  TIERED_BEAT_BATCH,
   TIERED_STRATEGY_KIND,
   isTieredParams,
   type TieredParamsBody,

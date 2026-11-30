@@ -217,14 +217,16 @@ function MineRow({
   const landing = subscriptionLanding(item.source, item.type, item.scope)
   return (
     <li className="notification-subscriptions-mine" {...notificationPreferencesMine.props}>
-      <div className="notification-subscriptions-line">
-        <span className="notification-subscriptions-name">{named}</span>
-        <span className="notification-subscriptions-quiet">
-          {scopeName(props, item)} · {LEVEL_WORDS[item.level]} · {termText(item.term)} ·{' '}
-          {creatorName(props, item.creator)}
-          {item.note === null ? null : ` · ${item.note}`}
-        </span>
-        {item.expired ? <StateWord state="expired" /> : null}
+      <div className="notification-subscriptions-entry">
+        <div className="notification-subscriptions-facts">
+          <span className="notification-subscriptions-name">{named}</span>
+          <span className="notification-subscriptions-quiet">
+            {scopeName(props, item)} · {LEVEL_WORDS[item.level]} · {termText(item.term)} ·{' '}
+            {creatorName(props, item.creator)}
+            {item.note === null ? null : ` · ${item.note}`}
+          </span>
+          {item.expired ? <StateWord state="expired" /> : null}
+        </div>
         <Remove
           label={`删掉${named}：${scopeText(item.scope)}`}
           onConfirm={() =>
