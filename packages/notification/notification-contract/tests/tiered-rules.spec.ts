@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   deadlineOf,
+  effectiveStrategy,
   tieredDefaults,
   tieredKind,
   type Instant,
@@ -149,6 +150,30 @@ describe('the rules of notification.tiered, row by row', () => {
 
   it('row 6: with nothing to wait for, asks again at no time', () => {
     expect(plan('2026-11-30T06:31:00.000Z', [], params())).toEqual({ remind: [], askAgainAt: null })
+  })
+})
+
+describe('the strategy in effect for a recipient', () => {
+  it('is the default of the beat until one is chosen, and keeps the revision and the switch time of the record', () => {
+    expect(effectiveStrategy(null, 30)).toEqual({
+      kind: 'notification.tiered',
+      params: tieredDefaults(30),
+      revision: 0,
+      since: '1970-01-01T00:00:00.000Z',
+    })
+    const since = t('2026-12-01T00:00:00.000Z')
+    expect(effectiveStrategy({ chosen: null, revision: 3, since }, null)).toEqual({
+      kind: 'notification.tiered',
+      params: tieredDefaults(null),
+      revision: 3,
+      since,
+    })
+    const chosen = { kind: 'demo.kind', params: { a: 1 } }
+    expect(effectiveStrategy({ chosen, revision: 1, since }, 30)).toEqual({
+      ...chosen,
+      revision: 1,
+      since,
+    })
   })
 })
 

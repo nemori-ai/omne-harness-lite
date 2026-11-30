@@ -1,13 +1,16 @@
 import { z } from 'zod'
 import {
   boundsHold,
+  type AttentionStrategy,
   type Batch,
   type PendingNotification,
   type StrategyKind,
+  type StrategyRecord,
   type StrategyValidation,
   type StrategyView,
 } from './attention.ts'
 import { beatSlot } from './delivery.ts'
+import type { Instant } from './values.ts'
 import { dayAround, instantAt, instantOf, minuteOf } from './zoned.ts'
 
 export const TIERED_KIND = 'notification.tiered'
@@ -88,6 +91,17 @@ export function tieredDefaults(beatMinutes: number | null): TieredParams {
     remind: { afterMs: 0 },
     debounceMs: 0,
   }
+}
+
+const EPOCH = new Date(0).toISOString() as Instant
+
+export function effectiveStrategy(
+  record: StrategyRecord | null,
+  beatMinutes: number | null,
+): AttentionStrategy {
+  const { chosen, revision, since } = record ?? { chosen: null, revision: 0, since: EPOCH }
+  const { kind, params } = chosen ?? { kind: TIERED_KIND, params: tieredDefaults(beatMinutes) }
+  return { kind, params, revision, since }
 }
 
 const parsed = (params: unknown): TieredParams | null => {

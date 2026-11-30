@@ -127,6 +127,10 @@ export type Beat =
 export type RecipientRefusal = 'invalid-request' | 'not-permitted'
 export type SubscriptionRemovalRefusal = RecipientRefusal | 'invalid-scope' | 'not-own-recipient'
 export type BeatRefusal = RecipientRefusal | 'out-of-range'
+export type StrategyRefusal =
+  | RecipientRefusal
+  | 'unknown-kind'
+  | Readonly<{ kind: 'not-usable'; why: string }>
 
 export interface NotificationSubscriptions {
   /** Sets one subscription. It affects sends accepted afterwards, never what is in an inbox. */

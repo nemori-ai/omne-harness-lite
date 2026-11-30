@@ -8,6 +8,10 @@ export type AttentionStrategy = Readonly<{
   since: Instant
 }>
 
+export type StrategyChoice = Readonly<{ kind: string; params: unknown }> | null
+export type StrategyRecord = Readonly<{ chosen: StrategyChoice; revision: number; since: Instant }>
+export type StrategyReading = Readonly<{ chosen: StrategyChoice; effective: AttentionStrategy }>
+
 export type PendingNotification = Readonly<{
   id: string
   level: 'strong' | 'weak'
