@@ -1,6 +1,10 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
-import type { LoopData, LoopExtensionDeclaration } from '@omne-harness/agent-contract'
+import type {
+  LoopData,
+  LoopExtensionDeclaration,
+  LoopRecordEntry,
+} from '@omne-harness/agent-contract'
 import type { LoopScript } from '@omne-harness/agent-contract/testing'
 import { succeed } from '@omne-harness/operation-result'
 import {
@@ -241,4 +245,174 @@ describe('the official loop default', () => {
     expect(model.asked()).toBe(2)
     expect(await assistantTexts(w)).toEqual(['a fine reply'])
   })
+})
+
+// One member at one position, answering by how many times it was asked.
+function memberAt(position: string, answer: (asked: number) => unknown) {
+  const declaration = {
+    name: 'member',
+    position,
+    power: 'veto',
+    implementation: { kind: 'builtin', builtinName: 'member' },
+  } as LoopExtensionDeclaration
+  const implementation = { owner: 'test', name: 'member', revision: '1', digest: 'test:member' }
+  let asked = 0
+  const basis = { owner: 'test', record: 'r', revision: '1', digest: 'test:r' }
+  const enabledExtensions: W2Options['enabledExtensions'] = {
+    read: async input =>
+      succeed({
+        members: input.position === position ? [{ declaration, implementation }] : [],
+        basis,
+      }),
+    readPoint: async input =>
+      succeed({
+        members:
+          input.point === position ? [{ declaration: declaration as never, implementation }] : [],
+        basis,
+      }),
+  }
+  const install = (w: W2World) =>
+    w.extensions.always(async () =>
+      succeed({
+        implementation,
+        invoke: async () => ({ kind: 'output' as const, value: answer(++asked) as never }),
+      }),
+    )
+  return { enabledExtensions, install, asked: () => asked }
+}
+
+const failures = (landed: readonly LoopRecordEntry[]) =>
+  landed.flatMap(entry =>
+    entry.kind === 'finished' && entry.outcome.kind === 'fail' ? [entry.outcome.failure] : [],
+  )
+
+describe('how the official loop ends', () => {
+  it('fails as cannot fit when a member vetoes the compaction, and does not compact', async () => {
+    const member = memberAt('default.before_compaction', () => ({
+      kind: 'veto',
+      reason: 'no summaries here',
+    }))
+    let asked = 0
+    const model: ModelScript = () =>
+      ++asked === 1
+        ? {
+            parts: [replyText('long', 'memo '.repeat(1_200)), toolCallBlock('call-read')],
+            reason: 'tool-suggestions',
+          }
+        : { parts: [replyText('done', 'done')], reason: 'stop' }
+    const compaction = scriptedCompaction(() => 'summary')
+    const w = await openOfficial({
+      model,
+      tool: () => ({ content: [replyText('readme', 'the readme says hello')] }),
+      compaction: compaction.service,
+      earlier: 'session',
+      measure: input => Math.ceil(JSON.stringify(input).length / 4),
+      enabledExtensions: member.enabledExtensions,
+    })
+    member.install(w)
+    const landed = appendedTo(w)
+    await w.createSession('official-compaction-vetoed')
+    await w.runRound(1, 'read it', 60_000)
+    expect(await w.lastOutcome()).toBe('failed')
+    expect(compaction.requests).toHaveLength(0)
+    expect(failures(landed)).toMatchObject([
+      {
+        kind: 'cannot-fit',
+        reason: 'after-compaction',
+        diagnostic: expect.stringContaining('no summaries here'),
+      },
+    ])
+  })
+
+  it('waits after a member vetoes the model call, and asks again once a new input comes', async () => {
+    let released = false
+    const member = memberAt('before_model_call', () =>
+      released ? { kind: 'observed' } : { kind: 'veto', reason: 'not now' },
+    )
+    const model = counted(() => ({ parts: [replyText('said', 'said it')], reason: 'stop' }))
+    const w = await openOfficial({
+      model,
+      tool: () => ({ content: [] }),
+      enabledExtensions: member.enabledExtensions,
+    })
+    member.install(w)
+    await w.createSession('official-model-vetoed')
+    await w.accept('in-1', 'say something')
+    await w.until(() => member.asked() >= 1, 15_000)
+    // The vetoed step is neither taken for a completion nor tried again while no input comes.
+    await new Promise(resolve => setTimeout(resolve, 1_000))
+    expect(member.asked()).toBe(1)
+    expect(w.endedRuns()).toEqual([])
+    released = true
+    await w.accept('in-2', 'now say it')
+    await w.until(() => w.endedRuns().length >= 1, 30_000)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    expect(model.asked()).toBe(1)
+  })
+
+  it('fails as over its budget, saying which, when its calls reach the limit', async () => {
+    const model = counted(input => ({
+      parts: [toolCallBlock(`call-${input.index}`)],
+      reason: 'tool-suggestions',
+    }))
+    const w = await openOfficial({
+      model,
+      tool: () => ({ content: [replyText('read', 'read')] }),
+      maxLoopCalls: 6,
+    })
+    const landed = appendedTo(w)
+    await w.createSession('official-budget')
+    await w.runRound(1, 'keep reading', 30_000)
+    expect(await w.lastOutcome()).toBe('failed')
+    const [ended] = w.endedRuns()
+    expect(await w.runEnd(ended!.run)).toEqual({ conclusion: 'fail', failure: { kind: 'guard' } })
+    expect(failures(landed)).toMatchObject([{ kind: 'guard', limit: 'calls' }])
+    expect(model.asked()).toBe(2)
+    expect(w.tools.invoke.calls).toHaveLength(1)
+  })
+
+  it('finishes past its call limit: the end itself is not a call the limit counts', async () => {
+    const model = counted(() => ({ parts: [replyText('said', 'said it')], reason: 'stop' }))
+    const w = await openOfficial({ model, tool: () => ({ content: [] }), maxLoopCalls: 2 })
+    await w.createSession('official-budget-end')
+    await w.runRound(1, 'say something', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(model.asked()).toBe(1)
+  })
+
+  it.each([
+    ['allowed', 'cancelled', 0],
+    ['denied', 'complete', 1],
+  ] as const)(
+    'asks to cancel when a member stops it as cancelled; control %s, the execution ends %s',
+    async (decision, outcome, asked) => {
+      const member = memberAt('before_model_call', () => ({
+        kind: 'stop',
+        terminal: 'cancelled',
+        reason: 'the person left',
+      }))
+      const model = counted(() => ({ parts: [replyText('said', 'said it')], reason: 'stop' }))
+      const w = await openOfficial({
+        model,
+        tool: () => ({ content: [] }),
+        enabledExtensions: member.enabledExtensions,
+      })
+      member.install(w)
+      w.access.check.always(input =>
+        input.operation === 'control' && decision === 'denied'
+          ? { kind: 'denied' }
+          : { kind: 'allowed', evidence: testEvidence(`access/${input.operation}`) },
+      )
+      const landed = appendedTo(w)
+      await w.createSession(`official-stop-${decision}`)
+      await w.accept('in-1', 'say something')
+      await w.until(() => landed.some(entry => entry.kind === 'finished'), 30_000)
+      expect(landed.filter(entry => entry.kind === 'finished')).toEqual([
+        { kind: 'finished', outcome: { kind: outcome } },
+      ])
+      // A stop is a control request, not a failure: allowed, the execution holds a cancel; refused, nothing.
+      expect(landed.filter(entry => entry.kind === 'cancelled')).toHaveLength(asked === 0 ? 1 : 0)
+      expect(model.asked()).toBe(asked)
+    },
+  )
 })

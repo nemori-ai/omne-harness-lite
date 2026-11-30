@@ -42,6 +42,7 @@ const FIELDS: ReadonlySet<string> = new Set([
   'loopGuardPolicy',
   'compactionProvider',
   'maxRunSteps',
+  'maxLoopCalls',
   'haltLimit',
   'reception',
 ])
@@ -117,7 +118,9 @@ function issuesOf(value: unknown): readonly Issue[] {
   if (!Array.isArray(delays) || delays.length === 0 || !delays.every(isNonNegative))
     issues.push('reconciliationDelaysMs: not a non-empty list of non-negative safe integers')
   issues.push(
-    ...['maxRunSteps', 'haltLimit'].flatMap(field => optionalCountIssues(field, read(field))),
+    ...['maxRunSteps', 'maxLoopCalls', 'haltLimit'].flatMap(field =>
+      optionalCountIssues(field, read(field)),
+    ),
   )
   issues.push(...receptionIssues(read('reception')))
   if (!COORDINATION.includes(read('coordination'))) issues.push('coordination: unknown mode')

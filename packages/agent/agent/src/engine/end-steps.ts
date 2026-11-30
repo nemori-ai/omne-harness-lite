@@ -113,11 +113,13 @@ export class EndSteps<P, B extends ContentBlock> {
 
   async close(read: LoopRecordRead, view: LoopRecordView, candidate: Candidate): Promise<Step> {
     if (candidate.kind === 'cancel') return this.cancelled(read, view, candidate.control)
-    if (owes(view)) return 'idle'
     const { execution } = this.host
     const { outcome } = candidate
     const script = candidate.kind === 'script'
     const call = script ? candidate.call : 0
+    const invalidated = await this.invalidated(read, view, call)
+    if (invalidated !== null) return invalidated
+    if (owes(view)) return 'idle'
     if (script && outcome.kind === 'complete') {
       const held = await this.host.deps.journal.inputs({
         ...this.host.at(),
@@ -199,6 +201,22 @@ export class EndSteps<P, B extends ContentBlock> {
       return entries.length > 0 ? this.host.commit(read, 0, phase, { append: entries }) : 'idle'
     const step = await this.written(read, 0, phase, entries, { kind: 'cancelled' })
     return step === 'changed' ? 'idle' : step
+  }
+
+  private async invalidated(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+    call: number,
+  ): Promise<Step | null> {
+    const entries: LoopRecordEntry[] = []
+    for (const owed of loopObligations(view)) {
+      if (owed.kind !== 'card') continue
+      const left = await this.host.cards.withdraw(read, view, owed.round, 'invalidated')
+      if (typeof left !== 'object' || !('answered' in left)) return left
+      entries.push({ kind: 'card-closed', round: owed.round, why: 'invalidated' })
+    }
+    if (entries.length === 0) return null
+    return this.host.commit(read, call, `invalidate-${view.length}`, { append: entries })
   }
 
   private async fateOf(

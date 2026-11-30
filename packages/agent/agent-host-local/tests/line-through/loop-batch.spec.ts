@@ -13,7 +13,7 @@ import {
   testAdoption,
   testEvidence,
 } from '@omne-harness/agent/testing'
-import { succeed } from '@omne-harness/operation-result'
+import { fail, succeed } from '@omne-harness/operation-result'
 import {
   answered,
   appendedTo,
@@ -549,5 +549,36 @@ describe('the tool messages of a batch', () => {
     await w.runRound(1, 'read twice', 30_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(outcomes.sort()).toEqual(['denied', 'executed'])
+  })
+})
+
+describe('a node fault while a card is open', () => {
+  it('invalidates the card and ends the execution failed, not left waiting on a person', async () => {
+    const { w, landed } = await openBatch({ presented: new Map(), reply: PENDING }, input =>
+      input.decision === null ? ask : allow,
+    )
+    w.cards.invalidate.always(async input =>
+      succeed(
+        input.cards.map(card => ({
+          card,
+          reply: { kind: 'invalidated' as const, evidence: input.reason },
+        })),
+      ),
+    )
+    let broken = false
+    w.cards.read.always(async () =>
+      broken
+        ? fail({ kind: 'invalid', field: 'card', reason: 'a reply the card cannot hold' })
+        : succeed(PENDING),
+    )
+    await w.createSession('loop-batch-fault-card')
+    await w.accept('in-1', 'read twice')
+    await w.until(async () => (await waitingOn(w)).length > 0, 15_000)
+    broken = true
+    w.cards.changes.emit()
+    await w.until(async () => (await w.lastOutcome()) === 'failed', 15_000)
+    const closed = landed.flatMap(entry => (entry.kind === 'card-closed' ? [entry.why] : []))
+    expect(closed).toEqual(['invalidated', 'invalidated'])
+    expect(w.tools.invoke.calls).toHaveLength(0)
   })
 })

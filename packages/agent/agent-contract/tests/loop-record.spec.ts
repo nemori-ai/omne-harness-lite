@@ -1200,6 +1200,19 @@ describe('compaction on a loop execution record', () => {
           diagnostic: 'rejected',
         },
       },
+      {
+        kind: 'finished',
+        outcome: {
+          kind: 'fail',
+          failure: {
+            kind: 'guard',
+            limit: 'calls',
+            diagnostic: 'call 200: the execution reached its limit of 200 calls',
+            at: FAILURE.at,
+            cause: FAILURE.cause,
+          },
+        },
+      },
     ]
     for (const entry of entries)
       expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })

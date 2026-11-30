@@ -41,6 +41,24 @@ export function toolAnswer(
 export type Aside = Readonly<{ diagnostic: string; from: number }> &
   (LoopFailureCause | Readonly<{ kind: 'extension-stop' }>)
 
+type Member = Extract<LoopRecordEntry, { kind: 'agent-member' }>
+type Output = Readonly<{ kind?: unknown; reason?: unknown; terminal?: unknown }>
+const outputOf = (entry: Member) => (entry.conclusion as Readonly<{ output?: Output }>).output
+
+/** Each stop a member asked as cancelled: not an end of its own but a cancel request, keyed by the member (Agent SPEC 293). */
+export function stopsAsked(
+  entries: readonly LoopRecordEntry[],
+): readonly Readonly<{ key: string; output: LoopData }>[] {
+  return entries.flatMap(entry => {
+    if (entry.kind !== 'agent-member') return []
+    const output = outputOf(entry)
+    if (output?.kind !== 'stop' || output.terminal !== 'cancelled') return []
+    const served = entry.action === null ? '' : `-${entry.action}`
+    const key = `loop-${entry.call}-${entry.point}${served}-stop-${entry.index}`
+    return [{ key, output: output as LoopData }]
+  })
+}
+
 export function asideOf(entries: readonly LoopRecordEntry[]): Aside | null {
   for (const entry of entries) {
     if (entry.kind === 'fed' && entry.answer.kind === 'failed')
@@ -50,10 +68,8 @@ export function asideOf(entries: readonly LoopRecordEntry[]): Aside | null {
         from: entry.call,
       }
     if (entry.kind !== 'agent-member') continue
-    const output = (
-      entry.conclusion as Readonly<{ output?: Readonly<{ kind?: unknown; reason?: unknown }> }>
-    ).output
-    if (output?.kind === 'stop')
+    const output = outputOf(entry)
+    if (output?.kind === 'stop' && output.terminal !== 'cancelled')
       return {
         kind: 'extension-stop',
         from: entry.call,

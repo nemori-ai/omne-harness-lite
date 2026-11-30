@@ -20,14 +20,14 @@ export const LOOP_ENTRIES = [
 ] as const
 
 export type ScriptRequest =
-  | Readonly<{ kind: 'take' }>
+  | Readonly<{ kind: 'take'; wait: boolean }>
   | Readonly<{ kind: 'model' }>
   | Readonly<{ kind: 'act'; ids: readonly string[] }>
   | Readonly<{ kind: 'tool'; tool: string; arguments: LoopData }>
   | Readonly<{ kind: 'compact' }>
   | Readonly<{ kind: 'extend'; point: string; object: LoopData }>
   | Readonly<{ kind: 'finish'; reply: string | null }>
-  | Readonly<{ kind: 'fail'; reason: string }>
+  | Readonly<{ kind: 'fail'; reason: string; cannotFit: boolean }>
 
 const isRecord = (value: LoopData): value is Readonly<{ [key: string]: LoopData }> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -37,7 +37,10 @@ export function requestOf(call: LoopProgramCall): ScriptRequest | string {
   const { entry, argument } = call
   switch (entry) {
     case 'take':
-      return argument === null ? { kind: 'take' } : 'take() takes no argument'
+      if (argument === null) return { kind: 'take', wait: false }
+      return isRecord(argument) && argument['wait'] === true && Object.keys(argument).length === 1
+        ? { kind: 'take', wait: true }
+        : 'take() takes nothing or { wait: true }'
     case 'model':
       return argument === null ? { kind: 'model' } : 'model() takes no argument'
     case 'act': {
@@ -62,9 +65,13 @@ export function requestOf(call: LoopProgramCall): ScriptRequest | string {
         ? { kind: 'finish', reply: argument }
         : 'finish() takes the reply text or nothing'
     case 'fail':
-      return typeof argument === 'string'
-        ? { kind: 'fail', reason: argument }
-        : 'fail() takes a reason'
+      if (typeof argument === 'string') return { kind: 'fail', reason: argument, cannotFit: false }
+      return isRecord(argument) &&
+        typeof argument['reason'] === 'string' &&
+        argument['cause'] === 'cannot-fit' &&
+        Object.keys(argument).length === 2
+        ? { kind: 'fail', reason: argument['reason'], cannotFit: true }
+        : "fail() takes a reason or { reason, cause: 'cannot-fit' }"
     default:
       return `${entry} is not a call a loop can make`
   }
@@ -82,9 +89,9 @@ export function endingOf(outcome: LoopProgramOutcome): ScriptRequest {
             : JSON.stringify(outcome.value),
       }
     case 'threw':
-      return { kind: 'fail', reason: `${outcome.name}: ${outcome.message}` }
+      return { kind: 'fail', reason: `${outcome.name}: ${outcome.message}`, cannotFit: false }
     case 'stopped':
-      return { kind: 'fail', reason: outcome.reason }
+      return { kind: 'fail', reason: outcome.reason, cannotFit: false }
   }
 }
 

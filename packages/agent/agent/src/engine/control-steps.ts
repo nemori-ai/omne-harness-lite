@@ -1,5 +1,6 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
+  decodeAgentOperationId,
   loopObligations,
   type AgentOperationId,
   type ControlRecord,
@@ -17,8 +18,12 @@ import {
   releaseCommand,
   toolControlOf,
 } from '../control.ts'
+import { accessGuard } from '../access.ts'
 import { cancelInterrupt } from '../loop/coordinator-helpers.ts'
+import { agentEvidence } from '../loop/identities.ts'
 import type { LoopDrive, Step } from './drive.ts'
+import { stopsAsked } from './reading.ts'
+import { minted } from './requests.ts'
 
 // Controls live on the record: each one on a call goes to its callee once, whoever asked. A cancel is established and
 // each call still waited for is told it is no longer held; what is left to close belongs to the end.
@@ -27,6 +32,7 @@ export type Urgent = Readonly<{ operation: AgentOperationId; reason: DurableEvid
 
 export class ControlSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
+  private readonly declined = new Set<string>()
 
   constructor(host: LoopDrive<P, B>) {
     this.host = host
@@ -70,6 +76,27 @@ export class ControlSteps<P, B extends ContentBlock> {
       return 'failure' in established ? this.host.unless(established.failure) : 'progress'
     }
     return this.ask(read, view, cancel)
+  }
+
+  async askStop(read: LoopRecordRead): Promise<Step | null> {
+    const { deps, access, execution } = this.host
+    for (const { key, output } of stopsAsked(read.entries)) {
+      const operation = minted(decodeAgentOperationId(key), key)
+      if (this.declined.has(key) || read.controls.some(each => each.operation === operation))
+        continue
+      const guard = accessGuard<P>(access.tenant, deps.access)
+      const passed = await guard(access, 'control', { kind: 'execution', execution })
+      if ('failure' in passed) {
+        if (passed.failure.kind !== 'denied') return this.host.unless(passed.failure)
+        this.declined.add(key)
+        continue
+      }
+      const reason = agentEvidence(`${execution}/${key}`, output)
+      const command = { kind: 'cancel', reason } as const
+      const accepted = await deps.journal.control({ ...access, execution, operation, command })
+      return 'failure' in accepted ? this.host.unless(accepted.failure) : 'progress'
+    }
+    return null
   }
 
   async release(read: LoopRecordRead, view: LoopRecordView, urgent: Urgent): Promise<Step | null> {

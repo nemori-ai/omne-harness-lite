@@ -41,6 +41,7 @@ const CATEGORIES = ['exception', 'invariant', 'rejected'] as const
 const CAUSES = ['no-reply', 'cannot-fit', 'compaction-failed', 'message-rejected'] as const
 const FITS = ['fixed', 'protected-floor', 'after-compaction'] as const
 const UNDONE = [...COMPACTION_FAILURES, 'cancelled'] as const
+const LIMITS = ['calls'] as const
 const DENIALS = [
   'rule',
   'not-released',
@@ -160,6 +161,12 @@ function failure(value: unknown): Read<LoopFailure> {
   if (value['kind'] === 'extension-stop') {
     const read = fields(value, ['kind', 'diagnostic', 'at', 'cause'], 'the failure')
     return 'ok' in read ? succeed({ kind: 'extension-stop', ...common }) : read
+  }
+  if (value['kind'] === 'guard') {
+    const read = fields(value, ['kind', 'limit', 'diagnostic', 'at', 'cause'], 'the failure')
+    if (!('ok' in read)) return read
+    const limit = oneOf(read.ok['limit'], LIMITS, 'the limit reached')
+    return 'ok' in limit ? succeed({ kind: 'guard', limit: limit.ok, ...common }) : limit
   }
   if (value['kind'] !== 'node-failed') {
     const caused = cause(value, ['diagnostic', 'at', 'cause'])

@@ -3512,6 +3512,9 @@ export type LoopFailure = Readonly<{
     failureKind: Failure['kind'];
 }> | Readonly<{
     kind: 'extension-stop';
+}> | Readonly<{
+    kind: 'guard';
+    limit: 'calls';
 }> | LoopFailureCause);
 export type LoopFinishTarget = Readonly<{
     kind: 'finish';

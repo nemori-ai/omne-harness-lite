@@ -38,6 +38,13 @@ export function maxRunStepsOf(configuration: Pick<AgentConfiguration, 'maxRunSte
   return configuration.maxRunSteps ?? DEFAULT_MAX_RUN_STEPS
 }
 
+// The current loop's 50 steps at the official loop's four calls a step: take, model, act, batch_ready.
+export const DEFAULT_MAX_LOOP_CALLS = 200
+
+export function maxLoopCallsOf(configuration: Pick<AgentConfiguration, 'maxLoopCalls'>): number {
+  return configuration.maxLoopCalls ?? DEFAULT_MAX_LOOP_CALLS
+}
+
 function isPositiveSafeInteger(value: unknown): boolean {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 }
@@ -93,8 +100,9 @@ function judgeConfiguration(configuration: AgentConfiguration): Failure | undefi
     if (!isNonNegativeInteger(configuration[key])) return invalid(`configuration.${key}`, 'range')
   if (!isDelaySequence(configuration.reconciliationDelaysMs))
     return invalid('configuration.reconciliationDelaysMs', 'range')
-  if (configuration.maxRunSteps !== undefined && !isPositiveSafeInteger(configuration.maxRunSteps))
-    return invalid('configuration.maxRunSteps', 'range')
+  for (const key of ['maxRunSteps', 'maxLoopCalls'] as const)
+    if (configuration[key] !== undefined && !isPositiveSafeInteger(configuration[key]))
+      return invalid(`configuration.${key}`, 'range')
   if (!COORDINATION_MODES.includes(configuration.coordination))
     return invalid('configuration.coordination', 'unknown-mode')
   return (

@@ -80,7 +80,7 @@ describe('a wake replays the decider against its record', () => {
   it('asks the first call of a record that holds only the adoption', async () => {
     expect(await woke({ reader }, [ADOPTED])).toEqual({
       kind: 'asked',
-      calls: [{ call: 1, request: { kind: 'take' } }],
+      calls: [{ call: 1, request: { kind: 'take', wait: false } }],
     })
   })
 
@@ -198,7 +198,9 @@ describe('a wake replays the decider against its record', () => {
     })
     expect(await woke({ throws }, [ADOPTED], 'throws')).toEqual({
       kind: 'asked',
-      calls: [{ call: 1, request: { kind: 'fail', reason: 'RangeError: out of plan' } }],
+      calls: [
+        { call: 1, request: { kind: 'fail', reason: 'RangeError: out of plan', cannotFit: false } },
+      ],
     })
   })
 

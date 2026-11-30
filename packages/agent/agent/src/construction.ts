@@ -59,6 +59,7 @@ export type AgentConfiguration = Readonly<{
   coordination: JournalCapabilities['coordination']
   loopGuardPolicy: Adoption
   maxRunSteps?: number
+  maxLoopCalls?: number
 }>
 
 export type AgentRuntimeOptions = Readonly<{

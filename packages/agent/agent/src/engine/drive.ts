@@ -110,6 +110,7 @@ export type LoopEngineDependencies<P, B extends ContentBlock> = Pick<
   | 'extensions'
   | 'enabledExtensions'
   | 'systemExtensions'
+  | 'access'
 > &
   Readonly<{ loops: LoopEnginePorts<P> }>
 
@@ -139,6 +140,7 @@ export type DriveFor<P> = Readonly<{
   scope: DurableEvidence
   loop: LoopDefinition
   backoffMs: number
+  callLimit: number
   compactionProvider: CompactionProviderBinding
   delaysMs: readonly number[]
   toolConcurrency: number
@@ -169,6 +171,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly scope: DurableEvidence
   readonly loop: LoopDefinition
   readonly backoffMs: number
+  private readonly callLimit: number
   readonly compactionProvider: CompactionProviderBinding
   readonly toolConcurrency: number
   readonly endedFailed: (failure: LoopFailure) => void
@@ -194,6 +197,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.scope = of.scope
     this.loop = of.loop
     this.backoffMs = of.backoffMs
+    this.callLimit = of.callLimit
     this.compactionProvider = of.compactionProvider
     this.toolConcurrency = of.toolConcurrency
     this.endedFailed = of.endedFailed
@@ -358,6 +362,8 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (this.stopped === null) {
       const aside = asideOf(read.ok.entries)
       if (aside !== null) return this.stop(aside)
+      const asked = closing === null ? await this.controls.askStop(read.ok) : null
+      if (asked !== null) return asked
     }
     if (this.stopped !== null) {
       const outcome = { kind: 'fail', failure: this.stopped } as const
@@ -415,9 +421,13 @@ export class LoopDrive<P, B extends ContentBlock> {
     asked: AskedCall,
   ): Promise<Step> {
     const { call, request } = asked
+    if (call > this.callLimit && request.kind !== 'finish' && request.kind !== 'fail') {
+      const diagnostic = `call ${call}: the execution reached its limit of ${this.callLimit} calls`
+      return this.stop({ kind: 'guard', limit: 'calls', diagnostic })
+    }
     switch (request.kind) {
       case 'take':
-        return this.take(read, call)
+        return this.take(read, call, request.wait)
       case 'model':
         return this.ask(read, call, { kind: 'model', action: loopAction(call) }, null)
       case 'act': {
@@ -444,7 +454,12 @@ export class LoopDrive<P, B extends ContentBlock> {
       case 'finish':
         return this.ends.ask(read, view, { kind: 'complete' }, call, request.reply)
       case 'fail': {
-        const failure = await this.stamped(nodeFailure('exception', request.reason))
+        const diagnostic = `call ${call}: ${request.reason}`
+        const failure = await this.stamped(
+          request.cannotFit
+            ? { kind: 'cannot-fit', reason: 'after-compaction', diagnostic, from: call }
+            : nodeFailure('exception', request.reason),
+        )
         if ('failure' in failure) return { kind: 'lost', failure: failure.failure }
         return this.ends.ask(read, view, { kind: 'fail', failure: failure.ok }, call)
       }
@@ -566,13 +581,15 @@ export class LoopDrive<P, B extends ContentBlock> {
     return this.commit(read, call, 'ask', { append: [{ kind: 'asked', call, target, request }] })
   }
 
-  private async take(read: LoopRecordRead, call: number): Promise<Step> {
+  private async take(read: LoopRecordRead, call: number, wait: boolean): Promise<Step> {
     const taken = await this.deps.journal.inputs({ ...this.at(), watermark: read.inputWatermark })
     if ('failure' in taken) return this.unless(taken.failure)
     const advance = this.authority
     const conditions = await this.deps.conditions.read({ ...this.access, advance, previous: null })
     if ('failure' in conditions) return this.unless(conditions.failure)
     const { batch, messages } = taken.ok
+    if (wait && batch.ordered.length === 0 && conditions.ok.progression.kind !== 'continue')
+      return 'idle'
     const inputs = messages.map((message, at) => ({
       id: String(batch.ordered[at]),
       text: textOf(message),
@@ -924,7 +941,8 @@ export class LoopDrive<P, B extends ContentBlock> {
 
 type NodeFailure = Extract<LoopFailure, { kind: 'node-failed' }>
 type NodeCategory = NodeFailure['category']
-type Unstamped = Aside | Omit<NodeFailure, 'at' | 'cause'>
+type Guard = Extract<LoopFailure, { kind: 'guard' }>
+type Unstamped = Aside | Omit<NodeFailure, 'at' | 'cause'> | Omit<Guard, 'at' | 'cause'>
 
 const nodeFailure = (category: NodeCategory, diagnostic: string): Unstamped => ({
   kind: 'node-failed',
