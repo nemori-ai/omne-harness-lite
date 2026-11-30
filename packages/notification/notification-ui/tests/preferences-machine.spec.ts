@@ -512,3 +512,184 @@ describe('the destination added last', () => {
     expect(latestAddOf(changed)).toEqual({ kind: 'failed', text: TEXTS.address })
   })
 })
+
+describe('what the machine keeps to itself', () => {
+  const SUB_A = subscription('done', SUBJECT, 'strong')
+  const SUB_B = subscription('done', SUBJECT, 'weak', { source: 'other.src' })
+  const SUB_C = subscription('waiting', SUBJECT, 'weak')
+  const SUB_D = subscription('done', PREFIX, 'off')
+  const FOUR = run(
+    [
+      subscriptionsRead(
+        1,
+        ok({ sources: SOURCES }),
+        ok({ subscriptions: [SUB_A, SUB_B, SUB_C, SUB_D] }),
+      ),
+    ],
+    OPENED.state,
+  ).state
+  const SET_A: Write = {
+    kind: 'subscription',
+    source: 'demo.things',
+    type: 'done',
+    scope: SUBJECT,
+    level: 'weak',
+    note: null,
+  }
+  const LANDING_A = subscriptionLanding('demo.things', 'done', SUBJECT)
+  const settledWith = (landing: string, kind: Written['write'], answer: unknown): Event =>
+    ({ kind: 'written', landing, write: kind, answer }) as Written
+  const held = (state: State) => state.subscriptions.value?.subscriptions
+
+  it('what the server answered takes out or replaces only the one of the same key', () => {
+    const gone = run(
+      [
+        {
+          kind: 'write',
+          write: { kind: 'unsubscribe', source: 'demo.things', type: 'done', scope: SUBJECT },
+        },
+        settledWith(LANDING_A, 'unsubscribe', ok({})),
+      ],
+      FOUR,
+    ).state
+    expect(held(gone)).toEqual([SUB_B, SUB_C, SUB_D])
+    const put = subscription('done', SUBJECT, 'weak', { note: 'n' })
+    const replaced = run(
+      [{ kind: 'write', write: SET_A }, settledWith(LANDING_A, 'subscription', ok(put))],
+      FOUR,
+    ).state
+    expect(held(replaced)).toEqual([SUB_B, SUB_C, SUB_D, put])
+  })
+
+  it('an answer for another kind of write at the same landing changes nothing it holds', () => {
+    const sent = run([{ kind: 'write', write: SET_A }], FOUR).state
+    const wrong = run([settledWith(LANDING_A, 'unsubscribe', ok({}))], sent).state
+    expect(held(wrong)).toEqual([SUB_A, SUB_B, SUB_C, SUB_D])
+    expect(wrong.attachments[LANDING_A]).toEqual({ kind: 'settled' })
+    const places = run(
+      [
+        destinationsRead(
+          3,
+          ok({ destinations: [destination('d1'), destination('d2')] }),
+          ok({ channels: CHANNELS }),
+        ),
+      ],
+      OPENED.state,
+    ).state
+    const changing = run(
+      [{ kind: 'write', write: { kind: 'change-destination', id: 'd1', minLevel: 'weak' } }],
+      places,
+    ).state
+    const kept = run(
+      [settledWith(destinationLanding('d1'), 'remove-destination', ok({}))],
+      changing,
+    ).state
+    expect(kept.destinations.value?.destinations).toEqual([destination('d1'), destination('d2')])
+  })
+
+  it('answers that land before anything was read are settled without a value', () => {
+    const answers: [Write, Written['write'], unknown, string][] = [
+      [SET_A, 'subscription', ok(SUB_A), LANDING_A],
+      [
+        { kind: 'unsubscribe', source: 'demo.things', type: 'done', scope: SUBJECT },
+        'unsubscribe',
+        ok({}),
+        LANDING_A,
+      ],
+      [
+        { kind: 'change-destination', id: 'd1', minLevel: 'weak' },
+        'change-destination',
+        ok(destination('d1')),
+        destinationLanding('d1'),
+      ],
+      [
+        { kind: 'remove-destination', id: 'd1' },
+        'remove-destination',
+        ok({}),
+        destinationLanding('d1'),
+      ],
+    ]
+    for (const [write, kind, answer, landing] of answers) {
+      const settled = run(
+        [{ kind: 'write', write }, settledWith(landing, kind, answer)],
+        OPENED.state,
+      ).state
+      expect(settled.attachments[landing]).toEqual({ kind: 'settled' })
+      expect(settled.subscriptions.value).toBeNull()
+      expect(settled.destinations.value).toBeNull()
+    }
+  })
+
+  it('an answer for a landing that is not waiting is ignored', () => {
+    const answer = settledWith(STRATEGY_LANDING, 'strategy', ok(strategyBody(TIERED_2)))
+    expect(step(READY, answer).state).toBe(READY)
+    const sent = run(
+      [{ kind: 'write', write: { kind: 'strategy', params: TIERED_3 } }, answer],
+      READY,
+    ).state
+    expect(step(sent, answer).state).toBe(sent)
+  })
+
+  it('closing when closed changes nothing, even with failed writes', () => {
+    const focus: Write = { kind: 'focus', on: true }
+    const failed = run(
+      [
+        { kind: 'write', write: focus },
+        { kind: 'close' },
+        settledWith(FOCUS_LANDING, 'focus', { outcome: 'denied' }),
+      ],
+      READY,
+    ).state
+    expect(failed.open).toBe(false)
+    expect(failed.attachments[FOCUS_LANDING]).toEqual({ kind: 'failed', text: TEXTS.denied })
+    expect(step(failed, { kind: 'close' }).state).toBe(failed)
+  })
+
+  it('only adding a destination takes a number for its landing', () => {
+    const set = run([{ kind: 'write', write: SET_A }], READY).state
+    expect(set.tokens).toBe(READY.tokens)
+    const add: Write = { kind: 'add-destination', channel: 'mail', address: 'q', minLevel: 'weak' }
+    expect(run([{ kind: 'write', write: add }], set).state.tokens).toBe(READY.tokens + 1)
+  })
+
+  it('a strategy of another kind is only named, whatever shape its params have', () => {
+    const state = run(
+      [strategyRead(2, ok(strategyBody(TIERED, {}, 'vendor.custom')))],
+      OPENED.state,
+    ).state
+    expect(state.strategy.value?.plan).toEqual({ kind: 'other', name: 'vendor.custom' })
+  })
+
+  it('a pane is unreadable when either of its two answers failed', () => {
+    const down = { outcome: 'unavailable' }
+    const subs = ok({ subscriptions: [] })
+    const dests = ok({ destinations: [] })
+    expect(run([subscriptionsRead(1, down, subs)], OPENED.state).state.subscriptions.status).toBe(
+      'unreadable',
+    )
+    expect(run([destinationsRead(3, dests, down)], OPENED.state).state.destinations.status).toBe(
+      'unreadable',
+    )
+    expect(
+      run([destinationsRead(3, down, ok({ channels: CHANNELS }))], OPENED.state).state.destinations
+        .status,
+    ).toBe('unreadable')
+  })
+
+  it('the words for a refusal follow its reason', () => {
+    const [set, , strategy] = CASES as Case[] as [Case, Case, Case]
+    const said = (c: Case, answer: unknown) => {
+      const sent = run([{ kind: 'write', write: c.write }], READY).state
+      const at = run([written(c, answer)], sent).state.attachments[c.landing]
+      return at?.kind === 'failed' ? at.text : null
+    }
+    const reason = (value: string, why?: string) => ({
+      outcome: 'invalid',
+      body: { reason: value, why },
+    })
+    expect(said(strategy, reason('not-usable'))).toBe('这样设不能用')
+    expect(said(strategy, reason('unknown-kind', 'x'))).toBe('这一种策略现在不可用')
+    expect(said(set, reason('denied'))).toBe('这个值服务端不收')
+    expect(said(set, reason(''))).toBe('这个值服务端不收')
+  })
+})
