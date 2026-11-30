@@ -22,7 +22,7 @@ async function standing(made: ReturnType<typeof world>) {
   const first = await made.proposed({ body: DRAFT })
   if ('failure' in first) throw new Error(JSON.stringify(first.failure))
   const card = cardOfRequest(first.request)
-  await made.answer(first.state, card as never, selection(card.options[0]!.id))
+  await made.answer(first.state, card as never, selection(card.options[1]!.id))
 }
 
 describe('show', () => {
@@ -90,11 +90,11 @@ describe('propose', () => {
       declineConsequence: '不设目标，会话照常进行。',
     })
     expect(card.description).toContain('## 达成\n- [A1] 端到端用例全过')
-    expect(card.options.map(option => option.label)).toEqual(['确认', '不设了'])
-    expect(readConfirmOption(card.options[0]!.id)).toMatchObject({
+    expect(card.options.map(option => option.label)).toEqual(['不设了', '确认'])
+    expect(readConfirmOption(card.options[1]!.id)).toMatchObject({
       base: { generation: 0, revision: 0, live: false },
     })
-    expect(card.options[1]!.id).toBe(DROP_OPTION)
+    expect(card.options[0]!.id).toBe(DROP_OPTION)
     expect(first.wait).toMatchObject({ kind: 'ask', key: 'propose' })
     expect(first.closed).toBe(PROPOSE_CLOSED_RESULT)
     expect(PROPOSE_CLOSED_RESULT).toContain('The card is still open and nothing was set')
@@ -121,7 +121,7 @@ describe('propose', () => {
     const first = await made.proposed({ body: DRAFT })
     if ('failure' in first) throw new Error('refused')
     const card = cardOfRequest(first.request)
-    const done = await made.answer(first.state, card as never, selection(card.options[0]!.id))
+    const done = await made.answer(first.state, card as never, selection(card.options[1]!.id))
     expect(done).toEqual({
       text: 'done Goal propose\nThe person confirmed. The goal stands as revision 1. Go on with the work in this turn; use show to read it and how far you are.',
     })
@@ -170,8 +170,8 @@ describe('propose', () => {
     const card = cardOfRequest(first.request)
     expect(card.title).toBe('修改目标：N2')
     expect(card.options.map(option => [option.label, option.description])).toEqual([
-      ['确认', '照这份正文修改目标。'],
       ['不改了', '目标保持原样。'],
+      ['确认', '照这份正文修改目标。'],
     ])
     const base = { generation: 1, revision: 1, live: true }
     const two = cardOf({ kind: 'revise', rendered: 'x', digest: 'd', base, changed: ['N1', 'N2'] })
@@ -180,7 +180,7 @@ describe('propose', () => {
     const many = cardOf({ kind: 'revise', rendered: 'x', digest: 'd', base, changed })
     expect([...many.title]).toHaveLength(256)
     expect(card.declineConsequence).toBe('目标保持原样。')
-    expect(readConfirmOption(card.options[0]!.id)?.base).toEqual({
+    expect(readConfirmOption(card.options[1]!.id)?.base).toEqual({
       generation: 1,
       revision: 1,
       live: true,
@@ -194,7 +194,7 @@ describe('propose', () => {
     const first = await later.proposed({ changes: ADD_RULE })
     if ('failure' in first) throw new Error(JSON.stringify(first.failure))
     const card = cardOfRequest(first.request)
-    const done = await later.answer(first.state, card as never, selection(card.options[0]!.id))
+    const done = await later.answer(first.state, card as never, selection(card.options[1]!.id))
     expect(done).toEqual({
       text: 'done Goal propose\nThe person confirmed. The goal stands as revision 2. Go on with the work in this turn; use show to read it and how far you are.',
     })
@@ -216,7 +216,7 @@ describe('propose', () => {
       by: 'acc-1',
     } as const
     await made.goals.write(made.caller, direct)
-    const done = await made.answer(first.state, card as never, selection(card.options[0]!.id))
+    const done = await made.answer(first.state, card as never, selection(card.options[1]!.id))
     expect(done).toEqual({
       failure: {
         kind: 'conflict',
@@ -505,7 +505,7 @@ describe('propose when the goal services cannot be reached or do not answer', ()
         throw new Error('down')
       },
     })
-    const done = await made.answer(first.state, card as never, selection(card.options[0]!.id))
+    const done = await made.answer(first.state, card as never, selection(card.options[1]!.id))
     expect(done).toMatchObject({ failure: { kind: 'unknown', operation: 'Goal.propose' } })
   })
 })

@@ -9,8 +9,8 @@ import {
   InlineNotice,
   LoadingState,
   MoreIcon,
+  NoticeLine,
   StatusPill,
-  type NoticeAction,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
 import { EndpointConnect } from './endpoint-connect.tsx'
@@ -27,7 +27,6 @@ import type {
   McpAssets,
   McpEndpoint,
   McpGovernance,
-  McpNotice,
   McpRow,
   McpStatus,
   McpView,
@@ -37,7 +36,6 @@ export const MCP_CATEGORY = 'mcp'
 
 const NO_ENDPOINT = '接进来的 MCP 接入点会列在这里。'
 const NO_ENDPOINT_HINT = '用「新建」填它的地址，或者在会话里让 agent 帮你接。'
-const TONE = { refused: 'danger', unavailable: 'caution', unknown: 'unknown' } as const
 
 export type McpPageProps = Readonly<{
   governance: McpGovernance
@@ -61,24 +59,6 @@ export function McpPage({ governance, tenant, status }: McpPageProps): JSX.Eleme
   }, [governance, tenant])
   const changes = useEndpointChanges(status, tenant)
   return view === null ? null : <McpBody reach={{ view, status, tenant, changes }} />
-}
-
-function NoticeLine({
-  notice,
-  action,
-}: {
-  readonly notice: McpNotice
-  readonly action?: NoticeAction | undefined
-}): JSX.Element {
-  return (
-    <InlineNotice
-      tone={TONE[notice.kind]}
-      role={notice.kind === 'unknown' ? 'status' : 'alert'}
-      {...(action === undefined ? {} : { action })}
-    >
-      <p>{notice.text}</p>
-    </InlineNotice>
-  )
 }
 
 const assetOf = (assets: McpAssets, name: string): McpAsset | undefined =>
