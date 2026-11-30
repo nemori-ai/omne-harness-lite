@@ -115,6 +115,22 @@ describe('the desk routes', () => {
     expect(t.host.admit('clock.face')).toBeUndefined()
   })
 
+  it('give a new version of an open widget to the same window, sized where it stands (UR-0654)', async () => {
+    const t = world()
+    await t.post('lease', { owner: 'alice' })
+    await t.post('open', CLOCK)
+    const window = t.fake()
+    t.host.created('clock.face', window)
+    expect((await t.post('open', { ...CLOCK, title: '番茄钟二', height: 170 }))?.status).toBe(200)
+    expect(window.closed).toBe(false)
+    expect(window.shown).toBe(1)
+    expect(window.placed).toEqual([
+      { x: 1220, y: 37, width: 220, height: 150 },
+      { x: 1220, y: 37, width: 220, height: 170 },
+    ])
+    expect(t.host.admit('clock.face')).toBeUndefined()
+  })
+
   it('refuse to open before a lease names the owner, and refuse a widget it cannot read', async () => {
     const t = world()
     expect((await t.post('open', CLOCK))?.status).toBe(400)

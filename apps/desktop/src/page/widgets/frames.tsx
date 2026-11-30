@@ -1,4 +1,4 @@
-import { Component, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Component, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { ShellService } from '@omne-harness/shell-contract/cordis'
 import { CloseIcon, IconButton } from '@omne-harness/ui-kit'
@@ -59,34 +59,53 @@ function Frame({
   const [tucked, setTucked] = useState(false)
   const [anchor, setAnchor] = useState<'left' | 'right'>('left')
   const { key, title, plugin } = widget
+  const asked = { key, title, width: widget.width, height: widget.height, edge: widget.edge }
+  const latest = useRef(asked)
+  latest.current = asked
+  const told = useRef(asked)
   useEffect(() => {
     let child: Window | null = null
     let gone = false
     let unmirror = (): void => undefined
-    void desk
-      .open({ key, title, width: widget.width, height: widget.height, edge: widget.edge })
-      .then(taken => {
-        if (!taken || gone) return
-        child = opener(key)
-        if (child === null) return
-        const opened = child
-        opened.document.title = title
-        unmirror = adoptLook(document, opened.document)
-        setBody(opened.document.body)
-        const measure = (): void => {
-          setTucked(opened.innerWidth <= TAB_WIDTH)
-          setAnchor(onRightEdge(opened) ? 'right' : 'left')
-        }
-        opened.addEventListener('resize', measure)
-        measure()
-      })
+    told.current = latest.current
+    void desk.open(told.current).then(taken => {
+      if (!taken || gone) return
+      child = opener(key)
+      if (child === null) return
+      const opened = child
+      opened.document.title = told.current.title
+      unmirror = adoptLook(document, opened.document)
+      setBody(opened.document.body)
+      const measure = (): void => {
+        setTucked(opened.innerWidth <= TAB_WIDTH)
+        setAnchor(onRightEdge(opened) ? 'right' : 'left')
+      }
+      opened.addEventListener('resize', measure)
+      measure()
+    })
     return () => {
       gone = true
       unmirror()
       child?.close()
       void desk.close(key, 'gone')
     }
-  }, [key, title, widget.width, widget.height, widget.edge, desk, opener])
+  }, [key, desk, opener])
+  const { width, height, edge } = widget
+  useEffect(() => {
+    if (body === undefined) return
+    const now = { key, title, width, height, edge }
+    const was = told.current
+    if (
+      now.title === was.title &&
+      now.width === was.width &&
+      now.height === was.height &&
+      now.edge === was.edge
+    )
+      return
+    told.current = now
+    body.ownerDocument.title = title
+    void desk.open(now)
+  }, [body, desk, key, title, width, height, edge])
   if (body === undefined) return null
   const subject: WidgetSubject = { name: key, tucked }
   const drop = (): void => void desk.grip(key, 'drop')

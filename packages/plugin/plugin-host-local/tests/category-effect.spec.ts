@@ -299,6 +299,56 @@ describe('where a held plugin is placed now', () => {
     })
   })
 
+  it('names a member without a title by the label a client gives the part its key names (UR-0644)', async () => {
+    const titled = { ...SEND, key: 'shell.app', title: '全应用的颜色' }
+    const unnamed = { point: 'shell.part-style', key: 'session.unknown-part', data: { base: {} } }
+    const told = {
+      ...client(),
+      points: [
+        {
+          name: 'shell.part-style',
+          contract: {
+            item: { kind: 'data' },
+            binding: 'run',
+            keyFrom: 'shell.parts',
+            title: '部位的样式',
+          },
+        },
+        {
+          name: 'shell.pages',
+          contract: { item: { kind: 'pure' }, binding: 'run', keyFrom: null },
+        },
+      ],
+      parts: [
+        { name: 'session.composer.send', label: '发送按钮' },
+        { name: 'shell.app', label: '整个应用' },
+      ],
+    }
+    const page = { point: 'shell.pages', key: 'session.composer.send', module: 'p.js', export: 'p' }
+    const members = [SEND, titled, unnamed, page]
+    const ports = {
+      listed: async () => ({ kind: 'read', plugins: [listed('tidy', members)] }) as const,
+      clients: () => [told],
+    }
+    const names = (lines: readonly Readonly<{ title?: string; pointTitle?: string }>[]) =>
+      lines.map(line => [line.title, line.pointTitle])
+    const expected = [
+      ['发送按钮', '部位的样式'],
+      ['全应用的颜色', '部位的样式'],
+      [undefined, '部位的样式'],
+      [undefined, undefined],
+    ]
+    const { effect } = world(ports)
+    const placed = await effect.placement.of({ tenant: 'alice', capability: plugin('tidy') })
+    expect(placed.kind === 'placed' && names(placed.places)).toEqual(expected)
+    const impact = await effect.impact.of({
+      tenant: 'alice',
+      capability: plugin('tidy'),
+      change: 'disable',
+    })
+    expect(impact.kind === 'changes' && names(impact.lines)).toEqual(expected)
+  })
+
   it('carries what a client refused of the version the tenant holds', async () => {
     const version = 'a'.repeat(64)
     const refused = [
