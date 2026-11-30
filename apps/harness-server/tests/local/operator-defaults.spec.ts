@@ -199,6 +199,38 @@ describe('localOperatorLayer over the bundled distribution', () => {
     })
   })
 
+  describe('the storage quotas of one share', () => {
+    const quotas = (config: Record<string, unknown> | undefined) => ({
+      readQueuePerShare: config?.['readQueuePerShare'],
+      admissionPerShare: config?.['admissionPerShare'],
+    })
+    const withStorage = (storage?: Record<string, number>) => {
+      const base = input('linux')
+      return localOperatorLayer({
+        ...base,
+        settings: { ...base.settings, ...(storage === undefined ? {} : { storage }) },
+      })
+    }
+
+    it('are 4 reads and 8 commits when the settings give none, each within what its domain may hold', () => {
+      const config = configOf(withStorage(), 'storage')
+      expect(quotas(config)).toEqual({ readQueuePerShare: 4, admissionPerShare: 8 })
+      expect(config?.['readQueuePerDomain']).toBeGreaterThanOrEqual(4)
+      expect(config?.['admissionQueueLimit']).toBeGreaterThanOrEqual(8)
+    })
+
+    it('take the value the settings give, each by itself', () => {
+      expect(quotas(configOf(withStorage({ readQueuePerShare: 6 }), 'storage'))).toEqual({
+        readQueuePerShare: 6,
+        admissionPerShare: 8,
+      })
+      expect(quotas(configOf(withStorage({ admissionPerShare: 16 }), 'storage'))).toEqual({
+        readQueuePerShare: 4,
+        admissionPerShare: 16,
+      })
+    })
+  })
+
   it('admits LOCAL_CONCURRENT_MODEL_CALLS model calls of one tenant at once on every bound', () => {
     const calls = LOCAL_CONCURRENT_MODEL_CALLS
     expect(calls).toBe(20)

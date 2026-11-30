@@ -324,7 +324,7 @@ export function floorOf(steps: readonly Step[]): Reading[] {
   }))
 }
 
-export const timesOf = (trajectory: Trajectory): Reading[] => [
+export const timesOf = (trajectory: Pick<Trajectory, 'wallMs' | 'processorMs'>): Reading[] => [
   {
     name: 'wall time of the trajectory',
     kind: 'time',

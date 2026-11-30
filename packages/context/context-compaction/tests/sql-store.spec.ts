@@ -10,7 +10,7 @@ import {
   createContextCompaction,
 } from '@omne-harness/context-compaction'
 import { succeed } from '@omne-harness/operation-result'
-import { tenantEquals } from '@omne-harness/legal-identity'
+import { tenantCodec, tenantEquals } from '@omne-harness/legal-identity'
 import { judgeMessage } from '@omne-harness/message'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { access, adoption, operation, ref, request, ok, tenant } from './request-fixture.ts'
@@ -267,6 +267,40 @@ it('admits and restores a complete current history larger than one SQL command',
       execution: checkpoint,
       state: { phase: 'terminal', outcome: { kind: 'cancelled' } },
     })
+  } finally {
+    await current.control.close({ initiator: 'disposal' })
+    await rm(root, { recursive: true, force: true })
+  }
+}, 30_000)
+
+it('reads and writes a task on the share of its tenant, and sweeps pending tasks on the share of the domain', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'compaction-share-')))
+  const shares: (string | undefined)[] = []
+  const recording = (storage: SqlStorage): SqlStorage => ({
+    database: storage.database,
+    registerCombination: input => storage.registerCombination(input),
+    query: identity => storage.query(identity),
+    read(input, options) {
+      shares.push(options?.share)
+      return storage.read(input, options)
+    },
+    commit(input, options) {
+      shares.push(options?.share)
+      return storage.commit(input, options)
+    },
+  })
+  const current = await open(root, recording)
+  try {
+    const input = request()
+    ok(await current.service.admit({ ...access, request: input }))
+    ok(await current.store.read(input.ref))
+    const encoded = tenantCodec.encode(tenant)
+    if (!encoded.ok) throw new Error('fixture tenant')
+    expect(shares.length).toBeGreaterThan(2)
+    expect(new Set(shares)).toEqual(new Set([encoded.value]))
+    shares.length = 0
+    ok(await current.store.pending({ authority: ref.authority, after: null, limit: 10 }))
+    expect(shares).toEqual([undefined])
   } finally {
     await current.control.close({ initiator: 'disposal' })
     await rm(root, { recursive: true, force: true })

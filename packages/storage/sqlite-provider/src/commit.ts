@@ -9,7 +9,7 @@ import {
   type SqlStorage,
 } from '@omne-harness/sql-contract'
 import { type Core, identityKey, sameScope } from './core.ts'
-import { decodeIdentity, decodeReleases, isDigest, isName } from './fields.ts'
+import { decodeIdentity, decodeReleases, decodeShare, isDigest, isName } from './fields.ts'
 import { canonicalJson, isStrictJson, jsonShape, utf8Length, writeJson } from './json.ts'
 import type { CommitReply } from './worker/protocol.ts'
 import type { Acquired, Granted } from './waiting.ts'
@@ -22,7 +22,13 @@ const WITHDRAWN_DIAGNOSTIC = {
 
 type Judged =
   | Readonly<{ kind: 'rejected'; reason: CommitRejectReason; measured?: string }>
-  | Readonly<{ kind: 'accepted'; identity: SqlIdentity; requestBytes: number; inputDigest: string }>
+  | Readonly<{
+      kind: 'accepted'
+      identity: SqlIdentity
+      share: string
+      requestBytes: number
+      inputDigest: string
+    }>
 
 type CommandLimit = 'maxJsonDepth' | 'maxCommandsPerCommit' | 'maxCommandBytes' | 'maxRequestBytes'
 
@@ -62,7 +68,19 @@ function wholeBytes(input: CommitRequestV2, commands: readonly number[]): number
   return commands.reduce((sum, each) => sum + each, around) + Math.max(0, commands.length - 1)
 }
 
-function judge(core: Core, input: CommitRequestV2, signal: AbortSignal | undefined): Judged {
+const outsideDomain = (releases: readonly SqlIdentity[], identity: SqlIdentity): boolean =>
+  releases.some(
+    item =>
+      !sameScope(item.scope, identity.scope) ||
+      item.transactionDomain !== identity.transactionDomain,
+  )
+
+function judge(
+  core: Core,
+  input: CommitRequestV2,
+  signal: AbortSignal | undefined,
+  share: string | null,
+): Judged {
   const { config } = core
   const rejected = (reason: CommitRejectReason): Judged => ({ kind: 'rejected', reason })
   if (core.lifecycle.closing) return rejected('closing')
@@ -71,6 +89,7 @@ function judge(core: Core, input: CommitRequestV2, signal: AbortSignal | undefin
   const commands: unknown = input?.commands
   const releases = decodeReleases(input?.releases)
   if (
+    share === null ||
     decoded.fields === null ||
     !isName(input.combinationVersion) ||
     !isDigest(input.manifestDigest) ||
@@ -80,14 +99,7 @@ function judge(core: Core, input: CommitRequestV2, signal: AbortSignal | undefin
     return rejected('field_missing')
   if (decoded.protocol !== '2' || decoded.identity === null) return rejected('unsupported_protocol')
   const { identity } = decoded
-  if (
-    releases.some(
-      item =>
-        !sameScope(item.scope, identity.scope) ||
-        item.transactionDomain !== identity.transactionDomain,
-    )
-  )
-    return rejected('release_outside_domain')
+  if (outsideDomain(releases, identity)) return rejected('release_outside_domain')
   if (new Set(commands.map(command => command.participant)).size !== commands.length)
     return rejected('participant_repeated')
   if (!commands.every(command => isStrictJson(command.facts))) return rejected('facts_not_json')
@@ -117,6 +129,7 @@ function judge(core: Core, input: CommitRequestV2, signal: AbortSignal | undefin
   return {
     kind: 'accepted',
     identity,
+    share,
     requestBytes,
     inputDigest: inputDigestV2(input),
   }
@@ -151,7 +164,7 @@ export function createCommit(core: Core): SqlStorage['commit'] {
         diagnostic: core.diagnostic(measured === undefined ? reason : `${reason}: ${measured}`),
       }) as CommitResultV2
     const counted = tally(core, input, decoded.identity)
-    const judged = judge(core, input, signal)
+    const judged = judge(core, input, signal, decodeShare(options))
     if (judged.kind === 'rejected')
       return Promise.resolve(
         counted(rejection(judged.reason, decoded.identity, judged.measured), 0),
@@ -165,7 +178,8 @@ export function createCommit(core: Core): SqlStorage['commit'] {
       core.pending.remove(key)
       return Promise.resolve(rejection(WAIT_REFUSAL[acquired.kind], identity))
     }
-    const acquired = core.admission.reserveWrite(identity.transactionDomain, requestBytes, signal)
+    const flow = { domain: identity.transactionDomain, share: judged.share }
+    const acquired = core.admission.reserveWrite(flow, requestBytes, signal)
     const settled = acquired instanceof Promise ? acquired.then(answer) : answer(acquired)
     return settled.then(result => counted(result, requestBytes))
   }

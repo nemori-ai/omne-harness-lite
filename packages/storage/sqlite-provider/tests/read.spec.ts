@@ -115,6 +115,20 @@ describe('limits and handler failures', () => {
     expect(summary(result)).toBe('unavailable/read_limit')
   })
 
+  it('takes an input of exactly maxReadInputBytes and of exactly maxJsonDepth: the limits are what may be used', async () => {
+    const { storage } = await readyProvider(workspace, built, {
+      maxReadInputBytes: 64,
+      maxJsonDepth: 4,
+    })
+    const sized = (pad: number) => storage.read(readRequest('page', { pad: 'x'.repeat(pad) }))
+    expect(JSON.stringify({ pad: 'x'.repeat(54) })).toHaveLength(64)
+    expect(summary(await sized(54))).toBe('read')
+    expect(summary(await sized(55))).toBe('unavailable/read_limit')
+    expect(summary(await storage.read(readRequest('page', { a: { b: { c: {} } } })))).toBe('read')
+    const deeper = await storage.read(readRequest('page', { a: { b: { c: { d: {} } } } }))
+    expect(deeper).toMatchObject({ reason: 'read_limit', diagnostic: expect.any(String) })
+  })
+
   it('returns read_failed when the handler returns failed', async () => {
     const { storage } = await readyProvider(workspace, built)
     expect(summary(await storage.read(readRequest('fail')))).toBe('unavailable/read_failed')

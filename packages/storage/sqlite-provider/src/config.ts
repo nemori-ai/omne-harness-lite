@@ -3,6 +3,7 @@ import { isAbsolute } from 'node:path'
 export type SqliteStorageConfig = Readonly<{
   storageRoot: string
   admissionQueueLimit: number
+  admissionPerShare: number
   globalAdmissionLimit: number
   admissionWaitMs: number
   lockWaitMs: number
@@ -19,6 +20,7 @@ export type SqliteStorageConfig = Readonly<{
   reservedWriterSlots: number
   maxReadWorkersPerDomain: number
   readQueuePerDomain: number
+  readQueuePerShare: number
   readQueueGlobal: number
   readQueueTimeoutMs: number
   maxReadInputBytes: number
@@ -55,6 +57,7 @@ type NumericField = Exclude<keyof SqliteStorageConfig, 'storageRoot'>
 
 const NUMERIC_FIELDS: readonly NumericField[] = [
   'admissionQueueLimit',
+  'admissionPerShare',
   'globalAdmissionLimit',
   'admissionWaitMs',
   'lockWaitMs',
@@ -71,6 +74,7 @@ const NUMERIC_FIELDS: readonly NumericField[] = [
   'reservedWriterSlots',
   'maxReadWorkersPerDomain',
   'readQueuePerDomain',
+  'readQueuePerShare',
   'readQueueGlobal',
   'readQueueTimeoutMs',
   'maxReadInputBytes',
@@ -134,7 +138,9 @@ const RELATIONS: readonly Relation[] = [
     false,
     'admissionQueueLimit <= globalAdmissionLimit',
   ],
+  ['admissionPerShare', 'admissionQueueLimit', false, 'admissionPerShare <= admissionQueueLimit'],
   ['readQueuePerDomain', 'readQueueGlobal', false, 'readQueuePerDomain <= readQueueGlobal'],
+  ['readQueuePerShare', 'readQueuePerDomain', false, 'readQueuePerShare <= readQueuePerDomain'],
   ['queryQueuePerDomain', 'queryQueueGlobal', false, 'queryQueuePerDomain <= queryQueueGlobal'],
   [
     'controlQueuePerDomain',
