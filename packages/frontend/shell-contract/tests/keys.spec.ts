@@ -161,6 +161,7 @@ describe('a key the system holds', () => {
       chord: 'Ctrl+Alt+Space',
     })
     expect(judgeBinding(withSystem, summon, 'Mod+K').ok).toBe(true)
+    expect(judgeBinding(withSystem, summon, 'Mod+.')).toEqual({ ok: true, chord: 'Mod+.' })
     const other = action('desk.other', 'Ctrl+Alt+O', 'system', 'control')
     expect(judgeBinding(withSystem, other, 'Ctrl+Alt+Space')).toMatchObject({
       ok: false,
@@ -169,7 +170,10 @@ describe('a key the system holds', () => {
   })
 
   it('takes no key without a modifier, and no key of the system or of editing', () => {
-    expect(judgeBinding(withSystem, summon, 'Space').ok).toBe(false)
+    expect(judgeBinding(withSystem, summon, 'Space')).toEqual({
+      ok: false,
+      why: '在任何应用里都按得到的键要带修饰键',
+    })
     expect(judgeBinding(withSystem, summon, 'F5').ok).toBe(false)
     expect(judgeBinding(withSystem, summon, 'Mod+Q').ok).toBe(false)
     expect(judgeBinding(withSystem, summon, 'Ctrl+Shift+Space').ok).toBe(true)

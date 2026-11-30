@@ -22,6 +22,7 @@ function world(saved: Saved = {}, taken: readonly string[] = []) {
   const registered = new Map<string, () => void>()
   const warned: string[] = []
   const trays: TrayState[] = []
+  const clock = { now: 0 }
   const host = deskHost({
     token: 'secret',
     screens: {
@@ -30,7 +31,7 @@ function world(saved: Saved = {}, taken: readonly string[] = []) {
       nearest: () => SCREEN,
       cursor: () => ({ x: 700, y: 400 }),
     },
-    timer: { now: () => 0, after: () => () => undefined },
+    timer: { now: () => clock.now, after: () => () => undefined },
     shortcuts: {
       register: (accelerator, pressed) => {
         if (taken.includes(accelerator)) return false
@@ -75,7 +76,7 @@ function world(saved: Saved = {}, taken: readonly string[] = []) {
     }
     return window
   }
-  return { host, post, lines, fake, kept: () => kept, registered, warned, trays }
+  return { host, post, lines, fake, kept: () => kept, registered, warned, trays, clock }
 }
 
 describe('the desk routes', () => {
@@ -233,5 +234,48 @@ describe('the desk routes', () => {
     t.host.toggle('clock.face')
     const line = new TextDecoder().decode((await reader.read()).value)
     expect(JSON.parse(line)).toEqual({ kind: 'toggle', key: 'clock.face' })
+  })
+
+  it('hand a lift and a drop of the title bar to the main process, which keeps where it landed', async () => {
+    const t = world()
+    await t.post('lease', { owner: 'alice' })
+    await t.post('open', CLOCK)
+    t.host.created('clock.face', t.fake())
+    expect((await t.post('grip', { key: 'clock.face', phase: 'lift' }))?.status).toBe(400)
+    expect((await t.post('grip', { key: 1, phase: 'grip' }))?.status).toBe(400)
+    expect((await t.post('grip', { key: 'clock.face', phase: 'grip' }))?.status).toBe(200)
+    t.clock.now = 100
+    expect((await t.post('grip', { key: 'clock.face', phase: 'drop' }))?.status).toBe(200)
+    expect(t.kept()['alice']?.['clock.face']).toMatchObject({ display: 1, edge: 'right' })
+  })
+
+  it('summon a docked widget, and let go of it again: the cursor is not in it, so it tucks', async () => {
+    const t = world()
+    await t.post('lease', { owner: 'alice' })
+    await t.post('open', CLOCK)
+    const window = t.fake()
+    t.host.created('clock.face', window)
+    expect((await t.post('summon', {}))?.status).toBe(200)
+    expect(window.placed.at(-1)?.width).toBe(220)
+    await t.post('summon', {})
+    expect(window.placed.at(-1)).toEqual({ x: 1430, y: 37, width: 10, height: 150 })
+  })
+
+  it('place every widget again when the screens change, and keep the place', async () => {
+    const t = world()
+    await t.post('lease', { owner: 'alice' })
+    await t.post('open', CLOCK)
+    const window = t.fake()
+    t.host.created('clock.face', window)
+    t.host.displaysChanged()
+    expect(window.placed).toHaveLength(2)
+    expect(t.kept()['alice']?.['clock.face']).toMatchObject({ display: 1, edge: 'right' })
+  })
+
+  it('refuse a widget whose size or title it cannot read', async () => {
+    const t = world()
+    await t.post('lease', { owner: 'alice' })
+    for (const wrong of [{ title: 3 }, { width: '220' }, { height: null }, { key: 7 }])
+      expect((await t.post('open', { ...CLOCK, ...wrong }))?.status).toBe(400)
   })
 })

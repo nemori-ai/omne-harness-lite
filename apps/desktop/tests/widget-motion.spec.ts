@@ -269,6 +269,61 @@ describe('the shortcut', () => {
   })
 })
 
+describe('the edges and the tab', () => {
+  it('snaps flush to the right edge when dropped near it, and lifts nothing tucked', () => {
+    const t = world()
+    const window = t.window()
+    t.motion.add('clock.face', CLOCK, { display: 1, rx: 0.5, ry: 0.5, edge: null }, window)
+    const start = window.placed.at(-1)!
+    t.moveTo({ x: start.x, y: start.y })
+    t.motion.grip('clock.face')
+    t.moveTo({ x: 1210, y: start.y })
+    t.pass(100)
+    t.motion.drop('clock.face')
+    expect(window.placed.at(-1)).toEqual({ x: 1220, y: start.y, width: 220, height: 150 })
+    t.moveTo({ x: 1300, y: start.y + 10 })
+    t.pass(POLL_MS.near)
+    t.moveTo({ x: 100, y: 800 })
+    t.pass(400)
+    expect(window.placed.at(-1)?.width).toBe(TAB_PX)
+    const placed = window.placed.length
+    t.motion.grip('clock.face')
+    t.pass(100)
+    expect(window.placed).toHaveLength(placed)
+  })
+
+  it('keeps a tucked widget tucked and a free one free when the screens change', () => {
+    const t = world()
+    const docked = t.window()
+    const free = t.window()
+    t.motion.add('clock.face', CLOCK, undefined, docked)
+    t.motion.add(
+      'free',
+      { ...CLOCK, key: 'free' },
+      { display: 1, rx: 0.5, ry: 0.5, edge: null },
+      free,
+    )
+    t.moveTo({ x: 1300, y: 100 })
+    t.pass(POLL_MS.near)
+    t.moveTo({ x: 100, y: 800 })
+    t.pass(400)
+    t.motion.displaysChanged()
+    expect(docked.placed.at(-1)?.width).toBe(TAB_PX)
+    expect(free.placed.at(-1)).toEqual({ x: 610, y: 388, width: 220, height: 150 })
+  })
+
+  it('forgets a lift when its widget goes, and answers no place for one it never had', () => {
+    const t = world()
+    t.motion.add('clock.face', CLOCK, { display: 1, rx: 0.5, ry: 0.5, edge: null }, t.window())
+    t.motion.grip('clock.face')
+    expect(t.motion.remove('clock.face')).toMatchObject({ display: 1, edge: null })
+    t.pass(100)
+    t.motion.drop('clock.face')
+    expect(t.kept.size).toBe(0)
+    expect(t.motion.remove('other')).toBeUndefined()
+  })
+})
+
 describe('when the screens change', () => {
   it('moves each widget back to the same share of its screen, or to the primary one at its own edge', () => {
     const t = world()
