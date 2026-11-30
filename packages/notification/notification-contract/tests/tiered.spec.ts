@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   beatSlot,
   boundsHold,
+  planBeat,
   planStrong,
   remindable,
   tieredDefaults,
@@ -71,12 +72,9 @@ function boxOf(seed: number) {
     const open = entry.marks.resolved === null && entry.marks.supersededBy === null
     if (entry.level === 'strong' && open && random.chance(0.5)) pendingStrong.add(id)
     const before = Math.floor((Date.parse(slotStart) - BASE) / 60_000)
-    remindedAt.set(
-      id,
-      pendingStrong.has(id) || random.chance(0.5)
-        ? null
-        : minute(random.int(before - 60, before - 1)),
-    )
+    // A strong one that is not pending was in a strong unit already; a weak one may never have been in a unit.
+    const never = pendingStrong.has(id) || (entry.level === 'weak' && random.chance(0.5))
+    remindedAt.set(id, never ? null : minute(random.int(before - 60, before - 1)))
   }
   return { box, now, beatMinutes, recipient, pendingStrong, remindedAt }
 }
@@ -144,14 +142,22 @@ function forBoxes(property: (made: ReturnType<typeof boxOf>) => void): number {
 }
 
 describe('the default of notification.tiered is today rules, box by box', () => {
-  it('strong: what it reminds of the pending strong is what planStrong forms', () => {
-    const distinct = forBoxes(({ box, now, beatMinutes }) => {
-      const pending = box.filter(entry => entry.level === 'strong' && remindable(entry))
-      const plan = planStrong(now, facts('strong'), pending)
-      const formed = plan.kind === 'form' ? ids(plan.members) : new Set<string>()
-      expect(answered(pending, now, beatMinutes)).toEqual(formed)
+  // What the host hands the kind: today's candidates of both rules, the pending strong (seen or not) and the remindable.
+  it('what it reminds of the pending is what planStrong forms of the pending strong and planBeat of the box', () => {
+    const distinct = forBoxes(({ box, now, beatMinutes, pendingStrong, remindedAt }) => {
+      const strong = box.filter(entry => pendingStrong.has(entry.identity.eventId))
+      const formedStrong = planStrong(now, facts('strong'), strong)
+      const formedBeat = planBeat(beatSlot(now, beatMinutes), facts('weak'), box, null)
+      const formed = new Set([
+        ...(formedStrong.kind === 'form' ? ids(formedStrong.members) : []),
+        ...(formedBeat.kind === 'form' ? ids(formedBeat.members) : []),
+      ])
+      const pending = box.filter(
+        entry => pendingStrong.has(entry.identity.eventId) || remindable(entry),
+      )
+      expect(answered(pending, now, beatMinutes, remindedAt)).toEqual(formed)
     })
-    process.stdout.write(`strong: ${String(distinct)} distinct boxes\n`)
+    process.stdout.write(`union: ${String(distinct)} distinct boxes\n`)
     expect(distinct).toBeGreaterThan(2000)
   })
 
