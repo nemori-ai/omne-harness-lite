@@ -1,5 +1,6 @@
 import type { CodeMember, ImpactLine } from '@omne-harness/assets'
 import {
+  BACK_IN_EFFECT,
   membersOf,
   reasonText,
   type Member,
@@ -196,7 +197,7 @@ function arriving(input: PluginImpactInput, placed: Placed): Told {
       line(
         '!',
         placed,
-        `→ conflict with plugin ${rival} (same tenant). Neither would be in effect; the built-in would show.`,
+        `→ conflict with plugin ${rival} (same tenant). Neither would be in effect.`,
       ),
       line('~', placed, 'in effect → conflict', rival),
     ],
@@ -212,10 +213,7 @@ function leaving(input: PluginImpactInput, placed: Placed): Told {
       advice: null,
     }
   return {
-    lines: [
-      line('-', placed, '→ no longer in effect'),
-      line('~', placed, 'conflict → in effect', rival),
-    ],
+    lines: [line('-', placed, '→ no longer in effect'), line('~', placed, BACK_IN_EFFECT, rival)],
     advice: null,
   }
 }

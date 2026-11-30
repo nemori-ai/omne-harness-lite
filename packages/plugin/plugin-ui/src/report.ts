@@ -16,6 +16,7 @@ export type PluginReport = Readonly<{
   /** The plugin waits for these, by name; it says failed to a server that does not know waiting. */
   waiting?: readonly string[]
   refused?: readonly PluginRefusal[]
+  notCarried?: readonly PluginSpot[]
   elsewhere?: readonly PluginSpot[]
 }>
 
@@ -61,7 +62,7 @@ export function reportsOf(
   states: ReadonlyMap<string, Kept>,
   conflicts: Changes['conflicts'],
   refusedOf: (name: string) => readonly PluginRefusal[] = () => [],
-  elsewhereOf: (name: string) => readonly PluginSpot[] = () => [],
+  notCarriedOf: (name: string) => readonly PluginSpot[] = () => [],
 ): readonly PluginReport[] {
   const clash = (plugin: string): string | null => {
     const at = conflicts.find(each => each.by.some(by => pluginOfFiber(by) === plugin))
@@ -71,11 +72,11 @@ export function reportsOf(
   }
   const told = (report: PluginReport): PluginReport => {
     const refused = refusedOf(report.name)
-    const elsewhere = elsewhereOf(report.name)
+    const notCarried = notCarriedOf(report.name)
     return {
       ...report,
       ...(refused.length > 0 && { refused }),
-      ...(elsewhere.length > 0 && { elsewhere }),
+      ...(notCarried.length > 0 && { notCarried }),
     }
   }
   return [...states]
@@ -101,19 +102,33 @@ export function reportsOf(
     .sort((left, right) => (left.name < right.name ? -1 : 1))
 }
 
-export function beforeRevisionSeven({ form: _form, ...reported }: Reported): Reported {
+const waitsFor = (report: PluginReport, spots: readonly PluginSpot[]): PluginReport => {
+  if (spots.length === 0 || report.state !== 'loaded' || report.reason !== null) return report
+  const waiting = [...new Set(spots.map(spot => spot.point))]
+  return {
+    ...report,
+    state: 'failed',
+    reason: `waits for point ${waiting.join(', point ')}`,
+    waiting,
+  }
+}
+
+export function beforeRevisionEight(reported: Reported): Reported {
   return {
     ...reported,
-    plugins: reported.plugins.map(({ elsewhere, ...rest }) => {
-      if (elsewhere === undefined || rest.state !== 'loaded' || rest.reason !== null) return rest
-      const waiting = [...new Set(elsewhere.map(spot => spot.point))]
-      return {
-        ...rest,
-        state: 'failed',
-        reason: `waits for point ${waiting.join(', point ')}`,
-        waiting,
-      }
+    plugins: reported.plugins.map(({ notCarried = [], ...rest }) => {
+      const elsewhere = notCarried.filter(spot => spot.key !== '')
+      const told = elsewhere.length === 0 ? rest : { ...rest, elsewhere }
+      return waitsFor(told, notCarried.length === elsewhere.length ? [] : notCarried)
     }),
+  }
+}
+
+export function beforeRevisionSeven(told: Reported): Reported {
+  const { form: _form, ...reported } = beforeRevisionEight(told)
+  return {
+    ...reported,
+    plugins: reported.plugins.map(({ elsewhere = [], ...rest }) => waitsFor(rest, elsewhere)),
   }
 }
 
@@ -125,6 +140,7 @@ export function beforeRevisionSix(told: Reported): Reported {
 
 export const ladderOf = (reported: Reported): readonly Reported[] => [
   reported,
+  beforeRevisionEight(reported),
   beforeRevisionSeven(reported),
   beforeRevisionSix(reported),
   beforeRevisionFour(reported),

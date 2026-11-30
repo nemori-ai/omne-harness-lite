@@ -328,6 +328,15 @@ describe('judging a body', () => {
     },
   )
 
+  it('sums a body up with the name and summary its manifest writes (UR-0598)', async () => {
+    const { contract } = world()
+    expect(await contract.summarize?.(await bodyOf())).toEqual({
+      title: 'tidy',
+      description: 'Keeps things tidy.',
+      facts: [],
+    })
+  })
+
   it('declares nothing and refers to nothing', async () => {
     const { contract } = world()
     const body = await bodyOf()
