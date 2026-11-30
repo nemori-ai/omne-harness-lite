@@ -74,6 +74,38 @@ const shapeOf = (batch: unknown) =>
   (batch as Batch).boundMs > 0
 const instantOrNull = (value: unknown) => value === null || instantSchema.safeParse(value).success
 
+function batchesFrom(answer: unknown): readonly Batch[] | null {
+  return Array.isArray(answer) && answer.length > 0 && answer.every(shapeOf)
+    ? (answer as Batch[])
+    : null
+}
+
+function answerProblem(answer: unknown): string | null {
+  const { remind, askAgainAt } = (answer ?? {}) as Partial<StrategyAnswer>
+  if (!Array.isArray(remind) || !remind.every(id => typeof id === 'string'))
+    return 'plan answered a remind that is not a list of strings'
+  return instantOrNull(askAgainAt) ? null : 'plan answered an askAgainAt that is not an instant'
+}
+
+class Misfit extends Error {}
+
+async function batched(
+  kind: HostedStrategyKind,
+  params: unknown,
+  entries: readonly Omit<Pending, 'batch'>[],
+  batches: readonly Batch[],
+): Promise<Pending[]> {
+  const names = new Set(batches.map(batch => batch.name))
+  const pending: Pending[] = []
+  for (const entry of entries) {
+    const batch: unknown = await kind.batchOf(params, entry)
+    if (typeof batch !== 'string' || !names.has(batch))
+      throw new Misfit(`batchOf answered a batch that batches does not name: ${String(batch)}`)
+    pending.push({ ...entry, batch })
+  }
+  return pending
+}
+
 async function askKind(
   kind: HostedStrategyKind,
   params: unknown,
@@ -81,26 +113,16 @@ async function askKind(
   viewFor: ViewFor,
 ): Promise<Asked> {
   try {
-    const batches: unknown = await kind.batches(params)
-    if (!Array.isArray(batches) || batches.length === 0 || !batches.every(shapeOf))
-      return failed('batches did not answer a non-empty list of batches')
-    const names = new Set((batches as Batch[]).map(batch => batch.name))
-    const pending: Pending[] = []
-    for (const entry of entries) {
-      const batch: unknown = await kind.batchOf(params, entry)
-      if (typeof batch !== 'string' || !names.has(batch))
-        return failed(`batchOf answered a batch that batches does not name: ${String(batch)}`)
-      pending.push({ ...entry, batch })
-    }
+    const batches = batchesFrom(await kind.batches(params))
+    if (batches === null) return failed('batches did not answer a non-empty list of batches')
+    const pending = await batched(kind, params, entries, batches)
     const zoned: unknown = (await kind.usesZone?.(params)) ?? true
     if (typeof zoned !== 'boolean') return failed('usesZone did not answer a boolean')
     const answer: unknown = await kind.plan({ ...(await viewFor(pending, zoned)), params })
-    const { remind, askAgainAt } = (answer ?? {}) as Partial<StrategyAnswer>
-    if (!Array.isArray(remind) || !remind.every(id => typeof id === 'string'))
-      return failed('plan answered a remind that is not a list of strings')
-    if (!instantOrNull(askAgainAt))
-      return failed('plan answered an askAgainAt that is not an instant')
-    return { kind: 'asked', batches: batches as Batch[], pending, answer: answer as StrategyAnswer }
+    const problem = answerProblem(answer)
+    return problem === null
+      ? { kind: 'asked', batches, pending, answer: answer as StrategyAnswer }
+      : failed(problem)
   } catch (error) {
     return failed(error instanceof Error ? error.message : String(error))
   }

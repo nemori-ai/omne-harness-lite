@@ -321,26 +321,30 @@ function strategyMethods(
     },
 
     async setCeiling(ctx, input, ceiling) {
-      const recipient = parseWith(recipientRefSchema, input)
-      if ('refused' in recipient || recipient.ok.kind !== 'agent') return refuse('invalid-request')
-      if (ceiling !== null && !wakeCeilingSchema.safeParse(ceiling).success)
-        return refuse('invalid-request')
+      const recipient = ceiledRecipient(input, ceiling)
+      if (recipient === null) return refuse('invalid-request')
       if (ctx.actor.kind !== 'owner') return refuse('not-permitted')
-      const blocked = await gate(ctx, 'configure-attention', recipient.ok)
+      const blocked = await gate(ctx, 'configure-attention', recipient)
       if (blocked !== null) return blocked
-      const current = await reading(deps, ctx, recipient.ok)
+      const current = await reading(deps, ctx, recipient)
       if (current === null) return UNAVAILABLE
       const batch = await shorterBatch(deps, ctx, current.record?.chosen ?? null, ceiling)
       if (batch !== null) return refuse({ kind: 'bound-shorter', batch })
       if (sameCeiling(current.ceiling, ceiling))
         return { kind: 'done', recalled: true, value: readingOf(current) }
-      const answer = await deps.store.setCeiling(ctx.tenant, { recipient: recipient.ok, ceiling })
+      const answer = await deps.store.setCeiling(ctx.tenant, { recipient, ceiling })
       if (answer.kind === 'unknown') return { kind: 'unknown' }
       if (answer.kind === 'rolled-back') return UNAVAILABLE
       deps.changed?.(ctx.tenant)
       return { kind: 'done', recalled: false, value: readingOf({ ...current, ceiling }) }
     },
   }
+}
+
+function ceiledRecipient(input: RecipientRef, ceiling: WakeCeiling | null): RecipientRef | null {
+  const recipient = parseWith(recipientRefSchema, input)
+  if ('refused' in recipient || recipient.ok.kind !== 'agent') return null
+  return ceiling === null || wakeCeilingSchema.safeParse(ceiling).success ? recipient.ok : null
 }
 
 const sameCeiling = (a: WakeCeiling | null, b: WakeCeiling | null) =>
