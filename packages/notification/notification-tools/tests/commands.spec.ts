@@ -594,4 +594,23 @@ describe('strategy', () => {
       })
     expect((await a.ok('strategy', { action: 'show' })).value).toMatchObject({ revision: 0 })
   })
+
+  it('shows the wake ceiling the owner set, and is refused a strategy that can wake more often, with the ceiling in the words', async () => {
+    const d = domain()
+    const a = caller(d)
+    const ceiling = { windowMs: 3_600_000, max: 1 }
+    expect(await d.subscriptions.setCeiling(d.owner, a.self, ceiling)).toMatchObject({
+      kind: 'done',
+    })
+    expect((await a.ok('strategy', { action: 'show' })).value).toMatchObject({ ceiling })
+    expect(await a.failure('strategy', { action: 'set', params: tieredDefaults(60) })).toEqual({
+      kind: 'unsupported',
+      reason: expect.stringMatching(/^over-ceiling: .*1 per 60 minutes/),
+    })
+    const batched = { ...tieredDefaults(60), strong: { kind: 'batch', batch: 'beat' } }
+    expect((await a.ok('strategy', { action: 'set', params: batched })).value).toMatchObject({
+      chosen: true,
+      ceiling,
+    })
+  })
 })

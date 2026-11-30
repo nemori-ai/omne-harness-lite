@@ -206,11 +206,12 @@ const unsubscribe: Handler<'unsubscribe'> = ({ faces, context, self }, params) =
   )
 }
 
-const shown = ({ chosen, effective }: StrategyReading) => ({
+const shown = ({ chosen, effective, ceiling }: StrategyReading) => ({
   chosen: chosen !== null,
   kind: effective.kind,
   params: effective.params,
   revision: effective.revision,
+  ...(ceiling === null ? {} : { ceiling }),
 })
 
 const MISFIT =

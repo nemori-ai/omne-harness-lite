@@ -113,20 +113,21 @@ export function domain() {
     defaults,
     accepted: () => {},
   })
+  const subscriptions = createSubscriptions({
+    authority,
+    store,
+    sources,
+    creators,
+    clock,
+    defaults,
+    beatRange: { min: 5, max: 1440 },
+    strategies,
+    defaultBeatMinutes: 60,
+  })
   const faces: NotificationToolFaces = {
     sending,
     inbox: createInbox({ authority, store, clock, pageLimit: 50 }),
-    subscriptions: createSubscriptions({
-      authority,
-      store,
-      sources,
-      creators,
-      clock,
-      defaults,
-      beatRange: { min: 5, max: 1440 },
-      strategies,
-      defaultBeatMinutes: 60,
-    }),
+    subscriptions,
     catalog: createCatalog({ authority, sources, channels }),
   }
   const contextOf = (actor: Actor, tenant = TENANT): CallContext => ({
@@ -158,7 +159,19 @@ export function domain() {
     if (page.kind !== 'done') throw new Error(`list answered ${page.kind}`)
     return page.value.entries
   }
-  return { store, authority, clock, creators, sources, faces, contextOf, owner, emit, boxOf }
+  return {
+    store,
+    authority,
+    clock,
+    creators,
+    sources,
+    faces,
+    subscriptions,
+    contextOf,
+    owner,
+    emit,
+    boxOf,
+  }
 }
 
 function scope() {
