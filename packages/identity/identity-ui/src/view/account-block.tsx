@@ -3,11 +3,13 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
   ICONS,
   IconButton,
   InlineNotice,
   LoadingIndicator,
+  ValuePill,
 } from '@omne-harness/ui-kit'
 import {
   createAccountModel,
@@ -18,6 +20,10 @@ import {
 import { identityAccount, identityAccountControl, identityAccountRail } from '../parts.ts'
 
 const READING_TEXT = '正在读取当前租户……'
+
+const SURFACE_TEXT = '账号'
+
+const TENANT_TERM = '当前租户'
 
 /** The same glyph the shell draws for an account by name: a person. */
 const AccountGlyph = ICONS['contact']
@@ -48,22 +54,32 @@ function useAccountState(model: AccountModel | undefined): AccountState {
   return useSyncExternalStore(source.subscribe, source.current)
 }
 
-/** The control's hint: the tenant in full once read, the reason when it could not be read, else that it is reading. */
+/** The control's hint: the tenant's organisation once read, the reason when it could not be read, else that it is reading. */
 function hintOf(state: AccountState): string {
-  if (state.kind === 'read') return state.tenant
+  if (state.kind === 'read') return `${TENANT_TERM}：${state.organization}`
   if (state.kind === 'failed') return state.text
   return READING_TEXT
 }
 
-function AccountMenu(props: { side: 'top' | 'right'; logout: () => void }) {
+function AccountMenu(props: { side: 'top' | 'right'; state: AccountState; logout: () => void }) {
   return (
     <DropdownMenuContent side={props.side} align={props.side === 'top' ? 'start' : 'end'}>
+      {props.state.kind === 'read' ? (
+        <DropdownMenuLabel className="identity-account-facts">
+          <dl>
+            <dt>{TENANT_TERM}</dt>
+            <dd>
+              <ValuePill mono>{props.state.organization}</ValuePill>
+            </dd>
+          </dl>
+        </DropdownMenuLabel>
+      ) : null}
       <DropdownMenuItem onSelect={props.logout}>退出登录</DropdownMenuItem>
     </DropdownMenuContent>
   )
 }
 
-/** The left of the sidebar foot's last row: the glyph and the organisation's short name; a notice above it grows up. */
+/** The sidebar foot's last row, left: the glyph and a neutral word until the protocol names the tenant (Q-DA02). */
 export function AccountBlock(props: { ports: AccountPorts; logout: () => void }) {
   const model = useAccountModel(props.ports)
   const state = useAccountState(model)
@@ -90,13 +106,13 @@ export function AccountBlock(props: { ports: AccountPorts; logout: () => void })
           >
             {glyph}
             {state.kind === 'read' ? (
-              <span className="identity-account-short">{state.short}</span>
+              <span className="identity-account-name">{SURFACE_TEXT}</span>
             ) : state.kind === 'failed' ? null : (
               <LoadingIndicator size="sm" />
             )}
           </IconButton>
         </DropdownMenuTrigger>
-        <AccountMenu side="top" logout={props.logout} />
+        <AccountMenu side="top" state={state} logout={props.logout} />
       </DropdownMenu>
     </div>
   )
@@ -117,7 +133,7 @@ export function AccountRail(props: { ports: AccountPorts; logout: () => void }) 
           {glyph}
         </IconButton>
       </DropdownMenuTrigger>
-      <AccountMenu side="right" logout={props.logout} />
+      <AccountMenu side="right" state={state} logout={props.logout} />
     </DropdownMenu>
   )
 }

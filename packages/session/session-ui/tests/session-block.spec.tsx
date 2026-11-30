@@ -152,6 +152,7 @@ it('一轮好好结束时，回复下面一行写这一轮最后一次发出的�
     ),
   })
   await settle()
+  ;(await fake.next('read-waiting')).answer({ outcome: 'succeeded', body: { waiting: null } })
   await settle()
   const lines = [...document.querySelectorAll('.omne-session-reply-receipt')]
   expect(lines.map(line => line.textContent)).toEqual(['a/model · high（会话选择）'])

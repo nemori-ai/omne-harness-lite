@@ -240,7 +240,7 @@ describe('the tool-ui module places both', () => {
     summary: 'How a call of one tool is drawn in the conversation.',
   })
 
-  it('puts the list before the output under a call, and a drawing on the calls of Code', async () => {
+  it('puts the list before the output under a call, and a drawing on the calls of Code and of Ask', async () => {
     const { root, shell } = await startShell()
     detail.declare(shell)
     toolCall.declare(shell)
@@ -264,6 +264,23 @@ describe('the tool-ui module places both', () => {
     cleanup()
     render(<>{drawn('Files')}</>)
     expect(screen.queryByRole('button', { name: '程序' })).toBeNull()
+    cleanup()
+    const asked = {
+      command: 'ask',
+      params: { questions: [{ title: '用哪个端口？', options: [] }] },
+    }
+    render(
+      <>
+        {toolCall.draw(
+          shell,
+          'Ask',
+          { ...code, name: 'Ask', arguments: asked, state: 'working', result: null },
+          own,
+        )}
+      </>,
+    )
+    expect(screen.getByRole('button', { expanded: false }).textContent).toBe('用哪个端口？待回复')
+    expect(screen.queryByTestId('own-row')).toBeNull()
     const read = partsOn(shell.registry())
     expect(read.kind === 'read' && read.parts.map(part => [part.name, part.within])).toEqual([
       ['tool.call-children', 'session.side.background-call'],

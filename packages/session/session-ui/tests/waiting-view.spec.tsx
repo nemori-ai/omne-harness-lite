@@ -110,7 +110,7 @@ it('条数为零：只提示发一条新消息，没有重试', async () => {
   ;(await fake.next('read-waiting')).answer(waiting(0, { kind: 'brand-new', detail: null }))
   await settle()
   const block = screen.getByRole('status', { name: '这一轮失败了' })
-  expect(block.textContent).toContain('这一轮失败了，原因是「brand-new」。')
+  expect(block.textContent).toContain('失败的原因是「brand-new」。')
   expect(block.textContent).toContain('没有没处理的消息，发一条新消息让它接着做')
   expect(screen.queryByRole('button', { name: '重试' })).toBeNull()
 })
@@ -159,10 +159,11 @@ it('提示挂在等的那一轮的失败那一行下面，不挂在别的失败�
     body: page(
       [
         plainEntry('1', '1', 'run.terminal', { terminal: { run: 'run_0', outcome: 'failed' } }),
-        plainEntry('2', '2', 'run.terminal', { terminal: { run: 'run_1', outcome: 'failed' } }),
-        plainEntry('3', '3', 'message.compaction', {}),
+        userEntry('2', '2', '换个说法', 'msg_b'),
+        plainEntry('3', '3', 'run.terminal', { terminal: { run: 'run_1', outcome: 'failed' } }),
+        plainEntry('4', '4', 'message.compaction', {}),
       ],
-      '3',
+      '4',
     ),
   })
   await settle()
@@ -275,4 +276,79 @@ it('没有原因的失败通知里，session.run-failure 的项不画', async ()
   expect(
     screen.getByRole('status', { name: '这一轮失败了' }).querySelector('[data-remedy]'),
   ).toBeNull()
+})
+
+const transcriptText = () => document.querySelector('.omne-conversation')?.textContent ?? ''
+
+it('打开一个失败后停下的会话：读到等人之前不画转写，读到之后历史与提示同一次出现', async () => {
+  const fake = createFakeClient()
+  await openFailed(fake)
+  expect(transcriptText()).not.toContain('帮我查一下')
+  ;(await fake.next('read-waiting')).answer(waiting(1, null))
+  await settle()
+  expect(transcriptText()).toContain('帮我查一下')
+  expect(screen.getByRole('status', { name: '这一轮失败了' })).toBeTruthy()
+})
+
+it('读等人一直没有答复：过了上界先画历史', async () => {
+  const fake = createFakeClient()
+  await openFailed(fake)
+  expect(transcriptText()).not.toContain('帮我查一下')
+  await act(() => new Promise(resolve => setTimeout(resolve, 1050)))
+  expect(transcriptText()).toContain('帮我查一下')
+})
+
+it('打开一个没有失败的会话：不等读等人，读到历史就画', async () => {
+  const fake = createFakeClient()
+  await mountModule(fake.client, TENANT)
+  ;(await fake.next('list-sessions')).answer(listPage([listed(SESSION, '会话')]))
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: '会话' }))
+  await settle()
+  ;(await fake.next('read-history')).answer({
+    outcome: 'succeeded',
+    body: page([userEntry('1', '1', '你好', 'msg_a')], '1'),
+  })
+  await settle()
+  expect(transcriptText()).toContain('你好')
+})
+
+it('重试又失败：两条失败合成一行写次数，提示说重试也没有成功', async () => {
+  const fake = createFakeClient()
+  await mountModule(fake.client, TENANT)
+  ;(await fake.next('list-sessions')).answer(listPage([listed(SESSION, '会话')]))
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: '会话' }))
+  await settle()
+  ;(await fake.next('read-history')).answer({
+    outcome: 'succeeded',
+    body: page(
+      [
+        userEntry('1', '1', '帮我查一下', 'msg_a'),
+        plainEntry('2', '2', 'run.terminal', { terminal: { run: 'run_0', outcome: 'failed' } }),
+        plainEntry('3', '3', 'run.started', { run: 'run_1' }),
+        plainEntry('4', '4', 'run.terminal', { terminal: { run: 'run_1', outcome: 'failed' } }),
+      ],
+      '4',
+    ),
+  })
+  await settle()
+  ;(await fake.next('read-waiting')).answer(waiting(1, null))
+  await settle()
+  const markers = [...document.querySelectorAll('.omne-marker')].map(marker => marker.textContent)
+  expect(markers).toEqual(['失败了 2 次'])
+  const block = screen.getByRole('status', { name: '这一轮失败了' })
+  expect(block.textContent).toContain('重试也没有成功。')
+  expect(block.previousElementSibling?.textContent).toBe('失败了 2 次')
+})
+
+it('一次失败：提示里没有「重试也没有成功」，标题不重复「这一轮失败了」', async () => {
+  const fake = createFakeClient()
+  await openFailed(fake)
+  ;(await fake.next('read-waiting')).answer(waiting(1, null))
+  await settle()
+  const block = screen.getByRole('status', { name: '这一轮失败了' })
+  expect(block.textContent).not.toContain('重试也没有成功')
+  expect(block.textContent).not.toContain('这一轮失败了')
+  expect(block.textContent).toContain('没有记下失败的原因。')
 })

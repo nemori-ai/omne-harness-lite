@@ -24,7 +24,7 @@ export type Write =
   | Readonly<{ kind: 'submitting'; sent: Sent }>
   | Readonly<{ kind: 'unknown'; sent: Sent; confirming: boolean; notice: Notice }>
   | Readonly<{ kind: 'unconfirmed'; notice: Notice }>
-  | Readonly<{ kind: 'succeeded'; change: 'written' | 'no-change' }>
+  | Readonly<{ kind: 'succeeded'; change: 'written' | 'no-change'; sent: Sent }>
   | Readonly<{ kind: 'refused'; notice: Notice }>
 
 export type RowRead =
@@ -321,9 +321,9 @@ function writeAnswered(state: State, key: string, operation: string, answer: Wri
   const recognizing = write.kind === 'unknown'
   switch (answer.outcome) {
     case 'succeeded':
-      return reread({ kind: 'succeeded', change: 'written' })
+      return reread({ kind: 'succeeded', change: 'written', sent: write.sent })
     case 'no-change':
-      return put({ ...row, write: { kind: 'succeeded', change: 'no-change' } })
+      return put({ ...row, write: { kind: 'succeeded', change: 'no-change', sent: write.sent } })
     case 'conflict':
       return reread({ kind: 'refused', notice: notice('conflict', SENTENCES) })
     case 'not-writable':

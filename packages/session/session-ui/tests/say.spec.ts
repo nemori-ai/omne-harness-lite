@@ -64,6 +64,7 @@ const CREATE = { kind: 'create-session', createCallId: 'c9' }
 const OPEN = (session: string) => [
   { kind: 'observe', session, generation: 1 },
   { kind: 'read-history', session, token: 1, request: { cursor: null } },
+  { kind: 'read-waiting', session, token: 1 },
 ]
 const LEAVE = { kind: 'stop-observing', generation: 1 }
 

@@ -139,6 +139,7 @@ describe('建会话的答复', () => {
     expect(next.effects.slice(1)).toEqual([
       { kind: 'observe', session: S, generation: 1 },
       { kind: 'read-history', session: S, token: 1, request: { cursor: null } },
+      { kind: 'read-waiting', session: S, token: 1 },
     ])
   })
   it('被拒：回到还没有会话，带一句人话', () => {
@@ -952,6 +953,7 @@ describe('打开会话', () => {
   const opening = [
     { kind: 'observe', session: OTHER, generation: 1 },
     { kind: 'read-history', session: OTHER, token: 1, request: { cursor: null } },
+    { kind: 'read-waiting', session: OTHER, token: 1 },
   ]
   it('还没有会话：和建会话成功走同一条路，开观察，从末尾读历史', () => {
     const next = step(INITIAL, pick)
@@ -1026,6 +1028,7 @@ describe('打开会话', () => {
     expect(again.effects).toEqual([
       { kind: 'observe', session: S, generation: 1 },
       { kind: 'read-history', session: S, token: 1, request: { cursor: null } },
+      { kind: 'read-waiting', session: S, token: 1 },
     ])
   })
 })
@@ -1334,6 +1337,7 @@ describe('活动之后重读列表；列表与会话互不干扰', () => {
       { kind: 'stop-observing', generation: 1 },
       { kind: 'observe', session: 'ses_2', generation: 1 },
       { kind: 'read-history', session: 'ses_2', token: 1, request: { cursor: null } },
+      { kind: 'read-waiting', session: 'ses_2', token: 1 },
     ])
   })
 })

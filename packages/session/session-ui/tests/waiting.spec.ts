@@ -31,7 +31,7 @@ function asOpen(state: State): Open {
   return state
 }
 
-function open(): Open {
+function opening(): Open {
   return asOpen(
     run(
       INITIAL,
@@ -42,6 +42,18 @@ function open(): Open {
         answer: { outcome: 'succeeded', body: { session: S, recovered: false } },
       },
     ).state,
+  )
+}
+
+/** Open, the read made with the history answered: not waiting. */
+function open(): Open {
+  return asOpen(
+    step(opening(), {
+      kind: 'waiting-read',
+      session: S,
+      token: 1,
+      answer: { outcome: 'succeeded', body: { waiting: null } },
+    }).state,
   )
 }
 
@@ -70,9 +82,24 @@ const waitingAnswer = (pending: number): WaitingAnswer => ({
 const NO_CAUSE = waitingAnswer(0)
 
 describe('什么时候读等人', () => {
+  it('打开会话：和读历史一起读一次', () => {
+    expect(opening().waiting).toMatchObject({ fact: { kind: 'unread' }, reading: 1 })
+  })
+
+  it('打开时的那一次还没答、读历史就读到了失败终结：答复回来后再读一次', () => {
+    const state = opening()
+    const next = run(state, historyRead(state, [failed('1')], '1'), {
+      kind: 'waiting-read',
+      session: S,
+      token: 1,
+      answer: NO_CAUSE,
+    })
+    expect(readsWaiting(next.effects)).toEqual([{ kind: 'read-waiting', session: S, token: 2 }])
+  })
+
   it('读历史读到一条新的失败终结：读一次', () => {
     const next = run(open(), historyRead(open(), [failed('1')], '1'))
-    expect(readsWaiting(next.effects)).toEqual([{ kind: 'read-waiting', session: S, token: 1 }])
+    expect(readsWaiting(next.effects)).toEqual([{ kind: 'read-waiting', session: S, token: 2 }])
   })
 
   it('失败终结已经在手里、或终结不是失败：不读', () => {
@@ -97,7 +124,7 @@ describe('什么时候读等人', () => {
       run(open(), historyRead(open(), [failed('1')], '1'), {
         kind: 'waiting-read',
         session: S,
-        token: 1,
+        token: 2,
         answer: NO_CAUSE,
       }).state,
     )
@@ -112,7 +139,7 @@ describe('什么时候读等人', () => {
       run(open(), historyRead(open(), [failed('1')], '1'), {
         kind: 'waiting-read',
         session: S,
-        token: 1,
+        token: 2,
         answer: waitingAnswer(1),
       }).state,
     )
@@ -147,10 +174,10 @@ describe('什么时候读等人', () => {
     const next = step(open(), {
       kind: 'waiting-read',
       session: 'ses_other',
-      token: 1,
+      token: 2,
       answer: NO_CAUSE,
     })
-    expect(asOpen(next.state).waiting).toEqual(NO_WAITING)
+    expect(asOpen(next.state).waiting).toEqual(open().waiting)
   })
 })
 
@@ -186,7 +213,7 @@ describe('读等人的答复', () => {
     { outcome: 'unavailable' },
     { outcome: 'denied' },
   ] as WaitingAnswer[])('$outcome：退回只显示失败', answer => {
-    expect(waitingRead(reading, S, 1, answer).waiting.fact).toEqual({ kind: 'unread' })
+    expect(waitingRead(reading, S, 1, answer).waiting.fact).toEqual({ kind: 'unreadable' })
   })
 
   it('不是在读的那一次：不变', () => {
@@ -287,11 +314,11 @@ describe('成因的一句话', () => {
     expect(causeSentence({ kind: 'guard', detail: null, fault })).toBe('守卫停下了这一轮。')
   })
 
-  it('表里没有的：通用的一句带上种类名；没有成因：只说失败了', () => {
+  it('表里没有的：通用的一句带上种类名；没有成因：说没有记下原因；都不重复「失败了」', () => {
     expect(causeSentence({ kind: 'brand-new', detail: 'x-1', fault: null })).toBe(
-      '这一轮失败了，原因是「brand-new」。',
+      '失败的原因是「brand-new」。',
     )
-    expect(causeSentence(null)).toBe('这一轮失败了。')
+    expect(causeSentence(null)).toBe('没有记下失败的原因。')
   })
 })
 
