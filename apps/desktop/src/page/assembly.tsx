@@ -19,6 +19,7 @@ import {
   canvasPicker,
   createCanvasUiModule,
 } from '@omne-harness/canvas-ui/cordis'
+import { createDrbUiModule, drbChoicesKey } from '@omne-harness/drb-ui/cordis'
 import { createGoalUiModule } from '@omne-harness/goal-ui/cordis'
 import '@omne-harness/goal-ui/goal-ui.css'
 import '@omne-harness/human-intervention-ui/human-intervention-ui.css'
@@ -62,6 +63,7 @@ import {
   sessionReadsSourceKey,
   sessionReadsUiModule,
   sessionModelChoiceKey,
+  sessionPickerKey,
   sessionRunFailure,
   sessionSide,
   sessionStatus,
@@ -126,6 +128,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
       createSessionUiModule({
         modelChoices: modelChoicesKey,
         workspaceChoices: workspaceChoicesKey,
+        drbChoices: drbChoicesKey,
         blockReads: sessionReadsSourceKey,
         canvasElement,
         canvasPicker,
@@ -162,6 +165,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         modelChoice: sessionModelChoiceKey,
       }),
       workspaceUiModule,
+      createDrbUiModule({ sessions: sessionPickerKey }),
       createUsageUiModule({
         sessionSide,
         sessionStatus,

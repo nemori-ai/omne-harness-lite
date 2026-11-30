@@ -41,6 +41,8 @@
     "@omne-harness/canvas-protocol": "workspace:*",
     "@omne-harness/canvas-ui": "workspace:*",
     "@omne-harness/client-assembly": "workspace:*",
+    "@omne-harness/drb-protocol": "workspace:*",
+    "@omne-harness/drb-ui": "workspace:*",
     "@omne-harness/dynamis": "workspace:*",
     "@omne-harness/dynamis-cordis": "workspace:*",
     "@omne-harness/goal-protocol": "workspace:*",

@@ -3,8 +3,8 @@ import { cleanup, render } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { drbProtocol } from '@omne-harness/drb-protocol'
 import { partsOn } from '@omne-harness/shell-contract'
-import { serveProtocol } from '@omne-harness/shell-contract/testing'
-import { createDrbUiModule } from '../src/cordis.ts'
+import { providedOn, serveProtocol } from '@omne-harness/shell-contract/testing'
+import { createDrbUiModule, drbChoicesKey } from '../src/cordis.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { scriptedClient } from './fixtures/fake-client.ts'
 import { startShell } from './fixtures/reference-shell.ts'
@@ -14,14 +14,16 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 0))
 beforeAll(stubAnimation)
 afterEach(cleanup)
 
-it('the entries give the module factory, its page and its parts, and nothing else at run time', async () => {
+it('the entries give the module factory, its page, its parts and the key of its list of DRBs, and nothing else at run time', async () => {
   const cordis = (await import('@omne-harness/drb-ui/cordis')) as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual([
     'DRB_PAGE_ID',
     'DRB_PAGE_ORDER',
     'createDrbUiModule',
+    'drbChoicesKey',
     'drbParts',
   ])
+  expect(cordis['drbChoicesKey']).toBe('drb.choices')
   const root = (await import('@omne-harness/drb-ui')) as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(['DrbPage', 'drbParts'])
 })
@@ -59,8 +61,10 @@ it('places one DRB page while drbs/v1 is served, keeps it when withdrawn, and dr
   const view = render(<>{shell.items('pages')[0]!.render({ scope: undefined })}</>)
   expect(view.container.textContent).toBe('')
   expect(fake.sent).toEqual([])
+  expect(providedOn(shell, drbChoicesKey)).toBeDefined()
   await served.dispose()
   await tick()
   expect(shell.adoption('drb-ui')).toMatchObject({ kind: 'unavailable' })
+  expect(providedOn(shell, drbChoicesKey)).toBeUndefined()
   expect(shell.items('pages').map(page => page.id)).toEqual(['drbs'])
 })

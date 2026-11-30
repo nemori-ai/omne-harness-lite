@@ -1,4 +1,5 @@
 import type {
+  DrbAvailabilityBody,
   DrbBody,
   DrbMemberViewBody,
   DrbOperationBody,
@@ -293,7 +294,9 @@ function MemberLine({
       <FactRow term={member.member.role.name}>
         {member.member.role.purpose === '' ? what : `${member.member.role.purpose} · ${what}`}
       </FactRow>
-      <FactRow term="此刻">{availabilityText(member.availability)}</FactRow>
+      <FactRow term="此刻">
+        <AvailabilityWord availability={member.availability} />
+      </FactRow>
       {list.length === 0 ? null : (
         <FactRow term="能做">
           <DropdownMenu>
@@ -313,5 +316,17 @@ function MemberLine({
         </FactRow>
       )}
     </FactList>
+  )
+}
+
+function AvailabilityWord({ availability }: Readonly<{ availability: DrbAvailabilityBody }>) {
+  const text = availabilityText(availability)
+  const state = availability.state
+  if (state !== 'ready' && state !== 'unavailable') return <>{text}</>
+  return (
+    <>
+      <StateWord state={state === 'ready' ? 'available' : 'unavailable'} />
+      {text}
+    </>
   )
 }

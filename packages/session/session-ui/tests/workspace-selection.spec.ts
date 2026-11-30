@@ -53,7 +53,9 @@ describe('the workspace of a session, as Session answered it last', () => {
     const { store, readSelection, select } = storeWith([read('/srv/blog'), read('/srv/shop')])
     await store.load(TENANT, SESSION)
     expect(store.read(TENANT, SESSION)).toMatchObject({ kind: 'read', directory: '/srv/blog' })
-    expect(await store.select(TENANT, SESSION, SHOP)).toBe('已换到 /srv/shop')
+    expect(await store.select(TENANT, SESSION, { kind: 'workspace', ...SHOP })).toBe(
+      '已换到 /srv/shop',
+    )
     expect(select.mock.calls[0]).toEqual([
       {
         tenant: expect.anything(),

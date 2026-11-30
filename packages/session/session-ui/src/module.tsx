@@ -42,7 +42,12 @@ import {
 import { PermissionModeStore } from './model/permission-mode.ts'
 import { SessionWorkStore } from './model/session-work.ts'
 import { SessionWorkspaces } from './model/session-workspaces.ts'
-import { WorkspaceSelectionStore, type WorkspaceChoiceSource } from './model/workspace-selection.ts'
+import { createSessionPicker, type SessionPicker } from './model/session-picker.ts'
+import {
+  WorkspaceSelectionStore,
+  type DrbChoiceSource,
+  type WorkspaceChoiceSource,
+} from './model/workspace-selection.ts'
 import {
   sessionBlockRender,
   sessionCallDetail,
@@ -86,6 +91,7 @@ const PAGES = { conversation: CONVERSATION_PAGE, search: HISTORY_SEARCH_PAGE } a
 export type SessionUiOptions = Readonly<{
   modelChoices?: ServiceKey<ModelChoiceSource>
   workspaceChoices?: ServiceKey<WorkspaceChoiceSource>
+  drbChoices?: ServiceKey<DrbChoiceSource>
   blockReads?: ServiceKey<BlockReadsSource>
   canvasElement?: RenderPointSink<PaperElementSubject>
   canvasPicker?: RenderPointSink<PaperPickerSubject>
@@ -109,6 +115,7 @@ export const sessionComposerIntakeKey = serviceKey<ComposerDrafts>('session.comp
 export const sessionComposerKey = serviceKey<SessionComposer>('session.composer')
 export const sessionModelChoiceKey =
   serviceKey<Pick<ModelChoiceAsk, 'open'>>('session.model-choice')
+export const sessionPickerKey = serviceKey<SessionPicker>('session.picker')
 
 const SESSION_POINTS = [
   sessionDock,
@@ -310,6 +317,7 @@ const needsOf = (options: SessionUiOptions) => ({
   session: needProtocol<ClientOf<SessionProtocol>>(sessionProtocol),
   modelChoices: needPoint(options.modelChoices, { optional: true }),
   workspaceChoices: needPoint(options.workspaceChoices, { optional: true }),
+  drbChoices: needPoint(options.drbChoices, { optional: true }),
   blockReads: needPoint(options.blockReads, { optional: true }),
   assistant: needPoint(options.composerAssistant, { optional: true }),
   pictureIntake: needPoint(options.pictureIntake, { optional: true }),
@@ -331,6 +339,7 @@ const apply = (
     session: client,
     modelChoices,
     workspaceChoices,
+    drbChoices,
     blockReads,
     assistant,
     pictureIntake,
@@ -342,11 +351,13 @@ const apply = (
   const models = new ModelSelectionStore(client)
   const drafts = new ComposerDraftStore()
   provide(sessionComposerIntakeKey, drafts)
+  provide(sessionPickerKey, createSessionPicker(client))
   const reads = new BlockReads()
   const places = new WorkspaceSelectionStore(client)
   const taken = [
     attachWhile(modelChoices, source => models.attach(source)),
     attachWhile(workspaceChoices, source => places.attach(source)),
+    attachWhile(drbChoices, source => places.attachDrbs(source)),
     attachWhile(blockReads, source => reads.attach(source)),
   ]
   const workspaces = new SessionWorkspaces({ client })
