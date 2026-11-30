@@ -28,7 +28,6 @@ export type WorkingDirectoryTargets<P> = Readonly<{
   >
 }>
 
-/** Whether the selected DRB is in use now, and the roots its members give in their order with what they reach together. */
 export type DrbDirectoryTargets<P> = Readonly<{
   roots(
     input: Readonly<{ principal: P; tenant: TenantId; drb: string }>,
@@ -106,7 +105,6 @@ export async function directoryInForce<P>(
 
 type Verifying<P> = Pick<StepDirectoryPorts<P>, 'defaultDirectory' | 'targets' | 'drbTargets'>
 
-// A DRB whose members give no directory still has a place for commands to start: the deployment's.
 async function drbDirectory<P>(
   ports: Verifying<P>,
   input: Pick<StepDirectoryInput<P>, 'principal' | 'tenant'>,

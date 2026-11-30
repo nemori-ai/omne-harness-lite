@@ -9,7 +9,7 @@ import {
   heldOf,
   selectionsOf,
   type SelectionPorts,
-} from '../../../src/rows/session-access/workspace-selections.ts'
+} from '../../../src/rows/session-access/resource-selections.ts'
 
 const organization = organizationCodec.parse(`org_${'1'.repeat(26)}`)
 const account = accountCodec.parse(`acc_${'1'.repeat(26)}`)
@@ -47,12 +47,51 @@ function ports(work: unknown, held: InForce | 'absent' = ATTACHED as never) {
   return { asked, read: () => selections.read(ACCESS) }
 }
 
+describe('the selection of a session that stands at a DRB', () => {
+  const drb = { drb: 'drb_1', basis: 'in-use@2' }
+  const work = {
+    ok: { creation: { workspace: null, workspaceAttachment: null, drb }, changes: [], revision: 3 },
+  }
+
+  it('is the DRB, with its roots in their order and the first one as the directory', async () => {
+    const files = { read: ['/srv/notes', '/srv/blog'], write: ['/srv/notes', '/srv/blog'] }
+    const roots = [
+      { member: 'm1', directory: '/srv/notes', files: { read: '/srv/notes', write: '/srv/notes' } },
+      { member: 'm2', directory: '/srv/blog', files: { read: '/srv/blog', write: '/srv/blog' } },
+    ]
+    const held = { state: 'drb', drb: 'drb_1', roots, directory: '/srv/notes', files } as const
+    expect(await ports(work, held as never).read()).toEqual({
+      kind: 'read',
+      selection: { kind: 'drb', ...drb },
+      directory: {
+        state: 'drb',
+        directory: '/srv/notes',
+        roots: [
+          { member: 'm1', directory: '/srv/notes' },
+          { member: 'm2', directory: '/srv/blog' },
+        ],
+      },
+      revision: '3',
+    })
+  })
+
+  it('is selected but unusable, with the reason, when the DRB is not in use', async () => {
+    const held = { state: 'unusable', drb: 'drb_1', reason: 'released' } as const
+    expect(await ports(work, held as never).read()).toEqual({
+      kind: 'read',
+      selection: { kind: 'drb', ...drb },
+      directory: { state: 'unusable', reason: 'released' },
+      revision: '3',
+    })
+  })
+})
+
 describe('the workspace selection a session access reads', () => {
   it('is the selection of the work it read, with the directory a step beginning now works in', async () => {
     const { asked, read } = ports({ ok: SNAPSHOT })
     expect(await read()).toEqual({
       kind: 'read',
-      selection: { workspace: WORKSPACE, attachment: ATTACHMENT },
+      selection: { kind: 'workspace', workspace: WORKSPACE, attachment: ATTACHMENT },
       directory: ATTACHED,
       revision: '7',
     })

@@ -44,7 +44,7 @@ import { accessIdentityOfCall, memberActingOfCall } from '../server-entry/identi
 import { runFailureCauses } from './causes.ts'
 import { modelTargets } from './model-targets.ts'
 import { workspaceTargets } from './workspace-targets.ts'
-import { workspaceSelections } from './workspace-selections.ts'
+import { resourceSelections } from './resource-selections.ts'
 import { loopSelections, loopTargets } from './loops.ts'
 import { sessionPermissionModes } from './permission-modes.ts'
 
@@ -198,7 +198,7 @@ const plugin = createSessionAccessPlugin({
   causes: runFailureCauses,
   modelTargets,
   workspaceTargets,
-  workspaceSelections,
+  resourceSelections,
   loopTargets,
   loopSelections,
   permissionModes: sessionPermissionModes,

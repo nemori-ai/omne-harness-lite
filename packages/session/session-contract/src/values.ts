@@ -303,7 +303,6 @@ export type Modes = Readonly<{
   collaboration: 'co-work' | 'auto-drive'
 }>
 export type WorkspaceAttachment = Readonly<{ instance: string; basis: string }>
-/** A DRB a session selects in place of a workspace: its identity, and what its owner confirmed it by. */
 export type SelectedDrb = Readonly<{ drb: string; basis: string }>
 export type SessionCreation = Readonly<{
   definition: Readonly<{ name: string; candidate: Adoption }>

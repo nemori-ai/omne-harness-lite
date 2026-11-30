@@ -417,7 +417,6 @@ export function pinnedDirectory(
     const selected = 'drb' in value ? 'DRB' : 'workspace'
     return succeed({ kind: 'answered', text: unusableDirectory(value.reason, selected) })
   }
-  // The roots of a DRB are fenced by their files reach; none of them is the instance of a workspace.
   if (value.state === 'default' || value.state === 'drb')
     return succeed(pinnedTo({ path: value.directory, workspace: null, files: value.files }))
   const id = workspaceCodec.parse(value.workspace)

@@ -229,7 +229,7 @@ it(
           expect(requests.at(-1)?.body).toContain(PUBLIC_TASK)
           const before = statSync(join(a, 'note'))
           expect(readFileSync(join(a, 'note'), 'utf8')).toBe('one effect')
-          await command(tree, ['select-workspace', '--session', session, ...second])
+          await command(tree, ['select-resource', '--session', session, ...second])
           await drive('Continue in this legal workspace.', 3)
           expect(requests.at(-1)?.body).toContain(LEGAL_B)
           expect(requests.at(-1)?.body).toContain(PRIVATE_A)

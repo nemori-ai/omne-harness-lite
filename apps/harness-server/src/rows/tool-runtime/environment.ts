@@ -145,7 +145,6 @@ async function permits(
   return (await rootHolding(roots, value, follow)) !== undefined
 }
 
-/** The root of a side a path is placed under, the first in their order. Undefined: it is outside every one. */
 async function rootHolding(
   roots: readonly string[],
   value: string,
