@@ -162,7 +162,12 @@ function useKeyAnswers(
   const keymap = keymapOf(all, { ...now, ...changes }, mac)
   const keyOf = (id: string): KeymapRow | undefined => keymap.find(row => row.action === id)
   const give = (action: ActionItem, chord: string): void => {
-    const judged = judgeBinding(keymap, action, chord)
+    const judged = judgeBinding(
+      keymap,
+      action,
+      chord,
+      id => all.find(each => each.id === id)?.title,
+    )
     if (judged.ok) return void bindings.change({ ...changes, [action.id]: judged.chord })
     const { clash } = judged
     const mine = keyOf(action.id)?.chord ?? null

@@ -86,7 +86,7 @@ describe('外壳：登录之外', () => {
     expect(screen.getByText('正在连接服务……')).toBeTruthy()
     expect(screen.queryByText(NO_LOGIN_TEXT)).toBeNull()
     act(() => t.connectivity.set('connected'))
-    expect(screen.getByText(NO_LOGIN_TEXT)).toBeTruthy()
+    expect(screen.getByText(NO_LOGIN_TEXT).closest('.empty-state')).not.toBeNull()
   })
 
   it('正在退出时只显示「正在退出」', async () => {
@@ -169,7 +169,7 @@ describe('外壳：没起来的', () => {
 
 describe('外壳：连接', () => {
   it.each(['signed-out', 'signed-in'] as const)(
-    '%s 时连接断开：一行中性的字写原因、说正在重连，带活动标记；连上了这行就走',
+    '%s 时连接断开：一行中性的字写原因、说正在重连，带活动标记，登录后写在家那一行留着的地方；连上了这行就走',
     async login => {
       const t = await setup({ login })
       expect(screen.queryByRole('status', { name: RECONNECTING_TEXT })).toBeNull()
@@ -179,7 +179,7 @@ describe('外壳：连接', () => {
       expect(line.querySelector('[data-loading-indicator]')).not.toBeNull()
       expect(screen.queryByRole('alert')).toBeNull()
       if (login === 'signed-in')
-        expect(document.querySelector('.shell-sidebar')?.contains(line)).toBe(true)
+        expect(line.parentElement?.classList.contains('shell-brand-row')).toBe(true)
       else
         expect(
           document.querySelector('.shell-outside')?.firstElementChild?.nextElementSibling,

@@ -302,11 +302,13 @@ describe('每样东西什么时候离开状态：不知道', () => {
     expect(t.names()).toEqual([])
   })
 
-  it('结局：不知道；say 抛出也是不知道', async () => {
+  it('结局：不知道；say 抛出也是不知道；说给已有的会话时去得了那个会话', async () => {
     const t = filled({ say: () => Promise.resolve({ kind: 'unknown' }) })
     t.note.send('半句', S1, [])
     await flushed()
-    expect(t.drawn().fate).toEqual({ kind: 'unknown' })
+    expect(t.drawn().fate).toEqual({ kind: 'unknown', openable: true })
+    expect(t.note.show()).toBe(true)
+    expect(t.one.shown).toEqual([[SCOPE, 's-1']])
     const thrown = filled({
       say: () => {
         throw new Error('module gone')
@@ -314,7 +316,15 @@ describe('每样东西什么时候离开状态：不知道', () => {
     })
     thrown.note.send('半句', S1, [])
     await flushed()
-    expect(thrown.drawn().fate).toEqual({ kind: 'unknown' })
+    expect(thrown.drawn().fate).toEqual({ kind: 'unknown', openable: true })
+  })
+
+  it('结局：说给新会话而不知道时，不知道去哪个会话', async () => {
+    const t = filled({ say: () => Promise.resolve({ kind: 'unknown' }) })
+    t.note.send('半句', NEW, [])
+    await flushed()
+    expect(t.drawn().fate).toEqual({ kind: 'unknown' })
+    expect(t.note.show()).toBe(false)
   })
 
   it('字、说给谁、edit 与说明不变', async () => {
@@ -769,7 +779,7 @@ describe('说话笺的状态：发送的边', () => {
     const t = filled({ say: () => Promise.reject(new Error('closed')) })
     t.note.send('半句', S1, [])
     await flushed()
-    expect(t.drawn().fate).toEqual({ kind: 'unknown' })
+    expect(t.drawn().fate).toEqual({ kind: 'unknown', openable: true })
   })
 
   it('只交发送时留着的那几张图', () => {

@@ -178,11 +178,12 @@ export type BindingJudgment =
   | Readonly<{ ok: true; chord: string }>
   | Readonly<{ ok: false; why: string; clash?: string }>
 
-/** Whether a chord can be given to an action: not a reserved key, not a key that types, not one taken where it is seen. */
+/** Whether a chord can be given to an action: not a reserved key, not a key that types, not one taken where it is seen; a clash is named by the title `titleOf` gives. */
 export function judgeBinding(
   keymap: readonly KeymapRow[],
   action: Pick<ActionItem, 'id' | 'kind' | 'keys'>,
   written: string,
+  titleOf: (id: string) => string | undefined = () => undefined,
 ): BindingJudgment {
   const chord = normalChord(written)
   if (action.kind !== 'control' && action.kind !== 'ui')
@@ -200,7 +201,11 @@ export function judgeBinding(
   const clash = keymap.find(
     row => row.chord === chord && row.action !== action.id && sees(row.layer),
   )
-  if (clash !== undefined) return { ok: false, why: `和 ${clash.action} 撞了`, clash: clash.action }
+  if (clash !== undefined) {
+    const named = titleOf(clash.action)
+    const who = named === undefined ? ` ${clash.action} ` : `「${named}」`
+    return { ok: false, why: `和${who}撞了`, clash: clash.action }
+  }
   return { ok: true, chord }
 }
 

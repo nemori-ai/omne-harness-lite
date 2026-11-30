@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterOthersShut } from '../src/page/shell/palette.tsx'
 import { setup } from './support/shell-setup.tsx'
 
 beforeAll(() => {
@@ -149,5 +150,37 @@ describe('the keys of this moment (C15)', () => {
     expect(list.textContent).toContain('停止这一轮')
     expect(list.textContent).not.toContain('重试失败的那一轮')
     expect(list.textContent).toContain('输入框里换行')
+  })
+})
+
+describe('命令面板一次只有一层（UR-0090）', () => {
+  it('别处开着菜单时，先像在它外面按一下那样把它关上，它走了面板才开；没有别的层时立刻开', () => {
+    const frames: FrameRequestCallback[] = []
+    const asked = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
+      frames.push(callback)
+      return frames.length
+    })
+    const menu = document.createElement('div')
+    menu.setAttribute('role', 'menu')
+    document.body.append(menu)
+    const pressed: EventTarget[] = []
+    const outside = (event: Event): void => {
+      pressed.push(event.target!)
+      menu.remove()
+    }
+    document.addEventListener('pointerdown', outside)
+    let opened = 0
+    afterOthersShut(() => (opened += 1))
+    expect(pressed).toEqual([document.body])
+    expect(opened).toBe(0)
+    frames.shift()?.(0)
+    expect(opened).toBe(0)
+    frames.shift()?.(0)
+    expect(opened).toBe(1)
+    afterOthersShut(() => (opened += 1))
+    expect(opened).toBe(2)
+    expect(pressed).toHaveLength(1)
+    document.removeEventListener('pointerdown', outside)
+    asked.mockRestore()
   })
 })

@@ -123,11 +123,11 @@ describe('the page of commands and keys (C16)', () => {
     expect(written).toEqual([])
   })
 
-  it('a key another command holds says whom, and swapping gives that one the old key', async () => {
+  it('a key another command holds says whom by its title, and swapping gives that one the old key', async () => {
     const { written } = page()
     fireEvent.click(within(row('停止这一轮')).getByRole('button', { name: '改键' }))
     await press('b', 'KeyB', { metaKey: true })
-    expect(screen.getByText('和 shell.sidebar 撞了')).toBeTruthy()
+    expect(screen.getByText('和「展开或收起侧栏」撞了')).toBeTruthy()
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: '换过来' })))
     expect(written.at(-1)).toBe('{"session.stop":"Mod+B","shell.sidebar":"Mod+."}')
     expect(row('展开或收起侧栏').textContent).toContain('⌘.')
@@ -171,7 +171,7 @@ describe('the page shows the keys a plugin gives (FE-I74)', () => {
     expect(row('展开或收起侧栏').textContent).not.toContain('改过')
     fireEvent.click(within(row('停止这一轮')).getByRole('button', { name: '改键' }))
     await press('J', 'KeyJ', { metaKey: true, shiftKey: true })
-    expect(screen.getByText('和 shell.sidebar 撞了')).toBeTruthy()
+    expect(screen.getByText('和「展开或收起侧栏」撞了')).toBeTruthy()
     expect(written).toEqual([])
     fireEvent.click(within(row('展开或收起侧栏')).getByRole('button', { name: '改键' }))
     await press('K', 'KeyK', { metaKey: true, shiftKey: true })

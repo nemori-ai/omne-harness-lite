@@ -57,11 +57,13 @@ function useToldLines(id: string | undefined): {
 export function ToldNote({
   said,
   onOpen,
+  onDismiss,
   maxLines,
   ...rest
 }: DataAttributes & {
   readonly said: Told | null
   readonly onOpen?: ((told: Told) => void) | undefined
+  readonly onDismiss?: ((told: Told) => void) | undefined
   readonly maxLines?: number | undefined
 }): React.JSX.Element | null {
   const { unfold, size, at } = useToldSpot(said)
@@ -91,6 +93,11 @@ export function ToldNote({
         data-control="told-note"
         onClick={open}
         onKeyDown={event => {
+          if (event.key === 'Escape' && onDismiss !== undefined) {
+            event.preventDefault()
+            onDismiss(telling)
+            return
+          }
           if (event.key !== 'Enter' && event.key !== ' ') return
           event.preventDefault()
           open()

@@ -21,6 +21,7 @@ export function LoginCard(props: { model: LoginModel }) {
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
+    if (form.pending) return
     const credentials = { loginIdentifier: loginIdentifier.trim(), credential }
     setLoginIdentifier('')
     setCredential('')
@@ -54,7 +55,6 @@ export function LoginCard(props: { model: LoginModel }) {
             value={loginIdentifier}
             onChange={event => setLoginIdentifier(event.target.value)}
             autoComplete="username"
-            disabled={form.pending}
           />
         </Field>
         <Field id="identity-login-credential" label="密码">
@@ -65,15 +65,20 @@ export function LoginCard(props: { model: LoginModel }) {
             value={credential}
             onChange={event => setCredential(event.target.value)}
             autoComplete={form.mode === 'register' ? 'new-password' : 'current-password'}
-            disabled={form.pending}
           />
         </Field>
         {form.error !== undefined ? (
-          <InlineNotice tone="danger" role="alert" still>
-            {form.error}
+          <InlineNotice tone={form.error.tone} role="alert" still>
+            {form.error.text}
           </InlineNotice>
         ) : null}
-        <Button type="submit" size="large" {...identityLoginSubmit.props} disabled={!ready}>
+        <Button
+          type="submit"
+          size="large"
+          {...identityLoginSubmit.props}
+          disabled={!ready && !form.pending}
+          aria-busy={form.pending || undefined}
+        >
           {form.pending ? '请稍候……' : TITLE[form.mode]}
         </Button>
       </form>

@@ -255,6 +255,11 @@ describe('giving a key to an action', () => {
       ok: false,
       why: '和 session.stop 撞了',
     })
+    expect(
+      judgeBinding(MAP, action('a.page', 'G', 'page'), 'Mod+.', id =>
+        id === 'session.stop' ? '停止这一轮' : undefined,
+      ),
+    ).toEqual({ ok: false, why: '和「停止这一轮」撞了', clash: 'session.stop' })
     expect(judgeBinding(MAP, action('a.all', 'G', 'global'), 'Mod+Enter')).toMatchObject({
       clash: 'session.send-first',
     })
