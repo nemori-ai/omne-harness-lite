@@ -73,12 +73,15 @@ export type ChannelDelivery = Readonly<{
   unit: DeliveryUnit
 }>
 
+export type ChannelPlace = Pick<ChannelDelivery, 'tenant' | 'recipient' | 'address'>
+
 export type ChannelContribution = Readonly<{
   name: ChannelName
   label: string
   address: ChannelAddressRule
   leavesSystem: boolean
   defaultMinIntervalMs: number
+  busy?(place: ChannelPlace): Promise<boolean | 'unknown'>
   /** Calling it again with the same `unit.id` must not produce a second effect. */
   deliver(delivery: ChannelDelivery): Promise<DeliveryResult>
 }>
