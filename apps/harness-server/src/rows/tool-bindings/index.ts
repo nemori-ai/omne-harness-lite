@@ -276,7 +276,9 @@ const bindingsPlugin: Plugin.Object = {
     const { web } = config
     if (web !== undefined)
       ctx.inject([dynamisKey], child => {
-        ;(child.get(dynamisKey) as DynamisService).put([webPortEntry(web.fetch)])
+        ;(child.get(dynamisKey) as DynamisService).put([
+          webPortEntry(web.fetch, outboundGateOf(child)),
+        ])
       })
   },
 }

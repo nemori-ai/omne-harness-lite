@@ -3,6 +3,15 @@ import { PORTS_POINT, type PortCaller } from '@omne-harness/plugin-host-local'
 import type { PortAnswer, PortData, PortFactory } from '@omne-harness/plugin-protocol'
 import type { WebFailure } from '@omne-harness/tool-definitions'
 import { fetchBytes, fetchPage, type WebFetchOptions } from '@omne-harness/tool-host-local/web'
+import type { BeforeOutbound } from '../../outbound-gate.ts'
+
+const NOT_ON_DISK: PortAnswer = { outcome: 'unavailable', reason: 'storage-not-on-disk' }
+
+const mayLeave = (pass: BeforeOutbound): Promise<boolean> =>
+  pass().then(
+    () => true,
+    () => false,
+  )
 
 export const WEB_PORT = 'web'
 
@@ -23,12 +32,16 @@ function answered<T>(answer: Outcome<T, WebFailure>, done: (value: T) => PortDat
 }
 
 /** Tool's own Web provider lent to the code of plugins: one GET, under the limits the Web tool fetches with. */
-export function webPort(limits: WebFetchOptions): PortFactory<PortCaller> {
+export function webPort(
+  limits: WebFetchOptions,
+  pass: BeforeOutbound = () => Promise.resolve(),
+): PortFactory<PortCaller> {
   const never = () => new AbortController().signal
   return () => ({
     async fetch(input: unknown) {
       const url = urlOf(input)
       if (url === undefined) return INVALID
+      if (!(await mayLeave(pass))) return NOT_ON_DISK
       return answered(await fetchPage({ url }, limits, never()), page => ({
         finalUrl: page.finalUrl,
         mediaType: page.mediaType,
@@ -39,6 +52,7 @@ export function webPort(limits: WebFetchOptions): PortFactory<PortCaller> {
     async 'fetch-bytes'(input: unknown) {
       const url = urlOf(input)
       if (url === undefined) return INVALID
+      if (!(await mayLeave(pass))) return NOT_ON_DISK
       return answered(await fetchBytes({ url }, limits, never()), got => ({
         finalUrl: got.finalUrl,
         mediaType: got.mediaType,
@@ -52,7 +66,7 @@ export function webPort(limits: WebFetchOptions): PortFactory<PortCaller> {
 const REFUSALS =
   'invalid-url, redirect-limit, timeout, upstream with its status, network with its diagnostic'
 
-export const webPortEntry = (limits: WebFetchOptions) => ({
+export const webPortEntry = (limits: WebFetchOptions, pass?: BeforeOutbound) => ({
   point: PORTS_POINT,
   key: WEB_PORT,
   id: '',
@@ -60,7 +74,7 @@ export const webPortEntry = (limits: WebFetchOptions) => ({
   rank: 0,
   digest: `${WEB_PORT}@tool-bindings`,
   item: {
-    make: webPort(limits),
+    make: webPort(limits, pass),
     methods: {
       fetch: {
         takes: '{ url }: one http or https address; only GET is sent',

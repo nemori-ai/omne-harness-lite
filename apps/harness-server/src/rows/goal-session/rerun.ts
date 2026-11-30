@@ -12,6 +12,18 @@ export type Runner = (
   options: Readonly<{ cwd: string; timeoutMs: number }>,
 ) => Promise<Ended>
 export type RerunPorts = Readonly<{ runner: Runner; timeoutMs: number }>
+
+/** The command runs only once the gate lets an effect leave; refused, it did not run. */
+export const afterGate =
+  (runner: Runner, pass: () => Promise<void>): Runner =>
+  async (command, options) => {
+    try {
+      await pass()
+    } catch {
+      return { exit: null, tail: 'the command did not run: what took effect is not on disk' }
+    }
+    return runner(command, options)
+  }
 export type ToRun = Readonly<{ criterion: string; command: string }>
 
 const NOTE_MAX = 400

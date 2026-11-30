@@ -61,6 +61,7 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 | 规则 | 报出 | 不覆盖 |
 | --- | --- | --- |
 | `no-wall-clock` | 生产源码里的 `Date.now`、`performance.now` 与无参 `new Date`，含解码成员、`globalThis` 访问与同文件的 const 或解构别名。测试豁免。非领域取时按下一节标注 | 跨文件、可变赋值、函数传参或动态成员的数据流 |
+| `outbound-effects-registered` | 服务端源码（`packages/*/*/src` 与 `apps/harness-server/src`，实验装配除外）里的文件用到能对外的运行时原语，而没有登记在 `OUTBOUND_SITES`：非类型导入 `node:child_process`、`http`、`https`、`http2`、`net`、`tls`、`dgram`、`undici`、`ws`，把全局 `fetch` 当值用，`new WebSocket(`。登记了而不再用的也报出。每条登记写明它的效果由哪道闸守着，或为什么不用过闸 | 别的写法（动态导入、经别名或经参数传进来的原语）；登记里写的那道闸是否真的在；自己同步的文件与另一个库 |
 | `no-bail-control` | 调用 `ctx.bail(`；异步控制走 `serial` | 无 |
 | `no-testing-import` | 产品源码导入 testing 子入口：静态、侧效应、字面的动态导入与 require、重导出、类型导入与解码说明符都算 | 非字面说明符、经函数传参的动态装载 |
 | `restricted-call-sites` | `accounts.produce(`、`'organization-purge'`、`createPersonal(`、`activate(`、`purge(`、`sweepStaleSelections(` 出现在注册组合包与定义它们的包之外；入口层包里出现即违反 | `apps/` 不在扫描根内；经别名或计算成员的调用 |
