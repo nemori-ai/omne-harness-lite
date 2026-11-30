@@ -1,14 +1,14 @@
-import { InlineNotice, LoadingState, RetryIcon, type Tone } from '@omne-harness/ui-kit'
+import { InlineNotice, LoadingState, RetryIcon, type NoticeTone } from '@omne-harness/ui-kit'
 import type { ReactNode } from 'react'
 import { UNREADABLE_TEXT, type Reading, type Unreadable } from '../model/reading.ts'
 
 /** The tone of each reason nothing could be read: a known trouble is a caution or a failure, an unknown one neutral. */
-const UNREADABLE_TONE: Readonly<Record<Unreadable, Tone>> = {
+const UNREADABLE_TONE: Readonly<Record<Unreadable, NoticeTone>> = {
   denied: 'neutral',
   'basis-unavailable': 'caution',
   'protocol-rejected': 'danger',
   unavailable: 'caution',
-  uncertain: 'neutral',
+  uncertain: 'unknown',
   'not-sent': 'danger',
 }
 

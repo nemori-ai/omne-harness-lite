@@ -151,7 +151,10 @@ function WriteNotice({ setting, view }: Readonly<{ setting: KeyRow; view: AssetV
       ? { action: { label: '再确认', onClick: () => view.confirm(setting.key ?? '') } }
       : {}
   return (
-    <InlineNotice tone={write.kind === 'refused' ? 'danger' : 'caution'} {...again}>
+    <InlineNotice
+      tone={write.kind === 'refused' ? 'danger' : write.kind === 'unknown' ? 'unknown' : 'caution'}
+      {...again}
+    >
       {write.notice.text}
     </InlineNotice>
   )

@@ -10,8 +10,39 @@ import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import { DoneIcon } from '../icons/index.ts'
 import { DisclosureIcon } from '../icons/kit-only.ts'
 
-function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+type Opener = 'pointer' | 'keys' | 'last'
+
+const MenuOpening = React.createContext<{
+  readonly opener: React.RefObject<Opener>
+  readonly open: () => void
+} | null>(null)
+
+function DropdownMenu({
+  open,
+  defaultOpen,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+  const [held, setHeld] = React.useState(defaultOpen ?? false)
+  const opener = React.useRef<Opener>('pointer')
+  const change = React.useCallback(
+    (next: boolean) => {
+      if (open === undefined) setHeld(next)
+      onOpenChange?.(next)
+    },
+    [open, onOpenChange],
+  )
+  const opening = React.useMemo(() => ({ opener, open: () => change(true) }), [change])
+  return (
+    <MenuOpening.Provider value={opening}>
+      <DropdownMenuPrimitive.Root
+        data-slot="dropdown-menu"
+        open={open ?? held}
+        onOpenChange={change}
+        {...props}
+      />
+    </MenuOpening.Provider>
+  )
 }
 
 function DropdownMenuPortal({
@@ -20,10 +51,41 @@ function DropdownMenuPortal({
   return <DropdownMenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />
 }
 
+const OPENING_KEYS: readonly string[] = ['Enter', ' ', 'ArrowDown']
+
 function DropdownMenuTrigger({
+  onPointerDown,
+  onKeyDown,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
-  return <DropdownMenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />
+  const opening = React.useContext(MenuOpening)
+  return (
+    <DropdownMenuPrimitive.Trigger
+      data-slot="dropdown-menu-trigger"
+      {...props}
+      onPointerDown={event => {
+        if (opening !== null) opening.opener.current = 'pointer'
+        onPointerDown?.(event)
+      }}
+      onKeyDown={event => {
+        onKeyDown?.(event)
+        if (opening === null || event.defaultPrevented) return
+        if (OPENING_KEYS.includes(event.key)) opening.opener.current = 'keys'
+        if (event.key !== 'ArrowUp' || props.disabled === true) return
+        event.preventDefault()
+        opening.opener.current = 'last'
+        opening.open()
+      }}
+    />
+  )
+}
+
+const ITEMS = '[role^="menuitem"]:not([data-disabled])'
+
+function keyedItem(content: HTMLElement, opener: Opener): HTMLElement | null {
+  if (opener === 'last')
+    return Array.from(content.querySelectorAll<HTMLElement>(ITEMS)).at(-1) ?? null
+  return content.querySelector<HTMLElement>(`${ITEMS}[aria-checked="true"]`)
 }
 
 function DropdownMenuContent({
@@ -31,15 +93,29 @@ function DropdownMenuContent({
   className,
   sideOffset = 4,
   children,
+  onFocus,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   const presenceRef = usePresenceInert(ref)
+  const opening = React.useContext(MenuOpening)
+  const focusKeyed = (event: React.FocusEvent<HTMLDivElement>): void => {
+    onFocus?.(event)
+    if (opening === null || event.target !== event.currentTarget) return
+    const opener = opening.opener.current
+    opening.opener.current = 'pointer'
+    if (event.defaultPrevented || opener === 'pointer') return
+    const item = keyedItem(event.currentTarget, opener)
+    if (item === null) return
+    event.preventDefault()
+    item.focus({ preventScroll: true })
+  }
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
         ref={presenceRef}
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
+        onFocus={focusKeyed}
         className={cn(
           'z-(--omne-layer-menu) max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto bg-surface-overlay p-1 text-ink-primary',
           className,

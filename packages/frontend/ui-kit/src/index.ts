@@ -85,6 +85,7 @@ export { ActionTooltip, AppTooltipProvider, IconButton } from './patterns/icon-b
 export {
   InlineNotice,
   type InlineNoticeProps,
+  type NoticeTone,
   type NoticeAction,
 } from './patterns/inline-notice.tsx'
 export { LoadingIndicator, LoadingState, useLoopPause } from './patterns/loading-state.tsx'

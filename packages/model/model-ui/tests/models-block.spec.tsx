@@ -368,7 +368,7 @@ it('while a write is out the switches wait; a refused one says why; an unknown o
       write: { kind: 'unknown', notice: { text: '不知道写没写进去。' } },
     }),
   )
-  expect(document.querySelector('[data-inline-notice]')?.getAttribute('data-tone')).toBe('caution')
+  expect(document.querySelector('[data-inline-notice]')?.getAttribute('data-tone')).toBe('neutral')
   fireEvent.click(screen.getByRole('button', { name: '再确认' }))
   expect(fake.confirms).toEqual(['k-switches'])
 })

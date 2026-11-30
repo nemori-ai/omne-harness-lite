@@ -696,6 +696,19 @@
   color: var(--omne-ink-muted);
   font-size: var(--omne-text-caption);
 }
+.omne-save-receipt {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 1);
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  white-space: nowrap;
+}
+.omne-save-receipt > svg {
+  flex-shrink: 0;
+  width: var(--omne-icon-compact);
+  height: var(--omne-icon-compact);
+}
 .omne-keycap {
   padding: 0 calc(var(--spacing) * 1.5);
   border: 1px solid var(--omne-line-subtle);

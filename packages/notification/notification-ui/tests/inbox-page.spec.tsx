@@ -307,7 +307,7 @@ describe('the inbox page', () => {
     [{ outcome: 'conflict', body: { reason: 'restore-first' } }, '要先恢复才能改', 'caution'],
     [{ outcome: 'conflict', body: { reason: 'superseded' } }, '已经被更新的一条顶替了', 'caution'],
     [{ outcome: 'not-found', body: {} }, '已经不在收件箱里了', 'caution'],
-    [{ outcome: 'unknown' }, '不确定有没有办成', 'caution'],
+    [{ outcome: 'unknown' }, '不确定有没有办成', 'neutral'],
     [{ outcome: 'denied' }, '没有权限处置这一条', 'danger'],
     [{ outcome: 'basis-unavailable' }, '现在办不了，这一条没有变', 'caution'],
   ])('a mark answered %j says so on the row and does not move it', async (reply, text, tone) => {
