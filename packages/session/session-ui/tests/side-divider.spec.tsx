@@ -44,20 +44,23 @@ it('opens a wider reading area and remembers keyboard sizing across reopen', () 
   expect(screen.getByRole('separator').getAttribute('aria-valuenow')).toBe('26')
 })
 
-it('sizes the right panel from the pointer and persists only a finished drag', () => {
-  dock(false)
-  const handle = screen.getByRole('separator')
-  const layout = handle.parentElement!
-  expect(handle.getAttribute('aria-valuenow')).toBe('28')
-  vi.spyOn(layout, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 0, 1000, 600))
-  Object.defineProperty(handle, 'setPointerCapture', { value: vi.fn() })
-  fireEvent.pointerDown(handle, { pointerId: 5, button: 0 })
-  fireEvent.pointerMove(handle, { pointerId: 5, clientX: 500 })
-  expect(handle.getAttribute('aria-valuenow')).toBe('60')
-  expect(window.localStorage.length).toBe(0)
-  fireEvent.pointerUp(handle, { pointerId: 5, clientX: 500 })
-  expect(layout.hasAttribute('data-side-drag')).toBe(false)
-  cleanup()
-  dock(true)
-  expect(screen.getByRole('separator').getAttribute('aria-valuenow')).toBe('60')
-})
+it.each(['pointerUp', 'lostPointerCapture'] as const)(
+  'remembers the last rendered width on %s',
+  end => {
+    dock(false)
+    const handle = screen.getByRole('separator')
+    const layout = handle.parentElement!
+    expect(handle.getAttribute('aria-valuenow')).toBe('28')
+    vi.spyOn(layout, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 0, 1000, 600))
+    Object.defineProperty(handle, 'setPointerCapture', { value: vi.fn() })
+    fireEvent.pointerDown(handle, { pointerId: 5, button: 0 })
+    fireEvent.pointerMove(handle, { pointerId: 5, clientX: 500 })
+    expect(handle.getAttribute('aria-valuenow')).toBe('60')
+    expect(window.localStorage.length).toBe(0)
+    fireEvent[end](handle, { pointerId: 5, clientX: 810 })
+    expect(layout.hasAttribute('data-side-drag')).toBe(false)
+    cleanup()
+    dock(true)
+    expect(screen.getByRole('separator').getAttribute('aria-valuenow')).toBe('60')
+  },
+)

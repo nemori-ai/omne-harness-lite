@@ -15,6 +15,14 @@ function remembered(): number | undefined {
   }
 }
 
+function remember(value: number) {
+  try {
+    window.localStorage.setItem(KEY, String(value))
+  } catch {
+    /* The layout still works without storage. */
+  }
+}
+
 /** Owns the user's width preference. The dock owns opening, closing and narrow presentations. */
 export function SideDivider({
   controls,
@@ -22,6 +30,7 @@ export function SideDivider({
 }: Readonly<{ controls?: string | undefined; preview: boolean }>) {
   const handle = useRef<HTMLDivElement>(null)
   const pointer = useRef<number | null>(null)
+  const dragged = useRef<number | undefined>(undefined)
   const [preferred, setPreferred] = useState(remembered)
   const percent = preferred ?? (preview ? 42 : 28)
   useLayoutEffect(() => {
@@ -33,21 +42,25 @@ export function SideDivider({
   }, [percent])
   const store = (value: number) => {
     setPreferred(value)
-    try {
-      window.localStorage.setItem(KEY, String(value))
-    } catch {
-      /* The layout still works without storage. */
-    }
+    remember(value)
   }
   const at = (x: number) => {
     const box = handle.current?.closest('.omne-session-body')?.getBoundingClientRect()
     return box && box.width > 0 ? clamp(((box.right - x) * 100) / box.width) : percent
   }
   const stop = () => {
+    if (dragged.current !== undefined) store(dragged.current)
+    dragged.current = undefined
     pointer.current = null
     handle.current?.closest<HTMLElement>('.omne-session-body')?.removeAttribute('data-side-drag')
   }
-  useLayoutEffect(() => stop, [])
+  useLayoutEffect(() => {
+    const layout = handle.current?.closest('.omne-session-body')
+    return () => {
+      if (dragged.current !== undefined) remember(dragged.current)
+      layout?.removeAttribute('data-side-drag')
+    }
+  }, [])
   return (
     <div
       ref={handle}
@@ -63,19 +76,20 @@ export function SideDivider({
       className="omne-session-divider"
       onPointerDown={event => {
         if (event.button !== 0) return
+        dragged.current = undefined
         pointer.current = event.pointerId
         event.currentTarget.closest('.omne-session-body')?.setAttribute('data-side-drag', '')
         event.currentTarget.setPointerCapture(event.pointerId)
         event.preventDefault()
       }}
       onPointerMove={event => {
-        if (pointer.current === event.pointerId) setPreferred(at(event.clientX))
+        if (pointer.current === event.pointerId) {
+          dragged.current = at(event.clientX)
+          setPreferred(dragged.current)
+        }
       }}
       onPointerUp={event => {
-        if (pointer.current === event.pointerId) {
-          store(at(event.clientX))
-          stop()
-        }
+        if (pointer.current === event.pointerId) stop()
       }}
       onLostPointerCapture={stop}
       onPointerCancel={stop}
