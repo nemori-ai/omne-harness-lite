@@ -232,6 +232,7 @@ function sending(session: string, input: PendingInput, seen?: SenderSeen, how?: 
 
 function opened(session: string, first: Words | null = null): Step {
   const inputs = first === null ? [] : [pending(first)]
+  const waiting = readWaiting(NO_WAITING, session)
   const state: Open = {
     kind: 'open',
     session,
@@ -242,13 +243,14 @@ function opened(session: string, first: Words | null = null): Step {
     content: EMPTY_CONTENT,
     inputs,
     notice: null,
-    waiting: NO_WAITING,
+    waiting: waiting.waiting,
   }
   return {
     state,
     effects: [
       { kind: 'observe', session, generation: 1 },
       { kind: 'read-history', session, token: 1, request: { cursor: null } },
+      ...waiting.effects,
       ...inputs.map(input => sending(session, input)),
     ],
   }
