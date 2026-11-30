@@ -61,6 +61,7 @@ const PREFERENCES = [
   'read-strategy',
   'set-strategy',
   'set-focus',
+  'set-wake-ceiling',
   'list-destinations',
   'add-destination',
   'change-destination',

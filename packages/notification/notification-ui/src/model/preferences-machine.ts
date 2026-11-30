@@ -11,6 +11,7 @@ import {
 } from '@omne-harness/notification-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { plainOf } from './json-tree.ts'
+import { batchLabel } from './strategy-form.ts'
 
 type Client = ClientOf<NotificationProtocol>
 type Answer<K extends Exclude<keyof Client, 'observe'>> = Awaited<ReturnType<Client[K]>>
@@ -37,6 +38,8 @@ export type Strategy = Readonly<{
   ceiling: NotificationStrategyBody['ceiling']
   failure: NotificationStrategyBody['failure']
 }>
+
+export type Ceiling = NonNullable<NotificationStrategyBody['ceiling']>
 
 export type Status = 'idle' | 'loading' | 'ready' | 'unreadable'
 export type Read<T> = Readonly<{ status: Status; reading: number | null; value: T | null }>
@@ -65,6 +68,7 @@ export type Write =
   | Readonly<{ kind: 'add-destination'; channel: string; address: string; minLevel: MinLevel }>
   | Readonly<{ kind: 'change-destination'; id: string; minLevel?: MinLevel; enabled?: boolean }>
   | Readonly<{ kind: 'remove-destination'; id: string }>
+  | Readonly<{ kind: 'ceiling'; agent: string; ceiling: Ceiling | null }>
 export type WriteKind = Write['kind']
 
 /** Where one write lands, and what became of the last write there. */
@@ -79,6 +83,7 @@ export type State = Readonly<{
   subscriptions: Read<Catalogue>
   strategy: Read<Strategy>
   destinations: Read<Places>
+  agent: Readonly<{ ref: string; read: Read<Strategy> }> | null
   attachments: Readonly<Record<string, Attachment>>
 }>
 
@@ -89,6 +94,7 @@ export const INITIAL: State = {
   subscriptions: IDLE,
   strategy: IDLE,
   destinations: IDLE,
+  agent: null,
   attachments: {},
 }
 
@@ -100,6 +106,7 @@ export type WriteAnswers = {
   'add-destination': Answer<'add-destination'>
   'change-destination': Answer<'change-destination'>
   'remove-destination': Answer<'remove-destination'>
+  ceiling: Answer<'set-wake-ceiling'>
 }
 export type Written = {
   [K in WriteKind]: Readonly<{
@@ -113,6 +120,9 @@ export type Written = {
 export type Event =
   | Readonly<{ kind: 'open' | 'close' }>
   | Readonly<{ kind: 'retry'; pane: Pane }>
+  | Readonly<{ kind: 'pick-agent'; ref: string }>
+  | Readonly<{ kind: 'retry-agent' }>
+  | Readonly<{ kind: 'agent-read'; token: number; answer: Answer<'read-strategy'> }>
   | Readonly<{ kind: 'write'; write: Write }>
   | Readonly<{
       kind: 'subscriptions-read'
@@ -131,6 +141,7 @@ export type Event =
 
 export type Effect =
   | Readonly<{ kind: 'read'; pane: Pane; token: number }>
+  | Readonly<{ kind: 'read-agent'; ref: string; token: number }>
   | Readonly<{ kind: 'write'; landing: string; write: Write }>
 
 export type Step = Readonly<{ state: State; effects: readonly Effect[] }>
@@ -142,6 +153,7 @@ export const subscriptionLanding = (source: string, type: string, scope: Scope):
 export const STRATEGY_LANDING = 'strategy'
 export const FOCUS_LANDING = 'focus'
 export const destinationLanding = (id: string): string => JSON.stringify(['destination', id])
+export const ceilingLanding = (agent: string): string => JSON.stringify(['ceiling', agent])
 const ADDING = 'new-destination'
 
 function landingOf(state: State, write: Write): string {
@@ -158,10 +170,12 @@ function landingOf(state: State, write: Write): string {
     case 'change-destination':
     case 'remove-destination':
       return destinationLanding(write.id)
+    case 'ceiling':
+      return ceilingLanding(write.agent)
   }
 }
 
-const PANE_OF: Readonly<Record<WriteKind, Pane>> = {
+const PANE_OF: Readonly<Record<Exclude<WriteKind, 'ceiling'>, Pane>> = {
   subscription: 'subscriptions',
   unsubscribe: 'subscriptions',
   strategy: 'strategy',
@@ -180,6 +194,33 @@ function read(state: State, pane: Pane): Step {
     effects: [{ kind: 'read', pane, token }],
   }
 }
+
+function readAgent(state: State, ref: string): Step {
+  const token = state.tokens + 1
+  const was = state.agent?.ref === ref ? state.agent.read : IDLE
+  const status = was.status === 'ready' ? 'ready' : 'loading'
+  return {
+    state: { ...state, tokens: token, agent: { ref, read: { ...was, status, reading: token } } },
+    effects: [{ kind: 'read-agent', ref, token }],
+  }
+}
+
+function agentRead(state: State, token: number, value: Strategy | null): Step {
+  const { agent } = state
+  if (agent === null || agent.read.reading !== token) return still(state)
+  const read =
+    value === null
+      ? { ...agent.read, status: 'unreadable' as const, reading: null }
+      : { status: 'ready' as const, reading: null, value }
+  return still({ ...state, agent: { ...agent, read } })
+}
+
+const readAgain = (state: State, write: Write): Step =>
+  write.kind !== 'ceiling'
+    ? read(state, PANE_OF[write.kind])
+    : state.agent?.ref === write.agent
+      ? readAgent(state, write.agent)
+      : still(state)
 
 function open(state: State): Step {
   if (state.open) return still(state)
@@ -284,6 +325,13 @@ const destinationApplied: Applied = (state, answer) => {
   }))
 }
 
+const ceilingApplied: Applied = (state, answer, written) => {
+  const { agent } = state
+  if (written.kind !== 'ceiling' || agent?.ref !== written.agent) return state
+  const { body } = answer as { body: NotificationStrategyBody }
+  return { ...state, agent: { ...agent, read: { ...agent.read, value: strategyOf(body) } } }
+}
+
 const APPLIED: Readonly<Record<WriteKind, Applied>> = {
   subscription: (state, answer) => {
     const { body } = answer as { body: Subscription }
@@ -310,6 +358,7 @@ const APPLIED: Readonly<Record<WriteKind, Applied>> = {
           ...value,
           destinations: value.destinations.filter(known => known.id !== written.id),
         })),
+  ceiling: ceilingApplied,
 }
 
 const apply = (state: State, event: Written, written: Write): State =>
@@ -333,6 +382,8 @@ export const TEXTS = {
 function refusal(answer: Written['answer']): string {
   if (answer.outcome !== 'invalid') return TEXTS.refused
   const body = (answer as { body: { reason: string; why?: string } }).body
+  if (body.reason === 'bound-shorter')
+    return `这个 agent 的策略里「${batchLabel(body.why ?? '')}」的提醒上界比这个窗口短，先改它的策略或把窗口放短`
   if (body.reason === 'not-usable' && body.why !== undefined && body.why !== '')
     return `${TEXTS['not-usable']}：${body.why}`
   return Object.hasOwn(TEXTS, body.reason) && body.reason !== 'denied'
@@ -377,7 +428,7 @@ function written(state: State, event: Written): Step {
     },
   }
   if (outcome !== 'unknown' && outcome !== 'uncertain') return still(failed)
-  return read(failed, PANE_OF[held.write.kind])
+  return readAgain(failed, held.write)
 }
 
 const succeeded = <A extends { outcome: string }>(answer: A) =>
@@ -393,6 +444,13 @@ const HANDLERS: Handlers = {
   retry: (state, { pane }) =>
     state[pane].status === 'unreadable' ? read(state, pane) : still(state),
   write: (state, event) => write(state, event.write),
+  'pick-agent': (state, { ref }) => readAgent(state, ref),
+  'retry-agent': state =>
+    state.agent?.read.status === 'unreadable' ? readAgent(state, state.agent.ref) : still(state),
+  'agent-read': (state, event) => {
+    const answer = succeeded(event.answer)
+    return agentRead(state, event.token, answer === null ? null : strategyOf(answer.body))
+  },
   'subscriptions-read': (state, event) => {
     const sources = succeeded(event.sources)
     const subscriptions = succeeded(event.subscriptions)
@@ -497,6 +555,19 @@ export function shownStrategyOf(state: State): Strategy | null {
           : { ...shown, chosen: true, plan: { kind: 'tiered', params: change.params } }
   }
   return shown
+}
+
+export function shownCeilingOf(
+  state: State,
+): Readonly<{ ref: string; read: Read<Strategy>; ceiling: Ceiling | null }> | null {
+  const { agent } = state
+  if (agent === null) return null
+  const held = state.attachments[ceilingLanding(agent.ref)]
+  const ceiling =
+    held?.kind === 'pending' && held.write.kind === 'ceiling'
+      ? held.write.ceiling
+      : (agent.read.value?.ceiling ?? null)
+  return { ...agent, ceiling }
 }
 
 type Change<K extends WriteKind> = Extract<Write, { kind: K }>

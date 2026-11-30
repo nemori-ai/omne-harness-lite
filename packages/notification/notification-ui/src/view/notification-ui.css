@@ -321,3 +321,33 @@
   min-width: 0;
 }
 }
+
+.notification-ceiling-agent {
+  display: grid;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.notification-ceiling-name,
+.notification-ceiling-now {
+  margin: 0;
+}
+
+.notification-ceiling-now {
+  color: var(--omne-ink-muted);
+}
+
+.notification-ceiling-form {
+  display: grid;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.notification-ceiling-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--spacing) * 40), 1fr));
+  gap: var(--omne-space-inline);
+}
