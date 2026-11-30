@@ -104,7 +104,7 @@ export async function gateOf(input: GateInput): Promise<Gate> {
     recipient.kind === 'agent'
       ? ({ kind: 'agent', running: 'unknown' } as const)
       : ({ kind: 'person', focus: false } as const)
-  const view = { now, pending, situation, lastUnitAt: null, params }
+  const view = { now, pending, situation, lastUnitAt: null, params, zone: 'UTC', recentUnits: [] }
   let answer: StrategyAnswer
   try {
     answer = kind.plan(view)

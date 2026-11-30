@@ -112,6 +112,8 @@ const answered = (
       pending: entries.map(entry => pendingOf(entry, reminded.get(entry.identity.eventId) ?? null)),
       situation: { kind: 'person', focus: false },
       lastUnitAt: null,
+      zone: 'UTC',
+      recentUnits: [],
       params: tieredDefaults(beatMinutes),
     }).remind,
   )
@@ -183,14 +185,16 @@ describe('validating the params of notification.tiered', () => {
     expect(tieredKind.validate(tieredDefaults(null), { windowMs: 60_000, max: 1 })).toEqual({
       kind: 'usable',
     })
-    expect(tieredKind.validate({ strong: 'later', beat: null }, null)).toEqual({
-      kind: 'refused',
-      reason: 'strong: Invalid input: expected "now"',
-    })
+    expect(tieredKind.validate({ ...tieredDefaults(10), strong: { kind: 'later' } }, null)).toEqual(
+      {
+        kind: 'refused',
+        reason: "strong.kind: Invalid discriminator value. Expected 'now' | 'batch'",
+      },
+    )
     const ceiling = { windowMs: 20 * 60_000, max: 1 }
     expect(tieredKind.validate(tieredDefaults(10), ceiling)).toEqual({
       kind: 'refused',
-      reason: 'the beat is shorter than the window of the wake ceiling',
+      reason: 'a batch has a reminder bound shorter than the window of the wake ceiling',
     })
     for (const minutes of [null, 5, 19, 20, 21, 60])
       for (const windowMinutes of [1, 20, 2000])

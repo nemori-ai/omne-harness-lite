@@ -1,0 +1,265 @@
+import { describe, expect, it } from 'vitest'
+import {
+  deadlineOf,
+  tieredDefaults,
+  tieredKind,
+  type Instant,
+  type PendingNotification,
+  type RecipientSituation,
+  type TieredParams,
+} from '@omne-harness/notification-contract'
+
+const t = (text: string) => text as Instant
+const none = { name: 'beat', schedule: { kind: 'none' }, boundMs: 86_400_000 } as const
+const every30 = {
+  name: 'beat',
+  schedule: { kind: 'every', minutes: 30 },
+  boundMs: 1_800_000,
+} as const
+
+function params(over: Partial<TieredParams> = {}): TieredParams {
+  return { ...tieredDefaults(null), batches: [none], ...over }
+}
+
+function entry(id: string, over: Partial<PendingNotification> = {}): PendingNotification {
+  return {
+    id,
+    level: 'weak',
+    source: 'demo.things',
+    type: 'changed',
+    attributes: {},
+    acceptedAt: t('2026-11-30T06:10:00.000Z'),
+    batch: 'beat',
+    replaceKey: null,
+    named: false,
+    remindedAt: null,
+    ...over,
+  }
+}
+
+const idle: RecipientSituation = { kind: 'person', focus: false }
+
+function plan(
+  now: string,
+  pending: readonly PendingNotification[],
+  given: TieredParams,
+  more: Partial<{
+    situation: RecipientSituation
+    zone: string
+    recentUnits: readonly Instant[]
+  }> = {},
+) {
+  return tieredKind.plan({
+    now: t(now),
+    pending,
+    situation: more.situation ?? idle,
+    lastUnitAt: null,
+    params: given,
+    zone: more.zone ?? 'UTC',
+    recentUnits: more.recentUnits ?? [],
+  })
+}
+
+const strong = (id: string, over: Partial<PendingNotification> = {}) =>
+  entry(id, { level: 'strong', ...over })
+const nightly = (types: readonly string[]): TieredParams['quiet'] => [
+  {
+    weekdays: [0, 1, 2, 3, 4, 5, 6],
+    from: '22:00',
+    to: '08:00',
+    breakthrough: { named: false, types },
+  },
+]
+
+describe('the rules of notification.tiered, row by row', () => {
+  it('row 1: inside a quiet stretch, holds what does not break through, and asks again at its end', () => {
+    const held = entry('w', { acceptedAt: t('2026-11-30T22:30:00.000Z') })
+    expect(plan('2026-11-30T23:00:00.000Z', [held], params({ quiet: nightly([]) }))).toEqual({
+      remind: [],
+      askAgainAt: '2026-12-01T08:00:00.000Z',
+    })
+  })
+
+  it('row 2: holds a strong one while the entrusted agent runs a turn, and not otherwise', () => {
+    const given = params({ holdWhenBusy: true })
+    const running = (value: boolean | 'unknown') => ({
+      situation: { kind: 'agent', running: value } as const,
+    })
+    expect(plan('2026-11-30T06:31:00.000Z', [strong('s')], given, running(true))).toEqual({
+      remind: [],
+      askAgainAt: null,
+    })
+    for (const value of [false, 'unknown'] as const)
+      expect(plan('2026-11-30T06:31:00.000Z', [strong('s')], given, running(value))).toEqual({
+        remind: ['s'],
+        askAgainAt: null,
+      })
+  })
+
+  it('row 3: reminds a strong one never in a unit at once', () => {
+    expect(plan('2026-11-30T06:31:00.000Z', [strong('s')], params())).toEqual({
+      remind: ['s'],
+      askAgainAt: null,
+    })
+  })
+
+  it('row 4: reminds at a reminder instant what was in the inbox then and not taken since', () => {
+    const given = params({ batches: [every30] })
+    const now = '2026-11-30T06:31:00.000Z'
+    const next = '2026-11-30T07:00:00.000Z'
+    expect(plan(now, [entry('in-time')], given)).toEqual({ remind: ['in-time'], askAgainAt: next })
+    expect(
+      plan(now, [entry('late', { acceptedAt: t('2026-11-30T06:30:30.000Z') })], given),
+    ).toEqual({
+      remind: [],
+      askAgainAt: next,
+    })
+    const taken = entry('taken', { remindedAt: t('2026-11-30T06:30:00.000Z') })
+    expect(plan(now, [taken], given)).toEqual({ remind: [], askAgainAt: next })
+    const before = entry('before', { remindedAt: t('2026-11-30T06:00:00.000Z') })
+    expect(plan(now, [before], given)).toEqual({ remind: ['before'], askAgainAt: next })
+    expect(plan(now, [before], { ...given, remind: null })).toEqual({
+      remind: [],
+      askAgainAt: next,
+    })
+    expect(plan(now, [before], { ...given, remind: { afterMs: 3_600_000 } })).toEqual({
+      remind: [],
+      askAgainAt: next,
+    })
+  })
+
+  it('row 5: the rate and the debounce hold the whole set, and say when to ask again', () => {
+    const rate = params({ rate: { windowMs: 600_000, max: 1 } })
+    expect(
+      plan('2026-11-30T06:31:00.000Z', [strong('s')], rate, {
+        recentUnits: [t('2026-11-30T06:25:00.000Z')],
+      }),
+    ).toEqual({ remind: [], askAgainAt: '2026-11-30T06:35:00.000Z' })
+    expect(
+      plan('2026-11-30T06:31:00.000Z', [strong('s')], rate, {
+        recentUnits: [t('2026-11-30T06:20:00.000Z')],
+      }),
+    ).toEqual({ remind: ['s'], askAgainAt: null })
+    const settling = strong('s', { acceptedAt: t('2026-11-30T06:30:30.000Z') })
+    expect(plan('2026-11-30T06:31:00.000Z', [settling], params({ debounceMs: 60_000 }))).toEqual({
+      remind: [],
+      askAgainAt: '2026-11-30T06:31:30.000Z',
+    })
+  })
+
+  it('row 6: with nothing to wait for, asks again at no time', () => {
+    expect(plan('2026-11-30T06:31:00.000Z', [], params())).toEqual({ remind: [], askAgainAt: null })
+  })
+})
+
+describe('the product scenes, as the kind answers them', () => {
+  const weekly = {
+    name: 'weekly',
+    schedule: { kind: 'weekly', weekdays: [1], times: ['09:00'] },
+    boundMs: 8 * 86_400_000,
+  } as const
+  const digest = params({
+    batches: [none, weekly],
+    assign: [{ by: 'source', equals: '行业动态', batch: 'weekly' }],
+  })
+  const news = entry('news', { source: '行业动态', acceptedAt: t('2026-12-02T10:00:00.000Z') })
+
+  it('scene 9: industry news arriving on Wednesday waits for Monday 09:00', () => {
+    expect(plan('2026-12-02T12:00:00.000Z', [news], digest)).toEqual({
+      remind: [],
+      askAgainAt: '2026-12-07T09:00:00.000Z',
+    })
+    expect(plan('2026-12-07T09:00:00.000Z', [news], digest)).toEqual({
+      remind: ['news'],
+      askAgainAt: '2026-12-14T09:00:00.000Z',
+    })
+    expect(tieredKind.batchOf(digest, news)).toBe('weekly')
+    expect(tieredKind.batches(digest)).toEqual([
+      { name: 'beat', boundMs: 86_400_000 },
+      { name: 'weekly', boundMs: 8 * 86_400_000 },
+    ])
+    const since = { since: t('1970-01-01T00:00:00.000Z') }
+    const oneDay = [{ name: 'weekly', boundMs: 86_400_000 }]
+    expect(deadlineOf({ ...news, batch: 'weekly' }, since, oneDay)).toBe('2026-12-03T10:00:00.000Z')
+  })
+
+  it('scene 10: at night a failed job breaks through at once, and the weak one waits for 08:00', () => {
+    const given = params({ quiet: nightly(['job-failed']) })
+    const weak = entry('weak', { acceptedAt: t('2026-11-30T23:10:00.000Z') })
+    const failed = strong('failed', {
+      type: 'job-failed',
+      acceptedAt: t('2026-11-30T23:20:00.000Z'),
+    })
+    expect(plan('2026-11-30T23:30:00.000Z', [weak, failed], given)).toEqual({
+      remind: ['failed'],
+      askAgainAt: '2026-12-01T08:00:00.000Z',
+    })
+    expect(plan('2026-12-01T08:00:00.000Z', [weak], given)).toEqual({
+      remind: ['weak'],
+      askAgainAt: null,
+    })
+  })
+
+  it('scene 12: a busy agent gets no strong one until it is idle', () => {
+    const given = params({ holdWhenBusy: true })
+    const agent = (running: boolean) => ({ situation: { kind: 'agent', running } as const })
+    expect(plan('2026-11-30T06:31:00.000Z', [strong('s')], given, agent(true)).remind).toEqual([])
+    expect(plan('2026-11-30T06:31:00.000Z', [strong('s')], given, agent(false)).remind).toEqual([
+      's',
+    ])
+  })
+})
+
+describe('reminder instants in the zone of the recipient', () => {
+  const monday = params({
+    batches: [
+      {
+        name: 'beat',
+        schedule: { kind: 'weekly', weekdays: [1], times: ['09:00'] },
+        boundMs: 8 * 86_400_000,
+      },
+    ],
+  })
+  const early = entry('e', { acceptedAt: t('2026-03-01T00:00:00.000Z') })
+
+  it('takes Monday 09:00 in Shanghai as Monday 01:00 UTC', () => {
+    expect(plan('2026-11-30T01:00:00.000Z', [early], monday, { zone: 'Asia/Shanghai' })).toEqual({
+      remind: ['e'],
+      askAgainAt: '2026-12-07T01:00:00.000Z',
+    })
+  })
+
+  it('keeps 09:00 on the wall clock across the spring and the autumn switch', () => {
+    const zone = { zone: 'America/New_York' }
+    expect(plan('2027-03-08T14:00:00.000Z', [early], monday, zone)).toEqual({
+      remind: ['e'],
+      askAgainAt: '2027-03-15T13:00:00.000Z',
+    })
+    expect(plan('2026-10-26T13:00:00.000Z', [early], monday, zone)).toEqual({
+      remind: ['e'],
+      askAgainAt: '2026-11-02T14:00:00.000Z',
+    })
+  })
+})
+
+describe('validating the params of notification.tiered', () => {
+  it('refuses a batch it names that is not there, and two batches of one name', () => {
+    expect(
+      tieredKind.validate(params({ strong: { kind: 'batch', batch: 'later' } }), null),
+    ).toEqual({
+      kind: 'refused',
+      reason: 'no batch named later',
+    })
+    expect(
+      tieredKind.validate(params({ assign: [{ by: 'type', equals: 'x', batch: 'gone' }] }), null),
+    ).toEqual({ kind: 'refused', reason: 'no batch named gone' })
+    expect(tieredKind.validate(params({ batches: [none, none] }), null)).toEqual({
+      kind: 'refused',
+      reason: 'two batches have one name',
+    })
+    expect(tieredKind.validate(params({ batches: [none, every30] }), null)).toEqual({
+      kind: 'refused',
+      reason: 'two batches have one name',
+    })
+  })
+})

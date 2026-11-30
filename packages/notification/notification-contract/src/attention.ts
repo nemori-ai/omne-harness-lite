@@ -31,6 +31,8 @@ export type StrategyView = Readonly<{
   situation: RecipientSituation
   lastUnitAt: Instant | null
   params: unknown
+  zone: string
+  recentUnits: readonly Instant[]
 }>
 
 /** `askAgainAt` null: ask again only when something changes. */
