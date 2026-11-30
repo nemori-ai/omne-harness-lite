@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  SPEC_PART_PATH,
   SPEC_PATH,
   SPEC_SECTIONS,
   specContentViolations,
@@ -137,5 +138,77 @@ describe('hygiene-spec-content', () => {
   it('reports the line of the hit', () => {
     const [found] = specContentViolations([{ path: PATH, text: '# 标题\n\n见 #1249' }])
     expect(found).toMatchObject({ rule: 'hygiene-spec-content', path: PATH, line: 3 })
+  })
+})
+
+describe('hygiene-spec-shape for a part of a spec', () => {
+  const part = (path: string, text: string) => ({ path, text })
+  const spec = (path: string, links: string[]) => ({
+    path,
+    text: `${good}\n${links.map(link => `见[这一部分](${link})。`).join('\n')}`,
+  })
+
+  it('matches only a file directly under docs/specs of a group, an application or a tool', () => {
+    for (const path of [
+      'apps/desktop/docs/specs/desk-layer.md',
+      'packages/frontend/docs/specs/actions-and-keys.md',
+      'tools/dev-flow/docs/specs/gate.md',
+    ])
+      expect(SPEC_PART_PATH.test(path), path).toBe(true)
+    for (const path of [
+      'apps/desktop/docs/desk-layer.md',
+      'apps/desktop/docs/specs/nested/x.md',
+      'packages/frontend/shell-contract/docs/specs/x.md',
+      'apps/desktop/docs/specs/Desk Layer.md',
+    ])
+      expect(SPEC_PART_PATH.test(path), path).toBe(false)
+  })
+
+  it('accepts a part with one title that its spec links to', () => {
+    const files = [
+      spec('apps/desktop/SPEC.md', ['docs/specs/desk-layer.md']),
+      part('apps/desktop/docs/specs/desk-layer.md', '# 桌面层\n\n## 三方\n正文'),
+    ]
+    expect(specShapeViolations(files, 600)).toEqual([])
+  })
+
+  it('accepts a link with an anchor', () => {
+    const files = [
+      spec('apps/desktop/SPEC.md', ['docs/specs/desk-layer.md#三方']),
+      part('apps/desktop/docs/specs/desk-layer.md', '# 桌面层\n正文'),
+    ]
+    expect(specShapeViolations(files, 600)).toEqual([])
+  })
+
+  it('rejects a part that its spec does not link to, or that has no spec', () => {
+    const orphan = part('apps/desktop/docs/specs/desk-layer.md', '# 桌面层\n正文')
+    const unlinked = specShapeViolations([spec('apps/desktop/SPEC.md', []), orphan], 600)
+    expect(unlinked.map(v => [v.rule, v.path])).toEqual([
+      ['hygiene-spec-shape', 'apps/desktop/docs/specs/desk-layer.md'],
+    ])
+    expect(unlinked[0]?.message).toContain('apps/desktop/SPEC.md')
+    expect(specShapeViolations([orphan], 600)).toHaveLength(1)
+  })
+
+  it('rejects a part with zero or several first-level titles, or over the line limit', () => {
+    const at = 'apps/desktop/docs/specs/desk-layer.md'
+    const owner = spec('apps/desktop/SPEC.md', ['docs/specs/desk-layer.md'])
+    expect(specShapeViolations([owner, part(at, '## 三方\n正文')], 600)).toHaveLength(1)
+    expect(specShapeViolations([owner, part(at, '# 一\n# 二')], 600)).toHaveLength(1)
+    const long = specShapeViolations([owner, part(at, '# 一\n行\n行')], 2)
+    expect(long.filter(v => v.path === at)).toHaveLength(1)
+  })
+
+  it('does not ask a part for the six sections of a spec', () => {
+    const owner = spec('apps/desktop/SPEC.md', ['docs/specs/desk-layer.md'])
+    const files = [owner, part('apps/desktop/docs/specs/desk-layer.md', '# 桌面层\n## 别的\n正文')]
+    expect(specShapeViolations(files, 600)).toEqual([])
+  })
+
+  it('checks the content of a part like a spec', () => {
+    const found = specContentViolations([
+      part('apps/desktop/docs/specs/desk-layer.md', '# 桌面层\n见 #1249'),
+    ])
+    expect(found).toHaveLength(1)
   })
 })

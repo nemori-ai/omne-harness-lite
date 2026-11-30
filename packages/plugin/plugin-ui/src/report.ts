@@ -3,6 +3,7 @@ import {
   lacksText,
   type Kept,
   type PluginRefusal,
+  type PluginSpot,
   type ReportedPoint,
 } from '@omne-harness/plugin-protocol'
 import type { Changes, Described } from '@omne-harness/shell-contract'
@@ -15,6 +16,7 @@ export type PluginReport = Readonly<{
   /** The plugin waits for these, by name; it says failed to a server that does not know waiting. */
   waiting?: readonly string[]
   refused?: readonly PluginRefusal[]
+  elsewhere?: readonly PluginSpot[]
 }>
 
 type Tree = Readonly<{
@@ -22,7 +24,7 @@ type Tree = Readonly<{
   parts: Described['parts']
   handed?: readonly string[]
 }>
-export type Reported = Tree & Readonly<{ plugins: readonly PluginReport[] }>
+export type Reported = Tree & Readonly<{ plugins: readonly PluginReport[]; form?: string }>
 
 /** The tree as the protocol tells it: the rules of each point as plain data, its fields as a list in the order of their names. */
 export function describedOf({ points, parts }: Described): Tree {
@@ -59,6 +61,7 @@ export function reportsOf(
   states: ReadonlyMap<string, Kept>,
   conflicts: Changes['conflicts'],
   refusedOf: (name: string) => readonly PluginRefusal[] = () => [],
+  elsewhereOf: (name: string) => readonly PluginSpot[] = () => [],
 ): readonly PluginReport[] {
   const clash = (plugin: string): string | null => {
     const at = conflicts.find(each => each.by.some(by => pluginOfFiber(by) === plugin))
@@ -68,7 +71,12 @@ export function reportsOf(
   }
   const told = (report: PluginReport): PluginReport => {
     const refused = refusedOf(report.name)
-    return refused.length === 0 ? report : { ...report, refused }
+    const elsewhere = elsewhereOf(report.name)
+    return {
+      ...report,
+      ...(refused.length > 0 && { refused }),
+      ...(elsewhere.length > 0 && { elsewhere }),
+    }
   }
   return [...states]
     .flatMap(([name, state]): PluginReport[] => {
@@ -93,13 +101,31 @@ export function reportsOf(
     .sort((left, right) => (left.name < right.name ? -1 : 1))
 }
 
+export function beforeRevisionSeven({ form: _form, ...reported }: Reported): Reported {
+  return {
+    ...reported,
+    plugins: reported.plugins.map(({ elsewhere, ...rest }) => {
+      if (elsewhere === undefined || rest.state !== 'loaded' || rest.reason !== null) return rest
+      const waiting = [...new Set(elsewhere.map(spot => spot.point))]
+      return {
+        ...rest,
+        state: 'failed',
+        reason: `waits for point ${waiting.join(', point ')}`,
+        waiting,
+      }
+    }),
+  }
+}
+
 /** The same report for a server before revision 6 of plugin/v1: a part does not say why its other depths are closed. */
-export function beforeRevisionSix(reported: Reported): Reported {
+export function beforeRevisionSix(told: Reported): Reported {
+  const reported = beforeRevisionSeven(told)
   return { ...reported, parts: reported.parts.map(({ closed: _closed, ...part }) => part) }
 }
 
 export const ladderOf = (reported: Reported): readonly Reported[] => [
   reported,
+  beforeRevisionSeven(reported),
   beforeRevisionSix(reported),
   beforeRevisionFour(reported),
   beforeRevisionThree(reported),

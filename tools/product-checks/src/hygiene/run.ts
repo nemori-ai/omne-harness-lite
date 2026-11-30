@@ -17,7 +17,7 @@ import {
   looseBaselineViolations,
   sizeViolations,
 } from './checks.ts'
-import { SPEC_PATH, specContentViolations, specShapeViolations } from './spec.ts'
+import { SPEC_PART_PATH, SPEC_PATH, specContentViolations, specShapeViolations } from './spec.ts'
 
 export const HYGIENE_CHECK_COUNT = 5
 
@@ -69,7 +69,7 @@ export function snapshotOf(root: string, baseline: HygieneBaseline): Snapshot {
     current: measure(documents, isPrivateMember, readTracked(root, sourcePaths), baseline.limits),
     specs: readTracked(
       root,
-      documents.filter(path => SPEC_PATH.test(path)),
+      documents.filter(path => SPEC_PATH.test(path) || SPEC_PART_PATH.test(path)),
     ),
     isPrivateMember,
   }
