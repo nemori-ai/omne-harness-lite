@@ -180,7 +180,7 @@ describe('the strategy with a write on its way', () => {
 
 describe('destinations with writes on their way', () => {
   const D1 = destination('d1')
-  const D2 = destination('d2', { state: 'disabled', minLevel: 'off', address: 'b@example.com' })
+  const D2 = destination('d2', { state: 'disabled', minLevel: 'weak', address: 'b@example.com' })
   const BOTH = withDestinations([D1, D2])
 
   it('a change touches only its own destination and only what it names', () => {
@@ -219,7 +219,7 @@ describe('destinations with writes on their way', () => {
           kind: 'add-destination',
           channel: 'mail',
           address: 'c@example.com',
-          minLevel: 'off',
+          minLevel: 'weak',
         }),
       ],
       BOTH,
@@ -229,7 +229,7 @@ describe('destinations with writes on their way', () => {
       D2,
       destination(JSON.stringify(['new-destination', 4]), {
         address: 'c@example.com',
-        minLevel: 'off',
+        minLevel: 'weak',
       }),
     ])
     expect(channelsOf(adding)).toEqual(CHANNELS)
