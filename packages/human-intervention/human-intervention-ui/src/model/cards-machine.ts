@@ -59,6 +59,9 @@ export type Closed = Readonly<{
   notice: Notice
 }>
 
+/** A section recorded while its submit still runs: it holds its place until the submit ends, then leaves with the rest. */
+export type Recorded = Readonly<{ key: string; item: HumanInterventionCardItem; draft: Draft }>
+
 export type Read =
   | Readonly<{ kind: 'never' }>
   | Readonly<{
@@ -80,6 +83,7 @@ export type State = Readonly<{
   drafts: Readonly<Record<string, Draft>>
   batches: Readonly<Record<string, Batch>>
   closed: readonly Closed[]
+  recorded: readonly Recorded[]
 }>
 
 /** The awaiting-answer count: the cards listed as waiting for the person to answer. */
@@ -121,6 +125,7 @@ export const INITIAL: State = {
   drafts: {},
   batches: {},
   closed: [],
+  recorded: [],
 }
 
 export const keyOf = (ref: CardRef): string =>
@@ -142,6 +147,7 @@ export const busy = (submit: Submit): boolean =>
 export type Sheet = Readonly<{
   entries: readonly Entry[]
   closed: readonly Closed[]
+  recorded: readonly Recorded[]
   running: boolean
   missing: readonly string[]
   open: readonly string[]
@@ -169,6 +175,7 @@ export function sheetOf(state: State, group: string): Sheet {
   return {
     entries: state.entries.filter(entry => groupOf(entry.item) === group),
     closed: state.closed.filter(closed => groupOf(closed.item) === group),
+    recorded: state.recorded.filter(recorded => groupOf(recorded.item) === group),
     running,
     missing,
     open: keysOf(unanswered.filter(item => leavable(item.entry))),
@@ -316,7 +323,8 @@ function draft(state: State, key: string, value: Draft): Step {
 
 function withoutBatch(state: State, group: string): State {
   const { [group]: _ended, ...rest } = state.batches
-  return { ...state, batches: rest }
+  const recorded = state.recorded.filter(held => groupOf(held.item) !== group)
+  return { ...state, batches: rest, recorded }
 }
 
 function proceed(state: State, group: string, queue: readonly Queued[]): Step {
@@ -367,6 +375,12 @@ function dropDraft(drafts: Readonly<Record<string, Draft>>, key: string) {
 
 function settled(state: State, entry: Entry, closedBy: Notice | null): Step {
   const remaining = state.entries.filter(candidate => candidate.key !== entry.key)
+  const draft = state.drafts[entry.key] ?? EMPTY_DRAFT
+  const running = state.batches[groupOf(entry.item)] !== undefined
+  const recorded =
+    closedBy === null && running
+      ? [...state.recorded, { key: entry.key, item: entry.item, draft }]
+      : state.recorded
   const closed =
     closedBy === null
       ? state.closed
@@ -375,7 +389,7 @@ function settled(state: State, entry: Entry, closedBy: Notice | null): Step {
           {
             key: entry.key,
             item: entry.item,
-            draft: state.drafts[entry.key] ?? EMPTY_DRAFT,
+            draft,
             notice: closedBy,
           },
         ]
@@ -384,6 +398,7 @@ function settled(state: State, entry: Entry, closedBy: Notice | null): Step {
     entries: remaining,
     drafts: dropDraft(state.drafts, entry.key),
     closed,
+    recorded,
   })
 }
 

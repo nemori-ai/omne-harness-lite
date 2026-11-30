@@ -286,6 +286,7 @@ describe('the tool-ui module places both', () => {
       ['tool.call-children', 'session.side.background-call'],
       ['tool.call-output', 'session.side.background-call'],
       ['tool.code-card', 'session.transcript'],
+      ['tool.shell-call', 'session.transcript'],
     ])
   })
 })

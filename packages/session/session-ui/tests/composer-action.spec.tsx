@@ -7,12 +7,14 @@ import { iconButton } from './fixtures/icon-button.ts'
 
 afterEach(cleanup)
 
-const CONSEQUENCE = '停止这一轮。还没答的问题会一起关掉。'
+const CONSEQUENCE = '有还没答的问题时会一起关掉。'
+const KEYS: Readonly<Record<string, string>> = { 'session.send': '↩', 'session.stop': '⌘.' }
+const keyOf = (action: string): string | null => KEYS[action] ?? null
 
 function slot(face: StopFace, onStop = vi.fn()) {
   const view = render(
     <form>
-      <ComposerActionSlot face={face} canSend onStop={onStop} />
+      <ComposerActionSlot face={face} canSend onStop={onStop} keyOf={keyOf} />
     </form>,
   )
   return {
@@ -20,7 +22,7 @@ function slot(face: StopFace, onStop = vi.fn()) {
     face: (next: StopFace) =>
       view.rerender(
         <form>
-          <ComposerActionSlot face={next} canSend onStop={onStop} />
+          <ComposerActionSlot face={next} canSend onStop={onStop} keyOf={keyOf} />
         </form>,
       ),
   }
@@ -41,16 +43,16 @@ describe('the composer action is one icon button whose face changes (A1, design 
     expect(button.getAttribute('data-variant')).toBe('default')
     expect(button.getAttribute('type')).toBe('submit')
     expect(describedBy(button)).toBeNull()
-    expect(await tooltipOf(button)).toBe('发送')
+    expect(await tooltipOf(button)).toBe('发送（↩）')
   })
 
-  it('停止 is the stop glyph; the tooltip and the description say what stopping does', async () => {
+  it('停止 is the stop glyph; the tooltip names the run and its key once, and with the description says what stopping does', async () => {
     const { onStop } = slot('stop')
     const button = iconButton(document.body, '停止', 'stop')
     expect(button.getAttribute('data-variant')).toBe('outline')
     expect(button.getAttribute('type')).toBe('button')
     expect(describedBy(button)).toBe(CONSEQUENCE)
-    expect(await tooltipOf(button)).toBe(`停止：${CONSEQUENCE}`)
+    expect(await tooltipOf(button)).toBe(`停止这一轮（⌘.）。${CONSEQUENCE}`)
     fireEvent.click(button)
     expect(onStop).toHaveBeenCalledTimes(1)
   })
@@ -62,7 +64,7 @@ describe('the composer action is one icon button whose face changes (A1, design 
     const confirm = iconButton(document.body, '再确认停止', 'retry')
     expect(confirm.disabled).toBe(false)
     expect(describedBy(confirm)).toBe(CONSEQUENCE)
-    expect(await tooltipOf(confirm)).toBe(`再确认停止：${CONSEQUENCE}`)
+    expect(await tooltipOf(confirm)).toBe(`再确认停止（⌘.）。${CONSEQUENCE}`)
   })
 
   it('stays one button element through every face, so it keeps its place and the focus', () => {

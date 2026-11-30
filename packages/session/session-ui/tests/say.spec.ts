@@ -394,7 +394,7 @@ describe('结局是对状态的一次读', () => {
     }).state
     expect(sayFate(notCommitted, SAID_S)).toEqual({
       kind: 'failed',
-      reason: '已确认：这条消息没有被受理。可以重新发送。',
+      reason: '已确认：这条消息没有被受理。',
     })
   })
 

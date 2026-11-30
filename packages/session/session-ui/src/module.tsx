@@ -192,13 +192,26 @@ function placesOf(shell: ShellService) {
 }
 
 function workOf(held: SessionWorkStore, scope: string | undefined) {
-  const drawn =
-    (View: typeof SessionWork) =>
-    (session: string, revision: string | null): ReactNode =>
+  return {
+    work: (
+      session: string,
+      revision: string | null,
+      inLine: (position: string) => boolean,
+    ): ReactNode =>
       scope === undefined ? null : (
-        <View store={held} tenant={scope} session={session} revision={revision} />
-      )
-  return { work: drawn(SessionWork), queue: drawn(QueuedInputs) }
+        <SessionWork
+          store={held}
+          tenant={scope}
+          session={session}
+          revision={revision}
+          inLine={inLine}
+        />
+      ),
+    queue: (session: string, revision: string | null): ReactNode =>
+      scope === undefined ? null : (
+        <QueuedInputs store={held} tenant={scope} session={session} revision={revision} />
+      ),
+  }
 }
 
 // The composer reads how many calls wait for a person from what the session work last read; it asks nothing.

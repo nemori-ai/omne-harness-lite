@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
+import { TraceHeader } from '../src/patterns/ai/trace.tsx'
 import {
   ActionTooltip,
   Ago,
@@ -21,6 +22,7 @@ import {
   LoadingState,
   PageColumn,
   PageHeader,
+  ProcessLine,
   ReceiptPill,
   RetryIcon,
   SaveReceipt,
@@ -29,7 +31,6 @@ import {
   StatusMark,
   StatusPill,
   TooltipProvider,
-  TraceHeader,
   TraceRow,
   TraceRows,
   ValuePill,
@@ -98,6 +99,20 @@ it('CopyButton says it failed when the clipboard refuses', async () => {
     fireEvent.click(screen.getByRole('button', { name: '复制' }))
   })
   expect(screen.getByRole('button', { name: '复制失败' })).toBeTruthy()
+})
+
+it('Disclosure under reduced motion unfolds at once: only a fade within the feedback time', () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('reduce'),
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }))
+  const { container } = render(<Disclosure label="详情">内部内容</Disclosure>)
+  const expand = container.querySelector<HTMLElement>('[data-expand]')!
+  expect(expand.style.transition).toBe(
+    'opacity var(--omne-motion-feedback) var(--omne-motion-ease-enter)',
+  )
+  vi.unstubAllGlobals()
 })
 
 it('Disclosure folds and unfolds its content and keeps aria-expanded true to it', () => {
@@ -229,6 +244,53 @@ it('CodeSurface shows the format name and the text, with a copy control when ask
   expect(screen.getByText('json')).toBeTruthy()
   expect(container.querySelector('pre')?.textContent).toBe('{"a":1}')
   expect(screen.getByRole('button', { name: '复制' })).toBeTruthy()
+})
+
+it('CodeSurface past its height fades out and unfolds in place, never scrolling inside; a tail keeps the newest lines', () => {
+  const spy = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900)
+  const client = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(288)
+  const { container } = render(<CodeSurface name="结果" text={'一行\n'.repeat(80)} />)
+  const pre = container.querySelector('pre')!
+  expect(pre.getAttribute('data-capped')).toBe('true')
+  const more = screen.getByRole('button', { name: '看全部' })
+  expect(more.getAttribute('aria-controls')).toBe(pre.id)
+  fireEvent.click(more)
+  expect(pre.getAttribute('data-whole')).toBe('true')
+  expect(pre.hasAttribute('data-capped')).toBe(false)
+  expect(screen.getByRole('button', { name: '收起' }).getAttribute('aria-expanded')).toBe('true')
+  cleanup()
+  const tail = render(<CodeSurface name="输出" text={'一行\n'.repeat(80)} tail />)
+  const output = tail.container.querySelector('pre')!
+  expect(output.getAttribute('data-tail')).toBe('true')
+  expect(output.getAttribute('data-capped')).toBe('true')
+  spy.mockRestore()
+  client.mockRestore()
+  cleanup()
+  render(<CodeSurface name="短" text="一行" />)
+  expect(screen.queryByRole('button', { name: '看全部' })).toBeNull()
+})
+
+it('ProcessLine is one line that unfolds in place; its actions at its end and its note under it stay outside the fold', () => {
+  render(
+    <ProcessLine
+      name="Shell"
+      word="处理中"
+      end={<button type="button">这个调用</button>}
+      note={<p>已请求</p>}
+      data-omne-part="x.line"
+    >
+      正文
+    </ProcessLine>,
+  )
+  const line = screen.getByRole('button', { name: /Shell/ })
+  expect(line.getAttribute('aria-expanded')).toBe('false')
+  const action = screen.getByRole('button', { name: '这个调用' })
+  expect(action.closest('.omne-process-end')).not.toBeNull()
+  expect(action.closest('[aria-hidden="true"]')).toBeNull()
+  expect(line.closest('.omne-process')?.getAttribute('data-omne-part')).toBe('x.line')
+  expect(screen.getByText('已请求').closest('[aria-hidden="true"]')).toBeNull()
+  fireEvent.click(line)
+  expect(line.getAttribute('aria-expanded')).toBe('true')
 })
 
 it('Ago shows an age in words and keeps the instant on the element', () => {

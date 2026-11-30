@@ -42,7 +42,8 @@ export type SceneWhere =
 export type NoteTo = Readonly<{ kind: 'new' }> | Readonly<{ kind: 'target'; key: string }>
 export type NoteTarget = Readonly<{ key: string; label: string }>
 export type NoteFate =
-  | Readonly<{ kind: 'sending' | 'accepted' | 'unknown' }>
+  | Readonly<{ kind: 'sending' | 'accepted' }>
+  | Readonly<{ kind: 'unknown'; openable?: true }>
   | Readonly<{ kind: 'failed'; reason: string }>
 
 export type NotePicture = Readonly<{ id: string; name: string }>

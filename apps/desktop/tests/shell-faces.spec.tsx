@@ -224,6 +224,21 @@ describe('外壳：两面', () => {
     expect(screen.getByText('对话占位')).toBe(chat)
   })
 
+  it('每一面记着自己的焦点：翻回来时还给原来那个控件（UR-0462）', async () => {
+    await signedIn([homing()])
+    const fold = document.querySelector<HTMLElement>('.shell-fold')!
+    act(() => fold.focus())
+    expect(press()).toBe(true)
+    expect(onShow()).toBe('back')
+    const turnBack = screen.getByRole('button', { name: '翻回去' })
+    act(() => turnBack.focus())
+    expect(press()).toBe(true)
+    expect(onShow()).toBe('front')
+    expect(document.activeElement).toBe(fold)
+    expect(press()).toBe(true)
+    expect(document.activeElement).toBe(turnBack)
+  })
+
   it('只认这个平台的那一组：换成另一个修饰键、多按 Alt、按 ⌘⇧P 都不翻', async () => {
     await signedIn([backModule()])
     expect(press(ELSEWHERE)).toBe(false)

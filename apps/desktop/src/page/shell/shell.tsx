@@ -18,6 +18,7 @@ import type {
 } from '@omne-harness/shell-contract'
 import {
   AppTooltipProvider,
+  EmptyState,
   RedrawProvider,
   FIGURE_SIZE,
   FigureSeat,
@@ -26,6 +27,7 @@ import {
   InkBubble,
   InlineNotice,
   LoadingState,
+  OutOfTouch,
   useFaceFlip,
   useSizeFactor,
   type Box,
@@ -230,7 +232,7 @@ function Gate(props: { state: ShellState; connectivity: Connectivity }) {
         ) : props.connectivity === 'connecting' ? (
           <LoadingState className="shell-connecting" label={CONNECTING_TEXT} />
         ) : (
-          <p className="shell-gate-closed">{NO_LOGIN_TEXT}</p>
+          <EmptyState title={NO_LOGIN_TEXT} still />
         )}
       </div>
     </div>
@@ -410,6 +412,40 @@ const WorkspacePage = memo(function WorkspacePage(props: {
   )
 })
 
+/** Each face keeps where its focus was; showing it again gives that back, unless the focus has gone somewhere since. */
+function useFaceFocus(
+  face: Face,
+  faces: Readonly<Record<Face, React.RefObject<HTMLElement | null>>>,
+): void {
+  const kept = useRef<Partial<Record<Face, HTMLElement>>>({})
+  const { front, back } = faces
+  useEffect(() => {
+    const roots = [
+      ['front', front.current],
+      ['back', back.current],
+    ] as const
+    const listening = roots.flatMap(([side, root]) => {
+      if (root === null) return []
+      const keep = (event: FocusEvent): void => {
+        if (event.target instanceof HTMLElement) kept.current[side] = event.target
+      }
+      root.addEventListener('focusin', keep)
+      return [() => root.removeEventListener('focusin', keep)]
+    })
+    return () => {
+      for (const stop of listening) stop()
+    }
+  })
+  useEffect(() => {
+    const root = faces[face].current
+    const element = kept.current[face]
+    const now = document.activeElement
+    const lost = now === null || now === document.body || root?.contains(now) !== true
+    if (!lost || element === undefined || root?.contains(element) !== true) return
+    if (element.closest('[inert],[hidden]') === null) element.focus({ preventScroll: true })
+  }, [face, faces])
+}
+
 function Workspace(
   props: SidebarProps & {
     missing: readonly string[]
@@ -431,6 +467,10 @@ function Workspace(
   useShutOnTurn(note, flip, face)
   const front = useRef<HTMLDivElement>(null)
   const backFace = useRef<HTMLElement>(null)
+  useFaceFocus(
+    face,
+    useMemo(() => ({ front, back: backFace }), []),
+  )
   const wide = useWide()
   const [width, setWidth] = useState<SidebarWidth>('expanded')
   const [covered, setCovered] = useState(false)
@@ -526,7 +566,8 @@ export function Shell(props: ShellProps) {
   useEffect(() => state.size.bind(props.size), [state, props.size])
   useEffect(() => bindShellKeys(window, keys), [keys])
   const homePage = homeOf(merged, pages)
-  const doing = merged.doing === 'idle' ? undefined : merged.doing
+  const outOfTouch = login === 'signed-in' && connectivity === 'disconnected'
+  const doing = merged.doing === 'idle' || outOfTouch ? undefined : merged.doing
   const figureControl = useRef<FigureControl>(null)
   const device = props.figureDevice ?? NO_FIGURE_DEVICE
   const note = useShellNote(state)
@@ -545,55 +586,57 @@ export function Shell(props: ShellProps) {
   )
   return (
     <RedrawProvider value={state.redraw.draw}>
-      <AppTooltipProvider>
-        <FigureStage
-          doing={doing}
-          moment={merged.moment}
-          waiting={merged.waiting}
-          label={figureText(merged)}
-          onPress={pressSeat}
-          liftable
-          onHand={stay.hand}
-          away={stay.away}
-          awayLabel={RECALL_TEXT}
-          onRecall={stay.recall}
-          control={figureControl}
-          {...shellFigure.props}
-        >
-          <a
-            className="shell-skip"
-            href={login === 'signed-in' && face === 'back' ? '#shell-back' : '#shell-content'}
-            data-control="link"
+      <OutOfTouch.Provider value={outOfTouch}>
+        <AppTooltipProvider>
+          <FigureStage
+            doing={doing}
+            moment={merged.moment}
+            waiting={merged.waiting}
+            label={outOfTouch ? RECONNECTING_TEXT : figureText(merged)}
+            onPress={pressSeat}
+            liftable
+            onHand={stay.hand}
+            away={stay.away}
+            awayLabel={RECALL_TEXT}
+            onRecall={stay.recall}
+            control={figureControl}
+            {...shellFigure.props}
           >
-            跳到正文
-          </a>
-          {login === 'signed-in' ? (
-            <Workspace
-              appName={props.appName}
-              state={state}
-              connectivity={connectivity}
-              theme={props.theme}
-              size={props.size}
-              pages={pages}
-              shown={shown}
-              homePage={homePage}
-              missing={missing}
-              floats={props.floats}
-              note={note}
-              settings={device.settings}
-            />
-          ) : (
-            <Outside state={state} login={login} connectivity={connectivity} missing={missing} />
-          )}
-        </FigureStage>
-        <ShellPalette
-          palette={palette}
-          actions={keys.actions}
-          mac={keys.mac}
-          changes={keys.changes}
-          run={action => void runAction(action, keys)}
-        />
-      </AppTooltipProvider>
+            <a
+              className="shell-skip"
+              href={login === 'signed-in' && face === 'back' ? '#shell-back' : '#shell-content'}
+              data-control="link"
+            >
+              跳到正文
+            </a>
+            {login === 'signed-in' ? (
+              <Workspace
+                appName={props.appName}
+                state={state}
+                connectivity={connectivity}
+                theme={props.theme}
+                size={props.size}
+                pages={pages}
+                shown={shown}
+                homePage={homePage}
+                missing={missing}
+                floats={props.floats}
+                note={note}
+                settings={device.settings}
+              />
+            ) : (
+              <Outside state={state} login={login} connectivity={connectivity} missing={missing} />
+            )}
+          </FigureStage>
+          <ShellPalette
+            palette={palette}
+            actions={keys.actions}
+            mac={keys.mac}
+            changes={keys.changes}
+            run={action => void runAction(action, keys)}
+          />
+        </AppTooltipProvider>
+      </OutOfTouch.Provider>
     </RedrawProvider>
   )
 }

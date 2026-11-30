@@ -15,6 +15,15 @@ interface Thumb {
   readonly slides: boolean
 }
 
+const STEPS: Readonly<Record<string, number | 'first' | 'last'>> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+  Home: 'first',
+  End: 'last',
+}
+
 export function Segmented<T extends string>({
   value,
   onValueChange,
@@ -56,6 +65,19 @@ export function Segmented<T extends string>({
     return () => observer.disconnect()
   }, [measure])
 
+  const chosen = options.some(option => option.value === value) ? value : options[0]?.value
+  const step = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    const by = STEPS[event.key]
+    if (by === undefined || options.length === 0) return
+    event.preventDefault()
+    const at = options.findIndex(option => option.value === chosen)
+    const to = by === 'first' ? 0 : by === 'last' ? options.length - 1 : at + by
+    const next = options[(to + options.length) % options.length]
+    if (next === undefined) return
+    if (next.value !== value) onValueChange(next.value)
+    track.current?.querySelectorAll<HTMLElement>('[data-segment]')[options.indexOf(next)]?.focus()
+  }
+
   return (
     <div
       ref={track}
@@ -63,6 +85,7 @@ export function Segmented<T extends string>({
       aria-label={label}
       data-slot="segmented"
       className={cn('omne-segmented', className)}
+      onKeyDown={step}
     >
       {thumb !== null && (
         <span
@@ -84,6 +107,7 @@ export function Segmented<T extends string>({
           data-segment=""
           data-control="segment"
           aria-pressed={option.value === value}
+          tabIndex={option.value === chosen ? 0 : -1}
           onClick={() => onValueChange(option.value)}
         >
           {option.icon}

@@ -7,6 +7,7 @@ import { useSizeFactor } from '../size/use-size-factor.ts'
 import { dataApart } from './data-apart.ts'
 import { InkCanvas, OWN_PAPER, REACH } from './ink-canvas.ts'
 import { MotesBody, type MotesDoing } from './motes.ts'
+import { useOutOfTouch } from './out-of-touch.ts'
 import { FIGURE_SIZE } from './store.ts'
 
 export type InkMotesDoing = 'idle' | 'thinking' | 'looking' | 'writing' | 'background'
@@ -55,7 +56,8 @@ export function InkMotes({
   useEffect(() => body.current?.setReduced(reduced), [reduced, size])
   useEffect(() => body.current?.setCarried(carried), [carried, size])
   useEffect(() => body.current?.setListening(listening), [listening, size])
-  useEffect(() => body.current?.setDoing(WORK[doing]), [doing, size])
+  const told = useOutOfTouch() ? 'idle' : doing
+  useEffect(() => body.current?.setDoing(WORK[told]), [told, size])
 
   const side = size * REACH
   const inset = (size - side) / 2

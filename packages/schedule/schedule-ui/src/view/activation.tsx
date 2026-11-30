@@ -16,7 +16,7 @@ export function ActivationDetail({ value }: Readonly<{ value: string }>): JSX.El
         <FactRow term="日程">{activation.name}</FactRow>
       </FactList>
       {next.kind === 'times' ? (
-        <ol className="schedule-upcoming" aria-label="接下来三次">
+        <ol className="schedule-upcoming" aria-label={`接下来 ${next.times.length} 次`}>
           {next.times.map(time => (
             <li key={time}>{time}</li>
           ))}

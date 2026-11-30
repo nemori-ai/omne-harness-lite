@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_PLACE,
+  boxOf,
+  clearOf,
   cornerOf,
   kept,
   placeAt,
@@ -86,6 +88,44 @@ describe('浮着的一项的位置', () => {
       x: { from: 'start', gap: 0 },
       y: { from: 'start', gap: 0 },
     })
+  })
+})
+
+describe('缺省位置让开控件', () => {
+  const box = (left: number, top: number, width: number, height: number) => ({
+    left,
+    top,
+    width,
+    height,
+  })
+  const at = (place: FloatPlace) => boxOf(place, WINDOW, ITEM)
+
+  it('底下没有控件时原样', () => {
+    expect(clearOf(DEFAULT_PLACE, WINDOW, ITEM, [])).toBe(DEFAULT_PLACE)
+    expect(clearOf(DEFAULT_PLACE, WINDOW, ITEM, [box(0, 0, 200, 40)])).toBe(DEFAULT_PLACE)
+  })
+
+  it('盖住一个控件时沿右边往上让到它上面，隔同一个距离', () => {
+    const send = box(860, 720, 40, 40)
+    const place = clearOf(DEFAULT_PLACE, WINDOW, ITEM, [send])
+    expect(place.x).toEqual(DEFAULT_PLACE.x)
+    expect(at(place).top + ITEM.height + DEFAULT_PLACE.y.gap).toBe(send.top)
+  })
+
+  it('让上去又碰到一个时接着让，直到底下什么控件都没有', () => {
+    const send = box(860, 720, 40, 40)
+    const field = box(100, 600, 820, 160)
+    const place = clearOf(DEFAULT_PLACE, WINDOW, ITEM, [send, field])
+    expect(at(place).top + ITEM.height + DEFAULT_PLACE.y.gap).toBe(field.top)
+  })
+
+  it('让到窗口顶也让不开时留在原处', () => {
+    expect(clearOf(DEFAULT_PLACE, WINDOW, ITEM, [box(0, 0, 1000, 800)])).toBe(DEFAULT_PLACE)
+  })
+
+  it('靠上边的位置不动', () => {
+    const top: FloatPlace = { x: { from: 'end', gap: 24 }, y: { from: 'start', gap: 24 } }
+    expect(clearOf(top, WINDOW, ITEM, [box(0, 0, 1000, 800)])).toBe(top)
   })
 })
 
