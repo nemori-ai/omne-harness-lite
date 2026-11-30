@@ -4,9 +4,12 @@ import { basename, dirname, isAbsolute } from 'node:path'
 import type { FileRequest } from '@omne-harness/execution-environment-contract'
 import { hostSegmentsBelowRoot } from '../root-segments.ts'
 import { fail, mapped, ok, openCodes, type Failure, type Outcome } from '../host-paths.ts'
+import type { RootAt } from '../scope-fences.ts'
 import type { Endpoint } from './protocol.ts'
 
 export type RootIdentity = Readonly<{ path: string; token: string }>
+
+export type MacosRootIdentity = () => Promise<RootIdentity | undefined>
 
 async function identify(path: string, root = false): Promise<RootIdentity> {
   const opening = root ? await realpath(path) : path
@@ -23,10 +26,7 @@ async function identify(path: string, root = false): Promise<RootIdentity> {
 }
 
 /** A recorded root never silently rebinds to its replacement. */
-export function createMacosRootIdentity(
-  root: string,
-  expected?: string,
-): () => Promise<RootIdentity | undefined> {
+export function createMacosRootIdentity(root: string, expected?: string): MacosRootIdentity {
   if (expected !== undefined) return async () => ({ path: root, token: expected })
   let pending: Promise<RootIdentity | undefined> | undefined
   return async () => {
@@ -44,14 +44,17 @@ export function requestRefusal(request: FileRequest<unknown>): Failure | undefin
   return undefined
 }
 
-export function createMacosPaths(rootIdentity?: () => Promise<RootIdentity | undefined>) {
+/** With roots, a path is resolved below the root it lies in; below none of them it is outside. */
+export function createMacosPaths(rootAt?: RootAt<MacosRootIdentity>) {
   return async (
     path: string,
     parents = false,
     directory = false,
     followParent = false,
   ): Promise<Outcome<Endpoint>> => {
-    if (rootIdentity !== undefined) {
+    if (rootAt !== undefined) {
+      const rootIdentity = rootAt(path)
+      if (rootIdentity === undefined) return fail('notAuthorized')
       const root = await rootIdentity()
       if (root === undefined) return fail('unavailable')
       const segments = await hostSegmentsBelowRoot(root.path, path, 'darwin')
