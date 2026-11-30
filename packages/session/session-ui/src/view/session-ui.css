@@ -1,4 +1,5 @@
 @import '@omne-harness/ui-kit/layers.css';
+@import './preview-tabs.css';
 
 @layer omne-builtin {
   .omne-session-sidebar {
@@ -378,7 +379,7 @@
       column-gap var(--omne-motion-layout) var(--omne-motion-ease-enter);
   }
   .omne-session-body:has(> .omne-session-side[data-presentation='docked'][data-open='true']) {
-    grid-template-columns: minmax(0, 1fr) var(--omne-session-side-width, calc(var(--spacing) * 80));
+    grid-template-columns: minmax(0, 1fr) calc(var(--spacing) * 80);
     column-gap: var(--omne-space-page);
   }
   .omne-session-body[data-side-drag] {
@@ -400,7 +401,7 @@
     content: '';
     display: block;
     height: 100%;
-    width: 2px;
+    width: var(--omne-ring-width);
     background-color: var(--omne-accent);
   }
   .omne-session-side[data-presentation='docked'] {

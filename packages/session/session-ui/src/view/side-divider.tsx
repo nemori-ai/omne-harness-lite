@@ -35,9 +35,9 @@ export function SideDivider({
   const percent = preferred ?? (preview ? 42 : 28)
   useLayoutEffect(() => {
     const layout = handle.current?.closest<HTMLElement>('.omne-session-body')
-    layout?.style.setProperty('--omne-session-side-width', `${percent}%`)
+    if (layout) layout.style.gridTemplateColumns = `minmax(0, 1fr) ${percent}%`
     return () => {
-      layout?.style.removeProperty('--omne-session-side-width')
+      layout?.style.removeProperty('grid-template-columns')
     }
   }, [percent])
   const store = (value: number) => {
@@ -65,6 +65,7 @@ export function SideDivider({
     <div
       ref={handle}
       role="separator"
+      data-control="splitter"
       tabIndex={0}
       aria-label="调整会话侧栏宽度"
       aria-orientation="vertical"

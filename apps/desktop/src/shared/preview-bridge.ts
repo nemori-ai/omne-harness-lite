@@ -1,6 +1,7 @@
 export type PreviewBounds = Readonly<{ x: number; y: number; width: number; height: number }>
 export type WebPreviewCommand =
   | Readonly<{ action: 'open'; id: string; scope: string; url: string; bounds: PreviewBounds }>
+  | Readonly<{ action: 'navigate'; id: string; url: string }>
   | Readonly<{ action: 'layout'; id: string; bounds: PreviewBounds; visible: boolean }>
   | Readonly<{
       action: 'read' | 'back' | 'forward' | 'reload' | 'close' | 'external' | 'reset'
@@ -45,6 +46,10 @@ export function previewCommand(raw: unknown): WebPreviewCommand | undefined {
     )
   )
     return value as WebPreviewCommand
+  if (value.action === 'navigate') {
+    const url = webUrl(value.url)
+    return url === undefined ? undefined : { action: 'navigate', id: value.id, url }
+  }
   const bounds = value.bounds as Record<string, unknown> | undefined
   if (
     !bounds ||

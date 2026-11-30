@@ -1,20 +1,24 @@
 import { officeArchive } from './office-archive.ts'
-import { readingCopy } from './preview-document.ts'
+import { wordPageMarkup } from './preview-document.ts'
 
 export const OFFICE_TYPES = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 ])
+export type WorksheetCell = Readonly<{ value: string; formula?: string; numeric?: boolean }>
+export type WorksheetView = Readonly<{
+  name: string
+  columns: number
+  rows: readonly (readonly string[])[]
+  cells?: Readonly<Record<string, WorksheetCell>>
+}>
+
 export type OfficeView =
-  | Readonly<{ kind: 'word'; copy: DocumentFragment }>
+  | Readonly<{ kind: 'word'; pages: string; styles: string }>
   | Readonly<{
       kind: 'sheets'
-      sheets: readonly Readonly<{
-        name: string
-        columns: number
-        rows: readonly (readonly string[])[]
-      }>[]
+      sheets: readonly WorksheetView[]
     }>
   | Readonly<{ kind: 'slides'; slides: readonly string[] }>
 
@@ -62,9 +66,9 @@ export async function readOffice(bytes: Uint8Array, mediaType: string): Promise<
     await renderAsync(checked, body, styles, {
       useBase64URL: true,
       ignoreFonts: true,
-      ignoreWidth: true,
-      ignoreHeight: true,
-      inWrapper: false,
+      ignoreWidth: false,
+      ignoreHeight: false,
+      inWrapper: true,
       renderAltChunks: false,
       renderComments: false,
     })
@@ -85,14 +89,17 @@ export async function readOffice(bytes: Uint8Array, mediaType: string): Promise<
     }
     return {
       kind: 'word',
-      copy: readingCopy(new TextEncoder().encode(body.innerHTML), 'text/html'),
+      pages: wordPageMarkup(body.innerHTML),
+      styles: Array.from(styles.querySelectorAll('style'), style => style.textContent ?? '').join(
+        '\n',
+      ),
     }
   }
   if (mediaType.includes('spreadsheetml')) {
     const { read, utils } = await import('xlsx')
     const workbook = read(checked, {
       type: 'array',
-      cellFormula: false,
+      cellFormula: true,
       cellHTML: false,
       cellText: true,
       bookVBA: false,
@@ -110,8 +117,18 @@ export async function readOffice(bytes: Uint8Array, mediaType: string): Promise<
         blankrows: true,
         range: { s: { r: 0, c: 0 }, e: range.e },
       })
+      const cells: Record<string, WorksheetCell> = {}
+      for (const [address, cell] of Object.entries(sheet)) {
+        if (address.startsWith('!') || typeof cell !== 'object' || cell === null) continue
+        cells[address] = {
+          value: cell.v === undefined ? '' : String(cell.v),
+          ...(typeof cell.f === 'string' ? { formula: cell.f } : {}),
+          ...(cell.t === 'n' ? { numeric: true } : {}),
+        }
+      }
       return {
         name,
+        cells,
         columns: range.e.c + 1,
         rows: rows.map(row =>
           Array.from({ length: range.e.c + 1 }, (_, column) => String(row[column] ?? '')),
@@ -198,7 +215,7 @@ export function officePrintCopy(view: Exclude<OfficeView, { kind: 'word' }>): st
     if (pages.length > 100) throw new Error('整份工作簿超过 100 页打印预算，请导出当前范围。')
   }
   return (
-    '<style>.office-print-page{break-after:page}.office-print-page:last-child{break-after:auto}table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:9px}td,th{border:1px solid #bbb;padding:3px;overflow-wrap:anywhere}thead{display:table-header-group}img{max-width:100%;max-height:85vh}</style>' +
+    '<style>.office-print-page{break-after:page}.office-print-page:last-child{break-after:auto}table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:7pt}td,th{border:0.5pt solid silver;padding:2pt;overflow-wrap:anywhere}thead{display:table-header-group}img{max-width:100%;max-height:85vh}</style>' +
     pages.join('')
   )
 }

@@ -1,0 +1,48 @@
+@import '@omne-harness/ui-kit/layers.css';
+@layer omne-builtin {
+  .omne-preview-open form {
+    display: flex;
+    gap: var(--omne-space-inline);
+  }
+  .omne-preview-open [role='radiogroup'] {
+    max-height: 50vh;
+    overflow: auto;
+  }
+  .omne-preview-open .omne-choice-description {
+    overflow-wrap: anywhere;
+  }
+  .omne-preview-tabs {
+    min-width: 0;
+  }
+  .omne-preview-tab-strip {
+    display: flex;
+    overflow-x: auto;
+    gap: var(--omne-space-inline);
+    border-bottom: 1px solid var(--omne-line-subtle);
+    padding: var(--omne-space-inline);
+  }
+  .omne-preview-tab {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    border-radius: var(--omne-radius-control);
+    color: var(--omne-ink-muted);
+  }
+  .omne-preview-tab[data-active='true'] {
+    background: var(--omne-surface-panel-soft);
+    color: var(--omne-ink-primary);
+    box-shadow: inset 0 -1px var(--omne-line-focus);
+  }
+  .omne-preview-tab [role='tab'] {
+    max-width: calc(var(--omne-control-height) * 7);
+    min-width: 0;
+  }
+  .omne-preview-tab [role='tab'] > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .omne-preview-pane {
+    min-width: 0;
+  }
+}

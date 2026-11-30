@@ -219,7 +219,7 @@ it('opens new preview receipts, skips publish and history, and does not replay o
     body: page([receipt('4', true)], '6'),
   })
   await settle()
-  expect(screen.queryByTestId('auto-preview')).toBeNull()
+  expect(screen.getByTestId('auto-preview').closest('[hidden]')).not.toBeNull()
   expect(screen.getByText('当前客户端没有网页预览入口。')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '乙' }))
   await settle()

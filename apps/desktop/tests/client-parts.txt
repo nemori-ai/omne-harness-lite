@@ -65,7 +65,7 @@ media.object | 纸上的媒体 | 纸上的一张图、一个文件或一段语�
 media.picture | 消息里的图 | 消息里的一张缩略图 | session.transcript | tokens style | 消息里有图时 | media-ui
 media.read | 模型读的 | 模型读的是原件还是转写 | session.transcript | tokens style | 知道模型读的是哪一份时 | media-ui
 media.tray | 附件区 | 输入区里放附件的地方 | session.composer | tokens style | 打开一段会话时 | media-ui
-media.tray.attach | 加附件 | 选图片、语音或 PDF | media.tray | tokens style | 打开一段会话时 | media-ui
+media.tray.attach | 加附件 | 选择会话附件 | media.tray | tokens style | 打开一段会话时 | media-ui
 media.tray.chip | 一个附件 | 选好要发的一个附件 | media.tray | tokens style | 有附件时 | media-ui
 media.tray.record | 录音 | 按住说话 | media.tray | tokens style | 打开一段会话时 | media-ui
 media.tray.screenshot | 截图 | 截一张屏幕，作为图片附件 | media.tray | tokens style | 宿主截得了这台机器的屏幕时 | media-ui

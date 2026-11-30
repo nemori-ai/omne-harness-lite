@@ -51,7 +51,7 @@ describe('untrusted web preview inputs', () => {
     expect(
       printInput({ html: 'a'.repeat(8 * 1024 * 1024 + 1), displayName: 'report' }),
     ).toBeUndefined()
-    expect(printDocument('<script>bad()</script>')).toMatch(
+    expect(printDocument('<script>bad()</script>', 'Report')).toMatch(
       /^<!doctype html>.*default-src 'none'.*<script>/,
     )
   })

@@ -87,6 +87,12 @@ async function run() {
     )
     await until(() => first.webContents.getTitle() === 'Second' && !first.webContents.isLoading())
     assert.equal((await command({ action: 'read', id: 'one' })).canGoBack, true)
+    await command({ action: 'navigate', id: 'one', url: origin + '/address-check' })
+    await until(
+      () => first.webContents.getURL().endsWith('/address-check') && !first.webContents.isLoading(),
+    )
+    await command({ action: 'back', id: 'one' })
+    await until(() => first.webContents.getTitle() === 'Second' && !first.webContents.isLoading())
     await command({ action: 'back', id: 'one' })
     await until(() => first.webContents.getTitle() === 'First')
     await command({ action: 'forward', id: 'one' })

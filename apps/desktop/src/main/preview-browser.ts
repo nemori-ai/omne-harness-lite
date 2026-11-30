@@ -205,6 +205,19 @@ export class WebPreviewWindow {
           this.active.visible && this.window.isFocused() && !this.window.isMinimized(),
         )
         break
+      case 'navigate': {
+        const selected = this.active
+        void contents.loadURL(command.url).catch(() => {
+          if (
+            this.active === selected &&
+            !contents.isDestroyed() &&
+            !selected.failure &&
+            !contents.isLoading()
+          )
+            selected.failure = '网页载入失败'
+        })
+        break
+      }
       case 'back':
         if (contents.navigationHistory.canGoBack()) contents.navigationHistory.goBack()
         break

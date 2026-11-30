@@ -1,9 +1,10 @@
 import type { TenantId } from '@omne-harness/public-contract'
-import { Button, LoadingState } from '@omne-harness/ui-kit'
-import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 'react'
+import { Button, LoadingState, SaveReceipt } from '@omne-harness/ui-kit'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { readingCopy, type PrintDocument } from '../model/preview-document.ts'
 import { readWhole, type MediaClient, type Reference } from '../model/upload.ts'
 import { isOfficeType } from '../model/document-types.ts'
+import { mountReadingCopy } from './reading-copy.ts'
 import { PdfPages } from './pdf-pages.tsx'
 
 const OfficePreview = lazy(async () => ({
@@ -37,6 +38,7 @@ export function FilePreview({
   const [view, setView] = useState<Preview>({ kind: 'reading' })
   const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState('')
+  const [saved, setSaved] = useState<number>()
   const pdf = medium.mediaType === 'application/pdf'
   const office = isOfficeType(medium.mediaType)
   const supported = pdf || office || TEXT.has(medium.mediaType)
@@ -63,33 +65,16 @@ export function FilePreview({
     }
   }, [client, tenant, medium.key, medium.digest, supported, pdf, office])
   useEffect(() => {
-    if (view.kind === 'document') article.current?.replaceChildren(view.copy.cloneNode(true))
-  }, [view])
-  const follow = (event: MouseEvent<HTMLElement>) => {
-    const link = event.target instanceof Element ? event.target.closest('a[href]') : null
-    const href = link?.getAttribute('href')
-    if (!href) return
-    event.preventDefault()
-    if (href.startsWith('#')) {
-      let anchor: string
-      try {
-        anchor = decodeURIComponent(href.slice(1))
-      } catch {
-        return
-      }
-      article.current
-        ?.querySelector(`[data-report-anchor="${CSS.escape(anchor)}"]`)
-        ?.scrollIntoView({ block: 'start' })
-    } else openWeb?.(href)
-  }
+    if (view.kind === 'document' && article.current)
+      return mountReadingCopy(article.current, view.copy, openWeb)
+  }, [view, openWeb])
   const exportPdf = async () => {
     if (!print || !article.current || saving) return
     setSaving(true)
     try {
       const result = await print({ html: article.current.innerHTML, displayName: name })
-      setStatus(
-        result.kind === 'saved' ? 'PDF 已保存' : result.kind === 'failed' ? result.reason : '',
-      )
+      setStatus(result.kind === 'failed' ? result.reason : '')
+      setSaved(result.kind === 'saved' ? Date.now() : undefined)
     } catch {
       setStatus('PDF 导出失败')
     } finally {
@@ -120,7 +105,8 @@ export function FilePreview({
         </Button>
       )}
       {status && <p role="status">{status}</p>}
-      <article ref={article} aria-label={name} className="omne-media-document" onClick={follow} />
+      <SaveReceipt at={saved} />
+      <article ref={article} aria-label={name} className="omne-media-document" />
     </>
   )
 }

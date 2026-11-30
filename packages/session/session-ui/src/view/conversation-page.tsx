@@ -24,6 +24,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { SessionBlockSubject } from '../points.ts'
+import { OpenPreview } from './open-preview.tsx'
 import { PreviewBoundary, PreviewContext, type WebPreviewProps } from './preview.tsx'
 import type { ComposerAssistant } from '../model/composer-assistant.ts'
 import {
@@ -229,6 +230,7 @@ function Page({
       </h2>
       <FigureControl frame={frame} />
       <div className="omne-session-bar-end" ref={fold.end}>
+        {known === null ? null : <OpenPreview />}
         <HeadingFoldContext.Provider value={fold.bar}>
           <HeadingRevisionContext.Provider value={state.kind === 'open' ? state.revision : null}>
             <HeadingEntriesContext.Provider

@@ -7,17 +7,6 @@ import { PROSE_TRANSLATIONS } from './translations.ts'
 
 const EXTERNAL_REL = 'noreferrer noopener'
 
-const LINKED_COMPONENTS: Components = {
-  a: function ExternalLink({ href, children }) {
-    const destination = typeof href === 'string' ? href : undefined
-    return (
-      <a href={destination} target="_blank" rel={EXTERNAL_REL}>
-        {children as ReactNode}
-      </a>
-    )
-  },
-}
-
 const UNLINKED_COMPONENTS: Components = {
   a: function LinkWords({ children }) {
     return <span>{children as ReactNode}</span>
@@ -50,26 +39,23 @@ export function Prose({
   onLink,
 }: ProseProps): React.JSX.Element {
   const components = useMemo<Components>(
-    () =>
-      onLink === undefined
-        ? LINKED_COMPONENTS
-        : {
-            a: function PreviewLink({ href, children }) {
-              const destination = typeof href === 'string' ? href : undefined
-              return (
-                <a
-                  href={destination}
-                  target="_blank"
-                  rel={EXTERNAL_REL}
-                  onClick={event => {
-                    if (destination !== undefined && onLink(destination)) event.preventDefault()
-                  }}
-                >
-                  {children as ReactNode}
-                </a>
-              )
-            },
-          },
+    () => ({
+      a: function PreviewLink({ href, children }) {
+        const destination = typeof href === 'string' ? href : undefined
+        return (
+          <a
+            href={destination}
+            target="_blank"
+            rel={EXTERNAL_REL}
+            onClick={event => {
+              if (destination !== undefined && onLink?.(destination)) event.preventDefault()
+            }}
+          >
+            {children as ReactNode}
+          </a>
+        )
+      },
+    }),
     [onLink],
   )
   const hasDiagrams = DIAGRAM_FENCE.test(text)

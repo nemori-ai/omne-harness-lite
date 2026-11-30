@@ -75,11 +75,22 @@ export function readingCopy(bytes: Uint8Array, type: string): DocumentFragment {
     return copy
   }
   const source = type === 'text/markdown' ? marked.parse(text, { async: false }) : text
+  return inertMarkup(source, false)
+}
+
+/** Vendor-generated Word formatting is retained only for the isolated document frame. */
+export function wordPageMarkup(source: string): string {
+  const holder = document.createElement('template')
+  holder.content.append(inertMarkup(source, true))
+  return holder.innerHTML
+}
+
+function inertMarkup(source: string, word: boolean): DocumentFragment {
   // Parse before creating any browser elements so embedded resources cannot make requests.
   const safe = sanitize(fromHtml(source, { fragment: true }), {
     tagNames: TAGS,
     attributes: {
-      '*': ['id'],
+      '*': word ? ['id', 'className', 'style'] : ['id'],
       a: ['href'],
       img: ['src', 'alt'],
       td: ['colSpan', 'rowSpan'],

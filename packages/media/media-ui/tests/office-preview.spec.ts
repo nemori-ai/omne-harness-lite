@@ -15,8 +15,10 @@ it('reads Word text and tables without network access', async () => {
     const result = await readOffice(docxFixture(), WORD)
     expect(result.kind).toBe('word')
     if (result.kind !== 'word') return
-    expect(result.copy.textContent).toContain('Office fixture report')
-    expect(result.copy.querySelector('table')?.textContent).toContain('42')
+    const paper = document.createElement('template')
+    paper.innerHTML = result.pages
+    expect(paper.content.textContent).toContain('Office fixture report')
+    expect(paper.content.querySelector('table')?.textContent).toContain('42')
     expect(fetch).not.toHaveBeenCalled()
   } finally {
     fetch.mockRestore()

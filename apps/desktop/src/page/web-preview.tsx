@@ -1,13 +1,47 @@
-import { BackIcon, Button, IconButton, RetryIcon } from '@omne-harness/ui-kit'
+import { BackIcon, IconButton, Input, OpenIcon, RetryIcon } from '@omne-harness/ui-kit'
 import './web-preview.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { WebPreviewCommand, WebPreviewState } from '../shared/preview-bridge.ts'
+import { webUrl, type WebPreviewCommand, type WebPreviewState } from '../shared/preview-bridge.ts'
 
-export function DesktopWebPreview({ url, scope }: Readonly<{ url: string; scope: string }>) {
-  const id = useMemo(() => crypto.randomUUID(), [scope, url])
+export function DesktopWebPreview({
+  url,
+  scope,
+  onNavigate,
+}: Readonly<{
+  url: string
+  scope: string
+  onNavigate?: (url: string) => void
+}>) {
+  const id = useMemo(() => crypto.randomUUID(), [scope])
+  const [initialUrl] = useState(url)
   const viewport = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<WebPreviewState>({ kind: 'unavailable' })
   const bridge = window.omneDesktop?.webPreview
+  const actual = state.kind === 'ready' && webUrl(state.url) ? state.url : url
+  const [draft, setDraft] = useState<string | null>(null)
+  const [invalid, setInvalid] = useState(false)
+  const notified = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (state.kind === 'ready' && webUrl(state.url) && notified.current !== state.url) {
+      notified.current = state.url
+      onNavigate?.(state.url)
+    }
+  }, [onNavigate, state])
+  const navigate = () => {
+    const raw = (draft ?? actual).trim()
+    const destination =
+      webUrl(raw) ??
+      (/^(?:localhost|[a-z0-9.-]+\.[a-z0-9.-]+|\[[0-9a-f:]+\])(?::\d+)?(?:[/?#]|$)/i.test(raw)
+        ? webUrl(`https://${raw}`)
+        : undefined)
+    if (!destination) {
+      setInvalid(true)
+      return
+    }
+    setInvalid(false)
+    setDraft(null)
+    void bridge?.({ action: 'navigate', id, url: destination }).then(setState)
+  }
   useEffect(() => {
     const element = viewport.current
     if (!bridge || !element) return
@@ -43,7 +77,7 @@ export function DesktopWebPreview({ url, scope }: Readonly<{ url: string; scope:
         rect.top < innerHeight
       if (!opened) {
         opened = true
-        void send({ action: 'open', id, scope, url, bounds })
+        void send({ action: 'open', id, scope, url: initialUrl, bounds })
       }
       const layout = JSON.stringify({ bounds, visible })
       if (layout !== lastLayout) {
@@ -73,7 +107,7 @@ export function DesktopWebPreview({ url, scope }: Readonly<{ url: string; scope:
       document.removeEventListener('visibilitychange', update)
       void bridge({ action: 'close', id })
     }
-  }, [bridge, id, scope, url])
+  }, [bridge, id, scope, initialUrl])
   const act = (action: 'back' | 'forward' | 'reload' | 'external') => {
     void bridge?.({ action, id }).then(setState)
   }
@@ -97,21 +131,47 @@ export function DesktopWebPreview({ url, scope }: Readonly<{ url: string; scope:
         <IconButton label="刷新" disabled={!bridge} onClick={() => act('reload')}>
           <RetryIcon aria-hidden="true" />
         </IconButton>
-        <span className="desktop-web-preview-address">
-          {state.kind === 'ready' ? state.url || url : url}
-        </span>
+        <form
+          className="desktop-web-preview-address"
+          onSubmit={event => {
+            event.preventDefault()
+            navigate()
+          }}
+        >
+          <Input
+            aria-label="网页地址"
+            aria-invalid={invalid}
+            value={draft ?? actual}
+            spellCheck={false}
+            autoComplete="off"
+            onFocus={event => event.currentTarget.select()}
+            onChange={event => {
+              setDraft(event.target.value)
+              setInvalid(false)
+            }}
+            onKeyDown={event => {
+              if (event.key === 'Escape') {
+                setDraft(null)
+                setInvalid(false)
+                event.currentTarget.blur()
+              }
+            }}
+          />
+        </form>
       </div>
       <div role="status" className="desktop-web-preview-status">
-        {!bridge
-          ? '网页预览需要桌面应用。'
-          : state.kind === 'ready'
-            ? (state.failure ?? state.notice ?? (state.loading ? '正在载入…' : ''))
-            : '正在打开网页…'}
+        {invalid
+          ? '请输入 HTTP 或 HTTPS 网页地址。'
+          : !bridge
+            ? '网页预览需要桌面应用。'
+            : state.kind === 'ready'
+              ? (state.failure ?? state.notice ?? (state.loading ? '正在载入…' : ''))
+              : '正在打开网页…'}
       </div>
       {state.kind === 'ready' && state.notice && (
-        <Button variant="ghost" onClick={() => act('external')}>
-          在系统浏览器打开
-        </Button>
+        <IconButton label="在系统浏览器打开" onClick={() => act('external')}>
+          <OpenIcon aria-hidden="true" />
+        </IconButton>
       )}
       <div ref={viewport} className="desktop-web-preview-viewport" />
     </section>

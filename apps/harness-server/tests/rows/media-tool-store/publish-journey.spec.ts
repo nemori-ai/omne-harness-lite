@@ -1,6 +1,6 @@
 // @module-tag slow
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { judgeContentBlock, type ReferenceContentBlock } from '@omne-harness/content-block'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
@@ -16,7 +16,6 @@ import {
 } from '../../support/release-tree.ts'
 import { digestOf, mediaClientOf } from '../media-access/support.ts'
 
-const evidence = resolve('../../tmp/session-file-preview/live-server')
 const stringsOf = (value: unknown): string[] =>
   typeof value === 'string'
     ? [value]
@@ -96,8 +95,6 @@ it(
   'publishes MD and HTML through a production Session and retains only tenant-readable immutable versions',
   { tags: ['slow'], timeout: 480_000 },
   async () => {
-    mkdirSync(evidence, { recursive: true })
-    const observations: unknown[] = []
     const exit = await onReleaseTree(
       { script: model(), permission: 'bypass-permissions' },
       async tree => {
@@ -128,7 +125,6 @@ it(
             () => historyOf(tree, session),
             history => history.filter(entry => entry.kind === 'run.terminal').length >= index + 1,
           )
-          writeFileSync(join(evidence, 'session-history.json'), JSON.stringify(entries, null, 2))
           const blocks = entries
             .filter(entry => entry.kind === 'message.tool')
             .flatMap(entry => publishedBlocks(entry.payload))
@@ -172,22 +168,6 @@ it(
             limit: 65536,
           })
           expect(forged).toEqual({ outcome: 'not-found', body: { reason: 'reference' } })
-          observations.push({
-            name,
-            session,
-            tenant,
-            file,
-            href,
-            assistant,
-            description,
-            readBytes: [...fetched.body.part],
-            originalDigest: digestOf(bytes),
-            foreign,
-            forged,
-            originalChanged: true,
-          })
-          writeFileSync(join(evidence, 'session-history.json'), JSON.stringify(entries, null, 2))
-          writeFileSync(join(evidence, 'observations.json'), JSON.stringify(observations, null, 2))
         }
       },
     )

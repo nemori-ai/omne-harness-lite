@@ -22,7 +22,10 @@
   },
   "files": [
     "dist",
-    "src/view/media-ui.css"
+    "src/view/media-ui.css",
+    "src/view/worksheet-reader.css",
+    "src/view/word-reader.css",
+    "src/view/slide-reader.css"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",

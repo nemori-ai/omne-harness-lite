@@ -1,4 +1,5 @@
-@layer components {
+@import '@omne-harness/ui-kit/layers.css';
+@layer omne-builtin {
   .desktop-web-preview {
     display: flex;
     flex-direction: column;
@@ -15,9 +16,8 @@
     transform: rotate(180deg);
   }
   .desktop-web-preview-address {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    flex: 1;
+    min-width: 0;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
   }

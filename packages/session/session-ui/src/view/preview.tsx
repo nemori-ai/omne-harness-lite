@@ -1,4 +1,4 @@
-import { Button } from '@omne-harness/ui-kit'
+import { BackIcon, IconButton } from '@omne-harness/ui-kit'
 import type { AttachedEntry } from '@omne-harness/shell-contract'
 import {
   createContext,
@@ -7,6 +7,7 @@ import {
   useState,
   useEffect,
   useRef,
+  useId,
   type ReactNode,
 } from 'react'
 import type { HistoryEntry } from '../model/content.ts'
@@ -16,14 +17,28 @@ import {
   requestedPreviews,
   visibleFile,
   previewLink,
-  type DeliveredFile,
   type PreviewTarget,
+  type DeliveredFile,
 } from '../model/file-preview.ts'
+import {
+  EMPTY_PREVIEWS,
+  closePreview,
+  navigatePreview,
+  openPreview,
+  type PreviewTab,
+} from '../model/preview-tabs.ts'
+import { PreviewTabStrip } from './preview-tab-strip.tsx'
 import { SideFrameContext } from './side-frame.tsx'
 
 export const PREVIEW_TAB = 'session.preview'
-export type WebPreviewProps = Readonly<{ url: string; scope: string }>
+export type WebPreviewProps = Readonly<{
+  url: string
+  scope: string
+  onNavigate?: (url: string) => void
+}>
 export type PreviewActions = Readonly<{
+  files: readonly DeliveredFile[]
+  openWeb: (url: string) => boolean
   openFile: (source: BlockSource) => void
   openLink: (href: string) => boolean
 }>
@@ -48,13 +63,12 @@ export function PreviewBoundary({
   webPreview?: (props: WebPreviewProps) => ReactNode
   children: (entry: AttachedEntry | undefined) => ReactNode
 }>) {
+  const tabId = useId()
   const frame = useContext(SideFrameContext)
-  const [target, setTarget] = useState<PreviewTarget | null>(null)
-  const [lastFile, setLastFile] = useState<DeliveredFile | null>(null)
+  const [previews, setPreviews] = useState(EMPTY_PREVIEWS)
   const files = useMemo(() => deliveredFiles(entries), [entries])
   const select = (target: PreviewTarget): void => {
-    setTarget(target)
-    if (target.kind === 'file') setLastFile(target.file)
+    setPreviews(state => openPreview(state, target))
     frame?.reveal(PREVIEW_TAB, false)
   }
   const consumed = useRef<string | null>(null)
@@ -63,12 +77,18 @@ export function PreviewBoundary({
     const next = requestedPreviews(entries, consumed.current ?? openedThrough, readThrough).at(-1)
     consumed.current = readThrough
     if (next !== undefined) {
-      setTarget({ kind: 'file', file: next })
-      setLastFile(next)
+      setPreviews(state => openPreview(state, { kind: 'file', file: next }))
       frame?.reveal(PREVIEW_TAB, false)
     }
   }, [entries, openedThrough, readThrough, frame])
   const actions: PreviewActions = {
+    files,
+    openWeb: url => {
+      const target = previewLink(url, [])
+      if (target?.kind !== 'web' || scope === undefined || session === null) return false
+      select(target)
+      return true
+    },
     openFile: source => {
       const file = visibleFile(entries, source)
       if (file !== undefined) select({ kind: 'file', file })
@@ -80,8 +100,9 @@ export function PreviewBoundary({
       return true
     },
   }
-  const render = (): ReactNode => {
-    if (target === null) return null
+  const render = (tab: PreviewTab): ReactNode => {
+    const target = tab.target
+    const lastFile = previews.tabs.find(item => item.key === tab.from)
     switch (target.kind) {
       case 'file':
         return renderFile(target.file.source, url => {
@@ -90,15 +111,22 @@ export function PreviewBoundary({
       case 'web':
         return (
           <>
-            {lastFile === null ? null : (
-              <Button variant="ghost" onClick={() => select({ kind: 'file', file: lastFile })}>
-                返回报告
-              </Button>
+            {lastFile === undefined ? null : (
+              <IconButton
+                label="返回报告"
+                onClick={() => setPreviews(state => ({ ...state, active: lastFile.key }))}
+              >
+                <BackIcon aria-hidden="true" />
+              </IconButton>
             )}
             {webPreview === undefined || scope === undefined || session === null ? (
               <p role="status">当前客户端没有网页预览入口。</p>
             ) : (
-              webPreview({ url: target.url, scope: JSON.stringify([scope, session]) })
+              webPreview({
+                url: target.url,
+                scope: JSON.stringify([scope, session]),
+                onNavigate: url => setPreviews(state => navigatePreview(state, tab.key, url)),
+              })
             )}
           </>
         )
@@ -109,12 +137,33 @@ export function PreviewBoundary({
     }
   }
   const entry: AttachedEntry | undefined =
-    target === null
+    previews.active === null
       ? undefined
       : {
           id: PREVIEW_TAB,
-          label: target.kind === 'web' ? '网页' : '文件',
-          node: render(),
+          label: '预览',
+          node: (
+            <div className="omne-preview-tabs">
+              <PreviewTabStrip
+                id={tabId}
+                state={previews}
+                choose={key => setPreviews(state => ({ ...state, active: key }))}
+                close={key => setPreviews(state => closePreview(state, key))}
+              />
+              {previews.tabs.map((tab, index) => (
+                <div
+                  key={tab.key}
+                  id={`${tabId}-pane-${index}`}
+                  role="tabpanel"
+                  aria-labelledby={`${tabId}-tab-${index}`}
+                  hidden={tab.key !== previews.active}
+                  className="omne-preview-pane"
+                >
+                  {tab.target.kind !== 'web' || tab.key === previews.active ? render(tab) : null}
+                </div>
+              ))}
+            </div>
+          ),
         }
   return <PreviewContext.Provider value={actions}>{children(entry)}</PreviewContext.Provider>
 }
