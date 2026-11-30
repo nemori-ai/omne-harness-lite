@@ -37,6 +37,8 @@ export type PackageLayout = {
     readonly fileBytes: number
     readonly totalBytes: number
   }
+  /** Where a package writes its own name, as `<file>#<JSON Pointer>`; a form for a new one can fill the name from there. */
+  readonly nameAt?: string
   readonly inspect: (pkg: PackageReader) => Promise<Outcome<JsonValue, PackageRejection>>
 }
 

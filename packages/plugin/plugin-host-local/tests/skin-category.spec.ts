@@ -179,7 +179,7 @@ describe('judging a body', () => {
     expect(contracts.skin.judge(await bodyOf({ kind: 'skin' }), { capabilityName: 'ink' })).toEqual(
       {
         ok: false,
-        rejected: 'the manifest names sea; it is published as ink',
+        rejected: 'name-mismatch: the manifest names sea; it is published as ink',
       },
     )
   })

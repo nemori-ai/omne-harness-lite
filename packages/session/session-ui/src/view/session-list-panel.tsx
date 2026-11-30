@@ -221,7 +221,8 @@ function SessionRow({
   readonly onOpen: () => void
 }) {
   const node = useRef<HTMLLIElement | null>(null)
-  useMotionCue(node, item.session, { kind: 'content', initial: arriving })
+  const reduced = useReducedMotion()
+  useMotionCue(node, item.session, { kind: 'content', initial: arriving, disabled: !reduced })
   const lifecycle = LIFECYCLE[item.lifecycle]
   const at = item.lastActivityAt
   const marks = [
@@ -343,40 +344,53 @@ function useArriving(sessions: readonly string[]): ReadonlySet<string> {
 }
 
 function useMakeRoom(
-  list: React.RefObject<HTMLUListElement | null>,
   nodes: ReadonlyMap<string, HTMLElement>,
   arriving: ReadonlySet<string>,
+  reduced: boolean,
 ): void {
-  const reduced = useReducedMotion()
   const made = useRef(arriving)
   useLayoutEffect(() => {
     const before = made.current
     made.current = arriving
-    const node = list.current
-    if (arriving === before || reduced || node === null || typeof node.animate !== 'function')
-      return
-    const style = getComputedStyle(node)
-    const token = style.getPropertyValue('--omne-motion-layout').trim()
-    const duration = Number.parseFloat(token) * (token.endsWith('ms') ? 1 : 1000)
-    const easing = style.getPropertyValue('--omne-motion-ease-enter').trim()
-    if (!(duration > 0) || easing === '') return
-    const fresh = new Set(
-      [...arriving].filter(session => !before.has(session)).map(session => nodes.get(session)),
-    )
-    let room = 0
-    for (const row of node.children) {
-      if (!(row instanceof HTMLElement)) continue
-      if (fresh.has(row)) {
-        room += row.getBoundingClientRect().height
-        continue
-      }
-      if (room > 0)
-        row.animate([{ translate: `0 ${String(-room)}px` }, { translate: '0 0' }], {
-          duration,
-          easing,
-        })
+    if (arriving === before || reduced) return
+    for (const session of arriving) {
+      if (before.has(session)) continue
+      const row = nodes.get(session)
+      const body = row?.querySelector<HTMLElement>('[data-glide-row]') ?? row
+      if (body === undefined || typeof body.animate !== 'function') continue
+      const style = getComputedStyle(body)
+      const room = milliseconds(style.getPropertyValue('--omne-motion-layout'))
+      const rise = milliseconds(style.getPropertyValue('--omne-motion-enter'))
+      const easing = style.getPropertyValue('--omne-motion-ease-enter').trim()
+      if (!(room > 0) || !(rise > 0) || easing === '') continue
+      const open = { height: `${String(body.offsetHeight)}px`, paddingBlock: style.paddingBlock }
+      body.animate(
+        [
+          {
+            height: '0px',
+            paddingBlock: '0px',
+            opacity: 0,
+            translate: '0 var(--omne-motion-travel)',
+            easing,
+          },
+          {
+            ...open,
+            opacity: 0,
+            translate: '0 var(--omne-motion-travel)',
+            offset: room / (room + rise),
+            easing,
+          },
+          { ...open, opacity: 1, translate: '0 0' },
+        ],
+        { duration: room + rise },
+      )
     }
-  }, [list, nodes, arriving, reduced])
+  }, [nodes, arriving, reduced])
+}
+
+function milliseconds(token: string): number {
+  const value = token.trim()
+  return Number.parseFloat(value) * (value.endsWith('ms') ? 1 : 1000)
 }
 
 export function SessionListView({
@@ -403,9 +417,9 @@ export function SessionListView({
   // One clock for the list, so every row's age is read against the same instant.
   const now = useAgeClock(rows.length > 0)
   const arriving = useArriving(sessions.map(item => item.session))
-  const items = useRef<HTMLUListElement>(null)
   const [nodes] = useState(() => new Map<string, HTMLElement>())
-  useMakeRoom(items, nodes, arriving)
+  const reduced = useReducedMotion()
+  useMakeRoom(nodes, arriving, reduced)
   return (
     <nav className="omne-sessions" aria-label="会话列表">
       {related ? (
@@ -418,7 +432,7 @@ export function SessionListView({
       ) : null}
       {rows.length === 0 ? null : (
         <GlideMenu>
-          <ul ref={items} className="omne-session-items">
+          <ul className="omne-session-items">
             {rows.map(({ item, level }) => (
               <SessionRow
                 key={item.session}

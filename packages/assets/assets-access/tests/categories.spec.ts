@@ -212,6 +212,23 @@ describe('describe-category', () => {
     expect(asked).toEqual([])
   })
 
+  it('a directory category whose layout says where a package writes its name passes that on', async () => {
+    const named = () => {
+      const point = createCategoryPoint()
+      const made = contract('plugin', true)
+      point.contribute({
+        contract: { ...made, layout: { ...made.layout!, nameAt: 'plugin.json#/name' } },
+        display: { title: '插件', summary: '插件。' },
+        point: 'plugin.plugins',
+      })
+      return point
+    }
+    const { answer } = await describeOf('plugin', named)
+    expect(wire('describe-category', answer)).toMatchObject({
+      body: { creation: { kind: 'directory', limits: LIMITS, nameAt: 'plugin.json#/name' } },
+    })
+  })
+
   it('a data category gives the schema of its body; one closed to creation gives none', async () => {
     expect(wire('describe-category', (await describeOf('tool')).answer)).toMatchObject({
       body: { hint: null, creation: { kind: 'data', schema: { type: 'object' } } },

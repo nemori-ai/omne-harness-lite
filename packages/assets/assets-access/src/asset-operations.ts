@@ -280,8 +280,13 @@ function recalled(outcome: RecallOutcome): Answer<'query-asset-operation'> {
 function detailOf(mode: CreationMode, contract: BodyContract): CreationDetail {
   if (mode === 'data') return { kind: 'data', schema: contract.schema }
   if (mode === 'directory' && contract.layout !== undefined) {
-    const { files, fileBytes, totalBytes } = contract.layout.limits
-    return { kind: 'directory', limits: { files, fileBytes, totalBytes } }
+    const { limits, nameAt } = contract.layout
+    const { files, fileBytes, totalBytes } = limits
+    return {
+      kind: 'directory',
+      limits: { files, fileBytes, totalBytes },
+      ...(nameAt === undefined ? {} : { nameAt }),
+    }
   }
   return { kind: 'none' }
 }

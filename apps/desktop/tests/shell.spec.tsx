@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Plugin } from '@deepseek-ai/cordis'
 import type { ReactNode } from 'react'
 import { needProtocol } from '@omne-harness/shell-contract'
@@ -14,7 +14,7 @@ import {
 } from '@omne-harness/assets-ui/cordis'
 import { serverPointsContract } from '@omne-harness/client-assembly'
 import { createMcpUiModule } from '@omne-harness/mcp-ui/cordis'
-import { ITEM_FAILED_TEXT } from '../src/page/shell/item.tsx'
+import { ITEM_FAILED_TEXT, pageFailedText } from '../src/page/shell/item.tsx'
 import { NO_LOGIN_TEXT } from '../src/page/shell/shell.tsx'
 import { RECONNECTING_TEXT } from '../src/page/shell/sidebar.tsx'
 import { LOGOUT_UNKNOWN_TEXT } from '../src/page/shell/state.ts'
@@ -771,10 +771,39 @@ describe('外壳：一项坏了只坏这一项', () => {
       ],
     })
     expect(navTitles()).toEqual(['页fine'])
-    expect(section('bad')?.querySelector('.shell-item-failed')?.textContent).toBe(ITEM_FAILED_TEXT)
+    const notice = section('bad')?.querySelector<HTMLElement>('.shell-page-failed')
+    expect(notice?.textContent).toContain(pageFailedText('页bad'))
+    expect(notice?.getAttribute('data-tone')).toBe('danger')
+    expect(
+      within(notice!).getByRole('button', { name: '详情' }).getAttribute('aria-expanded'),
+      'what was thrown stays folded',
+    ).toBe('false')
+    expect(
+      within(notice!)
+        .getAllByRole('button')
+        .map(button => button.textContent),
+      'the page the home goes to is this one: no way out to offer',
+    ).toEqual(['详情'])
     expect(section('fine')?.querySelector('[data-fine]')).not.toBeNull()
     expect(document.querySelector('[data-placeholder="侧栏占位"]')).not.toBeNull()
-    expect(failed()).toHaveLength(1)
+    expect(failed()).toHaveLength(0)
+  })
+
+  it('一页抛出而它不是家要去的那页：一句话写明是哪一页，抛出的文字收在详情里，带去家的那一页的钮', async () => {
+    const t = await setup({
+      login: 'signed-in',
+      modules: [
+        pageModule('fine', 0, () => <p data-fine="">好的一页</p>),
+        pageModule('bad', 1, boom),
+      ],
+    })
+    act(() => t.state.page.choose('bad'))
+    const notice = section('bad')!.querySelector<HTMLElement>('.shell-page-failed')!
+    expect(notice.textContent).toContain(pageFailedText('页bad'))
+    fireEvent.click(within(notice).getByRole('button', { name: '详情' }))
+    expect(notice.textContent).toContain('boom')
+    fireEvent.click(within(notice).getByRole('button', { name: '去页fine' }))
+    expect(t.state.page.get()).toBe('fine')
   })
 
   it('资产页上一个类别的页面抛出：只有它那一页读不出，页签、别的类别的页面与设置页照常', async () => {

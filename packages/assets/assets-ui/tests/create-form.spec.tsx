@@ -293,6 +293,46 @@ it('F9 被拒的原因码说成人话：目录里缺清单就说缺哪个文件'
   expect(form.getByRole('alert').textContent).toBe('目录根下没有 SKILL.md。')
 })
 
+it('F13 目录型带 nameAt：选好目录，名字取自它写的那一处；改成别的，提交之前写明服务端不会收下', async () => {
+  await shown({ kind: 'directory', limits: LIMITS, nameAt: 'plugin.json#/name' })
+  const form = await openForm()
+  const box = form.getByLabelText('名字（必填）') as HTMLInputElement
+  const choose = (name: string) =>
+    fireEvent.change(document.querySelector('form input[type="file"]')!, {
+      target: { files: [picked(`dir/plugin.json`, JSON.stringify({ schema: 1, name }))] },
+    })
+  choose('notes-page')
+  await settle()
+  expect(box.value).toBe('notes-page')
+  expect(box.hasAttribute('aria-describedby')).toBe(false)
+  named(form, 'notes')
+  const said = 'plugin.json 里写的名字是 notes-page，和这里填的不同：服务端不会收下。'
+  expect(accessibleDescription(box)).toBe(said)
+  choose('other')
+  await settle()
+  expect(box.value, 'a name the person typed is theirs').toBe('notes')
+  named(form, 'other')
+  expect(box.hasAttribute('aria-describedby')).toBe(false)
+})
+
+it.each([
+  [
+    'name-mismatch: the manifest names notes-page; it is published as notes',
+    '清单里写的名字是 notes-page，填的是 notes；改成一样再提交。',
+  ],
+  ['not-json: plugin.json line 5', 'plugin.json 不是合法的 JSON，错在第 5 行。'],
+  ['not-json: plugin.json', 'plugin.json 不是合法的 JSON。'],
+])('F14 清单的原因码说成中文：%s', async (reason, sentence) => {
+  const fake = await shown({ kind: 'data', schema: FIELDS_SCHEMA })
+  const form = await openForm()
+  named(form, 'notes')
+  fireEvent.change(form.getByLabelText('地址（必填）'), { target: { value: 'https://x' } })
+  fireEvent.click(form.getByRole('button', { name: '提交' }))
+  ;(await fake.next('create-asset')).answer({ outcome: 'invalid', body: { reason } })
+  await settle()
+  expect(form.getByRole('alert').textContent).toBe(sentence)
+})
+
 it('P0 the create button, the form and its submit carry their parts', async () => {
   await shown({ kind: 'data', schema: FIELDS_SCHEMA })
   const on = (name: string) => document.querySelectorAll(`[data-omne-part="${name}"]`)
