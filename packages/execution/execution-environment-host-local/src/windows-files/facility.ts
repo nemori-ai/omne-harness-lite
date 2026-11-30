@@ -7,7 +7,6 @@ import {
   windowsPathSegments,
   type FileEffect,
   type FileIdentity,
-  type FilesScope,
   type FileInformation,
   type FileRequest,
   type FileSystemFacility,
@@ -18,6 +17,7 @@ import {
 import type { HostFilesLimits } from '../host-file-tree.ts'
 import { fail, failed, ok, reject, unknown, type Outcome } from '../host-paths.ts'
 import { windowsSegmentsBelow } from '../root-segments.ts'
+import type { RootAt } from '../scope-fences.ts'
 import { frameworkAssembly } from '../windows-native/compile.ts'
 import { getWindowsFilesHelper } from './helper.ts'
 import type { ChangeInput, Final, Metadata, NativeInput, RunInput, Start } from './protocol.ts'
@@ -190,37 +190,31 @@ export function createWindowsRootIdentity(
 
 type WindowsIdentity = () => Promise<string | undefined>
 
-/** The recorded identity of the root of each effect; one when both sides name the same root. */
-function scopedIdentities(
-  scope: FilesScope,
-): Readonly<Record<FileEffect, WindowsIdentity | undefined>> {
-  const of = (root: string | undefined) =>
-    root === undefined ? undefined : createWindowsRootIdentity(root)
-  const read = of(scope.read)
-  return { read, write: scope.write === scope.read ? read : of(scope.write) }
-}
+export type WindowsRoot = Readonly<{ root: string; windows: WindowsIdentity }>
+
+export type WindowsRoots = Readonly<Record<FileEffect, RootAt<WindowsRoot> | undefined>>
 
 type WindowsFilesOptions = Readonly<{
-  scope?: FilesScope
-  rootIdentity?: Readonly<Record<FileEffect, WindowsIdentity | undefined>>
+  roots: WindowsRoots
   limits: HostFilesLimits
   issue(object: ObjectToken): HandleGeneration
 }>
 
 function windowsRequests(options: WindowsFilesOptions) {
-  const scope = options.scope ?? {}
-  const rootIdentity = options.rootIdentity ?? scopedIdentities(scope)
-  /** Where a request starts: below the root of its effect, checked against the recorded root. */
+  const roots = options.roots
+  /** Where a request starts: below the root of its effect the path lies in, checked against that root's record. */
   const startOf = async (path: string, effect: FileEffect): Promise<Outcome<Start>> => {
-    const root = scope[effect]
-    if (root === undefined) return driveStart(path)
+    const rootAt = roots[effect]
+    if (rootAt === undefined) return driveStart(path)
     if (!carried(path)) return fail('unsupported')
-    const segments = await windowsSegmentsBelow(root, path)
+    const found = rootAt(path)
+    if (found === undefined) return fail('notAuthorized')
+    const segments = await windowsSegmentsBelow(found.root, path)
     if (segments === undefined) return fail('notAuthorized')
-    const token = await rootIdentity[effect]?.()
+    const token = await found.windows()
     return token === undefined
       ? fail('unavailable')
-      : ok({ root, expectedRoot: token, segments, rooted: true })
+      : ok({ root: found.root, expectedRoot: token, segments, rooted: true })
   }
   const change = async (
     request: Parameters<FileSystemFacility<unknown>['remove']>[0],
