@@ -49,6 +49,7 @@ const planned = toolCallsByRequest(body => {
 /** A kind for this test only: a member is a directory on this machine, and gives it as its root. */
 const directoryKind: ResourceKind = {
   title: 'Test directory',
+  reference: 'a directory on this machine by its absolute path',
   resolve: async ref => ({ state: 'found', title: ref.identity, describe: 'a directory' }),
   availability: async () => ({ state: 'ready' }),
   operations: async ref => ({
@@ -65,6 +66,24 @@ const directoryKind: ResourceKind = {
           const bound = bindDirectoryPath(ref.identity, path)
           return bound.ok
             ? { ok: true, arguments: { path: bound.path, text, mode: 'create' } }
+            : { ok: false, reason: bound.reason }
+        },
+      },
+      {
+        name: 'replace',
+        summary: 'replace a file in this directory at the version read before',
+        parameters: { type: 'object' },
+        target: { tool: 'Files', command: 'write' },
+        effect: 'internal',
+        bind(input) {
+          const { path, ...rest } = input as {
+            path: string
+            text: string
+            expected_version: string
+          }
+          const bound = bindDirectoryPath(ref.identity, path)
+          return bound.ok
+            ? { ok: true, arguments: { path: bound.path, ...rest, mode: 'replace' } }
             : { ok: false, reason: bound.reason }
         },
       },
@@ -261,6 +280,53 @@ describe('an agent does an operation of a member through the DRB tool', () => {
         )
         expect(toolResults(entries).join('\n')).toContain('done DRB do')
         expect(readFileSync(join(directory, 'b.md'), 'utf8')).toBe('first draft')
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+})
+
+describe('an operation the target refuses through the DRB tool', () => {
+  it(
+    'answers what the target said when it refuses a stale version, changes nothing, and replaces at the version read',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const directory = realpathSync(mkdtempSync(join(tmpdir(), 'drb-do-stale-')))
+      const exitCode = await onReleaseTree(options, async tree => {
+        const { step } = await inOwnDrb(tree, directory)
+        await step(writing('a.md', 'w1'))
+        const file = join(directory, 'a.md')
+        const replacing = (expected: string, request: string) =>
+          drbCall('do', {
+            operation: 'drafts.replace',
+            input: { path: 'a.md', text: 'by the agent', expected_version: expected },
+            request,
+          })
+        const stale = await step(replacing('stale-version', 'r1'))
+        const answer =
+          toolResults(stale.entries).at(-1) ??
+          ''
+            .split('\n')
+            .filter(line => line.includes('DRB do'))
+            .join('\n')
+        expect(answer).toContain('done DRB do')
+        expect(answer).toMatch(/"result":\{"text":"rejected [^}]*reason=conflict"\}/u)
+        expect(readFileSync(file, 'utf8')).toBe('first draft')
+        const history = await step(drbCall('history', {}))
+        expect(history.answers).toMatch(
+          /"kind":"call","of":\d+,"call":"[^"]+"[^]*"kind":"call","of":\d+,"call":"[^"]+"/u,
+        )
+
+        const read = await step({ tool: 'Files', command: 'read', params: { path: file } })
+        const readText = toolResults(read.entries).at(-1) ?? ''
+        const current = /version="([^"]+)"/u.exec(readText)?.[1]
+        expect(current, readText).toBeDefined()
+        const fresh = await step(replacing(current!, 'r2'))
+        expect(toolResults(fresh.entries).at(-1)).toMatch(/^done DRB do/u)
+        expect(
+          readFileSync(file, 'utf8'),
+          `${readText}\n---\n${toolResults(fresh.entries).at(-1)}`,
+        ).toBe('by the agent')
       })
       expect(exitCode).toBe(0)
     },

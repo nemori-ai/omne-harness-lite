@@ -18,6 +18,7 @@ const AGENT: Actor = { kind: 'agent', principal: 'p1', consumer: 'session-1' }
 function sourceKind(state: { asked: number; failing: boolean }): ResourceKind {
   return {
     title: 'Source',
+    reference: 'a test resource by its identity',
     resolve: async ref => ({ state: 'found', title: ref.identity, describe: '' }),
     availability: async () => ({ state: 'ready' }),
     operations: async () => ({ state: 'unsupported', reason: 'a source is only given' }),

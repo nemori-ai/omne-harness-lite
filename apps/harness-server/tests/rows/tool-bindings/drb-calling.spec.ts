@@ -9,10 +9,16 @@ import {
   type ProgramTools,
 } from '@omne-harness/tool-contract'
 import { attachProgramTools } from '@omne-harness/tool-contract/provider'
-import { callOutcomeOf, drbCallingOf } from '../../../src/rows/tool-bindings/drb-calling.ts'
+import {
+  callOutcomeOf,
+  drbCallingOf,
+  settledOutcomeOf,
+  type ChildReads,
+} from '../../../src/rows/tool-bindings/drb-calling.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const TENANT = fixtureTenant('a')
+const ACCESS = { principal: 'the-caller', tenant: TENANT }
 const ok = <T>(read: { ok: T } | { failure: unknown }): T => {
   if (!('ok' in read)) throw new Error(JSON.stringify(read.failure))
   return read.ok
@@ -70,7 +76,7 @@ function scope() {
   return answer.ok
 }
 
-function withTools() {
+function withTools(given: ProgramCallAnswer = { kind: 'value', value: null, external: false }) {
   const asked: unknown[] = []
   let settled = 0
   const table = {
@@ -80,7 +86,7 @@ function withTools() {
   const tools = {
     async call(input: unknown) {
       asked.push(input)
-      return { kind: 'value', value: null, external: false }
+      return given
     },
     table: async () => ({ ok: table }),
     async settle() {
@@ -95,7 +101,7 @@ function withTools() {
 describe('the calling of one DRB do', () => {
   it('calls <tool>.<command> at the first position and names the child call by its reference', async () => {
     const w = withTools()
-    const { calling, settle } = drbCallingOf(w.bound, TENANT)
+    const { calling, settle } = drbCallingOf(w.bound, ACCESS, () => undefined)
     const answer = await calling!({ tool: 'Files', command: 'write' }, { path: '/d/a' })
     expect(answer).toEqual({ kind: 'called', call: REF, result: null })
     expect(w.asked).toEqual([
@@ -114,8 +120,83 @@ describe('the calling of one DRB do', () => {
 
   it('settles nothing when no call was made, and has no calling without program calls', async () => {
     const w = withTools()
-    await drbCallingOf(w.bound, TENANT).settle()
+    await drbCallingOf(w.bound, ACCESS, () => undefined).settle()
     expect(w.settled()).toBe(0)
-    expect(drbCallingOf(scope(), TENANT).calling).toBeUndefined()
+    expect(drbCallingOf(scope(), ACCESS, () => undefined).calling).toBeUndefined()
+  })
+})
+
+const settled = (terminal: object, effect = 'unknown') =>
+  ({
+    ok: {
+      kind: 'found',
+      state: { phase: 'settled', result: 'v1', terminal, effect: { kind: effect } },
+    },
+  }) as never
+const said = (text: string) =>
+  ({ ok: { value: { content: [{ kind: 'text', text }], data: { kind: 'none' } } } }) as never
+const NO_VALUE = failure('failed', 'unknown')
+
+describe('what the call itself ended with, when the program could not tell', () => {
+  it('reads the child as the caller and answers called with what the target said', async () => {
+    const w = withTools(NO_VALUE)
+    const asked: unknown[] = []
+    const reads = {
+      async lookup(input: unknown) {
+        asked.push(['lookup', input])
+        return settled({ kind: 'completed' })
+      },
+      async readResult(input: unknown) {
+        asked.push(['readResult', input])
+        return said('rejected reason=conflict')
+      },
+    } as unknown as ChildReads
+    const { calling } = drbCallingOf(w.bound, ACCESS, () => reads)
+    expect(await calling!({ tool: 'Files', command: 'write' }, {})).toEqual({
+      kind: 'called',
+      call: REF,
+      result: { text: 'rejected reason=conflict' },
+    })
+    const at = { principal: 'the-caller', tenant: TENANT, reference: REF }
+    expect(asked).toEqual([
+      ['lookup', at],
+      ['readResult', { ...at, result: 'v1', after: null }],
+    ])
+  })
+
+  it('says the call completed when its text cannot be read, and stays unknown while it is not known how it ended', () => {
+    expect(settledOutcomeOf(REF, settled({ kind: 'completed' }, 'not-occurred'), null)).toEqual({
+      kind: 'called',
+      call: REF,
+      result: {
+        completed: true,
+        effect: 'not-occurred',
+        text: 'the text of the result cannot be read',
+      },
+    })
+    const unreadable = {
+      failure: { kind: 'not-found', target: 'result', reason: 'released' },
+    } as never
+    expect(settledOutcomeOf(REF, settled({ kind: 'completed' }), unreadable)).toMatchObject({
+      result: { completed: true, effect: 'unknown' },
+    })
+    const running = { ok: { kind: 'found', state: { phase: 'running' } } } as never
+    expect(settledOutcomeOf(REF, running, null)).toBeNull()
+    const interrupted = settled({ kind: 'interrupted', cause: { kind: 'control' } })
+    expect(settledOutcomeOf(REF, interrupted, null)).toBeNull()
+    expect(settledOutcomeOf(REF, { failure: { kind: 'denied' } } as never, null)).toBeNull()
+  })
+
+  it('stays unknown when the child cannot be read', async () => {
+    const reads = {
+      lookup: async () => {
+        throw new Error('away')
+      },
+    } as unknown as ChildReads
+    const { calling } = drbCallingOf(withTools(NO_VALUE).bound, ACCESS, () => reads)
+    expect(await calling!({ tool: 'Files', command: 'write' }, {})).toEqual({
+      kind: 'unknown',
+      call: REF,
+    })
   })
 })
