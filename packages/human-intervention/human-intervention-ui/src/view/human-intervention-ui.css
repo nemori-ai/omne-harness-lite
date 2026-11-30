@@ -84,6 +84,11 @@
   padding-top: calc(var(--spacing) * 1.5);
 }
 
+/* The paper is as tall as its tallest section with its folds shut; a fold opened on a section adds height only while that section shows. */
+.hitl-paper .omne-paged > [inert] :is(.omne-disclosure, .hitl-own) [data-expand] {
+  display: none;
+}
+
 /* `.decision-kind`: whose move it is; the glyph and the word are amber while the card waits on the person. */
 .hitl-kind {
   display: flex;

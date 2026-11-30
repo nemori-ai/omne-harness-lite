@@ -93,6 +93,12 @@ describe('the page of commands and keys (C16)', () => {
     expect(row('重试失败的那一轮').textContent).toContain('没有可以重试的一轮')
     expect(row('换模型').textContent).toContain('/model')
     expect(within(row('换模型')).queryByRole('button', { name: '改键' })).toBeNull()
+    for (const table of screen.getAllByRole('table'))
+      expect(
+        within(table)
+          .getAllByRole('columnheader')
+          .map(head => head.textContent || head.getAttribute('aria-label')),
+      ).toEqual(['命令', '做什么', '键', '状态', '改键'])
   })
 
   it('a row takes the next key; the change is marked, saved to the account, and can be put back', async () => {

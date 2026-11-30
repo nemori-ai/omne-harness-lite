@@ -100,7 +100,9 @@ function attach(tray: AttachmentTray | null, files: Iterable<File> | null | unde
   return true
 }
 
-/** Pictures pasted into or dropped on the form this element stands in are attached too. */
+const DROP_MARK = 'data-media-drop'
+
+/** Pictures pasted into or dropped on the form this element stands in are attached too; while files are dragged over it the form is marked, and its line darkens. */
 function useFormDrops(root: RefObject<HTMLElement | null>, tray: AttachmentTray | null): void {
   useEffect(() => {
     const form = root.current?.closest('form')
@@ -108,19 +110,29 @@ function useFormDrops(root: RefObject<HTMLElement | null>, tray: AttachmentTray 
     const onPaste = (event: ClipboardEvent) => {
       if (attach(tray, event.clipboardData?.files)) event.preventDefault()
     }
+    const over = (on: boolean) => form.toggleAttribute(DROP_MARK, on)
     const onDrop = (event: DragEvent) => {
+      over(false)
       if (attach(tray, event.dataTransfer?.files)) event.preventDefault()
     }
     const onDragOver = (event: DragEvent) => {
-      if (event.dataTransfer?.types.includes('Files') === true) event.preventDefault()
+      if (event.dataTransfer?.types.includes('Files') !== true) return
+      event.preventDefault()
+      over(true)
+    }
+    const onDragLeave = (event: DragEvent) => {
+      if (!(event.relatedTarget instanceof Node && form.contains(event.relatedTarget))) over(false)
     }
     form.addEventListener('paste', onPaste)
     form.addEventListener('drop', onDrop)
     form.addEventListener('dragover', onDragOver)
+    form.addEventListener('dragleave', onDragLeave)
     return () => {
+      over(false)
       form.removeEventListener('paste', onPaste)
       form.removeEventListener('drop', onDrop)
       form.removeEventListener('dragover', onDragOver)
+      form.removeEventListener('dragleave', onDragLeave)
     }
   }, [root, tray])
 }
@@ -155,6 +167,18 @@ function RecordButton({
   const { recorder, state } = useRecorder(tray, microphone)
   const press = () => void recorder?.press()
   const release = () => void recorder?.release()
+  const holding = state.kind === 'opening' || state.kind === 'recording'
+  useEffect(() => {
+    if (!holding || recorder === null) return undefined
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      recorder.discard()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [holding, recorder])
   return (
     <>
       <IconButton
@@ -162,7 +186,7 @@ function RecordButton({
         size="icon-compact"
         label="按住录音"
         {...mediaTrayRecord.props}
-        aria-pressed={state.kind === 'opening' || state.kind === 'recording'}
+        aria-pressed={holding}
         disabled={recorder === null || state.kind === 'encoding'}
         onPointerDown={press}
         onPointerUp={release}
@@ -262,15 +286,9 @@ function Chip({ item, onRemove, onRetry }: ChipProps) {
           <RetryIcon />
         </IconButton>
       ) : null}
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-compact"
-        aria-label={`去掉 ${item.name}`}
-        onClick={onRemove}
-      >
+      <IconButton type="button" size="icon-compact" label={`去掉 ${item.name}`} onClick={onRemove}>
         <DeleteIcon />
-      </Button>
+      </IconButton>
     </li>
   )
 }
@@ -281,6 +299,7 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
   const items = useSyncExternalStore(tray?.subscribe ?? idle, tray?.read ?? (() => NONE))
   const root = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
+  const picker = useRef<HTMLButtonElement>(null)
   useFormDrops(root, tray)
   return (
     <div className="omne-media-tray" {...mediaTray.props} ref={root}>
@@ -290,7 +309,10 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
             <Chip
               key={item.id}
               item={item}
-              onRemove={() => tray?.remove(item.id)}
+              onRemove={() => {
+                tray?.remove(item.id)
+                picker.current?.focus()
+              }}
               onRetry={() => tray?.retry(item.id)}
             />
           ))}
@@ -312,6 +334,7 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
         type="button"
         size="icon-compact"
         label="选择会话附件"
+        ref={picker}
         {...mediaTrayAttach.props}
         onClick={() => input.current?.click()}
       >

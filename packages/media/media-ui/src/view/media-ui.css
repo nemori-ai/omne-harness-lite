@@ -12,6 +12,7 @@
   }
   .omne-media-chips {
     display: flex;
+    flex-basis: 100%;
     flex-wrap: wrap;
     gap: var(--omne-space-inline);
     margin: 0;
@@ -47,9 +48,17 @@
     color: var(--omne-danger-ink);
   }
   .omne-media-line {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing);
     margin: 0;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
+  }
+  .omne-media-kind {
+    width: var(--omne-icon-label);
+    height: var(--omne-icon-label);
+    flex-shrink: 0;
   }
   .omne-media-block {
     display: grid;
@@ -141,6 +150,9 @@
     max-width: 100%;
     max-height: 100%;
     object-fit: contain;
+  }
+  form[data-media-drop] {
+    box-shadow: 0 0 0 1px var(--omne-line);
   }
   .omne-media-intake {
     flex-direction: column;

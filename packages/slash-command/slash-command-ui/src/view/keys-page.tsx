@@ -17,6 +17,8 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableHead,
+  TableHeader,
   TableRow,
   UndoIcon,
   ValuePill,
@@ -249,6 +251,15 @@ export function KeysPage({
           <section key={group} aria-label={group}>
             <h2 className="omne-section-title">{group}</h2>
             <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>命令</TableHead>
+                  <TableHead>做什么</TableHead>
+                  <TableHead>键</TableHead>
+                  <TableHead>状态</TableHead>
+                  <TableHead aria-label="改键" />
+                </TableRow>
+              </TableHeader>
               <TableBody>
                 {members.map(action => (
                   <ActionRow

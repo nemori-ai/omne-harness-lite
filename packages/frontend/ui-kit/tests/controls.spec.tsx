@@ -35,6 +35,8 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableHead,
+  TableHeader,
   TableRow,
   Textarea,
   Tooltip,
@@ -244,9 +246,15 @@ it('Segmented is one Tab stop, on the chosen segment; the arrows, Home and End c
   expect(document.activeElement).toBe(segment('看板'))
 })
 
-it('Table renders rows and cells as table elements', () => {
+it('Table renders rows and cells as table elements; a header row names the columns', () => {
   render(
     <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>名称</TableHead>
+          <TableHead>值</TableHead>
+        </TableRow>
+      </TableHeader>
       <TableBody>
         <TableRow>
           <TableCell>名称</TableCell>
@@ -257,6 +265,7 @@ it('Table renders rows and cells as table elements', () => {
   )
   expect(screen.getByRole('table')).toBeTruthy()
   expect(screen.getAllByRole('cell').map(cell => cell.textContent)).toEqual(['名称', '值'])
+  expect(screen.getAllByRole('columnheader').map(head => head.textContent)).toEqual(['名称', '值'])
 })
 
 it('Tooltip shows its text when its trigger takes focus and names it as a tooltip', async () => {
