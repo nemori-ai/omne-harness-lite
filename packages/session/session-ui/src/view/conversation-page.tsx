@@ -109,6 +109,7 @@ export type ConversationPageProps = Readonly<{
   attachments?: (session: string, draft: string) => ReactNode
   assistant?: Reader<ComposerAssistant>
   block?: Parts['block']
+  fileName?: Parts['fileName']
   toolCall?: Parts['toolCall']
   reply?: Parts['reply']
   heading?: (session: string) => ReactNode
@@ -138,6 +139,7 @@ export function ConversationPage({
   attachments = () => null,
   assistant,
   block = (_session, _kind, _source, fallback) => fallback,
+  fileName = (_session, _source, fallback) => fallback,
   toolCall = (_session, _part, generic) => generic(),
   reply = () => null,
   heading = () => null,
@@ -174,6 +176,7 @@ export function ConversationPage({
           attachments={attachments}
           assistant={assistant}
           block={block}
+          fileName={fileName}
           toolCall={toolCall}
           reply={reply}
           heading={heading}
@@ -202,8 +205,9 @@ type Parts = Readonly<{
     source: BlockSource,
     fallback: ReactNode,
     revision: string | null,
-    preview?: Pick<SessionBlockSubject, 'preview' | 'title' | 'openPreview' | 'openWeb'>,
+    preview?: Pick<SessionBlockSubject, 'preview' | 'openPreview' | 'openWeb'>,
   ) => ReactNode
+  fileName: (session: string, source: BlockSource, fallback: string) => ReactNode
   toolCall: (session: string, part: ToolCallPart, generic: () => ReactNode) => ReactNode
   reply: (session: string, run: string, revision: string | null) => ReactNode
   work: (
@@ -301,16 +305,7 @@ function Page({
               )
         }
         renderTitle={(source, fallback) =>
-          known === null
-            ? fallback
-            : parts.block(
-                known,
-                'file',
-                source,
-                fallback,
-                state.kind === 'open' ? state.revision : null,
-                { title: true },
-              )
+          known === null ? fallback : parts.fileName(known, source, fallback)
         }
         {...(parts.webPreview === undefined ? {} : { webPreview: parts.webPreview })}
       >

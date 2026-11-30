@@ -17,7 +17,7 @@ export {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './controls/dropdown-menu.tsx'
-export { Field, Section } from './controls/field.tsx'
+export { Field, fieldHintId, Section } from './controls/field.tsx'
 export { Input } from './controls/input.tsx'
 export { Label } from './controls/label.tsx'
 export {

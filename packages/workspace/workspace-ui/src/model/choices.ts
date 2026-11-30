@@ -5,7 +5,7 @@ import type {
   WorkspaceProtocol,
   WorkspaceViewBody,
 } from '@omne-harness/workspace-protocol'
-import { availabilityText, readRefusal } from './words.ts'
+import { availabilityText, directoryName, readRefusal } from './words.ts'
 
 type Client = Pick<ClientOf<WorkspaceProtocol>, 'list' | 'describe'>
 
@@ -41,6 +41,16 @@ const choicesOf = (view: WorkspaceViewBody): readonly WorkspaceChoice[] =>
     note: noteOf(instance.availability),
   }))
 
+// Named as the workspaces page names them; two that would read the same keep their whole directory.
+function named(choices: readonly WorkspaceChoice[]): readonly WorkspaceChoice[] {
+  const names = choices.map(choice => directoryName(choice.label))
+  return choices.map((choice, at) =>
+    names.indexOf(names[at]!) === names.lastIndexOf(names[at]!)
+      ? { ...choice, label: names[at]! }
+      : choice,
+  )
+}
+
 const unavailable = (reason: string) => ({ kind: 'unavailable', reason }) as const
 
 // Each workspace is described to learn its instances; one that cannot be read leaves no list.
@@ -66,7 +76,7 @@ export function createWorkspaceChoices(client: Client): WorkspaceChoices & { tou
           if (described.outcome !== 'succeeded') return unavailable(readRefusal(described.outcome))
           choices.push(...choicesOf(described.body))
         }
-        return { kind: 'listed', choices }
+        return { kind: 'listed', choices: named(choices) }
       } catch {
         return unavailable('没有送达')
       }

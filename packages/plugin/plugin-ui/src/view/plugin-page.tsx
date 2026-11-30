@@ -41,6 +41,7 @@ import type {
 } from './plugin-port.ts'
 import type { KeptDataFace } from './kept-data.ts'
 import { ClearPanel, KeptSection, useKept } from './kept-section.tsx'
+import { standingWords } from './standing-words.ts'
 
 export const PLUGIN_CATEGORY = 'plugin'
 
@@ -195,6 +196,12 @@ const STANDING: Readonly<Record<string, string>> = {
 
 const standingOf = (standing: string): string => STANDING[standing] ?? '还不知道'
 
+const unshownWords = ({ standing, says }: PlacedMember): string | undefined => {
+  const words = [standing in STANDING ? '' : standing, standingWords(says) === null ? says : '']
+  const left = words.filter(word => word !== '').join(' · ')
+  return left === '' ? undefined : left
+}
+
 /** What the page can tell of what the plugin brought: still being read the first time, or told (nothing when it cannot tell). */
 type Told =
   | Readonly<{ kind: 'reading' }>
@@ -264,7 +271,7 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
   const brings = effect?.places.filter(place => place.code === true) ?? []
   const Row = view.Row
   const busy = action.kind === 'submitting' || action.kind === 'unknown'
-  const back = useRef<HTMLButtonElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const more = useRef<HTMLButtonElement>(null)
   const askedFrom = useRef<HTMLElement | null>(null)
@@ -272,7 +279,7 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
     askedFrom.current = kind === 'remove' ? more.current : toggle.current
     setAsking(kind)
   }
-  useEffect(() => back.current?.focus(), [])
+  useEffect(() => heading.current?.focus(), [])
   const leave = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || event.defaultPrevented) return
     event.preventDefault()
@@ -289,7 +296,7 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
           </>
         }
         back={
-          <IconButton ref={back} label="回到列表" onClick={onBack}>
+          <IconButton label="回到列表" onClick={onBack}>
             <BackIcon aria-hidden="true" />
           </IconButton>
         }
@@ -320,7 +327,9 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
         </DropdownMenu>
       </ReadingToolbar>
       <ReadingDocument>
-        <h2 className="plugin-view-title">{title}</h2>
+        <h2 ref={heading} className="plugin-view-title" tabIndex={-1} data-initial-focus="">
+          {title}
+        </h2>
         {row.summary !== null && (
           <p className="plugin-view-description">{row.summary.description}</p>
         )}
@@ -430,11 +439,9 @@ function Member({
     <li className="plugin-view-member">
       <span>{memberName(member)}</span>
       {enabled && member.standing !== 'in effect' && (
-        <span
-          className="plugin-view-member-trouble"
-          {...(!(member.standing in STANDING) && { title: member.standing })}
-        >
-          <StatusPill tone="caution">{standingOf(member.standing)}</StatusPill> {member.says}
+        <span className="plugin-view-member-trouble" title={unshownWords(member)}>
+          <StatusPill tone="caution">{standingOf(member.standing)}</StatusPill>{' '}
+          {standingWords(member.says)}
         </span>
       )}
       {category !== null && (

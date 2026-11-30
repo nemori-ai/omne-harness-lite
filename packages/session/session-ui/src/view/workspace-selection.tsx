@@ -306,9 +306,11 @@ export function WorkspaceAction({ store, tenant, session }: Props) {
               onPick={picked => select(resourceOf(choices, picked), tell)}
             />
           )}
-          <DropdownMenuItem disabled title={place.hint}>
-            <span className="omne-session-workspace-place">{sentence}</span>
-          </DropdownMenuItem>
+          <DropdownMenuLabel className="omne-session-place-line">
+            <span className="omne-session-workspace-place" title={place.hint}>
+              {sentence}
+            </span>
+          </DropdownMenuLabel>
         </>
       )}
     />

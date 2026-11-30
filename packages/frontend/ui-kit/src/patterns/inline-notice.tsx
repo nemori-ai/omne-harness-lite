@@ -122,6 +122,7 @@ export function InlineNotice({
 export interface NoticeFact {
   readonly kind: 'refused' | 'unavailable' | 'unknown'
   readonly text: string
+  readonly detail?: string | undefined
 }
 
 const FACT_NOTICE_TONE = { refused: 'danger', unavailable: 'caution', unknown: 'unknown' } as const
@@ -138,6 +139,7 @@ export function NoticeLine({
       tone={FACT_NOTICE_TONE[notice.kind]}
       role={notice.kind === 'unknown' ? 'status' : 'alert'}
       {...(action === undefined ? {} : { action })}
+      {...(notice.detail === undefined ? {} : { detail: notice.detail })}
     >
       <p>{notice.text}</p>
     </InlineNotice>

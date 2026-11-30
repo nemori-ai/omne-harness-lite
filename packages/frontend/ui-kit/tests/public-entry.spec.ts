@@ -127,6 +127,7 @@ const REST = [
   'FigureStage',
   'DirectorySearch',
   'Field',
+  'fieldHintId',
   'GlideMenu',
   'ICONS',
   'iconNames',
