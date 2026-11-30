@@ -34,7 +34,6 @@ export type MediaBlockProps = Readonly<{
   content: unknown
   modelRead?: string | undefined
   preview?: true | undefined
-  title?: true | undefined
   openPreview?: (() => void) | undefined
   openWeb?: ((url: string) => void) | undefined
   printDocument?: PrintDocument | undefined
@@ -186,7 +185,7 @@ type Described = Extract<
 >['body']
 
 function useDescription(
-  props: MediaBlockProps,
+  props: Pick<MediaBlockProps, 'client' | 'tenant'>,
   ref: Reference | null,
   asks: boolean,
 ): Described | null {
@@ -361,12 +360,18 @@ function FileLine(
   )
 }
 
+export function FileName(props: Pick<MediaBlockProps, 'client' | 'tenant' | 'content'>) {
+  const read = readBlock(props.content)
+  const described = useDescription(props, typeof read === 'string' ? null : read.ref, true)
+  return typeof read === 'string' ? null : (
+    <>{saveName(nameOf(props.content, described), read.ref.mediaType)}</>
+  )
+}
+
 function FileBlock(props: MediaBlockProps) {
   const read = readBlock(props.content)
   const described = useDescription(props, typeof read === 'string' ? null : read.ref, true)
   const note = described === null ? null : unreadableOf(described.preprocess)
-  if (props.title && typeof read !== 'string')
-    return <>{saveName(nameOf(props.content, described), read.ref.mediaType)}</>
   return (
     <WithRead kind="file" modelRead={props.modelRead} note={note}>
       {typeof read === 'string' ? (

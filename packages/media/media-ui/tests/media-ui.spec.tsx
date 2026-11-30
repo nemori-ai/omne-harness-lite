@@ -32,12 +32,20 @@ const block = defineRenderPoint<MediaBlockSubject>({
   key: 'the kind of the block',
   summary: 'How a block of a message that is not text is drawn, by its kind.',
 })
+const fileName = defineRenderPoint<
+  Pick<MediaBlockSubject, 'session' | 'message' | 'block' | 'content'>
+>({
+  title: 'test',
+  name: 'session.file-name',
+  key: 'the kind of the block',
+  summary: 'The name a person knows a file by.',
+})
 const kindOf = (content: unknown): string => (content as { kind: string }).kind
 
 /** The host of these points is not on this tree: the case stands in for it and declares them. */
 async function startShell() {
   const started = await startBare()
-  for (const point of [attachments, block]) point.declare(started.shell)
+  for (const point of [attachments, block, fileName]) point.declare(started.shell)
   return started
 }
 const all = (entries: readonly { id: string; node: React.ReactNode }[]) =>
@@ -74,6 +82,7 @@ async function mounted(media: FakeMedia, microphone?: Microphone, screenSource?:
     createMediaUiModule({
       composerAttachments: attachments,
       block,
+      fileName,
       drafts: draftsKey,
       ...(microphone === undefined ? {} : { microphone }),
       ...(screenSource === undefined ? {} : { screen: screenSource }),
@@ -800,11 +809,11 @@ describe('消息里一块非文字内容', () => {
     const content = { ...file, ref: { ...ref, mediaType: docx } }
     const { container } = render(
       <span>
-        {block.draw(
+        {fileName.draw(
           shell,
           'file',
-          { session: 'ses_a', message: 'msg_1', block: 'blk_file', content, title: true },
-          () => null,
+          { session: 'ses_a', message: 'msg_1', block: 'blk_file', content },
+          () => '会话读到的名字',
         )}
       </span>,
     )
