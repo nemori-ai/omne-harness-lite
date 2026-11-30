@@ -73,7 +73,7 @@ import { sessionPaperItem, sessionPaperPick, sessionParts } from './parts.ts'
 import { sessionSayItem } from './say-item.ts'
 import { sessionKeys } from './session-keys.tsx'
 import { PaperPicker, PaperSession } from './view/paper.tsx'
-import { SessionListPanel } from './view/session-list-panel.tsx'
+import { SessionListPanel, SessionListRail } from './view/session-list-panel.tsx'
 import { SidePanel } from './view/side-panel.tsx'
 import { SubjectOpener } from './view/subject-opener.tsx'
 import { WorkspaceAction } from './view/workspace-selection.tsx'
@@ -280,7 +280,11 @@ function searchPage(
 
 type ListGiven = Omit<Parameters<typeof SessionListPanel>[0], 'scope' | 'onShow'>
 
-function listItem(shell: ShellService, given: ListGiven): ItemOf<'sidebar'> {
+function listItem(
+  shell: ShellService,
+  given: ListGiven,
+  around: (node: ReactNode) => ReactNode,
+): ItemOf<'sidebar'> {
   const show = (): void => shell.navigate(CONVERSATION_PAGE)
   return {
     id: SESSION_LIST,
@@ -290,6 +294,8 @@ function listItem(shell: ShellService, given: ListGiven): ItemOf<'sidebar'> {
         <SessionListPanel {...given} scope={scope} onShow={show} />
       </PartDrawContext.Provider>
     ),
+    rail: ({ scope }) =>
+      around(<SessionListRail workspaces={given.workspaces} scope={scope} onShow={show} />),
   }
 }
 
@@ -390,7 +396,10 @@ const apply = (
   shell.contribute('float', companionItem(shell, workspaces, background))
   const spoken = sessionSayItem(shell, workspaces, CONVERSATION_PAGE, pictureIntake)
   shell.contribute('say', spoken.item)
-  shell.contribute('sidebar', listItem(shell, { workspaces, places, conversationShown }))
+  shell.contribute(
+    'sidebar',
+    listItem(shell, { workspaces, places, conversationShown }, keys.around),
+  )
   shell.contribute('sidebar', {
     id: ARCHIVED_SESSIONS,
     order: 1,

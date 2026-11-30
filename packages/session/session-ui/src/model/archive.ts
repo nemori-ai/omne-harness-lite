@@ -17,13 +17,14 @@ export type ArchivedView =
   | Readonly<{ kind: 'listed'; title: string; page: Listed }>
   | Readonly<{ kind: 'unreadable'; title: string; reason: string }>
 
-const BY: Readonly<Record<NonNullable<ArchivedItem['archivedBy']>, string>> = {
-  person: '有人归档',
+// A person archiving is the usual way and says nothing; only the other ways are named.
+const BY: Readonly<Record<NonNullable<ArchivedItem['archivedBy']>, string | null>> = {
+  person: null,
   auto: '闲置后自动归档',
   parent: '随上级会话归档',
 }
 
-export const archivedByText = (item: ArchivedItem): string =>
+export const archivedByText = (item: ArchivedItem): string | null =>
   item.archivedBy === null ? '归档方式不明' : BY[item.archivedBy]
 
 // What was withdrawn is said as withdrawn: a call asked to stop is not one proven stopped (C28).

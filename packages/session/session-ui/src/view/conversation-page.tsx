@@ -8,7 +8,9 @@ import {
   DropdownMenuTrigger,
   EmptyState,
   IconButton,
+  LoadingState,
   MoreIcon,
+  OutOfTouch,
   RetryIcon,
   ValuePill,
 } from '@omne-harness/ui-kit'
@@ -230,6 +232,7 @@ function Page({
   const known = state.kind === 'open' || state.kind === 'unavailable' ? state.session : null
   const open = state.kind === 'open' ? state.session : null
   const drawer = useContext(PartDrawContext)
+  const outOfTouch = useBackInTouch(driver)
   if (state.kind === 'none')
     return (
       <div className="omne-session-page" data-empty="" ref={setPage}>
@@ -297,8 +300,8 @@ function Page({
             {drawer === null ? header() : sessionHeader.draw(drawer, header, { title })}
             <div className="omne-session-body">
               <div className="omne-session-main">
-                <ConnectionLine state={state} />
                 <Body state={state} made={made} driver={driver} {...parts} />
+                {outOfTouch ? null : <ConnectionLine state={state} />}
               </div>
               {state.kind === 'open' ? side(state.session, preview) : null}
             </div>
@@ -467,13 +470,20 @@ function CopyItem({ value }: { readonly value: string }) {
   )
 }
 
+/** While the shell says the connection is gone the page says nothing more; once it is back the session is observed now. */
+function useBackInTouch(driver: SessionDriver): boolean {
+  const outOfTouch = useContext(OutOfTouch)
+  const was = useRef(outOfTouch)
+  useEffect(() => {
+    if (was.current && !outOfTouch) driver.backInTouch()
+    was.current = outOfTouch
+  }, [driver, outOfTouch])
+  return outOfTouch
+}
+
 function ConnectionLine({ state }: { readonly state: State }) {
   if (state.kind !== 'open' || state.observation.kind !== 'reconnecting') return null
-  return (
-    <p className="omne-session-connection" role="status">
-      更新断开了，正在第 {state.observation.attempt} 次重连
-    </p>
-  )
+  return <LoadingState className="omne-session-connection" label="更新断开了，正在重连……" />
 }
 
 function Body({
@@ -514,7 +524,7 @@ function Body({
     case 'unavailable':
       return (
         <>
-          <NoticeLine notice={state.notice} />
+          <NoticeLine notice={state.notice} neutral />
           <Conversation
             epoch={state.session}
             content={state.content}

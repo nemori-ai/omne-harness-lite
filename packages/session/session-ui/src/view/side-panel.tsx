@@ -55,7 +55,21 @@ export function SidePanel({ entries }: { readonly entries: readonly SideEntry[] 
     hold(present)
     return () => hold(false)
   }, [hold, present])
-  const active = entries.find(entry => entry.id === chosen) ?? entries[0]
+  const active =
+    entries.find(entry => entry.id === chosen) ??
+    entries.find(entry => (entry.count ?? 0) > 0) ??
+    entries[0]
+  const shown = frame === null || frame.shown
+  const activeId = active?.id
+  useEffect(() => {
+    if (shown && activeId !== undefined && activeId !== chosen) choose(activeId)
+  }, [shown, activeId, chosen, choose])
+  const body = useRef<HTMLDivElement>(null)
+  const tops = useRef(new Map<string, number>())
+  useLayoutEffect(() => {
+    if (body.current !== null && activeId !== undefined)
+      body.current.scrollTop = tops.current.get(activeId) ?? 0
+  }, [activeId])
   if (active === undefined) return null
   const docked = frame === null || frame.wide
   const contents = (
@@ -80,6 +94,8 @@ export function SidePanel({ entries }: { readonly entries: readonly SideEntry[] 
         ) : null}
       </div>
       <div
+        ref={body}
+        onScroll={event => tops.current.set(active.id, event.currentTarget.scrollTop)}
         className="omne-session-side-body"
         role="group"
         aria-label={titleOf(active)}
@@ -95,7 +111,7 @@ export function SidePanel({ entries }: { readonly entries: readonly SideEntry[] 
     </>
   )
   if (docked) {
-    const open = frame === null || frame.shown
+    const open = shown
     return (
       <aside
         id={frame?.sideId}

@@ -109,6 +109,7 @@ export type FoldedOption = Readonly<{
   label: string
   group?: string | undefined
   note?: string | null
+  detail?: string
   disabled?: boolean
 }>
 
@@ -181,7 +182,14 @@ export function FoldedChoice({
                   value={option.value}
                   disabled={option.disabled ?? false}
                 >
-                  {option.label}
+                  {option.detail === undefined ? (
+                    option.label
+                  ) : (
+                    <span className="omne-session-option-text">
+                      {option.label}
+                      <span className="omne-session-option-detail">{option.detail}</span>
+                    </span>
+                  )}
                   {option.note === undefined || option.note === null ? null : (
                     <span className="omne-session-model-note">（{option.note}）</span>
                   )}

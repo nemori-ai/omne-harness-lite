@@ -25,6 +25,16 @@
   .omne-sessions-new:hover {
     color: var(--omne-ink-primary);
   }
+  /* On the rail it is one circle of the rail's column, as the account's is. */
+  .omne-sessions-new-rail {
+    width: var(--omne-nav-row-height);
+    height: var(--omne-nav-row-height);
+    border-radius: var(--omne-radius-pill);
+    color: var(--omne-ink-muted);
+  }
+  .omne-sessions-new-rail:hover {
+    color: var(--omne-ink-primary);
+  }
   .omne-sessions-new > svg {
     width: var(--omne-icon-label);
     height: var(--omne-icon-label);
@@ -101,6 +111,12 @@
     margin: 0;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
+  }
+  /* A kind with no sessions says so on the rows' own left edge, a block below the tabs. */
+  .omne-sessions > .omne-sessions-note {
+    margin-top: var(--omne-space-block);
+    padding: var(--omne-row-padding);
+    padding-block: 0;
   }
   /* The archived sessions open in place under their row; a row cannot be opened, so it has no pointer and no hover. */
   .omne-archived {
@@ -279,6 +295,15 @@
     gap: 8px;
     padding: 4px 8px;
   }
+  /* A mode's name with what it does under it, in the faint ink of a description (W1 h-04). */
+  .omne-session-option-text {
+    display: flex;
+    flex-direction: column;
+  }
+  .omne-session-option-detail {
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
   .omne-session-model-note {
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
@@ -321,9 +346,15 @@
     min-width: 0;
     margin: 0;
   }
-  /* A broken observation is said once, under the heading; connecting and live say nothing. */
+  /* A broken observation is said once, under the heading, over the transcript's top edge: it comes and goes and moves
+   nothing. Connecting and live say nothing. */
   .omne-session-connection {
-    margin: 0;
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 0;
+    padding-block: var(--omne-space-inline);
+    background: var(--omne-surface-page);
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
     line-height: var(--omne-leading-wrapped);
@@ -582,6 +613,7 @@
    leaves (conversation.css `.conversation-main`). What leads it under the heading's hairline, when it is not the
    transcript, stands as far below the line as the transcript's first row does. */
   .omne-session-main {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--omne-space-inline);
@@ -934,6 +966,23 @@
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
   }
+  /* In a narrow window the field and its row stand side by side, so an empty composer does not take half the height
+   left to read (W1 n-01); what the helper says goes under both. */
+  @media (max-width: 767px) {
+    .omne-composer {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+    .omne-composer-field {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+    .omne-composer-blocked {
+      flex-basis: 100%;
+      order: 1;
+    }
+  }
   .omne-composer-blocked {
     display: flex;
     align-items: center;
@@ -956,6 +1005,11 @@
     flex: none;
     align-items: center;
     gap: var(--omne-space-inline);
+  }
+  .omne-composer-attachments {
+    display: flex;
+    align-items: center;
+    min-width: 0;
   }
   .omne-session-status {
     display: flex;
