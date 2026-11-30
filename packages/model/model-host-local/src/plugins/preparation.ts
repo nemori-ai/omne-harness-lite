@@ -86,6 +86,17 @@ function declarationsOf(
   return { ok: [first.ok, ...more] }
 }
 
+type Binding = ModelPreparationLease['bindings'][number]
+
+function parametersOf(
+  binding: Binding,
+  input: Parameters<Binding['rules']['plan']>[0],
+): { ok: readonly ParameterAdoption[] } | Failed {
+  if (binding.rules.parameters !== undefined) return binding.rules.parameters(input)
+  const planned = binding.rules.plan(input)
+  return 'ok' in planned ? { ok: planned.ok.parameters } : planned
+}
+
 function requestOf(
   input: PrepareInput,
   lease: ModelPreparationLease,
@@ -93,9 +104,9 @@ function requestOf(
   const { profile, assembled } = input
   const adoptions: ParameterAdoption[] = []
   for (const binding of lease.bindings) {
-    const planned = binding.rules.plan({ profile, supplier: binding.supplier, assembled })
+    const planned = parametersOf(binding, { profile, supplier: binding.supplier, assembled })
     if (!('ok' in planned)) return planned
-    adoptions.push(...planned.ok.parameters)
+    adoptions.push(...planned.ok)
   }
   const declarations = declarationsOf(profile.definition.suppliers)
   if (!('ok' in declarations)) return declarations
