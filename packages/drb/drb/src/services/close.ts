@@ -14,7 +14,7 @@ import {
   type SettleEvent,
 } from '@omne-harness/drb-contract'
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
-import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
+import { liveOf, type DrbDependencies } from './context.ts'
 
 const RECORDS = 100_000
 const STAYS = [
@@ -42,7 +42,10 @@ function tracked(operations: Operations) {
 const NOTHING = { kind: 'read' as const, value: [] }
 type Standing = Omit<Impact, 'unsettled'> & Readonly<{ calls: readonly string[] }>
 
-/** Who uses it, who follows it, which schedules intend it and which of its calls are not settled: one port unread, and none of it is known. */
+/**
+ * Who uses it, who follows it, which schedules intend it and which of its calls are not settled. A port this deployment
+ * does not adapt has nothing of its own to add; a port that is adapted and cannot be read makes the whole of it unknown.
+ */
 async function standingAt(
   deps: DrbDependencies,
   asker: Asker,
@@ -50,14 +53,11 @@ async function standingAt(
   made: readonly string[],
 ): Promise<PortRead<Standing>> {
   const { consumers, subscriptions, schedules, programCalls } = deps.ports()
-  const none = <T>(name: string): PortRead<T> => ({ kind: 'unavailable', reason: NO_PORT(name) })
-  const unsettled = () =>
-    programCalls?.unsettled(asker.tenant, made) ?? none<readonly string[]>('program-calls')
   const [users, subscribers, intending, live] = await Promise.all([
-    consumers?.using(asker.tenant, id) ?? none<readonly { ref: string }[]>('consumers'),
+    consumers?.using(asker.tenant, id) ?? NOTHING,
     subscriptions?.of(asker.tenant, id) ?? NOTHING,
     schedules?.intending(asker.tenant, id) ?? NOTHING,
-    made.length === 0 ? NOTHING : unsettled(),
+    made.length === 0 ? NOTHING : (programCalls?.unsettled(asker.tenant, made) ?? NOTHING),
   ])
   if (users.kind === 'unavailable') return users
   if (subscribers.kind === 'unavailable') return subscribers

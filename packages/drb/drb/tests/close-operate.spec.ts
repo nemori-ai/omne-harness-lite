@@ -2,18 +2,7 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { canonicalImpact, type Drb, type DrbId, type Instant } from '@omne-harness/drb-contract'
 import { directoryKind } from '../src/testing/index.ts'
-import {
-  AGENT,
-  ASKER,
-  codeOf,
-  dir,
-  inner,
-  OTHER,
-  PERSON,
-  TENANT,
-  valueOf,
-  world,
-} from './world.ts'
+import { AGENT, ASKER, codeOf, dir, inner, OTHER, PERSON, TENANT, valueOf, world } from './world.ts'
 
 const UNREAD = { kind: 'unavailable' } as const
 const UNREADABLE = { kind: 'basis-unavailable', reason: 'the DRB storage cannot be read now' }
@@ -75,6 +64,28 @@ const operate = (
   })
 
 describe('what the impact says', () => {
+  it('reads an empty contribution from a port this deployment does not adapt, and none of it when an adapted port cannot be read', async () => {
+    const w = world()
+    const id = await w.make('book', [['drafts', dir('/drafts')]])
+    w.ports.without('consumers', 'subscriptions', 'schedules', 'programCalls')
+    expect(valueOf(await w.services.close.impact(ASKER, id, 'release')).impact).toEqual({
+      users: [],
+      subscribers: [],
+      schedules: [],
+      unsettled: [],
+    })
+    const w2 = world()
+    const id2 = await w2.make('book', [['drafts', dir('/drafts')]])
+    w2.ports.selected.set('session-1', id2)
+    const using = w2.ports.ports().consumers
+    if (using !== undefined)
+      using.using = async () => ({ kind: 'unavailable', reason: 'the session directory is down' })
+    expect(await w2.services.close.impact(ASKER, id2, 'release')).toEqual({
+      kind: 'basis-unavailable',
+      reason: 'the session directory is down',
+    })
+  })
+
   it('is the view of what stays and a basis that is the digest of the impact, with the last entry it saw', async () => {
     const w = world()
     const id = await w.make('Spring', [['drafts', dir('/drafts')]])
@@ -178,28 +189,23 @@ describe('what the impact says', () => {
     expect(view.impact.unsettled).toEqual(['call-1', 'operation #6'])
   })
 
-  it('says a port that is not adapted, when the impact needs it', async () => {
+  it('counts a port this deployment does not adapt as nothing, and still names it when the action itself needs the port', async () => {
     const w = world()
     const id = await w.make('Spring', [['drafts', dir('/drafts')]])
-    w.ports.without('consumers')
-    expect(await w.services.close.impact(ASKER, id, 'release')).toEqual({
-      kind: 'basis-unavailable',
-      reason: 'nothing adapts the port "consumers" of DRB now',
+    w.ports.without('consumers', 'subscriptions', 'schedules')
+    expect(valueOf(await w.services.close.impact(ASKER, id, 'release')).impact).toEqual({
+      users: [],
+      subscribers: [],
+      schedules: [],
+      unsettled: [],
     })
     const quiet = world()
     const bare = await quiet.make('bare', [['drafts', dir('/drafts')]])
-    valueOf(await operate(quiet, bare, 'drafts.write'))
     quiet.ports.without('programCalls')
-    expect(await quiet.services.close.impact(ASKER, bare, 'release')).toEqual({
-      kind: 'basis-unavailable',
-      reason: 'nothing adapts the port "program-calls" of DRB now',
-    })
-    const none = world()
-    const idle = await none.make('idle', [])
-    none.ports.without('programCalls')
     expect(
-      valueOf(await none.services.close.impact(ASKER, idle, 'release')).impact.unsettled,
+      valueOf(await quiet.services.close.impact(ASKER, bare, 'release')).impact.unsettled,
     ).toEqual([])
+    expect((await operate(quiet, bare, 'drafts.write')).kind).toBe('basis-unavailable')
   })
 })
 

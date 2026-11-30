@@ -44,6 +44,19 @@ describe('a side with several roots allows the union of what lies below each', (
     )
   })
 
+  it('keeps the root that comes first when two hold a path equally deep, however each is spelled', () => {
+    for (const roots of [
+      ['/w/a', '/w/a/'],
+      ['/w//a', '/w/a'],
+      ['/w/a', '/w/./a'],
+    ] as const) {
+      expect(scopeRootOf({ read: roots }, 'read', '/w/a/x', 'linux'), String(roots)).toBe(roots[0])
+      expect(scopeRootOf({ read: [...roots].reverse() }, 'read', '/w/a/x', 'linux')).toBe(
+        roots[roots.length - 1],
+      )
+    }
+  })
+
   it('allows nothing on a side with no root at all, unlike a side left out', () => {
     expect(withinScope({ read: [] }, 'read', '/w/a', 'linux')).toBe(false)
     expect(withinScope({ read: [] }, 'write', '/w/a', 'linux')).toBe(true)
