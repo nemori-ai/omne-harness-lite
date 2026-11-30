@@ -50,6 +50,10 @@ function within(work: Promise<unknown>, ms: number): Promise<boolean> {
   })
 }
 
+const outside = (ledger: Ledger, tenant: string | undefined): boolean =>
+  ledger.scope?.kind === 'system' ||
+  (tenant !== undefined && ledger.scope?.kind === 'tenant' && ledger.scope.tenant !== tenant)
+
 /** Which writes of each domain took effect and which of them a sync of the log covered. */
 export class Durability {
   readonly #ledgers = new Map<string, Ledger>()
@@ -104,16 +108,21 @@ export class Durability {
   }
 
   async #cover(ledger: Ledger, tenant: string | undefined): Promise<string | null> {
-    const outside = (): boolean =>
-      ledger.scope?.kind === 'system' ||
-      (tenant !== undefined && ledger.scope?.kind === 'tenant' && ledger.scope.tenant !== tenant)
-    if (outside()) return null
+    if (outside(ledger, tenant)) return null
     const upTo = ledger.sent
     if (ledger.broken === null && ledger.synced >= upTo) return null
+    if (!(await this.#answered(ledger, upTo))) return ANSWER_WAIT_EXPIRED
+    return outside(ledger, tenant) ? null : this.#syncedTo(ledger, upTo)
+  }
+
+  #answered(ledger: Ledger, upTo: number): Promise<boolean> {
     const before = [...ledger.unanswered].filter(([order]) => order <= upTo).map(([, wait]) => wait)
-    if (before.length > 0 && !(await within(Promise.all(before), this.#deps.answerWaitMs)))
-      return ANSWER_WAIT_EXPIRED
-    if (outside()) return null
+    return before.length === 0
+      ? Promise.resolve(true)
+      : within(Promise.all(before), this.#deps.answerWaitMs)
+  }
+
+  async #syncedTo(ledger: Ledger, upTo: number): Promise<string | null> {
     for (;;) {
       if (ledger.broken !== null) return ledger.broken
       if (ledger.synced >= upTo) return null
