@@ -90,9 +90,6 @@
     color: var(--omne-ink-primary);
     text-align: left;
   }
-  .omne-session-item:disabled {
-    opacity: 0.6;
-  }
   .omne-session-item-title,
   .omne-archived-title {
     display: block;

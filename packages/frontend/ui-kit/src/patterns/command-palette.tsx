@@ -9,6 +9,7 @@ import {
   type MouseEvent,
 } from 'react'
 import { Input } from '../controls/input.tsx'
+import { SearchIcon } from '../icons/index.ts'
 import { cn } from '../lib/utils.ts'
 import { EmptyState } from './empty-state.tsx'
 import { KeyCap } from './key-cap.tsx'
@@ -150,7 +151,7 @@ export function CommandPalette({
             aria-label={label}
             className="omne-palette-list"
           >
-            {shown.length === 0 ? <EmptyState title={empty} still /> : null}
+            {shown.length === 0 ? <EmptyState icon={SearchIcon} title={empty} still /> : null}
             {groupsOf(shown).map(([group, members]) => (
               <div key={group} role={picking ? 'group' : 'list'} aria-label={group}>
                 <p className="omne-palette-group" aria-hidden="true">

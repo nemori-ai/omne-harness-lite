@@ -190,29 +190,18 @@ describe('会话列表的行', () => {
 })
 
 describe('会话列表的加载、空与读不到', () => {
-  it('读得快时什么加载字都不出现：首页读完在一个入场之内，没有一刻写「正在读会话列表……」', async () => {
-    document.documentElement.style.setProperty('--omne-motion-enter', '240ms')
-    vi.useFakeTimers()
-    try {
-      const fake = createFakeClient()
-      await mountModule(fake.client, TENANT)
-      const first = await fake.next('list-sessions')
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(200)
-      })
-      expect(list().textContent).not.toContain('正在读会话列表')
-      first.answer(listPage([listed('ses_a', '甲')]))
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(400)
-      })
-      expect(list().textContent).not.toContain('正在读会话列表')
-    } finally {
-      vi.useRealTimers()
-      document.documentElement.style.removeProperty('--omne-motion-enter')
-    }
+  it('读的时候是共用的加载件：它自己晚一个入场才显示，读得快时看不到；读完就收起', async () => {
+    const fake = createFakeClient()
+    await mountModule(fake.client, TENANT)
+    const first = await fake.next('list-sessions')
+    await settle()
+    expect(within(list()).getByRole('status').className).toContain('omne-loading-state')
+    first.answer(listPage([listed('ses_a', '甲')]))
+    await settle()
+    expect(list().textContent).not.toContain('正在读会话列表')
   })
 
-  it('读得慢时晚一个入场才写「正在读会话列表……」；空时列表什么都不写，主区的那一句已经说了，顶上就是「新建会话」', async () => {
+  it('读的时候写「正在读会话列表……」；空时列表什么都不写，主区的那一句已经说了，顶上就是「新建会话」', async () => {
     const fake = createFakeClient()
     await mountModule(fake.client, TENANT)
     const first = await fake.next('list-sessions')
@@ -227,13 +216,15 @@ describe('会话列表的加载、空与读不到', () => {
     expect(screen.getAllByRole('button', { name: '新建会话' })).toHaveLength(1)
   })
 
-  it('有了行之后，活动后的重读不出加载的字', async () => {
+  it('建会话时别的行照常，不整列变淡；有了行之后，活动后的重读不出加载的字', async () => {
     const fake = createFakeClient()
     await mountModule(fake.client, TENANT)
     ;(await fake.next('list-sessions')).answer(listPage([listed('ses_a', '甲')]))
     await settle()
     fireEvent.click(screen.getByRole('button', { name: '新建会话' }))
-    ;(await fake.next('create-session')).answer({
+    const create = await fake.next('create-session')
+    expect(screen.getByRole('button', { name: /甲/u }).hasAttribute('disabled')).toBe(false)
+    create.answer({
       outcome: 'succeeded',
       body: { session: 'ses_new', recovered: false },
     })
@@ -465,7 +456,6 @@ describe('the session list as a person sees it', () => {
       <SessionListView
         list={read}
         current={null}
-        locked={false}
         onOpen={onOpen}
         driver={{ loadList: vi.fn(), loadMoreSessions: vi.fn() } as never}
       />,
@@ -505,14 +495,24 @@ describe('the session list as a person sees it', () => {
     page: { sessions, next, completeness: 'complete' },
   })
   const view = (list: SessionList, driver: object = {}) => (
-    <SessionListView
-      list={list}
-      current={null}
-      locked={false}
-      onOpen={vi.fn()}
-      driver={driver as never}
-    />
+    <SessionListView list={list} current={null} onOpen={vi.fn()} driver={driver as never} />
   )
+
+  it('only a session that comes in above the rows already shown arrives; the first page and rows read on the end do not', () => {
+    const arriving = () =>
+      within(screen.getByRole('navigation', { name: '会话列表' }))
+        .getAllByRole('listitem')
+        .filter(row => row.hasAttribute('data-arriving'))
+        .map(row => row.textContent?.slice(0, 4))
+    const C = item('e')
+    const { rerender } = render(view(listOf([A, B], null)))
+    expect(arriving()).toEqual([])
+    rerender(view(listOf([A, B, C], null)))
+    expect(arriving()).toEqual([])
+    const D = item('f')
+    rerender(view(listOf([D, A, B, C], null)))
+    expect(arriving()).toEqual(['会话 f'])
+  })
 
   it('draws no relation tabs while every session is a main one; they come with the first other kind', () => {
     const { rerender } = render(view(listOf([A, B], null)))

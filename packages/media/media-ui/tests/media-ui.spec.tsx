@@ -461,7 +461,7 @@ describe('消息里一块非文字内容', () => {
   const reads = (media: FakeMedia) =>
     media.calls.filter(call => call.operation === 'read-media-page').map(call => call.body)
 
-  it('图片画成缩略图：带显示目标读一份小的；点开读原件，再点收起', async () => {
+  it('图片画成缩略图：带显示目标读一份小的；点开读原件，再点收起，焦点一直在这张图上', async () => {
     const media = fakeMedia(4)
     stored(media)
     const { shell } = await mounted(media)
@@ -487,7 +487,10 @@ describe('消息里一块非文字内容', () => {
         },
       },
     ])
-    fireEvent.click(screen.getByRole('button', { name: '看原图' }))
+    const picked = screen.getByRole('button', { name: '看原图' })
+    picked.focus()
+    fireEvent.click(picked)
+    expect(document.activeElement).toBe(picked)
     await settle()
     expect(
       reads(media)
@@ -501,7 +504,7 @@ describe('消息里一块非文字内容', () => {
     expect(screen.getByRole('img', { name: '图片 64×48' }).getAttribute('src')).toBe('blob:made-2')
     fireEvent.click(screen.getByRole('button', { name: '收起' }))
     await settle()
-    expect(screen.getByRole('button', { name: '看原图' })).not.toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '看原图' }))
   })
 
   it('宿主重画时不重读：同一块的图片只读一遍', async () => {

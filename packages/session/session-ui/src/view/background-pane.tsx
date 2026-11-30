@@ -14,6 +14,7 @@ import {
   StateWord,
   StopIcon,
   type StateLabel,
+  ProcessIcon,
 } from '@omne-harness/ui-kit'
 import {
   useCallback,
@@ -174,7 +175,7 @@ export function BackgroundPane({
   return (
     <section className="omne-background-pane" aria-label="本会话的后台调用">
       {view.calls.length === 0 ? (
-        <EmptyState title="没有在后台的调用。" />
+        <EmptyState icon={ProcessIcon} title="没有在后台的调用。" />
       ) : (
         <ul className="omne-background-calls">
           {view.calls.map(call => (

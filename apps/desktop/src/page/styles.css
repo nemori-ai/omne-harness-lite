@@ -14,6 +14,8 @@ body,
   padding: var(--omne-space-page);
   color: var(--omne-ink-muted);
   text-align: center;
+  animation: omne-fade-up var(--omne-motion-enter) var(--omne-motion-ease-enter)
+    var(--omne-motion-enter) both;
 }
 
 .shell-skip {
@@ -629,11 +631,6 @@ html[data-face='back'] .booting {
   letter-spacing: var(--omne-reading-tracking);
 }
 
-.shell-connecting {
-  animation: omne-fade-up var(--omne-motion-enter) var(--omne-motion-ease-enter)
-    var(--omne-motion-enter) both;
-}
-
 /* The layout is the one the shell draws, not a media query of its own, so the sidebar and its seat change in the
    same moment as the components do. */
 .shell-front[data-layout='wide']:has(> .shell-sidebar) {
@@ -714,8 +711,7 @@ html[data-face='back'] .booting {
   .shell-front > .shell-sidebar[data-width] {
     transition: none !important;
   }
-  .shell-page,
-  .shell-connecting {
+  .shell-page {
     animation: none;
   }
 }
