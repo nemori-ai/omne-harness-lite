@@ -310,8 +310,13 @@ describe('the strategy record of a recipient, read and set by the owner', () => 
     })
   })
 
-  it('lets only the owner set one, and the authority decide who reads and sets', async () => {
+  it('lets an agent set its own, and the authority decide who reads and sets', async () => {
     const w = strategyWorld(null, null)
+    const own = { kind: 'agent', ref: 's-1' } as const
+    expect(await w.subscriptions.setStrategy(w.as('s-1'), own, null)).toMatchObject({
+      kind: 'done',
+      recalled: true,
+    })
     w.authority.answer(() => 'denied')
     expect(await w.subscriptions.strategy(w.ctx, PERSON)).toEqual({
       kind: 'refused',

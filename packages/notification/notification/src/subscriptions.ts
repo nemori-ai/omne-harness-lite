@@ -242,7 +242,6 @@ function strategyMethods(
   async function settable(ctx: CallContext, input: RecipientRef) {
     const recipient = parseWith(recipientRefSchema, input)
     if ('refused' in recipient) return { stop: refuse('invalid-request') } as const
-    if (ctx.actor.kind !== 'owner') return { stop: refuse('not-permitted') } as const
     const blocked = await gate(ctx, 'subscribe-for', recipient.ok)
     return blocked === null ? ({ recipient: recipient.ok } as const) : ({ stop: blocked } as const)
   }

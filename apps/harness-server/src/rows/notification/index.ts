@@ -50,6 +50,7 @@ import { createNotificationAuthority } from './authority.ts'
 import { subscriptionCreators } from './creators.ts'
 import { createTenantBindings, NOTIFICATION_PARTICIPANTS, type Combination } from './binding.ts'
 import { OWNER_POSTS } from './owner-source.ts'
+import { zoneOf } from './zone.ts'
 import { createStandingItemsReader, standingContribution } from './standing.ts'
 
 export const notificationConfig = z.strictObject({ policy: notificationPolicySchema })
@@ -121,6 +122,7 @@ export const notificationRow = defineRow({
           scope: () => ctx.get(runtimeContextTenantScopeKey),
           principal: async tenant => ctx.get(tenantScopePrincipalsKey)?.forTenant(tenant) ?? null,
         }),
+        zone: zoneOf(ctx),
       },
       clock: { now: nowOf(ctx) },
       timers: runTimeOf(ctx),
