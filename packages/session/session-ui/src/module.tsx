@@ -412,10 +412,8 @@ const apply = (
   shell.contribute('float', companionItem(shell, workspaces, background))
   const spoken = sessionSayItem(shell, workspaces, CONVERSATION_PAGE, pictureIntake)
   shell.contribute('say', spoken.item)
-  shell.contribute(
-    'sidebar',
-    listItem(shell, { workspaces, places, conversationShown }, keys.around),
-  )
+  const list = listItem(shell, { workspaces, places, conversationShown }, keys.around)
+  shell.contribute('sidebar', list)
   shell.contribute('sidebar', {
     id: ARCHIVED_SESSIONS,
     order: 1,
