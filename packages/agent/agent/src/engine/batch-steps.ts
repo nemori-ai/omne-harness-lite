@@ -1,5 +1,5 @@
 import type { ContentBlock } from '@omne-harness/content-block'
-import { resolveToolInvocationRef } from '@omne-harness/tool-contract'
+import { resolveToolInvocationRef, type ToolTerminal } from '@omne-harness/tool-contract'
 import type { Message } from '@omne-harness/message'
 import {
   loopSendable,
@@ -16,8 +16,10 @@ import {
   type LoopRecordEntry,
   type LoopRecordRead,
   type LoopRecordView,
+  type LoopSlot,
   type LoopVerdict,
   type PendingCall,
+  type ProducedResult,
   type ReceivedEntry,
 } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
@@ -37,7 +39,7 @@ import type { LoopDrive, Step } from './drive.ts'
 import { askedAction, type ActCall } from './model-call.ts'
 import { admissionPlace, guidanceWords } from './admission-steps.ts'
 import { BatchJudging } from './batch-judging.ts'
-import { isSaid } from './message-steps.ts'
+import { isSaid, type MessageAt } from './message-steps.ts'
 import { toolAnswer } from './reading.ts'
 import { toolResultOf } from './result-steps.ts'
 
@@ -61,7 +63,7 @@ export class BatchSteps<P, B extends ContentBlock> {
     const acts = view.acts.filter(act => act.call === batch.call)
     if (acts.some(act => act.verdict === null)) return this.judging.judge(read, view, batch)
     const denied = acts.findIndex(act => act.verdict?.kind === 'denied' && act.slot === null)
-    if (denied >= 0) return this.deny(read, batch, acts[denied]!, denied)
+    if (denied >= 0) return this.fill(read, batch.call, acts[denied]!.action, denied, DENIED)
     const [first] = loopSendable(view, batch.call)
     if (first !== undefined)
       return this.send(
@@ -70,6 +72,8 @@ export class BatchSteps<P, B extends ContentBlock> {
         acts.findIndex(act => act.action === first),
       )
     if (acts.some(act => act.slot === null)) return 'idle'
+    const unsaid = acts.findIndex(act => !act.said)
+    if (unsaid >= 0) return this.tell(read, batch, acts[unsaid]!, unsaid)
     return this.host.commit(read, batch.call, 'fed', {
       append: [{ kind: 'fed', call: batch.call, answer: { kind: 'slots' } }],
     })
@@ -88,74 +92,26 @@ export class BatchSteps<P, B extends ContentBlock> {
     return succeed({ ...found.ok, act: judgedAs(found.ok.act, verdict) })
   }
 
-  private async deny(
+  private fill(
     read: LoopRecordRead,
-    batch: BatchCall,
-    { verdict }: LoopAct,
+    call: number,
+    action: ActionId,
     index: number,
-  ): Promise<Step> {
-    const { call } = batch
-    const proposed = await this.proposed(batch, index, verdict)
-    if ('failure' in proposed) return this.host.unless(proposed.failure)
-    const { action, act } = proposed.ok
-    if (verdict?.kind !== 'denied') throw new TypeError(`call ${call} denies ${action} unjudged`)
-    const last = this.host.cards.rounds(this.host.folded(read), admissionPlace(call, action)).at(-1)
-    const words = verdict.category === 'guidance' ? guidanceWords(read, last) : null
-    const { execution } = this.host
-    const message =
-      verdict.by === 'tool-requests'
-        ? answeredCandidate(execution, act, verdict.reason)
-        : verdict.category === null
-          ? uncheckedCandidate(execution, act)
-          : deniedCandidate(execution, act, { category: verdict.category, words })
-    const evidence = agentEvidence(`${this.host.execution}/${action}/denied`, verdict)
-    return this.answered(read, call, index, { action, message, evidence, slot: { kind: 'denied' } })
+    slot: LoopSlot,
+  ) {
+    return this.host.commit(read, call, `${slot.kind}-${index}`, {
+      append: [{ kind: 'slot', call, action, slot }],
+    })
   }
 
-  async unanswered(
+  unanswered(
     read: LoopRecordRead,
     view: LoopRecordView,
     owed: OutsideCall,
-    { why, reason }: Unanswered,
-    stance: Stance,
+    { why }: Unanswered,
   ): Promise<Step> {
-    const { call, action } = owed
-    const index = slotIndex(view, owed)
     const slot = { kind: 'refused', reason: UNANSWERED[why] } as const
-    if (stance === 'closing')
-      return this.host.commit(read, call, `refused-${index}`, {
-        append: [{ kind: 'slot', call, action, slot }],
-      })
-    const verdict = view.acts.find(item => item.action === action)?.verdict ?? null
-    const proposed = await this.proposed(batchAt(view, call), index, verdict)
-    if ('failure' in proposed) return this.host.unless(proposed.failure)
-    const { execution } = this.host
-    const { act } = proposed.ok
-    const message =
-      why === 'refused'
-        ? deniedCandidate(execution, act, { category: 'rule', words: null })
-        : answeredCandidate(execution, act, UNANSWERED[why])
-    const evidence = agentEvidence(`${execution}/${action}/${why}`, reason)
-    return this.answered(read, call, index, { action, message, evidence, slot })
-  }
-
-  private async answered(
-    read: LoopRecordRead,
-    call: number,
-    index: number,
-    { action, message, evidence, slot }: Answered,
-  ): Promise<Step> {
-    const source = { kind: 'action-denied' as const, action, evidence }
-    const said = await this.host.messages.say(
-      read,
-      { call, slot: `message-${index}`, source },
-      message,
-    )
-    if (!isSaid(said)) return said
-    return this.host.commit(read, call, `${slot.kind}-${index}`, {
-      append: [{ kind: 'slot', call, action, slot }],
-      ...said.parts,
-    })
+    return this.fill(read, owed.call, owed.action, slotIndex(view, owed), slot)
   }
 
   private async send(read: LoopRecordRead, batch: BatchCall, index: number): Promise<Step> {
@@ -188,8 +144,6 @@ export class BatchSteps<P, B extends ContentBlock> {
     owed: OutsideCall,
     stance: Stance,
   ): Promise<Step> {
-    const underway = answering(read, owed)
-    if (underway !== null) return this.unanswered(read, view, owed, underway, stance)
     const standing = await this.host.life.stand(read, view, owed, stance)
     switch (standing.kind) {
       case 'moved':
@@ -198,7 +152,7 @@ export class BatchSteps<P, B extends ContentBlock> {
       case 'unknown':
         return 'idle'
       case 'unanswered':
-        return this.host.life.unanswered(read, view, owed, standing, stance)
+        return this.host.life.unanswered(read, view, owed, standing)
       case 'placeholder':
       case 'arrived':
         break
@@ -210,32 +164,11 @@ export class BatchSteps<P, B extends ContentBlock> {
       throw new TypeError(`${act.action} has a delivery but no associated tool effect`)
     const sent = { act, effect, index }
     return standing.kind === 'placeholder'
-      ? this.background(read, batch, sent, standing.entry)
+      ? this.fill(read, batch.call, act.action, index, { kind: 'background' })
       : this.result(read, batch, sent, effect.pending, standing.entry)
   }
 
-  private async background(
-    read: LoopRecordRead,
-    batch: BatchCall,
-    { act, index }: Sent,
-    entry: ReceivedEntry,
-  ): Promise<Step> {
-    const notice = await this.placeholderOf(batch, index, entry, act.verdict)
-    if ('failure' in notice) return this.host.unless(notice.failure)
-    const { message, call, result } = notice.ok
-    const source = { kind: 'tool-result' as const, action: act.action, call, result }
-    const at = { call: batch.call, slot: `message-${index}`, source }
-    const said = await this.host.messages.say(read, at, message)
-    if (!isSaid(said)) return said
-    return this.host.commit(read, batch.call, `background-${index}`, {
-      append: [
-        { kind: 'slot', call: batch.call, action: act.action, slot: { kind: 'background' } },
-      ],
-      ...said.parts,
-    })
-  }
-
-  // A result fills its slot only after the action's pass after it ended: its candidate may be rewritten there.
+  // A result fills its slot after the action's pass after it ended; the message step reads the pass back.
   private async result(
     read: LoopRecordRead,
     batch: BatchCall,
@@ -261,27 +194,125 @@ export class BatchSteps<P, B extends ContentBlock> {
     const each = { ...place, dimension: { scope: 'each' as const }, purpose: null }
     const passed = await host.pass(read, batch.call, id, each, subject)
     if (typeof passed !== 'object' || !('effect' in passed)) return passed
-    const rewritten = (passed.effect.subject as Readonly<{ candidate?: typeof candidate }>)
-      .candidate
     const slot: LoopRecordEntry = {
       kind: 'slot',
       call: batch.call,
       action: id,
       slot: { kind: 'received', consumption: entry.consumption },
     }
-    if (result.producer.kind !== 'tool') throw new TypeError(`${id} has no tool call`)
-    const said = {
-      message: rewritten ?? candidate,
-      at: {
-        call: batch.call,
-        slot: `message-${index}`,
-        source: { kind: 'tool-result' as const, action: id, call: result.producer.call, result },
-      },
-    }
-    return host.results.present(read, batch.call, entry.consumption, result, said, {
+    return host.results.present(read, batch.call, entry.consumption, result, null, {
       entry: slot,
       index,
     })
+  }
+
+  // Every slot filled: the tool messages go into history in the order named, each after its pass (none for background).
+  private async tell(read: LoopRecordRead, batch: BatchCall, act: LoopAct, index: number) {
+    const { call } = batch
+    const told = await this.told(read, batch, act, index)
+    if ('failure' in told) return this.host.unless(told.failure)
+    const { message, source, outcome } = told.ok
+    const id = act.action
+    const each = {
+      id: `${id}/after_action`,
+      action: id,
+      position: 'after_action',
+      dimension: { scope: 'each' },
+      purpose: null,
+    } as const
+    const passed =
+      outcome === null
+        ? null
+        : await this.host.pass(read, call, id, each, { action: id, candidate: message, outcome })
+    if (passed !== null && (typeof passed !== 'object' || !('effect' in passed))) return passed
+    const rewritten = (passed?.effect.subject as Readonly<{ candidate?: Message }> | undefined)
+      ?.candidate
+    const at = { call, slot: `message-${index}`, source }
+    const said = await this.host.messages.say(read, at, rewritten ?? message)
+    if (!isSaid(said)) return said
+    const diagnostic = `the tool message of ${id} was rejected: ${said.rejected}`
+    const failed = { kind: 'failed', consumption: null, cause: REJECTED, diagnostic } as const
+    const entry: LoopRecordEntry =
+      said.rejected === null
+        ? { kind: 'said', call, action: id }
+        : { kind: 'fed', call, answer: failed }
+    return this.host.commit(read, call, `said-${index}`, { append: [entry], ...said.parts })
+  }
+
+  private async told(
+    read: LoopRecordRead,
+    batch: BatchCall,
+    act: LoopAct,
+    index: number,
+  ): Promise<Outcome<Told, Failure>> {
+    const { host } = this
+    const { slot, verdict, action } = act
+    if (slot?.kind === 'background') {
+      const entry = await this.receivedAs(toolConsumption(host.execution, action), 'placeholder')
+      if ('failure' in entry) return entry
+      const held = await this.placeholderOf(batch, index, entry.ok, verdict)
+      if ('failure' in held) return held
+      const { message, call, result } = held.ok
+      return succeed({
+        message,
+        source: { kind: 'tool-result', action, call, result },
+        outcome: null,
+      })
+    }
+    const proposed = await this.proposed(batch, index, verdict)
+    if ('failure' in proposed) return proposed
+    if (slot?.kind === 'received') return this.resultTold(act, slot.consumption, proposed.ok.act)
+    const refused = slot?.kind === 'refused'
+    const evidence = agentEvidence(
+      `${host.execution}/${action}/${refused ? 'refused' : 'denied'}`,
+      refused ? slot.reason : verdict,
+    )
+    const message = this.denial(read, batch.call, act, proposed.ok.act)
+    const source = { kind: 'action-denied', action, evidence } as const
+    return succeed({ message, source, outcome: { kind: 'denied', evidence } })
+  }
+
+  private async resultTold(
+    act: LoopAct,
+    consumption: ConsumptionId,
+    action: Action,
+  ): Promise<Outcome<Told, Failure>> {
+    const { host } = this
+    const entry = await this.receivedAs(consumption, 'result')
+    if ('failure' in entry) return entry
+    const { material: source, ...expected } = entry.ok
+    const material = await host.deps.materials.read({ ...host.access, source })
+    if ('failure' in material) return material
+    const delivery = readToolDeliveryMaterial(host.access, material.ok, expected)
+    const received = entry.ok.delivery
+    if (
+      delivery?.kind !== 'result' ||
+      received.producer !== 'tool' ||
+      received.key.kind !== 'result'
+    )
+      throw new TypeError(`the result of ${act.action} is not readable`)
+    const result = toolResultOf(host.access.tenant, received.key.reference, delivery)
+    if (result.producer.kind !== 'tool') throw new TypeError(`${act.action} has no tool call`)
+    const message = toolResultCandidate(host.execution, action, delivery.value.content)
+    const outcome = { kind: 'executed', result, terminal: delivery.terminal } as const
+    const told = { kind: 'tool-result', action: act.action, call: result.producer.call, result }
+    return succeed({ message, source: told as Told['source'], outcome })
+  }
+
+  private denial(read: LoopRecordRead, call: number, act: LoopAct, action: Action): Message {
+    const { execution } = this.host
+    const { slot, verdict } = act
+    if (slot?.kind === 'refused')
+      return slot.reason === UNANSWERED.refused
+        ? deniedCandidate(execution, action, { category: 'rule', words: null })
+        : answeredCandidate(execution, action, slot.reason)
+    if (verdict?.kind !== 'denied') throw new TypeError(`${act.action} is denied unjudged`)
+    if (verdict.by === 'tool-requests') return answeredCandidate(execution, action, verdict.reason)
+    if (verdict.category === null) return uncheckedCandidate(execution, action)
+    const place = admissionPlace(call, act.action)
+    const last = this.host.cards.rounds(this.host.folded(read), place).at(-1)
+    const words = verdict.category === 'guidance' ? guidanceWords(read, last) : null
+    return deniedCandidate(execution, action, { category: verdict.category, words })
   }
 
   private async placeholderOf(
@@ -395,29 +426,23 @@ export class BatchSteps<P, B extends ContentBlock> {
 }
 
 type Fields = Readonly<{ [key: string]: LoopData }>
+type Told = Readonly<{
+  message: Message
+  source: MessageAt['source']
+  outcome:
+    | Readonly<{ kind: 'executed'; result: ProducedResult; terminal: ToolTerminal }>
+    | Readonly<{ kind: 'denied'; evidence: DurableEvidence }>
+    | null
+}>
+
+const DENIED = { kind: 'denied' } as const
+const REJECTED = { kind: 'message-rejected' } as const
 
 const UNANSWERED = {
   refused: 'The tool refused the call.',
   'not-taken': 'The tool call did not run: the tool never took it.',
   lost: 'The tool call was lost: no result will come for it.',
 } as const
-
-// A sent action whose answer the record holds prepared is being answered: it is finished from the record, Tool unasked.
-function answering(read: LoopRecordRead, owed: OutsideCall): Unanswered | null {
-  const source = read.handoff?.source
-  if (source?.kind !== 'action-denied' || source.action !== owed.action) return null
-  const why = WHYS.find(item => source.evidence.record.endsWith(`/${item}`))
-  return why === undefined ? null : { kind: 'unanswered', why, reason: UNANSWERED[why] }
-}
-
-const WHYS = ['refused', 'not-taken', 'lost'] as const
-
-type Answered = Readonly<{
-  action: ActionId
-  message: Message
-  evidence: DurableEvidence
-  slot: Extract<LoopRecordEntry, { kind: 'slot' }>['slot']
-}>
 
 function judgedAs(act: Action, verdict: LoopVerdict | null): Action {
   const admission = verdict?.admission ?? null

@@ -86,6 +86,7 @@ function split(entry: LoopRecordEntry): Split {
     case 'taken':
     case 'reminded':
     case 'sent':
+    case 'said':
     case 'card-presented':
     case 'card-closed':
     case 'custody':

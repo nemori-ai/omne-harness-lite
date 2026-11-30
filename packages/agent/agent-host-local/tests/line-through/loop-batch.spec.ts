@@ -4,10 +4,15 @@ import type {
   AdmissionDecision,
   DecisionCardDraft,
   LoopData,
+  LoopExtensionDeclaration,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import type { LoopScript } from '@omne-harness/agent-contract/testing'
-import { testEvidence } from '@omne-harness/agent/testing'
+import {
+  createScriptedMessageHandoff,
+  testAdoption,
+  testEvidence,
+} from '@omne-harness/agent/testing'
 import { succeed } from '@omne-harness/operation-result'
 import {
   answered,
@@ -19,7 +24,13 @@ import {
   waitingOn,
   type Person,
 } from './loop-world.ts'
-import { replyText, toolCallBlock, type ModelScript, type W2World } from './w2-world.ts'
+import {
+  replyText,
+  toolCallBlock,
+  type ModelScript,
+  type W2Options,
+  type W2World,
+} from './w2-world.ts'
 
 const worlds: W2World[] = []
 afterEach(async () => {
@@ -425,5 +436,118 @@ describe('a batch admission cannot decide after a pass allowed an action', () =>
     expect(await w.lastOutcome()).toBe('completed')
     expect(judged(landed).sort()).toEqual(['0:allowed', '1:allowed', '2:allowed'])
     expect(w.tools.invoke.calls).toHaveLength(3)
+  })
+})
+
+describe('the tool messages of a batch', () => {
+  const toolMessages = async (w: W2World) =>
+    (await w.modelView()).flatMap(message =>
+      message.role === 'tool'
+        ? message.blocks.flatMap(block => (block.kind === 'tool_result' ? [block.callId] : []))
+        : [],
+    )
+
+  it('go into history only once every slot is filled, in the order the calls were named', async () => {
+    const later = Promise.withResolvers<void>()
+    let ran = 0
+    const { w, landed } = await openBatch(
+      { presented: new Map(), reply: PENDING },
+      () => allow,
+      () =>
+        ran++ === 0
+          ? { content: [replyText('readme', README)] }
+          : ({ content: [replyText('again', 'again')], hold: later.promise } as never),
+    )
+    await w.createSession('loop-batch-messages-at-once')
+    const round = w.runRound(1, 'read twice', 30_000)
+    await w.until(() => w.tools.invoke.calls.length === 2, 15_000)
+    await w.until(async () => landed.some(entry => entry.kind === 'slot'), 15_000)
+    expect(await toolMessages(w)).toEqual([])
+    later.resolve()
+    await round
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(await toolMessages(w)).toEqual(['call-a', 'call-b'])
+  })
+
+  it('end the execution as failed when message admission rejects one: an Agent message that cannot be kept', async () => {
+    const w = await openLoop(worlds, worker, {
+      model: twoCalls(),
+      tool: (() => ({ content: [replyText('readme', README)] })) as never,
+      handoff: 'scripted',
+    })
+    w.admission.always(async () => succeed(allow))
+    const fallback = createScriptedMessageHandoff<unknown>().port.prepare
+    w.handoff.prepare.always(async input => {
+      const { request } = input
+      if (request.kind !== 'execution' || request.source.kind !== 'tool-result')
+        return fallback(input)
+      return succeed({
+        request,
+        origin: null,
+        provider: testAdoption('message-handoff'),
+        qualification: testEvidence('qualification/tool'),
+        record: testEvidence('handoff-record/tool'),
+        decision: { kind: 'rejected', reason: 'shape', evidence: testEvidence('rejected/tool') },
+      })
+    })
+    await w.createSession('loop-batch-message-rejected')
+    await w.accept('in-1', 'read twice')
+    await w.until(async () => (await w.lastOutcome()) === 'failed', 15_000)
+    const [ended] = w.endedRuns()
+    if (ended === undefined) throw new Error('the Run did not end')
+    expect(await w.runEnd(ended.run)).toMatchObject({
+      conclusion: 'fail',
+      failure: { kind: 'message-rejected' },
+    })
+    // Session pairs the calls with its own words when the run fails; the rejected results never got in.
+    expect(JSON.stringify(await w.modelView())).not.toContain(README)
+  })
+
+  it("hand a denied action's message to the pass after the action, as a result's is", async () => {
+    const SEEN: LoopExtensionDeclaration = {
+      name: 'seen',
+      position: 'after_action',
+      dimension: { scope: 'each' },
+      power: 'rewrite',
+      implementation: { kind: 'builtin', builtinName: 'seen' },
+    }
+    const SEEN_VERSION = { owner: 'test', name: 'seen', revision: '1', digest: 'test:seen' }
+    const BASIS = { owner: 'test', record: 'enabled', revision: '1', digest: 'test:enabled' }
+    const enabled: W2Options['enabledExtensions'] = {
+      async read(input) {
+        const members =
+          input.position === 'after_action'
+            ? [{ declaration: SEEN, implementation: SEEN_VERSION }]
+            : []
+        return succeed({ members, basis: BASIS })
+      },
+    }
+    const w = await openLoop(worlds, worker, {
+      model: twoCalls(),
+      tool: (() => ({ content: [replyText('readme', README)] })) as never,
+      enabledExtensions: enabled,
+    })
+    w.admission.always(async input =>
+      succeed(
+        second(input)
+          ? { kind: 'deny', category: 'rule', reason: 'not here', evidence: testEvidence('d') }
+          : allow,
+      ),
+    )
+    const outcomes: string[] = []
+    w.extensions.always(async () =>
+      succeed({
+        implementation: SEEN_VERSION,
+        invoke: async (input: unknown) => {
+          const subject = (input as { subject?: { outcome?: { kind?: string } } }).subject
+          outcomes.push(String(subject?.outcome?.kind))
+          return { kind: 'output' as const, value: { kind: 'observed' } }
+        },
+      }),
+    )
+    await w.createSession('loop-batch-denied-pass')
+    await w.runRound(1, 'read twice', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(outcomes.sort()).toEqual(['denied', 'executed'])
   })
 })

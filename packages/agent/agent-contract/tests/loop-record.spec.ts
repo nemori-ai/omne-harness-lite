@@ -596,6 +596,21 @@ const slot = (call: number, name: string, filled: LoopSlot = RECEIVED): LoopReco
 })
 const result = (call: number, name: string) => [...afterAct(call, name), slot(call, name)]
 const SLOTS: LoopRecordEntry = { kind: 'fed', call: 1, answer: { kind: 'slots' } }
+const said = (call: number, name: string): LoopRecordEntry => ({
+  kind: 'said',
+  call,
+  action: action(name),
+})
+const REJECTED: LoopRecordEntry = {
+  kind: 'fed',
+  call: 1,
+  answer: {
+    kind: 'failed',
+    consumption: null,
+    cause: { kind: 'message-rejected' },
+    diagnostic: 'rejected',
+  },
+}
 const roundOf = (round: string) => round as CardRoundId
 const CARD: DurableEvidence = {
   owner: 'cards',
@@ -643,7 +658,9 @@ const BATCH_ENTRIES = [
   slot(1, 'b', { kind: 'denied' }),
   slot(1, 'a', { kind: 'background' }),
   slot(1, 'a', { kind: 'refused', reason: 'no such tool' }),
+  said(1, 'a'),
   SLOTS,
+  REJECTED,
   opened('r1'),
   opened('r2', null, 'careful.review'),
   presented('r1'),
@@ -661,8 +678,8 @@ describe('a batch of actions on a loop execution record', () => {
     expect(breaks([ADOPTED, act(1, 'a', 'a')])).toEqual({ at: 1, rule: 'batch-shape' })
     expect(breaks([ADOPTED, act(1, 'a'), act(2, 'b', 'a')])).toEqual({ at: 2, rule: 'acted-again' })
     expect(view([ADOPTED, act(1, 'a', 'b')]).acts).toEqual([
-      { call: 1, action: 'a', verdict: null, sent: false, slot: null, held: false },
-      { call: 1, action: 'b', verdict: null, sent: false, slot: null, held: false },
+      { call: 1, action: 'a', verdict: null, sent: false, slot: null, held: false, said: false },
+      { call: 1, action: 'b', verdict: null, sent: false, slot: null, held: false, said: false },
     ])
   })
 
@@ -680,6 +697,9 @@ describe('a batch of actions on a loop execution record', () => {
       rule: 'not-in-batch',
     })
     expect(breaks([ADOPTED, act(1, 'a'), ...afterAct(1, 'a')])).toEqual({ at: 2, rule: 'not-sent' })
+    const deniedA = [ADOPTED, act(1, 'a'), ...beforeAct(1, 'a'), denied(1, 'a')]
+    expect(breaks([...deniedA, ...afterAct(1, 'a')])).toEqual({ at: 5, rule: 'not-sent' })
+    expect(breaks([...deniedA, slot(1, 'a', { kind: 'denied' }), ...afterAct(1, 'a')])).toBeNull()
     expect(breaks([...twoJudged])).toBeNull()
     expect(breaks([...twoJudged, agentPass(1, 'before_action', [], 'a')])).toEqual({
       at: 6,
@@ -790,13 +810,18 @@ describe('a batch of actions on a loop execution record', () => {
     expect(breaks([...going, sent(1, 'a'), refused, refused])).toEqual({ at: 7, rule: 'settled' })
   })
 
-  it('is fed by its slots once every action has one, and nothing else is', () => {
+  it('says its tool messages in the order named once every action has a slot, then is fed by its slots', () => {
     const going = [ADOPTED, act(1, 'a', 'b'), ...beforeAct(1, 'a'), allowed(1, 'a'), denied(1, 'b')]
     const sentA = [...going, sent(1, 'a')]
     expect(breaks([...sentA, SLOTS])).toEqual({ at: 7, rule: 'unanswered' })
+    expect(breaks([...sentA, said(1, 'a')])).toEqual({ at: 7, rule: 'unslotted' })
     const all = [...sentA, ...result(1, 'a'), slot(1, 'b', { kind: 'denied' })]
     expect(breaks([...all, fed(1)])).toEqual({ at: 11, rule: 'answer-shape' })
-    expect(view([...all, SLOTS]).fed).toEqual([1])
+    expect(breaks([...all, SLOTS])).toEqual({ at: 11, rule: 'unsaid' })
+    expect(breaks([...all, said(1, 'b')])).toEqual({ at: 11, rule: 'out-of-order' })
+    expect(breaks([...all, said(1, 'a'), said(1, 'a')])).toEqual({ at: 12, rule: 'said-again' })
+    expect(view([...all, said(1, 'a'), said(1, 'b'), SLOTS]).fed).toEqual([1])
+    expect(view([...all, said(1, 'a'), REJECTED]).fed).toEqual([1])
     expect(breaks([ADOPTED, taken(1), SLOTS])).toEqual({ at: 2, rule: 'answer-shape' })
   })
 

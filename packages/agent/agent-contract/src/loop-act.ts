@@ -1,4 +1,5 @@
-import type { ConsumptionId, DurableEvidence } from './identity.ts'
+import type { ActionId, ConsumptionId, DurableEvidence } from './identity.ts'
+import type { CallNo } from './loop-record.ts'
 import type { DenialCategory } from './passages.ts'
 
 /** What admission answered for an action: the evidence it judged by, and the notice its tool message ends with. */
@@ -25,3 +26,14 @@ export type LoopSlot =
   | Readonly<{ kind: 'background' }>
   | Readonly<{ kind: 'denied' }>
   | Readonly<{ kind: 'refused'; reason: string }>
+
+/** `said`: its tool message went into history, in the order named, once every slot of the batch was filled. */
+export type LoopAct = Readonly<{
+  call: CallNo
+  action: ActionId
+  verdict: LoopVerdict | null
+  sent: boolean
+  slot: LoopSlot | null
+  held: boolean
+  said: boolean
+}>

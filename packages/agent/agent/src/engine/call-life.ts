@@ -89,10 +89,9 @@ export class CallLife<P, B extends ContentBlock> {
     view: LoopRecordView,
     owed: OutsideCall,
     standing: Unanswered,
-    stance: Stance,
   ): Promise<Step> {
     const { call } = owed
-    if (owed.kind === 'act') return this.host.batches.unanswered(read, view, owed, standing, stance)
+    if (owed.kind === 'act') return this.host.batches.unanswered(read, view, owed, standing)
     const value =
       owed.kind === 'model' && standing.why !== 'refused'
         ? MODEL_ANSWERS[standing.why]

@@ -251,7 +251,7 @@ export class ModelSteps<P, B extends ContentBlock> {
       case 'placeholder':
         throw new TypeError(`call ${owed.call}: a model call does not move to the background`)
       case 'unanswered':
-        return this.host.life.unanswered(read, view, owed, standing, stance)
+        return this.host.life.unanswered(read, view, owed, standing)
       case 'moved':
         return standing.step
       case 'held':

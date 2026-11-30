@@ -11,7 +11,8 @@ import type {
   InputBatchId,
   PassageId,
 } from './identity.ts'
-import type { LoopSlot, LoopVerdict } from './loop-act.ts'
+import type { LoopAct, LoopSlot, LoopVerdict } from './loop-act.ts'
+import type { LoopRecordBreak, LoopRecordRule } from './loop-record-rules.ts'
 import type { Preparation } from './request.ts'
 import type { CompactionTaskIdentity } from './compaction.ts'
 import type { ConsumerRef } from './identity.ts'
@@ -181,6 +182,7 @@ export type LoopRecordEntry =
     }>
   | Readonly<{ kind: 'sent'; call: CallNo; action: ActionId }>
   | Readonly<{ kind: 'slot'; call: CallNo; action: ActionId; slot: LoopSlot }>
+  | Readonly<{ kind: 'said'; call: CallNo; action: ActionId }>
   | Readonly<{
       kind: 'card-opened'
       call: number
@@ -232,15 +234,6 @@ export type LoopCall =
     }> &
       CallSettling &
       Readonly<{ members: number }>)
-
-export type LoopAct = Readonly<{
-  call: CallNo
-  action: ActionId
-  verdict: LoopVerdict | null
-  sent: boolean
-  slot: LoopSlot | null
-  held: boolean
-}>
 
 export type LoopNested = Readonly<{
   call: CallNo
@@ -299,50 +292,6 @@ export type LoopRecordView = Readonly<{
   state: LoopRecordState
   length: number
 }>
-
-export type LoopRecordRule =
-  | 'not-adopted'
-  | 'adopted-again'
-  | 'call-out-of-order'
-  | 'after-cancel'
-  | 'after-finish'
-  | 'unknown-call'
-  | 'not-asked'
-  | 'unanswered'
-  | 'answer-shape'
-  | 'pass-again'
-  | 'members-open'
-  | 'not-passed'
-  | 'not-a-pass'
-  | 'member-out-of-order'
-  | 'settled'
-  | 'not-external'
-  | 'custody-reason'
-  | 'already-cancelled'
-  | 'finish-outcome'
-  | 'obligations-open'
-  | 'batch-shape'
-  | 'acted-again'
-  | 'not-in-batch'
-  | 'judged-again'
-  | 'card-open'
-  | 'not-allowed'
-  | 'not-denied'
-  | 'sent-again'
-  | 'not-sent'
-  | 'barrier-closed'
-  | 'out-of-order'
-  | 'round-again'
-  | 'unknown-card'
-  | 'not-presented'
-  | 'closing-reason'
-  | 'not-compactable'
-  | 'compacted-already'
-  | 'not-compacting'
-  | 'parent-settled'
-  | 'nested-again'
-
-export type LoopRecordBreak = Readonly<{ at: number; rule: LoopRecordRule }>
 
 export type LoopObligation =
   | Readonly<{ call: CallNo; kind: 'model' | 'tool' | 'compact' | 'act'; action: ActionId }>
@@ -525,6 +474,7 @@ const RULES: { readonly [K in LoopRecordEntry['kind']]: Rule<K> } = {
   'nested-judged': (draft, entry) => nestedJudged(draft, entry),
   sent: (draft, entry) => sent(draft, entry),
   slot: (draft, entry) => slotted(draft, entry),
+  said: (draft, entry) => said(draft, entry),
   'card-opened': (draft, entry) => cardOpened(draft, entry),
   'card-presented': (draft, entry) => cardSettled(draft, entry),
   'card-answered': (draft, entry) => cardSettled(draft, entry),
@@ -576,6 +526,7 @@ function batch(
       sent: false,
       slot: null,
       held: false,
+      said: false,
     })
   return null
 }
@@ -721,7 +672,8 @@ function agentPass(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'agent-
     const act = draft.acts[actAt(draft, call, action)]
     const nested = point === 'before_action' && nestedAt(draft, call, action) !== undefined
     if (act === undefined && !nested) return 'not-in-batch'
-    if (point === 'after_action' && act?.sent !== true) return 'not-sent'
+    const passed = act?.sent === true || act?.slot?.kind === 'denied'
+    if (point === 'after_action' && !passed) return 'not-sent'
   }
   if (passAt(draft, call, point, action) >= 0) return 'pass-again'
   draft.passes.push({
@@ -863,6 +815,19 @@ function slotted(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'slot' }>
   return null
 }
 
+function said(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'said' }>): Step {
+  if (draft.state.kind === 'cancelled') return 'after-cancel'
+  const acts = actsOf(draft, entry.call)
+  const at = acts.findIndex(act => act.action === entry.action)
+  const found = acts[at]
+  if (found === undefined) return 'not-in-batch'
+  if (found.said) return 'said-again'
+  if (acts.some(act => act.slot === null)) return 'unslotted'
+  if (acts.slice(0, at).some(act => !act.said)) return 'out-of-order'
+  draft.acts[actAt(draft, entry.call, entry.action)] = { ...found, said: true }
+  return null
+}
+
 function slotWaits(draft: Draft, act: LoopAct, slot: LoopSlot): Step {
   if (slot.kind === 'denied') {
     if (act.verdict?.kind !== 'denied') return 'not-denied'
@@ -937,13 +902,19 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
   return settle(draft, call, found => {
     if (found.fed) return 'settled'
     const batched = found.kind === 'asked' && found.target.kind === 'act'
-    if (batched !== (answer.kind === 'slots')) return 'answer-shape'
+    if (!batched && answer.kind === 'slots') return 'answer-shape'
+    if (batched && answer.kind !== 'slots' && answer.kind !== 'failed') return 'answer-shape'
     const model = found.kind === 'issued' && found.target.kind === 'model'
     if (answer.kind === 'rejected' && !model) return 'answer-shape'
     const outside = found.kind !== 'pass' && found.kind !== 'taken' && found.target.kind !== 'act'
-    if (answer.kind === 'failed' && !(outside && ['model', 'compact'].includes(found.target.kind)))
+    if (
+      answer.kind === 'failed' &&
+      !batched &&
+      !(outside && ['model', 'compact'].includes(found.target.kind))
+    )
       return 'answer-shape'
     if (batched && actsOf(draft, call).some(act => act.slot === null)) return 'unanswered'
+    if (answer.kind === 'slots' && actsOf(draft, call).some(act => !act.said)) return 'unsaid'
     if (found.kind === 'asked' && !batched) return 'unanswered'
     draft.fed.push(call)
     return { ...found, fed: true }

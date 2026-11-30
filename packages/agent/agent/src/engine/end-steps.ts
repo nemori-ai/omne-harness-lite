@@ -189,7 +189,7 @@ export class EndSteps<P, B extends ContentBlock> {
       case 'unknown':
         return 'unknown'
       case 'unanswered':
-        return this.host.life.unanswered(read, view, owed, standing, 'closing')
+        return this.host.life.unanswered(read, view, owed, standing)
       case 'moved':
         return standing.step
     }

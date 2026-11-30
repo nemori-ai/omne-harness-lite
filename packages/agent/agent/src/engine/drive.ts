@@ -753,7 +753,7 @@ export class LoopDrive<P, B extends ContentBlock> {
       case 'unknown':
         return 'idle'
       case 'unanswered':
-        return this.life.unanswered(read, view, owed, standing, stance)
+        return this.life.unanswered(read, view, owed, standing)
       case 'placeholder':
       case 'arrived':
         break

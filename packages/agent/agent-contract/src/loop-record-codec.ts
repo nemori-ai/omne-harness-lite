@@ -472,6 +472,13 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
       return succeed({ kind: 'slot', call, action: action.ok, slot: filled.ok })
     },
   ],
+  said: [
+    ['action'],
+    (entry, call) => {
+      const action = identity(decodeActionId, entry['action'], 'the action')
+      return 'ok' in action ? succeed({ kind: 'said', call, action: action.ok }) : action
+    },
+  ],
 }
 
 function position(entry: Plain): Read<Readonly<{ parent: ActionId; ordinal: number }>> {

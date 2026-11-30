@@ -230,7 +230,7 @@
 - `LOOP_SCRIPT` · `loop-definition.d.ts`
 - `LegacyF2Entry` · `finishing.d.ts`
 - `LegacyInvocationReturn` · `finishing.d.ts`
-- `LoopAct` · `loop-record.d.ts`
+- `LoopAct` · `loop-act.d.ts`
 - `LoopActTarget` · `loop-record.d.ts`
 - `LoopAdmissionAnswer` · `loop-act.d.ts`
 - `LoopAdoptionPin` · `loop-record.d.ts`
@@ -273,10 +273,10 @@
 - `LoopProgramOutcome` · `loop-ports.d.ts`
 - `LoopProgramRun` · `loop-ports.d.ts`
 - `LoopPrograms` · `loop-ports.d.ts`
-- `LoopRecordBreak` · `loop-record.d.ts`
+- `LoopRecordBreak` · `loop-record-rules.d.ts`
 - `LoopRecordEntry` · `loop-record.d.ts`
 - `LoopRecordRead` · `loop-journal.d.ts`
-- `LoopRecordRule` · `loop-record.d.ts`
+- `LoopRecordRule` · `loop-record-rules.d.ts`
 - `LoopRecordState` · `loop-record.d.ts`
 - `LoopRecordView` · `loop-record.d.ts`
 - `LoopSelection` · `loop-ports.d.ts`
@@ -2823,6 +2823,7 @@ export type * from './receiving.ts';
 export type * from './request.ts';
 export type * from './loop-ports.ts';
 export type * from './loop-act.ts';
+export type * from './loop-record-rules.ts';
 export type * from './loop-record.ts';
 export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
@@ -3210,7 +3211,8 @@ export declare const agentDefinitionLayout: PackageLayout;
 ## 声明文件 `loop-act.d.ts`
 
 ```ts
-import type { ConsumptionId, DurableEvidence } from './identity.ts';
+import type { ActionId, ConsumptionId, DurableEvidence } from './identity.ts';
+import type { CallNo } from './loop-record.ts';
 import type { DenialCategory } from './passages.ts';
 export type LoopAdmissionAnswer = Readonly<{
     evidence: DurableEvidence;
@@ -3238,6 +3240,15 @@ export type LoopSlot = Readonly<{
 }> | Readonly<{
     kind: 'refused';
     reason: string;
+}>;
+export type LoopAct = Readonly<{
+    call: CallNo;
+    action: ActionId;
+    verdict: LoopVerdict | null;
+    sent: boolean;
+    slot: LoopSlot | null;
+    held: boolean;
+    said: boolean;
 }>;
 ```
 
@@ -3421,6 +3432,16 @@ export declare function decodeLoopRecordEntry(value: unknown): Read<LoopRecordEn
 export {};
 ```
 
+## 声明文件 `loop-record-rules.d.ts`
+
+```ts
+export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already' | 'not-compacting' | 'parent-settled' | 'nested-again' | 'said-again' | 'unslotted' | 'unsaid';
+export type LoopRecordBreak = Readonly<{
+    at: number;
+    rule: LoopRecordRule;
+}>;
+```
+
 ## 声明文件 `loop-record.d.ts`
 
 ```ts
@@ -3428,7 +3449,8 @@ import { type Outcome } from '@omne-harness/operation-result';
 import type { ModelCallId, ModelFault } from '@omne-harness/model-contract';
 import type { Failure } from './evaluation.ts';
 import type { ActionId, AgentOperationId, CardRoundId, ConsumptionId, DurableEvidence, InputBatchId, PassageId } from './identity.ts';
-import type { LoopSlot, LoopVerdict } from './loop-act.ts';
+import type { LoopAct, LoopSlot, LoopVerdict } from './loop-act.ts';
+import type { LoopRecordBreak } from './loop-record-rules.ts';
 import type { Preparation } from './request.ts';
 import type { CompactionTaskIdentity } from './compaction.ts';
 import type { ConsumerRef } from './identity.ts';
@@ -3627,6 +3649,10 @@ export type LoopRecordEntry = Readonly<{
     action: ActionId;
     slot: LoopSlot;
 }> | Readonly<{
+    kind: 'said';
+    call: CallNo;
+    action: ActionId;
+}> | Readonly<{
     kind: 'card-opened';
     call: number;
     action: ActionId | null;
@@ -3699,14 +3725,6 @@ export type LoopCall = (CallOpening & CallSettling) | (Readonly<{
 }> & CallSettling & Readonly<{
     members: number;
 }>);
-export type LoopAct = Readonly<{
-    call: CallNo;
-    action: ActionId;
-    verdict: LoopVerdict | null;
-    sent: boolean;
-    slot: LoopSlot | null;
-    held: boolean;
-}>;
 export type LoopNested = Readonly<{
     call: CallNo;
     parent: ActionId;
@@ -3762,11 +3780,6 @@ export type LoopRecordView = Readonly<{
     fed: readonly CallNo[];
     state: LoopRecordState;
     length: number;
-}>;
-export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already' | 'not-compacting' | 'parent-settled' | 'nested-again';
-export type LoopRecordBreak = Readonly<{
-    at: number;
-    rule: LoopRecordRule;
 }>;
 export type LoopObligation = Readonly<{
     call: CallNo;
