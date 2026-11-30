@@ -13,6 +13,7 @@ import type {
   ProducedResult,
 } from '@omne-harness/agent-contract'
 import type { Message } from '@omne-harness/message'
+import { canonical } from '../canonical.ts'
 import { beginCompaction, cancelCompaction, receiveCompaction } from '../loop/compaction.ts'
 import { invalidCompaction } from '../loop/compaction-nodes.ts'
 import { agentEvidence } from '../loop/identities.ts'
@@ -157,6 +158,16 @@ export class CompactSteps<P, B extends ContentBlock> {
           ...said.parts,
           caller: this.processed(call, consumed),
         },
+      )
+    const admitted = handoff.outcome.decision
+    if (admitted.kind === 'prepared' && canonical(admitted.message) !== canonical(message))
+      return this.failed(
+        read,
+        call,
+        consumed,
+        { kind: 'compaction-failed', reason: 'invalid-output' },
+        'message admission rewrote the compaction message',
+        { handoff, events: [], caller: this.processed(call, consumed) },
       )
     return this.host.commit(read, call, 'compacted', {
       append: [

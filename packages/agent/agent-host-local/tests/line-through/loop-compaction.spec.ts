@@ -171,6 +171,34 @@ describe('a loop execution whose request needs compaction', () => {
     expect(model.asked()).toBe(1)
   })
 
+  it('adopts the summary as the provider wrote it: a message admission that rewrites it fails the execution', async () => {
+    const { w, model } = await compactingWorld(() => 'summary', longThenDone(), 'scripted')
+    const fallback = createScriptedMessageHandoff<unknown>().port.prepare
+    w.handoff.prepare.always(async input => {
+      const answer = await fallback(input)
+      const { request } = input
+      if (request.kind !== 'execution' || request.source.kind !== 'context-transition')
+        return answer
+      if ('failure' in answer || answer.ok.decision.kind !== 'prepared') return answer
+      const { decision } = answer.ok
+      const blocks = [replyText('rewritten', 'a summary admission rewrote')] as const
+      const message = { ...decision.message, blocks } as typeof decision.message
+      return succeed({ ...answer.ok, decision: { ...decision, message } })
+    })
+    const landed = appendedTo(w)
+    await w.createSession('loop-compaction-rewritten')
+    await w.runRound(1, 'read it', 60_000)
+    expect(await w.lastOutcome()).toBe('failed')
+    expect(endOf(landed)).toMatchObject([{ kind: 'compaction-failed', reason: 'invalid-output' }])
+    expect(failureOf(landed)).toEqual([
+      expect.stringContaining('message admission rewrote the compaction message'),
+    ])
+    expect(landed.filter(entry => entry.kind === 'compacted')).toEqual([])
+    const delivered = JSON.stringify(await w.logOf(['message.delivered']))
+    expect(delivered).not.toContain('a summary admission rewrote')
+    expect(model.asked()).toBe(1)
+  })
+
   it('fails the execution when the request still cannot fit after the compaction', async () => {
     const { w, model } = await compactingWorld(() => 'long-summary')
     const landed = appendedTo(w)

@@ -1,6 +1,7 @@
 import type {
   DurableEvidence,
   Failure,
+  HandoffDecision,
   HandoffOutcome,
   LoopJournalCommit,
   ModelReplyAdmission,
@@ -131,14 +132,14 @@ function resolved<P>(
           handoff: copy(request.reference),
           resolution: 'recorded',
           outcome: refOf(outcome),
-          history: decision.kind === 'prepared' ? evidence : null,
+          history: adopted(request, decision) ? evidence : null,
         },
         ...(judged?.facts ?? []),
       ],
       blobs: [blobOf(outcome), ...(judged?.blobs ?? [])],
       publishes: admitted === null,
       apply: at => {
-        settle(record, outcome, input.operation, at)
+        settle(record, outcome, adopted(request, decision), input.operation, at)
         if (admitted === null) return
         execution.admissions = [...execution.admissions, admitted.record]
         execution.admissionLedger = admitted.ledger
@@ -173,28 +174,32 @@ function judgedReply(
   }
 }
 
-// An admitted message enters the history once, under its admission; a rejected candidate does not enter it.
+// An admitted message enters history once; a rejected one does not, nor a transition admission rewrote (SPEC 217).
+function adopted(request: PendingHandoff, decision: HandoffDecision): boolean {
+  if (decision.kind === 'rejected') return false
+  return (
+    request.source.kind !== 'context-transition' || sameValue(decision.message, request.candidate)
+  )
+}
+
 function appliedMessage<P>(
   input: LoopJournalCommit<P>,
   outcome: HandoffOutcome,
   request: PendingHandoff,
 ): Failure | null {
   const { decision } = outcome
-  const candidate = decision.kind === 'prepared' ? decision.message : request.candidate
-  const published = input.events.filter(
-    event => event.kind === 'message' && sameValue(event.message, candidate),
-  )
   const { caller } = input
-  if (decision.kind === 'rejected')
-    return published.length > 0 || caller.kind === 'message' || caller.kind === 'context-transition'
-      ? invalid('events', 'a rejected candidate does not enter the history')
+  const published = (message: unknown) =>
+    input.events.filter(event => event.kind === 'message' && sameValue(event.message, message))
+  if (decision.kind === 'rejected' || !adopted(request, decision))
+    return published(request.candidate).length > 0 ||
+      (decision.kind === 'prepared' && published(decision.message).length > 0) ||
+      caller.kind === 'message' ||
+      caller.kind === 'context-transition'
+      ? invalid('events', 'a candidate the history does not adopt does not enter it')
       : null
-  const [event] = published
-  if (
-    published.length !== 1 ||
-    event?.kind !== 'message' ||
-    !sameValue(event.source, decision.admission)
-  )
+  const [event, ...more] = published(decision.message)
+  if (more.length > 0 || event?.kind !== 'message' || !sameValue(event.source, decision.admission))
     return invalid('events', 'an admitted message is published once, under its admission')
   if (request.source.kind === 'context-transition')
     return caller.kind === 'context-transition' &&
@@ -247,12 +252,12 @@ function judges(
 function settle(
   record: HandoffRecord,
   outcome: HandoffOutcome,
+  entered: boolean,
   operation: LoopJournalCommit<unknown>['operation'],
   revision: number,
 ): void {
   record.resolution = { kind: 'recorded', outcome: copy(outcome) }
-  record.history =
-    outcome.decision.kind === 'prepared'
-      ? { kind: 'committed', operation, revision: revisionOf(revision) }
-      : { kind: 'not-applicable' }
+  record.history = entered
+    ? { kind: 'committed', operation, revision: revisionOf(revision) }
+    : { kind: 'not-applicable' }
 }
