@@ -1,4 +1,10 @@
-import { InlineNotice, LoadingState, RetryIcon, type Tone } from '@omne-harness/ui-kit'
+import {
+  InlineNotice,
+  LoadingState,
+  RetryIcon,
+  STATE_LABELS,
+  type Tone,
+} from '@omne-harness/ui-kit'
 import type { ReactNode } from 'react'
 import { UNREADABLE_TEXT, type Reading, type Unreadable } from '../model/reading.ts'
 
@@ -41,7 +47,7 @@ export function Drawn<T>({
           tone={UNREADABLE_TONE[reading.reason]}
           action={{ label: '重试', icon: RetryIcon, onClick: reread }}
         >
-          {`读不出：${UNREADABLE_TEXT[reading.reason]}`}
+          {`${STATE_LABELS.unreadable}：${UNREADABLE_TEXT[reading.reason]}`}
         </InlineNotice>
       )
   }
