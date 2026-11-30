@@ -30,7 +30,7 @@ export const humanInterventionInbox = definePart({
   name: 'human-intervention.inbox',
   label: '通知页里等你决定的一栏',
   summary: '通知页里这个租户还开着的卡，按会话分组',
-  within: 'notification.inbox-sections',
+  within: 'notification.page',
   depths: ['tokens', 'style'],
   when: '有卡或读不出时',
 })

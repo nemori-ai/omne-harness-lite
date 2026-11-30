@@ -219,6 +219,7 @@ system
     notification
       notification.entry  [keyed-one]
       notification.inbox-sections  [list, v1.2]
+        decisions-in-inbox  [effective, human-intervention-ui#1]
       notification.object-picker  [keyed-one]
         agent.posts
           notification-ui#1  [effective]
@@ -427,6 +428,8 @@ system
           drb-ui#1  [effective]
         goal.panel
           goal-ui#1  [effective]
+        human-intervention.inbox
+          human-intervention-ui#1  [effective]
         human-intervention.page
           human-intervention-ui#1  [effective]
         human-intervention.page.group

@@ -70,7 +70,7 @@ it('U1b 模块声明它的十三个部位，协议客户端在不在都一样', 
   const read = partsOn(shell.registry())
   expect(read.kind === 'read' && read.conflicts).toEqual([])
   expect(read.kind === 'read' && read.parts.map(part => [part.name, part.within])).toEqual([
-    ['human-intervention.inbox', 'notification.inbox-sections'],
+    ['human-intervention.inbox', 'notification.page'],
     ['human-intervention.page', 'shell.workspace.page'],
     ['human-intervention.page.group', 'human-intervention.page'],
     ['human-intervention.paper', null],
