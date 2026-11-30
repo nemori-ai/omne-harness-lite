@@ -145,10 +145,7 @@ describe('纸上的媒体对象', () => {
     )
     await settle()
     const lines = [...document.querySelectorAll('[data-omne-part="media.file"]')]
-    expect(lines.map(line => line.textContent)).toEqual([
-      'application/pdf · 2.0 KB',
-      '2 秒 · 62.5 KB',
-    ])
+    expect(lines.map(line => line.textContent)).toEqual(['PDF 文档 · 2.0 KB', '2 秒 · 62.5 KB'])
     expect(reads(media)).toEqual([])
   })
 
@@ -212,7 +209,7 @@ describe('纸上的媒体对象', () => {
       ['pile', true],
       ['search', false],
     ])
-    expect(objects[2]?.textContent).toBe('image/png · 10 B')
+    expect(objects[2]?.textContent).toBe('图片 · 10 B')
     expect(reads(media)).toHaveLength(2)
   })
 })

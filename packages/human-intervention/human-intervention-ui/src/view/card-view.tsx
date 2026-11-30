@@ -146,16 +146,14 @@ export function CardView({
       )}
       {release ? null : <p className="hitl-who">{whoOf(item)}</p>}
       {release ? <ReleaseCall question={question} /> : null}
-      <DisclosureContent open={card.kind !== 'closed'}>
-        <Answer
-          key={cancels}
-          item={item}
-          draft={draftOfShown(card)}
-          buttons={optionsAsButtons}
-          disabled={disabled}
-          onDraft={onDraft}
-        />
-      </DisclosureContent>
+      <Answer
+        key={cancels}
+        item={item}
+        draft={draftOfShown(card)}
+        buttons={optionsAsButtons}
+        disabled={disabled}
+        onDraft={onDraft}
+      />
       <Outcome card={card} driver={driver} />
     </article>
   )

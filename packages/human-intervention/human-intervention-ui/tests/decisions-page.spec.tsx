@@ -333,6 +333,38 @@ it('V12 一帧来了就重读，新的卡出现', async () => {
   expect(screen.getByRole('heading', { name: '用哪个分支发布？' })).toBeTruthy()
 })
 
+it('V12b 这一题在别处答了：人写了字的那一节留着，写「已在别处答了」，字还在、不能再交，按「知道了」去掉；没写字的直接收起', async () => {
+  const a = titled('第一问', 'card-a')
+  const b = titled('第二问', 'card-b')
+  const fake = await listed([a, b])
+  words(section('第一问'), '我想想，先留着吧')
+  fake.observations[0]!.frame()
+  await settle()
+  await answer(fake, 'list-cards', page([]))
+  const read = await fake.next('read-card')
+  expect(read.body).toMatchObject({ card: a.card.ref })
+  expect(screen.queryByRole('article', { name: '第二问' })).toBeNull()
+  const closed = section('第一问')
+  expect(closed.getByText('已关闭')).toBeTruthy()
+  expect(closed.getByText('这次提问已经关掉。')).toBeTruthy()
+  const decision = {
+    ref: DECIDED(a).body.decisionRef,
+    reply: { kind: 'selection', optionId: 'main' },
+    basisRef: 'basis',
+    commitReceipt: 'receipt',
+  }
+  const card = { ...a.card, kind: 'decided', decision, delivery: { kind: 'pending' } }
+  read.answer({ outcome: 'succeeded', body: { item: { ...a, card } } })
+  await settle()
+  expect(closed.getByText('已在别处答了，这次的答复没有采用。')).toBeTruthy()
+  const box = closed.getByRole('textbox') as HTMLTextAreaElement
+  expect(box.value).toBe('我想想，先留着吧')
+  expect(box.disabled).toBe(true)
+  expect(screen.queryByRole('button', { name: '提交' })).toBeNull()
+  fireEvent.click(closed.getByRole('button', { name: '知道了' }))
+  expect(screen.queryByRole('article')).toBeNull()
+})
+
 it('V13 更新断了：说正在重连；被拒：说没有权限接收更新', async () => {
   const fake = await listed([])
   fake.observations[0]!.end({ kind: 'unavailable' })
@@ -551,8 +583,8 @@ it('V16 一组三题一次提交：每题各交一次、依次发出；结局逐
   ).toBeNull()
   expect(closed.getByText('已在别处答了，这次的答复没有采用。').className).toBe('hitl-closed-line')
   expect(closed.getByRole('button', { name: '知道了' }).textContent).toBe('')
-  expect(closed.queryByRole('radio')).toBeNull()
-  expect(closed.getByRole('radio', { checked: true, hidden: true })).toBeTruthy()
+  const kept = closed.getByRole('radio', { checked: true }) as HTMLInputElement
+  expect(kept.disabled).toBe(true)
   expect(screen.queryByRole('button', { name: '提交' })).toBeNull()
   fireEvent.click(closed.getByRole('button', { name: '知道了' }))
   expect(shownCard().getByText('这次提问已经关掉：那一轮被取消了。')).toBeTruthy()

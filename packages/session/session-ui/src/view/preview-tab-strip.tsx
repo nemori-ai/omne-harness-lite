@@ -1,16 +1,18 @@
 import { Button, CloseIcon, FileIcon, IconButton, LinkIcon } from '@omne-harness/ui-kit'
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
-import { closePreview, previewTitle, type PreviewTabs } from '../model/preview-tabs.ts'
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { closePreview, type PreviewTab, type PreviewTabs } from '../model/preview-tabs.ts'
 
 export function PreviewTabStrip({
   id,
   state,
+  title,
   choose,
   close,
   opener,
 }: Readonly<{
   id: string
   state: PreviewTabs
+  title: (tab: PreviewTab) => ReactNode
   choose: (key: string) => void
   close: (key: string) => void
   opener: RefObject<HTMLButtonElement | null>
@@ -82,10 +84,12 @@ export function PreviewTabStrip({
             ) : (
               <FileIcon aria-hidden="true" />
             )}
-            <span>{previewTitle(tab)}</span>
+            <span id={`${id}-title-${index}`}>{title(tab)}</span>
           </Button>
           <IconButton
-            label={`关闭 ${previewTitle(tab)}`}
+            id={`${id}-close-${index}`}
+            label="关闭"
+            aria-labelledby={`${id}-close-${index} ${id}-title-${index}`}
             tabIndex={-1}
             onClick={event => shut(tab.key, event.detail === 0)}
           >

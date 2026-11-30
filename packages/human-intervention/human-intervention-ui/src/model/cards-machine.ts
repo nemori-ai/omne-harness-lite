@@ -8,6 +8,7 @@ type Client = ClientOf<HumanInterventionProtocol>
 type Answer<K extends Exclude<keyof Client, 'observe'>> = Awaited<ReturnType<Client[K]>>
 export type ListAnswer = Answer<'list-cards'>
 export type ReplyAnswer = Answer<'submit-reply'> | Answer<'query-submit-reply'>
+export type CardAnswer = Answer<'read-card'>
 export type Reply = BodyOf<HumanInterventionProtocol['operations']['submit-reply']>['reply']
 export type CardRef = HumanInterventionCardItem['card']['ref']
 export type CardsEnd = ObservationEnd<HumanInterventionProtocol['observations']['observe-cards']>
@@ -105,11 +106,13 @@ export type Event =
   | Readonly<{ kind: 'frame'; generation: number }>
   | Readonly<{ kind: 'observation-ended'; generation: number; end: CardsEnd }>
   | Readonly<{ kind: 'reconnect-due'; generation: number }>
+  | Readonly<{ kind: 'card-read'; key: string; answer: CardAnswer }>
 
 export type Effect =
   | Readonly<{ kind: 'list'; token: number; cursor: string | null }>
   | Readonly<{ kind: 'submit'; key: string; sent: Sent }>
   | Readonly<{ kind: 'query'; key: string; sent: Sent }>
+  | Readonly<{ kind: 'read-card'; key: string; card: CardRef }>
   | Readonly<{ kind: 'observe'; generation: number }>
   | Readonly<{ kind: 'stop-observing' }>
   | Readonly<{ kind: 'reconnect-later'; generation: number; attempt: number }>
@@ -231,6 +234,7 @@ export const ALREADY_DECIDED: ClosedReason = {
   text: '已在别处答了，这次的答复没有采用。',
 }
 const INVALIDATED_OTHER = '这次提问已经关掉。'
+const CLOSED_ELSEWHERE: ClosedReason = { kind: 'done', text: INVALIDATED_OTHER }
 export const CONFIRMING: Notice = { kind: 'unknown', text: '结果未知，正在确认。' }
 export const STILL_UNKNOWN: Notice = {
   kind: 'unknown',
@@ -263,22 +267,54 @@ function readList(state: State): Step {
 const queued = (state: State, key: string): boolean =>
   Object.values(state.batches).some(batch => batch.queue.some(item => item.key === key))
 
-function merge(state: State, items: readonly HumanInterventionCardItem[]): State {
+const filledIn = (draft: Draft | undefined): draft is Draft =>
+  draft !== undefined && (replyOf(draft) !== null || draft.text.trim() !== '')
+
+function merge(state: State, items: readonly HumanInterventionCardItem[], partial: boolean): Step {
   const known = new Map(state.entries.map(entry => [entry.key, entry]))
   const listed = items.map(item => {
     const key = keyOf(item.card.ref)
     return { key, item, submit: known.get(key)?.submit ?? { kind: 'none' as const } }
   })
   const keys = new Set(listed.map(entry => entry.key))
-  const kept = state.entries.filter(
-    entry => !keys.has(entry.key) && (busy(entry.submit) || queued(state, entry.key)),
-  )
+  const gone = state.entries.filter(entry => !keys.has(entry.key))
+  const held = (entry: Entry) => busy(entry.submit) || queued(state, entry.key)
+  const typed = (entry: Entry) => filledIn(state.drafts[entry.key])
+  const kept = gone.filter(entry => held(entry) || (partial && typed(entry)))
+  const closing = gone.filter(entry => !held(entry) && !partial && typed(entry))
   const entries = [...listed, ...kept]
   const present = new Set(entries.map(entry => entry.key))
   const drafts = Object.fromEntries(
     Object.entries(state.drafts).filter(([key]) => present.has(key)),
   )
-  return { ...state, entries, drafts }
+  const closed = [
+    ...state.closed,
+    ...closing.map(({ key, item }) => ({
+      key,
+      item,
+      draft: state.drafts[key] ?? EMPTY_DRAFT,
+      notice: CLOSED_ELSEWHERE,
+    })),
+  ]
+  return {
+    state: { ...state, entries, drafts, closed },
+    effects: closing.map(({ key, item }) => ({ kind: 'read-card', key, card: item.card.ref })),
+  }
+}
+
+function cardRead(state: State, key: string, answer: CardAnswer): Step {
+  const held = state.closed.find(closed => closed.key === key)
+  if (held === undefined || answer.outcome !== 'succeeded') return same(state)
+  const card = answer.body.item.card
+  const notice =
+    card.kind === 'decided'
+      ? ALREADY_DECIDED
+      : card.kind === 'invalidated'
+        ? { kind: 'done' as const, text: INVALIDATED[card.reason] ?? INVALIDATED_OTHER }
+        : held.notice
+  if (notice === held.notice) return same(state)
+  const closed = state.closed.map(each => (each.key === key ? { ...each, notice } : each))
+  return same({ ...state, closed })
 }
 
 function readDone(state: State): Step {
@@ -301,7 +337,9 @@ function listAnswered(state: State, token: number, answer: ListAnswer): Step {
       state: { ...state, read: { kind: 'reading', token, collected, partial } },
       effects: [{ kind: 'list', token, cursor: page.next }],
     }
-  return readDone({ ...merge(state, collected), read: { kind: 'read', partial } })
+  const merged = merge(state, collected, partial)
+  const done = readDone({ ...merged.state, read: { kind: 'read', partial } })
+  return { state: done.state, effects: [...merged.effects, ...done.effects] }
 }
 
 function put(state: State, entry: Entry, effects: readonly Effect[] = []): Step {
@@ -524,6 +562,7 @@ const HANDLERS: Handlers = {
   frame: (state, event) => frame(state, event.generation),
   'observation-ended': (state, event) => observationEnded(state, event.generation, event.end),
   'reconnect-due': (state, event) => reconnectDue(state, event.generation),
+  'card-read': (state, event) => cardRead(state, event.key, event.answer),
 }
 
 export function step(state: State, event: Event): Step {

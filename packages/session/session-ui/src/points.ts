@@ -88,6 +88,7 @@ export type SessionBlockSubject = Readonly<{
   /** Which representation the model read of this block in its latest request, when known. */
   read?: 'original' | 'fitted' | 'derived' | 'transcript'
   preview?: true
+  title?: true
   openPreview?: () => void
   openWeb?: (url: string) => void
 }>
@@ -126,7 +127,7 @@ export const sessionBlockRender: RenderPoint<SessionBlockSubject> = defineRender
   summary:
     'How a block of a message that is not text is drawn in the conversation, by its kind: an image, a file, a voice note.',
   subject:
-    'one block of a message: session, message and block, its ids; content, the block as the history holds it; read, which form of it the model read last (original, fitted, derived or transcript), when known',
+    'one block of a message: session, message and block, its ids; content, the block as the history holds it; read, which form of it the model read last (original, fitted, derived or transcript), when known; title, set when only the name a person knows the file by is wanted, as text',
   example: BLOCK_EXAMPLE,
 })
 

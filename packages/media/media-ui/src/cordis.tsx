@@ -47,6 +47,7 @@ export type MediaBlockSubject = Readonly<{
   block: string
   content: unknown
   preview?: true
+  title?: true
   openPreview?: () => void
   openWeb?: (url: string) => void
   /** Which representation the model read of this block in its latest request, when known. */
@@ -134,6 +135,7 @@ export function createMediaUiModule(options: MediaUiOptions = {}) {
                 content={subject.content}
                 modelRead={subject.read}
                 preview={subject.preview}
+                title={subject.title}
                 openPreview={subject.openPreview}
                 openWeb={subject.openWeb}
                 printDocument={options.printDocument}
