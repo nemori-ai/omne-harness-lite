@@ -40,8 +40,8 @@ export const LEAVE_MS = 350
 export const GRIP_SETTLE_MS = 80
 export const GRIP_SILENT_MS = 1_000
 export const POLL_MS = { drag: 16, near: 40, idle: 90 } as const
-/** How long a window takes between open and tucked: the same length as the page's `--omne-motion-state`. */
-export const FOLD_MS = 180
+/** How long a window takes between open and tucked. */
+export const FOLD_MS = 138
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high)
 const ratio = (offset: number, span: number) => (span <= 0 ? 0 : clamp(offset / span, 0, 1))

@@ -77,11 +77,15 @@
     border-radius: var(--omne-radius-pill);
     opacity: 0;
     pointer-events: none;
-    transition: opacity var(--omne-motion-state) var(--omne-motion-ease);
   }
 
   .widget-frame[data-tucked] > .widget-tab {
     opacity: 1;
+    transition: opacity var(--omne-motion-feedback) var(--omne-motion-ease);
+  }
+
+  .widget-frame[data-tucked] > :not(.widget-tab) {
+    visibility: hidden;
   }
 
   .widget-unreadable {
