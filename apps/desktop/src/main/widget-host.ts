@@ -4,7 +4,6 @@ export const DESK_TOKEN_HEADER = 'x-omne-desk'
 export type Rect = Readonly<{ x: number; y: number; width: number; height: number }>
 export type Edge = 'left' | 'right'
 
-/** A widget window as the host of the desk needs it; the Electron window is behind it. */
 export type WidgetWindow = Readonly<{
   bounds(): Rect
   place(bounds: Rect): void
@@ -20,7 +19,6 @@ export type Saved = Readonly<Record<string, Readonly<Record<string, Kept>>>>
 
 export type DeskHostDeps = Readonly<{
   token: string
-  /** The work area of the screen a new widget goes on. */
   workArea(): Rect
   read(): Saved
   write(saved: Saved): void

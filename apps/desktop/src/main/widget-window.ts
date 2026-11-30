@@ -70,10 +70,7 @@ export function keptFile(path: string, log: Pick<Logger, 'warn'>) {
 
 export type WidgetHostWindow = Readonly<{ desk: DeskHost; close(): void }>
 
-/**
- * Opens the hidden widget host page and gives it the one narrow way to open windows: blank ones it asked for.
- * The page reads the login once as it starts, so a login, logout or change of account starts it again.
- */
+/** Opens the hidden widget host page; a change of login starts it again, since it reads the login once. */
 export function openWidgetHost(
   kept: ReturnType<typeof keptFile>,
   cookies: Cookies,
@@ -102,6 +99,7 @@ export function openWidgetHost(
     contents.on('did-create-window', (child, { frameName }) => {
       harden(child.webContents)
       child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+      child.webContents.on('will-navigate', event => event.preventDefault())
       child.setAlwaysOnTop(true, 'floating')
       child.setVisibleOnAllWorkspaces(true, {
         visibleOnFullScreen: true,

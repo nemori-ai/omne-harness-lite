@@ -16,7 +16,7 @@
 
 宿主页是一个不显示的窗口，没有预加载脚本，过同一个 `harden()`。它与主窗口同源、同一个分区，登录 cookie 是同一份。它在应用起来、而且是 macOS 时就开；它的寿命不跟主窗口：主窗口重载、关掉都不碰它。宿主页只在起来时读一次登录；登录 cookie 一变（登录、登出、换账号），主进程收掉它开的全部小组件窗口，再重载宿主页，由它按新的登录重新开。它的渲染进程没了、没响应或没加载出来，主进程关掉它开的全部小组件窗口，等 2 秒再开一次宿主页；连着三次没起来就停，日志写明。
 
-**新窗口的口子。** 只有宿主页能开新窗口，地址只能是 `about:blank`，窗口名只能是它经 `/device/desk/open` 报过、此刻还没开的那一块的键（`mayOpen`）；主进程在 `setWindowOpenHandler` 里答 `allow` 并给出窗口属性（下面一段），别的一律答 `deny`。别的页面开新窗口照旧被拒。开出的窗口同样过 `harden()`，它自己再开新窗口一律被拒。
+**新窗口的口子。** 只有宿主页能开新窗口，地址只能是 `about:blank`，窗口名只能是它经 `/device/desk/open` 报过、此刻还没开的那一块的键（`mayOpen`）；主进程在 `setWindowOpenHandler` 里答 `allow` 并给出窗口属性（下面一段），别的一律答 `deny`。别的页面开新窗口照旧被拒。开出的窗口同样过 `harden()`，它自己再开新窗口一律被拒；它一直停在空白页上，谁要把它导航到别的地址，应用自己的页面也算，一律不走。
 
 **小组件窗口的属性。** `type: 'panel'`、不透明、无边框、有阴影、`movable: false`、`resizable: false`、`fullscreenable: false`、不进任务栏、`hiddenInMissionControl: true`、`acceptFirstMouse: true`、能聚焦；层级 `floating`；`setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })`，最后一个参数不能省，否则程序坞图标会闪。显示用 `showInactive()`。大小收进至小 160×120、至大 480×640。点它、在里面打字时应用成为前台；主进程这时只聚焦被点的那块，不把主窗口提到前面。
 
