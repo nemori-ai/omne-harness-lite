@@ -84,6 +84,7 @@ export function boxEntry(record: NotificationRecord, send: SendRecord): BoxEntry
     body,
     locator,
     external: send.external,
+    origin: send.event.origin,
   }
 }
 

@@ -69,12 +69,18 @@ export function planBeat(
   return { kind: 'form', members, standingOpen }
 }
 
-const entryOf = ({ identity, source, type, title }: BoxEntry): UnitEntry => ({
+const entryOf = ({ identity, source, type, title, origin }: BoxEntry): UnitEntry => ({
   identity,
   source,
   type,
   title,
+  emitter: origin?.emitter ?? null,
 })
+
+/** How deep the turn a unit of these members wakes stands: one more than the deepest of them; a member no agent emitted counts as 0. */
+export function wakeDepth(members: readonly Pick<BoxEntry, 'origin'>[]): number {
+  return 1 + Math.max(0, ...members.map(member => member.origin?.depth ?? 0))
+}
 
 /** Mechanical: one strong notification in full, otherwise the count and the earliest few titles. */
 export function composeBody(

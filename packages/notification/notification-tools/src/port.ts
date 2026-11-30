@@ -23,8 +23,8 @@ export type NotificationCallSource = Readonly<{
   faces(): NotificationToolFaces | undefined
   /** The context of the agent this call runs for: its actor is that agent. */
   context(): Promise<CallContext | undefined>
-  /** How many turns woken by notifications lie between a person and this turn. A turn a person started: 0. */
-  causalDepth(): number
+  /** How many turns woken by notifications lie between a person and this turn. A turn a person started: 0. Undefined: it cannot be told now. */
+  causalDepth(): Promise<number | undefined>
   now(): string
 }>
 
@@ -44,7 +44,7 @@ export type BoundNotifications = Readonly<{
   posts: NotificationCallSource['posts']
   /** A name of this agent made its own: another agent that picks the same name does not meet it. */
   scoped(self: AgentRecipient, name: string): string
-  causalDepth(): number
+  causalDepth(): Promise<number | undefined>
   now(): string
 }>
 
@@ -67,7 +67,7 @@ export function bindNotifications(source: NotificationCallSource): BoundNotifica
     },
     posts: source.posts,
     scoped: (self, name) => `${digestOf(self.ref, 24)}.${name}`,
-    causalDepth: () => source.causalDepth(),
+    causalDepth: () => (async () => source.causalDepth())().catch(() => undefined),
     now: () => source.now(),
   }
 }

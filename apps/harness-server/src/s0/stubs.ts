@@ -113,6 +113,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
     ],
     phase: 'composition',
   },
+  'notification-session': {
+    provides: [],
+    injects: ['notificationPrincipal'],
+    phase: 'composition',
+  },
   'goal-command': { provides: [], injects: ['commandEntrySources'] },
   'goal-decisions': {
     provides: [],

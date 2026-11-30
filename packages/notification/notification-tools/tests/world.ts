@@ -214,7 +214,7 @@ export function caller(
     posts: POSTS,
     faces: () => d.faces,
     context: async () => d.contextOf({ kind: 'agent', recipient: self }),
-    causalDepth: () => 0,
+    causalDepth: async () => 0,
     now: () => NOW,
     ...overrides,
   })

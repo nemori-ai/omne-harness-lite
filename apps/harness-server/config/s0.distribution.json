@@ -496,6 +496,11 @@
       "config": {}
     },
     {
+      "id": "notification-session",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "goal-command",
       "plugin": "stubPlugin",
       "config": {}

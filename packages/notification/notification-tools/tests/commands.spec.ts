@@ -8,7 +8,7 @@ const changed = { source: 'demo.things', type: 'changed' }
 describe('send', () => {
   it('posts to the owner as the calling agent, from the source and at the depth of the call', async () => {
     const d = domain()
-    const a = caller(d, 'a1', { causalDepth: () => 2 })
+    const a = caller(d, 'a1', { causalDepth: async () => 2 })
     const sent = await a.ok(
       'send',
       post('p1', { body: 'B', locator: { kind: 'session', ref: 's-1' } }),
@@ -83,7 +83,25 @@ describe('send', () => {
   })
 
   it.each([
-    [{ causalDepth: () => 4 }, post('p1'), 'unsupported', /^causal-depth-exceeded: /],
+    ['cannot be told', async (): Promise<undefined> => undefined],
+    ['throws', (): Promise<undefined> => Promise.reject(new Error('history is away'))],
+  ] as const)(
+    'a post from a turn whose depth %s is unavailable and sends nothing',
+    async (_label, causalDepth) => {
+      const d = domain()
+      const failure = await caller(d, 'a1', { causalDepth }).failure('send', post('p1'))
+      expect(failure).toEqual({
+        kind: 'unavailable',
+        operation: 'Notifications.send',
+        reason:
+          'how deep this turn stands in a chain of notifications cannot be read now; send again later',
+      })
+      expect(d.store.commits()).toBe(0)
+    },
+  )
+
+  it.each([
+    [{ causalDepth: async () => 4 }, post('p1'), 'unsupported', /^causal-depth-exceeded: /],
     [{}, post('p1', { body: 'x'.repeat(1001) }), 'too-large', /^too-large: /],
     [
       { posts: { source: 'agent.posts', type: 'nope' } },

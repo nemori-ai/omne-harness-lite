@@ -1,5 +1,6 @@
 import { canvasConfig } from '../../src/rows/canvas/index.ts'
 import { notificationConfig } from '../../src/rows/notification/index.ts'
+import { notificationSessionConfig } from '../../src/rows/notification-session/index.ts'
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -287,6 +288,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
               'skills',
               'secret-custody',
               'notification',
+              'notification-session',
               'dispatch',
               'goal',
               'goal-decisions',
@@ -300,13 +302,19 @@ describe('localOperatorLayer over the bundled distribution', () => {
     )
   })
 
-  it('gives the notification row one whole policy that its schema takes, with every surface of the person reached in the application', () => {
+  it('gives the row that puts deliveries into sessions the least time between two strong units, as its schema takes it', () => {
+    expect(notificationSessionConfig.parse(configOf(layer, 'notification-session'))).toEqual({
+      minIntervalMs: 600_000,
+    })
+  })
+
+  it('gives the notification row one whole policy that its schema takes, with the person reached in the application and an agent in its session', () => {
     const config = configOf(layer, 'notification')
     expect(Object.keys(config ?? {})).toEqual(['policy'])
     const parsed = notificationConfig.parse(config)
     expect(parsed.policy.recipients).toEqual({
       person: { channel: 'in-app', minLevel: 'weak' },
-      agent: null,
+      agent: { channel: 'session-input', minLevel: 'weak' },
     })
     expect(parsed.policy.retry.backoffMs.length).toBeLessThan(parsed.policy.retry.maxAttempts)
   })

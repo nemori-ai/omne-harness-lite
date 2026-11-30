@@ -147,6 +147,7 @@
     "@omne-harness/notification-contract": "workspace:*",
     "@omne-harness/notification-cordis-contract": "workspace:*",
     "@omne-harness/notification-local": "workspace:*",
+    "@omne-harness/notification-session": "workspace:*",
     "@omne-harness/notification-tools": "workspace:*",
     "@omne-harness/operation-result": "workspace:*",
     "@omne-harness/permissions": "workspace:*",

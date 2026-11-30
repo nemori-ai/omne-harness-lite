@@ -528,6 +528,52 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
     },
   },
   {
+    name: 'a unit names who emitted its members and wakes one deeper than the deepest of them',
+    async run(create) {
+      const store = await create()
+      const emitter = { kind: 'agent', ref: 'writer' }
+      const deep = (eventId: string, depth: number): AcceptCommand => ({
+        ...strong(eventId, 3),
+        request: request(eventId, { origin: { emitter, depth } }),
+      })
+      committed(await store.accept(T1, strong('plain')))
+      const form = (minute: number) =>
+        store.formStrong(T1, { ...FORM, now: at(minute), minIntervalMs: 0 })
+      const plain = committed(await form(2))
+      assert.deepEqual(plain.kind === 'formed' && [plain.unit.depth, plain.unit.body], [
+        1,
+        {
+          kind: 'single',
+          entry: {
+            identity: request('plain').identity,
+            source: 'demo.things',
+            type: 'changed',
+            title: 'Title plain',
+            emitter: null,
+            body: 'Body plain',
+            locator: null,
+            cause: { kind: 'type-default' },
+            external: false,
+          },
+        },
+      ])
+      committed(await store.accept(T1, deep('d2', 2)))
+      committed(await store.accept(T1, deep('d1', 1)))
+      const formed = committed(await form(4))
+      assert.equal(formed.kind, 'formed')
+      if (formed.kind !== 'formed') return
+      assert.equal(formed.unit.depth, 3)
+      assert.deepEqual(
+        formed.unit.body.kind === 'digest' && formed.unit.body.listed.map(entry => entry.emitter),
+        [emitter, emitter],
+      )
+      const [due] = value(await store.delivery(T1, at(4))).due.filter(
+        unit => unit.id === formed.unit.id,
+      )
+      assert.equal(due?.depth, 3)
+    },
+  },
+  {
     name: 'only an unresolved strong notification that did not quietly replace another is pending for a strong unit',
     async run(create) {
       const store = await create()

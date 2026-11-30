@@ -75,7 +75,8 @@ function boxEntry(facts: TenantFacts, record: NotificationRecord): BoxEntry {
   const { type, content } = send.event
   const { title, body, locator } = content
   const { source } = record.identity
-  return { ...record, source, type, title, body, locator, external: send.external }
+  const { origin } = send.event
+  return { ...record, source, type, title, body, locator, external: send.external, origin }
 }
 
 export function memoryTxn(facts: TenantFacts): NotificationTxn {
