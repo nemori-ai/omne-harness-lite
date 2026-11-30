@@ -1,7 +1,7 @@
 import type { AssetsProtocol } from '@omne-harness/assets-protocol'
 import { readTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
-import { EmptyState, LoadingState, PageColumn, PageHeader } from '@omne-harness/ui-kit'
+import { EmptyState, LoadingState, PageColumn, PageHeader, Section } from '@omne-harness/ui-kit'
 import { useEffect, useMemo, useState, useSyncExternalStore, type JSX } from 'react'
 import { groupsOf } from '../model/setting-groups.ts'
 import { SettingsDriver } from '../model/settings-driver.ts'
@@ -19,7 +19,7 @@ export function SettingsPage({ client, tenant: text, newId }: SettingsPageProps)
   const tenant = useMemo(() => readTenantText(text), [text])
   return (
     <PageColumn className="assets-settings" {...assetsSettingsPage.props}>
-      <PageHeader title="设置" description="这一层：当前租户" />
+      <PageHeader title="设置" description="不属于任何一份资产的设置。" />
       {tenant === undefined ? (
         <NoticeLine notice={{ kind: 'refused', text: '外壳给的租户读不懂，设置页不能工作。' }} />
       ) : (
@@ -73,24 +73,23 @@ function Groups({ driver }: { readonly driver: SettingsDriver }): JSX.Element {
               notice={{ kind: 'unavailable', text: '列表不全：有的来源暂时读不出，这里没有列全。' }}
             />
           ) : null}
-          {groups.length === 0 ? <EmptyState title="这一层还没有不属于资产的设置。" /> : null}
-          {groups.map(group => (
-            <section
+          {groups.length === 0 ? <EmptyState title="不属于资产的设置会按组列在这里。" /> : null}
+          {groups.map((group, index) => (
+            <Section
               key={group.key}
-              className="assets-group"
-              aria-label={group.title}
+              id={`assets-settings-group-${index}`}
+              title={group.title}
               {...assetsSettingsPageGroup.props}
             >
-              <header className="assets-group-head">
-                <h3 className="assets-group-title">{group.title}</h3>
+              {group.description === '' ? null : (
                 <p className="assets-group-description">{group.description}</p>
-              </header>
+              )}
               <ul className="assets-settings-list">
                 {group.rows.map(row => (
                   <RowView key={row.key} row={row} driver={driver} />
                 ))}
               </ul>
-            </section>
+            </Section>
           ))}
         </>
       )

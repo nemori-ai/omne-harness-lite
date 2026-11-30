@@ -117,12 +117,18 @@ function FieldControl({
         <fieldset className="assets-create-pick">
           <legend>{label}</legend>
           <RadioGroup value={typeof value === 'string' ? value : ''} onValueChange={set}>
-            {control.values.map(choice => (
-              <label key={choice}>
-                <RadioGroupItem value={choice} aria-label={choice} />
-                <span>{choice}</span>
-              </label>
-            ))}
+            {control.values.map(choice => {
+              const named = control.names?.get(choice)
+              return (
+                <label key={choice} className="assets-create-choice">
+                  <RadioGroupItem value={choice} aria-label={named?.title ?? choice} />
+                  <span>{named?.title ?? choice}</span>
+                  {named?.description != null && (
+                    <span className="assets-create-choice-text">{named.description}</span>
+                  )}
+                </label>
+              )
+            })}
           </RadioGroup>
         </fieldset>
       )
@@ -150,6 +156,7 @@ function DataBody({
   readonly blocked: boolean
   readonly submit: (body: JsonValue) => void
 }) {
+  const id = useId()
   const form = useMemo(() => formOf(schema), [schema])
   const [entered, setEntered] = useState<Entered>({})
   const [text, setText] = useState('{}')
@@ -166,11 +173,13 @@ function DataBody({
           />
         ))
       ) : (
-        <Textarea
-          aria-label="正文（JSON）"
-          value={text}
-          onChange={event => setText(event.target.value)}
-        />
+        <Field id={`${id}-body`} label="正文（JSON）" hint={JSON_HINT}>
+          <Textarea
+            id={`${id}-body`}
+            value={text}
+            onChange={event => setText(event.target.value)}
+          />
+        </Field>
       )}
       {read.kind === 'invalid' && <p className="assets-create-note">{read.reason}</p>}
       <div className="assets-create-actions">
@@ -185,6 +194,8 @@ function DataBody({
     </>
   )
 }
+
+const JSON_HINT = '这一类的正文不能逐项填，整份写成一段 JSON。'
 
 const DIRECTORY = { webkitdirectory: '' } as Record<string, string>
 
@@ -266,7 +277,10 @@ function DirectoryBody({
       </div>
       {picked.kind === 'unreadable' && (
         <NoticeLine
-          notice={{ kind: 'refused', text: `这些条目读不了，没有提交：${picked.paths.join('、')}` }}
+          notice={{
+            kind: 'refused',
+            text: `这些条目读不了，没有提交：${picked.paths.join('、')}。去掉这些再选。`,
+          }}
         />
       )}
       {over.length > 0 && (
@@ -318,7 +332,7 @@ function CreatingLine({
       return (
         <NoticeLine
           notice={creating.notice}
-          action={creating.confirming ? undefined : { label: '认回', onClick: confirm }}
+          action={creating.confirming ? undefined : { label: '再确认一次', onClick: confirm }}
         />
       )
   }

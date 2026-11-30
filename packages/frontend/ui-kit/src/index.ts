@@ -104,6 +104,7 @@ export {
 } from './patterns/list-reading.tsx'
 export { PageColumn } from './patterns/page-column.tsx'
 export { PageHeader } from './patterns/page-header.tsx'
+export { RailPane, type RailItem } from './patterns/rail-pane.tsx'
 export { SaveReceipt } from './patterns/save-receipt.tsx'
 export { SettingRow } from './patterns/setting-row.tsx'
 export {

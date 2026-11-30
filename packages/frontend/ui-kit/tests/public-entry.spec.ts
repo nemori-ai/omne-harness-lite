@@ -161,6 +161,7 @@ const REST = [
   'ReadingState',
   'ReadingToolbar',
   'PageHeader',
+  'RailPane',
   'FlipLayer',
   'PAPER_NAME_LINE',
   'PaperPage',

@@ -197,6 +197,25 @@ it('P5 结果未知：不发新的一次，原样再送同一次认回；认回�
   expect(fake.calls.filter(call => call.operation === 'set-setting')).toHaveLength(3)
 })
 
+it('P6b 设置与资产两张列表都不全：只说一次「列表不全」', async () => {
+  const fake = createFakeClient()
+  const rows = assetsOf([permissionView()])
+  serveAssetReads(fake, rows, undefined, undefined, 'partial')
+  render(
+    <AssetsPage
+      governance={createGovernance({ client: fake.client })}
+      tenant={TENANT}
+      categoryNames={namesOf(categoriesOf(rows, {}))}
+    />,
+  )
+  await answer(fake, 'list-settings', {
+    outcome: 'succeeded',
+    body: { items: [permissionView()], next: null, completeness: 'partial' },
+  })
+  await settle()
+  expect(screen.getAllByText(/列表不全/)).toHaveLength(1)
+})
+
 it('P6 列表读失败如实显示并给「重试」', async () => {
   const fake = createFakeClient()
   render(page(fake, [permissionView()]))
@@ -217,6 +236,7 @@ it('P7 租户读不懂时不发任何调用', () => {
   render(
     <AssetsPage governance={createGovernance({ client: fake.client })} tenant="not-a-tenant" />,
   )
+  expect(screen.getByRole('heading', { name: '资产' })).toBeTruthy()
   expect(screen.getByRole('alert').textContent).toContain('租户读不懂')
   expect(fake.calls).toHaveLength(0)
 })
@@ -264,7 +284,8 @@ it('P12 页签上的字与这一类的标题取类别列表给的名字', async 
   await showTab('工具', false)
   expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('工具')
   await enterAsset('shell')
-  expect(assetPage().textContent).toContain('工具 › shell')
+  expect(assetPage().querySelector('.list-reading-toolbar-name')?.textContent).toBe('工具')
+  expect(within(assetPage()).getAllByRole('heading', { name: 'shell' })).toHaveLength(1)
 })
 
 const settingTitles = (item: HTMLElement) =>
