@@ -12,7 +12,10 @@ import type { ToolExecutionContext, ToolExecutionScope } from '@omne-harness/too
 export type NotificationToolFaces = Readonly<{
   sending: NotificationSending
   inbox: NotificationInbox
-  subscriptions: Pick<NotificationSubscriptions, 'set' | 'remove' | 'list'>
+  subscriptions: Pick<
+    NotificationSubscriptions,
+    'set' | 'remove' | 'list' | 'strategy' | 'setStrategy'
+  >
   catalog: Pick<NotificationCatalog, 'sources'>
 }>
 

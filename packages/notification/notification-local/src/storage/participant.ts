@@ -3,10 +3,15 @@ import {
   formBeatUnit,
   formStrongUnit,
   markNotification,
+  snoozeNotification,
   recordDelivery,
   remindStanding,
   writeBeat,
   writeDestination,
+  writeStrategy,
+  writeCeiling,
+  writeStrategyFailure,
+  writeFocus,
   writeSubscription,
   type NotificationTxn,
 } from '@omne-harness/notification'
@@ -19,11 +24,16 @@ import { PARTICIPANT, PROTOCOL, SCRIPTS, type ScriptName } from './schema.ts'
 const RUN: Record<ScriptName, (txn: NotificationTxn, command: never) => unknown> = {
   accept: acceptSend,
   mark: markNotification,
+  snooze: snoozeNotification,
   subscribe: writeSubscription,
   setBeat: (txn, command) => {
     writeBeat(txn, command)
     return null
   },
+  setStrategy: writeStrategy,
+  setFocus: writeFocus,
+  setCeiling: writeCeiling,
+  noteStrategyFailure: writeStrategyFailure,
   destination: writeDestination,
   formStrong: formStrongUnit,
   formBeat: formBeatUnit,

@@ -17,14 +17,16 @@ const DOMAIN = [
   'done',
   'dismiss',
   'restore',
+  'snooze',
   'sources',
   'subscriptions',
   'subscribe',
   'unsubscribe',
+  'strategy',
 ]
 
 describe('the Notifications declaration', () => {
-  it('is one wrapped declaration: help and the eleven commands', () => {
+  it('is one wrapped declaration: help and the thirteen commands', () => {
     const { definition } = author()
     expect(judgeToolDefinition(definition)).toHaveProperty('ok')
     if (definition.kind !== 'commands') throw new Error('commands')
@@ -48,9 +50,11 @@ describe('the Notifications declaration', () => {
       /^subscribe \{source, type, level=off\|weak\|strong, scope\?, note\?, term\?\} - /,
     )
     expect(line('unsubscribe')).toMatch(/^unsubscribe \{source, type, scope\?\} - /)
+    expect(line('snooze')).toMatch(/^snooze \{source, event, minutes\?, clear\?\} - /)
+    expect(line('strategy')).toMatch(/^strategy \{action=show\|set\|default, kind\?, params\?\} - /)
     for (const name of ['sources', 'subscriptions'])
       expect(line(name)).toMatch(new RegExp(`^${name} \\{\\} - `))
-    expect(menu.filter(item => DOMAIN.some(name => item.startsWith(`${name} `)))).toHaveLength(11)
+    expect(menu.filter(item => DOMAIN.some(name => item.startsWith(`${name} `)))).toHaveLength(13)
   })
 
   it('has no field through which a model could say who posts, from where, or how deep', () => {

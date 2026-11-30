@@ -53,10 +53,12 @@ export const notificationsCommandNames = [
   'done',
   'dismiss',
   'restore',
+  'snooze',
   'sources',
   'subscriptions',
   'subscribe',
   'unsubscribe',
+  'strategy',
 ] as const
 export type NotificationsCommandName = (typeof notificationsCommandNames)[number]
 
@@ -91,6 +93,10 @@ const shapes = {
   done: notification,
   dismiss: notification,
   restore: notification,
+  snooze: notification.extend({
+    minutes: z.int().min(1).max(43_200).optional(),
+    clear: z.boolean().optional(),
+  }),
   sources: z.strictObject({}),
   subscriptions: z.strictObject({}),
   subscribe: kind.extend({
@@ -100,6 +106,11 @@ const shapes = {
     term: termSchema.optional(),
   }),
   unsubscribe: kind.extend({ scope: scopeSchema.optional() }),
+  strategy: z.strictObject({
+    action: z.enum(['show', 'set', 'default']),
+    kind: z.string().min(1).max(100).optional(),
+    params: z.record(z.string(), z.unknown()).optional(),
+  }),
 } as const satisfies Record<NotificationsCommandName, z.ZodType>
 
 export const subscribeParamsSchema = shapes.subscribe
@@ -121,10 +132,14 @@ export const notificationsSummaries: Readonly<Record<NotificationsCommandName, s
   done: 'Mark a notification of your inbox as handled.',
   dismiss: 'Mark a notification of your inbox as not needing action.',
   restore: 'Take back done or dismiss.',
+  snooze:
+    'Be reminded of one notification of your inbox later: it stays in the inbox and is not among the reminders until then. clear takes it back.',
   sources: 'List the sources and event types you can subscribe to, with the subject each takes.',
   subscriptions: 'List your own subscriptions.',
   subscribe: 'Set your subscription to one event type.',
   unsubscribe: 'Return one subscription to the default of its event type.',
+  strategy:
+    'Read or set when you are reminded of what is in your inbox. show returns your strategy as kind and params; set takes params of that shape; default returns to the default.',
 }
 
 /** The contract's values are immutable, which zod writes as `readOnly`: in a schema that means "do not send". */

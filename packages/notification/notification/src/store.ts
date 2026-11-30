@@ -14,6 +14,9 @@ import type {
   RecipientRef,
   SendIdentity,
   SourceName,
+  StrategyFailure,
+  StrategyRecord,
+  WakeCeiling,
   Subscription,
   SubscriptionKey,
   TenantId,
@@ -28,8 +31,16 @@ import type {
   RemindCommand,
 } from './transactions/deliver.ts'
 import type { DestinationCommand, DestinationResultOf } from './transactions/destinations.ts'
-import type { MarkCommand, MarkResult } from './transactions/mark.ts'
-import type { BeatCommand, SubscribeCommand, SubscribeResult } from './transactions/subscribe.ts'
+import type { MarkCommand, MarkResult, SnoozeCommand, SnoozeResult } from './transactions/mark.ts'
+import type {
+  BeatCommand,
+  FocusCommand,
+  CeilingCommand,
+  StrategyCommand,
+  StrategyFailureCommand,
+  SubscribeCommand,
+  SubscribeResult,
+} from './transactions/subscribe.ts'
 import type { SendRecord, StoredUnit } from './txn.ts'
 
 /** What a commit answered. `unknown`: it is not known whether the facts were written. */
@@ -45,6 +56,7 @@ export type DeliveryState = Readonly<{
   destinations: readonly Destination[]
   beats: readonly Readonly<{ recipient: RecipientRef; beat: Beat }>[]
   due: readonly StoredUnit[]
+  failures: readonly Readonly<{ recipient: RecipientRef; failure: StrategyFailure }>[]
 }>
 
 export type SendView = Readonly<{
@@ -56,8 +68,13 @@ export type SendView = Readonly<{
 export interface NotificationStore {
   accept(tenant: TenantId, command: AcceptCommand): Promise<StoreAnswer<AcceptResult>>
   mark(tenant: TenantId, command: MarkCommand): Promise<StoreAnswer<MarkResult>>
+  snooze(tenant: TenantId, command: SnoozeCommand): Promise<StoreAnswer<SnoozeResult>>
   subscribe(tenant: TenantId, command: SubscribeCommand): Promise<StoreAnswer<SubscribeResult>>
   setBeat(tenant: TenantId, command: BeatCommand): Promise<StoreAnswer<null>>
+  setStrategy(tenant: TenantId, command: StrategyCommand): Promise<StoreAnswer<StrategyRecord>>
+  setFocus(tenant: TenantId, command: FocusCommand): Promise<StoreAnswer<null>>
+  setCeiling(tenant: TenantId, command: CeilingCommand): Promise<StoreAnswer<null>>
+  noteStrategyFailure(tenant: TenantId, command: StrategyFailureCommand): Promise<StoreAnswer<null>>
   destination<C extends DestinationCommand>(
     tenant: TenantId,
     command: C,
@@ -77,13 +94,19 @@ export interface NotificationStore {
     recipient: RecipientRef,
   ): Promise<StoreRead<readonly Subscription[]>>
   beat(tenant: TenantId, recipient: RecipientRef): Promise<StoreRead<Beat>>
+  strategy(tenant: TenantId, recipient: RecipientRef): Promise<StoreRead<StrategyRecord | null>>
+  focus(tenant: TenantId, recipient: RecipientRef): Promise<StoreRead<boolean>>
   destinations(
     tenant: TenantId,
     recipient: RecipientRef,
   ): Promise<StoreRead<readonly Destination[]>>
-  /** What the delivery has to look at now: every destination, every beat, the units that are due. */
+  /** What the delivery has to look at now: every destination, every beat, the units that are due, every recipient's strategy failure. */
   delivery(tenant: TenantId, now: Instant): Promise<StoreRead<DeliveryState>>
-  pendingStrong(tenant: TenantId, ref: DestinationRef): Promise<StoreRead<readonly BoxEntry[]>>
+  pendingStrong(
+    tenant: TenantId,
+    ref: DestinationRef,
+    now: Instant,
+  ): Promise<StoreRead<readonly BoxEntry[]>>
   unresolved(tenant: TenantId, recipient: RecipientRef): Promise<StoreRead<readonly BoxEntry[]>>
   subscriptionsFor(
     tenant: TenantId,
@@ -91,4 +114,20 @@ export interface NotificationStore {
     type: EventTypeName,
   ): Promise<StoreRead<readonly Subscription[]>>
   reminded(tenant: TenantId, recipient: RecipientRef): Promise<StoreRead<readonly string[]>>
+  /** For each of these notifications the latest a unit held it, the latest `limit` units of the recipient and its strategy record. */
+  attention(
+    tenant: TenantId,
+    recipient: RecipientRef,
+    identities: readonly SendIdentity[],
+    limit: number,
+  ): Promise<StoreRead<AttentionFacts>>
 }
+
+export type AttentionFacts = Readonly<{
+  lastUnitAt: readonly (Instant | null)[]
+  recentUnits: readonly Instant[]
+  strategy: StrategyRecord | null
+  focus: boolean
+  ceiling: WakeCeiling | null
+  failure: StrategyFailure | null
+}>

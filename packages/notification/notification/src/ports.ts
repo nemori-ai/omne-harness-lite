@@ -20,6 +20,7 @@ export type AuthorityAction =
   | Readonly<{ kind: 'list-catalog' }>
   | Readonly<{ kind: 'know-source'; source: SourceName }>
   | Readonly<{ kind: 'be-recipient'; recipient: RecipientRef }>
+  | Readonly<{ kind: 'configure-attention'; recipient: RecipientRef }>
 
 export interface NotificationAuthority {
   /** Whether this subject may do this now. Asked on every operation, never cached. */

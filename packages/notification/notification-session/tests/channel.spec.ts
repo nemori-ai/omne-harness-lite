@@ -153,6 +153,49 @@ describe('the session input channel', () => {
   })
 })
 
+describe('whether the session of a place is busy', () => {
+  const intake: SessionIntake = { accept: async () => ({ ok: null }) }
+  const place = {
+    tenant: TENANT as Parameters<
+      NonNullable<ReturnType<typeof sessionInputChannel>['busy']>
+    >[0]['tenant'],
+    recipient: { kind: 'agent', ref: SESSION },
+    address: SESSION,
+  } as const
+
+  it('has no answer without a way to know whether a session runs', () => {
+    expect(sessionInputChannel({ intake, minIntervalMs: 0 }).busy).toBeUndefined()
+  })
+
+  it('answers what the session answers, for the tenant and session of the place', async () => {
+    const asked: unknown[] = []
+    for (const answer of [true, false]) {
+      const busy = sessionInputChannel({
+        intake,
+        minIntervalMs: 0,
+        running: async (tenant, session) => (asked.push([tenant, session]), answer),
+      }).busy!
+      expect(await busy(place)).toBe(answer)
+    }
+    expect(asked).toEqual([
+      [LEGAL_TENANT, SESSION],
+      [LEGAL_TENANT, SESSION],
+    ])
+  })
+
+  it('answers unknown for a person, a tenant that is no tenant, an unknown answer and a throw', async () => {
+    const asked: unknown[] = []
+    const of = (running: () => Promise<boolean | undefined>) =>
+      sessionInputChannel({ intake, minIntervalMs: 0, running }).busy!
+    const busy = of(async () => (asked.push('asked'), true))
+    expect(await busy({ ...place, recipient: { kind: 'person' } })).toBe('unknown')
+    expect(await busy({ ...place, tenant: 'nobody' as typeof place.tenant })).toBe('unknown')
+    expect(asked).toEqual([])
+    expect(await of(async () => undefined)(place)).toBe('unknown')
+    expect(await of(() => Promise.reject(new Error('down')))(place)).toBe('unknown')
+  })
+})
+
 describe('the input source of deliveries', () => {
   it('accepts the system component it is given and always wakes', () => {
     expect(notificationInputSource('notification')).toEqual({

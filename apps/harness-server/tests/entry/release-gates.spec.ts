@@ -48,9 +48,9 @@ const EXPECTED: Readonly<
   ],
   Notifications: [
     ['read', 'auto', ['help', 'sent', 'inbox', 'read', 'sources', 'subscriptions']],
-    ['triage', 'auto', ['done', 'dismiss', 'restore', 'unsubscribe']],
+    ['triage', 'auto', ['done', 'dismiss', 'restore', 'unsubscribe', 'snooze']],
     ['send', 'ask', ['send']],
-    ['subscribe', 'auto', ['subscribe']],
+    ['subscribe', 'auto', ['subscribe', 'strategy']],
   ],
   Canvas: [
     ['read', 'auto', ['help', 'look', 'away', 'kinds']],

@@ -37,10 +37,13 @@ it('gives each face and each extension point one service identity', () => {
       'CHANNEL_EXAMPLE',
       'NOTIFICATION_CHANNELS_POINT',
       'NOTIFICATION_SOURCES_POINT',
+      'NOTIFICATION_STRATEGIES_POINT',
       'channelsOn',
       'putChannel',
       'putSource',
+      'putStrategies',
       'sourcesOn',
+      'strategiesOn',
     ].sort(),
   )
 })

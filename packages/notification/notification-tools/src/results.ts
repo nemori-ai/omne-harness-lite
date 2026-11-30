@@ -3,6 +3,7 @@ import type {
   Outcome as DomainOutcome,
   ParseRefusal,
   SendRefusal,
+  StrategyRefusal,
   SubscriptionRefusal,
 } from '@omne-harness/notification-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
@@ -46,6 +47,28 @@ const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string]>> = {
 
 const completed = (command: NotificationsCommandName, value: unknown): Answer =>
   succeed(`done Notifications ${command}\n${JSON.stringify(value)}`)
+
+const OVER =
+  'put strong ones into a batch, or give a rate within the ceiling; the owner sets the ceiling'
+
+/** A refusal of a strategy says in the words of its kind what cannot be used, or the ceiling it goes over. */
+export function strategyRefused(reason: StrategyRefusal): Answer {
+  if (typeof reason !== 'object')
+    return reason === 'unknown-kind'
+      ? fail({
+          kind: 'invalid',
+          reason: `${reason}: no such strategy kind; notification.tiered is one`,
+        })
+      : refused(reason)
+  if (reason.kind === 'not-usable')
+    return fail({ kind: 'invalid', reason: `not-usable: ${reason.why}` })
+  const { max, windowMs } = reason.ceiling
+  const ceiling = `${String(max)} per ${String(windowMs / 60_000)} minutes`
+  return fail({
+    kind: 'unsupported',
+    reason: `over-ceiling: this can wake you more often than your wake ceiling of ${ceiling}; ${OVER}`,
+  })
+}
 
 export function refused(reason: Refusal): Answer {
   const [kind, hint] = REFUSALS[reason]

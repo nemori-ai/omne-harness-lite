@@ -100,7 +100,14 @@ export function world(...types: EventTypeDeclaration[]) {
     defaults,
     accepted: tenant => wakes.push(tenant),
   })
-  const inbox = createInbox({ authority, store, clock, pageLimit: 50 })
+  const changes: TenantId[] = []
+  const inbox = createInbox({
+    authority,
+    store,
+    clock,
+    pageLimit: 50,
+    changed: tenant => changes.push(tenant),
+  })
   const creators = fakeCreators()
   const subscriptions = createSubscriptions({
     authority,
@@ -115,7 +122,7 @@ export function world(...types: EventTypeDeclaration[]) {
   const inApp = fakeChannel('in-app')
   const session = fakeChannel('session', { defaultMinIntervalMs: 10 * MINUTE })
   const removeInApp = channels.register(inApp)
-  channels.register(session)
+  const removeSession = channels.register(session)
   const destinations = createDestinations({ authority, store, channels, defaults })
   const catalog = createCatalog({ authority, sources, channels })
   const standing = fakeStanding()
@@ -156,12 +163,14 @@ export function world(...types: EventTypeDeclaration[]) {
     wakes,
     sending,
     inbox,
+    changes,
     creators,
     subscriptions,
     channels,
     inApp,
     session,
     removeInApp,
+    removeSession,
     destinations,
     catalog,
     standing,
