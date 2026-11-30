@@ -1,6 +1,48 @@
 {
-  "scope": "finite safety and liveness models of process-layer assembly: one row swapping generations behind a stable entry (Swap), supervision of official rows and the process after a row breaks (Supervise), version directories with a current pointer and rollback (Versions); each is a small world with the bounds written in its MC module and configs; no proof of the implementation",
+  "scope": "finite safety and liveness models of process-layer assembly: one row swapping generations behind a stable entry (Swap), a swap whose impact is rerun cascading through the rows that inject the swapped row (Rerun), supervision of official rows and the process after a row breaks (Supervise), version directories with a current pointer and rollback (Versions); each is a small world with the bounds written in its MC module and configs; no proof of the implementation",
   "cases": [
+    {
+      "name": "rerun-bad-direct-plan",
+      "model": "models/MCRerun.tla",
+      "config": "models/rerun-bad-direct-plan.cfg",
+      "expected": "Faithful"
+    },
+    {
+      "name": "rerun-bad-no-cascade",
+      "model": "models/MCRerun.tla",
+      "config": "models/rerun-bad-no-cascade.cfg",
+      "expected": "NoStale"
+    },
+    {
+      "name": "rerun-bad-no-refuse",
+      "model": "models/MCRerun.tla",
+      "config": "models/rerun-bad-no-refuse.cfg",
+      "expected": "NoRestartExecuted"
+    },
+    {
+      "name": "rerun-bad-swap-first",
+      "model": "models/MCRerun.tla",
+      "config": "models/rerun-bad-swap-first.cfg",
+      "expected": "NoGap"
+    },
+    {
+      "name": "rerun-holds",
+      "model": "models/MCRerun.tla",
+      "config": "models/rerun-holds.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "rerun-restart-refused",
+      "model": "models/MCRerun.tla",
+      "config": "models/rerun-restart-refused.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "rerun-stand-fails",
+      "model": "models/MCRerun.tla",
+      "config": "models/rerun-stand-fails.cfg",
+      "expected": "complete"
+    },
     {
       "name": "supervise-all-rerun",
       "model": "models/MCSupervise.tla",
