@@ -73,6 +73,8 @@
 - `StorageReadings` · `types.d.ts`
 - `StorageResidual` · `types.d.ts`
 - `StorageScope` · `types.d.ts`
+- `StorageSyncCount` · `types.d.ts`
+- `StorageSyncResult` · `types.d.ts`
 - `TenantDomain` · `types.d.ts`
 - `TenantDomainAccess` · `types.d.ts`
 - `TenantDomainListing` · `types.d.ts`
@@ -92,10 +94,12 @@
 
 - `StorageHostService` · `cordis.d.ts`
 - `StorageService` · `cordis.d.ts`
+- `StorageSyncService` · `cordis.d.ts`
 - `TenantDomainLookupService` · `cordis.d.ts`
 - `TenantDomainsService` · `cordis.d.ts`
 - `storageHostKey` · `cordis.d.ts`
 - `storageKey` · `cordis.d.ts`
+- `storageSyncKey` · `cordis.d.ts`
 - `tenantDomainLookupKey` · `cordis.d.ts`
 - `tenantDomainsKey` · `cordis.d.ts`
 
@@ -147,7 +151,7 @@ export declare function jsonShape(value: JsonValue): Readonly<{
 
 ```ts
 import { Service, type Context } from '@deepseek-ai/cordis';
-import type { SqlStorage, StorageHost, TenantDomainLookup, TenantDomains } from './types.ts';
+import type { SqlStorage, StorageControl, StorageHost, TenantDomainLookup, TenantDomains } from './types.ts';
 export declare abstract class StorageService extends Service implements SqlStorage {
     static readonly provide = "storage";
     constructor(ctx: Context);
@@ -166,6 +170,12 @@ export declare abstract class StorageHostService extends Service implements Stor
     abstract readonly attachControl: StorageHost['attachControl'];
 }
 export declare const storageHostKey = "storageHost";
+export declare abstract class StorageSyncService extends Service {
+    static readonly provide = "storageSync";
+    constructor(ctx: Context);
+    abstract readonly sync: StorageControl['sync'];
+}
+export declare const storageSyncKey = "storageSync";
 export declare abstract class TenantDomainsService<P> extends Service implements TenantDomains<P> {
     static readonly provide = "tenantDomains";
     constructor(ctx: Context);
@@ -182,6 +192,7 @@ declare module '@deepseek-ai/cordis' {
     interface Context {
         storage: StorageService;
         storageHost: StorageHostService;
+        storageSync: StorageSyncService;
         tenantDomains: TenantDomainsService<unknown>;
         tenantDomainLookup: TenantDomainLookupService;
     }
@@ -742,11 +753,23 @@ export type StorageQueryCount = Readonly<{
     answered: number;
     unknown: number;
 }>;
+export type StorageSyncCount = Readonly<{
+    domain: string;
+    synced: number;
+    failed: number;
+}>;
 export type StorageReadings = Readonly<{
     reads: readonly StorageReadCount[];
     commits: readonly StorageCommitCount[];
     participants: readonly StorageParticipantCount[];
     queries: readonly StorageQueryCount[];
+    syncs: readonly StorageSyncCount[];
+}>;
+export type StorageSyncResult = Readonly<{
+    kind: 'synced';
+}> | Readonly<{
+    kind: 'unknown';
+    diagnostic: StorageDiagnostic;
 }>;
 export interface StorageControl {
     close(input: Readonly<{
@@ -754,6 +777,9 @@ export interface StorageControl {
     }>): Promise<StorageCloseResult>;
     assemblyReportSettled(): void;
     readings(): StorageReadings;
+    sync(input?: Readonly<{
+        tenant?: string;
+    }>): Promise<StorageSyncResult>;
 }
 export interface StorageHost {
     readonly materials: SqlMaterialCatalog;
