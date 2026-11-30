@@ -14,12 +14,19 @@ import {
 import {
   notificationChannelsKey,
   notificationDestinationsKey,
+  notificationInboxKey,
   notificationSubscriptionsKey,
 } from '@omne-harness/notification-cordis-contract/cordis'
 import { UNIT_ORIGIN_OWNER } from '@omne-harness/notification-session'
+import { runtimeContextTenantScopeKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import { simulatedTime } from '@omne-harness/time-source/simulated'
 import { describe, expect, it } from 'vitest'
+import { tenantScopeIssuerOf } from '../../../src/entry/principals.ts'
+import { createStandingItemsReader } from '../../../src/rows/notification/standing.ts'
 import { defineRow } from '../../../src/row.ts'
+import { savedTenant } from '../../r9/support.ts'
+import { uploadPlugin } from '../../support/plugin-packages.ts'
+import { tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -127,6 +134,53 @@ const script = toolCallsByRequest(body => {
     ]
   return []
 })
+
+/** The standing items notifications publish about themselves for the tenant of the tree. */
+function ownStanding(tree: ReleaseTree) {
+  const principal = tenantScopeIssuerOf(tree.env)(tree.registrar().tenant)
+  if (principal === undefined) throw new Error('fixture: the tenant-level scope')
+  const reader = createStandingItemsReader<unknown>({
+    scope: () => tree.scope.get(runtimeContextTenantScopeKey),
+    principal: async () => principal,
+  })
+  return async () => {
+    const read = await reader.read(tenantIn(tree))
+    return read.kind === 'ok'
+      ? read.items.filter(item => item.source === 'notification.system')
+      : read.kind
+  }
+}
+
+/** A plugin whose strategy kind answers nothing usable: its plan throws. */
+const BROKEN_KIND = {
+  'plugin.json': JSON.stringify({
+    schema: 1,
+    name: 'broken',
+    summary: 'A strategy kind whose plan throws.',
+    server: {
+      members: [
+        {
+          point: 'notification.strategies',
+          key: 'broken.always',
+          module: 'strategy.js',
+          export: 'strategy',
+        },
+      ],
+    },
+  }),
+  'strategy.js': [
+    'export function strategy() {',
+    '  return {',
+    '    title: "Always throws",',
+    '    batches: () => [{ name: "all", boundMs: 3600000 }],',
+    '    batchOf: () => "all",',
+    '    validate: () => ({ kind: "usable" }),',
+    '    plan: () => { throw new Error("no plan today") },',
+    '  }',
+    '}',
+    '',
+  ].join('\n'),
+}
 
 const count = (entries: readonly Entry[], kind: string) =>
   entries.filter(entry => entry.kind === kind).length
@@ -407,6 +461,143 @@ describe('the attention strategy of a recipient on the release tree', () => {
         expect(later).toHaveLength(3)
         expect(later[2]).toContain('.p5\\"')
         expect(later[2]).toContain('wake@2026-12-02T12:0')
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'scene 13: when the strategy kind a plugin brought throws, its recipient is reminded by the default and the tenant has a standing item that says so',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const got: ChannelDelivery[] = []
+      const options = {
+        script,
+        permission: 'bypass-permissions',
+        addedRows: [probeChannel(got)],
+      } as const
+      const exitCode = await onReleaseTree(options, async tree => {
+        const asOwner = { tenant: tenantIn(tree), subject: null, actor: { kind: 'owner' } } as const
+        const made = await uploadPlugin(
+          tree.clients.assets,
+          tenantOf(savedTenant(tree.home)),
+          'broken',
+          BROKEN_KIND,
+        )
+        expect(made.outcome, JSON.stringify(made)).toBe('succeeded')
+        const subscriptions = tree.scope.get(notificationSubscriptionsKey)
+        const chosen = { kind: 'broken.always', params: {} }
+        await pollUntil(
+          'the kind of the plugin to be on the point for the tenant',
+          () => subscriptions?.setStrategy(asOwner, PERSON, chosen),
+          set => set?.kind === 'done',
+        )
+        const added = await tree.scope.get(notificationDestinationsKey)?.add(asOwner, {
+          recipient: PERSON,
+          channel: 'probe' as never,
+          address: '',
+          minLevel: 'weak',
+        })
+        expect(added).toMatchObject({ kind: 'done' })
+        const standing = ownStanding(tree)
+        expect(await standing()).toEqual([])
+
+        const sent = await tree.cli([
+          'notification',
+          'send',
+          '--title',
+          'still',
+          '--event',
+          'still',
+        ])
+        expect(sent.status, sent.stderr).toBe(0)
+        const first = await pollUntil(
+          'a reminder',
+          () => reminded(got),
+          all => all.length >= 1,
+        )
+        expect(first.map(({ carried }) => carried)).toEqual([['still']])
+        const unavailable = await pollUntil(
+          'the standing item of the strategy',
+          standing,
+          items => Array.isArray(items) && items.length > 0,
+        )
+        expect(unavailable).toEqual([
+          expect.objectContaining({
+            type: 'strategy-unavailable',
+            title: expect.stringMatching(/broken\.always.*no plan today/su),
+          }),
+        ])
+        expect(await subscriptions?.setStrategy(asOwner, PERSON, null)).toMatchObject({
+          kind: 'done',
+        })
+        expect(
+          await pollUntil('the standing item to settle', standing, items => items.length === 0),
+        ).toEqual([])
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'scene 15: a notification a person snoozed for an hour is in the inbox and in no reminder until then, and is reminded then',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const got: ChannelDelivery[] = []
+      const time = simulatedTime({ wall: Date.parse('2026-12-02T10:00:00.000Z') })
+      time.run({ speed: 1 })
+      const options = {
+        script,
+        permission: 'bypass-permissions',
+        time: { source: time.source, protocol: 'simulated-clock' },
+        addedRows: [probeChannel(got)],
+      } as const
+      const exitCode = await onReleaseTree(options, async tree => {
+        const asOwner = { tenant: tenantIn(tree), subject: null, actor: { kind: 'owner' } } as const
+        const added = await tree.scope.get(notificationDestinationsKey)?.add(asOwner, {
+          recipient: PERSON,
+          channel: 'probe' as never,
+          address: '',
+          minLevel: 'weak',
+        })
+        expect(added).toMatchObject({ kind: 'done' })
+        const sent = await tree.cli([
+          'notification',
+          'send',
+          '--title',
+          'later',
+          '--event',
+          'later',
+        ])
+        expect(sent.status, sent.stderr).toBe(0)
+        const seen = async (n: number) =>
+          (
+            await pollUntil(
+              `${String(n)} reminders`,
+              () => reminded(got),
+              all => all.length >= n,
+            )
+          ).map(({ carried, at }) => [carried.join(','), at.slice(0, 16)])
+        expect(await seen(1)).toEqual([['later', '2026-12-02T10:00']])
+
+        const ref = {
+          recipient: PERSON,
+          identity: { tenant: asOwner.tenant, source: 'owner.posts', eventId: 'later' },
+        }
+        const until = '2026-12-02T11:30:00.000Z'
+        const snoozed = await tree.scope
+          .get(notificationInboxKey)
+          ?.snooze(asOwner, ref as never, until as never)
+        expect(snoozed).toMatchObject({ kind: 'done', value: { snoozedUntil: until } })
+        // Two beats pass and it is in none of them; it is still in the inbox.
+        time.setWall(Date.parse('2026-12-02T11:01:00.000Z'))
+        const listed = await tree.cli(['notification', 'list'])
+        expect(listed.stdout).toContain('later')
+        time.setWall(Date.parse('2026-12-02T11:30:00.000Z'))
+        expect(await seen(2)).toEqual([
+          ['later', '2026-12-02T10:00'],
+          ['later', '2026-12-02T11:30'],
+        ])
       })
       expect(exitCode).toBe(0)
     },

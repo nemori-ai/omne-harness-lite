@@ -92,6 +92,23 @@ describe('an agent recipient with a wake ceiling of one an hour', () => {
     expect(w.units()).toHaveLength(2)
   })
 
+  it('keeps the ceiling when the kind the agent chose fails: the default it falls back to is asked under it', async () => {
+    const w = ceiled(HOURLY)
+    const chosen = { kind: 'gone.kind', params: {} }
+    await w.store.setStrategy(w.ctx.tenant, {
+      recipient: AGENT,
+      chosen,
+      at: '1970-01-01T00:00:00.000Z' as never,
+    })
+    await w.send('s1')
+    await w.advance()
+    await w.at('2026-11-18T06:04:00.000Z')
+    await w.send('s2')
+    await w.advance()
+    await w.at('2026-11-18T06:30:00.000Z')
+    expect(w.units()).toEqual([['strong', ['s1']]])
+  })
+
   it('forms one unit of everything due when strong and weak meet at the allowed wake, and does not take the carried strong one for new', async () => {
     const w = ceiled(HOURLY)
     await w.send('s1')
