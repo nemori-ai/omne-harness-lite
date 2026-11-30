@@ -158,6 +158,7 @@ export function PreviewBoundary({
                   aria-labelledby={`${tabId}-tab-${index}`}
                   hidden={tab.key !== previews.active}
                   className="omne-preview-pane"
+                  data-preview-kind={tab.target.kind}
                 >
                   {tab.target.kind !== 'web' || tab.key === previews.active ? render(tab) : null}
                 </div>

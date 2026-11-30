@@ -1,7 +1,8 @@
+import { useWebPreviewViewport } from './web-preview-viewport.ts'
 import { BackIcon, IconButton, Input, OpenIcon, RetryIcon } from '@omne-harness/ui-kit'
 import './web-preview.css'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { webUrl, type WebPreviewCommand, type WebPreviewState } from '../shared/preview-bridge.ts'
+import { useEffect, useRef, useState } from 'react'
+import { webUrl } from '../shared/preview-bridge.ts'
 
 export function DesktopWebPreview({
   url,
@@ -12,11 +13,7 @@ export function DesktopWebPreview({
   scope: string
   onNavigate?: (url: string) => void
 }>) {
-  const id = useMemo(() => crypto.randomUUID(), [scope])
-  const [initialUrl] = useState(url)
-  const viewport = useRef<HTMLDivElement>(null)
-  const [state, setState] = useState<WebPreviewState>({ kind: 'unavailable' })
-  const bridge = window.omneDesktop?.webPreview
+  const { id, viewport, state, setState, bridge } = useWebPreviewViewport(scope, url)
   const actual = state.kind === 'ready' && webUrl(state.url) ? state.url : url
   const [draft, setDraft] = useState<string | null>(null)
   const [invalid, setInvalid] = useState(false)
@@ -42,72 +39,6 @@ export function DesktopWebPreview({
     setDraft(null)
     void bridge?.({ action: 'navigate', id, url: destination }).then(setState)
   }
-  useEffect(() => {
-    const element = viewport.current
-    if (!bridge || !element) return
-    let live = true
-    let opened = false
-    let lastLayout = ''
-    const send = async (command: WebPreviewCommand) => {
-      const result = await bridge(command)
-      if (live)
-        setState(current => (JSON.stringify(current) === JSON.stringify(result) ? current : result))
-    }
-    const update = () => {
-      const rect = element.getBoundingClientRect()
-      const bounds = { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
-      const modal = [
-        ...document.querySelectorAll(
-          '[role=dialog],dialog[open],[data-keyboard-modal][data-state=open],.omne-ink-bubble,.omne-say-bubble',
-        ),
-      ].some(
-        node =>
-          node.getClientRects().length > 0 &&
-          getComputedStyle(node).visibility !== 'hidden' &&
-          !node.closest('[aria-hidden=true]'),
-      )
-      const visible =
-        !modal &&
-        document.visibilityState === 'visible' &&
-        rect.width > 0 &&
-        rect.height > 0 &&
-        rect.bottom > 0 &&
-        rect.right > 0 &&
-        rect.left < innerWidth &&
-        rect.top < innerHeight
-      if (!opened) {
-        opened = true
-        void send({ action: 'open', id, scope, url: initialUrl, bounds })
-      }
-      const layout = JSON.stringify({ bounds, visible })
-      if (layout !== lastLayout) {
-        lastLayout = layout
-        void send({ action: 'layout', id, bounds, visible })
-      } else void send({ action: 'read', id })
-    }
-    const resize = new ResizeObserver(update)
-    resize.observe(element)
-    const mutations = new MutationObserver(update)
-    mutations.observe(document.body, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ['style', 'class', 'open', 'aria-hidden'],
-    })
-    const timer = setInterval(update, 500)
-    window.addEventListener('resize', update)
-    document.addEventListener('visibilitychange', update)
-    update()
-    return () => {
-      live = false
-      resize.disconnect()
-      mutations.disconnect()
-      clearInterval(timer)
-      window.removeEventListener('resize', update)
-      document.removeEventListener('visibilitychange', update)
-      void bridge({ action: 'close', id })
-    }
-  }, [bridge, id, scope, initialUrl])
   const act = (action: 'back' | 'forward' | 'reload' | 'external') => {
     void bridge?.({ action, id }).then(setState)
   }

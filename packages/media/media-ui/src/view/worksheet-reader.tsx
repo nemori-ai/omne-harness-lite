@@ -13,6 +13,7 @@ import { officeColumn, type WorksheetView } from '../model/office-preview.ts'
 import {
   moveCell,
   cellPage,
+  type CellPosition,
   WORKSHEET_ROWS as ROWS,
   WORKSHEET_COLUMNS as COLUMNS,
 } from '../model/worksheet-navigation.ts'
@@ -151,54 +152,14 @@ export function WorksheetReader({
               aria-colcount={columnCount + 1}
               onKeyDown={move}
             >
-              <thead>
-                <tr>
-                  <th aria-label="行号" />
-                  {Array.from({ length: visibleColumns }, (_, column) => (
-                    <th
-                      key={column}
-                      scope="col"
-                      data-active={columnStart + column === visible.column || undefined}
-                    >
-                      {officeColumn(columnStart + column)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {sheet.rows.slice(rowStart, rowStart + ROWS).map((row, index) => (
-                  <tr key={rowStart + index}>
-                    <th scope="row" data-active={rowStart + index === visible.row || undefined}>
-                      {rowStart + index + 1}
-                    </th>
-                    {Array.from({ length: visibleColumns }, (_, column) => {
-                      const r = rowStart + index,
-                        c = columnStart + column,
-                        cell = addressOf(r, c)
-                      const selected = r === visible.row && c === visible.column
-                      return (
-                        <td
-                          key={c}
-                          role="gridcell"
-                          data-control="gridcell"
-                          data-cell={cell}
-                          data-numeric={sheet.cells?.[cell]?.numeric || undefined}
-                          aria-label={cell}
-                          aria-selected={selected}
-                          tabIndex={selected ? 0 : -1}
-                          onClick={event => {
-                            setActive({ row: r, column: c })
-                            event.currentTarget.focus()
-                          }}
-                          onFocus={() => setActive({ row: r, column: c })}
-                        >
-                          {row[c] ?? ''}
-                        </td>
-                      )
-                    })}
-                  </tr>
-                ))}
-              </tbody>
+              <WorksheetCells
+                sheet={sheet}
+                rowStart={rowStart}
+                columnStart={columnStart}
+                visibleColumns={visibleColumns}
+                visible={visible}
+                setActive={setActive}
+              />
             </table>
           </article>
         </div>
@@ -224,5 +185,74 @@ export function WorksheetReader({
         ))}
       </nav>
     </section>
+  )
+}
+
+function WorksheetCells({
+  sheet,
+  rowStart,
+  columnStart,
+  visibleColumns,
+  visible,
+  setActive,
+}: Readonly<{
+  sheet: WorksheetView
+  rowStart: number
+  columnStart: number
+  visibleColumns: number
+  visible: CellPosition
+  setActive: (position: CellPosition) => void
+}>) {
+  return (
+    <>
+      <thead>
+        <tr>
+          <th aria-label="行号" />
+          {Array.from({ length: visibleColumns }, (_, column) => (
+            <th
+              key={column}
+              scope="col"
+              data-active={columnStart + column === visible.column || undefined}
+            >
+              {officeColumn(columnStart + column)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {sheet.rows.slice(rowStart, rowStart + ROWS).map((row, index) => (
+          <tr key={rowStart + index}>
+            <th scope="row" data-active={rowStart + index === visible.row || undefined}>
+              {rowStart + index + 1}
+            </th>
+            {Array.from({ length: visibleColumns }, (_, column) => {
+              const r = rowStart + index,
+                c = columnStart + column,
+                cell = addressOf(r, c)
+              const selected = r === visible.row && c === visible.column
+              return (
+                <td
+                  key={c}
+                  role="gridcell"
+                  data-control="gridcell"
+                  data-cell={cell}
+                  data-numeric={sheet.cells?.[cell]?.numeric || undefined}
+                  aria-label={cell}
+                  aria-selected={selected}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={event => {
+                    setActive({ row: r, column: c })
+                    event.currentTarget.focus()
+                  }}
+                  onFocus={() => setActive({ row: r, column: c })}
+                >
+                  {row[c] ?? ''}
+                </td>
+              )
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </>
   )
 }

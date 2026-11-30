@@ -88,3 +88,25 @@ it('seed 6202505: 2000 continuous pixel gestures never turn more than once and e
     expect(next.step).toBe(1)
   }
 })
+
+it('accumulates small deltas in one direction and restarts accumulation on reversal', () => {
+  let state = emptySlideWheel()
+  const steps = [18, 19, -18, -16, -6].map((deltaY, time) => {
+    const result = slideWheel(state, sample({ deltaY, time }))
+    state = result.state
+    return result.step
+  })
+  expect(steps).toEqual([0, 0, 0, 0, -1])
+})
+
+it('retains the consumed gesture at the exact quiet gap and recovers after a clock reset', () => {
+  const first = slideWheel(emptySlideWheel(), sample({ time: 1000 }))
+  const boundary = slideWheel(first.state, sample({ time: 1000 + SLIDE_WHEEL_GAP_MS }))
+  expect(boundary.step).toBe(0)
+  expect(slideWheel(boundary.state, sample({ time: 0 })).step).toBe(1)
+  expect(slideWheel(first.state, sample({ deltaMode: 1 }))).toMatchObject({
+    handled: true,
+    step: 1,
+    state: { consumed: false, distance: 0 },
+  })
+})

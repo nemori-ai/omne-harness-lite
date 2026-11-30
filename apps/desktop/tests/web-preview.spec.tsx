@@ -39,6 +39,25 @@ it('hides native content under dialogs and closes the old session scope', async 
   const view = render(<DesktopWebPreview url="https://example.com" scope="tenant/session-a" />)
   await waitFor(() => expect(requests.some(command => command.action === 'open')).toBe(true))
   const opened = requests.find(command => command.action === 'open')!
+  const containingBubble = document.createElement('section')
+  containingBubble.className = 'omne-ink-bubble'
+  view.container.parentElement?.append(containingBubble)
+  containingBubble.append(view.container)
+  await waitFor(() =>
+    expect(requests.filter(command => command.action === 'layout').at(-1)).toMatchObject({
+      visible: true,
+    }),
+  )
+  const transparent = document.createElement('div')
+  transparent.setAttribute('role', 'dialog')
+  transparent.style.opacity = '0'
+  document.body.append(transparent)
+  await waitFor(() =>
+    expect(requests.filter(command => command.action === 'layout').at(-1)).toMatchObject({
+      visible: true,
+    }),
+  )
+  transparent.remove()
   const dialog = document.createElement('div')
   dialog.setAttribute('role', 'dialog')
   document.body.append(dialog)
