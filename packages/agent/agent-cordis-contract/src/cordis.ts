@@ -23,6 +23,7 @@ import {
   type AgentReceivedRecords,
   type AgentRegistrationId,
   type CurrentConditions,
+  type RunCancels,
   type CompactionInputStore,
   type ContextCompaction,
   type DecisionCards,
@@ -224,6 +225,16 @@ export abstract class CurrentConditionsService<P> extends Service implements Cur
   abstract readonly read: CurrentConditions<P>['read']
 }
 export const agentConditionsKey = CurrentConditionsService.provide
+
+/** @owner packages/agent/agent-cordis-contract */
+export abstract class RunCancelsService<P> extends Service implements RunCancels<P> {
+  static readonly provide = 'agentRunCancels'
+  constructor(ctx: Context) {
+    super(ctx, RunCancelsService.provide)
+  }
+  abstract readonly request: RunCancels<P>['request']
+}
+export const agentRunCancelsKey = RunCancelsService.provide
 
 /** @owner packages/agent/agent-cordis-contract */
 export abstract class RequestPreparationService<P>
@@ -908,6 +919,7 @@ declare module '@deepseek-ai/cordis' {
     agentExtensions: ExtensionImplementationsService<unknown>
     agentAdoptions: AgentAdoptionsService<unknown>
     agentConditions: CurrentConditionsService<unknown>
+    agentRunCancels: RunCancelsService<unknown>
     agentRequests: RequestPreparationService<unknown>
     agentCompaction: ContextCompactionService<unknown>
     agentCompactionInputs: CompactionInputStoreService<unknown>

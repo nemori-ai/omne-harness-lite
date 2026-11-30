@@ -10,6 +10,7 @@ import {
   type ActionId,
   type AgentExecutionId,
   type AgentLoopJournal,
+  type RunCancels,
   type Action,
   type Authority,
   type DurableEvidence,
@@ -86,6 +87,7 @@ export type LoopEnginePorts<P> = Readonly<{
   journal: AgentLoopJournal<P>
   definitions: LoopDefinitions<P>
   programs: LoopPrograms<P>
+  runs: RunCancels<P>
 }>
 
 export type LoopEngineDependencies<P, B extends ContentBlock> = Pick<

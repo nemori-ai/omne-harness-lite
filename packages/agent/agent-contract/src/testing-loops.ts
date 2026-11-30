@@ -8,6 +8,7 @@ import type {
   LoopProgramOutcome,
   LoopProgramRun,
   LoopPrograms,
+  RunCancels,
   LoopSelection,
 } from './loop-ports.ts'
 import type { LoopData } from './loop-record.ts'
@@ -24,6 +25,7 @@ export function unchosenLoops<P>(): Readonly<{
   selection: LoopSelection<P>
   definitions: LoopDefinitions<P>
   programs: LoopPrograms<P>
+  runs: RunCancels<P>
 }> {
   const refused = () => Promise.resolve(fail(unchosen))
   return {
@@ -31,6 +33,7 @@ export function unchosenLoops<P>(): Readonly<{
     selection: { read: () => Promise.resolve(succeed({ kind: 'none' })) },
     definitions: { resolve: refused },
     programs: { run: refused },
+    runs: { request: refused },
   }
 }
 

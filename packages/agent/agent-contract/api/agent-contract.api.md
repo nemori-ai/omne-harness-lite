@@ -360,6 +360,8 @@
 - `ResolvedLoop` · `loop-ports.d.ts`
 - `ResponsibilityCoverage` · `finishing.d.ts`
 - `ResultResponsibility` · `execution.d.ts`
+- `RunCancelAnswer` · `loop-ports.d.ts`
+- `RunCancels` · `loop-ports.d.ts`
 - `RuntimeConditions` · `evaluation.d.ts`
 - `SUMMARY_LIMITS` · `definition.d.ts`
 - `SavedPreparation` · `request.d.ts`
@@ -3372,7 +3374,7 @@ export declare function loopBodyContract(): SyncBodyContract;
 
 ```ts
 import type { Reply } from './evaluation.ts';
-import type { Access, AgentExecutionId } from './identity.ts';
+import type { Access, AgentExecutionId, AgentOperationId, DurableEvidence } from './identity.ts';
 import type { LoopDefinition } from './loop-definition.ts';
 import type { LoopData } from './loop-record.ts';
 export type LoopChoice = Readonly<{
@@ -3391,6 +3393,14 @@ export type ResolvedLoop = Readonly<{
     version: string;
     definition: LoopDefinition;
 }>;
+export type RunCancelAnswer = 'requested' | 'ended';
+export interface RunCancels<P> {
+    request(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+        operation: AgentOperationId;
+        reason: DurableEvidence;
+    }>): Reply<RunCancelAnswer>;
+}
 export interface LoopDefinitions<P> {
     resolve(input: Access<P> & Readonly<{
         name: string;
@@ -5349,13 +5359,14 @@ export declare function sampleReceivedToolAccount(tenant: TenantId, name: string
 ```ts
 import type { AgentLoopJournal } from './loop-journal.ts';
 import type { LoopPointDeclaration } from './loop-definition.ts';
-import type { LoopDefinitions, LoopPrograms, LoopSelection } from './loop-ports.ts';
+import type { LoopDefinitions, LoopPrograms, RunCancels, LoopSelection } from './loop-ports.ts';
 import type { LoopData } from './loop-record.ts';
 export declare function unchosenLoops<P>(): Readonly<{
     journal: AgentLoopJournal<P>;
     selection: LoopSelection<P>;
     definitions: LoopDefinitions<P>;
     programs: LoopPrograms<P>;
+    runs: RunCancels<P>;
 }>;
 export type LoopScript = (call: (entry: string, argument?: LoopData) => Promise<LoopData>) => Promise<LoopData | null>;
 export declare function scriptedLoops<P>(scripts: Readonly<Record<string, LoopScript>>, points?: Readonly<Record<string, readonly LoopPointDeclaration[]>>): Readonly<{

@@ -381,11 +381,11 @@ describe('how the official loop ends', () => {
   })
 
   it.each([
-    ['allowed', 'cancelled', 0],
-    ['denied', 'complete', 1],
+    ['allowed', 'cancelled', 'cancelled', 0],
+    ['denied', 'complete', 'completed', 1],
   ] as const)(
-    'asks to cancel when a member stops it as cancelled; control %s, the execution ends %s',
-    async (decision, outcome, asked) => {
+    'asks Session to cancel the Run when a member stops it as cancelled; control %s, the execution ends %s',
+    async (decision, outcome, run, asked) => {
       const member = memberAt('before_model_call', () => ({
         kind: 'stop',
         terminal: 'cancelled',
@@ -410,8 +410,9 @@ describe('how the official loop ends', () => {
       expect(landed.filter(entry => entry.kind === 'finished')).toEqual([
         { kind: 'finished', outcome: { kind: outcome } },
       ])
-      // A stop is a control request, not a failure: allowed, the execution holds a cancel; refused, nothing.
-      expect(landed.filter(entry => entry.kind === 'cancelled')).toHaveLength(asked === 0 ? 1 : 0)
+      // A stop is a request to cancel the Run, not a failure: Session cancels it, and the execution follows.
+      await w.until(async () => (await w.lastOutcome()) !== null, 15_000)
+      expect(await w.lastOutcome()).toBe(run)
       expect(model.asked()).toBe(asked)
     },
   )

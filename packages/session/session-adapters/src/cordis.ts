@@ -51,6 +51,7 @@ export {
   type DefaultModesFailure,
   type SessionConditionsInput,
 } from './cordis/conditions.ts'
+export { createSessionRunCancelsPlugin } from './cordis/run-cancels.ts'
 export { createSessionContextHolder } from './cordis/context-holder.ts'
 export {
   createSessionJournalInterpretationPlugin,

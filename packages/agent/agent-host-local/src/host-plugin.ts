@@ -31,6 +31,7 @@ import {
   agentLoopSelectionKey,
   agentLoopDefinitionsKey,
   agentLoopProgramsKey,
+  agentRunCancelsKey,
   agentModelSelectionKey,
   agentReceivedCommitsKey,
   agentRequestsKey,
@@ -268,6 +269,7 @@ export function createAgentHostPlugin(
       agentLoopSelectionKey,
       agentLoopDefinitionsKey,
       agentLoopProgramsKey,
+      agentRunCancelsKey,
       'agentHostPrincipal',
     ],
     apply(ctx, config) {
@@ -300,6 +302,7 @@ export function createAgentHostPlugin(
             selection: ctx.agentLoopSelection,
             definitions: ctx.agentLoopDefinitions,
             programs: ctx.agentLoopPrograms,
+            runs: ctx.agentRunCancels,
           },
         },
         principal: ctx.get('agentHostPrincipal'),

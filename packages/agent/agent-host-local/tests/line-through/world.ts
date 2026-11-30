@@ -122,6 +122,7 @@ import {
   createSessionJournalInterpretationPlugin,
   createSessionLogJournal,
   createSessionMessageHandoffPlugin,
+  createSessionRunCancelsPlugin,
   SessionLogAgentJournalProvider,
   type JournalPublicationReport,
 } from '@omne-harness/session-adapters/cordis'
@@ -454,7 +455,7 @@ export type LineWorldOptions = Readonly<{
   wrapModelReceiver?: (receiver: AgentModelReceiver<unknown>) => AgentModelReceiver<unknown>
   journalReport?: (report: JournalPublicationReport) => void
   // The loop ports beside the Session's loop journal; without them no session chooses a loop.
-  loops?: Omit<ReturnType<typeof unchosenLoops<unknown>>, 'journal'>
+  loops?: Omit<ReturnType<typeof unchosenLoops<unknown>>, 'journal' | 'runs'>
   /** The assembly starts its business rows with these tenants deployed, as a process start does. */
   deployedTenants?: readonly TenantId[]
   /** The compaction service; without it a scripted provider answers unavailable. */
@@ -1086,6 +1087,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
       coordinator: input => workPrincipals.forSession({ actor: 'coordinator', ...input }),
     }),
   )
+  await mount(createSessionRunCancelsPlugin())
   const extra =
     typeof options.plugins === 'function'
       ? options.plugins({

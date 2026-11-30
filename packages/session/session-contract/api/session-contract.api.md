@@ -3552,6 +3552,10 @@ export type SessionOperationElements = Readonly<{
     run: RunId;
     basis: BoundedClose;
 }> | Readonly<{
+    kind: 'agent-cancel';
+    run: RunId;
+    stop: string;
+}> | Readonly<{
     kind: 'result';
     command: 'preserveResult' | 'completeExternalConsumption';
     consumption: ConsumptionId;
@@ -4235,8 +4239,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:46c57d0bda8e58aa139fea36f567ad9fe59ae6a4b78a2549df86555556979613";
-export declare const SESSION_RELEASE_DIGEST = "sha256:46c57d0bda8e58aa139fea36f567ad9fe59ae6a4b78a2549df86555556979613";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:8657ba40e99b11b41ef84c6d16d1d45ac76515c65efddbb1be4508f728f4fa41";
+export declare const SESSION_RELEASE_DIGEST = "sha256:8657ba40e99b11b41ef84c6d16d1d45ac76515c65efddbb1be4508f728f4fa41";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

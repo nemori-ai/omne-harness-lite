@@ -48,6 +48,7 @@
 - `ModelSelectionService` · `cordis.d.ts`
 - `RegisteredReadsService` · `cordis.d.ts`
 - `RequestPreparationService` · `cordis.d.ts`
+- `RunCancelsService` · `cordis.d.ts`
 - `ToolReceptionTargetsService` · `cordis.d.ts`
 - `agentAccessCheckKey` · `cordis.d.ts`
 - `agentActionAdmissionKey` · `cordis.d.ts`
@@ -82,6 +83,7 @@
 - `agentReceivedCommitsKey` · `cordis.d.ts`
 - `agentReceivedRecordsKey` · `cordis.d.ts`
 - `agentRequestsKey` · `cordis.d.ts`
+- `agentRunCancelsKey` · `cordis.d.ts`
 - `agentToolReceptionTargetsKey` · `cordis.d.ts`
 
 ## 入口 `./testing` · `testing.d.ts`
@@ -100,7 +102,7 @@
 
 ```ts
 import { type Context, Service } from '@deepseek-ai/cordis';
-import { type ActionAdmission, type AgentAccessCheck, type AgentAdoptions, type AgentClock, type AgentDirectory, type AgentExecutionControl, type AgentExecutionRecovery, type AgentInstanceHost, type AgentInstanceId, type AgentJournal, type AgentJournalEntries, type AgentMaterials, type AgentReceivedCommits, type AgentReceivedRecords, type CurrentConditions, type CompactionInputStore, type ContextCompaction, type DecisionCards, type ExtensionImplementations, type Failure, type MessageHandoff, type ModelReceptionTargets, type ToolReceptionTargets, type AgentLoopJournal, type LoopDefinitions, type LoopPrograms, type LoopSelection, type ModelSelection, type NestedActionAdmission, type RegisteredReads, type Registration, type RequestPreparation, type Reply } from '@omne-harness/agent-contract';
+import { type ActionAdmission, type AgentAccessCheck, type AgentAdoptions, type AgentClock, type AgentDirectory, type AgentExecutionControl, type AgentExecutionRecovery, type AgentInstanceHost, type AgentInstanceId, type AgentJournal, type AgentJournalEntries, type AgentMaterials, type AgentReceivedCommits, type AgentReceivedRecords, type CurrentConditions, type RunCancels, type CompactionInputStore, type ContextCompaction, type DecisionCards, type ExtensionImplementations, type Failure, type MessageHandoff, type ModelReceptionTargets, type ToolReceptionTargets, type AgentLoopJournal, type LoopDefinitions, type LoopPrograms, type LoopSelection, type ModelSelection, type NestedActionAdmission, type RegisteredReads, type Registration, type RequestPreparation, type Reply } from '@omne-harness/agent-contract';
 import type { ContentBlock } from '@omne-harness/content-block';
 import { type TenantId } from '@omne-harness/legal-identity';
 import { type Outcome } from '@omne-harness/operation-result';
@@ -217,6 +219,12 @@ export declare abstract class CurrentConditionsService<P> extends Service implem
     abstract readonly read: CurrentConditions<P>['read'];
 }
 export declare const agentConditionsKey = "agentConditions";
+export declare abstract class RunCancelsService<P> extends Service implements RunCancels<P> {
+    static readonly provide = "agentRunCancels";
+    constructor(ctx: Context);
+    abstract readonly request: RunCancels<P>['request'];
+}
+export declare const agentRunCancelsKey = "agentRunCancels";
 export declare abstract class RequestPreparationService<P> extends Service implements RequestPreparation<P> {
     static readonly provide = "agentRequests";
     constructor(ctx: Context);
@@ -388,6 +396,7 @@ declare module '@deepseek-ai/cordis' {
         agentExtensions: ExtensionImplementationsService<unknown>;
         agentAdoptions: AgentAdoptionsService<unknown>;
         agentConditions: CurrentConditionsService<unknown>;
+        agentRunCancels: RunCancelsService<unknown>;
         agentRequests: RequestPreparationService<unknown>;
         agentCompaction: ContextCompactionService<unknown>;
         agentCompactionInputs: CompactionInputStoreService<unknown>;

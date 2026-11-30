@@ -34,6 +34,7 @@ export type SessionOperationElements =
   | Readonly<{ kind: 'reload'; run: RunId; candidate: Adoption; handover: DurableEvidence }>
   | Readonly<{ kind: 'release'; advance: AdvanceRef; handover: DurableEvidence }>
   | Readonly<{ kind: 'bounded-close'; run: RunId; basis: BoundedClose }>
+  | Readonly<{ kind: 'agent-cancel'; run: RunId; stop: string }>
   | Readonly<{
       kind: 'result'
       command: 'preserveResult' | 'completeExternalConsumption'

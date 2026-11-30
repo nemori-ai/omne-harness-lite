@@ -33,6 +33,7 @@ export type Urgent = Readonly<{ operation: AgentOperationId; reason: DurableEvid
 export class ControlSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
   private readonly declined = new Set<string>()
+  private readonly cancelling = new Set<string>()
 
   constructor(host: LoopDrive<P, B>) {
     this.host = host
@@ -81,9 +82,8 @@ export class ControlSteps<P, B extends ContentBlock> {
   async askStop(read: LoopRecordRead): Promise<Step | null> {
     const { deps, access, execution } = this.host
     for (const { key, output } of stopsAsked(read.entries)) {
-      const operation = minted(decodeAgentOperationId(key), key)
-      if (this.declined.has(key) || read.controls.some(each => each.operation === operation))
-        continue
+      if (this.declined.has(key)) continue
+      if (this.cancelling.has(key)) return 'idle'
       const guard = accessGuard<P>(access.tenant, deps.access)
       const passed = await guard(access, 'control', { kind: 'execution', execution })
       if ('failure' in passed) {
@@ -91,10 +91,16 @@ export class ControlSteps<P, B extends ContentBlock> {
         this.declined.add(key)
         continue
       }
+      const operation = minted(decodeAgentOperationId(key), key)
       const reason = agentEvidence(`${execution}/${key}`, output)
-      const command = { kind: 'cancel', reason } as const
-      const accepted = await deps.journal.control({ ...access, execution, operation, command })
-      return 'failure' in accepted ? this.host.unless(accepted.failure) : 'progress'
+      const asked = await deps.loops.runs.request({ ...access, execution, operation, reason })
+      if ('failure' in asked) {
+        if (asked.failure.kind !== 'denied') return this.host.unless(asked.failure)
+        this.declined.add(key)
+        continue
+      }
+      this.cancelling.add(key)
+      return 'idle'
     }
     return null
   }

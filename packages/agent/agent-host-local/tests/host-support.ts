@@ -44,6 +44,7 @@ import {
   LoopDefinitionsService,
   LoopJournalService,
   LoopProgramsService,
+  RunCancelsService,
   LoopSelectionService,
   agentInstancesPlugin,
 } from '@omne-harness/agent-cordis-contract/cordis'
@@ -172,6 +173,7 @@ export const INJECTED = [
   'agentLoopSelection',
   'agentLoopDefinitions',
   'agentLoopPrograms',
+  'agentRunCancels',
   'agentHostPrincipal',
 ] as const
 export type Injected = (typeof INJECTED)[number]
@@ -207,6 +209,7 @@ const services: Readonly<Record<Exclude<Injected, 'agentHostPrincipal'>, unknown
   agentLoopSelection: LoopSelectionService,
   agentLoopDefinitions: LoopDefinitionsService,
   agentLoopPrograms: LoopProgramsService,
+  agentRunCancels: RunCancelsService,
 }
 
 export function serve(
@@ -493,6 +496,7 @@ export async function openWorld(options: WorldOptions = {}): Promise<World> {
     agentLoopSelection: loops.selection,
     agentLoopDefinitions: loops.definitions,
     agentLoopPrograms: loops.programs,
+    agentRunCancels: loops.runs,
   }
   const fibers: Record<string, Fiber> = {}
   for (const key of Object.keys(services) as (keyof typeof services)[]) {
