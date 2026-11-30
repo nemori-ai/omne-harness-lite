@@ -46,7 +46,7 @@ function plan(
   given: TieredParams,
   more: Partial<{
     situation: RecipientSituation
-    zone: string
+    zone: string | null
     recentUnits: readonly Instant[]
   }> = {},
 ) {
@@ -56,7 +56,7 @@ function plan(
     situation: more.situation ?? idle,
     lastUnitAt: null,
     params: given,
-    zone: more.zone ?? 'UTC',
+    zone: more.zone === undefined ? 'UTC' : more.zone,
     recentUnits: more.recentUnits ?? [],
   })
 }
@@ -95,6 +95,19 @@ describe('the rules of notification.tiered, row by row', () => {
         remind: ['s'],
         askAgainAt: null,
       })
+  })
+
+  it('row 2: holds a strong one while the person has focus on, only when it holds when busy', () => {
+    const focus = (on: boolean) => ({ situation: { kind: 'person', focus: on } as const })
+    const now = '2026-11-30T06:31:00.000Z'
+    const held = params({ holdWhenBusy: true })
+    expect(plan(now, [strong('s')], held, focus(true))).toEqual({ remind: [], askAgainAt: null })
+    expect(plan(now, [strong('s')], held, focus(false))).toEqual({
+      remind: ['s'],
+      askAgainAt: null,
+    })
+    const free = params({ holdWhenBusy: false })
+    expect(plan(now, [strong('s')], free, focus(true))).toEqual({ remind: ['s'], askAgainAt: null })
   })
 
   it('row 3: reminds a strong one never in a unit at once', () => {
@@ -276,6 +289,23 @@ describe('reminder instants in the zone of the recipient', () => {
     expect(plan('2026-11-30T01:00:00.000Z', [early], monday, { zone: 'Asia/Shanghai' })).toEqual({
       remind: ['e'],
       askAgainAt: '2026-12-07T01:00:00.000Z',
+    })
+  })
+
+  it('without a known zone: the default answers as in UTC, a weekly batch has no time, a quiet stretch holds all', () => {
+    const unknown = { zone: null }
+    const defaults = tieredDefaults(30)
+    for (const now of ['2026-11-30T06:10:00.000Z', '2026-11-30T06:31:00.000Z'])
+      for (const pending of [[strong('s')], [entry('w')], [strong('s'), entry('w')]])
+        expect(plan(now, pending, defaults, unknown)).toEqual(plan(now, pending, defaults))
+    expect(plan('2026-11-30T01:00:00.000Z', [early], monday, unknown)).toEqual({
+      remind: [],
+      askAgainAt: null,
+    })
+    const quiet = params({ quiet: nightly([]) })
+    expect(plan('2026-11-30T12:00:00.000Z', [strong('s')], quiet, unknown)).toEqual({
+      remind: [],
+      askAgainAt: '2026-11-30T12:01:00.000Z',
     })
   })
 

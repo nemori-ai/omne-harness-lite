@@ -62,6 +62,8 @@ export interface NotificationTxn {
   setBeat(recipient: RecipientRef, beat: Beat): void
   strategy(recipient: RecipientRef): StrategyRecord | null
   putStrategy(recipient: RecipientRef, record: StrategyRecord): void
+  focus(recipient: RecipientRef): boolean
+  putFocus(recipient: RecipientRef, on: boolean): void
 
   nextSequence(): number
   notification(recipient: RecipientRef, identity: SendIdentity): NotificationRecord | null

@@ -63,13 +63,14 @@ const COMMITS = [
   'remove-subscription',
   'set-beat',
   'set-strategy',
+  'set-focus',
   'add-destination',
   'change-destination',
   'remove-destination',
 ]
 
 describe('notification/v2', () => {
-  it('is notification major 2 with nine reads, nine commits and one observation', () => {
+  it('is notification major 2 with nine reads, ten commits and one observation', () => {
     expect([notificationProtocol.name, notificationProtocol.major]).toEqual(['notification', 2])
     expect(Object.keys(operations).sort()).toEqual([...READS, ...COMMITS].sort())
     expect(Object.keys(observations)).toEqual(['observe-changes'])
@@ -314,17 +315,27 @@ describe('subscriptions and the beat', () => {
     const params = { batches: [{ name: 'weekly', boundMs: 1.5e9 }], quiet: [], on: true, x: null }
     const chosen = { kind: 'notification.tiered', params }
     const effective = { ...chosen, revision: 2, since: instant }
+    const focus = false
     expect(operations['read-strategy'].since).toBe(2)
     expect(operations['set-strategy'].since).toBe(2)
     expectRoundTrip(operations['read-strategy'].body, { tenant, recipient: agent })
     for (const reading of [
-      { chosen, effective },
-      { chosen: null, effective: { ...effective, params: [1, 'a'], revision: 0 } },
+      { chosen, effective, focus },
+      { chosen: null, effective: { ...effective, params: [1, 'a'], revision: 0 }, focus: true },
     ]) {
       expectRoundTrip(operations['read-strategy'].outcomes.succeeded, reading)
       expectRoundTrip(operations['set-strategy'].outcomes.succeeded, reading)
       expectRoundTrip(operations['set-strategy'].outcomes['no-change'], reading)
+      expectRoundTrip(operations['set-focus'].outcomes.succeeded, reading)
+      expectRoundTrip(operations['set-focus'].outcomes['no-change'], reading)
     }
+    expect(operations['set-focus'].since).toBe(2)
+    for (const on of [true, false])
+      expectRoundTrip(operations['set-focus'].body, { tenant, recipient: person, on })
+    const noOn = { tenant, recipient: person, on: 'yes' }
+    expect(readSample(operations['set-focus'].body, noOn).ok).toBe(false)
+    const withoutFocus = { chosen, effective }
+    expect(readSample(operations['read-strategy'].outcomes.succeeded, withoutFocus).ok).toBe(false)
     for (const value of [chosen, null, { kind: 'k', params: 'text' }])
       expectRoundTrip(operations['set-strategy'].body, { tenant, recipient: person, chosen: value })
     expect(
@@ -437,6 +448,7 @@ describe('the invalid outcome', () => {
     'read-beat': [],
     'set-beat': ['out-of-range'],
     'read-strategy': [],
+    'set-focus': [],
     'list-destinations': [],
     'add-destination': ['address'],
     'change-destination': [],

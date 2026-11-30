@@ -30,6 +30,7 @@ class Sources extends NotificationSourcesService {
 class Channels extends NotificationChannelsService {
   readonly lookup = (name: ChannelContribution['name'], tenant: typeof T1) =>
     channelsOn(this.tree, scopeOf).lookup(name, tenant)
+  readonly placeChanged = () => {}
 }
 
 const source = (name: string, label = name): SourceDeclaration =>

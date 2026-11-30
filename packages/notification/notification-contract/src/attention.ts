@@ -10,7 +10,11 @@ export type AttentionStrategy = Readonly<{
 
 export type StrategyChoice = Readonly<{ kind: string; params: unknown }> | null
 export type StrategyRecord = Readonly<{ chosen: StrategyChoice; revision: number; since: Instant }>
-export type StrategyReading = Readonly<{ chosen: StrategyChoice; effective: AttentionStrategy }>
+export type StrategyReading = Readonly<{
+  chosen: StrategyChoice
+  effective: AttentionStrategy
+  focus: boolean
+}>
 
 export type PendingNotification = Readonly<{
   id: string
@@ -35,7 +39,7 @@ export type StrategyView = Readonly<{
   situation: RecipientSituation
   lastUnitAt: Instant | null
   params: unknown
-  zone: string
+  zone: string | null
   recentUnits: readonly Instant[]
 }>
 

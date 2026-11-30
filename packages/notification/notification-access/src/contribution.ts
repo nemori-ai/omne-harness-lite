@@ -352,6 +352,16 @@ function subscriptionHandlers(input: NotificationContributionInput) {
     )
   }
 
+  const setFocus: Handlers['set-focus'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    return committing(
+      () => ready.faces.subscriptions.setFocus(ready.ctx, body.recipient, body.on),
+      (found, recalled) => committed(recalled, strategyOf(found)),
+      recipientRefusal,
+    )
+  }
+
   return {
     'list-subscriptions': listSubscriptions,
     'set-subscription': setSubscription,
@@ -360,6 +370,7 @@ function subscriptionHandlers(input: NotificationContributionInput) {
     'set-beat': setBeat,
     'read-strategy': readStrategy,
     'set-strategy': setStrategy,
+    'set-focus': setFocus,
   }
 }
 

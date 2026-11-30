@@ -1,4 +1,10 @@
-export { SESSION_INPUT, sessionInputChannel, type Accepted, type SessionIntake } from './channel.ts'
+export {
+  SESSION_INPUT,
+  sessionInputChannel,
+  type Accepted,
+  type SessionIntake,
+  type SessionRunning,
+} from './channel.ts'
 export {
   DEPTH_KINDS,
   unitInputOf,

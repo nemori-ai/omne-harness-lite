@@ -8,6 +8,7 @@ import {
   writeBeat,
   writeDestination,
   writeStrategy,
+  writeFocus,
   writeSubscription,
   type NotificationTxn,
 } from '@omne-harness/notification'
@@ -26,6 +27,7 @@ const RUN: Record<ScriptName, (txn: NotificationTxn, command: never) => unknown>
     return null
   },
   setStrategy: writeStrategy,
+  setFocus: writeFocus,
   destination: writeDestination,
   formStrong: formStrongUnit,
   formBeat: formBeatUnit,

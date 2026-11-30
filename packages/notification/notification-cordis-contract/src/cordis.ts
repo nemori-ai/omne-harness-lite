@@ -78,6 +78,7 @@ export abstract class NotificationSubscriptionsService
   abstract readonly setBeat: NotificationSubscriptions['setBeat']
   abstract readonly strategy: NotificationSubscriptions['strategy']
   abstract readonly setStrategy: NotificationSubscriptions['setStrategy']
+  abstract readonly setFocus: NotificationSubscriptions['setFocus']
 }
 export const notificationSubscriptionsKey = NotificationSubscriptionsService.provide
 
@@ -396,6 +397,7 @@ export abstract class NotificationChannelsService extends Service {
   }
 
   abstract lookup(name: ChannelName, tenant: TenantId): ChannelLookup
+  abstract placeChanged(tenant: TenantId): void
 }
 export const notificationChannelsKey = NotificationChannelsService.provide
 

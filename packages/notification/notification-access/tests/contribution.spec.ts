@@ -51,6 +51,7 @@ const SAMPLES: Record<Name, Record<string, unknown>> = {
   'read-beat': { recipient: person },
   'set-beat': { recipient: person, beat: { kind: 'off' } },
   'read-strategy': { recipient: person },
+  'set-focus': { recipient: person, on: true },
   'set-strategy': { recipient: person, chosen: { kind: TIERED_KIND, params: tieredDefaults(30) } },
   'list-destinations': { recipient: person },
   'add-destination': mail,
@@ -131,6 +132,7 @@ describe('step four', () => {
     'set-beat',
     'read-strategy',
     'set-strategy',
+    'set-focus',
     'list-destinations',
   ] as const)('%s: facts that cannot be read are an unavailable basis', async name => {
     const w = world()
@@ -152,6 +154,7 @@ describe('step four', () => {
     ['remove-subscription', ['set-subscription', change], key],
     ['set-beat', null, SAMPLES['set-beat']],
     ['set-strategy', null, SAMPLES['set-strategy']],
+    ['set-focus', null, SAMPLES['set-focus']],
     ['add-destination', null, mail],
     ['change-destination', null, SAMPLES['change-destination']],
     ['remove-destination', ['add-destination', mail], SAMPLES['remove-destination']],
@@ -856,6 +859,7 @@ describe('the strategy of a recipient', () => {
       body: {
         chosen: null,
         effective: { ...tiered, revision: 0, since: '1970-01-01T00:00:00.000Z' },
+        focus: false,
       },
     })
     const set = { recipient: person, chosen: tiered }
@@ -866,6 +870,16 @@ describe('the strategy of a recipient', () => {
     })
     expect(await w.call('set-strategy', set)).toEqual({ ...switched, outcome: 'no-change' })
     expect(await w.call('read-strategy', { recipient: person })).toEqual(switched)
+    const focused = await w.call('set-focus', { recipient: person, on: true })
+    expect(focused).toMatchObject({ outcome: 'succeeded', body: { chosen: tiered, focus: true } })
+    expect(await w.call('set-focus', { recipient: person, on: true })).toEqual({
+      ...focused,
+      outcome: 'no-change',
+    })
+    expect(await w.call('set-focus', { recipient: agent('a'), on: true })).toEqual({
+      outcome: 'invalid',
+      body: { reason: 'request' },
+    })
   })
 
   it('says which reason refused a choice, with the words of the kind for params it cannot use', async () => {

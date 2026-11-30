@@ -32,6 +32,7 @@ import type { DestinationCommand, DestinationResultOf } from './transactions/des
 import type { MarkCommand, MarkResult } from './transactions/mark.ts'
 import type {
   BeatCommand,
+  FocusCommand,
   StrategyCommand,
   SubscribeCommand,
   SubscribeResult,
@@ -65,6 +66,7 @@ export interface NotificationStore {
   subscribe(tenant: TenantId, command: SubscribeCommand): Promise<StoreAnswer<SubscribeResult>>
   setBeat(tenant: TenantId, command: BeatCommand): Promise<StoreAnswer<null>>
   setStrategy(tenant: TenantId, command: StrategyCommand): Promise<StoreAnswer<StrategyRecord>>
+  setFocus(tenant: TenantId, command: FocusCommand): Promise<StoreAnswer<null>>
   destination<C extends DestinationCommand>(
     tenant: TenantId,
     command: C,
@@ -85,6 +87,7 @@ export interface NotificationStore {
   ): Promise<StoreRead<readonly Subscription[]>>
   beat(tenant: TenantId, recipient: RecipientRef): Promise<StoreRead<Beat>>
   strategy(tenant: TenantId, recipient: RecipientRef): Promise<StoreRead<StrategyRecord | null>>
+  focus(tenant: TenantId, recipient: RecipientRef): Promise<StoreRead<boolean>>
   destinations(
     tenant: TenantId,
     recipient: RecipientRef,
@@ -112,4 +115,5 @@ export type AttentionFacts = Readonly<{
   lastUnitAt: readonly (Instant | null)[]
   recentUnits: readonly Instant[]
   strategy: StrategyRecord | null
+  focus: boolean
 }>

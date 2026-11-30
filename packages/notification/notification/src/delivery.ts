@@ -52,6 +52,7 @@ export type DeliveryDependencies = Readonly<{
   defaults: RecipientDefaults
   config: DeliveryConfig
   strategies?: NotificationStrategies
+  zoneOf?: (tenant: TenantId) => Promise<string | null>
 }>
 
 export interface NotificationDelivery {
@@ -221,10 +222,12 @@ async function gateFor(
   recipient: RecipientRef,
   open: readonly Readonly<{ destination: Destination }>[],
 ) {
-  const { store, strategies } = deps
+  const { store, strategies, channels, zoneOf } = deps
   return gateOf({
     store,
     strategies,
+    channels,
+    zoneOf,
     tenant: pass.tenant,
     now: pass.now,
     recipient,

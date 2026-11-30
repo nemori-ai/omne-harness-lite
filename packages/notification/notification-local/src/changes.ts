@@ -56,7 +56,15 @@ export function inAppChannel(changes: NotificationChanges): ChannelContribution 
   }
 }
 
-const WRITES = ['accept', 'mark', 'subscribe', 'setBeat', 'setStrategy', 'destination'] as const
+const WRITES = [
+  'accept',
+  'mark',
+  'subscribe',
+  'setBeat',
+  'setStrategy',
+  'setFocus',
+  'destination',
+] as const
 
 /** Tells the observers after every commit that changed what a client can read. */
 export function observed(

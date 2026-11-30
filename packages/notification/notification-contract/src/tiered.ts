@@ -125,16 +125,18 @@ function batchOf(params: TieredParams, entry: Assignable) {
 }
 
 const WEEK = 8
+const ASK_AGAIN_MS = 60_000
 function scheduleAround(
   schedule: Schedule,
   now: number,
-  zone: string,
+  zone: string | null,
 ): readonly [number | null, number | null] {
   if (schedule.kind === 'none') return [null, null]
   if (schedule.kind === 'every') {
     const start = Date.parse(beatSlot(instantOf(now), schedule.minutes).start)
     return [start, start + schedule.minutes * 60_000]
   }
+  if (zone === null) return [null, null]
   const times: number[] = []
   for (let offset = -WEEK; offset <= WEEK; offset += 1) {
     const day = dayAround(now, zone, offset)
@@ -166,23 +168,29 @@ function stretches(
 type Facts = Readonly<{
   params: TieredParams
   now: number
-  zone: string
+  zone: string | null
   lastQuietEnd: number | null
 }>
 
 function factsOf(params: TieredParams, view: StrategyView): Facts {
   const now = Date.parse(view.now)
-  const ends = params.quiet.flatMap(quiet => stretches(quiet, now, view.zone).map(([, end]) => end))
+  const { zone } = view
+  const ends =
+    zone === null
+      ? []
+      : params.quiet.flatMap(quiet => stretches(quiet, now, zone).map(([, end]) => end))
   const lastQuietEnd = ends.filter(end => end <= now).sort((a, b) => b - a)[0] ?? null
-  return { params, now, zone: view.zone, lastQuietEnd }
+  return { params, now, zone, lastQuietEnd }
 }
 
 const breaks = (quiet: Quiet, entry: PendingNotification) =>
   (entry.named && quiet.breakthrough.named) || quiet.breakthrough.types.includes(entry.type)
 const around = (facts: Facts, quiet: Quiet) =>
-  stretches(quiet, facts.now, facts.zone).find(
-    ([start, end]) => start <= facts.now && facts.now < end,
-  )
+  facts.zone === null
+    ? undefined
+    : stretches(quiet, facts.now, facts.zone).find(
+        ([start, end]) => start <= facts.now && facts.now < end,
+      )
 
 /** Row 1: the end of the quiet stretch it is held by now, or null when none holds it. */
 function quietHold(facts: Facts, entry: PendingNotification): number | null {
@@ -223,8 +231,8 @@ const dueNow = (facts: Facts, entry: PendingNotification) =>
   assigned(facts.params, entry) === null &&
   sentAsStrong(facts, entry)
 
-const busy = (view: StrategyView) =>
-  view.situation.kind === 'agent' && view.situation.running === true
+const busy = ({ situation }: StrategyView) =>
+  situation.kind === 'agent' ? situation.running === true : situation.focus
 
 /** Row 5: a time to ask again when the rate or the debounce holds the whole set, else null. */
 function heldAsAWhole(facts: Facts, view: StrategyView, chosen: readonly PendingNotification[]) {
@@ -246,7 +254,9 @@ function plan(view: StrategyView) {
   const facts = factsOf(params, view)
   const asks: number[] = []
   const chosen: PendingNotification[] = []
-  for (const entry of view.pending) {
+  const quietUnknown = facts.zone === null && params.quiet.length > 0
+  if (quietUnknown) asks.push(facts.now + ASK_AGAIN_MS)
+  for (const entry of quietUnknown ? [] : view.pending) {
     const quietEnd = quietHold(facts, entry)
     if (quietEnd !== null) asks.push(quietEnd)
     else if (params.holdWhenBusy && busy(view)) continue

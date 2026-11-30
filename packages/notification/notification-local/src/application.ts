@@ -49,6 +49,7 @@ export type NotificationLocalOptions = Readonly<{
     authority: NotificationAuthority
     creators: SubscriptionCreators
     standing: StandingItems
+    zone?: (tenant: TenantId) => Promise<string | null>
   }>
   clock: Clock
   timers: Timers
@@ -83,6 +84,7 @@ export type NotificationLocalApplication = NotificationFaces &
     changes: NotificationChangeFeed
     /** The standing items this group publishes about itself for one tenant: its blocked destinations. */
     blocked(tenant: TenantId): Promise<StandingRead>
+    look(tenant: TenantId): void
     /** Does what is due for every tenant. Runs at start and on an interval, so a lost wake-up is made up. */
     scan(): Promise<void>
     /** Stops admitting, lets what is in flight end, then withdraws its registrations and timers. Facts stay. */
@@ -176,6 +178,7 @@ export async function createNotificationLocalApplication(
     hints,
     defaults,
     ...(strategies === undefined ? {} : { strategies }),
+    ...(options.ports.zone === undefined ? {} : { zoneOf: options.ports.zone }),
     config: {
       listLimit: policy.listLimit,
       retry: policy.retry,
@@ -222,6 +225,7 @@ export async function createNotificationLocalApplication(
       defaults,
       beatRange,
       defaultBeatMinutes: policy.beat.defaultMinutes,
+      changed: advance,
       ...(strategies === undefined ? {} : { strategies }),
     }),
     destinations: createDestinations({ authority, store, channels, defaults }),
@@ -240,6 +244,7 @@ export async function createNotificationLocalApplication(
     sources,
     channels,
     catalogChanged,
+    look: advance,
     changes: { subscribe: changes.subscribe },
     async blocked(tenant) {
       const state = await store.delivery(tenant, clock.now())

@@ -910,6 +910,11 @@ declare const strategy: {
                 };
             };
         };
+        readonly focus: {
+            rule: {
+                readonly kind: 'boolean';
+            };
+        };
     };
 };
 declare const destination: {
@@ -1774,6 +1779,7 @@ export declare const notificationProtocol: {
                         readonly revision: number;
                         readonly since: import("@omne-harness/utc-instant").Instant;
                     };
+                    readonly focus: boolean;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
                     readonly reason: "request";
@@ -1810,6 +1816,7 @@ export declare const notificationProtocol: {
                         readonly revision: number;
                         readonly since: import("@omne-harness/utc-instant").Instant;
                     };
+                    readonly focus: boolean;
                 }>;
                 readonly 'no-change': import("@omne-harness/public-contract").Codec<{
                     readonly chosen: {
@@ -1822,6 +1829,7 @@ export declare const notificationProtocol: {
                         readonly revision: number;
                         readonly since: import("@omne-harness/utc-instant").Instant;
                     };
+                    readonly focus: boolean;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
                     readonly reason: "not-usable" | "request" | "unknown-kind";
@@ -1842,6 +1850,58 @@ export declare const notificationProtocol: {
                     readonly kind: string;
                     readonly params: import("@omne-harness/json-text").JsonValue;
                 } | null;
+                readonly recipient: {
+                    readonly kind: "person";
+                } | {
+                    readonly kind: "agent";
+                    readonly ref: string;
+                };
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'set-focus': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly chosen: {
+                        readonly kind: string;
+                        readonly params: import("@omne-harness/json-text").JsonValue;
+                    } | null;
+                    readonly effective: {
+                        readonly kind: string;
+                        readonly params: import("@omne-harness/json-text").JsonValue;
+                        readonly revision: number;
+                        readonly since: import("@omne-harness/utc-instant").Instant;
+                    };
+                    readonly focus: boolean;
+                }>;
+                readonly 'no-change': import("@omne-harness/public-contract").Codec<{
+                    readonly chosen: {
+                        readonly kind: string;
+                        readonly params: import("@omne-harness/json-text").JsonValue;
+                    } | null;
+                    readonly effective: {
+                        readonly kind: string;
+                        readonly params: import("@omne-harness/json-text").JsonValue;
+                        readonly revision: number;
+                        readonly since: import("@omne-harness/utc-instant").Instant;
+                    };
+                    readonly focus: boolean;
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "request";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'commit';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 2;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly on: boolean;
                 readonly recipient: {
                     readonly kind: "person";
                 } | {

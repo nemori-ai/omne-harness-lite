@@ -628,6 +628,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         lastUnitAt: [null, null],
         recentUnits: [],
         strategy: null,
+        focus: false,
       })
       committed(await store.formStrong(T1, { ...FORM, now: at(2) }))
       assert.deepEqual(
@@ -651,11 +652,13 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         lastUnitAt: [at(6), null],
         recentUnits: [at(2), at(6)],
         strategy: null,
+        focus: false,
       })
       assert.deepEqual(await facts(1), {
         lastUnitAt: [at(6), null],
         recentUnits: [at(6)],
         strategy: null,
+        focus: false,
       })
       assert.deepEqual(
         value(await store.attention(T1, { kind: 'agent', ref: 'a1' }, [id('s1')], 5)),
@@ -663,12 +666,14 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
           lastUnitAt: [null],
           recentUnits: [],
           strategy: null,
+          focus: false,
         },
       )
       assert.deepEqual(value(await store.attention(T2, PERSON, [id('s1')], 5)), {
         lastUnitAt: [null],
         recentUnits: [],
         strategy: null,
+        focus: false,
       })
     },
   },
@@ -691,6 +696,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         lastUnitAt: [null],
         recentUnits: [at(1)],
         strategy: null,
+        focus: false,
       })
       assert.deepEqual(
         value(await store.attention(T1, PERSON, [{ ...identity, eventId: '' }], 5)).lastUnitAt,
@@ -892,6 +898,28 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       const own = committed(await store.setStrategy(T2, { recipient: PERSON, chosen, at: at(3) }))
       assert.deepEqual(own, { chosen, revision: 1, since: at(3) })
       assert.deepEqual(value(await store.strategy(T1, PERSON)), second)
+    },
+  },
+  {
+    name: 'focus is a setting of its own per recipient: off until set, read back, and it leaves the strategy record alone',
+    async run(create) {
+      const store = await create()
+      const agent: RecipientRef = { kind: 'agent', ref: 'a1' }
+      assert.equal(value(await store.focus(T1, PERSON)), false)
+      const chosen = { kind: 'demo', params: {} }
+      const record = committed(
+        await store.setStrategy(T1, { recipient: PERSON, chosen, at: at(1) }),
+      )
+      committed(await store.setFocus(T1, { recipient: PERSON, on: true }))
+      assert.equal(value(await store.focus(T1, PERSON)), true)
+      assert.deepEqual(value(await store.strategy(T1, PERSON)), record)
+      assert.equal(value(await store.attention(T1, PERSON, [], 5)).focus, true)
+      assert.equal(value(await store.focus(T1, agent)), false)
+      assert.equal(value(await store.attention(T1, agent, [], 5)).focus, false)
+      assert.equal(value(await store.focus(T2, PERSON)), false)
+      committed(await store.setFocus(T1, { recipient: PERSON, on: false }))
+      assert.equal(value(await store.focus(T1, PERSON)), false)
+      assert.deepEqual(value(await store.strategy(T1, PERSON)), record)
     },
   },
 ]

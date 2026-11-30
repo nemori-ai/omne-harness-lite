@@ -140,10 +140,15 @@ function treeOf(value: unknown): JsonValue {
 
 export const plainOf = (value: JsonValue): unknown => JSON.parse(writeJsonText(value))
 
-export function strategyOf({ chosen, effective }: StrategyReading): NotificationStrategyBody {
+export function strategyOf({
+  chosen,
+  effective,
+  focus,
+}: StrategyReading): NotificationStrategyBody {
   const { kind, params, revision, since } = effective
   return {
     chosen: chosen === null ? null : { kind: chosen.kind, params: treeOf(chosen.params) },
     effective: { kind, params: treeOf(params), revision, since: instantOf(since) },
+    focus,
   }
 }

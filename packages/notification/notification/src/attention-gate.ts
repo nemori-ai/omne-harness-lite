@@ -11,6 +11,7 @@ import {
   type Due,
   type Instant,
   type PendingNotification,
+  type RecipientSituation,
   type RecipientRef,
   type SendIdentity,
   type StrategyAnswer,
@@ -18,7 +19,7 @@ import {
   type StrategyRecord,
   type TenantId,
 } from '@omne-harness/notification-contract'
-import type { NotificationStrategies } from './registries.ts'
+import type { NotificationChannels, NotificationStrategies } from './registries.ts'
 import type { NotificationStore } from './store.ts'
 
 /** Which of today's two plannings the host lets run for one recipient; null lets both run as without a strategy. */
@@ -31,6 +32,8 @@ export type Gate = Readonly<{
 export type GateInput = Readonly<{
   store: NotificationStore
   strategies: NotificationStrategies | undefined
+  channels: NotificationChannels
+  zoneOf: ((tenant: TenantId) => Promise<string | null>) | undefined
   tenant: TenantId
   now: Instant
   recipient: RecipientRef
@@ -58,6 +61,35 @@ function kindFor(
   return found?.kind === 'registered'
     ? { strategy, kind: found.strategy, params: strategy.params }
     : { strategy: { ...strategy, since: ZERO }, kind: tieredKind, params: defaults }
+}
+
+async function zoneFor(input: GateInput): Promise<string | null> {
+  if (input.zoneOf === undefined) return 'UTC'
+  try {
+    return await input.zoneOf(input.tenant)
+  } catch {
+    return null
+  }
+}
+
+/** Busy if one place says so; free if none does and one says free; else unknown. A throw is unknown. */
+async function running(input: GateInput): Promise<boolean | 'unknown'> {
+  const answers = await Promise.all(
+    input.destinations.map(async destination => {
+      const found = input.channels.lookup(destination.channel, input.tenant)
+      if (!destination.enabled || found.kind !== 'registered') return 'unknown'
+      const { busy } = found.channel
+      if (busy === undefined) return 'unknown'
+      const { recipient, address } = destination
+      try {
+        return await busy({ tenant: input.tenant, recipient, address })
+      } catch {
+        return 'unknown'
+      }
+    }),
+  )
+  if (answers.includes(true)) return true
+  return answers.includes(false) ? false : 'unknown'
 }
 
 const idOf = (identity: SendIdentity) => JSON.stringify([identity.source, identity.eventId])
@@ -95,7 +127,8 @@ async function lastUnits(input: GateInput, rest: readonly BoxEntry[]) {
     const old = entry.level === 'strong' || entry.sequence <= floor
     return old ? earlier(entry.acceptedAt) : null
   })
-  return { remindedAt, recentUnits: read.value.recentUnits, strategy: read.value.strategy }
+  const { recentUnits, strategy, focus } = read.value
+  return { remindedAt, recentUnits, strategy, focus }
 }
 
 /** The pending of one recipient: the strong not yet in a strong unit, first; then the rest that is remindable. */
@@ -124,12 +157,17 @@ export async function gateOf(input: GateInput): Promise<Gate> {
     id: entry.id,
     deadline: deadlineOf(entry, strategy, batches) ?? FAR,
   }))
-  const situation =
+  const situation: RecipientSituation =
     recipient.kind === 'agent'
-      ? ({ kind: 'agent', running: 'unknown' } as const)
-      : ({ kind: 'person', focus: false } as const)
+      ? { kind: 'agent', running: await running(input) }
+      : { kind: 'person', focus: known.focus }
   const recentUnits = known.recentUnits
-  const view = { now, pending, situation, lastUnitAt: null, params, zone: 'UTC', recentUnits }
+  const lastUnitAt = recentUnits.reduce<Instant | null>(
+    (a, b) => (a === null || b > a ? b : a),
+    null,
+  )
+  const zone = await zoneFor(input)
+  const view = { now, pending, situation, lastUnitAt, params, zone, recentUnits }
   let answer: StrategyAnswer
   try {
     answer = kind.plan(view)

@@ -40,6 +40,13 @@ export function writeBeat(txn: NotificationTxn, command: BeatCommand): void {
   txn.setBeat(command.recipient, command.beat)
 }
 
+export type FocusCommand = Readonly<{ recipient: RecipientRef; on: boolean }>
+
+export function writeFocus(txn: NotificationTxn, command: FocusCommand): null {
+  txn.putFocus(command.recipient, command.on)
+  return null
+}
+
 export type StrategyCommand = Readonly<{
   recipient: RecipientRef
   chosen: StrategyChoice

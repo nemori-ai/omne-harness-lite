@@ -160,6 +160,11 @@ export interface NotificationSubscriptions {
     recipient: RecipientRef,
     chosen: StrategyChoice,
   ): Promise<Outcome<StrategyReading, StrategyRefusal>>
+  setFocus(
+    ctx: CallContext,
+    recipient: RecipientRef,
+    on: boolean,
+  ): Promise<Outcome<StrategyReading, RecipientRefusal>>
 }
 
 export type DestinationState = 'enabled' | 'disabled' | 'channel-absent'

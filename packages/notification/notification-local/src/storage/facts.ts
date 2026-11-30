@@ -22,6 +22,7 @@ import {
   MEMBERS_TABLE,
   ROW_LIMIT,
   STRATEGIES_TABLE,
+  FOCUS_TABLE,
   strategyRecordSchema,
   sendRecordSchema,
   storedUnitSchema,
@@ -148,8 +149,22 @@ export function strategyOf(port: SqlPort, recipient: RecipientRef): StrategyReco
   return one(rows(port, strategyRecordSchema, sql, [recipientKey(recipient)]))
 }
 
-function strategyTxn(port: SqlPort): Pick<NotificationTxn, 'strategy' | 'putStrategy'> {
+export function focusOf(port: SqlPort, recipient: RecipientRef): boolean {
+  const sql = `SELECT 1 FROM ${FOCUS_TABLE} WHERE recipient = ?`
+  return select(port, sql, [recipientKey(recipient)]).length > 0
+}
+
+type StrategyPart = 'strategy' | 'putStrategy' | 'focus' | 'putFocus'
+
+function strategyTxn(port: SqlPort): Pick<NotificationTxn, StrategyPart> {
   return {
+    focus: recipient => focusOf(port, recipient),
+    putFocus(recipient, on) {
+      const sql = on
+        ? `INSERT INTO ${FOCUS_TABLE} (recipient) VALUES (?) ON CONFLICT(recipient) DO NOTHING`
+        : `DELETE FROM ${FOCUS_TABLE} WHERE recipient = ?`
+      port.execute(sql, [recipientKey(recipient)])
+    },
     strategy: recipient => strategyOf(port, recipient),
     putStrategy(recipient, record) {
       port.execute(

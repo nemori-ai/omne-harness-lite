@@ -17,7 +17,6 @@ import {
   type RecipientRef,
   type StrategyChoice,
   type StrategyReading,
-  type StrategyRecord,
   type StrategyRefusal,
   type Subscription,
   type SubscriptionChange,
@@ -42,10 +41,11 @@ export type SubscriptionsDependencies = Readonly<{
   beatRange: Readonly<{ min: number; max: number }>
   strategies?: NotificationStrategies
   defaultBeatMinutes?: number | null
+  changed?: (tenant: TenantId) => void
 }>
 
 const UNAVAILABLE = { kind: 'basis-unavailable' } as const
-const refuse = <R>(reason: R) => ({ kind: 'refused', reason }) as const
+const refuse = <const R>(reason: R) => ({ kind: 'refused', reason }) as const
 type Blocked = typeof UNAVAILABLE | ReturnType<typeof refuse<'not-permitted'>>
 
 function declaredType(
@@ -196,6 +196,7 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
       const answer = await deps.store.setBeat(ctx.tenant, { recipient: recipient.ok, beat })
       if (answer.kind === 'unknown') return { kind: 'unknown' }
       if (answer.kind === 'rolled-back') return UNAVAILABLE
+      deps.changed?.(ctx.tenant)
       return { kind: 'done', recalled: false, value: beat }
     },
 
@@ -213,9 +214,14 @@ type Gate = (
 async function reading(deps: SubscriptionsDependencies, ctx: CallContext, recipient: RecipientRef) {
   const record = await deps.store.strategy(ctx.tenant, recipient)
   const beat = await deps.store.beat(ctx.tenant, recipient)
+  const focus = await deps.store.focus(ctx.tenant, recipient)
   if (record.kind === 'unavailable' || beat.kind === 'unavailable') return null
-  return { record: record.value, minutes: minutesOf(beat.value, deps.defaultBeatMinutes ?? null) }
+  if (focus.kind === 'unavailable') return null
+  const minutes = minutesOf(beat.value, deps.defaultBeatMinutes ?? null)
+  return { record: record.value, minutes, focus: focus.value }
 }
+
+type Read = NonNullable<Awaited<ReturnType<typeof reading>>>
 
 function choiceRefusal(
   deps: SubscriptionsDependencies,
@@ -232,7 +238,15 @@ function choiceRefusal(
 function strategyMethods(
   deps: SubscriptionsDependencies,
   gate: Gate,
-): Pick<NotificationSubscriptions, 'strategy' | 'setStrategy'> {
+): Pick<NotificationSubscriptions, 'strategy' | 'setStrategy' | 'setFocus'> {
+  async function settable(ctx: CallContext, input: RecipientRef) {
+    const recipient = parseWith(recipientRefSchema, input)
+    if ('refused' in recipient) return { stop: refuse('invalid-request') } as const
+    if (ctx.actor.kind !== 'owner') return { stop: refuse('not-permitted') } as const
+    const blocked = await gate(ctx, 'subscribe-for', recipient.ok)
+    return blocked === null ? ({ recipient: recipient.ok } as const) : ({ stop: blocked } as const)
+  }
+
   return {
     async strategy(ctx, input) {
       const recipient = parseWith(recipientRefSchema, input)
@@ -241,33 +255,52 @@ function strategyMethods(
       if (blocked !== null) return blocked
       const read = await reading(deps, ctx, recipient.ok)
       if (read === null) return UNAVAILABLE
-      return { kind: 'done', recalled: false, value: readingOf(read.record, read.minutes) }
+      return { kind: 'done', recalled: false, value: readingOf(read) }
     },
 
     async setStrategy(ctx, input, chosen) {
-      const recipient = parseWith(recipientRefSchema, input)
-      if ('refused' in recipient) return refuse('invalid-request')
-      if (ctx.actor.kind !== 'owner') return refuse('not-permitted')
-      const blocked = await gate(ctx, 'subscribe-for', recipient.ok)
-      if (blocked !== null) return blocked
+      const settled = await settable(ctx, input)
+      if ('stop' in settled) return settled.stop
+      const { recipient } = settled
       const refusal = choiceRefusal(deps, ctx, chosen)
       if (refusal !== null) return refuse(refusal)
-      const current = await reading(deps, ctx, recipient.ok)
+      const current = await reading(deps, ctx, recipient)
       if (current === null) return UNAVAILABLE
       if (sameChoice(current.record?.chosen ?? null, chosen))
-        return { kind: 'done', recalled: true, value: readingOf(current.record, current.minutes) }
-      const command = { recipient: recipient.ok, chosen, at: deps.clock.now() }
+        return { kind: 'done', recalled: true, value: readingOf(current) }
+      const command = { recipient, chosen, at: deps.clock.now() }
       const answer = await deps.store.setStrategy(ctx.tenant, command)
       if (answer.kind === 'unknown') return { kind: 'unknown' }
       if (answer.kind === 'rolled-back') return UNAVAILABLE
-      return { kind: 'done', recalled: false, value: readingOf(answer.value, current.minutes) }
+      deps.changed?.(ctx.tenant)
+      return {
+        kind: 'done',
+        recalled: false,
+        value: readingOf({ ...current, record: answer.value }),
+      }
+    },
+
+    async setFocus(ctx, input, on) {
+      const settled = await settable(ctx, input)
+      if ('stop' in settled) return settled.stop
+      const { recipient } = settled
+      if (recipient.kind !== 'person' || typeof on !== 'boolean') return refuse('invalid-request')
+      const current = await reading(deps, ctx, recipient)
+      if (current === null) return UNAVAILABLE
+      if (current.focus === on) return { kind: 'done', recalled: true, value: readingOf(current) }
+      const answer = await deps.store.setFocus(ctx.tenant, { recipient, on })
+      if (answer.kind === 'unknown') return { kind: 'unknown' }
+      if (answer.kind === 'rolled-back') return UNAVAILABLE
+      deps.changed?.(ctx.tenant)
+      return { kind: 'done', recalled: false, value: readingOf({ ...current, focus: on }) }
     },
   }
 }
 
-const readingOf = (record: StrategyRecord | null, minutes: number | null): StrategyReading => ({
+const readingOf = ({ record, minutes, focus }: Read): StrategyReading => ({
   chosen: record?.chosen ?? null,
   effective: effectiveStrategy(record, minutes),
+  focus,
 })
 
 function canonical(value: unknown): string {

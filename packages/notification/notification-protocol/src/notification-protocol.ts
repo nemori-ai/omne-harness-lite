@@ -114,6 +114,7 @@ const strategy = object({
       since: { rule: instant },
     }),
   },
+  focus: { rule: boolean },
 })
 const minLevel = literal('strong', 'weak')
 const destination = object({
@@ -321,6 +322,16 @@ export const notificationProtocol = defineProtocol({
             why: { rule: string },
           }),
         ),
+      },
+    },
+    'set-focus': {
+      ...commit,
+      since: 2,
+      body: ruleCodec(object({ ...ofRecipient, on: { rule: boolean } })),
+      outcomes: {
+        succeeded: ruleCodec(strategy),
+        'no-change': ruleCodec(strategy),
+        invalid: invalid(),
       },
     },
     'list-destinations': {

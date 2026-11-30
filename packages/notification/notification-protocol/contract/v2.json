@@ -1,7 +1,7 @@
 {
   "digests": {
     "1": "sha256:10ae6c8f1c40944c018d7c2640c6920831d59545f4fcae60e4447fcb88ed9df4",
-    "2": "sha256:12fb9fc6fc35b19a2d703f9c93499cab5099d1ac581960cbfcda76d05265965c"
+    "2": "sha256:7cb4b9e39583a760d7c3411b53f54e101dda76cdf68c7334af8cecf791167f7b"
   },
   "major": 2,
   "name": "notification",
@@ -2828,6 +2828,11 @@
                   },
                   "kind": "object"
                 }
+              },
+              "focus": {
+                "rule": {
+                  "kind": "boolean"
+                }
               }
             },
             "kind": "object"
@@ -3564,6 +3569,209 @@
           "unknown": true
         }
       },
+      "set-focus": {
+        "body": {
+          "fields": {
+            "on": {
+              "rule": {
+                "kind": "boolean"
+              }
+            },
+            "recipient": {
+              "rule": {
+                "kind": "one-of",
+                "rules": [
+                  {
+                    "fields": {
+                      "kind": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "person"
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  {
+                    "fields": {
+                      "kind": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "agent"
+                          ]
+                        }
+                      },
+                      "ref": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  }
+                ]
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "invalid": {
+            "fields": {
+              "reason": {
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "request"
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "no-change": {
+            "fields": {
+              "chosen": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "kind": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "params": {
+                          "rule": {
+                            "kind": "json"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "effective": {
+                "rule": {
+                  "fields": {
+                    "kind": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "params": {
+                      "rule": {
+                        "kind": "json"
+                      }
+                    },
+                    "revision": {
+                      "rule": {
+                        "kind": "count"
+                      }
+                    },
+                    "since": {
+                      "rule": {
+                        "kind": "instant"
+                      }
+                    }
+                  },
+                  "kind": "object"
+                }
+              },
+              "focus": {
+                "rule": {
+                  "kind": "boolean"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "chosen": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "kind": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "params": {
+                          "rule": {
+                            "kind": "json"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "effective": {
+                "rule": {
+                  "fields": {
+                    "kind": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "params": {
+                      "rule": {
+                        "kind": "json"
+                      }
+                    },
+                    "revision": {
+                      "rule": {
+                        "kind": "count"
+                      }
+                    },
+                    "since": {
+                      "rule": {
+                        "kind": "instant"
+                      }
+                    }
+                  },
+                  "kind": "object"
+                }
+              },
+              "focus": {
+                "rule": {
+                  "kind": "boolean"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "unknown": true
+        },
+        "since": 2
+      },
       "set-strategy": {
         "body": {
           "fields": {
@@ -3718,6 +3926,11 @@
                   },
                   "kind": "object"
                 }
+              },
+              "focus": {
+                "rule": {
+                  "kind": "boolean"
+                }
               }
             },
             "kind": "object"
@@ -3775,6 +3988,11 @@
                     }
                   },
                   "kind": "object"
+                }
+              },
+              "focus": {
+                "rule": {
+                  "kind": "boolean"
                 }
               }
             },
