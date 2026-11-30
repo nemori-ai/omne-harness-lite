@@ -31,6 +31,7 @@ import {
 } from './redraw.ts'
 import type { TokenNow } from './changes-sheet.ts'
 import type { Face, ShellState } from './state.ts'
+import { isDeskPoint } from '../../shared/desk-points.ts'
 
 const SLOT_NAMES = Object.keys(slots) as SlotName[]
 const NO_LACKS: readonly Lack[] = Object.freeze([])
@@ -45,6 +46,14 @@ export class DesktopShell extends ShellService {
   private readonly watching = (listener: () => void): (() => void) => this.watchChanges(listener)
   private standing: Standing = UNTOLD
   private readonly lackWatchers = new Set<() => void>()
+
+  override carries(point: string): boolean {
+    return !isDeskPoint(point)
+  }
+
+  override form(): string {
+    return 'main'
+  }
 
   constructor(ctx: Context, state: ShellState) {
     super(ctx)

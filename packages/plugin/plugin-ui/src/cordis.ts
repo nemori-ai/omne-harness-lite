@@ -29,7 +29,7 @@ import {
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { followWanted, type Sleep } from './follow.ts'
 import { keptDataOf } from './view/kept-data.ts'
-import { handedNames, installOn, presentIn, type Code } from './install.ts'
+import { elsewhereOf, handedNames, installOn, presentIn, type Code } from './install.ts'
 import { createWear, memoryLookStore, type LookStore, type Wear } from './looks.ts'
 import { createRefusals, systemClock, troublesOf, type Clock } from './refusals.ts'
 import { createReporter, describedOf, reportsOf, type Reported, ladderOf } from './report.ts'
@@ -60,6 +60,20 @@ const isSkin = (listed: Listed): boolean => listed.kind === 'skin'
 
 const SILENT = Object.freeze({ touch: () => undefined, stop: () => undefined })
 
+const formOf = (form: string | undefined) => (form === undefined ? {} : { form })
+
+async function sendDown(
+  reported: Reported,
+  send: (told: Reported) => Promise<Readonly<{ outcome: string }>>,
+): Promise<boolean> {
+  const ladder = ladderOf(reported)
+  for (const told of ladder.slice(0, -1)) {
+    const answer = await send(told)
+    if (answer.outcome !== 'unavailable') return answer.outcome === 'succeeded'
+  }
+  return (await send(ladder.at(-1) as Reported)).outcome === 'succeeded'
+}
+
 /** Loads what one tenant is to load for as long as it is the one signed in: a skin in the scope of its own look, the rest in the scope of the tenant. */
 function loadFor(
   shell: ShellService,
@@ -82,6 +96,7 @@ function loadFor(
     ...pace
   } = options
   let skins: ReadonlySet<string> | undefined
+  let membersOf: ReadonlyMap<string, Parameters<typeof elsewhereOf>[1]> = new Map()
   wear.open(text)
   const id = clientId()
   const risen = floor.rise(text)
@@ -154,20 +169,16 @@ function loadFor(
           const troubled = troublesOf(described.troubles, ownerOf, seen, clock)
           const refused = (name: string) => [...refusals.of(name), ...(troubled.get(name) ?? [])]
           return {
-            plugins: reportsOf(loader.states(), shell.changes().conflicts, refused),
+            plugins: reportsOf(loader.states(), shell.changes().conflicts, refused, name =>
+              elsewhereOf(shell, membersOf.get(name) ?? []),
+            ),
             ...describedOf(described),
             handed: handedNames(code, shell),
+            ...formOf(shell.form()),
           }
         },
-        async reported => {
-          const send = (told: Reported) => client['report-loaded']({ tenant, client: id, ...told })
-          const ladder = ladderOf(reported)
-          for (const told of ladder.slice(0, -1)) {
-            const answer = await send(told)
-            if (answer.outcome !== 'unavailable') return answer.outcome === 'succeeded'
-          }
-          return (await send(ladder.at(-1) as Reported)).outcome === 'succeeded'
-        },
+        reported =>
+          sendDown(reported, told => client['report-loaded']({ tenant, client: id, ...told })),
       )
   let listed = false
   /** The tree changed: a waiting plugin whose lacks are all declared now is loaded again in the same version. */
@@ -191,6 +202,7 @@ function loadFor(
     tenant,
     id,
     onList(list) {
+      membersOf = new Map(list.map(each => [each.name, each.members] as const))
       skins = new Set(list.filter(isSkin).map(each => each.name))
       loader.converge(list)
       listed = true

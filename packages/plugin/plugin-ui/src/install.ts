@@ -35,6 +35,7 @@ type Scope = readonly string[]
 
 export type InstallShell = Readonly<{
   described(): Described
+  carries?(point: string): boolean | undefined
   guestForm(point: string): ClientGuestForm | undefined
   changesFor(asker: Scope): Changes
   host(
@@ -268,6 +269,18 @@ function outcomeOf(faults: readonly Labelled[]): Outcome {
 
 type Ready = Readonly<{ label: string; step: Exclude<Step, { kind: 'fault' }> }>
 
+const carried = (shell: Pick<InstallShell, 'carries'>, member: Member): boolean =>
+  shell.carries?.(member.point) !== false
+
+export function elsewhereOf(
+  shell: Pick<InstallShell, 'carries'>,
+  members: readonly Member[],
+): readonly Readonly<{ point: string; key: string; id?: string }>[] {
+  return members
+    .filter(member => !carried(shell, member))
+    .map(({ point, key, id }) => ({ point, key, ...(id !== undefined && { id }) }))
+}
+
 function stepsOf(
   shell: InstallShell,
   { name, version, members, kind }: Listed,
@@ -284,6 +297,7 @@ function stepsOf(
   const ready: Ready[] = []
   const faults: Labelled[] = []
   for (const [index, member] of members.entries()) {
+    if (!carried(shell, member)) continue
     const label = `member ${index + 1} (${member.point} ${member.key})`
     const twice = places.indexOf(places[index] ?? '') !== index
     const step = twice
