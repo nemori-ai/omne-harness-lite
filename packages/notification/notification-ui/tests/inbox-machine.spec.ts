@@ -12,7 +12,17 @@ import {
   type Event,
   type State,
 } from '../src/model/inbox-machine.ts'
-import { NONE, dismissed, done, entry, page, seen, superseded, view } from './fixtures/entries.ts'
+import {
+  NONE,
+  dismissed,
+  done,
+  entry,
+  instant,
+  page,
+  seen,
+  superseded,
+  view,
+} from './fixtures/entries.ts'
 
 /** Runs events in turn and returns the last state with every effect asked for on the way. */
 function run(events: readonly Event[], from: State = INITIAL) {
@@ -421,5 +431,83 @@ describe('the sections of the panel', () => {
     expect(sections.settled.map(item => item.event)).toEqual(['e', 'd', 'b'])
     expect(openCount(state)).toBe(2)
     expect(openCount(INITIAL)).toBe(0)
+  })
+})
+
+describe('putting a notification off', () => {
+  const LATER = instant('2026-11-18T09:00:00.000Z')
+  const answered = (answer: object) => ({ kind: 'snooze-answered', key: k1, answer }) as never
+  const put = { ...NONE, snoozedUntil: LATER }
+  const ref = { source: 'demo.things', event: 'e1' }
+
+  it('asks once per row at a time, on the same wait as a mark, and takes the marks the server answered', () => {
+    const asked = run([{ kind: 'snooze', key: k1, until: LATER }], READY)
+    expect(asked.effects).toEqual([{ kind: 'snooze', key: k1, ref, until: LATER }])
+    expect(asked.state.marking).toEqual({ [k1]: 'snooze' })
+    expect(run([{ kind: 'snooze', key: k1, until: null }], asked.state).effects).toEqual([])
+    expect(run([{ kind: 'mark', key: k1, operation: 'done' }], asked.state).effects).toEqual([])
+    const settled = run([answered({ outcome: 'succeeded', body: put })], asked.state)
+    expect(settled).toEqual({
+      state: { ...READY, entries: [{ ...e1, marks: put }, e2] },
+      effects: [],
+    })
+    const back = run(
+      [{ kind: 'snooze', key: k1, until: null }, answered({ outcome: 'no-change', body: NONE })],
+      settled.state,
+    )
+    expect(back.effects).toEqual([{ kind: 'snooze', key: k1, ref, until: null }])
+    expect(back.state).toEqual(READY)
+  })
+
+  it('sends nothing for a row not in the list, and ignores an answer nobody waits for', () => {
+    const none = { kind: 'snooze', key: 'nope', until: LATER } as const
+    expect(run([none], READY)).toEqual({ state: READY, effects: [] })
+    expect(run([answered({ outcome: 'succeeded', body: put })], READY)).toEqual({
+      state: READY,
+      effects: [],
+    })
+  })
+
+  it.each([
+    [{ outcome: 'conflict', body: { reason: 'restore-first' } }, 'restore-first', true],
+    [{ outcome: 'conflict', body: { reason: 'superseded' } }, 'superseded', true],
+    [{ outcome: 'not-found', body: {} }, 'gone', true],
+    [{ outcome: 'unknown' }, 'unknown', true],
+    [{ outcome: 'uncertain' }, 'unknown', true],
+    [{ outcome: 'denied' }, 'denied', false],
+    [{ outcome: 'basis-unavailable' }, 'unavailable', false],
+    [{ outcome: 'unavailable' }, 'unavailable', false],
+    [{ outcome: 'invalid', body: { reason: 'request' } }, 'unavailable', false],
+    [{ outcome: 'protocol-rejected' }, 'unavailable', false],
+  ])('%j leaves the marks as they were and says %s', (answer, notice, rereads) => {
+    const failed = run([{ kind: 'snooze', key: k1, until: LATER }, answered(answer)], READY)
+    expect(failed.state.entries).toEqual(READY.entries)
+    expect(failed.state.notices).toEqual({ [k1]: notice })
+    expect(failed.state.marking).toEqual({})
+    expect(failed.effects.slice(1)).toEqual(
+      rereads ? [{ kind: 'list', token: 2, filter: 'unresolved', after: null }] : [],
+    )
+  })
+})
+
+describe('what is put off, in the sections and the count', () => {
+  const NOW = Date.parse('2026-11-18T08:00:00.000Z')
+  const at = (text: string) => ({ ...NONE, snoozedUntil: instant(text) })
+  const rows = [
+    entry('plain', 1),
+    entry('future', 2, { marks: at('2026-11-18T09:00:00.000Z') }),
+    entry('past', 3, { marks: at('2026-11-18T07:00:00.000Z') }),
+    entry('now', 4, { marks: at('2026-11-18T08:00:00.000Z') }),
+    entry('cleared', 5, { marks: { ...NONE, snoozedUntil: null } }),
+  ]
+  it.each([
+    ['unresolved', ['cleared', 'now', 'past', 'plain'], 4],
+    ['all', ['cleared', 'now', 'past', 'future', 'plain'], 4],
+  ] as const)('under %s lists %j as open and counts %d', (filter, open, count) => {
+    const state: State = { ...READY, filter, entries: rows }
+    const sections = sectionsOf(state, NOW)
+    expect(sections.open.map(item => item.event)).toEqual(open)
+    expect(sections.settled).toEqual([])
+    expect(openCount(state, NOW)).toBe(count)
   })
 })

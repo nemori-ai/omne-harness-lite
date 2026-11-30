@@ -320,7 +320,6 @@
   gap: calc(var(--spacing) * 0.5);
   min-width: 0;
 }
-}
 
 .notification-ceiling-agent {
   display: grid;
@@ -350,4 +349,9 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(calc(var(--spacing) * 40), 1fr));
   gap: var(--omne-space-inline);
+}
+
+.notification-ceiling-pick {
+  display: flex;
+}
 }

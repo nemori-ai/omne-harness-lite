@@ -3,7 +3,18 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { InboxHub, InboxPage, UnresolvedBadge } from '../src/index.ts'
 import { keyOf, type Entry } from '../src/model/inbox-machine.ts'
-import { dismissed, done, entry, page, seen, superseded, view } from './fixtures/entries.ts'
+import { formatInstant } from '@omne-harness/ui-kit'
+import {
+  NONE,
+  dismissed,
+  done,
+  entry,
+  instant,
+  page,
+  seen,
+  superseded,
+  view,
+} from './fixtures/entries.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 
@@ -694,5 +705,110 @@ describe('the count beside the title', () => {
     await settle()
     expect(rendered.container.innerHTML).toBe('')
     expect(fake.observations).toHaveLength(0)
+  })
+})
+
+describe('putting a row off until later', () => {
+  const NOW = Date.parse('2026-11-18T08:00:00.000Z')
+  const LATER = '2026-11-18T09:00:00.000Z'
+  const put = { ...NONE, snoozedUntil: instant(LATER) }
+  /** The tenant as the panel sends it, taken from its own first read. */
+  const body = (fake: Fake, until: unknown) => ({
+    tenant: fake.calls.find(call => call.operation === 'list-inbox')!.body.tenant,
+    recipient: { kind: 'person' },
+    source: 'demo.things',
+    event: 'e1',
+    until,
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  async function offered(entries: readonly Entry[]) {
+    vi.spyOn(Date, 'now').mockReturnValue(NOW)
+    const fake = createFakeClient({ snooze: true })
+    render(<InboxPage hub={new InboxHub({ client: fake.client })} tenant={TENANT} />)
+    await settle()
+    await act(async () => fake.observations[0]!.frame())
+    await answer(fake, 'list-inbox', page(entries))
+    return fake
+  }
+  async function menu(title: string) {
+    fireEvent.pointerDown(iconButton(title, '稍后再提醒', 'time'), { button: 0, ctrlKey: false })
+    const shown = await screen.findByRole('menu')
+    return within(shown)
+  }
+  const choose = async (title: string, name: string) =>
+    click((await menu(title)).getByRole('menuitem', { name }))
+  const meta = (title: string) =>
+    screen.getByRole('button', { name: title }).closest('li')!.querySelector('.notification-meta')!
+      .textContent
+
+  it('offers four times, waits only on its own button, and leaves the unresolved view until then while staying under all', async () => {
+    const fake = await offered([entry('e1', 1), entry('e2', 2)])
+    expect(
+      rowOf('Title e1')
+        .getAllByRole('button')
+        .slice(1)
+        .map(button => button.getAttribute('aria-label')),
+    ).toEqual(['办完', '划掉', '稍后再提醒'])
+    const items = (await menu('Title e1')).getAllByRole('menuitem').map(item => item.textContent)
+    expect(items).toEqual(['1 小时后', '3 小时后', '明天上午 9 点', '下周一上午 9 点'])
+    await click(screen.getByRole('menuitem', { name: '1 小时后' }))
+    const pressed = iconButton('Title e1', '稍后再提醒', 'activity')
+    expect(pressed.getAttribute('aria-busy')).toBe('true')
+    for (const name of ['办完', '划掉'])
+      expect(rowOf('Title e1').getByRole('button', { name }).hasAttribute('aria-busy')).toBe(false)
+    await click(rowOf('Title e1').getByRole('button', { name: '办完' }))
+    expect(fake.calls.filter(call => call.operation === 'mark')).toEqual([])
+    const call = await answer(fake, 'snooze-notification', { outcome: 'succeeded', body: put })
+    expect(call.body).toEqual(body(fake, instant(LATER)))
+    expect(region('未了结').getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: '未了结（1）' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Title e1' })).toBeNull()
+
+    await click(screen.getByRole('button', { name: '全部', pressed: false }))
+    await answer(fake, 'list-inbox', page([entry('e1', 1, { marks: put }), entry('e2', 2)]))
+    expect(screen.getByRole('heading', { name: '未了结（2）' })).toBeTruthy()
+    expect(meta('Title e1')).toBe(`2 小时前 · 稍后再提醒 · ${formatInstant(LATER)}`)
+    expect(meta('Title e2')).toBe('2 小时前')
+    const now = (await menu('Title e1')).getAllByRole('menuitem').map(item => item.textContent)
+    expect(now).toEqual(['1 小时后', '3 小时后', '明天上午 9 点', '下周一上午 9 点', '现在就提醒'])
+    await click(screen.getByRole('menuitem', { name: '现在就提醒' }))
+    const back = await answer(fake, 'snooze-notification', { outcome: 'succeeded', body: NONE })
+    expect(back.body).toEqual(body(fake, null))
+    expect(meta('Title e1')).toBe('2 小时前')
+
+    await click(screen.getByRole('button', { name: '未了结', pressed: false }))
+    await answer(fake, 'list-inbox', page([entry('e1', 1), entry('e2', 2)]))
+    expect(region('未了结').getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it.each([
+    [
+      { outcome: 'conflict', body: { reason: 'restore-first' } },
+      '这一条已经办完或划掉了，要先恢复才能改。',
+    ],
+    [{ outcome: 'conflict', body: { reason: 'superseded' } }, '这一条已经被更新的一条顶替了。'],
+    [{ outcome: 'not-found', body: {} }, '这一条已经不在收件箱里了。'],
+    [{ outcome: 'denied' }, '没有权限处置这一条，或登录已失效。'],
+    [{ outcome: 'unknown' }, '不确定有没有办成，正在重新读取列表。'],
+    [{ outcome: 'basis-unavailable' }, '现在办不了，这一条没有变。稍后再试。'],
+  ])('answered %j says so under the row and does not move it', async (reply, text) => {
+    const fake = await offered([entry('e1', 1), entry('e2', 2)])
+    await choose('Title e1', '3 小时后')
+    const call = await answer(fake, 'snooze-notification', reply)
+    expect(call.body).toEqual(body(fake, instant('2026-11-18T11:00:00.000Z')))
+    expect(rowOf('Title e1').getByRole('status').textContent).toBe(text)
+    expect(rowOf('Title e2').queryByRole('status')).toBeNull()
+    expect(region('未了结').getAllByRole('listitem')).toHaveLength(2)
+    expect(meta('Title e1')).toBe('2 小时前')
+    expect(iconButton('Title e1', '稍后再提醒', 'time').hasAttribute('aria-busy')).toBe(false)
+  })
+
+  it('is not offered when the server has no such operation, nor on a settled or replaced row', async () => {
+    await shown([entry('e1', 1)])
+    expect(rowOf('Title e1').queryByRole('button', { name: '稍后再提醒' })).toBeNull()
+    cleanup()
+    await offered([entry('d', 1, { marks: done }), entry('old', 2, { marks: superseded })])
+    expect(screen.queryByRole('button', { name: '稍后再提醒' })).toBeNull()
   })
 })
