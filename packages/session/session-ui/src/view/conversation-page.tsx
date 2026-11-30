@@ -1,10 +1,12 @@
 import {
+  ConversationIcon,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  EmptyState,
   IconButton,
   MoreIcon,
   RetryIcon,
@@ -201,6 +203,7 @@ function Page({
   readonly more: (session: string, say: (text: string) => void) => ReactNode
 }) {
   const { session: state, list } = useSyncExternalStore(driver.subscribe, driver.getState)
+  const made = useMade(state)
   const [page, setPage] = useState<HTMLDivElement | null>(null)
   const frame = useSideFrame(page)
   const title = titleOf(state, list)
@@ -251,13 +254,23 @@ function Page({
         <div className="omne-session-body">
           <div className="omne-session-main">
             <ConnectionLine state={state} />
-            <Body state={state} driver={driver} {...parts} />
+            <Body state={state} made={made} driver={driver} {...parts} />
           </div>
           {state.kind === 'open' ? side(state.session) : null}
         </div>
       </div>
     </SideFrameContext.Provider>
   )
+}
+
+function useMade(state: State): string | null {
+  const before = useRef<State['kind']>(state.kind)
+  const [made, setMade] = useState<string | null>(null)
+  useEffect(() => {
+    if (before.current === 'creating' && state.kind === 'open') setMade(state.session)
+    before.current = state.kind
+  }, [state])
+  return made
 }
 
 function Backdrop({ empty }: { readonly empty: boolean }) {
@@ -316,6 +329,7 @@ function SessionMore({
     if (folded >= FOLD_RANK.model) setOpen('model')
   }, [folded])
   useModelChoiceAsked(session, asked)
+  useSaidOnce(said, say)
   return (
     <>
       {said === null ? null : (
@@ -330,6 +344,14 @@ function SessionMore({
           </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="omne-session-more">
+          {folded === 0 ? null : (
+            <>
+              <HeadingFoldContext.Provider value={menu}>
+                {choices(session)}
+              </HeadingFoldContext.Provider>
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuLabel className="omne-session-facts">
             <dl>
               <dt>会话标识</dt>
@@ -339,14 +361,6 @@ function SessionMore({
             </dl>
           </DropdownMenuLabel>
           <CopyItem value={session} />
-          {folded === 0 ? null : (
-            <>
-              <DropdownMenuSeparator />
-              <HeadingFoldContext.Provider value={menu}>
-                {choices(session)}
-              </HeadingFoldContext.Provider>
-            </>
-          )}
           {verbs === null ? null : (
             <>
               <DropdownMenuSeparator />
@@ -357,6 +371,19 @@ function SessionMore({
       </DropdownMenu>
     </>
   )
+}
+
+function useSaidOnce(said: string | null, say: (text: string | null) => void): void {
+  useEffect(() => {
+    if (said === null) return undefined
+    const next = (): void => say(null)
+    document.addEventListener('pointerdown', next, true)
+    document.addEventListener('keydown', next, true)
+    return () => {
+      document.removeEventListener('pointerdown', next, true)
+      document.removeEventListener('keydown', next, true)
+    }
+  }, [said, say])
 }
 
 const COPIED_SHOWN_MS = 1500
@@ -405,15 +432,20 @@ function ConnectionLine({ state }: { readonly state: State }) {
 
 function Body({
   state,
+  made = null,
   driver,
   ...parts
-}: Parts & { readonly state: State; readonly driver: SessionDriver }) {
+}: Parts & {
+  readonly state: State
+  readonly made?: string | null
+  readonly driver: SessionDriver
+}) {
   switch (state.kind) {
     case 'none':
       return (
         <div className="omne-empty" data-empty="none">
           {state.notice === null ? null : <NoticeLine notice={state.notice} />}
-          <p>点「新建会话」开始一段对话。</p>
+          <EmptyState icon={ConversationIcon} title="点「新建会话」开始一段对话。" />
         </div>
       )
     case 'creating':
@@ -448,12 +480,21 @@ function Body({
         </>
       )
     case 'open':
-      return <OpenSession key={state.session} state={state} driver={driver} {...parts} />
+      return (
+        <OpenSession
+          key={state.session}
+          state={state}
+          claim={made === state.session}
+          driver={driver}
+          {...parts}
+        />
+      )
   }
 }
 
 function OpenSession({
   state,
+  claim,
   driver,
   scope,
   dock,
@@ -468,7 +509,7 @@ function OpenSession({
   work,
   queue,
   waitingCalls,
-}: Parts & { readonly state: Open; readonly driver: SessionDriver }) {
+}: Parts & { readonly state: Open; readonly claim: boolean; readonly driver: SessionDriver }) {
   const waiting = useWaitingCalls(waitingCalls, scope, state.session)
   const { session } = state
   const { revision } = state
@@ -512,6 +553,7 @@ function OpenSession({
           {state.waiting.fact.kind === 'waiting' ? null : work(state.session, state.revision)}
           <Composer
             state={state}
+            claim={claim}
             driver={driver}
             scope={scope}
             status={status(state.session)}

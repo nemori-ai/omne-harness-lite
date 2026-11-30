@@ -9,6 +9,7 @@ import {
 import {
   EditIcon,
   IconButton,
+  InlineConfirm,
   InlineNotice,
   PageColumn,
   PageHeader,
@@ -223,9 +224,15 @@ export function KeysPage({
             <IconButton label="按一个键查它绑在哪" onClick={() => setAsking({ kind: 'which' })}>
               <SearchIcon aria-hidden="true" />
             </IconButton>
-            <IconButton label="全部恢复缺省" onClick={() => void bindings.change({})}>
+            <InlineConfirm
+              tone="default"
+              aria-label="全部恢复缺省"
+              disabled={Object.keys(changes).length === 0}
+              confirmLabel={`恢复 ${String(Object.keys(changes).length)} 处改过的键`}
+              onConfirm={() => void bindings.change({})}
+            >
               <UndoIcon aria-hidden="true" />
-            </IconButton>
+            </InlineConfirm>
           </>
         }
       />

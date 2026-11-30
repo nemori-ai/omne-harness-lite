@@ -170,20 +170,26 @@ describe('the three ways to send (C14)', () => {
     expect(box().value).toBe('四')
   })
 
-  it('while a run goes on, each way and the hard stop are a press away without a key', async () => {
+  it('while a run goes on, each way and the hard stop are a press away; each way says its key, the hard stop what it costs', async () => {
     const { fake } = await opened('run_1')
     fireEvent.change(box(), { target: { value: '等一下再说' } })
     fireEvent.pointerDown(screen.getByRole('button', { name: '更多发法' }), {
       button: 0,
       ctrlKey: false,
     })
-    fireEvent.click(await screen.findByRole('menuitem', { name: '等这一轮结束再发' }))
+    expect((await screen.findAllByRole('menuitem')).map(item => item.textContent)).toEqual([
+      '发送：交进这一轮Enter',
+      '插队：排到别的待处理之前Ctrl+Enter',
+      '等这一轮结束再发Alt+Enter',
+      '强制停止这一轮不等调用收尾，做到一半的事可能停在半路',
+    ])
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^等这一轮结束再发/u }))
     expect((await fake.next('send-input')).body).toMatchObject({ afterRun: 'yes' })
     fireEvent.pointerDown(screen.getByRole('button', { name: '更多发法' }), {
       button: 0,
       ctrlKey: false,
     })
-    fireEvent.click(await screen.findByRole('menuitem', { name: '强制停止这一轮' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^强制停止这一轮/u }))
     expect((await fake.next('cancel-run')).body).toMatchObject({ urgency: 'force' })
   })
 

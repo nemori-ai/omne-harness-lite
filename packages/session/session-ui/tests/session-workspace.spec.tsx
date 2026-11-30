@@ -125,7 +125,7 @@ it('主场景：新建会话、发一句话、流式回复、被历史替换、�
   const stopButton = screen.getByRole('button', { name: '停止' })
   expect(
     document.getElementById(stopButton.getAttribute('aria-describedby') ?? '')?.textContent,
-  ).toBe('停止这一轮。还没答的问题会一起关掉。')
+  ).toBe('有还没答的问题时会一起关掉。')
   fireEvent.click(screen.getByRole('button', { name: '停止' }))
   const cancel = await fake.next('cancel-run')
   expect(cancel.body).toMatchObject({ session: SESSION, run: 'run_1', urgency: 'graceful' })

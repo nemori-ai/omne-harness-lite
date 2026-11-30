@@ -230,11 +230,11 @@
     }
   }
   /* Short of room, the choices fold into the `⋯`, the workspace first, then permissions: the end has only its own
-   column. A folded choice keeps its box out of the flow and unseen, so its width is known for when the room comes
-   back. */
+   column. A folded choice keeps its box out of the flow and unseen, and one in the bar does not shrink, so the width
+   measured is always its own: the head folds the same at a width however the window came to it. */
   .omne-session-choice {
     display: inline-flex;
-    min-width: 0;
+    flex: none;
   }
   .omne-session-choice[data-folded] {
     position: absolute;
@@ -659,17 +659,16 @@
     gap: var(--omne-space-inline);
     color: var(--omne-ink-muted);
   }
-  /* No session: no header, and the one quiet line in the middle of the page (OD-42). */
+  /* No session: no header; the empty state stands at the start of the column the transcript would have, below where
+   the heading would be, as every other empty state stands. */
   .omne-session-page[data-empty] {
     grid-template-rows: minmax(0, 1fr);
-    place-items: center;
   }
   .omne-empty[data-empty='none'] {
-    align-items: center;
-    text-align: center;
-  }
-  .omne-empty[data-empty='none'] > p {
-    margin: 0;
+    width: 100%;
+    max-width: calc(var(--spacing) * 185);
+    margin: 0 auto;
+    padding-top: calc(var(--spacing) * 21);
   }
 
   /* A message: its words in bubbles, its reasoning and tool calls as process lines between them (C9: no card holds
@@ -947,6 +946,7 @@
   }
   .omne-composer-menu {
     position: absolute;
+    z-index: var(--omne-layer-menu);
     right: 0;
     bottom: calc(100% + var(--omne-space-inline));
     left: 0;
@@ -964,13 +964,27 @@
   }
   .omne-composer-menu li {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: var(--omne-space-inline);
     min-height: var(--omne-control-height);
     padding: 0 calc(var(--spacing) * 2);
-    align-content: center;
-    flex-wrap: wrap;
+    white-space: nowrap;
     cursor: default;
+  }
+  .omne-composer-menu li > * {
+    flex: none;
+  }
+  .omne-composer-menu li > span:not([data-why]) {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .omne-composer-menu li[data-group] {
+    min-height: 0;
+    padding-block: var(--omne-space-inline) 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
   }
   .omne-composer-menu li[aria-disabled='true'] {
     color: var(--omne-ink-muted);
@@ -978,7 +992,6 @@
   .omne-composer-menu code {
     font-family: var(--omne-font-mono);
   }
-  .omne-composer-menu [data-kind],
   .omne-composer-menu p {
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
@@ -989,6 +1002,16 @@
   }
   .omne-composer-menu p {
     margin: var(--omne-space-inline) calc(var(--spacing) * 2) 0;
+  }
+  /* The hard stop says under its name, in weak ink, what it costs that the plain stop does not. */
+  .omne-send-ways-force {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .omne-send-ways-force > span {
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
   }
   .omne-composer-blocked {
     display: flex;

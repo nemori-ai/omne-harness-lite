@@ -134,7 +134,23 @@ describe('the page of commands and keys (C16)', () => {
     await act(
       async () => void fireEvent.click(screen.getByRole('button', { name: '全部恢复缺省' })),
     )
+    expect(written.at(-1)).not.toBe('{}')
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: '取消' })))
+    expect(row('展开或收起侧栏').textContent).toContain('⌘.')
+    await act(
+      async () => void fireEvent.click(screen.getByRole('button', { name: '全部恢复缺省' })),
+    )
+    await act(
+      async () => void fireEvent.click(screen.getByRole('button', { name: '恢复 2 处改过的键' })),
+    )
     expect(written.at(-1)).toBe('{}')
+  })
+
+  it('全部恢复缺省 cannot be pressed while no key is changed', () => {
+    page()
+    expect(
+      (screen.getByRole('button', { name: '全部恢复缺省' }) as HTMLButtonElement).disabled,
+    ).toBe(true)
   })
 
   it('a key pressed to look it up names what holds it', async () => {
