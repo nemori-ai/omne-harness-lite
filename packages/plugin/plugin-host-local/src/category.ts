@@ -253,6 +253,11 @@ function packageContract(
     judge: judged(fault),
     deriveDeclarations: () => ({ entries: [] }),
     references: () => [],
+    summarize(body) {
+      const manifest = manifestOf(body)
+      if (typeof manifest === 'string') throw new Error(manifest)
+      return { title: manifest.name, description: manifest.summary, facts: [] }
+    },
   }
 }
 

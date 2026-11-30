@@ -7,6 +7,7 @@
       {
         "point": "shell.layout",
         "key": "shell.sidebar",
+        "title": "侧栏放在右边",
         "data": { "side": "end" }
       }
     ]
