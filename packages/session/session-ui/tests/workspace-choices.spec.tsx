@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import type { Context } from '@deepseek-ai/cordis'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import type { WorkspaceChoiceSource } from '../src/cordis.ts'
@@ -41,7 +41,13 @@ async function settle(): Promise<void> {
   })
 }
 
-const picker = () => screen.queryByRole('combobox', { name: '新会话的工作区' })
+const picker = () => screen.queryByRole('button', { name: '新会话的工作区' })
+const newRow = () => document.querySelector('.omne-sessions-new-row')
+async function placeMenu(): Promise<HTMLElement> {
+  fireEvent.pointerDown(picker()!, { button: 0, ctrlKey: false })
+  await settle()
+  return screen.getByRole('menu')
+}
 const heading = () => screen.queryByRole('combobox', { name: '工作区' })
 const holderOf = (root: Context) => providerOf(root, TAKEN.workspaceChoices)
 
@@ -102,16 +108,20 @@ it('a list is handed over: a new session starts in the instance picked; taken aw
     withdraw = holderOf(root).attach(list)
   })
   await settle()
-  expect(picker()!.textContent).toContain('不选工作区')
-  fireEvent.keyDown(picker()!, { key: 'Enter' })
-  const old = await screen.findByRole('option', { name: /old/u })
-  expect([old.getAttribute('aria-disabled'), old.textContent]).toEqual([
-    'true',
-    'old（实例用不了）',
+  expect(picker()!.closest('.omne-sessions-new-row')).toBe(newRow())
+  expect(newRow()?.children).toHaveLength(2)
+  const menu = await placeMenu()
+  const radios = within(menu).getAllByRole('menuitemradio')
+  expect(radios.map(item => [item.textContent, item.getAttribute('aria-checked')])).toEqual([
+    ['不选工作区', 'true'],
+    ['blog', 'false'],
+    ['shop', 'false'],
+    ['old（实例用不了）', 'false'],
   ])
-  fireEvent.click(await screen.findByRole('option', { name: /shop/u }))
+  expect(radios[3]?.getAttribute('aria-disabled')).toBe('true')
+  fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'shop' }))
   await settle()
-  expect(picker()!.textContent).toContain('shop')
+  expect(newRow()?.querySelector('.omne-sessions-new-place')?.textContent).toBe('shop')
   fireEvent.click(screen.getByRole('button', { name: '新建会话' }))
   const create = await fake.next('create-session')
   expect(create.body).toEqual({ createCallId: expect.any(String), purpose: '', workspace: SHOP })

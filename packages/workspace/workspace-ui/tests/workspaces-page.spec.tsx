@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -7,12 +7,32 @@ import { REGISTER_HINT, WorkspacesPage } from '../src/index.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
 
+type Fake = FakeClient<ClientOf<WorkspaceProtocol>>
+
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
 const OTHER =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000002"}'
 const OPERATIONS = Object.keys(workspaceProtocol.operations)
-const BLOG = { workspace: 'wsp_blog', type: 'filesystem', standing: 'owner' }
+const BLOG = { workspace: 'wsp_blog', type: 'directory', standing: 'owner' }
+const SHOP = { workspace: 'wsp_shop', type: 'directory', standing: 'participant' }
+const INSTANCES: Readonly<Record<string, readonly unknown[]>> = {
+  wsp_blog: [
+    {
+      instance: 'wsi_main',
+      address: '/srv/blog',
+      availability: { kind: 'available', directory: '/srv/blog', basis: 'b' },
+    },
+    { instance: 'wsi_old', address: '/srv/old', availability: { kind: 'unknown' } },
+  ],
+  wsp_shop: [
+    {
+      instance: 'wsi_shop',
+      address: '/srv/shop',
+      availability: { kind: 'available', directory: '/srv/shop', basis: 'b' },
+    },
+  ],
+}
 
 beforeAll(stubAnimation)
 afterEach(cleanup)
@@ -24,43 +44,49 @@ async function settle(): Promise<void> {
   })
 }
 
-async function shown(workspaces: readonly unknown[] = [BLOG]) {
+const describedBody = (workspace: { workspace: string }) => ({
+  ...workspace,
+  instances: INSTANCES[workspace.workspace] ?? [],
+})
+
+/** Answers one read of the list: the list, then the describe of each workspace in it. */
+async function listed(fake: Fake, workspaces: readonly { workspace: string }[]) {
+  ;(await fake.next('list')).answer({ outcome: 'succeeded', body: { workspaces } })
+  await settle()
+  for (const workspace of workspaces)
+    (await fake.next('describe')).answer({ outcome: 'succeeded', body: describedBody(workspace) })
+  await settle()
+}
+
+async function shown(workspaces: readonly { workspace: string }[] = [BLOG]) {
   const fake = createFakeClient<ClientOf<WorkspaceProtocol>>(OPERATIONS)
   let id = 0
   render(
     <WorkspacesPage client={fake.client} tenant={TENANT} newId={() => `op-${String((id += 1))}`} />,
   )
-  ;(await fake.next('list')).answer({ outcome: 'succeeded', body: { workspaces } })
-  await settle()
+  await listed(fake, workspaces)
   return fake
 }
 
-async function opened(fake: FakeClient<ClientOf<WorkspaceProtocol>>) {
-  fireEvent.click(screen.getByRole('button', { name: `查看 ${BLOG.workspace}` }))
+const row = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`, 'u') })
+
+async function opened(fake: Fake, workspace = BLOG) {
+  fireEvent.click(row(workspace === BLOG ? 'blog' : 'shop'))
   const described = await fake.next('describe')
-  expect(described.body).toMatchObject({ workspace: BLOG.workspace })
-  described.answer({
-    outcome: 'succeeded',
-    body: {
-      ...BLOG,
-      instances: [
-        {
-          instance: 'wsi_main',
-          address: '/srv/blog',
-          availability: { kind: 'available', directory: '/srv/blog', basis: 'b' },
-        },
-        { instance: 'wsi_old', address: '/srv/old', availability: { kind: 'unknown' } },
-      ],
-    },
-  })
+  expect(described.body).toMatchObject({ workspace: workspace.workspace })
+  described.answer({ outcome: 'succeeded', body: describedBody(workspace) })
   await settle()
 }
 
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const count = (fake: Fake, name: string) =>
+  fake.calls.filter(call => call.operation === name).length
+const section = (title: string) =>
+  screen.getByRole('heading', { name: title }).closest('section') as HTMLElement
 
 describe('the workspaces page', () => {
-  it('says what registering does, without promising what it does not do', async () => {
+  it('with no workspace, the register form is what the reading pane shows, and says what registering does', async () => {
     await shown([])
     expect(screen.getByText(REGISTER_HINT)).toBeTruthy()
     expect(REGISTER_HINT).not.toMatch(/隔离|保证/u)
@@ -73,22 +99,39 @@ describe('the workspaces page', () => {
     expect(button.disabled).toBe(true)
     type('要登记的目录', '   ')
     expect(button.disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: '回到列表' })).toBeNull()
   })
 
-  it('registers a directory and reads the list again; a list read before it does not win', async () => {
-    const fake = createFakeClient<ClientOf<WorkspaceProtocol>>(OPERATIONS)
-    let id = 0
-    render(
-      <WorkspacesPage
-        client={fake.client}
-        tenant={TENANT}
-        newId={() => `op-${String((id += 1))}`}
-      />,
-    )
-    const first = await fake.next('list')
-    expect(first.body).toEqual({ tenant: expect.anything() })
+  it('with workspaces, the list is what is read first and registering is the page action', async () => {
+    await shown([BLOG])
+    expect(screen.queryByLabelText('要登记的目录')).toBeNull()
+    expect(screen.getByText('选一个工作区，看它的目录与参与。')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '登记目录' }))
+    expect(screen.getByLabelText('要登记的目录')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '回到列表' }))
+    expect(screen.queryByLabelText('要登记的目录')).toBeNull()
+  })
+
+  it('a row names the directory a person knows, its whole path and the standing, and no code', async () => {
+    await shown([BLOG, SHOP])
+    const blog = row('blog')
+    expect(within(blog).getByText('blog')).toBeTruthy()
+    expect(within(blog).getByText('/srv/blog')).toBeTruthy()
+    expect(within(blog).getByText('拥有者')).toBeTruthy()
+    expect(blog.textContent).not.toMatch(/wsp_|directory/u)
+    expect(within(row('shop')).getByText('参与者')).toBeTruthy()
+  })
+
+  it('pressing 登记 twice sends once; only 登记 waits, and when done the field is empty and the row arrives', async () => {
+    const fake = await shown([])
     type('要登记的目录', '/srv/blog')
-    fireEvent.click(screen.getByRole('button', { name: '登记' }))
+    const button = screen.getByRole('button', { name: '登记' })
+    fireEvent.click(button)
+    fireEvent.click(button)
+    await settle()
+    expect(count(fake, 'register')).toBe(1)
+    expect(button.getAttribute('aria-busy')).toBe('true')
+    expect(button.hasAttribute('disabled')).toBe(false)
     const registered = await fake.next('register')
     expect(registered.body).toEqual({
       tenant: expect.anything(),
@@ -97,30 +140,28 @@ describe('the workspaces page', () => {
     })
     registered.answer({
       outcome: 'succeeded',
-      body: { workspace: 'wsp_blog', instance: 'wsi_main', type: 'filesystem' },
+      body: { workspace: 'wsp_blog', instance: 'wsi_main', type: 'directory' },
     })
     await settle()
-    expect(screen.getByText('正在读……')).toBeTruthy()
-    ;(await fake.next('list')).answer({ outcome: 'succeeded', body: { workspaces: [BLOG] } })
-    await settle()
-    first.answer({ outcome: 'succeeded', body: { workspaces: [] } })
-    await settle()
+    await listed(fake, [BLOG])
+    expect((screen.getByLabelText('要登记的目录') as HTMLInputElement).value).toBe('')
+    expect(screen.getByRole('button', { name: '登记' }).getAttribute('aria-busy')).toBeNull()
+    expect(row('blog')).toBeTruthy()
     expect(screen.getByRole('status').textContent).toBe('已登记')
-    expect(screen.getByText('拥有者')).toBeTruthy()
   })
 
   it('says a change was made only after a commit that changed something', async () => {
     const fake = createFakeClient<ClientOf<WorkspaceProtocol>>(OPERATIONS)
     let changes = 0
     render(<WorkspacesPage client={fake.client} tenant={TENANT} onChange={() => (changes += 1)} />)
-    ;(await fake.next('list')).answer({ outcome: 'succeeded', body: { workspaces: [] } })
-    await settle()
-    type('要登记的目录', '/srv/blog')
+    await listed(fake, [])
     for (const answer of [
       { outcome: 'invalid', body: { reason: 'occupied' } },
       { outcome: 'succeeded', body: {} },
       { outcome: 'no-change', body: {} },
     ]) {
+      fireEvent.click(screen.getByRole('button', { name: '登记目录' }))
+      type('要登记的目录', '/srv/blog')
       fireEvent.click(screen.getByRole('button', { name: '登记' }))
       ;(await fake.next('register')).answer(answer)
       await settle()
@@ -128,92 +169,78 @@ describe('the workspaces page', () => {
     expect(changes).toBe(2)
   })
 
-  it('a list shown is read again after a change, and said to be read meanwhile', async () => {
+  it('a list shown stays while it is read again after a change; a list read before it does not win', async () => {
     const fake = await shown([BLOG])
+    fireEvent.click(screen.getByRole('button', { name: '登记目录' }))
     type('要登记的目录', '/srv/shop')
     fireEvent.click(screen.getByRole('button', { name: '登记' }))
-    ;(await fake.next('register')).answer({ outcome: 'no-change', body: {} })
+    ;(await fake.next('register')).answer({ outcome: 'succeeded', body: {} })
     await settle()
-    expect(screen.getByText('正在读……')).toBeTruthy()
-    expect(screen.queryByText('拥有者')).toBeNull()
-  })
-
-  it('each change reads the list and the workspace again', async () => {
-    const fake = await shown()
-    await opened(fake)
-    for (const name of ['grant-participation', 'remove'] as const) {
-      type('对方的租户', `  ${OTHER}  `)
-      fireEvent.click(screen.getByRole('button', { name: name === 'remove' ? '移除' : '授予参与' }))
-      ;(await fake.next(name)).answer({ outcome: 'succeeded', body: {} })
-      await settle()
-      ;(await fake.next('list')).answer({ outcome: 'succeeded', body: { workspaces: [BLOG] } })
-      ;(await fake.next('describe')).answer({
-        outcome: 'succeeded',
-        body: { ...BLOG, instances: [] },
-      })
-      await settle()
-    }
-    const count = (name: string) => fake.calls.filter(call => call.operation === name).length
-    expect([count('list'), count('describe')]).toEqual([3, 3])
-    expect(screen.queryByText('对方的租户读不懂')).toBeNull()
-  })
-
-  it('a workspace still being read, or one it cannot see, is said', async () => {
-    const fake = await shown()
-    fireEvent.click(screen.getByRole('button', { name: `查看 ${BLOG.workspace}` }))
-    await settle()
-    expect(screen.getByRole('heading', { name: `工作区 ${BLOG.workspace}` })).toBeTruthy()
-    expect(screen.getByText('正在读……')).toBeTruthy()
-    expect((screen.getByLabelText('对方的租户') as HTMLInputElement).value).toBe('')
-    expect(screen.queryByText('对方的租户读不懂')).toBeNull()
-    ;(await fake.next('describe')).answer({ outcome: 'not-found', body: {} })
-    await settle()
-    expect(screen.getByRole('alert').textContent).toBe('看不了：没有这个工作区')
     expect(screen.queryByText('正在读……')).toBeNull()
+    expect(row('blog')).toBeTruthy()
+    await listed(fake, [BLOG, SHOP])
+    expect(row('shop')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('已登记')
   })
 
   it('without a way to name an operation, each commit still gets a name of its own', async () => {
     const fake = createFakeClient<ClientOf<WorkspaceProtocol>>(OPERATIONS)
     render(<WorkspacesPage client={fake.client} tenant={TENANT} />)
-    ;(await fake.next('list')).answer({ outcome: 'succeeded', body: { workspaces: [] } })
-    await settle()
+    await listed(fake, [])
     type('要登记的目录', '/srv/blog')
     fireEvent.click(screen.getByRole('button', { name: '登记' }))
     const { body } = await fake.next('register')
     expect((body as { operation: unknown }).operation).toMatch(/^[0-9a-f-]{36}$/u)
   })
 
-  it('shows the instances of a workspace and whether each can be worked in', async () => {
+  it('shows the instances of a workspace once each, and whether each can be worked in', async () => {
     const fake = await shown()
     await opened(fake)
     expect(screen.queryByRole('alert')).toBeNull()
     const available = document.querySelector('[data-state-word="available"]')
     expect(available?.textContent).toBe('可用')
-    expect(available?.closest('td')?.textContent).toBe('可用：/srv/blog')
+    expect(available?.closest('li')?.textContent).toBe('/srv/blog可用')
     expect(screen.getByText('现在不知道能不能用')).toBeTruthy()
+  })
+
+  it('a workspace still being read, or one it cannot see, is said', async () => {
+    const fake = await shown()
+    fireEvent.click(row('blog'))
+    await settle()
+    expect(screen.getByText('正在读……')).toBeTruthy()
+    expect((screen.getByLabelText('对方的租户') as HTMLInputElement).value).toBe('')
+    ;(await fake.next('describe')).answer({ outcome: 'not-found', body: {} })
+    await settle()
+    expect(screen.getByText('看不了：没有这个工作区')).toBeTruthy()
+    expect(screen.queryByText('正在读……')).toBeNull()
   })
 
   it('P0 each part of the page is on its own element', async () => {
     const fake = await shown()
     const on = (name: string) => document.querySelectorAll(`[data-omne-part="${name}"]`)
     expect(on('workspace.page')).toHaveLength(1)
-    expect(on('workspace.item')[0]?.tagName).toBe('TR')
+    expect(on('workspace.item')[0]?.tagName).toBe('BUTTON')
     expect(on('workspace.instance')).toHaveLength(0)
     await opened(fake)
     expect(on('workspace.instance')[0]?.textContent).toContain('/srv/blog')
   })
 
-  it('grants participation and removes, to a tenant it can read, and refuses one it cannot', async () => {
+  it('grants participation to a tenant it can read, once while it is on its way, and refuses one it cannot', async () => {
     const fake = await shown()
     await opened(fake)
     type('对方的租户', 'nobody')
     fireEvent.click(screen.getByRole('button', { name: '授予参与' }))
     await settle()
     expect(screen.getByText('对方的租户读不懂')).toBeTruthy()
-    expect(fake.calls.filter(call => call.operation === 'grant-participation')).toEqual([])
+    expect(count(fake, 'grant-participation')).toBe(0)
 
-    type('对方的租户', OTHER)
-    fireEvent.click(screen.getByRole('button', { name: '授予参与' }))
+    type('对方的租户', `  ${OTHER}  `)
+    const grant = screen.getByRole('button', { name: '授予参与' })
+    fireEvent.click(grant)
+    fireEvent.click(grant)
+    await settle()
+    expect(count(fake, 'grant-participation')).toBe(1)
+    expect(grant.getAttribute('aria-busy')).toBe('true')
     const granted = await fake.next('grant-participation')
     expect(granted.body).toEqual({
       tenant: expect.anything(),
@@ -223,36 +250,74 @@ describe('the workspaces page', () => {
     })
     granted.answer({ outcome: 'invalid', body: { reason: 'owner-needs-none' } })
     await settle()
-    expect(screen.getByRole('status').textContent).toBe('没有授予：拥有者不需要授予')
+    const told = within(section('参与')).getByRole('status')
+    expect(told.textContent).toBe('没有授予：拥有者不需要授予')
+    expect(told.getAttribute('data-tone')).toBe('danger')
     expect(screen.queryByText('对方的租户读不懂')).toBeNull()
+  })
+
+  it('移除 asks first, says what follows, and is said under the block it was sent from', async () => {
+    const fake = await shown()
+    await opened(fake)
+    type('对方的租户', OTHER)
+    fireEvent.click(screen.getByRole('button', { name: '移除' }))
+    await settle()
+    expect(count(fake, 'remove')).toBe(0)
+    expect(screen.getByText('移除后，对方不能再在这个工作区里工作。')).toBeTruthy()
+    const confirm = screen.getByRole('button', { name: '移除' })
+    fireEvent.click(confirm)
+    await settle()
+    expect(count(fake, 'remove')).toBe(1)
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    const removed = await fake.next('remove')
+    expect(removed.body).toMatchObject({ operation: 'op-1', workspace: BLOG.workspace })
+    removed.answer({ outcome: 'invalid', body: { reason: 'not-a-participant' } })
+    await settle()
+    const told = within(section('参与')).getByRole('status')
+    expect(told.textContent).toBe('没有移除：对方还不是这个工作区的参与者')
+    expect(told.getAttribute('data-tone')).toBe('danger')
+    expect(screen.queryByText('移除后，对方不能再在这个工作区里工作。')).toBeNull()
+    expect(document.activeElement?.textContent).toBe('移除')
 
     fireEvent.click(screen.getByRole('button', { name: '移除' }))
-    const removed = await fake.next('remove')
-    expect(removed.body).toMatchObject({ operation: 'op-2', workspace: BLOG.workspace })
-    removed.answer({ outcome: 'succeeded', body: {} })
+    fireEvent.click(screen.getByRole('button', { name: '移除' }))
+    ;(await fake.next('remove')).answer({ outcome: 'succeeded', body: {} })
     await settle()
-    // The list and the workspace are read again meanwhile: their loading states are statuses named by their label.
-    expect(screen.getByRole('status', { name: '' }).textContent).toBe('已移除')
-    expect(fake.calls.filter(call => call.operation === 'list')).toHaveLength(2)
+    expect(within(section('参与')).getByRole('status').textContent).toBe('已移除')
+    expect((screen.getByLabelText('对方的租户') as HTMLInputElement).value).toBe('')
+    await listed(fake, [BLOG])
+    expect(count(fake, 'list')).toBe(2)
   })
 
   it('a commit whose end it does not learn is asked again, and can be asked once more', async () => {
     const fake = await shown()
     await opened(fake)
     type('对方的租户', OTHER)
-    fireEvent.click(screen.getByRole('button', { name: '移除' }))
-    ;(await fake.next('remove')).answer({ outcome: 'unknown' })
+    fireEvent.click(screen.getByRole('button', { name: '授予参与' }))
+    ;(await fake.next('grant-participation')).answer({ outcome: 'unknown' })
     await settle()
-    const asked = await fake.next('query-remove')
+    const asked = await fake.next('query-grant-participation')
     asked.answer({ outcome: 'basis-unavailable' })
     await settle()
-    expect(screen.getByRole('status').textContent).toContain('不知道移除成没有，可以再查一次')
-    fireEvent.click(screen.getByRole('button', { name: '再查一次' }))
-    const again = await fake.next('query-remove')
+    expect(within(section('参与')).getByRole('status').textContent).toContain('不知道授予成没有')
+    fireEvent.click(screen.getByRole('button', { name: '再确认一次' }))
+    const again = await fake.next('query-grant-participation')
     expect(again.body).toEqual(asked.body)
     again.answer({ outcome: 'not-committed', body: {} })
     await settle()
-    expect(screen.getByRole('status').textContent).toBe('查过了：没有移除成')
+    expect(within(section('参与')).getByRole('status').textContent).toBe('查过了：没有授予成')
+  })
+
+  it('an answer it does not know is said in words, with the raw name in the detail', async () => {
+    const fake = await shown([])
+    type('要登记的目录', '/srv/blog')
+    fireEvent.click(screen.getByRole('button', { name: '登记' }))
+    ;(await fake.next('register')).answer({ outcome: 'protocol-rejected' })
+    await settle()
+    const told = screen.getByRole('status')
+    expect(told.textContent).toContain('没有登记成：服务端的答复认不出')
+    expect(told.textContent).not.toMatch(/^[a-z-]+$/u)
+    expect(screen.getByText('详情')).toBeTruthy()
   })
 
   it('a list it cannot read is said, and a tenant it cannot read asks nothing', async () => {
@@ -260,7 +325,7 @@ describe('the workspaces page', () => {
     render(<WorkspacesPage client={fake.client} tenant={TENANT} />)
     ;(await fake.next('list')).answer({ outcome: 'denied' })
     await settle()
-    expect(screen.getByRole('alert').textContent).toBe('列不出：没有权限看工作区')
+    expect(screen.getByText('列不出：没有权限看工作区')).toBeTruthy()
     cleanup()
     const lost = createFakeClient<ClientOf<WorkspaceProtocol>>(OPERATIONS)
     render(
@@ -270,12 +335,14 @@ describe('the workspaces page', () => {
       />,
     )
     await settle()
-    expect(screen.getByRole('alert').textContent).toBe('列不出：没有送达')
+    expect(screen.getByText('列不出：没有送达')).toBeTruthy()
     cleanup()
     const none = createFakeClient<ClientOf<WorkspaceProtocol>>(OPERATIONS)
     render(<WorkspacesPage client={none.client} tenant="not a tenant" />)
     await settle()
-    expect(screen.getByText('读不懂当前的租户。')).toBeTruthy()
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toBe('读不懂当前的租户。')
+    expect(alert.getAttribute('data-tone')).toBe('danger')
     expect(none.calls).toEqual([])
   })
 })

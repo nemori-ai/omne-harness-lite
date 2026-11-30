@@ -91,25 +91,10 @@
     "packages/session/session-ui/src/view/preview-tab-strip.tsx | {previewTitle(tab)}": {
       "name": 1
     },
-    "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话": {
+    "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话 {place.place}": {
       "primary": 1
     },
     "packages/session/session-ui/src/view/side-frame.tsx | {seat} {name}": {
-      "name": 1
-    },
-    "packages/usage/usage-ui/src/view/panel.tsx | 上移": {
-      "R10": 1
-    },
-    "packages/usage/usage-ui/src/view/panel.tsx | 下移": {
-      "R10": 1
-    },
-    "packages/usage/usage-ui/src/view/panel.tsx | 去掉": {
-      "R10": 1
-    },
-    "packages/usage/usage-ui/src/view/panel.tsx | 恢复缺省": {
-      "R10": 1
-    },
-    "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | {item.workspace}": {
       "name": 1
     },
     "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 授予参与": {
@@ -118,8 +103,8 @@
     "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 登记": {
       "commit": 1
     },
-    "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 移除": {
-      "commit": 1
+    "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 登记目录": {
+      "primary": 1
     }
   }
 }

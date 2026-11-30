@@ -92,7 +92,6 @@ export function contributeUsage(
     render: ({ scope }) =>
       scope === undefined ? null : (
         <div className="usage-page" {...usagePage.props}>
-          <h2 className="usage-page-title">用量</h2>
           {live(scope, 'tenant', null)}
         </div>
       ),

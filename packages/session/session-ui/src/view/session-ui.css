@@ -25,6 +25,27 @@
   .omne-sessions-new:hover {
     color: var(--omne-ink-primary);
   }
+  /* The new session's workspace is chosen on this same row, so its coming and going moves nothing below. */
+  .omne-sessions-new-row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .omne-sessions-new-row > .omne-sessions-new {
+    flex: 1;
+    min-width: 0;
+  }
+  .omne-sessions-new-place {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+    text-overflow: ellipsis;
+  }
+  .omne-sessions-new-place-choice {
+    flex: none;
+    color: var(--omne-ink-muted);
+  }
   /* On the rail it is one circle of the rail's column, as the account's is. */
   .omne-sessions-new-rail {
     width: var(--omne-nav-row-height);

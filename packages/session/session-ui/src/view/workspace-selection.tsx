@@ -1,5 +1,13 @@
 import {
+  DropdownMenu,
+  DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+  FolderIcon,
+  IconButton,
   Select,
   SelectContent,
   SelectItem,
@@ -163,26 +171,49 @@ export function WorkspaceAction({ store, tenant, session }: Props) {
   )
 }
 
-/** The instance the next new session starts in: none until a person picks one on offer. */
+/** The instance the next new session starts in: none until a person picks one on offer. The choice is a `⋯`-like
+ * menu on the row of 新建会话, so it shows up without moving the list; the picked place is said in that row. */
 export function useNewSessionWorkspace(
   store: WorkspaceSelectionStore,
   tenant: string,
-): Readonly<{ workspace: WorkspaceTarget | undefined; picker: ReactNode }> {
+): Readonly<{ workspace: WorkspaceTarget | undefined; picker: ReactNode; place: string | null }> {
   const listing = useOffered(store, tenant)
   const [picked, pick] = useState<WorkspaceTarget | null>(null)
   if (listing.kind !== 'listed' || listing.choices.length === 0)
-    return { workspace: undefined, picker: null }
-  const offered = listing.choices.find(choice => choice.selectable && sameTarget(choice, picked))
+    return { workspace: undefined, picker: null, place: null }
+  const { choices } = listing
+  const offered = choices.find(choice => choice.selectable && sameTarget(choice, picked))
   const workspace =
     offered === undefined ? undefined : { workspace: offered.workspace, instance: offered.instance }
   const picker = (
-    <WorkspaceSelect
-      label="新会话的工作区"
-      value={workspace ?? null}
-      shown={offered?.label ?? '不选工作区'}
-      choices={listing.choices}
-      onValueChange={pick}
-    />
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton label="新会话的工作区" className="omne-sessions-new-place-choice">
+          <FolderIcon aria-hidden="true" />
+        </IconButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>新会话的工作区</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={valueOf(workspace ?? null)}
+          onValueChange={value => pick(targetOf(choices, value))}
+        >
+          <DropdownMenuRadioItem value={NONE}>不选工作区</DropdownMenuRadioItem>
+          {choices.map(choice => (
+            <DropdownMenuRadioItem
+              key={valueOf(choice)}
+              value={valueOf(choice)}
+              disabled={!choice.selectable}
+            >
+              {choice.label}
+              {choice.note === null ? null : (
+                <span className="omne-session-workspace-note">（{choice.note}）</span>
+              )}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
-  return { workspace, picker }
+  return { workspace, picker, place: offered?.label ?? null }
 }

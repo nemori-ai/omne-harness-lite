@@ -58,7 +58,10 @@ describe('会话列表的顶上一行', () => {
     expect([...create.children].map(child => child.tagName.toLowerCase())).toEqual(['svg', 'span'])
     expect(create.querySelector('svg[data-icon="add"][aria-hidden]')).not.toBeNull()
     expect(create.textContent).toBe('新建会话')
-    expect(create.parentElement?.classList.contains('omne-session-sidebar')).toBe(true)
+    expect(create.parentElement?.classList.contains('omne-sessions-new-row')).toBe(true)
+    expect(create.parentElement?.parentElement?.classList.contains('omne-session-sidebar')).toBe(
+      true,
+    )
     expect(screen.queryByRole('button', { name: /模型/u })).toBeNull()
     expect(document.querySelector('.omne-session-sidebar')?.textContent).not.toMatch(/模型/u)
     fireEvent.click(create)

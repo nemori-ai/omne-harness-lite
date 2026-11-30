@@ -1,6 +1,6 @@
 import type { WorkspaceInstanceBody, WorkspaceSummaryBody } from '@omne-harness/workspace-protocol'
 
-const REASONS: Readonly<Record<string, string>> = {
+export const REASONS: Readonly<Partial<Record<string, string>>> = {
   'not-a-participant': '对方还不是这个工作区的参与者',
   'owner-needs-none': '拥有者不需要授予',
   'not-an-admin': '对方不是管理员',
