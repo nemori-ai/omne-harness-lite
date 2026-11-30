@@ -226,8 +226,8 @@ function waitingCallsOf(held: SessionWorkStore) {
   }
 }
 
-const shownOn = (shell: ShellService) => ({
-  get: () => shell.page.get() === CONVERSATION_PAGE,
+const shownOn = (shell: ShellService, page = CONVERSATION_PAGE) => ({
+  get: () => shell.page.get() === page,
   subscribe: (listener: () => void) => shell.page.subscribe(listener),
 })
 
@@ -257,7 +257,9 @@ function searchPage(
   search: HistorySearchStore,
   workspaces: SessionWorkspaces,
   focus: EntryFocus,
+  archived: ArchivedDirectory,
 ): void {
+  const shown = shownOn(shell, HISTORY_SEARCH_PAGE)
   shell.contribute('pages', {
     id: HISTORY_SEARCH_PAGE,
     title: '搜索',
@@ -268,6 +270,8 @@ function searchPage(
       <HistorySearch
         store={search}
         workspaces={workspaces}
+        archived={archived}
+        shown={shown}
         scope={scope}
         onShow={(session, entry) => {
           focus.set({ session, entry })
@@ -381,7 +385,8 @@ const apply = (
   const focus = new EntryFocus()
   const figure = new SessionFigure(report => shell.figure(report))
   const conversationShown = shownOn(shell)
-  putOnCanvas(shell, options, workspaces, new ArchivedDirectory(client))
+  const archived = new ArchivedDirectory(client)
+  putOnCanvas(shell, options, workspaces, archived)
   const keys = sessionKeys(shell, workspaces, client, PAGES)
   provide(sessionComposerKey, keys.composer)
   const modelAsk = providedModelChoiceAsk(provide)
@@ -488,7 +493,7 @@ const apply = (
         </EntryFocusContext.Provider>,
       ),
   })
-  searchPage(shell, new HistorySearchStore(client), workspaces, focus)
+  searchPage(shell, new HistorySearchStore(client), workspaces, focus, archived)
   return () => {
     for (const stop of taken) stop()
     spoken.close()
