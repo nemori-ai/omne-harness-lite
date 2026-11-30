@@ -83,15 +83,13 @@ function chunkOf(rounds: readonly RoundShape[], from: number): readonly RoundSha
 const readJson = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'))
 
 function packed(directory: string, into: string): void {
-  const done = spawnSync('tar', ['-I', 'zstd -3 -T4', '-cf', into, '-C', directory, '.'], {
-    stdio: 'inherit',
-  })
+  const done = spawnSync('tar', ['-czf', into, '-C', directory, '.'], { stdio: 'inherit' })
   if (done.status !== 0)
     throw new Error(`the state was not kept: tar ended with ${String(done.status)}`)
 }
 
 function unpacked(from: string, into: string): void {
-  const done = spawnSync('tar', ['-I', 'zstd -d', '-xf', from, '-C', into], { stdio: 'inherit' })
+  const done = spawnSync('tar', ['-xzf', from, '-C', into], { stdio: 'inherit' })
   if (done.status !== 0)
     throw new Error(`the state was not opened: tar ended with ${String(done.status)}`)
 }
@@ -108,6 +106,19 @@ async function grow(given: Readonly<Record<string, string | undefined>>): Promis
   mkdirSync(data, { recursive: true })
   const progressFile = join(states, 'progress.json')
   let progress = existsSync(progressFile) ? (readJson(progressFile) as Progress) : FRESH
+  const kept = (): readonly number[] => {
+    const reached = MARKS.filter(
+      mark => mark <= historyOf(progress) && !progress.marked.includes(mark),
+    )
+    for (const mark of reached) {
+      packed(data, join(states, `state-${String(mark)}.tar.gz`))
+      writeFileSync(join(states, `state-${String(mark)}.json`), JSON.stringify(progress))
+    }
+    progress = { ...progress, marked: [...progress.marked, ...reached] }
+    writeFileSync(progressFile, JSON.stringify(progress))
+    return reached
+  }
+  kept()
   while (progress.nextRound <= tier.rounds.length && historyOf(progress) < until) {
     const chunk = chunkOf(tier.rounds, progress.nextRound - 1)
     const started = Date.now()
@@ -134,15 +145,8 @@ async function grow(given: Readonly<Record<string, string | undefined>>): Promis
       session,
       others,
     }
-    const reached = MARKS.filter(
-      mark => mark <= historyOf(progress) && !progress.marked.includes(mark),
-    )
-    for (const mark of reached) {
-      packed(data, join(states, `state-${String(mark)}.tar.zst`))
-      writeFileSync(join(states, `state-${String(mark)}.json`), JSON.stringify(progress))
-    }
-    progress = { ...progress, marked: [...progress.marked, ...reached] }
     writeFileSync(progressFile, JSON.stringify(progress))
+    const reached = kept()
     say(
       `rounds to ${String(progress.nextRound - 1)} of ${String(tier.rounds.length)}; history ${String(historyOf(progress))} tokens; compactions ${String(others)}; ${String(steps.length)} steps in ${String(Math.round((Date.now() - started) / 1000))} s${reached.length === 0 ? '' : `; kept ${reached.join(', ')}`}`,
     )
@@ -164,7 +168,7 @@ async function measure(given: Readonly<Record<string, string | undefined>>): Pro
   }
   const directory = mkdtempSync(join(states, 'measure-'))
   try {
-    if (state !== 'start') unpacked(join(states, `state-${state}.tar.zst`), directory)
+    if (state !== 'start') unpacked(join(states, `state-${state}.tar.gz`), directory)
     const { steps } = await runRounds({ root, dataDirectory: directory }, rounds, {
       ...tier.setup,
       history: false,
