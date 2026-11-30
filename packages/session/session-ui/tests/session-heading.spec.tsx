@@ -130,6 +130,60 @@ it('「更多」里归档：不问，按下就发；结果是页头里出现一�
   expect(heading().querySelector('.omne-session-receipt')).toBeNull()
 })
 
+it('归档打开的会话：留在这一页，转写照读；输入框换成一行「这段会话已归档。」加「恢复」；恢复后输入框回来、焦点在里面', async () => {
+  const fake = createFakeClient()
+  await openLong(fake)
+  const composer = () => screen.queryByRole('textbox', { name: '输入消息' })
+  expect(composer()).not.toBeNull()
+  fireEvent.click(within(await openMore()).getByRole('menuitem', { name: '归档' }))
+  ;(await fake.next('archive-session')).answer({
+    outcome: 'succeeded',
+    body: { kind: 'archived', controlId: 'c', runs: 0, backgroundCalls: 0 },
+  })
+  await settle()
+  ;(await fake.next('list-sessions')).answer(listPage([]))
+  await settle()
+  expect(composer()).toBeNull()
+  const line = screen.getByText('这段会话已归档。', { exact: false })
+  expect(line.closest('[role="status"]')).toBe(line)
+  expect(
+    within(line)
+      .getAllByRole('button')
+      .map(button => button.textContent),
+  ).toEqual(['恢复'])
+  expect(screen.getByRole('region', { name: '对话' }).querySelector('header')).not.toBeNull()
+  const back = within(line).getByRole('button', { name: '恢复' })
+  back.focus()
+  fireEvent.click(back)
+  const restore = await fake.next('unarchive-session')
+  expect(restore.body).toMatchObject({ session: LONG })
+  restore.answer({ outcome: 'succeeded', body: { kind: 'unarchived', controlId: 'c' } })
+  await settle()
+  expect(screen.queryByText('这段会话已归档。', { exact: false })).toBeNull()
+  expect(document.activeElement).toBe(composer())
+  ;(await fake.next('list-sessions')).answer(listPage([listed(LONG, 'say hello')]))
+  await settle()
+  expect(document.activeElement).toBe(composer())
+})
+
+it('恢复没有成：那一行还在，写明原因，输入框不回来', async () => {
+  const fake = createFakeClient()
+  await openLong(fake)
+  fireEvent.click(within(await openMore()).getByRole('menuitem', { name: '归档' }))
+  ;(await fake.next('archive-session')).answer({
+    outcome: 'succeeded',
+    body: { kind: 'already-archived', controlId: 'c' },
+  })
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: '恢复' }))
+  ;(await fake.next('unarchive-session')).answer({ outcome: 'conflict' })
+  await settle()
+  expect(document.querySelector('.omne-session-archived')?.textContent).toBe(
+    '这段会话已归档。撤销归档没有完成：conflict恢复',
+  )
+  expect(screen.queryByRole('textbox', { name: '输入消息' })).toBeNull()
+})
+
 it('收进「更多」的选择在最上面，会话标识在分隔线之后，归档最后', async () => {
   layOut(560)
   const fake = createFakeClient()

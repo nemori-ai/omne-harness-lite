@@ -66,6 +66,7 @@ import {
   sessionReadsUiModule,
   sessionModelChoiceKey,
   sessionPickerKey,
+  sessionRunsEndedKey,
   sessionRunFailure,
   sessionSide,
   sessionStatus,
@@ -179,7 +180,11 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         preferences: accountPreferencesKey,
       }),
       sessionTitlesModule,
-      createHumanInterventionUiModule({ sessionDock, sessionTitles: sessionTitlesKey }),
+      createHumanInterventionUiModule({
+        sessionDock,
+        sessionTitles: sessionTitlesKey,
+        runsEnded: sessionRunsEndedKey,
+      }),
       createGoalUiModule({ sessionSide, conversation: conversationTarget }),
       notificationUiModule,
       createScheduleUiModule({

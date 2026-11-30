@@ -850,6 +850,19 @@
     box-shadow: 0 0 0 1px var(--omne-line-subtle);
     transition: box-shadow var(--omne-motion-feedback) var(--omne-motion-ease);
   }
+  /* An archived session keeps its transcript to read; one line where the composer stood says so and leads back. */
+  .omne-session-archived {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--omne-space-inline);
+    margin: calc(var(--spacing) * 3 - var(--omne-space-inline)) 0 0;
+    padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-ui);
+  }
   .omne-composer:has([data-slot='textarea']:focus-visible) {
     box-shadow: 0 0 0 1px var(--omne-line-focus);
   }

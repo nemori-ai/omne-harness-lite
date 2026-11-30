@@ -91,6 +91,9 @@
     "packages/session/session-ui/src/view/composer.tsx | 按原样发送": {
       "commit": 1
     },
+    "packages/session/session-ui/src/view/conversation-page.tsx | 恢复": {
+      "commit": 1
+    },
     "packages/session/session-ui/src/view/preview-tab-strip.tsx | {previewTitle(tab)}": {
       "name": 1
     },

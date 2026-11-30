@@ -7,6 +7,7 @@ export {
   sessionComposerKey,
   sessionModelChoiceKey,
   sessionPickerKey,
+  sessionRunsEndedKey,
   sessionUiModule,
   type SessionUiOptions,
 } from './module.tsx'
@@ -19,6 +20,7 @@ export type {
 export type { ComposerDrafts, DraftOffer } from './model/composer-drafts.ts'
 export type { PictureIntake, PicturesTaken } from './model/pictures.ts'
 export type { SessionComposer } from './model/composer-handles.ts'
+export type { SessionRunsEnded } from './model/runs-ended.ts'
 export type {
   Assist,
   AssistAnswer,

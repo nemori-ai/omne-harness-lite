@@ -14,6 +14,7 @@ import {
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { CardsHub } from './model/cards-hub.ts'
 import { awaitingCount } from './model/cards-machine.ts'
+import type { RunsEnded } from './model/runs-ended.ts'
 import type { SessionTitles } from './model/session-titles.ts'
 import { DecisionsPage } from './view/decisions-page.tsx'
 import { PendingBadge } from './view/pending-badge.tsx'
@@ -28,6 +29,7 @@ const IN_SESSION_ID = 'decisions-in-session'
 export type HumanInterventionUiOptions = Readonly<{
   sessionDock?: PointSink<{ readonly session: string }>
   sessionTitles?: ServiceKey<SessionTitles>
+  runsEnded?: ServiceKey<RunsEnded>
 }>
 
 type UiModule = ReturnType<typeof defineUiModule>
@@ -37,6 +39,7 @@ function contribute(
   hub: CardsHub,
   options: HumanInterventionUiOptions,
   titles: Reader<SessionTitles>,
+  ended: Reader<RunsEnded>,
 ): void {
   shell.contribute('pages', {
     id: PAGE_ID,
@@ -67,7 +70,7 @@ function contribute(
     render: ({ scope, subject }) =>
       scope === undefined ? null : (
         <DetailHost.Provider value={shell}>
-          <SessionCards hub={hub} tenant={scope} session={subject.session} />
+          <SessionCards hub={hub} tenant={scope} session={subject.session} ended={ended} />
         </DetailHost.Provider>
       ),
   })
@@ -119,13 +122,14 @@ export function createHumanInterventionUiModule(
       humanIntervention:
         needProtocol<ClientOf<HumanInterventionProtocol>>(humanInterventionProtocol),
       sessionTitles: needPoint(options.sessionTitles, { optional: true }),
+      runsEnded: needPoint(options.runsEnded, { optional: true }),
     },
-    apply(shell, { humanIntervention: client, sessionTitles }) {
+    apply(shell, { humanIntervention: client, sessionTitles, runsEnded }) {
       for (const part of humanInterventionParts) part.declare(shell)
       const hub = new CardsHub({ client })
       const stopFigure = reportAwaiting(shell, hub)
       declareReleaseDetail(shell)
-      contribute(shell, hub, options, sessionTitles)
+      contribute(shell, hub, options, sessionTitles, runsEnded)
       return () => {
         stopFigure()
         hub.dispose()

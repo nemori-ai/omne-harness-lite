@@ -143,7 +143,7 @@ Human Intervention（人工介入，HITL）包组回答一个问题：一件工�
 ### 界面模块
 
 - `human-intervention-ui` 的 `./cordis` 入口导出工厂 `createHumanInterventionUiModule(options?)`、它的选项类型 `HumanInterventionUiOptions`，以及页面的标识 `PAGE_ID` 与次序 `PAGE_ORDER`。工厂造出的界面模块注入 `human-intervention/v1` 的协议客户端：协议没挂着时模块不加载；协议撤了模块卸载，放进外壳的项随之撤掉，这个模块的全部驱动随作用域的效应收回而停下。根入口与 Cordis 无关，只导出卡的存放 `CardsHub` 与三处视图 `DecisionsPage`、`SessionCards`、`PendingBadge`。
-- 模块总是往外壳的页面位置放一页「待你决定」，标识 `decisions`，次序 10，在对话（0）与设置（20）之间，页面项带张数的标记位；不放侧栏项与登录门。选项给了 `sessionDock` 时，模块另往这个[拓展点](../../.meta_harness/design/ubiquitous_language/terms/architecture-core-and-extension.md#ul-extension-point--拓展点--extension-point)里放一项：标识 `decisions-in-session`，次序 0，收到的对象是 `{ session }`，`session` 是会话引用的文本。`sessionDock` 是外壳契约的 `PointSink<{ session: string }>`：只有贡献的一面，对象的形状由本成员自己写。拓展点由应用的装配给，本成员不认识哪个界面模块展示会话，也不导入它；装配交来的拓展点对象形状对不上时，在装配处编译不过。选项给了 `sessionTitles` 时，模块经这个服务键读会话标题的只读投影 `SessionTitles`（`read(tenant, sessions)` 答列得出的会话的标题，没有标题的是 `null`），只用来给决策池页的组头起名；投影由应用的装配接入，本成员不认识会话的协议。外壳还没给租户时，三处都什么都不画。
+- 模块总是往外壳的页面位置放一页「待你决定」，标识 `decisions`，次序 10，在对话（0）与设置（20）之间，页面项带张数的标记位；不放侧栏项与登录门。选项给了 `sessionDock` 时，模块另往这个[拓展点](../../.meta_harness/design/ubiquitous_language/terms/architecture-core-and-extension.md#ul-extension-point--拓展点--extension-point)里放一项：标识 `decisions-in-session`，次序 0，收到的对象是 `{ session }`，`session` 是会话引用的文本。`sessionDock` 是外壳契约的 `PointSink<{ session: string }>`：只有贡献的一面，对象的形状由本成员自己写。拓展点由应用的装配给，本成员不认识哪个界面模块展示会话，也不导入它；装配交来的拓展点对象形状对不上时，在装配处编译不过。选项给了 `sessionTitles` 时，模块经这个服务键读会话标题的只读投影 `SessionTitles`（`read(tenant, sessions)` 答列得出的会话的标题，没有标题的是 `null`），只用来给决策池页的组头起名；投影由应用的装配接入，本成员不认识会话的协议。选项给了 `runsEnded` 时，模块经这个服务键读客户端已知哪几轮已经结束（`RunsEnded`：`subscribe(tenant, listener)` 与 `ended(tenant, session, run)`，`tenant` 是外壳给的租户文本），只用于会话里的卡；它也由应用的装配接入。外壳还没给租户时，三处都什么都不画。
 - 选项给了 `inboxSections` 时，模块往通知页的拓展点 `notification.inbox-sections` 放一栏「等你决定」：这个租户还开着的卡，与「待你决定」页同一份存放，在这一栏答就是答那张卡；不给时通知页没有这一栏，「待你决定」页照常。
 - 一个租户只有一份卡的存放：这个租户全部状态是 `pending` 的卡与每张卡的提交状态，人填的草稿，正在进行的提交，被关掉的题。`CardsHub` 按租户给出同一个驱动；视图挂上时持有它，卸下时放手。持有数从 0 变 1 时驱动开始工作：读一遍列表，建立观察；从 1 变 0 时停下：中止观察，取消等着的重连。三处是这一份存放的三个读法，不各建各的存放，不各发各的请求：
 
@@ -162,7 +162,7 @@ Human Intervention（人工介入，HITL）包组回答一个问题：一件工�
   - 部分：列表不全时一行「列表不全：有的来源暂时读不出，这里没有列全。」（注意）。
   - 外壳给的租户读不懂：页里只有一行「外壳给的租户读不懂，这一页不能工作。」（失败）。
 - 导航上的张数用共用件 `CountPill` 的等你一种（琥珀、表格数字），超过 99 显示「99+」，0 张时什么都不渲染。模块另经外壳的[形口](../frontend/SPEC.md#形口)报同一个数作待答数，`waitingPage` 是 `decisions`；外壳把它用琥珀写在形的口外。外壳还没给租户或租户读不懂时报 0。
-- 会话里的卡：卡片区放在 `sessionDock` 里，可访问的区块标签是「这个会话待答的问题」。卡在屏幕上就是在等，所以区块上面不另写「在等你」一类的话；「现在发的话会排队，不算回答」由会话的输入框说。读出来了且这个会话一张卡都没有时什么都不渲染。列表读不出时写「这个会话的问题读不出来：」加原因与「重试」，语气见结果表。
+- 会话里的卡：卡片区放在 `sessionDock` 里，可访问的区块标签是「这个会话待答的问题」。卡在屏幕上就是在等，所以区块上面不另写「在等你」一类的话；「现在发的话会排队，不算回答」由会话的输入框说。卡来源的那一轮（`origin.runRef`）客户端已知结束了，这张卡就不再画，不等服务端收卡；服务端照旧收，「待你决定」页与待答数仍以服务端列出的为准。读出来了且这个会话一张要画的卡都没有时什么都不渲染。列表读不出时写「这个会话的问题读不出来：」加原因与「重试」，语气见结果表。
 - 列表按协议的游标取完全部页，只取 `pending` 的卡，不带会话过滤；会话里的卡与决策池页的每一组都从这一份里按来源的会话引用筛。一组卡是一张纸（卡片区），次序取列表的次序，新来的卡接在最后；纸的形态不随卡来自一次提问还是几次提问、来自哪一个工具而变。纸的画法是从外部项目的决策卡（来历见本成员的 `UPSTREAM.md`）按[应然设计推一个新组件的七步](../../.meta_harness/agents/skills/visual-standard/canonical/SKILL.md)推出来的：
 
   | 步 | 答 | 为什么 |

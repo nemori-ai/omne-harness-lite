@@ -44,7 +44,33 @@ export function unarchiveText(answer: Answer<'unarchive-session'>): string {
   return answer.body.kind === 'unarchived' ? '已撤销归档' : '它没有归档'
 }
 
-type Entry = { view: ArchivedView; listeners: Set<() => void> }
+type Entry = { view: ArchivedView; answered: Map<string, boolean>; listeners: Set<() => void> }
+
+/** Another reader of archived rows: the directory the search and the paper read through. */
+export type ArchivedRows = Readonly<{
+  subscribe: (tenant: string, listener: () => void) => () => void
+  has: (tenant: string, session: string) => boolean
+}>
+
+/** Whether a session is archived, as the client already knows it, and the way back from it. */
+export type ArchivedStanding = Readonly<{
+  subscribe: (tenant: string, listener: () => void) => () => void
+  read: (tenant: string, session: string) => boolean
+  restore: (tenant: string, session: string) => Promise<string>
+}>
+
+export function archivedStanding(store: ArchiveStore, rows: ArchivedRows): ArchivedStanding {
+  return {
+    subscribe: (tenant, listener) => {
+      const stops = [store.subscribe(tenant, listener), rows.subscribe(tenant, listener)]
+      return () => {
+        for (const stop of stops) stop()
+      }
+    },
+    read: (tenant, session) => store.archived(tenant, session) ?? rows.has(tenant, session),
+    restore: (tenant, session) => store.unarchive(tenant, session),
+  }
+}
 
 // Session is the authority: the store reads the archived list again after every change it asks.
 export class ArchiveStore {
@@ -60,10 +86,16 @@ export class ArchiveStore {
   }
 
   subscribe(tenant: string, listener: () => void): () => void {
-    const entry = this.entries.get(tenant) ?? { view: { kind: 'unread' }, listeners: new Set() }
-    this.entries.set(tenant, entry)
+    const entry = this.#entry(tenant)
     entry.listeners.add(listener)
     return () => entry.listeners.delete(listener)
+  }
+
+  archived(tenant: string, session: string): boolean | undefined {
+    const entry = this.entries.get(tenant)
+    const answered = entry?.answered.get(session)
+    if (answered !== undefined || entry?.view.kind !== 'listed') return answered
+    return entry.view.page.sessions.some(item => item.session === session) || undefined
   }
 
   async load(tenant: string, title: string, more = false): Promise<void> {
@@ -100,6 +132,7 @@ export class ArchiveStore {
     const answer = await notSent(() =>
       this.client['archive-session']({ tenant: owner, session, controlId }),
     )
+    if (answer.outcome === 'succeeded') this.#answer(tenant, session, true)
     await this.reload(tenant)
     return archiveText(answer)
   }
@@ -111,8 +144,25 @@ export class ArchiveStore {
     const answer = await notSent(() =>
       this.client['unarchive-session']({ tenant: owner, session, controlId }),
     )
+    if (answer.outcome === 'succeeded') this.#answer(tenant, session, false)
     await this.reload(tenant)
     return unarchiveText(answer)
+  }
+
+  #entry(tenant: string): Entry {
+    const entry = this.entries.get(tenant) ?? {
+      view: { kind: 'unread' },
+      answered: new Map(),
+      listeners: new Set(),
+    }
+    this.entries.set(tenant, entry)
+    return entry
+  }
+
+  #answer(tenant: string, session: string, archived: boolean): void {
+    const entry = this.#entry(tenant)
+    entry.answered.set(session, archived)
+    for (const listener of entry.listeners) listener()
   }
 
   private async reload(tenant: string): Promise<void> {
