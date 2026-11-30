@@ -20,6 +20,13 @@ export function mergedOf(
 export const homeOf = (merged: MergedFigure, pages: readonly PageItem[]): string | undefined =>
   merged.waiting > 0 && merged.waitingPage !== undefined ? merged.waitingPage : pages[0]?.id
 
+/** While something waits for an answer, the title of the page the home goes to for it. */
+export const waitingTitleOf = (
+  merged: MergedFigure,
+  pages: readonly PageItem[],
+): string | undefined =>
+  merged.waiting > 0 ? pages.find(page => page.id === merged.waitingPage)?.title : undefined
+
 /** From the back to the front; a call while a flip plays stops it first, then turns. */
 export function toFront(face: FaceChoice): void {
   face.turn()

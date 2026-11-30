@@ -97,12 +97,12 @@ function backModule(
 }
 
 const homing = (): Plugin.Object =>
-  backModule(({ turn, home }) => (
+  backModule(({ turn, home, waitingTitle }) => (
     <>
       <button type="button" onClick={turn}>
         翻回去
       </button>
-      <button type="button" onClick={home}>
+      <button type="button" onClick={home} title={waitingTitle ?? ''}>
         回家
       </button>
     </>
@@ -411,7 +411,10 @@ describe('外壳：两面', () => {
     const t = await signedIn([homing(), later.plugin])
     await t.provide(CHAT)
     press()
+    const homeTitle = () => screen.getByRole('button', { name: '回家' }).title
+    expect(homeTitle()).toBe('')
     later.report({ doing: 'idle', waiting: 1, waitingPage: 'later' })
+    expect(homeTitle()).toBe('later')
     goHome()
     expect(onShow()).toBe('front')
     expect(section('later')?.hidden).toBe(false)

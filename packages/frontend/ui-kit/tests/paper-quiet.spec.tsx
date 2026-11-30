@@ -164,13 +164,17 @@ describe('the name line of a pile', () => {
     expect(hidden(within(group).getByTestId('mark'))).toBe(false)
   })
 
-  it('quiets the name over each page of an open pile until that page is looked at', () => {
+  it('quiets the name and the aside over each page of an open pile until that page is looked at', () => {
+    const leaves = LEAVES.map(leaf => ({
+      ...leaf,
+      aside: <button type="button" aria-expanded={false}>{`${leaf.name}的更多操作`}</button>,
+    }))
     render(
       <Board>
         <PaperPile
           box={BOX}
           name="资料"
-          leaves={LEAVES}
+          leaves={leaves}
           open
           onOpenChange={() => undefined}
           onPlace={() => undefined}
@@ -178,15 +182,20 @@ describe('the name line of a pile', () => {
       </Board>,
     )
     const [first, second] = ['甲', '乙'].map(name => screen.getByRole('group', { name }))
-    const nameOf = (leaf: HTMLElement) =>
-      within(leaf).getByText(leaf.getAttribute('aria-label')!, {
-        selector: '.omne-paper-name-text',
-      })
-    expect(hidden(nameOf(first!))).toBe(true)
+    const rowOf = (leaf: HTMLElement) =>
+      within(leaf)
+        .getByText(leaf.getAttribute('aria-label')!, { selector: '.omne-paper-name-text' })
+        .closest<HTMLElement>('.omne-paper-quiet')!
+    const more = (leaf: HTMLElement) => within(leaf).getByRole('button', { name: /更多操作/u })
+    expect(rowOf(first!).contains(more(first!))).toBe(true)
+    expect(hidden(rowOf(first!))).toBe(true)
     first!.setAttribute(PROBES.hover, '')
-    expect(hidden(nameOf(first!))).toBe(false)
-    expect(hidden(nameOf(second!))).toBe(true)
+    expect(hidden(rowOf(first!))).toBe(false)
+    expect(hidden(rowOf(second!))).toBe(true)
     second!.setAttribute(PROBES.focus, '')
-    expect(hidden(nameOf(second!))).toBe(false)
+    expect(hidden(rowOf(second!))).toBe(false)
+    second!.removeAttribute(PROBES.focus)
+    more(second!).setAttribute('aria-expanded', 'true')
+    expect(hidden(rowOf(second!))).toBe(false)
   })
 })

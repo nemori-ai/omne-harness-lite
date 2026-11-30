@@ -32,6 +32,7 @@ export type PileLeaf = Readonly<{
   key: string
   name: string
   content: React.ReactNode
+  aside?: React.ReactNode
   size?: Size
 }>
 
@@ -97,7 +98,12 @@ function Leaf({
         } as React.CSSProperties
       }
     >
-      {open ? <span className="omne-paper-name-text omne-paper-quiet">{leaf.name}</span> : null}
+      {open ? (
+        <div className="omne-paper-pile-leaf-name omne-paper-quiet">
+          <span className="omne-paper-name-text">{leaf.name}</span>
+          {leaf.aside === undefined ? null : <span className="omne-paper-aside">{leaf.aside}</span>}
+        </div>
+      ) : null}
       <div className="omne-paper-leaf">{leaf.content}</div>
     </div>
   )
