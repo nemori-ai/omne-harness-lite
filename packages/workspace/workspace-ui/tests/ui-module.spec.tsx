@@ -24,7 +24,7 @@ it('the workspace client present: the page and the list of instances; withdrawn:
   const served = await serveProtocol(root, workspaceProtocol, client)
   await root.plugin(workspaceUiModule)
   expect(shell.items('pages')).toMatchObject([
-    { id: 'workspaces', title: '工作区', order: 14, icon: 'resource' },
+    { id: 'workspaces', title: '工作区', order: 14, icon: 'folder' },
   ])
   expect(shell.items('sidebar')).toEqual([])
   expect(choicesOf(shell)).toMatchObject({ list: expect.any(Function) })
