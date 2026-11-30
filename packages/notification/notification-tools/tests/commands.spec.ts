@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { tieredDefaults } from '@omne-harness/notification-contract'
 import { answerNotifications, type NotificationCallSource } from '@omne-harness/notification-tools'
 import { NOW, POSTS, TENANT, agent, author, caller, domain, person, unattached } from './world.ts'
 
@@ -383,7 +384,15 @@ describe('sources and subscriptions', () => {
 
 describe('a call that cannot reach the notification services', () => {
   const READS = ['sent', 'inbox', 'read', 'sources', 'subscriptions'] as const
-  const WRITES = ['send', 'done', 'dismiss', 'restore', 'subscribe', 'unsubscribe'] as const
+  const WRITES = [
+    'send',
+    'done',
+    'dismiss',
+    'restore',
+    'subscribe',
+    'unsubscribe',
+    'strategy',
+  ] as const
   const PARAMS: Record<(typeof READS)[number] | (typeof WRITES)[number], object> = {
     send: post('p1'),
     sent: { id: 'p1' },
@@ -396,6 +405,7 @@ describe('a call that cannot reach the notification services', () => {
     subscriptions: {},
     subscribe: { ...changed, level: 'weak' },
     unsubscribe: changed,
+    strategy: { action: 'default' },
   }
   const ALL = [...READS, ...WRITES]
 
@@ -516,5 +526,72 @@ describe('a call that cannot reach the notification services', () => {
         operation: `Notifications.${command}`,
         reason: expect.stringContaining('not known whether this took effect'),
       })
+  })
+})
+
+describe('strategy', () => {
+  const held = { ...tieredDefaults(60), holdWhenBusy: true }
+
+  it('shows the default, sets one of the same shape, recalls the same one, and returns to the default', async () => {
+    const a = caller(domain())
+    expect(await a.ok('strategy', { action: 'show' })).toEqual({
+      head: 'done Notifications strategy',
+      value: {
+        chosen: false,
+        kind: 'notification.tiered',
+        params: tieredDefaults(60),
+        revision: 0,
+      },
+    })
+    const set = await a.ok('strategy', { action: 'set', params: held })
+    expect(set.value).toEqual({
+      chosen: true,
+      kind: 'notification.tiered',
+      params: held,
+      revision: 1,
+      recalled: false,
+    })
+    expect((await a.ok('strategy', { action: 'set', params: held })).value).toMatchObject({
+      revision: 1,
+      recalled: true,
+    })
+    expect((await a.ok('strategy', { action: 'show' })).value).toMatchObject({ chosen: true })
+    expect((await a.ok('strategy', { action: 'default' })).value).toEqual({
+      chosen: false,
+      kind: 'notification.tiered',
+      params: tieredDefaults(60),
+      revision: 2,
+      recalled: false,
+    })
+  })
+
+  it('is about the calling agent only: another agent still has the default', async () => {
+    const d = domain()
+    await caller(d, 'a1').ok('strategy', { action: 'set', params: held })
+    expect((await caller(d, 'a2').ok('strategy', { action: 'show' })).value).toMatchObject({
+      chosen: false,
+      revision: 0,
+    })
+  })
+
+  it('refuses params the kind cannot use with its words, a kind that is not there, and fields that do not fit the action', async () => {
+    const a = caller(domain())
+    expect(await a.failure('strategy', { action: 'set', params: { ...held, strong: 1 } })).toEqual({
+      kind: 'invalid',
+      reason: expect.stringMatching(/^not-usable: strong/),
+    })
+    expect(await a.failure('strategy', { action: 'set', kind: 'nope.kind', params: held })).toEqual(
+      { kind: 'invalid', reason: expect.stringMatching(/^unknown-kind: /) },
+    )
+    for (const params of [
+      { action: 'set' },
+      { action: 'show', params: held },
+      { action: 'default', kind: 'notification.tiered' },
+    ])
+      expect(await a.failure('strategy', params)).toEqual({
+        kind: 'invalid',
+        reason: expect.stringMatching(/^invalid-request: /),
+      })
+    expect((await a.ok('strategy', { action: 'show' })).value).toMatchObject({ revision: 0 })
   })
 })

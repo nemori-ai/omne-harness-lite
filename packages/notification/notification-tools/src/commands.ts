@@ -1,12 +1,23 @@
-import type {
-  CatalogSource,
-  Marks,
-  NotificationSummary,
-  Subscription,
+import {
+  TIERED_KIND,
+  type CatalogSource,
+  type Marks,
+  type NotificationSummary,
+  type StrategyReading,
+  type Subscription,
 } from '@omne-harness/notification-contract'
+import { fail } from '@omne-harness/operation-result'
 import type { BoundNotifications, Reached } from './port.ts'
 import type { ArgumentsOf, NotificationsCommandName } from './protocol.ts'
-import { reading, unavailable, writing, type Answer } from './results.ts'
+import {
+  answered,
+  reading,
+  strategyRefused,
+  unavailable,
+  unknown,
+  writing,
+  type Answer,
+} from './results.ts'
 
 const resolutionOf = (marks: Marks) =>
   marks.supersededBy !== null ? 'superseded' : (marks.resolved?.how ?? 'unresolved')
@@ -195,6 +206,36 @@ const unsubscribe: Handler<'unsubscribe'> = ({ faces, context, self }, params) =
   )
 }
 
+const shown = ({ chosen, effective }: StrategyReading) => ({
+  chosen: chosen !== null,
+  kind: effective.kind,
+  params: effective.params,
+  revision: effective.revision,
+})
+
+const MISFIT =
+  'invalid-request: set takes params (and may take kind); show and default take neither'
+
+const strategy: Handler<'strategy'> = async ({ faces, context, self }, params) => {
+  const { action, kind } = params
+  if (
+    (action === 'set') !== (params.params !== undefined) ||
+    (action !== 'set' && kind !== undefined)
+  )
+    return fail({ kind: 'invalid', reason: MISFIT })
+  if (action === 'show')
+    return reading('strategy', () => faces.subscriptions.strategy(context, self), shown)
+  const chosen = action === 'set' ? { kind: kind ?? TIERED_KIND, params: params.params } : null
+  let outcome
+  try {
+    outcome = await faces.subscriptions.setStrategy(context, self, chosen)
+  } catch {
+    return unknown('strategy')
+  }
+  if (outcome.kind === 'refused') return strategyRefused(outcome.reason)
+  return answered('strategy', outcome, (value, recalled) => ({ ...shown(value), recalled }))
+}
+
 export type Reaching = Exclude<NotificationsCommandName, 'help'>
 export const HANDLERS: { readonly [K in Reaching]: Handler<K> } = {
   send,
@@ -208,4 +249,5 @@ export const HANDLERS: { readonly [K in Reaching]: Handler<K> } = {
   subscriptions,
   subscribe,
   unsubscribe,
+  strategy,
 }

@@ -57,6 +57,7 @@ export const notificationsCommandNames = [
   'subscriptions',
   'subscribe',
   'unsubscribe',
+  'strategy',
 ] as const
 export type NotificationsCommandName = (typeof notificationsCommandNames)[number]
 
@@ -100,6 +101,11 @@ const shapes = {
     term: termSchema.optional(),
   }),
   unsubscribe: kind.extend({ scope: scopeSchema.optional() }),
+  strategy: z.strictObject({
+    action: z.enum(['show', 'set', 'default']),
+    kind: z.string().min(1).max(100).optional(),
+    params: z.record(z.string(), z.unknown()).optional(),
+  }),
 } as const satisfies Record<NotificationsCommandName, z.ZodType>
 
 export const subscribeParamsSchema = shapes.subscribe
@@ -125,6 +131,8 @@ export const notificationsSummaries: Readonly<Record<NotificationsCommandName, s
   subscriptions: 'List your own subscriptions.',
   subscribe: 'Set your subscription to one event type.',
   unsubscribe: 'Return one subscription to the default of its event type.',
+  strategy:
+    'Read or set when you are reminded of what is in your inbox. show returns your strategy as kind and params; set takes params of that shape; default returns to the default.',
 }
 
 /** The contract's values are immutable, which zod writes as `readOnly`: in a schema that means "do not send". */

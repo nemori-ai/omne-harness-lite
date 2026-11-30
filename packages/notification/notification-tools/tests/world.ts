@@ -6,12 +6,15 @@ import {
   createSending,
   createSourceRegistry,
   createSubscriptions,
+  createStrategyRegistry,
 } from '@omne-harness/notification'
 import {
+  TIERED_KIND,
   channelNameSchema,
   eventTypeNameSchema,
   sourceNameSchema,
   tenantIdSchema,
+  tieredKind,
   type Actor,
   type CallContext,
   type EventTypeDeclaration,
@@ -96,6 +99,8 @@ export function domain() {
     types: [event('for-people', { subscribable: ['person'] }), event('changed')],
   })
   const channels = createChannelRegistry()
+  const strategies = createStrategyRegistry()
+  strategies.register(TIERED_KIND, tieredKind)
   channels.register(fakeChannel('in-app'))
   channels.register(fakeChannel('session'))
   const limits = { bodyLength: 1000, causalDepth: 3 }
@@ -119,6 +124,8 @@ export function domain() {
       clock,
       defaults,
       beatRange: { min: 5, max: 1440 },
+      strategies,
+      defaultBeatMinutes: 60,
     }),
     catalog: createCatalog({ authority, sources, channels }),
   }

@@ -47,6 +47,7 @@ const NOTIFICATIONS_GATE_OF: Readonly<Record<NotificationsCommandName, string>> 
   unsubscribe: 'triage',
   send: 'send',
   subscribe: 'subscribe',
+  strategy: 'subscribe',
 }
 
 const ENCODING = 'wrapped' as const
@@ -60,6 +61,7 @@ const guide = [
   'Give every post an id of your own. After a failure that says unknown, send the same command with the same id: a post that was accepted is recalled, not posted twice.',
   'A notification is named by its source and event, as inbox lists them. Done and dismiss both resolve it; restore takes either back.',
   'Subscribe sets one subscription: level off, weak or strong; scope all, one subject or a subject prefix; term standing, once or until an instant. See sources for the subject each event type takes.',
+  'Strategy decides when your notifications reach you as an input; nothing in your inbox is lost by it. Read it with show, change the params it returned, and give them back with set. The params of notification.tiered: strong (now, or a batch), batches (name, schedule, boundMs), assign (source, type, scope to a batch), quiet (weekdays, from, to, breakthrough), holdWhenBusy, rate, remind, debounceMs.',
   'A failure starts with its reason, then says what to do.',
 ].join('\n\n')
 
