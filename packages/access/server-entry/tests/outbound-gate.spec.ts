@@ -182,7 +182,11 @@ describe('writeAnswer', () => {
     const { res } = response
     const head = vi.spyOn(res, 'writeHead')
     const pass = gated()
-    const written = writeAnswer(res, { outcome: 'succeeded', body: { kind: 'null' }, close: false }, pass)
+    const written = writeAnswer(
+      res,
+      { outcome: 'succeeded', body: { kind: 'null' }, close: false },
+      pass,
+    )
     const gate = await gateEntered(1)
     res.destroy()
     gate.resolve()
