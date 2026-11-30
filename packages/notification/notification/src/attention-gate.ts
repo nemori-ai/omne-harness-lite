@@ -133,55 +133,55 @@ async function lastUnits(input: GateInput, rest: readonly BoxEntry[]) {
   return { remindedAt, recentUnits, strategy, focus }
 }
 
-/** The pending of one recipient: the strong not yet in a strong unit, first; then the rest that is remindable. */
-export async function gateOf(input: GateInput): Promise<Gate> {
-  const { store, tenant, now, recipient, destinations, box } = input
-  if (box === null) return null
+type Known = NonNullable<Awaited<ReturnType<typeof lastUnits>>>
+type Facts = Readonly<{
+  strongOf: ReadonlyMap<string, readonly BoxEntry[]>
+  first: readonly BoxEntry[]
+  rest: readonly BoxEntry[]
+  known: Known
+}>
+type Pending = PendingNotification
+
+/** What one recipient has pending: the strong not yet in a strong unit, first; then the rest that is remindable. Null: it cannot be read now. */
+async function factsOf(input: GateInput, box: readonly BoxEntry[]): Promise<Facts | null> {
   const strongOf = new Map<string, readonly BoxEntry[]>()
   const first = new Map<string, BoxEntry>()
-  for (const destination of destinations) {
-    const read = await store.pendingStrong(tenant, destination)
+  for (const destination of input.destinations) {
+    const read = await input.store.pendingStrong(input.tenant, destination)
     if (read.kind === 'unavailable') return null
     strongOf.set(destination.id, read.value)
     for (const entry of read.value) first.set(idOf(entry.identity), entry)
   }
   const rest = box.filter(entry => remindable(entry) && !first.has(idOf(entry.identity)))
   const known = await lastUnits(input, rest)
-  if (known === null) return null
-  const { strategy, kind, params } = kindFor(input, known.strategy)
-  const pending = [
-    ...[...first.values()].map(entry => pendingOf(entry, null)),
-    ...rest.map((entry, at) => pendingOf(entry, known.remindedAt[at] ?? null)),
-  ].map(entry => ({ ...entry, batch: kind.batchOf(params, entry) }))
-  if (pending.length === 0) return null
-  const batches = kind.batches(params) ?? []
-  const due: Due[] = pending.map(entry => ({
-    id: entry.id,
-    deadline: deadlineOf(entry, strategy, batches) ?? FAR,
-  }))
+  return known === null ? null : { strongOf, first: [...first.values()], rest, known }
+}
+
+async function viewOf(input: GateInput, facts: Facts, pending: readonly Pending[], zoned: boolean) {
+  const { recentUnits, focus } = facts.known
   const situation: RecipientSituation =
-    recipient.kind === 'agent'
+    input.recipient.kind === 'agent'
       ? { kind: 'agent', running: await running(input) }
-      : { kind: 'person', focus: known.focus }
-  const recentUnits = known.recentUnits
+      : { kind: 'person', focus }
   const lastUnitAt = recentUnits.reduce<Instant | null>(
     (a, b) => (a === null || b > a ? b : a),
     null,
   )
-  const zone = await zoneFor(input, kind.usesZone?.(params) ?? true)
-  const view = { now, pending, situation, lastUnitAt, params, zone, recentUnits }
-  let answer: StrategyAnswer
-  try {
-    answer = kind.plan(view)
-  } catch {
-    answer = tieredKind.plan({ ...view, params: tieredDefaults(input.beatMinutes) })
-  }
-  const decision = hostDecision({ now, due, ceiling: null, unitsInWindow: [], answer })
-  const members = new Set(decision.form ?? [])
-  const byId = new Map([...first.values(), ...rest].map(entry => [idOf(entry.identity), entry]))
+  const zone = await zoneFor(input, zoned)
+  return { now: input.now, pending, situation, lastUnitAt, zone, recentUnits }
+}
+
+/** The members the host forms now, destination by destination: the strong of a destination in its strong unit, the rest by batch. */
+function unitsOf(
+  facts: Facts,
+  pending: readonly Pending[],
+  members: ReadonlySet<string>,
+  defaultBatch: string | null,
+  now: Instant,
+): Pick<NonNullable<Gate>, 'strong' | 'beats'> {
+  const byId = new Map([...facts.first, ...facts.rest].map(entry => [idOf(entry.identity), entry]))
   const strongFor = (destination: Destination) =>
-    (strongOf.get(destination.id) ?? []).filter(entry => members.has(idOf(entry.identity)))
-  const defaultBatch = batches[0]?.name ?? null
+    (facts.strongOf.get(destination.id) ?? []).filter(entry => members.has(idOf(entry.identity)))
   function beats(destination: Destination): readonly Batched[] {
     if (destination.minLevel !== 'weak') return []
     const own = new Set(strongFor(destination).map(entry => idOf(entry.identity)))
@@ -195,9 +195,38 @@ export async function gateOf(input: GateInput): Promise<Gate> {
       members: identities,
     }))
   }
-  return {
-    strong: destination => strongFor(destination).map(entry => entry.identity),
-    beats,
-    lookAt: decision.lookAt,
+  return { strong: destination => strongFor(destination).map(entry => entry.identity), beats }
+}
+
+export async function gateOf(input: GateInput): Promise<Gate> {
+  const facts = input.box === null ? null : await factsOf(input, input.box)
+  if (facts === null) return null
+  const { strategy, kind, params } = kindFor(input, facts.known.strategy)
+  const pending: Pending[] = [
+    ...facts.first.map(entry => pendingOf(entry, null)),
+    ...facts.rest.map((entry, at) => pendingOf(entry, facts.known.remindedAt[at] ?? null)),
+  ].map(entry => ({ ...entry, batch: kind.batchOf(params, entry) }))
+  if (pending.length === 0) return null
+  const batches = kind.batches(params) ?? []
+  const due: Due[] = pending.map(entry => ({
+    id: entry.id,
+    deadline: deadlineOf(entry, strategy, batches) ?? FAR,
+  }))
+  const view = await viewOf(input, facts, pending, kind.usesZone?.(params) ?? true)
+  let answer: StrategyAnswer
+  try {
+    answer = kind.plan({ ...view, params })
+  } catch {
+    answer = tieredKind.plan({ ...view, params: tieredDefaults(input.beatMinutes) })
   }
+  const { now } = input
+  const decision = hostDecision({ now, due, ceiling: null, unitsInWindow: [], answer })
+  const formed = unitsOf(
+    facts,
+    pending,
+    new Set(decision.form ?? []),
+    batches[0]?.name ?? null,
+    now,
+  )
+  return { ...formed, lookAt: decision.lookAt }
 }
