@@ -6,7 +6,7 @@ import type {
 } from '@omne-harness/notification-contract'
 import type { BoundNotifications, Reached } from './port.ts'
 import type { ArgumentsOf, NotificationsCommandName } from './protocol.ts'
-import { reading, writing, type Answer } from './results.ts'
+import { reading, unavailable, writing, type Answer } from './results.ts'
 
 const resolutionOf = (marks: Marks) =>
   marks.supersededBy !== null ? 'superseded' : (marks.resolved?.how ?? 'unresolved')
@@ -58,9 +58,14 @@ const postIdentity = ({ context, self }: Reached, bound: BoundNotifications, id:
   eventId: bound.scoped(self, id),
 })
 
+const DEPTH_UNREAD =
+  'how deep this turn stands in a chain of notifications cannot be read now; send again later'
+
 /** Source, emitter and causal depth come from the call. The parameters have no field for them. */
-const send: Handler<'send'> = (reached, params, bound) => {
+const send: Handler<'send'> = async (reached, params, bound) => {
   const { faces, context, self } = reached
+  const depth = await bound.causalDepth()
+  if (depth === undefined) return unavailable('send', DEPTH_UNREAD)
   const request = {
     identity: postIdentity(reached, bound, params.id),
     event: {
@@ -71,7 +76,7 @@ const send: Handler<'send'> = (reached, params, bound) => {
       replaceKey: params.replace === undefined ? null : bound.scoped(self, params.replace),
       renotify: params.renotify ?? false,
       named: [{ kind: 'person' as const }],
-      origin: { emitter: self, depth: bound.causalDepth() },
+      origin: { emitter: self, depth },
     },
   }
   return writing(
