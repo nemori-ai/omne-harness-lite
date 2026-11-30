@@ -667,3 +667,48 @@ describe('doing through a DRB: the answers', () => {
     expect(w.store.facts(TENANT).requests.size).toBe(kept + 2)
   })
 })
+
+describe('who makes the one call of an operation', () => {
+  it('is the caller that brings its own means, and the port of the deployment only for one that brings none', async () => {
+    const w = world()
+    const id = await w.make('book', [['drafts', dir('/drafts')]])
+    const doing = { drb: id, operation: 'drafts.write', input: { path: 'a' }, request: null }
+    const mine: unknown[] = []
+    const done = await w.services.operate.do(ASKER, AGENT, doing, async (target, args) => {
+      mine.push([target, args])
+      return { kind: 'called', call: 'child-1', result: { wrote: 'a' } }
+    })
+    expect(done).toEqual({
+      kind: 'done',
+      value: { call: 'child-1', result: { wrote: 'a' }, recalled: false },
+    })
+    expect(mine).toEqual([[{ tool: 'Files', command: 'write' }, { path: '/drafts/a' }]])
+    expect(w.ports.calls).toEqual([])
+    valueOf(await w.services.operate.do(ASKER, AGENT, doing))
+    expect(w.ports.calls).toHaveLength(1)
+  })
+
+  it('makes no call and records nothing when the caller brings none and the deployment adapts none', async () => {
+    const w = world()
+    const id = await w.make('book', [['drafts', dir('/drafts')]])
+    w.ports.without('programCalls')
+    const doing = { drb: id, operation: 'drafts.write', input: { path: 'a' }, request: 'r1' }
+    expect(await w.services.operate.do(ASKER, AGENT, doing)).toEqual({
+      kind: 'basis-unavailable',
+      reason: 'nothing adapts the port "program-calls" of DRB now',
+    })
+    expect(valueOf(await w.services.close.impact(ASKER, id, 'release')).impact.unsettled).toEqual(
+      [],
+    )
+    const own = async () => ({ kind: 'unknown', call: 'child-9' }) as const
+    expect(await w.services.operate.do(ASKER, AGENT, doing, own)).toEqual({ kind: 'unknown' })
+    // The same request again, with no port to read the outcome of that call: still not known, never made twice.
+    let again = 0
+    const counted = async () => {
+      again += 1
+      return { kind: 'called', call: 'child-10', result: null } as const
+    }
+    expect(await w.services.operate.do(ASKER, AGENT, doing, counted)).toEqual({ kind: 'unknown' })
+    expect(again).toBe(0)
+  })
+})

@@ -6,6 +6,7 @@ import {
   type Actor,
   type Asker,
   type Bound,
+  type Calling,
   type DrbId,
   type Member,
   type MemberId,
@@ -91,9 +92,14 @@ async function aim(live: Live, input: DoInput): Promise<Aimed | Outcome<never>> 
 type Calls = NonNullable<ReturnType<DrbDependencies['ports']>['programCalls']>
 
 /** What became of the call a request made before: asked of the call itself, never made again. */
-async function recalled(calls: Calls, asker: Asker, call: string | null): Promise<Outcome<Done>> {
+async function recalled(
+  calls: Calls | undefined,
+  asker: Asker,
+  call: string | null,
+): Promise<Outcome<Done>> {
   if (call === null) return UNKNOWN
   if (call === 'none') return refused(NOT_MADE)
+  if (calls === undefined) return UNKNOWN
   const outcome = await calls.outcome(asker, call)
   return outcome.kind === 'read' ? done({ call, result: outcome.value, recalled: true }) : UNKNOWN
 }
@@ -102,13 +108,12 @@ type Note = (what: Parameters<DrbDependencies['store']['note']>[1]['what']) => P
 
 /** Calls the target once and records which call it was, or that none was made and why. */
 async function callOnce(
-  calls: Calls,
-  asker: Asker,
+  call: Calling,
   aimed: Aimed,
   of: number,
   note: Note,
 ): Promise<Outcome<Done>> {
-  const called = await calls.call(asker, aimed.target, aimed.arguments).catch(() => undefined)
+  const called = await call(aimed.target, aimed.arguments).catch(() => undefined)
   if (called === undefined) return UNKNOWN
   if (called.kind === 'called') {
     await note({ kind: 'call', of, call: called.call })
@@ -129,14 +134,16 @@ async function callOnce(
 export function createOperate(deps: DrbDependencies) {
   const { store, clock } = deps
   return {
-    async do(asker: Asker, by: Actor, input: DoInput): Promise<Outcome<Done>> {
+    async do(asker: Asker, by: Actor, input: DoInput, calling?: Calling): Promise<Outcome<Done>> {
       if (split(input.operation) === null) return refused(UNNAMED)
       const live = await liveOf(deps, asker)
       if (live.kind !== 'done') return live
       const aimed = await aim(live.value, input)
       if (aimed.kind !== 'aimed') return aimed
       const { programCalls } = deps.ports()
-      if (programCalls === undefined) return unavailable(NO_PORT('program-calls'))
+      const call: Calling | undefined =
+        calling ?? (programCalls && ((target, args) => programCalls.call(asker, target, args)))
+      if (call === undefined) return unavailable(NO_PORT('program-calls'))
       const recorded = await store.operation(asker.tenant, {
         drb: input.drb,
         member: aimed.path,
@@ -152,7 +159,7 @@ export function createOperate(deps: DrbDependencies) {
         return recalled(programCalls, asker, recorded.value.call)
       const note: Note = what =>
         store.note(asker.tenant, { drb: input.drb, by, at: clock.now(), what })
-      return callOnce(programCalls, asker, aimed, recorded.value.seq, note)
+      return callOnce(call, aimed, recorded.value.seq, note)
     },
   }
 }

@@ -16,6 +16,7 @@
 - `Bound` · `resource.d.ts`
 - `BoundPath` · `bind.d.ts`
 - `CallOutcome` · `ports.d.ts`
+- `Calling` · `ports.d.ts`
 - `Change` · `adjust.d.ts`
 - `ChangesAnswer` · `resource.d.ts`
 - `Clock` · `ports.d.ts`
@@ -322,6 +323,10 @@ export type CallOutcome = Readonly<{
     kind: 'unknown';
     call: string | null;
 }>;
+export type Calling = (target: Readonly<{
+    tool: string;
+    command: string;
+}>, args: Json) => Promise<CallOutcome>;
 export interface ProgramCalls {
     call(asker: Asker, target: Readonly<{
         tool: string;
@@ -501,7 +506,7 @@ import type { Aggregate } from './aggregate.ts';
 import type { Change } from './adjust.ts';
 import type { Derived } from './derive.ts';
 import type { Standing } from './lifecycle.ts';
-import type { Consumer, PortAnswer, PortRead } from './ports.ts';
+import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts';
 import type { Impact } from './release.ts';
 import type { Asker, Availability, ChangesAnswer, Resolved, SettleEvent } from './resource.ts';
 import type { Actor, Drb, DrbId, Instant, Json, Member, MemberId, MemberPath, RecordEntry, Refusal, ResourceRef, Role, SleepPolicy, TenantId } from './values.ts';
@@ -651,7 +656,7 @@ export interface DrbUse {
     }>): Promise<Outcome<null>>;
 }
 export interface DrbOperate {
-    do(asker: Asker, by: Actor, input: DoInput): Promise<Outcome<Done>>;
+    do(asker: Asker, by: Actor, input: DoInput, calling?: Calling): Promise<Outcome<Done>>;
 }
 export interface DrbClose {
     impact(asker: Asker, id: DrbId, action: 'release' | 'delete'): Promise<Outcome<ImpactView>>;

@@ -43,7 +43,12 @@ export type CallOutcome =
   /** The call may have been made: `call` names it when that much is known. */
   | Readonly<{ kind: 'unknown'; call: string | null }>
 
-/** Tool's program calls: one call in the name of who started it, admitted by the gate of the target tool. */
+export type Calling = (
+  target: Readonly<{ tool: string; command: string }>,
+  args: Json,
+) => Promise<CallOutcome>
+
+/** Tool's program calls, admitted by the gate of the target tool. `call` serves an asker who brings no `Calling` of its own. */
 export interface ProgramCalls {
   call(
     asker: Asker,

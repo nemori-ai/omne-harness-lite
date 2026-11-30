@@ -2,7 +2,7 @@ import type { Aggregate } from './aggregate.ts'
 import type { Change } from './adjust.ts'
 import type { Derived } from './derive.ts'
 import type { Standing } from './lifecycle.ts'
-import type { Consumer, PortAnswer, PortRead } from './ports.ts'
+import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts'
 import type { Impact } from './release.ts'
 import type { Asker, Availability, ChangesAnswer, Resolved, SettleEvent } from './resource.ts'
 import type {
@@ -157,7 +157,7 @@ export interface DrbUse {
 }
 
 export interface DrbOperate {
-  do(asker: Asker, by: Actor, input: DoInput): Promise<Outcome<Done>>
+  do(asker: Asker, by: Actor, input: DoInput, calling?: Calling): Promise<Outcome<Done>>
 }
 
 export interface DrbClose {

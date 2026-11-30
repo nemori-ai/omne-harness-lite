@@ -125,7 +125,7 @@ const doOperation: Handler<'do'> = async (ready, params) => {
   }
   return writing(
     'do',
-    () => ready.services.operate.do(ready.asker, ready.by, input),
+    () => ready.services.operate.do(ready.asker, ready.by, input, ready.source.calling),
     done => done,
   )
 }
