@@ -2,11 +2,15 @@ import { agentEvaluator } from '@omne-harness/agent'
 import {
   decodeAgentExecutionId,
   decodeAgentOperationId,
+  decodeExecutionAttachmentId,
   decodeInputId,
   type AcceptedInput,
+  type AgentLoopJournal,
+  type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
+import { scriptedLoops } from '@omne-harness/agent-contract/testing'
 import { judgeMessage, parseMessageId } from '@omne-harness/message'
-import { fail } from '@omne-harness/operation-result'
+import { fail, succeed } from '@omne-harness/operation-result'
 import { afterEach, expect, it } from 'vitest'
 import {
   IDLE_MS,
@@ -147,4 +151,89 @@ it('an invoke awaiting access cannot admit after idle reclamation starts', async
   }
   expect(await pending).toMatchObject({ failure: { kind: 'unavailable' } })
   expect(opens).toBe(0)
+})
+
+async function loopHost(entries: readonly LoopRecordEntry[]) {
+  const loops = scriptedLoops<unknown>({ stalled: () => new Promise<null>(() => undefined) })
+  loops.choose('stalled')
+  const evidence = { owner: 'test-loops', record: 'r', revision: '1', digest: 'sha256:r' }
+  const execution = ok(decodeAgentExecutionId('loop-execution'))
+  const journal: AgentLoopJournal<unknown> = {
+    openLoop: async input =>
+      succeed({
+        receipt: {
+          operation: input.operation,
+          execution,
+          revision: '1',
+          evidence,
+          state: 'applied',
+        },
+        authority: {
+          execution,
+          executionAttachment: ok(decodeExecutionAttachmentId('loop-attachment')),
+          instance: input.runtime.instance,
+          generation: '1',
+          source: evidence,
+        },
+      }) as never,
+    appendLoop: async () => fail({ kind: 'unavailable', owner: 'test-loops', diagnostic: 'none' }),
+    loadLoop: async () =>
+      succeed({
+        revision: '1',
+        entries,
+        inputWatermark: evidence,
+        effects: [],
+        controls: [],
+      }) as never,
+  }
+  const host = await openWorld({ loops: { ...loops, journal } })
+  opened.push(host)
+  host.controls.adoptions.define(definitions.first, {
+    definition: {
+      category: 'AgentDefinition',
+      type: 'master',
+      summary: 'Works on what the person asks for.',
+      name: 'test',
+      references: [],
+      attributes: [],
+    },
+    evaluator: agentEvaluator,
+    extensions: [],
+  })
+  const { instance } = ok(await host.provision.acquire(slotOf('a')))
+  const runtime = ok(await host.directory.resolve({ ...caller('a'), instance }))
+  ok(
+    await runtime.invoke({
+      ...caller('a'),
+      execution,
+      operation: ok(decodeAgentOperationId('loop-invoke')),
+      initial: [initial()],
+      grant: null,
+    }),
+  )
+  await turns()
+  host.advance(IDLE_MS + 1)
+  await turns()
+  return { host, instance }
+}
+
+const ADOPTED: LoopRecordEntry = {
+  kind: 'adopted',
+  adoption: { name: 'stalled', version: '1', startedAt: 0, seed: 1 },
+}
+
+it('keeps an instance out of idle reclamation while a loop execution of it is driven', async () => {
+  const { host } = await loopHost([ADOPTED])
+  expect(host.quiesced).toEqual([])
+  expect(host.retired).toEqual([])
+})
+
+it('gives the instance back to idle reclamation once its loop execution has ended', async () => {
+  const { host, instance } = await loopHost([
+    ADOPTED,
+    { kind: 'issued', call: 1, target: { kind: 'finish', outcome: { kind: 'complete' } } },
+    { kind: 'finished', outcome: { kind: 'complete' } },
+  ])
+  await turns()
+  expect(host.retired).toMatchObject([{ instance, reason: 'withdrawn' }])
 })

@@ -95,7 +95,7 @@ describe('observations over HTTP to a real entry', () => {
       revision: 2,
       protocols: [
         { name: 'notes', major: 1, revision: 1, digest },
-        { name: 'access', major: 1, revision: 3, digest },
+        { name: 'access', major: 1, revision: 5, digest },
       ],
       conflicts: [],
       points: [{ name: 'access.protocols', major: 1, revision: 1, digest }],

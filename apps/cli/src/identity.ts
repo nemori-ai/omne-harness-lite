@@ -12,7 +12,7 @@ const invalidIdentity: BuildIdentityResult = {
 export function readBuildIdentity(): BuildIdentityResult {
   let parsed: unknown
   try {
-    parsed = JSON.parse(readFileSync(new URL('./cli-identity.json', import.meta.url), 'utf8'))
+    parsed = JSON.parse(readFileSync(new URL('./omne-identity.json', import.meta.url), 'utf8'))
   } catch {
     return invalidIdentity
   }

@@ -14,6 +14,7 @@ import {
   scene,
   submitInput,
 } from './fixtures/common-journal.ts'
+import { throughSessionLog } from '@omne-harness/session-storage-sql/participants'
 import { sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
 
 const scenes: { close(): Promise<void> }[] = []
@@ -230,6 +231,17 @@ describe('the SQL provider: the Session snapshot of a write cannot be read', () 
     const s = scenes.at(-1) as SqlScene
     const loaded = ok(await l.journal.load({ ...l.access, execution: l.execution }))
     const input = commitInput(l, l.authority, 'during', loaded.revision)
+    // A commit of the session whose outcome stayed unknown: from here on the snapshot is read from the store, not answered from the view of the writer.
+    await throughSessionLog(
+      {
+        storage: s.storage,
+        domain: s.domain,
+        tenant: s.tenantText(s.access.tenant),
+        session: s.access.session,
+      },
+      () => Promise.resolve(),
+      () => ({ kind: 'unknown' }),
+    )
     s.rewriteReads.current = (request, answer) =>
       request.handler.startsWith('session.work')
         ? {

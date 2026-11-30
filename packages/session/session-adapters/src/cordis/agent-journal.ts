@@ -7,6 +7,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import type {
   AgentExecutionId,
   AgentJournal,
+  AgentLoopJournal,
   AgentOperationId,
   AgentReceivedProvider,
   CommandReceipt,
@@ -41,7 +42,7 @@ import {
   planPublishedCount,
   publishedCountsOf,
   readCachedSessionWork,
-  afterSessionCommit,
+  throughSessionLog,
   sessionCheckFacts,
   sessionCommandFacts,
   type ExecutionAdmissionRecord,
@@ -57,6 +58,7 @@ import type {
 import { reportUnstored, unstoredText } from './unstored-blocks.ts'
 import {
   commitJournal,
+  heardJournal,
   refusalFailure,
   type GenerationMemory,
   type JournalCombination,
@@ -77,7 +79,7 @@ import {
   type ChoicesRead,
   type Unread,
 } from './adopted-in.ts'
-import { admittedInput, openedInputs } from './admitted-inputs.ts'
+import { CHECK_ONLY, sessionCheckOf } from './session-checks.ts'
 import { adoptionRows } from './adoption-rows.ts'
 import {
   participationAccessFailure,
@@ -91,7 +93,9 @@ import {
   createJournal,
   outrunParticipation,
   type JointDecision,
+  type JointWrite,
   type JournalWrite,
+  type MemoryAgentJournal,
   type MemoryAgentJournalOptions,
   type MemoryExecution,
 } from '../testing/journal.ts'
@@ -199,6 +203,8 @@ export type SessionLogJournalProvider<P> = AgentReceivedProvider<P, ContentBlock
   received: NonNullable<AgentReceivedProvider<P, ContentBlock>['received']>
   targets: ModelReceptionTargets<P>
   toolTargets: ToolReceptionTargets<P>
+  loopJournal: AgentLoopJournal<P>
+  status: MemoryAgentJournal<P>['status']
 }
 
 type Scratch = {
@@ -256,9 +262,6 @@ const OWNER = JOURNAL_PROVIDER
 const BLOBS_WITH_BATCH_BYTES = 256 * 1024
 const unread = <T>(answer: Outcome<T, Failure> | undefined, what: string): Outcome<T, Failure> =>
   answer ?? fail(unavailable(`the Journal core holds no ${what} read`))
-
-type OpenInput<P> = Parameters<AgentJournal<P>['open']>[0]
-type AttachInput<P> = Parameters<AgentJournal<P>['attach']>[0]
 
 function storageOperation(execution: string, operation: string): string {
   return `aop_${createHash('sha256')
@@ -383,7 +386,6 @@ function jointState<P>(
   }
 }
 
-// The batch a write publishes, prepared against what the book has published.
 function publicationOf<P>(
   book: Book<P>,
   write: Readonly<{
@@ -671,42 +673,10 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     const scratch = book.scratch
     if (scratch === null) return unavailable('a participation outside a provider call')
     const scope = { tenant: book.tenant, session: book.session, execution: input.execution }
-    switch (method) {
-      case 'open': {
-        const value = input as OpenInput<P>
-        const initial = openedInputs(value.originals)
-        if (value.runtime.grant === null || initial === null)
-          return { kind: 'denied', action: 'open' }
-        scratch.checks.push({ ...scope, kind: 'open', grant: value.runtime.grant, initial })
-        return undefined
-      }
-      case 'attach': {
-        const value = input as AttachInput<P>
-        if (value.grant === null) return { kind: 'denied', action: 'attach' }
-        scratch.checks.push({ ...scope, kind: 'attach', grant: value.grant })
-        return undefined
-      }
-      case 'submit': {
-        const value = admittedInput((input as Parameters<AgentJournal<P>['submit']>[0]).value)
-        if (value === null) return { kind: 'denied', action: 'submit' }
-        scratch.checks.push({ ...scope, kind: 'submit', value })
-        return undefined
-      }
-      case 'tryFinish': {
-        const value = input as Parameters<AgentJournal<P>['tryFinish']>[0]
-        const conclusion = value.intent.conclusion.kind
-        scratch.checks.push({
-          ...scope,
-          kind: 'finish',
-          conclusion: conclusion === 'fail' ? 'failed' : conclusion,
-          control:
-            value.authorization.kind === 'cancel' ? String(value.authorization.control) : null,
-        })
-        return undefined
-      }
-      default:
-        break
-    }
+    const check = sessionCheckOf(method, input, scope, cell.state().agent.executions.values())
+    if ('failure' in check) return check.failure
+    if (check.ok !== null) scratch.checks.push(check.ok)
+    if (CHECK_ONLY.has(method)) return undefined
     const derived = jointCommand(book, cell, input, method, receipt)
     if (derived === undefined) return undefined
     if ('failure' in derived) return derived.failure
@@ -737,7 +707,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     book: Book<P>,
     cell: JournalCell<P>,
     input: ExecutionMutation<P>,
-    method: 'commit' | 'recordResult',
+    method: JointWrite,
     receipt: CommandReceipt,
   ): Promise<Outcome<JointDecision, Failure>> {
     const derived = jointCommand(book, cell, input, method, receipt)
@@ -1020,7 +990,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     accepted: DurableEvidence | undefined,
     scratch: Scratch,
   ): ExecutionAdmissionRecord[] {
-    if ((written.method !== 'open' && written.method !== 'submit') || own === undefined) return []
+    if (!['open', 'openLoop', 'submit'].includes(written.method) || own === undefined) return []
     if (accepted === undefined) return []
     const check = scratch.checks[0]
     const inputs =
@@ -1185,44 +1155,42 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
       ...scratch.checks.map(check => sessionCheckFacts(check)),
       ...scratch.commands.map(command => sessionCommandFacts(command, [])),
     ])
-    const outcome = await commitJournal({
-      storage: options.storage,
-      domain,
-      combination: options.combination,
-      operation,
-      recall: 'never',
-      commands,
-      generations,
-    })
-    reportPublication(book, written, execution, operation, commands, prepared, outcome)
-    const settled = settle(
-      {
-        book,
-        copy,
-        after,
-        prepared,
-        execution,
-        settles,
-        written,
-        prior: prior === undefined ? null : revisionOf(prior.revision),
-        scratch,
-        answer,
+    let settled: Settled<T> | undefined
+    const outcome = await throughSessionLog(
+      { storage: options.storage, domain, tenant: book.tenantText, session: book.session },
+      () =>
+        commitJournal({
+          storage: options.storage,
+          domain,
+          combination: options.combination,
+          operation,
+          recall: 'never',
+          commands,
+          generations,
+        }),
+      told => {
+        reportPublication(book, written, execution, operation, commands, prepared, told)
+        settled = settle(
+          {
+            book,
+            copy,
+            after,
+            prepared,
+            execution,
+            settles,
+            written,
+            prior: prior === undefined ? null : revisionOf(prior.revision),
+            scratch,
+            answer,
+          },
+          operation,
+          told,
+        )
+        return heardJournal(told, book.published)
       },
-      operation,
-      outcome,
     )
-    await afterSessionCommit({
-      storage: options.storage,
-      domain,
-      tenant: book.tenantText,
-      session: book.session,
-      answer:
-        outcome.kind === 'committed'
-          ? { receipt: outcome.receipt, recalled: outcome.recalled }
-          : null,
-      journal: { published: book.published === null ? null : String(book.published) },
-    })
     await telling.afterCompaction(book, domain, input, scratch, outcome)
+    if (settled === undefined) throw new Error('a publication settled nothing')
     return settled
   }
 
@@ -1548,6 +1516,12 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     }
     return {
       journal,
+      loopJournal: {
+        openLoop: input => run(input, 'openLoop', core => core.loopPort.openLoop(input)),
+        appendLoop: input => run(input, 'appendLoop', core => core.loopPort.appendLoop(input)),
+        loadLoop: input => run(input, 'loadLoop', core => core.loopPort.loadLoop(input)),
+      },
+      status: input => run(input, 'status', core => core.status(input)),
       entries: {
         record: input => run(input, 'record', core => core.provider.entries.record(input)),
         read: input => run(input, 'entries.read', core => core.provider.entries.read(input)),

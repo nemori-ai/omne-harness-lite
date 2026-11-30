@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import {
   decodeDispatchId,
@@ -14,6 +14,7 @@ import {
   type ModelOperationId,
 } from '@omne-harness/model-contract'
 import {
+  judgeFixedModelRequest,
   type ExecutionRef,
   type ModelCommands,
   type ModelConsumerOwnerDeclaration,
@@ -49,6 +50,7 @@ import {
   requestHandler,
 } from '../src/index.ts'
 import { createSendMirror } from '../src/coordinator.ts'
+import type { CallViewBounds } from '../src/call-view.ts'
 import { providerName } from './provider-name.ts'
 
 function rowsOf(db: DatabaseSync, sql: string, params: readonly SqlValue[]): QueryRows {
@@ -332,7 +334,12 @@ const storageOf = (provider: Provider) =>
   })
 
 function sqlAssembly(
-  settings: Readonly<{ provider?: Provider; mirrorBytes?: number; maxClaims?: number }> = {},
+  settings: Readonly<{
+    provider?: Provider
+    mirrorBytes?: number
+    maxClaims?: number
+    callView?: CallViewBounds
+  }> = {},
 ): Subject & Readonly<{ provider: Provider }> {
   const provider = settings.provider ?? sqliteStorage()
   const { commands, coordinator } = createSqlModelCommands<Principal>({
@@ -341,6 +348,7 @@ function sqlAssembly(
     domains: lookup,
     requestChunkBytes: 65536,
     combination: { combinationVersion: 'v1', manifestDigest: 'a'.repeat(64) },
+    ...(settings.callView === undefined ? {} : { callView: settings.callView }),
     send: {
       mirrorBytes: settings.mirrorBytes ?? 1 << 20,
       ...(settings.maxClaims === undefined ? {} : { maxClaims: settings.maxClaims }),
@@ -512,6 +520,27 @@ describe('the synchronous fence', () => {
     expect(fence.starts()).toBe(1)
   })
 
+  it('checks a send whose request the judge has judged without reading the request again', async () => {
+    const subject = sqlAssembly()
+    const { demand } = await drive(subject, callId('judged'), 'prepared')
+    const judged = judgeFixedModelRequest(demand.request)
+    if (!('ok' in judged)) throw new Error('the fixture request is refused')
+    const held = { ...demand, request: judged.ok }
+    expect(subject.coordinator.check(held, 'prepare')).toEqual({ ok: undefined })
+    const reads = [vi.spyOn(Reflect, 'ownKeys'), vi.spyOn(Object, 'keys')]
+    const readOf = (target: unknown) =>
+      reads.reduce((sum, read) => sum + read.mock.calls.filter(([of]) => of === target).length, 0)
+    try {
+      expect(subject.coordinator.check(held, 'prepare')).toEqual({ ok: undefined })
+      expect(readOf(held.request)).toBe(0)
+      const copied = { ...held, request: structuredClone(judged.ok) }
+      expect(subject.coordinator.check(copied, 'prepare')).toEqual({ ok: undefined })
+      expect(readOf(copied.request)).toBeGreaterThan(0)
+    } finally {
+      for (const read of reads) read.mockRestore()
+    }
+  })
+
   it('accepts only a core that runs on the storage of its mirror', () => {
     const storage = storageOf(sqliteStorage())
     const mirror = createSendMirror(storage, { mirrorBytes: 1 })
@@ -572,7 +601,8 @@ describe('a cold mirror', () => {
   })
 
   it('does not go back to a read that a later commit overtook', async () => {
-    const subject = sqlAssembly()
+    // The storage holds no call in its view here, so that the recovery read goes to the store and can be overtaken.
+    const subject = sqlAssembly({ callView: { calls: 0 } })
     const { demand } = await drive(subject, callId('stale'), 'prepared')
     let release = () => {}
     subject.provider.hooks.holdNextRead = new Promise<void>(resolve => {

@@ -30,6 +30,7 @@ import type {
   PendingCall,
   StepId,
   Waiting,
+  LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import type { Message } from '@omne-harness/message'
 import type { LlmModelRequest, ModelInvocationRef } from '@omne-harness/model-contract'
@@ -43,7 +44,7 @@ import type {
 import type { JsonValue } from '@omne-harness/sql-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { EXECUTION_BATCH_MAX_FACTS } from '@omne-harness/session-storage-sql/participants'
-import { canonical } from '../testing/canonical.ts'
+import { canonical, isKept } from '../testing/canonical.ts'
 
 export const FACT_MAX_BYTES = 4096
 
@@ -148,6 +149,7 @@ export const resultsUnder = (consumption: ConsumptionId): string =>
   `${JSON.stringify([consumption]).slice(0, -1)},`
 
 export type FactBody =
+  | Readonly<{ kind: 'loop.entry'; index: number; entry: LoopRecordEntry; values: Ref | null }>
   | Readonly<{
       kind: 'exec.opened'
       definition: Adoption
@@ -428,6 +430,7 @@ export const FACT_KINDS: readonly FactKind[] = Object.freeze([
   'hold.changed',
   'material.preserved',
   'target.bound',
+  'loop.entry',
 ])
 
 export const EVENT_OF: Readonly<Partial<Record<FactKind, string>>> = Object.freeze({
@@ -506,12 +509,24 @@ export function digestOf(value: unknown): string {
   return createHash('sha256').update(canonical(value)).digest('hex')
 }
 
-export function refOf<X>(value: X): Ref<X> {
+const keptRefs = new WeakMap<object, Ref>()
+
+function refFrom<X>(value: X): Ref<X> {
   const text = canonical(value)
   return {
     digest: createHash('sha256').update(text).digest('hex'),
     size: Buffer.byteLength(text, 'utf8'),
   }
+}
+
+export function refOf<X>(value: X): Ref<X> {
+  if (value === null || typeof value !== 'object' || !isKept(value)) return refFrom(value)
+  let ref = keptRefs.get(value)
+  if (ref === undefined) {
+    ref = Object.freeze(refFrom(value))
+    keptRefs.set(value, ref)
+  }
+  return ref as Ref<X>
 }
 
 const CONTENT_KEYS: ReadonlySet<string> = new Set(['role', 'content', 'messages', 'system'])
@@ -575,6 +590,8 @@ export function factKey(fact: FactBody): string {
       return `wait/${fact.step}/${fact.waits.digest}`
     case 'target.bound':
       return `target/${fact.reference}/${fact.pending.digest}`
+    case 'loop.entry':
+      return `loop/${fact.index}`
     case 'finish.candidate':
       return `candidate/${fact.candidate}`
     case 'finish.proved':

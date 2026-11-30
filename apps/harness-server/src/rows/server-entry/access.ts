@@ -1,3 +1,4 @@
+import { readServerIdentity } from '../../local/version-command.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import { scopeOfLayer } from '@omne-harness/assets'
 import type { AccessIdentity } from '@omne-harness/access-cordis-contract'
@@ -107,6 +108,7 @@ export function entryAccess(
   identity: AccessIdentity,
 ): ServerEntryAccess {
   const diagnostics = accessDiagnostics(telemetry)
+  const built = readServerIdentity()
   return {
     registry: new AccessRegistryProvider(ctx, { diagnostics }),
     identity,
@@ -114,6 +116,16 @@ export function entryAccess(
     graceMs: GRACE_MS,
     frameQueueBytes: FRAME_QUEUE_BYTES,
     availabilityBacklog: AVAILABILITY_BACKLOG,
+    ...(built === undefined
+      ? {}
+      : {
+          server: {
+            product: built.product,
+            version: built.version,
+            commit: built.commit,
+            build: built.build,
+          },
+        }),
     clock: accessClockOf(runTimeOf(ctx)),
     diagnostics,
   }

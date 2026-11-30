@@ -815,6 +815,44 @@ export const sessionProtocol = defineProtocol({
       },
       countsAsAccess: true,
     },
+    'select-loop': {
+      identity: 'login',
+      effect: 'commit',
+      limit: 'small',
+      body: ruleCodec(
+        object({ ...target, controlId: { rule: text }, loop: { rule: nullable(text) } }),
+      ),
+      outcomes: {
+        succeeded: ruleCodec(object({ controlId: { rule: text }, loop: { rule: nullable(text) } })),
+        'no-change': ruleCodec(object({ loop: { rule: nullable(text) } })),
+        invalid: ruleCodec(
+          object({
+            reason: { rule: literal('unknown-name', 'disabled') },
+            detail: { rule: nullable(anyText) },
+          }),
+        ),
+        archived: empty,
+        frozen: empty,
+        'not-found': empty,
+        conflict: empty,
+      },
+      countsAsAccess: true,
+      since: 6,
+    },
+    'read-loop-selection': {
+      identity: 'login',
+      effect: 'read',
+      limit: 'small',
+      body: ruleCodec(object(target)),
+      outcomes: {
+        succeeded: ruleCodec(
+          object({ loop: { rule: nullable(text) }, revision: { rule: anyText } }),
+        ),
+        'not-found': empty,
+      },
+      countsAsAccess: true,
+      since: 6,
+    },
   },
   observations: {
     'observe-session': {

@@ -133,8 +133,8 @@ test('切上去之后连着起不来：到上限退回上一版，界面上写�
   await page.evaluate(`localStorage.setItem(${JSON.stringify(BROKEN_FLAG)}, '1')`)
 
   secondInstance(target, userDataDir, install(pageBundle('breaks-when-flagged', 'flagged')))
-  await expect(page.getByText('页面已退回自带版本')).toBeVisible({ timeout: 120_000 })
-  await expect(page.getByText('新版起不来')).toBeVisible()
+  await expect(page.getByText('页面退回自带版本')).toBeVisible({ timeout: 120_000 })
+  await expect(page.getByText(/停掉 [0-9a-f]{6}/u)).toBeVisible()
   await written(page)
   await page.screenshot({ path: test.info().outputPath('went-back.png') })
   expect(await page.evaluate(MARK)).toBeNull()

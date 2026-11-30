@@ -584,6 +584,29 @@ export function parseRow(table: Table, raw: unknown): Outcome<Row, RowFailure> {
   return guarded(() => cellsOf(table, raw))
 }
 
+export function parseCells(table: Table, raw: unknown): Outcome<Row, RowFailure> {
+  return guarded(() => {
+    if (!isRecord(raw)) throw new RowError(table.name, 'not-a-row')
+    for (const key of table.primaryKey)
+      if (!Object.hasOwn(raw, key)) throw new RowError(`${table.name}.${key}`, 'missing-column')
+    return Object.fromEntries(
+      Object.keys(raw).map(key => {
+        const item = table.columns.find(column => column.name === key)
+        if (item === undefined) throw new RowError(`${table.name}.${key}`, 'extra-column')
+        return [key, cellOf(table, item, raw)]
+      }),
+    )
+  })
+}
+
+export function changedCells(table: Table, prior: Row, next: Row): Row {
+  return Object.fromEntries(
+    Object.entries(next).filter(
+      ([name, cell]) => table.primaryKey.includes(name) || cell !== prior[name],
+    ),
+  )
+}
+
 export const nextVersion = (expected: number | null): number =>
   expected === null ? 1 : expected + 1
 

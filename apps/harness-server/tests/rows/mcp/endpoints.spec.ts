@@ -10,9 +10,12 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { credentialBinding } from '../../../src/rows/mcp/credential.ts'
 import {
   createEndpointAdoption,
+  createEndpointEligibility,
+  heldEndpointRefs,
   programCallsOpen,
   type CredentialPresence,
   type EndpointFacts,
+  type PlacedEndpoint,
 } from '../../../src/rows/mcp/endpoints.ts'
 
 function tenantOf(last: string): TenantId {
@@ -54,6 +57,7 @@ function factsWith(
     },
   }
   return {
+    placed: async () => succeed([]),
     assets: async () =>
       ({
         readHeldCapability: async () => held,
@@ -126,4 +130,107 @@ it.each([
 ] as const)('program calls of an endpoint whose setting is %s', async (_state, items, open) => {
   const settings = (async () => items) as EndpointFacts['settings']
   expect(await programCallsOpen({ settings }, home, 'docs')).toBe(open)
+})
+
+// C16: an endpoint a plugin put is the plugin and the key; its settings are the plugin's declaration for it.
+const bodyOf = (auth: string) => ({
+  kind: 'object',
+  entries: [
+    { key: 'name', value: text('notes') },
+    { key: 'transport', value: text('streamable-http') },
+    { key: 'auth', value: text(auth) },
+  ],
+})
+const placedRef = { name: 'notes', holding: 'plugin:tidy/notes' } as unknown as EndpointRef
+function placedFacts(placed: Partial<PlacedEndpoint> = {}, auth = 'none'): EndpointFacts {
+  const endpoint = {
+    name: 'notes',
+    holding: 'plugin:tidy/notes',
+    enabled: true,
+    revision: 'r1',
+    body: bodyOf(auth),
+    ...placed,
+  } as PlacedEndpoint
+  const settings = new Map([
+    ['target', { kind: 'set', value: 'https://notes.example/mcp', revision: '1' }],
+    ['connect-timeout', { kind: 'set', value: 5000, revision: '1' }],
+    ['client-id', { kind: 'unset', revision: '0' }],
+  ] as const)
+  return {
+    placed: async () => succeed([endpoint]),
+    assets: async () =>
+      ({
+        readHeldCapability: async () => ({ kind: 'absent' }),
+        listHeld: async () => ({ kind: 'page', items: [], next: null }),
+      }) as never,
+    settings: async (_tenant, key) => (key === 'plugin:tidy/notes' ? settings : new Map()),
+    credential: async () => {
+      throw new Error("a plugin's endpoint asks no kept credential")
+    },
+  }
+}
+
+it("lists an endpoint a plugin put, and adopts it with the plugin's settings for it, read by its identity", async () => {
+  const facts = placedFacts()
+  expect(await heldEndpointRefs(facts, home)).toEqual(succeed([placedRef]))
+  const adopted = await createEndpointAdoption(facts).endpoints(
+    { principal: null, tenant: home },
+    null,
+  )
+  if (!('ok' in adopted)) throw new Error(JSON.stringify(adopted))
+  expect(adopted.ok.map(each => [each.ref, each.settings])).toEqual([
+    [
+      placedRef,
+      {
+        target: { kind: 'value', value: 'https://notes.example/mcp' },
+        connectTimeout: { kind: 'value', value: 5000 },
+        credential: { kind: 'absent' },
+      },
+    ],
+  ])
+})
+
+it("binds the grant of a plugin's OAuth endpoint to the plugin and the key; a static one says why it cannot connect", async () => {
+  const asker = { principal: null, tenant: home }
+  const oauth = await createEndpointAdoption(placedFacts({}, 'oauth')).endpoint(asker, placedRef)
+  if (!('ok' in oauth) || oauth.ok === 'not-adopted') throw new Error(JSON.stringify(oauth))
+  expect(oauth.ok.settings.credential).toEqual({
+    kind: 'value',
+    value: credentialBinding('plugin:tidy/notes', 'notes', 'oauth'),
+  })
+  const staticOne = await createEndpointAdoption(placedFacts({}, 'static')).endpoint(
+    asker,
+    placedRef,
+  )
+  if (!('ok' in staticOne) || staticOne.ok === 'not-adopted')
+    throw new Error(JSON.stringify(staticOne))
+  expect(staticOne.ok.settings.credential).toEqual({
+    kind: 'invalid',
+    text: "a plugin's endpoint cannot hold a static credential: its settings are the plugin's, which carry no secret",
+  })
+})
+
+it('an identity no plugin of the tenant puts now is not adopted and not eligible; a disabled one is refused as disabled', async () => {
+  const asker = { principal: null, tenant: home }
+  const other = { name: 'notes', holding: 'plugin:other/notes' } as unknown as EndpointRef
+  expect(await createEndpointAdoption(placedFacts()).endpoint(asker, other)).toEqual(
+    succeed('not-adopted'),
+  )
+  const principal = {
+    kind: 'acting-for-tenant',
+    tenant: home,
+    work: { owner: 'identity-login', work: 'login-1' },
+    actor: { kind: 'system', component: 'identity' },
+  }
+  const login = { principal, tenant: home } as never
+  const eligibility = (placed: Partial<PlacedEndpoint>) =>
+    createEndpointEligibility(placedFacts(placed))
+  expect(await eligibility({}).check(login, other)).toEqual({
+    kind: 'refused',
+    reason: 'not-eligible',
+  })
+  expect(await eligibility({ enabled: false }).check(login, placedRef)).toEqual({
+    kind: 'refused',
+    reason: 'disabled',
+  })
 })

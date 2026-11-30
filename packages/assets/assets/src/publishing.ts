@@ -2,6 +2,7 @@ import type { CategoryView, CreationMode } from './category-point.ts'
 import { evaluate, type Candidate, type LayerInput } from './evaluate.ts'
 import type { CapabilityId, JsonValue } from './identity.ts'
 import type { PackageReader } from './package.ts'
+import { copyTree } from './read-body.ts'
 
 export type PublishContent =
   | Readonly<{ kind: 'data'; body: JsonValue }>
@@ -14,6 +15,14 @@ export type TenantPublishRequest<P> = Readonly<{
   capability: CapabilityId
   content: PublishContent
 }>
+
+/** Who published a version: a person, or an agent in its session; not known when the caller could not be told. Kept once, never changed. */
+export type Publisher =
+  | Readonly<{ kind: 'person'; principal: string }>
+  | Readonly<{ kind: 'agent'; principal: string; session: string }>
+  | Readonly<{ kind: 'unknown' }>
+
+export const UNKNOWN_PUBLISHER: Publisher = Object.freeze({ kind: 'unknown' })
 
 export type TenantPublishOutcome =
   | Readonly<{ kind: 'published'; version: string; holdingRef: string; changed: boolean }>
@@ -31,7 +40,12 @@ export type TenantActing<P> = Readonly<{
 
 export type TenantPublisher = Readonly<{
   publish(
-    input: Readonly<{ operationId: string; capability: CapabilityId; content: PublishContent }>,
+    input: Readonly<{
+      operationId: string
+      capability: CapabilityId
+      content: PublishContent
+      publisher?: Publisher
+    }>,
   ): Promise<TenantPublishOutcome>
 }>
 
@@ -89,12 +103,21 @@ export function creationRefusal(
   return undefined
 }
 
+const BODY_NOT_READ = Object.freeze({ kind: 'invalid', reason: 'body-not-read' } as const)
+
+/** A body is read here into the assets' own frozen copy, whoever gives it; the store takes no other. */
+function contentOf(content: PublishContent): PublishContent | undefined {
+  if (content.kind !== 'data') return content
+  const body = copyTree(content.body, true)
+  return body === undefined ? undefined : { kind: 'data', body }
+}
 export function createTenantPublishing<P>(ports: {
   acting: TenantActing<P>
   categories: Pick<CategoryView, 'describe'>
   /** How a new holding of this tenant would stand against the wider layers; without it nothing wider is asked. */
   standing?(tenant: string, capability: CapabilityId): Promise<PublishStanding>
   publisherOf(tenant: string): Promise<TenantPublisher | undefined>
+  whoPublishes?(principal: P): Publisher
 }): TenantPublishing<P> {
   async function standingOf(request: TenantPublishRequest<P>): Promise<PublishStanding> {
     if (ports.standing === undefined) return FREE
@@ -120,9 +143,11 @@ export function createTenantPublishing<P>(ports: {
   }
   return Object.freeze({
     async publish(request: TenantPublishRequest<P>): Promise<TenantPublishOutcome> {
+      const content = contentOf(request.content)
+      if (content === undefined) return BODY_NOT_READ
       const answer = await admitted(request)
       if (answer !== 'admitted') return { kind: answer }
-      const listing = ports.categories.describe(request.capability.category)
+      const listing = ports.categories.describe(request.capability.category, request.tenant)
       if (listing === undefined) return { kind: 'unknown-category' }
       if ('unusable' in listing) return UNAVAILABLE
       const refused = creationRefusal(listing.creation, request.content.kind)
@@ -131,9 +156,10 @@ export function createTenantPublishing<P>(ports: {
       if (shadowed !== undefined) return shadowed
       const local = await publisher(request.tenant)
       if (local === undefined) return UNAVAILABLE
-      const { operationId, capability, content } = request
+      const { operationId, capability } = request
       try {
-        return await local.publish({ operationId, capability, content })
+        const publisher = ports.whoPublishes?.(request.principal) ?? UNKNOWN_PUBLISHER
+        return await local.publish({ operationId, capability, content, publisher })
       } catch {
         return { kind: 'unknown', operationId }
       }

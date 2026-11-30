@@ -38,3 +38,20 @@ export function upsertRows(
   const upsert = `ON CONFLICT (${table.primaryKey.join(', ')}) DO UPDATE SET ${set.join(', ')}`
   for (const row of rows) insert(port, table, row, upsert)
 }
+
+export function updateCells(
+  port: ParticipantPort,
+  table: Table,
+  row: Row,
+  guard: string,
+  values: readonly (bigint | number | string | null)[],
+): bigint {
+  const names = Object.keys(row).filter(name => !table.primaryKey.includes(name))
+  const set = names.map(name => `${name} = ?`).join(', ')
+  const where = table.primaryKey.map(name => `${name} = ?`).join(' AND ')
+  return port.execute(`UPDATE ${table.name} SET ${set} WHERE ${where}${guard}`, [
+    ...names.map(name => cellValue(table, row, name)),
+    ...table.primaryKey.map(name => cellValue(table, row, name)),
+    ...values,
+  ]).changes
+}

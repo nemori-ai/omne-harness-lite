@@ -45,8 +45,9 @@ import { bindReleaseSessions } from './sessions.ts'
 import { bindReleaseAgents } from './agents.ts'
 import { bindReleaseGoal } from './goal.ts'
 import { bindReleaseSwitchWorkspace } from './switch-workspace.ts'
+import { bindReleaseLoops } from './loops.ts'
 import { bindReleaseExtensionPoints } from './extension-points.ts'
-import { bindReleaseExtensions } from './extensions.ts'
+import { attachReleaseExtensions, bindReleaseExtensions } from './extensions.ts'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { ToolBindingKey } from '@omne-harness/tool-contract/provider'
 import { attachScriptHost } from '@omne-harness/tool-definitions'
@@ -75,6 +76,7 @@ const DOMAIN_TOOLS = [
   ['Agents', bindReleaseAgents],
   ['Goal', bindReleaseGoal],
   ['SwitchWorkspace', bindReleaseSwitchWorkspace],
+  ['Loops', bindReleaseLoops],
   ['OmneExtensionPoints', bindReleaseExtensionPoints],
   ['OmneExtensions', bindReleaseExtensions],
 ] as const
@@ -192,7 +194,7 @@ export function bundleSettle(ctx: Context): Input['settle'] {
 
 const bindingsPlugin: Plugin.Object = {
   name: 'tool-bindings',
-  inject: [toolContributionAuthorityKey],
+  inject: [toolContributionAuthorityKey, dynamisKey],
   Config: toolBindingsConfig,
   apply(ctx: Context, raw: unknown) {
     const config = toolBindingsConfig.parse(raw)
@@ -221,7 +223,15 @@ const bindingsPlugin: Plugin.Object = {
         web: config.web ?? null,
         programs: createReleaseProgramCalls(ctx),
       }),
-      releaseDetails: { attach: input => attachReleaseScheduleReads(ctx, input) },
+      releaseDetails: {
+        attach(input) {
+          const detached = [
+            attachReleaseScheduleReads(ctx, input),
+            attachReleaseExtensions(ctx, input),
+          ]
+          return () => detached.forEach(detach => detach())
+        },
+      },
       ...(config.sources === undefined
         ? {}
         : {
@@ -247,9 +257,10 @@ const bindingsPlugin: Plugin.Object = {
 export const toolBindingsRow = defineRow({
   row: 'tool-bindings',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [toolBindingsKey, toolCatalogKey, toolReleaseDetailsKey],
-    injects: [toolContributionAuthorityKey],
+    injects: [toolContributionAuthorityKey, dynamisKey],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },

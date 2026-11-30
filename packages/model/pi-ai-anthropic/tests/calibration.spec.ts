@@ -15,7 +15,9 @@ import {
   type PreparationLineage,
   type RequestBudget,
 } from '@omne-harness/model-contract'
+import { messagesWitness } from '@omne-harness/model-contract/provider'
 import { createScriptedConformanceSubject } from '@omne-harness/model-contract/testing'
+import type { MessageId } from '@omne-harness/message'
 import type { Outcome } from '@omne-harness/operation-result'
 import { composeFamilies } from '@omne-harness/pi-ai-transport'
 import type { AnthropicRecord } from '@omne-harness/pi-ai-anthropic'
@@ -120,10 +122,12 @@ function accountOf(counts: Counts = {}): NonNullable<DispatchRecord['account']> 
 
 function recordOf(
   record: AnthropicRecord,
-  overrides: Omit<Partial<DispatchRecord>, 'dispatch'> & Readonly<{ dispatch?: string }> = {},
+  overrides: Omit<Partial<DispatchRecord>, 'dispatch' | 'messages'> &
+    Readonly<{ dispatch?: string; messages?: readonly MessageId[] }> = {},
 ): DispatchRecord {
-  const { dispatch, ...rest } = overrides
+  const { dispatch, messages, ...rest } = overrides
   return {
+    ...(messages === undefined ? {} : { messages: messagesWitness(messages) }),
     dispatch: unbox(decodeDispatchId(dispatch ?? 'mdisp_x')),
     supplier: supplierOf(record),
     intent: unbox(decodeModelOperationId('mop_intent')),

@@ -1,3 +1,5 @@
+import { layerOfScope, scopeOfLayer } from '@omne-harness/assets'
+import { CATALOG, list, type Contract, type Registry } from '@omne-harness/dynamis'
 import {
   eventTypeNameSchema,
   type EventTypeDeclaration,
@@ -47,6 +49,32 @@ export type Arrival = Readonly<{
   name: string
   says: string
 }>
+
+export const NOTHING: ExtensionShape = { points: new Map(), categories: new Map() }
+
+export type TenantPoints = ReadonlyMap<string, ExtensionShape>
+
+/** The points the plugins of each tenant declared now, as that tenant sees them: none of the deployment's. */
+export function tenantPointsOf(registry: Registry | undefined): TenantPoints {
+  const placed = registry?.placed ?? []
+  const tenants = new Set(
+    placed.flatMap(({ point, scope }) =>
+      point === CATALOG && layerOfScope(scope) === 'tenant' ? [scope[1] as string] : [],
+    ),
+  )
+  const none = new Map<string, string>()
+  return new Map(
+    [...tenants].map(tenant => {
+      const read =
+        registry && list<Contract>(registry, CATALOG, null, scopeOfLayer('tenant', tenant))
+      const own =
+        read?.kind === 'read' ? read.items.filter(({ entry }) => entry.scope.length > 0) : []
+      const points = own.filter(({ entry }) => entry.item.tree === 'server')
+      const named = new Map(points.map(({ entry }) => [entry.item.name, entry.item.summary]))
+      return [tenant, { points: named, categories: none }]
+    }),
+  )
+}
 
 const TITLE_MAX = 200
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   beforeRevisionFour,
+  beforeRevisionSix,
   beforeRevisionThree,
   createReporter,
   describedOf,
@@ -108,6 +109,37 @@ describe('the tree, as the protocol tells it', () => {
   })
 })
 
+describe('why a part is closed, as it is told (C112)', () => {
+  it('says why the other depths of a part are closed to a server at revision 6, and nothing of it to one before', () => {
+    const closed = { why: 'locked', note: 'On the way to remove a plugin.' } as const
+    const part = {
+      name: 'shell.sidebar',
+      label: '侧栏',
+      summary: '一列',
+      depths: ['tokens' as const],
+      within: null,
+    }
+    const told: Reported = {
+      ...describedOf({
+        parts: [
+          { ...part, closed },
+          { ...part, name: 'notes.title' },
+        ],
+        points: [],
+        troubles: [],
+      }),
+      plugins: [],
+    }
+    expect(told.parts.map(each => each.closed)).toEqual([closed, undefined])
+    for (const older of [
+      beforeRevisionSix(told),
+      beforeRevisionFour(told),
+      beforeRevisionThree(told),
+    ])
+      expect(older.parts).toEqual([part, { ...part, name: 'notes.title' }])
+  })
+})
+
 describe('how the plugins stand, as it is told', () => {
   it('is each plugin that has an outcome, by name: one that is still being loaded is left out', () => {
     expect(
@@ -132,7 +164,7 @@ describe('how the plugins stand, as it is told', () => {
       {
         point: 'shell.tokens',
         key: 'shell.app',
-        by: ['plugin:a@v1', 'plugin:b@v1', 'plugin:c@v1'],
+        by: ['plugin:a', 'plugin:b', 'plugin:c'],
       },
     ]
     const told = reportsOf(
@@ -143,7 +175,7 @@ describe('how the plugins stand, as it is told', () => {
       conflicts,
     )
     expect(told.map(each => each.reason)).toEqual([
-      'shell.tokens shell.app is put as well by plugin:b@v1, plugin:c@v1: neither counts',
+      'shell.tokens shell.app is put as well by plugin:b, plugin:c: neither counts',
       null,
     ])
   })

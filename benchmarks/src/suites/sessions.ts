@@ -23,11 +23,17 @@ import {
   COMMITS,
   floorOf,
   gatesOf,
+  OWN_BYTES,
+  OWN_READS,
+  UNSWEPT_READS,
+  READ_BUDGET,
   READS,
   readingsOf,
   sampleOf,
   timesOf,
+  VIEWED_BUDGET,
   type Axis,
+  type Budget,
 } from './scale.ts'
 import { SERIES_ROUNDS, seriesGatesOf, seriesReadingsOf } from './series.ts'
 
@@ -56,6 +62,7 @@ const PATHS = [
 
 const LIMITS = [
   'The model is a script on this machine: nothing here says what a provider costs.',
+  'The script reports what it read and wrote, as an upstream does. An upstream that reports nothing is not covered: the meter then has no call to start from, and every request reads again each earlier call its history cites.',
   'Counts are those of the storage port: SQL statements, pages and system calls under a read or a commit are not counted.',
   'Times are those of one run on one machine and gate nothing.',
 ]
@@ -127,6 +134,16 @@ function suiteOf(definition: Definition): Suite {
       }
     },
     sample: async (name, place) => sampleOf(await run(tierOf(name), place)),
+    profile: async (name, place, into) => {
+      const tier = tierOf(name)
+      if ((tier.setup?.restartBefore ?? []).length > 0)
+        return {
+          state: 'blocked',
+          reason: `${definition.id} restarts the server within a run: one profile does not hold it`,
+        }
+      const { profiled } = await runRounds(place, tier.rounds, { ...tier.setup, profileTo: into })
+      return profiled ?? { state: 'blocked', reason: 'the run left no marks' }
+    },
   }
 }
 
@@ -153,7 +170,7 @@ export function measuredOf(
   }
 }
 
-const TAKEN = [clocked(COMMITS), COMMIT_BYTES, READS]
+const TAKEN = [clocked(COMMITS), COMMIT_BYTES, OWN_BYTES, READS, OWN_READS, UNSWEPT_READS]
 
 export function takenMeasured(
   trajectory: Trajectory,
@@ -167,13 +184,17 @@ export function takenMeasured(
   }
 }
 
-const NEXT_RUN =
-  'the fourth run of #1667 makes what a step reads and writes independent of the length of the log'
+const left = (reason: string): Acceptance => ({ card: '#1758', reason })
 
-const accepted = (reason: string): Acceptance => ({
-  card: '#1752',
-  reason: `${reason}; ${NEXT_RUN}`,
-})
+const REQUEST_NAMED = left(
+  'what a step writes about the request it makes names every message of that request, once each: the request record and the continuation the Agent keeps, the choices of representation, and the reduced request Model keeps. The fourth run took out what was written again and again; storing once what successive requests share is a candidate on #1667',
+)
+
+const BUDGET: Budget = {
+  reads: READ_BUDGET,
+  viewed: VIEWED_BUDGET,
+  from: 'the cost model: what a step reads once the writer answers the standing of the account and the version of the work from its own view',
+}
 
 const SMALL_TOOL =
   'The tool is the listing of a directory with one file: large results, background calls and attachments are in their own suites.'
@@ -197,11 +218,8 @@ export const MULTI_STEP = suiteOf({
       from: 'multi-step: a step reads and commits the same whichever step of the round it is',
       scales: tier.scales,
       placeOf: step => step.step,
-      known: {
-        'commit bytes of a step': accepted(
-          'a step commits a few kilobytes more with every step before it',
-        ),
-      },
+      budget: BUDGET,
+      known: { 'commit bytes beyond the request of a step': REQUEST_NAMED },
     }),
 })
 
@@ -215,12 +233,14 @@ export const MULTI_ROUND = suiteOf({
       rounds: rounds(SERIES_ROUNDS),
       scales: [25, 50, 100, 200],
       known: {
-        'commits of a step': accepted(
-          'past some tens of rounds a step commits a few times more, and more again by two hundred',
+        'commits of a step': left(
+          'past a hundred rounds a step commits two to four times more. The fourth run did not find what adds them: a candidate on #1667',
         ),
-        'wall time of a round over the rounds': accepted(
-          'a round of the same work takes several times longer by the two hundredth round',
-        ),
+        'wall time of a round over the rounds': {
+          card: '#1778',
+          reason:
+            'the late rounds take about 1.25 times as long as the early ones, inside the limit of 1.5; it was about twice before run 4B of #1667. The rise is still a straight line, about 5 ms more for every round, and the growth judgment sees it in most runs. A run whose scatter hides the line passes and asks for this acceptance to be removed: that is the scatter, not the product, so measure three times before removing it. What is left is that every stage passes the whole request through itself for every model request: Request Context measures the whole and the fixed part, Model shapes, stores, reads back and encodes it, and the journal of the Agent digests its whole input at every commit. Taking these passes out needs a message to keep one identity from the session log to Model, with what is derived from it kept once: a mechanism across four domains, a candidate on #1667',
+        },
       },
     },
   },
@@ -232,15 +252,8 @@ export const MULTI_ROUND = suiteOf({
         from: 'multi-round: a step reads and commits the same however many rounds came before',
         scales: tier.scales,
         placeOf: step => step.round,
-        known: {
-          'commit bytes of a step': accepted(
-            'a step commits a few kilobytes more with every round before it',
-          ),
-          'reads of a step': accepted(
-            'the reads of the model call records and of the standing of the account rise with every round',
-          ),
-          ...tier.known,
-        },
+        budget: BUDGET,
+        known: { 'commit bytes beyond the request of a step': REQUEST_NAMED, ...tier.known },
       },
       tier.known ?? {},
     ),
@@ -319,6 +332,7 @@ export const BACKGROUND_CALLS = suiteOf({
 const ATTACHED_KIB = [64, 128, 256, 512]
 const attaching = (cycles: number): RoundShape[] => [
   { steps: [[LIST]] },
+  { steps: [[LIST]] },
   ...Array.from({ length: cycles }, (_, cycle) =>
     (cycle % 2 === 0 ? ATTACHED_KIB : ATTACHED_KIB.toReversed()).map(size => ({
       steps: [[LIST]],
@@ -337,20 +351,21 @@ export const ATTACHMENTS = suiteOf({
   limits: [
     'The file is a document of filler text sent with the input; images, audio and what a tool or a model produces are not in this workload.',
     'A file goes up in parts, each a commit: the commits of taking an input rise by design with the parts and are read, not held.',
+    'The second round of a session reads less than the rounds after it, so two rounds come before the first file; each size is sent at least three times, in turning order, and the middle one is read.',
     SMALL_TOOL,
   ],
   tiers: {
-    short: { rounds: attaching(2), scales: ATTACHED_KIB },
+    short: { rounds: attaching(3), scales: ATTACHED_KIB },
     full: { rounds: attaching(6), scales: ATTACHED_KIB },
   },
   judge: (trajectory, tier) =>
     takenMeasured(trajectory, trajectory.openings, {
       name: 'attached KiB',
       span: 'taking an input',
-      from: 'attachments: taking an input reads as often whatever the size of the file with it',
+      from: 'attachments: beyond the recognition of one more request for each part of the file, taking an input reads as often whatever the size of the file',
       scales: tier.scales,
       placeOf: attachedIn(tier),
-      gated: [READS],
+      gated: [OWN_READS],
       mustFail: { what: 'the size of the file, which doubles', of: attachedIn(tier) },
       known: {},
     }),
@@ -403,8 +418,8 @@ export const COMPACTION = suiteOf({
         of: opening => opening.round,
       },
       known: {
-        'reads of taking an input that compacts': accepted(
-          'a compaction reads a few hundred times more than the one before it',
+        'reads of taking an input that compacts': left(
+          'the frozen input of a compaction names every original message of the session so far, and each is read three times: with more compactions before it there are more of them. The fourth run took the reads of a compaction from several hundred more each time to some thirty; what the input of a compaction should name belongs to Context, a candidate on #1667',
         ),
       },
     }
@@ -421,7 +436,8 @@ export const COLD_OPEN = suiteOf({
   limits: [
     'The session is opened by its next input. A client that only reads or watches the session after the restart is the catch-up suite.',
     'No compaction happens in this workload: the whole history is the current view.',
-    'A restart recovers on its own clock. The commits of this span come in steps of five and move by one or two steps from run to run at equal work, so they are read and not held; the bytes and the reads are held with the allowance of the reads.',
+    'After a restart the first preparation of a request reads once each call the request cites, one for every round before. On the short tier that rise stays within the allowance of the reads.',
+    'A restart recovers on its own clock. The commits of this span come in steps of five and move by one or two steps from run to run at equal work, so they are read and not held. The sweep of the tool ledger runs on that clock too and reads nothing or some twenty times within the span: the reads are held without it. The span lasts some twenty seconds, and what the product polls on a clock (the calendar, the notifications, the list of assets, the tasks of compaction, the register of goals) falls into it some fifteen times more or fewer from run to run: the reads are held with an allowance of four percent. The bytes beyond the request rise by one to two percent for each doubling of the session, more than that clock moves them (about half a percent): they are held with the allowance of the bytes, and fail by a known cause.',
     SMALL_TOOL,
   ],
   tiers: {
@@ -446,14 +462,10 @@ export const COLD_OPEN = suiteOf({
         from: 'cold-open: the first input after a restart costs the same however long the session is',
         scales: tier.scales,
         placeOf: opening => opening.round - 1,
-        gated: [clocked(COMMIT_BYTES), READS],
+        gated: [OWN_BYTES, UNSWEPT_READS],
         known: {
-          'commit bytes of taking the first input after a restart': accepted(
-            'the first input after a restart commits more bytes the longer the session is',
-          ),
-          'reads of taking the first input after a restart': accepted(
-            'the first input after a restart reads more often the longer the session is',
-          ),
+          'commit bytes beyond the request of taking the first input after a restart':
+            REQUEST_NAMED,
         },
       },
     ),

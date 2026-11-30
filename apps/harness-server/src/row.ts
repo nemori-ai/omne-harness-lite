@@ -6,7 +6,7 @@ import {
   type Context,
   type Plugin,
 } from '@deepseek-ai/cordis'
-import type { SwapWay } from '@omne-harness/assembly'
+import type { Swap } from '@omne-harness/assembly'
 import type { Entry } from '@omne-harness/assembly-cordis/cordis'
 import type { RowSupervision } from './shutdown.ts'
 import type {
@@ -54,7 +54,7 @@ type Common = Readonly<{
   implementation: DeclaredImplementation
   manifest: Omit<RowManifest, 'phase'>
   /** How this row is swapped while the process serves; a row that says nothing takes a new process. */
-  swap?: SwapWay
+  swap?: Swap
   /** For each service key the row provides, the digest of its contract. */
   contracts?: Readonly<Record<ServiceName, string>>
   entries?: readonly RowEntry[]
@@ -86,7 +86,7 @@ export type RowDeclaration = Readonly<{
   manifest: RowManifest
   lifecycle: RowLifecycle
   /** Absent: the row takes a new process. */
-  swap?: SwapWay
+  swap?: Swap
   contracts?: Readonly<Record<ServiceName, string>>
   entries?: readonly RowEntry[]
   fixed?: readonly Plugin.Object[]

@@ -173,6 +173,7 @@ describe('the model-request-preparation row', () => {
     expect(rowDeclarationOf(modelRequestPreparationRow)).toEqual({
       row: 'model-request-preparation',
       implementation: 'real',
+      swap: 'rerun',
       manifest: {
         provides: ['modelRequestPreparation', 'modelDecisionPreparation', 'modelLivePreparation'],
         injects: ['modelCommands', 'modelTokenizers'],

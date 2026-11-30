@@ -58,6 +58,7 @@
     "risk": "node --experimental-strip-types tools/pqw-adapter/src/cli.ts risk",
     "loop:status": "omne-loop-status",
     "loop:health": "omne-loop-health",
+    "deploy:local": "node apps/harness-server/tools/deploy-local.ts",
     "package:template": "node --experimental-strip-types tools/dev-flow/src/package-template/cli.ts"
   },
   "devDependencies": {

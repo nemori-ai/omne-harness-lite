@@ -267,13 +267,21 @@ describe('bodies', () => {
     rejects(codec, { tenant, request: { kind: 'commit-asset-upload' } })
   })
 
-  it('list-categories carries no tenant: after is the next text or null, limit is a page limit', () => {
+  it('list-categories asks for the deployment, or for a tenant: after is the next text or null, limit is a page limit', () => {
     const codec = operations['list-categories'].body
     expectRoundTrip(codec, { after: null, limit: 100 })
     expectRoundTrip(codec, { after: 'model-provider', limit: 1 })
-    rejects(codec, { tenant, after: null, limit: 10 })
+    expectRoundTrip(codec, { tenant, after: null, limit: 10 })
+    rejects(codec, { tenant: '', after: null, limit: 10 })
     rejects(codec, { after: null, limit: 101 })
     rejects(codec, { after: null })
+  })
+
+  it('describe-category names a category, for the deployment or for a tenant', () => {
+    const codec = operations['describe-category'].body
+    expectRoundTrip(codec, { category: 'skill' })
+    expectRoundTrip(codec, { category: 'skill', tenant })
+    rejects(codec, { category: 'skill', tenant: '' })
   })
 
   it('list-settings asks for one half: the assets, narrowed to one or not, or the independent settings', () => {

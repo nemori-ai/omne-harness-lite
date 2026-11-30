@@ -11,6 +11,14 @@ import {
 } from '@omne-harness/request-context-contract/testing'
 import { decodePrincipalKey, type Adoption } from '@omne-harness/request-context-contract'
 import { RequestContextProvider } from '@omne-harness/request-context-cordis/cordis'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+
+/** A root with the registry of the tree, where the provider declares its point. */
+async function rooted(): Promise<Context> {
+  const ctx = new Context()
+  await ctx.plugin(DynamisService)
+  return ctx
+}
 
 const f = createAssemblyFixture()
 const owner: Adoption = { owner: 'test', name: 'sources', revision: '1', digest: 'd' }
@@ -43,14 +51,14 @@ const options = {
 
 describe('the provider needs the trust key', () => {
   it('stays unloaded while the trust key is absent and loads when it appears', async () => {
-    const ctx = new Context()
+    const ctx = await rooted()
     await ctx.plugin(RequestContextProvider, options)
     expect(ctx.get(requestContextKey)).toBeUndefined()
     await ctx.plugin(ProbeTrust)
     expect(ctx.get(requestContextKey)).toBeInstanceOf(RequestContextProvider)
   })
   it('returns to the absent state when the trust provider unloads', async () => {
-    const ctx = new Context()
+    const ctx = await rooted()
     const trustFiber = await ctx.plugin(ProbeTrust)
     await ctx.plugin(RequestContextProvider, options)
     expect(ctx.get(requestContextKey)).toBeDefined()
@@ -61,7 +69,7 @@ describe('the provider needs the trust key', () => {
 
 describe('one plugin, one fiber', () => {
   it('disposing the plugin fiber removes the key', async () => {
-    const ctx = new Context()
+    const ctx = await rooted()
     await ctx.plugin(ProbeTrust)
     const fiber = await ctx.plugin(RequestContextProvider, options)
     expect(ctx.get(requestContextKey)).toBeDefined()
@@ -72,7 +80,7 @@ describe('one plugin, one fiber', () => {
 
 describe('the provider uses the trust object it was given', () => {
   it('registers only what the trust authority lists', async () => {
-    const ctx = new Context()
+    const ctx = await rooted()
     await ctx.plugin(ProbeTrust)
     await ctx.plugin(RequestContextProvider, options)
     const service = ctx.get(requestContextKey)!
@@ -116,7 +124,7 @@ describe('the fourth group joins the source set and the registration face (contr
   }
 
   it('puts the contributions the source gives first and the registered ones after', async () => {
-    const ctx = new Context()
+    const ctx = await rooted()
     await ctx.plugin(ProbeTrust)
     await ctx.plugin(RequestContextProvider, options)
     const prompt = f.sources.values().prompt
@@ -151,7 +159,7 @@ describe('the fourth group joins the source set and the registration face (contr
   })
 
   it('keeps a source read of the fourth group that gives no value: the face adds no empty set', async () => {
-    const ctx = new Context()
+    const ctx = await rooted()
     await ctx.plugin(ProbeTrust)
     await ctx.plugin(RequestContextProvider, options)
     const prompt = f.sources.groups.prompt

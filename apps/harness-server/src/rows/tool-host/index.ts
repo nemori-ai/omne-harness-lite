@@ -52,6 +52,7 @@ export const toolHostConfig = z
         Agents: z.strictObject({ resultMaxBytes: positive }).optional(),
         Goal: z.strictObject({ resultMaxBytes: positive }).optional(),
         SwitchWorkspace: z.strictObject({ resultMaxBytes: positive }).optional(),
+        Loops: z.strictObject({ resultMaxBytes: positive }).optional(),
         OmneExtensions: z.strictObject({ resultMaxBytes: positive }).optional(),
         OmneExtensionPoints: z.strictObject({ resultMaxBytes: positive }).optional(),
         Tools: z
@@ -179,6 +180,7 @@ export function createToolHostPlugin(
 export const toolHostRow = defineRow({
   row: 'tool-host',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [toolGenerationsKey, toolOperatorSettingsKey],
     injects: [toolBindingsKey, toolContributionAuthorityKey, toolResidencyReaderKey],

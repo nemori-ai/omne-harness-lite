@@ -9,6 +9,7 @@ import {
   StandaloneMutationSchema,
   STANDALONE_PARTICIPANT,
   STANDALONE_PROTOCOL,
+  type StandaloneMutation,
 } from './standalone-schema.ts'
 const fail = (reason: string) => ({
   kind: 'conflict' as const,
@@ -48,10 +49,18 @@ function adoptDefinition(
   )
   return { definition, definitionRef }
 }
-function nextOwnerRevision(previous: ReturnType<typeof row>, expectedRevision: number | null) {
+function nextOwnerRevision(
+  previous: ReturnType<typeof row>,
+  expectedRevision: number | null,
+  kind: StandaloneMutation['kind'],
+) {
   if (previous?.projection.ownerRevision !== (expectedRevision ?? undefined))
     return fail('revision_conflict')
   if (previous?.retired) return fail('forbidden')
+  if ((previous?.withdrawn === true) !== (kind === 'restore')) {
+    if (kind === 'withdraw' || kind === 'restore') return fail('invalid_input')
+    return fail('forbidden')
+  }
   if ((previous?.projection.ownerRevision ?? 0) >= Number.MAX_SAFE_INTEGER - 1)
     return fail('limit_exceeded')
   const revision = (previous?.projection.ownerRevision ?? 0) + 1
@@ -65,15 +74,17 @@ function mutate(facts: Readonly<Record<string, unknown>>, port: ParticipantPort)
   if (!isIndependentTargetInDomain(domain, target)) return fail('forbidden')
   const key = stateKey(domain.scope, target)
   const previous = row(port, key)
-  const nextRevision = nextOwnerRevision(previous, command.expectedRevision)
+  const nextRevision = nextOwnerRevision(previous, command.expectedRevision, command.kind)
   if (nextRevision.kind === 'conflict') return nextRevision
   const revision = nextRevision.revision
   let next
-  if (command.kind === 'retire') {
+  if (command.kind !== 'provision') {
     if (!previous) return fail('forbidden')
+    const { withdrawn: _withdrawn, ...held } = previous
     next = {
-      ...previous,
-      retired: true,
+      ...held,
+      retired: command.kind === 'retire',
+      ...(command.kind === 'withdraw' ? { withdrawn: true as const } : {}),
       projection: { ...previous.projection, ownerRevision: revision },
     }
   } else {
@@ -96,7 +107,7 @@ function mutate(facts: Readonly<Record<string, unknown>>, port: ParticipantPort)
   }
   port.execute(
     'INSERT INTO st_targets (target_key, scope_ref, retired, record) VALUES (?, ?, ?, ?) ON CONFLICT(target_key) DO UPDATE SET retired=excluded.retired, record=excluded.record',
-    [key, target.scopeRef, next.retired ? 1 : 0, canonical(next)],
+    [key, target.scopeRef, next.retired || next.withdrawn === true ? 1 : 0, canonical(next)],
   )
   return { kind: 'participated' as const, response: { kind: 'changed', revision } }
 }

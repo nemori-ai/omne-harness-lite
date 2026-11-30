@@ -10,6 +10,7 @@ import { defineRow } from '../../row.ts'
 export const sessionAd10Row = defineRow({
   row: 'session-ad10',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [sessionEvidenceKey],
     injects: [sessionAdoptionSourceKey, sessionProductionSourceKey, sessionCustodySourceKey],

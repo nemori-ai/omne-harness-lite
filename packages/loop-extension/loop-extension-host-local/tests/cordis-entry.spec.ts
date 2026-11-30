@@ -1,10 +1,14 @@
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, expect, it } from 'vitest'
 import { agentExtensionsKey } from '@omne-harness/agent-cordis-contract/cordis'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { scopeOfLayer } from '@omne-harness/assets'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { ExtensionSources } from '@omne-harness/loop-extension-contract'
 import {
   ExtensionSourcesService,
   loopExtensionBuiltinsKey,
+  loopExtensionBuiltinsPlugin,
   loopExtensionViewsKey,
 } from '@omne-harness/loop-extension-cordis-contract/cordis'
 import { loopExtensionPlugin } from '@omne-harness/loop-extension-host-local/cordis'
@@ -31,12 +35,10 @@ function sourcesService(port: ExtensionSources<unknown>) {
   }
 }
 
-function service<
-  K extends
-    | typeof loopExtensionViewsKey
-    | typeof loopExtensionBuiltinsKey
-    | typeof agentExtensionsKey,
->(ctx: Context, key: K) {
+function service<K extends typeof loopExtensionViewsKey | typeof agentExtensionsKey>(
+  ctx: Context,
+  key: K,
+) {
   const found = ctx.get(key)
   if (found === undefined) throw new Error(`${key} is not provided`)
   return found
@@ -51,9 +53,17 @@ async function enabled() {
   return { world, version, passage: passageOf(recorded) }
 }
 
+const scopeOf = (tenant: TenantId) => {
+  const text = tenantCodec.encode(tenant)
+  if (!text.ok) throw new TypeError('not a minted tenant')
+  return scopeOfLayer('tenant', text.value)
+}
+
 it('without the sources of the assembly the view and the implementations answer unavailable, and they answer once the sources arrive', async () => {
   const { world, version, passage } = await enabled()
   const ctx = new Context()
+  await ctx.plugin(DynamisService)
+  await ctx.plugin(loopExtensionBuiltinsPlugin, { scopeOf })
   await ctx.plugin(loopExtensionPlugin, {})
   const views = service(ctx, loopExtensionViewsKey)
   const implementations = service(ctx, agentExtensionsKey)
@@ -69,14 +79,34 @@ it('without the sources of the assembly the view and the implementations answer 
     kind: 'view',
     view: { members: [{ capability: 'probe', version }] },
   })
-  const leave = service(ctx, loopExtensionBuiltinsKey).register('probe', async () => ({
-    kind: 'output',
-    value: { kind: 'observed' },
-  }))
+  const builtin = ctx.inject([loopExtensionBuiltinsKey], child => {
+    child.loopExtensionBuiltins.register('probe', async () => ({
+      kind: 'output',
+      value: { kind: 'observed' },
+    }))
+  })
+  await builtin.await()
   expect(await implementations.resolve({ ...reader(tenantA), passage })).toHaveProperty('ok')
-  if ('ok' in leave) leave.ok()
+  await builtin.dispose()
+  expect(await implementations.resolve({ ...reader(tenantA), passage })).toMatchObject({
+    failure: { diagnostic: 'the builtin implementation is not registered' },
+  })
   await provided.dispose()
   expect(await views.read(reader(tenantA))).toMatchObject({ kind: 'unavailable' })
+})
+
+it('without the point of builtin implementations a builtin answers that they cannot be read', async () => {
+  const { world, passage } = await enabled()
+  const ctx = new Context()
+  await ctx.plugin(sourcesService(sourcesOf(world) as ExtensionSources<unknown>))
+  await ctx.plugin(loopExtensionPlugin, {})
+  expect(await service(ctx, agentExtensionsKey).resolve({ ...reader(tenantA), passage })).toEqual({
+    failure: {
+      kind: 'unavailable',
+      owner: 'loop-extension',
+      diagnostic: 'the builtin implementations cannot be read',
+    },
+  })
 })
 
 it('unloading the plugin withdraws its services and leaves the sources', async () => {
@@ -90,7 +120,7 @@ it('unloading the plugin withdraws its services and leaves the sources', async (
   expect(world.listening()).toBe(1)
   await fiber.dispose()
   expect(world.listening()).toBe(0)
-  for (const key of [loopExtensionViewsKey, loopExtensionBuiltinsKey, agentExtensionsKey])
+  for (const key of [loopExtensionViewsKey, agentExtensionsKey])
     expect(ctx.get(key)).toBeUndefined()
 })
 

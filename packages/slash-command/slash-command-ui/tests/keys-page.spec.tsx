@@ -48,7 +48,9 @@ const ACTIONS: readonly ActionItem[] = [
   }),
 ]
 
-function page() {
+const NO_KEYS = {}
+
+function page(given: Readonly<Record<string, string>> = NO_KEYS) {
   const written: string[] = []
   let revision = 0
   const port: PreferencePort = {
@@ -64,6 +66,7 @@ function page() {
     <KeysPage
       actions={{ items: () => ACTIONS, subscribe: () => () => undefined }}
       bindings={bindings}
+      keys={{ now: () => given, subscribe: () => () => undefined }}
       mac
     />,
   )
@@ -142,5 +145,21 @@ describe('the page of commands and keys (C16)', () => {
     fireEvent.click(screen.getByRole('button', { name: '按一个键查它绑在哪' }))
     await press('j', 'KeyJ', { metaKey: true })
     expect(screen.getByText('⌘J：没有绑到任何命令')).toBeTruthy()
+  })
+})
+
+describe('the page shows the keys a plugin gives (FE-I74)', () => {
+  it('shows the key a plugin gives an action, judges a new key against it, and the person key stands above it', async () => {
+    const { written } = page({ 'shell.sidebar': 'Mod+Shift+J' })
+    expect(row('展开或收起侧栏').textContent).toContain('⌘⇧J')
+    expect(row('展开或收起侧栏').textContent).not.toContain('改过')
+    fireEvent.click(within(row('停止这一轮')).getByRole('button', { name: '改键' }))
+    await press('J', 'KeyJ', { metaKey: true, shiftKey: true })
+    expect(screen.getByText('和 shell.sidebar 撞了')).toBeTruthy()
+    expect(written).toEqual([])
+    fireEvent.click(within(row('展开或收起侧栏')).getByRole('button', { name: '改键' }))
+    await press('K', 'KeyK', { metaKey: true, shiftKey: true })
+    expect(row('展开或收起侧栏').textContent).toContain('⌘⇧K')
+    expect(written.at(-1)).toBe('{"shell.sidebar":"Mod+Shift+K"}')
   })
 })

@@ -55,7 +55,14 @@ describe('the points of the server tree, as a plugin member is checked against t
   }
 
   it('the point of a category takes what the category is made from; another takes data or code as declared', () => {
-    expect(serverPointsOf(registry, categories)).toEqual([
+    expect(serverPointsOf(registry, categories, 'tenant-1')).toEqual([
+      {
+        name: 'dynamis.points',
+        side: 'server',
+        takes: 'data',
+        when: 'running',
+        title: '拓展点的目录',
+      },
       {
         name: 'agent.agents',
         side: 'server',
@@ -75,7 +82,43 @@ describe('the points of the server tree, as a plugin member is checked against t
     ])
   })
 
+  it('a point that takes code tells whether a guest form takes the data of a member too', () => {
+    const made = install(empty, { fiber: 'host', generation: 1 }, [
+      declare(contract('notes.blocks', 'pure', 'run')),
+      declare(contract('notes.cards', 'pure', 'run')),
+      declare(contract('plugin.guest-forms', 'pure', 'build')),
+      {
+        point: 'plugin.guest-forms',
+        key: 'notes.blocks',
+        id: '',
+        scope: [],
+        rank: 0,
+        digest: 'form',
+        item: { form: () => ({}), gives: 'g', example: 'e' },
+      },
+    ])
+    if (made.kind !== 'installed') throw new Error(JSON.stringify(made))
+    const told = serverPointsOf(made.registry, undefined, 'tenant-1')
+    expect(told.find(point => point.name === 'notes.blocks')).toMatchObject({
+      takes: 'code',
+      form: true,
+    })
+    expect(told.find(point => point.name === 'notes.cards')).not.toHaveProperty('form')
+  })
+
+  it('a point a plugin of one tenant declared is a point for that tenant alone (C25)', () => {
+    const made = install(registry, { fiber: 'plugin:dream@v1', generation: 1 }, [
+      declare(contract('dream.sources', 'data', 'run'), ['tenant', 'tenant-1']),
+    ])
+    if (made.kind !== 'installed') throw new Error(JSON.stringify(made))
+    const names = (tenant: string) =>
+      serverPointsOf(made.registry, undefined, tenant).map(point => point.name)
+    expect(names('tenant-1')).toContain('dream.sources')
+    expect(names('tenant-2')).not.toContain('dream.sources')
+    expect(names('tenant-2')).toContain('dynamis.points')
+  })
+
   it('gives none when the tree is not there', () => {
-    expect(serverPointsOf(undefined, categories)).toEqual([])
+    expect(serverPointsOf(undefined, categories, 'tenant-1')).toEqual([])
   })
 })

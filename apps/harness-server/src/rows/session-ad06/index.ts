@@ -10,6 +10,7 @@ import {
   createSessionToolLogConsumptionPlugin,
   type SessionToolLogConsumptionConfig,
   type ToolLogTarget,
+  sessionExecutionStatusKey,
 } from '@omne-harness/session-adapters/cordis'
 import {
   sessionKey,
@@ -39,6 +40,7 @@ const INJECTS = [
   sessionWorkPrincipalsKey,
   sessionKey,
   agentJournalKey,
+  sessionExecutionStatusKey,
   agentJournalEntriesKey,
   agentMaterialsKey,
   sessionTransactionsKey,
@@ -65,6 +67,7 @@ const plugin: Plugin.Object<SessionToolLogConsumptionConfig | undefined> = {
 export const sessionAd06Row = defineRow({
   row: 'session-ad06',
   implementation: 'real',
+  swap: 'implementation',
   manifest: { provides: [], injects: INJECTS, sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin,

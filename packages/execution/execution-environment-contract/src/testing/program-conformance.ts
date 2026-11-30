@@ -5,6 +5,7 @@ import type {
   FacilityRequest,
   ProgramAnswer,
   ProgramCall,
+  ProgramDeterminism,
   ProgramFacility,
   ProgramLimits,
   ProgramOutcome,
@@ -51,8 +52,10 @@ type Script = Readonly<{
   limits?: Partial<ProgramLimits>
   entries?: readonly string[]
   failures?: readonly string[]
+  deterministic?: ProgramDeterminism
   /** Answers each call when it arrives; `undefined` leaves the call waiting. */
   answer?(call: ProgramCall, run: ProgramRun): ProgramAnswer | undefined
+  at?(call: ProgramCall): number | undefined
   idle?(issued: number, started: Started): void
 }>
 const echo = (call: ProgramCall): ProgramAnswer => ({ kind: 'value', value: call.argument })
@@ -73,10 +76,11 @@ async function start(s: ProgramConformanceSubject, source: string, script: Scrip
     entries: script.entries ?? ENTRIES,
     failures: script.failures ?? ['ToolError'],
     limits: { ...LIMITS, ...script.limits },
+    ...(script.deterministic === undefined ? {} : { deterministic: script.deterministic }),
     onCall(call) {
       started.calls.push(call)
       const given = answer(call, started.run)
-      if (given !== undefined) started.run.answer(call.ordinal, given)
+      if (given !== undefined) started.run.answer(call.ordinal, given, script.at?.(call))
     },
     onIdle(issued) {
       started.idles.push(issued)
@@ -409,6 +413,75 @@ async function checkAnswers(s: ProgramConformanceSubject): Promise<void> {
   assert.equal(run.answer(1, echo(calls[0]!)), 'not-waiting')
 }
 
+const STARTED_AT = 1_700_000_000_000
+const CLOCKED = `const seen = [new Date().getTimezoneOffset(), Date.now(), Math.random()]
+await Echo.say({})
+seen.push(Date.now(), Math.random())
+await Twice({})
+seen.push(Date.now(), Math.random())
+await Echo.say({})
+seen.push(Date.now(), Math.random())
+await Twice({})
+seen.push(Date.now(), Math.random())
+return seen`
+const LATER: Readonly<Record<number, number>> = {
+  1: STARTED_AT + 1000,
+  2: STARTED_AT,
+  4: STARTED_AT + 5000,
+}
+
+/** EX: given the start, the seed and the instants of the answers, the same answers give the same run. */
+async function checkDeterministic(s: ProgramConformanceSubject): Promise<void> {
+  const clocked = async (seed: number) => {
+    const { outcome } = await execute(s, CLOCKED, {
+      deterministic: { startedAt: STARTED_AT, seed },
+      at: call => LATER[call.ordinal],
+    })
+    const seen = returned(outcome)
+    assert.ok(Array.isArray(seen))
+    return seen as number[]
+  }
+  const once = await clocked(7)
+  assert.deepEqual(await clocked(7), once)
+  const times = [once[1], once[3], once[5], once[7], once[9]]
+  const S = STARTED_AT
+  assert.deepEqual([once[0], ...times], [0, S, S + 1000, S + 1000, S + 1000, S + 5000])
+  const randoms = [once[2], once[4], once[6], once[8], once[10]]
+  assert.equal(new Set(randoms).size, randoms.length)
+  const other = await clocked(8)
+  assert.notDeepEqual([other[2], other[4]], [once[2], once[4]])
+
+  const thrown: unknown[] = []
+  const late = await execute(s, 'return (await Twice({ n: 3 })).n', {
+    deterministic: { startedAt: STARTED_AT, seed: 7 },
+    answer(call, live) {
+      for (const at of [Number.NaN, -1, Number.POSITIVE_INFINITY])
+        try {
+          live.answer(call.ordinal, echo(call), at)
+        } catch (error) {
+          thrown.push(error instanceof RangeError && error.message.includes(String(at)))
+        }
+      assert.equal(live.answer(call.ordinal, echo(call), STARTED_AT), 'delivered')
+      return undefined
+    },
+  })
+  assert.equal(returned(late.outcome), 3)
+  assert.deepEqual(thrown, [true, true, true])
+  for (const seed of [0, 0xffffffff]) {
+    const edge = await execute(s, 'await Twice({})\nreturn Date.now()', {
+      deterministic: { startedAt: 0, seed },
+      at: () => 0,
+    })
+    assert.equal(returned(edge.outcome), 0)
+  }
+
+  const before = /* wall-clock: observation-time -- the real clock a free run reads */ Date.now()
+  const free = await execute(s, 'return Date.now()')
+  const after = /* wall-clock: observation-time -- the real clock a free run reads */ Date.now()
+  const now = returned(free.outcome)
+  assert.ok(typeof now === 'number' && now >= before - 1 && now <= after + 1, String(now))
+}
+
 async function checkRefusals(s: ProgramConformanceSubject): Promise<void> {
   const reason = async (script: Script) => {
     const { result } = await start(s, 'return 1', script)
@@ -435,6 +508,15 @@ async function checkRefusals(s: ProgramConformanceSubject): Promise<void> {
     assert.equal(await reason({ entries }), 'invalidInput')
   for (const failures of [['ToolError', 'ToolError'], ['not-a-name'], ['Echo']])
     assert.equal(await reason({ failures }), 'invalidInput')
+  for (const deterministic of [
+    { startedAt: -1, seed: 1 },
+    { startedAt: Number.NaN, seed: 1 },
+    { startedAt: Number.POSITIVE_INFINITY, seed: 1 },
+    { startedAt: 0, seed: 1.5 },
+    { startedAt: 0, seed: -1 },
+    { startedAt: 0, seed: 2 ** 32 },
+  ])
+    assert.equal(await reason({ deterministic }), 'invalidInput')
 }
 
 export const programConformanceNames = [
@@ -454,6 +536,7 @@ export const programConformanceNames = [
   'program.abort',
   'program.answers',
   'program.refusals',
+  'program.deterministic',
 ] as const
 
 export function programFacilityConformance(
@@ -477,6 +560,7 @@ export function programFacilityConformance(
     checkAbort,
     checkAnswers,
     checkRefusals,
+    checkDeterministic,
   ]
   return checks.map((check, index) => ({
     name: programConformanceNames[index] ?? 'program',

@@ -12,6 +12,7 @@
 
 - `Refusal` · `cordis.d.ts`
 - `ResultPolicyService` · `cordis.d.ts`
+- `TOOL_BINDINGS_POINT` · `cordis.d.ts`
 - `ToolAccountsService` · `cordis.d.ts`
 - `ToolAuthorityFailure` · `cordis.d.ts`
 - `ToolBindingsService` · `cordis.d.ts`
@@ -54,6 +55,7 @@
 - `ToolUnloadState` · `cordis.d.ts`
 - `VerifiedAuthority` · `cordis.d.ts`
 - `toolAccountsKey` · `cordis.d.ts`
+- `toolBindingsContract` · `cordis.d.ts`
 - `toolBindingsKey` · `cordis.d.ts`
 - `toolCatalogKey` · `cordis.d.ts`
 - `toolChildrenKey` · `cordis.d.ts`
@@ -136,7 +138,7 @@ import type { ContentBlock } from '@omne-harness/content-block';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { Access, TenantId } from '@omne-harness/legal-identity';
 import { type ConsumerRef, type DurableEvidence, type SourceLayer, type ToolCallId, type ToolCatalog, type ToolReleaseDetails, type ToolRevision, type ToolResultReceiver, type ToolRuntime } from '@omne-harness/tool-contract';
-import { type Scope } from '@omne-harness/dynamis';
+import { type Contract, type Scope } from '@omne-harness/dynamis';
 import { type DynamisService } from '@omne-harness/dynamis-cordis/cordis';
 import type { Plugin } from '@deepseek-ai/cordis';
 import { type ToolEntrySource, type ResultPolicy, type ToolAccounts, type ToolAuthority, type ToolBindingKey, type ToolBindingRegistry, type ToolBindingScope, type ToolBindings, type ProgramActionAdmission, type ToolChildren, type ToolClock, type ToolCommands, type ToolDecisionBridge, type ToolDirectory, type ToolEnvironment, type ToolInstanceHost, type ToolMediaStore, type ToolLoader, type ToolOffloader, type ToolReads, type ToolResourceResponses, type ToolStartAuthority, type ToolStartFence, type ToolShape } from '@omne-harness/tool-contract/provider';
@@ -212,6 +214,8 @@ export declare abstract class ToolBindingsService<P, B extends ContentBlock, E> 
     abstract readonly drain: ToolBindingRegistry<P, E, B>['drain'];
 }
 export declare const toolBindingsKey = "toolBindings";
+export declare const TOOL_BINDINGS_POINT = "tool.bindings";
+export declare const toolBindingsContract: Contract;
 declare const verifiedAuthority: unique symbol;
 export type VerifiedAuthority = ToolAuthority & {
     readonly [verifiedAuthority]: true;

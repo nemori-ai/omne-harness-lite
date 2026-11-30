@@ -4,12 +4,15 @@ export {
   extensionsExecutor,
   extensionsToolModule,
 } from './author.ts'
-export { attachExtensionsSource, extensionsSourceOf } from './port.ts'
+export { attachExtensionsSource, attachReleaseSource, extensionsSourceOf } from './port.ts'
 export type {
   ExtensionsCallSource,
   ExtensionsFaces,
   HeldSetting,
   HeldSettings,
+  KeptAmount,
+  KeptCleared,
+  KeptData,
   Placed,
   SettingPresence,
   SettingWritten,

@@ -1,4 +1,6 @@
 import type { ReleaseRow, ToolReleaseDescriber } from '@omne-harness/tool-contract'
+import { facesOf, impactOf } from './commands.ts'
+import { extensionsSourceOf } from './port.ts'
 import type { ExtensionsArguments } from './protocol.ts'
 
 const ACTIONS = {
@@ -8,13 +10,61 @@ const ACTIONS = {
   remove: '移除',
   export: '取到工作区',
   configure: '改设置',
+  'clear-data': '删掉它存的东西',
 } as const
 const VALUE_SHOWN_MAX = 400
 type Writing = keyof typeof ACTIONS
+const SIDE = { server: '服务端', client: '客户端' } as const
+const shown = (values: readonly string[], none: string): string => {
+  const said = [...(values.length === 0 ? none : values.join('、'))]
+  return said.length > VALUE_SHOWN_MAX
+    ? `${said.slice(0, VALUE_SHOWN_MAX).join('')}…`
+    : said.join('')
+}
+
+/** Where a publish or an enable would put what, which of it is code, and where it runs: what impact says, by the same function. */
+async function effectRows(
+  command: 'publish' | 'enable',
+  params: Readonly<{ category: string; name: string; dir?: string | undefined }>,
+  signal: AbortSignal,
+): Promise<ReleaseRow[]> {
+  const source = extensionsSourceOf({ signal })
+  const faces = source === undefined ? undefined : facesOf(source)
+  if (source === undefined || faces === undefined) return []
+  const ready = { source, faces, scope: { tenant: source.tenant, principal: source.principal } }
+  const { category, name, dir } = params
+  const read = await impactOf(ready, {
+    category,
+    name,
+    ...(command === 'publish' && dir !== undefined ? { dir } : {}),
+    change: command,
+  })
+  if (!('told' in read)) return []
+  const { lines, loads, code } = read.told
+  const placed = lines
+    .filter(line => line.of === null && line.mark !== '-')
+    .map(line => `${line.point}「${line.key}」`)
+  return [
+    { label: '往哪些点放', value: shown(placed, '没有') },
+    ...(code === undefined
+      ? []
+      : [
+          {
+            label: '哪些是代码',
+            value: shown(
+              code.map(each => `${each.point}「${each.key}」（${SIDE[each.side]}）`),
+              '没有，只带数据',
+            ),
+          },
+        ]),
+    ...(loads === null ? [] : [{ label: '在哪跑', value: loads }]),
+  ]
+}
 
 /** What one write would do, for the person who releases it: the category, the name, where a publish comes from and where an export goes. */
 export const describeWrite: ToolReleaseDescriber<ExtensionsArguments> = async ({
   arguments: args,
+  signal,
 }) => {
   if (!(args.command in ACTIONS)) throw new TypeError('only the writes are described')
   const command = args.command as Writing
@@ -29,6 +79,8 @@ export const describeWrite: ToolReleaseDescriber<ExtensionsArguments> = async ({
       label: '从哪发布',
       value: args.params.dir === undefined ? '一份正文' : `工作区目录 ${args.params.dir}`,
     })
+  if (args.command === 'publish' || args.command === 'enable')
+    rows.push(...(await effectRows(args.command, args.params, signal)))
   if (args.command === 'export')
     rows.push({ label: '写到哪', value: `工作区目录 ${args.params.dir}` })
   if (args.command === 'configure') {

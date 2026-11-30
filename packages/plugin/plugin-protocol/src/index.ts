@@ -49,7 +49,9 @@ export {
 export {
   NO_FLOOR,
   fiberOf,
+  floorKeyOf,
   heldOf,
+  pluginOfFiber,
   standingOf,
   type FloorPort,
   type FloorStanding,
@@ -62,13 +64,22 @@ export {
   type LoaderDeps,
   type Outcome,
 } from './loader.ts'
+export {
+  STRIKES_START,
+  stepStrikes,
+  type StrikeEvent,
+  type StrikeStep,
+  type Strikes,
+} from './strikes.ts'
 export { memberName, type Named } from './member-name.ts'
 export { wantedOf, type Offered, type Wanted } from './wanted.ts'
 export {
+  callerBound,
   genericItem,
   judgeMember,
   reasonText,
   wayOf,
+  type Caller,
   type Judgment,
   type PointRules,
   type Reason,
@@ -77,6 +88,7 @@ export {
 } from './judge-member.ts'
 export {
   bindPorts,
+  isBoundPorts,
   type Bound,
   type Port,
   type PortAnswer,

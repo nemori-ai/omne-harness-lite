@@ -15,6 +15,7 @@ import type {
   ReplayTreatment,
 } from './profile.ts'
 import type { ModelFailure } from './result.ts'
+import { equalityDigest } from './equality-digest.ts'
 import { decodeModelCallId } from './identity-values.ts'
 import type { ModelCallId } from './root.ts'
 
@@ -174,19 +175,8 @@ function canonical(value: unknown): string {
   return value === undefined ? 'null' : JSON.stringify(value)
 }
 
-// Two FNV-1a 64-bit passes with different offsets: equality of prefixes only, no secret in them.
 function digest(value: unknown): string {
-  const text = canonical(value)
-  const prime = 0x100000001b3n
-  const mask = 0xffffffffffffffffn
-  let a = 0xcbf29ce484222325n
-  let b = 0x84222325cbf29ce4n
-  for (let index = 0; index < text.length; index += 1) {
-    const code = BigInt(text.charCodeAt(index))
-    a = ((a ^ code) * prime) & mask
-    b = ((b ^ (code + 0x9en)) * prime) & mask
-  }
-  return a.toString(16).padStart(16, '0') + b.toString(16).padStart(16, '0')
+  return equalityDigest(canonical(value))
 }
 
 function treat(

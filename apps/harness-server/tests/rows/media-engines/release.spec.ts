@@ -43,8 +43,10 @@ describe('the rows of the two converter engines', () => {
         const engines = tree.scope.get(mediaEnginesKey)
         const media = tree.scope.get(mediaKey)
         if (engines === undefined || media === undefined) throw new Error('no media services')
+        const parsed = tenantCodec.parse(savedTenant(tree.home))
+        if (!parsed.ok) throw new Error('the saved tenant does not parse')
         for (const name of ['voice.transcribe', 'pdf.extract-text']) {
-          const lease = engines.borrow(name)
+          const lease = engines.borrow(name, parsed.value)
           expect(lease?.engine.declaration.name, name).toBe(name)
           lease?.release()
         }
@@ -56,8 +58,6 @@ describe('the rows of the two converter engines', () => {
           PDF,
           'application/pdf',
         )) as ContentReference
-        const parsed = tenantCodec.parse(savedTenant(tree.home))
-        if (!parsed.ok) throw new Error('the saved tenant does not parse')
         const ready = await media.representations.ensure({
           access: { tenant: parsed.value, principal: null },
           ref,

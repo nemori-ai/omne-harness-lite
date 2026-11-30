@@ -1,4 +1,5 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { observeToolLedgerCommit } from '@omne-harness/tool'
 import { telemetryKey } from '@omne-harness/telemetry-cordis-contract/cordis'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
@@ -38,6 +39,7 @@ import { compositeManifestDigest } from '../session-storage/composite.ts'
 import { storageCatalog } from '../storage/catalog.ts'
 import { mountToolHitl } from '../tool-hitl/mount.ts'
 import { ensureToolRuntimeBundle, type ToolLostContact } from './bundle.ts'
+import { declareDecisionRoutes } from './decision-routes.ts'
 import { toolRuntimeConfigSchema, type ToolRuntimeConfig } from './config.ts'
 import { awaitBundle, toolRuntimeHolder } from './holder.ts'
 
@@ -94,10 +96,12 @@ const recordsPluginOf = (input: ToolRecordsRowInput): Plugin.Object => ({
     tenantDomainsKey,
     TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
     telemetryKey,
+    dynamisKey,
   ],
   Config: toolRuntimeConfigSchema,
   async apply(ctx: Context, value: unknown) {
     const config = toolRuntimeConfigSchema.parse(value)
+    declareDecisionRoutes(ctx)
     mountSql(ctx, config)
     const holder = toolRuntimeHolder(ctx)
     const body = createReleaseBodySchemas()
@@ -118,6 +122,7 @@ export function createToolRecordsRow(input: ToolRecordsRowInput = {}) {
   return defineRow({
     row: 'tool-records',
     implementation: 'real',
+    swap: 'rerun',
     manifest: {
       provides: [
         toolCommandsKey,
@@ -132,6 +137,7 @@ export function createToolRecordsRow(input: ToolRecordsRowInput = {}) {
         tenantDomainsKey,
         TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
         telemetryKey,
+        dynamisKey,
       ],
       sameProviderGroup: 'tool-start',
     },
@@ -145,6 +151,10 @@ export const toolRecordsRow = createToolRecordsRow()
 export const toolRuntimeRow = defineRow({
   row: 'tool-runtime',
   implementation: 'real',
+  swap: {
+    way: 'restart',
+    why: 'its forwarding and program runtimes are one per composition: a generation beside it would replace them',
+  },
   manifest: {
     provides: [toolRuntimeKey],
     injects: [toolCommandsKey, toolReadsKey],
@@ -204,6 +214,10 @@ async function executorBody(ctx: Context): Promise<RowHandle> {
 export const toolExecutorRow = defineRow({
   row: 'tool-executor',
   implementation: 'real',
+  swap: {
+    way: 'restart',
+    why: 'the Tool instance host is created once per composition and cannot be installed again',
+  },
   manifest: {
     provides: [toolInstanceHostKey],
     injects: [toolCommandsKey, toolClockKey],
@@ -216,6 +230,7 @@ export const toolExecutorRow = defineRow({
 export const toolInstancesRow = defineRow({
   row: 'tool-instances',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [toolInstancesKey],
     injects: [toolPublicationAuthorityKey],
@@ -255,6 +270,7 @@ const environmentsPlugin: Plugin.Object = {
 export const toolEnvironmentsRow = defineRow({
   row: 'tool-environments',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [toolEnvironmentsKey],
     injects: [executionEnvironmentKey],

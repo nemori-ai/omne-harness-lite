@@ -7,6 +7,7 @@ import {
   sessionModelHistoryReadinessKey,
 } from '@omne-harness/session-adapters/cordis'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
+import { runtimeContextTenantScopeKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import { z } from 'zod'
 import { defineRow } from '../../row.ts'
 
@@ -31,6 +32,8 @@ const plugin: Plugin.Object = {
   async apply(ctx: Context, config: SessionAd04Config) {
     const bundle = createSessionHistorySource({
       heads: { sessionOf: sessionHeadOf },
+      // A Session scope hangs under the tenant-level scope, as the holder put it there.
+      parentScope: tenant => ctx.get(runtimeContextTenantScopeKey, false)?.scopeOf(tenant),
       qualifyHistory: async (input, sources) => {
         const qualifier = ctx.get(sessionModelHistoryReadinessKey, false)?.qualify
         if (qualifier === undefined)
@@ -70,6 +73,7 @@ const plugin: Plugin.Object = {
 export const sessionAd04Row = defineRow({
   row: 'session-ad04',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [contextHolderSourcesKey],
     injects: [sessionKey],

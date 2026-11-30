@@ -56,6 +56,7 @@ import { sessionAd12Row } from '../../../src/rows/session-ad12/index.ts'
 import { sessionProviderRealRow } from '../../../src/rows/session-provider/real.ts'
 import { storageRow } from '../../../src/rows/storage/index.ts'
 import { toolBindingsRow } from '../../../src/rows/tool-bindings/index.ts'
+import { dynamisRow } from '../../../src/rows/dynamis/index.ts'
 import { toolHostRow } from '../../../src/rows/tool-host/index.ts'
 import { toolResidencyRow } from '../../../src/rows/tool-residency/index.ts'
 import { TEST_CONSTRUCTION, authorityOf, formalManifest } from '../tool-host/support.ts'
@@ -200,6 +201,7 @@ async function start(
       declared(sessionProviderRealRow, { admission: 'none' }),
       ...(release
         ? [
+            declared(dynamisRow),
             declared(toolBindingsRow),
             declared(toolHostRow, { construction: TEST_CONSTRUCTION }),
             declared(toolResidencyRow, { pageSize: 100 }),

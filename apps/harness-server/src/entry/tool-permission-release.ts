@@ -2,7 +2,7 @@ import { GovernanceDefinitionBundleSchema } from '@omne-harness/governance-contr
 import { projectPermissionSettings, type PermissionDefinition } from '@omne-harness/permissions'
 import { canonicalDigest } from '@omne-harness/tool'
 import {
-  commandGateOf,
+  commandGatesOf,
   toolGatesOf,
   type Adoption,
   type ToolDefinition,
@@ -17,6 +17,10 @@ import {
 } from '../rows/governance/permission-interpretation.ts'
 
 export const TOOL_GOVERNANCE_OWNER = 'harness-server.tool-release'
+
+/** The settings a release tool declares, by its name: its organization source is found by this alone. */
+export const toolSettingsDefinitionOf = (name: string) =>
+  ({ providerId: TOOL_GOVERNANCE_OWNER, definitionId: `tool.${name}.permissions` }) as const
 export const toolPermissionReleaseSchema = z.strictObject({
   declaration: GovernanceDefinitionBundleSchema,
   interpretations: z.array(permissionInterpretationSchema),
@@ -41,10 +45,11 @@ export function releasedGatesOf(
 ): ReleasedGate[] {
   const commands = definition.kind === 'commands' ? definition.commands.map(c => c.name) : [null]
   return toolGatesOf(definition).flatMap(gate => {
-    const own = commands.filter(command => {
-      const found = commandGateOf(definition, command, named)
-      return found.kind === 'gate' && found.gate.id === gate.id
-    })
+    const own = commands.filter(command =>
+      commandGatesOf(definition, command, named).some(
+        found => found.kind === 'gate' && found.gate.id === gate.id,
+      ),
+    )
     return own.length === 0
       ? []
       : [{ ...gate, commands: own.filter((name): name is string => name !== null) }]
@@ -199,8 +204,7 @@ function releaseAtVersion(
       capabilityId: `tool.${input.name}`,
       enforcementKey: toolEnforcementKey(gate),
       settings: {
-        providerId: TOOL_GOVERNANCE_OWNER,
-        definitionId: `tool.${input.name}.permissions`,
+        ...toolSettingsDefinitionOf(input.name),
         version: settingsVersion,
         itemId: gate.id,
         groupId: `tool.${input.name}`,

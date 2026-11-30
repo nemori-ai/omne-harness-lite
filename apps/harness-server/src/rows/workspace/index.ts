@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import type { PrincipalVerifier, TenantStandingSource } from '@omne-harness/identity'
 import { principalVerifierKey, tenantStandingKey } from '@omne-harness/identity/cordis'
 import { combinationManifest, manifestDigest, type SqlStorage } from '@omne-harness/sql-contract'
@@ -9,6 +10,7 @@ import {
   workspaceInstancesKey,
   workspaceSourcesKey,
   workspaceTypesKey,
+  workspaceTypesPlugin,
 } from '@omne-harness/workspace-cordis-contract/cordis'
 import { assetDigests } from '@omne-harness/workspace-asset-source'
 import { DirectoryType, localSourceFiles } from '@omne-harness/workspace-filesystem'
@@ -21,6 +23,7 @@ import {
 import { independentSettingsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
 import { workspaceOutsideFilesSettings } from '@omne-harness/workspace-local'
 import { createWorkspaceLocalPlugin } from '@omne-harness/workspace-local/cordis'
+import { tenantScope } from '../../entry/tenant-scope.ts'
 import { defineRow } from '../../row.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createWorkspaceAuthority } from './authority.ts'
@@ -41,6 +44,7 @@ export async function workspaceCombination(): Promise<WorkspaceBinding> {
 export const workspaceRow = defineRow({
   row: 'workspace',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [
       workspaceGovernanceKey,
@@ -49,7 +53,7 @@ export const workspaceRow = defineRow({
       workspaceSourcesKey,
       workspaceTypesKey,
     ],
-    injects: [storageKey],
+    injects: [storageKey, dynamisKey],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'body', phase: 'composition' },
@@ -57,6 +61,7 @@ export const workspaceRow = defineRow({
   async body(ctx, raw) {
     const { node } = workspaceConfig.parse(raw)
     const logger = ctx.logger('workspace')
+    ctx.plugin(workspaceTypesPlugin, { scopeOf: tenantScope })
     const provider = ctx.plugin(createWorkspaceLocalPlugin(), {
       node,
       sql: {

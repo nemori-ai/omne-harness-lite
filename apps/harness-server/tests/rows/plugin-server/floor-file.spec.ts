@@ -2,11 +2,11 @@ import { mkdtempSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServerSide } from '@omne-harness/plugin-host-local'
-import { fiberOf } from '@omne-harness/plugin-protocol'
+import { floorKeyOf } from '@omne-harness/plugin-protocol'
 import { describe, expect, it } from 'vitest'
 import { fileFloor, FLOOR_LIMIT } from '../../../src/rows/plugin-server/floor-file.ts'
 
-const TIDY = fiberOf('tidy', 'v1')
+const TIDY = floorKeyOf('tidy', 'v1')
 
 /** One run of the server: a floor on the same directory, with settling run when the test says. */
 function run(directory: string) {
@@ -148,7 +148,7 @@ describe('the floor under the loading of the server', () => {
     expect(side.states('alice')?.get('tidy')?.kind).toBe('loaded')
     third.settled()
     expect(run(directory).floor.rise('alice')).toEqual({
-      want: [fiberOf('tidy', 'v2')],
+      want: [floorKeyOf('tidy', 'v2')],
       held: false,
     })
   })
@@ -174,7 +174,7 @@ describe('the floor under the loading of the server', () => {
 })
 
 describe('a fall of the server traced to one plugin while it was running', () => {
-  const BOMB = fiberOf('bomb', 'v1')
+  const BOMB = floorKeyOf('bomb', 'v1')
   /** A run in which both were loaded and settled, and then the server went down in a call of `fiber`. */
   function fellIn(directory: string, fiber: string) {
     const { floor, settled } = run(directory)
@@ -239,5 +239,38 @@ describe('a fall of the server traced to one plugin while it was running', () =>
     const third = run(directory)
     third.floor.fell('alice', BOMB)
     expect(third.floor.rise('alice').held).toBe(false)
+  })
+})
+
+describe('a version the floor stops for its calls (T2)', () => {
+  const REASON = 'its calls failed 10 times in a row (each threw or ran past its time limit)'
+
+  it('is kept with the reason over the runs that follow, and says so', () => {
+    const directory = fresh()
+    const first = run(directory)
+    first.floor.rise('alice')
+    first.floor.want('alice', TIDY)
+    first.floor.stop?.('alice', TIDY, REASON)
+    const second = run(directory)
+    expect(second.floor.rise('alice')).toEqual({
+      want: [TIDY],
+      held: false,
+      stopped: [TIDY],
+      reasons: { [TIDY]: REASON },
+    })
+    expect(second.warned).toEqual([`tenant alice: it stopped ${TIDY}: ${REASON}`])
+    expect(run(directory).floor.rise('alice').reasons).toEqual({ [TIDY]: REASON })
+  })
+
+  it('lets it go when the tenant no longer wants that version, and keeps each tenant apart', () => {
+    const directory = fresh()
+    const first = run(directory)
+    first.floor.rise('alice')
+    first.floor.stop?.('alice', TIDY, REASON)
+    expect(run(directory).floor.rise('bob').stopped).toBeUndefined()
+    const second = run(directory)
+    second.floor.rise('alice')
+    second.floor.unwant('alice', TIDY)
+    expect(run(directory).floor.rise('alice')).toEqual({ want: [], held: false })
   })
 })

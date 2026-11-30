@@ -1,3 +1,4 @@
+import { createPageAskStore, type PageAskStore } from './page-version.ts'
 import {
   createFigureStore,
   type Fallen,
@@ -8,6 +9,7 @@ import {
   type ScopeSource,
   type ShellLogin,
   type ShellSlots,
+  type SidebarSide,
   type SlotConflict,
   type SlotName,
   type Toast,
@@ -79,6 +81,7 @@ export type ToldBoard = ToastBoard & {
   subscribe(listener: () => void): () => void
   dismiss(): void
   room(open: boolean): void
+  roomed(listener: () => void): () => void
 }
 
 /** What the page reads the slots through: the shell on the tree stands behind it once it loaded. */
@@ -185,14 +188,32 @@ function sizeRelay(): SizeRelay {
   }
 }
 
+export type KeyRelay = Readonly<{
+  changes(): Readonly<Record<string, string | null>>
+  bind(source: () => Readonly<Record<string, string | null>>): () => void
+}>
+
+function keyRelay(): KeyRelay {
+  let source: (() => Readonly<Record<string, string | null>>) | undefined
+  return {
+    changes: () => source?.() ?? {},
+    bind(next) {
+      source = next
+      return () => void (source === next && (source = undefined))
+    },
+  }
+}
+
 export type ShellState = {
   readonly slots: SlotRelay
+  readonly keys: KeyRelay
   readonly size: SizeRelay
   readonly palette: PaletteSwitch
   readonly lacks: LackRelay
   readonly redraw: RedrawRelay
   readonly phrases: PhraseRelay
   readonly told: ToldBoard
+  readonly pageAsk: PageAskStore
   readonly figure: FigureStore
   /** The modules that put each page, by page id. A page on show has one: that module is in front. */
   readonly pageOwners: Map<string, readonly object[]>
@@ -206,6 +227,7 @@ export type ShellState = {
   readonly outside: OutsideRelay
   readonly fallen: Watched<readonly Fallen[]> & { set(fallen: readonly Fallen[]): void }
   readonly appTokens: Watched<Tokens> & { set(tokens: Tokens): void }
+  readonly side: Watched<SidebarSide> & { set(side: SidebarSide): void }
   readonly knowsToken: (name: string) => boolean
   readonly tokens: () => readonly TokenNow[]
   dispose(): void
@@ -351,6 +373,7 @@ export function createToldBoard(): ToldBoard {
   const serials = new WeakMap<object, number>()
   let owners = 0
   let open = false
+  const waiting = new Set<() => void>()
   const keyOf = (owner: object, id: string): string => {
     let serial = serials.get(owner)
     if (serial === undefined) {
@@ -371,8 +394,14 @@ export function createToldBoard(): ToldBoard {
     subscribe: listener => said.subscribe(() => listener()),
     dismiss: () => said.set(undefined),
     room(next) {
+      const opened = next && !open
       open = next
       if (!next) said.set(undefined)
+      if (opened) for (const listener of Array.from(waiting)) listener()
+    },
+    roomed(listener) {
+      waiting.add(listener)
+      return () => void waiting.delete(listener)
     },
   }
 }
@@ -402,12 +431,14 @@ export function createShellState(
   })
   return {
     slots,
+    keys: keyRelay(),
     lacks: lackRelay(),
     redraw: redrawRelay(),
     size: sizeRelay(),
     palette: paletteSwitch(),
     phrases: phraseRelay(),
     told,
+    pageAsk: createPageAskStore(),
     figure: createFigureStore(),
     pageOwners: new Map(),
     login: watchedLogin(inner, notice),
@@ -420,6 +451,7 @@ export function createShellState(
     outside: outsideRelay(),
     fallen: cell<readonly Fallen[]>([]),
     appTokens: cell<Tokens>({}),
+    side: cell<SidebarSide>('start'),
     knowsToken: options.knowsToken ?? (() => false),
     tokens: options.tokens ?? (() => []),
     dispose() {

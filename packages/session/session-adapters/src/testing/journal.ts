@@ -1,8 +1,9 @@
 import { compactionGeneration } from '@omne-harness/agent-contract'
 import { pendingCalls } from './pending.ts'
 import { controlStageOf, controlTarget, type ToolControlRecord } from './journal-controls.ts'
-import { canonical, canonicalOfKept } from './canonical.ts'
+import { canonical, canonicalOfKept, copySharingKept, keep } from './canonical.ts'
 import { openEffectsAt, openSnapshotItems } from './execution-open-set.ts'
+import { stepOf } from './execution-progress.ts'
 import type { JournalCell, TransactionAnswer } from './root.ts'
 import { closedObligations, landClosed, landOnce } from './closed-items.ts'
 import { landEntry } from './closed-rows.ts'
@@ -44,7 +45,13 @@ import {
 import type {
   AcceptedInput,
   AgentCheckpoint,
-  ProducedResult,
+  AgentLoopJournal,
+  LoopJournalCommit,
+  LoopJournalOpen,
+  InputBatch,
+  LoopRecordEntry,
+  LoopRecordView,
+  StepId,
   AgentEvent,
   AgentEventBody,
   AgentExecutionId,
@@ -54,6 +61,7 @@ import type {
   CallerCommit,
   CommandReceipt,
   ConsumerRef,
+  Reply,
   ConsumptionId,
   ControlRecord,
   ControlStage,
@@ -132,9 +140,12 @@ import {
   operationText,
   revisionOf,
   openKey,
+  sameCheckpoint,
   semanticKey,
   sequenceOf,
   JOURNAL_OWNER,
+  activeAttachment,
+  latestAttachment,
 } from './journal-values.ts'
 import {
   advances,
@@ -161,7 +172,6 @@ import {
   type ExecutionView,
   type FactBody,
   type ParticipationKind,
-  type ProducerCall,
   type PublishedBatch,
   type ResultStage,
 } from '../journal/index.ts'
@@ -173,7 +183,6 @@ import {
   currentCandidate,
   currentObligations,
   currentRoute,
-  emptyFinishing,
   finishCheck,
   intentOf,
   projectionOf,
@@ -217,12 +226,33 @@ import {
   undetermined,
   validatedCustody,
 } from './journal-handoff-checks.ts'
-import { initialInputs, openedBlobs, openedFacts, openRefusal, stepBegun } from './journal-open.ts'
+import {
+  initialInputs,
+  inputHandoff,
+  openedBlobs,
+  openedExecution,
+  openedFacts,
+  openRefusal,
+  stepBegun,
+} from './journal-open.ts'
+import {
+  completeResponsibility,
+  eventFacts,
+  handledFact,
+  intendedFacts,
+  newEffectsOf,
+  participation,
+  producerCallOf,
+  responsibilityOf,
+} from './commit-steps.ts'
+import { createLoopJournal } from './journal-loop.ts'
 
 export type JointCommitKind = Exclude<CallerCommit['kind'], 'none'>
 
 export type JournalWrite =
   | 'open'
+  | 'openLoop'
+  | 'appendLoop'
   | 'attach'
   | 'detach'
   | 'commit'
@@ -240,8 +270,27 @@ export type JournalWrite =
   | 'record'
   | 'preserve'
 
+/** The writes that can join the Session in their own commit, through their caller. */
+export type JointWrite = 'commit' | 'appendLoop' | 'recordResult'
+
+export function writeCaller<P>(input: ExecutionMutation<P>, method: JointWrite): CallerCommit {
+  return method === 'recordResult'
+    ? (input as Parameters<AgentJournal<P>['recordResult']>[0]).transfer
+    : (input as Parameters<AgentJournal<P>['commit']>[0] | LoopJournalCommit<P>).caller
+}
+
+// A loop write or read needs the authority of the checkpoint one it stands beside.
+const LOOP_COUNTERPARTS: Readonly<Record<string, string>> = {
+  openLoop: 'open',
+  appendLoop: 'commit',
+  loadLoop: 'load',
+  status: 'load',
+}
+
 export type JournalRead =
   | 'load'
+  | 'loadLoop'
+  | 'status'
   | 'inputs'
   | 'readReplyAdmissions'
   | 'readFinish'
@@ -271,18 +320,15 @@ export const outrunParticipation: Failure = {
 }
 
 export type MemoryAgentJournalOptions<P> = Readonly<{
-  prepareResult?: (
-    input: ExecutionMutation<P>,
-    method: 'commit' | 'recordResult',
-  ) => Promise<Failure | undefined>
+  prepareResult?: (input: ExecutionMutation<P>, method: JointWrite) => Promise<Failure | undefined>
 
   qualifyParticipation?: (
     input: ExecutionMutation<P>,
-    method: 'commit' | 'recordResult',
+    method: JointWrite,
     receipt: CommandReceipt,
   ) => Promise<Outcome<JointDecision, Failure>>
 
-  participates?: (input: ExecutionMutation<P>, method: 'commit' | 'recordResult') => boolean
+  participates?: (input: ExecutionMutation<P>, method: JointWrite) => boolean
 
   retainedToolInvocationFaults?: boolean
 
@@ -317,6 +363,8 @@ export type MemoryAgentJournalOptions<P> = Readonly<{
 
 export type MemoryAgentJournal<P> = Readonly<{
   port: AgentJournal<P>
+  loopPort: AgentLoopJournal<P>
+  status(input: Access<P> & Readonly<{ execution: AgentExecutionId }>): Reply<ExecutionStatus>
   provider: AgentReceivedProvider<P, ContentBlock> & {
     received: NonNullable<AgentReceivedProvider<P, ContentBlock>['received']>
   }
@@ -377,7 +425,7 @@ export type SessionReplyAdmissionControls = Readonly<{
   ): boolean
 }>
 
-type Attachment = {
+export type Attachment = {
   authority: Authority
   grant: DurableEvidence | null
   status: 'active' | 'detached' | 'superseded'
@@ -399,12 +447,11 @@ export const DEFAULT_REPLY_ADMISSION_RULE: Adoption = Object.freeze({
   digest: 'memory:reply-admission-projection',
 })
 
-export type MemoryExecution = {
+export type ExecutionCommon = {
   id: AgentExecutionId
   tenant: TenantId
   revision: number
   state: JournalCommitState | Extract<ExecutionState, { kind: 'ended' }>
-  checkpoint: AgentCheckpoint
   attachments: Attachment[]
   inputs: AcceptedInput[]
   inputRevisions: Map<InputId, number>
@@ -432,6 +479,20 @@ export type MemoryExecution = {
   finishing: FinishingRecords
   serial: number
 }
+
+export type LoopProgress = {
+  entries: LoopRecordEntry[]
+  view: LoopRecordView
+  definition: Adoption
+  step: StepId
+  inputBatch: InputBatch | null
+}
+type CheckpointProgress = { checkpoint: AgentCheckpoint; loop: null }
+export type ExecutionProgress = CheckpointProgress | { checkpoint: null; loop: LoopProgress }
+export type MemoryExecution = ExecutionCommon & ExecutionProgress
+export type CheckpointExecution = ExecutionCommon & CheckpointProgress
+export type LoopExecution = ExecutionCommon & { checkpoint: null; loop: LoopProgress }
+export type ExecutionStatus = Pick<ExecutionSnapshot, 'revision' | 'output'>
 
 export type HandoffRecord = {
   handoff: HandoffReference
@@ -528,6 +589,11 @@ const STAGES: Readonly<Record<ExecutionControl['kind'], ReadonlySet<ControlStage
 }
 
 const answer = <R>(value: Outcome<R, Failure>): Attempt<R> => ({ kind: 'answer', value })
+type Opened = Readonly<{ receipt: CommandReceipt; authority: Authority }>
+const openedIn = (derived: Answer): Opened => {
+  if (derived.kind !== 'authority') throw new TypeError('an open answers its Authority')
+  return { receipt: derived.receipt, authority: derived.authority }
+}
 const denied = (action: string): Failure => ({ kind: 'denied', action })
 const conflict = (operation: AgentOperationId): Extract<Failure, { kind: 'conflict' }> => ({
   kind: 'conflict',
@@ -692,24 +758,6 @@ function attachedRecord(
   }
 }
 
-function sameShape(checkpoint: AgentCheckpoint): AgentCheckpoint {
-  return {
-    ...checkpoint,
-    adoptedRequest: checkpoint.adoptedRequest ?? null,
-  }
-}
-
-function producerCallOf(result: ProducedResult): ProducerCall {
-  return {
-    ...(result.producer.kind === 'compaction'
-      ? { producer: 'compaction' as const, task: result.producer.task }
-      : { producer: result.producer.kind, call: String(result.producer.call) }),
-    version: result.version,
-    delivery: result.delivery,
-    source: copy(result.source),
-  }
-}
-
 function handoffsOf(
   execution: Execution,
   custody: (handoff: HandoffReference) => ExecutionHandoff['custody'],
@@ -752,21 +800,6 @@ function acceptanceFailure(
   return undefined
 }
 
-function inputHandoff(
-  acceptance: OriginalInputAcceptance,
-  operation: AgentOperationId,
-  revision: number,
-): HandoffRecord {
-  return {
-    handoff: copy(acceptance.handoff),
-    request: copy(acceptance.outcome.request),
-    prepared: null,
-    resolution: { kind: 'recorded', outcome: copy(acceptance.outcome) },
-    history: { kind: 'committed', operation, revision: revisionOf(revision) },
-    retirement: null,
-  }
-}
-
 export function createJournal<P>(
   cell: JournalCell<P>,
   options: MemoryAgentJournalOptions<P> = {},
@@ -803,6 +836,8 @@ export function createJournal<P>(
 
   function qualificationsOf(action: string, input: object): readonly string[] {
     if (action === 'preserve') return ['materials.preserve']
+    const counterpart = LOOP_COUNTERPARTS[action]
+    if (counterpart !== undefined) return [counterpart]
     if (action !== 'commitSettlement' || !('kind' in input)) return [action]
     switch (input.kind) {
       case 'establish-cancellation':
@@ -832,6 +867,78 @@ export function createJournal<P>(
     return succeed(execution)
   }
 
+  function ownedCheckpoint(
+    input: Access<P> & Readonly<{ execution: AgentExecutionId }>,
+    action: string,
+  ): Outcome<CheckpointExecution, Failure> {
+    const found = owned(input, action)
+    if ('failure' in found) return found
+    const execution = found.ok
+    return execution.loop === null
+      ? succeed(execution)
+      : fail(invalid('execution', `a loop execution keeps no checkpoint for ${action}`))
+  }
+
+  function ownedLoop(
+    input: Access<P> & Readonly<{ execution: AgentExecutionId }>,
+    action: string,
+  ): Outcome<LoopExecution, Failure> {
+    const found = owned(input, action)
+    if ('failure' in found) return found
+    const execution = found.ok
+    return execution.loop === null
+      ? fail(invalid('execution', `a checkpoint execution keeps no loop record for ${action}`))
+      : succeed(execution)
+  }
+
+  type OpenInput = Parameters<AgentJournal<P>['open']>[0] | LoopJournalOpen<P>
+
+  function openAdmission(
+    action: 'open' | 'openLoop',
+    input: OpenInput,
+    key: string,
+  ): Readonly<{ answer: Attempt<Opened> }> | Readonly<{ authority: Authority }> {
+    const { originals, runtime } = input
+    const existing = state().executions.get(executionKey(input.tenant, input.execution))
+    if (existing !== undefined && !tenantEquals(existing.tenant, input.tenant))
+      return { answer: answer(fail(denied(action))) }
+    const original = recognizedAnswer<Opened>(state(), input, key)
+    if (original !== undefined) return { answer: answer(original) }
+    if (existing !== undefined) return { answer: answer(fail(conflict(input.operation))) }
+    const malformed =
+      originals.map(item => acceptanceFailure('open', input, item)).find(Boolean) ??
+      openRefusal(originals, runtime)
+    if (malformed !== undefined) return { answer: answer(fail(malformed)) }
+    if (
+      !grantHolds({ ...input, grant: runtime.grant }, 'open') ||
+      initialInputs(originals).some(value => value.source === null)
+    )
+      return { answer: answer(fail(denied(action))) }
+    return {
+      authority: {
+        execution: input.execution,
+        executionAttachment: attachmentIdOf(input.execution, 1),
+        instance: runtime.instance,
+        generation: '1',
+        source: attachmentEvidence(input.execution, 'attach', 1, 1),
+      },
+    }
+  }
+
+  function storeOpened(
+    input: OpenInput,
+    authority: Authority,
+    revision: number,
+    serial: number,
+    progress: ExecutionProgress,
+  ): Execution {
+    const scope = admissionScope(input.tenant, input.execution)
+    const ledger = originLedger(scope, admissionRule, revision)
+    const execution = openedExecution(input, authority, revision, serial, progress, ledger)
+    state().executions.set(executionKey(input.tenant, input.execution), execution)
+    return execution
+  }
+
   function nextEvidence(execution: Execution, what: string, revision: number): DurableEvidence {
     const serial = execution.serial + 1
     if (cell.writing()) execution.serial = serial
@@ -841,7 +948,7 @@ export function createJournal<P>(
   }
 
   function reservedReceipt(
-    method: 'commit' | 'recordResult',
+    method: JointWrite,
     input: ExecutionMutation<P>,
     key: string,
   ): CommandReceipt | undefined {
@@ -873,15 +980,6 @@ export function createJournal<P>(
       evidence,
       state,
     }
-  }
-
-  function latestAttachment(execution: Execution): Attachment | undefined {
-    return execution.attachments.at(-1)
-  }
-
-  function activeAttachment(execution: Execution): Attachment | undefined {
-    const latest = latestAttachment(execution)
-    return latest?.status === 'active' ? latest : undefined
   }
 
   function holds(execution: Execution, authority: Authority): boolean {
@@ -939,11 +1037,8 @@ export function createJournal<P>(
       cell.transact(input, method, () =>
         run(method, fault, input, key, prepare, beforeRecognition, decision, onDropped, keeping),
       )
-    if (method === 'commit' || method === 'recordResult') {
-      const caller =
-        method === 'commit'
-          ? (input as Parameters<AgentJournal<P>['commit']>[0]).caller
-          : (input as Parameters<AgentJournal<P>['recordResult']>[0]).transfer
+    if (method === 'commit' || method === 'appendLoop' || method === 'recordResult') {
+      const caller = writeCaller(input, method)
       const participates = options.participates?.(input, method) ?? caller.kind !== 'none'
       if (participates && options.qualifyParticipation) {
         const receipt = reservedReceipt(method, input, key)
@@ -984,7 +1079,9 @@ export function createJournal<P>(
     const fault = writeFaults.get(method)?.shift()
     const target = state().executions.get(executionKey(input.tenant, input.execution))
     const foreign =
-      target === undefined ? method !== 'open' : !tenantEquals(target.tenant, input.tenant)
+      target === undefined
+        ? method !== 'open' && method !== 'openLoop'
+        : !tenantEquals(target.tenant, input.tenant)
     if (foreign) return fail(denied(method))
     for (const name of qualificationsOf(method, input)) {
       const refused = cell.authorize(input, name)
@@ -1198,7 +1295,7 @@ export function createJournal<P>(
     const landed = landOnce(agent, prior, batch)
     if (landed === null) return fail(conflict(input.operation))
     for (const [digest, value] of prepared.blobs)
-      if (!agent.blobs.has(digest)) agent.blobs.set(digest, copy(value))
+      if (!agent.blobs.has(digest)) agent.blobs.set(digest, copySharingKept(value))
     agent.log = [...agent.log, batch]
     agent.view = landed
     const folded = agent.view.executions.get(input.execution)
@@ -1226,7 +1323,7 @@ export function createJournal<P>(
     if (owed !== null) {
       const amended: PublishedBatch = { ...batch, facts: [...batch.facts, ...owed.facts] }
       for (const [digest, value] of owed.blobs)
-        if (!agent.blobs.has(digest)) agent.blobs.set(digest, copy(value))
+        if (!agent.blobs.has(digest)) agent.blobs.set(digest, copySharingKept(value))
       agent.log = [...agent.log.slice(0, -1), amended]
       agent.view = landClosed(agent, prior, amended)
     }
@@ -1388,7 +1485,7 @@ export function createJournal<P>(
     }
   }
 
-  function snapshotOf(execution: Execution): Outcome<ExecutionSnapshot, Failure> {
+  function snapshotOf(execution: CheckpointExecution): Outcome<ExecutionSnapshot, Failure> {
     const replyAdmissions = admissionProjectionOf(
       admissionScope(execution.tenant, execution.id),
       execution.admissionLedger,
@@ -1398,12 +1495,11 @@ export function createJournal<P>(
     const unresolved: AgentOperationId[] = []
     for (const [, record] of state().operations.pendingOf(execution.id))
       if (pendingOf(record, execution)) unresolved.push(record.operation)
-    const emitted = execution.events.length
     const groups = custodyGroups(execution)
     const shown = stateOf(execution)
-    // One-level copy is enough: the core replaces elements and never mutates them in place, so a snapshot keeps what it saw. A deep copy cost every `load` the whole history.
+    // The core replaces elements and never mutates them in place, so a snapshot keeps what it saw. What the core keeps is shared, not copied: a copy cost every `load` the whole history.
     return succeed<ExecutionSnapshot>({
-      ...copy({
+      ...copySharingKept({
         execution: execution.id,
         revision: revisionOf(execution.revision),
         state: shown,
@@ -1415,10 +1511,7 @@ export function createJournal<P>(
         unresolved,
         finishObligations: currentObligations(execution.finishing) ?? null,
         settlement: settlementOf(execution.finishing),
-        output: {
-          emittedThrough: emitted === 0 ? null : String(emitted),
-          acknowledgedThrough: execution.acknowledged === 0 ? null : String(execution.acknowledged),
-        },
+        output: outputOf(execution),
       }),
       controls: [...execution.controls],
       terminalObservations: [...execution.observations],
@@ -1455,7 +1548,7 @@ export function createJournal<P>(
     return found
   }
 
-  function ledgerSource(execution: Execution) {
+  function ledgerSource(execution: CheckpointExecution) {
     return {
       id: execution.id,
       execution: `${cell.namespace}/${execution.id}`,
@@ -1482,7 +1575,7 @@ export function createJournal<P>(
     facts: readonly FactBody[],
   ) {
     const execution = state().executions.get(executionKey(tenant, id))
-    if (execution === undefined || room <= 0) return null
+    if (execution === undefined || execution.loop !== null || room <= 0) return null
     const source = ledgerSource(execution)
     const changes = obligationChanges(
       [...callObligations(source), ...resultObligations(source)],
@@ -1498,7 +1591,7 @@ export function createJournal<P>(
   }
 
   function obligationsOf(
-    execution: Execution,
+    execution: CheckpointExecution,
     candidate: FinishCandidate,
     operation: AgentOperationId,
   ): ReturnType<typeof buildObligations> {
@@ -1614,7 +1707,7 @@ export function createJournal<P>(
   }
 
   function handoffWrite(
-    execution: Execution,
+    execution: CheckpointExecution,
     input: JournalCommit<P>,
   ): Outcome<HandoffApply, Failure> {
     const change = input.handoff
@@ -1639,7 +1732,7 @@ export function createJournal<P>(
   }
 
   function resolvedHandoff(
-    execution: Execution,
+    execution: CheckpointExecution,
     input: JournalCommit<P>,
     outcome: Extract<NonNullable<JournalCommit<P>['handoff']>, { kind: 'resolve' }>['outcome'],
   ): Outcome<HandoffApply, Failure> {
@@ -1778,7 +1871,7 @@ export function createJournal<P>(
   }
 
   function settleCandidate(
-    execution: Execution,
+    execution: CheckpointExecution,
     input: CandidateVariant,
     key: string,
   ): Attempt<SettlementResult> {
@@ -2022,7 +2115,7 @@ export function createJournal<P>(
   }
 
   function settleCustody(
-    execution: Execution,
+    execution: CheckpointExecution,
     input: CustodyRequest<P>,
     key: string,
   ): Attempt<SettlementResult> {
@@ -2261,36 +2354,13 @@ export function createJournal<P>(
     open(input) {
       const key = openKey(input)
       const { originals, runtime } = input
-      const initial = initialInputs(originals)
       return write('open', input, key, () => {
-        const existing = state().executions.get(executionKey(input.tenant, input.execution))
-        if (existing !== undefined && !tenantEquals(existing.tenant, input.tenant)) {
-          return answer(fail(denied('open')))
-        }
-        const original = recognizedAnswer<{ receipt: CommandReceipt; authority: Authority }>(
-          state(),
-          input,
-          key,
-        )
-        if (original !== undefined) return answer(original)
-        if (existing !== undefined) return answer(fail(conflict(input.operation)))
-        const malformed =
-          originals.map(item => acceptanceFailure('open', input, item)).find(Boolean) ??
-          openRefusal(originals, runtime)
-        if (malformed !== undefined) return answer(fail(malformed))
-        if (!grantHolds({ ...input, grant: runtime.grant }, 'open'))
-          return answer(fail(denied('open')))
-        if (initial.some(value => value.source === null)) return answer(fail(denied('open')))
-        const authority: Authority = {
-          execution: input.execution,
-          executionAttachment: attachmentIdOf(input.execution, 1),
-          instance: runtime.instance,
-          generation: '1',
-          source: attachmentEvidence(input.execution, 'attach', 1, 1),
-        }
+        const admitted = openAdmission('open', input, key)
+        if ('answer' in admitted) return admitted.answer
+        const { authority } = admitted
         const checkpoint = input.checkpoint
         const bound = receiving.newBindings(
-          { id: input.execution, tenant: input.tenant, checkpoint, effects: [] },
+          { id: input.execution, tenant: input.tenant, checkpoint, loop: null, effects: [] },
           runtime.instance,
         )
         const facts: FactBody[] = [
@@ -2313,55 +2383,12 @@ export function createJournal<P>(
           facts,
           blobs,
           kinds: [],
-          derive: derived => {
-            if (derived.kind !== 'authority') throw new TypeError('an open answers its Authority')
-            return { receipt: derived.receipt, authority: derived.authority }
-          },
+          derive: openedIn,
           project: (batch, view) => {
-            const execution: Execution = {
-              id: input.execution,
-              tenant: input.tenant,
-              revision: view.revision,
-              state: { kind: 'advancing' },
+            const execution = storeOpened(input, authority, view.revision, batch.pub, {
               checkpoint: checkpointOf(view, state().blobs),
-              attachments: [
-                {
-                  authority,
-                  grant: runtime.grant,
-                  status: 'active',
-                  handoff: null,
-                  handoffRevision: 0,
-                },
-              ],
-              inputs: initial.map(value => copy(value)),
-              inputRevisions: new Map(initial.map(value => [value.id, view.revision])),
-              events: [],
-              retainedFrom: 1,
-              acknowledged: 0,
-              acknowledgedAt: 0,
-              controls: [],
-              results: [],
-              resultRevisions: new Map(),
-              effects: [],
-              observations: [],
-              stageReceipts: new Map(),
-              observed: new Map(),
-              admissions: [],
-              admissionLedger: originLedger(
-                admissionScope(input.tenant, input.execution),
-                admissionRule,
-                view.revision,
-              ),
-              entries: [],
-              deliveries: new Map(),
-              handoffs: originals.map(acceptance =>
-                inputHandoff(acceptance, input.operation, view.revision),
-              ),
-              custodyAttempts: new Map(),
-              finishing: emptyFinishing(),
-              serial: batch.pub,
-            }
-            state().executions.set(executionKey(input.tenant, input.execution), execution)
+              loop: null,
+            })
             receiving.applyBindings(execution, bound)
           },
         }
@@ -2411,7 +2438,7 @@ export function createJournal<P>(
             ...fenced,
             {
               kind: 'cursor.moved',
-              step: execution.checkpoint.step,
+              step: stepOf(execution),
               members: { state: 'reconciling' },
             },
           ],
@@ -2475,7 +2502,7 @@ export function createJournal<P>(
             },
             {
               kind: 'cursor.moved',
-              step: execution.checkpoint.step,
+              step: stepOf(execution),
               members: { state: 'suspended' },
             },
           ],
@@ -2497,9 +2524,10 @@ export function createJournal<P>(
     },
 
     commit(input) {
+      keep(input.checkpoint)
       const key = semanticKey('commit', input)
       const prepare = (): Attempt<CommandReceipt> => {
-        const found = owned(input, 'commit')
+        const found = ownedCheckpoint(input, 'commit')
         if ('failure' in found) return answer(found)
         const execution = found.ok
         const allocated = input.events.find(
@@ -2551,17 +2579,8 @@ export function createJournal<P>(
           route?.kind === 'author' &&
           route.beforeTerminal === null &&
           !beforeTerminalOpen(input.checkpoint)
-        let newEffect = false
-        for (const effect of input.effects) {
-          const known = execution.effects.find(existing => existing.action === effect.action)
-          if (
-            known !== undefined &&
-            semanticKey('effect', known) !== semanticKey('effect', effect)
-          ) {
-            return answer(fail(conflict(input.operation)))
-          }
-          if (known === undefined) newEffect = true
-        }
+        const added = newEffectsOf(execution, input.effects, input.operation)
+        if (!('ok' in added)) return answer(added)
         let admission: ModelReplyAdmission | null = null
         if (input.replyAdmission !== null) {
           const fact = input.replyAdmission
@@ -2594,19 +2613,10 @@ export function createJournal<P>(
                   },
                   consumption: compacted.consumption,
                 }
-        const resultIndex =
-          consumed === null
-            ? -1
-            : execution.results.findIndex(
-                item =>
-                  sameValue(item.result, consumed.result) &&
-                  item.consumption === consumed.consumption,
-              )
-        const responsibility = execution.results[resultIndex]
-        if (consumed !== null && responsibility === undefined)
-          return answer(
-            fail(invalid('caller', 'the result has no durable consumer responsibility')),
-          )
+        const held = consumed === null ? null : responsibilityOf(execution, consumed)
+        if (held !== null && !('ok' in held)) return answer(held)
+        const kept = held === null ? null : held.ok
+        const responsibility = kept?.held
         if (compacted !== null) {
           const task = execution.checkpoint.compaction
           const preparation = execution.checkpoint.requestPreparation
@@ -2649,37 +2659,16 @@ export function createJournal<P>(
           !sameValue(responsibility?.completion, input.caller.completion)
         )
           return answer(fail(conflict(input.operation)))
-        if (input.caller.kind !== 'none') {
-          const response = responses.get(input.caller.kind)?.shift() ?? 'participate'
-          switch (response) {
-            case 'participate':
-              break
-            case 'fail':
-              return answer(
-                fail({
-                  kind: 'unavailable',
-                  owner: JOURNAL_OWNER,
-                  diagnostic: `${input.caller.kind} participant failed`,
-                }),
-              )
-            case 'fail-unknown':
-              return { kind: 'unknown' }
-            case 'conflict':
-              return answer(fail({ kind: 'changed' }))
-            case 'unsupported':
-              return answer(fail({ kind: 'unsupported' }))
-            default: {
-              const _exhaustive: never = response
-              return _exhaustive
-            }
-          }
-        }
+        const refused =
+          input.caller.kind === 'none'
+            ? undefined
+            : participation<CommandReceipt>(responses, input.caller.kind)
+        if (refused !== undefined) return refused
         const unchanged =
-          semanticKey('checkpoint', sameShape(execution.checkpoint)) ===
-            semanticKey('checkpoint', sameShape(input.checkpoint)) &&
+          sameCheckpoint(execution.checkpoint, input.checkpoint) &&
           semanticKey('state', execution.state) === semanticKey('state', input.state) &&
           input.events.length === 0 &&
-          !newEffect &&
+          added.ok.length === 0 &&
           !establishes &&
           !proves &&
           admission === null &&
@@ -2700,15 +2689,7 @@ export function createJournal<P>(
         const facts: FactBody[] = []
         const blobs: Blob[] = []
         const completion = caller.kind === 'processed' ? caller.completion : evidence
-        if (consumed !== null)
-          facts.push({
-            kind: 'result.handled',
-            consumption: consumed.consumption,
-            result: producerCallOf(consumed.result),
-            stage: 'processed',
-            evidence: copy(completion),
-            step: null,
-          })
+        if (consumed !== null) facts.push(handledFact(consumed, completion, null))
         const view = viewOf(execution.id)
         const taken = input.checkpoint.inputBatch
         if (
@@ -2737,58 +2718,15 @@ export function createJournal<P>(
         if (closed === null)
           return answer(fail(invalid('checkpoint.voided', 'the voided request was not adopted')))
         facts.push(...closed)
-        for (const body of input.events) {
-          if (body.kind === 'input-taken') facts.push(stepBegun(input.checkpoint.step, body.batch))
-          if (body.kind === 'waiting') {
-            blobs.push(blobOf(body.waits))
-            facts.push({
-              kind: 'wait.entered',
-              step: input.checkpoint.step,
-              waits: refOf(body.waits),
-            })
-          }
-          if (body.kind === 'message' && admission === null) {
-            blobs.push(blobOf(body.message))
-            facts.push({
-              kind: 'message.published',
-              step: input.checkpoint.step,
-              message: refOf(body.message),
-              source: copy(body.source),
-            })
-          }
-          if (body.kind === 'producer')
-            facts.push({
-              kind: 'result.handled',
-              consumption: body.consumption,
-              result: producerCallOf(body.result),
-              stage: 'processed',
-              evidence,
-              step: input.checkpoint.step,
-            })
-          if (body.kind === 'control') {
-            const record = execution.controls.find(item => item.operation === body.operation)
-            if (record !== undefined)
-              facts.push(
-                controlStageOf(
-                  record,
-                  body.stage,
-                  body.state,
-                  copy(body.source),
-                  input.checkpoint.step,
-                ),
-              )
-          }
-        }
-        for (const effect of input.effects)
-          if (!execution.effects.some(existing => existing.action === effect.action))
-            facts.push({
-              kind: 'call.intended',
-              action: effect.action,
-              step: input.checkpoint.step,
-              pending: copy(effect.pending),
-              authority: copy(effect.authority),
-              request: null,
-            })
+        const { step } = input.checkpoint
+        const brought = eventFacts(execution, input.events, {
+          step,
+          evidence,
+          taken: () => step,
+          publishes: admission === null,
+        })
+        facts.push(...brought.facts, ...intendedFacts(added.ok, step))
+        blobs.push(...brought.blobs)
         const admitted =
           admission === null
             ? null
@@ -2907,23 +2845,11 @@ export function createJournal<P>(
               throw new TypeError('the commit batch reached another revision than it judged')
             handoffChange.ok(revision, evidence)
             const checkpoint = checkpointOf(folded, state().blobs)
-            if (
-              semanticKey('checkpoint', sameShape(checkpoint)) !==
-              semanticKey('checkpoint', sameShape(input.checkpoint))
-            )
+            if (!sameCheckpoint(checkpoint, input.checkpoint))
               throw new TypeError('the folded facts name another checkpoint than the commit')
             execution.checkpoint = checkpoint
-            if (consumed !== null && responsibility !== undefined) {
-              execution.results[resultIndex] = { ...responsibility, completion: copy(completion) }
-              execution.resultRevisions.set(
-                semanticKey('responsibility', [
-                  consumed.result.producer,
-                  consumed.result.version,
-                  consumed.consumption,
-                ]),
-                revision,
-              )
-            }
+            if (consumed !== null && kept !== null)
+              completeResponsibility(execution, consumed, kept, completion, revision)
             receiving.applyBindings(execution, bound)
             execution.state = copy(input.state)
             for (const effect of input.effects) {
@@ -3461,7 +3387,7 @@ export function createJournal<P>(
         input,
         key,
         () => {
-          const found = owned(input, 'prepareFinish')
+          const found = ownedCheckpoint(input, 'prepareFinish')
           if ('failure' in found) return answer(found)
           const execution = found.ok
           const original = recognizedAnswer<Issued>(state(), input, key)
@@ -3543,7 +3469,7 @@ export function createJournal<P>(
         input,
         key,
         () => {
-          const found = owned(input, 'tryFinish')
+          const found = ownedCheckpoint(input, 'tryFinish')
           if ('failure' in found) return answer(found)
           const execution = found.ok
           const original = recognizedAnswer<FinishResult>(state(), input, key)
@@ -3662,7 +3588,7 @@ export function createJournal<P>(
         blobs: state().blobs,
       }))
       const prepare = (): Attempt<SettlementResult> => {
-        const found = owned(input, 'commitSettlement')
+        const found = ownedCheckpoint(input, 'commitSettlement')
         if ('failure' in found) return answer(found)
         const execution = found.ok
         const original = recognizedAnswer(state(), input, key, keeping)
@@ -3688,7 +3614,7 @@ export function createJournal<P>(
     recordTerminalObservation(input) {
       const key = semanticKey('recordTerminalObservation', input)
       const prepare = (): Attempt<CommandReceipt> => {
-        const found = owned(input, 'recordTerminalObservation')
+        const found = ownedCheckpoint(input, 'recordTerminalObservation')
         if ('failure' in found) return answer(found)
         const execution = found.ok
         const original = recognizedAnswer<CommandReceipt>(state(), input, key)
@@ -3762,7 +3688,7 @@ export function createJournal<P>(
     async load(input) {
       const fault = readFault('load')
       if (fault !== undefined) return fault
-      const found = owned(input, 'load')
+      const found = ownedCheckpoint(input, 'load')
       if ('failure' in found) return found
       admissionStatistics.loads += 1
       return snapshotOf(found.ok)
@@ -3780,6 +3706,7 @@ export function createJournal<P>(
       const found = owned(input, 'readFinish')
       if ('failure' in found) return found
       const execution = found.ok
+      if (execution.loop !== null) return loops.intent(execution)
       if (execution.state.kind !== 'settling' && execution.state.kind !== 'ended')
         return succeed(null)
       const intent = intentOf(execution.finishing)
@@ -3943,8 +3870,54 @@ export function createJournal<P>(
     },
     ...(options.custodian === undefined ? {} : { custodian: options.custodian }),
   })
+  function outputOf(execution: Execution): ExecutionSnapshot['output'] {
+    const emitted = execution.events.length
+    return {
+      emittedThrough: emitted === 0 ? null : String(emitted),
+      acknowledgedThrough: execution.acknowledged === 0 ? null : String(execution.acknowledged),
+    }
+  }
+
+  async function status(
+    input: Access<P> & Readonly<{ execution: AgentExecutionId }>,
+  ): Reply<ExecutionStatus> {
+    const fault = readFault('status')
+    if (fault !== undefined) return fault
+    const found = owned(input, 'status')
+    if ('failure' in found) return found
+    return succeed({ revision: revisionOf(found.ok.revision), output: outputOf(found.ok) })
+  }
+
+  const loops = createLoopJournal<P>({
+    write,
+    admit: (input, key) => openAdmission('openLoop', input, key),
+    derive: openedIn,
+    store: (input, authority, revision, serial, loop) =>
+      storeOpened(input, authority, revision, serial, { checkpoint: null, loop }),
+    owned: ownedLoop,
+    recognized: (input, key) => recognizedAnswer(state(), input, key),
+    holds,
+    readFault,
+    ownEvidence,
+    plannedReceipt,
+    appendEvents,
+    watermarkOf: execution => ranges.watermarkOf(execution),
+    standingOf: execution => ({
+      history: journalEvidence(`${cell.namespace}/${execution.id}/history`, execution.revision),
+      executionAttachment: activeAttachment(execution)?.authority ?? null,
+    }),
+    participation: kind => participation(responses, kind),
+    participates: kind => participants.has(kind),
+    newBindings: receiving.newBindings,
+    applyBindings: receiving.applyBindings,
+    viewOf,
+    damaged,
+  })
+
   return {
     port,
+    loopPort: loops.port,
+    status,
     provider: { journal: port, ...receiving.ports },
     targets: receiving.targets,
     toolTargets: receiving.toolTargets,
@@ -3956,7 +3929,11 @@ export function createJournal<P>(
         const key = retainedFaultKey(input)
         if (key === undefined) return { kind: 'rejected', reason: 'invalid-input' }
         const execution = state().executions.get(executionKey(input.tenant, input.execution))
-        if (execution === undefined || !tenantEquals(execution.tenant, input.tenant)) {
+        if (
+          execution === undefined ||
+          execution.loop !== null ||
+          !tenantEquals(execution.tenant, input.tenant)
+        ) {
           return { kind: 'rejected', reason: 'target-unavailable' }
         }
         const index = execution.controls.findIndex(record => record.operation === input.control)
@@ -4030,7 +4007,8 @@ export function createJournal<P>(
           value => value.id === id && (tenant === undefined || tenantEquals(tenant, value.tenant)),
         )
         const execution = matches.length === 1 ? matches[0] : undefined
-        if (execution === undefined || execution.state.kind === 'ended') return false
+        if (execution === undefined || execution.loop !== null || execution.state.kind === 'ended')
+          return false
         const finishing = execution.finishing
         const revision = execution.revision + 1
         const legacy = (what: string): DurableEvidence =>
@@ -4079,7 +4057,12 @@ export function createJournal<P>(
       seed(id, count, tenant) {
         return cell.mutateExecution(id, () => {
           const execution = only(id, tenant)
-          if (execution === undefined || execution.state.kind === 'ended') return false
+          if (
+            execution === undefined ||
+            execution.loop !== null ||
+            execution.state.kind === 'ended'
+          )
+            return false
           const scope = admissionScope(execution.tenant, execution.id)
           const revision = execution.revision + 1
           const records = [...execution.admissions]

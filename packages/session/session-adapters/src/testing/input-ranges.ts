@@ -1,5 +1,6 @@
 import type { DurableEvidence, InputBatchId } from '@omne-harness/agent-contract'
 import { takenRange, type Batch, type Range } from '../journal/inputs.ts'
+import { heldBatch } from './execution-progress.ts'
 import type { MemoryExecution } from './journal.ts'
 import { journalEvidence } from './journal-values.ts'
 
@@ -27,14 +28,15 @@ export function createInputRanges(
       execution.events.forEach(event => {
         if (event.body.kind === 'input-taken') learn(event.body.batch)
       })
-      if (execution.checkpoint.inputBatch !== null) learn(execution.checkpoint.inputBatch)
+      const held = heldBatch(execution)
+      if (held !== null) learn(held)
       value = learned
       memos.set(at, value)
     }
     return value
   }
   const inputBoundary = (execution: MemoryExecution): Range => {
-    const taken = execution.checkpoint.inputBatch
+    const taken = heldBatch(execution)
     const range = taken === null ? undefined : memo(execution).batches.get(taken.id)
     if (taken !== null && range === undefined)
       throw new Error('original input batch range is unavailable')
@@ -50,7 +52,7 @@ export function createInputRanges(
     },
     inputBoundary,
     takenFrom(execution: MemoryExecution): number {
-      const taken = execution.checkpoint.inputBatch
+      const taken = heldBatch(execution)
       return taken === null ? 0 : (memo(execution).batches.get(taken.id)?.from ?? 0)
     },
     watermarkRange(execution: MemoryExecution, record: string): Range | undefined {

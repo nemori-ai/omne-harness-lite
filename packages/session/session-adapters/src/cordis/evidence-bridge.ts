@@ -125,13 +125,14 @@ function refusalOf(guard: GuardCommand, command: SessionCommand, tenant: string)
 }
 
 // What a person declares adopts nothing from the deployment; its qualification is checked at the
-// commit, a model's target by Model before it, and a workspace's attachment by Workspace before it.
+// commit, a model's or a loop's target by its owner before it, and a workspace's by Workspace.
 const PERSON_DECLARATIONS: ReadonlySet<string> = new Set([
   'authorization-expression',
   'permission-assignment',
   'permission-mode',
   'model',
   'workspace',
+  'loop',
 ])
 
 export class SessionEvidenceBridgeProvider<P = unknown> extends SessionEvidenceBridgeService<P> {

@@ -119,7 +119,7 @@ describe('serve process', () => {
       scope: 'serving',
       accepting: true,
       outcome: 'ready',
-      implementations: { real: 126, 'contract-double': 0, 's0-double': 2 },
+      implementations: { real: 129, 'contract-double': 0, 's0-double': 2 },
     })
     expect(of('shutdown-result')[0]).toMatchObject({ overall: 'settled' })
     expect(out.stderr).toContain('serve: stop requested: stdin closed')
@@ -209,10 +209,12 @@ describe('serve process', () => {
     expect(startup.stuck).toEqual(
       [...states].filter(([, state]) => state === 'LOADING').map(([id]) => id),
     )
-    expect(startup.stuck).toEqual(expect.arrayContaining(['tool-instances', 'tool-environments']))
+    expect(startup.stuck).toEqual(
+      expect.arrayContaining(['tool-instances', 'execution-environment']),
+    )
     expect(out.records.at(-1)?.kind).toBe('shutdown-result')
     expect(out.stderr).toMatch(
-      /root disposal did not settle within 1500 ms; the process ends without it; stuck rows: .*tool-environments/,
+      /root disposal did not settle within 1500 ms; the process ends without it; stuck rows: .*execution-environment/,
     )
   })
 

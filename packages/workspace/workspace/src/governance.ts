@@ -43,8 +43,13 @@ type Taken =
   | Extract<Answer<never>, { kind: 'not-performed' | 'unavailable' }>
 
 /** Finds the type that takes an address. */
-async function take(types: TypeLookup, address: string, named: TypeName | null): Promise<Taken> {
-  const candidates = named === null ? types.specificFirst() : [types.named(named)]
+async function take(
+  types: TypeLookup,
+  tenant: TenantId,
+  address: string,
+  named: TypeName | null,
+): Promise<Taken> {
+  const candidates = named === null ? types.specificFirst(tenant) : [types.named(named, tenant)]
   let refusal: Taken = TYPE_UNKNOWN
   for (const type of candidates) {
     if (type === null) return TYPE_UNKNOWN
@@ -112,7 +117,7 @@ export function createGovernance<P>(deps: WorkspaceDependencies<P>): WorkspaceGo
       const blocked = await admitted(deps.authority, access, 'workspace.register', deps.node)
       if (blocked !== null) return blocked
 
-      const taken = await take(deps.types, input.address, named)
+      const taken = await take(deps.types, access.tenant, input.address, named)
       if (taken.kind !== 'taken') return taken
       const workspace = workspaceText(deps.minting.workspace())
       if (workspace === null) return unavailable('minting')

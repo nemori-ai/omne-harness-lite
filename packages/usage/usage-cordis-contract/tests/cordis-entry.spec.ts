@@ -6,6 +6,7 @@ it('exports the three usage services and their keys', async () => {
     unknown
   >
   expect(Object.keys(cordis).sort()).toEqual([
+    'USAGE_SOURCES_POINT',
     'UsageService',
     'UsageSessionScopeService',
     'UsageSourcesService',

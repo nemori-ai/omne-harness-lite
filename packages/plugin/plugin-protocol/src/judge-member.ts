@@ -1,4 +1,5 @@
 import type { Member } from './manifest.ts'
+import type { Bound } from './ports.ts'
 import type { Absent } from './side-state.ts'
 
 type FieldKind = 'string' | 'number' | 'boolean' | 'function' | 'object' | 'array'
@@ -8,7 +9,10 @@ export type PointRules = Readonly<{
   binding: 'build' | 'run'
   item: Readonly<{ kind: 'data' | 'pure' | 'effect'; fields: Readonly<Record<string, FieldKind>> }>
   scopes?: 'all' | Readonly<{ only: 'deployment'; why: string; note: string }>
+  caller?: Caller
 }>
+
+export type Caller = 'none' | Readonly<{ argument: number; field: string }>
 
 /** A point as the loader of one tree finds it now. */
 export type Target =
@@ -56,6 +60,7 @@ export function judgeMember(target: Target, member: Member): Judgment {
   if (rules.binding === 'build') return not({ kind: 'fixed' })
   if (rules.item.kind === 'data')
     return wayOf(member) === 'data' ? { kind: 'data' } : wrong('data', member)
+  if (form && wayOf(member) === 'data') return { kind: 'data' }
   if (!('module' in member)) return wrong('code', member)
   return { kind: 'code', form: form ? 'special' : 'generic' }
 }
@@ -114,4 +119,45 @@ export function genericItem(
   const lacking = fields.find(([name, kind]) => !HOLDS[kind](item[name]))
   if (lacking === undefined) return { item }
   return { kind: 'refused', detail: `the item lacks ${lacking[0]} (${lacking[1]})` }
+}
+
+const isThenable = (value: unknown): value is PromiseLike<unknown> =>
+  typeof value === 'object' && value !== null && typeof Reflect.get(value, 'then') === 'function'
+
+/** The item as the point calls it: each function gets, on the argument the caller names, the ports of that call. */
+export function callerBound(
+  item: object,
+  caller: Caller | undefined,
+  bind: (principal: unknown) => Bound,
+): object {
+  if (caller === undefined || caller === 'none') return item
+  const { argument, field } = caller
+  const wrap = (run: (...args: unknown[]) => unknown) =>
+    function bound(this: unknown, ...args: unknown[]): unknown {
+      const at = args[argument]
+      if (!isRecord(at)) return run.apply(this, args)
+      const opened = bind(at[field])
+      if (!(field in at)) opened.close()
+      const given = args.map((each, index) =>
+        index === argument ? { ...at, ports: opened.ports } : each,
+      )
+      let result: unknown
+      try {
+        result = run.apply(this, given)
+      } catch (error) {
+        opened.close()
+        throw error
+      }
+      if (!isThenable(result)) {
+        opened.close()
+        return result
+      }
+      return Promise.resolve(result).finally(() => opened.close())
+    }
+  return Object.fromEntries(
+    Object.entries(item).map(([name, value]) => [
+      name,
+      typeof value === 'function' ? wrap(value as (...args: unknown[]) => unknown) : value,
+    ]),
+  )
 }

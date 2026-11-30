@@ -1,4 +1,5 @@
 import type {
+  AskedCategories,
   CategoryView,
   ChangeImpact,
   PackageReader,
@@ -13,6 +14,9 @@ export type ExtensionsFaces = Readonly<{
   management: TenantManagement<unknown>
   publishing: TenantPublishing<unknown>
 }>
+
+export type CallFaces = Omit<ExtensionsFaces, 'categories'> &
+  Readonly<{ categories: AskedCategories }>
 
 export type Placed =
   | Readonly<{ kind: 'written'; files: number; bytes: number }>
@@ -69,6 +73,18 @@ export type HeldSettings = Readonly<{
   ): Promise<SettingWritten>
 }>
 
+export type KeptAmount =
+  | Readonly<{ kind: 'done'; entries: number; bytes: number; updated: number | null }>
+  | Readonly<{ kind: 'unavailable' }>
+export type KeptCleared =
+  | Readonly<{ kind: 'done'; deleted: number }>
+  | Readonly<{ kind: 'unavailable' }>
+  | Readonly<{ kind: 'unknown' }>
+export type KeptData = Readonly<{
+  describe(name: string): Promise<KeptAmount>
+  clear(name: string): Promise<KeptCleared>
+}>
+
 /** What one call needs, given by the binding. The tenant and the principal come from the call; the model cannot give them. */
 export type ExtensionsCallSource = Readonly<{
   tenant: string
@@ -82,6 +98,7 @@ export type ExtensionsCallSource = Readonly<{
   impact: ChangeImpact
   placement: Placement
   settings(): HeldSettings | undefined
+  pluginData(): KeptData | undefined
   /** The revision of the extension tree now; null when it cannot be read. */
   revision(): string | null
 }>
@@ -93,6 +110,13 @@ export function extensionsSourceOf(
   context: Pick<ToolExecutionContext, 'signal'>,
 ): ExtensionsCallSource | undefined {
   return attachments.get(context.signal)
+}
+
+export function attachReleaseSource(signal: AbortSignal, source: ExtensionsCallSource): () => void {
+  attachments.set(signal, source)
+  return () => {
+    if (attachments.get(signal) === source) attachments.delete(signal)
+  }
 }
 
 export function attachExtensionsSource(

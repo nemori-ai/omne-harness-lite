@@ -54,6 +54,29 @@ const scopedProtocol = {
   },
 } as const
 
+/** The keys a tenant's own entries put on one point with public keys: the deployment's come with the availability. */
+const scopedPoint = {
+  kind: 'object',
+  fields: {
+    name: { rule: { kind: 'text' } },
+    keys: { rule: { kind: 'array', item: { kind: 'text' } } },
+  },
+} as const
+
+const server = {
+  rule: {
+    kind: 'object',
+    fields: {
+      product: { rule: { kind: 'text' } },
+      version: { rule: { kind: 'text' } },
+      commit: { rule: { kind: 'text' } },
+      build: { rule: { kind: 'text' } },
+    },
+  },
+  optional: true,
+  since: 5,
+} as const
+
 const availabilityFrame = {
   kind: 'one-of',
   rules: [
@@ -66,6 +89,7 @@ const availabilityFrame = {
         conflicts,
         points: { rule: { kind: 'array', item: point }, optional: true, since: 2 },
         scoped,
+        server,
       },
     },
     {
@@ -96,7 +120,10 @@ export const accessProtocol = defineProtocol({
       outcomes: {
         succeeded: ruleCodec({
           kind: 'object',
-          fields: { protocols: { rule: { kind: 'array', item: scopedProtocol } } },
+          fields: {
+            protocols: { rule: { kind: 'array', item: scopedProtocol } },
+            points: { rule: { kind: 'array', item: scopedPoint }, optional: true, since: 4 },
+          },
         }),
         'basis-unavailable': true,
       },

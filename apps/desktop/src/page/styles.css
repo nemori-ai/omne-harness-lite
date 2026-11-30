@@ -204,6 +204,17 @@ html[data-face='back'] .booting {
   display: contents;
 }
 
+.shell-page-ask {
+  display: grid;
+  gap: var(--omne-space-block);
+}
+
+.shell-page-ask-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--omne-space-inline);
+}
+
 /* The two scrollers of the column reach out by the ring room and take it back as their padding (S15, K1): a raised
    control at the column's edge keeps its edge, shadow and ring, and nothing in the column moves. */
 .shell-navigation-content {
@@ -571,6 +582,23 @@ html[data-face='back'] .booting {
   .shell-front:has(> .shell-sidebar[data-width='rail']) {
     grid-template-columns: var(--omne-sidebar-rail-width) minmax(0, 1fr);
   }
+  .shell-front[data-side='end']:has(> .shell-sidebar) {
+    grid-template-columns: minmax(0, 1fr) var(--omne-sidebar-width);
+  }
+  .shell-front[data-side='end']:has(> .shell-sidebar[data-width='rail']) {
+    grid-template-columns: minmax(0, 1fr) var(--omne-sidebar-rail-width);
+  }
+  .shell-front[data-side='end'] > .shell-sidebar {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .shell-front[data-side='end'] > .shell-workspace {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .shell-front[data-side='end'] .shell-fold svg {
+    transform: scaleX(-1);
+  }
   .shell-front > .shell-sidebar[data-width] {
     width: auto;
     min-width: 0;
@@ -602,6 +630,10 @@ html[data-face='back'] .booting {
     padding: 0;
     background: transparent;
     overflow: visible;
+  }
+  .shell-front[data-side='end'] > .shell-sidebar {
+    right: auto;
+    left: var(--omne-space-inline);
   }
 }
 

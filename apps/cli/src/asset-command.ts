@@ -127,7 +127,7 @@ async function listAll(context: Context, category: string | undefined): Promise<
     const { tenant } = context
     const result =
       category === undefined
-        ? await call(context, 'list-categories', { after, limit: PAGE_LIMIT })
+        ? await call(context, 'list-categories', { after, limit: PAGE_LIMIT, tenant })
         : await call(context, 'list-assets', { tenant, category, after, limit: PAGE_LIMIT })
     if (result?.kind !== 'response' || result.outcome !== 'succeeded') return result
     const read = result.body as { items: readonly unknown[]; next: string | null }

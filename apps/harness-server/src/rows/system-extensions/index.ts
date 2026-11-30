@@ -4,8 +4,18 @@ import type {
   ExtensionInput,
   ExtensionInvocationResult,
   Failure,
+  LoopPointInput,
   SystemExtensions,
 } from '@omne-harness/agent-contract'
+import {
+  declare,
+  deployment,
+  list,
+  type Contract,
+  type Entry,
+  type Instance,
+} from '@omne-harness/dynamis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { z } from 'zod'
@@ -21,7 +31,7 @@ export type SystemExtensionProvider = Readonly<{
   invoke(
     access: Readonly<{ principal: unknown; tenant: TenantId }>,
     member: EnabledExtension,
-    input: ExtensionInput,
+    input: ExtensionInput | LoopPointInput,
   ): Promise<ExtensionInvocationResult>
 }>
 
@@ -30,38 +40,95 @@ const unavailable = (diagnostic: string): Outcome<never, Failure> =>
 const same = (left: unknown, right: unknown): boolean =>
   JSON.stringify(left) === JSON.stringify(right)
 
-/** The point system extensions are contributed at. A contribution leaves with the scope that made it. */
+export const SYSTEM_EXTENSIONS_POINT = 'harness.system-extensions'
+
+const systemExtensionsContract: Contract = Object.freeze({
+  name: SYSTEM_EXTENSIONS_POINT,
+  title: '受信的系统扩展',
+  tree: 'server',
+  arity: 'keyed-one',
+  keyFrom: null,
+  key: 'the name of the contribution, as the release declares it',
+  gives: 'one member of the contribution: the principal, the tenant and the input of one run',
+  item: Object.freeze({
+    kind: 'effect',
+    fields: Object.freeze({ name: 'string', members: 'array', invoke: 'function' }),
+  }),
+  resolve: 'conflict',
+  binding: 'run',
+  onError:
+    'a declared name with two contributions is away: the members answer unavailable and none of its members runs',
+  version: 1,
+  revision: 1,
+  keys: 'private',
+  conformance: null,
+  scopes: Object.freeze({
+    only: 'deployment',
+    why: 'judges-or-records',
+    note: 'A system extension judges the work of a run, such as whether a goal is done; a tenant cannot put one.',
+  }),
+  summary:
+    'The trusted system extensions, one contribution per declared name, in the order the release declares them. Read for the whole deployment.',
+})
+
+/** The point system extensions are contributed at. A contribution leaves with the scope of its caller. */
 export class SystemExtensionsRegistry extends Service {
-  private readonly held = new Map<string, SystemExtensionProvider>()
+  private readonly tree: DynamisService
   private readonly declared: readonly string[]
 
   constructor(ctx: Context, declared: readonly string[]) {
     super(ctx, SYSTEM_EXTENSIONS_KEY)
+    this.tree = ctx.get(dynamisKey) as DynamisService
+    this.tree.put([declare(systemExtensionsContract)])
     this.declared = declared
   }
 
-  contribute(scope: Context, provider: SystemExtensionProvider): void {
-    if (this.held.has(provider.name))
-      throw new Error(`the system extensions of ${provider.name} are contributed already`)
-    this.held.set(provider.name, provider)
-    scope.effect(
-      () => () => {
-        if (this.held.get(provider.name) === provider) this.held.delete(provider.name)
-      },
-      `system-extensions.${provider.name}`,
-    )
+  contribute(provider: SystemExtensionProvider): void {
+    const { tree } = this
+    const key = provider.name
+    const placed = (by: Instance): Entry => ({
+      point: SYSTEM_EXTENSIONS_POINT,
+      key,
+      id: '',
+      scope: deployment,
+      rank: 0,
+      digest: `${key}@${by.fiber}#${by.generation}`,
+      item: provider,
+    })
+    this.ctx.effect(() => tree.put(by => [placed(by)]), `system-extensions.${key}`)
   }
 
-  /** The members in the declared order. A declared contribution that is away is a failure, never no member. */
+  /** The members in the declared order. A declared contribution that is away or put twice is a failure, never no member. */
   members(): Outcome<readonly EnabledExtension[], Failure> {
-    const away = this.declared.find(name => !this.held.has(name))
-    if (away !== undefined) return unavailable(`the system extensions of ${away} are away`)
-    return succeed(this.declared.flatMap(name => this.held.get(name)?.members ?? []))
+    const { held, twice } = this.read()
+    const away = this.declared.find(name => !held.has(name))
+    if (away === undefined)
+      return succeed(this.declared.flatMap(name => held.get(name)?.members ?? []))
+    return twice.has(away)
+      ? unavailable(`the system extensions of ${away} are contributed twice`)
+      : unavailable(`the system extensions of ${away} are away`)
   }
 
   /** The contribution a recorded member belongs to, by its declaration and its exact implementation. */
   find(member: EnabledExtension): SystemExtensionProvider | undefined {
-    return [...this.held.values()].find(provider => provider.members.some(own => same(own, member)))
+    const { held } = this.read()
+    return [...held.values()].find(provider => provider.members.some(own => same(own, member)))
+  }
+
+  private read(): Readonly<{ held: Map<string, SystemExtensionProvider>; twice: Set<string> }> {
+    const listing = list<SystemExtensionProvider>(
+      this.tree.registry(),
+      SYSTEM_EXTENSIONS_POINT,
+      null,
+      deployment,
+    )
+    if (listing.kind !== 'read') return { held: new Map(), twice: new Set() }
+    return {
+      held: new Map(listing.items.map(({ entry }) => [entry.key, entry.item])),
+      twice: new Set(
+        listing.conflicts.flatMap(([entry]) => (entry === undefined ? [] : [entry.key])),
+      ),
+    }
   }
 }
 
@@ -97,10 +164,16 @@ export const systemExtensionsConfig = z.strictObject({ declared: z.array(z.strin
 export const systemExtensionsRow = defineRow({
   row: 'system-extensions',
   implementation: 'real',
-  manifest: { provides: [SYSTEM_EXTENSIONS_KEY], injects: [], sameProviderGroup: null },
+  swap: 'rerun',
+  manifest: {
+    provides: [SYSTEM_EXTENSIONS_KEY],
+    injects: [dynamisKey],
+    sameProviderGroup: null,
+  },
   lifecycle: { kind: 'none' },
   plugin: {
     name: 'system-extensions',
+    inject: [dynamisKey],
     Config: systemExtensionsConfig,
     apply(ctx: Context, config: z.infer<typeof systemExtensionsConfig>) {
       new SystemExtensionsRegistry(ctx, config.declared)

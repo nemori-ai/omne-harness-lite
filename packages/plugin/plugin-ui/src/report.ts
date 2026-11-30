@@ -1,5 +1,5 @@
 import {
-  fiberOf,
+  pluginOfFiber,
   lacksText,
   type Kept,
   type PluginRefusal,
@@ -60,10 +60,10 @@ export function reportsOf(
   conflicts: Changes['conflicts'],
   refusedOf: (name: string) => readonly PluginRefusal[] = () => [],
 ): readonly PluginReport[] {
-  const clash = (fiber: string): string | null => {
-    const at = conflicts.find(each => each.by.includes(fiber))
+  const clash = (plugin: string): string | null => {
+    const at = conflicts.find(each => each.by.some(by => pluginOfFiber(by) === plugin))
     if (at === undefined) return null
-    const others = at.by.filter(other => other !== fiber).join(', ')
+    const others = at.by.filter(other => pluginOfFiber(other) !== plugin).join(', ')
     return `${at.point} ${at.key} is put as well by ${others}: neither counts`
   }
   const told = (report: PluginReport): PluginReport => {
@@ -86,14 +86,27 @@ export function reportsOf(
           },
         ]
       }
-      const reason = kind === 'failed' ? state.reason : clash(fiberOf(name, version))
+      const reason = kind === 'failed' ? state.reason : clash(name)
       return [{ name, version, state: kind, reason }]
     })
     .map(told)
     .sort((left, right) => (left.name < right.name ? -1 : 1))
 }
 
-export function beforeRevisionFour(reported: Reported): Reported {
+/** The same report for a server before revision 6 of plugin/v1: a part does not say why its other depths are closed. */
+export function beforeRevisionSix(reported: Reported): Reported {
+  return { ...reported, parts: reported.parts.map(({ closed: _closed, ...part }) => part) }
+}
+
+export const ladderOf = (reported: Reported): readonly Reported[] => [
+  reported,
+  beforeRevisionSix(reported),
+  beforeRevisionFour(reported),
+  beforeRevisionThree(reported),
+]
+
+export function beforeRevisionFour(told: Reported): Reported {
+  const reported = beforeRevisionSix(told)
   return {
     ...reported,
     plugins: reported.plugins.map(({ refused: _refused, ...rest }) => rest),

@@ -450,6 +450,11 @@
               "pending": false
             },
             {
+              "name": "ProgramDeterminism",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "ProgramFacility",
               "kind": "type",
               "pending": false
@@ -476,6 +481,76 @@
             },
             {
               "name": "ProgramRunRequest",
+              "kind": "type",
+              "pending": false
+            }
+          ]
+        },
+        {
+          "title": "长驻的客人模块",
+          "names": [
+            {
+              "name": "GuestFunction",
+              "kind": "class",
+              "pending": false
+            },
+            {
+              "name": "GuestCallEnded",
+              "kind": "class",
+              "pending": false
+            },
+            {
+              "name": "GuestCallOptions",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GuestData",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GuestHandle",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GuestLimits",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GuestLoaded",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GuestModules",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GuestOutcome",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GuestReadiness",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GuestUnit",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GuestValue",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "HostBridge",
               "kind": "type",
               "pending": false
             }
@@ -1310,6 +1385,26 @@
             },
             {
               "name": "ProgramConformanceOptions",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "guestModulesConformance",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "guestModulesConformanceNames",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "GuestModulesConformanceOptions",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GuestModulesSubject",
               "kind": "type",
               "pending": false
             }

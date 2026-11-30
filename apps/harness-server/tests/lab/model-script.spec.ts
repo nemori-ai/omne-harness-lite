@@ -105,6 +105,48 @@ describe('the text a script generates', () => {
     expect(called[2]?.choices[0]?.finish_reason).toBe('tool_calls')
   })
 
+  it('counts what it read and wrote when the script asks for it, four bytes to a token, in a last frame as an upstream does', () => {
+    const steps = [
+      {
+        when: { has: ['long'] },
+        text: { seed: 5, bytes: 2000 },
+        reasoning: { seed: 6, bytes: 3000 },
+      },
+      { when: { has: ['think'] }, call: [{ id: 'call_a', tool: 'Files', arguments: {} }] },
+    ]
+    const counting = parseModelScript(JSON.stringify({ steps, usage: true }))
+    const usageOf = (script: ModelScript, body: string) =>
+      (frames(scriptedAnswer(script, asked(body)).body) as { usage?: object }[]).flatMap(frame =>
+        frame.usage === undefined ? [] : [frame.usage],
+      )
+    const long = chat('long')
+    const said = frames(scriptedAnswer(counting, asked(long)).body) as { usage?: object }[]
+    expect(said.at(-1)).toEqual({
+      choices: [],
+      usage: {
+        prompt_tokens: Math.ceil(Buffer.byteLength(long) / 4),
+        prompt_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
+        completion_tokens: 1250,
+        completion_tokens_details: { reasoning_tokens: 750 },
+        cost: 0,
+      },
+    })
+    const think = chat('think', '你好')
+    const called = JSON.stringify(steps[1]?.call?.[0]?.arguments)
+    expect(usageOf(counting, think)).toEqual([
+      {
+        prompt_tokens: Math.ceil(Buffer.byteLength(think) / 4),
+        prompt_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
+        completion_tokens: Math.ceil(Buffer.byteLength(called) / 4),
+        completion_tokens_details: { reasoning_tokens: 0 },
+        cost: 0,
+      },
+    ])
+    const silent = parseModelScript(JSON.stringify({ steps }))
+    expect(silent.usage).toBe(false)
+    expect(usageOf(silent, long)).toEqual([])
+  })
+
   it('says which step answers a request: the first that fits, none for a judging or when nothing fits', () => {
     expect(fittingStep(SCRIPT, asked(chat('请整理待办')))).toBe(0)
     expect(fittingStep(SCRIPT, asked(chat('请整理待办', 'call_list')))).toBe(1)

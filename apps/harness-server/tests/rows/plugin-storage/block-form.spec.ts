@@ -1,0 +1,161 @@
+import { tenantCodec } from '@omne-harness/legal-identity'
+import type { GuestContext } from '@omne-harness/plugin-host-local'
+import type { DataAnswer, PluginData } from '@omne-harness/plugin-storage-sql'
+import type { StaticBlock } from '@omne-harness/runtime-context-contract'
+import { describe, expect, it } from 'vitest'
+import {
+  tenantBlockForm,
+  valueRead,
+  type ValueRead,
+} from '../../../src/rows/plugin-storage/block-form.ts'
+
+const TENANT = tenantCodec.parse(
+  JSON.stringify({
+    organization: 'org_0123456789abcdefghjkmnpqrs',
+    account: 'acc_0123456789abcdefghjkmnpqrs',
+  }),
+)
+if (!TENANT.ok) throw new Error('invalid test identity')
+const tenant = TENANT.value
+const text = tenantCodec.encode(tenant)
+if (!text.ok) throw new Error('the tenant has no text')
+
+const context = (key: string): GuestContext => ({
+  key,
+  plugin: 'remember',
+  bind: () => ({ ports: {}, close: () => undefined }),
+})
+
+function made(
+  given: unknown,
+  key = 'remember.note',
+  read: ValueRead = async () => ({ kind: 'none' }),
+) {
+  return tenantBlockForm(read)(given, context(key))
+}
+function refusal(given: unknown, key?: string): string {
+  try {
+    made(given, key)
+  } catch (error) {
+    return (error as Error).message
+  }
+  throw new Error('the form took it')
+}
+
+describe('the guest form of runtime-context.tenant-blocks (C21)', () => {
+  it('makes data { summary, from } a required block read at each read from the plugin that placed it', async () => {
+    const asked: unknown[] = []
+    const read: ValueRead = async (...where) => (asked.push(where), { kind: 'value', value: 'tea' })
+    const item = made({ summary: 'What to remember.', from: 'note' }, 'remember.note', read) as {
+      kind: string
+      block: StaticBlock
+    }
+    expect(item.kind).toBe('block')
+    expect(item.block.declaration).toMatchObject({
+      key: 'remember.note',
+      kind: 'supplied',
+      required: true,
+      volatility: 'per-read',
+      consumers: ['coordinator', 'tool', 'extension'],
+    })
+    const scope = { ref: 'probe' } as never
+    expect(await item.block.supply({ scope, tenant, principal: null })).toEqual({
+      kind: 'value',
+      value: 'tea',
+    })
+    expect(asked).toEqual([[text.value, 'remember', 'note']])
+  })
+
+  it('takes the key in the data when it is the key of the member', () => {
+    expect(made({ key: 'remember.note', summary: 's', from: 'note' })).toMatchObject({
+      kind: 'block',
+    })
+  })
+
+  it.each([
+    [
+      'a key that is not its own name and a dot',
+      { summary: 's', from: 'note' },
+      'notes.count',
+      "the key of a block of a plugin starts with the plugin's name and a dot: remember.<name>",
+    ],
+    [
+      'its name and a dot alone',
+      { summary: 's', from: 'note' },
+      'remember.',
+      "the key of a block of a plugin starts with the plugin's name and a dot: remember.<name>",
+    ],
+    [
+      'a key in the data that is not the member key',
+      { key: 'remember.other', summary: 's', from: 'note' },
+      'remember.note',
+      'the key of the block is not the key of its member "remember.note"',
+    ],
+    [
+      'a from that is no key',
+      { summary: 's', from: '' },
+      'remember.note',
+      'from is the key in the port storage whose value the block holds',
+    ],
+    [
+      'a summary that is no sentence',
+      { summary: 3, from: 'note' },
+      'remember.note',
+      'summary is one sentence of what the block holds',
+    ],
+    [
+      'neither data with from nor an item with a kind',
+      { summary: 's' },
+      'remember.note',
+      'what was given is neither data { summary, from } nor an item of the point, which asks for kind',
+    ],
+    [
+      'something that is no record',
+      'note',
+      'remember.note',
+      'what was given is neither data { summary, from } nor an item of the point, which asks for kind',
+    ],
+  ])('refuses %s, saying why', (_name, given, key, reason) => {
+    expect(refusal(given, key)).toBe(reason)
+  })
+
+  it('holds what code gives back with a kind as it is, but a block keeps the schema of the host: the code of a plugin answers later', () => {
+    const supply = () => 3
+    const schema = {
+      '~standard': { version: 1, vendor: 'guest', validate: async (_value: unknown) => ({}) },
+    }
+    const block = { kind: 'block', block: { declaration: { key: 'notes.count', schema }, supply } }
+    const need = { kind: 'need', binding: { key: 'notes.count', need: { name: 'n' } } }
+    const held = made(block, 'notes.count') as typeof block
+    expect(held.block.supply).toBe(supply)
+    expect(held.block.declaration.key).toBe('notes.count')
+    expect(held.block.declaration.schema).not.toBe(schema)
+    expect(held.block.declaration.schema['~standard'].validate({ any: 'value' })).toEqual({
+      value: { any: 'value' },
+    })
+    expect(made(need, 'notes.count')).toBe(need)
+  })
+})
+
+const answered = (
+  answer: DataAnswer<never> | Readonly<{ ok: unknown }>,
+): Pick<PluginData, 'get'> => ({
+  get: async () => answer as never,
+})
+
+describe('what a plugin keeps under a key, as its block supplies it', () => {
+  it.each([
+    ['a value', { ok: { found: true, value: { n: 1 } } }, { kind: 'value', value: { n: 1 } }],
+    ['nothing kept', { ok: { found: false } }, { kind: 'none' }],
+    ['bytes', { refused: 'is-bytes' }, { kind: 'none' }],
+    ['a storage that cannot answer', { unavailable: 'down' }, { kind: 'unavailable' }],
+    ['an answer not known', { unknown: true }, { kind: 'unknown' }],
+  ] as const)('%s', async (_name, answer, supplied) => {
+    expect(await valueRead(answered(answer as never))('t', 'remember', 'note')).toEqual(supplied)
+  })
+
+  it('a read that throws is unavailable', async () => {
+    const data = { get: () => Promise.reject(new Error('gone')) }
+    expect(await valueRead(data)('t', 'remember', 'note')).toEqual({ kind: 'unavailable' })
+  })
+})

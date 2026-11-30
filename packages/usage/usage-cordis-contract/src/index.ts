@@ -1,11 +1,10 @@
 import type { UsageSource } from '@omne-harness/usage-contract'
 
-export type UsageRegistration =
-  | Readonly<{ kind: 'registered'; withdraw(): void }>
-  | Readonly<{ kind: 'conflict'; name: string }>
+/** The sources there now, or what cannot be read and why: a name two sources share, or where they are put. */
+export type SourcesNow<P> =
+  | Readonly<{ kind: 'read'; sources: readonly UsageSource<P>[] }>
+  | Readonly<{ kind: 'unreadable'; what: string; why: string }>
 
-/** Sources registered one contribution at a time; a name is unique; a withdrawal takes back its own. */
 export interface UsageSources<P> {
-  register(source: UsageSource<P>): UsageRegistration
-  current(): readonly UsageSource<P>[]
+  current(): SourcesNow<P>
 }

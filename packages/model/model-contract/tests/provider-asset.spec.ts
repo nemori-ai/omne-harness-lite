@@ -1,5 +1,6 @@
 import {
   capabilityId,
+  contractsFor,
   createCategoryPoint,
   pinBody,
   projectAssetSettings,
@@ -339,14 +340,14 @@ describe('modelProviderBodyContract: settings through projectAssetSettings', () 
       source: 'official',
       body: body(plain),
     })
-    return projectAssetSettings(registry, {
+    return projectAssetSettings(contractsFor(registry, null), {
       assetRef: 'official/model-provider/test-gateway',
       pinned,
     })
   }
 
-  it('derives one secret binding item per credential item, with an absent default', () => {
-    const projection = project(
+  it('derives one secret binding item per credential item, with an absent default', async () => {
+    const projection = await project(
       plainBody({ credentials: [CREDENTIAL, { ...CREDENTIAL, item: 'organization' }] }),
     )
     if (projection.kind !== 'declared') throw new Error(`projection ${projection.kind}`)
@@ -379,8 +380,8 @@ describe('modelProviderBodyContract: settings through projectAssetSettings', () 
     ])
   })
 
-  it('refuses to project a body the contract refuses', () => {
-    expect(project(plainBody(one({ url: 'http://gateway.test' })))).toEqual({
+  it('refuses to project a body the contract refuses', async () => {
+    expect(await project(plainBody(one({ url: 'http://gateway.test' })))).toEqual({
       kind: 'rejected',
       reason: 'invalid_body',
     })
@@ -525,8 +526,8 @@ describe('the provider model catalog (C1, C2)', () => {
     expect(otherKey?.version).not.toBe(one?.version)
   })
 
-  it('a switch takes a boolean per model of each kind and an effort one of the four, nothing else', () => {
-    const projection = projectAssetSettings(
+  it('a switch takes a boolean per model of each kind and an effort one of the four, nothing else', async () => {
+    const projection = await projectAssetSettings(
       (() => {
         const point = createCategoryPoint()
         point.contribute({
@@ -534,7 +535,7 @@ describe('the provider model catalog (C1, C2)', () => {
           display: modelProviderCategoryDisplay,
           point: 'model.providers',
         })
-        return point
+        return contractsFor(point, null)
       })(),
       {
         assetRef: 'official/model-provider/test-gateway',

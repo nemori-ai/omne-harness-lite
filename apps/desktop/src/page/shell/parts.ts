@@ -7,19 +7,34 @@ import {
   FIGURE_TOLD_PART,
 } from '../surface/parts.ts'
 
+const GATE = {
+  why: 'no-tenant',
+  note: 'Nobody is signed in while the gate shows, and a person gives their credential here.',
+} as const
+const FIGURE = {
+  why: 'speaks-as-system',
+  note: 'A person reads the figure and its notes to tell whether the system speaks, and whether to hand over words and pictures.',
+} as const
+const WAY_OUT = {
+  why: 'locked',
+  note: 'The official drawing is locked: it is on the way to remove a plugin, or it holds a promise of the shell: the one main area, the seat of the figure, a way back to the front face.',
+} as const
+
 export const shellApp = definePart({
   name: 'shell.app',
   label: '整个应用',
   summary: '窗口里的一切。换主题、换品牌色，就是给它放令牌。',
   depths: ['tokens', 'style'],
+  closed: WAY_OUT,
 })
 
 export const shellSidebar = definePart({
   name: 'shell.sidebar',
   label: '侧栏',
-  summary: '左边放家、导航与账号的一列',
+  summary: '窗口一边放家、导航与账号的一列，缺省在左边',
   within: 'shell.app',
   depths: ['tokens', 'style'],
+  closed: WAY_OUT,
   when: '登录之后',
 })
 
@@ -29,6 +44,7 @@ export const shellSidebarHome = definePart({
   summary: 'Agent 的形平时在的地方，点了回对话',
   within: 'shell.sidebar',
   depths: ['tokens', 'style'],
+  closed: WAY_OUT,
   when: '登录之后',
 })
 
@@ -38,6 +54,7 @@ export const shellSidebarNav = definePart({
   summary: '各个页面的入口',
   within: 'shell.sidebar',
   depths: ['tokens', 'style'],
+  closed: WAY_OUT,
   when: '登录之后',
 })
 
@@ -47,6 +64,7 @@ export const shellSidebarNavRow = definePart({
   summary: '一个页面的入口',
   within: 'shell.sidebar.nav',
   depths: ['tokens', 'style'],
+  closed: WAY_OUT,
   when: '登录之后',
 })
 
@@ -56,6 +74,7 @@ export const shellSidebarUtility = definePart({
   summary: '不常去的页面的入口',
   within: 'shell.sidebar',
   depths: ['tokens', 'style'],
+  closed: WAY_OUT,
   when: '有这样的页面时',
 })
 
@@ -65,6 +84,7 @@ export const shellSidebarFooter = definePart({
   summary: '账号与外观所在的一行',
   within: 'shell.sidebar',
   depths: ['tokens', 'style'],
+  closed: WAY_OUT,
   when: '登录之后',
 })
 
@@ -74,6 +94,7 @@ export const shellSidebarAppearance = definePart({
   summary: '换主题与字号',
   within: 'shell.sidebar.footer',
   depths: ['tokens', 'style'],
+  closed: WAY_OUT,
   when: '登录之后',
 })
 
@@ -83,6 +104,7 @@ export const shellSidebarFold = definePart({
   summary: '把侧栏收成窄条或展开',
   within: 'shell.sidebar',
   depths: ['tokens', 'style'],
+  closed: WAY_OUT,
   when: '宽窗口时',
 })
 
@@ -92,6 +114,7 @@ export const shellSidebarMenu = definePart({
   summary: '窄窗口里打开导航',
   within: 'shell.sidebar',
   depths: ['tokens', 'style'],
+  closed: WAY_OUT,
   when: '窄窗口时',
 })
 
@@ -101,6 +124,7 @@ export const shellWorkspace = definePart({
   summary: '右边放页面的地方',
   within: 'shell.app',
   depths: ['tokens', 'style'],
+  closed: WAY_OUT,
   when: '登录之后',
 })
 
@@ -110,6 +134,7 @@ export const shellWorkspacePage = definePart({
   summary: '主区里一个页面的容器',
   within: 'shell.workspace',
   depths: ['tokens', 'style'],
+  closed: WAY_OUT,
   when: '登录之后',
 })
 
@@ -119,6 +144,7 @@ export const shellGate = definePart({
   summary: '没登录时屏幕中间的一块',
   within: 'shell.app',
   depths: ['tokens', 'style'],
+  closed: GATE,
   when: '没登录时',
 })
 
@@ -128,6 +154,7 @@ export const shellFigure = definePart({
   summary: 'Agent 的形：在窗口里，也在拿出窗口之后的桌面上',
   within: 'shell.app',
   depths: ['tokens', 'style'],
+  closed: FIGURE,
 })
 
 export const shellFigureLabel = definePart({
@@ -136,6 +163,7 @@ export const shellFigureLabel = definePart({
   summary: '拿着形时写在旁边的一两行：松手会去哪，按着 ⌘ 看的是哪个窗口',
   within: 'shell.app',
   depths: ['tokens', 'style'],
+  closed: FIGURE,
   when: '形在桌面上被拿着时',
 })
 
@@ -145,7 +173,18 @@ export const shellFigureNote = definePart({
   summary: '对 Agent 说一句话的笺，只有一块：桌面上单击形、窗口里按随身入口，开的都是它',
   within: 'shell.app',
   depths: ['tokens', 'style'],
+  closed: FIGURE,
   when: '说话笺开着时',
+})
+
+export const shellPageAsk = definePart({
+  name: 'shell.figure.told.ask',
+  label: '换界面的确认',
+  summary: '官方出了新的一版界面时问人换不换：说明、谁发布的、时间、提交，现在换或空闲时换',
+  within: 'shell.figure.told',
+  depths: ['tokens', 'style'],
+  closed: FIGURE,
+  when: '人点开问换界面的那张告知笺时',
 })
 
 export const shellFigureTold = definePart({
@@ -154,6 +193,7 @@ export const shellFigureTold = definePart({
   summary: '形在家里说给人听的一句：一个模块的提示',
   within: 'shell.sidebar',
   depths: ['tokens', 'style'],
+  closed: FIGURE,
   when: '有提示时',
 })
 
@@ -163,6 +203,7 @@ export const shellFigureFrame = definePart({
   summary: '按着 ⌘ 拿着形时，圈住手下那个窗口的框',
   within: 'shell.app',
   depths: ['tokens', 'style'],
+  closed: FIGURE,
   when: '按着 ⌘ 拿着形经过一个窗口时',
 })
 
@@ -172,6 +213,7 @@ export const shellBack = definePart({
   summary: '应用翻过来的一面的外框，里面是放在反面的那一样',
   within: 'shell.app',
   depths: ['tokens', 'style'],
+  closed: WAY_OUT,
   when: '有反面时',
 })
 
@@ -181,6 +223,7 @@ export const shellSidebarTurn = definePart({
   summary: '侧栏底栏里「翻到反面」的钮',
   within: 'shell.sidebar.footer',
   depths: ['tokens', 'style'],
+  closed: WAY_OUT,
   when: '有反面时',
 })
 
@@ -203,6 +246,7 @@ export const shellParts = [
   shellFigureLabel,
   shellFigureNote,
   shellFigureTold,
+  shellPageAsk,
   shellFigureFrame,
   shellBack,
 ] as const

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { expect, it } from 'vitest'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { StorageService } from '@omne-harness/sql-contract/cordis'
 import { operationId } from '@omne-harness/workspace-contract'
@@ -14,6 +15,7 @@ import {
   workspaceInstancesKey,
   workspaceSourcesKey,
   workspaceTypesKey,
+  workspaceTypesPlugin,
 } from '@omne-harness/workspace-cordis-contract/cordis'
 import { DirectoryType, localSourceFiles } from '@omne-harness/workspace-filesystem'
 import { createWorkspaceLocalPlugin } from '@omne-harness/workspace-local/cordis'
@@ -41,8 +43,8 @@ const KEYS = [
   workspaceInstancesKey,
   workspaceCatalogKey,
   workspaceSourcesKey,
-  workspaceTypesKey,
 ]
+const scopeOf = (tenant: unknown) => ['tenant', String(tenant)]
 const sources = {
   files: localSourceFiles,
   digests: { file: () => 'f', package: () => 'p' },
@@ -56,10 +58,12 @@ function project(): string {
   return root
 }
 
-it('starts when the storage is there, binds every face, and a contributed type is withdrawn with its contributor', async () => {
+it('starts when the storage is there, binds every face, and reads the types on the point at each call', async () => {
   const world = await openSqlWorld()
   const ctx = new Context()
   try {
+    await ctx.plugin(DynamisService)
+    const point = await ctx.plugin(workspaceTypesPlugin, { scopeOf })
     const local = ctx.plugin(createWorkspaceLocalPlugin(), {
       sql: { bind: world.bind },
       authority: fakeAuthority(),
@@ -101,6 +105,16 @@ it('starts when the storage is there, binds every face, and a contributed type i
     expect(await ctx.get(workspaceCatalogKey)!.list(ALICE)).toMatchObject({
       kind: 'read',
       value: [{ type: 'directory', standing: 'owner' }],
+    })
+    await ctx
+      .inject([workspaceTypesKey], child => {
+        child.workspaceTypes.contribute(new DirectoryType())
+      })
+      .await()
+    await point.dispose()
+    expect(await ctx.get(workspaceInstancesKey)!.verify(ALICE, made.value)).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'type-not-contributed',
     })
 
     await local.dispose()

@@ -20,6 +20,10 @@ import {
   agentInstanceProvisionKey,
   agentJournalEntriesKey,
   agentJournalKey,
+  agentLoopDefinitionsKey,
+  agentLoopJournalKey,
+  agentLoopProgramsKey,
+  agentLoopSelectionKey,
   agentMaterialsKey,
   agentMessageHandoffKey,
   agentModelSelectionKey,
@@ -114,19 +118,21 @@ function bodyOver(pluginOf: (ctx: Context) => AgentHostPlugin): RowBody {
   }
 }
 
+const AGENT_HOST_PROVIDES = [
+  agentPublicationAuthorityKey,
+  agentExecutionRecoveryKey,
+  agentExecutionControlKey,
+  agentNestedActionsKey,
+  agentInstanceProvisionKey,
+  toolProgramAdmissionKey,
+]
+
 export function createAgentHostRowOver(pluginOf: (ctx: Context) => AgentHostPlugin) {
   return defineRow({
     row: 'agent-host',
     implementation: 'real',
     manifest: {
-      provides: [
-        agentPublicationAuthorityKey,
-        agentExecutionRecoveryKey,
-        agentExecutionControlKey,
-        agentNestedActionsKey,
-        agentInstanceProvisionKey,
-        toolProgramAdmissionKey,
-      ],
+      provides: AGENT_HOST_PROVIDES,
       injects: [
         agentJournalKey,
         agentJournalEntriesKey,
@@ -143,6 +149,10 @@ export function createAgentHostRowOver(pluginOf: (ctx: Context) => AgentHostPlug
         agentMessageHandoffKey,
         modelRuntimeKey,
         agentClockKey,
+        agentLoopJournalKey,
+        agentLoopSelectionKey,
+        agentLoopDefinitionsKey,
+        agentLoopProgramsKey,
         AGENT_HOST_PRINCIPAL,
         telemetryKey,
       ],
@@ -150,6 +160,7 @@ export function createAgentHostRowOver(pluginOf: (ctx: Context) => AgentHostPlug
     },
     lifecycle: { kind: 'body', phase: 'business' },
     swap: 'implementation',
+    contracts: Object.fromEntries(AGENT_HOST_PROVIDES.map(key => [key, `${key}/1`])),
     entries: agentHostEntries(),
     Config: agentHostRowConfig,
     body: bodyOver(pluginOf),

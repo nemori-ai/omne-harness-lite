@@ -13,6 +13,7 @@ export const mediaStorageLocalConfig = z.strictObject({
 export const mediaStorageLocalRow = defineRow({
   row: 'media-storage-local',
   implementation: 'real',
+  swap: 'implementation',
   manifest: { provides: [], injects: [mediaStoresKey], sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin: {

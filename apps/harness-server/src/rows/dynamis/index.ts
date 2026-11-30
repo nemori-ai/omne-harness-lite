@@ -5,6 +5,10 @@ import { defineRow } from '../../row.ts'
 export const dynamisRow = defineRow({
   row: 'dynamis',
   implementation: 'real',
+  swap: {
+    way: 'restart',
+    why: 'the registry every swap moves seats on: replacing it takes the whole tree again',
+  },
   manifest: {
     provides: [dynamisKey],
     injects: [],

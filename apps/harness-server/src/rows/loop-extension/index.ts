@@ -1,9 +1,11 @@
 import { isAbsolute } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { agentExtensionsKey } from '@omne-harness/agent-cordis-contract/cordis'
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { executionScopeBindingKey } from '@omne-harness/execution-environment-cordis-contract/cordis'
 import {
   loopExtensionBuiltinsKey,
+  loopExtensionBuiltinsPlugin,
   loopExtensionRunLocationsKey,
   loopExtensionViewsKey,
 } from '@omne-harness/loop-extension-cordis-contract/cordis'
@@ -15,6 +17,7 @@ import {
 import { runtimeContextTenantBlocksKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import { z } from 'zod'
 import { EntryRunLocations } from '../../entry/loop-extensions.ts'
+import { tenantScope } from '../../entry/tenant-scope.ts'
 import { currentScope, sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { defineRow } from '../../row.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
@@ -36,6 +39,7 @@ const rowConfig = z.strictObject({
 export const loopExtensionRow = defineRow({
   row: 'loop-extension',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [
       loopExtensionViewsKey,
@@ -43,7 +47,7 @@ export const loopExtensionRow = defineRow({
       loopExtensionRunLocationsKey,
       agentExtensionsKey,
     ],
-    injects: [runtimeContextTenantBlocksKey],
+    injects: [runtimeContextTenantBlocksKey, dynamisKey],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },
@@ -54,6 +58,7 @@ export const loopExtensionRow = defineRow({
       const commands = config.commands
       // The category is this domain's contribution: it waits for the category point and leaves with this row.
       ctx.plugin(loopExtensionCategoryPlugin)
+      ctx.plugin(loopExtensionBuiltinsPlugin, { scopeOf: tenantScope })
       // The enabled extensions are a fact of the tenant: a block of the tenant-level scope. The view
       // is asked for at each read; while it is away the block reads as unavailable.
       ctx[runtimeContextTenantBlocksKey].register({

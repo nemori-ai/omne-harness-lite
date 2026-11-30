@@ -8,6 +8,7 @@ import type {
 import {
   capabilityId,
   type AssetRow,
+  type Publisher,
   type BodyContract,
   type CapabilityId,
   type CreationMode,
@@ -24,7 +25,12 @@ import {
 } from '@omne-harness/assets'
 import type { AssetsProtocol, CreationDetail } from '@omne-harness/assets-protocol'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import type { CategoriesPort, ManagementPort, TargetTenantPrincipals } from './ports.ts'
+import {
+  categoryAsker,
+  type CategoriesPort,
+  type ManagementPort,
+  type TargetTenantPrincipals,
+} from './ports.ts'
 
 type Operations = AssetsProtocol['operations']
 type Handlers = AccessContribution<AssetsProtocol>['operations']
@@ -61,6 +67,11 @@ const NAME_REFUSED = Object.freeze({
 
 type Acting = Readonly<{ tenant: string; principal: Principal; face: ManagementPort }>
 
+const publisherView = (publisher: Publisher) =>
+  publisher.kind === 'agent'
+    ? ({ kind: 'agent', session: publisher.session } as const)
+    : ({ kind: publisher.kind } as const)
+
 function rowView(row: AssetRow) {
   const { summary } = row
   return {
@@ -72,6 +83,7 @@ function rowView(row: AssetRow) {
     holding: row.holding,
     origin: row.origin,
     ...(row.from === undefined ? {} : { from: row.from }),
+    ...(row.publisher === undefined ? {} : { publisher: publisherView(row.publisher) }),
     summary:
       summary === null
         ? null
@@ -335,7 +347,7 @@ async function effectOf(
   tenant: string,
   capability: CapabilityId,
 ) {
-  const effect = categories?.effectOf(capability.category)
+  const effect = categories?.effectOf(capability.category, tenant)
   if (categories === undefined || effect === undefined) return undefined
   try {
     const placed = await effect.placement.of({ tenant, capability })
@@ -346,24 +358,27 @@ async function effectOf(
       ),
     )
     const listingAt = (point: string) => {
-      const listing = categories.atPoint(point)
+      const listing = categories.atPoint(point, tenant)
       return listing === undefined || 'unusable' in listing ? undefined : listing
     }
     return {
-      places: placed.places.map(({ point, key, id, side, standing, says, title, pointTitle }) => {
-        const listing = side === 'server' ? listingAt(point) : undefined
-        return {
-          point,
-          key,
-          id: id ?? null,
-          side: side ?? null,
-          category: listing?.category ?? null,
-          categoryTitle: listing?.display.title ?? null,
-          standing,
-          says,
-          ...titlesOf(title, pointTitle),
-        }
-      }),
+      places: placed.places.map(
+        ({ point, key, id, side, code, standing, says, title, pointTitle }) => {
+          const listing = side === 'server' ? listingAt(point) : undefined
+          return {
+            point,
+            key,
+            id: id ?? null,
+            side: side ?? null,
+            category: listing?.category ?? null,
+            categoryTitle: listing?.display.title ?? null,
+            standing,
+            says,
+            ...titlesOf(title, pointTitle),
+            ...(code === undefined ? {} : { code }),
+          }
+        },
+      ),
       clients:
         placed.clients === null ? null : placed.clients.map(({ label, says }) => ({ label, says })),
       advice: placed.advice,
@@ -403,11 +418,13 @@ export function createAssetOperations(input: AssetOperationsInput): AssetHandler
   }
 
   return {
-    async 'describe-category'(_call, body) {
+    async 'describe-category'(call, body) {
+      const asker = await categoryAsker(input.principals, call.principal, body.tenant)
+      if (asker === 'denied') return DENIED
       const categories = input.categories()
-      if (categories === undefined) return UNAVAILABLE
-      const listing = categories.describe(body.category)
-      const contract = categories.lookup(body.category)
+      if (categories === undefined || asker === 'basis-unavailable') return UNAVAILABLE
+      const listing = categories.describe(body.category, asker)
+      const contract = categories.lookup(body.category, asker)
       if (listing !== undefined && 'unusable' in listing) return UNAVAILABLE
       if (listing === undefined || contract === undefined) return NOT_FOUND
       return {

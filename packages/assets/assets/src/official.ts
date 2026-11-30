@@ -1,4 +1,4 @@
-import type { CategoryView } from './category-point.ts'
+import type { CategoryContracts } from './category-point.ts'
 import type { CapabilityId, JsonValue } from './identity.ts'
 import { admitSummary } from './summary.ts'
 import type { AssetRow } from './management.ts'
@@ -16,7 +16,7 @@ export type OfficialAsset = Readonly<{
 /** Every official asset there is now; unavailable when the points cannot be read, never an empty list instead. */
 export type OfficialAssets = () => readonly OfficialAsset[] | 'unavailable'
 
-type Contracts = Pick<CategoryView, 'lookup'>
+type Contracts = CategoryContracts
 
 export function readOfficial(official: OfficialAssets): readonly OfficialAsset[] | undefined {
   try {

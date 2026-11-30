@@ -4,8 +4,8 @@ import type { GuestForm } from './server-install.ts'
 
 export const PORTS_POINT = 'plugin.ports'
 
-/** Whom a port acts for in one call: the caller's principal, and the tenant that holds the plugin the call reached. */
-export type PortCaller = Readonly<{ principal: unknown; tenant: string }>
+/** Whom a port acts for in one call: the caller's principal, the tenant that holds the plugin, and that plugin's name (the loader's, not the code's). */
+export type PortCaller = Readonly<{ principal: unknown; tenant: string; plugin: string }>
 
 /** What one method of a port takes and answers, in a sentence each: data an agent reads before it writes a call. */
 export type PortMethod = Readonly<{ takes: string; answers: string }>
@@ -64,7 +64,7 @@ export const guestFormsContract: Contract = point(
     gives: 'the item of that point, made from what the code of a plugin gave',
     onError: 'what a guest form cannot take fails that plugin, with the reason',
     summary:
-      'The points of the server tree that take the code of plugins. A point that has no guest form here takes data from a plugin, never code.',
+      'The forms of the points of the server tree that wrap the code of plugins themselves. A point that takes functions and has no form here takes code the generic way, and the ports of a call come from the caller its rules name.',
   },
   'form',
 )

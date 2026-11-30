@@ -7,6 +7,7 @@ import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import {
   combineSources,
   createPluginReports,
+  type KeptData,
   type TargetTenantPrincipals,
 } from '@omne-harness/plugin-access'
 import { createPluginAccessPlugin } from '@omne-harness/plugin-access/cordis'
@@ -22,6 +23,7 @@ import { createDevDirectorySource } from './dev-directory.ts'
 import { tenantAssetsKey, type TenantAssetsService } from '../tenant-assets/service.ts'
 import { createHeldSource } from './held-source.ts'
 import { pluginReportsKey, providePluginReports } from './reports-service.ts'
+import { pluginDataKey, type PluginDataService } from '../plugin-storage/service.ts'
 
 export const pluginAccessConfig = z.strictObject({
   devDirectory: z
@@ -44,10 +46,21 @@ function principals(ctx: Context): TargetTenantPrincipals {
   }
 }
 
+/** What each plugin keeps, read from the plugin-storage row at each call; while that row is not there it is unavailable. */
+function keptData(ctx: Context): KeptData {
+  const now = () => ctx.get(pluginDataKey) as PluginDataService | undefined
+  const gone = { kind: 'unavailable' } as const
+  return {
+    describe: async ({ tenant }, name) => (await now()?.describe(tenant, name)) ?? gone,
+    clear: async ({ tenant }, name) => (await now()?.clear(tenant, name)) ?? gone,
+  }
+}
+
 /** plugin/v1 for clients. The plugins are those the tenant holds as assets, and those of the dev directory the operator names, if any. */
 export const pluginAccessRow = defineRow({
   row: 'plugin-access',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [pluginReportsKey],
     injects: [accessRegistryKey, principalIssuerKey],
@@ -91,6 +104,7 @@ export const pluginAccessRow = defineRow({
           principals,
           source: () => source,
           reports: () => reports,
+          data: () => keptData(ctx),
         }),
       )
     },

@@ -1,9 +1,10 @@
 import {
+  UNKNOWN_PUBLISHER,
   capabilityId,
   type AssetContent,
   type AssetLayerSource,
   type AssetRow,
-  type CategoryView,
+  type CategoryContracts,
   type JsonValue,
   type StoreChange,
   type StoreOperation,
@@ -59,6 +60,7 @@ function contentOf(directory: boolean, body: JsonValue): AssetContent {
 const CHANGE_REJECTIONS: Partial<Record<Failure['reason'], StoreChange>> = {
   revision_conflict: { kind: 'conflict' },
   holding_removed: { kind: 'conflict' },
+  holding_withdrawn: { kind: 'conflict' },
   missing_definition: { kind: 'conflict' },
   operation_conflict: { kind: 'operation-conflict' },
 }
@@ -158,7 +160,7 @@ function broughtRow(entry: AssetEntry, from: string): AssetRow {
 export function createTenantLayerStore(
   local: AssetsLocal,
   tenantRef: string,
-  categories: Pick<CategoryView, 'lookup'>,
+  categories: CategoryContracts,
   layers: readonly AssetLayerSource[],
   placed: (category: string) => readonly AssetEntry[] = () => [],
 ): TenantLayerStore {
@@ -178,11 +180,12 @@ export function createTenantLayerStore(
       if (read.kind === 'rejected') return UNAVAILABLE
       if (read.kind === 'absent' || read.selected === null) return { kind: 'absent' }
       const { holding, selected } = read
-      const stored = await local.readSummary({
-        assetRef: holding.assetRef,
-        version: selected.version,
-      })
-      if (stored.kind !== 'summary') return UNAVAILABLE
+      const lookup = { assetRef: holding.assetRef, version: selected.version }
+      const [stored, record] = await Promise.all([
+        local.readSummary(lookup),
+        local.readVersion(lookup),
+      ])
+      if (stored.kind !== 'summary' || record.kind !== 'version') return UNAVAILABLE
       const directory = categories.lookup(capability.category)?.layout !== undefined
       return {
         kind: 'held',
@@ -196,6 +199,7 @@ export function createTenantLayerStore(
           holding: holding.holdingRef,
           origin: originOf(holding),
           summary: stored.summary,
+          publisher: record.version.publisher ?? UNKNOWN_PUBLISHER,
         },
         revision: holding.revision,
         content: contentOf(directory, selected.body),
@@ -217,7 +221,7 @@ export function createTenantLayerStore(
         return { kind: 'brought', from: holdingRef.slice(BROUGHT.length).split('/')[0] ?? '' }
       const read = await local.readHolding({ holdingRef, scopeRef: tenantRef })
       if (read.kind === 'rejected') return UNAVAILABLE
-      if (read.kind === 'absent') return { kind: 'absent' }
+      if (read.kind === 'absent' || read.holding.state === 'withdrawn') return { kind: 'absent' }
       const { state, enabled, revision } = read.holding
       return { kind: 'holding', state, enabled, origin: originOf(read.holding), revision }
     },

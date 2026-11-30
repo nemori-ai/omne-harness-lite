@@ -58,6 +58,7 @@ const plugin: Plugin.Object = {
 export const sessionAd14Row = defineRow({
   row: 'session-ad14',
   implementation: 'real',
+  swap: 'rerun',
   manifest: { provides: [sessionAgentDriveKey], injects: INJECTS, sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin,

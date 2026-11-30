@@ -20,8 +20,10 @@ import type {
   Dimension,
   ExtensionInvocationMode,
   ExtensionOutput,
+  ExtensionPosition,
   LoopExtensionDeclaration,
   LoopExtensionImplementation,
+  LoopPointPosition,
   Position,
 } from './extensions.ts'
 import type {
@@ -186,11 +188,11 @@ export type ExtensionChain = Readonly<{
   basis: DurableEvidence | null /** Set when the tenant-enabled members could not be read after the terminal: this pass was not observed. */
   unread?: DurableEvidence
 }>
-export type EnabledExtension = Readonly<{
-  declaration: LoopExtensionDeclaration
+export type EnabledExtension<Where extends ExtensionPosition = Position> = Readonly<{
+  declaration: LoopExtensionDeclaration<Where>
   implementation: Adoption
 }>
-/** The extensions the tenant has enabled right now, in chain order. Unreadable is a failure, never an empty list. */
+/** The extensions the tenant has enabled now, in chain order; unreadable is a failure, never an empty list. Without `readPoint` none is on a loop's points. */
 export interface EnabledExtensions<P> {
   read(
     input: Access<P> &
@@ -201,11 +203,29 @@ export interface EnabledExtensions<P> {
         purpose: 'main' | null
       }>,
   ): Reply<Readonly<{ members: readonly EnabledExtension[]; basis: DurableEvidence }>>
+  readPoint?(
+    input: Access<P> & Readonly<{ execution: AgentExecutionId; point: LoopPointPosition }>,
+  ): Reply<
+    Readonly<{
+      members: readonly EnabledExtension<LoopPointPosition>[]
+      basis: DurableEvidence
+    }>
+  >
 }
+export type LoopPointPassage = Readonly<{
+  id: PassageId
+  position: LoopPointPosition
+  ordinal: number
+  declaration: LoopExtensionDeclaration<LoopPointPosition>
+  implementation: Adoption
+}>
 export interface ExtensionImplementations<P> {
-  resolve(input: Access<P> & Readonly<{ passage: Passage }>): Reply<LoopExtensionImplementation>
+  resolve(
+    input: Access<P> & Readonly<{ passage: Passage | LoopPointPassage }>,
+  ): Reply<LoopExtensionImplementation>
 }
-export interface SystemExtensions<P> extends ExtensionImplementations<P> {
+export interface SystemExtensions<P> {
+  resolve(input: Access<P> & Readonly<{ passage: Passage }>): Reply<LoopExtensionImplementation>
   read(
     input: Access<P> &
       Readonly<{

@@ -1,0 +1,529 @@
+import {
+  decodeLoopRecordEntry,
+  extendLoopRecord,
+  foldLoopRecord,
+  LOOP_RECORD_SCHEMA,
+  type Access,
+  type AgentConclusion,
+  type AgentEventBody,
+  type AgentExecutionId,
+  type AgentLoopJournal,
+  type Authority,
+  type CommandReceipt,
+  type DurableEvidence,
+  type EffectIntent,
+  type ExecutionMutation,
+  type ExecutionState,
+  type Failure,
+  type FailureCandidate,
+  type FinishIntent,
+  type InputBatch,
+  type LoopJournalCommit,
+  type LoopJournalOpen,
+  type LoopOutcome,
+  type LoopRecordEntry,
+  type LoopRecordView,
+  type PendingCall,
+  type StepId,
+} from '@omne-harness/agent-contract'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import type { FactBody } from '../journal/facts.ts'
+import { canonical } from './canonical.ts'
+import type { ExecutionView } from '../journal/view.ts'
+import { eventFacts, intendedFacts } from './commit-steps.ts'
+import { loopStep } from './execution-progress.ts'
+import { copy, invalid } from './journal-handoff-checks.ts'
+import type { NewBindings } from './journal-receiving.ts'
+import { storedLoopEntry } from '../journal/loop-entries.ts'
+import { openedBlobs, openedFacts } from './journal-open.ts'
+import { openLoopKey, revisionOf, semanticKey } from './journal-values.ts'
+import { receiptIn } from './operation-answers.ts'
+import type {
+  Attempt,
+  JointCommitKind,
+  JournalRead,
+  JournalWrite,
+  LoopExecution,
+  LoopProgress,
+  MemoryExecution,
+} from './journal.ts'
+
+// The writer of a loop execution: it opens with the adoption, appends entries and reads them back.
+
+type Opened = Readonly<{ receipt: CommandReceipt; authority: Authority }>
+
+export type LoopHooks<P> = Readonly<{
+  write<R>(
+    method: JournalWrite,
+    input: ExecutionMutation<P>,
+    key: string,
+    prepare: () => Attempt<R>,
+    beforeRecognition?: () => Failure | undefined,
+  ): Promise<Outcome<R, Failure>>
+  admit(
+    input: LoopJournalOpen<P>,
+    key: string,
+  ): Readonly<{ answer: Attempt<Opened> }> | Readonly<{ authority: Authority }>
+  derive: Extract<Attempt<Opened>, { kind: 'batch' }>['derive']
+  store(
+    input: LoopJournalOpen<P>,
+    authority: Authority,
+    revision: number,
+    serial: number,
+    loop: LoopProgress,
+  ): MemoryExecution
+  owned(
+    input: Access<P> & Readonly<{ execution: AgentExecutionId }>,
+    action: string,
+  ): Outcome<LoopExecution, Failure>
+  recognized<R>(input: ExecutionMutation<P>, key: string): Outcome<R, Failure> | undefined
+  holds(execution: MemoryExecution, authority: Authority): boolean
+  readFault(method: JournalRead): Outcome<never, Failure> | undefined
+  ownEvidence(execution: AgentExecutionId, key: string, revision: number): DurableEvidence
+  plannedReceipt(
+    execution: MemoryExecution,
+    operation: ExecutionMutation<P>['operation'],
+    key: string,
+  ): CommandReceipt
+  appendEvents(
+    execution: MemoryExecution,
+    events: readonly AgentEventBody[],
+    cause: DurableEvidence,
+  ): void
+  watermarkOf(execution: MemoryExecution): DurableEvidence
+  standingOf(execution: MemoryExecution): Readonly<{
+    history: DurableEvidence
+    executionAttachment: Authority | null
+  }>
+  participation(kind: JointCommitKind): Attempt<CommandReceipt> | undefined
+  participates(kind: JointCommitKind): boolean
+  newBindings(execution: MemoryExecution, instance: Authority['instance']): NewBindings
+  applyBindings(execution: MemoryExecution, bound: NewBindings): void
+  viewOf(execution: AgentExecutionId): ExecutionView
+  damaged(diagnostic: string): Failure
+}>
+
+type Take = Readonly<{ step: StepId; batch: InputBatch }>
+
+// Entries come from Agent: each is read by the rules the record keeps them by, or none is written.
+function parsedEntries(append: readonly unknown[]): Outcome<readonly LoopRecordEntry[], Failure> {
+  const entries: LoopRecordEntry[] = []
+  for (const [at, value] of append.entries()) {
+    const read = decodeLoopRecordEntry(value)
+    if (!('ok' in read)) return fail(invalid('append', `entry ${at}: ${read.failure}`))
+    entries.push(read.ok)
+  }
+  return succeed(entries)
+}
+
+// Every batch a loop takes comes with its input-taken event: Session delivers by the event.
+function takesOf(input: LoopJournalCommit<unknown>): Outcome<readonly Take[], Failure> {
+  const events = input.events.flatMap(body => (body.kind === 'input-taken' ? [body.batch] : []))
+  const takes = input.append.flatMap(entry => (entry.kind === 'taken' ? [entry] : []))
+  if (events.length !== takes.length)
+    return fail(invalid('events', 'each taken entry needs its input-taken event'))
+  const paired: Take[] = []
+  for (const entry of takes) {
+    const batch = events.find(item => item.id === entry.batch)
+    if (batch === undefined)
+      return fail(invalid('events', `no input-taken event for the batch of call ${entry.call}`))
+    paired.push({ step: loopStep(entry.call), batch })
+  }
+  return succeed(paired)
+}
+
+// A call to the outside is issued and given its effect in the same commit (AG-35), and only it.
+function unpairedEffect(
+  input: LoopJournalCommit<unknown>,
+  added: readonly EffectIntent[],
+): Failure | undefined {
+  const issued = input.append.flatMap(entry =>
+    entry.kind === 'issued' && entry.target.kind !== 'finish' ? [entry.target.action] : [],
+  )
+  const intended = added.map(effect => effect.action)
+  return issued.length === intended.length && issued.every(action => intended.includes(action))
+    ? undefined
+    : invalid('effects', 'each issued call to the outside comes with its effect, and only it')
+}
+
+type Effects = Readonly<{ added: readonly EffectIntent[]; accepted: readonly EffectIntent[] }>
+
+const unassociated = (pending: PendingCall): PendingCall => {
+  if (pending.kind !== 'tool' || pending.association !== 'associated') return pending
+  const { reference: _reference, acceptance: _acceptance, ...rest } = pending
+  return { ...rest, association: 'intent' }
+}
+
+// An effect is new, one the execution knows, or one it knows that Tool has now accepted.
+function effectsOf(
+  execution: LoopExecution,
+  effects: readonly EffectIntent[],
+  operation: LoopJournalCommit<unknown>['operation'],
+): Outcome<Effects, Failure> {
+  const added: EffectIntent[] = []
+  const accepted: EffectIntent[] = []
+  for (const effect of effects) {
+    const known = execution.effects.find(existing => existing.action === effect.action)
+    if (known === undefined) added.push(effect)
+    else if (semanticKey('effect', known) === semanticKey('effect', effect)) continue
+    else if (
+      known.pending.kind === 'tool' &&
+      known.pending.association === 'intent' &&
+      semanticKey('effect', known) ===
+        semanticKey('effect', { ...effect, pending: unassociated(effect.pending) })
+    )
+      accepted.push(effect)
+    else return fail({ kind: 'conflict', operation })
+  }
+  return succeed({ added, accepted })
+}
+
+const conclusionOf = (outcome: LoopOutcome, cause: DurableEvidence): AgentConclusion =>
+  outcome.kind === 'complete' ? { kind: 'complete' } : { kind: outcome.kind, cause }
+
+const compacts = (caller: LoopJournalCommit<unknown>['caller']): boolean =>
+  caller.kind === 'context-transition' ||
+  ((caller.kind === 'custody' || caller.kind === 'processed') &&
+    caller.result.producer.kind === 'compaction')
+
+type Judged = Readonly<{
+  execution: LoopExecution
+  entries: readonly LoopRecordEntry[]
+  extended: LoopRecordView
+  takes: readonly Take[]
+  added: readonly EffectIntent[]
+  accepted: readonly EffectIntent[]
+}>
+
+const refusal = (failure: Failure): Attempt<CommandReceipt> => ({
+  kind: 'answer',
+  value: fail(failure),
+})
+
+function closesCancel<P>(execution: LoopExecution, input: LoopJournalCommit<P>): boolean {
+  const cancels = new Set(
+    execution.controls.flatMap(control =>
+      control.command.kind === 'cancel' ? [control.operation] : [],
+    ),
+  )
+  if (cancels.size === 0 || input.append.length === 0) return false
+  if (input.events.length > 0 || input.effects.length > 0 || input.caller.kind !== 'none')
+    return false
+  return input.append.every(entry => {
+    switch (entry.kind) {
+      case 'cancelled':
+        return cancels.has(entry.control)
+      case 'custody':
+        return entry.why === 'cancel'
+      case 'finished':
+        return entry.outcome.kind === 'cancelled'
+      default:
+        return false
+    }
+  })
+}
+
+function observesEnd<P>(input: LoopJournalCommit<P>): boolean {
+  if (input.append.length === 0 || input.events.length > 0 || input.effects.length > 0) return false
+  return (
+    input.caller.kind === 'none' &&
+    input.append.every(
+      entry =>
+        (entry.kind === 'agent-member' || entry.kind === 'agent-passed') &&
+        entry.point === 'after_terminal',
+    )
+  )
+}
+
+const observationId = (call: number): string =>
+  canonical(['terminal-observation', `${call}/after_terminal`])
+
+// Whether the commit stands where the execution is: its own events, its authority (or the cancel it closes out), its revision.
+function standing<P>(
+  hooks: LoopHooks<P>,
+  input: LoopJournalCommit<P>,
+  key: string,
+  execution: LoopExecution,
+): Attempt<CommandReceipt> | undefined {
+  const allocated = input.events.find(
+    body => (body.kind as string) === 'entry' || (body.kind as string) === 'ended',
+  )
+  if (allocated !== undefined)
+    return refusal(invalid('events', `the Journal allocates the ${allocated.kind} event body`))
+  const original = hooks.recognized<CommandReceipt>(input, key)
+  if (original !== undefined) return { kind: 'answer', value: original }
+  const observes = observesEnd(input)
+  if (execution.state.kind === 'ended' && !observes) return refusal({ kind: 'terminal' })
+  if (!hooks.holds(execution, input.authority) && !closesCancel(execution, input) && !observes)
+    return refusal({ kind: 'stale-advance' })
+  return observes || input.expected === revisionOf(execution.revision)
+    ? undefined
+    : refusal({ kind: 'changed' })
+}
+
+function appendedOf<P>(
+  execution: LoopExecution,
+  input: LoopJournalCommit<P>,
+): Outcome<Pick<Judged, 'entries' | 'extended' | 'takes' | 'added' | 'accepted'>, Failure> {
+  const entries = parsedEntries(input.append)
+  if (!('ok' in entries)) return entries
+  const extended = extendLoopRecord(execution.loop.view, entries.ok)
+  if (!('ok' in extended))
+    return fail(invalid('append', `entry ${extended.failure.at} breaks ${extended.failure.rule}`))
+  const takes = takesOf(input)
+  if (!('ok' in takes)) return takes
+  const effects = effectsOf(execution, input.effects, input.operation)
+  if (!('ok' in effects)) return effects
+  const unpaired = unpairedEffect(input, effects.ok.added)
+  if (unpaired !== undefined) return fail(unpaired)
+  const completes = input.caller.kind === 'processed'
+  if (entries.ok.length === 0 && effects.ok.accepted.length === 0 && !completes)
+    return fail(
+      invalid(
+        'append',
+        'a commit appends entries, records that Tool accepted a call or processes a result',
+      ),
+    )
+  if (compacts(input.caller)) return fail(invalid('caller', 'a loop execution does not compact'))
+  return succeed({ entries: entries.ok, extended: extended.ok, takes: takes.ok, ...effects.ok })
+}
+
+function judged<P>(
+  hooks: LoopHooks<P>,
+  input: LoopJournalCommit<P>,
+  key: string,
+): Judged | Attempt<CommandReceipt> {
+  const found = hooks.owned(input, 'appendLoop')
+  if ('failure' in found) return { kind: 'answer', value: found }
+  const execution = found.ok
+  const stands = standing(hooks, input, key, execution)
+  if (stands !== undefined) return stands
+  const appended = appendedOf(execution, input)
+  if (!('ok' in appended)) return { kind: 'answer', value: appended }
+  const refused = input.caller.kind === 'none' ? undefined : hooks.participation(input.caller.kind)
+  return refused ?? { execution, ...appended.ok }
+}
+
+function batched<P>(
+  hooks: LoopHooks<P>,
+  input: LoopJournalCommit<P>,
+  key: string,
+  judge: Judged,
+): Attempt<CommandReceipt> {
+  const { execution } = judge
+  const revision = execution.revision + 1
+  const evidence = hooks.ownEvidence(execution.id, key, revision)
+  const step = judge.takes.at(-1)?.step ?? execution.loop.step
+  const brought = eventFacts(execution, input.events, {
+    step,
+    evidence,
+    taken: taken => judge.takes.find(item => item.batch.id === taken.id)?.step ?? step,
+    publishes: true,
+  })
+  const from = execution.loop.entries.length
+  const stored = judge.entries.map(storedLoopEntry)
+  const facts: FactBody[] = [
+    ...brought.facts,
+    ...intendedFacts(judge.added, step),
+    ...stored.map((item, at): FactBody => ({
+      kind: 'loop.entry',
+      index: from + at,
+      entry: item.entry,
+      values: item.values,
+    })),
+  ]
+  for (const entry of judge.entries)
+    if (
+      (entry.kind === 'agent-pass' || entry.kind === 'agent-passed') &&
+      entry.point === 'after_terminal'
+    )
+      facts.push({
+        kind: 'finish.obligation',
+        id: observationId(entry.call),
+        category: 'terminal-observation',
+        item: null,
+        settled: entry.kind === 'agent-passed',
+      })
+  const finished = judge.entries.find(entry => entry.kind === 'finished')?.outcome ?? null
+  const disposition = hooks.plannedReceipt(execution, input.operation, key).evidence
+  const conclusion = finished === null ? null : conclusionOf(finished, evidence)
+  if (conclusion !== null)
+    facts.push({ kind: 'finish.ended', candidate: input.operation, conclusion, disposition })
+  const bound = hooks.newBindings(
+    { ...execution, effects: [...judge.added, ...judge.accepted] },
+    input.authority.instance,
+  )
+  return {
+    kind: 'batch',
+    facts: [...facts, ...bound.facts],
+    blobs: [...brought.blobs, ...bound.blobs, ...stored.flatMap(item => item.blobs)],
+    kinds: input.caller.kind === 'none' ? [] : [input.caller.kind],
+    derive: receiptIn,
+    project: (_batch, folded) => {
+      if (folded.revision !== revision)
+        throw new TypeError('the loop batch reached another revision than it judged')
+      const last = judge.takes.at(-1)
+      execution.loop = {
+        ...execution.loop,
+        entries: [...execution.loop.entries, ...judge.entries],
+        view: judge.extended,
+        ...(last === undefined ? {} : { step: last.step, inputBatch: copy(last.batch) }),
+      }
+      hooks.applyBindings(execution, bound)
+      for (const effect of judge.added) {
+        execution.effects.push(copy(effect))
+        execution.finishing.effectOperations.set(effect.action, input.operation)
+      }
+      for (const effect of judge.accepted) {
+        const at = execution.effects.findIndex(existing => existing.action === effect.action)
+        execution.effects[at] = copy(effect)
+      }
+      execution.revision = revision
+      hooks.appendEvents(execution, input.events, evidence)
+      if (conclusion !== null) ended(hooks, execution, conclusion, disposition)
+    },
+  }
+}
+
+function ended<P>(
+  hooks: LoopHooks<P>,
+  execution: MemoryExecution,
+  conclusion: AgentConclusion,
+  disposition: DurableEvidence,
+): void {
+  execution.state = { kind: 'ended', conclusion: copy(conclusion), disposition }
+  for (const record of execution.handoffs)
+    if (record.history.kind === 'pending') record.history = { kind: 'retained', disposition }
+  hooks.appendEvents(
+    execution,
+    [{ kind: 'ended', conclusion: copy(conclusion), disposition }],
+    disposition,
+  )
+}
+
+export function loopFailureOf(
+  loop: LoopExecution['loop'],
+  source: DurableEvidence,
+): FailureCandidate | null {
+  const finished = loop.view.state
+  if (finished.kind !== 'finished' || finished.outcome.kind !== 'fail') return null
+  const { failure } = finished.outcome
+  return {
+    kind: 'node-failed',
+    node: `loop:${loop.view.adoption.name}`,
+    category: failure.category,
+    failureKind: failure.failureKind,
+    diagnostic: failure.diagnostic,
+    step: null,
+    at: failure.at,
+    source: copy(source),
+  }
+}
+
+function intent<P>(
+  hooks: LoopHooks<P>,
+  execution: LoopExecution,
+): Outcome<FinishIntent | null, Failure> {
+  const ended = hooks.viewOf(execution.id).finish.ended
+  if (ended === null || execution.loop.view.state.kind !== 'finished') return succeed(null)
+  if (ended.candidate === null) return fail(hooks.damaged('a loop execution ended by no operation'))
+  const failure = loopFailureOf(execution.loop, ended.disposition)
+  return succeed({
+    candidate: ended.candidate,
+    conclusion: copy(ended.conclusion),
+    inputWatermark: hooks.watermarkOf(execution),
+    obligations: null,
+    beforeTerminal: null,
+    failure,
+  })
+}
+
+function stateOf(execution: LoopExecution): ExecutionState {
+  const { state } = execution
+  if (state.kind === 'settling') throw new TypeError(`loop execution ${execution.id} is settling`)
+  return copy(state)
+}
+
+export function createLoopJournal<P>(hooks: LoopHooks<P>) {
+  const port: AgentLoopJournal<P> = {
+    openLoop(input) {
+      const key = openLoopKey(input)
+      const { originals, runtime } = input
+      return hooks.write('openLoop', input, key, () => {
+        const admitted = hooks.admit(input, key)
+        if ('answer' in admitted) return admitted.answer
+        const { authority } = admitted
+        const read = decodeLoopRecordEntry({ kind: 'adopted', adoption: input.adoption })
+        if (!('ok' in read))
+          return { kind: 'answer', value: fail(invalid('adoption', read.failure)) }
+        const adopted = read.ok
+        const folded = foldLoopRecord([adopted])
+        if (!('ok' in folded))
+          return { kind: 'answer', value: fail(invalid('adoption', folded.failure.rule)) }
+        const loop: LoopProgress = {
+          entries: [adopted],
+          view: folded.ok,
+          definition: copy(runtime.definition),
+          step: loopStep(0),
+          inputBatch: null,
+        }
+        return {
+          kind: 'batch',
+          facts: [
+            {
+              kind: 'exec.opened',
+              definition: runtime.definition,
+              schema: LOOP_RECORD_SCHEMA,
+              instance: runtime.instance,
+              scope: runtime.scope,
+              coordination: 'coordinated',
+            },
+            { kind: 'exec.attached', authority, grant: runtime.grant, basis: { kind: 'open' } },
+            ...openedFacts(originals),
+            { kind: 'loop.entry', index: 0, entry: adopted, values: null },
+          ],
+          blobs: openedBlobs(originals),
+          kinds: [],
+          derive: hooks.derive,
+          project: (batch, view) => {
+            hooks.store(input, authority, view.revision, batch.pub, loop)
+          },
+        }
+      })
+    },
+
+    appendLoop(input) {
+      const key = semanticKey('appendLoop', input)
+      const prepare = (): Attempt<CommandReceipt> => {
+        const judge = judged(hooks, input, key)
+        return 'kind' in judge ? judge : batched(hooks, input, key, judge)
+      }
+      const beforeRecognition = (): Failure | undefined =>
+        input.caller.kind !== 'none' && !hooks.participates(input.caller.kind)
+          ? { kind: 'unsupported' }
+          : undefined
+      return hooks.write('appendLoop', input, key, prepare, beforeRecognition)
+    },
+
+    async loadLoop(input) {
+      const fault = hooks.readFault('loadLoop')
+      if (fault !== undefined) return fault
+      const found = hooks.owned(input, 'loadLoop')
+      if ('failure' in found) return found
+      const execution = found.ok
+      return succeed({
+        revision: revisionOf(execution.revision),
+        entries: copy(execution.loop.entries),
+        inputWatermark: hooks.watermarkOf(execution),
+        effects: copy(execution.effects),
+        ...hooks.standingOf(execution),
+        state: stateOf(execution),
+        definition: copy(execution.loop.definition),
+        inputBatch: copy(execution.loop.inputBatch),
+        controls: copy(execution.controls),
+      })
+    },
+  }
+
+  return { port, intent: (execution: LoopExecution) => intent(hooks, execution) }
+}

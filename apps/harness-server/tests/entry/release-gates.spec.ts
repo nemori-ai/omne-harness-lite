@@ -67,12 +67,18 @@ const EXPECTED: Readonly<
     ['submit', 'auto', ['submit']],
   ],
   SwitchWorkspace: [['invoke', 'ask', []]],
+  Loops: [
+    ['read', 'auto', ['help', 'list', 'show', 'current']],
+    ['select', 'auto', ['use']],
+  ],
   OmneExtensionPoints: [['read', 'auto', ['help', 'tree', 'find', 'show', 'changes']]],
   OmneExtensions: [
     ['read', 'auto', ['help', 'categories', 'list', 'show', 'impact', 'result', 'settings']],
     ['change', 'auto', ['publish', 'enable', 'disable', 'remove']],
+    ['run-code', 'auto', ['publish', 'enable']],
     ['export', 'auto', ['export']],
     ['configure', 'ask', ['configure']],
+    ['clear-data', 'ask', ['clear-data']],
   ],
   Screen: [
     ['read', 'auto', ['help']],
@@ -103,7 +109,7 @@ describe('the gates of the release tools', () => {
     }
   })
 
-  it('puts every command under exactly one gate, or leaves it ungated only where the release names it', async () => {
+  it('puts every command under exactly one gate, or under each its arguments choose among, or leaves it ungated only where the release names it', async () => {
     expect(RELEASE_UNGATED).toEqual({ Ask: ['ask'] })
     const catalog = releaseCatalog(release)
     for (const entry of release.manifest.entries) {
@@ -121,8 +127,15 @@ describe('the gates of the release tools', () => {
       }
       const named = RELEASE_UNGATED[entry.asset.name] ?? []
       const gated = entry.gates.flatMap(gate => gate.commands)
-      expect(new Set(gated).size).toBe(gated.length)
-      expect(sorted([...gated, ...named])).toEqual(sorted(definition.commands.map(c => c.name)))
+      const under = (name: string) => {
+        const release = definition.commands.find(c => c.name === name)?.release
+        return release !== undefined && 'gates' in release ? release.gates.length : 1
+      }
+      for (const name of new Set(gated))
+        expect([name, gated.filter(each => each === name).length]).toEqual([name, under(name)])
+      expect(sorted([...new Set(gated), ...named])).toEqual(
+        sorted(definition.commands.map(c => c.name)),
+      )
       for (const name of named)
         expect(definition.commands.find(c => c.name === name)?.release).toEqual({ gate: null })
       expect(releasedGatesOf(definition, named)).toEqual(entry.gates)

@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
-import { createConverterDefinitions } from '@omne-harness/media-adapters'
+import { CONVERTER_CATEGORY, createConverterDefinitions } from '@omne-harness/media-adapters'
 import { converterCategoryPlugin } from '@omne-harness/media-adapters/cordis'
 import {
   MediaConverterDefinitionsService,
@@ -9,16 +9,14 @@ import {
 import { mediaConvertersPoint } from '@omne-harness/media-cordis-contract/cordis'
 import { converterLayersOf, officialConverterItems } from '../../assets/converters.ts'
 import { defineRow } from '../../row.ts'
+import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 
 class ConverterDefinitions extends MediaConverterDefinitionsService {
   readonly resolve: MediaConverterDefinitionsService['resolve']
   constructor(ctx: Context) {
     super(ctx)
-    const layersOf = converterLayersOf(
-      async ref => ctx.get(tenantAssetsKey)?.open(ref),
-      ref => ctx.get(tenantAssetsKey)?.layerSources(ref),
-    )
+    const layersOf = converterLayersOf(askerLayersOf(ctx, CONVERTER_CATEGORY))
     this.resolve = createConverterDefinitions({ layersOf }).resolve
   }
 }
@@ -27,6 +25,7 @@ class ConverterDefinitions extends MediaConverterDefinitionsService {
 export const mediaConvertersRow = defineRow({
   row: 'media-converters',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [mediaConverterDefinitionsKey],
     injects: [tenantAssetsKey, assetCategoriesKey],

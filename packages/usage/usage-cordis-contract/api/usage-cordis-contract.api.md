@@ -6,11 +6,12 @@
 
 ## 入口 `.` · `index.d.ts`
 
-- `UsageRegistration` · `index.d.ts`
+- `SourcesNow` · `index.d.ts`
 - `UsageSources` · `index.d.ts`
 
 ## 入口 `./cordis` · `cordis.d.ts`
 
+- `USAGE_SOURCES_POINT` · `cordis.d.ts`
 - `UsageService` · `cordis.d.ts`
 - `UsageSessionScopeService` · `cordis.d.ts`
 - `UsageSourcesService` · `cordis.d.ts`
@@ -22,8 +23,8 @@
 
 ```ts
 import { Service, type Context as CordisContext } from '@deepseek-ai/cordis';
-import type { Usage, UsageSessionScope } from '@omne-harness/usage-contract';
-import type { UsageSources } from './index.ts';
+import type { Usage, UsageSessionScope, UsageSource } from '@omne-harness/usage-contract';
+import type { SourcesNow, UsageSources } from './index.ts';
 export declare abstract class UsageService<P> extends Service implements Usage<P> {
     static readonly provide = "usage";
     constructor(ctx: CordisContext);
@@ -32,11 +33,14 @@ export declare abstract class UsageService<P> extends Service implements Usage<P
     abstract readonly occupancy: Usage<P>['occupancy'];
 }
 export declare const usageKey = "usage";
-export declare abstract class UsageSourcesService<P> extends Service implements UsageSources<P> {
+export declare const USAGE_SOURCES_POINT = "usage.sources";
+export declare class UsageSourcesService<P> extends Service implements UsageSources<P> {
     static readonly provide = "usageSources";
+    static readonly inject: string[];
+    private readonly tree;
     constructor(ctx: CordisContext);
-    abstract readonly register: UsageSources<P>['register'];
-    abstract readonly current: UsageSources<P>['current'];
+    register(source: UsageSource<P>): void;
+    current(): SourcesNow<P>;
 }
 export declare const usageSourcesKey = "usageSources";
 export declare abstract class UsageSessionScopeService<P> extends Service implements UsageSessionScope<P> {
@@ -58,15 +62,15 @@ declare module '@deepseek-ai/cordis' {
 
 ```ts
 import type { UsageSource } from '@omne-harness/usage-contract';
-export type UsageRegistration = Readonly<{
-    kind: 'registered';
-    withdraw(): void;
+export type SourcesNow<P> = Readonly<{
+    kind: 'read';
+    sources: readonly UsageSource<P>[];
 }> | Readonly<{
-    kind: 'conflict';
-    name: string;
+    kind: 'unreadable';
+    what: string;
+    why: string;
 }>;
 export interface UsageSources<P> {
-    register(source: UsageSource<P>): UsageRegistration;
-    current(): readonly UsageSource<P>[];
+    current(): SourcesNow<P>;
 }
 ```

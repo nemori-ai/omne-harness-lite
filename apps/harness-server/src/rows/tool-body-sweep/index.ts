@@ -32,6 +32,7 @@ export const toolBodySweepConfig = z.strictObject({
 export const toolBodySweepRow = defineRow({
   row: 'tool-body-sweep',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [

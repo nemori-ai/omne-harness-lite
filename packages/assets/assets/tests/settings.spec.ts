@@ -6,9 +6,9 @@ import {
   readBodyText,
   projectAssetSettings,
   type BodyContract,
-  type CategoryView,
 } from '../src/index.ts'
 import { defineSettings } from '@omne-harness/settings'
+import { contractsFor, type CategoryContracts } from '@omne-harness/assets'
 const body = readBodyText('{"enabled":true}', {
   maxBytes: 1000,
   maxDepth: 8,
@@ -69,10 +69,10 @@ function category(settings?: BodyContract['settings']): BodyContract {
     ...(settings ? { settings } : {}),
   }
 }
-function only(contract: BodyContract): Pick<CategoryView, 'lookup'> {
+function only(contract: BodyContract): CategoryContracts {
   return { lookup: name => (name === contract.category ? contract : undefined) }
 }
-it('derives settings from the selected fixed body and preserves concrete asset identity', () => {
+it('derives settings from the selected fixed body and preserves concrete asset identity', async () => {
   let selected: unknown
   const registry = only(
     category((body, context) => {
@@ -80,14 +80,14 @@ it('derives settings from the selected fixed body and preserves concrete asset i
       return definition
     }),
   )
-  expect(projectAssetSettings(registry, { assetRef: 'asset-a', pinned })).toMatchObject({
+  expect(await projectAssetSettings(registry, { assetRef: 'asset-a', pinned })).toMatchObject({
     kind: 'declared',
     assetRef: 'asset-a',
     version: 'release-1',
     source: 'owner-source',
     definition,
   })
-  expect(projectAssetSettings(registry, { assetRef: 'asset-b', pinned })).toMatchObject({
+  expect(await projectAssetSettings(registry, { assetRef: 'asset-b', pinned })).toMatchObject({
     kind: 'declared',
     assetRef: 'asset-b',
   })
@@ -96,17 +96,24 @@ it('derives settings from the selected fixed body and preserves concrete asset i
     context: { capabilityName: 'example', definition: 'release-1' },
   })
 })
-it('allows categories without settings and does not create a holding', () => {
+it('allows categories without settings and does not create a holding', async () => {
   const registry = only(category())
-  expect(projectAssetSettings(registry, { assetRef: 'asset-a', pinned })).toEqual({ kind: 'none' })
+  expect(await projectAssetSettings(registry, { assetRef: 'asset-a', pinned })).toEqual({
+    kind: 'none',
+  })
 })
-it('distinguishes absent category, invalid body and unavailable declaration provider', () => {
-  expect(projectAssetSettings(createCategoryPoint(), { assetRef: 'asset-a', pinned })).toEqual({
+it('distinguishes absent category, invalid body and unavailable declaration provider', async () => {
+  expect(
+    await projectAssetSettings(contractsFor(createCategoryPoint(), null), {
+      assetRef: 'asset-a',
+      pinned,
+    }),
+  ).toEqual({
     kind: 'rejected',
     reason: 'unknown_category',
   })
   const rejecting = only({ ...category(), judge: () => ({ ok: false, rejected: 'invalid' }) })
-  expect(projectAssetSettings(rejecting, { assetRef: 'asset-a', pinned })).toEqual({
+  expect(await projectAssetSettings(rejecting, { assetRef: 'asset-a', pinned })).toEqual({
     kind: 'rejected',
     reason: 'invalid_body',
   })
@@ -115,17 +122,37 @@ it('distinguishes absent category, invalid body and unavailable declaration prov
       throw new Error('private details')
     }),
   )
-  expect(projectAssetSettings(unavailable, { assetRef: 'asset-a', pinned })).toEqual({
+  expect(await projectAssetSettings(unavailable, { assetRef: 'asset-a', pinned })).toEqual({
     kind: 'rejected',
     reason: 'provider_unavailable',
   })
 })
-it('rejects invalid semantic metadata from a provider', () => {
+it('rejects invalid semantic metadata from a provider', async () => {
   const registry = only(
     category(() => ({ ...definition, groups: [{ ...definition.groups[0]!, title: '' }] })),
   )
-  expect(projectAssetSettings(registry, { assetRef: 'asset-a', pinned })).toEqual({
+  expect(await projectAssetSettings(registry, { assetRef: 'asset-a', pinned })).toEqual({
     kind: 'rejected',
     reason: 'invalid_declaration',
+  })
+})
+it('awaits a category that answers later, as the code of a plugin does, and a failure there is unavailable', async () => {
+  const later = only({
+    ...category(async () => definition),
+    judge: async () => ({ ok: true as const }),
+  })
+  expect(await projectAssetSettings(later, { assetRef: 'asset-a', pinned })).toMatchObject({
+    kind: 'declared',
+    definition,
+  })
+  const refusing = only({ ...category(), judge: async () => ({ ok: false, rejected: 'invalid' }) })
+  expect(await projectAssetSettings(refusing, { assetRef: 'asset-a', pinned })).toEqual({
+    kind: 'rejected',
+    reason: 'invalid_body',
+  })
+  const failing = only(category(() => Promise.reject(new Error('private details'))))
+  expect(await projectAssetSettings(failing, { assetRef: 'asset-a', pinned })).toEqual({
+    kind: 'rejected',
+    reason: 'provider_unavailable',
   })
 })

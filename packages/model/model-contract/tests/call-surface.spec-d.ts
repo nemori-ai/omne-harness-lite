@@ -13,6 +13,7 @@ import type {
   DispatchRecord,
   GrowingContentKind,
   LiveRoute,
+  MessagesWitness,
   ModelBlock,
   ModelCalls,
   ModelConsumption,
@@ -74,15 +75,19 @@ it('DispatchRecord keeps the send state and the cost apart', () => {
     materialization: null,
   }
   const prepared: DispatchRecord = { ...sent, send: 'prepared', account: null, terminal: null }
-  const recorded: DispatchRecord = { ...sent, messages: [message.id] }
-  // @ts-expect-error the message sequence holds identities, never content
+  const witness: MessagesWitness = { count: 1, digest: 'd' }
+  const recorded: DispatchRecord = { ...sent, messages: witness }
+  expectTypeOf<NonNullable<DispatchRecord['messages']>>().toEqualTypeOf<MessagesWitness>()
+  // @ts-expect-error the record keeps a witness of the messages, never their identities one by one
+  const listed: DispatchRecord = { ...sent, messages: [message.id] }
+  // @ts-expect-error nor their content
   const copied: DispatchRecord = { ...sent, messages: [message] }
   // @ts-expect-error an unlisted send state
   const guessed: DispatchRecord = { ...sent, send: 'sent' }
   const { account: _omitted, ...withoutAccount } = sent
   // @ts-expect-error a missing cost is null, not absent
   const noAccount: DispatchRecord = withoutAccount
-  void [prepared, recorded, copied, guessed, noAccount]
+  void [prepared, recorded, listed, copied, guessed, noAccount]
 })
 
 it('an adapter can implement ModelCalls from the contract alone', () => {

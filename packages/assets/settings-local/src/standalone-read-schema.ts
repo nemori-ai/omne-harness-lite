@@ -16,6 +16,7 @@ export const StandaloneTargetReadResultSchema = z.union([
     kind: z.literal('found'),
     projection: SettingsTargetProjectionSchema,
     retired: z.boolean(),
+    withdrawn: z.boolean(),
   }),
   z.strictObject({ kind: z.literal('not_found') }),
   failureSchema,

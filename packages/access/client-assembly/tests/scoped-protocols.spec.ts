@@ -4,7 +4,12 @@ import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { accessProtocol, type AvailabilityFrame } from '@omne-harness/public-contract'
 import type { CallReport, CallRequest, Transport } from '@omne-harness/sdk/core'
 import { afterEach, describe, expect, it } from 'vitest'
-import { CONNECTION_PROTOCOLS_POINT, type ServedProtocol } from '@omne-harness/client-assembly'
+import {
+  CONNECTION_PROTOCOLS_POINT,
+  CONNECTION_SERVER_POINTS,
+  type ServedProtocol,
+  type ServerPoints,
+} from '@omne-harness/client-assembly'
 import {
   connectionPlugin,
   type LoginState,
@@ -142,6 +147,7 @@ async function world(initial: LoginState = 'signed-in') {
     waits,
     keys,
     client,
+    registry: () => root.dynamis.registry(),
     async push(frame: AvailabilityFrame) {
       fake.push(frame)
       await settle()
@@ -303,5 +309,41 @@ describe('the connection grows the clients of the protocols of the tenant its lo
     await t.push(snapshot(1, 3))
     expect(t.reads).toHaveLength(0)
     expect(t.keys()).toEqual([])
+  })
+})
+
+describe("the keys a tenant's own entries put on a point with public keys (AC-14)", () => {
+  const point = { name: 'assets.categories', major: 1, revision: 2, digest: 'd', keys: ['skill'] }
+  const withKeys = (keys: readonly string[]): CallReport => {
+    const body = { protocols: [], points: [{ name: point.name, keys }] }
+    const written = accessProtocol.operations.scoped.outcomes.succeeded.write(body, limits)
+    if (!written.ok) throw new Error('an answer outside access/v1')
+    return { kind: 'answered', outcome: 'succeeded', body: written.value }
+  }
+  const told = (t: Awaited<ReturnType<typeof world>>) => {
+    const answer = ask<ServerPoints>(t.registry(), CONNECTION_SERVER_POINTS, '', [])
+    return answer.kind === 'one' ? answer.entry.item.keys(point.name) : undefined
+  }
+
+  it("go with the deployment's keys of the point to the client while the login acts for the tenant, and leave when it signs out", async () => {
+    const t = await world('signed-out')
+    await t.push({
+      kind: 'snapshot',
+      revision: 1,
+      protocols: [{ ...ACCESS, revision: 4 }],
+      conflicts: [],
+      points: [point],
+      scoped: 0,
+    })
+    let changed = 0
+    const answer = ask<ServerPoints>(t.registry(), CONNECTION_SERVER_POINTS, '', [])
+    if (answer.kind !== 'one') throw new Error('no server points')
+    answer.entry.item.subscribe(() => void (changed += 1))
+    t.answers.push(withKeys(['notes']))
+    await t.sign('signed-in')
+    expect(told(t)).toEqual(['notes', 'skill'])
+    expect(changed).toBeGreaterThan(0)
+    await t.sign('signed-out')
+    expect(told(t)).toEqual(['skill'])
   })
 })

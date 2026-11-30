@@ -1,4 +1,5 @@
 import type { Contract, Effect } from '@omne-harness/dynamis'
+import type { PartClosed } from './part.ts'
 export type LoginCredentials = Readonly<{ loginIdentifier: string; credential: string }>
 
 export type LoginResult = 'signed-in' | 'auth-failed' | 'rejected' | 'unknown' | 'unavailable'
@@ -57,6 +58,7 @@ export type Described = Readonly<{
     summary: string
     depths: readonly ('tokens' | 'style' | 'render')[]
     within: string | null
+    closed?: PartClosed
   }>[]
   troubles: readonly Trouble[]
 }>

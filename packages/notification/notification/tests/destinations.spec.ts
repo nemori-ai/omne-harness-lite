@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { tenantIdSchema } from '@omne-harness/notification-contract'
 import { context, fakeChannel } from '@omne-harness/notification/testing'
 import {
   CHANNEL_WITHDRAWN,
@@ -7,6 +8,8 @@ import {
   NotificationRegistrationError,
 } from '@omne-harness/notification'
 import { agent, defaults, person, request, world } from './world.ts'
+
+const ANY_TENANT = tenantIdSchema.parse('tenant-1')
 
 const unavailable = { kind: 'basis-unavailable' }
 const refused = (reason: string) => ({ kind: 'refused', reason })
@@ -195,6 +198,25 @@ describe('what blocks managing destinations', () => {
     )
   })
 
+  it('waits for a channel that answers whether it takes an address later, and takes no answer but true or false', async () => {
+    const answers: (() => Promise<unknown>)[] = [
+      async () => false,
+      async () => {
+        throw new Error('rule failed')
+      },
+      async () => 'yes',
+      async () => true,
+    ]
+    const w = withMail()
+    const accepts = () => (answers.shift() as () => Promise<unknown>)() as Promise<boolean>
+    w.channels.register({ ...fakeChannel('pager'), address: { hint: '', accepts } })
+    const pager = { ...mailTo('me@x'), channel: 'pager' }
+    expect(await w.destinations.add(w.ctx, pager)).toEqual(refused('invalid-address'))
+    expect(await w.destinations.add(w.ctx, pager)).toEqual(unavailable)
+    expect(await w.destinations.add(w.ctx, pager)).toEqual(unavailable)
+    expect(await w.destinations.add(w.ctx, pager)).toMatchObject({ kind: 'done' })
+  })
+
   it('lets only the owner manage, while an agent may still list its own', async () => {
     const w = withMail()
     const self = w.as('a')
@@ -345,29 +367,32 @@ describe('what blocks managing destinations', () => {
 })
 
 describe('the channel registry', () => {
-  it('registers, looks up, lists and undoes, and refuses a second channel of the same name', () => {
+  it('registers, looks up, lists and undoes; two channels of one name are absent until one leaves', () => {
     const changes: number[] = []
     const registry = createChannelRegistry(() => changes.push(1))
     const mail = fakeChannel('mail')
     const undo = registry.register(mail)
     const registered = { kind: 'registered', channel: { name: mail.name, label: mail.label } }
-    expect(registry.lookup(mail.name)).toMatchObject(registered)
-    expect(registry.list()).toMatchObject([{ name: mail.name }])
-    expect(() => registry.register(fakeChannel('mail'))).toThrow(NotificationRegistrationError)
-    expect(registry.lookup(mail.name)).toMatchObject(registered)
+    expect(registry.lookup(mail.name, ANY_TENANT)).toMatchObject(registered)
+    expect(registry.list(ANY_TENANT)).toMatchObject([{ name: mail.name }])
+    const other = registry.register(fakeChannel('mail'))
+    expect(registry.lookup(mail.name, ANY_TENANT)).toEqual({ kind: 'absent' })
+    expect(registry.list(ANY_TENANT)).toEqual([])
+    void other()
+    expect(registry.lookup(mail.name, ANY_TENANT)).toMatchObject(registered)
     undo()
     undo()
-    expect(registry.lookup(mail.name)).toEqual({ kind: 'absent' })
-    expect(changes).toHaveLength(2)
+    expect(registry.lookup(mail.name, ANY_TENANT)).toEqual({ kind: 'absent' })
+    expect(changes).toHaveLength(4)
     const again = fakeChannel('mail')
     registry.register(again)
     undo()
-    expect(registry.lookup(again.name)).toMatchObject({ kind: 'registered' })
+    expect(registry.lookup(again.name, ANY_TENANT)).toMatchObject({ kind: 'registered' })
     expect(() => registry.register({ ...mail, name: 'Bad Name' as never })).toThrow(
       NotificationRegistrationError,
     )
   })
-  it('withdraws in order: no new delivery at once, the deliveries in flight get their outcome, then the name is free (INV-NO22)', async () => {
+  it('withdraws in order: no new delivery at once, the deliveries in flight get their outcome, then it has left (INV-NO22)', async () => {
     const changes: number[] = []
     const registry = createChannelRegistry(() => changes.push(1))
     const landing: ((result: { kind: 'delivered' }) => void)[] = []
@@ -380,15 +405,15 @@ describe('the channel registry', () => {
       },
     }
     const withdraw = registry.register(mail)
-    const offered = registry.lookup(mail.name)
+    const offered = registry.lookup(mail.name, ANY_TENANT)
     if (offered.kind !== 'registered') throw new Error('fixture: not registered')
     const flight = offered.channel.deliver('first' as never)
     let withdrawn = false
     const done = withdraw().then(() => {
       withdrawn = true
     })
-    expect(registry.lookup(mail.name)).toEqual({ kind: 'absent' })
-    expect(registry.list()).toEqual([])
+    expect(registry.lookup(mail.name, ANY_TENANT)).toEqual({ kind: 'absent' })
+    expect(registry.list(ANY_TENANT)).toEqual([])
     expect(changes).toHaveLength(2)
     expect(await offered.channel.deliver('late' as never)).toEqual({
       kind: 'failed',
@@ -397,7 +422,6 @@ describe('the channel registry', () => {
     })
     expect(CHANNEL_WITHDRAWN).toMatchObject({ reason: 'channel-withdrawn' })
     expect(calls).toEqual(['first'])
-    expect(() => registry.register(fakeChannel('mail'))).toThrow(/already registered/u)
     await Promise.resolve()
     expect(withdrawn).toBe(false)
     landing[0]?.({ kind: 'delivered' })
@@ -406,20 +430,20 @@ describe('the channel registry', () => {
     expect(withdrawn).toBe(true)
     expect(withdraw()).toBe(withdraw())
     registry.register(fakeChannel('mail'))
-    expect(registry.lookup(mail.name)).toMatchObject({ kind: 'registered' })
+    expect(registry.lookup(mail.name, ANY_TENANT)).toMatchObject({ kind: 'registered' })
     expect(changes).toHaveLength(3)
   })
 
   it('frees the name at once when the deliveries it took have all landed', async () => {
     const registry = createChannelRegistry()
     const withdraw = registry.register(fakeChannel('mail'))
-    const offered = registry.lookup('mail' as never)
+    const offered = registry.lookup('mail' as never, ANY_TENANT)
     if (offered.kind !== 'registered') throw new Error('fixture: not registered')
     await offered.channel.deliver('first' as never)
     await Promise.resolve()
     void withdraw()
     registry.register(fakeChannel('mail'))
-    expect(registry.lookup('mail' as never)).toMatchObject({ kind: 'registered' })
+    expect(registry.lookup('mail' as never, ANY_TENANT)).toMatchObject({ kind: 'registered' })
   })
 
   it('a delivery that throws or rejects has landed too: the withdrawal does not wait for ever', async () => {
@@ -431,12 +455,12 @@ describe('the channel registry', () => {
       },
     }
     const withdraw = registry.register(broken)
-    const offered = registry.lookup(broken.name)
+    const offered = registry.lookup(broken.name, ANY_TENANT)
     if (offered.kind !== 'registered') throw new Error('fixture: not registered')
     const flight = offered.channel.deliver('first' as never)
     await withdraw()
     await expect(flight).rejects.toThrow('fell over')
-    expect(registry.lookup(broken.name)).toEqual({ kind: 'absent' })
+    expect(registry.lookup(broken.name, ANY_TENANT)).toEqual({ kind: 'absent' })
   })
 })
 

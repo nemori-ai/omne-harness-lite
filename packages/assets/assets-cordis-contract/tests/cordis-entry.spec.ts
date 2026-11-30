@@ -88,8 +88,8 @@ describe('the categories service on a real Cordis root', () => {
     )
     await fiber.await()
     expect(labels(fiber.getEffects())).toContain('assetCategories.contribute')
-    expect(service.view.lookup('gadget')?.category).toBe('gadget')
-    expect(service.view.list()).toEqual([
+    expect(service.view.lookup('gadget', null)?.category).toBe('gadget')
+    expect(service.view.list(null)).toEqual([
       {
         category: 'gadget',
         display: { title: 'Gadget', summary: 'Gadget.' },
@@ -98,8 +98,8 @@ describe('the categories service on a real Cordis root', () => {
       },
     ])
     await fiber.dispose()
-    expect(service.view.lookup('gadget')).toBeUndefined()
-    expect(service.view.list()).toEqual([])
+    expect(service.view.lookup('gadget', null)).toBeUndefined()
+    expect(service.view.list(null)).toEqual([])
   })
 
   it('does not start a contribution plugin until the service is there', async () => {
@@ -114,7 +114,9 @@ describe('the categories service on a real Cordis root', () => {
     await service
     await fiber.await()
     expect(fiber.state).toBe(ACTIVE)
-    expect(root.assetCategories.view.list().map(listing => listing.category)).toEqual(['gadget'])
+    expect(root.assetCategories.view.list(null).map(listing => listing.category)).toEqual([
+      'gadget',
+    ])
     await service.dispose()
     expect(fiber.state).toBe(PENDING)
   })
@@ -131,20 +133,20 @@ describe('the categories service on a real Cordis root', () => {
     const widget = root.plugin(contributionPlugin('widget', contribution('widget', 'W')))
     await Promise.all([first.await(), second.await(), widget.await()])
     expect([first.state, second.state]).toEqual([ACTIVE, ACTIVE])
-    expect(service.view.lookup('gadget')).toBeUndefined()
-    expect(service.view.describe('gadget')).toEqual({
+    expect(service.view.lookup('gadget', null)).toBeUndefined()
+    expect(service.view.describe('gadget', null)).toEqual({
       category: 'gadget',
       unusable: 'conflict',
       detail: '2 contributions',
     })
-    service.view.lookup('gadget')?.judge(null)
+    service.view.lookup('gadget', null)?.judge(null)
     expect(judged).toBe(0)
-    expect(service.view.list().map(listing => listing.category)).toEqual(['widget'])
+    expect(service.view.list(null).map(listing => listing.category)).toEqual(['widget'])
     expect(placedOn(root, 'gadget').sort()).toEqual(['first', 'second'])
     expect(ask(root.dynamis.registry(), ASSET_CATEGORIES_POINT, 'gadget', []).kind).toBe('conflict')
     await second.dispose()
-    expect(service.view.lookup('gadget')?.category).toBe('gadget')
-    expect(service.view.list().map(listing => listing.display.title)).toEqual(['First', 'W'])
+    expect(service.view.lookup('gadget', null)?.category).toBe('gadget')
+    expect(service.view.list(null).map(listing => listing.display.title)).toEqual(['First', 'W'])
   })
 
   it('two categories with one namespace: neither gives a contract, and both plugins start', async () => {
@@ -162,10 +164,10 @@ describe('the categories service on a real Cordis root', () => {
     const widget = root.plugin(contributionPlugin('widget', directory('widget')))
     await Promise.all([gadget.await(), widget.await()])
     expect([gadget.state, widget.state]).toEqual([ACTIVE, ACTIVE])
-    expect(service.view.list()).toEqual([])
-    expect(service.view.describe('widget')).toMatchObject({ unusable: 'conflict' })
+    expect(service.view.list(null)).toEqual([])
+    expect(service.view.describe('widget', null)).toMatchObject({ unusable: 'conflict' })
     await gadget.dispose()
-    expect(service.view.list().map(listing => listing.category)).toEqual(['widget'])
+    expect(service.view.list(null).map(listing => listing.category)).toEqual(['widget'])
   })
 
   it('names the plugin that provides the service after the extension point', () => {
@@ -215,7 +217,7 @@ describe('the categories as keys on the registry of the tree', () => {
     expect(keysOn(root)).toEqual(['gadget', 'widget'])
     await gadget.dispose()
     expect(keysOn(root)).toEqual(['widget'])
-    expect(service.view.list().map(each => each.category)).toEqual(['widget'])
+    expect(service.view.list(null).map(each => each.category)).toEqual(['widget'])
     await widget.dispose()
     expect(keysOn(root)).toEqual([])
   })
@@ -224,7 +226,7 @@ describe('the categories as keys on the registry of the tree', () => {
     const { root, service } = await categories()
     const seen: string[][] = []
     root.on('dynamis-cordis/changed', () => {
-      seen.push(service.view.list().map(each => each.category))
+      seen.push(service.view.list(null).map(each => each.category))
     })
     const fiber = root.plugin(
       contributionPlugin('gadget-category', contribution('gadget', 'Gadget')),
@@ -536,13 +538,129 @@ describe('the point of a category, and what the deployment brings on it', () => 
       },
     })
     await again.await()
-    expect(service.view.lookup('gadget')).toBeUndefined()
-    expect(service.view.list()).toEqual([])
-    expect(service.view.describe('gadget')).toMatchObject({
+    expect(service.view.lookup('gadget', null)).toBeUndefined()
+    expect(service.view.list(null)).toEqual([])
+    expect(service.view.describe('gadget', null)).toMatchObject({
       category: 'gadget',
       unusable: 'unread',
     })
     await again.dispose()
-    expect(service.view.lookup('gadget')?.category).toBe('gadget')
+    expect(service.view.lookup('gadget', null)?.category).toBe('gadget')
+  })
+})
+
+/** What the loader of a tenant's plugin puts: a category as an item in the scope of that tenant. */
+function tenantCategory(root: Context, name: string, given: CategoryContribution, tenant: string) {
+  return root.plugin({
+    name,
+    inject: ['dynamis'],
+    apply(ctx: Context) {
+      ctx.dynamis.put(by => [
+        {
+          point: ASSET_CATEGORIES_POINT,
+          key: given.contract.category,
+          id: '',
+          scope: ['tenant', tenant],
+          rank: 0,
+          digest: `${given.contract.category}@${by.fiber}`,
+          item: { ...given, category: given.contract.category },
+        },
+      ])
+    },
+  })
+}
+
+describe('the categories in the scope of the tenant who asks', () => {
+  it('is open: no rule keeps the entries of a tenant out', async () => {
+    const { root } = await categories()
+    const point = standingOf(root.dynamis.registry(), ASSET_CATEGORIES_POINT, [])
+    if (point.kind !== 'declared') throw new Error(point.kind)
+    expect(point.contract.revision).toBe(2)
+    expect(point.contract).not.toHaveProperty('scopes')
+  })
+
+  it('a category a tenant put is there for that tenant, and for no other tenant nor the deployment', async () => {
+    const { root, service } = await categories()
+    await root.plugin(contributionPlugin('gadget-row', contribution('gadget', '小器件'))).await()
+    await tenantCategory(root, 'plugin notes', contribution('notes', '便签'), 't1').await()
+    const named = (asker: string | null) => service.view.list(asker).map(each => each.category)
+    expect(named('t1')).toEqual(['gadget', 'notes'])
+    expect(named('t2')).toEqual(['gadget'])
+    expect(named(null)).toEqual(['gadget'])
+    expect(service.view.lookup('notes', 't1')?.category).toBe('notes')
+    expect(service.view.lookup('notes', 't2')).toBeUndefined()
+    expect(service.view.atPoint('notes.items', 't1')).toMatchObject({ category: 'notes' })
+    expect(service.view.atPoint('notes.items', 't2')).toBeUndefined()
+  })
+
+  it("keeps a category of the deployment for a tenant that puts its own under the name: the tenant's is locked out", async () => {
+    const { root, service } = await categories()
+    await root.plugin(contributionPlugin('gadget-row', contribution('gadget', '小器件'))).await()
+    await tenantCategory(root, 'plugin gadget', contribution('gadget', 'mine'), 't1').await()
+    expect(service.view.describe('gadget', 't1')).toMatchObject({ display: { title: '小器件' } })
+  })
+
+  it('answers a conflict to the tenant with two categories of one name, and to no one else; the other counts once one leaves', async () => {
+    const { root, service } = await categories()
+    const first = tenantCategory(root, 'plugin one', contribution('notes', 'one'), 't1')
+    await first.await()
+    await tenantCategory(
+      root,
+      'plugin two',
+      { ...contribution('notes', 'two'), point: 'notes.two' },
+      't1',
+    ).await()
+    expect(service.view.describe('notes', 't1')).toMatchObject({ unusable: 'conflict' })
+    expect(service.view.lookup('notes', 't1')).toBeUndefined()
+    expect(service.view.describe('notes', 't2')).toBeUndefined()
+    await first.dispose()
+    expect(service.view.describe('notes', 't1')).toMatchObject({ display: { title: 'two' } })
+  })
+
+  it('takes the category the code of its member to copy gives, for the tenant that put it', async () => {
+    const { root, service } = await categories()
+    const point = standingOf(root.dynamis.registry(), ASSET_CATEGORIES_POINT, [])
+    if (point.kind !== 'declared') throw new Error(point.kind)
+    const [line = '{}', , ...code] = point.contract.example?.split('\n') ?? []
+    const { key, export: name } = JSON.parse(line) as { key: string; export: string }
+    const url = `data:text/javascript,${encodeURIComponent(code.join('\n'))}`
+    const made = ((await import(url)) as Record<string, () => CategoryContribution>)[name]!()
+    await tenantCategory(root, 'plugin note', made, 't1').await()
+    expect(service.view.list('t1').map(each => each.category)).toEqual([key])
+    const judged = service.view.lookup(key, 't1')?.judge({ kind: 'string', value: 'milk' })
+    expect(judged).toEqual({ ok: true })
+    expect(service.view.list('t2')).toEqual([])
+  })
+
+  it("leaves out a tenant's category that is not one, and one that takes the point or namespace of the deployment's, which stays usable", async () => {
+    const { root, service } = await categories()
+    const spaced = (category: string, namespace: string): CategoryContribution => {
+      const layout = { namespace, limits: { files: 1, fileBytes: 1, totalBytes: 1 } }
+      const inspect = async () => ({ failure: { kind: 'no-body' } }) as never
+      const given = contribution(category, category)
+      return { ...given, contract: { ...given.contract, layout: { ...layout, inspect } } }
+    }
+    await root.plugin(contributionPlugin('gadget-row', spaced('gadget', 'gadgets'))).await()
+    const judgeless = contribution('nojudge', 'x')
+    await root.plugin({
+      name: 'wrong-key',
+      inject: ['dynamis'],
+      apply(ctx: Context) {
+        const item = { ...contribution('theirs', 'x'), category: 'theirs' }
+        const at = { point: ASSET_CATEGORIES_POINT, key: 'mine', id: '', rank: 0, item }
+        ctx.dynamis.put(by => [{ ...at, scope: ['tenant', 't1'], digest: `mine@${by.fiber}` }])
+      },
+    })
+    const putting = [
+      ['no-judge', { ...judgeless, contract: { ...judgeless.contract, judge: 'yes' as never } }],
+      ['untitled', { ...contribution('untitled', 'x'), display: { summary: 's' } as never }],
+      ['their-point', { ...contribution('pointy', 'x'), point: 'gadget.items' }],
+      ['their-space', spaced('spacey', 'gadgets')],
+      ['fine', contribution('notes', '便签')],
+    ] as const
+    for (const [name, given] of putting) await tenantCategory(root, name, given, 't1').await()
+    expect(service.view.list('t1').map(each => each.category)).toEqual(['gadget', 'notes'])
+    expect(service.view.describe('gadget', 't1')).toMatchObject({ creation: 'directory' })
+    expect(service.view.atPoint('gadget.items', 't1')).toMatchObject({ category: 'gadget' })
   })
 })

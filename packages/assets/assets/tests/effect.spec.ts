@@ -41,9 +41,9 @@ describe('what the owner of a category tells of its own', () => {
       display: { title: 'Skill', summary: 's' },
       point: 'skill.skills',
     })
-    expect(point.effectOf('plugin')).toBe(told)
-    expect(point.effectOf('skill')).toBeUndefined()
-    expect(point.effectOf('none')).toBeUndefined()
+    expect(point.effectOf('plugin', null)).toBe(told)
+    expect(point.effectOf('skill', null)).toBeUndefined()
+    expect(point.effectOf('none', null)).toBeUndefined()
   })
 
   it('is not given while two contributions of the category stand', () => {
@@ -56,7 +56,7 @@ describe('what the owner of a category tells of its own', () => {
     }
     point.contribute(one)
     point.contribute({ ...one })
-    expect(point.effectOf('plugin')).toBeUndefined()
+    expect(point.effectOf('plugin', null)).toBeUndefined()
   })
 })
 

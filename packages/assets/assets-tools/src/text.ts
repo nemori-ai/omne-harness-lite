@@ -1,8 +1,9 @@
 import type {
+  AskedCategories,
   CategoryListing,
-  CategoryView,
   ImpactLine,
   ManagedAsset,
+  Publisher,
   Placement,
   RefusedLine,
 } from '@omne-harness/assets'
@@ -18,7 +19,7 @@ export const HOW: Readonly<Record<CategoryListing['creation'], string>> = {
 }
 
 /** Why a category is not there, with the categories that are there now. */
-export function noCategory(categories: CategoryView, asked: string): string {
+export function noCategory(categories: AskedCategories, asked: string): string {
   const now = categories.list().map(listing => listing.category)
   return `there is no category "${asked}" now. ${
     now.length === 0 ? 'No category exists now.' : `Categories now: ${now.join(', ')}.`
@@ -52,17 +53,27 @@ export function impactBody(
 type Asset = Extract<ManagedAsset, Readonly<{ kind: 'asset' }>>
 type Placed = Awaited<ReturnType<Placement['of']>>
 
-/** The head of one held extension: name, version, enabled, origin; its summary under it. */
+const publishedBy = (publisher: Publisher): string =>
+  publisher.kind === 'person'
+    ? 'published by a person'
+    : publisher.kind === 'agent'
+      ? `published by an agent in session ${publisher.session}`
+      : 'published by someone not known'
+
+/** The head of one held extension: name, version, enabled, origin; its summary and its facts under it. */
 export function assetHead(asset: Asset): string[] {
-  const { capability, version, enabled, origin, summary } = asset.row
+  const { capability, version, enabled, origin, summary, publisher } = asset.row
   const head = [
     `${capability.category} ${capability.name}`,
     version,
     enabled ? 'enabled' : 'disabled',
     origin === 'customized' ? 'held by this tenant' : 'installed with the deployment',
+    ...(publisher === undefined ? [] : [publishedBy(publisher)]),
   ].join('   ')
-  const said = summary === null ? '' : summary.description || summary.title
-  return said === '' ? [head] : [head, said]
+  if (summary === null) return [head]
+  const said = summary.description || summary.title
+  const facts = summary.facts.map(fact => `  ${fact.name}: ${fact.text}`)
+  return said === '' ? [head, ...facts] : [head, said, ...facts]
 }
 
 const refusedLines = (refused: readonly RefusedLine[]): string[] =>

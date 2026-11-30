@@ -32,6 +32,7 @@ it('root entry exports the factory, evaluator, checkpoint, control advance, step
     'createAgentRuntime',
     'createAgentTelemetry',
     'createAgentToolReceiver',
+    'createLoopRuntime',
     'createModelReceiverState',
     'createToolReceiverState',
     'decodeAgentToolDeliveryMaterial',

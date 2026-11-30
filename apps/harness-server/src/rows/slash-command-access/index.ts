@@ -13,6 +13,7 @@ import {
   commandEntrySourcesKey,
   type CommandEntrySourcesService,
 } from '@omne-harness/slash-command-cordis-contract/cordis'
+import { tenantScope } from '../../entry/tenant-scope.ts'
 import { defineRow } from '../../row.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 
@@ -42,7 +43,9 @@ function portsOf(ctx: Context): SlashCommandAccessPorts {
         | CommandEntrySourcesService<Principal>
         | undefined
       if (sources === undefined) return undefined
-      const stops = sources.sources().map(slot => slot.source.watch?.(asker.tenant, changed))
+      const stops = sources
+        .sources(tenantScope(asker.tenant))
+        .map(slot => slot.source.watch?.(asker.tenant, changed))
       return () => {
         for (const stop of stops) stop?.()
       }
@@ -54,6 +57,7 @@ function portsOf(ctx: Context): SlashCommandAccessPorts {
 export const slashCommandAccessRow = defineRow({
   row: 'slash-command-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey, principalIssuerKey],

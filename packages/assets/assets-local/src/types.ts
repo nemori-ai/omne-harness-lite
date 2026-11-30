@@ -1,5 +1,11 @@
 import type { z } from 'zod'
-import type { CapabilityId, CategoryView, HeldPort, PinnedBody } from '@omne-harness/assets'
+import type {
+  CapabilityId,
+  CategoryContracts,
+  HeldPort,
+  PinnedBody,
+  Publisher,
+} from '@omne-harness/assets'
 import type { LocalPackages, PackageDurability, PackageStep } from './packages.ts'
 import type { PublicationRecall } from './results.ts'
 import type { LocalUploads, UploadPolicy } from './uploads.ts'
@@ -30,7 +36,7 @@ export type AssetsLocalOptions = Readonly<{
   domain: DomainRef
   combinationVersion: string
   manifestDigest: string
-  categories: Pick<CategoryView, 'lookup'>
+  categories: CategoryContracts
   packageRoot?: string
   afterPackageStep?: (step: PackageStep) => void | Promise<void>
   packageDurability?: PackageDurability
@@ -42,7 +48,9 @@ export type AssetsLocalOptions = Readonly<{
   held?: HeldPort
 }>
 export type AssetsCommitted = Readonly<{ domain: DomainRef; revision: number }>
-export type AssetsPublish = Readonly<z.infer<typeof publishMetadataSchema> & { pinned: PinnedBody }>
+export type AssetsPublish = Readonly<
+  z.infer<typeof publishMetadataSchema> & { pinned: PinnedBody; publisher?: Publisher }
+>
 export type AssetsPublishAndHold = Readonly<
   AssetsPublish & { holding: z.infer<typeof publishedHoldingSchema> }
 >

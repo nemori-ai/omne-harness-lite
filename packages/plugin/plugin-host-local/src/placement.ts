@@ -112,7 +112,13 @@ export function pluginPlacement(input: PluginPlacementInput): PluginPlacement {
   const lines = placedOf(input.manifest).map((placed): PlacedLine => {
     const { point, key, id } = placed.member
     const { side } = placed
-    const where = { point, key, ...(id !== undefined && { id }), side }
+    const where = {
+      point,
+      key,
+      ...(id !== undefined && { id }),
+      side,
+      code: 'module' in placed.member,
+    }
     const [rival] = input.enabled ? rivals(input.name, placed, input.held) : []
     return rival === undefined
       ? { ...where, ...standingOf(input, side) }

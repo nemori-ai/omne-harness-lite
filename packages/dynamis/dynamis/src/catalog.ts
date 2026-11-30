@@ -45,6 +45,8 @@ export type Scopes =
   | 'all'
   | Readonly<{ only: 'deployment'; why: (typeof WHYS)[number]; note: string }>
 
+export type Caller = 'none' | Readonly<{ argument: number; field: string }>
+
 export type Contract = Readonly<{
   name: string
   tree: (typeof TREES)[number]
@@ -62,6 +64,7 @@ export type Contract = Readonly<{
   keys: (typeof KEYS)[number]
   conformance: string | null
   scopes?: Scopes
+  caller?: Caller
   summary: string
   title: string
   /** One item of this point as its author writes it, to copy. The registry does not read it. */
@@ -85,11 +88,6 @@ export const catalogContract: Contract = Object.freeze({
   conformance: null,
   summary: 'The catalog: one item declares one extension point and carries its contract.',
   title: '拓展点的目录',
-  scopes: Object.freeze({
-    only: 'deployment',
-    why: 'one-per-process',
-    note: 'The hosts read the declarations of the whole deployment: a point is declared by the code of its host.',
-  }),
 })
 
 export type PointStanding =
@@ -137,7 +135,11 @@ const canonical = (value: unknown): string =>
       : inner,
   )
 
-export function declare(contract: Contract, scope: Scope = []): Entry<Contract> {
+export function declare(
+  contract: Contract,
+  scope: Scope = [],
+  { lock = scope.length === 0 }: Readonly<{ lock?: boolean }> = {},
+): Entry<Contract> {
   return {
     point: CATALOG,
     key: contract.name,
@@ -146,6 +148,7 @@ export function declare(contract: Contract, scope: Scope = []): Entry<Contract> 
     rank: 0,
     digest: canonical(contract),
     item: contract,
+    ...(lock && { lock: true as const }),
   }
 }
 
@@ -174,6 +177,16 @@ const isScopes = (value: unknown): boolean =>
     isOneOf(WHYS, value['why']) &&
     typeof value['note'] === 'string' &&
     value['note'].trim() !== '')
+
+const isCaller = (value: unknown): boolean =>
+  value === undefined ||
+  value === 'none' ||
+  (isRecord(value) &&
+    Object.keys(value).length === 2 &&
+    Number.isInteger(value['argument']) &&
+    (value['argument'] as number) >= 0 &&
+    typeof value['field'] === 'string' &&
+    value['field'] !== '')
 
 export const closedBy = (contract: Contract): string | undefined =>
   contract.scopes === undefined || contract.scopes === 'all'
@@ -228,6 +241,10 @@ const CONTRACT_RULES: readonly (readonly [
   [
     contract => isScopes(contract['scopes']),
     'scopes is neither all nor only the deployment with a known why and a note',
+  ],
+  [
+    contract => isCaller(contract['caller']),
+    'caller is neither none nor the field of one argument',
   ],
 ]
 
@@ -303,9 +320,11 @@ export function standingOf(registry: Registry, point: string, asker: Scope): Poi
   if (point === CATALOG) return { kind: 'declared', contract: catalogContract, holders: [] }
   const source = unreadSource(registry, CATALOG, asker)
   if (source !== undefined) return { kind: 'unreadable', source }
-  const valid = reading(registry, CATALOG, asker).filter(
-    placed => placed.key === point && declarationProblem(placed) === null,
-  )
+  const valid = unlocked(
+    reading(registry, CATALOG, asker).filter(
+      placed => placed.key === point && declarationProblem(placed) === null,
+    ),
+  ).entries
   const [first] = valid
   if (first === undefined) return { kind: 'undeclared' }
   const holders = valid.map(placed => placed.instance).sort(byInstance)

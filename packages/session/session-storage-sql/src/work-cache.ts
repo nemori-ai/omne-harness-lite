@@ -13,10 +13,17 @@ import { type DomainRef, type JsonValue, type SqlStorage } from '@omne-harness/s
 import { decodeValue, encodeValue } from './codec.ts'
 import { readEntryTexts, StoredEntryMalformed } from './entry-codec.ts'
 import type { HistoryBasis, WorkIndexInput } from './worker/history-index.ts'
+import {
+  EXECUTIONS_NEEDED,
+  settledDigest,
+  settledText,
+  type SettledExecutions,
+} from './worker/settled-executions.ts'
 import { PROTOCOL } from './worker/schema.ts'
 
 export const WORK_CACHE_SESSIONS = 256
 export const WORK_CACHE_BYTES = 64 * 1024 * 1024
+export const WORK_LANDING_WAIT_MS = 100
 
 export const WORK_HANDLER = 'session.work'
 export const WORK_VERSION_HANDLER = 'session.work-version'
@@ -27,11 +34,29 @@ const INDEX_UNFINISHED = 'the index of the session rows is still being read'
 const HISTORY_HANDLER = 'session.history'
 const CALLS_LEFT_HANDLER = 'session.calls-left'
 
-export type WorkCacheBounds = Readonly<{ sessions?: number; bytes?: number }>
+export type WorkCacheBounds = Readonly<{
+  sessions?: number
+  bytes?: number
+  landingWaitMs?: number
+}>
 
 export type WorkVersion = Readonly<{ tail: string; published: string }>
 
-type Entry = Readonly<{ version: WorkVersion; bytes: number; snapshot: WorkSnapshot }>
+const UNTRUSTED = 0
+
+type Entry = Readonly<{
+  version: WorkVersion
+  bytes: number
+  snapshot: WorkSnapshot
+  stamp: number
+}>
+
+type Writer = {
+  onTheWay: number
+  doubted: boolean
+  epoch: number
+  readonly landings: Map<string, Set<Promise<void>>>
+}
 
 export type WorkCache = Readonly<{
   get(key: string): Entry | undefined
@@ -39,6 +64,8 @@ export type WorkCache = Readonly<{
   delete(key: string): void
   readonly flights: Map<string, Promise<WorkRead>>
   readonly folds: Map<string, Promise<void>>
+  readonly writers: Map<string, Writer>
+  readonly landingWaitMs: number
   readonly counts: WorkFoldCounts
   readonly size: number
   readonly bytes: number
@@ -79,6 +106,7 @@ function bound(value: number | undefined, fallback: number, name: string): numbe
 export function createWorkCache(bounds: WorkCacheBounds = {}): WorkCache {
   const sessions = bound(bounds.sessions, WORK_CACHE_SESSIONS, 'sessions')
   const budget = bound(bounds.bytes, WORK_CACHE_BYTES, 'bytes')
+  const landingWaitMs = bound(bounds.landingWaitMs, WORK_LANDING_WAIT_MS, 'landingWaitMs')
   const entries = new Map<string, Entry>()
   let used = 0
   const drop = (key: string): void => {
@@ -111,6 +139,8 @@ export function createWorkCache(bounds: WorkCacheBounds = {}): WorkCache {
     delete: drop,
     flights: new Map(),
     folds: new Map(),
+    writers: new Map(),
+    landingWaitMs,
     counts: { folded: 0, indexed: 0, skipped: 0, quarantined: 0, stale: 0, republished: 0 },
     get size() {
       return entries.size
@@ -119,6 +149,84 @@ export function createWorkCache(bounds: WorkCacheBounds = {}): WorkCache {
       return used
     },
   }
+}
+
+function writerOf(cache: WorkCache, reach: Pick<WorkReach, 'domain' | 'tenant'>): Writer {
+  const key = JSON.stringify([reach.domain.transactionDomain, reach.tenant])
+  let writer = cache.writers.get(key)
+  if (writer === undefined) {
+    writer = { onTheWay: 0, doubted: false, epoch: 1, landings: new Map() }
+    cache.writers.set(key, writer)
+  }
+  return writer
+}
+
+const settledWriter = (writer: Writer): boolean => writer.onTheWay === 0 && !writer.doubted
+
+type Stamp = () => number
+
+const stampSince =
+  (writer: Writer, begun: number): Stamp =>
+  () =>
+    settledWriter(writer) && writer.epoch === begun ? begun : UNTRUSTED
+
+function trust(cache: WorkCache, key: string, held: Entry, stamp: number): void {
+  if (stamp !== UNTRUSTED && cache.get(key) === held) cache.set(key, { ...held, stamp })
+}
+
+export type WorkHeard = 'applied' | 'not-applied' | 'unknown'
+
+export type WorkFlight = Readonly<{ told(heard: WorkHeard): number; landed(): void }>
+
+export function sendWork(reach: WorkReach): WorkFlight {
+  const cache = workCacheOf(reach.storage, reach.bounds)
+  const writer = writerOf(cache, reach)
+  const key = workKey(reach.domain.transactionDomain, reach.tenant, reach.session)
+  const landing = Promise.withResolvers<void>()
+  const landings = writer.landings.get(key) ?? new Set()
+  writer.landings.set(key, landings.add(landing.promise))
+  writer.onTheWay += 1
+  return {
+    told(heard) {
+      writer.onTheWay -= 1
+      if (heard === 'unknown') writer.doubted = true
+      if (heard !== 'applied') return UNTRUSTED
+      const trusted = !writer.doubted && cache.get(key)?.stamp === writer.epoch
+      writer.epoch += 1
+      return trusted ? writer.epoch : UNTRUSTED
+    },
+    landed() {
+      landings.delete(landing.promise)
+      if (landings.size === 0) writer.landings.delete(key)
+      landing.resolve()
+    },
+  }
+}
+
+const trusted = (cache: WorkCache, key: string, writer: Writer): Entry | undefined => {
+  const held = cache.get(key)
+  return held !== undefined && held.stamp === writer.epoch && !writer.doubted ? held : undefined
+}
+
+const answerable = (cache: WorkCache, key: string, writer: Writer): Entry | undefined =>
+  writer.onTheWay === 0 ? trusted(cache, key, writer) : undefined
+
+const within = (landings: ReadonlySet<Promise<void>>, ms: number): Promise<void> =>
+  new Promise(resolve => {
+    const timer = setTimeout(resolve, ms)
+    void Promise.all(landings).then(() => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
+
+async function viewed(cache: WorkCache, key: string, writer: Writer): Promise<Entry | undefined> {
+  const held = answerable(cache, key, writer)
+  if (held !== undefined || writer.doubted) return held
+  const landings = writer.landings.get(key)
+  if (landings === undefined || cache.landingWaitMs === 0) return undefined
+  await within(landings, cache.landingWaitMs)
+  return answerable(cache, key, writer)
 }
 
 const caches = new WeakMap<object, WorkCache>()
@@ -193,15 +301,32 @@ function frozen<T>(value: T): T {
 export async function readCachedWork(reach: WorkReach): Promise<WorkRead> {
   const cache = workCacheOf(reach.storage, reach.bounds)
   const key = workKey(reach.domain.transactionDomain, reach.tenant, reach.session)
+  const writer = writerOf(cache, reach)
+  const answered = await viewed(cache, key, writer)
+  return answered === undefined
+    ? askedOfStore(reach, cache, key, writer)
+    : { kind: 'state', snapshot: answered.snapshot }
+}
+
+async function askedOfStore(
+  reach: WorkReach,
+  cache: WorkCache,
+  key: string,
+  writer: Writer,
+): Promise<WorkRead> {
   // Taken before the version read, so its version is no newer than the one read: a lower version then means the store went back, never a commit in between.
   const held = cache.get(key)
+  const stamp = stampSince(writer, writer.epoch)
   const version = await readVersionOf(reach)
   if (version === 'absent') {
     cache.delete(key)
     return { kind: 'absent' }
   }
   if (version !== null && held !== undefined) {
-    if (sameVersion(version, held.version)) return { kind: 'state', snapshot: held.snapshot }
+    if (sameVersion(version, held.version)) {
+      trust(cache, key, held, stamp())
+      return { kind: 'state', snapshot: held.snapshot }
+    }
     if (movedBack(version, held.version)) {
       cache.delete(key)
       return {
@@ -210,13 +335,13 @@ export async function readCachedWork(reach: WorkReach): Promise<WorkRead> {
       }
     }
   }
-  if (version === null) return readWhole(reach, cache, key)
+  if (version === null) return readWhole(reach, cache, key, stamp)
   const flight = flightKey(key, version)
   const folded = await afterFold(cache, key, flight, version)
   if (folded !== undefined) return { kind: 'state', snapshot: folded }
   const running = cache.flights.get(flight)
   if (running !== undefined) return running
-  const started = readWhole(reach, cache, key).finally(() => cache.flights.delete(flight))
+  const started = readWhole(reach, cache, key, stamp).finally(() => cache.flights.delete(flight))
   cache.flights.set(flight, started)
   return started
 }
@@ -246,7 +371,12 @@ async function afterFold(
   return done !== undefined && sameVersion(done.version, version) ? done.snapshot : undefined
 }
 
-async function readWhole(reach: WorkReach, cache: WorkCache, key: string): Promise<WorkRead> {
+async function readWhole(
+  reach: WorkReach,
+  cache: WorkCache,
+  key: string,
+  stamp: Stamp,
+): Promise<WorkRead> {
   const wholeRead = await readOne(reach, WORK_HANDLER)
   if (!('output' in wholeRead)) {
     cache.delete(key)
@@ -269,16 +399,16 @@ async function readWhole(reach: WorkReach, cache: WorkCache, key: string): Promi
       diagnostic: `read ${WORK_HANDLER}: the snapshot does not decode: ${error instanceof Error ? error.message : String(error)}`,
     }
   }
-  return keptWhole(reach, cache, key, whole, snapshot)
+  return keptWhole(reach, cache, key, { whole, snapshot, stamp })
 }
 
 async function keptWhole(
   reach: WorkReach,
   cache: WorkCache,
   key: string,
-  whole: Record,
-  snapshot: WorkSnapshot,
+  read: Readonly<{ whole: Record; snapshot: WorkSnapshot; stamp: Stamp }>,
 ): Promise<WorkRead> {
+  const { whole, snapshot, stamp } = read
   const tail = textOf(whole['tail'])
   const published = textOf(whole['published'])
   const bytes = whole['bytes']
@@ -296,7 +426,7 @@ async function keptWhole(
     return { kind: 'unavailable', diagnostic: `read ${WORK_HANDLER}: ${INDEX_UNFINISHED}` }
   }
   const complete = frozen(indexed.snapshot)
-  cache.set(key, { version: indexed.version, bytes, snapshot: complete })
+  cache.set(key, { version: indexed.version, bytes, snapshot: complete, stamp: stamp() })
   return { kind: 'state', snapshot: complete }
 }
 
@@ -364,36 +494,104 @@ function indexInput(snapshot: WorkSnapshot): JsonValue {
       run.kind === 'active'
         ? { kind: run.kind, run: run.run, execution: reference(run.execution) }
         : { kind: run.kind },
-    executions: (snapshot.executions ?? []).map(item => ({
-      run: item.run,
-      execution: reference(item.execution),
-    })),
   }
   return encodeValue(input)
 }
 
+type Settled = Readonly<{ digest: string; list: SettledExecutions }>
+
+const settledTexts = new WeakMap<object, string>()
+const settledLists = new WeakMap<object, Readonly<{ active: string | null; settled: Settled }>>()
+
+function textOfSettled(item: SettledExecutions[number]): string {
+  let text = settledTexts.get(item)
+  if (text === undefined) {
+    text = settledText(item)
+    settledTexts.set(item, text)
+  }
+  return text
+}
+
+function settledOf(snapshot: WorkSnapshot): Settled {
+  const all = snapshot.executions ?? []
+  const active = snapshot.run.kind === 'active' ? snapshot.run.run : null
+  const known = settledLists.get(all)
+  if (known?.active === active) return known.settled
+  const others = all.filter(item => item.run !== active)
+  const settled = {
+    digest: settledDigest(others.map(textOfSettled)),
+    list: others.map(item => ({
+      run: item.run,
+      execution: {
+        execution: item.execution.execution,
+        readThrough: item.execution.readThrough,
+      },
+    })),
+  }
+  settledLists.set(all, { active, settled })
+  return settled
+}
+
+async function readSettled(
+  reach: WorkReach,
+  handler: string,
+  input: Readonly<{ [key: string]: JsonValue }>,
+  snapshot: WorkSnapshot,
+): ReturnType<typeof readOne> {
+  const { digest, list } = settledOf(snapshot)
+  const whole = { digest, list: encodeValue(list) }
+  const first = await readOne(reach, handler, {
+    ...input,
+    executions: list.length === 0 ? whole : { digest },
+  })
+  if (!('output' in first) || first.output['kind'] !== EXECUTIONS_NEEDED) return first
+  return readOne(reach, handler, { ...input, executions: whole })
+}
+
 type Indexed = Readonly<{ version: WorkVersion; snapshot: WorkSnapshot }>
+
+type Attempts = SessionHistoryIndex['attempts']
+
+const attemptDigests = new WeakMap<Attempts, string>()
+
+const digestHeld = (held: Attempts | undefined): string =>
+  (held === undefined ? undefined : attemptDigests.get(held)) ?? ''
+
+function attemptsOf(out: Record, read: Attempts, held: Attempts | undefined): Attempts | null {
+  const digest = textOf(out['attempts'])
+  if (digest === null) return null
+  if (out['held'] === true)
+    return held !== undefined && attemptDigests.get(held) === digest ? held : null
+  if (digest !== '') attemptDigests.set(read, digest)
+  return read
+}
 
 async function withIndex(
   reach: WorkReach,
   version: WorkVersion,
   snapshot: WorkSnapshot,
+  held?: Attempts,
 ): Promise<Indexed | null> {
-  const input = { tail: version.tail, published: version.published, snapshot: indexInput(snapshot) }
+  const input = {
+    tail: version.tail,
+    published: version.published,
+    snapshot: indexInput(snapshot),
+    held: digestHeld(held),
+  }
   for (let reads = 0; reads < WORK_INDEX_READS; reads += 1) {
-    const read = await readOne(reach, WORK_INDEX_HANDLER, input)
+    const read = await readSettled(reach, WORK_INDEX_HANDLER, input, snapshot)
     if (!('output' in read)) return null
     const out = read.output
     const published = textOf(out['published'])
     if (published === null) return null
     if (out['kind'] === 'too-many') continue
     if (out['kind'] !== 'index') return null
+    const index = decodeValue(out['index'] as JsonValue) as SessionHistoryIndex
+    const attempts = attemptsOf(out, index.attempts, held)
+    if (attempts === null) return null
     return {
       version: { tail: version.tail, published },
-      snapshot: {
-        ...snapshot,
-        historyIndex: decodeValue(out['index'] as JsonValue) as SessionHistoryIndex,
-      },
+      snapshot: { ...snapshot, historyIndex: { ...index, attempts } },
     }
   }
   return null
@@ -444,19 +642,26 @@ async function decisionBasis(
   fold: WorkFold,
 ): Promise<Readonly<{ index: SessionHistoryIndex; reads: SessionHistoryReads }> | null> {
   const decided = fold.basis as { readonly [member in keyof HistoryBasis]: JsonValue }
-  const read = await readOne(reach, WORK_READS_HANDLER, {
+  const mine = held.historyIndex?.attempts
+  const input = {
     revision: held.revision,
     published: fold.published,
     upto: String(BigInt(fold.first) - 1n),
     inputs: decided.scope,
     focus: decided.focus,
     snapshot: indexInput(held),
-  })
+    held: digestHeld(mine),
+  }
+  const read = await readSettled(reach, WORK_READS_HANDLER, input, held)
   if (!('output' in read) || read.output['kind'] !== 'basis') return null
-  return decodeValue(read.output['basis'] as JsonValue) as Readonly<{
+  const basis = decodeValue(read.output['basis'] as JsonValue) as Readonly<{
     index: SessionHistoryIndex
     reads: SessionHistoryReads
   }>
+  const attempts = attemptsOf(read.output, basis.index.attempts, mine)
+  return attempts === null
+    ? null
+    : { index: { ...basis.index, attempts }, reads: { ...basis.reads, attempts } }
 }
 
 // The calls the batch names that the held snapshot does not hold, as the store had them before the batch.
@@ -491,6 +696,7 @@ async function folded(
   }
   let previous = unindexed(held)
   let reads: SessionHistoryReads | undefined
+  let attempts = held.historyIndex?.attempts
   if (fold.indexed) {
     const basis = await decisionBasis(reach, held, fold)
     if (basis === null) {
@@ -499,6 +705,7 @@ async function folded(
     }
     previous = { ...previous, historyIndex: basis.index }
     reads = basis.reads
+    attempts = basis.index.attempts
   }
   const left = await callsLeftFor(reach, held, fold, entries)
   if (left === null) {
@@ -511,7 +718,7 @@ async function folded(
     return null
   }
   const version = { tail: fold.tail, published: fold.published }
-  const indexed = await withIndex(reach, version, unindexed(reduced.snapshot))
+  const indexed = await withIndex(reach, version, unindexed(reduced.snapshot), attempts)
   if (indexed === null) counts.stale += 1
   return indexed
 }
@@ -522,7 +729,7 @@ function settled(counts: WorkFoldCounts): void {
   counts.stale += 1
 }
 
-type Registration = Readonly<{ indexed: Indexed; bytes: number; asked: string }>
+type Registration = Readonly<{ indexed: Indexed; bytes: number; asked: string; stamp: number }>
 
 async function runFlight(
   cache: WorkCache,
@@ -539,6 +746,7 @@ async function runFlight(
         version: made.indexed.version,
         bytes: made.bytes,
         snapshot: frozen(made.indexed.snapshot),
+        stamp: made.stamp,
       })
       if (!kept) return
       counts[counter] += 1
@@ -561,6 +769,7 @@ export async function foldCommitted(
   reach: WorkReach,
   fold: WorkFold,
   published: FoldPublished = 'same',
+  stamp: number = UNTRUSTED,
 ): Promise<void> {
   let cache: WorkCache | undefined
   try {
@@ -581,21 +790,30 @@ export async function foldCommitted(
     }
     await runFlight(cache, key, flight, 'folded', async () => {
       const indexed = await folded(reach, counts, held.snapshot, fold)
-      return indexed === null ? null : { indexed, bytes: fold.bytes, asked: fold.published }
+      return indexed === null ? null : { indexed, bytes: fold.bytes, asked: fold.published, stamp }
     })
   } catch {
     if (cache !== undefined) cache.counts.stale += 1
   }
 }
 
-export async function refreshWorkIndex(reach: WorkReach, published: string): Promise<void> {
+export async function refreshWorkIndex(
+  reach: WorkReach,
+  published: string,
+  stamp: number = UNTRUSTED,
+): Promise<void> {
   let cache: WorkCache | undefined
   try {
     cache = workCacheOf(reach.storage, reach.bounds)
     const { counts } = cache
     const key = workKey(reach.domain.transactionDomain, reach.tenant, reach.session)
     const held = cache.get(key)
-    if (held === undefined || count(published) <= count(held.version.published)) {
+    if (held === undefined) {
+      counts.skipped += 1
+      return
+    }
+    if (count(published) <= count(held.version.published)) {
+      trust(cache, key, held, stamp)
       counts.skipped += 1
       return
     }
@@ -606,8 +824,9 @@ export async function refreshWorkIndex(reach: WorkReach, published: string): Pro
       return
     }
     await runFlight(cache, key, flight, 'indexed', async () => {
-      const indexed = await withIndex(reach, version, unindexed(held.snapshot))
-      if (indexed !== null) return { indexed, bytes: held.bytes, asked: published }
+      const mine = held.snapshot.historyIndex?.attempts
+      const indexed = await withIndex(reach, version, unindexed(held.snapshot), mine)
+      if (indexed !== null) return { indexed, bytes: held.bytes, asked: published, stamp }
       counts.stale += 1
       return null
     })

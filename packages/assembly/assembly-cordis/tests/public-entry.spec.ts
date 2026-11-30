@@ -12,6 +12,7 @@ it('the root entry exports the attribution of falls, the provenance of versions 
     'installVersion',
     'loadDirectoryFile',
     'loadVersion',
+    'parsePublisherKeys',
     'readVersions',
     'switchVersion',
     'tellVersions',

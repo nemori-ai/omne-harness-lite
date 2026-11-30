@@ -20,6 +20,7 @@ const INJECTS = [mediaKey, tenantDomainsKey, TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY
 export const mediaSweepRow = defineRow({
   row: 'media-sweep',
   implementation: 'real',
+  swap: 'implementation',
   manifest: { provides: [], injects: INJECTS, sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin: {

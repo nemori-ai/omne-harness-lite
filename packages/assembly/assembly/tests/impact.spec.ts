@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { declareRow, planChange, type Change, type RowSpec } from '../src/index.ts'
+import { declareRow, planChange, wayOf, type Change, type RowSpec } from '../src/index.ts'
 
 type Random = () => number
 function randomOf(seed: number): Random {
@@ -14,23 +14,27 @@ function randomOf(seed: number): Random {
 }
 const below = (random: Random, limit: number): number => Math.floor(random() * limit)
 
+const RESTART = { way: 'restart', why: 'one per process' } as const
+type Way = 'implementation' | 'rerun' | 'restart'
+const swapOf = (way: Way): RowSpec['swap'] => (way === 'restart' ? RESTART : way)
+
 const row = (
   name: string,
   provides: readonly string[],
   injects: readonly string[],
-  swap?: RowSpec['swap'],
+  swap?: Way,
   digest = 'd1',
 ): RowSpec =>
   declareRow({
     name,
     provides,
     injects,
-    ...(swap === undefined ? {} : { swap }),
+    ...(swap === undefined ? {} : { swap: swapOf(swap) }),
     contracts: Object.fromEntries(provides.map(key => [key, digest])),
   })
 
 /** storage ← identity ← session ← access; calendar reads storage; usage is a leaf beside them. */
-const chain = (swap: RowSpec['swap'] = 'rerun'): RowSpec[] => [
+const chain = (swap: Way = 'rerun'): RowSpec[] => [
   row('storage', ['storage'], [], swap),
   row('identity', ['identity'], ['storage'], swap),
   row('session', ['sessions'], ['identity', 'storage'], swap),
@@ -48,13 +52,13 @@ const replace = (
 }
 
 describe('行的声明', () => {
-  it('不写换法就是换进程；不写的清单是空的', () => {
+  it('不写换法就是换进程，理由是没有声明；不写的清单是空的', () => {
     expect(declareRow({ name: 'usage' })).toEqual({
       name: 'usage',
       layer: 'official',
       provides: [],
       injects: [],
-      swap: 'restart',
+      swap: { way: 'restart', why: 'the row declares no swap' },
       contracts: {},
     })
   })
@@ -101,13 +105,13 @@ describe('planChange：一次变更走哪一档、让哪些行重跑', () => {
 
   it('规则 3：重跑的行里有一行只能换进程：整次走换进程，原因点名', () => {
     const graph = chain('rerun').map(each =>
-      each.name === 'session' ? { ...each, swap: 'restart' as const } : each,
+      each.name === 'session' ? { ...each, swap: RESTART } : each,
     )
     expect(planChange(graph, replace(graph, 'identity'))).toEqual({
       kind: 'impact',
       way: 'restart',
       reruns: ['identity', 'session', 'access'],
-      reasons: ['row-reruns:identity', 'restart-only:session'],
+      reasons: ['row-reruns:identity', 'restart-only:session: one per process'],
     })
   })
 
@@ -161,15 +165,15 @@ describe('planChange：一次变更走哪一档、让哪些行重跑', () => {
       kind: 'impact',
       way: 'restart',
       reruns: [],
-      reasons: ['row-lost:calendar', 'restart-only:calendar'],
+      reasons: ['row-lost:calendar', 'restart-only:calendar: one per process'],
     })
     expect(planChange(graph, { kind: 'lost', row: 'identity' })).toMatchObject({
       way: 'restart',
       reasons: [
         'row-lost:identity',
-        'restart-only:identity',
-        'restart-only:session',
-        'restart-only:access',
+        'restart-only:identity: one per process',
+        'restart-only:session: one per process',
+        'restart-only:access: one per process',
       ],
     })
   })
@@ -217,17 +221,17 @@ describe('planChange：一次变更走哪一档、让哪些行重跑', () => {
       kind: 'impact',
       way: 'restart',
       reruns: ['calendar'],
-      reasons: ['contract-changed:calendar', 'restart-only:calendar'],
+      reasons: ['contract-changed:calendar', 'restart-only:calendar: one per process'],
     })
   })
 
   it('旧的一份能重跑，新的一份只能换进程：走换进程，原因里这一行只点一次', () => {
     const graph = chain('rerun')
-    expect(planChange(graph, replace(graph, 'usage', { swap: 'restart' }))).toEqual({
+    expect(planChange(graph, replace(graph, 'usage', { swap: RESTART }))).toEqual({
       kind: 'impact',
       way: 'restart',
       reruns: ['usage'],
-      reasons: ['row-reruns:usage', 'restart-only:usage'],
+      reasons: ['row-reruns:usage', 'restart-only:usage: one per process'],
     })
   })
 
@@ -238,7 +242,12 @@ describe('planChange：一次变更走哪一档、让哪些行重跑', () => {
       kind: 'impact',
       way: 'restart',
       reruns: ['p', 'x', 'y'],
-      reasons: ['contract-changed:zeta', 'restart-only:p', 'restart-only:x', 'restart-only:y'],
+      reasons: [
+        'contract-changed:zeta',
+        'restart-only:p: the row declares no swap',
+        'restart-only:x: the row declares no swap',
+        'restart-only:y: the row declares no swap',
+      ],
     })
     // The digest of the key it no longer provides is still written down: the key changed all the same.
     const stale = { ...fewer, contracts: { alpha: 'd1', zeta: 'd1' } }
@@ -415,7 +424,7 @@ describe('AS-15：预演的重跑等于照 Cordis 的规矩实际会重跑的', 
       }
       const judged = change.kind === 'lost' ? [target.name, ...impact.reruns] : impact.reruns
       const restartOnly = judged.some(
-        name => (graph.find(each => each.name === name) as RowSpec).swap === 'restart',
+        name => wayOf((graph.find(each => each.name === name) as RowSpec).swap) === 'restart',
       )
       expect(impact.way).toBe(inPlace ? 'implementation' : restartOnly ? 'restart' : 'rerun')
     }

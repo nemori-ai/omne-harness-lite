@@ -7,6 +7,9 @@ export type ScopedProtocol = Readonly<{
   contract: Parameters<typeof guestContractOfTree>[0]
 }>
 
+/** The keys the tenant's own entries put on one point with public keys. */
+export type ScopedKeys = Readonly<{ name: string; keys: readonly string[] }>
+
 /** Where the connection is in following the protocols of the tenant its login acts for. */
 export type ScopedState =
   | Readonly<{ kind: 'off' }>
@@ -15,12 +18,12 @@ export type ScopedState =
 
 export type ScopedEvent =
   | Readonly<{ kind: 'signed-in' | 'unreadable' | 'scoped-changed' | 'switched' | 'signed-out' }>
-  | Readonly<{ kind: 'read'; protocols: readonly ScopedProtocol[] }>
+  | Readonly<{ kind: 'read'; protocols: readonly ScopedProtocol[]; keys: readonly ScopedKeys[] }>
 
 /** What a step asks of the connection: a read after so many failures in a row, what a read told put, all it put taken. */
 export type ScopedEffect =
   | Readonly<{ kind: 'read'; failures: number }>
-  | Readonly<{ kind: 'place'; protocols: readonly ScopedProtocol[] }>
+  | Readonly<{ kind: 'place'; protocols: readonly ScopedProtocol[]; keys: readonly ScopedKeys[] }>
   | Readonly<{ kind: 'take-all' }>
 
 export type ScopedStep = Readonly<{ state: ScopedState; effects: readonly ScopedEffect[] }>
@@ -51,7 +54,7 @@ export function stepScoped(state: ScopedState, event: ScopedEvent): ScopedStep {
     }
   }
   if (event.kind !== 'read') return still
-  const place = { kind: 'place', protocols: event.protocols } as const
+  const place = { kind: 'place', protocols: event.protocols, keys: event.keys } as const
   return state.again
     ? { state: READ_NOW.state, effects: [place, ...READ_NOW.effects] }
     : { state: { kind: 'following' }, effects: [place] }

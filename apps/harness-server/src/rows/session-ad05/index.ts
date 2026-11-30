@@ -4,7 +4,10 @@ import {
   agentJournalKey,
   agentMaterialsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
-import { createSessionModelLogConsumptionPlugin } from '@omne-harness/session-adapters/cordis'
+import {
+  createSessionModelLogConsumptionPlugin,
+  sessionExecutionStatusKey,
+} from '@omne-harness/session-adapters/cordis'
 import {
   sessionKey,
   sessionTransactionsKey,
@@ -17,6 +20,7 @@ const INJECTS = [
   sessionWorkPrincipalsKey,
   sessionKey,
   agentJournalKey,
+  sessionExecutionStatusKey,
   agentJournalEntriesKey,
   agentMaterialsKey,
   sessionTransactionsKey,
@@ -36,6 +40,7 @@ const plugin: Plugin.Object = {
 export const sessionAd05Row = defineRow({
   row: 'session-ad05',
   implementation: 'real',
+  swap: 'implementation',
   manifest: { provides: [], injects: INJECTS, sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin,

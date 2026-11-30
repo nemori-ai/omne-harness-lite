@@ -2,11 +2,13 @@
   "digests": {
     "1": "sha256:96cfa660d2347e783461b862c08b838140af2bdbad1784d5f81aa0a028111277",
     "2": "sha256:7550f0dfa63117374630f20bbab35a9e566f07328676a426e87163edeaa8736b",
-    "3": "sha256:094fd01a2d9dc8c59d71e306aed995eb1aeb65c2ad5749a51e0ead25814b7197"
+    "3": "sha256:094fd01a2d9dc8c59d71e306aed995eb1aeb65c2ad5749a51e0ead25814b7197",
+    "4": "sha256:59d9802c5c1750d5df3a5fad0478b6680a1ecbd0e54b952bb2c64d57a84d34e4",
+    "5": "sha256:9013905c2c69d63e94d3f0d97fa4ce4a1ca69775764ad0a4404c91899358cad4"
   },
   "major": 1,
   "name": "access",
-  "revision": 3,
+  "revision": 5,
   "rules": {
     "observations": {
       "availability": {
@@ -132,6 +134,35 @@
                     "kind": "count"
                   },
                   "since": 3
+                },
+                "server": {
+                  "optional": true,
+                  "rule": {
+                    "fields": {
+                      "build": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "commit": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "product": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "version": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "since": 5
                 }
               },
               "kind": "object"
@@ -261,6 +292,31 @@
           "protocol-rejected": true,
           "succeeded": {
             "fields": {
+              "points": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "keys": {
+                        "rule": {
+                          "item": {
+                            "kind": "text"
+                          },
+                          "kind": "array"
+                        }
+                      },
+                      "name": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 4
+              },
               "protocols": {
                 "rule": {
                   "item": {

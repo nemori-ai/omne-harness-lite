@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { ScopeBinding, ScopeRef } from '@omne-harness/runtime-context-contract'
 import type { Access, EnvironmentAction } from '@omne-harness/execution-environment-contract'
@@ -49,6 +50,7 @@ export function testPorts(tenant: TenantId) {
       state.revision++
     },
     async load(ctx: Context) {
+      await ctx.plugin(DynamisService)
       await ctx.plugin(Authority)
       await ctx.plugin(Bindings)
     },

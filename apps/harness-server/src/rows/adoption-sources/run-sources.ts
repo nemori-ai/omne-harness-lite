@@ -11,6 +11,7 @@ import {
 } from '@omne-harness/session-contract'
 import { layoutsOf } from '@omne-harness/workspace-asset-source'
 import type { InstanceId, WorkspaceSources } from '@omne-harness/workspace-contract'
+import { tenantText } from '../../entry/tenant-scope.ts'
 
 export type RunSourcesPorts = Readonly<{
   readWork(
@@ -43,7 +44,10 @@ export async function adoptWorkspace(
   const sources = ports.sources()
   const categories = ports.categories()
   if (sources === undefined || categories === undefined) return 'the workspace sources are absent'
-  const contracts = categories.list().flatMap(item => categories.lookup(item.category) ?? [])
+  const asker = tenantText(access.tenant)
+  const contracts = categories
+    .list(asker)
+    .flatMap(item => categories.lookup(item.category, asker) ?? [])
   const adopted = await sources.adopt(access, {
     workspace: selection.workspace,
     instance: selection.attachment.instance as InstanceId,

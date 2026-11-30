@@ -17,6 +17,7 @@ export const mediaImageConfig = z.strictObject({
 export const mediaImageRow = defineRow({
   row: 'media-image',
   implementation: 'real',
+  swap: 'rerun',
   manifest: { provides: [mediaImageKey], injects: [], sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin: {

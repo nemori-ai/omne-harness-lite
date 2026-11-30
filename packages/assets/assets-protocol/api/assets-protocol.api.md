@@ -221,6 +221,59 @@ declare const assetRow: {
             readonly optional: true;
             readonly since: 2;
         };
+        readonly publisher: {
+            readonly rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "person"
+                                    ];
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "agent"
+                                    ];
+                                };
+                            };
+                            readonly session: {
+                                rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "unknown"
+                                    ];
+                                };
+                            };
+                        };
+                    }
+                ];
+            };
+            readonly optional: true;
+            readonly since: 5;
+        };
     };
 };
 declare const assetContent: {
@@ -1805,6 +1858,7 @@ export declare const assetsProtocol: {
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly after: string | null;
                 readonly limit: number;
+                readonly tenant?: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
         readonly 'describe-category': {
@@ -1838,6 +1892,7 @@ export declare const assetsProtocol: {
             readonly limit: 'small';
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly category: string;
+                readonly tenant?: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
         readonly 'list-assets': {
@@ -1851,6 +1906,14 @@ export declare const assetsProtocol: {
                         readonly holding: string;
                         readonly name: string;
                         readonly origin: "customized" | "official";
+                        readonly publisher?: {
+                            readonly kind: "person";
+                        } | {
+                            readonly kind: "agent";
+                            readonly session: string;
+                        } | {
+                            readonly kind: "unknown";
+                        };
                         readonly selection: "follow" | "pinned";
                         readonly summary: {
                             readonly description: string;
@@ -1912,6 +1975,7 @@ export declare const assetsProtocol: {
                         readonly places: readonly {
                             readonly category: string | null;
                             readonly categoryTitle: string | null;
+                            readonly code?: boolean;
                             readonly id: string | null;
                             readonly key: string;
                             readonly point: string;
@@ -1939,6 +2003,14 @@ export declare const assetsProtocol: {
                         readonly holding: string;
                         readonly name: string;
                         readonly origin: "customized" | "official";
+                        readonly publisher?: {
+                            readonly kind: "person";
+                        } | {
+                            readonly kind: "agent";
+                            readonly session: string;
+                        } | {
+                            readonly kind: "unknown";
+                        };
                         readonly selection: "follow" | "pinned";
                         readonly summary: {
                             readonly description: string;

@@ -24,6 +24,8 @@ export type FileFloor = FloorPort &
   }>
 
 type Falls = Readonly<Record<string, number>>
+/** The versions stopped for their calls, each with why. */
+type Stops = Readonly<Record<string, string>>
 
 const after: Later = run => {
   const timer = setTimeout(run, SETTLE_AFTER_MS)
@@ -41,25 +43,34 @@ function fallsOf(value: unknown): Falls {
   ) as Falls
 }
 
-function read(path: string): { floor: Floor; falls: Falls } {
+function stopsOf(value: unknown): Stops {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return {}
+  return Object.fromEntries(
+    Object.entries(value).filter(([, why]) => typeof why === 'string' && why !== ''),
+  ) as Stops
+}
+
+function read(path: string): { floor: Floor; falls: Falls; stops: Stops } {
   try {
     const kept = JSON.parse(readFileSync(path, 'utf8')) as
-      | (Partial<Floor> & { falls?: unknown })
+      | (Partial<Floor> & { falls?: unknown; stops?: unknown })
       | null
-    if (kept === null || typeof kept !== 'object') return { floor: ground, falls: {} }
+    if (kept === null || typeof kept !== 'object') return { floor: ground, falls: {}, stops: {} }
     const { up, strikes } = kept
     const falls = fallsOf(kept.falls)
+    const stops = stopsOf(kept.stops)
     if (typeof up !== 'boolean' || !Number.isInteger(strikes) || !names(kept.want))
-      return { floor: ground, falls }
-    return { floor: { up, want: kept.want, live: [], strikes: strikes ?? 0 }, falls }
+      return { floor: ground, falls, stops }
+    return { floor: { up, want: kept.want, live: [], strikes: strikes ?? 0 }, falls, stops }
   } catch {
-    return { floor: ground, falls: {} }
+    return { floor: ground, falls: {}, stops: {} }
   }
 }
 
 type Risen = {
   floor: Floor
   falls: Falls
+  stops: Stops
   held: boolean
   loading: boolean
   settling: (() => void) | undefined
@@ -72,19 +83,22 @@ export function fileFloor(options: FileFloorOptions): FileFloor {
   const risen = new Map<string, Risen>()
   const fileOf = (tenant: string): string =>
     join(directory, `${Buffer.from(tenant, 'utf8').toString('hex')}.json`)
-  const write = (tenant: string, floor: Floor, falls: Falls): void => {
+  const write = (tenant: string, floor: Floor, falls: Falls, stops: Stops): void => {
     const path = fileOf(tenant)
     mkdirSync(directory, { recursive: true })
-    writeFileSync(`${path}.next`, JSON.stringify({ ...floor, live: [], falls }))
+    writeFileSync(`${path}.next`, JSON.stringify({ ...floor, live: [], falls, stops }))
     renameSync(`${path}.next`, path)
   }
-  const stoppedOf = (falls: Falls): string[] =>
-    Object.keys(falls)
-      .filter(fiber => (falls[fiber] ?? 0) >= FLOOR_LIMIT)
-      .sort()
+  const stoppedOf = (falls: Falls, stops: Stops = {}): string[] =>
+    [
+      ...new Set([
+        ...Object.keys(falls).filter(fiber => (falls[fiber] ?? 0) >= FLOOR_LIMIT),
+        ...Object.keys(stops),
+      ]),
+    ].sort()
   const keep = (tenant: string, now: Risen): void => {
     try {
-      write(tenant, { ...now.floor, up: now.loading }, now.falls)
+      write(tenant, { ...now.floor, up: now.loading }, now.falls, now.stops)
     } catch (error) {
       warn(`tenant ${tenant}: the floor of its plugins was not kept: ${String(error)}`)
     }
@@ -96,10 +110,13 @@ export function fileFloor(options: FileFloorOptions): FileFloor {
     const now: Risen = {
       floor: swept.floor,
       falls: kept.falls,
+      stops: kept.stops,
       held,
       loading: false,
       settling: undefined,
     }
+    for (const [fiber, why] of Object.entries(kept.stops))
+      warn(`tenant ${tenant}: it stopped ${fiber}: ${why}`)
     for (const fiber of stoppedOf(kept.falls))
       warn(
         `tenant ${tenant}: the server went down ${FLOOR_LIMIT} times in calls of ${fiber}; it does not load it until there is a new version, or until it is disabled and enabled again`,
@@ -124,8 +141,13 @@ export function fileFloor(options: FileFloorOptions): FileFloor {
     rise(tenant) {
       const now = risen.get(tenant) ?? rise(tenant)
       risen.set(tenant, now)
-      const stopped = stoppedOf(now.falls)
-      return { want: now.floor.want, held: now.held, ...(stopped.length > 0 && { stopped }) }
+      const stopped = stoppedOf(now.falls, now.stops)
+      return {
+        want: now.floor.want,
+        held: now.held,
+        ...(stopped.length > 0 && { stopped }),
+        ...(Object.keys(now.stops).length > 0 && { reasons: { ...now.stops } }),
+      }
     },
     fell(tenant, fiber) {
       const now = risen.get(tenant)
@@ -133,9 +155,31 @@ export function fileFloor(options: FileFloorOptions): FileFloor {
       const falls = { ...kept.falls, [fiber]: (kept.falls[fiber] ?? 0) + 1 }
       if (now !== undefined) now.falls = falls
       try {
-        write(tenant, now === undefined ? kept.floor : { ...now.floor, up: now.loading }, falls)
+        write(
+          tenant,
+          now === undefined ? kept.floor : { ...now.floor, up: now.loading },
+          falls,
+          now?.stops ?? kept.stops,
+        )
       } catch (error) {
         warn(`tenant ${tenant}: a fall in a call of ${fiber} was not kept: ${String(error)}`)
+      }
+    },
+    stop(tenant, fiber, reason) {
+      const now = risen.get(tenant)
+      const kept = now ?? read(fileOf(tenant))
+      const stops = { ...kept.stops, [fiber]: reason }
+      if (now !== undefined) now.stops = stops
+      warn(`tenant ${tenant}: it stopped ${fiber}: ${reason}`)
+      try {
+        write(
+          tenant,
+          now === undefined ? kept.floor : { ...now.floor, up: now.loading },
+          kept.falls,
+          stops,
+        )
+      } catch (error) {
+        warn(`tenant ${tenant}: the stop of ${fiber} was not kept: ${String(error)}`)
       }
     },
     want: (tenant, fiber) => move(tenant, true, floor => want(floor, fiber).floor),
@@ -143,6 +187,8 @@ export function fileFloor(options: FileFloorOptions): FileFloor {
       const now = risen.get(tenant)
       if (now !== undefined && fiber in now.falls)
         now.falls = Object.fromEntries(Object.entries(now.falls).filter(([name]) => name !== fiber))
+      if (now !== undefined && fiber in now.stops)
+        now.stops = Object.fromEntries(Object.entries(now.stops).filter(([name]) => name !== fiber))
       move(tenant, false, floor => unwant(floor, fiber).floor)
     },
     settle(tenant) {

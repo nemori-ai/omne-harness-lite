@@ -91,6 +91,22 @@ describe('the definition', () => {
     )
   })
 
+  it('refuses a protocol or operation name that cannot stand in an address', () => {
+    const named = (name: string, operation_: string) => ({
+      name,
+      major: 1,
+      operations: { [operation_]: operation('login', 'read') },
+      observations: {},
+    })
+    expect(() => defineProtocol(named('example', 'saveJob') as never)).toThrow(
+      'example/v1: "saveJob" cannot stand in an address',
+    )
+    expect(() => defineProtocol(named('ex_ample', 'save-job') as never)).toThrow(
+      'ex_ample/v1: "ex_ample" cannot stand in an address',
+    )
+    expect(defineProtocol(named('desk-skins', 'save-job2') as never).name).toBe('desk-skins')
+  })
+
   it('keeps an observation as written, with only its own end reasons', () => {
     const observation = {
       identity: 'login',

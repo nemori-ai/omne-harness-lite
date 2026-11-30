@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { fiberOf, heldOf, standingOf } from '../src/floor.ts'
+import { fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf } from '../src/floor.ts'
 
 describe('the names the floor keeps', () => {
   it('are the plugin and its version, and read back to the two', () => {
-    expect(fiberOf('brand', 'v1')).toBe('plugin:brand@v1')
+    expect(floorKeyOf('brand', 'v1')).toBe('plugin:brand@v1')
+    expect(fiberOf('brand')).toBe('plugin:brand')
+    expect(pluginOfFiber('plugin:brand')).toBe('brand')
+    expect(pluginOfFiber('plugin:brand~2')).toBe('brand')
+    expect(pluginOfFiber('plugin:brand@v1')).toBeUndefined()
+    expect(pluginOfFiber('agent-host')).toBeUndefined()
     expect(heldOf(['plugin:brand@v1', 'plugin:two-words@0123abcd'])).toEqual(
       new Map([
         ['brand', 'v1'],

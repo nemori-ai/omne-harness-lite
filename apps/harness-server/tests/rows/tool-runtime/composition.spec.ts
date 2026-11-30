@@ -224,6 +224,7 @@ function rowsOf(storageRoot: string) {
     tools,
     rows: [
       { id: 'telemetry', plugin: 'telemetry', config: { implementation: 'disabled' } },
+      { id: 'dynamis', plugin: 'dynamisRow' },
       {
         id: 'storage',
         plugin: 'storageRow',

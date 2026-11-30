@@ -35,6 +35,7 @@
     "@omne-harness/assets": "workspace:*",
     "@omne-harness/assets-cordis-contract": "workspace:*",
     "@omne-harness/dynamis": "workspace:*",
+    "@omne-harness/execution-environment-contract": "workspace:*",
     "@omne-harness/json-text": "workspace:*",
     "@omne-harness/operation-result": "workspace:*",
     "@omne-harness/plugin-protocol": "workspace:*"

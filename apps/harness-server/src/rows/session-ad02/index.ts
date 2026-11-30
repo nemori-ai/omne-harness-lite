@@ -1,6 +1,9 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import { agentJournalEntriesKey, agentJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
-import { createSessionJournalInterpretationPlugin } from '@omne-harness/session-adapters/cordis'
+import {
+  createSessionJournalInterpretationPlugin,
+  sessionExecutionStatusKey,
+} from '@omne-harness/session-adapters/cordis'
 import {
   sessionKey,
   sessionTransactionsKey,
@@ -17,6 +20,7 @@ const INJECTS = [
   storageKey,
   tenantDomainLookupKey,
   agentJournalKey,
+  sessionExecutionStatusKey,
   agentJournalEntriesKey,
 ]
 
@@ -34,6 +38,7 @@ const plugin: Plugin.Object = {
 export const sessionAd02Row = defineRow({
   row: 'session-ad02',
   implementation: 'real',
+  swap: 'implementation',
   manifest: { provides: [], injects: INJECTS, sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin,

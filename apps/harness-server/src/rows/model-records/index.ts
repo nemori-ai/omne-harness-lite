@@ -250,6 +250,7 @@ export const createModelRecordsRow = (input: ModelRecordsRowInput = {}) =>
   defineRow({
     row: 'model-records',
     implementation: 'real',
+    swap: 'rerun',
     manifest: {
       provides: [
         modelCommandsKey,

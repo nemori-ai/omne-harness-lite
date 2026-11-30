@@ -18,15 +18,19 @@ import {
   Switch,
 } from '@omne-harness/ui-kit'
 import { memberName } from '@omne-harness/plugin-protocol'
-import { useEffect, useState, useSyncExternalStore, type JSX } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore, type JSX } from 'react'
 import type {
+  DeclaredSettings,
   PlacedMember,
   PluginEffect,
   PluginEntry,
   PluginGovernance,
   PluginView,
+  PublisherView,
   TakenBack,
 } from './plugin-port.ts'
+import type { KeptDataFace } from './kept-data.ts'
+import { ClearPanel, KeptSection, useKept } from './kept-section.tsx'
 
 export const PLUGIN_CATEGORY = 'plugin'
 
@@ -37,6 +41,7 @@ type PluginPageProps = Readonly<{
   tenant: string
   pointAt: string | undefined
   go: Go
+  data?: KeptDataFace | undefined
 }>
 
 /** The page of the plugins: each one's home, where it is enabled, disabled and removed whole, and its settings changed. */
@@ -45,6 +50,7 @@ export function PluginPage({
   tenant,
   pointAt,
   go,
+  data,
 }: PluginPageProps): JSX.Element | null {
   const [view, setView] = useState<PluginView | null>(null)
   useEffect(() => {
@@ -52,14 +58,25 @@ export function PluginPage({
     setView(opened)
     return opened.close
   }, [governance, tenant])
-  return view === null ? null : <PluginBody view={view} pointAt={pointAt} go={go} />
+  const declared = useCallback(
+    (name: string) => governance.openIndependent(tenant, `${PLUGIN_CATEGORY}:${name}`),
+    [governance, tenant],
+  )
+  if (view === null) return null
+  return <PluginBody view={view} declared={declared} pointAt={pointAt} go={go} data={data} />
 }
 
-function PluginBody({
-  view,
-  pointAt,
-  go,
-}: Readonly<{ view: PluginView; pointAt: string | undefined; go: Go }>): JSX.Element {
+type Declared = (name: string) => DeclaredSettings
+
+type BodyProps = Readonly<{
+  view: PluginView
+  declared: Declared
+  pointAt: string | undefined
+  go: Go
+  data: KeptDataFace | undefined
+}>
+
+function PluginBody({ view, declared, pointAt, go, data }: BodyProps): JSX.Element {
   const snapshot = useSyncExternalStore(view.subscribe, view.getSnapshot)
   const [shown, setShown] = useState<string | null>(pointAt ?? null)
   useEffect(() => {
@@ -78,7 +95,16 @@ function PluginBody({
   if (assets.kind === 'unreadable') return <Notice text={assets.notice.text} retry={view.read} />
   const entry = shown === null ? undefined : assets.entries.find(each => each.row.name === shown)
   if (entry !== undefined)
-    return <PluginReading entry={entry} view={view} go={go} onBack={() => setShown(null)} />
+    return (
+      <PluginReading
+        entry={entry}
+        view={view}
+        declared={declared}
+        go={go}
+        data={data}
+        onBack={() => setShown(null)}
+      />
+    )
   if (assets.entries.length === 0) return <EmptyState title="还没有 Plugin。" />
   return (
     <ul className="plugin-view-list" aria-label="Plugin">
@@ -125,6 +151,13 @@ type Told =
   | Readonly<{ kind: 'reading' }>
   | Readonly<{ kind: 'told'; effect: PluginEffect | undefined }>
 
+const publishedBy = (publisher: PublisherView): string =>
+  publisher.kind === 'person'
+    ? '由人发布'
+    : publisher.kind === 'agent'
+      ? `由会话 ${publisher.session} 里的 agent 发布`
+      : '不知道是谁发布的'
+
 const toldOf = ({ detail }: PluginEntry): Told => {
   if (detail === null || (detail.kind === 'reading' && detail.shown === undefined))
     return { kind: 'reading' }
@@ -132,21 +165,54 @@ const toldOf = ({ detail }: PluginEntry): Told => {
   return { kind: 'told', effect: detail.kind === 'read' ? detail.asset.effect : undefined }
 }
 
-type Asking = 'disable' | 'remove' | null
+type Asking = 'enable' | 'disable' | 'remove' | null
 
-function PluginReading({
-  entry,
-  view,
-  go,
-  onBack,
-}: Readonly<{ entry: PluginEntry; view: PluginView; go: Go; onBack: () => void }>): JSX.Element {
+/** The rows of the settings one plugin declared, read while its page is open; none while they are read. */
+function useDeclared(declared: Declared, name: string) {
+  const [settings, setSettings] = useState<DeclaredSettings | null>(null)
+  useEffect(() => {
+    const opened = declared(name)
+    setSettings(opened)
+    return opened.close
+  }, [declared, name])
+  const snapshot = useSyncExternalStore(
+    settings?.subscribe ?? NO_SUBSCRIBE,
+    settings?.getSnapshot ?? NOTHING_READ,
+  )
+  const keys =
+    snapshot.kind === 'read'
+      ? snapshot.holdings.flatMap(holding => holding.rows).map(row => row.key)
+      : []
+  return { keys, Row: settings?.Row }
+}
+
+const NO_SUBSCRIBE = () => () => undefined
+const READING_DECLARED = { kind: 'reading' } as const
+const NOTHING_READ = () => READING_DECLARED
+
+type ReadingProps = Readonly<{
+  entry: PluginEntry
+  view: PluginView
+  declared: Declared
+  go: Go
+  data: KeptDataFace | undefined
+  onBack: () => void
+}>
+
+function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps): JSX.Element {
   const { row, settings, action } = entry
+  const own = useDeclared(declared, row.name)
+  const OwnRow = own.Row
+  const kept = useKept(data, row.name)
+  const [clearing, setClearing] = useState(false)
   const title = row.summary?.title ?? row.name
   const told = toldOf(entry)
   const effect = told.kind === 'told' ? told.effect : undefined
   const [asking, setAsking] = useState<Asking>(null)
+  const publisher = entry.detail?.kind === 'read' ? entry.detail.asset.item?.publisher : undefined
   const troubled = row.enabled && effect?.places.some(place => place.standing !== 'in effect')
-  const takenBack = asking === null ? null : (effect?.[asking] ?? null)
+  const takenBack = asking === null || asking === 'enable' ? null : (effect?.[asking] ?? null)
+  const brings = effect?.places.filter(place => place.code === true) ?? []
   const Row = view.Row
   return (
     <section aria-label={title}>
@@ -167,7 +233,11 @@ function PluginReading({
         <Switch
           checked={row.enabled}
           aria-label={`启用「${title}」`}
-          onCheckedChange={on => (on ? view.setEnabled(row.name, true) : setAsking('disable'))}
+          onCheckedChange={on => {
+            if (!on) setAsking('disable')
+            else if (told.kind === 'reading' || brings.length > 0) setAsking('enable')
+            else view.setEnabled(row.name, true)
+          }}
         />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -176,6 +246,7 @@ function PluginReading({
             </IconButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setClearing(true)}>删掉它存的东西…</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setAsking('remove')}>移除整份…</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -184,6 +255,9 @@ function PluginReading({
         <h2 className="plugin-view-title">{title}</h2>
         {row.summary !== null && (
           <p className="plugin-view-description">{row.summary.description}</p>
+        )}
+        {publisher !== undefined && (
+          <p className="plugin-view-description">{publishedBy(publisher)}</p>
         )}
         {(action.kind === 'refused' || action.kind === 'unknown') && (
           <InlineNotice tone="caution" role="alert">
@@ -224,37 +298,37 @@ function PluginReading({
           })
         )}
         <h3 className="plugin-view-section">设置与权限</h3>
-        {settings.length === 0 ? (
+        {settings.length === 0 && own.keys.length === 0 ? (
           <p className="plugin-view-hint">它带来的东西都没有要设的。</p>
         ) : (
-          settings.map(setting => <Row key={setting.key} rowKey={setting.key} />)
+          <>
+            {settings.map(setting => (
+              <Row key={setting.key} rowKey={setting.key} />
+            ))}
+            {OwnRow !== undefined && own.keys.map(key => <OwnRow key={key} rowKey={key} />)}
+          </>
         )}
+        <KeptSection amount={kept.amount} />
       </ReadingDocument>
-      <ImpactPanel
-        open={asking !== null}
-        onOpenChange={open => {
-          if (!open) setAsking(null)
-        }}
-        title={asking === 'remove' ? `移除「${title}」` : `禁用「${title}」会一起收回这些`}
-        affected={
-          told.kind === 'reading' ? (
-            <LoadingState label="正在读取会收回什么……" />
-          ) : (
-            <TakenBackList lines={takenBack} />
-          )
-        }
-        kept={
-          asking === 'disable'
-            ? '它的设置与权限。再启用时原样回来。正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。'
-            : undefined
-        }
-        confirmLabel={asking === 'remove' ? '移除整份' : '禁用整份'}
-        cancelLabel={asking === 'remove' ? '不移除' : '不禁用'}
-        tone={asking === 'remove' ? 'danger' : 'default'}
-        confirmDisabled={told.kind === 'reading'}
-        onConfirm={() => {
+      <ClearPanel
+        open={clearing}
+        onOpenChange={setClearing}
+        title={title}
+        name={row.name}
+        amount={kept.amount}
+        data={data}
+        onCleared={kept.reread}
+      />
+      <AskingPanel
+        asking={asking}
+        title={title}
+        reading={told.kind === 'reading'}
+        brings={brings}
+        takenBack={takenBack}
+        close={() => setAsking(null)}
+        confirm={() => {
           if (asking === 'remove') view.remove(row.name)
-          else view.setEnabled(row.name, false)
+          else view.setEnabled(row.name, asking === 'enable')
           setAsking(null)
         }}
       />
@@ -284,6 +358,77 @@ function Member({
         </Button>
       )}
     </li>
+  )
+}
+
+/** What enabling, disabling or removing would bring or take back, asked before it is done. */
+function AskingPanel({
+  asking,
+  title,
+  reading,
+  brings,
+  takenBack,
+  close,
+  confirm,
+}: Readonly<{
+  asking: Asking
+  title: string
+  reading: boolean
+  brings: readonly PlacedMember[]
+  takenBack: readonly TakenBack[] | null
+  close: () => void
+  confirm: () => void
+}>): JSX.Element {
+  return (
+    <ImpactPanel
+      open={asking !== null}
+      onOpenChange={open => {
+        if (!open) close()
+      }}
+      title={
+        asking === 'enable'
+          ? `启用「${title}」会装上会运行的代码`
+          : asking === 'remove'
+            ? `移除「${title}」`
+            : `禁用「${title}」会一起收回这些`
+      }
+      affected={
+        reading ? (
+          <LoadingState
+            label={asking === 'enable' ? '正在读取它会装上什么……' : '正在读取会收回什么……'}
+          />
+        ) : asking === 'enable' ? (
+          <CodeList places={brings} />
+        ) : (
+          <TakenBackList lines={takenBack} />
+        )
+      }
+      kept={
+        asking === 'disable'
+          ? '它的设置与权限。再启用时原样回来。正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。'
+          : undefined
+      }
+      confirmLabel={
+        asking === 'enable' ? '启用整份' : asking === 'remove' ? '移除整份' : '禁用整份'
+      }
+      cancelLabel={asking === 'enable' ? '不启用' : asking === 'remove' ? '不移除' : '不禁用'}
+      tone={asking === 'remove' ? 'danger' : 'default'}
+      confirmDisabled={reading}
+      onConfirm={confirm}
+    />
+  )
+}
+
+function CodeList({ places }: Readonly<{ places: readonly PlacedMember[] }>): JSX.Element {
+  if (places.length === 0) return <p>它只带数据，没有会运行的代码。</p>
+  return (
+    <ul className="plugin-view-taken-back">
+      {places.map(place => (
+        <li key={`${place.point}\n${place.key}\n${place.id ?? ''}`}>
+          {memberName(place)}：{place.side === 'server' ? '在服务端跑' : '在客户端跑'}
+        </li>
+      ))}
+    </ul>
   )
 }
 

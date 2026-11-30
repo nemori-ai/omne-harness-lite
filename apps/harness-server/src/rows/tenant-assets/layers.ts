@@ -5,6 +5,7 @@ import {
   withinDirectory,
   type AssetLayerSource,
   type BodyContract,
+  type CategoryAsker,
   type Candidate,
   type OfficialAsset,
   type OfficialAssets,
@@ -19,11 +20,12 @@ import {
   workspaceReader,
 } from '@omne-harness/workspace-asset-source'
 import type { WorkspaceSources } from '@omne-harness/workspace-contract'
+import { tenantText } from '../../entry/tenant-scope.ts'
 
 /** Where a turn's workspace layer comes from, looked up at each call. */
 export type WorkspaceLayerPorts = Readonly<{
   sources(): WorkspaceSources<unknown> | undefined
-  contractOf(category: string): BodyContract | undefined
+  contractOf(category: string, asker: CategoryAsker): BodyContract | undefined
 }>
 
 type Locator = Readonly<{ ref: string; digest: string }>
@@ -150,7 +152,9 @@ export function workspaceLayer(
   key: string,
 ): AssetLayers {
   const sources = workspace.sources() ?? ABSENT_SOURCES
-  const input = { sources, access, key, contractOf: workspace.contractOf }
+  const asker = tenantText(access.tenant)
+  const contractOf = (category: string) => workspace.contractOf(category, asker)
+  const input = { sources, access, key, contractOf }
   const reader = workspaceReader(input)
   return {
     sources: [workspaceLayerSource(input)],

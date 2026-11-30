@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
-import { createTenantManagement, createTenantPublishing } from '@omne-harness/assets'
+import { contractsFor, createTenantManagement, createTenantPublishing } from '@omne-harness/assets'
 import {
   createTenantLayerStore,
   createTenantPublisher,
@@ -35,6 +35,7 @@ import { heldOnRegistry } from './held.ts'
 import { publishStandingOf } from './held-standing.ts'
 import { openTenantAssets, TenantAssetsHost } from './host.ts'
 import { provideTenantAssets, tenantAssetsKey } from './service.ts'
+import { publisherOf } from './publisher.ts'
 
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 
@@ -71,6 +72,7 @@ function sweepUploads(ctx: Context, host: TenantAssetsHost, idleMs: number): voi
 export const tenantAssetsRow = defineRow({
   row: 'tenant-assets',
   implementation: 'real',
+  swap: 'rerun',
   manifest: {
     provides: [tenantAssetsKey, assetPublishingKey, assetManagementKey, assetChangesKey],
     injects: [
@@ -127,8 +129,12 @@ export const tenantAssetsRow = defineRow({
     const layerStoreOf = (tenant: string, assets: AssetsLocal | undefined) =>
       assets === undefined
         ? undefined
-        : createTenantLayerStore(assets, tenant, categories, layerSources(tenant), category =>
-            held.placed(category, tenant),
+        : createTenantLayerStore(
+            assets,
+            tenant,
+            contractsFor(categories, tenant),
+            layerSources(tenant),
+            category => held.placed(category, tenant),
           )
     const acting = publishActing({ verifier: ctx.principalVerifier, standing: ctx.tenantStanding })
     const publishing = createTenantPublishing({
@@ -139,6 +145,7 @@ export const tenantAssetsRow = defineRow({
         const assets = await host.openForWriting(tenant)
         return assets === undefined ? undefined : createTenantPublisher(assets, tenant)
       },
+      whoPublishes: publisherOf,
     })
     new AssetPublishingService(ctx, publishing)
     new AssetManagementService(

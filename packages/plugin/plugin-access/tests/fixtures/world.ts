@@ -11,6 +11,9 @@ import { createPluginContribution } from '../../src/contribution.ts'
 import { createPluginReports } from '../../src/reports.ts'
 import type {
   FileAt,
+  KeptAmount,
+  KeptAnswer,
+  KeptData,
   PluginSource,
   SourcePlugin,
   SourceRead,
@@ -97,7 +100,33 @@ export function createWorld(kept: Readonly<{ perTenant: number }> = { perTenant:
     },
   }
   const reports = createPluginReports(kept)
+  const dataAsked: unknown[][] = []
+  let keptAnswer: KeptAnswer<KeptAmount> = {
+    kind: 'done',
+    value: { entries: 2, bytes: 30, updated: 7 },
+  }
+  let clearAnswer: KeptAnswer<{ deleted: number }> | (() => never) = {
+    kind: 'done',
+    value: { deleted: 2 },
+  }
+  const data: KeptData = {
+    async describe(asker, name) {
+      dataAsked.push(['describe', asker, name])
+      return keptAnswer
+    },
+    async clear(asker, name) {
+      dataAsked.push(['clear', asker, name])
+      return typeof clearAnswer === 'function' ? clearAnswer() : clearAnswer
+    },
+  }
   return {
+    answerKept(next: KeptAnswer<KeptAmount>): void {
+      keptAnswer = next
+    },
+    answerClear(next: typeof clearAnswer): void {
+      clearAnswer = next
+    },
+    dataAsked,
     refuseTargets(next: typeof refusal): void {
       refusal = next
     },
@@ -116,7 +145,7 @@ export function createWorld(kept: Readonly<{ perTenant: number }> = { perTenant:
     reads,
     subscribed,
     reports,
-    contribution: createPluginContribution({ principals, source, reports }),
+    contribution: createPluginContribution({ principals, source, reports, data }),
   }
 }
 export type World = ReturnType<typeof createWorld>

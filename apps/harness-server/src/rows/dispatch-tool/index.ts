@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import type { SessionRef } from '@omne-harness/dispatch-contract'
 import {
   dispatchReconcilingKey,
@@ -83,7 +84,12 @@ function waitsOf(ctx: Context) {
 export const dispatchToolRow = defineRow({
   row: 'dispatch-tool',
   implementation: 'real',
-  manifest: { provides: [], injects: [DISPATCH_PRINCIPAL_KEY], sameProviderGroup: null },
+  swap: 'implementation',
+  manifest: {
+    provides: [],
+    injects: [DISPATCH_PRINCIPAL_KEY, dynamisKey],
+    sameProviderGroup: null,
+  },
   lifecycle: { kind: 'body', phase: 'composition' },
   async body(ctx) {
     const holder = dispatchHolder(ctx)

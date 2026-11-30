@@ -56,14 +56,12 @@ it('a tenant extension runs from the next pass after it is enabled and not after
     const tenant = await tenantOf(tree)
     const { access } = tenant
     const calls: string[] = []
-    const registered = service<BuiltinExtensions>(tree, 'loopExtensionBuiltins').register(
-      NAME,
-      async input => {
-        calls.push(input.position)
-        return { kind: 'output', value: { kind: 'observed' } }
-      },
-    )
-    expect(registered).toHaveProperty('ok')
+    const builtins = service<BuiltinExtensions>(tree, 'loopExtensionBuiltins')
+    builtins.register(NAME, async input => {
+      calls.push(input.position)
+      return { kind: 'output', value: { kind: 'observed' } }
+    })
+    expect(builtins.lookup(NAME, access.tenant)).toMatchObject({ kind: 'registered' })
 
     await settledSession(tree, 'nothing is published yet')
     const baseline = prefixOf(requests[0]!)

@@ -73,6 +73,7 @@ export function mediaCanvasPlugin(custodyOf: (ctx: Context) => MediaCustody | un
 export const mediaCanvasRow = defineRow({
   row: 'media-canvas',
   implementation: 'real',
+  swap: 'implementation',
   manifest: { provides: [], injects: [dynamisKey, canvasKey], sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin: mediaCanvasPlugin(ctx => ctx.get(mediaKey)?.custody),

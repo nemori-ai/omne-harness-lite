@@ -88,6 +88,7 @@ export { isProgramEntry, isProgramFailureName, programFacility } from './facilit
 export type {
   ProgramAnswer,
   ProgramCall,
+  ProgramDeterminism,
   ProgramFacility,
   ProgramLimitName,
   ProgramLimits,
@@ -95,6 +96,21 @@ export type {
   ProgramRun,
   ProgramRunRequest,
 } from './facilities/program.ts'
+
+export { GuestCallEnded, GuestFunction } from './facilities/guest-modules.ts'
+export type {
+  GuestCallOptions,
+  GuestData,
+  GuestHandle,
+  GuestLimits,
+  GuestLoaded,
+  GuestModules,
+  GuestOutcome,
+  GuestReadiness,
+  GuestUnit,
+  GuestValue,
+  HostBridge,
+} from './facilities/guest-modules.ts'
 
 export { createRecoveryAccess } from './ports.ts'
 export type {

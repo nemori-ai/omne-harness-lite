@@ -17,6 +17,7 @@ import {
   installToolResultDisclosure,
 } from './model/tool-result-disclosure.ts'
 import { entryObjects as releaseEntryObjects } from './entry/index.ts'
+import { wayOf, type SwapWay } from '@omne-harness/assembly'
 import { RowSupervisor } from '@omne-harness/assembly-cordis/cordis'
 import { declaredParts, S0AssemblyLifecycleService, S0_ASSEMBLY_LIFECYCLE_KEY } from './row.ts'
 import { rowOrder, startOrderOf, stopOrderOf } from './row-order.ts'
@@ -33,10 +34,11 @@ import {
   type StartResult,
 } from './loader.ts'
 import { loadTree, type ResolvedTree } from './plugin-tree.ts'
-import { STUB_EXPORT, s0Profile, serveProfile, type Profile } from './profile.ts'
+import { PLACEHOLDER_SWAP, STUB_EXPORT, s0Profile, serveProfile, type Profile } from './profile.ts'
 import type { LoadedRow } from './readiness.ts'
 import { checkSuspensionCommandBound } from './rows/tool-runtime/suspension-bound.ts'
 import { LAST_FALL_KEY, takeLastFall } from './process-fall.ts'
+import { PUBLISHER_KEYS_KEY } from './publisher-keys.ts'
 import { inTransit, stopOf } from './readiness.ts'
 import { refusedByStamp, stampState } from './state-stamp.ts'
 import { disposeWithin, monotonicClock, runShutdown, type RowSupervision } from './shutdown.ts'
@@ -574,6 +576,7 @@ function rowSpecOf(
       manifest,
       plugin: stubRowPlugin(row.id, manifest, probes),
       implementation: 's0-double',
+      swap: PLACEHOLDER_SWAP,
     }
   }
   const declared = profile.declarations.get(row.plugin)
@@ -750,9 +753,10 @@ function rootRetirement(
 }
 
 /** The root of one run; it carries what the process before it left when it went down. */
-function rootOf(stateRoot: string): Context {
+function rootOf(stateRoot: string, publisherKeys: readonly string[]): Context {
   const root = new Context()
   root.provide(LAST_FALL_KEY, takeLastFall(stateRoot))
+  root.provide(PUBLISHER_KEYS_KEY, publisherKeys)
   return root
 }
 
@@ -875,7 +879,7 @@ async function runServeWithHostFiles(
   for (const record of entryObjectRecords(modules, placeholders, trust)) write(record)
 
   const expected = expectedPhases(rows)
-  const root = rootOf(options.stateRoot)
+  const root = rootOf(options.stateRoot, options.publisherKeys ?? [])
   root.logger.exporter(telemetry.bridge.exporter)
   installToolResultDisclosure(root, disclosure)
   let loaded: readonly LoadedRow[] = []
@@ -981,7 +985,12 @@ async function serveAndClose(
     stopWithin: { ms: options.shutdownDeadlineMs, now: monotonicClock.now },
     wrap: (id: RowId, plugin: Plugin.Object) => declaredRowPlugin(id, plugin, probes),
   }
-  const watch = { registry, root, loaded, undeclared: order.undeclared, write, control }
+  const swaps = new Map(rows.map(spec => [spec.row.id as string, spec.swap]))
+  const swapOf = (row: string): SwapWay => {
+    const swap = swaps.get(row)
+    return swap === undefined ? 'restart' : wayOf(swap)
+  }
+  const watch = { registry, root, loaded, undeclared: order.undeclared, swapOf, write, control }
   const left = accepting ? await serveUntilStop({ ...watch, ...watchOf(options) }) : undefined
   const report = await io.shutdown()
   write({ kind: 'shutdown-result', ...report })

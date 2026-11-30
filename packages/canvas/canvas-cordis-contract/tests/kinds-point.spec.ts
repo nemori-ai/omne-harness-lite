@@ -1,17 +1,12 @@
 import { Context, type Fiber } from '@deepseek-ai/cordis'
-import type {
-  Admission,
-  CanvasKinds,
-  KindDeclaration,
-  KindName,
-} from '@omne-harness/canvas-contract'
+import type { Admission, KindDeclaration, KindName, TenantId } from '@omne-harness/canvas-contract'
 import {
   CANVAS_KINDS_POINT,
   CanvasService,
   kindsOn,
   putKind,
 } from '@omne-harness/canvas-cordis-contract/cordis'
-import { CATALOG, list, type Contract } from '@omne-harness/dynamis'
+import { CATALOG, list, lockOver, type Contract } from '@omne-harness/dynamis'
 import { DynamisService, dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { describe, expect, it } from 'vitest'
 
@@ -37,6 +32,17 @@ const kind = (name: string, label = name, admit?: KindDeclaration['admit']): Kin
   ...(admit === undefined ? {} : { admit }),
 })
 
+const T1 = 'tenant-1' as TenantId
+const T2 = 'tenant-2' as TenantId
+const scopeOf = (tenant: TenantId) => ['tenant', tenant]
+
+/** The point read for one tenant, as the canvas reads it for the tenant who draws. */
+function readerFor(tree: Pick<DynamisService, 'registry'>, tenant = T1) {
+  const on = kindsOn(tree, scopeOf)
+  return { read: () => on.read(tenant), enter: (name: string) => on.enter(name, tenant) }
+}
+type Reader = ReturnType<typeof readerFor>
+
 async function world() {
   const root = new Context()
   await root.plugin(DynamisService)
@@ -50,7 +56,7 @@ async function world() {
         putKind(ctx, declaration)
       },
     })
-  return { root, tree, kinds: kindsOn(tree), putting }
+  return { root, tree, kinds: readerFor(tree), putting }
 }
 
 /** The declaration on the registry now, as the canvas reads it for `place`. */
@@ -62,7 +68,7 @@ function held(tree: DynamisService, name: string): KindDeclaration | undefined {
 const input = { tenant: 't', subject: null, ref: 'r', holder: 'h' } as never
 
 /** What place does with a kind: takes it, asks its owner against a time limit, and leaves it at the outcome. */
-async function asking(kinds: CanvasKinds, timeoutMs: number): Promise<Admission> {
+async function asking(kinds: Reader, timeoutMs: number): Promise<Admission> {
   const entry = kinds.enter('media.object')
   if (entry.kind !== 'declared') throw new Error(entry.kind)
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -75,6 +81,28 @@ async function asking(kinds: CanvasKinds, timeoutMs: number): Promise<Admission>
     clearTimeout(timer)
     entry.leave()
   }
+}
+
+/** What the loader of a tenant's plugin puts: the declaration as an item in the scope of that tenant. */
+function puttingFor(root: Context, name: string, declaration: KindDeclaration, tenant: TenantId) {
+  return root.plugin({
+    name,
+    inject: [dynamisKey],
+    apply(ctx: Context) {
+      const tree = ctx.get(dynamisKey) as DynamisService
+      tree.put(by => [
+        {
+          point: CANVAS_KINDS_POINT,
+          key: declaration.name,
+          id: '',
+          scope: scopeOf(tenant),
+          rank: 0,
+          digest: `${declaration.name}@${by.fiber}`,
+          item: declaration,
+        },
+      ])
+    },
+  })
 }
 
 describe('the point canvas.kinds', () => {
@@ -90,7 +118,8 @@ describe('the point canvas.kinds', () => {
       binding: 'run',
       keys: 'public',
       version: 1,
-      revision: 1,
+      revision: 3,
+      caller: { argument: 0, field: 'subject' },
       item: {
         kind: 'effect',
         fields: { name: 'string', label: 'string', summary: 'string', reference: 'string' },
@@ -98,10 +127,20 @@ describe('the point canvas.kinds', () => {
     })
   })
 
+  it('is open: no rule keeps the entries of a tenant out', async () => {
+    const { tree } = await world()
+    const catalog = list<Contract>(tree.registry(), CATALOG, null, [])
+    if (catalog.kind !== 'read') throw new Error('the catalog is not read')
+    const point = catalog.items.find(({ entry }) => entry.key === CANVAS_KINDS_POINT)?.entry.item
+    expect(point).not.toHaveProperty('scopes')
+  })
+
   it('cannot be read while no service of the canvas declares it', async () => {
     const root = new Context()
     await root.plugin(DynamisService)
-    expect(kindsOn(root.get(dynamisKey) as DynamisService).read()).toEqual({ kind: 'unavailable' })
+    expect(readerFor(root.get(dynamisKey) as DynamisService).read()).toEqual({
+      kind: 'unavailable',
+    })
   })
 
   it('lists a kind for exactly as long as the one who put it is there', async () => {
@@ -362,7 +401,7 @@ describe('a kind as place takes it', () => {
   it('cannot be taken while no service of the canvas declares the point', async () => {
     const root = new Context()
     await root.plugin(DynamisService)
-    expect(kindsOn(root.get(dynamisKey) as DynamisService).enter('canvas.app')).toEqual({
+    expect(readerFor(root.get(dynamisKey) as DynamisService).enter('canvas.app')).toEqual({
       kind: 'unavailable',
     })
   })
@@ -407,10 +446,10 @@ describe('a kind taken by a place, later', () => {
         putKind(ctx, kind('media.object'))
       },
     })
-    const entry = kindsOn(tree).enter('media.object')
+    const entry = readerFor(tree).enter('media.object')
     if (entry.kind !== 'declared') throw new Error(entry.kind)
     await service.dispose()
-    expect(kindsOn(tree).read()).toEqual({ kind: 'unavailable' })
+    expect(readerFor(tree).read()).toEqual({ kind: 'unavailable' })
     expect(entry.declared()).toBe(false)
     entry.leave()
   })
@@ -434,5 +473,78 @@ describe('a kind taken by a place, later', () => {
     second.leave()
     await leaving
     expect(tree.registry().retiring).toEqual([])
+  })
+})
+
+describe('canvas.kinds in the scope of the tenant who draws', () => {
+  it("lists and enters a kind a tenant put for that tenant, and the deployment's for every tenant", async () => {
+    const { root, tree, putting } = await world()
+    await putting('canvas-row', kind('canvas.app'))
+    await puttingFor(root, 'plugin notes', kind('notes.card'), T1)
+    const names = (tenant: TenantId) => {
+      const read = readerFor(tree, tenant).read()
+      return read.kind === 'read' ? read.kinds.map(listing => listing.name) : read.kind
+    }
+    expect(names(T1)).toEqual(['canvas.app', 'notes.card'])
+    expect(names(T2)).toEqual(['canvas.app'])
+    expect(readerFor(tree, T1).enter('notes.card')).toMatchObject({ kind: 'declared' })
+    expect(readerFor(tree, T2).enter('notes.card')).toEqual({ kind: 'undeclared' })
+  })
+
+  it("keeps a kind of the deployment for a tenant that puts its own under the name: the tenant's is locked out", async () => {
+    const { root, tree, putting } = await world()
+    await putting('canvas-row', kind('canvas.app'))
+    await puttingFor(root, 'plugin app', kind('canvas.app', 'mine'), T1)
+    expect(readerFor(tree, T1).read()).toMatchObject({
+      kinds: [{ kind: 'declared', name: 'canvas.app', label: 'canvas.app' }],
+    })
+    expect(
+      lockOver(tree.registry(), CANVAS_KINDS_POINT, 'canvas.app', '', scopeOf(T1)),
+    ).toMatchObject({
+      fiber: 'canvas-row',
+    })
+  })
+
+  it('answers a conflict to the tenant with two kinds of one name, and to no one else; the other counts once one leaves', async () => {
+    const { root, tree } = await world()
+    const first = await puttingFor(root, 'plugin one', kind('notes.card', 'one'), T1)
+    await puttingFor(root, 'plugin two', kind('notes.card', 'two'), T1)
+    expect(readerFor(tree, T1).read()).toEqual({
+      kind: 'read',
+      kinds: [{ kind: 'conflict', name: 'notes.card', by: ['plugin one', 'plugin two'] }],
+    })
+    expect(readerFor(tree, T1).enter('notes.card')).toMatchObject({ kind: 'conflict' })
+    expect(readerFor(tree, T2).read()).toEqual({ kind: 'read', kinds: [] })
+    await first.dispose()
+    expect(readerFor(tree, T1).read()).toMatchObject({
+      kinds: [{ kind: 'declared', name: 'notes.card', label: 'two' }],
+    })
+  })
+
+  it("does not list or enter a tenant's kind under another key, not named as a kind, without a label, or with an admit that is no function", async () => {
+    const { root, tree } = await world()
+    const putting: [string, KindDeclaration][] = [
+      ['notes.other', kind('notes.card')],
+      ['Notes', kind('Notes')],
+      ['notes.blank', kind('notes.blank', '')],
+      ['notes.admit', { ...kind('notes.admit'), admit: 'yes' as never }],
+      ['notes.fine', kind('notes.fine')],
+    ]
+    await root.plugin({
+      name: 'plugin of t1',
+      inject: [dynamisKey],
+      apply(ctx: Context) {
+        ;(ctx.get(dynamisKey) as DynamisService).put(by =>
+          putting.map(([key, item]) => {
+            const at = { point: CANVAS_KINDS_POINT, key, id: '', rank: 0, item }
+            return { ...at, scope: scopeOf(T1), digest: `${key}@${by.fiber}` }
+          }),
+        )
+      },
+    })
+    const read = readerFor(tree, T1).read()
+    expect(read.kind === 'read' && read.kinds.map(listing => listing.name)).toEqual(['notes.fine'])
+    const entered = putting.map(([key]) => readerFor(tree, T1).enter(key).kind)
+    expect(entered).toEqual(['undeclared', 'undeclared', 'undeclared', 'undeclared', 'declared'])
   })
 })

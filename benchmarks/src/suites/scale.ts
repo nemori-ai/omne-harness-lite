@@ -1,7 +1,9 @@
 import {
+  judgeBudget,
   judgeScale,
   median,
   type Acceptance,
+  type BudgetVerdict,
   type Control,
   type Gate,
   type Measured,
@@ -12,12 +14,14 @@ import type { Step, Trajectory } from '../trajectory.ts'
 
 export const READ_ALLOWANCE = 0.02
 export const BYTE_ALLOWANCE = 0.001
+export const RESTART_READ_ALLOWANCE = 0.04
 
 export type Span = Readonly<{
   reads: number
   commits: number
   commitBytes: number
   requestBytes: number
+  homeBytes: number
   byHandler?: Readonly<Record<string, number>>
   byParticipant?: Readonly<Record<string, number>>
 }>
@@ -63,7 +67,49 @@ export const READS: Quantity = {
   allowance: READ_ALLOWANCE,
   of: span => span.reads,
 }
-export const QUANTITIES = [COMMITS, COMMIT_BYTES, READS] as const
+export const OWN_BYTES: Quantity = {
+  what: 'commit bytes beyond the request',
+  kind: 'clocked',
+  unit: 'bytes',
+  allowance: BYTE_ALLOWANCE,
+  of: span => span.commitBytes - span.requestBytes,
+}
+export const QUANTITIES = [COMMITS, COMMIT_BYTES, OWN_BYTES, READS] as const
+const GATED = [COMMITS, OWN_BYTES, READS] as const
+
+export const READ_BUDGET = 350
+export const VIEWED_BUDGET = 10
+const VIEWED = ['identity.standing', 'session.work-version']
+const RECOGNITION = ['identity.login-by-proof', 'identity.governance']
+const LEDGER_SWEEP = ['tool.due.read', 'tool.ledger.read']
+
+const readsBy = (span: Span, handlers: readonly string[]): number =>
+  Object.entries(span.byHandler ?? {}).reduce(
+    (sum, [name, reads]) =>
+      handlers.some(handler => name.endsWith(`/${handler}`)) ? sum + reads : sum,
+    0,
+  )
+
+const viewedReads = (span: Span): number => readsBy(span, VIEWED)
+
+const readsBeyond = (
+  what: string,
+  handlers: readonly string[],
+  allowance: number = READ_ALLOWANCE,
+): Quantity => ({
+  what: `reads beyond ${what}`,
+  kind: 'clocked',
+  unit: 'reads',
+  allowance,
+  of: span => span.reads - readsBy(span, handlers),
+})
+
+export const OWN_READS = readsBeyond('the recognition of the requests', RECOGNITION)
+export const UNSWEPT_READS = readsBeyond(
+  'the sweep of the tool ledger',
+  LEDGER_SWEEP,
+  RESTART_READ_ALLOWANCE,
+)
 
 export const clocked = (quantity: Quantity): Quantity => ({
   ...quantity,
@@ -101,7 +147,10 @@ export type Axis<T extends Span = Step> = Readonly<{
   gated?: readonly Quantity[]
   read?: readonly Quantity[]
   mustFail?: Readonly<{ what: string; of: (span: T) => number }>
+  budget?: Budget
 }>
+
+export type Budget = Readonly<{ reads: number; viewed: number; from: string }>
 
 const spanOf = (axis: Readonly<{ span?: string }>): string => axis.span ?? 'a step'
 
@@ -121,7 +170,7 @@ export function gatesOf<T extends Span>(
   const failing = axis.mustFail ?? GROWING
   const gates: Gate[] = []
   const controls: Control[] = []
-  for (const quantity of axis.gated ?? QUANTITIES) {
+  for (const quantity of axis.gated ?? GATED) {
     const name = nameOf(quantity, axis)
     const verdict = judgeScale(points(rungs, quantity.of), quantity.allowance)
     const known = axis.known[name]
@@ -152,7 +201,65 @@ export function gatesOf<T extends Span>(
       },
     )
   }
-  return { gates, controls }
+  const bounded = budgetGatesOf(rungs.at(-1), axis)
+  return { gates: [...gates, ...bounded.gates], controls: [...controls, ...bounded.controls] }
+}
+
+const budgetDetail = (verdict: BudgetVerdict): string =>
+  verdict.state === 'pass'
+    ? `measured ${shown(verdict.measured)}, budget ${String(verdict.budget)}`
+    : verdict.reason
+
+function budgetGatesOf<T extends Span>(
+  top: Rung<T> | undefined,
+  axis: Axis<T>,
+): Pick<Measured, 'gates' | 'controls'> {
+  if (axis.budget === undefined || top === undefined) return { gates: [], controls: [] }
+  const { reads, from } = axis.budget
+  const at = (of: (span: T) => number): number => valueOf(top, of)
+  const within = `${nameOf(READS, axis)} within the design budget`
+  const viewed = `${nameOf(READS, axis)} that a view of the writer answers`
+  const total = judgeBudget(at(READS.of), reads)
+  const asked = judgeBudget(at(viewedReads), axis.budget.viewed)
+  const accepted = (name: string): Pick<Gate, 'known'> => {
+    const known = axis.known[name]
+    return known === undefined ? {} : { known }
+  }
+  return {
+    gates: [
+      { name: within, from, state: total.state, detail: budgetDetail(total), ...accepted(within) },
+      { name: viewed, from, state: asked.state, detail: budgetDetail(asked), ...accepted(viewed) },
+    ],
+    controls: [
+      {
+        gate: within,
+        expected: 'fail',
+        state: judgeBudget(at(COMMIT_BYTES.of), reads).state,
+        detail: 'the bytes the same step commits, far above the budget',
+      },
+      {
+        gate: within,
+        expected: 'pass',
+        state: judgeBudget(at(COMMITS.of), reads).state,
+        detail: 'the commits of the same step, under the budget',
+      },
+      {
+        gate: viewed,
+        expected: 'fail',
+        state: judgeBudget(at(READS.of), axis.budget.viewed).state,
+        detail: 'every read of the same step, far above the budget',
+      },
+      {
+        gate: viewed,
+        expected: 'pass',
+        state: judgeBudget(
+          at(() => 0),
+          axis.budget.viewed,
+        ).state,
+        detail: 'a count that is zero',
+      },
+    ],
+  }
 }
 
 const REQUEST_BYTES: Quantity = {
@@ -160,7 +267,7 @@ const REQUEST_BYTES: Quantity = {
   kind: 'count',
   unit: 'bytes',
   allowance: 0,
-  of: span => span.requestBytes,
+  of: span => span.requestBytes - span.homeBytes,
 }
 
 export function readingsOf<T extends Span>(spans: readonly T[], axis: Axis<T>): Reading[] {

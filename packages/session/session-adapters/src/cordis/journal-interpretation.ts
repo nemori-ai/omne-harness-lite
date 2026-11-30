@@ -1,3 +1,4 @@
+import { sessionExecutionStatusKey } from './execution-status.ts'
 import { createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Context } from '@deepseek-ai/cordis'
@@ -421,6 +422,7 @@ export function createSessionJournalInterpretationPlugin<P>(
         [storageKey]: null,
         [tenantDomainLookupKey]: null,
         [agentJournalKey]: null,
+        [sessionExecutionStatusKey]: null,
         [agentJournalEntriesKey]: null,
         [sessionKey]: { caller: 'coordinator' as const },
       },
@@ -446,7 +448,7 @@ export function createSessionJournalInterpretationPlugin<P>(
               : transactions.commitLog(value),
           finishRun: value => session.work.finishRun(value),
           interpreted: target => announce(ctx, warn, 'interpreted', target),
-          load: value => journal.load(value),
+          status: value => ctx[sessionExecutionStatusKey].read(value),
           acknowledge: value => journal.acknowledge(value),
           warn,
           stopped: () => stopped,

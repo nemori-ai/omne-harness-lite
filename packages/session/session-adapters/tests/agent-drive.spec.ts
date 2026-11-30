@@ -264,6 +264,12 @@ async function assembled(options: { mount?: readonly string[] } = {}) {
         fail({ kind: 'unavailable', owner: 'test', diagnostic: 'no load scripted' })
       )
     }
+    readonly status: AgentExecutionRecoveryService<unknown>['status'] = async input => {
+      const loaded = await this.load(input)
+      if ('failure' in loaded) return loaded
+      const { execution, revision, state, history, executionAttachment } = loaded.ok
+      return { ok: { execution, revision, state, history, executionAttachment } }
+    }
     readonly reconcile: AgentExecutionRecoveryService<unknown>['reconcile'] = async input => {
       calls.push({ method: 'reconcile', input })
       return fail({ kind: 'unsupported' })

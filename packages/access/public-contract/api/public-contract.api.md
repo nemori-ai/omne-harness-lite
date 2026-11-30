@@ -43,6 +43,7 @@
 - `guestContract` · `guest-contract.d.ts`
 - `guestContractData` · `guest-contract.d.ts`
 - `guestContractOfTree` · `guest-contract.d.ts`
+- `isAddressName` · `protocol.d.ts`
 - `livesAt` · `revision.d.ts`
 - `pathText` · `rule-codec.d.ts`
 - `projectRule` · `revision.d.ts`
@@ -194,6 +195,35 @@ declare const availabilityFrame: {
                     readonly optional: true;
                     readonly since: 3;
                 };
+                readonly server: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly product: {
+                                readonly rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                            readonly version: {
+                                readonly rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                            readonly commit: {
+                                readonly rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                            readonly build: {
+                                readonly rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 5;
+                };
             };
         },
         {
@@ -305,6 +335,10 @@ export declare const accessProtocol: {
         readonly scoped: {
             readonly outcomes: {
                 readonly succeeded: import("./rule-codec.ts").Codec<{
+                    readonly points?: readonly {
+                        readonly keys: readonly string[];
+                        readonly name: string;
+                    }[];
                     readonly protocols: readonly {
                         readonly contract: import("@omne-harness/json-text").JsonValue;
                         readonly major: number;
@@ -349,6 +383,12 @@ export declare const accessProtocol: {
                 }[];
                 readonly revision: number;
                 readonly scoped?: number;
+                readonly server?: {
+                    readonly build: string;
+                    readonly commit: string;
+                    readonly product: string;
+                    readonly version: string;
+                };
             } | {
                 readonly added: readonly {
                     readonly digest?: string;
@@ -434,7 +474,7 @@ export type { Codec, CodecResult, Rejection, RuleValue } from './rule-codec.ts';
 export { allowsOf, LEAF_ALLOWS } from './leaf-codec.ts';
 export type { FieldRule, LeafKind, Rule } from './rule.ts';
 export { livesAt, projectRule, revisionOf } from './revision.ts';
-export { defineProtocol } from './protocol.ts';
+export { defineProtocol, isAddressName } from './protocol.ts';
 export { accessProtocol } from './access-protocol.ts';
 export { guestContract, guestContractData, guestContractOfTree } from './guest-contract.ts';
 export type { GuestContractData, GuestContractRead, GuestOperationData } from './guest-contract.ts';
@@ -567,6 +607,7 @@ type ClosedOperation<O> = O extends {
     readonly outcomes: Only<R, Outcome>;
 } : O;
 declare const RESERVED_OPERATION_NAME = "observe";
+export declare function isAddressName(value: string): boolean;
 type Closed<P extends ProtocolContract> = Only<P, keyof ProtocolContract> & {
     readonly operations: {
         readonly [N in keyof P['operations']]: N extends typeof RESERVED_OPERATION_NAME ? never : ClosedOperation<P['operations'][N]>;

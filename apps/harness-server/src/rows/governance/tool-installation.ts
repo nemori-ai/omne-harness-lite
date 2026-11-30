@@ -18,6 +18,7 @@ import { TOOL_GOVERNANCE_OWNER } from '../../entry/tool-permission-release.ts'
 import { toolAssetPublication } from './tool-assets.ts'
 import { installToolAsset } from './tool-installation-assets.ts'
 import { installToolOrganizationSource } from './tool-installation-source.ts'
+import { withdrawDroppedTools } from './tool-withdrawal.ts'
 import {
   reconcileToolSettings,
   type GovernedToolSettings,
@@ -48,7 +49,7 @@ export type ToolInstallationResult =
   | Readonly<{ kind: 'installed' }>
   | Readonly<{
       kind: 'unavailable'
-      phase: 'identity' | 'catalog' | 'assets' | 'source' | 'contribute' | 'adopt'
+      phase: 'identity' | 'withdraw' | 'catalog' | 'assets' | 'source' | 'contribute' | 'adopt'
     }>
 
 export function toolInstallationGrants(
@@ -251,6 +252,14 @@ async function settleAll<T, R>(
 export async function installToolGovernance(input: Options): Promise<ToolInstallationResult> {
   const organization = organizationCodec.encode(input.principal.tenant.organization)
   if (!organization.ok) return { kind: 'unavailable', phase: 'identity' }
+  const withdrawn = await withdrawDroppedTools({
+    assets: input.assets,
+    organizationTargets: input.organizationTargets,
+    tenantRef: input.scope.tenantRef,
+    organizationId: organization.value,
+    current: new Set(input.release.manifest.entries.map(entry => entry.asset.name)),
+  })
+  if (!withdrawn) return { kind: 'unavailable', phase: 'withdraw' }
   const installed = await settleAll(input.release.manifest.entries, input.concurrency, entry =>
     installEntry(input, entry, organization.value),
   )

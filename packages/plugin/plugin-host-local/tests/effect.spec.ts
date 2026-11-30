@@ -192,6 +192,32 @@ describe('what publishing a plugin would change', () => {
     ])
   })
 
+  it('data on a point that takes code is in effect when a guest form takes it, and said otherwise', () => {
+    const block = { point: 'notes.blocks', key: 'notes.count', data: { from: 'count' } }
+    const told = (form: boolean) =>
+      lines(
+        pluginImpact({
+          name: 'notes',
+          change: 'publish',
+          manifest: manifest('notes', [], [block]),
+          held: [],
+          points: [
+            {
+              name: 'notes.blocks',
+              side: 'server',
+              takes: 'code',
+              when: 'running',
+              ...(form && { form: true }),
+            },
+          ],
+        }),
+      )
+    expect(told(true)).toEqual(['+ notes.blocks / notes.count   → in effect'])
+    expect(told(false)).toEqual([
+      '! notes.blocks / notes.count   → notes.blocks takes code; this member gives data. OmneExtensionPoints show notes.blocks says what a member must give.',
+    ])
+  })
+
   it('a point fixed when the app is built is late', () => {
     const page = { point: 'shell.pages', key: 'reports', module: 'a.js', export: 'a' }
     const answer = pluginImpact({
@@ -388,10 +414,18 @@ describe('where a held plugin is placed now', () => {
         point: 'shell.part-style',
         key: 'session.composer.send',
         side: 'client',
+        code: false,
         standing: 'in effect',
         says: '',
       },
-      { point: 'session.tool-call', key: 'Web', side: 'client', standing: 'in effect', says: '' },
+      {
+        point: 'session.tool-call',
+        key: 'Web',
+        side: 'client',
+        code: true,
+        standing: 'in effect',
+        says: '',
+      },
     ])
     expect(answer.clients).toEqual([{ label: 'desktop-1, connected', says: 'loaded' }])
     expect(answer.advice).toBeNull()
@@ -471,6 +505,7 @@ describe('where a held plugin is placed now', () => {
     expect(answer.places[0]).toEqual({
       point: 'shell.part-style',
       side: 'client',
+      code: false,
       key: 'session.composer.send',
       standing: 'conflict',
       says: 'with plugin round; neither is in effect, the built-in shows',
@@ -500,6 +535,7 @@ describe('where a held plugin is placed now', () => {
         key: '',
         id: 'weather-now',
         side: 'client',
+        code: true,
         standing: 'in effect',
         says: '',
       },
@@ -671,5 +707,28 @@ describe('the names a person sees, on the lines of an impact and of where it is 
       ['天气', '一级页面'],
       [undefined, undefined],
     ])
+  })
+})
+
+describe('disabling a plugin that declares a point', () => {
+  it('names each other plugin that puts on that point: it waits until the point is back', () => {
+    const rules = { name: 'atlas.sources', title: '主题的来源' }
+    const atlas = manifest(
+      'atlas',
+      [],
+      [{ point: 'dynamis.points', key: 'atlas.sources', data: rules }],
+    )
+    const more = manifest('more', [], [{ point: 'atlas.sources', key: 'park', data: { url: 'x' } }])
+    const away = manifest('away', [], [{ point: 'atlas.sources', key: 'far', data: { url: 'y' } }])
+    const answer = pluginImpact({
+      name: 'atlas',
+      change: 'disable',
+      manifest: atlas,
+      held: [held('atlas', atlas), held('more', more), held('away', away, false)],
+      points: POINTS,
+    })
+    const waits = answer.lines.filter(each => each.point === 'atlas.sources')
+    expect(waits.map(each => [each.mark, each.of, each.key])).toEqual([['~', 'more', 'park']])
+    expect(waits[0]?.says).toMatch(/waits/u)
   })
 })

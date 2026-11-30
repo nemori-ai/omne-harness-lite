@@ -241,6 +241,11 @@
       "config": {}
     },
     {
+      "id": "agent-loops",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "adoption-sources",
       "plugin": "stubPlugin",
       "config": {}
@@ -637,6 +642,16 @@
     },
     {
       "id": "plugin-server",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "plugin-storage",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "page-bundle-access",
       "plugin": "stubPlugin",
       "config": {}
     }

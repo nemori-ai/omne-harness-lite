@@ -1,0 +1,114 @@
+import { GUEST_FORMS_POINT, type GuestForm } from '@omne-harness/plugin-host-local'
+import type { PluginData } from '@omne-harness/plugin-storage-sql'
+import type {
+  ContextBlockKey,
+  StaticBlock,
+  SuppliedBlockDescriptor,
+  SupplyAnswer,
+} from '@omne-harness/runtime-context-contract'
+import {
+  TENANT_BLOCKS_EXAMPLE,
+  TENANT_BLOCKS_POINT,
+} from '@omne-harness/runtime-context-cordis-contract/cordis'
+import type { JsonValue } from '@omne-harness/sql-contract'
+import { tenantText } from '../../entry/tenant-scope.ts'
+
+/** What a plugin keeps under a key, as a block supplies it: bytes are no value. */
+export type ValueRead = (
+  tenant: string,
+  plugin: string,
+  key: string,
+) => Promise<SupplyAnswer<JsonValue>>
+
+export function valueRead(data: Pick<PluginData, 'get'>): ValueRead {
+  return async (tenant, plugin, key) => {
+    const answer = await data.get(tenant, plugin, key).catch(() => ({ unavailable: 'threw' }))
+    if ('ok' in answer) return answer.ok.found ? { kind: 'value', value: answer.ok.value } : NONE
+    if ('refused' in answer) return NONE
+    return 'unknown' in answer ? { kind: 'unknown' } : { kind: 'unavailable' }
+  }
+}
+
+const NONE = { kind: 'none' } as const
+const ANY: SuppliedBlockDescriptor<ContextBlockKey, unknown>['schema'] = {
+  '~standard': { version: 1, vendor: 'plugin', validate: value => ({ value }) },
+}
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+function pluginBlock(
+  key: ContextBlockKey,
+  plugin: string,
+  from: string,
+  read: ValueRead,
+): StaticBlock {
+  const declaration = {
+    key,
+    kind: 'supplied',
+    schema: ANY,
+    consumers: ['coordinator', 'tool', 'extension'],
+    required: true,
+    disclosure: 'plain',
+    carriesPrevious: false,
+    volatility: 'per-read',
+    recovery: 'reread',
+  } as const
+  return { declaration, supply: ({ tenant }) => read(tenantText(tenant), plugin, from) }
+}
+
+function dataBlock(
+  given: Readonly<Record<string, unknown>>,
+  key: string,
+  plugin: string,
+  read: ValueRead,
+): unknown {
+  if (given['key'] !== undefined && given['key'] !== key)
+    throw new TypeError(`the key of the block is not the key of its member ${JSON.stringify(key)}`)
+  const name = key.startsWith(`${plugin}.`) ? key.slice(plugin.length + 1) : ''
+  if (name === '')
+    throw new TypeError(
+      `the key of a block of a plugin starts with the plugin's name and a dot: ${plugin}.<name>`,
+    )
+  if (given['summary'] !== undefined && typeof given['summary'] !== 'string')
+    throw new TypeError('summary is one sentence of what the block holds')
+  const { from } = given
+  if (typeof from !== 'string' || from === '')
+    throw new TypeError('from is the key in the port storage whose value the block holds')
+  return { kind: 'block', block: pluginBlock(`${plugin}.${name}`, plugin, from, read) }
+}
+
+/** A block the code of a plugin gives is checked by the host's schema: the code's own runs in its domain, never synchronously. */
+function hostSchema(given: Readonly<Record<string, unknown>>): unknown {
+  const block = given['block'] as Readonly<Record<string, unknown>>
+  const declaration = block['declaration']
+  if (!isRecord(declaration)) return given
+  return { ...given, block: { ...block, declaration: { ...declaration, schema: ANY } } }
+}
+
+/** A block from data reads the plugin's own storage at each read; what code gives back is held as the generic way holds it. */
+export function tenantBlockForm(read: ValueRead): GuestForm {
+  return (given, { key, plugin }) => {
+    if (isRecord(given) && 'from' in given && !('kind' in given))
+      return dataBlock(given, key, plugin, read)
+    if (isRecord(given) && given['kind'] === 'block' && isRecord(given['block']))
+      return hostSchema(given)
+    if (isRecord(given) && typeof given['kind'] === 'string') return given
+    throw new TypeError(
+      'what was given is neither data { summary, from } nor an item of the point, which asks for kind',
+    )
+  }
+}
+
+export const BLOCKS_GIVES =
+  '{ kind: "block", block } or { kind: "need", binding }, as the member to copy shows. Or, with no code, a member of data: {"point":"runtime-context.tenant-blocks","key":"<plugin>.<name>","data":{"summary":"<one sentence>","from":"<a key of port storage>"}}. Its key starts with the name of your plugin and a dot; its value is what your plugin keeps under from, read at each read; while nothing is kept there it is missing.'
+
+export const blockFormEntry = (read: ValueRead) => ({
+  point: GUEST_FORMS_POINT,
+  key: TENANT_BLOCKS_POINT,
+  id: '',
+  scope: [],
+  rank: 0,
+  digest: `${TENANT_BLOCKS_POINT}@plugin-storage`,
+  item: { form: tenantBlockForm(read), gives: BLOCKS_GIVES, example: TENANT_BLOCKS_EXAMPLE },
+})

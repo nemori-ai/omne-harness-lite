@@ -4,7 +4,7 @@ import {
   capabilityId,
   readBodyText,
   readSnapshot,
-  type BodyContract,
+  type SyncBodyContract,
   type CapabilityId,
   type CategoryDisplay,
   type JsonValue,
@@ -74,7 +74,7 @@ type Decoded = Step<{
 
 type Member = { readonly key: string; readonly value: JsonValue }
 
-export function agentBodyContract(): BodyContract {
+export function agentBodyContract(): SyncBodyContract {
   return {
     category: CATEGORY,
     schema,

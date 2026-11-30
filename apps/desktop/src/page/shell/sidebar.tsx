@@ -1,4 +1,6 @@
 import {
+  createContext,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -9,7 +11,7 @@ import {
   type RefCallback,
   type RefObject,
 } from 'react'
-import type { PageItem, SidebarItem } from '@omne-harness/shell-contract'
+import type { PageItem, SidebarItem, SidebarSide } from '@omne-harness/shell-contract'
 import {
   ActionTooltip,
   DropdownMenu,
@@ -96,16 +98,20 @@ export type SidebarProps = Readonly<{
 
 type Segment = 'primary' | 'utility'
 
+const Toward = createContext<'left' | 'right'>('right')
+const towardOf = (side: SidebarSide): 'left' | 'right' => (side === 'end' ? 'left' : 'right')
+
 const segmentOf = (item: { readonly group?: Segment | undefined }): Segment =>
   item.group ?? 'primary'
 
 /** A cropped row's name, and only then: a labelled row gets no floating copy of its own name. */
 function RowHint(props: { expanded: boolean; label: string; children: ReactNode }) {
+  const toward = useContext(Toward)
   return (
     <Tooltip {...(props.expanded ? { open: false } : {})}>
       <TooltipTrigger asChild>{props.children}</TooltipTrigger>
       {props.expanded ? null : (
-        <TooltipContent side="right" sideOffset={4} className="omne-action-tooltip">
+        <TooltipContent side={toward} sideOffset={4} className="omne-action-tooltip">
           {props.label}
         </TooltipContent>
       )}
@@ -132,8 +138,9 @@ function Home(props: {
   go: () => void
   seat?: boolean
 }) {
+  const toward = useContext(Toward)
   return (
-    <ActionTooltip label={props.appName} side="right">
+    <ActionTooltip label={props.appName} side={toward}>
       <a
         href={hrefOf(props.page)}
         className="shell-home"
@@ -265,7 +272,8 @@ function Appearance(props: { theme: ThemeSwitch; size: SizeSwitch; expanded: boo
     listener => size.subscribe(() => listener()),
     () => size.current(),
   )
-  const side = props.expanded ? 'top' : 'right'
+  const toward = useContext(Toward)
+  const side = props.expanded ? 'top' : toward
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -318,12 +326,13 @@ function Appearance(props: { theme: ThemeSwitch; size: SizeSwitch; expanded: boo
 export const TURN_LABEL = '翻到反面'
 
 function TurnMark(props: { state: ShellState; expanded: boolean }) {
+  const toward = useContext(Toward)
   const two = useWatched(props.state.face.two)
   if (!two) return null
   return (
     <IconButton
       label={TURN_LABEL}
-      tooltipSide={props.expanded ? 'top' : 'right'}
+      tooltipSide={props.expanded ? 'top' : toward}
       className="shell-turn"
       data-turn=""
       {...shellSidebarTurn.props}
@@ -393,45 +402,48 @@ export function Sidebar(
     setWidth: (width: SidebarWidth) => void
     sidebar: RefObject<HTMLElement | null>
     told: ReactNode
+    side: SidebarSide
   },
 ) {
   const fold = useSidebarFoldMotion(props.sidebar, props.width)
   const expanded = props.width === 'expanded'
   return (
-    <aside
-      ref={props.sidebar}
-      className="shell-sidebar"
-      {...shellSidebar.props}
-      data-keyboard-region="sidebar"
-      tabIndex={-1}
-      data-width={props.width}
-      data-labels={fold.labels ? 'shown' : 'hidden'}
-      data-fold-ready={fold.ready ? 'true' : 'false'}
-    >
-      <div className="shell-window-strip" aria-hidden="true" />
-      <div className="shell-brand-row">
-        <Home
-          appName={props.appName}
-          selected={homeSelected(props)}
-          page={props.homePage}
-          go={() => goHome(props.state)}
-        />
-        <IconButton
-          label={expanded ? '收起侧栏' : '展开侧栏'}
-          tooltipSide="right"
-          className="shell-fold"
-          {...shellSidebarFold.props}
-          onClick={() => {
-            fold.prepare()
-            props.setWidth(expanded ? 'rail' : 'expanded')
-          }}
-        >
-          <FoldIcon aria-hidden="true" data-icon-reversed={expanded ? undefined : ''} />
-        </IconButton>
-      </div>
-      {props.told}
-      <SidebarBody {...props} expanded={fold.labels} choose={props.state.page.choose} />
-    </aside>
+    <Toward.Provider value={towardOf(props.side)}>
+      <aside
+        ref={props.sidebar}
+        className="shell-sidebar"
+        {...shellSidebar.props}
+        data-keyboard-region="sidebar"
+        tabIndex={-1}
+        data-width={props.width}
+        data-labels={fold.labels ? 'shown' : 'hidden'}
+        data-fold-ready={fold.ready ? 'true' : 'false'}
+      >
+        <div className="shell-window-strip" aria-hidden="true" />
+        <div className="shell-brand-row">
+          <Home
+            appName={props.appName}
+            selected={homeSelected(props)}
+            page={props.homePage}
+            go={() => goHome(props.state)}
+          />
+          <IconButton
+            label={expanded ? '收起侧栏' : '展开侧栏'}
+            tooltipSide={towardOf(props.side)}
+            className="shell-fold"
+            {...shellSidebarFold.props}
+            onClick={() => {
+              fold.prepare()
+              props.setWidth(expanded ? 'rail' : 'expanded')
+            }}
+          >
+            <FoldIcon aria-hidden="true" data-icon-reversed={expanded ? undefined : ''} />
+          </IconButton>
+        </div>
+        {props.told}
+        <SidebarBody {...props} expanded={fold.labels} choose={props.state.page.choose} />
+      </aside>
+    </Toward.Provider>
   )
 }
 
@@ -486,12 +498,14 @@ function SheetNavigation(
 }
 
 /** Below 768 a sheet over an inert page; the home beside its toggle is the seat until the sheet's own has come in. */
-export function NarrowNavigation(props: SidebarProps & { covering: (open: boolean) => void }) {
+export function NarrowNavigation(
+  props: SidebarProps & { side: SidebarSide; covering: (open: boolean) => void },
+) {
   const [openedOn, setOpenedOn] = useState<{ readonly page: string | undefined } | null>(null)
   if (openedOn !== null && openedOn.page !== props.shown) setOpenedOn(null)
   const open = openedOn !== null
   const [inside, arrived] = useArrived(open)
-  const { covering, ...navigation } = props
+  const { covering, side, ...navigation } = props
   useEffect(() => {
     covering(open)
     return () => covering(false)
@@ -502,53 +516,55 @@ export function NarrowNavigation(props: SidebarProps & { covering: (open: boolea
     close()
   }
   return (
-    <aside
-      className="shell-sidebar"
-      {...shellSidebar.props}
-      data-keyboard-region="sidebar"
-      tabIndex={-1}
-      data-width="sheet"
-    >
-      <Home
-        appName={navigation.appName}
-        selected={homeSelected(navigation)}
-        page={navigation.homePage}
-        go={() => goHome(navigation.state)}
-        seat={!arrived}
-      />
-      <Sheet
-        open={open}
-        onOpenChange={opening => setOpenedOn(opening ? { page: navigation.shown } : null)}
+    <Toward.Provider value={towardOf(side)}>
+      <aside
+        className="shell-sidebar"
+        {...shellSidebar.props}
+        data-keyboard-region="sidebar"
+        tabIndex={-1}
+        data-width="sheet"
       >
-        <SheetTrigger asChild>
-          <IconButton
-            label={SHEET_LABEL}
-            tooltipSide="bottom"
-            className="shell-menu"
-            {...shellSidebarMenu.props}
-          >
-            <MenuIcon aria-hidden="true" />
-          </IconButton>
-        </SheetTrigger>
-        <SheetContent
-          side="right"
-          className="shell-sheet"
-          closeLabel={SHEET_LABEL}
-          aria-describedby={undefined}
+        <Home
+          appName={navigation.appName}
+          selected={homeSelected(navigation)}
+          page={navigation.homePage}
+          go={() => goHome(navigation.state)}
+          seat={!arrived}
+        />
+        <Sheet
+          open={open}
+          onOpenChange={opening => setOpenedOn(opening ? { page: navigation.shown } : null)}
         >
-          <SheetTitle className="sr-only">{navigation.appName}</SheetTitle>
-          <SheetNavigation
-            {...navigation}
-            inside={inside}
-            seat={arrived}
-            choose={choose}
-            home={() => {
-              goHome(navigation.state)
-              close()
-            }}
-          />
-        </SheetContent>
-      </Sheet>
-    </aside>
+          <SheetTrigger asChild>
+            <IconButton
+              label={SHEET_LABEL}
+              tooltipSide="bottom"
+              className="shell-menu"
+              {...shellSidebarMenu.props}
+            >
+              <MenuIcon aria-hidden="true" />
+            </IconButton>
+          </SheetTrigger>
+          <SheetContent
+            side={towardOf(side)}
+            className="shell-sheet"
+            closeLabel={SHEET_LABEL}
+            aria-describedby={undefined}
+          >
+            <SheetTitle className="sr-only">{navigation.appName}</SheetTitle>
+            <SheetNavigation
+              {...navigation}
+              inside={inside}
+              seat={arrived}
+              choose={choose}
+              home={() => {
+                goHome(navigation.state)
+                close()
+              }}
+            />
+          </SheetContent>
+        </Sheet>
+      </aside>
+    </Toward.Provider>
   )
 }

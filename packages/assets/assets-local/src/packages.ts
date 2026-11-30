@@ -8,7 +8,7 @@ import {
   packageDigest,
   pinBody,
   type CapabilityId,
-  type CategoryView,
+  type CategoryContracts,
   type JsonValue,
   type PackageLayout,
   type PackageManifest,
@@ -16,6 +16,7 @@ import {
   type PackageReader,
   type PackageRejection,
   type PackageSourceFailure,
+  type Publisher,
 } from '@omne-harness/assets'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { digest } from './encoding.ts'
@@ -69,6 +70,7 @@ export interface PublishedPackages {
     from: PackageReader
     operationId: string
     holding: PackageHolding
+    publisher?: Publisher
   }): Promise<PackagePublishResult>
   reader(input: { assetRef: string; version: string }): PackageReader
   recover(): Promise<PackageRecovery>
@@ -171,7 +173,7 @@ type Prepared = Readonly<{
 type Shared = Readonly<{
   root: string | undefined
   holdingScope: string
-  categories: Pick<CategoryView, 'lookup'>
+  categories: CategoryContracts
   records: PackageRecords
 }>
 
@@ -304,6 +306,7 @@ function packagePublisher(
       expectedRevision: revision.ok,
       pinned: pinBody({ identity: capability, version, source: SOURCE, body }),
       holding: { scopeRef: holdingScope, ...request.holding },
+      ...(request.publisher === undefined ? {} : { publisher: request.publisher }),
     })
     if (recorded.kind === 'unknown') return { kind: 'unknown', operationId }
     if (recorded.kind === 'rejected') return recordRejected(recorded.reason)
@@ -450,7 +453,7 @@ async function mismatchedIn(root: string): Promise<CapabilityId[]> {
 export function createPublishedPackages(input: {
   root: string | undefined
   holdingScope: string
-  categories: Pick<CategoryView, 'lookup'>
+  categories: CategoryContracts
   records: PackageRecords
   afterStep?: ((step: PackageStep) => void | Promise<void>) | undefined
   durability?: PackageDurability | undefined

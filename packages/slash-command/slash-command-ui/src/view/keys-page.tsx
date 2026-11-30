@@ -28,6 +28,11 @@ type Actions = Readonly<{
   subscribe(listener: () => void): () => void
 }>
 
+type KeysNow = Readonly<{
+  now(): Readonly<Record<string, string | null>>
+  subscribe(listener: () => void): () => void
+}>
+
 const GROUPS: readonly (readonly [string, (action: ActionItem) => boolean])[] = [
   ['系统命令', action => action.kind === 'command' && action.group === '系统命令'],
   ['提示词命令', action => action.kind === 'command' && action.group === '提示词命令'],
@@ -143,11 +148,17 @@ function Notices({
 }
 
 /** What one key pressed for a row or for a look-up comes to: a change, a refusal that may swap, or who holds it. */
-function useKeyAnswers(all: readonly ActionItem[], bindings: KeyBindings, mac: boolean) {
+function useKeyAnswers(
+  all: readonly ActionItem[],
+  bindings: KeyBindings,
+  keys: KeysNow,
+  mac: boolean,
+) {
   const changes = useSyncExternalStore(bindings.subscribe, bindings.changes)
+  const now = useSyncExternalStore(keys.subscribe, keys.now)
   const [asking, setAsking] = useState<Asking>({ kind: 'idle' })
   const [told, setTold] = useState<Told>({ kind: 'none' })
-  const keymap = keymapOf(all, changes, mac)
+  const keymap = keymapOf(all, { ...now, ...changes }, mac)
   const keyOf = (id: string): KeymapRow | undefined => keymap.find(row => row.action === id)
   const give = (action: ActionItem, chord: string): void => {
     const judged = judgeBinding(keymap, action, chord)
@@ -186,10 +197,12 @@ function useKeyAnswers(all: readonly ActionItem[], bindings: KeyBindings, mac: b
 export function KeysPage({
   actions,
   bindings,
+  keys,
   mac,
 }: {
   readonly actions: Actions
   readonly bindings: KeyBindings
+  readonly keys: KeysNow
   readonly mac: boolean
 }) {
   const all = useSyncExternalStore(actions.subscribe, actions.items)
@@ -197,6 +210,7 @@ export function KeysPage({
   const { changes, asking, setAsking, told, setTold, keyOf, reset } = useKeyAnswers(
     all,
     bindings,
+    keys,
     mac,
   )
   return (

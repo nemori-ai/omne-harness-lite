@@ -13,6 +13,7 @@ import {
   createNotificationLocalApplication,
   type NotificationLocalOptions,
   type NotificationPolicy,
+  type Own,
   type Timers,
 } from '@omne-harness/notification-local'
 import {
@@ -23,6 +24,7 @@ import {
   fakeStanding,
 } from '@omne-harness/notification/testing'
 import { openSqlWorld, type SqlWorld } from './storage/world.ts'
+import { createChannelRegistry, createSourceRegistry } from '@omne-harness/notification'
 
 export const T1 = tenantIdSchema.parse('t1')
 export const T2 = tenantIdSchema.parse('t2')
@@ -147,6 +149,16 @@ export async function openApplication(
       return listed.tenants()
     },
   }
+  let told = (): void => {}
+  const sources = createSourceRegistry(() => told())
+  const channels = createChannelRegistry(() => told())
+  const put = (own: Own) => {
+    const undo = [
+      ...own.sources.map(source => sources.register(source)),
+      ...own.channels.map(channel => channels.register(channel)),
+    ]
+    return () => undo.reverse().forEach(each => void each())
+  }
   const local: NotificationLocalOptions = {
     policy: options.policy ?? policy({ recipients }),
     sql: sqlStore,
@@ -154,11 +166,13 @@ export async function openApplication(
     clock,
     timers: options.timers ?? manual.timers,
     report: error => void reported.push(error),
+    registry: { sources, channels, put },
   }
   const application = await createNotificationLocalApplication(local)
+  told = application.catalogChanged
   const probe = fakeChannel(probeName ?? 'probe')
-  if (probeName !== null) application.channels.register(probe)
-  application.sources.register(builds)
+  if (probeName !== null) channels.register(probe)
+  sources.register(builds)
   const changes: unknown[] = []
   application.changes.subscribe({
     changed: change => void changes.push(change),
@@ -177,6 +191,8 @@ export async function openApplication(
     probe,
     changes,
     local,
+    sources,
+    channels,
   }
 }
 

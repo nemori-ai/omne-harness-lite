@@ -4,7 +4,8 @@ import {
   judgeReleaseDescription,
 } from '@omne-harness/tool-contract/provider'
 import { checkReleaseDescription } from '@omne-harness/tool-contract/testing'
-import { author } from './world.ts'
+import { attachReleaseSource } from '@omne-harness/assets-tools'
+import { author, bound, world } from './world.ts'
 
 const tool = author()
 const slotOf = (command: string) =>
@@ -32,11 +33,12 @@ async function described(command: string, params: unknown) {
   return checked.ok.rows
 }
 
-it('the release card is described for the writes and export alone', () => {
+it('the release card is described for the writes, export and the clear of data alone', () => {
   const describing = tool.registration.operations
     .filter(([, slot]) => slot.describeRelease !== null)
     .map(([name]) => name)
   expect(describing.sort()).toEqual([
+    'clear-data',
     'configure',
     'disable',
     'enable',
@@ -84,6 +86,14 @@ describe('what a write would do, shown on its release card', () => {
     ])
   })
 
+  it('a clear of data names the action, the category and the plugin whose data goes', async () => {
+    expect(await described('clear-data', { category: 'plugin', name: 'keeper' })).toEqual([
+      { label: '动作', value: '删掉它存的东西' },
+      { label: '类别', value: 'plugin' },
+      { label: '名字', value: 'keeper' },
+    ])
+  })
+
   it('a configure names the asset, the setting and the value it would write, or that it clears', async () => {
     const base = { id: 'c1', category: 'mcp', name: 'docs', item: 'program-calls' }
     expect(await described('configure', { ...base, value: true })).toEqual([
@@ -100,5 +110,60 @@ describe('what a write would do, shown on its release card', () => {
     const long = await described('configure', { ...base, value: 'x'.repeat(900) })
     expect([...(long.at(-1)?.value ?? '')]).toHaveLength(401)
     expect((await described('configure', base)).at(-1)?.value).toBe('没有给值')
+  })
+})
+
+describe('the release card of a publish or an enable says what impact says, by the same function (C306)', () => {
+  it('asks the impact once with the same input as the impact command, and says where it puts what, which is code and where it runs', async () => {
+    const asked: unknown[] = []
+    const w = world({
+      impact: {
+        async of(input) {
+          asked.push(input)
+          return {
+            kind: 'changes',
+            lines: [{ mark: '+', of: null, point: 'shell.icon', key: 'send', says: '→ in effect' }],
+            loads: 'loads on: client.',
+            advice: null,
+            code: [{ point: 'shell.icon', key: 'send', side: 'client' }],
+          }
+        },
+      },
+    })
+    const s = bound(w)
+    await s.text('impact', { category: 'bundle', dir: 'plugins/pill-send' })
+    const params = { id: 'p1', category: 'bundle', name: 'pill-send', dir: 'plugins/pill-send' }
+    const decoded = tool.decode('publish', params)
+    if ('failure' in decoded) throw new Error(JSON.stringify(decoded.failure))
+    const signal = new AbortController().signal
+    const detach = attachReleaseSource(signal, s.source)
+    const told = await slotOf('publish')?.describeRelease?.({
+      principal: 'agent',
+      tenant: 'tenant-a' as never,
+      arguments: decoded.ok,
+      signal,
+    })
+    detach()
+    expect(asked).toHaveLength(2)
+    expect(asked[1]).toEqual(asked[0])
+    expect(told?.rows).toEqual(
+      expect.arrayContaining([
+        { label: '往哪些点放', value: 'shell.icon「send」' },
+        { label: '哪些是代码', value: 'shell.icon「send」（客户端）' },
+        { label: '在哪跑', value: 'loads on: client.' },
+      ]),
+    )
+  })
+
+  it('without a source attached, says only the action, as before', async () => {
+    const decoded = tool.decode('enable', { id: 'e1', category: 'bundle', name: 'pill-send' })
+    if ('failure' in decoded) throw new Error(JSON.stringify(decoded.failure))
+    const told = await slotOf('enable')?.describeRelease?.({
+      principal: 'agent',
+      tenant: 'tenant-a' as never,
+      arguments: decoded.ok,
+      signal: new AbortController().signal,
+    })
+    expect(told?.rows.map(row => row.label)).toEqual(['动作', '类别', '名字'])
   })
 })

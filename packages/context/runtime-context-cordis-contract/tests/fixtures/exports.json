@@ -246,6 +246,16 @@
               "pending": false
             },
             {
+              "name": "TENANT_BLOCKS_EXAMPLE",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "TENANT_BLOCKS_POINT",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "RuntimeContextTenantScopeService",
               "kind": "class",
               "pending": false

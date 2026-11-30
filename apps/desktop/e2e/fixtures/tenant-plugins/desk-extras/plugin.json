@@ -6,7 +6,7 @@
     "members": [
       { "point": "session.side", "key": "", "id": "desk-extras.notes", "rank": 50, "module": "side.js", "export": "item" },
       { "point": "shell.actions", "key": "", "id": "desk-extras.hello", "rank": 50, "module": "hello.js", "export": "hello" },
-      { "point": "shell.keymap", "key": "", "module": "keys.js", "export": "keys" },
+      { "point": "shell.keymap", "key": "desk-extras.hello", "data": { "keys": "Mod+Shift+J" } },
       {
         "point": "shell.parts",
         "key": "desk-extras.panel",

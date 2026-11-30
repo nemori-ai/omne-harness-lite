@@ -46,7 +46,7 @@ export function evidenceFields(value: unknown, field: string): void {
   }
 }
 export const equalValue = (left: unknown, right: unknown): boolean =>
-  canonicalText(left) === canonicalText(right)
+  left === right || canonicalText(left) === canonicalText(right)
 export function unique<T>(items: readonly T[], key: (item: T) => string, field: string): void {
   if (!Array.isArray(items)) invalidAt(field, 'expected array')
   if (new Set(items.map(key)).size !== items.length) invalidAt(field, 'duplicate member')

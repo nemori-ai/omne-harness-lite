@@ -62,12 +62,14 @@ const screen = (processors: readonly IntakeProcessor<unknown>[], original = ORIG
     access: { principal: 'p', tenant: 't' as never, session: 's-1' as never },
   })
 
+const T = 't' as never
+
 describe('the registry of processors before intake', () => {
   it('runs them in the code unit order of their names, whatever the order they came in', () => {
     const registry = createBeforeIntakeRegistry<unknown>()
     for (const name of ['audit.b', 'media.references', 'audit.a', 'audit.a2'])
       registry.register(processor(name, () => ({ kind: 'pass' })))
-    expect(registry.current().map(entry => entry.name)).toEqual([
+    expect(registry.current(T)?.map(entry => entry.name)).toEqual([
       'audit.a',
       'audit.a2',
       'audit.b',
@@ -75,12 +77,17 @@ describe('the registry of processors before intake', () => {
     ])
   })
 
-  it('refuses a name that is not <domain>.<name>, a name that is taken and a processor that cannot run', () => {
+  it('two of a name make the list unreadable until one leaves', () => {
     const registry = createBeforeIntakeRegistry<unknown>()
     registry.register(processor('media.references', () => ({ kind: 'pass' })))
-    expect(() =>
-      registry.register(processor('media.references', () => ({ kind: 'pass' }))),
-    ).toThrow('already registered')
+    const second = registry.register(processor('media.references', () => ({ kind: 'pass' })))
+    expect(registry.current(T)).toBeNull()
+    second()
+    expect(registry.current(T)).toHaveLength(1)
+  })
+
+  it('refuses a name that is not <domain>.<name> and a processor that cannot run', () => {
+    const registry = createBeforeIntakeRegistry<unknown>()
     for (const name of ['media', 'Media.references', '.x', 'a.b.c'])
       expect(() => registry.register(processor(name, () => ({ kind: 'pass' })))).toThrow(
         'is not a processor name',
@@ -99,7 +106,7 @@ describe('the registry of processors before intake', () => {
     const again = processor('a.one', () => ({ kind: 'pass' }))
     registry.register(again)
     first()
-    expect(registry.current()).toEqual([again])
+    expect(registry.current(T)).toEqual([again])
   })
 })
 

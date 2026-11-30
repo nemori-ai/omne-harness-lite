@@ -40,7 +40,7 @@ const entries = release.manifest.entries
 const publications = new Map(entries.map(entry => [entry.asset.name, toolAssetPublication(entry)]))
 const byAsset = new Map([...publications.values()].map(value => [value.assetRef, value]))
 
-function assets(events: string[]) {
+function assets(events: string[], listed: () => Promise<unknown> = async () => heldNow()) {
   const version = (assetRef: string) => {
     const { pinned, publicationRef } = byAsset.get(assetRef)!
     return {
@@ -61,6 +61,7 @@ function assets(events: string[]) {
       return { kind: 'asset', asset: { revision: 1 } }
     },
     readVersion: async ({ assetRef }: { assetRef: string }) => version(assetRef),
+    listHeld: listed,
     readHolding: async ({ holdingRef }: { holdingRef: string }) => {
       const value = publications.get(holdingRef.replace('harness.preinstalled.tool.', ''))!
       return {
@@ -71,6 +72,16 @@ function assets(events: string[]) {
     },
   } as unknown as Input['assets']
 }
+
+/** What a tenant holds after the release installed all of it: nothing of it is dropped. */
+const heldNow = () => ({
+  kind: 'page',
+  items: entries.map(entry => ({
+    name: entry.asset.name,
+    holdingRef: `harness.preinstalled.tool.${entry.asset.name}`,
+  })),
+  next: null,
+})
 
 function service(contribute: (command: Command) => Promise<unknown>) {
   const members: { contribution: unknown; definition: unknown }[] = []
@@ -113,6 +124,7 @@ function input(
   contributions: ReturnType<typeof service>,
   concurrency: number,
   events: string[] = [],
+  listed?: () => Promise<unknown>,
 ): Input {
   return {
     principal: principal(),
@@ -121,7 +133,7 @@ function input(
     release,
     concurrency,
     service: contributions as unknown as Input['service'],
-    assets: assets(events),
+    assets: assets(events, listed),
     organizationTargets: {
       readTarget: async () => ({ kind: 'found', retired: true, projection: { enabled: false } }),
     } as unknown as Input['organizationTargets'],
@@ -186,4 +198,14 @@ it('answers a failed registration only after every other tool has finished', asy
   expect(contributions.contribute).toHaveBeenCalledTimes(entries.length)
   expect(finished.size).toBe(entries.length - 1)
   expect(contributions.adopt).not.toHaveBeenCalled()
+})
+
+it('a tenant whose tools the release dropped cannot be read is not opened: nothing is installed', async () => {
+  const contributions = service(async command => registered(command))
+  const listed = async () => ({ kind: 'rejected', reason: 'unavailable' })
+  expect(await installToolGovernance(input(contributions, 4, [], listed))).toEqual({
+    kind: 'unavailable',
+    phase: 'withdraw',
+  })
+  expect(contributions.contribute).not.toHaveBeenCalled()
 })

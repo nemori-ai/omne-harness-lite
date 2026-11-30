@@ -120,6 +120,7 @@
 - `ToolForwardIntent` · `forwarding.d.ts`
 - `ToolGate` · `definitions.d.ts`
 - `ToolGateDefault` · `definitions.d.ts`
+- `ToolGateSelection` · `definitions.d.ts`
 - `ToolIdentity` · `identity.d.ts`
 - `ToolIdentityRejection` · `identity.d.ts`
 - `ToolImplementationShape` · `definitions.d.ts`
@@ -189,6 +190,7 @@
 - `callLabel` · `call-label.d.ts`
 - `commandCallSchema` · `command-call.d.ts`
 - `commandGateOf` · `gates.d.ts`
+- `commandGatesOf` · `gates.d.ts`
 - `commandMenu` · `command-call.d.ts`
 - `declaredReturn` · `return-description.d.ts`
 - `decodeCommandCallText` · `command-call.d.ts`
@@ -1636,9 +1638,9 @@ export declare function offeredDefinition(definition: ToolDefinition, held: Read
 ## 声明文件 `contract.d.ts`
 
 ```ts
-import { type BodyContract, type CategoryDisplay } from '@omne-harness/assets';
+import { type SyncBodyContract, type CategoryDisplay } from '@omne-harness/assets';
 export declare const toolCategoryDisplay: CategoryDisplay;
-export declare function toolBodyContract(): BodyContract;
+export declare function toolBodyContract(): SyncBodyContract;
 ```
 
 ## 声明文件 `credentials.d.ts`
@@ -1925,8 +1927,20 @@ export type ToolCommandReleaseDetail = Readonly<{
     kind: string;
     schema: JsonValue;
 }>;
+export type ToolGateSelection = Readonly<{
+    field: string;
+    cases: readonly Readonly<{
+        value: string;
+        gate: string;
+    }>[];
+    otherwise?: string;
+}>;
 export type ToolCommandRelease = Readonly<{
     gate: string | null;
+    detail?: ToolCommandReleaseDetail;
+}> | Readonly<{
+    gates: readonly string[];
+    select: ToolGateSelection;
     detail?: ToolCommandReleaseDetail;
 }>;
 export type ToolCommandDeclaration = Readonly<{
@@ -2607,7 +2621,8 @@ export declare function toolGatesOf(shape: ToolImplementationShape): readonly [
     ToolGate,
     ...ToolGate[]
 ];
-export declare function commandGateOf(definition: Pick<ToolDefinition, 'kind'> & ToolImplementationShape, command: string | null, named: readonly string[]): ToolActionGate;
+export declare function commandGateOf(definition: Pick<ToolDefinition, 'kind'> & ToolImplementationShape, command: string | null, named: readonly string[], effectiveArguments?: string): ToolActionGate;
+export declare function commandGatesOf(definition: Pick<ToolDefinition, 'kind'> & ToolImplementationShape, command: string | null, named: readonly string[]): readonly ToolActionGate[];
 ```
 
 ## 声明文件 `identity.d.ts`
@@ -2662,7 +2677,7 @@ export type { Access, Adoption, ConsumerRef, DurableEvidence, ToolBodyId, ToolCa
 export { encodeToolInvocationRef, encodeToolOperationRef, readToolOperationRef, resolveToolInvocationRef, resolveToolOperationRef, } from './reference.ts';
 export type { ToolInvocationLocation, ToolInvocationParts, ToolInvocationRef, ToolOperationLocation, ToolOperationParts, ToolOperationRef, ToolReferenceFailure, ToolReferenceRejection, } from './reference.ts';
 export { pinnedFiles } from './call-directory.ts';
-export type { FixedToolRequest, ParameterContract, ResourceScope, SourceLayer, ToolArguments, ToolAvailability, ToolAvailabilityReference, ToolBodyDeclaration, ToolCallFields, ToolCommandBackground, ToolCommandDeclaration, ToolCallConditions, ToolCommandRelease, ToolCommandReleaseDetail, ToolDefinition, ToolCallDirectory, ToolEnvironmentDeclaration, ToolGate, ToolGateDefault, ToolImplementationShape, ToolInvocation, ToolProgramAccess, ToolProgramDeclaration, ToolOffloadingDeclaration, ToolPublishedSchema, ToolReturnDeclaration, ToolSchemaIdentity, } from './definitions.ts';
+export type { FixedToolRequest, ParameterContract, ResourceScope, SourceLayer, ToolArguments, ToolAvailability, ToolAvailabilityReference, ToolBodyDeclaration, ToolCallFields, ToolCommandBackground, ToolCommandDeclaration, ToolCallConditions, ToolCommandRelease, ToolCommandReleaseDetail, ToolGateSelection, ToolDefinition, ToolCallDirectory, ToolEnvironmentDeclaration, ToolGate, ToolGateDefault, ToolImplementationShape, ToolInvocation, ToolProgramAccess, ToolProgramDeclaration, ToolOffloadingDeclaration, ToolPublishedSchema, ToolReturnDeclaration, ToolSchemaIdentity, } from './definitions.ts';
 export type { ActiveRelation, Attachment, DeliveryState, Effect, InterruptionCause, OperationResolution, ReleasedDelivery, Reply, ResultPage, ToolCallContact, ToolFailure, ToolLookup, ToolRelation, ToolResult, ToolDirectoryVisit, ToolRenderedResult, ToolOffloadedBody, ToolBodyRetention, ToolBodyRepresentation, ToolResultData, ToolState, ToolTerminal, WaitState, } from './results.ts';
 export type { BackgroundSource, ControlReceipt, ForegroundReturn, Handoff, InvocationAccess, ProcessBlock, ToolCommandOutcome, ToolControl, ToolDefiniteFailure, ToolInvocationCommands, ToolInvocationContentReader, ToolInvocationQueries, ToolInvokeOutcome, ToolInvokeRequest, ToolReleaseDeliveryOutcome, ToolRuntime, ToolStreamDelta, ToolStreamEnd, ToolStreamObservation, ToolStreamReferences, ToolStreamSelection, ToolStreamSnapshot, } from './operations.ts';
 export type { ToolDecision, ToolWaitSchemaSnapshot } from './author-context.ts';
@@ -2682,7 +2697,7 @@ export type { ResidentHolderPage, ResidentKeyFailure, ResidentReferencesPage, } 
 export { commandCallSchema, commandMenu, decodeCommandCallText, describeCommandCallRejection, selectCommandText, } from './command-call.ts';
 export type { CommandCall, CommandCallEncoding, CommandCallRejection, CommandShape, CommandTable, IntentFault, } from './command-call.ts';
 export { callLabel } from './call-label.ts';
-export { IMPLICIT_TOOL_GATE, commandGateOf, toolGatesOf } from './gates.ts';
+export { IMPLICIT_TOOL_GATE, commandGateOf, commandGatesOf, toolGatesOf } from './gates.ts';
 export { isReadOnlyCall } from './read-only.ts';
 export type { ReleaseDescription, ReleaseDetail, ReleaseDetailAnswer, ReleaseDetailPolicy, ReleaseRow, ToolReleaseDescriber, ToolReleaseDetails, } from './release-detail.ts';
 export type { ToolActionGate } from './gates.ts';
@@ -2717,7 +2732,7 @@ import { type Modality } from '@omne-harness/modality';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { ToolDeclarations } from './authoring.ts';
 import type { ToolImplementationDeclaration } from './authoring.ts';
-import type { ParameterContract, ToolCommandDeclaration, ToolDefinition, ToolGate, ToolImplementationFacts, ToolProgramAccess, ToolProgramDeclaration, ToolReturnDeclaration } from './definitions.ts';
+import type { ParameterContract, ToolCommandDeclaration, ToolCommandRelease, ToolDefinition, ToolGate, ToolImplementationFacts, ToolProgramAccess, ToolProgramDeclaration, ToolReturnDeclaration } from './definitions.ts';
 import { type Check } from './shape.ts';
 export declare const parameterContract: Check<ParameterContract>;
 export declare const programDeclaration: Check<ToolProgramDeclaration>;
@@ -2732,21 +2747,15 @@ export declare const toolGates: Check<readonly ({
     readonly title: string;
     readonly default: "ask" | "auto" | "deny";
 } & Partial<{}>)[]>;
-export declare const commandRelease: Check<{
-    readonly gate: string | null;
-} & Partial<{
-    readonly detail: {
-        readonly kind: string;
-        readonly schema: {
-            readonly kind: 'object';
-            readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
-        };
-    } & Partial<{}>;
-}>>;
+export declare const commandRelease: Check<ToolCommandRelease>;
 export declare const commandModalities: Check<readonly Modality[]>;
 export declare const callConditions: Check<readonly string[]>;
 export declare const programAccess: Check<ToolProgramAccess>;
-export declare function unknownGateAt(gates: readonly Pick<ToolGate, 'id'>[] | undefined, commands: readonly Pick<ToolCommandDeclaration, 'release'>[]): number;
+export declare function unknownGateAt(gates: readonly Pick<ToolGate, 'id'>[] | undefined, commands: readonly Pick<ToolCommandDeclaration, 'release'>[]): Readonly<{
+    index: number;
+    field: string;
+    reason: string;
+}> | undefined;
 export declare const toolDefinition: Check<ToolDefinition>;
 export declare function judgeImplementationFacts(value: unknown): Outcome<ToolImplementationFacts, Readonly<{
     field: string;

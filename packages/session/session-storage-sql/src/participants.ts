@@ -905,10 +905,10 @@ export type SessionWorkRead =
 export { readCachedSessionWork }
 
 export {
-  afterSessionCommit,
   registerSessionNotifier,
-  type SessionCommitAnswer,
-  type SessionCommitLanding,
+  throughSessionLog,
+  type SessionCommitHeard,
+  type SessionLogAt,
 } from './committed.ts'
 export {
   planPublishedCount,

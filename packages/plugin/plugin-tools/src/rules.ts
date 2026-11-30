@@ -83,12 +83,22 @@ function categoryExample(point: string, way: string, category: string): string {
   ].join('\n')
 }
 
+const givesText = (
+  way: Extract<Admission, { open: true }>['way'],
+  form: Form | undefined,
+): string =>
+  way === 'directory'
+    ? 'a directory'
+    : way === 'code' && form !== undefined
+      ? 'code, or data the form takes'
+      : way
+
 function admissionLines(
   name: string,
   admission: Admission | undefined,
   rules: PointRules,
   form: Form | undefined,
-  handed: readonly string[] | undefined,
+  handed: readonly string[] | string | undefined,
 ): string[] {
   if (admission?.open === false) return [`plugins: closed. ${admission.reason}`]
   const example =
@@ -100,13 +110,13 @@ function admissionLines(
   return [
     ...(admission === undefined
       ? []
-      : [
-          `plugins: open. A member gives ${admission.way === 'directory' ? 'a directory' : admission.way}.`,
-        ]),
+      : [`plugins: open. A member gives ${givesText(admission.way, form)}.`]),
     ...(form === undefined ? [] : [`your code gives back: ${form.gives}`]),
-    ...(admission?.way === 'code' && handed !== undefined && handed.length > 0
-      ? [`your code is called with one object: ${handedText(handed)}`]
-      : []),
+    ...(admission?.way !== 'code' || handed === undefined || handed.length === 0
+      ? []
+      : typeof handed === 'string'
+        ? [handed]
+        : [`your code is called with one object: ${handedText(handed)}`]),
     ...(example === null
       ? []
       : ['a member, to copy:', ...example.split('\n').map(line => `  ${line}`)]),
@@ -147,7 +157,7 @@ export function pointLines(
   rules: PointRules,
   admission: Admission | undefined,
   form: Form | undefined,
-  handed: readonly string[] | undefined,
+  handed: readonly string[] | string | undefined,
 ): string[] {
   return [
     pointHead(head.name, head.side, rules),

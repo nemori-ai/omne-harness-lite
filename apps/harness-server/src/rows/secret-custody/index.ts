@@ -76,6 +76,7 @@ const plugin: Plugin.Object = {
 export const secretCustodyRow = defineRow({
   row: 'secret-custody',
   implementation: 'real',
+  swap: { way: 'restart', why: 'it opens the vault file under its lock, one holder per process' },
   manifest: { provides: [settingsSecretCustodyKey], injects: [], sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin,

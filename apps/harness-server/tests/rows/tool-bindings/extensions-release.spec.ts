@@ -8,6 +8,7 @@ import { createClient } from '@omne-harness/sdk/core'
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
 import { until } from '../../support/listening.ts'
+import { uploadPlugin } from '../../support/plugin-packages.ts'
 import {
   originOf,
   protocolTransport,
@@ -118,7 +119,7 @@ describe('OmneExtensions on the release tree', () => {
         expect(first).toMatch(/plugin\s/u)
         expect(first).toMatch(/^skin\s/mu)
         expect(first).toContain('done OmneExtensions impact')
-        expect(first).toContain('+ shell.tokens / shell.app')
+        expect(first).toContain('+ shell.tokens「shell.app」')
         expect(first).toContain('→ in effect')
         expect(first).toContain('loads on: client. Server: nothing to load.')
         expect(first).toContain('done OmneExtensions publish')
@@ -133,9 +134,22 @@ describe('OmneExtensions on the release tree', () => {
         expect(JSON.parse(held!.manifest)).toEqual(JSON.parse(manifest('green')))
 
         const before = await ask([extensions('show', TIDY)])
+        expect(before).toMatch(
+          /plugin tidy\s+\S+\s+enabled\s+held by this tenant\s+published by an agent in session \S+/u,
+        )
+        const mine = await uploadPlugin(tree.clients.assets, tenant, 'mine', {
+          'plugin.json': JSON.stringify({ schema: 1, name: 'mine', summary: 'Made by a person.' }),
+        })
+        expect(mine.outcome).toBe('succeeded')
+        expect(
+          await tree.clients.assets['describe-asset']({ tenant, category: 'plugin', name: 'mine' }),
+        ).toMatchObject({ outcome: 'succeeded', body: { item: { publisher: { kind: 'person' } } } })
+        expect(
+          await tree.clients.assets['describe-asset']({ tenant, category: 'plugin', name: 'tidy' }),
+        ).toMatchObject({ body: { item: { publisher: { kind: 'agent' } } } })
         expect(before).toContain('done OmneExtensions show')
         expect(before).toMatch(/plugin tidy\s+sha256:[0-9a-f]{64}\s+enabled\s+held by this tenant/u)
-        expect(before).toMatch(/shell\.tokens \/ shell\.app\s+\[not known\]/u)
+        expect(before).toMatch(/shell\.tokens「shell\.app」\s+\[not known\]/u)
         expect(before).toMatch(/desktop-1, connected\s+not loaded yet/u)
 
         const loaded = await plugins['report-loaded']({
@@ -149,7 +163,7 @@ describe('OmneExtensions on the release tree', () => {
           [extensions('show', TIDY)],
           [extensions('list', { category: 'plugin' })],
         )
-        expect(shown).toMatch(/shell\.tokens \/ shell\.app\s+\[in effect\]/u)
+        expect(shown).toMatch(/shell\.tokens「shell\.app」\s+\[in effect\]/u)
         expect(shown).toMatch(/desktop-1, connected\s+loaded/u)
         expect(shown).toContain('done OmneExtensions list')
 
@@ -239,7 +253,7 @@ describe('OmneExtensions on the release tree', () => {
           [extensions('disable', { id: 'op-disable-1', ...TIDY })],
           [extensions('show', TIDY)],
         )
-        expect(off).toContain('- shell.tokens / shell.app')
+        expect(off).toContain('- shell.tokens「shell.app」')
         expect(off).toContain('done OmneExtensions disable')
         expect(off).toMatch(/plugin tidy\s+sha256:[0-9a-f]{64}\s+disabled/u)
         expect(off).toMatch(/\[not in effect\]\s+it is disabled/u)

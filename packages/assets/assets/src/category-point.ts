@@ -35,13 +35,40 @@ export type CategoryUnusable = Readonly<{
   detail: string
 }>
 
+/** Who reads the categories: the text of a tenant, who sees the deployment's and its own; null, the deployment, which sees its own alone. */
+export type CategoryAsker = string | null
+
 export type CategoryView = Readonly<{
+  lookup(category: string, asker: CategoryAsker): BodyContract | undefined
+  describe(category: string, asker: CategoryAsker): CategoryListing | CategoryUnusable | undefined
+  atPoint(point: string, asker: CategoryAsker): CategoryListing | CategoryUnusable | undefined
+  effectOf(category: string, asker: CategoryAsker): CategoryEffect | undefined
+  list(asker: CategoryAsker): readonly CategoryListing[]
+}>
+
+export type AskedCategories = Readonly<{
   lookup(category: string): BodyContract | undefined
   describe(category: string): CategoryListing | CategoryUnusable | undefined
   atPoint(point: string): CategoryListing | CategoryUnusable | undefined
   effectOf(category: string): CategoryEffect | undefined
   list(): readonly CategoryListing[]
 }>
+
+export type CategoryContracts = Pick<AskedCategories, 'lookup'>
+
+export const contractsFor = (
+  view: Pick<CategoryView, 'lookup'>,
+  asker: CategoryAsker,
+): CategoryContracts => Object.freeze({ lookup: category => view.lookup(category, asker) })
+
+export const askedBy = (view: CategoryView, asker: CategoryAsker): AskedCategories =>
+  Object.freeze({
+    lookup: category => view.lookup(category, asker),
+    describe: category => view.describe(category, asker),
+    atPoint: point => view.atPoint(point, asker),
+    effectOf: category => view.effectOf(category, asker),
+    list: () => view.list(asker),
+  })
 
 export type CategoryPoint = CategoryView &
   Readonly<{ contribute(contribution: CategoryContribution): () => void }>
@@ -79,7 +106,6 @@ function registered(contribution: CategoryContribution): Registered {
   return made
 }
 
-/** What two categories may not share: some source roots tell a category by its namespace alone, and a point holds one category. */
 function sharedWith(
   mine: CategoryContribution,
   all: readonly CategoryContribution[],
@@ -122,40 +148,43 @@ function standingsOf(contributions: readonly CategoryContribution[]): Standings 
   return standings
 }
 
-export function categoryViewOf(read: () => CategoryReading): CategoryView {
-  const readNow = (): Read | string => {
-    const reading = read()
+export function categoryViewOf(read: (asker: CategoryAsker) => CategoryReading): CategoryView {
+  const readNow = (asker: CategoryAsker): Read | string => {
+    const reading = read(asker)
     return reading.kind === 'read' ? readOf(reading.contributions) : reading.detail
   }
-  const standings = (): Standings | string => {
-    const now = readNow()
+  const standings = (asker: CategoryAsker): Standings | string => {
+    const now = readNow(asker)
     return typeof now === 'string' ? now : now.standings
   }
   return Object.freeze({
-    lookup(category: string): BodyContract | undefined {
-      const now = standings()
+    lookup(category: string, asker: CategoryAsker): BodyContract | undefined {
+      const now = standings(asker)
       const held = typeof now === 'string' ? undefined : now.get(category)
       return held !== undefined && 'contract' in held ? held.contract : undefined
     },
-    describe(category: string): CategoryListing | CategoryUnusable | undefined {
-      const now = standings()
+    describe(
+      category: string,
+      asker: CategoryAsker,
+    ): CategoryListing | CategoryUnusable | undefined {
+      const now = standings(asker)
       if (typeof now === 'string') return { category, unusable: 'unread', detail: now }
       const held = now.get(category)
       return held === undefined ? undefined : standingOf(held)
     },
-    atPoint(point: string): CategoryListing | CategoryUnusable | undefined {
-      const now = readNow()
+    atPoint(point: string, asker: CategoryAsker): CategoryListing | CategoryUnusable | undefined {
+      const now = readNow(asker)
       if (typeof now === 'string') return { category: '', unusable: 'unread', detail: now }
       const held = now.standings.get(now.points.get(point) ?? '')
       return held === undefined ? undefined : standingOf(held)
     },
-    effectOf(category: string): CategoryEffect | undefined {
-      const now = standings()
+    effectOf(category: string, asker: CategoryAsker): CategoryEffect | undefined {
+      const now = standings(asker)
       const held = typeof now === 'string' ? undefined : now.get(category)
       return held !== undefined && 'contract' in held ? held.effect : undefined
     },
-    list(): readonly CategoryListing[] {
-      const now = standings()
+    list(asker: CategoryAsker): readonly CategoryListing[] {
+      const now = standings(asker)
       if (typeof now === 'string') return Object.freeze([])
       const listed = [...now.values()].flatMap(held => ('contract' in held ? [held.listing] : []))
       return Object.freeze(listed.sort(byCategory))
@@ -187,7 +216,7 @@ export function admitCategory(contribution: CategoryContribution): CategoryContr
   })
 }
 
-/** The categories held in memory: for a use of the assets without a registry, with the same readings. */
+/** The categories held in memory: for a use of the assets without a registry, with the same readings; every asker sees them all. */
 export function createCategoryPoint(): CategoryPoint {
   let contributions: readonly CategoryContribution[] = []
   return Object.freeze({
@@ -203,7 +232,7 @@ export function createCategoryPoint(): CategoryPoint {
 }
 
 export function unknownCategory(
-  categories: Pick<CategoryView, 'lookup'>,
+  categories: CategoryContracts,
   category: string,
 ):
   | { readonly ok: true; readonly contract: BodyContract }

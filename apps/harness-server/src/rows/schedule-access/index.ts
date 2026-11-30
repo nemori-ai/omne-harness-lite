@@ -61,6 +61,7 @@ const pluginOf = (ctx: Context, config: Config) =>
 export const scheduleAccessRow = defineRow({
   row: 'schedule-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey, principalIssuerKey],

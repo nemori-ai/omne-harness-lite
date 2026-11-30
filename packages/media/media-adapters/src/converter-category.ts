@@ -2,7 +2,7 @@ import {
   readBodyText,
   readSnapshot,
   refusal,
-  type BodyContract,
+  type SyncBodyContract,
   type CategoryDisplay,
   type JsonValue,
   type Judgment,
@@ -74,7 +74,7 @@ export function parseConverterBody(
   return succeed({ kind, engine, parameters: plain(parameters), egress })
 }
 
-export function converterBodyContract(): BodyContract {
+export function converterBodyContract(): SyncBodyContract {
   return {
     category: CONVERTER_CATEGORY,
     schema,

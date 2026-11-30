@@ -39,7 +39,7 @@ const PUBLICATION: AddedRow = {
       inject: [scheduleCarriersKey],
       apply(ctx: Context) {
         const carriers = ctx.get(scheduleCarriersKey) as ScheduleCarriersService
-        ctx.effect(() => carriers.register({ kind: 'publication', ref: 'probe' }))
+        carriers.register({ kind: 'publication', ref: 'probe' })
       },
     },
   }),

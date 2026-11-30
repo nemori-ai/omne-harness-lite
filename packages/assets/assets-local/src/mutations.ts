@@ -65,7 +65,8 @@ function publish(
     declaration: command.declaration,
   }
   validateDeclaration(value)
-  if (old && !equal({ ...old, ownerRevision: 0 }, { ...value, ownerRevision: 0 }))
+  const { publisher: _kept, ...recorded } = old ?? { publisher: undefined }
+  if (old && !equal({ ...recorded, ownerRevision: 0 }, { ...value, ownerRevision: 0 }))
     return rejected('version_conflict')
   if (current && (current.category !== command.category || current.name !== command.name))
     return rejected('identity_conflict')
@@ -75,7 +76,8 @@ function publish(
   if (!withinBudget({ ...value, ownerRevision: Number.MAX_SAFE_INTEGER }))
     return rejected('limit_exceeded')
   const ownerRevision = nextRevision(port, domain)
-  writeVersion(port, { ...value, ownerRevision }, command.summary)
+  const publisher = command.publisher === undefined ? {} : { publisher: command.publisher }
+  writeVersion(port, { ...value, ownerRevision, ...publisher }, command.summary)
   const asset = {
     domain,
     assetRef: command.assetRef,
@@ -104,6 +106,18 @@ function writeHolding(port: ParticipantPort, holding: Holding) {
     ],
   )
 }
+/** Another holding of this capability is held in the domain: there is one at most. */
+function occupied(
+  port: ParticipantPort,
+  domain: DomainRef,
+  capability: Readonly<{ category: string; name: string }>,
+): boolean {
+  const found = port.execute(
+    "SELECT holding_ref FROM al_holdings WHERE scope_key = ? AND capability_key = ? AND state = 'held' LIMIT 1",
+    [canonical(domain), canonical([capability.category, capability.name])],
+  ).rows[0]
+  return found !== undefined
+}
 function hold(
   port: ParticipantPort,
   domain: DomainRef,
@@ -114,11 +128,7 @@ function hold(
   if (current) return rejected(current.state === 'removed' ? 'holding_removed' : 'holding_exists')
   const asset = readAsset(port, domain, command.assetRef)
   if (!asset) return rejected('missing_definition')
-  const occupied = port.execute(
-    "SELECT holding_ref FROM al_holdings WHERE scope_key = ? AND capability_key = ? AND state = 'held' LIMIT 1",
-    [canonical(domain), canonical([asset.category, asset.name])],
-  ).rows[0]
-  if (occupied) return rejected('holding_exists')
+  if (occupied(port, domain, asset)) return rejected('holding_exists')
   const holding = holdingSchema.parse({
     domain,
     holdingRef: command.holdingRef,
@@ -146,6 +156,10 @@ function changedHolding(
   switch (change.kind) {
     case 'remove':
       return { ...holding, state: 'removed' }
+    case 'withdraw':
+      return { ...holding, state: 'withdrawn' }
+    case 'restore':
+      return { ...holding, state: 'held' }
     case 'setEnabled':
       return { ...holding, enabled: change.enabled }
     case 'selectVersion':
@@ -173,6 +187,11 @@ function changeHolding(
     return command.change.kind === 'remove'
       ? { revision: current.revision, changed: false }
       : rejected('holding_removed')
+  const { kind } = command.change
+  if (current.state === 'withdrawn' && kind !== 'withdraw' && kind !== 'restore')
+    return rejected('holding_withdrawn')
+  if (current.state === 'withdrawn' && kind === 'restore' && occupied(port, domain, current))
+    return rejected('holding_exists')
   const next = holdingSchema.safeParse(changedHolding(current, command.change))
   if (!next.success) return rejected('invalid_input')
   if (!selectedVersion(port, next.data)) return rejected('invalid_selection')
@@ -202,6 +221,7 @@ function holdPublished(
       ...holding,
     })
   if (current.state === 'removed') return rejected('holding_removed')
+  if (current.state === 'withdrawn') return rejected('holding_withdrawn')
   if (current.assetRef !== assetRef) return rejected('holding_exists')
   if (selectedVersion(port, current)?.version.version === version)
     return { revision: current.revision, changed: false }

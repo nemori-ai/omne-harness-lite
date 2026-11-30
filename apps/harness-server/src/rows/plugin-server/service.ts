@@ -12,8 +12,8 @@ export abstract class PluginServerService extends Service {
   }
   /** By the name of each plugin; undefined for a tenant the server has not taken up. */
   abstract readonly states: (tenant: string) => ReadonlyMap<string, Kept> | undefined
-  /** The members of the version a fiber put, as its manifest wrote them; undefined for a fiber of no plugin. */
-  abstract readonly members: (fiber: string) => readonly Member[] | undefined
+  /** The members of the version of a tenant's plugin that a fiber put, as its manifest wrote them; undefined for a fiber of no plugin. */
+  abstract readonly members: (tenant: string, fiber: string) => readonly Member[] | undefined
 }
 export const pluginServerKey = PluginServerService.provide
 

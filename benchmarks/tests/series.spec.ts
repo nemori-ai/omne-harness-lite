@@ -94,6 +94,7 @@ describe('a suite that asks for the gates over the rounds', () => {
     commits: 81,
     commitBytes: 1_000_000,
     requestBytes: 60_000 + 700 * round,
+    homeBytes: 0,
     otherRequests: 0,
     byHandler: {},
     byParticipant: {},

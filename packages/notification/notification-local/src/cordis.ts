@@ -9,6 +9,13 @@ import type {
 } from '@omne-harness/notification-contract'
 import type { NotificationChannels, NotificationSources } from '@omne-harness/notification'
 import {
+  channelsOn,
+  NOTIFICATION_CHANNELS_POINT,
+  NOTIFICATION_SOURCES_POINT,
+  putChannel,
+  putSource,
+  sourcesOn,
+  type ScopeOf,
   NotificationCatalogService,
   NotificationChangesService,
   NotificationStandingService,
@@ -19,13 +26,17 @@ import {
   NotificationSourcesService,
   NotificationSubscriptionsService,
 } from '@omne-harness/notification-cordis-contract/cordis'
-import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
-import { createNotificationLocalApplication, type NotificationLocalOptions } from './application.ts'
+import {
+  createNotificationLocalApplication,
+  type NotificationLocalOptions,
+  type Own,
+} from './application.ts'
 
-/** What the assembly gives: everything but the storage, which is injected. */
-export type NotificationLocalConfiguration = Omit<NotificationLocalOptions, 'sql'> &
-  Readonly<{ sql: Omit<NotificationLocalOptions['sql'], 'storage'> }>
+/** What the assembly gives: everything but the storage and the registry, which are injected. `scopeOf`: the scope a tenant reads the points in. */
+export type NotificationLocalConfiguration = Omit<NotificationLocalOptions, 'sql' | 'registry'> &
+  Readonly<{ sql: Omit<NotificationLocalOptions['sql'], 'storage'>; scopeOf: ScopeOf }>
 
 class LocalSending extends NotificationSendingService {
   readonly send: NotificationSending['send']
@@ -91,29 +102,30 @@ class LocalCatalog extends NotificationCatalogService {
 
 class LocalSources extends NotificationSourcesService {
   readonly lookup: NotificationSources['lookup']
-  private readonly registry: NotificationSources
-  constructor(ctx: Context, registry: NotificationSources) {
+  constructor(ctx: Context, sources: NotificationSources) {
     super(ctx)
-    this.registry = registry
-    this.lookup = registry.lookup
-  }
-  protected contribute(declaration: Parameters<NotificationSources['register']>[0]) {
-    return this.registry.register(declaration)
+    this.lookup = sources.lookup
   }
 }
 
 class LocalChannels extends NotificationChannelsService {
   readonly lookup: NotificationChannels['lookup']
-  private readonly registry: NotificationChannels
-  constructor(ctx: Context, registry: NotificationChannels) {
+  constructor(ctx: Context, channels: NotificationChannels) {
     super(ctx)
-    this.registry = registry
-    this.lookup = registry.lookup
-  }
-  protected contribute(channel: Parameters<NotificationChannels['register']>[0]) {
-    return this.registry.register(channel)
+    this.lookup = channels.lookup
   }
 }
+
+const POINTS: readonly string[] = [NOTIFICATION_SOURCES_POINT, NOTIFICATION_CHANNELS_POINT]
+
+/** What is placed on the two points now, so a change of any other point tells the observers nothing. */
+const placedOn = (tree: DynamisService): string =>
+  JSON.stringify(
+    tree
+      .registry()
+      .placed.filter(placed => POINTS.includes(placed.point))
+      .map(({ key, scope, digest }) => [key, scope, digest]),
+  )
 
 class LocalChanges extends NotificationChangesService {
   readonly subscribe: NotificationChangeFeed['subscribe']
@@ -136,9 +148,22 @@ export function createNotificationLocalPlugin() {
     name: 'notification-local',
     inject: [storageKey, dynamisKey],
     async apply(ctx: Context, config: NotificationLocalConfiguration) {
+      const tree = ctx.get(dynamisKey) as DynamisService
+      const { scopeOf, ...rest } = config
+      const sources = sourcesOn(tree, scopeOf)
+      const channels = channelsOn(tree, scopeOf)
+      const points = [ctx.plugin(LocalSources, sources), ctx.plugin(LocalChannels, channels)]
+      await Promise.all(points.map(fiber => fiber.await()))
+      // Each registration is an effect of this plugin: it leaves when the plugin unloads.
+      const put = (own: Own) => {
+        for (const source of own.sources) putSource(ctx, source)
+        for (const channel of own.channels) putChannel(ctx, channel)
+        return () => undefined
+      }
       const application = await createNotificationLocalApplication({
-        ...config,
+        ...rest,
         sql: { ...config.sql, storage: ctx.storage },
+        registry: { sources, channels, put },
       })
       try {
         const bound = [
@@ -147,13 +172,18 @@ export function createNotificationLocalPlugin() {
           ctx.plugin(LocalSubscriptions, application.subscriptions),
           ctx.plugin(LocalDestinations, application.destinations),
           ctx.plugin(LocalCatalog, application.catalog),
-          ctx.plugin(LocalSources, application.sources),
-          ctx.plugin(LocalChannels, application.channels),
           ctx.plugin(LocalChanges, application.changes),
           ctx.plugin(LocalStanding, application.blocked),
         ]
         ctx.effect(() => () => application.close(), 'notification-local-drain')
         await Promise.all(bound.map(fiber => fiber.await()))
+        let placed = placedOn(tree)
+        ctx.on('dynamis-cordis/changed', () => {
+          const now = placedOn(tree)
+          if (now === placed) return
+          placed = now
+          application.catalogChanged()
+        })
       } catch (error) {
         try {
           await application.close()

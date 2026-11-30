@@ -1,8 +1,8 @@
+import { sessionExecutionStatusKey, type ReadExecutionStatus } from './execution-status.ts'
 import { stepOfToolAction } from '@omne-harness/agent-contract'
 import type { Context } from '@deepseek-ai/cordis'
 import type {
   AgentExecutionId,
-  AgentJournal,
   AgentJournalEntries,
   AgentJournalEntry,
   AgentMaterials,
@@ -96,7 +96,7 @@ type Step = Readonly<{ kind: 'item'; item: SessionEntriesItem }> | Readonly<{ ki
 type Ports = Readonly<{
   readWork(access: SessionAccess<unknown>): Reply<WorkSnapshot>
   readCall(access: SessionAccess<unknown>, producer: ProducerRef): Reply<SessionCallBinding | null>
-  load: AgentJournal<unknown>['load']
+  status: ReadExecutionStatus<unknown>
   entries: AgentJournalEntries<unknown>['read']
   receivedOf: AgentJournalEntries<unknown>['receivedOf']
   read: AgentMaterials<unknown, ContentBlock>['read']
@@ -384,7 +384,7 @@ function createToolLogConsumption(
       tenant: access.tenant,
       execution: target.execution,
     }
-    const loaded = await bounded('agentJournal.load', () => ports.load(reading))
+    const loaded = await bounded('sessionExecutionStatus.read', () => ports.status(reading))
     if ('failure' in loaded) return loaded
     if ('failure' in loaded.ok) return agentFailure('load', loaded.ok.failure)
     const { revision } = loaded.ok.ok
@@ -394,7 +394,7 @@ function createToolLogConsumption(
     )
     if ('failure' in read) return read
     if ('failure' in read.ok) return agentFailure('load', read.ok.failure)
-    const again = await bounded('agentJournal.load', () => ports.load(reading))
+    const again = await bounded('sessionExecutionStatus.read', () => ports.status(reading))
     if ('failure' in again) return again
     if ('failure' in again.ok) return agentFailure('load', again.ok.failure)
     const window = read.ok.ok.filter(isToolItem)
@@ -522,6 +522,7 @@ export function createSessionToolLogConsumptionPlugin(input: SessionToolLogConsu
       inject: {
         [sessionKey]: { caller: 'coordinator' as const },
         [agentJournalKey]: null,
+        [sessionExecutionStatusKey]: null,
         [agentJournalEntriesKey]: null,
         [agentMaterialsKey]: null,
         [sessionTransactionsKey]: null,
@@ -538,7 +539,7 @@ export function createSessionToolLogConsumptionPlugin(input: SessionToolLogConsu
         const ports: Ports & ReceivedAllPorts<unknown> = {
           readWork: access => session.work.readWork(access),
           readCall: (access, producer) => session.work.readCall({ ...access, producer }),
-          load: value => journal.load(value),
+          status: value => ctx[sessionExecutionStatusKey].read(value),
           acknowledge: value => journal.acknowledge(value),
           warn: line => logger.warn(line),
           entries: value => entries.read(value),

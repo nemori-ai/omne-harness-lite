@@ -45,6 +45,7 @@ import { runFailureCauses } from './causes.ts'
 import { modelTargets } from './model-targets.ts'
 import { workspaceTargets } from './workspace-targets.ts'
 import { workspaceSelections } from './workspace-selections.ts'
+import { loopSelections, loopTargets } from './loops.ts'
 import { sessionPermissionModes } from './permission-modes.ts'
 
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
@@ -198,6 +199,8 @@ const plugin = createSessionAccessPlugin({
   modelTargets,
   workspaceTargets,
   workspaceSelections,
+  loopTargets,
+  loopSelections,
   permissionModes: sessionPermissionModes,
   prepareCreation,
 })
@@ -205,6 +208,7 @@ const plugin = createSessionAccessPlugin({
 export const sessionAccessRow = defineRow({
   row: 'session-access',
   implementation: 'real',
+  swap: 'implementation',
   manifest: {
     provides: [],
     injects: [accessRegistryKey, principalIssuerKey],

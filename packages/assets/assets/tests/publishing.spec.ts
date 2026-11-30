@@ -4,6 +4,7 @@ import {
   createCategoryPoint,
   createTenantPublishing,
   publishStanding,
+  isReadBody,
   readBodyText,
   type Candidate,
   type LayerInput,
@@ -137,6 +138,34 @@ function request(overrides: Partial<TenantPublishRequest<Principal>> = {}) {
   } as const satisfies TenantPublishRequest<Principal>
 }
 
+describe('a body from a caller', () => {
+  it('is read first: the publisher gets a read copy equal to it; a malformed one is refused and nothing is published', async () => {
+    const sent: unknown[] = []
+    const s = setup({
+      publisherOf: async () => ({
+        async publish(input) {
+          sent.push(input.content)
+          return { kind: 'published', version: 'sha256:1', holdingRef: 'note/a', changed: true }
+        },
+      }),
+    })
+    const plain = { kind: 'object', entries: [{ key: 'a', value: { kind: 'string', value: 'x' } }] }
+    const content = { kind: 'data', body: plain } as never
+    expect(await s.publishing.publish(request({ content }))).toMatchObject({ kind: 'published' })
+    const [first] = sent as { kind: string; body: unknown }[]
+    expect(first?.kind === 'data' && isReadBody(first.body)).toBe(true)
+    expect(first).toEqual({ kind: 'data', body: plain })
+    const malformed = { kind: 'data', body: { kind: 'string' } } as never
+    expect(
+      await s.publishing.publish(request({ operationId: 'publish-2', content: malformed })),
+    ).toEqual({
+      kind: 'invalid',
+      reason: 'body-not-read',
+    })
+    expect(sent).toHaveLength(1)
+  })
+})
+
 describe('the publish service: the cells of table three', () => {
   it('身份答拒绝：denied，不调本机资产', async () => {
     const { publishing, published } = setup({ admit: async () => 'denied' })
@@ -263,7 +292,12 @@ describe('the publish service: the cells of table three', () => {
       holdingRef: 'bundle/a',
       changed: true,
     })
-    expect(given).toEqual({ operationId: 'publish-1', capability: id('bundle', 'a'), content })
+    expect(given).toEqual({
+      operationId: 'publish-1',
+      capability: id('bundle', 'a'),
+      content,
+      publisher: { kind: 'unknown' },
+    })
   })
 })
 
@@ -405,7 +439,7 @@ describe('the display of a category says how to make one', () => {
       point: 'bundle.items',
     })
     categories.contribute({ contract: contract('note', false), display, point: 'note.items' })
-    expect(categories.list()).toEqual([
+    expect(categories.list(null)).toEqual([
       {
         category: 'bundle',
         display: { ...display, creation: 'A directory with a README at its root.' },
@@ -421,5 +455,45 @@ describe('the display of a category says how to make one', () => {
         point: 'other.items',
       }),
     ).toThrow('category display is incomplete')
+  })
+})
+
+describe('who publishes a version (AS-32)', () => {
+  const capture = () => {
+    const sent: unknown[] = []
+    const publisherOf = async () => ({
+      async publish(input: Parameters<TenantPublisher['publish']>[0]) {
+        sent.push(input.publisher)
+        return {
+          kind: 'published',
+          version: 'sha256:1',
+          holdingRef: 'note/a',
+          changed: true,
+        } as const
+      },
+    })
+    return { sent, publisherOf }
+  }
+
+  it('is what the assembly says of the caller, and not known when nobody says', async () => {
+    const said = capture()
+    const categories = createCategoryPoint()
+    categories.contribute({ contract: contract('note', false), display, point: 'note.items' })
+    const publishing = createTenantPublishing<Principal>({
+      acting: { admit: async () => 'admitted' },
+      categories,
+      publisherOf: said.publisherOf,
+      whoPublishes: principal => ({
+        kind: 'agent',
+        principal: `p:${principal.tenant}`,
+        session: 's1',
+      }),
+    })
+    await publishing.publish(request())
+    expect(said.sent).toEqual([{ kind: 'agent', principal: 'p:alice', session: 's1' }])
+    const quiet = capture()
+    const unsaid = setup({ publisherOf: quiet.publisherOf })
+    await unsaid.publishing.publish(request())
+    expect(quiet.sent).toEqual([{ kind: 'unknown' }])
   })
 })

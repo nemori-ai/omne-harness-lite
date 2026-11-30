@@ -122,7 +122,13 @@ function take(owed: Owed, change: AvailabilityChange, backlog: number, reads: Re
   return true
 }
 
-function nextFrame(owed: Owed, reads: Reads): AvailabilityFrame | undefined {
+export type ServerIdentity = NonNullable<Extract<AvailabilityFrame, { kind: 'snapshot' }>['server']>
+
+function nextFrame(
+  owed: Owed,
+  reads: Reads,
+  server?: ServerIdentity,
+): AvailabilityFrame | undefined {
   const scoped = reads.scoped ? { scoped: owed.scoped } : {}
   if (!owed.snapshotDue) {
     const next = owed.queue.shift()
@@ -136,12 +142,14 @@ function nextFrame(owed: Owed, reads: Reads): AvailabilityFrame | undefined {
     conflicts: owed.conflicts.map(keyValue),
     points: owed.declared.map(pointValue),
     ...scoped,
+    ...(server === undefined ? {} : { server }),
   }
 }
 
 export function availabilitySource(
   registry: RegistryForPipeline,
   backlog: number,
+  server?: ServerIdentity,
 ): FrameSource<Availability> {
   return async ({ signal, revision: writtenAt }) => {
     const reads = { points: writtenAt >= POINTS_SINCE, scoped: writtenAt >= SCOPED_SINCE }
@@ -170,7 +178,7 @@ export function availabilitySource(
       try {
         for (;;) {
           if (signal.aborted) return 'unavailable'
-          const frame = nextFrame(mine, reads)
+          const frame = nextFrame(mine, reads, server)
           if (frame !== undefined) {
             yield frame
             continue
@@ -213,15 +221,17 @@ function scopedOperation(
   return async call => {
     const tenant = tenantActedFor(call.principal)
     if (tenant === undefined || tenantScope === undefined) return { outcome: 'basis-unavailable' }
-    const protocols = registry.scoped(tenantScope(tenant))
-    if (protocols === undefined) return { outcome: 'basis-unavailable' }
+    const asker = tenantScope(tenant)
+    const protocols = registry.scoped(asker)
+    const points = registry.scopedKeys(asker)
+    if (protocols === undefined || points === undefined) return { outcome: 'basis-unavailable' }
     const told = protocols.map(({ name, major, contract }) => ({
       name,
       major,
       contract: treeOf(contract),
     }))
     if (told.some(each => each.contract === undefined)) return { outcome: 'basis-unavailable' }
-    return { outcome: 'succeeded', body: { protocols: told as never } }
+    return { outcome: 'succeeded', body: { protocols: told as never, points } }
   }
 }
 
@@ -229,10 +239,11 @@ export function accessContribution(
   registry: RegistryForPipeline,
   backlog: number,
   tenantScope?: (tenant: string) => Scope,
+  server?: ServerIdentity,
 ): AccessContribution<AccessProtocol> {
   return {
     protocol: accessProtocol,
     operations: { scoped: scopedOperation(registry, tenantScope) },
-    observations: { availability: availabilitySource(registry, backlog) },
+    observations: { availability: availabilitySource(registry, backlog, server) },
   }
 }

@@ -159,7 +159,7 @@ export function createHolder<P>(world: World<P>, supplier: Supplier<P>) {
     if (s?.ended) return { kind: 'refused', reason: 'scope-ended' }
     if (!gate.current()) return { kind: 'refused', reason: 'unauthorized' }
     const result = judgeRegistration(change, {
-      descriptors: world.catalog,
+      descriptors: world.catalogOf(s ?? change),
       scopeTenant: s?.tenant ?? null,
       existing: s?.registrations.get(change.key) ?? null,
       creating: change.creating,
@@ -171,7 +171,7 @@ export function createHolder<P>(world: World<P>, supplier: Supplier<P>) {
 
   function consumerRefusal(material: EligibilityMaterial<P>): boolean {
     for (const key of material.keys) {
-      const d = world.descriptors.get(key)
+      const d = world.descriptor(material, key)
       if (d && !d.consumers.includes(material.consumer)) return true
     }
     for (const ref of material.bindings) {
@@ -331,7 +331,7 @@ export function createHolder<P>(world: World<P>, supplier: Supplier<P>) {
     if (change.basedOn !== s.revision)
       return { kind: 'invalid', reason: 'out-of-order', current: s.revision }
     const judged = judgeRegistration(change, {
-      descriptors: world.catalog,
+      descriptors: world.catalogOf(s),
       scopeTenant: s.tenant,
       existing: s.registrations.get(change.key) ?? null,
       creating: change.creating,
@@ -362,7 +362,7 @@ export function createHolder<P>(world: World<P>, supplier: Supplier<P>) {
       scope: s.scope,
       step: input.stepCommit.step,
       updates: input.stepCommit.committed.flatMap(item => item.updates),
-      descriptors: world.catalog,
+      descriptors: world.catalogOf(s),
       current: key => s.values.get(key)?.value,
     })
     if (reduced.rejected.length)
@@ -379,7 +379,7 @@ export function createHolder<P>(world: World<P>, supplier: Supplier<P>) {
         (!material || !isDeepStrictEqual(material.value, block.value))
       )
         return { kind: 'invalid', reason: 'rejected-update', current: s.revision }
-      const d = world.descriptors.get(block.key)
+      const d = world.descriptor(s, block.key)
       if (d?.kind !== 'stateful' || validate(d.schema, block.value).length)
         return { kind: 'invalid', reason: 'rejected-update', current: s.revision }
     }
@@ -388,7 +388,7 @@ export function createHolder<P>(world: World<P>, supplier: Supplier<P>) {
         for (const block of input.stepCommit.committed)
           world.put(s, block.key, block.value, null, true)
         if (input.executionEnded)
-          for (const [key, d] of world.descriptors)
+          for (const [key, d] of world.catalogOf(s))
             if (d.kind === 'stateful' && d.persistence === 'untracked' && s.registrations.has(key))
               world.put(s, key, undefined, null, false)
       },
@@ -399,7 +399,7 @@ export function createHolder<P>(world: World<P>, supplier: Supplier<P>) {
 }
 
 export function storeRegistration<P>(world: World<P>, change: RegistrationChange, s: ScopeState) {
-  if (change.kind === 'add' && change.declaration) world.declare(change.key, change.declaration)
+  if (change.kind === 'add' && change.declaration) world.declare(s, change.key, change.declaration)
   s.revision++
   s.epoch++
   world.targetsVersion++

@@ -15,6 +15,7 @@ const LOGIN_DECLARATIONS = [
   'environment-mode',
   'workspace',
   'model',
+  'loop',
   'declaration',
   'context-registration',
   'context-step-commit',
@@ -120,12 +121,12 @@ export const SESSION_POLICY = Object.freeze({
   ),
   change: row(
     member(
-      'SS:609「本会话租户」，SS:89，SW:129、253 三个模式，SW:61 模型。逐权限配值还需具名登录写资格，见会话逐权限配值的直接登录政策。授权表达不在内：它只由人在卡上的答复产生',
+      'SS:609「本会话租户」，SS:89，SW:129、253 三个模式，SW:61 模型，packages/session/SPEC.md「模型与环的选择」的选环。逐权限配值还需具名登录写资格，见会话逐权限配值的直接登录政策。授权表达不在内：它只由人在卡上的答复产生',
       { kind: 'declaration', kinds: LOGIN_DECLARATIONS },
     ),
     member(
-      'packages/session/SPEC.md「权限配值与待办」：会话授权上下文的追加要专属的写资格。只有这个会话的这一轮能写，并且只凭卡上那一个答复（准入的适配在答复之后写，访问检查回读卡）。工作区的更换见 apps/harness-server/SPEC.md「SwitchWorkspace 的绑定」：这个会话的这一轮用切换工具提交，目标先由工作区核验，不取得会话租户本来没有的资格。别的声明照 SW:129：Agent 不能直接写模式',
-      { kind: 'declaration', kinds: ['authorization-expression', 'workspace'] },
+      'packages/session/SPEC.md「权限配值与待办」：会话授权上下文的追加要专属的写资格。只有这个会话的这一轮能写，并且只凭卡上那一个答复（准入的适配在答复之后写，访问检查回读卡）。工作区的更换见 apps/harness-server/SPEC.md「SwitchWorkspace 的绑定」：这个会话的这一轮用切换工具提交，目标先由工作区核验，不取得会话租户本来没有的资格。选环见 apps/harness-server/SPEC.md「Loops 的绑定」：这个会话的这一轮用 Loops 提交，名字先由租户的各层核过，只影响之后的运行。别的声明照 SW:129：Agent 不能直接写模式',
+      { kind: 'declaration', kinds: ['authorization-expression', 'workspace', 'loop'] },
     ),
     deny(OUTSIDE_MATRIX),
   ),

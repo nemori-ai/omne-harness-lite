@@ -47,6 +47,15 @@ export const summarySchema = z.strictObject({
   description: z.string(),
   facts: z.array(z.strictObject({ name: z.string(), text: z.string() })).max(SUMMARY_LIMITS.facts),
 })
+export const publisherSchema = z.union([
+  z.strictObject({ kind: z.literal('person'), principal: z.string().min(1) }),
+  z.strictObject({
+    kind: z.literal('agent'),
+    principal: z.string().min(1),
+    session: z.string().min(1),
+  }),
+  z.strictObject({ kind: z.literal('unknown') }),
+])
 export const versionSchema = z.strictObject({
   domain: domainSchema,
   assetRef: SettingsReferenceSchema,
@@ -57,6 +66,7 @@ export const versionSchema = z.strictObject({
   body: bodySchema,
   declaration: declarationSchema,
   ownerRevision: revisionSchema,
+  publisher: publisherSchema.optional(),
 })
 export const assetSchema = z.strictObject({
   domain: domainSchema,
@@ -77,7 +87,7 @@ export const holdingSchema = z
     name: SettingsIdSchema,
     revision: revisionSchema,
     ownerRevision: revisionSchema,
-    state: z.enum(['held', 'removed']),
+    state: z.enum(['held', 'removed', 'withdrawn']),
     enabled: z.boolean(),
     selection: selectionSchema,
     sourceLayout: SettingsSourceIdentitiesSchema,
@@ -101,6 +111,7 @@ const publishedFields = {
   body: bodySchema,
   declaration: declarationSchema,
   summary: summarySchema.nullable(),
+  publisher: publisherSchema.optional(),
 }
 export const publishSchema = publishMetadataSchema.extend({
   kind: z.literal('publish'),
@@ -145,6 +156,8 @@ export const changeHoldingSchema = z.strictObject({
   expectedRevision: revisionSchema,
   change: z.discriminatedUnion('kind', [
     z.strictObject({ kind: z.literal('remove') }),
+    z.strictObject({ kind: z.literal('withdraw') }),
+    z.strictObject({ kind: z.literal('restore') }),
     z.strictObject({ kind: z.literal('setEnabled'), enabled: z.boolean() }),
     z.strictObject({ kind: z.literal('selectVersion'), selection: selectionSchema }),
     z.strictObject({
@@ -191,6 +204,7 @@ export const failureSchema = z.strictObject({
     'identity_conflict',
     'holding_exists',
     'holding_removed',
+    'holding_withdrawn',
     'missing_definition',
     'invalid_selection',
     'operation_conflict',

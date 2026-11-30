@@ -1,3 +1,4 @@
+import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import {
@@ -69,6 +70,7 @@ async function providers(w: World) {
   })
   const plugins = {
     requestContext: async (ctx: Context) => {
+      await ctx.plugin(DynamisService)
       await ctx.plugin(ProbeTrust)
       return ctx.plugin(RequestContextProvider, {
         policies: w.f.policies,

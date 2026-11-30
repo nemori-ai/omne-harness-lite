@@ -10,12 +10,14 @@ import {
 import { PART_ATTRIBUTE, PARTS_POINT, partsOn, type DeclaredPart, type PartRender } from './part.ts'
 import { GRANTS_ITSELF } from './closed.ts'
 import type { DrawingSource } from './point.ts'
+import { normalChord, RESERVED_CHORDS } from './keys.ts'
 
 export const TOKENS_POINT = 'shell.tokens'
 export const STYLE_POINT = 'shell.part-style'
 export const RENDER_POINT = 'shell.part-render'
 export const LAYOUT_POINT = 'shell.layout'
 export const PHRASE_POINT = 'shell.say-phrase'
+export const KEYMAP_POINT = 'shell.keymap'
 
 const APP = 'shell.app'
 const LAYER = 'omne-changes'
@@ -40,9 +42,11 @@ export type StyleItem = Readonly<{ style: PartStyle; files?: string }>
 
 export type RenderItem = Readonly<{ render: PartRender; source?: DrawingSource }>
 
-export type LayoutItem = Readonly<{ order: readonly string[] }>
+export type SidebarSide = 'start' | 'end'
+export type LayoutItem = Readonly<{ order: readonly string[] }> | Readonly<{ side: SidebarSide }>
 
 export type PhraseItem = Readonly<{ label: string; words: string; order?: number }>
+export type KeyItem = Readonly<{ keys: string }>
 
 export type SayPhrase = Readonly<{ key: string; label: string; words: string }>
 
@@ -72,6 +76,7 @@ export type Changes = Readonly<{
   conflicts: readonly Conflict[]
   renders: ReadonlyMap<string, PartRender>
   layouts: Readonly<Record<string, readonly string[]>>
+  side: SidebarSide
   app: Readonly<Record<string, string>>
 }>
 
@@ -153,23 +158,26 @@ export const renderContract: Contract = {
 
 export const layoutContract: Contract = {
   name: LAYOUT_POINT,
-  title: '页面的次序',
+  title: '外壳的版式',
   tree: 'client',
   arity: 'keyed-one',
   keyFrom: null,
-  key: 'what is laid out: only shell.pages, the pages in the navigation',
-  gives: 'nothing: the item is data, a list of page ids',
-  item: { kind: 'data', fields: { order: 'array' } },
+  key: 'what is laid out: shell.pages, the order of the pages in the navigation; shell.sidebar, the edge of the window the sidebar is on',
+  gives:
+    'nothing: the item is data: under shell.pages a list of page ids, under shell.sidebar {"side":"end"} or {"side":"start"}',
+  item: { kind: 'data', fields: {} },
   resolve: 'most-specific',
   binding: 'run',
-  onError: 'a layout the rule refuses does not count, and the order the modules gave stands',
+  onError:
+    'a layout the rule refuses does not count, and the shell keeps its own: the order the modules gave, the sidebar at the start',
   version: 1,
-  revision: 1,
+  revision: 2,
   keys: 'private',
-  conformance: 'the order is ids of pages, each once; an id that no page has is skipped',
+  conformance:
+    'under shell.pages ids of pages, each once, and an id that no page has is skipped; under shell.sidebar a side that is start or end',
   summary:
-    'The order of the pages in the navigation: the page ids an item names come first, in its order, and the other pages follow as they were.',
-  example: '{"point":"shell.layout","key":"shell.pages","data":["assets","conversation"]}',
+    'How the shell lays out what it draws. Under shell.pages the page ids an item names come first, in its order, and the other pages follow as they were. Under shell.sidebar the side end puts the sidebar on the right of the window, and start, the default, on the left; in a narrow window the menu and its sheet move to the other edge with it. The order of the parts inside the sidebar does not open: the home is the seat of the figure, and the way to remove a plugin goes through the navigation and the foot of the sidebar.',
+  example: '{"point":"shell.layout","key":"shell.sidebar","data":{"side":"end"}}',
 }
 
 export const phraseContract: Contract = {
@@ -194,6 +202,33 @@ export const phraseContract: Contract = {
     'The ready phrases beside the note: a button that sends its words with the pictures in the note. The first four by order and then by key show. The shell ships shell.expand, shell.todo and shell.keep for everyone; one put on the same key for a tenant or a look takes its place.',
   example:
     '{"point":"shell.say-phrase","key":"notes.translate","data":{"label":"翻成英文","words":"把图里的字翻成英文"}}',
+}
+
+export const keymapContract: Contract = {
+  name: KEYMAP_POINT,
+  title: '键位',
+  tree: 'client',
+  arity: 'keyed-one',
+  keyFrom: null,
+  key: 'the name of the action whose key the item gives, as on shell.actions',
+  gives: 'nothing: the item is data, the keys of that action',
+  item: { kind: 'data', fields: { keys: 'string' } },
+  resolve: 'most-specific',
+  binding: 'run',
+  onError:
+    'an item the rule refuses does not count, and the action keeps the key it comes with; two different items at one scope are a conflict, and the key does not count',
+  version: 2,
+  revision: 1,
+  keys: 'private',
+  conformance:
+    'the keys are one key with its modifiers, as Mod+Shift+J: one line of 1 to 40 characters, not a key of the system or of editing',
+  summary:
+    'The keys of the actions, by the name of the action: an item gives one action its keys, and every other action keeps its own. The keys the person changed stand above these; the keys an action comes with stand below.',
+  example: '{"point":"shell.keymap","key":"weather.refresh","data":{"keys":"Mod+Shift+R"}}',
+}
+
+export function keyEntry(action: string, item: KeyItem, scope: Scope): Entry<KeyItem> {
+  return { point: KEYMAP_POINT, key: action, id: '', scope, rank: 0, digest: item.keys, item }
 }
 
 const SHIPPED_PHRASES: readonly (readonly [key: string, words: string, order: number])[] = [
@@ -320,12 +355,7 @@ export function renderEntry(
   return { point, key, id: '', scope, rank: 0, digest: by, item }
 }
 
-export function layoutEntry(
-  key: string,
-  order: readonly string[],
-  scope: Scope,
-): Entry<LayoutItem> {
-  const item = { order }
+export function layoutEntry(key: string, item: LayoutItem, scope: Scope): Entry<LayoutItem> {
   return { point: LAYOUT_POINT, key, id: '', scope, rank: 0, digest: JSON.stringify(item), item }
 }
 
@@ -364,9 +394,11 @@ type Kind<I> = Readonly<{
 function partFaultOf(key: string, depth: string, parts: readonly DeclaredPart[]): string | null {
   const part = parts.find(found => found.name === key)
   if (part === undefined) return `no part is declared as ${key}`
-  return (part.depths as readonly string[]).includes(depth)
-    ? null
-    : `the part ${key} does not open ${depth}`
+  if ((part.depths as readonly string[]).includes(depth)) return null
+  const { closed } = part
+  return closed === null
+    ? `the part ${key} does not open ${depth}`
+    : `the part ${key} does not open ${depth} (${closed.why}): ${closed.note}`
 }
 
 const selectorOf = (key: string): string => (key === APP ? ':root' : `[${PART_ATTRIBUTE}="${key}"]`)
@@ -474,10 +506,15 @@ function styleRules(key: string, item: StyleItem): string {
   }).join('')
 }
 
-const LAID_OUT: readonly string[] = ['shell.pages']
+const SIDES: readonly string[] = ['start', 'end']
 
 function layoutFault(key: string, item: LayoutItem): string | null {
-  if (!LAID_OUT.includes(key)) return `there is nothing to lay out under ${key}`
+  if (key === 'shell.sidebar')
+    return 'side' in item && SIDES.includes(item.side)
+      ? null
+      : 'the side of the sidebar is not start or end'
+  if (key !== 'shell.pages') return `there is nothing to lay out under ${key}`
+  if (!('order' in item) || !Array.isArray(item.order)) return 'the order is not a list of page ids'
   const order: readonly unknown[] = item.order
   const odd = order.find(id => typeof id !== 'string' || id === '')
   if (odd !== undefined)
@@ -504,6 +541,16 @@ function phraseFault(item: PhraseItem): string | null {
   if (lengthOf(words) > WORDS_LONGEST)
     return `the words are longer than ${WORDS_LONGEST} characters`
   return order === undefined || Number.isInteger(order) ? null : 'the order is not a whole number'
+}
+
+function keyFault(item: KeyItem): string | null {
+  const { keys } = item
+  if (typeof keys !== 'string' || keys.trim() === '') return 'the keys are empty'
+  if (/[\n\r]/u.test(keys)) return 'the keys are more than one line'
+  if (lengthOf(keys) > 40) return 'the keys are longer than 40 characters'
+  return RESERVED_CHORDS.includes(normalChord(keys))
+    ? 'the keys are a key of the system or of editing'
+    : null
 }
 
 function phrasesOf(stands: Map<string, PhraseItem>): readonly SayPhrase[] {
@@ -537,6 +584,7 @@ const RENDER: Kind<RenderItem> = {
 }
 const LAYOUT: Kind<LayoutItem> = { point: LAYOUT_POINT, fault: layoutFault }
 const PHRASE: Kind<PhraseItem> = { point: PHRASE_POINT, fault: (_key, item) => phraseFault(item) }
+const KEY: Kind<KeyItem> = { point: KEYMAP_POINT, fault: (_key, item) => keyFault(item) }
 
 const placeOf = (out: Refused): string => `${out.point}\n${out.key}\n${out.by}`
 
@@ -609,6 +657,8 @@ export type ChangesRead = Readonly<{
   changes: Changes
   drawn: ReadonlyMap<string, RenderItem>
   phrases: readonly SayPhrase[]
+  /** The keys each action is given on shell.keymap for this asker, by the name of the action. */
+  keys: Readonly<Record<string, string>>
 }>
 
 /** What the changes put on the parts come to for one asker: the sheet, the drawings, the layouts, who stands on each key, and what does not count. */
@@ -637,13 +687,19 @@ export function readChanges(
   const app = Object.fromEntries(tint.map(([name, value]) => [name, value.trim()]))
   const drawn = standingOn(RENDER, asked)
   const renders = new Map(Array.from(drawn, ([key, item]) => [key, item.render] as const))
+  const laid = standingOn(LAYOUT, asked)
   const layouts = Object.fromEntries(
-    Array.from(standingOn(LAYOUT, asked), ([key, item]) => [key, item.order] as const),
+    Array.from(laid, ([key, item]) => ('order' in item ? [[key, item.order] as const] : [])).flat(),
   )
+  const sidebar = laid.get('shell.sidebar')
+  const side = sidebar !== undefined && 'side' in sidebar ? sidebar.side : 'start'
   const phrases = phrasesAsked(asked)
+  const keys = Object.fromEntries(
+    Array.from(standingOn(KEY, asked), ([action, item]) => [action, item.keys] as const),
+  )
   found.refused.sort((left, right) => (placeOf(left) < placeOf(right) ? -1 : 1))
-  const changes = { css: `@layer ${LAYER}{${css}}`, ...found, renders, layouts, app }
-  return { changes, drawn, phrases }
+  const changes = { css: `@layer ${LAYER}{${css}}`, ...found, renders, layouts, side, app }
+  return { changes, drawn, phrases, keys }
 }
 
 /** The pages in the order of a layout: the ids it names first, in its order; the rest as they were. */
@@ -732,11 +788,25 @@ export const shellGuestForms: Readonly<Record<string, ClientGuestForm>> = {
   },
   [LAYOUT_POINT]: {
     form: given => {
-      if (!Array.isArray(given)) throw new Error('the data is not a list of ids')
-      return { order: given }
+      if (Array.isArray(given)) return { order: given }
+      if (isEntries(given) && typeof given['side'] === 'string')
+        return { side: given['side'] as SidebarSide }
+      throw new Error(
+        'the data is not a list of page ids (shell.pages) nor {"side":"start"|"end"} (shell.sidebar)',
+      )
     },
-    gives: 'data: the ids of the pages, the first ones first',
+    gives:
+      'data: under shell.pages the ids of the pages, the first ones first; under shell.sidebar {"side":"end"}',
     example: layoutContract.example ?? '',
+  },
+  [KEYMAP_POINT]: {
+    form: given => {
+      if (!isEntries(given) || typeof given['keys'] !== 'string')
+        throw new Error('the data is not a record of keys, as {"keys":"Mod+Shift+R"}')
+      return { keys: given['keys'] }
+    },
+    gives: 'data: the keys of the action the key names',
+    example: keymapContract.example ?? '',
   },
   [PHRASE_POINT]: {
     form: given => {

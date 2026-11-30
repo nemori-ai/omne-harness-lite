@@ -26,9 +26,9 @@ test('a plugin has its own page in the assets: what it brought, its permission, 
     await expect(view.getByRole('heading', { name: '给 agent 用的' })).toBeVisible({
       timeout: 30_000,
     })
-    await expect(view.getByText('wordcount', { exact: true })).toBeVisible()
+    await expect(view.getByText(/「wordcount」/u).first()).toBeVisible()
     await expect(view.getByRole('heading', { name: '在服务端' })).toBeVisible()
-    await expect(view.getByText('kit__', { exact: true })).toBeVisible()
+    await expect(view.getByText(/「kit__」/u).first()).toBeVisible()
   })
 
   await test.step('its permission is set here', async () => {
@@ -61,7 +61,16 @@ test('a plugin has its own page in the assets: what it brought, its permission, 
     await expect(panel).toContainText('kit__')
     await panel.getByRole('button', { name: '禁用整份' }).click()
     await expect(view).toContainText('已禁用', { timeout: 30_000 })
-    await expect(view.getByText('wordcount', { exact: true })).toBeVisible()
+    await expect(view.getByText(/「wordcount」/u).first()).toBeVisible()
     await expect(view.getByText('没有生效')).toHaveCount(0)
+  })
+
+  await test.step('enabling one that brings code tells what code it installs first, then enables it whole (C307)', async () => {
+    await view.getByRole('switch').click()
+    const panel = page.getByRole('dialog')
+    await expect(panel).toContainText('启用「tool-kit」会装上会运行的代码')
+    await expect(panel).toContainText('「kit__」：在服务端跑')
+    await panel.getByRole('button', { name: '启用整份' }).click()
+    await expect(view).toContainText('启用着', { timeout: 30_000 })
   })
 })

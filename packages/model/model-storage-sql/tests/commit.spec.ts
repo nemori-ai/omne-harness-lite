@@ -1,4 +1,4 @@
-import { requestHead } from '@omne-harness/model-contract/provider'
+import { isJudgedModelRequest, requestHead } from '@omne-harness/model-contract/provider'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
@@ -51,6 +51,7 @@ import {
   type SqlModelStorageOptions,
 } from '@omne-harness/model-storage-sql'
 import participant from '../src/commit.ts'
+import { columnNames } from '../src/rows.ts'
 import { providerName } from './provider-name.ts'
 
 function isObject(value: JsonValue | undefined): value is { readonly [key: string]: JsonValue } {
@@ -990,6 +991,15 @@ describe('tenant share', () => {
     expect(sqlite.rows('domain-a', 'SELECT count(*) FROM md_operation')).toEqual([[1n]])
   })
 
+  it('reads a stored request back as a request the judge has judged', async () => {
+    const sqlite = sqliteStorage()
+    const store = createSqlModelStorage(options(sqlite.storage))
+    await write(store, callId('c1'), opId('a1'), () => admitted(callId('c1'), opId('a1')))
+    const read = await store.readBody(A, callId('c1'))
+    expect(read).toEqual({ ok: REQUEST })
+    expect('ok' in read && isJudgedModelRequest(read.ok)).toBe(true)
+  })
+
   it('reports the held share and does not count a call whose request is released', async () => {
     const sqlite = sqliteStorage()
     const store = createSqlModelStorage(options(sqlite.storage))
@@ -1319,6 +1329,353 @@ describe('pending flag', () => {
     expect(await store.readPending({ tenant: A, after: null, limit: 10 })).toEqual({
       ok: { calls: [callId('m2'), callId('m3')], next: null },
     })
+  })
+})
+
+describe('a write after the admission', () => {
+  type Sent = Readonly<{
+    row: Record<string, unknown> | null
+    dispatches: Record<string, unknown>[]
+    dispatchChanges: Record<string, unknown>[]
+    bytes: number
+  }>
+
+  function capturing() {
+    const provider = sqliteStorage()
+    const sent: Sent[] = []
+    const storage: SqlStorage = {
+      ...provider.storage,
+      commit: (request, options) => {
+        const facts = request.commands[0]?.facts as Record<string, unknown> | undefined
+        if (facts?.['intent'] === 'write')
+          sent.push({
+            row: (facts['row'] ?? null) as Sent['row'],
+            dispatches: (facts['dispatches'] ?? []) as Sent['dispatches'],
+            dispatchChanges: (facts['dispatchChanges'] ?? []) as Sent['dispatchChanges'],
+            bytes: Buffer.byteLength(JSON.stringify(facts)),
+          })
+        return provider.storage.commit(request, options)
+      },
+    }
+    return { store: createSqlModelStorage(options(storage)), sent }
+  }
+
+  const KEYS = ['call', 'row_version', 'tenant']
+
+  it('sends of the call row only its key, its version and the cells that changed', async () => {
+    const { store, sent } = capturing()
+    const call = callId('delta')
+    await write(store, call, opId('admit'), () => admitted(call, opId('admit')))
+    await write(
+      store,
+      call,
+      opId('fail'),
+      edit(doc => (doc.cleanupFailure = 'x')),
+    )
+    const [first, second] = sent
+    expect(Object.keys(first?.row ?? {}).sort()).toEqual([...columnNames(TABLES.call)].sort())
+    expect(Object.keys(second?.row ?? {}).sort()).toEqual([...KEYS, 'cleanup_failure'].sort())
+    expect((await stored(store, call)).record?.document).toMatchObject({
+      cleanupFailure: 'x',
+      request: requestHead(REQUEST),
+      admission: opId('admit'),
+    })
+  })
+
+  it('writes as many bytes whatever the size of the request the call holds', async () => {
+    const bytesOf = async (messages: number): Promise<number> => {
+      const { store, sent } = capturing()
+      const call = callId(`sized-${String(messages).padStart(3, '0')}`)
+      const held = {
+        ...requestHead(REQUEST),
+        messages: Array.from({ length: messages }, (_, at) => `msg_${String(at).padStart(8, '0')}`),
+      } as unknown as CallDocument['request']
+      await write(store, call, opId('admit'), () => ({
+        ...admitted(call, opId('admit')),
+        request: held,
+      }))
+      await write(
+        store,
+        call,
+        opId('fail'),
+        edit(doc => (doc.cleanupFailure = 'x')),
+      )
+      expect((await stored(store, call)).record?.document.request).toEqual(held)
+      return sent[1]?.bytes ?? Number.NaN
+    }
+    expect(await bytesOf(400)).toBe(await bytesOf(4))
+  })
+
+  it('sends of a dispatch that changed only its key and the cells that changed, and of a new one the whole row', async () => {
+    const { store, sent } = capturing()
+    const call = callId('dispatch-delta')
+    await write(store, call, opId('admit'), () => admitted(call, opId('admit')))
+    await write(
+      store,
+      call,
+      opId('send'),
+      edit(doc => {
+        doc.dispatches.push(dispatchOf(0, opId('send')))
+      }),
+    )
+    await write(
+      store,
+      call,
+      opId('started'),
+      edit(doc => {
+        const dispatch = doc.dispatches[0]
+        if (dispatch === undefined) throw new Error('no dispatch')
+        dispatch.record = { ...dispatch.record, send: 'started' }
+      }),
+    )
+    const [, opened, changed] = sent
+    expect(opened?.dispatches.map(row => Object.keys(row).sort())).toEqual([
+      [...columnNames(TABLES.dispatch)].sort(),
+    ])
+    expect(opened?.dispatchChanges).toEqual([])
+    expect(changed?.dispatches).toEqual([])
+    expect(changed?.dispatchChanges).toHaveLength(1)
+    const cells = Object.keys(changed?.dispatchChanges[0] ?? {})
+    expect(cells).toEqual(expect.arrayContaining(['tenant', 'call', 'seq']))
+    expect(cells.length).toBeLessThan(columnNames(TABLES.dispatch).length)
+    expect((await stored(store, call)).record?.document.dispatches[0]?.record.send).toBe('started')
+  })
+
+  async function recorded() {
+    const sqlite = sqliteStorage()
+    const seen: Readonly<Record<string, JsonValue>>[] = []
+    const store = createSqlModelStorage(
+      options({
+        ...sqlite.storage,
+        commit(request) {
+          const facts = request.commands[0]?.facts
+          if (facts !== undefined) seen.push(facts)
+          return sqlite.storage.commit(request)
+        },
+      }),
+    )
+    const call = callId('raw')
+    await write(store, call, opId('admit'), () => admitted(call, opId('admit')))
+    await write(
+      store,
+      call,
+      opId('send'),
+      edit(doc => {
+        doc.dispatches.push(dispatchOf(0, opId('send')))
+      }),
+    )
+    await write(
+      store,
+      call,
+      opId('started'),
+      edit(doc => {
+        const dispatch = doc.dispatches[0]
+        if (dispatch === undefined) throw new Error('no dispatch')
+        dispatch.record = { ...dispatch.record, send: 'started' }
+      }),
+    )
+    const last = seen.at(-1)
+    const row = last?.['row']
+    const bound = last?.['binding']
+    const changes = last?.['dispatchChanges']
+    if (last === undefined || !isObject(row) || !isObject(bound) || !Array.isArray(changes))
+      throw new Error('no facts')
+    const [change] = changes
+    if (!isObject(change)) throw new Error('no dispatch change')
+    let serial = 0
+    const replay = async (over: Readonly<Record<string, JsonValue>>) => {
+      serial += 1
+      const operation = `mop_replay_${String(serial)}`
+      const result = await sqlite.storage.commit({
+        identity: {
+          scope: { kind: 'tenant', tenant: A },
+          transactionDomain: 'domain-a',
+          operation,
+          protocolVersion: '2',
+          operationKey: `${operation}#1`,
+        },
+        combinationVersion: 'v1',
+        manifestDigest: DIGEST,
+        commands: [
+          {
+            participant: 'model',
+            facts: {
+              ...last,
+              expected: 3,
+              row: { ...row, row_version: 4 },
+              binding: { ...bound, operation },
+              dispatchFacts: [],
+              ...over,
+            },
+          },
+        ],
+      })
+      return result.kind === 'rolled_back' ? result.responses.at(-1)?.reply : result.kind
+    }
+    return { sqlite, row, change, replay }
+  }
+
+  it('refuses a row of changes that names a column the table has not, leaves out its key, or carries another version', async () => {
+    const { row, replay } = await recorded()
+    const { tenant: _tenant, ...keyless } = row
+    for (const changed of [
+      { ...row, row_version: 4, nonesuch: 'x' },
+      { ...keyless, row_version: 4 },
+    ])
+      expect(await replay({ row: changed })).toMatchObject({ kind: 'unsupported' })
+    expect(await replay({ row: { ...row, row_version: 9 } })).toMatchObject({ kind: 'unsupported' })
+  })
+
+  it('refuses a change of a dispatch that names a column the table has not, or leaves out its key', async () => {
+    const { change, replay } = await recorded()
+    const { seq: _seq, ...keyless } = change
+    for (const changed of [{ ...change, nonesuch: 'x' }, keyless])
+      expect(await replay({ dispatchChanges: [changed] })).toMatchObject({ kind: 'unsupported' })
+  })
+
+  it('stops a change of a dispatch row that is not stored, and writes nothing of that commit', async () => {
+    const { sqlite, change, replay } = await recorded()
+    expect(await replay({ dispatchChanges: [{ ...change, seq: 7 }] })).toEqual({
+      kind: 'conflict',
+      basis: { reason: 'dispatch-missing' },
+    })
+    expect(sqlite.rows('domain-a', 'SELECT row_version FROM md_call')).toEqual([[3n]])
+  })
+
+  it('applies a row of changes that carries nothing but its key and version', async () => {
+    const { sqlite, row, replay } = await recorded()
+    const bare = { tenant: row['tenant'] ?? null, call: row['call'] ?? null, row_version: 4 }
+    expect(await replay({ row: bare, dispatchChanges: [] })).toBe('committed')
+    expect(sqlite.rows('domain-a', 'SELECT row_version FROM md_call')).toEqual([[4n]])
+  })
+
+  it('refuses a row of changes that names another call, changes that are no list, a change that carries no cell, and an expected version below one', async () => {
+    const { sqlite, row, change, replay } = await recorded()
+    const keyOnly = {
+      tenant: change['tenant'] ?? null,
+      call: change['call'] ?? null,
+      seq: change['seq'] ?? null,
+    }
+    for (const over of [
+      { row: { ...row, call: 'mcall_another', row_version: 4 } },
+      { dispatchChanges: 'none' },
+      { dispatchChanges: [keyOnly] },
+      { expected: 0, row: { ...row, row_version: 1 } },
+    ])
+      expect(await replay(over), JSON.stringify(over)).toMatchObject({ kind: 'unsupported' })
+    expect(sqlite.rows('domain-a', 'SELECT row_version FROM md_call')).toEqual([[3n]])
+  })
+})
+
+describe('a read of a call beside a write of it', () => {
+  function gated() {
+    const provider = sqliteStorage()
+    const gate = {
+      hold: false,
+      held: Promise.withResolvers<void>(),
+      go: Promise.withResolvers<void>(),
+    }
+    const fail = { next: false }
+    let reads = 0
+    const storage: SqlStorage = {
+      ...provider.storage,
+      read(request, options) {
+        if (request.handler === 'model.call') reads += 1
+        return provider.storage.read(request, options)
+      },
+      async commit(request, options) {
+        if (fail.next) {
+          fail.next = false
+          throw new Error('the connection broke')
+        }
+        if (gate.hold) {
+          gate.hold = false
+          gate.held.resolve()
+          await gate.go.promise
+        }
+        return provider.storage.commit(request, options)
+      },
+    }
+    const store = createSqlModelStorage(options(storage))
+    const seen = async (call: ModelCallId): Promise<number> => {
+      const before = reads
+      await store.run(() => ({ ok: store.documents(A).calls.has(call) }), { tenant: A, call })
+      return reads - before
+    }
+    const send = (call: ModelCallId) =>
+      write(
+        store,
+        call,
+        opId('send'),
+        edit(doc => {
+          doc.dispatches.push(dispatchOf(0, opId('send')))
+        }),
+      )
+    return { store, gate, fail, seen, send }
+  }
+
+  it('asks the store while the write is on its way, and answers from what it holds before and after', async () => {
+    const { store, gate, seen, send } = gated()
+    const call = callId('beside')
+    await write(store, call, opId('admit'), () => admitted(call, opId('admit')))
+    await seen(call)
+    expect(await seen(call)).toBe(0)
+    gate.hold = true
+    const writing = send(call)
+    await gate.held.promise
+    expect(await seen(call)).toBeGreaterThanOrEqual(1)
+    gate.go.resolve()
+    expect(await writing).toEqual({ ok: 'written' })
+    await seen(call)
+    expect(await seen(call)).toBe(0)
+  })
+
+  it('answers a read the store could not serve as that failure, holds nothing of it, and answers the next one', async () => {
+    const provider = sqliteStorage()
+    const failing = { next: false }
+    const store = createSqlModelStorage(
+      options({
+        ...provider.storage,
+        read(request, options) {
+          if (request.handler !== 'model.call' || !failing.next)
+            return provider.storage.read(request, options)
+          failing.next = false
+          return Promise.resolve({
+            kind: 'unavailable',
+            requestKey: request.requestKey,
+            reason: 'read_failed',
+            diagnostic: 'the store could not read',
+          })
+        },
+      }),
+    )
+    const call = callId('unserved')
+    await write(store, call, opId('admit'), () => admitted(call, opId('admit')))
+    const seen = () =>
+      store.run(() => ({ ok: store.documents(A).calls.has(call) }), { tenant: A, call })
+    failing.next = true
+    expect(await seen()).toMatchObject({ failure: { kind: 'unavailable' } })
+    expect(await seen()).toEqual({ ok: true })
+  })
+
+  it('reads a call of a tenant that has no domain as it reads the store: empty', async () => {
+    const store = createSqlModelStorage(options(sqliteStorage().storage, { domains: lookup([]) }))
+    const call = callId('nowhere')
+    expect(
+      await store.run(() => ({ ok: store.documents(A).calls.has(call) }), { tenant: A, call }),
+    ).toEqual({ ok: false })
+  })
+
+  it('asks the store every time once a commit of the call threw', async () => {
+    const { store, fail, seen, send } = gated()
+    const call = callId('threw')
+    await write(store, call, opId('admit'), () => admitted(call, opId('admit')))
+    await seen(call)
+    expect(await seen(call)).toBe(0)
+    fail.next = true
+    await send(call).catch(() => undefined)
+    expect(await seen(call)).toBeGreaterThanOrEqual(1)
+    expect(await seen(call)).toBeGreaterThanOrEqual(1)
   })
 })
 

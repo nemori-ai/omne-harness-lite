@@ -1,4 +1,5 @@
 import {
+  callerBound,
   genericItem,
   judgeMember,
   MANIFEST_FILE,
@@ -14,6 +15,7 @@ import {
   type Target,
   type Wanted,
 } from '@omne-harness/plugin-protocol'
+import { CATALOG } from '@omne-harness/dynamis'
 
 export type ServerEntry = Readonly<{
   point: string
@@ -25,6 +27,8 @@ export type ServerEntry = Readonly<{
   item: unknown
 }>
 
+export type Alongside = Readonly<{ point: string; key: string; id: string; item: unknown }>
+
 /** What a point of the server tree is to a plugin: how a member of it is written and when, or that a category owns it. */
 export type ServerPoint =
   | Readonly<{ kind: 'point'; rules: PointRules }>
@@ -32,6 +36,7 @@ export type ServerPoint =
       kind: 'category'
       category: string
       place(at: string): unknown
+      alongside?(key: string, data: unknown): readonly Alongside[] | Promise<readonly Alongside[]>
     }> &
       (Readonly<{ takes: 'data' | 'directory' }> | Readonly<{ takes: 'none'; why: string }>))
 
@@ -74,8 +79,13 @@ type Pending = Readonly<{
 }>
 
 type Step =
-  | Readonly<{ kind: 'item'; item: unknown }>
+  | Readonly<{
+      kind: 'item'
+      item: unknown
+      also?: readonly Alongside[] | Promise<readonly Alongside[]>
+    }>
   | Readonly<{ kind: 'code'; pending: Pending }>
+  | Readonly<{ kind: 'formed'; data: unknown; form: GuestForm }>
   | Readonly<{ kind: 'absent'; absent: Absent }>
   | Readonly<{ kind: 'refused'; reason: string }>
 
@@ -95,6 +105,11 @@ export const targetOf = (point: Extract<ServerPoint, { kind: 'category' }>): Tar
   point.takes === 'none'
     ? { kind: 'category', takes: 'none', why: point.why }
     : { kind: 'category', takes: point.takes }
+
+function dataStep(member: Member, form: GuestForm | undefined): Step {
+  const data = 'data' in member ? member.data : undefined
+  return form === undefined ? { kind: 'item', item: data } : { kind: 'formed', data, form }
+}
 
 function stepOf(
   ports: ServerInstallPorts,
@@ -116,10 +131,16 @@ function stepOf(
     return judged.reason.kind === 'absent'
       ? { kind: 'absent', absent: judged.reason.absent }
       : refused(reasonText(judged.reason))
-  if (point?.kind === 'category')
-    return placed(point.place, 'directory' in member ? member.directory : dataAt(index))
-  if (point === undefined || !('module' in member))
-    return { kind: 'item', item: 'data' in member ? member.data : undefined }
+  if (point?.kind === 'category') {
+    const step = placed(point.place, 'directory' in member ? member.directory : dataAt(index))
+    if (step.kind !== 'item' || !('data' in member) || point.alongside === undefined) return step
+    try {
+      return { ...step, also: point.alongside(member.key, member.data) }
+    } catch (error) {
+      return refused(reasonOf(error))
+    }
+  }
+  if (point === undefined || !('module' in member)) return dataStep(member, form)
   const file = files.find(each => each.path === member.module)
   if (file === undefined) return refused(`the package has no file ${member.module}`)
   return { kind: 'code', pending: { member, file, form, rules: point.rules } }
@@ -133,6 +154,27 @@ const lockedStep = (lock: string): Step =>
 /** The code of a plugin is handed the ports alone: no context, no service, nothing of the host. */
 const HOST = Object.freeze({ ports: Object.freeze({}) })
 
+function guestContext(
+  ports: ServerInstallPorts,
+  key: string,
+  plugin: string,
+  bind: GuestContext['bind'],
+): GuestContext {
+  const within = ports.within === undefined ? undefined : ports.within.bind(ports)
+  return { key, plugin, bind, ...(within !== undefined && { within }) }
+}
+
+function formedBy(
+  { form, data }: Extract<Step, { kind: 'formed' }>,
+  context: GuestContext,
+): Readonly<{ item: unknown }> | string {
+  try {
+    return { item: form(data, context) }
+  } catch (error) {
+    return `the point refused the data: ${reasonOf(error)}`
+  }
+}
+
 async function madeBy(
   ports: ServerInstallPorts,
   pending: Pending,
@@ -140,7 +182,8 @@ async function madeBy(
   plugin: string,
 ): Promise<unknown> {
   const { member, file, form, rules } = pending
-  const within = ports.within === undefined ? undefined : ports.within.bind(ports)
+  const context = guestContext(ports, member.key, plugin, bind)
+  const { within } = context
   const traced = <T>(run: () => T): T => (within === undefined ? run() : within(run))
   const loaded = await traced(() => ports.load(file)).catch((error: unknown) => {
     throw new Error(`${file.path} could not be loaded: ${reasonOf(error)}`)
@@ -150,20 +193,37 @@ async function madeBy(
     throw new Error(`${file.path} exports no function named ${member.export}`)
   let given: unknown
   try {
-    given = traced(() => (made as (host: typeof HOST) => unknown)(HOST))
+    given = await traced(() => (made as (host: typeof HOST) => unknown)(HOST))
   } catch (error) {
     throw new Error(`${member.export} threw: ${reasonOf(error)}`)
   }
   if (form === undefined) {
     const made = genericItem(rules, given, member)
     if ('kind' in made) throw new Error(reasonText(made))
-    return made.item
+    return callerBound(made.item, rules.caller, bind)
   }
   try {
-    return form(given, { key: member.key, plugin, bind, ...(within !== undefined && { within }) })
+    return form(given, context)
   } catch (error) {
     throw new Error(`the point refused what ${member.export} made: ${reasonOf(error)}`)
   }
+}
+
+type Ready = Extract<Step, { kind: 'item' | 'formed' | 'code' }>
+const isReady = (step: Step | undefined): step is Ready =>
+  step !== undefined && step.kind !== 'absent' && step.kind !== 'refused'
+
+async function madeOf(
+  ports: ServerInstallPorts,
+  step: Ready,
+  context: GuestContext,
+): Promise<Readonly<{ item: unknown }> | string> {
+  if (step.kind === 'item') return step
+  if (step.kind === 'formed') return formedBy(step, context)
+  return madeBy(ports, step.pending, context.bind, context.plugin).then(
+    item => ({ item }),
+    reasonOf,
+  )
 }
 
 const uniqueOf = (lacks: readonly Absent[]): readonly Absent[] =>
@@ -172,16 +232,38 @@ const uniqueOf = (lacks: readonly Absent[]): readonly Absent[] =>
       lacks.findIndex(other => other.kind === lack.kind && other.name === lack.name) === index,
   )
 
+function withOwnPoints(ports: ServerInstallPorts, members: readonly Member[]): ServerInstallPorts {
+  const declared = new Map(
+    members.flatMap(member =>
+      member.point === CATALOG &&
+      'data' in member &&
+      typeof member.data === 'object' &&
+      member.data !== null
+        ? [[member.key, member.data as PointRules] as const]
+        : [],
+    ),
+  )
+  if (declared.size === 0) return ports
+  return {
+    ...ports,
+    point: point => {
+      const rules = declared.get(point)
+      return ports.point(point) ?? (rules === undefined ? undefined : { kind: 'point', rules })
+    },
+  }
+}
+
 /** Puts what one plugin writes for the server, in the scope of the tenant that holds it: all of its members, or none. */
 export function serverInstall(ports: ServerInstallPorts): (wanted: Wanted) => Promise<Outcome> {
   return async ({ name, members, needs, files }) => {
     const needed = ports.needs(needs)
     const places = members.map(member => `${member.point}\n${member.key}`)
+    const mine = withOwnPoints(ports, members)
     const steps = members.map((member, index): Step => {
       const twice = places.indexOf(places[index] ?? '') !== index
       const lock = ports.lockedBy?.(member.point, member.key, member.id ?? '')
       if (twice) return refused('another member of this plugin is at the same place')
-      return lock === undefined ? stepOf(ports, member, index, files) : lockedStep(lock)
+      return lock === undefined ? stepOf(mine, member, index, files) : lockedStep(lock)
     })
     const labelOf = (index: number): string =>
       `member ${index + 1} (${members[index]?.point} ${members[index]?.key})`
@@ -200,21 +282,27 @@ export function serverInstall(ports: ServerInstallPorts): (wanted: Wanted) => Pr
     for (const [index, member] of members.entries()) {
       const label = labelOf(index)
       const step = steps[index]
-      if (step?.kind !== 'item' && step?.kind !== 'code') continue
-      const made =
-        step.kind === 'item'
-          ? step
-          : await madeBy(ports, step.pending, needed.bind, name).then(item => ({ item }), reasonOf)
+      if (!isReady(step)) continue
+      const made = await madeOf(ports, step, guestContext(ports, member.key, name, needed.bind))
       if (typeof made === 'string') return failed(`${label}: ${made}`)
+      const digest = memberDigest(member, files)
       entries.push({
         point: member.point,
         key: member.key,
         id: member.id ?? '',
         scope: ports.scope,
         rank: member.rank ?? 0,
-        digest: memberDigest(member, files),
+        digest,
         item: made.item,
       })
+      let alongside: readonly Alongside[]
+      try {
+        alongside = step.kind === 'item' ? await (step.also ?? []) : []
+      } catch (error) {
+        return failed(`${label}: ${reasonOf(error)}`)
+      }
+      for (const also of alongside)
+        entries.push({ ...also, scope: ports.scope, rank: 0, digest: `${digest}#${also.point}` })
     }
     if (entries.length === 0) return { kind: 'installed', remove: () => undefined }
     try {

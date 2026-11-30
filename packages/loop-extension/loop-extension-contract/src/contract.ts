@@ -1,6 +1,8 @@
 import {
   POSITIONS,
   POWERS,
+  isLoopPointPosition,
+  type ExtensionPosition,
   type LoopExtensionDeclaration,
   type Position,
   type Power,
@@ -11,7 +13,7 @@ import {
   readBodyText,
   refusal,
   type AssetSummary,
-  type BodyContract,
+  type SyncBodyContract,
   type CategoryDisplay,
   type JsonValue,
   type Judgment,
@@ -66,7 +68,15 @@ const ERROR_TEXT: Readonly<Record<NonNullable<LoopExtensionDeclaration['onError'
   treat_as_veto: '当作否决',
 }
 
-function summaryOf(declaration: LoopExtensionDeclaration): AssetSummary {
+type Declaration = LoopExtensionDeclaration<ExtensionPosition>
+
+function placeText(position: ExtensionPosition): string {
+  if (oneOf(POSITIONS, position)) return POSITION_TEXT[position as Position]
+  const [loop, point] = position.split('.')
+  return `环 ${loop ?? ''} 声明的点 ${point ?? ''}`
+}
+
+function summaryOf(declaration: Declaration): AssetSummary {
   const { position, power, implementation, onError } = declaration
   const how =
     implementation.kind === 'builtin'
@@ -74,9 +84,9 @@ function summaryOf(declaration: LoopExtensionDeclaration): AssetSummary {
       : `命令：${implementation.interpreter} ${implementation.entry}，时限 ${implementation.timeout}`
   return {
     title: declaration.name,
-    description: `在「${POSITION_TEXT[position]}」运行，${POWER_TEXT[power]}这一步。`,
+    description: `在「${placeText(position)}」运行，${POWER_TEXT[power]}这一步。`,
     facts: [
-      { name: '位置', text: POSITION_TEXT[position] },
+      { name: '位置', text: placeText(position) },
       { name: '干预力', text: POWER_TEXT[power] },
       { name: '实现', text: how },
       ...(onError === undefined ? [] : [{ name: '出错时', text: ERROR_TEXT[onError] }]),
@@ -139,13 +149,14 @@ const oneOf = (list: readonly string[], value: unknown): boolean =>
   typeof value === 'string' && list.includes(value)
 
 /** The declaration a version body holds, or null when the tree is not such a body. */
-export function declarationOf(body: unknown): LoopExtensionDeclaration | null {
+export function declarationOf(body: unknown): Declaration | null {
   const declaration = record(record(plain(body))?.['declaration'])
   const kind = record(declaration?.['implementation'])?.['kind']
   if (declaration === null || typeof declaration['name'] !== 'string') return null
-  if (!oneOf(POSITIONS, declaration['position']) || !oneOf(POWERS, declaration['power']))
-    return null
-  return oneOf(['builtin', 'command'], kind) ? (declaration as LoopExtensionDeclaration) : null
+  const { position } = declaration
+  if (!oneOf(POSITIONS, position) && !isLoopPointPosition(position)) return null
+  if (!oneOf(POWERS, declaration['power'])) return null
+  return oneOf(['builtin', 'command'], kind) ? (declaration as Declaration) : null
 }
 
 function judge(body: unknown, context?: { capabilityName?: string }): Judgment {
@@ -157,7 +168,7 @@ function judge(body: unknown, context?: { capabilityName?: string }): Judgment {
   return { ok: true }
 }
 
-function judged(body: unknown, context?: { capabilityName?: string }): LoopExtensionDeclaration {
+function judged(body: unknown, context?: { capabilityName?: string }): Declaration {
   const decision = judge(body, context)
   const declaration = declarationOf(body)
   if (!decision.ok || declaration === null)
@@ -216,7 +227,7 @@ function runSettingContent(name: string): Omit<SettingDefinitions, 'version'> {
   }
 }
 
-export function loopExtensionBodyContract(): BodyContract {
+export function loopExtensionBodyContract(): SyncBodyContract {
   return {
     category: LOOP_EXTENSION_CATEGORY,
     schema,

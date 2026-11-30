@@ -17,6 +17,10 @@ const DEPTHS = ['tokens', 'style', 'render'] as const
 
 export type PartDepth = (typeof DEPTHS)[number]
 
+const CLOSED_WHY = ['no-tenant', 'speaks-as-system', 'locked'] as const
+
+export type PartClosed = Readonly<{ why: (typeof CLOSED_WHY)[number]; note: string }>
+
 export type PartDeclaration = Readonly<{
   name: string
   label: string
@@ -24,6 +28,7 @@ export type PartDeclaration = Readonly<{
   within?: string | null
   depths: readonly PartDepth[]
   when?: string | null
+  closed?: PartClosed
 }>
 
 export type PartDeclarer = Readonly<{ declarePart: (declaration: PartDeclaration) => void }>
@@ -51,6 +56,7 @@ type PartItem = Readonly<{
   within: string | null
   depths: readonly PartDepth[]
   when: string | null
+  closed: PartClosed | null
 }>
 
 export type DeclaredPart = PartItem & Readonly<{ name: string; by: readonly string[] }>
@@ -76,11 +82,11 @@ export const partsContract: Contract = {
   binding: 'run',
   onError: 'a name declared two ways stands for no part, and nothing can be changed by it',
   version: 1,
-  revision: 2,
+  revision: 3,
   keys: 'private',
   conformance: null,
   summary:
-    'The parts of the interface that have a name: what each is called, what it is, what it is inside, and which depths of change it opens. A part a plugin declares is named after the plugin.',
+    'The parts of the interface that have a name: what each is called, what it is, what it is inside, which depths of change it opens, and why the others are closed. A part a plugin declares is named after the plugin.',
   example:
     '{"point":"shell.parts","key":"<plugin>.title","data":{"label":"Title","summary":"The title of the page this plugin adds","depths":["style"]}}',
 }
@@ -105,6 +111,16 @@ function depthsFault(depths: readonly string[]): string | null {
   return twice === undefined ? null : `the depth ${twice} is named twice`
 }
 
+function closedFault({ closed, depths }: PartDeclaration): string | null {
+  if (closed === undefined) return null
+  if (!(CLOSED_WHY as readonly string[]).includes(closed.why))
+    return `the reason ${closed.why} is not one of ${CLOSED_WHY.join(', ')}`
+  if (closed.note.trim() === '') return 'the note of why the part is closed is empty'
+  return DEPTHS.every(depth => depths.includes(depth))
+    ? 'the part opens every depth, so nothing is closed'
+    : null
+}
+
 /** Why a module whose parts go under `host` may not declare this part, or null when it may. */
 export function partFault(declaration: PartDeclaration, host: string): string | null {
   const { name, within } = declaration
@@ -117,6 +133,8 @@ export function partFault(declaration: PartDeclaration, host: string): string | 
   if (outer !== null) return `within: ${outer}`
   const depths = depthsFault(declaration.depths)
   if (depths !== null) return depths
+  const closed = closedFault(declaration)
+  if (closed !== null) return closed
   if (declaration.label.trim() === '') return 'the label is empty'
   if (typeof declaration.when === 'string' && declaration.when.trim() === '')
     return 'the note of when it is drawn is empty'
@@ -135,6 +153,7 @@ export function partEntry(declaration: PartDeclaration): Entry<PartItem> {
     within: declaration.within ?? null,
     depths: [...declaration.depths],
     when: declaration.when ?? null,
+    closed: declaration.closed ?? null,
   }
   return {
     point: PARTS_POINT,
@@ -142,7 +161,14 @@ export function partEntry(declaration: PartDeclaration): Entry<PartItem> {
     id: '',
     scope: [],
     rank: 0,
-    digest: JSON.stringify([item.label, item.summary, item.within, item.depths, item.when]),
+    digest: JSON.stringify([
+      item.label,
+      item.summary,
+      item.within,
+      item.depths,
+      item.when,
+      item.closed,
+    ]),
     item,
   }
 }
@@ -166,6 +192,7 @@ export function partsOn(registry: Registry, asker: Scope = []): PartsRead {
     ...entry.item,
     within: entry.item.within ?? null,
     when: entry.item.when ?? null,
+    closed: entry.item.closed ?? null,
     by: holders.map(holder => holder.fiber),
   }))
   const conflicts = read.conflicts.map(entries => ({

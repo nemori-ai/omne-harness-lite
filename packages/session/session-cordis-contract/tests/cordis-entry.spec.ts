@@ -87,13 +87,16 @@ const documentedKeys = {
 } as const
 
 describe('the ./cordis entry', () => {
-  it('exports exactly the documented classes and their keys, and the plugins of the two registration points', () => {
+  it('exports exactly the documented classes and their keys, the plugins of the registration points and their names', () => {
     expect(Object.keys(cordis).sort()).toEqual(
       [
         ...Object.keys(documentedPairs),
         ...Object.values(documentedPairs),
         'sessionInputSourcesPlugin',
         'sessionBeforeIntakePlugin',
+        'SESSION_INPUT_SOURCES_POINT',
+        'SESSION_BEFORE_INTAKE_POINT',
+        'SESSION_UTTERANCE_RESOLVER_POINT',
       ].sort(),
     )
   })

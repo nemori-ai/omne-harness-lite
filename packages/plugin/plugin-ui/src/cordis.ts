@@ -4,8 +4,9 @@ import type { Backoff } from '@omne-harness/client-assembly'
 import {
   NO_FLOOR,
   createLoader,
-  fiberOf,
+  floorKeyOf,
   heldOf,
+  pluginOfFiber,
   pluginProtocol,
   standingOf,
   type FloorPort,
@@ -22,21 +23,16 @@ import {
   type KeyedPoint,
   type PointSink,
   type ServiceKey,
+  type Hosted,
   type Trouble,
 } from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { followWanted, type Sleep } from './follow.ts'
+import { keptDataOf } from './view/kept-data.ts'
 import { handedNames, installOn, presentIn, type Code } from './install.ts'
 import { createWear, memoryLookStore, type LookStore, type Wear } from './looks.ts'
 import { createRefusals, systemClock, troublesOf, type Clock } from './refusals.ts'
-import {
-  beforeRevisionFour,
-  beforeRevisionThree,
-  createReporter,
-  describedOf,
-  reportsOf,
-  type Reported,
-} from './report.ts'
+import { createReporter, describedOf, reportsOf, type Reported, ladderOf } from './report.ts'
 import { SkinChoice } from './view/skin-choice.tsx'
 import { PLUGIN_CATEGORY, PluginPage } from './view/plugin-page.tsx'
 import type { PluginGovernance } from './view/plugin-port.ts'
@@ -92,30 +88,39 @@ function loadFor(
   const known = new Set(risen.want)
   const marked = new Set<string>()
   const refusals = createRefusals(clock, () => reporter.touch())
+  const serving = new Map<string, Hosted>()
+  const servingOf = (name: string) => ({
+    now: () => serving.get(name),
+    took: (hosted: Hosted) => void serving.set(name, hosted),
+    left: (hosted: Hosted) => void (serving.get(name) === hosted && serving.delete(name)),
+  })
   const loader = createLoader({
     held: risen.held ? heldOf(risen.want) : new Map(),
     install(listed) {
-      const fiber = fiberOf(listed.name, listed.version)
-      floor.want(text, fiber)
-      known.add(fiber)
+      const key = floorKeyOf(listed.name, listed.version)
+      floor.want(text, key)
+      known.add(key)
       refusals.clear(listed.name)
-      return installOn(shell, listed, scopeOf(listed), code, (target, rejection) =>
-        refusals.note(listed.name, target, rejection),
+      return installOn(
+        shell,
+        listed,
+        scopeOf(listed),
+        code,
+        (target, rejection) => refusals.note(listed.name, target, rejection),
+        servingOf(listed.name),
       )
     },
   })
   const seen = new Map<string, string>()
   const ownerOf = (trouble: Trouble): string | undefined => {
-    const fibers = new Map<string, string>()
-    for (const [name, state] of loader.states())
-      if (state.kind !== 'loading') fibers.set(fiberOf(name, state.version), name)
+    const states = loader.states()
     return shell
       .registry()
       .placed.filter(
         each => each.point === trouble.point && each.key === trouble.key && each.id === trouble.id,
       )
-      .map(each => fibers.get(each.instance.fiber))
-      .find(name => name !== undefined)
+      .map(each => pluginOfFiber(each.instance.fiber))
+      .find(name => name !== undefined && states.has(name) && states.get(name)?.kind !== 'loading')
   }
   const mark = (held: ReadonlySet<string>): void => {
     for (const fiber of marked) {
@@ -156,11 +161,12 @@ function loadFor(
         },
         async reported => {
           const send = (told: Reported) => client['report-loaded']({ tenant, client: id, ...told })
-          for (const told of [reported, beforeRevisionFour(reported)]) {
+          const ladder = ladderOf(reported)
+          for (const told of ladder.slice(0, -1)) {
             const answer = await send(told)
             if (answer.outcome !== 'unavailable') return answer.outcome === 'succeeded'
           }
-          return (await send(beforeRevisionThree(reported))).outcome === 'succeeded'
+          return (await send(ladder.at(-1) as Reported)).outcome === 'succeeded'
         },
       )
   let listed = false
@@ -250,7 +256,10 @@ export type PluginViewOptions = Readonly<{
 export function createPluginViewModule({ page, governance, target }: PluginViewOptions) {
   return defineUiModule({
     name: 'plugin-ui.view',
-    needs: { governance: needPoint(governance) },
+    needs: {
+      governance: needPoint(governance),
+      plugin: needProtocol<ClientOf<PluginProtocol>>(pluginProtocol),
+    },
     apply(shell, bound) {
       const port = bound.governance.get()
       if (port === undefined) return
@@ -270,6 +279,7 @@ export function createPluginViewModule({ page, governance, target }: PluginViewO
                 tenant: scope,
                 pointAt: subject.asset,
                 go,
+                data: keptDataOf(bound.plugin, scope),
               }),
       })
     },

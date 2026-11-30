@@ -3,6 +3,7 @@ import type { AssetLayerSource, Candidate } from '@omne-harness/assets'
 import {
   DECLARATION_PATH,
   loopExtensionBodyContract,
+  type BuiltinExtension,
   type TenantExtensionSources,
 } from '@omne-harness/loop-extension-contract'
 import {
@@ -163,15 +164,37 @@ describe('the implementation of a recorded member', () => {
 })
 
 describe('the builtin implementations', () => {
+  const notStarted = (): BuiltinExtension => async () => ({ kind: 'notStartedUnavailable' })
+
   it('a registration that left does not withdraw the one that took the name after it', () => {
     const builtins = createBuiltinExtensions()
-    const first = builtins.register('probe', async () => ({ kind: 'notStartedUnavailable' }))
-    if (!('ok' in first)) throw new Error('the name was free')
-    first.ok()
-    expect(builtins.get('probe')).toBeUndefined()
-    const second = builtins.register('probe', async () => ({ kind: 'notStartedUnavailable' }))
-    expect('ok' in second).toBe(true)
-    first.ok()
-    expect(builtins.get('probe')).toBeDefined()
+    const first = builtins.register('probe', notStarted())
+    first()
+    expect(builtins.lookup('probe', tenantA)).toEqual({ kind: 'absent' })
+    const invoke = notStarted()
+    builtins.register('probe', invoke)
+    first()
+    expect(builtins.lookup('probe', tenantA)).toEqual({ kind: 'registered', invoke })
+  })
+
+  it('two different implementations of one name conflict, whoever came first; withdrawing one, the other stands', () => {
+    const builtins = createBuiltinExtensions()
+    const first = builtins.register('probe', notStarted())
+    const invoke = notStarted()
+    builtins.register('probe', invoke)
+    expect(builtins.lookup('probe', tenantA)).toEqual({ kind: 'conflict' })
+    first()
+    expect(builtins.lookup('probe', tenantA)).toEqual({ kind: 'registered', invoke })
+  })
+
+  it('a call of an extension whose builtin name has two implementations is unavailable, saying they conflict', async () => {
+    const a = arranged()
+    a.builtins.register('probe', notStarted())
+    a.builtins.register('probe', notStarted())
+    expect(await a.resolve()).toEqual(
+      unavailable(
+        'the builtin implementation is not registered: two implementations of this name conflict',
+      ),
+    )
   })
 })

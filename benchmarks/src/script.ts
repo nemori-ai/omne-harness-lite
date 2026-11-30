@@ -49,7 +49,7 @@ export const LIST: Call = { tool: 'Files', arguments: { command: 'list', params:
 export type Place = Readonly<{ round: number; step: number | 'end' }>
 
 export type Script = Readonly<{
-  script: Readonly<{ steps: readonly object[] }>
+  script: Readonly<{ steps: readonly object[]; usage: true }>
   places: readonly (Place | null)[]
 }>
 
@@ -81,7 +81,7 @@ export function scriptOf(rounds: readonly RoundShape[], first: readonly object[]
   })
   rules.reverse()
   return {
-    script: { steps: [...first, ...rules.map(item => item.rule)] },
+    script: { steps: [...first, ...rules.map(item => item.rule)], usage: true },
     places: [...first.map(() => null), ...rules.map(item => item.place)],
   }
 }

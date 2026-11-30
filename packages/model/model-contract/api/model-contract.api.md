@@ -82,6 +82,7 @@
 - `MediaFrame` · `live-call.d.ts`
 - `MediaMeasurementFact` · `profile.d.ts`
 - `MediaWrite` · `live-call.d.ts`
+- `MessagesWitness` · `messages-witness.d.ts`
 - `MeterRepresentation` · `profile.d.ts`
 - `ModalityRequirement` · `profile.d.ts`
 - `ModelAccountSnapshot` · `result-delivery-values.d.ts`
@@ -358,10 +359,13 @@
 - `decodeModelOperationRef` · `reference.d.ts`
 - `decodeReadId` · `identity-values.d.ts`
 - `encodeModelOperationRef` · `reference.d.ts`
+- `isJudgedModelRequest` · `judge-request.d.ts`
 - `judgeAdmit` · `judge-request.d.ts`
 - `judgeFixedModelRequest` · `judge-request.d.ts`
 - `judgeModelRequest` · `judge-request.d.ts`
 - `judgeReplayDeclaration` · `replay-values.d.ts`
+- `judgeStoredModelRequest` · `judge-request.d.ts`
+- `messagesWitness` · `messages-witness.d.ts`
 - `projectReplay` · `replay-values.d.ts`
 - `readCredentialLayer` · `credential-values.d.ts`
 - `requestHead` · `request-head.d.ts`
@@ -369,6 +373,7 @@
 - `resolveModelOperationRef` · `reference.d.ts`
 - `selectCredentialLayer` · `credential-values.d.ts`
 - `supplyOf` · `supply.d.ts`
+- `witnessed` · `messages-witness.d.ts`
 
 ## 入口 `./provider-asset` · `provider-asset.d.ts`
 
@@ -449,7 +454,7 @@ import type { AckInput, AckReceipt, Admission, CallContact, ControlState, Custod
 import type { MaterializationReceipt } from './provider-protocol.ts';
 import type { DurableEvidence } from './result.ts';
 import type { CallAccount } from '@omne-harness/call-account';
-import type { MessageId } from '@omne-harness/message';
+import type { MessagesWitness } from './messages-witness.ts';
 export type GrowingContentKind = 'text' | 'thinking' | 'tool-arguments' | 'voice';
 export type VisibleBlock = Readonly<{
     kind: 'sealed';
@@ -546,7 +551,7 @@ export type DispatchRecord = Readonly<{
         receipt: MaterializationReceipt;
         source: DurableEvidence;
     }> | null;
-    messages?: readonly MessageId[];
+    messages?: MessagesWitness;
     withoutReplay?: 'resend' | 'later';
     instants?: DispatchInstants;
     request?: string;
@@ -1455,6 +1460,12 @@ export interface ModelDriverHost<P> extends ModelInstanceHost<P> {
 }
 ```
 
+## 声明文件 `equality-digest.d.ts`
+
+```ts
+export declare function equalityDigest(text: string): string;
+```
+
 ## 声明文件 `fault-shape.d.ts`
 
 ```ts
@@ -1537,6 +1548,7 @@ export { decodeProviderName } from './provider-name.ts';
 export { MODEL_IDENTITY_MAX_LENGTH, MODEL_IDENTITY_PREFIXES, compareOutputCursors, decodeDispatchId, decodeModelCallId, decodeModelDiagnosticCursor, decodeModelDiagnosticId, decodeModelInstanceId, decodeModelOperationId, decodeOutputCursor, decodeResultVersion, decodeRevision, } from './identity-values.ts';
 export { deriveGuardControlOperation } from './guard-control.ts';
 export { replaySourceCall } from './replay-values.ts';
+export type { MessagesWitness } from './messages-witness.ts';
 export type { ModelInvocationParts, ModelInvocationRef, ModelReferenceFailure, ModelReferenceRejection, } from './reference.ts';
 export { MODEL_REFERENCE_MAX_LENGTH, encodeModelInvocationRef, decodeModelInvocationRef, resolveModelInvocationRef, } from './reference.ts';
 export { profileResolutionValue, readProfileResolution, judgeModelParameters, judgeToolDeclarations, } from './profile-codec.ts';
@@ -1561,11 +1573,25 @@ export declare function rejected(field: string, reason: ModelInputRejection['rea
     reason: 'type' | 'missing' | 'unknown-field' | 'accessor' | 'non-enumerable' | 'symbol-key' | 'prototype' | 'sparse' | 'cycle' | 'unreadable' | 'budget-nodes' | 'budget-depth' | 'budget-string' | 'budget-strings' | 'budget-array' | 'budget-members' | 'budget-key' | 'identity' | 'reserved' | 'value' | 'range' | 'duplicate' | 'selection' | 'adoption' | 'content' | 'message' | 'json' | 'integer';
 }>>;
 export declare function dataField(value: object, key: PropertyKey, field: string, arrayLength?: boolean): Outcome<PropertyDescriptor, ModelInputRejection>;
+export type TreeUsage = Readonly<{
+    nodes: number;
+    strings: number;
+    depth: number;
+}>;
+type Taken = Readonly<{
+    value: unknown;
+    usage: TreeUsage;
+}>;
+export declare const isJudgedTree: (value: unknown) => boolean;
+export declare function rememberJudged<T extends object>(tree: T, usage: TreeUsage): T;
 export declare class InputTree {
     private nodes;
     private strings;
+    private deepest;
     private readonly ancestors;
     constructor(admit?: boolean);
+    take(value: unknown, field: string, depth?: number): Outcome<Taken, ModelInputRejection>;
+    private fits;
     key(key: string, field: string): ModelInputRejection | null;
     copy(value: unknown, field: string, depth?: number): Outcome<unknown, ModelInputRejection>;
     private copyString;
@@ -1574,6 +1600,7 @@ export declare class InputTree {
 }
 export declare function freezeTree<T>(value: T): T;
 export declare function captureRoot(value: object, keys: readonly string[]): Outcome<void, ModelInputRejection>;
+export {};
 ```
 
 ## 声明文件 `judge-request.d.ts`
@@ -1592,7 +1619,9 @@ export type ModelAdmitCandidate<P> = Access<P> & Readonly<{
     request: unknown;
     consumer: unknown;
 }>;
+export declare const isJudgedModelRequest: (value: unknown) => value is FixedModelRequest;
 export declare function judgeFixedModelRequest(value: unknown): Outcome<FixedModelRequest, ModelInputRejection>;
+export declare function judgeStoredModelRequest(text: string): Outcome<FixedModelRequest, ModelInputRejection>;
 export declare function judgeModelRequest<K extends FixedModelRequest['kind']>(kind: K, value: unknown): Outcome<Extract<FixedModelRequest, {
     kind: K;
 }>, ModelInputRejection>;
@@ -1693,6 +1722,18 @@ export interface ModelLivePreparation<P> {
         source: Adoption;
     }>): Reply<LiveModelRequest>;
 }
+```
+
+## 声明文件 `messages-witness.d.ts`
+
+```ts
+import type { MessageId } from '@omne-harness/message';
+export type MessagesWitness = Readonly<{
+    count: number;
+    digest: string;
+}>;
+export declare function messagesWitness(ids: readonly MessageId[]): MessagesWitness;
+export declare function witnessed(witness: MessagesWitness, ids: readonly MessageId[]): readonly MessageId[] | null;
 ```
 
 ## 声明文件 `mint.d.ts`
@@ -2397,7 +2438,7 @@ export type ReplayProjection = Readonly<{
 ## 声明文件 `provider-asset.d.ts`
 
 ```ts
-import { type BodyContract, type CategoryDisplay } from '@omne-harness/assets';
+import { type SyncBodyContract, type CategoryDisplay } from '@omne-harness/assets';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { ModelModality } from './profile.ts';
 import { type ProviderName, type ReasoningEffort } from './root.ts';
@@ -2466,7 +2507,7 @@ export declare const MODEL_REASONING_EFFORTS = "model-reasoning-efforts";
 export type ModelProviderBodyRejection = 'not-an-object' | 'invalid-name' | 'name-mismatch' | 'invalid-endpoints' | 'invalid-protocol' | 'duplicate-protocol' | 'invalid-endpoint' | 'invalid-accounting' | 'invalid-credentials' | 'duplicate-credential' | 'invalid-models';
 export declare function parseModelProviderBody(body: unknown, capabilityName?: string): Outcome<ModelProviderBody, ModelProviderBodyRejection>;
 export declare function readModelProviderBody(body: unknown): ModelProviderBody | undefined;
-export declare function modelProviderBodyContract(): BodyContract;
+export declare function modelProviderBodyContract(): SyncBodyContract;
 export declare function preferencesOf(body: ModelProviderBody, switches: unknown, efforts: unknown): ProviderPreferences;
 export {};
 ```
@@ -2970,8 +3011,9 @@ export { compareRevisions, decodeReadId } from '../identity-values.ts';
 export type { ModelOperationParts, ModelOperationRef } from '../reference.ts';
 export { decodeModelOperationRef, encodeModelOperationRef, resolveModelOperationRef, } from '../reference.ts';
 export type { ModelAdmitCandidate, ModelInputRejection } from '../judge-request.ts';
-export { MODEL_INPUT_LIMITS, judgeAdmit, judgeFixedModelRequest, judgeModelRequest, } from '../judge-request.ts';
+export { MODEL_INPUT_LIMITS, judgeAdmit, judgeFixedModelRequest, isJudgedModelRequest, judgeStoredModelRequest, judgeModelRequest, } from '../judge-request.ts';
 export { requestHead, requestRepresentation } from '../request-head.ts';
+export { messagesWitness, witnessed } from '../messages-witness.ts';
 export { continuedMessages, judgeReplayDeclaration, projectReplay } from '../replay-values.ts';
 export { supplyOf, type ModelSupply } from '../supply.ts';
 ```
@@ -3407,6 +3449,7 @@ import type { Message } from '@omne-harness/message';
 import type { JsonValue } from '@omne-harness/json-text';
 import type { ModelInvocationRef } from './reference.ts';
 import type { DecisionAsk } from './decision-call.ts';
+import type { MessagesWitness } from './messages-witness.ts';
 import type { ModelModality, ParameterAdoption, ReplayDeclaration } from './profile.ts';
 declare const identity: unique symbol;
 export type Identity<K extends string> = string & {
@@ -3559,11 +3602,11 @@ export type DecisionsModelRequest = RequestCommon & DecisionsRequest;
 export type LiveModelRequest = RequestCommon & LiveRequest;
 export type FixedModelRequest = LlmModelRequest | DecisionsModelRequest | LiveModelRequest;
 export type LlmRequestHead = Readonly<Omit<LlmModelRequest, 'system' | 'messages' | 'tools'> & {
-    messageIds: readonly Message['id'][];
+    witness: MessagesWitness;
 }>;
 export type DecisionsRequestHead = Readonly<Omit<DecisionsModelRequest, 'ask'>>;
 export type LiveRequestHead = Readonly<Omit<LiveModelRequest, 'instructions' | 'history'> & {
-    messageIds: readonly Message['id'][];
+    witness: MessagesWitness;
 }>;
 export type FixedRequestHead = LlmRequestHead | DecisionsRequestHead | LiveRequestHead;
 export type Admit<P> = Mutation<P> & Readonly<{

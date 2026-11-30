@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { messagesWitness } from '@omne-harness/model-contract/provider'
 import { MemoryState } from '../src/testing/state.ts'
 import { createMemoryModelCommands } from '@omne-harness/model/testing'
 import { callCommands, recoveryCommands } from '../src/testing/calls.ts'
@@ -30,7 +31,10 @@ it('admission freezes input, isolates tenants and recognizes a legally reminted 
   const record = unbox(await f.commands.loadRecovery(f.admit))
   expect(unbox(await f.commands.loadRequest(f.admit))).toEqual(f.admit.request)
   const { system: _system, messages, tools: _tools, ...head } = f.admit.request
-  expect(record.request).toEqual({ ...head, messageIds: messages.map(message => message.id) })
+  expect(record.request).toEqual({
+    ...head,
+    witness: messagesWitness(messages.map(message => message.id)),
+  })
   expect(record.initiator).toEqual({ owner: 'identity', subject: 'trusted', revision: '1' })
   expect(record.tasks).toEqual(['execute'])
 })

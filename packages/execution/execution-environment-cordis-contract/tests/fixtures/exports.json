@@ -85,6 +85,26 @@
               "name": "CallerClassMismatch",
               "kind": "class",
               "pending": false
+            },
+            {
+              "name": "EXECUTION_PROVIDERS_POINT",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "EXECUTION_FACILITIES_POINT",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "executionProvidersContract",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "executionFacilitiesContract",
+              "kind": "value",
+              "pending": false
             }
           ]
         }

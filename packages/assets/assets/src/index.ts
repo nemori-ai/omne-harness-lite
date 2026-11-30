@@ -2,6 +2,7 @@ export {
   capabilityId,
   refusal,
   type BodyContract,
+  type SyncBodyContract,
   type CapabilityId,
   type Declarations,
   type JudgeContext,
@@ -55,6 +56,8 @@ export { isReadBody, readBodyText, readSnapshot } from './read-body.ts'
 export {
   admitCategory,
   categoryViewOf,
+  askedBy,
+  contractsFor,
   createCategoryPoint,
   unknownCategory,
   type CategoryContribution,
@@ -63,6 +66,9 @@ export {
   type CategoryPoint,
   type CategoryReading,
   type CategoryUnusable,
+  type AskedCategories,
+  type CategoryAsker,
+  type CategoryContracts,
   type CategoryView,
   type CreationMode,
 } from './category-point.ts'
@@ -92,10 +98,12 @@ export {
   type HeldScope,
 } from './held.ts'
 export {
+  UNKNOWN_PUBLISHER,
   createTenantPublishing,
   publishRefusal,
   publishStanding,
   type PublishContent,
+  type Publisher,
   type PublishStanding,
   type TenantActing,
   type TenantPublisher,
@@ -103,7 +111,11 @@ export {
   type TenantPublishOutcome,
   type TenantPublishRequest,
 } from './publishing.ts'
-export { projectAssetSettings, type AssetSettingsProjection } from './settings.ts'
+export {
+  projectAssetSettings,
+  projectOfficialSettings,
+  type AssetSettingsProjection,
+} from './settings.ts'
 export {
   createTenantManagement,
   type AssetContent,
@@ -144,6 +156,7 @@ export {
   type CategoryEffect,
   type ChangeImpact,
   type ClientLine,
+  type CodeMember,
   type RefusedLine,
   type HeldEffectPorts,
   type ImpactLine,

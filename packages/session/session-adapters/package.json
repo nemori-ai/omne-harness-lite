@@ -63,14 +63,15 @@
     "immutable": "catalog:"
   },
   "devDependencies": {
+    "@omne-harness/agent-context": "workspace:*",
+    "@omne-harness/dynamis-cordis": "workspace:*",
+    "@omne-harness/request-context": "workspace:*",
+    "@omne-harness/runtime-context": "workspace:*",
+    "@omne-harness/sqlite-provider": "workspace:*",
+    "@omne-harness/static-scope-holder": "workspace:*",
     "@types/node": "catalog:",
     "fast-check": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:",
-    "@omne-harness/agent-context": "workspace:*",
-    "@omne-harness/request-context": "workspace:*",
-    "@omne-harness/runtime-context": "workspace:*",
-    "@omne-harness/static-scope-holder": "workspace:*",
-    "@omne-harness/sqlite-provider": "workspace:*"
+    "vitest": "catalog:"
   }
 }

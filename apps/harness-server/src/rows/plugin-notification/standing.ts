@@ -7,6 +7,7 @@ import {
 } from '@omne-harness/notification-contract'
 import type { ReportedClient } from '@omne-harness/plugin-access'
 import type { ListedPlugin, ListedPlugins } from '@omne-harness/plugin-host-local'
+import type { Kept } from '@omne-harness/plugin-protocol'
 import type { StaticBlock, SuppliedBlockDescriptor } from '@omne-harness/runtime-context-contract'
 import { ARRIVAL_TYPES } from './arrivals.ts'
 
@@ -53,7 +54,24 @@ export function createFirstSeen(now: () => string): FirstSeen {
   }
 }
 
-type Failed = Readonly<{ plugin: string; clients: number; held: boolean; reason: string | null }>
+type Failed = Readonly<{
+  plugin: string
+  clients: number
+  held: boolean
+  reason: string | null
+  server?: boolean
+}>
+
+function stoppedOf(plugins: readonly ListedPlugin[], server: ReadonlyMap<string, Kept>): Failed[] {
+  return plugins
+    .filter(plugin => plugin.enabled)
+    .flatMap(plugin => {
+      const state = server.get(plugin.name)
+      if (state?.kind !== 'held' || state.reason === undefined) return []
+      if (`sha256:${state.version}` !== plugin.held.version) return []
+      return [{ plugin: plugin.name, clients: 0, held: true, reason: state.reason, server: true }]
+    })
+}
 
 /** A plugin counts as failed where a client says so of the version the tenant holds now; one that waits is not failed. */
 function failedOf(plugins: readonly ListedPlugin[], clients: readonly ReportedClient[]): Failed[] {
@@ -83,10 +101,12 @@ function failedOf(plugins: readonly ListedPlugin[], clients: readonly ReportedCl
     })
 }
 
-function titleOf({ plugin, clients, held, reason }: Failed): string {
-  const what = held
-    ? '被停掉了：应用连着两次带着它起不来'
-    : `${clients > 1 ? `在 ${String(clients)} 个客户端` : ''}装不上${reason === null ? '' : `：${reason}`}`
+function titleOf({ plugin, clients, held, reason, server }: Failed): string {
+  const what = server
+    ? `被停掉了：${reason ?? ''}`
+    : held
+      ? '被停掉了：应用连着两次带着它起不来'
+      : `${clients > 1 ? `在 ${String(clients)} 个客户端` : ''}装不上${reason === null ? '' : `：${reason}`}`
   return [...`plugin ${plugin} ${what}`].slice(0, TITLE_MAX).join('')
 }
 
@@ -95,8 +115,11 @@ export function standingItemsOfFailures(
   plugins: readonly ListedPlugin[],
   clients: readonly ReportedClient[],
   first: FirstSeen,
+  server: ReadonlyMap<string, Kept> = new Map(),
 ): readonly StandingItem[] {
-  const failed = failedOf(plugins, clients)
+  const stopped = stoppedOf(plugins, server)
+  const named = new Set(stopped.map(each => each.plugin))
+  const failed = [...stopped, ...failedOf(plugins, clients).filter(each => !named.has(each.plugin))]
   const since = first.since(
     tenant,
     failed.map(each => each.plugin),
@@ -132,6 +155,7 @@ export type LoadFailurePorts = Readonly<{
   listed(tenant: string): Promise<ListedPlugins>
   /** What the connected clients of a tenant told; undefined when that cannot be read now. */
   reports(tenant: string): readonly ReportedClient[] | undefined
+  server?(tenant: string): ReadonlyMap<string, Kept> | null
   now(): string
 }>
 
@@ -146,7 +170,8 @@ export function loadFailuresBlock(ports: LoadFailurePorts): StaticBlock {
       const holding = text === null || clients === undefined ? undefined : await ports.listed(text)
       if (text === null || clients === undefined || holding?.kind !== 'read')
         return { kind: 'unknown' } as const
-      const value = standingItemsOfFailures(text, holding.plugins, clients, first)
+      const server = ports.server?.(text) ?? new Map<string, Kept>()
+      const value = standingItemsOfFailures(text, holding.plugins, clients, first, server)
       return { kind: 'value', value } as const
     },
   })

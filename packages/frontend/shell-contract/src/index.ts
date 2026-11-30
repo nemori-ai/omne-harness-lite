@@ -21,7 +21,7 @@ export {
   type ToastTone,
 } from './toast-store.ts'
 export { FLOAT_GRIP_ATTRIBUTE, ShellAssemblyError, slots } from './slots.ts'
-export { actionsContract, keymapContract, shellContracts } from './placement.ts'
+export { actionsContract, shellContracts } from './placement.ts'
 export { GRANTS_ITSELF, NO_TENANT, READ_FOR_ALL, SPEAKS_AS_SYSTEM } from './closed.ts'
 export { defineKeyedPoint, definePoint, defineRenderPoint } from './point.ts'
 export {
@@ -32,11 +32,13 @@ export {
   type UnreachableDrawing,
 } from './projection.ts'
 export {
+  KEYMAP_POINT,
   LAYOUT_POINT,
   RENDER_POINT,
   STYLE_POINT,
   TOKENS_POINT,
   changesOn,
+  keymapContract,
   lookScope,
   tenantScope,
   valueFault,
@@ -44,7 +46,9 @@ export {
   type ClientGuestForm,
   type GuestFormContext,
   type Conflict,
+  type KeyItem,
   type LayoutItem,
+  type SidebarSide,
   type PartState,
   type PartStyle,
   type PhraseItem,
@@ -66,6 +70,7 @@ export {
   type PartDeclaration,
   type PartDeclarer,
   type PartDepth,
+  type PartClosed,
   type PartDrawer,
   type PartProps,
   type PartRender,
@@ -110,7 +115,7 @@ export type {
   FloatItem,
   FloatNote,
   FloatProps,
-  KeymapItem,
+  PersonKeys,
   GateItem,
   GateProps,
   ItemOf,

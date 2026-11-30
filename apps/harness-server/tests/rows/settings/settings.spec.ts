@@ -486,6 +486,7 @@ describe('the settings row in a serve tree', () => {
     expect(rowDeclarationOf(settingsRow)).toEqual({
       row: 'settings',
       implementation: 'real',
+      swap: 'rerun',
       manifest: {
         provides: ['settingsSecretItems'],
         injects: ['settingsSecretCustody'],

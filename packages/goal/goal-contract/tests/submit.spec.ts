@@ -490,6 +490,8 @@ describe('readings handed in to a goal', () => {
     it('each command is read by its own exit code, and one that did not pass among several brings the batch back', () => {
       const twice = bodyOf()
       const [first, second, third] = twice.criteria
+      if (first === undefined || second === undefined || third === undefined)
+        throw new Error('the body has three criteria')
       const body = {
         ...twice,
         criteria: [first, second, { ...third, evidence: first.evidence }],
