@@ -222,7 +222,9 @@ describe('the working directory of a session that selected a DRB', () => {
     expect(await b.at('drb_1', HELD)).toEqual({ kind: 'commit', value })
     const { principal, tenant } = access
     expect(b.asked).toEqual([{ principal, tenant, drb: 'drb_1' }])
-    expect(await b.at('drb_1', [...HELD, committed('step-1', value)])).toEqual({ kind: 'refreshed' })
+    expect(await b.at('drb_1', [...HELD, committed('step-1', value)])).toEqual({
+      kind: 'refreshed',
+    })
   })
 
   it('commits the new value when the order of the roots changed', async () => {
@@ -278,7 +280,13 @@ describe('the working directory of a session that selected a DRB', () => {
     })
     for (const bad of [
       { state: 'unusable', drb: 'drb_1', workspace: 'w', instance: 'i', reason: 'r' },
-      { state: 'drb', drb: 'drb_1', roots: [{ member: 'm1', directory: '/a' }], directory: '/a', files: {} },
+      {
+        state: 'drb',
+        drb: 'drb_1',
+        roots: [{ member: 'm1', directory: '/a' }],
+        directory: '/a',
+        files: {},
+      },
       { state: 'drb', drb: 'drb_1', roots: [], files: {} },
     ])
       expect(schema.safeParse(bad).success, JSON.stringify(bad)).toBe(false)

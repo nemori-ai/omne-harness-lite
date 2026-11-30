@@ -804,7 +804,10 @@ describe('the scope a Skills call names', () => {
       key: 'run_1',
       drb: 'drb_0123456789',
     })
-    expect(turnScopeOf(snapshot({ changes: [toDrb] }))).toEqual({ key: 'run_1', drb: 'drb_0123456789' })
+    expect(turnScopeOf(snapshot({ changes: [toDrb] }))).toEqual({
+      key: 'run_1',
+      drb: 'drb_0123456789',
+    })
     expect(turnScopeOf(snapshot({ changes: [toDrb, at] }))).toEqual({ key: 'run_1' })
     expect(turnScopeOf(snapshot({ changes: [toDrb], run: { kind: 'none' } }))).toBeNull()
   })
