@@ -4,8 +4,8 @@
   "suite": "two-tenants",
   "tier": "short",
   "workload": "wl-6492f42c05e4",
-  "assembly": "asm-7c54f1b44799",
-  "commit": "3066b5046b693d6a55962bd505a4d90a1029d0be",
+  "assembly": "asm-a29a9e077bd0",
+  "commit": "ea1ae65ea154511e398c41d25d3382b16978b72a",
   "counts": {
     "calls of the quiet tenant refused": 0
   },
