@@ -16,19 +16,23 @@ export type UnitOrigin = Readonly<{ unit: string; depth: number }>
 export const unitRecord = ({ unit, depth }: UnitOrigin): string =>
   JSON.stringify([RECORD, 1, depth, unit])
 
-/** The unit an origin record names, or null when the record is not one of this member. */
-export function unitOfRecord(record: unknown): UnitOrigin | null {
-  if (typeof record !== 'string') return null
-  let read: unknown
+function parsed(record: unknown): unknown {
   try {
-    read = JSON.parse(record)
+    return JSON.parse(String(record))
   } catch {
     return null
   }
+}
+
+/** The unit an origin record names, or null when the record is not one of this member. */
+export function unitOfRecord(record: unknown): UnitOrigin | null {
+  const read = parsed(record)
   if (!Array.isArray(read) || read.length !== 4) return null
   const [family, version, depth, unit] = read as unknown[]
-  if (family !== RECORD || version !== 1 || typeof unit !== 'string' || unit === '') return null
-  return typeof depth === 'number' && Number.isInteger(depth) && depth >= 1 ? { unit, depth } : null
+  const named = family === RECORD && version === 1 && typeof unit === 'string' && unit !== ''
+  return named && Number.isInteger(depth) && (depth as number) >= 1
+    ? { unit, depth: depth as number }
+    : null
 }
 
 /** The input one unit is: a system reminder whose identities come from the input identity, so a unit sent again is the same input. */

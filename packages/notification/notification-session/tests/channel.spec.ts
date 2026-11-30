@@ -44,11 +44,14 @@ const failure = (kind: SessionFailure['kind']): Accepted => ({
 describe('the session input channel', () => {
   it('is the channel session-input, stays in this system and takes a session as its address', async () => {
     const { channel } = world()
-    expect([channel.name, channel.leavesSystem, channel.defaultMinIntervalMs]).toEqual([
-      SESSION_INPUT,
-      false,
-      600_000,
-    ])
+    expect({ ...channel, address: channel.address.hint, deliver: null }).toEqual({
+      name: SESSION_INPUT,
+      label: '会话输入',
+      address: '一个会话的标识',
+      leavesSystem: false,
+      defaultMinIntervalMs: 600_000,
+      deliver: null,
+    })
     expect([await channel.address.accepts(SESSION), await channel.address.accepts('')]).toEqual([
       true,
       false,
@@ -82,8 +85,24 @@ describe('the session input channel', () => {
         text: unitText(unit('u1', single('e1'))),
       },
     ])
-    expect(value.origin.owner).toBe(UNIT_ORIGIN_OWNER)
     expect(unitOfRecord(value.origin.record)).toEqual({ unit: 'u1', depth: 3 })
+    expect({ ...value, message: null }).toEqual({
+      kind: 'ordinary',
+      input: ids.input,
+      message: null,
+      origin: {
+        owner: UNIT_ORIGIN_OWNER,
+        record: '["notification-unit",1,3,"u1"]',
+        revision: '1',
+        digest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
+      },
+      source: NOTIFICATION_INPUT_SOURCE,
+    })
+    expect([value.message.id, value.message.blocks[0]?.id]).toEqual([
+      expect.stringMatching(/^msg_[0-9a-f]{40}$/u),
+      expect.stringMatching(/^blk_[0-9a-f]{32}$/u),
+    ])
+    expect(value.origin.digest.slice(7, 47)).toBe(value.message.id.slice(4))
   })
 
   it('sends the same unit again as the same input, and another unit as another', async () => {

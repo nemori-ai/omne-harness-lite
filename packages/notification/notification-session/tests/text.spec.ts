@@ -59,6 +59,28 @@ describe('the words of a unit', () => {
     )
   })
 
+  it('give a notification that points nowhere without that line, and name every emitter and scope', () => {
+    expect(unitText(unit('u1', single('e1'))).split('\n\n')[1]).toBe(
+      [
+        'Source: demo.things',
+        'Event type: changed',
+        'Emitted by: the source itself',
+        'Why you got it: the default of this event type',
+        'Its id: {"source":"demo.things","event":"e1"}',
+      ].join('\n'),
+    )
+    const lines = (change: Parameters<typeof single>[1]) =>
+      unitText(unit('u', single('e1', change)))
+    expect(lines({ emitter: { kind: 'person' } })).toContain('Emitted by: the owner')
+    expect(
+      lines({ cause: { kind: 'subscription', scope: { kind: 'all' }, note: null } }),
+    ).toContain('Why you got it: your subscription to every subject\n')
+    const prefix = { kind: 'subject-prefix', prefix: 'repo-' } as const
+    expect(lines({ cause: { kind: 'subscription', scope: prefix, note: null } })).toContain(
+      'Why you got it: your subscription to subjects that begin with repo-\n',
+    )
+  })
+
   it('give a digest as the count and the earliest few, and what else is open', () => {
     const listed = [entry('e1'), entry('e2', { emitter: { kind: 'agent', ref: 'writer' } })]
     const text = unitText(unit('u1', { kind: 'digest', count: 5, listed, standingOpen: 2 }))
@@ -72,6 +94,27 @@ describe('the words of a unit', () => {
           'and 3 more: Notifications inbox lists them.',
         ].join('\n'),
         'Standing items you subscribed to that are open now: 2.',
+        TOOL,
+      ].join('\n\n'),
+    )
+  })
+
+  it('give a digest that lists everything without a line of more, and one that lists nothing without a list', () => {
+    const all = unitText(
+      unit('u1', { kind: 'digest', count: 1, listed: [entry('e1')], standingOpen: 0 }),
+    )
+    expect(all).toBe(
+      [
+        `1 notification(s) wait in the inbox of this session. ${GRANTS}`,
+        'The earliest 1:\n- demo.things / changed, from the source itself, id {"source":"demo.things","event":"e1"}',
+        TOOL,
+      ].join('\n\n'),
+    )
+    const none = unitText(unit('u2', { kind: 'digest', count: 0, listed: [], standingOpen: 1 }))
+    expect(none).toBe(
+      [
+        `0 notification(s) wait in the inbox of this session. ${GRANTS}`,
+        'Standing items you subscribed to that are open now: 1.',
         TOOL,
       ].join('\n\n'),
     )
@@ -106,6 +149,10 @@ describe('the words of a unit', () => {
         'Source: demo.things\nEvent type: stuck\nTitle: The feed is stuck\nOpen since: 2026-11-30T08:00:00.000Z',
         'It stays open until its source closes it; nothing you do in the inbox closes it.',
       ].join('\n\n'),
+    )
+    const pointed = { ...item, locator: { kind: 'feed', ref: 'f-1' } }
+    expect(unitText(unit('u2', { kind: 'standing', item: pointed }))).toContain(
+      'Open since: 2026-11-30T08:00:00.000Z\nWhere it points: feed f-1\n\n',
     )
   })
 })

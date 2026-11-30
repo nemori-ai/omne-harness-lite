@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { InputId } from '@omne-harness/session-contract'
 import {
+  DEPTH_KINDS,
   unitInputOf,
   unitOfRecord,
   unitRecord,
@@ -74,6 +75,12 @@ describe('how deep the turn in progress stands', () => {
     expect(depth(woke('u1', 2), started('in-u1'))).toEqual({ depth: 2, complete: true })
   })
 
+  it('counts no input of another owner, whatever its record says, and reads the two kinds that tell a depth', () => {
+    expect(depth(started('in-person'), other)).toEqual({ depth: 0, complete: false })
+    expect(depth(started('x'), started('in-person'), other)).toEqual({ depth: 0, complete: true })
+    expect(DEPTH_KINDS).toEqual(['run.started', 'message.system_reminder'])
+  })
+
   it('takes no record that is not a unit of this member', () => {
     for (const record of [
       '',
@@ -84,6 +91,12 @@ describe('how deep the turn in progress stands', () => {
       '["notification-unit",1,1.5,"u"]',
       '["notification-unit",1,1,""]',
       '["other",1,1,"u"]',
+      '["notification-unit",1,1,7]',
+      '["notification-unit",1,"1","u"]',
+      '["notification-unit",1,1,"u",0]',
+      '["notification-unit",1,1]',
+      '7',
+      'null',
     ])
       expect(unitOfRecord(record)).toBeNull()
     expect(unitOfRecord(7)).toBeNull()

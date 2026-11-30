@@ -37,7 +37,7 @@ export function wakeDepthIn(
   const before = entries.slice(began + 1)
   const previous = before.findIndex(entry => entry.kind === RUN_STARTED)
   const since = entries.slice(0, began).flatMap(entry => unitIn(entry) ?? [])
-  const opening = (previous === -1 ? before : before.slice(0, previous))
+  const opening = before
     .flatMap(entry => unitIn(entry) ?? [])
     .filter(origin => initial.has(inputOf(origin.unit)))
   const depth = Math.max(0, ...[...since, ...opening].map(origin => origin.depth))
