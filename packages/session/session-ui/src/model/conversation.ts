@@ -171,7 +171,6 @@ function messageParts({ blocks, id }: MessageRead, prefix: string): Part[] {
   return parts
 }
 
-/** Keep delivered files at the tool message's position so closing its call details cannot hide them. */
 function toolMessageParts(entry: HistoryEntry, message: MessageRead): Part[] {
   const parts = messageParts(message, entry.entryId)
   const files = new Set(deliveredFiles([entry]).map(file => file.source.content))
