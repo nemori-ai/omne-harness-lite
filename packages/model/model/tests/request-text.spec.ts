@@ -1,6 +1,7 @@
+import { Hash } from 'node:crypto'
 import { afterEach, expect, it, vi } from 'vitest'
 import { judgeFixedModelRequest } from '@omne-harness/model-contract/provider'
-import { canonical, digest, modelRequestDigest } from '../src/testing/value.ts'
+import { canonical, digest, modelRequestDigest, writeFingerprint } from '../src/testing/value.ts'
 import { request, unbox } from './memory-fixture.ts'
 
 afterEach(() => {
@@ -21,6 +22,28 @@ it('writes the text of a request the judge has judged once, for every digest it 
   expect(first).toBe(digest(fields(copied)))
   expect(alone).toBe(modelRequestDigest(copied))
   expect(canonical(judged)).toBe(canonical(copied))
+})
+
+it('hashes a judged request once, and a write fingerprint names it by that digest', () => {
+  const judged = unbox(judgeFixedModelRequest(request))
+  const copied = unbox(judgeFixedModelRequest(structuredClone(request)))
+  const other = unbox(judgeFixedModelRequest({ ...structuredClone(request), toolChoice: 'auto' }))
+  const write = (given: unknown) => ({ call: 'c', operation: 'o', request: given })
+  expect(modelRequestDigest(judged)).toBe(modelRequestDigest(copied))
+  const update = vi.spyOn(Hash.prototype, 'update')
+  const first = writeFingerprint(write(judged))
+  const hashed = update.mock.calls.reduce((sum, [text]) => sum + String(text).length, 0)
+  expect(hashed).toBeLessThan(canonical(judged).length)
+  expect(writeFingerprint(write(copied))).toBe(first)
+  expect(writeFingerprint(write(other))).not.toBe(first)
+  expect(writeFingerprint({ ...write(judged), call: 'd' })).not.toBe(first)
+})
+
+it('names a plain request in a write fingerprint by its whole text', () => {
+  const plain = structuredClone(request)
+  const before = writeFingerprint({ call: 'c', request: plain })
+  Object.assign(plain, { toolChoice: 'auto' })
+  expect(writeFingerprint({ call: 'c', request: plain })).not.toBe(before)
 })
 
 it('writes the text of any other value anew, so a change in it shows', () => {

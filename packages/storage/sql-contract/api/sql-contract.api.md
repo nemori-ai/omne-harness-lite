@@ -88,6 +88,7 @@
 - `combinationManifest` · `manifest.d.ts`
 - `commitRejectionNature` · `rejection.d.ts`
 - `inputDigestV2` · `digest.d.ts`
+- `inputDigestV2Written` · `digest.d.ts`
 - `manifestDigest` · `manifest.d.ts`
 
 ## 入口 `./cordis` · `cordis.d.ts`
@@ -204,6 +205,7 @@ declare module '@deepseek-ai/cordis' {
 ```ts
 import type { CommitRequestV2 } from './types.ts';
 export declare function inputDigestV2(request: CommitRequestV2): string;
+export declare function inputDigestV2Written(request: CommitRequestV2, written: readonly string[]): string;
 ```
 
 ## 声明文件 `fields.d.ts`
@@ -232,7 +234,7 @@ export declare function clipDiagnostic(text: string, limit: number): string;
 ```ts
 export type * from './types.ts';
 export { combinationManifest, manifestDigest } from './manifest.ts';
-export { inputDigestV2 } from './digest.ts';
+export { inputDigestV2, inputDigestV2Written } from './digest.ts';
 export { commitRejectionNature, type RejectionNature } from './rejection.ts';
 ```
 

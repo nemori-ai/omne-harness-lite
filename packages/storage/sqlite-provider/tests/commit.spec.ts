@@ -1,7 +1,12 @@
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CommitResultV2, FactCommandV2, RolledBackV2 } from '@omne-harness/sql-contract'
+import {
+  inputDigestV2,
+  type CommitResultV2,
+  type FactCommandV2,
+  type RolledBackV2,
+} from '@omne-harness/sql-contract'
 import { unpackText } from '@omne-harness/sql-contract/worker'
 import { canonicalJson } from '../src/json.ts'
 import { tick } from './gate.ts'
@@ -132,6 +137,19 @@ describe('execution and evidence', () => {
       recalled: undefined,
     })
     expect(rows('select count(*) n from t_ledger')).toEqual([{ n: 1 }])
+  })
+
+  it('keeps in the receipt the input digest the contract gives for the whole request', async () => {
+    const provider = await ready()
+    const request = commitRequest(built, {
+      commands: [
+        command('auditor'),
+        command('ledger', { note: 'z', nested: { b: [1, 'é'], a: null } }),
+      ],
+    })
+    const committed = await provider.storage.commit(request)
+    if (committed.kind !== 'committed') throw new Error(committed.kind)
+    expect(committed.inputDigest).toBe(inputDigestV2(request))
   })
 
   it('stores the receipt in the packed text form and recalls it as it was committed', async () => {
@@ -407,7 +425,7 @@ describe('rejection order (SPEC 7.2, adjacent steps)', () => {
       expect(diagnosticOf(result)).toMatch(/^command_limit: maxRequestBytes 5\d\d\d > 5000$/)
     })
 
-    it('judges the facts of a command twice before it is sent: once for the limits, once for the digest of the input', async () => {
+    it('judges the facts of a command once before it is sent: the digest of the input takes the text written for the limits', async () => {
       const { storage } = await ready()
       const marker = `marker-${'m'.repeat(64)}`
       const judged = vi.spyOn(String.prototype, 'isWellFormed')
@@ -415,7 +433,7 @@ describe('rejection order (SPEC 7.2, adjacent steps)', () => {
         await storage.commit(
           commitRequest(built, { commands: [command('ledger', { text: marker })] }),
         )
-        expect(judged.mock.contexts.filter(each => String(each) === marker)).toHaveLength(2)
+        expect(judged.mock.contexts.filter(each => String(each) === marker)).toHaveLength(1)
       } finally {
         judged.mockRestore()
       }

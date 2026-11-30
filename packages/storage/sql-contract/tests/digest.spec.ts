@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   combinationManifest,
   inputDigestV2,
+  inputDigestV2Written,
   manifestDigest,
   type CommitRequestV2,
   type SqlMaterialCatalog,
@@ -238,5 +239,69 @@ describe('inputDigestV2', () => {
     expect(() =>
       inputDigestV2(request([{ participant: 'p', facts: { v: value as never } }])),
     ).toThrow(TypeError)
+  })
+})
+
+describe('inputDigestV2Written', () => {
+  const canonical = (value: unknown): string => {
+    if (value === null || typeof value !== 'object') return JSON.stringify(value)
+    if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
+    const entries = Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(',')}}`
+  }
+  const commandText = (command: CommitRequestV2['commands'][number]) =>
+    canonical({ participant: command.participant, facts: command.facts })
+
+  function random(seed: number) {
+    let state = seed
+    return () => {
+      state = (Math.imul(state, 1103515245) + 12345) >>> 0
+      return state / 2 ** 32
+    }
+  }
+  function valueOf(next: () => number, depth: number): unknown {
+    const pick = next()
+    if (depth > 2 || pick < 0.3) return Math.floor(next() * 1000) - 500
+    if (pick < 0.5) return `t${String(Math.floor(next() * 50))}é\u{1F600}`
+    if (pick < 0.6) return next() < 0.5
+    if (pick < 0.65) return null
+    if (pick < 0.8)
+      return Array.from({ length: Math.floor(next() * 3) }, () => valueOf(next, depth + 1))
+    return Object.fromEntries(
+      Array.from({ length: Math.floor(next() * 4) }, (_, at) => [
+        `k${String.fromCharCode(97 + Math.floor(next() * 26))}${String(at)}`,
+        valueOf(next, depth + 1),
+      ]),
+    )
+  }
+
+  it('equals the digest of the whole request for 200 random requests, given the text of each command', () => {
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const next = random(seed)
+      const names = ['session', 'agent', 'model', 'tool', 'execution-record']
+      const commands = names
+        .filter(() => next() < 0.6)
+        .map(participant => ({
+          participant,
+          facts: { value: valueOf(next, 0) as never },
+        }))
+      if (commands.length === 0) continue
+      const given = request(commands.reverse())
+      expect(inputDigestV2Written(given, given.commands.map(commandText))).toBe(
+        inputDigestV2(given),
+      )
+    }
+  })
+
+  it('takes each text at the place of its command, so another text is another digest', () => {
+    const commands = [
+      { participant: 'b', facts: { v: 1 } },
+      { participant: 'a', facts: { v: 2 } },
+    ]
+    const given = request(commands)
+    const texts = given.commands.map(commandText)
+    expect(inputDigestV2Written(given, [texts[1] ?? '', texts[0] ?? ''])).not.toBe(
+      inputDigestV2(given),
+    )
   })
 })

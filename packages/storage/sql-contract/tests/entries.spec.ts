@@ -42,6 +42,7 @@ describe('runtime exports of the entries', () => {
       'combinationManifest',
       'commitRejectionNature',
       'inputDigestV2',
+      'inputDigestV2Written',
       'manifestDigest',
     ])
   })
