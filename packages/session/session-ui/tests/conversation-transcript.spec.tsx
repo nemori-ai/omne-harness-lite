@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { TranscriptRow } from '../src/view/transcript-arrivals.tsx'
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
+import { userMessageId } from '@omne-harness/session-protocol'
 import {
   assistantEntry,
+  deliveredEntry,
   deltaTree,
   listed,
   listPage,
@@ -220,4 +222,143 @@ it('从搜索跳来的那一行落定一次（不透明度 .6 到 1），不再�
   ])
   view.rerender(row(false))
   expect(animate).toHaveBeenCalledTimes(1)
+})
+
+const inputOf = (body: unknown): string => (body as { inputId: string }).inputId
+
+async function sentInto(fake: FakeClient, text: string) {
+  fireEvent.change(composer(), { target: { value: text } })
+  fireEvent.keyDown(composer(), { key: 'Enter' })
+  await settle()
+  const sent = await fake.next('send-input')
+  return { sent, message: await userMessageId(inputOf(sent.body)) }
+}
+
+const userRows = () => [
+  ...transcript().querySelectorAll('.omne-transcript-row[data-speaker="user"]'),
+]
+
+it('发出的一句话从按下回车到日志记下它都是同一行：不卸下再挂上，不再到达一次', async () => {
+  const fake = createFakeClient()
+  await opened(fake)
+  const { sent, message } = await sentInto(fake, '在吗')
+  const row = userRows()[0]
+  expect(row?.querySelector('article')?.getAttribute('data-pending')).toBe('sending')
+  sent.answer({ outcome: 'succeeded', body: { recovered: false } })
+  await act(async () => fake.observations[0]!.push(stateFrame(null, '2')))
+  await settle()
+  ;(await fake.next('read-history')).answer({
+    outcome: 'succeeded',
+    body: page([userEntry('1', '1', '在吗', message)], '2'),
+  })
+  await settle()
+  expect(userRows()).toEqual([row])
+  expect(row?.querySelector('article')?.hasAttribute('data-pending')).toBe(false)
+  expect(row?.textContent).toContain('在吗')
+})
+
+it('一轮在做时发的话排着：不画进转写，正在长的回复紧跟它回答的那句；轮到它时画在取走它的地方', async () => {
+  const fake = createFakeClient()
+  await opened(
+    fake,
+    [
+      userEntry('1', '1', '第一句', 'msg_a'),
+      plainEntry('2', '2', 'run.started', { run: 'run_1' }),
+      deliveredEntry('3', '2', '第一句', 'msg_a'),
+    ],
+    '2',
+  )
+  const observation = fake.observations[0]!
+  act(() => {
+    observation.push(stateFrame('run_1', '2'))
+    observation.push({
+      kind: 'snapshot',
+      projection: 'model-output-v1',
+      value: snapshotTree('1', '1', [['0', '第一句的回答']]),
+    })
+  })
+  await settle()
+  const { sent, message } = await sentInto(fake, '顺便说一下')
+  const said = () => userRows().map(row => row.textContent)
+  expect(said()).toEqual(['你第一句'])
+  sent.answer({ outcome: 'succeeded', body: { recovered: false } })
+  await settle()
+  const accepted = userEntry('4', '3', '顺便说一下', message)
+  await act(async () => observation.push(stateFrame('run_1', '3')))
+  await settle()
+  ;(await fake.next('read-history')).answer({
+    outcome: 'succeeded',
+    body: page([accepted], '3'),
+  })
+  await settle()
+  expect(said()).toEqual(['你第一句'])
+  expect([...transcript().querySelectorAll('article')].at(-1)?.textContent).toContain(
+    '第一句的回答',
+  )
+  await act(async () => observation.push(stateFrame('run_1', '5')))
+  await settle()
+  ;(await fake.next('read-history')).answer({
+    outcome: 'succeeded',
+    body: page(
+      [assistantEntry('5', '4', '第一句的回答'), deliveredEntry('6', '5', '顺便说一下', message)],
+      '5',
+    ),
+  })
+  await settle()
+  const order = [...transcript().querySelectorAll('.omne-message-body')].map(
+    body => body.textContent,
+  )
+  expect(order).toEqual(['第一句', '第一句的回答', '顺便说一下'])
+})
+
+it('按停止之后，回复已经写出的那段留在原处，下面一行写这一轮已取消', async () => {
+  const fake = createFakeClient()
+  await opened(
+    fake,
+    [userEntry('1', '1', '慢慢写', 'msg_a'), plainEntry('2', '2', 'run.started', { run: 'run_1' })],
+    '2',
+  )
+  const observation = fake.observations[0]!
+  act(() => {
+    observation.push(stateFrame('run_1', '2'))
+    observation.push({
+      kind: 'snapshot',
+      projection: 'model-output-v1',
+      value: snapshotTree('1', '1', [['0', '迁移说明的前半段']]),
+    })
+  })
+  await settle()
+  await act(async () => observation.push(stateFrame(null, '3')))
+  await settle()
+  ;(await fake.next('read-history')).answer({
+    outcome: 'succeeded',
+    body: page(
+      [plainEntry('3', '3', 'run.terminal', { terminal: { run: 'run_1', outcome: 'cancelled' } })],
+      '3',
+    ),
+  })
+  await settle()
+  const bodies = [...transcript().querySelectorAll('.omne-message-body')].map(
+    body => body.textContent,
+  )
+  expect(bodies).toEqual(['慢慢写', '迁移说明的前半段'])
+  expect(transcript().querySelector('article[data-live="true"]')).toBeNull()
+  expect(transcript().querySelector('.omne-marker')?.textContent).toBe('这一轮已取消')
+})
+
+it('没有发出的话下面有「重新发送」：按下带原话发一条新的输入，换下没发出的那一个', async () => {
+  const fake = createFakeClient()
+  await opened(fake)
+  const { sent } = await sentInto(fake, '在吗')
+  sent.answer({ outcome: 'unavailable' })
+  await settle()
+  const note = transcript().querySelector('article[data-pending="refused"] .omne-message-note')!
+  expect(note.textContent).not.toContain('可以重新发送')
+  fireEvent.click(within(note as HTMLElement).getByRole('button', { name: '重新发送' }))
+  await settle()
+  const again = await fake.next('send-input')
+  expect(JSON.stringify(again.body)).toContain('在吗')
+  expect(inputOf(again.body)).not.toBe(inputOf(sent.body))
+  const pending = [...transcript().querySelectorAll('article[data-pending]')]
+  expect(pending.map(article => article.getAttribute('data-pending'))).toEqual(['sending'])
 })

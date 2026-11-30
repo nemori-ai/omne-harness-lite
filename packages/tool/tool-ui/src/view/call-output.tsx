@@ -24,7 +24,7 @@ export function CallOutput({
     case 'unread':
       return <LoadingState label="正在读输出…" />
     case 'none':
-      return <p className="text-xs text-ink-muted">还没有可读的输出</p>
+      return <p className="omne-process-note">还没有可读的输出</p>
     case 'unreadable':
       return (
         <InlineNotice tone={NEUTRAL.has(view.reason) ? 'neutral' : 'caution'} detail={view.reason}>
@@ -32,11 +32,11 @@ export function CallOutput({
         </InlineNotice>
       )
     case 'text':
-      // The surface scrolls by itself under its header's rule; a finished output says nothing more.
+      // The newest lines stay in view; a finished output says nothing more.
       return (
         <div role="group" aria-label="调用的输出" {...toolCallOutput.props}>
-          <CodeSurface name="输出" text={view.text} />
-          {view.sealed ? null : <StateWord state="outputOpen" className="mt-1" />}
+          <CodeSurface name="输出" text={view.text} tail />
+          {view.sealed ? null : <StateWord state="outputOpen" />}
         </div>
       )
   }

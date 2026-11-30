@@ -214,14 +214,14 @@
 | 加载 | `LoadingState`、`LoadingIndicator` | 转圈；别处的骨架编排 |
 | 状态词 | `StateWord`（词来自状态词表） | 句子；自造的徽标 |
 | 回答过的请求变成了什么 | `ReceiptPill` | 还在等的决定 |
-| 一轮的过程行 | `TraceRow` 一族 | 日常的文案 |
+| 一轮的过程行：一行图标、名字、状态词，原地展开；行上的动作在行尾，悬停与聚焦时出现 | `ProcessLine`（对话里一次调用、推理、问询、提醒），`TraceRow` 一族 | 日常的文案；成员自己拼的 `TraceHeader` 加展开 |
 | 列表行的悬停与选中 | `GlideMenu` | 列表以外的行 |
 | 从几项里选一项作答，整行是目标 | `ChoiceList`、`ChoiceRow`：记号一列留 16 的宽，没选中时空着；选中的一行是纸色的底（与悬停、`GlideMenu` 的选中同一种）加浓墨的对勾，字是浓墨强字 | 几个互斥的设置值（分段控件或下拉） |
 | 几节里一次看一节，每节的状态一眼可见 | `DotPager`：一排圆点是一个 `tablist`，每节一个，空心琥珀是还等你、实心浓墨是齐了、危险色是出了事、淡墨是中性，正在看的那一个拉长；点圆点到那一节，焦点在圆点上时 ← → 与 Home、End 翻；右边「上一」「下一」两个图标钮，到头时 `aria-disabled`、焦点留着。几节放在一个 `omne-paged` 里叠在同一格，不在看的节带 `inert`：高度取最高的一节，翻页不改高度，贴底跟随的转写不滚，指针下的圆点与钮不动 | 只有一节；几个互斥的设置值（分段控件）；页与页之间的导航 |
 | 流内内容的展开与收起 | `Disclosure`，或 `DisclosureTrigger` 加 `DisclosureContent` | 浮层；裸的 `aria-expanded` 按钮 |
 | 「已保存」一类的回执 | `SaveReceipt` | 自己就是回执的控件（N1） |
 | 只读的事实 | `FactList`、`FactRow` | 能改的字段 |
-| 机器的文字（代码、原始报错、路径） | `CodeSurface` | 散文 |
+| 机器的文字（代码、原始报错、路径）；过高时到上限淡出，「看全部」原地展开，不在里面滚动；要看最新的几行（在写的输出）给 `tail` | `CodeSurface` | 散文 |
 | 有后果的确认 | `InlineConfirm`（带 `tone`）或 `ImpactPanel` | `window.confirm`、抽屉 |
 | 相对时间 | `Ago` | 手写的日期 |
 | 单列页 | `PageColumn` 加 `PageHeader` | 列表加阅读 |

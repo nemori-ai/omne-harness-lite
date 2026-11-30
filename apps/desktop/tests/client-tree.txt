@@ -254,6 +254,8 @@ system
           tool-ui#1  [effective]
         Code
           tool-ui#1  [effective]
+        Shell
+          tool-ui#1  [effective]
     shell
       shell.actions  [list, v1.2]
         assets.settings  [effective, assets-ui#1]
@@ -607,6 +609,8 @@ system
         tool.call-output
           tool-ui#1  [effective]
         tool.code-card
+          tool-ui#1  [effective]
+        tool.shell-call
           tool-ui#1  [effective]
         usage.card
           usage-ui#1  [effective]

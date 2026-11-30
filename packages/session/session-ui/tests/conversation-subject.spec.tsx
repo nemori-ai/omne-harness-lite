@@ -5,7 +5,15 @@ import { serveProtocol } from '@omne-harness/shell-contract/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { conversationTarget, createSessionUiModule } from '../src/cordis.ts'
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
-import { assistantEntry, listed, listPage, page, plainEntry, userEntry } from './fixtures/frames.ts'
+import {
+  assistantEntry,
+  deliveredEntry,
+  listed,
+  listPage,
+  page,
+  plainEntry,
+  userEntry,
+} from './fixtures/frames.ts'
 import { startShell, type TestShell } from './fixtures/shell.tsx'
 
 const TENANT =
@@ -55,15 +63,18 @@ async function conversationPage(): Promise<{
   return { fake, shell, show: subject => view.rerender(tree(subject)) }
 }
 
+// As the log holds a run: the words accepted, the run started, the words taken, the reply, the end.
 const RUNS = [
-  plainEntry('1', '1', 'run.started', { run: 'run_1' }),
-  userEntry('2', '2', '第一问'),
-  assistantEntry('3', '3', '第一答'),
-  plainEntry('4', '4', 'run.terminal', { terminal: { run: 'run_1', outcome: 'completed' } }),
-  plainEntry('5', '5', 'run.started', { run: 'run_2' }),
-  userEntry('6', '6', '第二问'),
-  assistantEntry('7', '7', '第二答'),
-  plainEntry('8', '8', 'run.terminal', { terminal: { run: 'run_2', outcome: 'completed' } }),
+  userEntry('1', '1', '第一问', 'msg_a'),
+  plainEntry('2', '2', 'run.started', { run: 'run_1' }),
+  deliveredEntry('3', '2', '第一问', 'msg_a'),
+  assistantEntry('4', '3', '第一答'),
+  plainEntry('5', '4', 'run.terminal', { terminal: { run: 'run_1', outcome: 'completed' } }),
+  userEntry('6', '5', '第二问', 'msg_b'),
+  plainEntry('7', '6', 'run.started', { run: 'run_2' }),
+  deliveredEntry('8', '6', '第二问', 'msg_b'),
+  assistantEntry('9', '7', '第二答'),
+  plainEntry('10', '8', 'run.terminal', { terminal: { run: 'run_2', outcome: 'completed' } }),
 ]
 
 const found = () =>

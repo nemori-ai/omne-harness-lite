@@ -509,6 +509,9 @@
     font-size: var(--omne-text-caption);
     font-variant-numeric: tabular-nums;
   }
+  .omne-background-call-action > .omne-background-call-id {
+    margin-left: var(--omne-space-inline);
+  }
   .omne-background-call-trigger > .omne-background-call-intent {
     flex: 1 1 auto;
     overflow: hidden;
@@ -640,11 +643,6 @@
     flex-shrink: 0;
     min-width: 0;
   }
-  /* A code block in a reply lays out at its own height from the first frame: skipped while off screen, it would stand
-   at a guessed height and change size as the transcript is scrolled to its end (3.3). */
-  .omne-conversation [data-streamdown='code-block'] {
-    content-visibility: visible !important;
-  }
   .omne-conversation > * + * {
     margin-top: var(--omne-space-block);
   }
@@ -760,107 +758,6 @@
     line-height: var(--omne-leading-wrapped);
   }
   .omne-placeholder {
-    color: var(--omne-ink-muted);
-    font-size: var(--omne-text-caption);
-  }
-  /* A process line (run-line.tsx in the source): the shared trace header on the column's own left edge, its label at
-   the interface size in weak ink, one line on a desk-sized window that wraps rather than being cut
-   (conversation.css `.conversation-run-line`). Machine strings in it are mono at the caption size, as the source's
-   tool names are (`font-mono text-xs`); the lightest line (a reminder) has no icon and no word. */
-  .omne-process {
-    min-width: 0;
-  }
-  .omne-process [data-trace-label] > span {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .omne-process-label {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 var(--omne-space-inline);
-    min-width: 0;
-  }
-  .omne-process[data-weight='light'] .omne-process-label {
-    font-size: var(--omne-text-caption);
-    font-weight: var(--omne-weight-regular);
-  }
-  .omne-process-name {
-    font-family: var(--omne-font-mono);
-    font-size: var(--omne-text-caption);
-    font-weight: var(--omne-weight-regular);
-  }
-  .omne-process-word {
-    color: var(--omne-ink-muted);
-    font-weight: var(--omne-weight-regular);
-  }
-  /* What a line unfolds reads under its words, past the chevron; it never widens the column, whatever it holds. */
-  .omne-process [data-expand-content] {
-    min-width: 0;
-  }
-  .omne-process-body {
-    display: flex;
-    flex-direction: column;
-    gap: var(--omne-space-inline);
-    min-width: 0;
-    padding: var(--spacing) 0 var(--omne-space-inline) calc(var(--spacing) * 5.5);
-  }
-  /* Reasoning: the reading face at the interface size in weak ink, no bubble, its own measure; headings inside it are
-   not raised (conversation.css `.conversation-run-reasoning`: 62ch in the source's face, which is 33em). */
-  .omne-process-reading {
-    min-width: 0;
-    max-width: 33em;
-    color: var(--omne-ink-muted);
-    font-family: var(--omne-font-reading);
-    font-size: var(--omne-text-ui);
-    line-height: var(--omne-leading-reading);
-    letter-spacing: var(--omne-reading-tracking);
-    overflow-wrap: anywhere;
-  }
-  .omne-process-reading .omne-prose :is(h1, h2, h3, h4) {
-    margin-block: 1em 0.3em;
-    font-size: 1em;
-  }
-  /* A reminder unfolds into a few lines of name and value in weak ink, never the text it gave the model. */
-  .omne-process-facts {
-    display: flex;
-    flex-direction: column;
-    margin: 0;
-    padding: 0;
-    color: var(--omne-ink-muted);
-    font-size: var(--omne-text-caption);
-    line-height: var(--omne-leading-wrapped);
-    list-style: none;
-    overflow-wrap: anywhere;
-  }
-  .omne-process-fact {
-    display: flex;
-    min-width: 0;
-  }
-  .omne-process-fact > .omne-process-term {
-    flex: none;
-    max-width: 50%;
-  }
-  .omne-process-fact > .omne-process-value {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  .omne-process-term,
-  .omne-process-value {
-    font-family: var(--omne-font-mono);
-  }
-  .omne-process-value {
-    white-space: pre-wrap;
-  }
-  /* A nested value is one line; the whole of it is in the hint. */
-  .omne-process-value[data-nested] {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .omne-process-note {
-    margin: 0;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
   }

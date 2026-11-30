@@ -125,6 +125,43 @@ describe('the controls of the run on show (C14)', () => {
   })
 })
 
+describe('a control on the line of a call (C14)', () => {
+  it('acts on the call whose line it is, and says under that line why it did not take', async () => {
+    const calls = messageEntry('2', '1', 'assistant', [
+      toolCallBlock('call_1', 'Shell', { intent: '第一件' }),
+      toolCallBlock('call_2', 'Shell', { intent: '第二件' }),
+    ])
+    const { fake } = await opened('run_1', [calls])
+    const first = screen.getAllByRole('button', { name: '这个调用' })[0]!
+    expect(first.closest('.omne-process')?.textContent).toContain('第一件')
+    expect(first.closest('[aria-hidden="true"]')).toBeNull()
+    fireEvent.pointerDown(first, { button: 0, ctrlKey: false })
+    fireEvent.click(await screen.findByRole('menuitem', { name: '转到后台' }))
+    const moved = await fake.next('background-call')
+    expect(moved.body).toMatchObject({ producer: { kind: 'tool', call: 'call_1' } })
+    moved.answer({ outcome: 'denied' })
+    await settle()
+    const notes = [...document.querySelectorAll('.omne-process-note[data-tone="danger"]')]
+    expect(
+      notes.map(note => note.closest('.omne-process')?.textContent?.includes('第一件')),
+    ).toEqual([true])
+    expect(notes[0]?.textContent).toMatch(/^没有转到后台：/u)
+    expect(notes[0]?.closest('[aria-hidden="true"]')).toBeNull()
+    fireEvent.pointerDown(first, { button: 0, ctrlKey: false })
+    fireEvent.click(await screen.findByRole('menuitem', { name: '转到后台' }))
+    const again = await fake.next('background-call')
+    again.answer({
+      outcome: 'succeeded',
+      body: { kind: 'requested', controlId: 'c', producer: { kind: 'tool', call: 'call_1' } },
+    })
+    await settle()
+    const pending = [...document.querySelectorAll('.omne-process-note[role="status"]')]
+    expect(pending.map(note => [note.textContent, note.getAttribute('data-tone')])).toEqual([
+      ['已请求转到后台，工具还没接手', null],
+    ])
+  })
+})
+
 describe('one command, whatever triggers it (C15)', () => {
   it('the stop button and the stop action ask Session the same thing of the same run', async () => {
     const { fake, action } = await opened('run_1')

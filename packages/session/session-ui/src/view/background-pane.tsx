@@ -59,6 +59,9 @@ function stopSteps(stop: NonNullable<BackgroundCallItem['stop']>) {
   ] as const
 }
 
+const drawn = (detail: ReactNode): boolean =>
+  Array.isArray(detail) ? detail.length > 0 : detail !== null && detail !== undefined
+
 /** One call: a process row that unfolds in place; 停止 is the one action at its end. */
 function CallRow({
   call,
@@ -97,7 +100,6 @@ function CallRow({
           onToggle={() => setOpen(was => !was)}
           className="omne-background-call-trigger"
         >
-          <span className="omne-background-call-id">{call.id}</span>
           <span className="omne-background-call-intent">
             {call.label.intent ?? '（没有写意图）'}
           </span>
@@ -124,6 +126,7 @@ function CallRow({
           <div className="omne-background-call-detail">
             <p className="omne-background-call-action">
               {preview !== '' || command === null ? tool : `${tool} ${command}`}
+              <span className="omne-background-call-id">{call.id}</span>
             </p>
             {preview === '' ? null : <CodeSurface name={command ?? '预览'} text={preview} />}
             {call.stop === null ? null : (
@@ -135,7 +138,7 @@ function CallRow({
                 ))}
               </FactList>
             )}
-            {call.lastLine === null ? null : (
+            {call.lastLine === null || drawn(detail) ? null : (
               <p className="omne-background-call-last">{call.lastLine}</p>
             )}
             {detail}
@@ -231,8 +234,15 @@ export function SideWithBackground({
 }) {
   const view = useBackgroundCalls(store, tenant, session)
   const count = view.kind === 'listed' ? view.calls.length : 0
+  const [shownFor, setShownFor] = useState<string | null>(null)
+  if (count > 0 && shownFor !== session) setShownFor(session)
   const pane = <BackgroundPane store={store} tenant={tenant} session={session} detail={detail} />
-  const all: readonly SideEntry[] =
-    count > 0 ? [...entries, { id: BACKGROUND_CALLS, label: '后台', count, node: pane }] : entries
+  const entry: SideEntry = {
+    id: BACKGROUND_CALLS,
+    label: '后台',
+    ...(count > 0 ? { count } : {}),
+    node: pane,
+  }
+  const all = count > 0 || shownFor === session ? [...entries, entry] : entries
   return <SidePanel entries={all} />
 }
