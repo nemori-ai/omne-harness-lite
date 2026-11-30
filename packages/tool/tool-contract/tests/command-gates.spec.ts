@@ -206,3 +206,48 @@ describe('a command whose gate the arguments of the call choose (T8, TL-55)', ()
     expect(implemented([CODE, CHANGE], undefined, chosen)).toHaveProperty('ok')
   })
 })
+
+describe('a gate may carry a ceiling its default is not wider than (关口的上界)', () => {
+  const RELEASE = { id: 'release', title: '释放', default: 'ask', ceiling: 'ask' } as const
+
+  it('keeps the ceiling in the definition, and a gate without one as it was', () => {
+    const judged = judgeToolDefinition(gated([READ, RELEASE], [undefined, { gate: 'release' }]))
+    if (!('ok' in judged) || judged.ok.kind !== 'commands') throw new Error('commands')
+    expect(judged.ok.gates).toEqual([READ, RELEASE])
+    expect(Object.keys(judged.ok.gates![0]!)).toEqual(['id', 'title', 'default'])
+    const made = implemented([READ, RELEASE], { gate: 'read' }, { gate: 'release' })
+    if (!('ok' in made) || made.ok.facts.implements.kind !== 'commands') throw new Error('made')
+    expect(made.ok.facts.implements.gates).toEqual([READ, RELEASE])
+  })
+
+  it('accepts each default not wider than the ceiling', () => {
+    for (const [pick, ceiling] of [
+      ['ask', 'ask'],
+      ['deny', 'ask'],
+      ['deny', 'deny'],
+    ])
+      expect(judgeToolDefinition(gated([{ ...READ, default: pick, ceiling }], []))).toHaveProperty(
+        'ok',
+      )
+  })
+
+  it('refuses a gate whose default is wider than its ceiling, naming the gate', () => {
+    for (const [pick, ceiling] of [
+      ['auto', 'ask'],
+      ['auto', 'deny'],
+      ['ask', 'deny'],
+    ])
+      expect(
+        judgeToolDefinition(gated([READ, { ...RELEASE, default: pick, ceiling }], [])),
+      ).toEqual({ failure: { field: 'gates[1].default', reason: 'wider-than-ceiling' } })
+    expect(implemented([{ ...RELEASE, default: 'auto' }], undefined, undefined)).toEqual({
+      failure: { field: 'gates[0].default', reason: 'wider-than-ceiling' },
+    })
+  })
+
+  it('refuses a ceiling that is not ask or deny', () => {
+    expect(judgeToolDefinition(gated([{ ...RELEASE, ceiling: 'auto' }], []))).toEqual({
+      failure: { field: 'gates[0].ceiling', reason: 'value' },
+    })
+  })
+})
