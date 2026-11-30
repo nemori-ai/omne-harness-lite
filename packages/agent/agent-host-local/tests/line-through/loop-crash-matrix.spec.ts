@@ -280,6 +280,42 @@ async function lostAfter(
   }
 }
 
+type Voided = Extract<LoopRecordEntry, { kind: 'voided' }>
+
+// A crash between a model call's intent and its admission leaves its result unknown: the next drive asks the Model,
+// which never took it, so the intent is voided and sent again under its next attempt (Agent SPEC 229). Past that, the
+// record is the straight one as of the first attempt: taking out each such void and the sending it voided costs two
+// commits apiece, and the call's action, reply consumption and the attempt its actions name go back to the first.
+function unvoided<R extends Readonly<{ entries: readonly LoopRecordEntry[]; commits: number }>>(
+  run: R,
+): R {
+  const resent = new Map<string, Voided>()
+  for (const entry of run.entries)
+    if (entry.kind === 'voided' && entry.again !== null) resent.set(entry.again, entry)
+  const firstOf = (voided: Voided): Voided => {
+    const earlier = resent.get(voided.action)
+    return earlier === undefined ? voided : firstOf(earlier)
+  }
+  const gone = new Set([...resent.values()].map(entry => entry.action))
+  const calls = new Set([...resent.values()].map(entry => entry.call))
+  const entries = run.entries.flatMap((entry): LoopRecordEntry[] => {
+    if (entry.kind === 'voided' && entry.again !== null) return []
+    if (entry.kind === 'fed' && entry.answer.kind === 'received' && calls.has(entry.call)) {
+      const consumption = entry.answer.consumption.replace(/\/main-a\d+\//, '/main/')
+      return [{ ...entry, answer: { ...entry.answer, consumption: consumption as ConsumptionId } }]
+    }
+    const asked = entry.kind === 'asked' ? (entry.request as { model?: number } | null) : null
+    if (entry.kind === 'asked' && asked?.model !== undefined && calls.has(asked.model))
+      return [{ ...entry, request: { ...asked, attempt: 0 } }]
+    if (entry.kind !== 'issued' || entry.target.kind !== 'model') return [entry]
+    if (gone.has(entry.target.action)) return []
+    const voided = resent.get(entry.target.action)
+    if (voided === undefined) return [entry]
+    return [{ ...entry, target: { ...entry.target, action: firstOf(voided).action } }]
+  })
+  return { ...run, entries, commits: run.commits - 2 * resent.size }
+}
+
 describe('C7: a loop execution loses its live drive after any commit', () => {
   it('goes on from its record each time: the same record, each call asked once, the execution settles', async () => {
     const straight = await straightRun()
@@ -294,7 +330,7 @@ describe('C7: a loop execution loses its live drive after any commit', () => {
     expect(straight.commits).toBeGreaterThan(8)
     const { processed: _once, ...same } = straight
     for (let freezeAfter = 1; freezeAfter < straight.commits; freezeAfter += 1)
-      expect({ freezeAfter, ...(await lostAfter(freezeAfter)) }).toEqual({
+      expect({ freezeAfter, ...unvoided(await lostAfter(freezeAfter)) }).toEqual({
         freezeAfter,
         ...same,
         settled: true,
@@ -309,7 +345,7 @@ describe('C3: a loop execution whose actions wait on cards loses its live drive 
     expect(straight).toMatchObject({ outcome: 'completed', models: 2, tools: 2, presents: 2 })
     const { processed: _once, ...same } = straight
     for (let freezeAfter = 1; freezeAfter < straight.commits; freezeAfter += 1)
-      expect({ freezeAfter, ...(await lostAfter(freezeAfter, person())) }).toEqual({
+      expect({ freezeAfter, ...unvoided(await lostAfter(freezeAfter, person())) }).toEqual({
         freezeAfter,
         ...same,
         settled: true,
@@ -325,7 +361,7 @@ describe('C2: a batch of two actions, each waiting on a person, loses its live d
     expect(straight).toMatchObject({ outcome: 'completed', models: 2, tools: 3, presents: 3 })
     const { processed: _once, ...same } = straight
     for (let freezeAfter = 1; freezeAfter < straight.commits; freezeAfter += 1)
-      expect({ freezeAfter, ...(await lostAfter(freezeAfter, person(), calls)) }).toEqual({
+      expect({ freezeAfter, ...unvoided(await lostAfter(freezeAfter, person(), calls)) }).toEqual({
         freezeAfter,
         ...same,
         settled: true,
@@ -359,7 +395,7 @@ describe('C4: a loop execution that compacts loses its live drive after any comm
     expect(straight).toMatchObject({ outcome: 'completed', models: 2, compactions: 1 })
     const { processed: _once, entries, ...same } = straight
     for (let freezeAfter = 1; freezeAfter < straight.commits; freezeAfter += 1) {
-      const lost = await lostAfter(freezeAfter, undefined, undefined, true)
+      const lost = unvoided(await lostAfter(freezeAfter, undefined, undefined, true))
       expect({ freezeAfter, ...lost, entries: comparable(lost.entries) }).toEqual({
         freezeAfter,
         ...same,

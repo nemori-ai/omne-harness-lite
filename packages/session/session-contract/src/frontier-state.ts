@@ -86,6 +86,8 @@ function consequenceKind(entry: SessionEntry): string | null {
         : 'call'
     case 'call.execution-fact':
       return 'producer'
+    case 'call.voided':
+      return 'call-voided'
     case 'extension.passage':
       return 'calls' in entry ? 'registered-waiting' : 'waiting'
     case 'control.progress':

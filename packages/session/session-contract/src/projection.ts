@@ -20,6 +20,7 @@ import type {
   ProducedResult,
 } from './values.ts'
 import type { Decision, EncodedEntry } from './judgments.ts'
+import type { HistoryEntry } from './faces.ts'
 import { validateReplayedConsequences } from './replay-validation.ts'
 import { validateObservation } from './observation-validation.ts'
 import { applyExtended } from './reduce-extended.ts'
@@ -64,6 +65,7 @@ export type SessionLogConsequence =
     }>
   | Readonly<{ kind: 'input-taken'; batch: InputBatch }>
   | Readonly<{ kind: 'call'; consumption: ConsumptionId; binding: CallBinding }>
+  | Readonly<{ kind: 'call-voided'; consumption: ConsumptionId; basis: DurableEvidence }>
   | Readonly<{
       kind: 'producer'
       consumption: ConsumptionId
@@ -189,6 +191,14 @@ function projectObservation(
           association: null,
         })
         break
+      case 'call-voided':
+        evidenceFields(consequence.basis, 'voided.basis')
+        append({
+          kind: 'call.voided',
+          consumption: consequence.consumption,
+          basis: consequence.basis,
+        })
+        break
       case 'producer': {
         validateBinding(draft, consequence.binding, observation.run)
         const registration = legacyRegistration(draft, consequence.consumption, consequence.binding)
@@ -249,28 +259,9 @@ function projectObservation(
         validateControlProgress(draft, consequence.progress)
         append({ kind: 'control.progress', progress: consequence.progress, fact: null })
         break
-      case 'ended': {
-        evidenceFields(consequence.disposition, 'ended.disposition')
-        if (consequence.cause !== null) evidenceFields(consequence.cause, 'ended.cause')
-        const terminal: RunTerminal = {
-          run: observation.run,
-          outcome: consequence.outcome,
-          evidence: consequence.disposition,
-        }
-        if (draft.run.kind !== 'active' || draft.run.run !== observation.run)
-          out.push(
-            encodeEntry({ kind: 'history.annotated', run: observation.run, terminal }, origin),
-          )
-        else {
-          out.push(
-            ...terminalEntries(draft, terminal, observation.source, {
-              ...consequence,
-              sequence: observation.sequence,
-            }).map(entry => ({ ...entry, origin })),
-          )
-        }
+      case 'ended':
+        out.push(...endedEntries(draft, observation, consequence, origin))
         break
-      }
       default: {
         const exhaustive: never = consequence
         return exhaustive
@@ -294,6 +285,27 @@ function projectObservation(
     ),
   )
   return entries(out)
+}
+
+// A Run's end: its terminal entries while it is the current Run, an annotation on its history once it is not.
+function endedEntries(
+  draft: WorkSnapshot,
+  observation: SessionLogObservation,
+  consequence: Extract<SessionLogConsequence, { kind: 'ended' }>,
+  origin: HistoryEntry['origin'],
+): EncodedEntry[] {
+  evidenceFields(consequence.disposition, 'ended.disposition')
+  if (consequence.cause !== null) evidenceFields(consequence.cause, 'ended.cause')
+  const terminal: RunTerminal = {
+    run: observation.run,
+    outcome: consequence.outcome,
+    evidence: consequence.disposition,
+  }
+  if (draft.run.kind !== 'active' || draft.run.run !== observation.run)
+    return [encodeEntry({ kind: 'history.annotated', run: observation.run, terminal }, origin)]
+  const sequence = observation.sequence
+  const entries = terminalEntries(draft, terminal, observation.source, { ...consequence, sequence })
+  return entries.map(entry => ({ ...entry, origin }))
 }
 
 function deferredConsequences(

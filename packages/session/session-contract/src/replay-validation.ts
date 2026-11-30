@@ -149,6 +149,9 @@ export function validateReplayedConsequences(
         if (consequence.cause !== null) evidenceFields(consequence.cause, 'ended.cause')
         if (consequence.end !== null) validateRunEnd(consequence.end)
         break
+      case 'call-voided':
+        evidenceFields(consequence.basis, 'voided.basis')
+        break
       case 'input-taken':
       case 'observed':
         break

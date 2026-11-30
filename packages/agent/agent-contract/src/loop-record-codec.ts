@@ -22,13 +22,11 @@ import {
   type LoopCompactionTask,
   type LoopData,
   type LoopEffectTarget,
-  type LoopFailure,
-  type LoopFailureCause,
   type LoopFinishTarget,
   type LoopIssueTarget,
-  type LoopOutcome,
   type LoopRecordEntry,
 } from './loop-record.ts'
+import type { LoopFailure, LoopFailureCause, LoopOutcome } from './loop-outcome.ts'
 import type { LoopAdmissionAnswer, LoopSlot, LoopVerdict } from './loop-act.ts'
 import type { DenialCategory } from './passages.ts'
 import { COMPACTION_FAILURES } from './compaction.ts'
@@ -38,7 +36,14 @@ type Plain = Readonly<Record<string, unknown>>
 type Read<T> = Outcome<T, string>
 
 const CATEGORIES = ['exception', 'invariant', 'rejected'] as const
-const CAUSES = ['no-reply', 'cannot-fit', 'compaction-failed', 'message-rejected'] as const
+const CAUSES = [
+  'no-reply',
+  'cannot-fit',
+  'compaction-failed',
+  'message-rejected',
+  'model-refused',
+] as const
+const REFUSALS = ['denied', 'invalid', 'unsupported'] as const
 const FITS = ['fixed', 'protected-floor', 'after-compaction'] as const
 const UNDONE = [...COMPACTION_FAILURES, 'cancelled'] as const
 const LIMITS = ['calls'] as const
@@ -138,6 +143,12 @@ function cause(value: Plain, extra: readonly string[]): Read<LoopFailureCause> {
     if (!('ok' in read)) return read
     const reason = oneOf(value['reason'], FITS, 'the reason it cannot fit')
     return 'ok' in reason ? succeed({ kind: kind.ok, reason: reason.ok }) : reason
+  }
+  if (kind.ok === 'model-refused') {
+    const read = fields(value, ['kind', 'failure', ...extra], 'the cause')
+    if (!('ok' in read)) return read
+    const refused = oneOf(value['failure'], REFUSALS, 'the refusal')
+    return 'ok' in refused ? succeed({ kind: kind.ok, failure: refused.ok }) : refused
   }
   if (kind.ok === 'compaction-failed') {
     const read = fields(value, ['kind', 'reason', ...extra], 'the cause')
@@ -430,6 +441,22 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
       return 'ok' in transition
         ? succeed({ kind: 'compacted', call, transition: transition.ok })
         : fail('the transition is not evidence')
+    },
+  ],
+  voided: [
+    ['action', 'cause', 'again', 'basis'],
+    (entry, call) => {
+      const action = actionOrNull(entry['action'])
+      if (!('ok' in action)) return action
+      if (action.ok === null) return fail('the voided intent names no action')
+      const cause = oneOf(entry['cause'], ['not-accepted', 'lost'] as const, 'the void cause')
+      if (!('ok' in cause)) return cause
+      const again = actionOrNull(entry['again'])
+      if (!('ok' in again)) return again
+      const basis = judgeEvidence(entry['basis'])
+      if (!('ok' in basis)) return fail('the basis of the void is not evidence')
+      const voided = { call, action: action.ok, cause: cause.ok, again: again.ok, basis: basis.ok }
+      return succeed({ kind: 'voided', ...voided })
     },
   ],
   custody: [

@@ -7,6 +7,7 @@ import type {
   DurableEvidence,
   Failure,
   LoopData,
+  LoopRecordView,
   Material,
   PendingCall,
   Preparation,
@@ -37,12 +38,17 @@ export const modelPosition = (execution: AgentExecutionId, call: number) =>
 export function modelPending(
   tenant: TenantId,
   execution: AgentExecutionId,
-  call: number,
+  [call, attempt]: readonly [number, number],
   action: ActionId,
   fixed: DurableEvidence,
 ): ModelPending {
-  return { kind: 'model', purpose: 'main', action, ...modelSeat(tenant, execution, call), fixed }
+  const seat = modelSeat(tenant, execution, call, attempt)
+  return { kind: 'model', purpose: 'main', action, ...seat, fixed }
 }
+
+/** Which attempt a model call is at: one more for each time the Model authoritatively took no call of it. */
+export const attemptOf = (view: Pick<LoopRecordView, 'voided'>, call: number): number =>
+  view.voided.filter(item => item.call === call && item.cause === 'not-accepted').length
 
 const fixedModelRequestSchema = {
   owner: 'agent',
@@ -77,11 +83,16 @@ export function fixedModelRequestOf(
 
 type Seat = Pick<ModelPending, 'consumption' | 'position' | 'reference'>
 
-/** Where the result of model call k is received: fixed by the tenant, the execution and k alone. */
-export const modelSeat = (tenant: TenantId, execution: AgentExecutionId, call: number): Seat => ({
-  consumption: mainConsumption(execution, stepOf(call)),
+/** Where the result of model call k is received: fixed by the tenant, the execution, k and its attempt alone. */
+export const modelSeat = (
+  tenant: TenantId,
+  execution: AgentExecutionId,
+  call: number,
+  attempt: number,
+): Seat => ({
+  consumption: mainConsumption(execution, stepOf(call), attempt),
   position: modelPosition(execution, call),
-  reference: mainInvocation(tenant, execution, stepOf(call)),
+  reference: mainInvocation(tenant, execution, stepOf(call), attempt),
 })
 
 function dataOf(tree: ActionToolCall['arguments']): LoopData {
@@ -125,7 +136,6 @@ export type ResultReads<P> = Readonly<{
 }>
 type At<P> = Access<P> & Readonly<{ execution: AgentExecutionId }>
 
-/** The entry that received the result of a model call, or null while none has arrived. */
 export async function modelReceived<P>(
   reads: ResultReads<P>,
   at: At<P>,
@@ -189,11 +199,12 @@ export async function askedAction<P>(
   request: LoopData,
   index: number,
 ): Promise<Outcome<ActCall | null, Failure>> {
-  const asked = request as Readonly<{ model?: unknown; ids?: unknown }> | null
+  const asked = request as Readonly<{ model?: unknown; attempt?: unknown; ids?: unknown }> | null
   const id = Array.isArray(asked?.ids) ? (asked.ids as readonly unknown[])[index] : undefined
-  if (typeof asked?.model !== 'number' || typeof id !== 'string') return succeed(null)
-  const model = asked.model
-  const entry = await modelReceived(reads, at, modelSeat(at.tenant, at.execution, model))
+  if (typeof asked?.model !== 'number' || typeof asked.attempt !== 'number') return succeed(null)
+  if (typeof id !== 'string') return succeed(null)
+  const { model, attempt } = asked as Readonly<{ model: number; attempt: number }>
+  const entry = await modelReceived(reads, at, modelSeat(at.tenant, at.execution, model, attempt))
   if ('failure' in entry) return entry
   if (entry.ok === null) return succeed(null)
   const result = await modelResultOf(reads, at, model, entry.ok)

@@ -6,13 +6,15 @@ type Voided = FactOf<'intent.voided'>
 type Closing = Pick<ExecutionView, 'voided' | 'requests' | 'adopted'>
 
 export function voidedFacts(
-  view: Pick<ExecutionView, 'requests'>,
+  view: Pick<ExecutionView, 'requests' | 'intents'>,
   added: readonly VoidedIntent[],
 ): Voided[] | null {
   const facts: Voided[] = []
   for (const item of added) {
     const basis = structuredClone(item.basis)
-    const closed = { kind: 'intent.voided' as const, step: item.step, basis }
+    const consumption = view.intents.get(item.action)?.pending.consumption
+    if (consumption === undefined) return null
+    const closed = { kind: 'intent.voided' as const, step: item.step, consumption, basis }
     if (item.kind === 'tool') {
       facts.push({ ...closed, intent: 'tool', action: item.action, cause: item.cause })
       continue

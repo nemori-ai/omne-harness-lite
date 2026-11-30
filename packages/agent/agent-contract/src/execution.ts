@@ -201,6 +201,12 @@ export type AgentEventBody =
       source: DurableEvidence
     }>
   | Readonly<{ kind: 'ended'; conclusion: AgentConclusion; disposition: DurableEvidence }>
+  | Readonly<{
+      kind: 'voided'
+      consumption: ConsumptionId
+      cause: 'not-accepted' | 'lost'
+      basis: DurableEvidence
+    }>
 export type AgentEvent = Readonly<{
   execution: AgentExecutionId
   sequence: string

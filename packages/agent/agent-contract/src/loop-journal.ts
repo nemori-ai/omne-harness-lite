@@ -1,4 +1,4 @@
-import type { InputBatch, ModelReplyAdmission, Reply } from './evaluation.ts'
+import type { AdoptedRequest, InputBatch, ModelReplyAdmission, Reply } from './evaluation.ts'
 import type {
   AgentEventBody,
   CommandReceipt,
@@ -50,6 +50,7 @@ export type LoopJournalCommit<P> = ExecutionMutation<P> &
     /** A message the execution writes is prepared before message admission judges it, and resolved where it applies. */
     handoff?: Extract<HandoffChange, { kind: 'prepare' | 'resolve' }>
     replyAdmission?: ModelReplyAdmission
+    adopted?: Readonly<{ request: AdoptedRequest; coverage: DurableEvidence | null }>
   }>
 
 export type LoopRecordRead = Readonly<{

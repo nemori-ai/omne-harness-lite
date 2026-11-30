@@ -38,6 +38,7 @@ import {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentDependencies } from '../construction.ts'
 import { agentEvidence, stepOf } from '../loop/identities.ts'
+import { attemptOf } from './model-call.ts'
 import { placeholderCandidate, toolResultCandidate } from '../loop/tools.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import { admissionPlace, admitAsking, allowedRequest, sourceHalt } from './admission-steps.ts'
@@ -128,7 +129,7 @@ const isLost = (step: Step): boolean => typeof step === 'object'
 export type Commit = Partial<
   Pick<
     LoopJournalCommit<unknown>,
-    'append' | 'events' | 'effects' | 'caller' | 'handoff' | 'replyAdmission'
+    'append' | 'events' | 'effects' | 'caller' | 'handoff' | 'replyAdmission' | 'adopted'
   >
 >
 export type AskedEntry = Extract<LoopRecordEntry, { kind: 'asked' }>
@@ -443,7 +444,8 @@ export class LoopDrive<P, B extends ContentBlock> {
           return this.halt('invariant', `call ${call}: ${named} names an action twice`)
         if (view.acts.some(act => actions.includes(act.action)))
           return this.halt('invariant', `call ${call}: ${named} acts an action again`)
-        return this.ask(read, call, { kind: 'act', actions }, { model, ids: request.ids })
+        const attempt = attemptOf(view, model)
+        return this.ask(read, call, { kind: 'act', actions }, { model, attempt, ids: request.ids })
       }
       case 'tool': {
         const target = { kind: 'tool' as const, tool: request.tool, action: loopAction(call) }

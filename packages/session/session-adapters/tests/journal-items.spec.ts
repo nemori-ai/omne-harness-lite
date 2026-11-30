@@ -277,6 +277,7 @@ describe('the items of the journal view', () => {
           attempt: 0 as never,
           action: 'action-3' as never,
           reference: 'ref-3' as never,
+          consumption: 'consumption-3' as never,
           cause: 'not-accepted',
           basis: evidence('voided/3'),
         },

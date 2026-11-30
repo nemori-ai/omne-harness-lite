@@ -1043,6 +1043,7 @@ export declare function associated(binding: CallBinding, purpose: string): Sessi
 export declare function validateRegistration(snapshot: WorkSnapshot, registration: SessionCallRegistration, run?: RunId): void;
 export declare function legacyRegistration(snapshot: WorkSnapshot, consumption: ConsumptionId, binding: CallBinding): SessionCallRegistration;
 export declare function registerCall(draft: Draft, consumption: ConsumptionId, registration: SessionCallRegistration, source: DurableEvidence, association: DurableEvidence | null): void;
+export declare function voidCall(draft: Draft, consumption: ConsumptionId): string | null;
 export declare function registeredWaiting(draft: Draft, run: RunId, calls: readonly SessionCallWait[], other: readonly Waiting[]): void;
 export declare function validateResult(binding: CallBinding, result: ProducedResult): void;
 export declare const waitKey: (wait: SessionCallWait) => string;
@@ -1763,6 +1764,10 @@ export type SessionEntry = Readonly<{
     completion: DurableEvidence;
     participation: Participation | null;
     position: string | null;
+}> | Readonly<{
+    kind: 'call.voided';
+    consumption: ConsumptionId;
+    basis: DurableEvidence;
 }> | Readonly<{
     kind: 'call.backgrounded';
     consumption: ConsumptionId;
@@ -4131,6 +4136,10 @@ export type SessionLogConsequence = Readonly<{
     consumption: ConsumptionId;
     binding: CallBinding;
 }> | Readonly<{
+    kind: 'call-voided';
+    consumption: ConsumptionId;
+    basis: DurableEvidence;
+}> | Readonly<{
     kind: 'producer';
     consumption: ConsumptionId;
     binding: CallBinding;
@@ -4239,8 +4248,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:8657ba40e99b11b41ef84c6d16d1d45ac76515c65efddbb1be4508f728f4fa41";
-export declare const SESSION_RELEASE_DIGEST = "sha256:8657ba40e99b11b41ef84c6d16d1d45ac76515c65efddbb1be4508f728f4fa41";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:4f310772d16e3cbac2e01ad77d303ca238167f6f1165a6d756e0c108e826f787";
+export declare const SESSION_RELEASE_DIGEST = "sha256:4f310772d16e3cbac2e01ad77d303ca238167f6f1165a6d756e0c108e826f787";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6108,6 +6117,9 @@ export type CompactionCallChange = Readonly<{
     consumption: string;
     version: string;
     processed: boolean;
+}> | Readonly<{
+    kind: 'voided';
+    consumption: string;
 }>;
 export declare function compactionCallChangeOf(row: HistoryEntry): Outcome<CompactionCallChange | null, string>;
 ```

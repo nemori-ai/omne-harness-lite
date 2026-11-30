@@ -14,7 +14,7 @@ import {
 import type { ModelCallId, ModelFault } from '@omne-harness/model-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { contactMainCall } from '../loop/contact.ts'
-import { invocationParts, stepOf } from '../loop/identities.ts'
+import { agentEvidence, invocationParts, stepOf } from '../loop/identities.ts'
 import { noReplyReason } from '../loop/model-result.ts'
 import { beforeModelCall, preparedBy } from '../loop/extension-positions.ts'
 import type { OutsideCall, Stance, Standing } from './call-life.ts'
@@ -30,6 +30,7 @@ import {
   modelResultOf,
   type ModelPending,
   type ReadyRequest,
+  attemptOf,
 } from './model-call.ts'
 import { vetoReason } from './passes.ts'
 import { loopAction } from './requests.ts'
@@ -106,10 +107,15 @@ export class ModelSteps<P, B extends ContentBlock> {
             selection: selected.ok,
           }))
     if ('failure' in assembled) return this.host.unless(assembled.failure)
+    if (resumed === null && assembled.ok.kind === 'ready')
+      return this.host.halt(
+        'invariant',
+        `call ${call}: the request was ready before before_model_call`,
+      )
     const unprepared = await this.unready(read, asked, assembled.ok, resumed !== null)
     if (unprepared !== null) return unprepared
     this.assembled.set(call, assembled)
-    if (assembled.ok.kind === 'ready') return this.send(read, asked, open, assembled.ok.request)
+    if (assembled.ok.kind === 'ready') return this.send(read, asked, open, assembled.ok)
     if (assembled.ok.kind !== 'assembled')
       return this.host.halt('rejected', `call ${call}: the model request is ${assembled.ok.kind}`)
     const id = `${target.action}/before_model_call`
@@ -147,7 +153,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     if (unready !== null) return unready
     if (ready.ok.kind !== 'ready')
       return this.host.halt('rejected', `call ${call}: the model request is ${ready.ok.kind}`)
-    return this.send(read, asked, open, ready.ok.request)
+    return this.send(read, asked, open, ready.ok)
   }
 
   private async send(
@@ -157,9 +163,11 @@ export class ModelSteps<P, B extends ContentBlock> {
       target,
     }: AskedEntry & Readonly<{ target: Extract<LoopIssueTarget, { kind: 'model' }> }>,
     open: ReadonlySet<ActionId>,
-    request: ReadyRequest['request'],
+    ready: ReadyRequest,
   ): Promise<Step> {
+    const { request } = ready
     const advance = this.host.authority
+    const attempt = attemptOf(this.host.folded(read), call)
     const fixed = await this.host.deps.materials.preserve({
       ...this.host.at(),
       identity: `${this.host.execution}/${target.action}/request`,
@@ -169,14 +177,29 @@ export class ModelSteps<P, B extends ContentBlock> {
     })
     if ('failure' in fixed) return this.host.unless(fixed.failure)
     const { tenant } = this.host.access
-    const pending = modelPending(tenant, this.host.execution, call, target.action, fixed.ok)
+    const pending = modelPending(
+      tenant,
+      this.host.execution,
+      [call, attempt],
+      target.action,
+      fixed.ok,
+    )
     const effect = { action: target.action, pending, authority: advance }
     this.modelRequests.set(call, request)
     const waits = this.host.waitsOf(read, new Set([...open, target.action]), effect)
-    return this.host.commit(read, call, 'issue', {
+    return this.host.commit(read, call, attempt === 0 ? 'issue' : `issue-${attempt}`, {
       append: [{ kind: 'issued', call, target }],
       effects: [effect],
       events: [{ kind: 'waiting', waits }],
+      adopted: {
+        request: {
+          reference: pending.reference,
+          fixed: ready.source,
+          schema: ready.schema,
+          record: ready.state,
+        },
+        coverage: ready.coverage,
+      },
     })
   }
 
@@ -274,7 +297,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     const request = this.modelRequests.get(call)
     const known = this.acceptance.get(action)
     if (stance === 'advancing' && request !== undefined && known === undefined)
-      return { kind: 'moved', step: await this.admit(call, pending, request) }
+      return { kind: 'moved', step: await this.admit(read, call, pending, request) }
     if (known === 'accepted') return { kind: 'held' }
     const contact = await contactMainCall(this.host.deps, this.host.access, pending, () =>
       modelReceived(this.host.deps, this.host.at(), pending),
@@ -290,21 +313,19 @@ export class ModelSteps<P, B extends ContentBlock> {
         return { kind: 'held' }
       case 'lost':
         return { kind: 'unanswered', why: 'lost', reason: 'the model call was lost' }
-      case 'not-accepted': {
-        // The Model never took it: advancing sends the request a lost drive kept under the original call.
-        const kept = stance === 'advancing' ? await this.requestOf(call, pending) : null
-        if (kept !== null && 'failure' in kept)
-          return { kind: 'moved', step: await this.host.unless(kept.failure) }
-        if (kept?.ok) return { kind: 'moved', step: await this.admit(call, pending, kept.ok) }
-        return { kind: 'unanswered', why: 'not-taken', reason: 'the model took no call' }
-      }
+      case 'not-accepted':
+        return stance === 'advancing'
+          ? { kind: 'moved', step: await this.again(read, call, pending) }
+          : { kind: 'unanswered', why: 'not-taken', reason: 'the model took no call' }
       case 'unknown':
       case 'model-failed':
         return { kind: 'unknown' }
     }
   }
 
+  // Not now waits and asks again as it was; a definite refusal ends the execution; else unknown (Agent SPEC 229, 230).
   private async admit(
+    read: LoopRecordRead,
     call: number,
     pending: ModelPending,
     request: ReadyRequest['request'],
@@ -320,9 +341,42 @@ export class ModelSteps<P, B extends ContentBlock> {
         consumer: pending.position,
       })
       .catch(() => null)
-    if (admitted !== null && 'ok' in admitted && admitted.ok.reference === pending.reference)
-      this.acceptance.set(pending.action, 'accepted')
-    return 'progress'
+    if (admitted === null) return 'progress'
+    if ('ok' in admitted) {
+      if (admitted.ok.reference === pending.reference)
+        this.acceptance.set(pending.action, 'accepted')
+      return 'progress'
+    }
+    const { failure } = admitted
+    if (failure.kind === 'unavailable' || failure.kind === 'stale-instance') {
+      this.acceptance.delete(pending.action)
+      const diagnostic = failure.kind === 'unavailable' ? failure.diagnostic : 'stale instance'
+      return this.host.unless({ kind: 'unavailable', owner: '@omne-harness/model', diagnostic })
+    }
+    if (failure.kind !== 'denied' && failure.kind !== 'invalid' && failure.kind !== 'unsupported')
+      return 'progress'
+    const cause = { kind: 'model-refused', failure: failure.kind } as const
+    const diagnostic = `the model refused the call (${failure.kind})`
+    const answer = { kind: 'failed', consumption: null, cause, diagnostic } as const
+    return this.host.commit(read, call, 'model-refused', {
+      append: [{ kind: 'fed', call, answer }],
+    })
+  }
+
+  private again(read: LoopRecordRead, call: number, pending: ModelPending): Promise<Step> {
+    const { action, reference } = pending
+    this.assembled.delete(call)
+    this.modelRequests.delete(call)
+    this.acceptance.delete(action)
+    const attempt = attemptOf(this.host.folded(read), call)
+    const basis = agentEvidence(`${this.host.execution}/${stepOf(call)}/voided/${attempt}`, {
+      reference,
+      answer: 'not-accepted',
+    })
+    const again = loopAction(call, attempt + 1)
+    return this.host.commit(read, call, `voided-${attempt}`, {
+      append: [{ kind: 'voided', call, action, cause: 'not-accepted', again, basis }],
+    })
   }
 
   // A call the Model ended as failed passes after_model_call on its failure. A reason says why the pass cannot be formed.

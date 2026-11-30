@@ -164,6 +164,7 @@ export function projectWorkEntries(
 export type CompactionCallChange =
   | Readonly<{ kind: 'bound'; consumption: string; associated: boolean }>
   | Readonly<{ kind: 'result'; consumption: string; version: string; processed: boolean }>
+  | Readonly<{ kind: 'voided'; consumption: string }>
 
 export function compactionCallChangeOf(
   row: HistoryEntry,
@@ -171,6 +172,7 @@ export function compactionCallChangeOf(
   if (
     ![
       'call.bound',
+      'call.voided',
       'call.execution-fact',
       'account.linked',
       'call.result-preserved',
@@ -181,6 +183,8 @@ export function compactionCallChangeOf(
   const decoded = decodeEntry(row)
   if (!('ok' in decoded)) return fail('the call protection entry is not decodable')
   const entry = decoded.ok
+  if (entry.kind === 'call.voided')
+    return succeed({ kind: 'voided', consumption: entry.consumption })
   if (entry.kind === 'call.bound')
     return succeed({
       kind: 'bound',

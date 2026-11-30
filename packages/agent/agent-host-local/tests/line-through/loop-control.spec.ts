@@ -212,8 +212,11 @@ describe('a loop call that goes to the background', () => {
       'assistant',
     ])
     expect(JSON.stringify(view.at(-2)?.blocks)).toContain('started in the background')
+    const execution = await w.execution()
     gate.resolve()
     await w.until(async () => await takenAsInput(w, await backgroundConsumption(w)), 15_000)
+    // The placeholder hands the call to the custodian: nothing the record owes holds its settlement.
+    await w.until(() => w.settled(execution), 15_000)
   })
 })
 

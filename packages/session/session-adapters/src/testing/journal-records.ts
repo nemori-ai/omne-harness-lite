@@ -41,6 +41,7 @@ import {
   type Stamp,
   type ResultView,
   type SessionJournalView,
+  voidedEvent,
 } from '../journal/index.ts'
 import type { HandoffRecord, MemoryExecution, OperationRecord } from './journal.ts'
 import type { AdmissionLedger, AdmissionProjection, AdmissionRecord } from './reply-admissions.ts'
@@ -153,6 +154,8 @@ function bodyOf(
       return { kind: 'waiting', waits: blob(blobs, fact.waits) }
     case 'finish.ended':
       return { kind: 'ended', conclusion: fact.conclusion, disposition: fact.disposition }
+    case 'intent.voided':
+      return voidedEvent(fact)
     default:
       return null
   }

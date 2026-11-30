@@ -1326,3 +1326,97 @@ describe('nested actions on a loop execution record', () => {
       expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
   })
 })
+
+describe('a voided model intent on a loop execution record', () => {
+  const voided = (
+    call: number,
+    cause: 'not-accepted' | 'lost',
+    again: ActionId | null = null,
+  ): Extract<LoopRecordEntry, { kind: 'voided' }> => ({
+    kind: 'voided',
+    call,
+    action: action(`model-${call}`),
+    cause,
+    again,
+    basis: { owner: 'model', record: `answer-${call}`, revision: '1', digest: 'sha256:a' },
+  })
+  const target = { kind: 'model', action: action('model-1') } as const
+  const next = { kind: 'model', action: action('model-1-a1') } as const
+
+  it('sends again what the Model took no call of: the call is asked again under its next action, its pass kept', () => {
+    const sent = voided(1, 'not-accepted', next.action)
+    const again = view([ADOPTED, ...model(1), sent])
+    expect(again.calls[0]).toMatchObject({ kind: 'asked', fed: false, target: next })
+    expect(again.voided).toEqual([{ call: 1, action: action('model-1'), cause: 'not-accepted' }])
+    const reissued = view([ADOPTED, ...model(1), sent, { kind: 'issued', call: 1, target: next }])
+    expect(reissued.calls[0]).toMatchObject({ kind: 'issued', target: next })
+    expect(loopObligations(reissued)).toEqual([
+      { call: 1, kind: 'model', action: action('model-1-a1') },
+    ])
+    expect(breaks([ADOPTED, ...model(1), sent, model(1).at(-1)!])).toMatchObject({
+      rule: 'not-asked',
+    })
+  })
+
+  it('feeds next a void with no next attempt, as when a closing execution answers a call not taken', () => {
+    const closing = view([ADOPTED, ...model(1), voided(1, 'not-accepted'), fed(1)])
+    expect(closing.calls[0]).toMatchObject({ kind: 'issued', fed: true, target })
+  })
+
+  it('ends a lost call with its answer: the void is written before the answer it goes with', () => {
+    const lost = view([ADOPTED, ...model(1), voided(1, 'lost'), fed(1)])
+    expect(lost.calls[0]).toMatchObject({ kind: 'issued', fed: true })
+    expect(lost.voided).toEqual([{ call: 1, action: action('model-1'), cause: 'lost' }])
+  })
+
+  it('voids only a model call sent and not answered, under the action it was sent with', () => {
+    expect(breaks([ADOPTED, ...tool(1), voided(1, 'lost')])).toEqual({
+      at: 5,
+      rule: 'not-voidable',
+    })
+    expect(breaks([ADOPTED, asked(1, target), voided(1, 'lost')])).toEqual({
+      at: 2,
+      rule: 'not-voidable',
+    })
+    expect(breaks([ADOPTED, ...model(1), fed(1), voided(1, 'lost')])).toEqual({
+      at: 6,
+      rule: 'not-voidable',
+    })
+    expect(
+      breaks([ADOPTED, ...model(1), { ...voided(1, 'lost'), action: action('model-9') }]),
+    ).toEqual({
+      at: 5,
+      rule: 'not-voidable',
+    })
+  })
+
+  it('sends again only what the Model took no call of, and under another action', () => {
+    expect(breaks([ADOPTED, ...model(1), voided(1, 'lost', next.action)])).toEqual({
+      at: 5,
+      rule: 'not-voidable',
+    })
+    expect(breaks([ADOPTED, ...model(1), voided(1, 'not-accepted', target.action)])).toEqual({
+      at: 5,
+      rule: 'not-voidable',
+    })
+  })
+
+  it('reads back a void and a refusal of the Model as written', () => {
+    const refused: LoopRecordEntry = {
+      kind: 'fed',
+      call: 1,
+      answer: {
+        kind: 'failed',
+        consumption: null,
+        cause: { kind: 'model-refused', failure: 'unsupported' },
+        diagnostic: 'the model refused the call',
+      },
+    }
+    const written = [voided(1, 'not-accepted', next.action), voided(2, 'lost'), refused]
+    for (const entry of written)
+      expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
+    expect(decodeLoopRecordEntry({ ...voided(1, 'lost'), cause: 'gone' })).toHaveProperty('failure')
+    const { again: _again, ...unnamed } = voided(1, 'lost')
+    expect(decodeLoopRecordEntry(unnamed)).toHaveProperty('failure')
+  })
+})

@@ -28,7 +28,8 @@ import {
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { RunFailure } from '@omne-harness/session-contract'
-import type { FactBody } from '../journal/facts.ts'
+import { refOf, voidedEvent, type FactBody, type FactOf } from '../journal/facts.ts'
+import { blobOf } from '../journal/decide.ts'
 import { canonical } from './canonical.ts'
 import type { ExecutionView } from '../journal/view.ts'
 import { eventFacts, intendedFacts } from './commit-steps.ts'
@@ -246,6 +247,10 @@ function closesCancel<P>(execution: LoopExecution, input: LoopJournalCommit<P>):
         const outside = call?.kind === 'issued' && call.target.kind !== 'finish'
         return entry.answer.kind === 'inline' && outside
       }
+      case 'voided': {
+        const call = calls[entry.call - 1]
+        return call?.kind === 'issued' && call.target.kind === 'model'
+      }
       default:
         return false
     }
@@ -274,9 +279,7 @@ function standing<P>(
   key: string,
   execution: LoopExecution,
 ): Attempt<CommandReceipt> | undefined {
-  const allocated = input.events.find(
-    body => (body.kind as string) === 'entry' || (body.kind as string) === 'ended',
-  )
+  const allocated = input.events.find(body => ['entry', 'ended', 'voided'].includes(body.kind))
   if (allocated !== undefined)
     return refusal(invalid('events', `the Journal allocates the ${allocated.kind} event body`))
   const original = hooks.recognized<CommandReceipt>(input, key)
@@ -349,6 +352,58 @@ function judged<P>(
   return refused ?? { execution, landing: landing.ok, closing: closing.ok, ...appended.ok }
 }
 
+function voidsOf(
+  execution: LoopExecution,
+  entries: readonly LoopRecordEntry[],
+  step: StepId,
+): FactOf<'intent.voided'>[] {
+  return entries.flatMap((entry): FactOf<'intent.voided'>[] => {
+    if (entry.kind !== 'voided') return []
+    const effect = execution.effects.find(item => item.action === entry.action)
+    if (effect === undefined) throw new TypeError(`the voided call ${entry.call} has no effect`)
+    const { action, cause } = entry
+    const basis = copy(entry.basis)
+    const { consumption } = effect.pending
+    if (effect.pending.kind === 'tool') {
+      if (cause !== 'not-accepted') throw new TypeError(`a tool intent is not voided as ${cause}`)
+      return [{ kind: 'intent.voided', intent: 'tool', step, action, consumption, cause, basis }]
+    }
+    const { reference } = effect.pending
+    const attempt = execution.loop.view.voided.filter(
+      item => item.call === entry.call && item.cause === 'not-accepted',
+    ).length
+    const voided = { step, attempt, action, reference, consumption, cause, basis }
+    return [{ kind: 'intent.voided', intent: 'model', ...voided }]
+  })
+}
+
+function adoptedOf<P>(
+  execution: LoopExecution,
+  input: LoopJournalCommit<P>,
+  step: StepId,
+): Readonly<{ facts: FactBody[]; blobs: ReturnType<typeof blobOf>[] }> {
+  const { adopted } = input
+  const issued = input.append.find(
+    entry => entry.kind === 'issued' && entry.target.kind === 'model',
+  )
+  if (adopted === undefined || issued?.kind !== 'issued') return { facts: [], blobs: [] }
+  const { request } = adopted
+  const attempt = execution.loop.view.voided.filter(
+    item => item.call === issued.call && item.cause === 'not-accepted',
+  ).length
+  const fact: FactBody = {
+    kind: 'request.adopted',
+    step,
+    attempt,
+    reference: request.reference,
+    fixed: copy(request.fixed),
+    schema: copy(request.schema),
+    record: refOf(request.record),
+    coverage: adopted.coverage === null ? null : copy(adopted.coverage),
+  }
+  return { facts: [fact], blobs: [blobOf(request.record)] }
+}
+
 function batched<P>(
   hooks: LoopHooks<P>,
   input: LoopJournalCommit<P>,
@@ -370,11 +425,15 @@ function batched<P>(
   })
   const from = execution.loop.entries.length
   const stored = judge.entries.map(storedLoopEntry)
+  const adopted = adoptedOf(execution, input, step)
+  const voids = voidsOf(execution, judge.entries, step)
   const facts: FactBody[] = [
     ...brought.facts,
     ...handed.facts,
     ...(closing?.facts(completion) ?? []),
     ...intendedFacts(judge.added, step),
+    ...voids,
+    ...adopted.facts,
     ...stored.map((item, at): FactBody => ({
       kind: 'loop.entry',
       index: from + at,
@@ -407,6 +466,7 @@ function batched<P>(
     kind: 'batch',
     facts: [...facts, ...bound.facts],
     blobs: [
+      ...adopted.blobs,
       ...brought.blobs,
       ...handed.blobs,
       ...bound.blobs,
@@ -425,6 +485,11 @@ function batched<P>(
         ...(last === undefined ? {} : { step: last.step, inputBatch: copy(last.batch) }),
       }
       hooks.receiving.applyBindings(execution, bound)
+      for (const entry of judge.entries) {
+        if (entry.kind !== 'voided') continue
+        execution.effects = execution.effects.filter(effect => effect.action !== entry.action)
+        execution.finishing.effectOperations.delete(entry.action)
+      }
       for (const effect of judge.added) {
         execution.effects.push(copy(effect))
         execution.finishing.effectOperations.set(effect.action, input.operation)
@@ -436,7 +501,7 @@ function batched<P>(
       handed.apply(revision)
       closing?.apply(revision, completion)
       execution.revision = revision
-      hooks.appendEvents(execution, input.events, evidence)
+      hooks.appendEvents(execution, [...input.events, ...voids.map(voidedEvent)], evidence)
       if (conclusion !== null) ended(hooks, execution, conclusion, disposition)
     },
   }
@@ -507,6 +572,8 @@ export function loopRunFailureOf(loop: LoopExecution['loop']): RunFailure | null
     }
     case 'cannot-fit':
       return { kind: failure.kind, reason: failure.reason }
+    case 'model-refused':
+      return { kind: failure.kind, failure: failure.failure }
     default:
       return { kind: failure.kind }
   }

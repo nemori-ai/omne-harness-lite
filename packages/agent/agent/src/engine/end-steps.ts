@@ -59,6 +59,7 @@ function reasonOf(failure: FixedFailure): string | null {
     }
     case 'cannot-fit':
     case 'message-rejected':
+    case 'model-refused':
       return failure.kind
     default:
       return null

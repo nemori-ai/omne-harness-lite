@@ -252,8 +252,8 @@
 - `LoopExtensionDeclaration` · `extensions.d.ts`
 - `LoopExtensionImplementation` · `extensions.d.ts`
 - `LoopFacts` · `evaluation.d.ts`
-- `LoopFailure` · `loop-record.d.ts`
-- `LoopFailureCause` · `loop-record.d.ts`
+- `LoopFailure` · `loop-outcome.d.ts`
+- `LoopFailureCause` · `loop-outcome.d.ts`
 - `LoopFinishTarget` · `loop-record.d.ts`
 - `LoopHumanWait` · `loop-record.d.ts`
 - `LoopIssueTarget` · `loop-record.d.ts`
@@ -261,7 +261,7 @@
 - `LoopJournalOpen` · `loop-journal.d.ts`
 - `LoopNested` · `loop-record.d.ts`
 - `LoopObligation` · `loop-record.d.ts`
-- `LoopOutcome` · `loop-record.d.ts`
+- `LoopOutcome` · `loop-outcome.d.ts`
 - `LoopPointAllow` · `loop-definition.d.ts`
 - `LoopPointConclusion` · `extensions.d.ts`
 - `LoopPointDeclaration` · `loop-definition.d.ts`
@@ -446,7 +446,7 @@
 - `judgeInputOrigin` · `judge-handoff.d.ts`
 - `judgeLoopExtensions` · `judge-extensions.d.ts`
 - `loopBodyContract` · `loop-package.d.ts`
-- `loopConclusion` · `loop-record.d.ts`
+- `loopConclusion` · `loop-outcome.d.ts`
 - `loopDefinitionCategoryDisplay` · `loop-definition.d.ts`
 - `loopDefinitionLayout` · `loop-package.d.ts`
 - `loopHumanWaits` · `loop-record.d.ts`
@@ -1610,6 +1610,11 @@ export type AgentEventBody = Readonly<{
     kind: 'ended';
     conclusion: AgentConclusion;
     disposition: DurableEvidence;
+}> | Readonly<{
+    kind: 'voided';
+    consumption: ConsumptionId;
+    cause: 'not-accepted' | 'lost';
+    basis: DurableEvidence;
 }>;
 export type AgentEvent = Readonly<{
     execution: AgentExecutionId;
@@ -2835,9 +2840,11 @@ export type * from './loop-ports.ts';
 export type * from './loop-act.ts';
 export type * from './loop-record-rules.ts';
 export type * from './loop-record.ts';
+export type * from './loop-outcome.ts';
+export { loopConclusion } from './loop-outcome.ts';
 export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
-export { AGENT_POINTS, extendLoopRecord, foldLoopRecord, LOOP_CARD_CLOSINGS, loopConclusion, loopHumanWaits, loopObligations, loopSendable, NEEDS_COMPACTION, } from './loop-record.ts';
+export { AGENT_POINTS, extendLoopRecord, foldLoopRecord, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopSendable, NEEDS_COMPACTION, } from './loop-record.ts';
 export { decodeLoopRecordEntry } from './loop-record-codec.ts';
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts';
 export type * from './action-qualification.ts';
@@ -3308,7 +3315,7 @@ export {};
 ## 声明文件 `loop-journal.d.ts`
 
 ```ts
-import type { InputBatch, ModelReplyAdmission, Reply } from './evaluation.ts';
+import type { AdoptedRequest, InputBatch, ModelReplyAdmission, Reply } from './evaluation.ts';
 import type { AgentEventBody, CommandReceipt, ControlRecord, ExecutionMutation, ExecutionState } from './execution.ts';
 import type { Access, Adoption, AgentExecutionId, Authority, DurableEvidence, ExecutionRevision } from './identity.ts';
 import type { CallerCommit, EffectIntent, HandoffChange, OriginalInputAcceptance } from './journal.ts';
@@ -3336,6 +3343,10 @@ export type LoopJournalCommit<P> = ExecutionMutation<P> & Readonly<{
         kind: 'prepare' | 'resolve';
     }>;
     replyAdmission?: ModelReplyAdmission;
+    adopted?: Readonly<{
+        request: AdoptedRequest;
+        coverage: DurableEvidence | null;
+    }>;
 }>;
 export type LoopRecordRead = Readonly<{
     revision: ExecutionRevision;
@@ -3360,6 +3371,55 @@ export interface AgentLoopJournal<P> {
         execution: AgentExecutionId;
     }>): Reply<LoopRecordRead>;
 }
+```
+
+## 声明文件 `loop-outcome.d.ts`
+
+```ts
+import type { ModelCallId, ModelFault } from '@omne-harness/model-contract';
+import type { COMPACTION_FAILURES } from './compaction.ts';
+import type { AgentConclusion, Failure } from './evaluation.ts';
+import type { DurableEvidence } from './identity.ts';
+export type LoopFailureCause = Readonly<{
+    kind: 'no-reply';
+    call: ModelCallId;
+    fault: ModelFault | null;
+    truncated: boolean;
+}> | Readonly<{
+    kind: 'cannot-fit';
+    reason: 'fixed' | 'protected-floor' | 'after-compaction';
+}> | Readonly<{
+    kind: 'compaction-failed';
+    reason: (typeof COMPACTION_FAILURES)[number] | 'cancelled';
+}> | Readonly<{
+    kind: 'message-rejected';
+}> | Readonly<{
+    kind: 'model-refused';
+    failure: 'denied' | 'invalid' | 'unsupported';
+}>;
+export type LoopFailure = Readonly<{
+    diagnostic: string;
+    at: string;
+    cause: DurableEvidence;
+}> & (Readonly<{
+    kind: 'node-failed';
+    category: 'exception' | 'invariant' | 'rejected';
+    failureKind: Failure['kind'];
+}> | Readonly<{
+    kind: 'extension-stop';
+}> | Readonly<{
+    kind: 'guard';
+    limit: 'calls';
+}> | LoopFailureCause);
+export type LoopOutcome = Readonly<{
+    kind: 'complete';
+}> | Readonly<{
+    kind: 'cancelled';
+}> | Readonly<{
+    kind: 'fail';
+    failure: LoopFailure;
+}>;
+export declare const loopConclusion: (outcome: LoopOutcome, basis: DurableEvidence) => AgentConclusion;
 ```
 
 ## 声明文件 `loop-package.d.ts`
@@ -3453,7 +3513,7 @@ export {};
 ## 声明文件 `loop-record-rules.d.ts`
 
 ```ts
-export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already' | 'not-compacting' | 'parent-settled' | 'nested-again' | 'said-again' | 'unslotted' | 'unsaid';
+export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already' | 'not-compacting' | 'parent-settled' | 'nested-again' | 'said-again' | 'unslotted' | 'unsaid' | 'not-voidable';
 export type LoopRecordBreak = Readonly<{
     at: number;
     rule: LoopRecordRule;
@@ -3464,13 +3524,12 @@ export type LoopRecordBreak = Readonly<{
 
 ```ts
 import { type Outcome } from '@omne-harness/operation-result';
-import type { ModelCallId, ModelFault } from '@omne-harness/model-contract';
-import type { AgentConclusion, Failure } from './evaluation.ts';
 import type { ActionId, AgentOperationId, CardRoundId, ConsumptionId, DurableEvidence, InputBatchId, PassageId } from './identity.ts';
 import type { LoopAct, LoopSlot, LoopVerdict } from './loop-act.ts';
 import type { LoopRecordBreak } from './loop-record-rules.ts';
 import type { Preparation } from './request.ts';
-import type { COMPACTION_FAILURES, CompactionTaskIdentity } from './compaction.ts';
+import type { CompactionTaskIdentity } from './compaction.ts';
+import type { LoopFailure, LoopFailureCause, LoopOutcome } from './loop-outcome.ts';
 import type { ConsumerRef } from './identity.ts';
 export type CallNo = number;
 export type LoopData = null | boolean | number | string | readonly LoopData[] | Readonly<{
@@ -3498,34 +3557,6 @@ export type LoopActTarget = Readonly<{
     actions: readonly ActionId[];
 }>;
 export type LoopEffectTarget = LoopIssueTarget | LoopActTarget;
-export type LoopFailureCause = Readonly<{
-    kind: 'no-reply';
-    call: ModelCallId;
-    fault: ModelFault | null;
-    truncated: boolean;
-}> | Readonly<{
-    kind: 'cannot-fit';
-    reason: 'fixed' | 'protected-floor' | 'after-compaction';
-}> | Readonly<{
-    kind: 'compaction-failed';
-    reason: (typeof COMPACTION_FAILURES)[number] | 'cancelled';
-}> | Readonly<{
-    kind: 'message-rejected';
-}>;
-export type LoopFailure = Readonly<{
-    diagnostic: string;
-    at: string;
-    cause: DurableEvidence;
-}> & (Readonly<{
-    kind: 'node-failed';
-    category: 'exception' | 'invariant' | 'rejected';
-    failureKind: Failure['kind'];
-}> | Readonly<{
-    kind: 'extension-stop';
-}> | Readonly<{
-    kind: 'guard';
-    limit: 'calls';
-}> | LoopFailureCause);
 export type LoopFinishTarget = Readonly<{
     kind: 'finish';
     outcome: Readonly<{
@@ -3561,15 +3592,6 @@ export type LoopCompactionTask = Readonly<{
     consumption: ConsumptionId;
     consumer: ConsumerRef;
 }>;
-export type LoopOutcome = Readonly<{
-    kind: 'complete';
-}> | Readonly<{
-    kind: 'cancelled';
-}> | Readonly<{
-    kind: 'fail';
-    failure: LoopFailure;
-}>;
-export declare const loopConclusion: (outcome: LoopOutcome, basis: DurableEvidence) => AgentConclusion;
 export declare const LOOP_CARD_CLOSINGS: readonly [
     'invalidated',
     'superseded',
@@ -3731,6 +3753,13 @@ export type LoopRecordEntry = Readonly<{
 }> | Readonly<{
     kind: 'finished';
     outcome: LoopOutcome;
+}> | Readonly<{
+    kind: 'voided';
+    call: CallNo;
+    action: ActionId;
+    cause: 'not-accepted' | 'lost';
+    again: ActionId | null;
+    basis: DurableEvidence;
 }>;
 type CallOpening = Extract<LoopRecordEntry, {
     kind: 'taken' | 'asked';
@@ -3805,6 +3834,9 @@ export type LoopRecordView = Readonly<{
     compactions: readonly LoopCompaction[];
     nested: readonly LoopNested[];
     fed: readonly CallNo[];
+    voided: readonly Pick<Extract<LoopRecordEntry, {
+        kind: 'voided';
+    }>, 'call' | 'action' | 'cause'>[];
     state: LoopRecordState;
     length: number;
 }>;

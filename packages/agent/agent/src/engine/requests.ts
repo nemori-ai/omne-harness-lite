@@ -23,9 +23,11 @@ export function minted<T>(outcome: Outcome<T, unknown>, text: string): T {
   return outcome.ok
 }
 
-export function loopAction(call: number): ActionId {
-  const action = decodeActionId(`loop-call-${call}`)
-  if (!('ok' in action)) throw new TypeError(`loop-call-${call} is not an action id`)
+/** The action of a loop call; each attempt after the first, sent again once the Model took no call, has its own. */
+export function loopAction(call: number, attempt = 0): ActionId {
+  const text = attempt === 0 ? `loop-call-${call}` : `loop-call-${call}-a${attempt}`
+  const action = decodeActionId(text)
+  if (!('ok' in action)) throw new TypeError(`${text} is not an action id`)
   return action.ok
 }
 

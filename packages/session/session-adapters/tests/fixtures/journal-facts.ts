@@ -260,6 +260,7 @@ function roundBatches(builder: Builder, rng: Random): void {
         attempt: 0,
         action: modelAction,
         reference,
+        consumption: modelConsumption,
         cause: 'not-accepted',
         basis: evidence(`${builder.execution}/not-accepted/${builder.step}`),
       },

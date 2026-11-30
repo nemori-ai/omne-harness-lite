@@ -9,6 +9,13 @@ export function indexCompactionCall(port: Executor, scope: Scope, row: HistoryEn
   const entry = decoded.ok
   if (entry === null) return
   const key = [scope.tenant, scope.session]
+  if (entry.kind === 'voided') {
+    port.execute(
+      'UPDATE sl_compaction_call SET open = 0 WHERE tenant = ? AND session = ? AND consumption = ?',
+      [...key, entry.consumption],
+    )
+    return
+  }
   if (entry.kind === 'bound') {
     const bound = entry.associated
     const previous = oneRow(

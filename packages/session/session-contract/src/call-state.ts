@@ -129,6 +129,28 @@ export function registerCall(
     draft.taken = []
   if (prior?.registration.kind === 'tool-intent') associateWaiting(draft, consumption, binding)
 }
+/** A call whose intent its callee authoritatively excluded is no longer out: it leaves the registrations and waits. */
+export function voidCall(draft: Draft, consumption: ConsumptionId): string | null {
+  const gone = (item: Readonly<{ consumption: ConsumptionId }>) => item.consumption === consumption
+  if (!(draft.callRegistrations ?? []).some(gone)) return 'a voided call that was never registered'
+  const bound = draft.consumptions.find(item => item.id === consumption)
+  draft.callRegistrations = (draft.callRegistrations ?? []).filter(item => !gone(item))
+  draft.consumptions = draft.consumptions.filter(item => item.id !== consumption)
+  draft.callWaits = (draft.callWaits ?? []).filter(item => !gone(item))
+  draft.waiting = draft.waiting.filter(
+    item =>
+      item.kind !== 'producer' ||
+      bound === undefined ||
+      !equalValue(item.binding.producer, bound.binding.producer),
+  )
+  if (draft.workEntryIndex !== undefined)
+    draft.workEntryIndex = {
+      ...draft.workEntryIndex,
+      calls: draft.workEntryIndex.calls.filter(item => !gone(item)),
+    }
+  return null
+}
+
 function associateWaiting(draft: Draft, consumption: ConsumptionId, binding: CallBinding): void {
   for (const wait of draft.callWaits ?? [])
     if (

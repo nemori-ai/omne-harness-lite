@@ -93,6 +93,7 @@ function split(entry: LoopRecordEntry): Split {
     case 'cancelled':
     case 'compacting':
     case 'compacted':
+    case 'voided':
       return { skeleton: entry, free: null }
     // The state of a saved preparation is what is large in it: the fact keeps the rest, the block the state.
     case 'compaction-needed':

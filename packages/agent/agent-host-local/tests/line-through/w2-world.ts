@@ -1098,6 +1098,7 @@ const HOST_SERVICES = {
   conditions: 'agentConditions',
   handoff: 'agentMessageHandoff',
   models: 'modelRuntime',
+  requests: 'agentRequests',
 } as const
 
 /** Brings the drive's next check: the world's clock moves only when told to, one reconciliation delay at a time. */

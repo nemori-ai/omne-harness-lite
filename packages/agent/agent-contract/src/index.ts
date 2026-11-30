@@ -121,6 +121,8 @@ export type * from './loop-ports.ts'
 export type * from './loop-act.ts'
 export type * from './loop-record-rules.ts'
 export type * from './loop-record.ts'
+export type * from './loop-outcome.ts'
+export { loopConclusion } from './loop-outcome.ts'
 export type * from './loop-journal.ts'
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts'
 export {
@@ -128,7 +130,6 @@ export {
   extendLoopRecord,
   foldLoopRecord,
   LOOP_CARD_CLOSINGS,
-  loopConclusion,
   loopHumanWaits,
   loopObligations,
   loopSendable,

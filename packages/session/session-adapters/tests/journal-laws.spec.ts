@@ -1096,6 +1096,7 @@ describe('the checkpoint of a folded view takes the input batch and the voided i
         intent: 'tool',
         step: refused.step,
         action: refused.action,
+        consumption: execution.intents.get(refused.action)?.pending.consumption,
         cause: 'not-accepted',
         basis: refused.basis,
       },

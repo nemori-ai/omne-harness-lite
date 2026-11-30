@@ -31,6 +31,7 @@ import type {
   StepId,
   Waiting,
   LoopRecordEntry,
+  AgentEventBody,
 } from '@omne-harness/agent-contract'
 import type { Message } from '@omne-harness/message'
 import type { LlmModelRequest, ModelInvocationRef } from '@omne-harness/model-contract'
@@ -196,6 +197,7 @@ export type FactBody =
       attempt: Attempt
       action: ActionId
       reference: ModelInvocationRef
+      consumption: ConsumptionId
       cause: 'not-accepted' | 'lost'
       basis: DurableEvidence
     }>
@@ -204,6 +206,7 @@ export type FactBody =
       intent: 'tool'
       step: StepId
       action: ActionId
+      consumption: ConsumptionId
       cause: 'not-accepted'
       basis: DurableEvidence
     }>
@@ -442,6 +445,7 @@ export const EVENT_OF: Readonly<Partial<Record<FactKind, string>>> = Object.free
   'message.published': 'message',
   'control.stage': 'control',
   'wait.entered': 'waiting',
+  'intent.voided': 'voided',
   'finish.ended': 'ended',
 })
 
@@ -451,6 +455,13 @@ export const REVIVABLE_EXCLUSIONS: ReadonlySet<ExclusionReason> = new Set<Exclus
   'dropped',
   'no-write',
 ])
+
+export const voidedEvent = (fact: FactOf<'intent.voided'>): AgentEventBody => ({
+  kind: 'voided',
+  consumption: fact.consumption,
+  cause: fact.cause,
+  basis: fact.basis,
+})
 
 export function eventKindOf(fact: FactBody): string | null {
   const kind = EVENT_OF[fact.kind]

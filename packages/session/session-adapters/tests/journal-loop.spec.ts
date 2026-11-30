@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import type {
-  ActionId,
-  HandoffOutcome,
-  InputBatch,
-  LoopJournalCommit,
-  LoopOutcome,
-  LoopRecordEntry,
-  PassageId,
-  PendingHandoff,
-  StepId,
+import {
+  decodeActionId,
+  decodeConsumptionId,
+  type ActionId,
+  type HandoffOutcome,
+  type InputBatch,
+  type LoopJournalCommit,
+  type LoopOutcome,
+  type LoopRecordEntry,
+  type PassageId,
+  type PendingCall,
+  type PendingHandoff,
+  type StepId,
 } from '@omne-harness/agent-contract'
+import type { ModelInvocationRef } from '@omne-harness/model-contract'
 
 type InputBatchEvent = LoopJournalCommit<string>['events'][number]
 import {
@@ -30,7 +34,10 @@ const loopScene = (name: string) => scene(name, undefined, undefined, undefined,
 type Scene = Awaited<ReturnType<typeof loopScene>>
 type Write = Pick<LoopJournalCommit<string>, 'append'> &
   Partial<
-    Pick<LoopJournalCommit<string>, 'events' | 'effects' | 'caller' | 'handoff' | 'replyAdmission'>
+    Pick<
+      LoopJournalCommit<string>,
+      'events' | 'effects' | 'caller' | 'handoff' | 'replyAdmission' | 'adopted'
+    >
   >
 
 const at = (s: Scene) => ({ ...s.access, execution: s.execution })
@@ -808,5 +815,143 @@ describe('what the writer refuses of a loop execution', () => {
     })
     ok(await append(s, 'accepted', { append: [], effects: [accepted] }))
     expect((await read(s)).effects).toEqual([accepted])
+  })
+})
+
+describe('a main model call of a loop execution that the Model did not take or lost', () => {
+  // Call 2 of the scene as the engine sends it, at an attempt: its own action, reference and adopted request.
+  const attemptOf = (s: Scene, attempt: number) => {
+    const text = attempt === 0 ? 'loop-call-2' : `loop-call-2-a${attempt}`
+    const action = ok(decodeActionId(text))
+    const reference = `model:${s.execution}:2:${attempt}` as ModelInvocationRef
+    const pending: PendingCall = {
+      kind: 'model',
+      purpose: 'main',
+      action,
+      consumption: ok(decodeConsumptionId(`${s.execution}/consumption/main-2-${attempt}`)),
+      position: { owner: 'agent', work: s.execution, position: action, purpose: 'main' },
+      fixed: evidence(`fixed-${attempt}`),
+      reference,
+    }
+    const schema = { owner: 'request-context', name: 'record', revision: '1', digest: 'rc:1' }
+    return {
+      action,
+      reference,
+      target: { kind: 'model' as const, action },
+      effect: { action, pending, authority: s.opened.authority },
+      adopted: {
+        request: {
+          reference,
+          fixed: pending.fixed,
+          schema,
+          record: { kind: 'string' as const, value: `record-${attempt}` },
+        },
+        coverage: null,
+      },
+    }
+  }
+  const passed: LoopRecordEntry[] = [
+    { kind: 'agent-pass', call: 2, point: 'before_model_call', action: null, chain: [] },
+    {
+      kind: 'agent-passed',
+      call: 2,
+      point: 'before_model_call',
+      action: null,
+      outcome: 'go',
+      effect: null,
+    },
+  ]
+
+  async function sent(s: Scene) {
+    ok(await append(s, 'take', (await taking(s, 1)).write))
+    const interpret = { ...at(s), sequence: '1', operation: operationId('interpret-take') }
+    ok(await s.backend.controls.interpret(interpret))
+    const first = attemptOf(s, 0)
+    const asked: LoopRecordEntry = { kind: 'asked', call: 2, target: first.target, request: null }
+    ok(await append(s, 'ask', { append: [asked, ...passed] }))
+    const issued: LoopRecordEntry = { kind: 'issued', call: 2, target: first.target }
+    ok(
+      await append(s, 'issue', {
+        append: [issued],
+        effects: [first.effect],
+        adopted: first.adopted,
+      }),
+    )
+    return first
+  }
+  const executionOf = (s: Scene) => s.view.controls.facts().view.executions.get(s.execution)
+
+  it('hears the void, drops its effect, and keeps the request each attempt adopted', async () => {
+    const s = await loopScene('loop-voided-again')
+    const first = await sent(s)
+    const second = attemptOf(s, 1)
+    const voided: LoopRecordEntry = {
+      kind: 'voided',
+      call: 2,
+      action: first.action,
+      cause: 'not-accepted',
+      again: second.action,
+      basis: evidence('not-accepted'),
+    }
+    ok(await append(s, 'void', { append: [voided] }))
+    expect((await read(s)).effects).toEqual([])
+    // The writer allocates the void's event, as it does the end's: Session reads the call out of its open work by it.
+    const page = ok(await s.view.journal.output.read({ ...at(s), after: null, limit: 50 }))
+    const heard = page.kind === 'page' ? page.events.map(event => event.body) : []
+    expect(heard.filter(body => body.kind === 'voided')).toEqual([
+      expect.objectContaining({
+        consumption: first.effect.pending.consumption,
+        cause: 'not-accepted',
+      }),
+    ])
+    const issued: LoopRecordEntry = { kind: 'issued', call: 2, target: second.target }
+    ok(
+      await append(s, 'issue-1', {
+        append: [issued],
+        effects: [second.effect],
+        adopted: second.adopted,
+      }),
+    )
+    const execution = executionOf(s)
+    expect(execution?.voided).toEqual([
+      expect.objectContaining({
+        intent: 'model',
+        attempt: 0,
+        action: first.action,
+        reference: first.reference,
+        cause: 'not-accepted',
+      }),
+    ])
+    // The request the void ended is released; the one the next attempt adopted is the current one.
+    expect(execution?.requests.map(item => [item.attempt, item.reference])).toEqual([
+      [1, second.reference],
+    ])
+    expect(execution?.adopted?.reference).toBe(second.reference)
+    expect((await read(s)).effects).toEqual([second.effect])
+  })
+
+  it('hears a lost call voided with its answer, and owes it no more', async () => {
+    const s = await loopScene('loop-voided-lost')
+    const first = await sent(s)
+    const voided: LoopRecordEntry = {
+      kind: 'voided',
+      call: 2,
+      action: first.action,
+      cause: 'lost',
+      again: null,
+      basis: evidence('lost'),
+    }
+    const fed: LoopRecordEntry = { kind: 'fed', call: 2, answer: { kind: 'inline', value: null } }
+    ok(await append(s, 'lost', { append: [voided, fed] }))
+    expect(executionOf(s)?.voided).toEqual([
+      expect.objectContaining({
+        intent: 'model',
+        attempt: 0,
+        reference: first.reference,
+        cause: 'lost',
+      }),
+    ])
+    const ends: LoopRecordEntry = { kind: 'finished', outcome: { kind: 'complete' } }
+    ok(await append(s, 'finish', { append: [finishing(3), ends] }))
   })
 })

@@ -1,6 +1,4 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { ModelCallId, ModelFault } from '@omne-harness/model-contract'
-import type { AgentConclusion, Failure } from './evaluation.ts'
 import { nestedActionOf } from './identity.ts'
 import type {
   ActionId,
@@ -14,7 +12,8 @@ import type {
 import type { LoopAct, LoopSlot, LoopVerdict } from './loop-act.ts'
 import type { LoopRecordBreak, LoopRecordRule } from './loop-record-rules.ts'
 import type { Preparation } from './request.ts'
-import type { COMPACTION_FAILURES, CompactionTaskIdentity } from './compaction.ts'
+import type { CompactionTaskIdentity } from './compaction.ts'
+import type { LoopFailure, LoopFailureCause, LoopOutcome } from './loop-outcome.ts'
 import type { ConsumerRef } from './identity.ts'
 
 export type CallNo = number
@@ -43,27 +42,6 @@ export type LoopActTarget = Readonly<{ kind: 'act'; actions: readonly ActionId[]
 
 export type LoopEffectTarget = LoopIssueTarget | LoopActTarget
 
-/** Why a call ends its execution as failed, in the kinds a Run's end tells; the failure's `cause` is what its conclusion cites. */
-export type LoopFailureCause =
-  | Readonly<{ kind: 'no-reply'; call: ModelCallId; fault: ModelFault | null; truncated: boolean }>
-  | Readonly<{ kind: 'cannot-fit'; reason: 'fixed' | 'protected-floor' | 'after-compaction' }>
-  | Readonly<{
-      kind: 'compaction-failed'
-      reason: (typeof COMPACTION_FAILURES)[number] | 'cancelled'
-    }>
-  | Readonly<{ kind: 'message-rejected' }>
-export type LoopFailure = Readonly<{ diagnostic: string; at: string; cause: DurableEvidence }> &
-  (
-    | Readonly<{
-        kind: 'node-failed'
-        category: 'exception' | 'invariant' | 'rejected'
-        failureKind: Failure['kind']
-      }>
-    | Readonly<{ kind: 'extension-stop' }>
-    | Readonly<{ kind: 'guard'; limit: 'calls' }>
-    | LoopFailureCause
-  )
-
 export type LoopFinishTarget = Readonly<{
   kind: 'finish'
   outcome: Readonly<{ kind: 'complete' }> | Readonly<{ kind: 'fail'; failure: LoopFailure }>
@@ -90,16 +68,6 @@ export type LoopCompactionTask = Readonly<{
   consumption: ConsumptionId
   consumer: ConsumerRef
 }>
-
-export type LoopOutcome =
-  | Readonly<{ kind: 'complete' }>
-  | Readonly<{ kind: 'cancelled' }>
-  | Readonly<{ kind: 'fail'; failure: LoopFailure }>
-
-export const loopConclusion = (outcome: LoopOutcome, basis: DurableEvidence): AgentConclusion =>
-  outcome.kind === 'complete'
-    ? { kind: 'complete' }
-    : { kind: outcome.kind, cause: outcome.kind === 'fail' ? outcome.failure.cause : basis }
 
 export const LOOP_CARD_CLOSINGS = [
   'invalidated',
@@ -227,6 +195,14 @@ export type LoopRecordEntry =
     }>
   | Readonly<{ kind: 'cancelled'; control: AgentOperationId }>
   | Readonly<{ kind: 'finished'; outcome: LoopOutcome }>
+  | Readonly<{
+      kind: 'voided'
+      call: CallNo
+      action: ActionId
+      cause: 'not-accepted' | 'lost'
+      again: ActionId | null
+      basis: DurableEvidence
+    }>
 
 type CallOpening =
   | Extract<LoopRecordEntry, { kind: 'taken' | 'asked' }>
@@ -299,6 +275,7 @@ export type LoopRecordView = Readonly<{
   compactions: readonly LoopCompaction[]
   nested: readonly LoopNested[]
   fed: readonly CallNo[]
+  voided: readonly Pick<Extract<LoopRecordEntry, { kind: 'voided' }>, 'call' | 'action' | 'cause'>[]
   state: LoopRecordState
   length: number
 }>
@@ -328,6 +305,7 @@ type Draft = {
   compactions: LoopCompaction[]
   nested: LoopNested[]
   fed: CallNo[]
+  voided: LoopRecordView['voided'][number][]
   state: LoopRecordState
   length: number
 }
@@ -348,6 +326,7 @@ export function foldLoopRecord(
     compactions: [],
     nested: [],
     fed: [],
+    voided: [],
     state: { kind: 'open' },
     length: 1,
   }
@@ -367,6 +346,7 @@ export function extendLoopRecord(
     compactions: [...view.compactions],
     nested: [...view.nested],
     fed: [...view.fed],
+    voided: [...view.voided],
   }
   for (const entry of entries) {
     const broken = apply(draft, entry)
@@ -383,6 +363,7 @@ export function extendLoopRecord(
       compactions: [...draft.compactions],
       nested: [...draft.nested],
       fed: [...draft.fed],
+      voided: [...draft.voided],
     }),
   )
 }
@@ -503,6 +484,7 @@ const RULES: { readonly [K in LoopRecordEntry['kind']]: Rule<K> } = {
     return null
   },
   finished: (draft, entry) => finished(draft, entry.outcome),
+  voided: (draft, entry) => voidedIntent(draft, entry),
 }
 
 function apply(draft: Draft, entry: LoopRecordEntry): Step {
@@ -897,6 +879,22 @@ function cardSettled(
       draft.cards[at] = { ...found, state: 'closed', closing: entry.why }
       return null
   }
+}
+
+// A void sends a model intent the Model never took again under its next action; any other void is answered next.
+function voidedIntent(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'voided' }>): Step {
+  const { call, action, cause, again } = entry
+  const found = draft.calls[call - 1]
+  if (found?.kind !== 'issued' || found.fed) return 'not-voidable'
+  const { target } = found
+  if (target.kind !== 'model' || target.action !== action) return 'not-voidable'
+  if (again !== null && (cause !== 'not-accepted' || again === action)) return 'not-voidable'
+  draft.voided.push({ call, action, cause })
+  if (again === null) return null
+  const request = found.request ?? null
+  const next = { ...target, action: again }
+  draft.calls[call - 1] = { kind: 'asked', call, target: next, request, fed: false, held: false }
+  return null
 }
 
 function concluded(draft: Draft, call: CallNo, index: number): Step {

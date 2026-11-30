@@ -323,6 +323,14 @@ export function normalizeAgentEvent(
     case 'message':
     case 'entry':
       return [{ kind: 'observed' }]
+    case 'voided':
+      return [
+        {
+          kind: 'call-voided',
+          consumption: String(body.consumption) as ConsumptionId,
+          basis: body.basis,
+        },
+      ]
     case 'ended':
       return [
         {

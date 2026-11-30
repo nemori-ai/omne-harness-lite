@@ -12,7 +12,8 @@ import {
 } from '@omne-harness/agent-contract'
 import type { ToolInvokeRequest } from '@omne-harness/tool-contract'
 import { askTool } from '../loop/contact.ts'
-import { toolConsumption } from '../loop/identities.ts'
+import { agentEvidence, stepOf, toolConsumption } from '../loop/identities.ts'
+import { attemptOf } from './model-call.ts'
 import { fixedRequestOf, toolRequestMaterial } from '../loop/tools.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { loopConsumer } from './requests.ts'
@@ -98,7 +99,17 @@ export class CallLife<P, B extends ContentBlock> {
         : { ok: false, text: standing.reason }
     const entry: LoopRecordEntry = { kind: 'fed', call, answer: { kind: 'inline', value } }
     const phase = standing.why === 'refused' ? 'rejected' : standing.why
-    return this.host.commit(read, call, phase, { append: [entry] })
+    if (owed.kind !== 'model' || standing.why === 'refused')
+      return this.host.commit(read, call, phase, { append: [entry] })
+    const cause = standing.why === 'lost' ? 'lost' : 'not-accepted'
+    const attempt = attemptOf(view, call)
+    const basis = agentEvidence(`${this.host.execution}/${stepOf(call)}/voided/${attempt}`, {
+      answer: cause,
+      reason: standing.reason,
+    })
+    const { action } = owed
+    const voided: LoopRecordEntry = { kind: 'voided', call, action, cause, again: null, basis }
+    return this.host.commit(read, call, phase, { append: [voided, entry] })
   }
 
   async intend(
