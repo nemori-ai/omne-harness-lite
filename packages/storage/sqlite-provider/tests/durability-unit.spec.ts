@@ -103,6 +103,14 @@ describe('the ledger of what is on disk', () => {
     expect(synced).toEqual(['/data/other.sqlite'])
   })
 
+  it('does not wait for a write of another tenant that is not answered yet', async () => {
+    const { durability, synced } = ledger()
+    durability.scoped('other', TENANT_B)
+    durability.sent('other', held().promise)
+    expect(await durability.sync('a')).toEqual({ kind: 'synced' })
+    expect(synced).toEqual([])
+  })
+
   it('does not sync a domain that turns out to be of another tenant while it waited for an answer', async () => {
     const { durability, synced } = ledger()
     const answer = held()

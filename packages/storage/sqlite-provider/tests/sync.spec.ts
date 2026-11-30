@@ -293,6 +293,18 @@ describe('a sync that fails', () => {
     })
   })
 
+  it('refuses to create a system domain once a tenant domain could not be synced', async () => {
+    const provider = await start()
+    await ready(provider)
+    await write(provider, 'a')
+    failing = true
+    expect(await provider.control.sync()).toEqual({ kind: 'unknown', diagnostic: 'sync_failed' })
+    failing = false
+    expect(await register(provider, SYSTEM, SYSTEM_DOMAIN)).toBe(
+      'rejected_before_accept/domain_unavailable',
+    )
+  })
+
   it('leaves another tenant as it was', async () => {
     const provider = await start()
     await ready(provider, [TENANT_B, DOMAIN_B])
