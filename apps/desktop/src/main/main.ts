@@ -271,40 +271,61 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
   const stopLook = followVisualTheme(visual, nativeTheme, () => (window ? [window] : []))
   installVisualIpc(ipcMain, visual, event => isTrustedSender(event, window), log)
   const saved = windowStateFile(join(app.getPath('userData'), 'window-state.json'))
-  window = openAppWindow(saved, utility, log, updates.onTrial, {
-    preload: fileURLToPath(new URL('../preload/preload.cjs', import.meta.url)),
-    background: pageBackground(visual.theme(), nativeTheme.shouldUseDarkColors),
-  })
+  const openMain = (): BrowserWindow => {
+    const opened = openAppWindow(saved, utility, log, updates.onTrial, {
+      preload: fileURLToPath(new URL('../preload/preload.cjs', import.meta.url)),
+      background: pageBackground(visual.theme(), nativeTheme.shouldUseDarkColors),
+    })
+    watchMainWindow(opened, figure)
+    opened.on('closed', () => {
+      if (window === opened) window = undefined
+    })
+    window = opened
+    return opened
+  }
+  openMain()
   updates.resume()
   const install = (argv: readonly string[]): void => {
     const directory = installRequest(argv)
     if (directory !== undefined) void updates.install(directory)
   }
   install(process.argv)
-  watchMainWindow(window, figure)
   widgets = deskWidgets(appSession.cookies, log)
   checkCookieKey(log, cookieKey)
-  window.on('closed', () => {
-    window = undefined
-  })
   developmentHost?.watchPage(builtinRoot, () => window?.webContents.reloadIgnoringCache())
+  followAppEvents(() => window, openMain, install)
+  quitCleanly(() => {
+    visual.retryPending()
+    widgets?.close()
+    stopLook()
+    return Promise.allSettled([forwarding.shutdown(), flushForQuit(appSession.cookies, log)])
+  })
+}
+
+function followAppEvents(
+  current: () => BrowserWindow | undefined,
+  open: () => BrowserWindow,
+  install: (argv: readonly string[]) => void,
+): void {
   app.on('second-instance', (_event, argv) => {
     install(argv)
-    focus(window)
+    focus(current() ?? open())
   })
-  app.on('window-all-closed', () => app.quit())
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit()
+  })
+  app.on('activate', () => {
+    if (current() === undefined) open()
+  })
+}
 
+function quitCleanly(putAway: () => Promise<unknown>): void {
   let quitting = false
   app.on('before-quit', event => {
     if (quitting) return
     quitting = true
     event.preventDefault()
-    visual.retryPending()
-    widgets?.close()
-    stopLook()
-    void Promise.allSettled([forwarding.shutdown(), flushForQuit(appSession.cookies, log)]).finally(
-      () => app.quit(),
-    )
+    void putAway().finally(() => app.quit())
   })
 }
 
