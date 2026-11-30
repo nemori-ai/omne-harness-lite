@@ -24,12 +24,18 @@ const REQUIRED = [
   'clock',
 ] as const satisfies readonly (keyof AgentDependencies<unknown, ContentBlock>)[]
 
+/** What a creation checks of the dependencies: the required ones and the registration handle. */
+type Checked<P, B extends ContentBlock> = Pick<
+  AgentDependencies<P, B>,
+  (typeof REQUIRED)[number] | 'registration'
+>
+
 function isPresent(value: unknown): boolean {
   return (typeof value === 'object' || typeof value === 'function') && value !== null
 }
 
 function foreignRegistration<P, B extends ContentBlock>(
-  dependencies: AgentDependencies<P, B>,
+  dependencies: Checked<P, B>,
   options: AgentRuntimeOptions,
 ): Failure | undefined {
   const { registration } = dependencies
@@ -39,7 +45,7 @@ function foreignRegistration<P, B extends ContentBlock>(
 }
 
 function absentDependency<P, B extends ContentBlock>(
-  dependencies: AgentDependencies<P, B>,
+  dependencies: Checked<P, B>,
 ): Failure | undefined {
   const absent = REQUIRED.find(name => !isPresent(dependencies[name]))
   if (absent === undefined) return undefined
@@ -51,7 +57,7 @@ function absentDependency<P, B extends ContentBlock>(
 }
 
 function undeclaredCapability<P, B extends ContentBlock>(
-  dependencies: AgentDependencies<P, B>,
+  dependencies: Checked<P, B>,
   configuration: AgentConfiguration,
 ): Failure | undefined {
   const { coordination, participants } = dependencies.journal.capabilities
@@ -61,16 +67,25 @@ function undeclaredCapability<P, B extends ContentBlock>(
     : { kind: 'unsupported' }
 }
 
+/** What creating a runtime refuses, in the order Agent SPEC 158 gives; both loops are created under it. */
+export function creationRefusal<P, B extends ContentBlock>(
+  dependencies: Checked<P, B>,
+  options: AgentRuntimeOptions,
+): Failure | undefined {
+  return (
+    judgeOptions(options) ??
+    foreignRegistration(dependencies, options) ??
+    absentDependency(dependencies) ??
+    undeclaredCapability(dependencies, options.configuration)
+  )
+}
+
 export async function createAgentRuntime<P, B extends ContentBlock>(
   dependencies: AgentDependencies<P, B>,
   options: AgentRuntimeOptions,
   extras: AgentRuntimeExtras = {},
 ): Reply<AgentProvider<P>> {
-  const refusal =
-    judgeOptions(options) ??
-    foreignRegistration(dependencies, options) ??
-    absentDependency(dependencies) ??
-    undeclaredCapability(dependencies, options.configuration)
+  const refusal = creationRefusal(dependencies, options)
   if (refusal !== undefined) return fail(refusal)
   const { binding } = options
   return succeed(

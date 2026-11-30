@@ -3355,7 +3355,6 @@ export type LoopRecordRead = Readonly<{
     effects: readonly EffectIntent[];
     history: DurableEvidence;
     executionAttachment: Authority | null;
-    definition: Adoption;
     inputBatch: InputBatch | null;
     controls: readonly ControlRecord[];
     state: ExecutionState;

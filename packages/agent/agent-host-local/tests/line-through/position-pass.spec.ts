@@ -308,3 +308,75 @@ describe('PositionPass on the engine across a lost drive', () => {
     ])
   }, 150_000)
 })
+
+// What the extension runtime gives a member to act outside with: an act is written down before it is done, and the
+// same passage asked again in replay is answered from what was written.
+function capability() {
+  const written = new Map<string, string>()
+  const outside: string[] = []
+  return {
+    outside,
+    act(passage: string, mode: { kind: string } | undefined, what: string): string {
+      const recorded = written.get(passage)
+      if (mode?.kind === 'replay' && recorded !== undefined) return recorded
+      written.set(passage, what)
+      outside.push(what)
+      return what
+    },
+  }
+}
+
+describe('LoopExec on the engine across a lost drive', () => {
+  it('NoDup: a member that acted outside through its capability before the drive was lost is replayed, and the act is not done again', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-exec-nodup-')))
+    roots.push(root)
+    const never = Promise.withResolvers<void>()
+    const outside = capability()
+    const passages: Readonly<{ mode: string; passage: string }>[] = []
+    const install = (w: W2World, hold: boolean) =>
+      w.extensions.always(async ({ passage }) =>
+        succeed({
+          implementation: version(passage.declaration.name),
+          invoke: async (input: ExtensionInput, _signal: AbortSignal, mode?: { kind: string }) => {
+            passages.push({ mode: mode?.kind ?? 'fresh', passage: String(input.passage) })
+            outside.act(String(input.passage), mode, 'a note written outside')
+            if (hold) await never.promise
+            return { kind: 'output' as const, value: OBSERVED }
+          },
+        }),
+      )
+    const first = await openLoop([], reader, {
+      model: silent,
+      tool: () => ({ content: [replyText('read', 'read')] }),
+      enabledExtensions: view(() => ['a']),
+      root,
+    })
+    install(first, true)
+    await first.createSession('loop-exec-nodup')
+    await first.accept('in-1', 'read it')
+    await first.until(() => passages.length === 1, 15_000)
+    const execution = await first.execution()
+    const status = await first.ctx
+      .get(agentExecutionRecoveryKey)
+      ?.status({ ...first.agentAccess, execution })
+    const lost = status !== undefined && 'ok' in status ? status.ok.executionAttachment : null
+    if (lost === null) throw new Error('the execution has no attachment')
+    await first.close()
+    const w = await openLoop(worlds, reader, {
+      model: silent,
+      tool: () => ({ content: [replyText('read', 'read')] }),
+      enabledExtensions: view(() => ['a']),
+      root,
+      lostContact: instance => (instance === lost.instance ? evidenceOf('w2/process-gone') : null),
+      deployedTenants: [TENANT],
+    })
+    install(w, false)
+    await w.until(() => w.endedRuns().length === 1, 60_000)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    expect(outside.outside).toEqual(['a note written outside'])
+    const [made, again] = passages
+    expect(passages).toHaveLength(2)
+    expect([made?.mode, again?.mode]).toEqual(['fresh', 'replay'])
+    expect(again?.passage).toBe(made?.passage)
+  }, 150_000)
+})

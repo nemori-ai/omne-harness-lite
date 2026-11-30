@@ -29,6 +29,7 @@ const AXES: readonly Readonly<{ axis: string; mark: string; owners: readonly str
   },
   { axis: 'the slot of a runtime', mark: 'drainingRefusal(', owners: ['slot.ts'] },
   { axis: 'the slot of a runtime', mark: '.handExecutionOver(', owners: ['slot.ts'] },
+  { axis: 'the release of an urgent input', mark: 'releaseCommand(', owners: ['control-steps.ts'] },
 ]
 
 const sources = readdirSync(ENGINE)

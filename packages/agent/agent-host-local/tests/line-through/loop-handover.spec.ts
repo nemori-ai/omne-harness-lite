@@ -5,8 +5,12 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentExecutionId, AgentOperationId } from '@omne-harness/agent-contract'
 import type { LoopScript } from '@omne-harness/agent-contract/testing'
-import { agentExecutionRecoveryKey } from '@omne-harness/agent-cordis-contract/cordis'
+import {
+  agentExecutionRecoveryKey,
+  agentRequestsKey,
+} from '@omne-harness/agent-cordis-contract/cordis'
 import { decodeToolDeliveryId, decodeToolResultVersion } from '@omne-harness/tool-contract/provider'
+import { creation } from '@omne-harness/session-contract/testing'
 import { TENANT, ok } from './world.ts'
 import { evidenceOf, replyText, type W2World } from './w2-world.ts'
 import { appendedTo, cancelRun, loopJournal, openLoop, silent } from './loop-world.ts'
@@ -198,5 +202,64 @@ describe('a loop drive that throws', () => {
     void reload(w, execution, held).then(answered => (answer = answered))
     await w.until(() => answer !== 'unanswered', 15_000)
     expect(answer).toMatchObject({ failure: { kind: 'unavailable', owner: 'loop-engine' } })
+  })
+})
+
+describe('a loop execution asked to hand over by a reload and by the ordered stop at once', () => {
+  it('is handed over once: the reload has its proof and the stop is settled, not unresolved (Agent SPEC 170, 173)', async () => {
+    const w = await openLoop(worlds, reader, {
+      model: silent,
+      tool: () => ({ content: [replyText('read', 'read')], hold: never() }),
+    })
+    await w.createSession('loop-handover-both')
+    await w.accept('in-1', 'read it')
+    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    const execution = await w.execution()
+    const held = await attachmentOf(w, execution)
+    const journal = loopJournal(w) as { loadLoop: (input: never) => Promise<unknown> }
+    const load = journal.loadLoop.bind(journal)
+    const gate = Promise.withResolvers<void>()
+    let reads = 0
+    journal.loadLoop = async input => {
+      reads += 1
+      if (reads > 1) await gate.promise
+      return load(input)
+    }
+    const reloaded = reload(w, execution, held)
+    await w.until(() => reads > 1, 15_000)
+    const stopped = w.stopHost()
+    await Promise.race([stopped, new Promise(resolve => setTimeout(resolve, 500))])
+    gate.resolve()
+    expect(await reloaded).toMatchObject({ ok: expect.anything() })
+    expect(await stopped).toEqual({ kind: 'settled' })
+    expect(await attachmentOf(w, execution)).toBeNull()
+  })
+})
+
+describe('a loop execution driven by a runtime', () => {
+  it('prepares its requests with the definition the runtime is bound to: the record keeps none (Agent SPEC 171)', async () => {
+    const talker: LoopScript = async call => {
+      await call('take')
+      await call('model')
+      return call('finish', 'done')
+    }
+    const w = await openLoop(worlds, talker, {
+      model: () => ({ parts: [replyText('said', 'said')], reason: 'stop' }),
+      tool: () => ({ content: [] }),
+    })
+    const prepared: unknown[] = []
+    const requests = w.ctx.get(agentRequestsKey) as { prepare: (input: never) => unknown }
+    const prepare = requests.prepare.bind(requests)
+    requests.prepare = input => {
+      prepared.push((input as { definition: unknown }).definition)
+      return prepare(input)
+    }
+    await w.createSession('loop-handover-definition')
+    await w.accept('in-1', 'say something')
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    const bound = creation().definition.candidate
+    expect(prepared).not.toEqual([])
+    expect(prepared).toEqual(prepared.map(() => bound))
   })
 })

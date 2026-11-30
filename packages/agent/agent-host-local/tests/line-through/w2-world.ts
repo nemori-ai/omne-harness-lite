@@ -292,6 +292,10 @@ export type W2Options = Readonly<{
   storageLimits?: LineWorldOptions['storageLimits']
   maxRunSteps?: number
   maxLoopCalls?: number
+  /** The check times of the engine's waits; a delay past the driver's horizon is never released by a save. */
+  reconciliationDelaysMs?: readonly number[]
+  /** How long an idle instance stays before the host reclaims it; without it, past any test. */
+  instanceIdleMs?: number
   denialBackoffMs?: number
   /** Whose message admission the agent asks: Session's, or the scripted one a case can make reject. */
   handoff?: 'scripted' | 'external'
@@ -416,9 +420,12 @@ export async function openW2World(options: W2Options) {
     ...(options.compaction === undefined ? {} : { compaction: options.compaction }),
     ...(options.measure === undefined ? {} : { measure: options.measure }),
     hostConfig: {
-      instanceIdleMs: 2_000_000_000,
+      instanceIdleMs: options.instanceIdleMs ?? 2_000_000_000,
       ...(options.maxRunSteps === undefined ? {} : { maxRunSteps: options.maxRunSteps }),
       ...(options.maxLoopCalls === undefined ? {} : { maxLoopCalls: options.maxLoopCalls }),
+      ...(options.reconciliationDelaysMs === undefined
+        ? {}
+        : { reconciliationDelaysMs: options.reconciliationDelaysMs }),
       ...(options.denialBackoffMs === undefined
         ? {}
         : { denialBackoffMs: options.denialBackoffMs }),

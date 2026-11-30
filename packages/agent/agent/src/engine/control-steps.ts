@@ -1,15 +1,20 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
   decodeAgentOperationId,
+  foldLoopRecord,
   loopObligations,
+  type Access,
+  type AgentExecutionId,
   type AgentOperationId,
+  type CommandReceipt,
   type ControlRecord,
-  type DurableEvidence,
+  type Failure,
   type LoopObligation,
   type LoopRecordRead,
   type LoopRecordView,
   type PendingCall,
 } from '@omne-harness/agent-contract'
+import { succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   advanceModelControl,
   advanceToolControl,
@@ -21,14 +26,12 @@ import {
 import { accessGuard } from '../access.ts'
 import { cancelInterrupt } from '../loop/coordinator-helpers.ts'
 import { agentEvidence } from '../loop/identities.ts'
-import type { LoopDrive, Step } from './drive.ts'
+import type { LoopDrive, LoopEngineDependencies, Step } from './drive.ts'
 import { stopsAsked } from './reading.ts'
 import { minted } from './requests.ts'
 
 // Controls live on the record: each one on a call goes to its callee once, whoever asked. A cancel is established and
 // each call still waited for is told it is no longer held; what is left to close belongs to the end.
-
-export type Urgent = Readonly<{ operation: AgentOperationId; reason: DurableEvidence }>
 
 export class ControlSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
@@ -105,32 +108,25 @@ export class ControlSteps<P, B extends ContentBlock> {
     return null
   }
 
-  async release(read: LoopRecordRead, view: LoopRecordView, urgent: Urgent): Promise<Step | null> {
+  async release(read: LoopRecordRead, view: LoopRecordView): Promise<Step | null> {
+    const card = loopObligations(view).find(owed => owed.kind === 'card')
+    if (card?.kind !== 'card') return null
+    const urgent = await this.urgent(read)
+    if (urgent === null) return null
+    if ('failure' in urgent) return this.host.unless(urgent.failure)
+    return this.host.cards.release(read, view, card.round, urgent.ok)
+  }
+
+  private async urgent(read: LoopRecordRead): Promise<Outcome<AgentOperationId, Failure> | null> {
     const { deps, access, execution } = this.host
-    for (const owed of loopObligations(view)) {
-      if (owed.kind === 'card')
-        return this.host.cards.release(read, view, owed.round, urgent.operation)
-      const pending = this.pendingOf(read, owed)
-      if (pending === null) continue
-      const command = releaseCommand(access, pending, urgent.reason)
-      if ('failure' in command) return this.host.unless(command.failure)
-      if (command.ok === null) continue
-      const operation = controlOperation(
-        execution,
-        urgent.operation,
-        `release/${pending.reference}`,
-      )
-      if (read.controls.some(control => control.operation === operation)) continue
-      const accepted = await deps.journal.control({
-        ...access,
-        execution,
-        operation,
-        command: command.ok,
-      })
-      // A call that settled since the read has nothing left to free.
-      if (!('failure' in accepted)) return 'progress'
-      if (accepted.failure.kind !== 'invalid' && accepted.failure.kind !== 'terminal')
-        return this.host.unless(accepted.failure)
+    const left = await deps.journal.inputs({ ...access, execution, watermark: read.inputWatermark })
+    if ('failure' in left) return left
+    for (const input of left.ok.batch.ordered) {
+      const found = await deps.journal.inputAcceptance({ ...access, execution, input })
+      if ('failure' in found) return found
+      const entry = found.ok?.entry
+      const value = entry?.kind === 'submit' ? entry.value : entry?.initial
+      if (found.ok !== null && value?.priority === 'urgent') return succeed(found.ok.handoff.entry)
     }
     return null
   }
@@ -143,7 +139,7 @@ export class ControlSteps<P, B extends ContentBlock> {
   ): Promise<Step | null> {
     const { deps, access, execution } = this.host
     for (const owed of loopObligations(view)) {
-      const pending = this.pendingOf(read, owed)
+      const pending = pendingOf(read, owed)
       const interrupt = pending === null ? null : cancelInterrupt(access, cancel, pending)
       if (interrupt === null) continue
       const operation = controlOperation(execution, cancel.operation, interrupt.stage)
@@ -158,9 +154,40 @@ export class ControlSteps<P, B extends ContentBlock> {
     }
     return null
   }
+}
 
-  private pendingOf(read: LoopRecordRead, owed: LoopObligation): PendingCall | null {
-    if (!('action' in owed)) return null
-    return read.effects.find(item => item.action === owed.action)?.pending ?? null
+function pendingOf(read: LoopRecordRead, owed: LoopObligation): PendingCall | null {
+  if (!('action' in owed)) return null
+  return read.effects.find(item => item.action === owed.action)?.pending ?? null
+}
+
+/** An urgent input frees the step from the record, not a memory: its calls' releases here, its card in `release`. */
+export async function releaseWaits<P, B extends ContentBlock>(
+  deps: LoopEngineDependencies<P, B>,
+  { principal, tenant, execution }: Access<P> & Readonly<{ execution: AgentExecutionId }>,
+  receipt: CommandReceipt,
+): Promise<Outcome<CommandReceipt, Failure>> {
+  const access = { principal, tenant }
+  const read = await deps.loops.journal.loadLoop({ ...access, execution })
+  if ('failure' in read) return read
+  const folded = foldLoopRecord(read.ok.entries)
+  if (!('ok' in folded) || folded.ok.state.kind !== 'open') return succeed(receipt)
+  if (read.ok.controls.some(control => control.command.kind === 'cancel')) return succeed(receipt)
+  for (const owed of loopObligations(folded.ok)) {
+    const pending = pendingOf(read.ok, owed)
+    if (pending === null) continue
+    const command = releaseCommand(access, pending, receipt.evidence)
+    if ('failure' in command) return command
+    if (command.ok === null) continue
+    const operation = controlOperation(execution, receipt.operation, `release/${pending.reference}`)
+    const accepted = await deps.journal.control({
+      ...access,
+      execution,
+      operation,
+      command: command.ok,
+    })
+    if ('failure' in accepted && !['invalid', 'terminal'].includes(accepted.failure.kind))
+      return accepted
   }
+  return succeed(receipt)
 }

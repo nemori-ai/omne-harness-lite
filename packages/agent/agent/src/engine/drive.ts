@@ -8,6 +8,7 @@ import {
   loopObligations,
   type Access,
   type ActionId,
+  type Adoption,
   type AgentExecutionId,
   type AgentLoopJournal,
   type RunCancels,
@@ -37,7 +38,7 @@ import {
   type CompactionProviderBinding,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { AgentDependencies } from '../construction.ts'
+import type { AgentConfiguration, AgentDependencies } from '../construction.ts'
 import { agentEvidence, stepOf } from '../loop/identities.ts'
 import { attemptOf } from './model-call.ts'
 import { placeholderCandidate, toolResultCandidate } from '../loop/tools.ts'
@@ -72,11 +73,11 @@ import {
   vetoReason,
   type PassAt,
 } from './passes.ts'
-import { ControlSteps, type Urgent } from './control-steps.ts'
+import { ControlSteps } from './control-steps.ts'
 import { causeRecord, disclosedOf, EndSteps } from './end-steps.ts'
 import { NestedSteps } from './nested-steps.ts'
 import type { NestedRequest } from '../loop/nested-steps.ts'
-import { Handover, type HandoverAnswer, type HandoverAsked } from './handover.ts'
+import { Handover, type HandoverAnswer, type HandoverAsked, type HandoverBy } from './handover.ts'
 import { ResultSteps, toolResultOf } from './result-steps.ts'
 import { ModelSteps } from './model-steps.ts'
 import { PointSteps } from './point-steps.ts'
@@ -148,6 +149,8 @@ export type DriveFor<P> = Readonly<{
   execution: AgentExecutionId
   authority: Authority
   scope: DurableEvidence
+  definition: Adoption
+  jointCommits: AgentConfiguration['jointCommits']
   loop: LoopDefinition
   backoffMs: number
   callLimit: number
@@ -182,6 +185,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly execution: AgentExecutionId
   readonly authority: Authority
   readonly scope: DurableEvidence
+  readonly definition: Adoption
   readonly loop: LoopDefinition
   readonly backoffMs: number
   private readonly callLimit: number
@@ -199,10 +203,9 @@ export class LoopDrive<P, B extends ContentBlock> {
   /** A control waits on its callee: the record does not end, and each check steps to follow it. */
   controlsOwed = false
   private revoked = false
-  readonly writes: Writes<P, B> = new Writes(this)
+  readonly writes: Writes<P, B>
   private readonly news: ChangeWait<P>
   reached = 0
-  private readonly urgent: Urgent[] = []
   private readonly handover = new Handover()
 
   constructor(deps: LoopEngineDependencies<P, B>, of: DriveFor<P>) {
@@ -211,6 +214,8 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.execution = of.execution
     this.authority = of.authority
     this.scope = of.scope
+    this.definition = of.definition
+    this.writes = new Writes(this, of.jointCommits)
     this.loop = of.loop
     this.backoffMs = of.backoffMs
     this.callLimit = of.callLimit
@@ -228,13 +233,8 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.news.poke()
   }
 
-  release(urgent: Urgent): void {
-    if (!this.urgent.some(held => held.operation === urgent.operation)) this.urgent.push(urgent)
-    this.poke()
-  }
-
-  handExecutionOver(asked: HandoverAsked): Promise<HandoverAnswer> {
-    return this.handover.ask(asked, () => this.poke())
+  handExecutionOver(asked: HandoverAsked, by: HandoverBy): Promise<HandoverAnswer> {
+    return this.handover.ask(by, asked, () => this.poke())
   }
 
   async run(signal: AbortSignal): Promise<Failure | null> {
@@ -261,7 +261,7 @@ export class LoopDrive<P, B extends ContentBlock> {
       answer = failure ?? { kind: gone ? 'stale-advance' : 'terminal' }
       return failure
     } finally {
-      this.handover.answer(fail(answer))
+      this.handover.close(fail(answer))
     }
   }
 
@@ -273,16 +273,16 @@ export class LoopDrive<P, B extends ContentBlock> {
   }
 
   private async handed(): Promise<boolean> {
-    const asked = this.handover.pending
-    if (asked === null) return false
-    const operation = this.writes.pending
-    if (operation !== null) {
-      this.handover.answer(fail({ kind: 'commit-unknown', operation }))
-      return false
+    for (let asked = this.handover.pending; asked !== null; asked = this.handover.pending) {
+      const operation = this.writes.pending
+      const detached =
+        operation === null
+          ? await this.detach(asked)
+          : fail({ kind: 'commit-unknown' as const, operation })
+      this.handover.answer(asked, detached)
+      if ('ok' in detached) return true
     }
-    const detached = await this.detach(asked)
-    this.handover.answer(detached)
-    return 'ok' in detached
+    return false
   }
 
   private async detach({ operation, reason }: HandoverAsked): Promise<HandoverAnswer> {
@@ -344,12 +344,8 @@ export class LoopDrive<P, B extends ContentBlock> {
     }
     if (state.kind === 'cancelled')
       throw new TypeError(`the record is cancelled by ${state.control}, a control it does not hold`)
-    const [urgent] = this.urgent
-    if (urgent !== undefined) {
-      const released = await this.controls.release(read.ok, view, urgent)
-      if (released !== null) return released
-      this.urgent.shift()
-    }
+    const released = await this.controls.release(read.ok, view)
+    if (released !== null) return released
     const owed = view.calls.flatMap(call =>
       call.kind === 'issued' && call.target.kind !== 'finish' && !call.fed && !call.held
         ? [{ ...call, target: call.target }]
@@ -501,7 +497,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (recorded === undefined) {
       const chain =
         pinned === undefined
-          ? await chainMembers(this.deps, this.at(), read.definition, place)
+          ? await chainMembers(this.deps, this.at(), this.definition, place)
           : succeed(pinned)
       if ('failure' in chain) return this.unless(chain.failure)
       const members = chain.ok

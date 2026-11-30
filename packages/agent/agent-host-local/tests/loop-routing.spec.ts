@@ -13,7 +13,7 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { createHaltLedger, DEFAULT_HALT_LIMIT, HALT_LEDGER_EXECUTIONS } from '../src/halt-ledger.ts'
 import { engineReports, routingHold, withLoops, type HostLoops } from '../src/loop-routing.ts'
-import { caller, scope, tenants } from './host-support.ts'
+import { caller, definitions, hostConfig, scope, tenants } from './host-support.ts'
 
 const INSTANCE = 'agent-instance-routing' as AgentInstanceId
 const reason = { owner: 'test', record: 'stop', revision: '1', digest: 'sha256:stop' }
@@ -46,13 +46,25 @@ function routed(
     },
   } as unknown as AgentProvider<unknown>
   const access = createScriptedAccessCheck<unknown>()
-  const dependencies = { access: access.port } as unknown as AgentDependencies<
-    unknown,
-    ContentBlock
-  >
+  // What the engine checks at its creation is there; no case here calls any port but the access check.
+  const capabilities = { coordination: 'standalone', participants: new Set() }
+  const required = [
+    'models',
+    'adoptions',
+    'conditions',
+    'requests',
+    'selection',
+    'handoff',
+    'clock',
+  ]
+  const dependencies = {
+    ...Object.fromEntries(required.map(name => [name, {}])),
+    access: access.port,
+    journal: { capabilities },
+  } as unknown as AgentDependencies<unknown, ContentBlock>
   const options = {
-    binding: { instance: INSTANCE, tenant: tenants.a, scope, definition: scope },
-    configuration: {},
+    binding: { instance: INSTANCE, tenant: tenants.a, scope, definition: definitions.first },
+    configuration: hostConfig,
   } as unknown as AgentRuntimeOptions
   const loops = {
     selection: { read: async () => succeed(choice) },

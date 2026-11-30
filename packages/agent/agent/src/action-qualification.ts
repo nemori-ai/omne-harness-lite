@@ -118,7 +118,7 @@ const observed = <P>(input: ActionQualificationRequest<P>, fixed: Fixed<P>, read
   succeed({
     version: 1,
     request: { ...fixed, tenant: input.tenant },
-    agentDefinition: structuredClone(read.definition),
+    agentDefinition: structuredClone(input.definition),
     revision: read.revision,
     history: structuredClone(read.history),
   } satisfies ActionQualification)

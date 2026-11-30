@@ -35,8 +35,10 @@ import {
 } from '../loop/initial-admission.ts'
 import { createAgentMeasurer, type AgentMeasure, type AgentMeasurer } from '../measure.ts'
 import { nestedInbox } from '../nested-inbox.ts'
+import { creationRefusal } from '../runtime.ts'
 import { submitAccepting, type Ended } from '../submit.ts'
 import { resolveLoop } from '../official-loop/index.ts'
+import { releaseWaits } from './control-steps.ts'
 import { LoopDrive, type LoopEngineDependencies } from './drive.ts'
 import { RuntimeSlot, type Attempt } from './slot.ts'
 
@@ -54,7 +56,7 @@ export type LoopRuntime<P> = AgentRuntimeControl<P> &
   }>
 
 export type LoopRuntimeDependencies<P, B extends ContentBlock> = LoopEngineDependencies<P, B> &
-  Pick<AgentDependencies<P, B>, 'access'>
+  Pick<AgentDependencies<P, B>, 'access' | 'registration'>
 
 export type LoopRuntimeReports = Readonly<{
   stopped(execution: AgentExecutionId, failure: Failure | null, calls: number): void
@@ -99,11 +101,10 @@ function handleOf<P, B extends ContentBlock>(
         if (input.execution !== execution) return fail(foreign)
         const answer = await submitAccepting(deps, input, ended)
         if (!('ok' in answer)) return answer
-        const drive = driven()
-        if (input.value.priority === 'urgent')
-          drive?.release({ operation: answer.ok.operation, reason: answer.ok.evidence })
-        else drive?.poke()
-        return answer
+        const released =
+          input.value.priority === 'urgent' ? await releaseWaits(deps, input, answer.ok) : answer
+        driven()?.poke()
+        return released
       },
     },
     control: {
@@ -221,6 +222,8 @@ function drivesOf<P, B extends ContentBlock>(
       execution,
       authority,
       scope: binding.scope,
+      definition: binding.definition,
+      jointCommits: configuration.jointCommits,
       loop: definition,
       backoffMs: configuration.denialBackoffMs,
       callLimit: maxLoopCallsOf(configuration),
@@ -265,7 +268,9 @@ export function createLoopRuntime<P, B extends ContentBlock>(
   deps: LoopRuntimeDependencies<P, B>,
   options: AgentRuntimeOptions,
   reports: LoopRuntimeReports,
-): LoopRuntime<P> {
+): Outcome<LoopRuntime<P>, Failure> {
+  const refusal = creationRefusal(deps, options)
+  if (refusal !== undefined) return fail(refusal)
   const { binding } = options
   const guard = accessGuard<P>(binding.tenant, deps.access)
   const { instance } = binding
@@ -305,7 +310,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
     grant: input.grant,
   })
 
-  return {
+  return succeed({
     async invoke(input) {
       const passed = await guard(input, 'invoke', { kind: 'instance', instance })
       if ('failure' in passed) return passed
@@ -369,7 +374,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
       },
     },
     state: () => slot.state(),
-  }
+  })
 
   async function takeUp(
     input: Parameters<LoopRuntime<P>['resume']>[0],

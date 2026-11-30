@@ -87,7 +87,7 @@ export class ModelSteps<P, B extends ContentBlock> {
         ...asking,
         action: target.action,
         inputs,
-        definition: read.definition,
+        definition: this.host.definition,
         selection,
         previous,
         alterations: before?.alterations ?? [],

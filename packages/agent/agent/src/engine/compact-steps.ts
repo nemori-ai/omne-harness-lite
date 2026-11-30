@@ -14,6 +14,7 @@ import type {
 } from '@omne-harness/agent-contract'
 import type { Message } from '@omne-harness/message'
 import { beginCompaction, cancelCompaction, receiveCompaction } from '../loop/compaction.ts'
+import { invalidCompaction } from '../loop/compaction-nodes.ts'
 import { agentEvidence } from '../loop/identities.ts'
 import type { AskedEntry, Commit, LoopDrive, Step } from './drive.ts'
 import { isSaid } from './message-steps.ts'
@@ -135,6 +136,8 @@ export class CompactSteps<P, B extends ContentBlock> {
     transition: PreparedCompactionCommit,
     message: Message,
   ): Promise<Step> {
+    if (!this.host.writes.joins('context-transition'))
+      return this.host.unless(invalidCompaction('atomic context adoption is unavailable'))
     const consumed = {
       result: produced(transition, transition.result),
       consumption: transition.consumption,

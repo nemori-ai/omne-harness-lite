@@ -12,12 +12,12 @@ import type {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonical } from '../canonical.ts'
 import { agentEvidence } from '../loop/identities.ts'
-import type { HandoverAnswer, HandoverAsked } from './handover.ts'
+import type { HandoverAnswer, HandoverAsked, HandoverBy } from './handover.ts'
 
 export type SlotDrive = Readonly<{
   authority: Authority
   run(signal: AbortSignal): Promise<Failure | null>
-  handExecutionOver(asked: HandoverAsked): Promise<HandoverAnswer>
+  handExecutionOver(asked: HandoverAsked, by: HandoverBy): Promise<HandoverAnswer>
 }>
 
 /** One admission: the execution, the operation that asks for it, and what an invoke asks (null for a resume). */
@@ -172,7 +172,7 @@ export class RuntimeSlot<D extends SlotDrive, O> {
     const drive = this.driveOf(execution)
     return drive === undefined
       ? Promise.resolve(fail({ kind: 'stale-advance' }))
-      : drive.handExecutionOver(asked)
+      : drive.handExecutionOver(asked, 'reload')
   }
 
   /** A quiesce drains from its access check on; the same operation is answered as before, another reason conflicts. */
@@ -239,7 +239,7 @@ export class RuntimeSlot<D extends SlotDrive, O> {
     const { held } = this
     if (held.kind === 'occupied') {
       const { operation, reason } = draining
-      const answer = await held.drive.handExecutionOver({ operation, reason })
+      const answer = await held.drive.handExecutionOver({ operation, reason }, 'quiesce')
       if ('ok' in answer) await held.left
     }
     const after = this.held

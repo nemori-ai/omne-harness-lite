@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type {
+  AgentOperationId,
   CardAnswer,
   DecisionCardDraft,
   LoopData,
@@ -21,6 +22,7 @@ import {
   appendedTo,
   askingAdmission,
   backgroundConsumption,
+  loopJournal,
   openLoop,
   PENDING,
   seatPerson,
@@ -227,6 +229,39 @@ describe('an urgent input while a loop execution waits', () => {
     expect(released(landed)).toEqual([])
     expect(landed.filter(entry => entry.kind === 'card-answered')).toHaveLength(1)
     expect(w.tools.invoke.calls).toHaveLength(1)
+  })
+})
+
+describe('an urgent input accepted while no drive holds the execution', () => {
+  it('has the release of the call it waits on in the record once it is accepted: nothing waits in a memory (Agent SPEC 313)', async () => {
+    const w = await openLoop(worlds, stepping, {
+      model: readOnce,
+      tool: () => ({ content: [replyText('read', 'read')], movable: true, hold: never() }),
+      movableTools: true,
+    })
+    await w.createSession('loop-urgent-no-drive')
+    await w.accept('in-1', 'read it')
+    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    const execution = await w.execution()
+    const recovery = w.ctx.get(agentExecutionRecoveryKey)
+    if (recovery === undefined) throw new Error('no execution recovery is assembled')
+    const { executionAttachment } = ok(await recovery.status({ ...w.agentAccess, execution }))
+    ok(
+      await recovery.handOver({
+        ...w.agentAccess,
+        execution,
+        operation: 'hand-over-urgent' as AgentOperationId,
+        authority: executionAttachment as never,
+        reason: evidenceOf('w2/urgent/reload'),
+      }),
+    )
+    await interrupt(w, 'urgent-1')
+    const releases = async () =>
+      ok(await loopJournal(w).loadLoop({ ...w.agentAccess, execution })).controls.filter(
+        control => control.command.kind === 'release-tool',
+      )
+    await w.until(async () => (await releases()).length > 0, 10_000)
+    expect(await releases()).toHaveLength(1)
   })
 })
 

@@ -675,7 +675,6 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
         effects: copy(execution.effects),
         ...hooks.standingOf(execution),
         state: stateOf(execution),
-        definition: copy(execution.loop.definition),
         inputBatch: copy(execution.loop.inputBatch),
         controls: copy(execution.controls),
         handoff: pendingHandoff(execution),

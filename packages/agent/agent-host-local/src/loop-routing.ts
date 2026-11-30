@@ -168,11 +168,16 @@ export function withLoops(
       settle()
     }
   }
-  const engine = createLoopRuntime(
+  const created = createLoopRuntime(
     { ...dependencies, loops },
     options,
     engineReports(options.binding, host, engineHost, settle),
   )
+  if ('failure' in created)
+    throw new TypeError(
+      `the loop engine refused what the current runtime was created under: ${created.failure.kind}`,
+    )
+  const engine = created.ok
   const { runtime, control, nested } = current
   return {
     ...current,

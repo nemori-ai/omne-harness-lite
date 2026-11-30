@@ -191,7 +191,7 @@ describe('a session that chose a loop', () => {
       const other = JSON.stringify({ path: 'LICENSE' })
       seen.push({
         kinds: record.entries.map(entry => entry.kind),
-        definition: record.definition,
+        definition: input.definition,
         asked: await qualifier.qualify(input),
         other: await qualifier.qualify({ ...input, effectiveArguments: other }),
       })
@@ -877,6 +877,47 @@ describe('a point the loop declares', () => {
     ])
     expect(entries.filter(entry => entry.kind === 'issued' && entry.call === 3)).toHaveLength(1)
     expect(w.tools.invoke.calls).toHaveLength(2)
+  })
+
+  it('NoBypass: a tool call made after the point answered go still asks admission; denied, it is answered blocked and Tool is not asked', async () => {
+    const heard: LoopData[] = []
+    const careful: LoopScript = async call => {
+      heard.splice(0)
+      await call('take')
+      heard.push(await call('extend', { point: 'review', object: { text: 'fair copy' } }))
+      heard.push(await call('tool', { name: 'read_file', arguments: { path: 'README.md' } }))
+      return call('finish', 'done')
+    }
+    const w = await openCareful(
+      careful,
+      atReview(() => true),
+    )
+    critic(w, () => ({ kind: 'observed' }))
+    const asked: unknown[] = []
+    w.admission.always(async input => {
+      asked.push(input.action)
+      return {
+        ok: {
+          kind: 'deny',
+          category: 'rule',
+          reason: 'not this file',
+          evidence: testEvidence('admission/deny'),
+        },
+      }
+    })
+    const landed = appendedTo(w)
+    await w.createSession('loop-point-go-then-denied')
+    await w.runRound(1, 'review and read', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(heard).toEqual([
+      { object: { text: 'fair copy' } },
+      { ok: false, blocked: 'admission', text: 'not this file' },
+    ])
+    expect(asked).toHaveLength(1)
+    expect(w.tools.invoke.calls).toHaveLength(0)
+    expect(landed.filter(entry => entry.kind === 'member')).toHaveLength(1)
+    expect(landed).toContainEqual(expect.objectContaining({ kind: 'blocked', by: 'admission' }))
+    expect(landed.some(entry => entry.kind === 'issued' && entry.call === 3)).toBe(false)
   })
 
   it('ends the execution failed at a point the loop does not declare, naming the call and the point', async () => {

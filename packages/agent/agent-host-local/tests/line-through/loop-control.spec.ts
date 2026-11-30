@@ -18,7 +18,11 @@ import {
   loopJournal,
   openLoop,
   silent,
+  stopToolCall,
   takenAsInput,
+  toolReferenceAt,
+  toolTakesControls,
+  twoCallsOut,
   waitedToolCall,
 } from './loop-world.ts'
 
@@ -303,5 +307,27 @@ describe('a loop execution over its budget', () => {
         outcome: { kind: 'fail', failure: { diagnostic: 'the calls limit was exceeded' } },
       },
     })
+  })
+})
+
+describe('an interrupt on one of two loop calls out at once', () => {
+  it('SingleCallIsolation, OtherCallsProgress: Tool is told about the named call alone, the other is answered as it ends, and the execution completes', async () => {
+    const pair = twoCallsOut()
+    const w = await openLoop(worlds, pair.script, { model: silent, tool: pair.tool })
+    const told: { reference: string; intent: string }[] = []
+    toolTakesControls(w, told)
+    await w.createSession('loop-interrupt-one-of-two')
+    await w.accept('in-1', 'read both')
+    await w.until(() => w.tools.invoke.calls.length === 2, 15_000)
+    await stopToolCall(w, toolReferenceAt(0), 'interrupt-a')
+    await w.until(() => told.length > 0, 15_000)
+    pair.open()
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    expect(told).toEqual([{ reference: toolReferenceAt(0), intent: 'stop' }])
+    expect(pair.heard).toMatchObject([
+      { ok: true, text: 'read 0' },
+      { ok: true, text: 'read 1' },
+    ])
   })
 })

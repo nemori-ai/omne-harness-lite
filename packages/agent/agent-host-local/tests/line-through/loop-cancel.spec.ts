@@ -11,7 +11,11 @@ import {
   recordUntilSettled,
   silent,
   backgroundConsumption,
+  stopToolCall,
   takenAsInput,
+  toolReferenceAt,
+  toolTakesControls,
+  twoCallsOut,
 } from './loop-world.ts'
 
 const worlds: W2World[] = []
@@ -294,5 +298,37 @@ describe('a loop execution that Session cancels', () => {
     expect(held.settled).toBe(false)
     // Nothing follows the cancellation: no call issued, no pass opened, no custody, no end.
     expect(kinds.slice(kinds.indexOf('cancelled'))).toEqual(['cancelled'])
+  })
+})
+
+describe('a loop execution cancelled with two calls out, one of them interrupted', () => {
+  it('NoInternalDeadlock: it settles all the same: the record ends cancelled, each call is handed to the custodian and each result is saved', async () => {
+    const pair = twoCallsOut()
+    const w = await openLoop(worlds, pair.script, { model: silent, tool: pair.tool })
+    const told: { reference: string; intent: string }[] = []
+    toolTakesControls(w, told)
+    const landed = appendedTo(w)
+    await w.createSession('loop-cancel-two-out')
+    await w.accept('in-1', 'read both')
+    await w.until(() => w.tools.invoke.calls.length === 2, 15_000)
+    await stopToolCall(w, toolReferenceAt(0), 'interrupt-a')
+    await w.until(() => told.length > 0, 15_000)
+    await cancelRun(w, 'cancel-1')
+    await w.until(async () => (await w.lastOutcome()) === 'cancelled', 15_000)
+    pair.open()
+    await w.until(() => landed.some(entry => entry.kind === 'finished'), 15_000)
+    expect(landed.filter(entry => entry.kind === 'finished')).toEqual([
+      { kind: 'finished', outcome: { kind: 'cancelled' } },
+    ])
+    expect(
+      landed.flatMap(entry => (entry.kind === 'custody' ? [[entry.call, entry.why]] : [])),
+    ).toEqual([
+      [2, 'cancel'],
+      [3, 'cancel'],
+    ])
+    const saved = await Promise.all(w.toolPushes)
+    expect(saved).toHaveLength(2)
+    expect(saved.every(answer => answer !== null && 'ok' in (answer as object))).toBe(true)
+    expect(pair.heard).toEqual([])
   })
 })

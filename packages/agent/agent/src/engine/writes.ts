@@ -5,26 +5,37 @@ import type {
   LoopRecordRead,
 } from '@omne-harness/agent-contract'
 import { decodeAgentOperationId } from '@omne-harness/agent-contract'
+import type { AgentConfiguration } from '../construction.ts'
 import type { Commit, LoopDrive, Step } from './drive.ts'
 import { minted } from './requests.ts'
 
 export type Committed = Step | 'changed'
+type JointKind = AgentConfiguration['jointCommits'][number]
+const NONE = { kind: 'none' } as const
 
-/** The record's commits: one whose outcome is unknown is kept as it was and submitted again before anything else. */
+/** The record's commits: one whose outcome is unknown is kept as it was and submitted again before anything else. A
+ * commit names only the participants the configuration declares (Agent SPEC 153); another one it names none. */
 export class Writes<P, B extends ContentBlock> {
   private readonly drive: LoopDrive<P, B>
+  private readonly joint: ReadonlySet<JointKind>
   private unknown: LoopJournalCommit<P> | null = null
 
-  constructor(drive: LoopDrive<P, B>) {
+  constructor(drive: LoopDrive<P, B>, joint: readonly JointKind[]) {
     this.drive = drive
+    this.joint = new Set(joint)
   }
 
   get pending(): AgentOperationId | null {
     return this.unknown?.operation ?? null
   }
 
+  joins(kind: JointKind): boolean {
+    return this.joint.has(kind)
+  }
+
   write(read: LoopRecordRead, call: number, phase: string, change: Commit): Promise<Committed> {
     const operation = minted(decodeAgentOperationId(`loop-${call}-${phase}`), phase)
+    const { caller = NONE } = change
     return this.submit({
       ...this.drive.at(),
       operation,
@@ -33,8 +44,8 @@ export class Writes<P, B extends ContentBlock> {
       append: [],
       events: [],
       effects: [],
-      caller: { kind: 'none' },
       ...change,
+      caller: caller.kind === 'none' || this.joins(caller.kind) ? caller : NONE,
     })
   }
 

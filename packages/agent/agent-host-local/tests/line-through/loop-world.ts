@@ -15,8 +15,24 @@ import { succeed } from '@omne-harness/operation-result'
 import { waitingCalls } from '@omne-harness/session-contract'
 import { agentLoopJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { operationId } from '@omne-harness/session-contract/testing'
-import { intakeAccess, ok } from './world.ts'
-import { openW2World, type ModelScript, type W2Options, type W2World } from './w2-world.ts'
+import {
+  decodeToolCallId,
+  decodeToolOperationId,
+  encodeToolInvocationRef,
+  encodeToolOperationRef,
+  resolveToolInvocationRef,
+  type ToolInvocationRef,
+  type ToolState,
+} from '@omne-harness/tool-contract'
+import { intakeAccess, ok, TENANT } from './world.ts'
+import {
+  evidenceOf,
+  openW2World,
+  replyText,
+  type ModelScript,
+  type W2Options,
+  type W2World,
+} from './w2-world.ts'
 
 export const silent: ModelScript = () => {
   throw new Error('this loop asks the Model nothing')
@@ -43,6 +59,9 @@ export async function openLoop(
     | 'earlier'
     | 'measure'
     | 'progression'
+    | 'reconciliationDelaysMs'
+    | 'maxLoopCalls'
+    | 'instanceIdleMs'
   >,
 ): Promise<W2World> {
   const loops = scriptedLoops<unknown>({ script })
@@ -210,4 +229,68 @@ export function askingAdmission(w: W2World, card: DecisionCardDraft): void {
 /** The calls the session lists as waiting on a person. */
 export async function waitingOn(w: W2World) {
   return waitingCalls(ok(await w.probe.readWork(intakeAccess)))
+}
+
+/** The reference the world's Tool gives the call it took `index`-th. */
+export function toolReferenceAt(index: number): ToolInvocationRef {
+  return ok(
+    encodeToolInvocationRef({
+      tenant: TENANT,
+      call: ok(decodeToolCallId(`tcall_w2_${index}`)),
+      admission: ok(decodeToolOperationId(`top_w2_${index}`)),
+    }),
+  )
+}
+
+/** Tool takes every control it is told and confirms it; `told` keeps the call and the intent of each. */
+export function toolTakesControls(w: W2World, told: { reference: string; intent: string }[]): void {
+  w.tools.commands.control.always(async input => {
+    told.push({ reference: input.reference, intent: input.intent.kind })
+    const parts = ok(resolveToolInvocationRef(input.reference, TENANT))
+    const operation = ok(decodeToolOperationId(`top_w2_control_${told.length}`))
+    return {
+      kind: 'committed',
+      operation: ok(encodeToolOperationRef({ ...parts, operation })),
+      receipt: {
+        operation,
+        state: {} as ToolState,
+        progress: { kind: 'accepted', evidence: evidenceOf(`w2/tool/control/${told.length}`) },
+      },
+    }
+  })
+}
+
+/** Session asks to stop the one Tool call `reference` names, again until it holds the call. */
+export async function stopToolCall(w: W2World, reference: ToolInvocationRef, name: string) {
+  let attempt = 0
+  await w.until(async () => {
+    attempt += 1
+    const stop = await w.intake.work.stopCall({
+      ...intakeAccess,
+      operation: operationId(`${name}-${attempt}`),
+      producer: { kind: 'tool', call: reference },
+    })
+    return 'ok' in stop && stop.ok.answer.kind !== 'not-found'
+  }, 15_000)
+}
+
+/** Two calls a loop makes at once, each held by Tool until its gate opens; `heard` keeps what each was answered. */
+export function twoCallsOut() {
+  const heard: unknown[] = []
+  const gates = [Promise.withResolvers<void>(), Promise.withResolvers<void>()] as const
+  const script: LoopScript = async call => {
+    heard.splice(0)
+    await call('take')
+    const answers = await Promise.all([
+      call('tool', { name: 'read_file', arguments: { path: 'A.md' } }),
+      call('tool', { name: 'read_file', arguments: { path: 'B.md' } }),
+    ])
+    heard.push(...answers)
+    return call('finish', 'both answered')
+  }
+  const tool = (index: number) => ({
+    content: [replyText(`read-${index}`, `read ${index}`)],
+    ...(index < 2 ? { hold: gates[index]!.promise } : {}),
+  })
+  return { heard, script, tool, open: () => gates.forEach(gate => gate.resolve()) }
 }

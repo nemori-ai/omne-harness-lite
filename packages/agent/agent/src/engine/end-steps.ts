@@ -143,7 +143,7 @@ export class EndSteps<P, B extends ContentBlock> {
       return this.vetoed(read, call, vetoReason(passed.effect))
     // A control still owed holds the end, as Session hears no stage after it.
     if (this.host.controlsOwed) return 'idle'
-    const observers = await this.observers(read, call)
+    const observers = await this.observers(call)
     if ('failure' in observers) return this.host.unless(observers.failure)
     const step = await this.written(
       read,
@@ -254,17 +254,10 @@ export class EndSteps<P, B extends ContentBlock> {
     return this.host.write(read, call, phase, { append: [...before, finished] })
   }
 
-  private async observers(
-    read: LoopRecordRead,
-    call: number,
-  ): Promise<Outcome<LoopRecordEntry[], Failure>> {
+  private async observers(call: number): Promise<Outcome<LoopRecordEntry[], Failure>> {
     const { deps } = this.host
-    const chain = await openChain(
-      deps,
-      this.host.at(),
-      read.definition,
-      endAt(call, 'after_terminal'),
-    )
+    const at = endAt(call, 'after_terminal')
+    const chain = await openChain(deps, this.host.at(), this.host.definition, at)
     if ('failure' in chain)
       return chain.failure.kind === 'unavailable' ? succeed([unread(call)]) : chain
     const { members } = chain.ok
