@@ -1,4 +1,4 @@
-# 进程这一层装配的三个模型
+# 进程这一层装配的四个模型
 
 规则归包组规格的[应然设计](../../SPEC.md#应然设计)与[不变式](../../SPEC.md#不变式)。模型在 `models/`，每份配置的预期登记在 [models.json](models.json)，由 [check.py](check.py) 判读，命令是成员目录下的 `pnpm run verify:formal`（要 `TLA2TOOLS_JAR`）。只跑一个模型时加 `-- --models MCSwap` 这样的入口模块名。
 
@@ -25,6 +25,30 @@
 | `swap-bad-admit-retiring` | 正在撤下的也接新调用 | `NoLateAdmit` 违反 |
 | `swap-bad-drop` | 不等在途的就撤完 | `NoOrphan` 违反 |
 | `swap-bad-fail-drops-old` | 新的起不来时旧的已经撤了 | `NoGap` 违反 |
+
+## Rerun：结论是 rerun 时的执行
+
+小世界：五行，a 被换；b、d 注入 a，c 注入 b，e 与它们无关；旧的一代名下有一次在途的调用。规则对应[影响](../../SPEC.md#影响)。
+
+| 性质 | 规格规则 |
+| --- | --- |
+| `NoGap` | AS-23：新的一代站稳之前旧的照常；站不稳就拒，旧的照常 |
+| `NoStale` | AS-23：换上之后依赖它的行照 Cordis 级联重跑；没有一行还连着撤下的那一代 |
+| `Faithful` | AS-15、AS-23：实际重跑的行等于预演（影响第 2 条：依赖闭包到不动点） |
+| `NoRestartExecuted` | 影响第 3 条与 AS-23：闭包里有一行声明 `restart` 就拒，不执行 |
+| `Ends`（活性） | 每一次换都有结局：换完，或拒 |
+
+| 配置 | 规则 | 预期 |
+| --- | --- | --- |
+| `rerun-holds` | 闭包到不动点；有 `restart` 就拒；站稳了才换上；键撤回时同步卸下下游 | 通过 |
+| `rerun-stand-fails` | 同上，新的一代站不稳 | 通过：拒，旧的照常 |
+| `rerun-restart-refused` | 同上，c 声明 `restart` | 通过：拒，什么都不动 |
+| `rerun-bad-swap-first` | 先换上再站，新的一代站不稳 | `NoGap` 违反 |
+| `rerun-bad-direct-plan` | 预演只算直接注入它的行 | `Faithful` 违反 |
+| `rerun-bad-no-refuse` | 闭包里有 `restart` 也照样执行 | `NoRestartExecuted` 违反 |
+| `rerun-bad-no-cascade` | 键撤回时下游留着 | `NoStale` 违反 |
+
+被换的那一行的键在旧的一代撤下之后、新的一代交出之前有一段没人交出：级联重跑正是由这段空白触发的。这段空白里注入它的行都已卸下（`NoStale`），没有调用方连着它；经每次调用现取的一方读到的是依据不可用。所以「一个服务键至多一代在服务」在模型里按结构成立，「总有一代在服务」只对这一行自己成立（`NoGap`），不对它交出的键成立。在途的调用怎样排空由 Swap 守，这里只用它把旧的一代的撤下往后推。
 
 ## Supervise：一行坏了之后
 

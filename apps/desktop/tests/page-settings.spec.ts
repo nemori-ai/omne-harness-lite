@@ -92,8 +92,20 @@ describe('发行公钥随应用带在 config/publisher-keys.json', () => {
     })
   })
 
-  it('应用带的这份文件在：发行公钥还没放进来时是空的', () => {
+  it('应用带的这份文件放着现用与备用两把发行公钥，与服务端带的那份相同', () => {
     const shipped = join(import.meta.dirname, '..', 'config', 'publisher-keys.json')
-    expect(shippedKeys(shipped)).toEqual({ keys: [] })
+    const server = join(
+      import.meta.dirname,
+      '..',
+      '..',
+      'harness-server',
+      'config',
+      'publisher-keys.json',
+    )
+    const read = shippedKeys(shipped)
+    expect(read.problem).toBeUndefined()
+    expect(read.keys).toHaveLength(2)
+    expect(new Set(read.keys).size).toBe(2)
+    expect(shippedKeys(server)).toEqual(read)
   })
 })

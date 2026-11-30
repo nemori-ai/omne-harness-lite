@@ -1,3 +1,6 @@
 {
-  "keys": []
+  "keys": [
+    "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEANw7IhkAXZf0YEPXEF3qWeBqfG0u3m0exm6lq5/6gs8g=\n-----END PUBLIC KEY-----\n",
+    "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA1OXFDRiwEf9H/ktxWbKdLl0TaFANha2w1UJ0gX3VWvI=\n-----END PUBLIC KEY-----\n"
+  ]
 }
