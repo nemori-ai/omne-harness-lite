@@ -179,6 +179,7 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 - `hygiene-baseline.json` 记线（文件行数、函数行数、规格行数、注释）与存量例外：文档、注释、超线文件、超线函数。它只由 `hygiene:baseline` 写，命令从当前树重算并覆盖整份文件。
 - 基线只能收窄。基线里多出不再需要的条目也报出，所以删掉一处例外之后要重新生成基线。
 - 一个成员随包发布的技能包是运行时交给 agent 读的内容，不是约束后来者的文档。白名单放行包根的 `<成员>/skills/<名字>/SKILL.md` 与它 `references/` 下一层的 Markdown，不放行那个目录里别的 Markdown，不记进基线。
+- 规格的形状：`packages/<组>/SPEC.md`、`apps/<名>/SPEC.md` 与 `tools/<名>/SPEC.md` 各有一个一级标题，二级标题恰为总体架构、领域边界、心智模型、应然设计、原则与约束、不变式六个，次序不变，行数不过线。一份规格放不下时，按范畴把应然设计里的一块拆进同目录 `docs/specs/<名字>.md`（名字只用小写字母、数字与连字符）：拆出的一份有一个一级标题，二级标题不限，行数同样不过线，必须被它所属的那份 `SPEC.md` 链接；没有被链接的报 `hygiene-spec-shape`。拆出的一份照样核 `hygiene-spec-content`，也在文档白名单里；`docs/` 下别的 Markdown 不放行。
 - 顶层 `benchmarks/` 是一个成员，它的规格 `benchmarks/SPEC.md` 在白名单里；那个目录下别的 Markdown 不放行。
 - `.meta_harness/design/architecture/` 与 `.meta_harness/design/basis/` 是给统筹用的留存设计，不约束实现。文档白名单放行这两个目录，不记进基线。别的目录不照这个例子加：要留一份不约束实现的设计，放进这两个目录之一。
 
