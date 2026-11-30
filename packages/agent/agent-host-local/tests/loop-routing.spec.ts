@@ -69,6 +69,7 @@ const FAULT = {
   failureKind: 'invalid',
   diagnostic: 'boom',
   at: 'now',
+  cause: { owner: 'agent', record: 'run/loop/stopped', revision: '1', digest: 'sha256:x' },
 } as const
 
 describe("the host's split of an instance's controls", () => {

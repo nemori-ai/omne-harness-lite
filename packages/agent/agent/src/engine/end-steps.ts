@@ -1,9 +1,10 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
+  loopConclusion,
   loopObligations,
   type AgentOperationId,
-  type DurableEvidence,
   type Failure,
+  type LoopFailure,
   type LoopObligation,
   type LoopRecordEntry,
   type LoopRecordRead,
@@ -11,7 +12,7 @@ import {
 } from '@omne-harness/agent-contract'
 import { judgeMessage } from '@omne-harness/message'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
-import { agentEvidence } from '../loop/identities.ts'
+import { agentEvidence, stepOf } from '../loop/identities.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { passKey, openChain, vetoReason } from './passes.ts'
 import { loopAction } from './requests.ts'
@@ -37,8 +38,38 @@ const endAt = (call: number, position: 'before_terminal' | 'after_terminal') =>
 
 const NOT_TAKEN = 'the session holds input not taken'
 
-const conclusionOf = (outcome: Ending, cause: DurableEvidence) =>
-  outcome.kind === 'complete' ? ({ kind: 'complete' } as const) : { kind: outcome.kind, cause }
+type Fixed<F> = F extends unknown ? Omit<F, 'at' | 'cause'> : never
+export type FixedFailure = Fixed<LoopFailure>
+
+const DISCLOSED = 200
+const REASON = 120
+
+export const disclosedOf = (failure: Failure): string =>
+  [...('disclosed' in failure ? (failure.disclosed ?? '') : '')]
+    .map(char => (char < ' ' || char === '\u007f' ? ' ' : char))
+    .join('')
+    .slice(0, DISCLOSED)
+
+function reasonOf(failure: FixedFailure): string | null {
+  switch (failure.kind) {
+    case 'no-reply': {
+      if (failure.fault === null) return failure.truncated ? 'model-truncated' : 'no-reply'
+      const words = encodeURIComponent(failure.fault.diagnostic.slice(0, REASON))
+      return `model-failed/${failure.fault.cause}/${words === '' ? '-' : words}`
+    }
+    case 'cannot-fit':
+    case 'message-rejected':
+      return failure.kind
+    default:
+      return null
+  }
+}
+
+export function causeRecord(execution: string, failure: FixedFailure, call: number | null): string {
+  const reason = reasonOf(failure)
+  if (call === null || reason === null) return `${execution}/${failure.kind}`
+  return `${execution}/${stepOf(call)}/${reason}`
+}
 
 const owes = (view: LoopRecordView) => loopObligations(view).length > 0
 
@@ -102,7 +133,7 @@ export class EndSteps<P, B extends ContentBlock> {
     const place = script
       ? endAt(call, 'before_terminal')
       : { ...endAt(0, 'before_terminal'), id: `${execution}/before_terminal` }
-    const proposed = conclusionOf(outcome, basis)
+    const proposed = loopConclusion(outcome, basis)
     const passed = await this.host.pass(read, call, null, place, { proposed, basis })
     if (typeof passed !== 'object' || !('effect' in passed)) return passed
     if (script && passed.effect.route === 'vetoed')
@@ -129,10 +160,7 @@ export class EndSteps<P, B extends ContentBlock> {
     const { outcome } = view.state
     const record = `${this.host.execution}/loop/call-${open.call}/finished`
     const disposition = agentEvidence(record, outcome)
-    const terminal =
-      outcome.kind === 'complete'
-        ? ({ kind: 'complete' } as const)
-        : { kind: outcome.kind, cause: disposition }
+    const terminal = loopConclusion(outcome, disposition)
     const place = endAt(open.call, 'after_terminal')
     const passed = await this.host.pass(read, open.call, null, place, { terminal, disposition })
     return typeof passed === 'object' && 'effect' in passed ? 'progress' : passed

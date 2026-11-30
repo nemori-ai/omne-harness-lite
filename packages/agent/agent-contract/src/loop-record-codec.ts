@@ -31,6 +31,7 @@ import {
 } from './loop-record.ts'
 import type { LoopAdmissionAnswer, LoopSlot, LoopVerdict } from './loop-act.ts'
 import type { DenialCategory } from './passages.ts'
+import { COMPACTION_FAILURES } from './compaction.ts'
 import { judgeNeededCompaction } from './compaction-codec.ts'
 
 type Plain = Readonly<Record<string, unknown>>
@@ -38,7 +39,8 @@ type Read<T> = Outcome<T, string>
 
 const CATEGORIES = ['exception', 'invariant', 'rejected'] as const
 const CAUSES = ['no-reply', 'cannot-fit', 'compaction-failed', 'message-rejected'] as const
-const FITS = ['fixed', 'after-compaction'] as const
+const FITS = ['fixed', 'protected-floor', 'after-compaction'] as const
+const UNDONE = [...COMPACTION_FAILURES, 'cancelled'] as const
 const DENIALS = [
   'rule',
   'not-released',
@@ -120,19 +122,26 @@ function cause(value: Plain, extra: readonly string[]): Read<LoopFailureCause> {
   const kind = oneOf(value['kind'], CAUSES, 'the cause')
   if (!('ok' in kind)) return kind
   if (kind.ok === 'no-reply') {
-    const read = fields(value, ['kind', 'call', 'fault', ...extra], 'the cause')
+    const read = fields(value, ['kind', 'call', 'fault', 'truncated', ...extra], 'the cause')
     if (!('ok' in read)) return read
     const call = identity(decodeModelCallId, value['call'], 'the model call')
     if (!('ok' in call)) return call
-    const fault = value['fault']
+    const { fault, truncated } = value
     const problem = fault === null ? null : faultProblem(fault)
     if (problem !== null) return fail(`the fault has no valid ${problem}`)
-    return succeed({ kind: kind.ok, call: call.ok, fault: fault as ModelFault | null })
+    if (typeof truncated !== 'boolean') return fail('the truncation is not a boolean')
+    return succeed({ kind: kind.ok, call: call.ok, fault: fault as ModelFault | null, truncated })
   }
   if (kind.ok === 'cannot-fit') {
     const read = fields(value, ['kind', 'reason', ...extra], 'the cause')
     if (!('ok' in read)) return read
     const reason = oneOf(value['reason'], FITS, 'the reason it cannot fit')
+    return 'ok' in reason ? succeed({ kind: kind.ok, reason: reason.ok }) : reason
+  }
+  if (kind.ok === 'compaction-failed') {
+    const read = fields(value, ['kind', 'reason', ...extra], 'the cause')
+    if (!('ok' in read)) return read
+    const reason = oneOf(value['reason'], UNDONE, 'the reason the compaction failed')
     return 'ok' in reason ? succeed({ kind: kind.ok, reason: reason.ok }) : reason
   }
   const read = fields(value, ['kind', ...extra], 'the cause')
@@ -145,16 +154,19 @@ function failure(value: unknown): Read<LoopFailure> {
   if (typeof diagnostic !== 'string') return fail('the diagnostic is not text')
   const at = text(value['at'], 'the instant of the failure')
   if (!('ok' in at)) return at
-  const common = { diagnostic, at: at.ok }
+  const named = judgeEvidence(value['cause'])
+  if (!('ok' in named)) return fail('the cause of the failure is not evidence')
+  const common = { diagnostic, at: at.ok, cause: named.ok }
   if (value['kind'] === 'extension-stop') {
-    const read = fields(value, ['kind', 'diagnostic', 'at'], 'the failure')
+    const read = fields(value, ['kind', 'diagnostic', 'at', 'cause'], 'the failure')
     return 'ok' in read ? succeed({ kind: 'extension-stop', ...common }) : read
   }
   if (value['kind'] !== 'node-failed') {
-    const caused = cause(value, ['diagnostic', 'at'])
+    const caused = cause(value, ['diagnostic', 'at', 'cause'])
     return 'ok' in caused ? succeed({ ...caused.ok, ...common }) : caused
   }
-  const read = fields(value, ['kind', 'category', 'failureKind', 'diagnostic', 'at'], 'the failure')
+  const keys = ['kind', 'category', 'failureKind', 'diagnostic', 'at', 'cause']
+  const read = fields(value, keys, 'the failure')
   if (!('ok' in read)) return read
   const category = oneOf(read.ok['category'], CATEGORIES, 'the failure category')
   if (!('ok' in category)) return category

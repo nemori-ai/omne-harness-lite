@@ -298,6 +298,7 @@ describe('a loop execution in the Session log', () => {
       failureKind: 'invalid' as const,
       diagnostic: 'call 3 is not the one recorded',
       at: '2026-11-28T09:00:00.000Z',
+      cause: { owner: 'agent', record: 'run/loop/stopped', revision: '1', digest: 'sha256:x' },
     }
     ok(
       await append(s, 'fail', {
@@ -343,7 +344,11 @@ describe('a loop execution that a call ended as failed', () => {
   async function endedOn(name: string, failure: Readonly<Record<string, unknown>>) {
     const s = await loopScene(name)
     ok(await append(s, 'take', (await taking(s, 1)).write))
-    const stamp = { diagnostic: 'call 2: the model call failed', at: '2026-11-28T09:00:00.000Z' }
+    const stamp = {
+      diagnostic: 'call 2: the model call failed',
+      at: '2026-11-28T09:00:00.000Z',
+      cause: { owner: 'agent', record: 'run/step-2/x', revision: '1', digest: 'sha256:x' },
+    }
     const outcome = { kind: 'fail', failure: { ...failure, ...stamp } } as unknown as LoopOutcome
     ok(await append(s, 'fail', { append: [{ kind: 'finished', outcome }] }))
     const events = ok(await s.view.journal.output.read({ ...at(s), after: null, limit: 10 }))
@@ -369,7 +374,9 @@ describe('a loop execution that a call ended as failed', () => {
       upstreamStatus: null,
     }
     const call = 'mcall_loop_failed'
-    expect(await endedOn('loop-no-reply', { kind: 'no-reply', call, fault })).toEqual([
+    expect(
+      await endedOn('loop-no-reply', { kind: 'no-reply', call, fault, truncated: false }),
+    ).toEqual([
       {
         conclusion: 'fail',
         failure: {
@@ -380,7 +387,9 @@ describe('a loop execution that a call ended as failed', () => {
         },
       },
     ])
-    expect(await endedOn('loop-cut-off', { kind: 'no-reply', call, fault: null })).toEqual([
+    expect(
+      await endedOn('loop-cut-off', { kind: 'no-reply', call, fault: null, truncated: true }),
+    ).toEqual([
       {
         conclusion: 'fail',
         failure: { kind: 'no-reply', cause: null, upstreamStatus: null, diagnostic: null },
@@ -408,6 +417,7 @@ describe("the observers of a loop execution's end", () => {
       failureKind: 'invalid' as const,
       diagnostic: 'the loop gave up',
       at: '2026-11-28T09:00:00.000Z',
+      cause: { owner: 'agent', record: 'run/loop/stopped', revision: '1', digest: 'sha256:x' },
     }
     const outcome = { kind: 'fail' as const, failure }
     const ended = await commitOf(s, 'fail', {

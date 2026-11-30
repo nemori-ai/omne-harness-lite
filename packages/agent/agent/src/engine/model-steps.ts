@@ -426,7 +426,7 @@ export class ModelSteps<P, B extends ContentBlock> {
         call,
         entry.consumption,
         result.ok.produced,
-        { kind: 'no-reply', call: producer.call, fault },
+        { kind: 'no-reply', call: producer.call, fault, truncated: false },
         `the model call failed (${fault.cause}): ${fault.diagnostic}${unformed}`,
       )
     }
@@ -436,7 +436,12 @@ export class ModelSteps<P, B extends ContentBlock> {
         call,
         entry.consumption,
         result.ok.produced,
-        { kind: 'no-reply', call: producer.call, fault: null },
+        {
+          kind: 'no-reply',
+          call: producer.call,
+          fault: null,
+          truncated: noReplyReason(result.ok) === 'model-truncated',
+        },
         `the model call gave no usable reply (${noReplyReason(result.ok)})`,
       )
     const message =

@@ -1,5 +1,6 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import type {
+  CompactionOutcome,
   CompactionResultIdentity,
   CompactionState,
   LoopCompaction,
@@ -81,7 +82,7 @@ export class CompactSteps<P, B extends ContentBlock> {
         read,
         call,
         consumed,
-        { kind: 'compaction-failed' },
+        unfinished(outcome),
         `the compaction ${outcome.kind}: ${causeOf(outcome)}`,
       )
     const assessed = await deps.requests.assessCompaction({
@@ -147,7 +148,7 @@ export class CompactSteps<P, B extends ContentBlock> {
         read,
         call,
         consumed,
-        { kind: 'message-rejected' },
+        { kind: 'compaction-failed', reason: 'invalid-output' },
         `the compaction message was rejected: ${said.rejected}`,
         {
           ...said.parts,
@@ -227,6 +228,17 @@ function produced(
     source: result.evidence,
   }
 }
+
+// The service's own answer keeps its reason: cannot fit is not a failed compaction (Agent SPEC 204, 221).
+const unfinished = (
+  outcome: Exclude<CompactionOutcome, { kind: 'completed' }>,
+): LoopFailureCause =>
+  outcome.kind === 'cannot-fit'
+    ? { kind: 'cannot-fit', reason: outcome.reason }
+    : {
+        kind: 'compaction-failed',
+        reason: outcome.kind === 'failed' ? outcome.reason : 'cancelled',
+      }
 
 const causeOf = (outcome: Readonly<{ kind: string; reason?: string; diagnostic?: string }>) =>
   [outcome.reason, outcome.diagnostic].filter(Boolean).join(': ') || 'no reason'

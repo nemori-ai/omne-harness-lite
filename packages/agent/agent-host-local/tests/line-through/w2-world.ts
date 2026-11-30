@@ -162,6 +162,8 @@ export type ModelStep = Readonly<{
   /** The output count the account of this call reports, when the step needs one. */
   outputTokens?: string
   partial?: readonly ContentBlock[]
+  /** The text of a reply cut short: the call settles with it as the part that did not complete. */
+  cut?: string
   hold?: Promise<unknown>
   /** The call ends failed with this fault instead of completing. */
   fault?: ModelFault
@@ -543,7 +545,12 @@ export async function openW2World(options: W2Options) {
               : step.fault === undefined
                 ? { kind: 'completed', reason: step.reason }
                 : { kind: 'failed', fault: step.fault },
-          parts: step.parts.map(block => ({ kind: 'sealed' as const, trims: [], block })) as never,
+          parts: [
+            ...step.parts.map(block => ({ kind: 'sealed' as const, trims: [], block })),
+            ...(step.cut === undefined
+              ? []
+              : [{ kind: 'partial' as const, content: 'text', value: step.cut, trims: [] }]),
+          ] as never,
           source: evidenceOf(`w2/model/${call}`),
           pageSize: 10,
           pageTargetBytes: 65536,

@@ -12,13 +12,14 @@ import {
   readProfileResolution,
 } from '@omne-harness/model-contract'
 import { z } from 'zod'
-import type {
-  CompactionHandoff,
-  CompactionInput,
-  CompactionOutcome,
-  CompactionRequest,
-  CompactionTaskRef,
-  CompactionTaskState,
+import {
+  COMPACTION_FAILURES,
+  type CompactionHandoff,
+  type CompactionInput,
+  type CompactionOutcome,
+  type CompactionRequest,
+  type CompactionTaskRef,
+  type CompactionTaskState,
 } from './compaction.ts'
 import type { NeededCompaction } from './loop-record.ts'
 import {
@@ -149,7 +150,7 @@ const outcome = z.discriminatedUnion('kind', [
   }),
   z.strictObject({
     kind: z.literal('failed'),
-    reason: z.enum(['execution-failed', 'execution-limit', 'invalid-output', 'source-lost']),
+    reason: z.enum(COMPACTION_FAILURES),
     diagnostic: text,
   }),
   z.strictObject({ kind: z.literal('cancelled'), operation }),

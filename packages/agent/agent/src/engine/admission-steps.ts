@@ -69,7 +69,7 @@ export async function allowedRequest<P, B extends ContentBlock>(
     canonical(request.availability.definition) === canonical(definition)
   if (same) return { request }
   const reason = `the request for ${action} is not the allowed action`
-  return { unprepared: { kind: 'invalid', field: 'toolRequests', reason } }
+  return { unprepared: { kind: 'invalid', field: 'toolRequests', reason, disclosed: reason } }
 }
 
 type Decided = Exclude<AdmissionDecision, { kind: 'need-decision' | 'unavailable' | 'undecidable' }>

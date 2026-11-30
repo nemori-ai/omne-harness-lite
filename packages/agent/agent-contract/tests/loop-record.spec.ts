@@ -137,6 +137,7 @@ const FAILURE = {
   failureKind: 'invalid',
   diagnostic: 'x',
   at: '2026-11-28T09:00:00.000Z',
+  cause: { owner: 'agent', record: 'run/loop/stopped', revision: '1', digest: 'sha256:stopped' },
 } as const
 const FAULT: ModelFault = {
   cause: 'upstream-unavailable',
@@ -1160,7 +1161,12 @@ describe('compaction on a loop execution record', () => {
         answer: {
           kind: 'failed',
           consumption: 'c-3' as ConsumptionId,
-          cause: { kind: 'no-reply', call: 'mcall_3' as ModelCallId, fault: FAULT },
+          cause: {
+            kind: 'no-reply',
+            call: 'mcall_3' as ModelCallId,
+            fault: FAULT,
+            truncated: false,
+          },
           diagnostic: 'unavailable',
         },
       },
@@ -1170,8 +1176,28 @@ describe('compaction on a loop execution record', () => {
         answer: {
           kind: 'failed',
           consumption: null,
-          cause: { kind: 'no-reply', call: 'mcall_4' as ModelCallId, fault: null },
+          cause: { kind: 'no-reply', call: 'mcall_4' as ModelCallId, fault: null, truncated: true },
           diagnostic: 'cut off',
+        },
+      },
+      {
+        kind: 'fed',
+        call: 5,
+        answer: {
+          kind: 'failed',
+          consumption: null,
+          cause: { kind: 'cannot-fit', reason: 'protected-floor' },
+          diagnostic: 'the floor alone is too large',
+        },
+      },
+      {
+        kind: 'fed',
+        call: 6,
+        answer: {
+          kind: 'failed',
+          consumption: null,
+          cause: { kind: 'compaction-failed', reason: 'invalid-output' },
+          diagnostic: 'rejected',
         },
       },
     ]
@@ -1186,8 +1212,10 @@ describe('compaction on a loop execution record', () => {
     for (const cause of [
       'unavailable',
       { kind: 'no-reply', call: 'mcall_3', fault: { ...FAULT, cause: 'no-such-cause' } },
-      { kind: 'cannot-fit', reason: 'protected-floor' },
-      { kind: 'compaction-failed', reason: 'extra' },
+      { kind: 'no-reply', call: 'mcall_3', fault: null },
+      { kind: 'cannot-fit', reason: 'too-big' },
+      { kind: 'compaction-failed' },
+      { kind: 'compaction-failed', reason: 'it broke' },
     ])
       expect(told(cause)).toHaveProperty('failure')
     expect(

@@ -1,6 +1,6 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ModelCallId, ModelFault } from '@omne-harness/model-contract'
-import type { Failure } from './evaluation.ts'
+import type { AgentConclusion, Failure } from './evaluation.ts'
 import { nestedActionOf } from './identity.ts'
 import type {
   ActionId,
@@ -14,7 +14,7 @@ import type {
 import type { LoopAct, LoopSlot, LoopVerdict } from './loop-act.ts'
 import type { LoopRecordBreak, LoopRecordRule } from './loop-record-rules.ts'
 import type { Preparation } from './request.ts'
-import type { CompactionTaskIdentity } from './compaction.ts'
+import type { COMPACTION_FAILURES, CompactionTaskIdentity } from './compaction.ts'
 import type { ConsumerRef } from './identity.ts'
 
 export type CallNo = number
@@ -43,12 +43,16 @@ export type LoopActTarget = Readonly<{ kind: 'act'; actions: readonly ActionId[]
 
 export type LoopEffectTarget = LoopIssueTarget | LoopActTarget
 
-/** Why a call ends its execution as failed, in the kinds a Run's end tells: a call with no usable reply carries the fault Model gave, or none when it was cut off or empty. */
+/** Why a call ends its execution as failed, in the kinds a Run's end tells; the failure's `cause` is what its conclusion cites. */
 export type LoopFailureCause =
-  | Readonly<{ kind: 'no-reply'; call: ModelCallId; fault: ModelFault | null }>
-  | Readonly<{ kind: 'cannot-fit'; reason: 'fixed' | 'after-compaction' }>
-  | Readonly<{ kind: 'compaction-failed' | 'message-rejected' }>
-export type LoopFailure = Readonly<{ diagnostic: string; at: string }> &
+  | Readonly<{ kind: 'no-reply'; call: ModelCallId; fault: ModelFault | null; truncated: boolean }>
+  | Readonly<{ kind: 'cannot-fit'; reason: 'fixed' | 'protected-floor' | 'after-compaction' }>
+  | Readonly<{
+      kind: 'compaction-failed'
+      reason: (typeof COMPACTION_FAILURES)[number] | 'cancelled'
+    }>
+  | Readonly<{ kind: 'message-rejected' }>
+export type LoopFailure = Readonly<{ diagnostic: string; at: string; cause: DurableEvidence }> &
   (
     | Readonly<{
         kind: 'node-failed'
@@ -90,6 +94,11 @@ export type LoopOutcome =
   | Readonly<{ kind: 'complete' }>
   | Readonly<{ kind: 'cancelled' }>
   | Readonly<{ kind: 'fail'; failure: LoopFailure }>
+
+export const loopConclusion = (outcome: LoopOutcome, basis: DurableEvidence): AgentConclusion =>
+  outcome.kind === 'complete'
+    ? { kind: 'complete' }
+    : { kind: outcome.kind, cause: outcome.kind === 'fail' ? outcome.failure.cause : basis }
 
 export const LOOP_CARD_CLOSINGS = [
   'invalidated',

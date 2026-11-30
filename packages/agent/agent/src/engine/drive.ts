@@ -36,7 +36,6 @@ import {
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentDependencies } from '../construction.ts'
-import { diagnosticOf } from '../loop/diagnostic.ts'
 import { agentEvidence, stepOf } from '../loop/identities.ts'
 import { placeholderCandidate, toolResultCandidate } from '../loop/tools.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
@@ -65,7 +64,7 @@ import {
   type PassAt,
 } from './passes.ts'
 import { ControlSteps, type Urgent } from './control-steps.ts'
-import { EndSteps } from './end-steps.ts'
+import { causeRecord, disclosedOf, EndSteps } from './end-steps.ts'
 import { NestedSteps } from './nested-steps.ts'
 import type { NestedRequest } from '../loop/nested-steps.ts'
 import { Handover, type HandoverAnswer, type HandoverAsked } from './handover.ts'
@@ -867,7 +866,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   // A local exception is a node fault: the first one ends the execution failed, one while ending stops the drive.
   private fault(error: unknown): Promise<Step> {
     if (this.stopped !== null) throw error
-    return this.halt('exception', diagnosticOf(error))
+    return this.halt('exception', '')
   }
 
   // Each kind of failure a port answers has one handling, whichever port it came from.
@@ -894,7 +893,7 @@ export class LoopDrive<P, B extends ContentBlock> {
       case 'conflict':
       case 'unsupported':
         if (this.stopped !== null) return { kind: 'lost', failure }
-        return this.halt('rejected', JSON.stringify(failure), failure.kind)
+        return this.halt('rejected', disclosedOf(failure), failure.kind)
     }
   }
 
@@ -916,13 +915,16 @@ export class LoopDrive<P, B extends ContentBlock> {
 
   private async stamped(failure: Unstamped): Promise<Outcome<LoopFailure, Failure>> {
     const now = await this.deps.clock.now()
-    return 'ok' in now ? succeed({ ...failure, at: now.ok }) : now
+    if (!('ok' in now)) return now
+    const { from, ...fixed } = 'from' in failure ? failure : { ...failure, from: null }
+    const cause = agentEvidence(causeRecord(this.execution, fixed, from), fixed)
+    return succeed({ ...fixed, at: now.ok, cause })
   }
 }
 
 type NodeFailure = Extract<LoopFailure, { kind: 'node-failed' }>
 type NodeCategory = NodeFailure['category']
-type Unstamped = Aside | Omit<NodeFailure, 'at'>
+type Unstamped = Aside | Omit<NodeFailure, 'at' | 'cause'>
 
 const nodeFailure = (category: NodeCategory, diagnostic: string): Unstamped => ({
   kind: 'node-failed',

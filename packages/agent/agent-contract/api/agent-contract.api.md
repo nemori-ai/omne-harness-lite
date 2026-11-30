@@ -85,6 +85,7 @@
 - `AttributeItem` · `definition.d.ts`
 - `Authority` · `identity.d.ts`
 - `BatchJudgment` · `judgment.d.ts`
+- `COMPACTION_FAILURES` · `compaction.d.ts`
 - `CallNo` · `loop-record.d.ts`
 - `CallerCommit` · `journal.d.ts`
 - `CancellationBlock` · `finishing.d.ts`
@@ -443,6 +444,7 @@
 - `judgeInputOrigin` · `judge-handoff.d.ts`
 - `judgeLoopExtensions` · `judge-extensions.d.ts`
 - `loopBodyContract` · `loop-package.d.ts`
+- `loopConclusion` · `loop-record.d.ts`
 - `loopDefinitionCategoryDisplay` · `loop-definition.d.ts`
 - `loopDefinitionLayout` · `loop-package.d.ts`
 - `loopHumanWaits` · `loop-record.d.ts`
@@ -578,7 +580,7 @@ export {};
 
 ```ts
 import { type Outcome } from '@omne-harness/operation-result';
-import type { CompactionHandoff, CompactionInput, CompactionOutcome, CompactionRequest, CompactionTaskRef, CompactionTaskState } from './compaction.ts';
+import { type CompactionHandoff, type CompactionInput, type CompactionOutcome, type CompactionRequest, type CompactionTaskRef, type CompactionTaskState } from './compaction.ts';
 import type { NeededCompaction } from './loop-record.ts';
 import { type StructureFailure } from './identity.ts';
 export declare function encodeCompactionRequest(request: CompactionRequest): Outcome<string, StructureFailure>;
@@ -686,6 +688,12 @@ export declare function compactionRequestText(request: Omit<CompactionRequest, '
     ref: Omit<CompactionTaskRef, 'requestDigest'>;
 }>): string;
 export declare function compactionInputText(input: CompactionInput): string;
+export declare const COMPACTION_FAILURES: readonly [
+    'execution-failed',
+    'execution-limit',
+    'invalid-output',
+    'source-lost'
+];
 export type CompactionOutcome = Readonly<{
     kind: 'completed';
     message: CompactionMessage;
@@ -695,7 +703,7 @@ export type CompactionOutcome = Readonly<{
     diagnostic: string;
 }> | Readonly<{
     kind: 'failed';
-    reason: 'execution-failed' | 'execution-limit' | 'invalid-output' | 'source-lost';
+    reason: (typeof COMPACTION_FAILURES)[number];
     diagnostic: string;
 }> | Readonly<{
     kind: 'cancelled';
@@ -2810,7 +2818,7 @@ export type { AgentDefinition, AgentDefinitionListing, AgentType, AssetReference
 export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
 export type * from './evaluation.ts';
 export type * from './compaction.ts';
-export { compactionGeneration, compactionRequestText, compactionInputText } from './compaction.ts';
+export { COMPACTION_FAILURES, compactionGeneration, compactionRequestText, compactionInputText, } from './compaction.ts';
 export { acceptanceIn, openItems, type OpenScope } from './snapshot.ts';
 export { encodeCompactionRequest, decodeCompactionRequest, encodeCompactionInput, decodeCompactionInput, encodeCompactionTaskState, decodeCompactionTaskState, encodeCompactionTaskRef, decodeCompactionTaskRef, decodeCompactionHandoff, decodeCompactionOutcome, } from './compaction-codec.ts';
 export type * from './execution.ts';
@@ -2827,7 +2835,7 @@ export type * from './loop-record-rules.ts';
 export type * from './loop-record.ts';
 export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
-export { AGENT_POINTS, extendLoopRecord, foldLoopRecord, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopSendable, NEEDS_COMPACTION, } from './loop-record.ts';
+export { AGENT_POINTS, extendLoopRecord, foldLoopRecord, LOOP_CARD_CLOSINGS, loopConclusion, loopHumanWaits, loopObligations, loopSendable, NEEDS_COMPACTION, } from './loop-record.ts';
 export { decodeLoopRecordEntry } from './loop-record-codec.ts';
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts';
 export type * from './action-qualification.ts';
@@ -3447,12 +3455,12 @@ export type LoopRecordBreak = Readonly<{
 ```ts
 import { type Outcome } from '@omne-harness/operation-result';
 import type { ModelCallId, ModelFault } from '@omne-harness/model-contract';
-import type { Failure } from './evaluation.ts';
+import type { AgentConclusion, Failure } from './evaluation.ts';
 import type { ActionId, AgentOperationId, CardRoundId, ConsumptionId, DurableEvidence, InputBatchId, PassageId } from './identity.ts';
 import type { LoopAct, LoopSlot, LoopVerdict } from './loop-act.ts';
 import type { LoopRecordBreak } from './loop-record-rules.ts';
 import type { Preparation } from './request.ts';
-import type { CompactionTaskIdentity } from './compaction.ts';
+import type { COMPACTION_FAILURES, CompactionTaskIdentity } from './compaction.ts';
 import type { ConsumerRef } from './identity.ts';
 export type CallNo = number;
 export type LoopData = null | boolean | number | string | readonly LoopData[] | Readonly<{
@@ -3484,15 +3492,20 @@ export type LoopFailureCause = Readonly<{
     kind: 'no-reply';
     call: ModelCallId;
     fault: ModelFault | null;
+    truncated: boolean;
 }> | Readonly<{
     kind: 'cannot-fit';
-    reason: 'fixed' | 'after-compaction';
+    reason: 'fixed' | 'protected-floor' | 'after-compaction';
 }> | Readonly<{
-    kind: 'compaction-failed' | 'message-rejected';
+    kind: 'compaction-failed';
+    reason: (typeof COMPACTION_FAILURES)[number] | 'cancelled';
+}> | Readonly<{
+    kind: 'message-rejected';
 }>;
 export type LoopFailure = Readonly<{
     diagnostic: string;
     at: string;
+    cause: DurableEvidence;
 }> & (Readonly<{
     kind: 'node-failed';
     category: 'exception' | 'invariant' | 'rejected';
@@ -3543,6 +3556,7 @@ export type LoopOutcome = Readonly<{
     kind: 'fail';
     failure: LoopFailure;
 }>;
+export declare const loopConclusion: (outcome: LoopOutcome, basis: DurableEvidence) => AgentConclusion;
 export declare const LOOP_CARD_CLOSINGS: readonly [
     'invalidated',
     'superseded',

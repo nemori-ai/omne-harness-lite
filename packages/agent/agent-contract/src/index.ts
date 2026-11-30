@@ -90,7 +90,12 @@ export {
 } from './identity.ts'
 export type * from './evaluation.ts'
 export type * from './compaction.ts'
-export { compactionGeneration, compactionRequestText, compactionInputText } from './compaction.ts'
+export {
+  COMPACTION_FAILURES,
+  compactionGeneration,
+  compactionRequestText,
+  compactionInputText,
+} from './compaction.ts'
 export { acceptanceIn, openItems, type OpenScope } from './snapshot.ts'
 export {
   encodeCompactionRequest,
@@ -123,6 +128,7 @@ export {
   extendLoopRecord,
   foldLoopRecord,
   LOOP_CARD_CLOSINGS,
+  loopConclusion,
   loopHumanWaits,
   loopObligations,
   loopSendable,

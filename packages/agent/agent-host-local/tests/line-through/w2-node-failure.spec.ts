@@ -156,6 +156,8 @@ it('retains a failed execution and hands its untaken input to the Run a new inpu
     conclusion: 'fail',
     failure: { kind: 'node-failed', node: 'loop:default', category: 'exception' },
   })
+  // An exception hands over no sentence it vouches for: the end names no diagnostic (Session SPEC 292).
+  expect(failedRun?.failure).not.toHaveProperty('diagnostic')
 
   await w.runRound(2, 'the person answers the failure', 10_000)
   expect(await w.lastOutcome()).toBe('completed')

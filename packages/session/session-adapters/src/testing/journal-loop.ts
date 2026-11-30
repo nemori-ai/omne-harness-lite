@@ -3,6 +3,7 @@ import {
   extendLoopRecord,
   foldLoopRecord,
   LOOP_RECORD_SCHEMA,
+  loopConclusion,
   type Access,
   type AgentConclusion,
   type AgentEventBody,
@@ -20,7 +21,6 @@ import {
   type InputBatch,
   type LoopJournalCommit,
   type LoopJournalOpen,
-  type LoopOutcome,
   type LoopRecordEntry,
   type LoopRecordView,
   type PendingCall,
@@ -189,9 +189,6 @@ function effectsOf(
   }
   return succeed({ added, accepted })
 }
-
-const conclusionOf = (outcome: LoopOutcome, cause: DurableEvidence): AgentConclusion =>
-  outcome.kind === 'complete' ? { kind: 'complete' } : { kind: outcome.kind, cause }
 
 type Judged = Readonly<{
   execution: LoopExecution
@@ -399,7 +396,7 @@ function batched<P>(
       })
   const finished = judge.entries.find(entry => entry.kind === 'finished')?.outcome ?? null
   const disposition = hooks.plannedReceipt(execution, input.operation, key).evidence
-  const conclusion = finished === null ? null : conclusionOf(finished, evidence)
+  const conclusion = finished === null ? null : loopConclusion(finished, evidence)
   if (conclusion !== null)
     facts.push({ kind: 'finish.ended', candidate: input.operation, conclusion, disposition })
   const bound = hooks.receiving.newBindings(
@@ -479,7 +476,7 @@ function loopFailureOf(
     node: `loop:${loop.view.adoption.name}`,
     category: failure.category,
     failureKind: failure.failureKind,
-    diagnostic: failure.diagnostic,
+    ...(failure.diagnostic === '' ? {} : { diagnostic: failure.diagnostic }),
     step: null,
     at: failure.at,
     source: copy(source),
@@ -496,7 +493,7 @@ export function loopRunFailureOf(loop: LoopExecution['loop']): RunFailure | null
         node: `loop:${loop.view.adoption.name}`,
         category: failure.category,
         failureKind: failure.failureKind,
-        diagnostic: failure.diagnostic,
+        ...(failure.diagnostic === '' ? {} : { diagnostic: failure.diagnostic }),
       }
     case 'no-reply': {
       const { fault } = failure

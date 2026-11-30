@@ -146,6 +146,7 @@ describe('a loop execution on SQL storage', () => {
       failureKind: 'invalid' as const,
       diagnostic: 'the loop gave up',
       at: '2026-11-28T09:00:00.000Z',
+      cause: { owner: 'agent', record: 'run/loop/stopped', revision: '1', digest: 'sha256:x' },
     }
     const outcome = { kind: 'fail' as const, failure }
     const end: LoopJournalCommit<string> = {
