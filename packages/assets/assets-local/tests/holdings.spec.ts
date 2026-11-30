@@ -174,6 +174,81 @@ function targetInput() {
   return { holdingRef: target.holdingRef, scopeRef: target.scopeRef }
 }
 
+it('withdraws a holding and restores it: withdrawn, it is out of what is held and of the settings it targets; restored, it is back as it was', async () => {
+  const world = await open()
+  const change = (operationId: string, expectedRevision: number, kind: 'withdraw' | 'restore') =>
+    world.owner.changeHolding({ operationId, ...targetInput(), expectedRevision, change: { kind } })
+  const before = await view(world)
+  expect(await change('withdraw', 1, 'withdraw')).toMatchObject({ kind: 'committed', revision: 2 })
+  expect(await world.owner.readHolding(targetInput())).toMatchObject({
+    kind: 'holding',
+    holding: { state: 'withdrawn' },
+    selected: null,
+  })
+  expect(await view(world)).toBeUndefined()
+  expect(await change('withdraw-again', 2, 'withdraw')).toMatchObject({
+    kind: 'committed',
+    revision: 2,
+  })
+  expect(
+    await world.owner.changeHolding({
+      operationId: 'select-withdrawn',
+      ...targetInput(),
+      expectedRevision: 2,
+      change: { kind: 'selectVersion', selection: { kind: 'follow' } },
+    }),
+  ).toEqual({ kind: 'rejected', reason: 'holding_withdrawn' })
+  expect(await change('restore', 2, 'restore')).toMatchObject({ kind: 'committed', revision: 3 })
+  expect((await view(world))?.definitionRef).toEqual(before?.definitionRef)
+})
+
+it('restores a withdrawn holding only while no other holding of the capability is held; a removed one stays removed', async () => {
+  const world = await open()
+  await world.owner.changeHolding({
+    operationId: 'withdraw',
+    ...targetInput(),
+    expectedRevision: 1,
+    change: { kind: 'withdraw' },
+  })
+  const other = {
+    assetRef: 'asset-a',
+    selection: { kind: 'follow' as const },
+    sources: ownerSources('tenant'),
+    grants,
+    holdingRef: 'holding-b',
+    scopeRef: target.scopeRef,
+  }
+  expect(await world.owner.hold({ operationId: 'other', ...other })).toMatchObject({
+    kind: 'committed',
+  })
+  expect(
+    await world.owner.changeHolding({
+      operationId: 'restore',
+      ...targetInput(),
+      expectedRevision: 2,
+      change: { kind: 'restore' },
+    }),
+  ).toEqual({ kind: 'rejected', reason: 'holding_exists' })
+  expect(
+    await world.owner.changeHolding({
+      operationId: 'remove-b',
+      holdingRef: 'holding-b',
+      scopeRef: target.scopeRef,
+      expectedRevision: 1,
+      change: { kind: 'remove' },
+    }),
+  ).toMatchObject({ kind: 'committed' })
+  expect(
+    await world.owner.changeHolding({
+      operationId: 'restore-b',
+      holdingRef: 'holding-b',
+      scopeRef: target.scopeRef,
+      expectedRevision: 2,
+      change: { kind: 'restore' },
+    }),
+  ).toEqual({ kind: 'rejected', reason: 'holding_removed' })
+})
+
 it('serializes concurrent publications against one current asset revision', async () => {
   const world = await open()
   const results = await Promise.all(

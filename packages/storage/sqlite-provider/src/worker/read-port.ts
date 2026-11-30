@@ -1,9 +1,9 @@
 import { constants as C, type DatabaseSync } from 'node:sqlite'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { ReadHandlerModule, ReadPort } from '@omne-harness/sql-contract/worker'
-import { canonicalJson, isStrictJson, utf8Length } from '../json.ts'
+import { isStrictJson, utf8Length, writeJson } from '../json.ts'
 import { MaterialMismatch, type ModuleCache } from './modules.ts'
-import { BASE_FUNCTIONS, type Decision, SqlGateway } from './ports.ts'
+import { BASE_FUNCTIONS, compiledOnce, type Decision, readPolicy, SqlGateway } from './ports.ts'
 import type { HandlerSpec, ReaderReply } from './reader-protocol.ts'
 
 export function readDecision(readTables: readonly string[]): Decision {
@@ -51,13 +51,20 @@ type Settled = ReaderReply & { fatal?: boolean }
 
 const failed = (diagnostic: string): Settled => ({ kind: 'read_failed', diagnostic })
 
+const markersSeen = new WeakMap<DatabaseSync, Set<string>>()
+
+/** A marker is written once and stays, so markers a connection saw are not looked up again on it. */
 function missingMarkers(db: DatabaseSync, spec: HandlerSpec): boolean {
-  const have = new Set(
-    (
-      db.prepare('select owner, id from _sql_migration').all() as { owner: string; id: string }[]
-    ).map(row => JSON.stringify([row.owner, row.id])),
-  )
-  return spec.requiresMigrations.some(ref => !have.has(JSON.stringify([ref.owner, ref.id])))
+  let seen = markersSeen.get(db)
+  if (seen === undefined) markersSeen.set(db, (seen = new Set()))
+  const wanted = spec.requiresMigrations.map(ref => JSON.stringify([ref.owner, ref.id]))
+  if (wanted.every(marker => seen.has(marker))) return false
+  const rows = compiledOnce(db, 'select owner, id from _sql_migration').all() as {
+    owner: string
+    id: string
+  }[]
+  for (const row of rows) seen.add(JSON.stringify([row.owner, row.id]))
+  return wanted.some(marker => !seen.has(marker))
 }
 
 function judgeOutcome(spec: HandlerSpec, outcome: unknown): Settled {
@@ -66,8 +73,8 @@ function judgeOutcome(spec: HandlerSpec, outcome: unknown): Settled {
   if (kind !== 'read') return failed('handler_outcome_invalid')
   const output = (outcome as { output?: unknown }).output
   if (!isStrictJson(output)) return failed('output_not_json')
-  if (utf8Length(canonicalJson(output)) > spec.maxOutputBytes) return { kind: 'read_limit' }
-  return { kind: 'read', output: output as JsonValue }
+  if (utf8Length(writeJson(output)) > spec.maxOutputBytes) return { kind: 'read_limit' }
+  return { kind: 'read', output }
 }
 
 type Material = Pick<HandlerSpec, 'moduleUrl' | 'codeDigest'>
@@ -100,7 +107,10 @@ export async function runRead(
     db.exec('BEGIN')
     if (missingMarkers(db, spec)) result = { kind: 'schema_unavailable' }
     else {
-      gateway = new SqlGateway(db, readDecision(spec.readTables), { maxRows: spec.maxRowsRead })
+      gateway = new SqlGateway(db, readDecision(spec.readTables), {
+        maxRows: spec.maxRowsRead,
+        policy: readPolicy(spec.readTables),
+      })
       const port = new HandlerPort(gateway)
       let outcome: unknown
       let threw = false

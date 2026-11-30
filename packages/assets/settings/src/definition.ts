@@ -36,18 +36,33 @@ function safeSchema(value: unknown): boolean {
   )
 }
 
-export function valueValidator(item: SettingItem): ValidateFunction | undefined {
-  if (!safeSchema(item.valueSchema)) return undefined
+const KEPT_VALIDATORS = 1024
+const validators = new Map<string, ValidateFunction | undefined>()
+
+function compiled(schema: SettingItem['valueSchema']): ValidateFunction | undefined {
+  if (!safeSchema(schema)) return undefined
   try {
     return new Ajv({
       strict: true,
       allowUnionTypes: true,
       allErrors: false,
       validateFormats: true,
-    }).compile(item.valueSchema)
+    }).compile(schema)
   } catch {
     return undefined
   }
+}
+
+/** The validator of the value schema of an item. A schema of the same content compiles once. */
+export function valueValidator(item: SettingItem): ValidateFunction | undefined {
+  const text = canonicalize(item.valueSchema)
+  if (text === undefined) return compiled(item.valueSchema)
+  if (validators.has(text)) return validators.get(text)
+  const validate = compiled(item.valueSchema)
+  if (validators.size >= KEPT_VALIDATORS)
+    validators.delete(validators.keys().next().value as string)
+  validators.set(text, validate)
+  return validate
 }
 
 function enumMetadata(item: SettingItem): boolean {

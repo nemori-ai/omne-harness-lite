@@ -103,6 +103,44 @@ describe('list answers the versions whose source is checked', () => {
     expect(warned.join('\n')).toContain('.hidden')
   })
 
+  it('a directory whose name goes on past a version name is not listed', async () => {
+    const shipped = scratch()
+    bundle(shipped, '0.2.0 copy')
+    const { list, warned } = served({ shipped, named: [] })
+    expect(listed(await list())).toEqual([])
+    expect(warned.join('\n')).toContain('0.2.0 copy')
+  })
+
+  it('a version listed once is judged again when its signature changes: signed by another key, it is not listed', async () => {
+    const shipped = scratch()
+    const directory = bundle(shipped, '0.2.0')
+    const { list, warned } = served({ shipped, named: [] })
+    expect(listed(await list())).toEqual(['0.2.0'])
+    const manifest = readFileSync(join(directory, 'manifest.json'), 'utf8')
+    writeFileSync(join(directory, 'manifest.sig'), publisher().signs(manifest))
+    expect(listed(await list())).toEqual([])
+    expect(warned.join('\n')).toContain('signature-invalid')
+  })
+
+  it('a version listed once is judged again when its manifest changes under the same signature: it is not listed', async () => {
+    const shipped = scratch()
+    const directory = bundle(shipped, '0.2.0')
+    const { list, warned } = served({ shipped, named: [] })
+    expect(listed(await list())).toEqual(['0.2.0'])
+    const path = join(directory, 'manifest.json')
+    writeFileSync(path, `${readFileSync(path, 'utf8')}\n`)
+    expect(listed(await list())).toEqual([])
+    expect(warned.join('\n')).toContain('signature-invalid')
+  })
+
+  it('a version whose release.json gives the publisher as no text is not listed', async () => {
+    const shipped = scratch()
+    bundle(shipped, '0.2.0', { release: JSON.stringify({ ...RELEASE, publisher: 7 }) })
+    const { list, warned } = served({ shipped, named: [] })
+    expect(listed(await list())).toEqual([])
+    expect(warned.join('\n')).toContain('release.json does not give')
+  })
+
   it('the same version in two places: once when the manifests are the same, not at all when they differ', async () => {
     const one = scratch()
     const two = scratch()

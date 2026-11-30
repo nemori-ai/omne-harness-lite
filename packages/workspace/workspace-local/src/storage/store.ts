@@ -17,21 +17,27 @@ const json = (value: unknown): JsonValue => JSON.parse(JSON.stringify(value)) as
 
 /** The repository over SQL. The storage does not recall a commit: each script is idempotent on its own operation records. */
 export function createSqlWorkspaceStore(options: WorkspaceSqlOptions): WorkspaceStore {
-  async function commit<T>(script: ScriptName, command: unknown): Promise<StoreAnswer<T>> {
+  async function commit<T>(
+    script: ScriptName,
+    command: Readonly<{ tenant: string }>,
+  ): Promise<StoreAnswer<T>> {
     try {
       const binding = await options.bind()
       if (binding === null) return { kind: 'rolled-back' }
-      const result = await options.storage.commit({
-        identity: {
-          ...DOMAIN,
-          operation: `workspace.${script}`,
-          protocolVersion: '2',
-          operationKey: randomUUID(),
-          recall: 'never',
+      const result = await options.storage.commit(
+        {
+          identity: {
+            ...DOMAIN,
+            operation: `workspace.${script}`,
+            protocolVersion: '2',
+            operationKey: randomUUID(),
+            recall: 'never',
+          },
+          ...binding,
+          commands: [{ participant: PARTICIPANT, facts: { script, command: json(command) } }],
         },
-        ...binding,
-        commands: [{ participant: PARTICIPANT, facts: { script, command: json(command) } }],
-      })
+        { share: command.tenant },
+      )
       if (result.kind === 'unknown') return { kind: 'unknown' }
       if (result.kind !== 'committed') return { kind: 'rolled-back' }
       return { kind: 'committed', value: result.responses[0].reply.response as T }
@@ -40,17 +46,20 @@ export function createSqlWorkspaceStore(options: WorkspaceSqlOptions): Workspace
     }
   }
 
-  async function read<T>(name: ReadName, ...args: string[]): Promise<StoreRead<T>> {
+  async function read<T>(name: ReadName, tenant: string, ...rest: string[]): Promise<StoreRead<T>> {
     try {
       if ((await options.bind()) === null) return { kind: 'unavailable' }
       const requestKey = randomUUID()
-      const result = await options.storage.read({
-        domain: DOMAIN,
-        handler: HANDLER,
-        protocol: PROTOCOL,
-        requestKey,
-        input: { read: name, args },
-      })
+      const result = await options.storage.read(
+        {
+          domain: DOMAIN,
+          handler: HANDLER,
+          protocol: PROTOCOL,
+          requestKey,
+          input: { read: name, args: [tenant, ...rest] },
+        },
+        { share: tenant },
+      )
       if (result.kind !== 'read' || result.requestKey !== requestKey) return { kind: 'unavailable' }
       return { kind: 'read', value: result.output as T }
     } catch {

@@ -94,9 +94,23 @@ function registryOf(
 
 export const empty: Registry = registryOf([], [], [], Object.freeze([]))
 
+/** Whether a list a registry keeps in the order of `byInstance` holds the instance. */
+function listed(sorted: readonly Instance[], instance: Instance): boolean {
+  let low = 0
+  let high = sorted.length - 1
+  while (low <= high) {
+    const middle = (low + high) >> 1
+    const order = byInstance(sorted[middle] as Instance, instance)
+    if (order === 0) return true
+    if (order < 0) low = middle + 1
+    else high = middle - 1
+  }
+  return false
+}
+
 export function standing(registry: Registry, instance: Instance): Standing {
-  if (among(registry.serving, instance)) return 'serving'
-  return among(registry.retiring, instance) ? 'retiring' : 'absent'
+  if (listed(registry.serving, instance)) return 'serving'
+  return listed(registry.retiring, instance) ? 'retiring' : 'absent'
 }
 
 export function placedBy(registry: Registry, instance: Instance): readonly Placed[] {

@@ -156,9 +156,71 @@ function cell(value: unknown): SqlCell {
 
 export class RowLimitError extends Error {}
 
+/** `policy` names what the decision allows, by content: statements it compiled are kept for it (SPEC 参加者端口). */
 export type GatewayOptions = Readonly<{
   maxRows?: number
+  policy?: string
 }>
+
+export const readPolicy = (readTables: readonly string[]): string =>
+  JSON.stringify(['read', [...readTables].sort()])
+
+export const participantPolicy = (
+  ownedTables: readonly string[],
+  readTables: readonly string[],
+  allowedFunctions: readonly string[],
+): string =>
+  JSON.stringify([
+    'participant',
+    [...ownedTables].sort(),
+    [...readTables].sort(),
+    allowedFunctions.map(name => name.toLowerCase()).sort(),
+  ])
+
+type Compiled = Readonly<{ statement: StatementSync; inserts: boolean }>
+
+const KEPT_STATEMENTS = 512
+
+type Kept = {
+  schema: unknown
+  byPolicy: Map<string, Map<string, Compiled>>
+  asked: SqlGateway | null
+  passing: boolean
+}
+
+const keptOn = new WeakMap<DatabaseSync, Kept>()
+
+export function compiledOnce(db: DatabaseSync, sql: string): StatementSync {
+  const own = statementsOf(db, '')
+  let compiled = own.get(sql)
+  if (compiled === undefined) {
+    compiled = { statement: db.prepare(sql), inserts: false }
+    own.set(sql, compiled)
+  }
+  return compiled.statement
+}
+
+function keptOf(db: DatabaseSync): Kept {
+  let kept = keptOn.get(db)
+  if (kept === undefined)
+    keptOn.set(db, (kept = { schema: undefined, byPolicy: new Map(), asked: null, passing: false }))
+  return kept
+}
+
+function statementsOf(db: DatabaseSync, policy: string): Map<string, Compiled> {
+  const { byPolicy } = keptOf(db)
+  let statements = byPolicy.get(policy)
+  if (statements === undefined) byPolicy.set(policy, (statements = new Map()))
+  return statements
+}
+
+function sameSchemaOrForget(db: DatabaseSync): void {
+  const kept = keptOf(db)
+  const row = compiledOnce(db, 'pragma schema_version').get() as { schema_version?: unknown }
+  if (kept.schema === row.schema_version) return
+  for (const policy of kept.byPolicy.keys()) if (policy !== '') kept.byPolicy.delete(policy)
+  kept.schema = row.schema_version
+}
 
 export class SqlGateway {
   violated = false
@@ -171,17 +233,27 @@ export class SqlGateway {
   private rowsRead = 0
   private readonly db: DatabaseSync
   private readonly maxRows: number
+  private readonly statements: Map<string, Compiled> | null
+  private readonly decide: Decision
 
   constructor(db: DatabaseSync, decide: Decision, options: GatewayOptions = {}) {
     this.db = db
     this.maxRows = options.maxRows ?? Number.POSITIVE_INFINITY
-    db.setAuthorizer((action, arg1, arg2) => {
-      if (action === C.SQLITE_INSERT && arg1 !== null && !arg1.startsWith('sqlite_'))
-        this.sawInsert = true
-      if (decide(action, arg1, arg2)) return C.SQLITE_OK
-      this.violated = true
-      return C.SQLITE_DENY
-    })
+    if (options.policy === undefined) this.statements = null
+    else {
+      sameSchemaOrForget(db)
+      this.statements = statementsOf(db, options.policy)
+    }
+    this.decide = decide
+    asking(db, this)
+  }
+
+  judge(action: number, arg1: string | null, arg2: string | null): number {
+    if (action === C.SQLITE_INSERT && arg1 !== null && !arg1.startsWith('sqlite_'))
+      this.sawInsert = true
+    if (this.decide(action, arg1, arg2)) return C.SQLITE_OK
+    this.violated = true
+    return C.SQLITE_DENY
   }
 
   get isOpen(): boolean {
@@ -198,10 +270,7 @@ export class SqlGateway {
     this.guard()
     try {
       const bound = params.map(bind)
-      this.sawInsert = false
-      const statement = this.db.prepare(sql)
-      statement.setReadBigInts(true)
-      statement.setReturnArrays(true)
+      const statement = this.compiled(sql)
       const columns = statement.columns().map(column => column.name)
       if (columns.length > 0) {
         return {
@@ -229,6 +298,24 @@ export class SqlGateway {
     }
   }
 
+  private compiled(sql: string): StatementSync {
+    const kept = this.statements?.get(sql)
+    if (kept !== undefined) {
+      this.sawInsert = kept.inserts
+      return kept.statement
+    }
+    this.sawInsert = false
+    const statement = this.db.prepare(sql)
+    statement.setReadBigInts(true)
+    statement.setReturnArrays(true)
+    if (this.statements !== null) {
+      if (this.statements.size >= KEPT_STATEMENTS)
+        this.statements.delete(this.statements.keys().next().value as string)
+      this.statements.set(sql, { statement, inserts: this.sawInsert })
+    }
+    return statement
+  }
+
   private collect(statement: StatementSync, bound: readonly unknown[]): SqlCell[][] {
     const rows: SqlCell[][] = []
     for (const row of statement.iterate(...(bound as SQLInputValue[])) as Iterable<unknown[]>) {
@@ -244,6 +331,18 @@ export class SqlGateway {
 
   close(): void {
     this.open = false
-    this.db.setAuthorizer(null)
+    asking(this.db, null, this)
   }
+}
+
+// Set once per connection: setting an authorizer again makes SQLite compile every kept statement anew.
+function asking(db: DatabaseSync, gateway: SqlGateway | null, leaving?: SqlGateway): void {
+  const kept = keptOf(db)
+  if (gateway === null && kept.asked !== leaving) return
+  kept.asked = gateway
+  if (kept.passing) return
+  kept.passing = true
+  db.setAuthorizer((action, arg1, arg2) =>
+    kept.asked === null ? C.SQLITE_OK : kept.asked.judge(action, arg1, arg2),
+  )
 }

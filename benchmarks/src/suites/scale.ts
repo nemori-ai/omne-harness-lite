@@ -22,6 +22,7 @@ export type Span = Readonly<{
   commitBytes: number
   requestBytes: number
   homeBytes: number
+  wallMs?: number
   byHandler?: Readonly<Record<string, number>>
   byParticipant?: Readonly<Record<string, number>>
 }>
@@ -73,6 +74,13 @@ export const OWN_BYTES: Quantity = {
   unit: 'bytes',
   allowance: BYTE_ALLOWANCE,
   of: span => span.commitBytes - span.requestBytes,
+}
+export const WALL: Quantity = {
+  what: 'wall time',
+  kind: 'time',
+  unit: 'ms',
+  allowance: 0,
+  of: span => span.wallMs ?? Number.NaN,
 }
 export const QUANTITIES = [COMMITS, COMMIT_BYTES, OWN_BYTES, READS] as const
 const GATED = [COMMITS, OWN_BYTES, READS] as const
@@ -148,9 +156,11 @@ export type Axis<T extends Span = Step> = Readonly<{
   read?: readonly Quantity[]
   mustFail?: Readonly<{ what: string; of: (span: T) => number }>
   budget?: Budget
+  unit?: UnitBudget
 }>
 
 export type Budget = Readonly<{ reads: number; viewed: number; from: string }>
+export type UnitBudget = Readonly<{ commits: number; reads: number; from: string }>
 
 const spanOf = (axis: Readonly<{ span?: string }>): string => axis.span ?? 'a step'
 
@@ -210,56 +220,98 @@ const budgetDetail = (verdict: BudgetVerdict): string =>
     ? `measured ${shown(verdict.measured)}, budget ${String(verdict.budget)}`
     : verdict.reason
 
+type Sample = Readonly<{ detail: string; of: (span: Span) => number }>
+
+type Bound = Readonly<{
+  name: string
+  from: string
+  budget: number
+  of: (span: Span) => number
+  over: Sample
+  under: Sample
+}>
+
+const SAME_BYTES: Sample = {
+  detail: 'the bytes the same step commits, far above the budget',
+  of: COMMIT_BYTES.of,
+}
+const ONE_REQUEST: Sample = { detail: 'the one model request of the same step', of: () => 1 }
+
+function boundsOf(axis: Pick<Axis, 'span' | 'budget' | 'unit'>): Bound[] {
+  const { budget, unit } = axis
+  const design: Bound[] =
+    budget === undefined
+      ? []
+      : [
+          {
+            name: `${nameOf(READS, axis)} within the design budget`,
+            from: budget.from,
+            budget: budget.reads,
+            of: READS.of,
+            over: SAME_BYTES,
+            under: { detail: 'the commits of the same step, under the budget', of: COMMITS.of },
+          },
+          {
+            name: `${nameOf(READS, axis)} that a view of the writer answers`,
+            from: budget.from,
+            budget: budget.viewed,
+            of: viewedReads,
+            over: { detail: 'every read of the same step, far above the budget', of: READS.of },
+            under: { detail: 'a count that is zero', of: () => 0 },
+          },
+        ]
+  const united: Bound[] =
+    unit === undefined
+      ? []
+      : [
+          { quantity: COMMITS, budget: unit.commits },
+          { quantity: READS, budget: unit.reads },
+        ].map(each => ({
+          name: `${nameOf(each.quantity, axis)} within the budget of a unit of work`,
+          from: unit.from,
+          budget: each.budget,
+          of: each.quantity.of,
+          over: SAME_BYTES,
+          under: ONE_REQUEST,
+        }))
+  return [...design, ...united]
+}
+
 function budgetGatesOf<T extends Span>(
   top: Rung<T> | undefined,
   axis: Axis<T>,
 ): Pick<Measured, 'gates' | 'controls'> {
-  if (axis.budget === undefined || top === undefined) return { gates: [], controls: [] }
-  const { reads, from } = axis.budget
-  const at = (of: (span: T) => number): number => valueOf(top, of)
-  const within = `${nameOf(READS, axis)} within the design budget`
-  const viewed = `${nameOf(READS, axis)} that a view of the writer answers`
-  const total = judgeBudget(at(READS.of), reads)
-  const asked = judgeBudget(at(viewedReads), axis.budget.viewed)
-  const accepted = (name: string): Pick<Gate, 'known'> => {
-    const known = axis.known[name]
-    return known === undefined ? {} : { known }
-  }
-  return {
-    gates: [
-      { name: within, from, state: total.state, detail: budgetDetail(total), ...accepted(within) },
-      { name: viewed, from, state: asked.state, detail: budgetDetail(asked), ...accepted(viewed) },
-    ],
-    controls: [
+  if (top === undefined) return { gates: [], controls: [] }
+  const stateOf = (of: (span: Span) => number, budget: number): BudgetVerdict =>
+    judgeBudget(valueOf(top, of), budget)
+  const gates: Gate[] = []
+  const controls: Control[] = []
+  for (const bound of boundsOf(axis)) {
+    const verdict = stateOf(bound.of, bound.budget)
+    const known = axis.known[bound.name]
+    gates.push({
+      name: bound.name,
+      from: bound.from,
+      state: verdict.state,
+      detail: budgetDetail(verdict),
+      ...(known === undefined ? {} : { known }),
+    })
+    controls.push(
       {
-        gate: within,
+        gate: bound.name,
         expected: 'fail',
-        state: judgeBudget(at(COMMIT_BYTES.of), reads).state,
-        detail: 'the bytes the same step commits, far above the budget',
+        state: stateOf(bound.over.of, bound.budget).state,
+        detail: bound.over.detail,
       },
       {
-        gate: within,
+        gate: bound.name,
         expected: 'pass',
-        state: judgeBudget(at(COMMITS.of), reads).state,
-        detail: 'the commits of the same step, under the budget',
+        state: stateOf(bound.under.of, bound.budget).state,
+        detail: bound.under.detail,
       },
-      {
-        gate: viewed,
-        expected: 'fail',
-        state: judgeBudget(at(READS.of), axis.budget.viewed).state,
-        detail: 'every read of the same step, far above the budget',
-      },
-      {
-        gate: viewed,
-        expected: 'pass',
-        state: judgeBudget(
-          at(() => 0),
-          axis.budget.viewed,
-        ).state,
-        detail: 'a count that is zero',
-      },
-    ],
+    )
   }
+  return { gates, controls }
 }
 
 const REQUEST_BYTES: Quantity = {
@@ -324,7 +376,7 @@ export function floorOf(steps: readonly Step[]): Reading[] {
   }))
 }
 
-export const timesOf = (trajectory: Trajectory): Reading[] => [
+export const timesOf = (trajectory: Pick<Trajectory, 'wallMs' | 'processorMs'>): Reading[] => [
   {
     name: 'wall time of the trajectory',
     kind: 'time',
@@ -348,6 +400,7 @@ export const sampleOf = (trajectory: Trajectory) => ({
   measures: {
     'wall ms': trajectory.wallMs,
     ...(trajectory.processorMs === null ? {} : { 'server processor ms': trajectory.processorMs }),
+    'wall ms of a step': median(trajectory.steps.map(step => step.wallMs)),
     'reads of a step': median(trajectory.steps.map(step => step.reads)),
     'commit bytes of a step': median(trajectory.steps.map(step => step.commitBytes)),
   },

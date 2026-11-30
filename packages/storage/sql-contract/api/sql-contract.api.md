@@ -438,6 +438,7 @@ export type CommitRequestV2 = Readonly<{
 }>;
 export type CommitOptions = Readonly<{
     signal?: AbortSignal;
+    share?: string;
 }>;
 export type FailureCategory = 'participant_reported' | 'sql_error' | 'port_violation' | 'fact_violation' | 'participant_threw' | 'invalid_reply' | 'response_limit';
 export type ParticipatedReply = Readonly<{
@@ -570,6 +571,7 @@ export type ReadRequest = Readonly<{
 }>;
 export type ReadOptions = Readonly<{
     signal?: AbortSignal;
+    share?: string;
 }>;
 export type ReadUnavailableReason = 'closing' | 'invalid' | 'read_limit' | 'handler_unavailable' | 'queue_full' | 'domain_unavailable' | 'schema_unavailable' | 'queue_timeout' | 'read_timeout' | 'worker_exited' | 'read_failed';
 type PreDecodeReadReason = 'closing' | 'invalid';

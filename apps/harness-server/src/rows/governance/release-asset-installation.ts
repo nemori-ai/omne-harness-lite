@@ -106,6 +106,7 @@ async function select(
   if (current.holding.assetRef !== publication.assetRef)
     return { kind: 'unavailable', phase: 'holding' }
   if (current.holding.state === 'removed') return { kind: 'inactive', target }
+  if (current.holding.state === 'withdrawn') return restore(input, current)
   if (current.selected?.version !== publication.pinned.version) {
     const command = {
       holdingRef: target.holdingRef,
@@ -123,6 +124,32 @@ async function select(
     if (result.kind !== 'committed') return { kind: 'unavailable', phase: 'holding' }
   }
   return current.holding.enabled ? { kind: 'ready', target } : { kind: 'inactive', target }
+}
+
+/** The release brings back what an earlier one took away; a holding of the tenant's own in its place stays. */
+async function restore(
+  input: Installation,
+  current: Extract<AssetsHoldingResult, { kind: 'holding' }>,
+): Promise<ReleaseAssetInstallation> {
+  const command = {
+    holdingRef: input.target.holdingRef,
+    scopeRef: input.target.scopeRef,
+    expectedRevision: current.holding.revision,
+    change: { kind: 'restore' as const },
+  }
+  const result = await input.owner.changeHolding({
+    ...command,
+    operationId: canonicalDigest({ owner: input.ownerRef, command }),
+  })
+  if (result.kind === 'rejected' && result.reason === 'holding_exists')
+    return { kind: 'inactive', target: input.target }
+  const restored = await input.owner.readHolding({
+    holdingRef: input.target.holdingRef,
+    scopeRef: input.target.scopeRef,
+  })
+  return restored.kind === 'holding' && restored.holding.state === 'held'
+    ? select(input, restored)
+    : { kind: 'unavailable', phase: 'holding' }
 }
 
 /** Publishes, holds and pins what a release brings into one tenant; every step is recognised on repeat. */

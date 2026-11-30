@@ -46,17 +46,7 @@ function kitOf(rows: readonly RowSpec[]): RowKit {
     shipped(row) {
       const spec = rows.find(each => each.row.id === row)
       if (spec?.shipped === undefined) throw new Error(`the release ships no row ${row}`)
-      const { provides, injects } = spec.manifest
-      return {
-        declaration: {
-          row,
-          provides,
-          injects,
-          ...(spec.swap === undefined ? {} : { swap: spec.swap }),
-          ...(spec.contracts === undefined ? {} : { contracts: spec.contracts }),
-        },
-        plugin: spec.shipped,
-      }
+      return { declaration: declarationOfSpec(spec), plugin: spec.shipped }
     },
   }
 }
@@ -104,13 +94,30 @@ export type SwapInput = Readonly<{
   write: (record: Line & { kind: string }) => void
 }>
 
-const declared = (spec: RowSpec): DeclaredRow =>
-  declareRow({
-    name: spec.row.id,
+type Declaration = ReturnType<RowKit['shipped']>['declaration']
+type Declared = Omit<Declaration, 'swap' | 'contracts'> &
+  Readonly<{
+    swap?: Declaration['swap'] | undefined
+    contracts?: Declaration['contracts'] | undefined
+  }>
+
+function declarationOfSpec(spec: RowSpec): Declaration {
+  return {
+    row: spec.row.id,
     provides: spec.manifest.provides,
     injects: spec.manifest.injects,
     ...(spec.swap === undefined ? {} : { swap: spec.swap }),
     ...(spec.contracts === undefined ? {} : { contracts: spec.contracts }),
+  }
+}
+
+const declared = (declaration: Declared): DeclaredRow =>
+  declareRow({
+    name: declaration.row,
+    provides: declaration.provides,
+    injects: declaration.injects,
+    ...(declaration.swap === undefined ? {} : { swap: declaration.swap }),
+    ...(declaration.contracts === undefined ? {} : { contracts: declaration.contracts }),
   })
 
 const messageOf = (error: unknown): string =>
@@ -123,47 +130,48 @@ export function createSwapper(input: SwapInput) {
   const refuse = (tell: (line: Line) => void, reason: string, detail: string): void =>
     tell({ kind: 'result', outcome: 'refused', reason, detail })
 
-  async function swap(row: string, directory: string, tell: (line: Line) => void): Promise<void> {
-    const spec = input.rows.find(each => each.row.id === row)
-    const live = input.loaded.find(each => each.id === row)
-    if (spec === undefined || live === undefined)
-      return refuse(tell, 'unknown-row', `this process serves no row ${row}`)
+  async function nextOf(directory: string) {
     const version = await loadVersion(directory, input.trust)
-    if (version.kind === 'refused') return refuse(tell, version.reason, version.detail)
+    if (version.kind === 'refused') return version
     const make: unknown = Reflect.get(Object(version.module), 'row')
     if (typeof make !== 'function')
-      return refuse(tell, 'not-a-row', 'the entry file exports no function `row`')
+      return {
+        kind: 'refused',
+        reason: 'not-a-row',
+        detail: 'the entry file exports no function `row`',
+      } as const
     const made = versionRow.safeParse(await make(kit))
     if (!made.success)
-      return refuse(tell, 'not-a-row', 'the entry file gives no { declaration, plugin }')
-    const { declaration, plugin } = made.data
-    const plan = planChange(input.rows.map(declared), {
-      kind: 'replace',
-      row,
-      next: declareRow({
-        name: declaration.row,
-        provides: declaration.provides,
-        injects: declaration.injects,
-        ...(declaration.swap === undefined ? {} : { swap: declaration.swap }),
-        ...(declaration.contracts === undefined ? {} : { contracts: declaration.contracts }),
-      }),
-    })
-    if (plan.kind === 'refused') return refuse(tell, plan.reason, plan.detail.join('; '))
+      return {
+        kind: 'refused',
+        reason: 'not-a-row',
+        detail: 'the entry file gives no { declaration, plugin }',
+      } as const
+    return { kind: 'made', version, ...made.data } as const
+  }
+
+  type Planned = Exclude<ReturnType<typeof planChange>, Readonly<{ kind: 'refused' }>>
+  type Made = Extract<Awaited<ReturnType<typeof nextOf>>, Readonly<{ kind: 'made' }>>
+  type Swapping = Readonly<{
+    row: string
+    spec: RowSpec
+    live: LoadedRow
+    plan: Planned
+    made: Made
+  }>
+
+  async function apply(
+    { row, spec, live, plan, made }: Swapping,
+    tell: (line: Line) => void,
+  ): Promise<void> {
     const impact = { way: plan.way, reruns: plan.reruns, reasons: plan.reasons }
-    tell({ kind: 'impact', row, source: version.by, ...impact })
-    if (plan.way === 'restart')
-      return refuse(
-        tell,
-        'needs-new-process',
-        `this change takes a new process (${plan.reasons.join('; ')}): install it as a version of the server and restart`,
-      )
     const before = input.applied.length
     const entries = spec.entries ?? []
     const rerun =
       plan.way === 'rerun' && entries.length === 0
-        ? standby(plugin, declaration.provides)
+        ? standby(made.plugin, made.declaration.provides)
         : undefined
-    const next = input.wrap(live.id, { ...(rerun?.plugin ?? plugin), name: row })
+    const next = input.wrap(live.id, { ...(rerun?.plugin ?? made.plugin), name: row })
     const { handles, stopWithin } = input
     if (spec.manifest.phase !== null) handles.stage(row)
     const swapped = await swapRow(live.ctx, {
@@ -185,7 +193,13 @@ export function createSwapper(input: SwapInput) {
       handles.unstage(row)
       return refuse(tell, swapped.reason, swapped.detail)
     }
-    input.write({ kind: 'row-swap', row, source: version.by, digest: version.digest, ...impact })
+    input.write({
+      kind: 'row-swap',
+      row,
+      source: made.version.by,
+      digest: made.version.digest,
+      ...impact,
+    })
     const compare = (): void => {
       const ran = input.applied.slice(before)
       const expected = plan.way === 'implementation' ? [row] : plan.reruns
@@ -194,7 +208,7 @@ export function createSwapper(input: SwapInput) {
       input.mismatched(row)
     }
     if (rerun === undefined) {
-      tell({ kind: 'result', outcome: 'swapped', row, digest: version.digest })
+      tell({ kind: 'result', outcome: 'swapped', row, digest: made.version.digest })
       void swapped.drained.catch(() => undefined).then(compare)
       return
     }
@@ -205,8 +219,37 @@ export function createSwapper(input: SwapInput) {
       again.map(each => each.fiber),
       { ms: input.standWithinMs, now: input.stopWithin.now },
     )
-    tell({ kind: 'result', outcome: 'swapped', row, digest: version.digest })
+    tell({ kind: 'result', outcome: 'swapped', row, digest: made.version.digest })
     compare()
+  }
+
+  async function swap(row: string, directory: string, tell: (line: Line) => void): Promise<void> {
+    const spec = input.rows.find(each => each.row.id === row)
+    const live = input.loaded.find(each => each.id === row)
+    if (spec === undefined || live === undefined)
+      return refuse(tell, 'unknown-row', `this process serves no row ${row}`)
+    const made = await nextOf(directory)
+    if (made.kind === 'refused') return refuse(tell, made.reason, made.detail)
+    const plan = planChange(
+      input.rows.map(each => declared(declarationOfSpec(each))),
+      { kind: 'replace', row, next: declared(made.declaration) },
+    )
+    if (plan.kind === 'refused') return refuse(tell, plan.reason, plan.detail.join('; '))
+    tell({
+      kind: 'impact',
+      row,
+      source: made.version.by,
+      way: plan.way,
+      reruns: plan.reruns,
+      reasons: plan.reasons,
+    })
+    if (plan.way === 'restart')
+      return refuse(
+        tell,
+        'needs-new-process',
+        `this change takes a new process (${plan.reasons.join('; ')}): install it as a version of the server and restart`,
+      )
+    await apply({ row, spec, live, plan, made }, tell)
   }
 
   return async (request: unknown, tell: (line: Line) => void): Promise<void> => {

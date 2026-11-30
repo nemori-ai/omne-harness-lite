@@ -169,7 +169,7 @@
       "scripts/*.md",
       "scripts/model-probe.mjs",
       "scripts/package-cli.sh",
-      "scripts/package-tenancy-host.sh",
+      "scripts/package-server.sh",
       "packages/**/*.md",
       "apps/**/*.md",
       "tools/*.md",

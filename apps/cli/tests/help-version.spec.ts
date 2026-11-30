@@ -59,8 +59,16 @@ describe('omne --help', () => {
 
 describe('omne --version', () => {
   it('prints the version from the identity file the build wrote', () => {
-    const identity: unknown = JSON.parse(readFileSync(join(builtDist, 'cli-identity.json'), 'utf8'))
-    expect(identity).toEqual({ name: '@omne-harness/cli', version: '0.0.0' })
+    const identity: unknown = JSON.parse(
+      readFileSync(join(builtDist, 'omne-identity.json'), 'utf8'),
+    )
+    expect(identity).toEqual({
+      product: '@omne-harness/cli',
+      version: '0.0.0',
+      commit: expect.stringMatching(/^([0-9a-f]{40}|unknown)$/u),
+      build: expect.stringMatching(/^[0-9a-f]{64}$/u),
+      protocols: expect.arrayContaining(['access/v1', 'session/v1']),
+    })
     expect(runCli(sandbox, ['--version'])).toEqual({
       status: 0,
       stdout: expectedVersion,
@@ -71,7 +79,7 @@ describe('omne --version', () => {
   it('reads the identity beside the running build, not the package manifest', () => {
     const copy = copyDist()
     writeFileSync(
-      join(copy, 'cli-identity.json'),
+      join(copy, 'omne-identity.json'),
       JSON.stringify({ name: '@omne-harness/cli', version: '7.7.7-copy' }),
     )
     expect(runCli(sandbox, ['--version'], { bin: join(copy, 'bin.js') })).toEqual({
@@ -83,7 +91,7 @@ describe('omne --version', () => {
 
   it('exits 1 without a version when the identity file is missing', () => {
     const copy = copyDist()
-    rmSync(join(copy, 'cli-identity.json'))
+    rmSync(join(copy, 'omne-identity.json'))
     expect(runCli(sandbox, ['--version'], { bin: join(copy, 'bin.js') })).toEqual({
       status: 1,
       stdout: '',
@@ -99,7 +107,7 @@ describe('omne --version', () => {
     ['is JSON null', 'null'],
   ])('exits 1 without a version when the identity %s', (_, content) => {
     const copy = copyDist()
-    writeFileSync(join(copy, 'cli-identity.json'), content)
+    writeFileSync(join(copy, 'omne-identity.json'), content)
     expect(runCli(sandbox, ['--version'], { bin: join(copy, 'bin.js') })).toEqual({
       status: 1,
       stdout: '',
@@ -111,7 +119,7 @@ describe('omne --version', () => {
     'exits 1 without a version when the identity file is unreadable',
     () => {
       const copy = copyDist()
-      const identity = join(copy, 'cli-identity.json')
+      const identity = join(copy, 'omne-identity.json')
       chmodSync(identity, 0o000)
       try {
         expect(runCli(sandbox, ['--version'], { bin: join(copy, 'bin.js') })).toEqual({

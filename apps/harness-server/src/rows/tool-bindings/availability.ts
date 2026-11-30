@@ -40,6 +40,7 @@ import { releaseOf } from '../../entry/tool-release.ts'
 import type { ToolReleaseManifest } from '../../entry/tool-release-manifest.ts'
 import { hostOffers, programOffered } from '../execution-host/offers.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
+import { definitionDigest } from './definition-digest.ts'
 
 const unavailable = (diagnostic: string) =>
   fail({ kind: 'unavailable' as const, dependency: 'tool-availability', diagnostic })
@@ -175,7 +176,7 @@ function sessionModelReads(ctx: Context): ModelReads {
 
 function inRelease(release: Trusted, definition: ToolDefinition, layer: JudgeInput['layer']) {
   if (layer.kind !== 'official') return false
-  const digest = canonicalDigest(definition)
+  const digest = definitionDigest(definition)
   return release.manifest.entries.some(
     candidate => candidate.asset.name === definition.name && candidate.definition === digest,
   )

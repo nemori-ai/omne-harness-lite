@@ -30,15 +30,14 @@ function frozen<T>(value: T): T {
 const stored = (record: LedgerRecord): LedgerRecord =>
   frozen(JSON.parse(JSON.stringify(record)) as LedgerRecord)
 
-const handed = (record: LedgerRecord): LedgerRecord => structuredClone(record)
-
 const inKeyOrder = (records: Iterable<readonly [string, LedgerRecord]>) =>
   new Map([...records].sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)))
 
+/** The snapshot of a whole read whose records are already the stored ones. */
 export function snapshotOf(read: Complete): Snapshot {
   return {
     revision: read.revision,
-    records: inKeyOrder(read.records.map(record => [recordKey(record), stored(record)])),
+    records: inKeyOrder(read.records.map(record => [recordKey(record), record])),
     whole: true,
   }
 }
@@ -52,7 +51,7 @@ export function planRead(held: Snapshot | undefined): ReadPlan {
     read: {
       kind: 'complete',
       revision: held.revision,
-      records: [...held.records.values()].map(handed),
+      records: [...held.records.values()],
     },
   }
 }
@@ -66,7 +65,7 @@ export function planRecord(held: Snapshot | undefined, key: string): RecordPlan 
   if (held === undefined || record === undefined) return { kind: 'ask' }
   return {
     kind: 'answer',
-    read: { kind: 'complete', revision: held.revision, record: handed(record) },
+    read: { kind: 'complete', revision: held.revision, record },
   }
 }
 
@@ -77,7 +76,7 @@ export function judged(
 ): Snapshot {
   const same = held?.revision === answer.revision
   const records = new Map(same ? held.records : [])
-  if (answer.record !== null) records.set(key, stored(answer.record))
+  if (answer.record !== null) records.set(key, answer.record)
   return {
     revision: answer.revision,
     records: inKeyOrder(records),
@@ -197,9 +196,10 @@ export function keeping(keeper: LedgerKeeper, raw: Raw): Raw {
   const whole = async (domain: LedgerDomain, key: string): Promise<LedgerRead> => {
     const mark = keeper.crossings.mark()
     const answer = await raw.read(domain)
-    if (answer.kind === 'complete' && !keeper.crossings.crossed(key, mark))
-      keeper.set(key, snapshotOf(answer))
-    return answer
+    if (answer.kind !== 'complete') return answer
+    const handed = { ...answer, records: answer.records.map(stored) }
+    if (!keeper.crossings.crossed(key, mark)) keeper.set(key, snapshotOf(handed))
+    return handed
   }
 
   const ask = async (
@@ -209,9 +209,11 @@ export function keeping(keeper: LedgerKeeper, raw: Raw): Raw {
   ): Promise<LedgerRecordRead> => {
     const mark = keeper.crossings.mark()
     const answer = await raw.readRecord(domain, record)
-    if (answer.kind === 'complete' && !keeper.crossings.crossed(key, mark))
-      keeper.set(key, judged(keeper.get(key), answer, record))
-    return answer
+    if (answer.kind !== 'complete') return answer
+    const handed = { ...answer, record: answer.record === null ? null : stored(answer.record) }
+    if (!keeper.crossings.crossed(key, mark))
+      keeper.set(key, judged(keeper.get(key), handed, record))
+    return handed
   }
 
   const read = async (domain: LedgerDomain): Promise<LedgerRead> => {

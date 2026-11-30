@@ -257,6 +257,7 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
   return {
     storageRoot,
     admissionQueueLimit: 64,
+    admissionPerShare: limits.admissionPerShare ?? 8,
     globalAdmissionLimit: 256,
     admissionWaitMs: 1000,
     lockWaitMs: STORAGE_LOCK_WAIT_MS,
@@ -272,6 +273,7 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
     reservedWriterSlots: limits.reservedWriterSlots ?? 4,
     maxReadWorkersPerDomain: limits.maxReadWorkersPerDomain ?? 2,
     readQueuePerDomain: 32,
+    readQueuePerShare: limits.readQueuePerShare ?? 4,
     readQueueGlobal: 256,
     readQueueTimeoutMs: LOCAL_READ_WAIT_MS,
     maxReadInputBytes: 262_144,

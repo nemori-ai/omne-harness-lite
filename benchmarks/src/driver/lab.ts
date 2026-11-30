@@ -38,6 +38,7 @@ export type StepLine = Readonly<{
   requestDigest: string
   step: number | null
   storage: Readings
+  receivedMs: number
 }>
 
 export type Lab = Readonly<{
@@ -185,7 +186,7 @@ export async function startLab(
     for (const part of parts) {
       if (!part.startsWith('{')) continue
       try {
-        lines.push(JSON.parse(part) as Line)
+        lines.push({ ...(JSON.parse(part) as Line), receivedMs: performance.now() })
       } catch {
         continue
       }

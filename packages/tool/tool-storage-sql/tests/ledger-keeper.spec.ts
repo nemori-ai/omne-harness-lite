@@ -110,6 +110,24 @@ describe('reads after a whole read or a commit', () => {
     )
   })
 
+  it('hand out the kept record itself, frozen through and through, not a copy of it', async () => {
+    const s = scene()
+    await s.put(s.store, DOMAIN, host('a', { deep: [1, { x: 2 }] }))
+    await s.names()
+    const first = await s.store.read(DOMAIN)
+    const second = await s.store.read(DOMAIN)
+    const one = await s.store.readRecord(DOMAIN, keyOf('a'))
+    if (first.kind !== 'complete' || second.kind !== 'complete' || one.kind !== 'complete')
+      throw new Error('read failed')
+    const [record] = first.records
+    expect(second.records[0]).toBe(record)
+    expect(one.record).toBe(record)
+    const value = (record as { host: { value: { deep: [number, object] } } }).host.value
+    expect([record, value, value.deep, value.deep[1]].every(part => Object.isFrozen(part))).toBe(
+      true,
+    )
+  })
+
   it('are shared by every store over the same keeper', async () => {
     const s = scene()
     const second = keeping(s.keeper, s.raw)
@@ -309,17 +327,20 @@ describe('a whole read that a commit of the same domain crossed', () => {
 })
 
 describe('what a read hands out', () => {
-  it("is the reader's own copy: a change to it does not reach the next read", async () => {
+  it('cannot be changed by its reader: a write to it throws, and the next read is as before', async () => {
     const s = scene()
     await s.put(s.store, DOMAIN, host('a', { n: [1] }))
     for (const read of [() => s.store.read(DOMAIN), () => s.store.read(DOMAIN)]) {
       const answer = await read()
       if (answer.kind !== 'complete') throw new Error('fixture read failed')
-      ;(answer.records[0] as { host: { value: { n: number[] } } }).host.value.n.push(2)
+      const value = (answer.records[0] as { host: { value: { n: number[] } } }).host.value
+      expect(() => value.n.push(2)).toThrow(TypeError)
     }
     const one = await s.store.readRecord(DOMAIN, keyOf('a'))
     if (one.kind !== 'complete' || one.record?.kind !== 'host') throw new Error('read failed')
-    ;(one.record.host.value as { n: number[] }).n.push(3)
+    const held = one.record.host as { value: { n: number[] } }
+    expect(() => held.value.n.push(3)).toThrow(TypeError)
+    expect(() => (held.value = { n: [9] })).toThrow(TypeError)
     expect(await s.store.readRecord(DOMAIN, keyOf('a'))).toMatchObject({
       record: host('a', { n: [1] }),
     })
