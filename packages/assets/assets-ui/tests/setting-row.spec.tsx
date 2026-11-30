@@ -116,6 +116,7 @@ it('R2 a pick writes at once, shows the new pick with its wait on that choice on
     ['自动'],
   )
   expect(row('调用权限').querySelector('fieldset')?.disabled).toBe(false)
+  expect(row('调用权限').querySelector('legend')?.className).toBe('sr-only')
   fireEvent.click(within(row('调用权限')).getByRole('radio', { name: '拒绝' }))
   await settle()
   expect(writes(fake)).toHaveLength(1)
@@ -216,7 +217,7 @@ it('R6 Escape backs out of the 清除 asked in place, focus goes back to the ⋯
   expect(fake.calls.some(call => call.operation === 'clear-setting')).toBe(false)
 })
 
-it('R7 a text written says 已保存 beside 设置, which is quiet again; a write the server finds unchanged says 没有变化 in that place; no notice box', async () => {
+it('R7 a text written says 已保存 on the line under 设置, which is quiet again, and the box keeps its place; a write the server finds unchanged says 没有变化 in that place; no notice box', async () => {
   const fake = await opened([ordinary('timezone', '时区', 'string')])
   const zone = within(row('时区'))
   const press = () => zone.getByRole('button', { name: '设置' }) as HTMLButtonElement
@@ -225,8 +226,10 @@ it('R7 a text written says 已保存 beside 设置, which is quiet again; a writ
   })
   fireEvent.click(zone.getByRole('button', { name: '设置' }))
   await answer(fake, 'set-setting', { outcome: 'succeeded', body: { revision: '4' } })
-  const beside = () => zone.getByRole('button', { name: '设置' }).parentElement!
+  const beside = () => row('时区').querySelector<HTMLElement>('.assets-setting-foot')!
   expect(within(beside()).getByRole('status').textContent).toBe('已保存')
+  const value = zone.getByRole('button', { name: '设置' }).parentElement!
+  expect(value.querySelector('[role="status"]')).toBeNull()
   await answer(fake, 'describe-setting', {
     outcome: 'succeeded',
     body: {

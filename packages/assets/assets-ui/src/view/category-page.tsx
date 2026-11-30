@@ -101,6 +101,7 @@ function CategoryBody({ view, category, extras }: Shown): JSX.Element {
   const enter = (name: string): void => {
     const brought = entries?.find(each => each.row.name === name)?.row.from !== undefined
     if (!brought) view.openAsset(name)
+    view.dismissCreate()
     setShown(name)
   }
   const leave = (): void => {

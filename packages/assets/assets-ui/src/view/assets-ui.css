@@ -56,6 +56,44 @@
     font-weight: 500;
   }
 
+  .assets-create {
+    display: grid;
+    gap: var(--omne-space-block);
+    max-width: var(--omne-measure-reading);
+    padding-block: var(--omne-space-block) var(--omne-space-section);
+    border-bottom: 1px solid var(--omne-line-subtle);
+  }
+
+  .assets-create-hint,
+  .assets-create-note,
+  .assets-create-receipt {
+    margin: 0;
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+  }
+
+  .assets-create-directory,
+  .assets-create-actions,
+  .assets-create-switch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--omne-space-inline);
+  }
+
+  .assets-create-pick {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .assets-create-pick [role='radiogroup'] label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--omne-space-inline);
+  }
+
   .assets-settings-list {
     margin: 0;
     padding: 0;
@@ -196,7 +234,23 @@
     gap: var(--omne-space-inline);
   }
 
+  .assets-detail-content {
+    display: grid;
+    gap: var(--omne-space-inline);
+    margin-top: var(--omne-space-block);
+  }
+
+  .assets-detail-heading {
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    font-weight: 500;
+  }
+
   .assets-detail-files {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) max-content;
+    column-gap: var(--omne-space-page);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -205,9 +259,12 @@
   }
 
   .assets-detail-files > li {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--omne-space-inline);
+    display: contents;
+  }
+
+  .assets-detail-size {
+    color: var(--omne-ink-muted);
+    font-family: var(--omne-font-ui);
   }
 
   .assets-group {
@@ -290,12 +347,6 @@
     align-items: center;
     gap: var(--omne-space-inline);
     color: var(--omne-ink-muted);
-  }
-
-  .assets-setting-set {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--omne-space-inline);
   }
 
   .assets-setting-receipt {

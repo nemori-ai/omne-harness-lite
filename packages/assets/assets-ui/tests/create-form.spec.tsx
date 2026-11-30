@@ -4,6 +4,7 @@ import { afterEach, beforeAll, expect, it } from 'vitest'
 import type { JsonValue } from '@omne-harness/json-text'
 import { AssetsPage, createGovernance } from '../src/index.ts'
 import { assetRow, serveAssetReads } from './fixtures/asset-reads.ts'
+import { backToList, enterAsset } from './fixtures/asset-pages.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
 import { namesOf } from './fixtures/names.ts'
@@ -187,7 +188,8 @@ it('F6 目录型：选完显示文件数与总字节，超上限先说明；提�
   const fake = await shown({ kind: 'directory', limits: LIMITS })
   const form = await openForm()
   named(form, 'review')
-  fireEvent.change(form.getByLabelText('选择目录'), {
+  expect(form.getByRole('button', { name: '选择目录' })).toBeTruthy()
+  fireEvent.change(document.querySelector('form input[type="file"]')!, {
     target: {
       files: [
         picked('review/SKILL.md', '0123456789'),
@@ -214,6 +216,70 @@ it('F6 目录型：选完显示文件数与总字节，超上限先说明；提�
   append.answer({ outcome: 'succeeded', body: { received: 10 } })
   await settle()
   expect(form.getByText(/服务端已收 10 \/ 14 字节/)).toBeTruthy()
+})
+
+it('F8 新建成功：表单清空、不再说「新版本」，回执是轻的一句，焦点回到名字', async () => {
+  const fake = await shown({ kind: 'data', schema: FIELDS_SCHEMA })
+  const form = await openForm()
+  named(form, 'notes')
+  fireEvent.change(form.getByLabelText('地址（必填）'), { target: { value: 'https://x' } })
+  const submit = form.getByRole('button', { name: '提交' }) as HTMLButtonElement
+  submit.focus()
+  fireEvent.click(submit)
+  const sent = await fake.next('create-asset')
+  sent.answer({ outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: true } })
+  await settle()
+  const name = form.getByLabelText('名字（必填）') as HTMLInputElement
+  expect(name.value).toBe('')
+  expect((form.getByLabelText('地址（必填）') as HTMLInputElement).value).toBe('')
+  expect(form.queryByText(/提交后会成为它的新版本/)).toBeNull()
+  expect(form.getByRole('status').textContent).toBe('已新建 notes。')
+  expect(form.getByRole('status').closest('[data-inline-notice]')).toBeNull()
+  expect(document.activeElement).toBe(name)
+})
+
+it('F10 回执跟着表单：进了一份再回到列表、或收起再展开，「已新建」都不留', async () => {
+  const fake = await shown({ kind: 'data', schema: FIELDS_SCHEMA })
+  let form = await openForm()
+  named(form, 'notes')
+  fireEvent.change(form.getByLabelText('地址（必填）'), { target: { value: 'https://x' } })
+  fireEvent.click(form.getByRole('button', { name: '提交' }))
+  ;(await fake.next('create-asset')).answer({
+    outcome: 'succeeded',
+    body: { version: 'v', holding: 'h', changed: true },
+  })
+  await settle()
+  expect(form.getByText('已新建 notes。')).toBeTruthy()
+  await enterAsset('taken')
+  await backToList()
+  expect(screen.queryByText('已新建 notes。')).toBeNull()
+
+  named(form, 'again')
+  fireEvent.change(form.getByLabelText('地址（必填）'), { target: { value: 'https://y' } })
+  fireEvent.click(form.getByRole('button', { name: '提交' }))
+  ;(await fake.next('create-asset')).answer({
+    outcome: 'succeeded',
+    body: { version: 'v', holding: 'h', changed: true },
+  })
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: '收起' }))
+  await settle()
+  form = await openForm()
+  expect(form.queryByText('已新建 again。')).toBeNull()
+})
+
+it('F9 被拒的原因码说成人话：目录里缺清单就说缺哪个文件', async () => {
+  const fake = await shown({ kind: 'data', schema: FIELDS_SCHEMA })
+  const form = await openForm()
+  named(form, 'notes')
+  fireEvent.change(form.getByLabelText('地址（必填）'), { target: { value: 'https://x' } })
+  fireEvent.click(form.getByRole('button', { name: '提交' }))
+  ;(await fake.next('create-asset')).answer({
+    outcome: 'invalid',
+    body: { reason: 'manifest-missing: the package has no SKILL.md' },
+  })
+  await settle()
+  expect(form.getByRole('alert').textContent).toBe('目录根下没有 SKILL.md。')
 })
 
 it('P0 the create button, the form and its submit carry their parts', async () => {

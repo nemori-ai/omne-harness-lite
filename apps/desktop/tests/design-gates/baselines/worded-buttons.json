@@ -16,6 +16,9 @@
     "packages/assets/assets-ui/src/view/create-form.tsx | 提交": {
       "commit": 2
     },
+    "packages/assets/assets-ui/src/view/create-form.tsx | 选择目录": {
+      "value": 1
+    },
     "packages/assets/assets-ui/src/view/setting-row.tsx | 设置": {
       "commit": 1
     },

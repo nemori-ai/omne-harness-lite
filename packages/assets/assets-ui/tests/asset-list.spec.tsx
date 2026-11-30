@@ -160,7 +160,7 @@ it('L3 类别交来的文本只当文本显示：简介与事实里的 <script> 
   const summary = { title: markup, description: markup, facts: [{ name: '来历', text: markup }] }
   await shown([skill('review', { summary })])
   const page = await enterAsset('review')
-  fireEvent.click(page.getByRole('button', { name: '详情' }))
+  fireEvent.click(page.getByRole('button', { name: '这一份的详情' }))
   await settle()
   expect(document.querySelector('script')).toBeNull()
   expect(document.querySelector('.assets-page b')).toBeNull()
@@ -187,17 +187,21 @@ it('L5 详情收着，点开是事实（短版本号，全文在提示里）、�
         },
   )
   const review = await enterAsset('review')
-  expect(review.getByRole('button', { name: '详情' }).getAttribute('aria-expanded')).toBe('false')
-  fireEvent.click(review.getByRole('button', { name: '详情' }))
+  expect(review.getByRole('button', { name: '这一份的详情' }).getAttribute('aria-expanded')).toBe(
+    'false',
+  )
+  fireEvent.click(review.getByRole('button', { name: '这一份的详情' }))
   await settle()
   expect(review.getByText('作者').nextElementSibling?.textContent).toBe('小组')
   expect(review.getByText('现在能不能用').nextElementSibling?.textContent).toBe('在用')
   const version = review.getByText('000000000000')
   expect(version.getAttribute('title')).toBe(skill('review').version)
-  expect(within(review.getByRole('list', { name: '文件' })).getByText('SKILL.md')).toBeTruthy()
+  expect(review.getByRole('heading', { name: '文件' })).toBeTruthy()
+  const files = within(review.getByRole('list', { name: '文件' }))
+  expect(files.getByText('SKILL.md').nextElementSibling?.textContent).toBe('9 字节')
   await backToList()
   const limits = await enterAsset('limits')
-  fireEvent.click(limits.getByRole('button', { name: '详情' }))
+  fireEvent.click(limits.getByRole('button', { name: '这一份的详情' }))
   await settle()
   expect(limits.getByText('现在能不能用').nextElementSibling?.textContent).toBe(
     '不在用：被上层挡住（organization）',
@@ -238,6 +242,11 @@ it('L6 禁用在「更多」里：发出去，成功后说已禁用并重读；�
   fireEvent.click(page.getByRole('button', { name: '确认移除' }))
   const removal = await fake.next('remove-asset')
   expect(removal.body).toMatchObject({ holding: 'held-skill-review' })
+  await settle()
+  const confirming = page.getByRole('button', { name: '确认移除' }) as HTMLButtonElement
+  expect(confirming.disabled).toBe(true)
+  expect(confirming.querySelector('[data-loading-indicator]')).not.toBeNull()
+  expect(page.queryByText('正在提交……')).toBeNull()
   removal.answer({ outcome: 'succeeded', body: {} })
   await settle()
   await settle()
