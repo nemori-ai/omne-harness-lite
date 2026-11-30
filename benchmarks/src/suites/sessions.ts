@@ -79,9 +79,9 @@ export type Tier = Readonly<{
   known?: Readonly<Record<string, Acceptance>>
 }>
 
-type Judged = Omit<Measured, 'digests'>
+export type Judged = Omit<Measured, 'digests'>
 
-type Definition = Readonly<{
+export type Definition = Readonly<{
   id: string
   title: string
   limits: readonly string[]
@@ -98,18 +98,24 @@ const planOf = (definition: Definition, name: string, tier: Tier): Plan => ({
       steps: round.steps.map(calls => calls.map(call => JSON.stringify(call))),
       inputBytes: round.inputBytes ?? null,
       attachBytes: round.attachBytes ?? null,
+      ...(round.said === undefined
+        ? {}
+        : { said: round.said.map(one => [one.textBytes, one.reasoningBytes]) }),
     })),
     scales: [...tier.scales],
     files: tier.setup?.files ?? null,
     restartBefore: [...(tier.setup?.restartBefore ?? [])],
     watchAfter: [...(tier.setup?.watchAfter ?? [])],
+    ...(tier.setup?.follow === true
+      ? { follow: true, rules: (tier.setup.rules ?? []).map(rule => JSON.stringify(rule)) }
+      : {}),
   },
   assembly: { ...ASSEMBLY, compactionTrigger: tier.setup?.compactionTrigger ?? 'release' },
   settings: SETTINGS,
   release: true,
 })
 
-function suiteOf(definition: Definition): Suite {
+export function suiteOf(definition: Definition): Suite {
   const tierOf = (tier: string): Tier => {
     const shape = definition.tiers[tier]
     if (shape === undefined) throw new Error(`${definition.id} has no tier ${tier}`)

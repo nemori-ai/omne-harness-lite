@@ -409,6 +409,8 @@ describe('what a trajectory comes to', () => {
     wallMs: 1234.5,
     processorMs: 2000,
     requests: 17,
+    session: 's',
+    others: 0,
   }
 
   it('gives every quantity at every rung, who committed and who read at the top rung, the floor and the times', () => {
@@ -692,6 +694,7 @@ describe('the suites', () => {
       'background-calls',
       'attachments',
       'two-tenants',
+      'long-session',
     ])
     for (const suite of SUITES) {
       expect(suite.tiers).toEqual(['short', 'full'])
@@ -757,6 +760,8 @@ describe('the budget of a unit of work in the suites of a step', () => {
     wallMs: 1,
     processorMs: null,
     requests: count,
+    session: 's',
+    others: 0,
   })
   const today = { commits: 81, reads: 284, byHandler: {} }
   const fitting = { commits: 8, reads: 20, byHandler: {} }
@@ -837,6 +842,8 @@ describe('what taking an input comes to', () => {
     wallMs: 1,
     processorMs: null,
     requests: 4,
+    session: 's',
+    others: 0,
   }
 
   it('reads the commits with the clock: the span starts at a moment of the client, and one more commit can fall in it', () => {

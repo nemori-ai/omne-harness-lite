@@ -6,7 +6,17 @@ import { clientOf } from './driver/client.ts'
 import { firstFrame } from './driver/observe.ts'
 import { startLab, type Lab, type Readings, type StepLine } from './driver/lab.ts'
 import { until } from './driver/process.ts'
-import { filled, inputOf, scriptOf, type Place, type RoundShape } from './script.ts'
+import {
+  filled,
+  followMark,
+  followScriptOf,
+  inputOf,
+  roundMark,
+  scriptOf,
+  type Place,
+  type RoundShape,
+  type Script,
+} from './script.ts'
 
 export type Step = Readonly<{
   round: number
@@ -17,7 +27,9 @@ export type Step = Readonly<{
   requestBytes: number
   homeBytes: number
   otherRequests: number
+  othersBefore?: number
   wallMs: number
+  gatewayMs?: number
   syncs?: number
   byHandler: Readonly<Record<string, number>>
   byParticipant: Readonly<Record<string, number>>
@@ -53,6 +65,8 @@ export type Trajectory = Readonly<{
   wallMs: number
   processorMs: number | null
   requests: number
+  session: string
+  others: number
   profiled?: Profiled
 }>
 
@@ -104,20 +118,31 @@ function gained(before: Readonly<Record<string, number>>, after: Readonly<Record
   return out
 }
 
-type Open = Readonly<{ line: StepLine; place: Place; others: number }>
+type Open = Readonly<{ line: StepLine; place: Place; others: number; before: number }>
 
-export function stepsOf(lines: readonly StepLine[], places: readonly (Place | null)[]): Step[] {
+export type Places = readonly (Place | null)[]
+export type Placing = Places | ((line: number) => Places)
+
+const gatewayMsOf = (from: StepLine, to: StepLine): Readonly<{ gatewayMs?: number }> =>
+  from.gatewayMs === undefined || to.gatewayMs === undefined
+    ? {}
+    : { gatewayMs: to.gatewayMs - from.gatewayMs }
+
+export function stepsOf(lines: readonly StepLine[], placing: Placing, othersBefore = 0): Step[] {
   const names = domainNames(
     lines.at(-1)?.storage ?? { reads: [], commits: [], participants: [], queries: [] },
   )
-  const placed = lines.map(line => ({
+  const placesAt = typeof placing === 'function' ? placing : () => placing
+  const placed = lines.map((line, index) => ({
     line,
-    place: line.step === null ? undefined : (places[line.step] ?? undefined),
+    place: line.step === null ? undefined : (placesAt(index)[line.step] ?? undefined),
   }))
   const steps: Step[] = []
   let open = null as Open | null
+  let others = othersBefore
   for (const { line, place } of placed) {
     if (place === undefined) {
+      others += 1
       if (open !== null) open = { ...open, others: open.others + 1 }
       continue
     }
@@ -133,15 +158,24 @@ export function stepsOf(lines: readonly StepLine[], places: readonly (Place | nu
         requestBytes: line.requestBytes,
         homeBytes: line.homeBytes,
         otherRequests: open.others,
+        othersBefore: open.before,
         wallMs: line.receivedMs - open.line.receivedMs,
+        ...gatewayMsOf(open.line, line),
         syncs: b.syncs - a.syncs,
         byHandler: gained(a.handlers, b.handlers),
         byParticipant: gained(a.participants, b.participants),
       })
     }
-    open = { line, place, others: 0 }
+    open = { line, place, others: 0, before: others }
   }
   return steps
+}
+
+export const othersIn = (lines: readonly StepLine[], placing: Placing): number => {
+  const placesAt = typeof placing === 'function' ? placing : () => placing
+  return lines.filter(
+    (line, index) => line.step === null || (placesAt(index)[line.step] ?? null) === null,
+  ).length
 }
 
 const ENTRY = /^#\d+ ([a-z_.-]+): (.*)$/u
@@ -204,6 +238,9 @@ export type Setup = Readonly<{
   restartBefore?: readonly number[]
   watchAfter?: readonly number[]
   profileTo?: string
+  follow?: boolean
+  resume?: Readonly<{ session: string; firstRound: number; othersBefore: number }>
+  history?: boolean
 }>
 
 export type Watching = Readonly<{
@@ -288,9 +325,9 @@ function attachmentOf(place: Location, round: number, shape: RoundShape): string
 function openingOf(
   round: number,
   cold: boolean,
-  before: Readonly<{ readings: Readings; requests: number }>,
+  before: Readonly<{ readings: Readings }>,
   lines: readonly StepLine[],
-  places: readonly (Place | null)[],
+  places: Places,
 ): Opening {
   const at = lines.findIndex(line => line.step !== null && places[line.step]?.round === round)
   const first = lines[at]
@@ -301,7 +338,7 @@ function openingOf(
   return {
     round,
     cold,
-    otherRequests: at - before.requests,
+    otherRequests: at,
     reads: b.reads - a.reads,
     commits: b.commits - a.commits,
     commitBytes: b.bytes - a.bytes,
@@ -316,18 +353,27 @@ export async function runRounds(
   rounds: readonly RoundShape[],
   setup: Setup = {},
 ): Promise<Trajectory> {
-  const { script, places } = scriptOf(rounds, setup.rules)
-  const start = (): Promise<Lab> =>
-    startLab({
+  const firstRound = setup.resume?.firstRound ?? 1
+  const whole = setup.follow === true ? undefined : scriptOf(rounds, setup.rules)
+  const scriptedFor = (index: number): Script =>
+    whole ?? followScriptOf(firstRound + index, rounds[index] ?? { steps: [] }, setup.rules)
+  let tables: Readonly<{ from: number; places: Places }>[] = []
+  const placesAt = (line: number): Places =>
+    tables.findLast(table => table.from <= line)?.places ?? []
+  const start = async (): Promise<Lab> => {
+    const started = await startLab({
       root: place.root,
       directory: place.dataDirectory,
-      script,
+      script: scriptedFor(0).script,
       ...(setup.files === undefined ? {} : { files: setup.files }),
       ...(setup.compactionTrigger === undefined
         ? {}
         : { compactionTrigger: setup.compactionTrigger }),
       ...(setup.profileTo === undefined ? {} : { profileTo: setup.profileTo }),
     })
+    tables = whole === undefined ? [] : [{ from: 0, places: whole.places }]
+    return started
+  }
   let lab = await start()
   const startedMs = lab.startedMs
   const marks: number[] = []
@@ -337,6 +383,7 @@ export async function runRounds(
   const watchings: Watching[] = []
   let processorMs: number | null = 0
   let requests = 0
+  let others = setup.resume?.othersBefore ?? 0
   const close = async (): Promise<void> => {
     const unanswered = lab.steps().filter(line => line.step === null).length
     if (unanswered > 0)
@@ -346,7 +393,8 @@ export async function runRounds(
     const used = lab.processorMs()
     processorMs = processorMs === null || used === null ? null : processorMs + used
     requests += lab.steps().length
-    steps.push(...stepsOf(lab.steps(), places))
+    steps.push(...stepsOf(lab.steps(), placesAt, others))
+    others += othersIn(lab.steps(), placesAt)
     await lab.stop()
   }
   try {
@@ -355,19 +403,26 @@ export async function runRounds(
       directory: place.dataDirectory,
       server: lab.server,
     })
-    const session = await client.session()
+    const session = setup.resume?.session ?? (await client.session())
     const from = process.hrtime.bigint()
     for (const [index, shape] of rounds.entries()) {
-      const round = index + 1
+      const round = firstRound + index
       const cold = setup.restartBefore?.includes(round) === true
       if (cold) {
         await close()
         lab = await start()
       }
       const current = lab
-      const before = { readings: await current.readings(), requests: current.steps().length }
+      const opened = current.steps().length
+      const { places } = scriptedFor(index)
+      if (whole === undefined) {
+        current.script(scriptedFor(index).script)
+        tables.push({ from: opened, places })
+      }
+      const before = { readings: await current.readings() }
+      const ofRound = (): readonly StepLine[] => current.steps().slice(opened)
       const ended = (): number =>
-        current.steps().some(line => {
+        ofRound().some(line => {
           const at = line.step === null ? undefined : places[line.step]
           return at?.round === round && at.step === 'end'
         })
@@ -377,7 +432,7 @@ export async function runRounds(
       marks.push(Date.now())
       const input = await client.send(
         session,
-        inputOf(round, shape),
+        inputOf(round, shape, whole === undefined ? followMark : roundMark),
         attachmentOf(place, round, shape),
       )
       await roundEnded(round, ended, () => current.steps().length, client, session, input)
@@ -387,7 +442,7 @@ export async function runRounds(
         residentBytes: current.residentBytes(),
         stateBytes: current.stateBytes(),
       })
-      openings.push(openingOf(round, cold, before, current.steps(), places))
+      openings.push(openingOf(round, cold, before, ofRound(), places))
       if (setup.watchAfter?.includes(round) === true)
         watchings.push(
           ...(await watchingsOf(current, round, current.steps().at(-1) ?? NO_REQUEST, () =>
@@ -397,7 +452,7 @@ export async function runRounds(
     }
     const wallMs = Number(process.hrtime.bigint() - from) / 1e6
     marks.push(Date.now())
-    const history = await client.history(session)
+    const history = setup.history === false ? '' : await client.history(session)
     const entryKinds = await lab.entryKinds()
     await close()
     const expected = rounds.reduce((sum, shape) => sum + shape.steps.length, 0)
@@ -415,6 +470,8 @@ export async function runRounds(
       wallMs,
       processorMs,
       requests,
+      session,
+      others,
       ...(setup.profileTo === undefined ? {} : { profiled: { startedMs, marks } }),
     }
   } catch (error) {
