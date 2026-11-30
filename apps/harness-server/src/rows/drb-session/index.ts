@@ -14,7 +14,9 @@ import { DRB_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
 import { sessionConsumers, workFactsOf, type ConsumerReads } from './consumers.ts'
+import { drbProgramCalls } from './program-calls.ts'
 import { drbTargets } from './targets.ts'
+import { toolRuntimeKey, type ToolRuntimeService } from '@omne-harness/tool-cordis-contract/cordis'
 
 export const drbSessionConfig = z.strictObject({})
 
@@ -58,9 +60,13 @@ export const drbSessionRow = defineRow({
   async body(ctx, raw) {
     drbSessionConfig.parse(raw)
     installRowGrant(ctx, DRB_COMPONENT)
+    const calls = drbProgramCalls(
+      () => (ctx.get(toolRuntimeKey) as ToolRuntimeService<unknown, never> | undefined)?.queries,
+    )
     const consumers = sessionConsumers(consumerReads(ctx, ctx.get(DRB_PRINCIPAL_KEY) as unknown))
     ctx.inject([drbPortsKey], child => {
       ;(child.get(drbPortsKey) as DrbPortsService).attach('consumers', consumers)
+      ;(child.get(drbPortsKey) as DrbPortsService).attach('programCalls', calls)
     })
     return {
       async stop() {

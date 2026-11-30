@@ -126,9 +126,16 @@ export function releaseCapability(
       isReleaseToolRequest(release, input.request, 'Code')
     )
       return attachments.programs.bind({ ...input, start }, withTools)
+    // DRB do makes one call of the tool an operation names, as a program does.
+    const withPrograms =
+      attachments.programs !== undefined &&
+      start.kind === 'start' &&
+      isReleaseToolRequest(release, input.request, 'DRB')
+        ? attachments.programs.bind({ ...input, start }, withTools)
+        : withTools
     const withTodos = isReleaseToolRequest(release, input.request, 'TodoItems')
-      ? bindReleaseTodoItems(ctx, input, withTools)
-      : withTools
+      ? bindReleaseTodoItems(ctx, input, withPrograms)
+      : withPrograms
     const withCalls = isReleaseToolRequest(release, input.request, 'BkgToolCalls')
       ? bindReleaseBackgroundCalls(ctx, input, withTodos)
       : withTodos
