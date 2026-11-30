@@ -1,6 +1,6 @@
 import type { ImpactView, Outcome as DrbOutcome } from '@omne-harness/drb-contract'
 import type { ReleaseRow, ToolReleaseDescriber } from '@omne-harness/tool-contract'
-import { drbSourceOf } from './port.ts'
+import { drbSourceOf, type DrbCallSource } from './port.ts'
 import type { DrbArguments } from './protocol.ts'
 
 const ITEMS = 12
@@ -49,15 +49,15 @@ function impactRows(outcome: DrbOutcome<ImpactView> | undefined, basis: string):
 /** What one release or delete would end, read now from the DRB the call names, for the person who is asked. */
 export const describeClosing: ToolReleaseDescriber<DrbArguments> = async ({
   principal,
-  tenant,
   arguments: args,
   signal,
 }) => {
   if (args.command !== 'release' && args.command !== 'delete')
     throw new TypeError('only release and delete are described')
   const { drb, basis } = args.params
-  const services = drbSourceOf({ signal })?.services()
-  const asker = { tenant: tenant as never, principal }
+  const source = drbSourceOf({ signal })
+  const services = source?.services()
+  const asker = { tenant: source?.tenant as DrbCallSource['tenant'], principal }
   const outcome = await (async () => services?.close.impact(asker, drb, args.command))().catch(
     () => undefined,
   )

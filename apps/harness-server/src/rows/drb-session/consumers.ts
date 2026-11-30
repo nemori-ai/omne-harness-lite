@@ -43,7 +43,6 @@ export type ConsumerReads = Readonly<{
     tenant: TenantId,
     session: SessionId,
   ): Promise<Outcome<WorkFacts, Pick<SessionFailure, 'kind'>> | undefined>
-  /** What DRB says of a DRB before a session selects it, and Session's own management that commits the change. */
   targets: DrbTargets
   management(): Pick<SessionManagement<unknown>, 'change'> | undefined
 }>
@@ -131,7 +130,6 @@ export function sessionConsumers(reads: ConsumerReads): Consumers {
   }
 }
 
-/** Leaving a DRB declares no resource: nothing of DRB stands behind it. */
 const NO_DRB: DurableEvidence = Object.freeze({
   owner: '@omne-harness/drb',
   record: 'select/none',

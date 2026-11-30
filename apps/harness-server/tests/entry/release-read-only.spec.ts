@@ -24,6 +24,7 @@ const READ_ONLY: Readonly<Record<string, readonly string[]>> = {
   Agents: ['help', 'targets', 'show', 'list'],
   Goal: ['help', 'show', 'brief'],
   Notifications: ['help', 'sent', 'inbox', 'read', 'sources', 'subscriptions'],
+  DRB: ['show', 'find', 'history', 'impact', 'help'],
   SwitchWorkspace: [],
   Loops: ['help', 'list', 'show', 'current'],
   OmneExtensionPoints: ['help', 'tree', 'find', 'show', 'changes'],

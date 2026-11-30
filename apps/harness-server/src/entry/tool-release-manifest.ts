@@ -265,6 +265,23 @@ export type ReleaseToolExport = (typeof RELEASE_TOOLS)[number]['export']
 
 export const RELEASE_UNGATED: Readonly<Partial<Record<string, readonly string[]>>> = Object.freeze({
   Ask: ['ask'],
+  // DRB asks only before it ends one: work through it is judged by the gate of the tool it calls.
+  DRB: [
+    'show',
+    'do',
+    'find',
+    'create',
+    'use',
+    'leave',
+    'adjust',
+    'subscribe',
+    'unsubscribe',
+    'handoff',
+    'history',
+    'impact',
+    'derive',
+    'help',
+  ],
 })
 /** The tools of the release a program may call. The commands they open are in their own definitions. */
 export const RELEASE_PROGRAMMABLE: readonly string[] = Object.freeze([

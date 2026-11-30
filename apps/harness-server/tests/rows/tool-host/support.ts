@@ -95,6 +95,7 @@ export const TEST_CONSTRUCTION = Object.freeze({
   Schedules: { resultMaxBytes: 4096 },
   Jobs: { resultMaxBytes: 4096 },
   Notifications: { resultMaxBytes: 4096 },
+  DRB: { resultMaxBytes: 4096 },
   Canvas: { resultMaxBytes: 4096 },
   AppView: {
     resultMaxBytes: 4096,
