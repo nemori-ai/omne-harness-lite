@@ -84,12 +84,7 @@ export async function writeAnswer(
   try {
     await pass()
   } catch {
-    send(res, {
-      outcome: 'unknown',
-      body: EMPTY_BODY,
-      ...(answer.messageId === undefined ? {} : { messageId: answer.messageId }),
-      close: true,
-    })
+    send(res, { ...answer, outcome: 'unknown', body: EMPTY_BODY, close: true })
     return
   }
   send(res, answer)

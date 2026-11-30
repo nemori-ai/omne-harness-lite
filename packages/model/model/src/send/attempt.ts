@@ -21,7 +21,7 @@ import {
   type SendDemand,
   type SendResult,
 } from '@omne-harness/model-contract/provider'
-import { fail, type Outcome } from '@omne-harness/operation-result'
+import type { Outcome } from '@omne-harness/operation-result'
 import { SendLifetime, ownedFacts } from './lifetime.ts'
 import type {
   CredentialSelection,
@@ -168,13 +168,8 @@ async function confirmedForStart<P>(
   written: ReturnType<Commands['recordMaterialization']>,
 ): ReturnType<Commands['recordMaterialization']> {
   const result = await written
-  if ('failure' in result || options.beforeStart === undefined) return result
-  try {
-    await options.beforeStart({ tenant: entry.tenant })
-    return result
-  } catch {
-    return fail({ kind: 'commit-unknown', operation: entry.operation })
-  }
+  if (!('failure' in result)) await options.beforeStart?.({ tenant: entry.tenant })
+  return result
 }
 
 export function createAttemptRunner<P>(

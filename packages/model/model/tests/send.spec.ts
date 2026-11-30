@@ -1436,6 +1436,22 @@ it('starts the request only after beforeStart resolves, and hands it the tenant 
   if (result.kind === 'started') await collect(result.facts)
 })
 
+it('does not ask beforeStart when the materialization was not written', async () => {
+  const f = await sendFixture({ max: 1 })
+  const fault = faultCommands(f, 'recordMaterialization', 'not-applied')
+  let asked = 0
+  const sender = f.makeSender({
+    commands: fault.commands,
+    beforeStart: () => {
+      asked += 1
+      return Promise.resolve()
+    },
+  })
+  expect((await sender.send(f.demand, signal())).kind).toBe('unknown')
+  expect(asked).toBe(0)
+  expect(f.counts().starts).toBe(0)
+})
+
 it('does not start when beforeStart rejects, and asks again when the same send comes again', async () => {
   const f = await sendFixture()
   let refuse = true

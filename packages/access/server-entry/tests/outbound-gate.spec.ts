@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SseStream } from '../src/observation-hub/sse.ts'
+import { writeAnswer } from '../src/pipeline/answer.ts'
 import { sleep, type SseClient } from './support/entry.ts'
 import {
   MESSAGE_ID,
@@ -148,5 +149,44 @@ describe('SseStream', () => {
       'data: {"n":1}\n\n',
       'data: {"n":2}\n\n',
     ])
+  })
+
+  it('counts no bytes for its end', async () => {
+    response = await holdResponse()
+    const stream = new SseStream(response.res, 20, manualClock(), gated())
+    stream.open(200, '{"n":1}')
+    const queued = stream.queuedFrameBytes
+    expect(queued).toBeGreaterThan(0)
+    stream.end()
+    expect(stream.queuedFrameBytes).toBe(queued)
+  })
+
+  it('writes nothing once the client left while it waited at the gate', async () => {
+    response = await holdResponse()
+    const { res } = response
+    const write = vi.spyOn(res, 'write')
+    const stream = new SseStream(res, 20, manualClock(), gated())
+    stream.open(200, '{"n":1}')
+    const gate = await gateEntered(1)
+    res.destroy()
+    while (!stream.closed) await sleep(2)
+    gate.resolve()
+    await sleep(20)
+    expect(write).not.toHaveBeenCalled()
+  })
+})
+
+describe('writeAnswer', () => {
+  it('writes nothing when the response is gone by the time the gate lets it pass', async () => {
+    response = await holdResponse()
+    const { res } = response
+    const head = vi.spyOn(res, 'writeHead')
+    const pass = gated()
+    const written = writeAnswer(res, { outcome: 'ok', body: { kind: 'null' }, close: false }, pass)
+    const gate = await gateEntered(1)
+    res.destroy()
+    gate.resolve()
+    await written
+    expect(head).not.toHaveBeenCalled()
   })
 })
