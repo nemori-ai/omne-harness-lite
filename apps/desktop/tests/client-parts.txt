@@ -85,7 +85,15 @@ notification.page.filter | 通知的筛选 | 只看没了结的，或看全部 |
 notification.page.group | 通知的分组 | 没了结的一组，或已了结的一组 | notification.page | tokens style | 这一组有通知时 | notification-ui
 notification.page.preferences-toggle | 订阅与提醒的开关 | 打开或收起订阅与提醒 | notification.page | tokens style | 一直在 | notification-ui
 notification.preferences | 订阅与提醒 | 订什么、怎样提醒、送到哪 | notification.page | tokens style | 打开订阅与提醒之后 | notification-ui
+notification.preferences.destinations.add | 加一个去处 | 挑渠道、写地址、定最低强度 | notification.preferences.pane | tokens style | 有可加的渠道时 | notification-ui
+notification.preferences.destinations.row | 一个去处 | 渠道、地址、最低强度与是否启用 | notification.preferences.pane | tokens style | 看去处这一格时 | notification-ui
 notification.preferences.pane | 三格里的一格 | 这一格的内容 | notification.preferences | tokens style | 打开订阅与提醒之后 | notification-ui
+notification.preferences.strategy | 提醒 | 自己的注意力策略：批、安静时段、专注、频率上限、再提醒、防抖 | notification.preferences.pane | tokens style | 打开提醒这一格之后 | notification-ui
+notification.preferences.strategy.batch | 一批 | 一批的时刻表与提醒上界 | notification.preferences.strategy | tokens style | 策略里有批时 | notification-ui
+notification.preferences.strategy.quiet | 一个安静时段 | 周几、从几点到几点、谁能突破 | notification.preferences.strategy | tokens style | 策略里有安静时段时 | notification-ui
+notification.preferences.subscriptions.mine | 你的一条订阅 | 范围、强度、期限与谁建的 | notification.preferences.pane | tokens style | 有订阅时 | notification-ui
+notification.preferences.subscriptions.subject | 只对一个对象的订阅 | 一个对象与它的强度 | notification.preferences.subscriptions.type | tokens style | 一类有只对一个对象的订阅时 | notification-ui
+notification.preferences.subscriptions.type | 订阅里的一类 | 一类事件来得多强，以及只对一个对象的订阅 | notification.preferences.pane | tokens style | 看订阅这一格时 | notification-ui
 notification.preferences.tabs | 订阅与提醒的三格 | 订阅、提醒、去处 | notification.preferences | tokens style | 打开订阅与提醒之后 | notification-ui
 notification.preferences.tabs.tab | 三格里的一格的名字 | 点一下看这一格 | notification.preferences.tabs | tokens style | 打开订阅与提醒之后 | notification-ui
 notification.row | 一条通知 | 列表里的一条 | notification.page.group | tokens style | 有通知时 | notification-ui

@@ -74,7 +74,7 @@ async function sent(fake: Fake, params: Params | null) {
 
 const REFUSED = {
   outcome: 'invalid',
-  body: { reason: 'not-usable', why: '批 daily 的提醒上界小于窗口' },
+  body: { reason: 'not-usable', why: 'two batches have one name' },
 }
 
 describe('the pane of reminders', () => {
@@ -100,7 +100,7 @@ describe('the pane of reminders', () => {
     await settle()
     ;(await sent(fake, { ...TIERED, strong: { kind: 'batch', batch: 'daily' } })).answer(REFUSED)
     await settle()
-    expect(alerts()).toEqual(['批 daily 的提醒上界小于窗口'])
+    expect(alerts()).toEqual(['这样设不能用：two batches have one name'])
     expect(pressed('强通知怎样来')).toEqual(['立刻'])
   })
 
@@ -167,7 +167,7 @@ describe('the pane of reminders', () => {
     const removed = { ...bounded, batches: [bounded.batches[0]!] }
     ;(await sent(fake, removed)).answer(REFUSED)
     await settle()
-    expect(alerts()).toEqual(['批 daily 的提醒上界小于窗口'])
+    expect(alerts()).toEqual(['这样设不能用：two batches have one name'])
     expect(
       document.querySelectorAll('[data-omne-part="notification.preferences.strategy.batch"]'),
     ).toHaveLength(2)
@@ -204,7 +204,7 @@ describe('the pane of reminders', () => {
     const later: Params = { ...TIERED, quiet: [{ ...span, from: '23:30' }] }
     ;(await sent(fake, later)).answer(REFUSED)
     await settle()
-    expect(alerts()).toEqual(['批 daily 的提醒上界小于窗口'])
+    expect(alerts()).toEqual(['这样设不能用：two batches have one name'])
     expect(field('notification-strategy-quiet-0-from').value).toBe('22:00')
 
     fireEvent.click(screen.getByRole('button', { name: '删掉安静时段 1' }))

@@ -511,7 +511,23 @@ system
           notification-ui#1  [effective]
         notification.preferences
           notification-ui#1  [effective]
+        notification.preferences.destinations.add
+          notification-ui#1  [effective]
+        notification.preferences.destinations.row
+          notification-ui#1  [effective]
         notification.preferences.pane
+          notification-ui#1  [effective]
+        notification.preferences.strategy
+          notification-ui#1  [effective]
+        notification.preferences.strategy.batch
+          notification-ui#1  [effective]
+        notification.preferences.strategy.quiet
+          notification-ui#1  [effective]
+        notification.preferences.subscriptions.mine
+          notification-ui#1  [effective]
+        notification.preferences.subscriptions.subject
+          notification-ui#1  [effective]
+        notification.preferences.subscriptions.type
           notification-ui#1  [effective]
         notification.preferences.tabs
           notification-ui#1  [effective]

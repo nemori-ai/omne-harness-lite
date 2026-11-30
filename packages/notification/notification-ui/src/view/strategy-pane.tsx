@@ -43,6 +43,7 @@ import {
   notificationStrategyBatch,
   notificationStrategyQuiet,
 } from '../parts.ts'
+import { Landed } from './landed.tsx'
 import { blockReadOf, type PaneProps } from './pane.ts'
 import { DraftField } from './strategy-field.tsx'
 
@@ -89,9 +90,7 @@ function Drawn(props: {
   const { plan } = shown
   return (
     <div className="notification-strategy" {...notificationStrategy.props}>
-      {attached?.kind === 'failed' && (
-        <NoticeLine notice={{ kind: 'refused', text: attached.text }} />
-      )}
+      <Landed held={attached} />
       {shown.failure !== null && (
         <InlineNotice tone="caution">
           <p>{`你选的策略这一次答不出，照缺省提醒：${shown.failure.reason}`}</p>
@@ -114,9 +113,7 @@ function Drawn(props: {
           label="专注"
           controlId="notification-strategy-focus-switch"
           hint="开着时只让强的和点名我的来"
-          {...(focused?.kind === 'failed'
-            ? { notice: <NoticeLine notice={{ kind: 'refused', text: focused.text }} /> }
-            : {})}
+          {...(focused?.kind === 'failed' ? { notice: <Landed held={focused} /> } : {})}
         >
           <Switch
             id="notification-strategy-focus-switch"

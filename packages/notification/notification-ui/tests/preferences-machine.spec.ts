@@ -420,7 +420,10 @@ describe('one write, the same way for every kind', () => {
     expect(said(set, reason('term-in-past'))).toBe('期限已过')
     expect(said(set, reason('not-subscribable'))).toBe('这一类不许订')
     expect(said(set, reason('scope-does-not-fit'))).toBe('范围与这一类的对象不合')
-    expect(said(strategy, reason('not-usable', '批的名字重复了'))).toBe('批的名字重复了')
+    expect(said(strategy, reason('not-usable', 'two batches have one name'))).toBe(
+      '这样设不能用：two batches have one name',
+    )
+    expect(said(strategy, reason('not-usable', ''))).toBe('这样设不能用')
     expect(said(strategy, reason('unknown-kind', ''))).toBe('这一种策略现在不可用')
     expect(said(strategy, reason('request', ''))).toBe('这个值服务端不收')
     expect(said(add, reason('address'))).toBe('这个渠道不收这样的地址')

@@ -317,6 +317,7 @@ export const TEXTS = {
   unknown: '不知道做没做，已重新读取',
   refused: '这个值服务端不收',
   'unknown-kind': '这一种策略现在不可用',
+  'not-usable': '这样设不能用',
   'term-in-past': '期限已过',
   'not-subscribable': '这一类不许订',
   'scope-does-not-fit': '范围与这一类的对象不合',
@@ -328,7 +329,8 @@ export const TEXTS = {
 function refusal(answer: Written['answer']): string {
   if (answer.outcome !== 'invalid') return TEXTS.refused
   const body = (answer as { body: { reason: string; why?: string } }).body
-  if (body.reason === 'not-usable' && body.why !== undefined) return body.why
+  if (body.reason === 'not-usable' && body.why !== undefined && body.why !== '')
+    return `${TEXTS['not-usable']}：${body.why}`
   return Object.hasOwn(TEXTS, body.reason) && body.reason !== 'denied'
     ? TEXTS[body.reason as keyof typeof TEXTS]
     : TEXTS.refused
