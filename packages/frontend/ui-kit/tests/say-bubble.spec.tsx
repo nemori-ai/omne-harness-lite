@@ -304,6 +304,35 @@ describe('what the line says', () => {
     open({ ...NOTE, target: 's1' })
     expect(screen.getByRole('combobox', { name: '说给谁' }).textContent).toContain('周报')
   })
+
+  it('names who it goes to with the list shut, the default as much as a choice', () => {
+    frameClock()
+    const { again } = open(NOTE)
+    const to = (): HTMLElement => screen.getByRole('combobox', { name: '说给谁' })
+    expect(to().textContent).toBe('新会话')
+    again({ ...NOTE, target: 's1' })
+    expect(to().textContent).toBe('周报')
+  })
+
+  it('opens its list under the choice from its start, kept to the note', () => {
+    const tick = frameClock()
+    open(NOTE)
+    fireEvent.keyDown(screen.getByRole('combobox', { name: '说给谁' }), { key: 'Enter' })
+    tick(50)
+    const list = screen.getByRole('listbox')
+    expect(list.dataset['align']).toBe('start')
+    expect(list.dataset['side']).toBe('bottom')
+    expect(list.classList.contains('omne-say-to-list')).toBe(true)
+  })
+
+  it('says 说给谁 rather than nothing when who it goes to is not among those it can name', () => {
+    frameClock()
+    const { again } = open({ ...NOTE, target: 'gone' })
+    const to = (): HTMLElement => screen.getByRole('combobox', { name: '说给谁' })
+    expect(to().textContent).toBe('说给谁')
+    again({ targets: undefined, target: 'new', text: '' })
+    expect(to().textContent).toBe('说给谁')
+  })
 })
 
 describe('where it opens', () => {

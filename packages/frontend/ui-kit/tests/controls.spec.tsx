@@ -353,6 +353,40 @@ it('Select opens by keyboard and reports the chosen item', async () => {
   expect(onValueChange).toHaveBeenCalledWith('blue')
 })
 
+it('Select draws its options as the menus draw a chosen row: the same row, the tick before the words', async () => {
+  render(
+    <Select value="blue">
+      <SelectTrigger aria-label="颜色">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="red">红</SelectItem>
+        <SelectItem value="blue">蓝</SelectItem>
+      </SelectContent>
+    </Select>,
+  )
+  fireEvent.keyDown(screen.getByRole('combobox', { name: '颜色' }), { key: 'Enter' })
+  const option = await screen.findByRole('option', { name: '蓝' })
+  cleanup()
+  render(
+    <DropdownMenu open>
+      <DropdownMenuTrigger asChild>
+        <button type="button">颜色</button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuRadioGroup value="blue">
+          <DropdownMenuRadioItem value="blue">蓝</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>,
+  )
+  const row = await screen.findByRole('menuitemradio', { name: '蓝' })
+  expect(option.className).toBe(row.className)
+  expect(option.firstElementChild?.className).toBe(row.firstElementChild?.className)
+  expect(option.firstElementChild?.querySelector('svg')).not.toBeNull()
+  expect(option.lastElementChild?.textContent).toBe('蓝')
+})
+
 it('DropdownMenu opens from its trigger and runs the chosen item', async () => {
   const onSelect = vi.fn()
   render(

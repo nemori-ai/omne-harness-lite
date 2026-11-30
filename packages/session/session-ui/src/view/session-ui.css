@@ -288,13 +288,6 @@
     background: var(--omne-hover);
     color: var(--omne-ink-primary);
   }
-  .omne-session-model-option,
-  .omne-session-workspace-option {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 8px;
-  }
   /* A mode's name with what it does under it, in the faint ink of a description (W1 h-04). */
   .omne-session-option-text {
     display: flex;

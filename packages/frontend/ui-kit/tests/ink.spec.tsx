@@ -825,6 +825,45 @@ describe('a seat that only moves (R4 slice 06)', () => {
     expect(page.frame(), 'still, it hears of nothing more').toBe(0)
   }
 
+  it('follows a seat its row carried off when the row changes width, whether or not the move was seen', () => {
+    const time = frameClock()
+    placeSeats()
+    const seatBox = vi.mocked(HTMLElement.prototype.getBoundingClientRect).getMockImplementation()!
+    let rowWidth = 900
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.tagName === 'HEADER' ? boxed(0, 40, rowWidth, 56) : seatBox.call(this)
+    })
+    const sized = resizes()
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        public observe(): void {}
+        public unobserve(): void {}
+        public disconnect(): void {}
+        public takeRecords(): IntersectionObserverEntry[] {
+          return []
+        }
+      },
+    )
+    render(
+      <FigureStage label="形在想">
+        <FigureSeat name={HOME.name} priority={HOME.priority} />
+        <header>
+          <FigureSeat name={HEAD.name} priority={HEAD.priority} />
+        </header>
+      </FigureStage>,
+    )
+    time.wait(3000)
+    act(() => void sized())
+    expect(carried().style.transform).toBe(translateTo(HEAD.at, FIGURE_SIZE))
+    rowWidth = 1100
+    moved.set(HEAD.name, [736, 68])
+    act(() => void sized())
+    expect(carried().style.transform).toBe(translateTo([736, 68], FIGURE_SIZE))
+  })
+
   it('rests on a seat half hidden by what holds it, and follows it when it moves', () => {
     const time = frameClock()
     placeSeats()

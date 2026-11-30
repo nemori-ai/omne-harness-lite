@@ -106,12 +106,7 @@ function InlineChoice({
 
 function optionItem(option: FoldedOption) {
   return (
-    <SelectItem
-      key={option.value}
-      className="omne-session-model-option"
-      value={option.value}
-      disabled={option.disabled ?? false}
-    >
+    <SelectItem key={option.value} value={option.value} disabled={option.disabled ?? false}>
       {option.label}
       {option.note == null ? null : (
         <span className="omne-session-model-note">（{option.note}）</span>

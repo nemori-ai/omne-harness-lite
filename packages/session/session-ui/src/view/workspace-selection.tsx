@@ -20,7 +20,6 @@ import {
 import { sessionHeaderWorkspace } from '../parts.ts'
 
 const NONE = '::none'
-const OPTION = 'omne-session-workspace-option'
 const valueOf = (target: WorkspaceTarget | null): string =>
   target === null ? NONE : JSON.stringify([target.workspace, target.instance])
 
@@ -51,16 +50,9 @@ function WorkspaceSelect({
         <SelectValue>{shown}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        <SelectItem className={OPTION} value={NONE}>
-          不选工作区
-        </SelectItem>
+        <SelectItem value={NONE}>不选工作区</SelectItem>
         {choices.map(choice => (
-          <SelectItem
-            key={valueOf(choice)}
-            className={OPTION}
-            value={valueOf(choice)}
-            disabled={!choice.selectable}
-          >
+          <SelectItem key={valueOf(choice)} value={valueOf(choice)} disabled={!choice.selectable}>
             {choice.label}
             {choice.note === null ? null : (
               <span className="omne-session-workspace-note">（{choice.note}）</span>
