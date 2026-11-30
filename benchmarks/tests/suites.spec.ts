@@ -7,6 +7,8 @@ import {
   measuredOf,
   MULTI_ROUND,
   MULTI_STEP,
+  roundsJudged,
+  stepsJudged,
   takenMeasured,
   writesOf,
 } from '../src/suites/sessions.ts'
@@ -34,6 +36,7 @@ const step = (round: number, at: number, over: Partial<Step> = {}): Step => ({
   requestBytes: 60_000 + 700 * (round * 100 + at),
   homeBytes: 0,
   otherRequests: 0,
+  wallMs: 1000,
   byHandler: { 'tenant-1/session.history': 30, 'system.identity/identity.standing': 360 },
   byParticipant: { 'tenant-1/session': 11, 'tenant-1/tool': 31 },
   ...over,
@@ -263,6 +266,99 @@ describe('the gates of an axis', () => {
     })
   })
 
+  describe('with the budget of a unit of work', () => {
+    const COMMITS_WITHIN = 'commits of a step within the budget of a unit of work'
+    const READS_WITHIN = 'reads of a step within the budget of a unit of work'
+    const united: Axis = {
+      ...AXIS,
+      unit: { commits: 8, reads: 20, from: 'the unit of work of the test' },
+    }
+    const costing = (commits: number, reads: number) => round(() => ({ commits, reads }))
+
+    it('add nothing to an axis without one', () => {
+      const names = gatesOf(round(), AXIS).gates.map(gate => gate.name)
+      expect(names).not.toContain(COMMITS_WITHIN)
+      expect(names).not.toContain(READS_WITHIN)
+    })
+
+    it('pass the commits of the top rung at the budget, and fail them one above', () => {
+      expect(stateOf(costing(8, 20), COMMITS_WITHIN, united)).toMatchObject({
+        outcome: 'pass',
+        gate: { from: 'the unit of work of the test', detail: 'measured 8, budget 8' },
+      })
+      expect(stateOf(costing(9, 20), COMMITS_WITHIN, united)).toMatchObject({
+        outcome: 'fail',
+        gate: { detail: 'measured 9, 1 above the design budget 8' },
+      })
+    })
+
+    it('pass the reads of the top rung at the budget, and fail them one above', () => {
+      expect(stateOf(costing(8, 20), READS_WITHIN, united)).toMatchObject({
+        outcome: 'pass',
+        gate: { from: 'the unit of work of the test', detail: 'measured 20, budget 20' },
+      })
+      expect(stateOf(costing(8, 21), READS_WITHIN, united)).toMatchObject({
+        outcome: 'fail',
+        gate: { detail: 'measured 21, 1 above the design budget 20' },
+      })
+    })
+
+    it('judge each on its own: commits above the budget do not fail the reads', () => {
+      expect(stateOf(costing(81, 20), READS_WITHIN, united)?.outcome).toBe('pass')
+      expect(stateOf(costing(8, 284), COMMITS_WITHIN, united)?.outcome).toBe('pass')
+    })
+
+    it('judge the top rung only', () => {
+      const early = round(at => (at <= 8 ? { commits: 81, reads: 284 } : { commits: 8, reads: 20 }))
+      expect(stateOf(early, COMMITS_WITHIN, united)?.outcome).toBe('pass')
+      expect(stateOf(early, READS_WITHIN, united)?.outcome).toBe('pass')
+    })
+
+    it('carry for each the bytes of the same step, which must fail, and its one model request, which must pass', () => {
+      const controls = gatesOf(costing(81, 284), united).controls.filter(
+        control => control.gate === COMMITS_WITHIN || control.gate === READS_WITHIN,
+      )
+      expect(controls.map(control => [control.gate, control.expected, control.state])).toEqual([
+        [COMMITS_WITHIN, 'fail', 'fail'],
+        [COMMITS_WITHIN, 'pass', 'pass'],
+        [READS_WITHIN, 'fail', 'fail'],
+        [READS_WITHIN, 'pass', 'pass'],
+      ])
+    })
+
+    it('are blocked when a step commits no more bytes than the budget: the sample that must fail got through', () => {
+      const empty = round(() => ({ commits: 8, reads: 20, commitBytes: 8 }))
+      expect(stateOf(empty, COMMITS_WITHIN, united)).toMatchObject({
+        outcome: 'blocked',
+        note: 'its must-fail sample came out pass',
+      })
+    })
+
+    it('are blocked when the top rung has no step', () => {
+      const short = round().slice(0, 8)
+      expect(stateOf(short, COMMITS_WITHIN, united)?.outcome).toBe('blocked')
+      expect(stateOf(short, READS_WITHIN, united)?.outcome).toBe('blocked')
+    })
+
+    it('stand beside the design budget of the reads, which keeps its own gates', () => {
+      const both: Axis = {
+        ...united,
+        budget: { reads: 350, viewed: 10, from: 'the budget of the test' },
+      }
+      const names = gatesOf(costing(81, 284), both).gates.map(gate => gate.name)
+      expect(names.slice(-4)).toEqual([
+        'reads of a step within the design budget',
+        'reads of a step that a view of the writer answers',
+        COMMITS_WITHIN,
+        READS_WITHIN,
+      ])
+      expect(
+        stateOf(costing(81, 284), 'reads of a step within the design budget', both)?.outcome,
+      ).toBe('pass')
+      expect(stateOf(costing(81, 284), READS_WITHIN, both)?.outcome).toBe('fail')
+    })
+  })
+
   it('put a step in the rung above half its scale and up to it', () => {
     expect(
       rungsOf(round(), [2, 4, 8, 16], one => one.step).map(rung => rung.steps.map(one => one.step)),
@@ -332,6 +428,7 @@ describe('what a trajectory comes to', () => {
       value: 360,
     })
     expect(named('commits of a step on an empty session')).toMatchObject({ value: 81 })
+    expect(named('wall time of a step at step 2')).toMatchObject({ kind: 'time', value: 1000 })
     expect(named('wall time of the trajectory')).toMatchObject({ kind: 'time', value: 1235 })
     expect(named('processor time of the server')).toMatchObject({ kind: 'time', value: 2000 })
   })
@@ -342,6 +439,7 @@ describe('what a trajectory comes to', () => {
       measures: {
         'wall ms': 1234.5,
         'server processor ms': 2000,
+        'wall ms of a step': 1000,
         'reads of a step': 900,
         'commit bytes of a step': 1_000_000,
       },
@@ -352,6 +450,22 @@ describe('what a trajectory comes to', () => {
     })
     for (const suite of SUITES.filter(suite => suite.id !== 'two-tenants'))
       expect(suite.changes).toBe(CHANGES)
+  })
+
+  it('reads the wall time of a step as the middle step of each rung, and of the whole run in a timed round', () => {
+    const slowing = round(at => ({ wallMs: at === 12 ? 9000 : 100 * at }))
+    const { readings } = measuredOf({ ...trajectory, steps: slowing }, AXIS)
+    const named = (name: string) => readings.find(reading => reading.name === name)?.value
+    expect(named('wall time of a step at step 4')).toBe(350)
+    expect(named('wall time of a step at step 16')).toBe(1350)
+    const { measures } = sampleOf({ ...trajectory, steps: slowing })
+    expect(measures['wall ms of a step']).toBe(850)
+    expect(Object.keys(measures)[0]).toBe('wall ms')
+  })
+
+  it('holds no gate on the wall time of a step: a time kept in the repository gates nothing', () => {
+    const { gates } = measuredOf(trajectory, AXIS)
+    expect(gates.filter(gate => gate.name.includes('wall time of a step'))).toEqual([])
   })
 
   it('names who committed and who read in the middle step of the top rung, not who did so once on its own clock', () => {
@@ -424,6 +538,7 @@ const line = (
   requestBytes: 1000 * request,
   homeBytes: 0,
   requestDigest: `sha256:${String(request)}`,
+  receivedMs: request ** 2 * 10,
   storage: {
     reads: [
       {
@@ -484,6 +599,12 @@ describe('the steps of a trajectory', () => {
       expect.objectContaining({ round: 1, step: 2, reads: 60, commits: 3 }),
       expect.objectContaining({ round: 2, step: 1, reads: 90, commits: 4, requestBytes: 5000 }),
     ])
+  })
+
+  it('last from the line that opens them to the next line of the trajectory, by the clock of the driver', () => {
+    expect(stepsOf(lines, places).map(one => one.wallMs)).toEqual([30, 50, 90])
+    const between = [lines[0]!, line(9, 12, 2, null), ...lines.slice(1)]
+    expect(stepsOf(between, places)[0]?.wallMs).toBe(30)
   })
 
   it('count a request the trajectory does not hold into the step it fell in, and open no step for it', () => {
@@ -619,6 +740,68 @@ describe('the suites', () => {
     expect(byId('attachments').workload).toMatchObject({
       rounds: expect.arrayContaining([expect.objectContaining({ attachBytes: 65536 })]),
     })
+  })
+})
+
+describe('the budget of a unit of work in the suites of a step', () => {
+  const COMMITS_WITHIN = 'commits of a step within the budget of a unit of work'
+  const READS_WITHIN = 'reads of a step within the budget of a unit of work'
+  const run = (count: number, place: (index: number) => [number, number], cost: Partial<Step>) => ({
+    steps: Array.from({ length: count }, (_, index) => step(...place(index), cost)),
+    openings: [],
+    watchings: [],
+    rounds: [],
+    digests: [],
+    kinds: {},
+    entryKinds: [],
+    wallMs: 1,
+    processorMs: null,
+    requests: count,
+  })
+  const today = { commits: 81, reads: 284, byHandler: {} }
+  const fitting = { commits: 8, reads: 20, byHandler: {} }
+  const suites = [
+    {
+      name: 'multi-step',
+      judge: (cost: Partial<Step>) =>
+        stepsJudged(
+          run(32, index => [1, index + 1], cost),
+          { rounds: [], scales: [4, 8, 16, 32] },
+        ),
+    },
+    {
+      name: 'multi-round',
+      judge: (cost: Partial<Step>) =>
+        roundsJudged(
+          run(16, index => [index + 1, 1], cost),
+          { rounds: [], scales: [2, 4, 8, 16] },
+        ),
+    },
+  ]
+
+  it.each(suites)(
+    '$name: a step of today fails both and stands accepted in the card of the run',
+    ({ judge }) => {
+      const verdicts = judged(judge(today))
+      for (const name of [COMMITS_WITHIN, READS_WITHIN])
+        expect(verdicts.find(item => item.gate.name === name)).toMatchObject({
+          outcome: 'pass',
+          note: expect.stringMatching(/^known failure, accepted in #1811: /u),
+          gate: { from: expect.stringContaining('one unit of work') },
+        })
+      expect(verdicts.find(item => item.gate.name === COMMITS_WITHIN)?.gate.detail).toContain(
+        'measured 81, 73 above the design budget 8',
+      )
+      expect(verdicts.find(item => item.gate.name === READS_WITHIN)?.gate.detail).toContain(
+        'measured 284, 264 above the design budget 20',
+      )
+    },
+  )
+
+  it.each(suites)('$name: a step that fits asks for the acceptance to be removed', ({ judge }) => {
+    const verdicts = judged(judge(fitting))
+    for (const name of [COMMITS_WITHIN, READS_WITHIN])
+      expect(verdicts.find(item => item.gate.name === name)?.outcome).toBe('fail')
   })
 })
 
