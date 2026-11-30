@@ -37,8 +37,8 @@ import {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentDependencies } from '../construction.ts'
 import { diagnosticOf } from '../loop/diagnostic.ts'
-import { agentEvidence, stepOf, toolConsumption } from '../loop/identities.ts'
-import { placeholderCandidate, toolRequestMaterial, toolResultCandidate } from '../loop/tools.ts'
+import { agentEvidence, stepOf } from '../loop/identities.ts'
+import { placeholderCandidate, toolResultCandidate } from '../loop/tools.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import { admissionPlace, admitAsking } from './admission-steps.ts'
 import { BatchSteps } from './batch-steps.ts'
@@ -643,27 +643,8 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (decision.kind !== 'allow') return 'idle'
     const prepared = await requests.prepare({ ...input, effectiveArguments, definition })
     if ('failure' in prepared) return this.unless(prepared.failure)
-    const fixed = await this.deps.materials.preserve({
-      ...this.at(),
-      identity: `${this.execution}/${action}/request`,
-      consumer,
-      value: toolRequestMaterial(prepared.ok),
-      readers: 'until-release',
-    })
-    if ('failure' in fixed) return this.unless(fixed.failure)
-    const pending: PendingCall = {
-      kind: 'tool',
-      purpose: 'action',
-      association: 'intent',
-      action,
-      consumption: toolConsumption(this.execution, action),
-      position: consumer,
-      fixed: fixed.ok,
-    }
-    return this.commit(read, call, 'issue', {
-      append: [{ kind: 'issued', call, target }],
-      effects: [{ action, pending, authority: this.authority }],
-    })
+    const issued: LoopRecordEntry = { kind: 'issued', call, target }
+    return this.life.intend(read, call, 'issue', action, prepared.ok, issued)
   }
 
   private async started(read: LoopRecordRead, view: LoopRecordView): Promise<Step | null> {
@@ -758,7 +739,7 @@ export class LoopDrive<P, B extends ContentBlock> {
       case 'unknown':
         return 'idle'
       case 'unanswered':
-        return this.life.unanswered(read, view, owed, standing)
+        return this.life.unanswered(read, view, owed, standing, stance)
       case 'placeholder':
       case 'arrived':
         break

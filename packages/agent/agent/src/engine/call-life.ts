@@ -10,10 +10,14 @@ import {
   type PendingCall,
   type ReceivedEntry,
 } from '@omne-harness/agent-contract'
+import type { ToolInvokeRequest } from '@omne-harness/tool-contract'
 import { askTool } from '../loop/contact.ts'
-import { fixedRequestOf } from '../loop/tools.ts'
+import { toolConsumption } from '../loop/identities.ts'
+import { fixedRequestOf, toolRequestMaterial } from '../loop/tools.ts'
 import type { LoopDrive, Step } from './drive.ts'
+import { loopConsumer } from './requests.ts'
 
+export type Unanswered = Extract<Standing, { kind: 'unanswered' }>
 export type Standing =
   | Readonly<{ kind: 'arrived'; entry: ReceivedEntry }>
   | Readonly<{ kind: 'placeholder'; entry: ReceivedEntry }>
@@ -35,7 +39,7 @@ type Invoked =
 export const openActions = (view: LoopRecordView): ReadonlySet<ActionId> =>
   new Set(loopObligations(view).flatMap(owed => ('action' in owed ? [owed.action] : [])))
 
-const slotIndex = (view: LoopRecordView, owed: OutsideCall): number =>
+export const slotIndex = (view: LoopRecordView, owed: OutsideCall): number =>
   view.acts.filter(act => act.call === owed.call).findIndex(act => act.action === owed.action)
 
 const MODEL_ANSWERS = {
@@ -47,6 +51,8 @@ export class CallLife<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
   /** The tool calls this drive asked Tool about: a hint, asked again at each quiet check, gone with the drive. */
   readonly asked = new Set<ActionId>()
+  /** The tool intents this drive wrote and has not lost track of: only their refusal is final (Agent SPEC 255). */
+  private readonly made = new Set<ActionId>()
 
   constructor(host: LoopDrive<P, B>) {
     this.host = host
@@ -62,7 +68,7 @@ export class CallLife<P, B extends ContentBlock> {
     if (effect === undefined) throw new TypeError(`call ${owed.call} was issued without its effect`)
     const { pending } = effect
     if (pending.kind === 'model') return this.host.models.stand(read, owed.call, pending, stance)
-    if (pending.association === 'intent') return this.handOver(read, view, owed, effect)
+    if (pending.association === 'intent') return this.handOver(read, view, owed, effect, stance)
     const received = await this.host.deps.entries.receivedOf({
       ...this.host.at(),
       consumption: pending.consumption,
@@ -78,20 +84,15 @@ export class CallLife<P, B extends ContentBlock> {
     return this.contact(read, view, owed, effect, pending, stance)
   }
 
-  /** A call no result will come for is answered that way: the program's call is fed, an action gets its slot. */
   unanswered(
     read: LoopRecordRead,
     view: LoopRecordView,
     owed: OutsideCall,
-    standing: Extract<Standing, { kind: 'unanswered' }>,
+    standing: Unanswered,
+    stance: Stance,
   ): Promise<Step> {
-    const { call, action } = owed
-    if (owed.kind === 'act') {
-      const slot = { kind: 'refused' as const, reason: standing.reason }
-      return this.host.commit(read, call, `refused-${slotIndex(view, owed)}`, {
-        append: [{ kind: 'slot', call, action, slot }],
-      })
-    }
+    const { call } = owed
+    if (owed.kind === 'act') return this.host.batches.unanswered(read, view, owed, standing, stance)
     const value =
       owed.kind === 'model' && standing.why !== 'refused'
         ? MODEL_ANSWERS[standing.why]
@@ -99,6 +100,40 @@ export class CallLife<P, B extends ContentBlock> {
     const entry: LoopRecordEntry = { kind: 'fed', call, answer: { kind: 'inline', value } }
     const phase = standing.why === 'refused' ? 'rejected' : standing.why
     return this.host.commit(read, call, phase, { append: [entry] })
+  }
+
+  async intend(
+    read: LoopRecordRead,
+    call: number,
+    phase: string,
+    action: ActionId,
+    request: ToolInvokeRequest,
+    entry: LoopRecordEntry,
+  ): Promise<Step> {
+    const { host } = this
+    const consumer = loopConsumer(host.execution, action)
+    const fixed = await host.deps.materials.preserve({
+      ...host.at(),
+      identity: `${host.execution}/${action}/request`,
+      consumer,
+      value: toolRequestMaterial(request),
+      readers: 'until-release',
+    })
+    if ('failure' in fixed) return host.unless(fixed.failure)
+    const pending: PendingCall = {
+      kind: 'tool',
+      purpose: 'action',
+      association: 'intent',
+      action,
+      consumption: toolConsumption(host.execution, action),
+      position: consumer,
+      fixed: fixed.ok,
+    }
+    this.made.add(action)
+    return host.commit(read, call, phase, {
+      append: [entry],
+      effects: [{ action, pending, authority: host.authority }],
+    })
   }
 
   async quiet(read: LoopRecordRead | null): Promise<boolean> {
@@ -144,7 +179,7 @@ export class CallLife<P, B extends ContentBlock> {
         return stance === 'advancing' ? { kind: 'held' } : { kind: 'unknown' }
       case 'not-accepted':
         return stance === 'advancing'
-          ? this.handOver(read, view, owed, effect)
+          ? this.handOver(read, view, owed, effect, stance)
           : { kind: 'unanswered', why: 'not-taken', reason: 'Tool took no call' }
     }
   }
@@ -155,11 +190,14 @@ export class CallLife<P, B extends ContentBlock> {
     view: LoopRecordView,
     owed: OutsideCall,
     effect: EffectIntent,
+    stance: Stance,
   ): Promise<Standing> {
     const invoked = await this.invoke(effect)
     if (invoked === 'idle') return { kind: 'unknown' }
     if (typeof invoked !== 'object' || invoked.kind === 'lost')
       return { kind: 'moved', step: invoked }
+    const made = this.made.delete(effect.action)
+    if (invoked.kind === 'rejected' && stance === 'advancing' && !made) return { kind: 'unknown' }
     if (invoked.kind === 'rejected')
       return { kind: 'unanswered', why: 'refused', reason: JSON.stringify(invoked.failure) }
     const phase = owed.kind === 'act' ? `accepted-${slotIndex(view, owed)}` : 'accepted'
@@ -184,7 +222,10 @@ export class CallLife<P, B extends ContentBlock> {
     const { tools } = this.host.deps
     const lost = { kind: 'association-unknown' } as const
     const invoked = await tools.invoke({ ...this.host.access, request }).catch(() => lost)
-    if (invoked.kind === 'association-unknown') return 'idle'
+    if (invoked.kind === 'association-unknown') {
+      this.made.delete(effect.action)
+      return 'idle'
+    }
     if (invoked.kind === 'rejected' && invoked.failure.kind === 'unavailable') {
       const { dependency: owner, diagnostic } = invoked.failure
       const step = await this.host.unless({ kind: 'unavailable', owner, diagnostic })

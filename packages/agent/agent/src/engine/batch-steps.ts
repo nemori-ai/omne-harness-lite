@@ -1,8 +1,11 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import { resolveToolInvocationRef, type ToolDefinition } from '@omne-harness/tool-contract'
+import type { Message } from '@omne-harness/message'
 import {
   loopSendable,
+  type ActionId,
   type ConsumptionId,
+  type DurableEvidence,
   type EffectIntent,
   type Failure,
   type LoopAct,
@@ -18,15 +21,15 @@ import {
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { agentEvidence, toolConsumption } from '../loop/identities.ts'
 import {
+  answeredCandidate,
   deniedCandidate,
   placeholderCandidate,
   toolPlaceholderProduced,
-  toolRequestMaterial,
   toolResultCandidate,
   uncheckedCandidate,
 } from '../loop/tools.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
-import type { OutsideCall, Stance } from './call-life.ts'
+import { slotIndex, type OutsideCall, type Stance, type Unanswered } from './call-life.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { askedAction, type ActCall } from './model-call.ts'
 import { admissionPlace, chosenArguments, guidanceWords } from './admission-steps.ts'
@@ -97,6 +100,41 @@ export class BatchSteps<P, B extends ContentBlock> {
         ? uncheckedCandidate(this.host.execution, act)
         : deniedCandidate(this.host.execution, act, { category: verdict.category, words })
     const evidence = agentEvidence(`${this.host.execution}/${action}/denied`, verdict)
+    return this.answered(read, call, index, { action, message, evidence, slot: { kind: 'denied' } })
+  }
+
+  async unanswered(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+    owed: OutsideCall,
+    { why, reason }: Unanswered,
+    stance: Stance,
+  ): Promise<Step> {
+    const { call, action } = owed
+    const index = slotIndex(view, owed)
+    const slot = { kind: 'refused', reason: UNANSWERED[why] } as const
+    if (stance === 'closing')
+      return this.host.commit(read, call, `refused-${index}`, {
+        append: [{ kind: 'slot', call, action, slot }],
+      })
+    const proposed = await this.proposed(batchAt(view, call), index)
+    if ('failure' in proposed) return this.host.unless(proposed.failure)
+    const { execution } = this.host
+    const { act } = proposed.ok
+    const message =
+      why === 'refused'
+        ? deniedCandidate(execution, act, { category: 'rule', words: null })
+        : answeredCandidate(execution, act, UNANSWERED[why])
+    const evidence = agentEvidence(`${execution}/${action}/${why}`, reason)
+    return this.answered(read, call, index, { action, message, evidence, slot })
+  }
+
+  private async answered(
+    read: LoopRecordRead,
+    call: number,
+    index: number,
+    { action, message, evidence, slot }: Answered,
+  ): Promise<Step> {
     const source = { kind: 'action-denied' as const, action, evidence }
     const said = await this.host.messages.say(
       read,
@@ -104,8 +142,8 @@ export class BatchSteps<P, B extends ContentBlock> {
       message,
     )
     if (!isSaid(said)) return said
-    return this.host.commit(read, call, `denied-${index}`, {
-      append: [{ kind: 'slot', call, action, slot: { kind: 'denied' } }],
+    return this.host.commit(read, call, `${slot.kind}-${index}`, {
+      append: [{ kind: 'slot', call, action, slot }],
       ...said.parts,
     })
   }
@@ -130,27 +168,8 @@ export class BatchSteps<P, B extends ContentBlock> {
     const definition = described.ok.definition.adoption
     const prepared = await requests.prepare({ ...input, effectiveArguments, definition })
     if ('failure' in prepared) return host.unless(prepared.failure)
-    const fixed = await host.deps.materials.preserve({
-      ...host.at(),
-      identity: `${host.execution}/${action}/request`,
-      consumer,
-      value: toolRequestMaterial(prepared.ok),
-      readers: 'until-release',
-    })
-    if ('failure' in fixed) return host.unless(fixed.failure)
-    const pending: PendingCall = {
-      kind: 'tool',
-      purpose: 'action',
-      association: 'intent',
-      action,
-      consumption: toolConsumption(host.execution, action),
-      position: consumer,
-      fixed: fixed.ok,
-    }
-    return host.commit(read, call, `sent-${index}`, {
-      append: [{ kind: 'sent', call, action }],
-      effects: [{ action, pending, authority: host.authority }],
-    })
+    const sent: LoopRecordEntry = { kind: 'sent', call, action }
+    return host.life.intend(read, call, `sent-${index}`, action, prepared.ok, sent)
   }
 
   // The arguments go out as the before-call pass left them: recomputed from its recorded conclusions.
@@ -192,6 +211,8 @@ export class BatchSteps<P, B extends ContentBlock> {
     owed: OutsideCall,
     stance: Stance,
   ): Promise<Step> {
+    const underway = answering(read, owed)
+    if (underway !== null) return this.unanswered(read, view, owed, underway, stance)
     const standing = await this.host.life.stand(read, view, owed, stance)
     switch (standing.kind) {
       case 'moved':
@@ -200,7 +221,7 @@ export class BatchSteps<P, B extends ContentBlock> {
       case 'unknown':
         return 'idle'
       case 'unanswered':
-        return this.host.life.unanswered(read, view, owed, standing)
+        return this.host.life.unanswered(read, view, owed, standing, stance)
       case 'placeholder':
       case 'arrived':
         break
@@ -392,6 +413,29 @@ export class BatchSteps<P, B extends ContentBlock> {
 }
 
 type Fields = Readonly<{ [key: string]: LoopData }>
+
+const UNANSWERED = {
+  refused: 'The tool refused the call.',
+  'not-taken': 'The tool call did not run: the tool never took it.',
+  lost: 'The tool call was lost: no result will come for it.',
+} as const
+
+// A sent action whose answer the record holds prepared is being answered: it is finished from the record, Tool unasked.
+function answering(read: LoopRecordRead, owed: OutsideCall): Unanswered | null {
+  const source = read.handoff?.source
+  if (source?.kind !== 'action-denied' || source.action !== owed.action) return null
+  const why = WHYS.find(item => source.evidence.record.endsWith(`/${item}`))
+  return why === undefined ? null : { kind: 'unanswered', why, reason: UNANSWERED[why] }
+}
+
+const WHYS = ['refused', 'not-taken', 'lost'] as const
+
+type Answered = Readonly<{
+  action: ActionId
+  message: Message
+  evidence: DurableEvidence
+  slot: Extract<LoopRecordEntry, { kind: 'slot' }>['slot']
+}>
 
 function batchAt(view: LoopRecordView, call: number): BatchCall {
   const found = view.calls[call - 1]

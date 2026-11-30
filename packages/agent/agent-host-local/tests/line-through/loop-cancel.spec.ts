@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentLoopJournal } from '@omne-harness/agent-contract'
 import type { LoopScript } from '@omne-harness/agent-contract/testing'
-import { replyText, type W2World } from './w2-world.ts'
+import { replyText, toolCallBlock, type W2World } from './w2-world.ts'
 import {
   appendedTo,
   cancelRun,
@@ -136,6 +136,43 @@ describe('a loop execution that Session cancels', () => {
       { kind: 'finished', outcome: { kind: 'cancelled' } },
     ])
     expect(landed.some(entry => entry.kind === 'custody')).toBe(false)
+  })
+
+  it('answers an action of a batch Tool refuses after the cancel with its slot alone: no message is written once the cancel stands', async () => {
+    const actor: LoopScript = async call => {
+      await call('take')
+      const reply = (await call('model')) as Readonly<{
+        actions: readonly Readonly<{ id: string }>[]
+      }>
+      await call('act', { ids: reply.actions.map(action => action.id) })
+      return call('finish', 'never reached')
+    }
+    const w = await openLoop(worlds, actor, {
+      model: () => ({ parts: [toolCallBlock('call-read')], reason: 'tool-suggestions' }),
+      tool: () => ({ content: [] }),
+    })
+    let execution: Awaited<ReturnType<W2World['execution']>> | null = null
+    w.tools.invoke.once(async () => {
+      execution = await w.execution()
+      await cancelRun(w, 'cancel-1')
+      return { kind: 'association-unknown' }
+    })
+    w.tools.invoke.once(async () => ({
+      kind: 'rejected',
+      failure: { kind: 'invalid', field: 'arguments', reason: 'refused' },
+    }))
+    const landed = appendedTo(w)
+    await w.createSession('loop-cancel-act-refused')
+    await w.accept('in-1', 'read it')
+    await w.until(async () => (await w.lastOutcome()) === 'cancelled', 15_000)
+    if (execution === null) throw new Error('the call was never handed over')
+    const { settled } = await recordUntilSettled(w, execution, 5000)
+    expect(settled).toBe(true)
+    expect(landed.slice(-3)).toMatchObject([
+      { kind: 'slot', slot: { kind: 'refused' } },
+      { kind: 'cancelled' },
+      { kind: 'finished', outcome: { kind: 'cancelled' } },
+    ])
   })
 
   it('answers a model call the Model never took once the cancel stands, and does not send it again', async () => {

@@ -53,6 +53,29 @@ it('takes a hand-over that throws as an unknown association, recognised by the s
   expect(again).toEqual(first)
 })
 
+it('recovers a call Tool refuses after a hand-over whose answer was lost: no refusal, the same request again', async () => {
+  const w = await openLoop(worlds, reader, {
+    model: silent,
+    tool: () => ({ content: [replyText('read', 'read')] }),
+  })
+  w.tools.invoke.once(async () => ({ kind: 'association-unknown' }))
+  w.tools.invoke.once(async () => ({
+    kind: 'rejected',
+    failure: { kind: 'conflict', operation: 'tool-op' as never },
+  }))
+  const landed = appendedTo(w)
+  await w.createSession('tool-refused-after-unknown')
+  await w.accept('in-1', 'read it')
+  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  const [first, ...again] = w.tools.invoke.calls
+  expect(again).toEqual([first, first])
+  expect(landed.filter(entry => entry.kind === 'fed')).not.toContainEqual(
+    expect.objectContaining({
+      answer: expect.objectContaining({ value: expect.objectContaining({ ok: false }) }),
+    }),
+  )
+})
+
 it('completes the Run after the Tool refused an action for good', async () => {
   const answer = Promise.withResolvers<void>()
   const w = await openW2World({
@@ -78,6 +101,10 @@ it('completes the Run after the Tool refused an action for good', async () => {
       entry.kind === 'slot' ? [entry.slot] : [],
     )
     expect(slots).toMatchObject([{ kind: 'refused' }])
+    const paired = (await w.modelView()).flatMap(message =>
+      message.blocks.flatMap(block => (block.kind === 'tool_result' ? [block.callId] : [])),
+    )
+    expect(paired).toEqual(['refused-tool'])
     answer.resolve()
     await round
     expect(await w.lastOutcome()).toBe('completed')
