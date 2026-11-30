@@ -51,6 +51,7 @@ import {
 } from './model/workspace-selection.ts'
 import {
   sessionBlockRender,
+  sessionFileName,
   sessionCallDetail,
   sessionRunFailure,
   sessionComposerAttachments,
@@ -129,6 +130,7 @@ const SESSION_POINTS = [
   sessionCallDetail,
   sessionComposerAttachments,
   sessionBlockRender,
+  sessionFileName,
   sessionToolCall,
   sessionRunFailure,
 ]
@@ -140,7 +142,7 @@ function blockDrawer(shell: ShellService, reads: BlockReads, scope: string | und
     source: BlockSource,
     fallback: ReactNode,
     revision: string | null,
-    preview?: Pick<SessionBlockSubject, 'preview' | 'title' | 'openPreview' | 'openWeb'>,
+    preview?: Pick<SessionBlockSubject, 'preview' | 'openPreview' | 'openWeb'>,
   ) => (
     <ReadBlock
       reads={reads}
@@ -159,6 +161,11 @@ function blockDrawer(shell: ShellService, reads: BlockReads, scope: string | und
       }
     />
   )
+}
+
+function fileNameDrawer(shell: ShellService) {
+  return (session: string, source: BlockSource, fallback: string): ReactNode =>
+    sessionFileName.draw(shell, 'file', { session, ...source }, () => fallback)
 }
 
 function replyDrawer(reads: BlockReads, scope: string | undefined) {
@@ -490,6 +497,7 @@ const apply = (
                   sessionComposerAttachments.slot(shell, { session, draft }, fragments)
                 }
                 block={blockDrawer(shell, reads, scope)}
+                fileName={fileNameDrawer(shell)}
                 {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
                 reply={replyDrawer(reads, scope)}
                 toolCall={toolCallDrawer(shell)}

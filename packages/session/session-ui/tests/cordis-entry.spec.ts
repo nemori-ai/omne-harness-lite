@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-it('Cordis 入口给出界面模块与读法的小模块、跳到对话页的对象写法、三个位置标识、八个拓展点与它们的名字、交模型、工作区与 DRB 列表的三个口、挑一个会话的口、交回附件的口、给别的模块写输入框的口、哪几轮已经结束的口、读法的口和来源', async () => {
+it('Cordis 入口给出界面模块与读法的小模块、跳到对话页的对象写法、三个位置标识、九个拓展点与它们的名字、交模型、工作区与 DRB 列表的三个口、挑一个会话的口、交回附件的口、给别的模块写输入框的口、哪几轮已经结束的口、读法的口和来源', async () => {
   const cordis = (await import('@omne-harness/session-ui/cordis')) as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual([
     'CONVERSATION_PAGE',
@@ -8,6 +8,7 @@ it('Cordis 入口给出界面模块与读法的小模块、跳到对话页的对
     'SESSION_CALL_DETAIL',
     'SESSION_COMPOSER_ATTACHMENTS',
     'SESSION_DOCK',
+    'SESSION_FILE_NAME',
     'SESSION_LIST',
     'SESSION_RUN_FAILURE',
     'SESSION_SIDE',
@@ -21,6 +22,7 @@ it('Cordis 入口给出界面模块与读法的小模块、跳到对话页的对
     'sessionComposerIntakeKey',
     'sessionComposerKey',
     'sessionDock',
+    'sessionFileName',
     'sessionModelChoiceKey',
     'sessionParts',
     'sessionPickerKey',

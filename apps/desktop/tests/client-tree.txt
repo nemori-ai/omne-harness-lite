@@ -60,6 +60,8 @@ system
           session-ui#1  [effective]
         session.dock
           session-ui#1  [effective]
+        session.file-name
+          session-ui#1  [effective]
         session.model-choice
           session-ui#1  [effective]
         session.picker
@@ -250,6 +252,9 @@ system
       session.dock  [list, v1.2]
         decisions-in-session  [effective, human-intervention-ui#1]
         background-calls  [effective, session-ui#1]
+      session.file-name  [keyed-one]
+        file
+          media-ui#1  [effective]
       session.model-choice  [one, closed: grants-itself]
         session-ui#1  [effective]
       session.picker  [one, closed: grants-itself]
