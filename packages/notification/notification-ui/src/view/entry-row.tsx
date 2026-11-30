@@ -12,6 +12,7 @@ import {
   Prose,
   RetryIcon,
   StateWord,
+  formatInstant,
   UndoIcon,
   useSettleCue,
   type Icon,
@@ -23,6 +24,7 @@ import type { InboxDriver } from '../model/inbox-driver.ts'
 import {
   isOpen,
   keyOf,
+  snoozedUntil,
   typeLabelOf,
   type Entry,
   type MarkOperation,
@@ -36,6 +38,8 @@ import {
   notificationRowDetail,
   notificationRowTitle,
 } from '../parts.ts'
+import { wallNow } from '../model/snooze-times.ts'
+import { SnoozeMenu } from './snooze-menu.tsx'
 
 const NOTICE: Readonly<Record<Notice, string>> = {
   'restore-first': '这一条已经办完或划掉了，要先恢复才能改。',
@@ -196,6 +200,8 @@ function RowBody({ entry, source, state, driver }: EntryRowProps): JSX.Element {
   const notice = state.notices[key]
   const opened = state.opened?.key === key ? state.opened : null
   const label = stateOf(entry)
+  const until = snoozedUntil(entry, wallNow())
+  const snoozable = driver.canSnooze() && isOpen(entry)
   return (
     <>
       <div className="notification-head" {...(opened === null && { 'data-glide-row': '' })}>
@@ -221,6 +227,12 @@ function RowBody({ entry, source, state, driver }: EntryRowProps): JSX.Element {
                 <StateWord state={label} />
               </>
             )}
+            {until === null ? null : (
+              <>
+                {' · 稍后再提醒 · '}
+                <time dateTime={encodeInstant(until)}>{formatInstant(encodeInstant(until))}</time>
+              </>
+            )}
           </p>
         </div>
         <span className="notification-actions" {...notificationRowActions.props}>
@@ -239,6 +251,14 @@ function RowBody({ entry, source, state, driver }: EntryRowProps): JSX.Element {
               )}
             </IconButton>
           ))}
+          {snoozable ? (
+            <SnoozeMenu
+              rowKey={key}
+              driver={driver}
+              busy={marking === 'snooze'}
+              snoozed={until !== null}
+            />
+          ) : null}
         </span>
       </div>
       {notice === undefined && opened === null ? null : (

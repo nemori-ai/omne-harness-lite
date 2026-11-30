@@ -92,6 +92,7 @@ it('declares its twenty-two parts, whether or not the protocol is served', async
     ['notification.row', 'notification.page.group'],
     ['notification.row.actions', 'notification.row'],
     ['notification.row.detail', 'notification.row'],
+    ['notification.row.snooze', 'notification.row.actions'],
     ['notification.row.title', 'notification.row'],
   ])
 })

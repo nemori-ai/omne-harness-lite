@@ -46,10 +46,19 @@ export const notificationRowTitle = definePart({
 export const notificationRowActions = definePart({
   name: 'notification.row.actions',
   label: '通知的动作',
-  summary: '办完、划掉、恢复',
+  summary: '办完、划掉、稍后再提醒、恢复',
   within: 'notification.row',
   depths: ['tokens', 'style'],
   when: '有通知时',
+})
+
+export const notificationRowSnooze = definePart({
+  name: 'notification.row.snooze',
+  label: '稍后再提醒的时刻',
+  summary: '按下时钟钮给的几个时刻',
+  within: 'notification.row.actions',
+  depths: ['tokens', 'style'],
+  when: '没了结的通知按下稍后再提醒时',
 })
 
 export const notificationRowDetail = definePart({
@@ -202,6 +211,7 @@ export const notificationParts = [
   notificationRow,
   notificationRowTitle,
   notificationRowActions,
+  notificationRowSnooze,
   notificationRowDetail,
   notificationStanding,
   notificationStandingRow,

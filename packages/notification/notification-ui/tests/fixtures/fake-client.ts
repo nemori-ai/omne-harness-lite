@@ -68,8 +68,8 @@ const PREFERENCES = [
   'list-channels',
 ] as const satisfies readonly Operation[]
 
-/** A protocol client whose calls wait to be answered by the test. */
-export function createFakeClient() {
+/** A protocol client whose calls wait to be answered by the test; `snooze` gives it the operation added in v2. */
+export function createFakeClient({ snooze = false }: { readonly snooze?: boolean } = {}) {
   const calls: Call[] = []
   const observations: Observation[] = []
   const taken = new Set<Call>()
@@ -93,6 +93,7 @@ export function createFakeClient() {
     'read-notification': operation('read-notification'),
     mark: operation('mark'),
     'list-sources': operation('list-sources'),
+    ...(snooze && { 'snooze-notification': operation('snooze-notification') }),
     ...Object.fromEntries(PREFERENCES.map(name => [name, operation(name)])),
     observe: {
       'observe-changes': (open: unknown, options: ObserveOptions) => {
