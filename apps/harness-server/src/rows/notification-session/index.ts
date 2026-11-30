@@ -1,6 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
+import { tenantCodec } from '@omne-harness/legal-identity'
+import { tenantIdSchema } from '@omne-harness/notification-contract'
 import {
   notificationChannelsKey,
   putChannel,
@@ -19,6 +21,7 @@ import { NOTIFICATION_PRINCIPAL_KEY } from '../../entry/notification-principal.t
 import { defineRow } from '../../row.ts'
 import { NOTIFICATION_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
+import { runningOf } from './running.ts'
 
 export const notificationSessionConfig = z.strictObject({
   /** The least time between two strong units into one session. */
@@ -68,8 +71,18 @@ export const notificationSessionRow = defineRow({
     ctx.inject([sessionInputSourcesKey], child => {
       child[sessionInputSourcesKey].register(notificationInputSource(NOTIFICATION_COMPONENT))
     })
-    const channel = sessionInputChannel({ intake: intakeOf(ctx, system), minIntervalMs })
+    const channel = sessionInputChannel({
+      intake: intakeOf(ctx, system),
+      minIntervalMs,
+      running: runningOf(ctx),
+    })
     ctx.inject([notificationChannelsKey, dynamisKey], child => putChannel(child, channel))
+    // A turn that ended frees its session: what was held while it ran is looked at again.
+    ctx.on('session-cordis-contract/committed', (tenant, _session, _revision, _source, kinds) => {
+      const text = tenantCodec.encode(tenant)
+      if (kinds.includes('run.terminal') && text.ok)
+        ctx.get(notificationChannelsKey, false)?.placeChanged(tenantIdSchema.parse(text.value))
+    })
     return {
       async stop() {
         return { kind: 'settled' }

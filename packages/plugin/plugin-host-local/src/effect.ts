@@ -21,6 +21,7 @@ export type KnownPoint = Readonly<{
   dataKeys?: readonly string[]
   closed?: Readonly<{ why: string; note: string }>
   title?: string
+  keyTitles?: Readonly<Record<string, string>>
 }>
 
 export type PluginImpactInput = Readonly<{
@@ -135,10 +136,12 @@ export function named<L extends Readonly<{ point: string; key: string; id?: stri
     const member = members.find(
       ({ member: m }) => m.point === each.point && m.key === each.key && m.id === each.id,
     )?.member
-    const pointTitle = points.find(point => point.name === each.point)?.title
+    const point = points.find(known => known.name === each.point)
+    const title = member?.title ?? point?.keyTitles?.[each.key]
+    const pointTitle = point?.title
     return {
       ...each,
-      ...(member?.title !== undefined && { title: member.title }),
+      ...(title !== undefined && { title }),
       ...(pointTitle !== undefined && { pointTitle }),
     }
   })

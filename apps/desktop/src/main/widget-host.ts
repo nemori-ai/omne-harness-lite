@@ -133,6 +133,7 @@ export function deskHost(deps: DeskHostDeps): DeskHost {
       if (one === undefined || owner === undefined) return json(400)
       asked.set(one.key, one)
       keep(one.key, { closed: false })
+      if (windows.has(one.key)) motion.update(one.key, one)
       return json(200)
     }
     if (path === 'close') {

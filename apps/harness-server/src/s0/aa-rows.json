@@ -572,7 +572,8 @@
     {
       "row": "notification-session",
       "names": [
-        "notificationPrincipal"
+        "notificationPrincipal",
+        "sessionWorkPrincipals"
       ]
     },
     {

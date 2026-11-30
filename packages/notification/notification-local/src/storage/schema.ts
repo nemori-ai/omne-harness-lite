@@ -18,6 +18,7 @@ import {
   type Beat,
   type Destination,
   type NotificationRecord,
+  type StrategyRecord,
   type Subscription,
 } from '@omne-harness/notification-contract'
 import type { SendRecord, StoredUnit } from '@omne-harness/notification'
@@ -36,6 +37,21 @@ export const TABLES = [
   'nt_units',
   'nt_reminders',
   'nt_counters',
+]
+export const MEMBERS_MIGRATION = { owner: PARTICIPANT, id: 'notification-2' }
+export const MEMBERS_TABLE = 'nt_unit_members'
+export const STRATEGY_MIGRATION = { owner: PARTICIPANT, id: 'notification-3' }
+export const STRATEGIES_TABLE = 'nt_strategies'
+export const FOCUS_TABLE = 'nt_focus'
+export const CEILINGS_TABLE = 'nt_ceilings'
+export const FAILURES_TABLE = 'nt_strategy_failures'
+export const ALL_TABLES = [
+  ...TABLES,
+  MEMBERS_TABLE,
+  STRATEGIES_TABLE,
+  FOCUS_TABLE,
+  CEILINGS_TABLE,
+  FAILURES_TABLE,
 ]
 
 export const sendRecordSchema = z.strictObject({
@@ -77,6 +93,17 @@ export const beatSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('off') }),
   z.strictObject({ kind: z.literal('every'), minutes: z.number().int().positive() }),
 ]) satisfies z.ZodType<Beat>
+
+export const strategyRecordSchema = z.strictObject({
+  chosen: z.strictObject({ kind: z.string().min(1), params: z.unknown() }).nullable(),
+  revision: z.number().int().positive(),
+  since: instantSchema,
+}) satisfies z.ZodType<StrategyRecord>
+
+export const strategyFailureRowSchema = z.strictObject({
+  recipient: recipientRefSchema,
+  failure: z.strictObject({ kind: z.string(), reason: z.string(), at: instantSchema }),
+})
 
 export const destinationSchema = z.strictObject({
   recipient: recipientRefSchema,
@@ -156,8 +183,13 @@ export const ROW_LIMIT = 20_000
 export const SCRIPTS = [
   'accept',
   'mark',
+  'snooze',
   'subscribe',
   'setBeat',
+  'setStrategy',
+  'setFocus',
+  'setCeiling',
+  'noteStrategyFailure',
   'destination',
   'formStrong',
   'formBeat',

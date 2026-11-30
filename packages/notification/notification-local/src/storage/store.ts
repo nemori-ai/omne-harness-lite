@@ -80,8 +80,13 @@ export function createSqlNotificationStore(options: NotificationSqlOptions): Not
   return {
     accept: (tenant, command) => commit(tenant, 'accept', command),
     mark: (tenant, command) => commit(tenant, 'mark', command),
+    snooze: (tenant, command) => commit(tenant, 'snooze', command),
     subscribe: (tenant, command) => commit(tenant, 'subscribe', command),
     setBeat: (tenant, command) => commit(tenant, 'setBeat', command),
+    setStrategy: (tenant, command) => commit(tenant, 'setStrategy', command),
+    setFocus: (tenant, command) => commit(tenant, 'setFocus', command),
+    setCeiling: (tenant, command) => commit(tenant, 'setCeiling', command),
+    noteStrategyFailure: (tenant, command) => commit(tenant, 'noteStrategyFailure', command),
     destination: (tenant, command) => commit(tenant, 'destination', command),
     formStrong: (tenant, command) => commit(tenant, 'formStrong', command),
     formBeat: (tenant, command) => commit(tenant, 'formBeat', command),
@@ -93,11 +98,15 @@ export function createSqlNotificationStore(options: NotificationSqlOptions): Not
     subscription: (tenant, key) => read(tenant, 'subscription', key),
     subscriptions: (tenant, recipient) => read(tenant, 'subscriptions', recipient),
     beat: (tenant, recipient) => read(tenant, 'beat', recipient),
+    strategy: (tenant, recipient) => read(tenant, 'strategy', recipient),
+    focus: (tenant, recipient) => read(tenant, 'focus', recipient),
     destinations: (tenant, recipient) => read(tenant, 'destinations', recipient),
     delivery: (tenant, now) => read(tenant, 'delivery', now),
-    pendingStrong: (tenant, ref) => read(tenant, 'pendingStrong', ref),
+    pendingStrong: (tenant, ref, now) => read(tenant, 'pendingStrong', ref, now),
     unresolved: (tenant, recipient) => read(tenant, 'unresolved', recipient),
     subscriptionsFor: (tenant, source, type) => read(tenant, 'subscriptionsFor', source, type),
     reminded: (tenant, recipient) => read(tenant, 'reminded', recipient),
+    attention: (tenant, recipient, identities, limit) =>
+      read(tenant, 'attention', recipient, identities, limit),
   }
 }

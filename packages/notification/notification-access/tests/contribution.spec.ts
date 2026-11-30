@@ -1,4 +1,4 @@
-import { tenantIdSchema } from '@omne-harness/notification-contract'
+import { tenantIdSchema, tieredDefaults, TIERED_KIND } from '@omne-harness/notification-contract'
 import { describe, expect, it } from 'vitest'
 import {
   NAMES,
@@ -21,7 +21,7 @@ const key = {
 const change = { ...key, level: 'strong', note: null, term: { kind: 'standing' } }
 const mail = { recipient: person, channel: 'mail', address: 'me@x', minLevel: 'strong' }
 const mailId = JSON.stringify(['mail', 'me@x'])
-const none = { seenAt: null, resolved: null, supersededBy: null }
+const none = { seenAt: null, resolved: null, supersededBy: null, snoozedUntil: null }
 const NOW = '2026-11-18T06:00:00.000Z'
 const INVALID = { outcome: 'invalid', body: { reason: 'request' } }
 
@@ -44,12 +44,17 @@ const SAMPLES: Record<Name, Record<string, unknown>> = {
   'list-inbox': { recipient: person, filter: 'all', after: null, limit: 10 },
   'read-notification': ref('e1'),
   mark: { ...ref('e1'), operation: 'seen' },
+  'snooze-notification': { ...ref('e1'), until: '2026-11-18T07:00:00.000Z' },
   'query-send': { source: 'demo.things', event: 'e1' },
   'list-subscriptions': { recipient: person },
   'set-subscription': change,
   'remove-subscription': key,
   'read-beat': { recipient: person },
   'set-beat': { recipient: person, beat: { kind: 'off' } },
+  'read-strategy': { recipient: person },
+  'set-focus': { recipient: person, on: true },
+  'set-wake-ceiling': { recipient: agent('a'), ceiling: { windowMs: 3_600_000, max: 2 } },
+  'set-strategy': { recipient: person, chosen: { kind: TIERED_KIND, params: tieredDefaults(30) } },
   'list-destinations': { recipient: person },
   'add-destination': mail,
   'change-destination': { recipient: person, id: 'default', minLevel: 'strong' },
@@ -127,6 +132,9 @@ describe('step four', () => {
     'remove-subscription',
     'read-beat',
     'set-beat',
+    'read-strategy',
+    'set-strategy',
+    'set-focus',
     'list-destinations',
   ] as const)('%s: facts that cannot be read are an unavailable basis', async name => {
     const w = world()
@@ -144,9 +152,13 @@ describe('step four', () => {
   const COMMITS = [
     ['send', null, post],
     ['mark', null, SAMPLES.mark],
+    ['snooze-notification', null, SAMPLES['snooze-notification']],
     ['set-subscription', null, change],
     ['remove-subscription', ['set-subscription', change], key],
     ['set-beat', null, SAMPLES['set-beat']],
+    ['set-strategy', null, SAMPLES['set-strategy']],
+    ['set-focus', null, SAMPLES['set-focus']],
+    ['set-wake-ceiling', null, SAMPLES['set-wake-ceiling']],
     ['add-destination', null, mail],
     ['change-destination', null, SAMPLES['change-destination']],
     ['remove-destination', ['add-destination', mail], SAMPLES['remove-destination']],
@@ -342,7 +354,7 @@ describe('the inbox', () => {
     const mark = (operation: string, event = 'e1') => w.call('mark', { ...ref(event), operation })
     expect(await mark('seen')).toEqual({ outcome: 'succeeded', body: { ...none, seenAt: NOW } })
     expect(await mark('seen')).toEqual({ outcome: 'no-change', body: { ...none, seenAt: NOW } })
-    const done = { seenAt: NOW, resolved: { how: 'done', at: NOW }, supersededBy: null }
+    const done = { ...none, seenAt: NOW, resolved: { how: 'done', at: NOW } }
     expect(await mark('done')).toEqual({ outcome: 'succeeded', body: done })
     expect(await mark('dismiss')).toEqual({
       outcome: 'conflict',
@@ -357,6 +369,27 @@ describe('the inbox', () => {
     })
     expect(await w.call('read-notification', ref('r1'))).toMatchObject({
       body: { marks: { supersededBy: { source: 'demo.things', event: 'r2' } } },
+    })
+  })
+
+  it('snoozes until a time, recalls the same time, takes it back, and names the conflict', async () => {
+    const w = world()
+    await w.send('e1')
+    const later = '2026-11-18T07:00:00.000Z'
+    const snooze = (until: string | null) => w.call('snooze-notification', { ...ref('e1'), until })
+    const snoozed = { ...none, snoozedUntil: later }
+    expect(await snooze(later)).toEqual({ outcome: 'succeeded', body: snoozed })
+    expect(await snooze('2026-11-18T07:00:00Z')).toEqual({ outcome: 'no-change', body: snoozed })
+    expect(await w.call('list-inbox', SAMPLES['list-inbox'])).toMatchObject({
+      body: { entries: [{ marks: snoozed }] },
+    })
+    expect(await snooze(NOW)).toEqual(INVALID)
+    expect(await snooze(null)).toEqual({ outcome: 'succeeded', body: none })
+    await w.call('mark', { ...ref('e1'), operation: 'done' })
+    expect(await snooze(later)).toEqual({ outcome: 'conflict', body: { reason: 'restore-first' } })
+    expect(await w.call('snooze-notification', { ...ref('nope'), until: later })).toEqual({
+      outcome: 'not-found',
+      body: {},
     })
   })
 
@@ -837,5 +870,87 @@ describe('the catalogue', () => {
     w.authority.answer(() => 'denied')
     expect(await w.call('list-sources', {})).toEqual({ outcome: 'denied' })
     expect(await w.call('list-channels', {})).toEqual({ outcome: 'denied' })
+  })
+})
+
+describe('the strategy of a recipient', () => {
+  const tiered = { kind: TIERED_KIND, params: tieredDefaults(30) }
+
+  it('reads the default, switches to a chosen one with its params as they were given, and recalls it', async () => {
+    const w = world()
+    const before = await w.call('read-strategy', { recipient: person })
+    expect(before).toEqual({
+      outcome: 'succeeded',
+      body: {
+        chosen: null,
+        effective: { ...tiered, revision: 0, since: '1970-01-01T00:00:00.000Z' },
+        focus: false,
+        ceiling: null,
+        failure: null,
+      },
+    })
+    const set = { recipient: person, chosen: tiered }
+    const switched = await w.call('set-strategy', set)
+    expect(switched).toMatchObject({
+      outcome: 'succeeded',
+      body: { chosen: tiered, effective: { ...tiered, revision: 1 } },
+    })
+    expect(await w.call('set-strategy', set)).toEqual({ ...switched, outcome: 'no-change' })
+    expect(await w.call('read-strategy', { recipient: person })).toEqual(switched)
+    const focused = await w.call('set-focus', { recipient: person, on: true })
+    expect(focused).toMatchObject({ outcome: 'succeeded', body: { chosen: tiered, focus: true } })
+    expect(await w.call('set-focus', { recipient: person, on: true })).toEqual({
+      ...focused,
+      outcome: 'no-change',
+    })
+    expect(await w.call('set-focus', { recipient: agent('a'), on: true })).toEqual({
+      outcome: 'invalid',
+      body: { reason: 'request' },
+    })
+  })
+
+  it('reads the failure of the chosen kind as it was noted', async () => {
+    const w = world()
+    const failure = { kind: 'demo.kind', reason: 'timed-out', at: '2026-11-18T06:02:00.000Z' }
+    await w.store.noteStrategyFailure(tenantIdSchema.parse(TENANT), {
+      recipient: person,
+      failure: failure as never,
+    })
+    expect(await w.call('read-strategy', { recipient: person })).toMatchObject({
+      outcome: 'succeeded',
+      body: { failure },
+    })
+  })
+
+  it('sets and takes back the wake ceiling of an agent, and refuses one for the person', async () => {
+    const w = world()
+    const ceiling = { windowMs: 3_600_000, max: 2 }
+    const set = (value: unknown, recipient: unknown = agent('a')) =>
+      w.call('set-wake-ceiling', { recipient, ceiling: value })
+    const capped = await set(ceiling)
+    expect(capped).toMatchObject({ outcome: 'succeeded', body: { ceiling } })
+    expect(await set(ceiling)).toEqual({ ...capped, outcome: 'no-change' })
+    expect(await set(null)).toMatchObject({ outcome: 'succeeded', body: { ceiling: null } })
+    expect(await set({ windowMs: 1, max: 2 })).toEqual({
+      outcome: 'invalid',
+      body: { reason: 'request', why: '' },
+    })
+    expect(await set(ceiling, person)).toEqual({
+      outcome: 'invalid',
+      body: { reason: 'request', why: '' },
+    })
+  })
+
+  it('says which reason refused a choice, with the words of the kind for params it cannot use', async () => {
+    const w = world()
+    const set = (chosen: unknown) => w.call('set-strategy', { recipient: person, chosen })
+    expect(await set({ kind: 'nope', params: {} })).toEqual({
+      outcome: 'invalid',
+      body: { reason: 'unknown-kind', why: '' },
+    })
+    const bad = await set({ kind: TIERED_KIND, params: { batches: 'weekly' } })
+    expect(bad).toMatchObject({ outcome: 'invalid', body: { reason: 'not-usable' } })
+    expect((bad as { body: { why: string } }).body.why).not.toBe('')
+    expect(w.store.commits()).toBe(0)
   })
 })

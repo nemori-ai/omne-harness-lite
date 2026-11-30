@@ -8,11 +8,14 @@ import type {
   NotificationSubscriptions,
 } from '@omne-harness/notification-contract'
 import type { NotificationChannels, NotificationSources } from '@omne-harness/notification'
+import type { TenantId } from '@omne-harness/notification-contract'
 import {
   channelsOn,
   NOTIFICATION_CHANNELS_POINT,
   NOTIFICATION_SOURCES_POINT,
   putChannel,
+  putStrategies,
+  strategiesOn,
   putSource,
   sourcesOn,
   type ScopeOf,
@@ -52,11 +55,13 @@ class LocalInbox extends NotificationInboxService {
   readonly list: NotificationInbox['list']
   readonly read: NotificationInbox['read']
   readonly mark: NotificationInbox['mark']
+  readonly snooze: NotificationInbox['snooze']
   constructor(ctx: Context, face: NotificationInbox) {
     super(ctx)
     this.list = face.list
     this.read = face.read
     this.mark = face.mark
+    this.snooze = face.snooze
   }
 }
 
@@ -66,6 +71,10 @@ class LocalSubscriptions extends NotificationSubscriptionsService {
   readonly list: NotificationSubscriptions['list']
   readonly beat: NotificationSubscriptions['beat']
   readonly setBeat: NotificationSubscriptions['setBeat']
+  readonly strategy: NotificationSubscriptions['strategy']
+  readonly setStrategy: NotificationSubscriptions['setStrategy']
+  readonly setFocus: NotificationSubscriptions['setFocus']
+  readonly setCeiling: NotificationSubscriptions['setCeiling']
   constructor(ctx: Context, face: NotificationSubscriptions) {
     super(ctx)
     this.set = face.set
@@ -73,6 +82,10 @@ class LocalSubscriptions extends NotificationSubscriptionsService {
     this.list = face.list
     this.beat = face.beat
     this.setBeat = face.setBeat
+    this.strategy = face.strategy
+    this.setStrategy = face.setStrategy
+    this.setFocus = face.setFocus
+    this.setCeiling = face.setCeiling
   }
 }
 
@@ -110,9 +123,14 @@ class LocalSources extends NotificationSourcesService {
 
 class LocalChannels extends NotificationChannelsService {
   readonly lookup: NotificationChannels['lookup']
-  constructor(ctx: Context, channels: NotificationChannels) {
+  readonly placeChanged: (tenant: TenantId) => void
+  constructor(
+    ctx: Context,
+    given: { channels: NotificationChannels; look(tenant: TenantId): void },
+  ) {
     super(ctx)
-    this.lookup = channels.lookup
+    this.lookup = given.channels.lookup
+    this.placeChanged = tenant => given.look(tenant)
   }
 }
 
@@ -152,19 +170,26 @@ export function createNotificationLocalPlugin() {
       const { scopeOf, ...rest } = config
       const sources = sourcesOn(tree, scopeOf)
       const channels = channelsOn(tree, scopeOf)
-      const points = [ctx.plugin(LocalSources, sources), ctx.plugin(LocalChannels, channels)]
+      const strategies = strategiesOn(tree, scopeOf)
+      let look = (_tenant: TenantId): void => {}
+      const points = [
+        ctx.plugin(LocalSources, sources),
+        ctx.plugin(LocalChannels, { channels, look: (tenant: TenantId) => look(tenant) }),
+      ]
       await Promise.all(points.map(fiber => fiber.await()))
       // Each registration is an effect of this plugin: it leaves when the plugin unloads.
       const put = (own: Own) => {
         for (const source of own.sources) putSource(ctx, source)
         for (const channel of own.channels) putChannel(ctx, channel)
+        putStrategies(ctx, own.strategies)
         return () => undefined
       }
       const application = await createNotificationLocalApplication({
         ...rest,
         sql: { ...config.sql, storage: ctx.storage },
-        registry: { sources, channels, put },
+        registry: { sources, channels, strategies, put },
       })
+      look = application.look
       try {
         const bound = [
           ctx.plugin(LocalSending, application.sending),

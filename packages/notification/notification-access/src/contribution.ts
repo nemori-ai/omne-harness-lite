@@ -1,16 +1,19 @@
 import type { AccessContribution } from '@omne-harness/access-cordis-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type {
-  BeatRefusal,
-  CallContext,
-  InboxReadRefusal,
-  InboxRefusal,
-  Outcome,
-  ParseRefusal,
-  RecipientRefusal,
-  SendRefusal,
-  SubscriptionRefusal,
-  SubscriptionRemovalRefusal,
+import {
+  instantSchema,
+  type BeatRefusal,
+  type CallContext,
+  type CeilingRefusal,
+  type InboxReadRefusal,
+  type InboxRefusal,
+  type Outcome,
+  type ParseRefusal,
+  type RecipientRefusal,
+  type SendRefusal,
+  type StrategyRefusal,
+  type SubscriptionRefusal,
+  type SubscriptionRemovalRefusal,
 } from '@omne-harness/notification-contract'
 import type { NotificationProtocol } from '@omne-harness/notification-protocol'
 import { createChangeObservation } from './observe-changes.ts'
@@ -20,7 +23,9 @@ import {
   destinationOf,
   instantText,
   marksOf,
+  plainOf,
   sourceOf,
+  strategyOf,
   subscriptionOf,
   summaryOf,
   tenantTextOf,
@@ -75,6 +80,13 @@ function subscriptionRefusal(reason: SubscriptionRefusal) {
   }
 }
 
+function ceilingRefusal(reason: CeilingRefusal) {
+  if (reason === 'not-permitted') return DENIED
+  if (typeof reason === 'object')
+    return { outcome: 'invalid', body: { reason: 'bound-shorter', why: reason.batch } } as const
+  return { outcome: 'invalid', body: { reason: 'request', why: '' } } as const
+}
+
 const CONTENT_CONFLICT = { outcome: 'conflict', body: { reason: 'different-content' } } as const
 
 /** What the protocol answers for each refusal of a send. A send through it has no origin, so its causal depth is never over the limit. */
@@ -101,6 +113,19 @@ const removalRefusal = (reason: SubscriptionRemovalRefusal) =>
 
 const beatRefusal = (reason: BeatRefusal) =>
   reason === 'out-of-range' ? invalid(reason) : recipientRefusal(reason)
+
+function strategyRefusal(reason: StrategyRefusal) {
+  if (reason === 'not-permitted') return DENIED
+  if (typeof reason === 'object') {
+    const why =
+      reason.kind === 'not-usable'
+        ? reason.why
+        : `it can wake more often than the wake ceiling of ${String(reason.ceiling.max)} per ${String(reason.ceiling.windowMs / 60_000)} minutes`
+    return { outcome: 'invalid', body: { reason: 'not-usable', why } } as const
+  }
+  const known = reason === 'unknown-kind' ? reason : 'request'
+  return { outcome: 'invalid', body: { reason: known, why: '' } } as const
+}
 
 /** Step four for reads: a throw, like a read the domain could not make, is an unavailable basis. */
 async function reading<T, R, D, F>(
@@ -204,6 +229,19 @@ function inboxHandlers(input: NotificationContributionInput) {
     )
   }
 
+  const snooze: Handlers['snooze-notification'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    const ref = { recipient: body.recipient, identity: identityOf(ready.ctx, body) }
+    const until = body.until === null ? null : instantSchema.safeParse(instantText(body.until))
+    if (until?.success === false) return REQUEST
+    return committing(
+      () => ready.faces.inbox.snooze(ready.ctx, ref, until?.data ?? null),
+      (marks, recalled) => committed(recalled, marksOf(marks)),
+      markRefusal,
+    )
+  }
+
   const querySend: Handlers['query-send'] = async (call, body) => {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
@@ -229,6 +267,7 @@ function inboxHandlers(input: NotificationContributionInput) {
     'list-inbox': listInbox,
     'read-notification': readNotification,
     mark,
+    'snooze-notification': snooze,
     'query-send': querySend,
   }
 }
@@ -319,12 +358,58 @@ function subscriptionHandlers(input: NotificationContributionInput) {
     )
   }
 
+  const readStrategy: Handlers['read-strategy'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    return reading(
+      () => ready.faces.subscriptions.strategy(ready.ctx, body.recipient),
+      found => succeeded(strategyOf(found)),
+      recipientRefusal,
+    )
+  }
+
+  const setStrategy: Handlers['set-strategy'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    const { chosen } = body
+    const choice = chosen === null ? null : { kind: chosen.kind, params: plainOf(chosen.params) }
+    return committing(
+      () => ready.faces.subscriptions.setStrategy(ready.ctx, body.recipient, choice),
+      (found, recalled) => committed(recalled, strategyOf(found)),
+      strategyRefusal,
+    )
+  }
+
+  const setFocus: Handlers['set-focus'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    return committing(
+      () => ready.faces.subscriptions.setFocus(ready.ctx, body.recipient, body.on),
+      (found, recalled) => committed(recalled, strategyOf(found)),
+      recipientRefusal,
+    )
+  }
+
+  const setWakeCeiling: Handlers['set-wake-ceiling'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    return committing(
+      () => ready.faces.subscriptions.setCeiling(ready.ctx, body.recipient, body.ceiling),
+      (found, recalled) => committed(recalled, strategyOf(found)),
+      ceilingRefusal,
+    )
+  }
+
   return {
     'list-subscriptions': listSubscriptions,
     'set-subscription': setSubscription,
     'remove-subscription': removeSubscription,
     'read-beat': readBeat,
     'set-beat': setBeat,
+    'read-strategy': readStrategy,
+    'set-strategy': setStrategy,
+    'set-focus': setFocus,
+    'set-wake-ceiling': setWakeCeiling,
   }
 }
 
