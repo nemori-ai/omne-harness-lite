@@ -196,7 +196,6 @@ export function EntryRow(props: EntryRowProps): JSX.Element {
 
 type Until = ReturnType<typeof snoozedUntil>
 
-/** The line under the title: the source, how long ago, the settled state, and until when it is put off. */
 function RowMeta(props: Pick<EntryRowProps, 'entry' | 'source'> & { until: Until }) {
   const { entry, source, until } = props
   const label = stateOf(entry)
