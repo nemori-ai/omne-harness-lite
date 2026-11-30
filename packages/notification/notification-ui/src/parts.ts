@@ -61,6 +61,50 @@ export const notificationRowDetail = definePart({
   when: '点开一条之后',
 })
 
+export const notificationPreferencesToggle = definePart({
+  name: 'notification.page.preferences-toggle',
+  label: '订阅与提醒的开关',
+  summary: '打开或收起订阅与提醒',
+  within: 'notification.page',
+  depths: ['tokens', 'style'],
+})
+
+export const notificationPreferences = definePart({
+  name: 'notification.preferences',
+  label: '订阅与提醒',
+  summary: '订什么、怎样提醒、送到哪',
+  within: 'notification.page',
+  depths: ['tokens', 'style'],
+  when: '打开订阅与提醒之后',
+})
+
+export const notificationPreferencesTabs = definePart({
+  name: 'notification.preferences.tabs',
+  label: '订阅与提醒的三格',
+  summary: '订阅、提醒、去处',
+  within: 'notification.preferences',
+  depths: ['tokens', 'style'],
+  when: '打开订阅与提醒之后',
+})
+
+export const notificationPreferencesTab = definePart({
+  name: 'notification.preferences.tabs.tab',
+  label: '三格里的一格的名字',
+  summary: '点一下看这一格',
+  within: 'notification.preferences.tabs',
+  depths: ['tokens', 'style'],
+  when: '打开订阅与提醒之后',
+})
+
+export const notificationPreferencesPane = definePart({
+  name: 'notification.preferences.pane',
+  label: '三格里的一格',
+  summary: '这一格的内容',
+  within: 'notification.preferences',
+  depths: ['tokens', 'style'],
+  when: '打开订阅与提醒之后',
+})
+
 export const notificationParts = [
   notificationPage,
   notificationPageFilter,
@@ -69,4 +113,9 @@ export const notificationParts = [
   notificationRowTitle,
   notificationRowActions,
   notificationRowDetail,
+  notificationPreferencesToggle,
+  notificationPreferences,
+  notificationPreferencesTabs,
+  notificationPreferencesTab,
+  notificationPreferencesPane,
 ] as const

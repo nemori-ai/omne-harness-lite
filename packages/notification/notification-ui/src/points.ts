@@ -46,3 +46,30 @@ export const notificationEntry: RenderPoint<NotificationEntrySubject> = defineRe
     "  React.createElement('div', null, React.createElement('strong', null, subject.title), ' ' + subject.level)",
   ].join('\n'),
 })
+
+export type ObjectPickerSubject = Readonly<{
+  tenant: string
+  type: string
+  picked: string | null
+  pick: (subject: string) => void
+}>
+
+export const NOTIFICATION_OBJECT_PICKER = 'notification.object-picker'
+
+/** Where the domain of a source draws how a person picks one object of it to subscribe to. */
+export const notificationObjectPicker: RenderPoint<ObjectPickerSubject> = defineRenderPoint({
+  name: NOTIFICATION_OBJECT_PICKER,
+  title: '挑一个对象来订',
+  key: 'the name of the source, as the server registers it on notification.sources: OmneExtensionPoints show notification.sources lists the names',
+  summary:
+    'How a person picks one object of a source, to subscribe to the events about that object alone. A source with no picker can only be subscribed to as a whole.',
+  keysFrom: NOTIFICATION_SOURCES,
+  subject:
+    'tenant, the tenant the person is, as text; type, the name of the event type being subscribed to; picked, the subject picked now or null; and pick(subject), which hands back the subject of the object the person chose, as the source writes it on its events',
+  example: [
+    '{"point":"notification.object-picker","key":"agent.posts","module":"pick-session.js","export":"pick"}',
+    'pick-session.js:',
+    'export const pick = ({ React }) => ({ subject }) =>',
+    "  React.createElement('button', { onClick: () => subject.pick('ses_1') }, subject.picked ?? '挑一个')",
+  ].join('\n'),
+})

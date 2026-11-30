@@ -22,8 +22,19 @@
   font-size: var(--omne-text-ui);
 }
 
+.notification-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--omne-space-inline);
+}
+
 .notification-scope {
   display: flex;
+}
+
+.notification-preferences {
+  min-width: 0;
 }
 
 .notification-section {
