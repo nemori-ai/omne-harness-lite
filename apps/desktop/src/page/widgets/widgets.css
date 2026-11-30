@@ -39,7 +39,8 @@
     align-items: center;
     gap: var(--omne-space-inline);
     min-height: var(--omne-control-height);
-    padding-inline: var(--omne-space-inline);
+    padding-block: var(--omne-ring-room);
+    padding-inline: var(--omne-space-inline) calc(var(--omne-space-inline) + var(--omne-ring-room));
     border-bottom: 1px solid var(--omne-line-subtle);
     cursor: grab;
     user-select: none;

@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState, useSyncExternalStore } from 'react'
+import { StrictMode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import { keymapOf } from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
@@ -9,17 +9,18 @@ import { startClientTree } from '../tree.ts'
 import { pluginOf, widgetModules } from './assembly.tsx'
 import { deskClient, tokenOf, type DeskClient } from './desk.ts'
 import { Frames } from './frames.tsx'
+import { followAppLook } from './look.ts'
 import { trayTitleNow, widgetsNow } from './model.ts'
 import { MAX_TRAY_TITLE, SUMMON } from './points.ts'
 import { scopeStore, widgetShellPlugin, WidgetShell } from './shell.ts'
 import './widgets.css'
 
-/** Tells the main process the tray title and the menu rows each time either may have changed. */
+/** Tells the main process the tray title and the menu rows each time either may have changed; `tell` tells it now. */
 function followTray(
   shell: ShellService,
   desk: DeskClient,
   closed: () => ReadonlySet<string>,
-): () => void {
+): Readonly<{ tell(): void; stop(): void }> {
   let title = ''
   let stopWatch: (() => void) | undefined
   let watched: unknown
@@ -51,9 +52,12 @@ function followTray(
   }
   const stops = [shell.watchChanges(follow), shell.scope.subscribe(follow)]
   follow()
-  return () => {
-    for (const stop of stops) stop()
-    stopWatch?.()
+  return {
+    tell,
+    stop() {
+      for (const stop of stops) stop()
+      stopWatch?.()
+    },
   }
 }
 
@@ -86,6 +90,7 @@ function pressed(shell: ShellService, id: string): void {
 
 function Host({ shell, desk }: Readonly<{ shell: ShellService; desk: DeskClient }>) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
+  const close = useRef<(key: string) => void>(() => undefined)
   const tenant = useSyncExternalStore(
     listener => shell.scope.subscribe(listener),
     () => shell.scope.get(),
@@ -96,8 +101,10 @@ function Host({ shell, desk }: Readonly<{ shell: ShellService; desk: DeskClient 
     const set = (next: ReadonlySet<string>) => {
       now = next
       setClosed(next)
+      tray.tell()
     }
-    const stopTray = followTray(shell, desk, () => now)
+    const tray = followTray(shell, desk, () => now)
+    close.current = key => set(new Set([...now, key]))
     let stopKeys: (() => void) | undefined
     const stopLease = desk.lease(tenant, line => {
       if (line.kind === 'started') {
@@ -116,7 +123,8 @@ function Host({ shell, desk }: Readonly<{ shell: ShellService; desk: DeskClient 
       }
     })
     return () => {
-      stopTray()
+      close.current = () => undefined
+      tray.stop()
       stopKeys?.()
       stopLease()
     }
@@ -129,7 +137,7 @@ function Host({ shell, desk }: Readonly<{ shell: ShellService; desk: DeskClient 
       pluginOf={pluginOf}
       opener={key => window.open('about:blank', key)}
       onClose={key => {
-        setClosed(prev => new Set([...prev, key]))
+        close.current(key)
         void desk.close(key, 'person')
       }}
     />
@@ -139,6 +147,7 @@ function Host({ shell, desk }: Readonly<{ shell: ShellService; desk: DeskClient 
 async function main(): Promise<void> {
   const element = document.getElementById('root')
   if (element === null) return
+  followAppLook(window, document.documentElement)
   const desk = deskClient(tokenOf(window.location.hash))
   const bridge = await connectPageBridge(httpChannel(window.location.origin))
   const watched = watchConnectivity(bridge.transport)

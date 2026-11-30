@@ -368,11 +368,13 @@ describe('the drawing of a part in the desktop shell', () => {
     expect(drawn()).toEqual(['settings', 'chat'])
   })
 
-  it('the sidebar goes to the end of the window for the tenant who put it there, and back once it is taken off (C111)', async () => {
+  it('the sidebar goes to the end of the window for the tenant who put it there, its home a new seat, and back once it is taken off (C111)', async () => {
     const t = await setup({ login: 'signed-in' })
     await t.provide(CHAT)
     const side = () => document.querySelector('.shell-front')?.getAttribute('data-side')
+    const seat = () => document.querySelector('.shell-home [data-figure-seat]')
     expect(side()).toBe('start')
+    const before = seat()
     const brand = await t.module('brand')
     let take: (() => unknown) | undefined
     await act(async () => {
@@ -381,6 +383,10 @@ describe('the drawing of a part in the desktop shell', () => {
       await settle()
     })
     expect(side()).toBe('end')
+    expect(
+      seat(),
+      'a new home: the figure walks to it, it does not jump with the old one',
+    ).not.toBe(before)
     await act(async () => {
       await take?.()
       await settle()

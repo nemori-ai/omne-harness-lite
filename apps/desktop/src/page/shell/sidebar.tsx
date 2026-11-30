@@ -160,7 +160,7 @@ function Home(props: {
         {props.seat === false ? (
           <span className="shell-home-seat" />
         ) : (
-          <FigureSeat name="home" className="shell-home-seat" />
+          <FigureSeat key={toward} name="home" className="shell-home-seat" />
         )}
       </a>
     </ActionTooltip>
@@ -516,14 +516,12 @@ function SheetNavigation(
 }
 
 /** Below 768 a sheet over an inert page; the home beside its toggle is the seat until the sheet's own has come in. */
-export function NarrowNavigation(
-  props: SidebarProps & { side: SidebarSide; covering: (open: boolean) => void },
-) {
+export function NarrowNavigation(props: SidebarProps & { covering: (open: boolean) => void }) {
   const [openedOn, setOpenedOn] = useState<{ readonly page: string | undefined } | null>(null)
   if (openedOn !== null && openedOn.page !== props.shown) setOpenedOn(null)
   const open = openedOn !== null
   const [inside, arrived] = useArrived(open)
-  const { covering, side, ...navigation } = props
+  const { covering, ...navigation } = props
   useEffect(() => {
     covering(open)
     return () => covering(false)
@@ -534,7 +532,7 @@ export function NarrowNavigation(
     close()
   }
   return (
-    <Toward.Provider value={towardOf(side)}>
+    <Toward.Provider value="right">
       <aside
         className="shell-sidebar"
         {...shellSidebar.props}
@@ -564,7 +562,7 @@ export function NarrowNavigation(
             </IconButton>
           </SheetTrigger>
           <SheetContent
-            side={towardOf(side)}
+            side="right"
             className="shell-sheet"
             closeLabel={SHEET_LABEL}
             aria-describedby={undefined}

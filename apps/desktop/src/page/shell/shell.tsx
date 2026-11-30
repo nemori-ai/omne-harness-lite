@@ -19,15 +19,19 @@ import type {
 import {
   AppTooltipProvider,
   EmptyState,
+  FileIcon,
   RedrawProvider,
   FIGURE_SIZE,
   FigureSeat,
   FigureStage,
   FlipLayer,
+  IconButton,
   InkBubble,
   InlineNotice,
   LoadingState,
   OutOfTouch,
+  PageColumn,
+  TurnIcon,
   useFaceFlip,
   useSizeFactor,
   type Box,
@@ -46,7 +50,7 @@ import type { FloatPlaces } from './float-place.ts'
 import { useConflicts, useSlot, useWatched } from './hooks.ts'
 import { Item } from './item.tsx'
 import { runAction } from './dispatch.ts'
-import { bindShellKeys, shellKeys } from './keys.ts'
+import { bindShellKeys, keyOfAction, shellKeys } from './keys.ts'
 import { ShellPalette } from './palette.tsx'
 import { lackText, type Lack, type LackSlot } from './lacks.ts'
 import {
@@ -57,7 +61,7 @@ import {
   shellWorkspace,
   shellWorkspacePage,
 } from './parts.ts'
-import { pressSeat, useSeatedHome } from './seats.ts'
+import { BACK_SEAT, pressSeat, useSeatedHome } from './seats.ts'
 import {
   CONNECTING_TEXT,
   NarrowNavigation,
@@ -68,7 +72,7 @@ import {
   type ThemeSwitch,
 } from './sidebar.tsx'
 import type { SidebarWidth } from './sidebar-motion.ts'
-import type { Face, PageFocus, ShellState } from './state.ts'
+import type { Face, PageFocus, PageLeft, ShellState } from './state.ts'
 import { ToldAtHome } from './told.tsx'
 
 export type { SizeSwitch, ThemeSwitch } from './sidebar.tsx'
@@ -210,6 +214,8 @@ export const gateConflictText = (by: readonly string[]): string =>
 
 export const backConflictText = (by: readonly string[]): string =>
   `反面有 ${by.length} 份，来自 ${by.join('、')}，都没有显示。`
+
+export const TO_FRONT_LABEL = '翻到正面'
 
 function Gate(props: { state: ShellState; connectivity: Connectivity }) {
   const [gate] = useSlot(props.state.slots, 'gate')
@@ -362,10 +368,21 @@ function Back(props: {
       tabIndex={-1}
       inert={props.away}
     >
+      <FigureSeat name={BACK_SEAT} priority={0} className="shell-back-seat" />
       {conflict !== undefined ? (
-        <InlineNotice tone="danger" role="alert" className="shell-banner" still>
-          {backConflictText(conflict.by)}
-        </InlineNotice>
+        <>
+          <InlineNotice tone="danger" role="alert" className="shell-banner" still>
+            {backConflictText(conflict.by)}
+          </InlineNotice>
+          <IconButton
+            label={TO_FRONT_LABEL}
+            shortcut={keyOfAction(state, 'shell.turn-face')}
+            className="shell-back-turn"
+            onClick={() => state.face.turn()}
+          >
+            <TurnIcon aria-hidden="true" />
+          </IconButton>
+        </>
       ) : item !== undefined ? (
         <BackBody
           key={item.id}
@@ -422,6 +439,39 @@ const WorkspacePage = memo(function WorkspacePage(props: {
   )
 })
 
+export const pageLeftText = (left: PageLeft): string =>
+  left.named === undefined
+    ? `「${left.title}」这一页撤下了。`
+    : `「${left.title}」这一页随${left.named}撤下了。`
+
+/** Where the page that was taken away stood: the focus it held comes here. */
+function PageGone(props: { left: PageLeft }) {
+  const section = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const now = document.activeElement
+    if (now === null || now === document.body) section.current?.focus({ preventScroll: true })
+  }, [])
+  const { left } = props
+  return (
+    <section
+      ref={section}
+      className="shell-page"
+      aria-label={left.title}
+      data-page-gone={left.id}
+      tabIndex={-1}
+    >
+      <PageColumn>
+        <EmptyState
+          icon={FileIcon}
+          role="status"
+          still
+          title={<span title={left.by}>{pageLeftText(left)}</span>}
+        />
+      </PageColumn>
+    </section>
+  )
+}
+
 /** Each face keeps where its focus was; showing it again gives that back, unless the focus has gone somewhere since. */
 function useFaceFocus(
   face: Face,
@@ -467,6 +517,7 @@ function Workspace(
 ) {
   const { state, pages, shown } = props
   const focus = useWatched(state.page.focus)
+  const left = useWatched(state.page.left)
   const scope = useWatched(state.scope)
   const face = useWatched(state.face)
   const side = useWatched(state.side)
@@ -513,7 +564,7 @@ function Workspace(
             told={<ToldAtHome state={state} sidebar={sidebar} />}
           />
         ) : (
-          <NarrowNavigation {...props} side={side} covering={setCovered} />
+          <NarrowNavigation {...props} covering={setCovered} />
         )}
         <main
           id="shell-content"
@@ -536,6 +587,9 @@ function Workspace(
               lacks={lacksOf('pages', page.id)}
             />
           ))}
+          {left !== undefined && shown === undefined ? (
+            <PageGone key={left.id} left={left} />
+          ) : null}
         </main>
       </div>
       <Back
@@ -606,7 +660,7 @@ export function Shell(props: ShellProps) {
             moment={merged.moment}
             waiting={merged.waiting}
             label={outOfTouch ? RECONNECTING_TEXT : figureText(merged)}
-            onPress={pressSeat}
+            onPress={() => pressSeat(() => goHome(state))}
             liftable
             onHand={stay.hand}
             away={stay.away}

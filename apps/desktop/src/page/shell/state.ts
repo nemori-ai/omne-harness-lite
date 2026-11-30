@@ -56,9 +56,18 @@ export type Watched<T> = {
 /** The object a page was brought up on, kept until another choice. */
 export type PageFocus = Readonly<{ page: string; subject: string }>
 
+export type PageLeft = Readonly<{
+  id: string
+  title: string
+  by: string | undefined
+  named: string | undefined
+}>
+
 export type PageChoice = Watched<string | undefined> & {
   readonly focus: Watched<PageFocus | undefined>
+  readonly left: Watched<PageLeft | undefined>
   choose(pageId: string, subject?: string): void
+  forget(): void
 }
 
 export type { Face } from './face.ts'
@@ -84,8 +93,10 @@ export type ToldBoard = ToastBoard & {
   roomed(listener: () => void): () => void
 }
 
+type SlotSource = ShellSlots & Readonly<{ owner(slot: 'pages', id: string): string | undefined }>
+
 /** What the page reads the slots through: the shell on the tree stands behind it once it loaded. */
-export type SlotRelay = ShellSlots & { bind(source: ShellSlots): () => void }
+export type SlotRelay = SlotSource & { bind(source: SlotSource): () => void }
 
 type SlotWatcher = { slot: SlotName; listener: () => void; stop: () => void }
 
@@ -93,9 +104,9 @@ const NOTHING: readonly never[] = Object.freeze([])
 const idle = (): void => undefined
 
 function slotRelay(): SlotRelay {
-  let source: ShellSlots | undefined
+  let source: SlotSource | undefined
   const watchers = new Set<SlotWatcher>()
-  const follow = (next: ShellSlots | undefined): void => {
+  const follow = (next: SlotSource | undefined): void => {
     source = next
     for (const watcher of Array.from(watchers)) {
       watcher.stop()
@@ -106,6 +117,7 @@ function slotRelay(): SlotRelay {
   return {
     items: <K extends SlotName>(slot: K): readonly ItemOf<K>[] => source?.items(slot) ?? NOTHING,
     conflicts: (slot): readonly SlotConflict[] => source?.conflicts(slot) ?? NOTHING,
+    owner: (slot, id) => source?.owner(slot, id),
     subscribe(slot, listener) {
       const watcher = { slot, listener, stop: source?.subscribe(slot, listener) ?? idle }
       watchers.add(watcher)
@@ -247,23 +259,40 @@ function cell<T>(initial: T): Watched<T> & { set(value: T): void } {
   }
 }
 
-function pageChoice(slots: ShellSlots): PageChoice & { dispose(): void } {
+function pageChoice(
+  slots: SlotRelay,
+  nameOf: (by: string) => string,
+): PageChoice & { dispose(): void } {
   const chosen = cell<string | undefined>(undefined)
   const shown = cell<string | undefined>(undefined)
   const focus = cell<PageFocus | undefined>(undefined)
+  const left = cell<PageLeft | undefined>(undefined)
   const pages = () => slots.items('pages')
+  let seen: PageLeft | undefined
   let grace: ReturnType<typeof setTimeout> | undefined
   const there = (id: string | undefined): boolean => pages().some(page => page.id === id)
   const giveUp = (): void => {
     grace = undefined
-    if (there(chosen.get())) return
+    const gone = chosen.get()
+    if (gone === undefined || there(gone)) return
+    left.set(seen?.id === gone ? seen : { id: gone, title: gone, by: undefined, named: undefined })
     chosen.set(undefined)
     settle()
   }
   const settle = (): void => {
     const current = chosen.get()
-    if (current !== undefined && !there(current)) grace ??= setTimeout(giveUp, 0)
-    shown.set(current ?? pages()[0]?.id)
+    const page = pages().find(each => each.id === current)
+    if (page !== undefined) {
+      const by = slots.owner('pages', page.id)
+      seen = {
+        id: page.id,
+        title: page.title,
+        by,
+        named: by === undefined ? undefined : nameOf(by),
+      }
+    }
+    if (current !== undefined && page === undefined) grace ??= setTimeout(giveUp, 0)
+    shown.set(current ?? (left.get() === undefined ? pages()[0]?.id : undefined))
     if (focus.get()?.page !== shown.get()) focus.set(undefined)
   }
   const unsubscribe = slots.subscribe('pages', settle)
@@ -276,10 +305,16 @@ function pageChoice(slots: ShellSlots): PageChoice & { dispose(): void } {
     get: shown.get,
     subscribe: shown.subscribe,
     focus: { get: focus.get, subscribe: focus.subscribe },
+    left: { get: left.get, subscribe: left.subscribe },
     choose(pageId, subject) {
       if (!pages().some(page => page.id === pageId)) return
       chosen.set(pageId)
+      left.set(undefined)
       focus.set(subject === undefined ? undefined : { page: pageId, subject })
+      settle()
+    },
+    forget() {
+      left.set(undefined)
       settle()
     },
     dispose: stop,
@@ -413,6 +448,7 @@ export function createShellState(
     notices?: (show: (text: string) => void) => () => void
     knowsToken?: (name: string) => boolean
     tokens?: () => readonly TokenNow[]
+    ownerName?: (by: string) => string
     faces?: FacePreference
   }> = {},
 ): ShellState {
@@ -420,11 +456,13 @@ export function createShellState(
   const told = createToldBoard()
   const scopeCell = cell<string | undefined>(undefined)
   const notice = cell<string | undefined>(undefined)
-  const page = pageChoice(slots)
+  const page = pageChoice(slots, options.ownerName ?? (by => `「${by}」`))
   const face = faceChoice(slots, inner, options.faces ?? UNKEPT)
   const stopNotices = options.notices?.(text => notice.set(text))
   const stopLogin = inner.subscribe(state => {
-    if (state !== 'signed-in') scopeCell.set(undefined)
+    if (state === 'signed-in') return
+    scopeCell.set(undefined)
+    page.forget()
   })
   const stopTold = page.subscribe(shown => {
     if (shown !== undefined && told.said()?.toast.action?.page === shown) told.dismiss()

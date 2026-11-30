@@ -21,7 +21,7 @@ A plugin is one directory with `plugin.json` at its root. Each member puts one i
 
 ## A page and its server side
 
-A page is drawn as soon as the plugin loads, hidden until the person opens it, so its first calls run before anyone looks. Its protocol can reach the app a moment after the page. Until then a call answers `{ outcome: 'unavailable' }`. Read that as not yet: ask again after a short wait, as `notes-page` does, and keep an error for the other outcomes.
+A page is drawn as soon as the plugin loads, hidden until the person opens it, so its first calls run before anyone looks. Its protocol can reach the app a moment after the page. Until then a call answers `{ outcome: 'unavailable' }`. Read that as not yet: ask again after a short wait, as `notes-page` does, and keep an error for the other outcomes. Build the page from the shared parts your code receives as `ui`, as the app's own pages are: `ui.PageColumn` with `ui.PageHeader` on top, and `ui.LoadingState` while you wait. The app does not frame a page for you.
 
 ## Examples
 

@@ -6,7 +6,7 @@ import type { ForwardingBridge } from '../shared/channel.ts'
 import { PAGE_VERSION_EVENT } from '../shared/page-version.ts'
 import { VIEW_MARK, viewOfQuery, type ViewAsked } from '../shared/view.ts'
 import { missingAtForwarding } from '../shared/wire.ts'
-import { assembly, pageAssembly } from './assembly.tsx'
+import { assembly, ownerName, pageAssembly } from './assembly.tsx'
 import { connectPageBridge, httpChannel } from './bridge.ts'
 import { watchConnectivity } from './connectivity.ts'
 import { keepBootTokens } from './shell/boot-tokens.ts'
@@ -55,6 +55,7 @@ async function viewMain(element: HTMLElement, view: ViewAsked): Promise<void> {
     knowsToken: tokenOf(document),
     tokens: tokensOf(document),
     faces: storedFacePreference(local),
+    ownerName,
   })
   state.scope.set(view.tenant)
   let fellBack = false
@@ -136,6 +137,7 @@ async function main(): Promise<void> {
     knowsToken: tokenOf(document),
     tokens: tokensOf(document),
     faces: storedFacePreference(() => window.localStorage),
+    ownerName,
   })
   const tree = await startClientTree({
     transport: watched.transport,
