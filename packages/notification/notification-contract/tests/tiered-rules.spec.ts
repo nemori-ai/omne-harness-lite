@@ -200,6 +200,17 @@ describe('the product scenes, as the kind answers them', () => {
     })
   })
 
+  it('in a quiet stretch a breakthrough goes the way strong ones do, whatever its level; outside it goes by its level', () => {
+    const given = params({ quiet: nightly(['job-failed']) })
+    const failed = entry('failed', {
+      type: 'job-failed',
+      acceptedAt: t('2026-11-30T23:20:00.000Z'),
+    })
+    expect(plan('2026-11-30T23:30:00.000Z', [failed], given).remind).toEqual(['failed'])
+    const byDay = entry('by-day', { type: 'job-failed', acceptedAt: t('2026-11-30T12:20:00.000Z') })
+    expect(plan('2026-11-30T12:30:00.000Z', [byDay], given).remind).toEqual([])
+  })
+
   it('scene 12: a busy agent gets no strong one until it is idle', () => {
     const given = params({ holdWhenBusy: true })
     const agent = (running: boolean) => ({ situation: { kind: 'agent', running } as const })

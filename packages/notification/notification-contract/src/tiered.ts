@@ -162,23 +162,36 @@ function factsOf(params: TieredParams, view: StrategyView): Facts {
   return { params, now, zone: view.zone, lastQuietEnd }
 }
 
+const breaks = (quiet: Quiet, entry: PendingNotification) =>
+  (entry.named && quiet.breakthrough.named) || quiet.breakthrough.types.includes(entry.type)
+const around = (facts: Facts, quiet: Quiet) =>
+  stretches(quiet, facts.now, facts.zone).find(
+    ([start, end]) => start <= facts.now && facts.now < end,
+  )
+
 /** Row 1: the end of the quiet stretch it is held by now, or null when none holds it. */
 function quietHold(facts: Facts, entry: PendingNotification): number | null {
   for (const quiet of facts.params.quiet) {
-    const { named, types } = quiet.breakthrough
-    if ((entry.named && named) || types.includes(entry.type)) continue
-    const inside = stretches(quiet, facts.now, facts.zone).find(
-      ([start, end]) => start <= facts.now && facts.now < end,
-    )
+    const inside = breaks(quiet, entry) ? undefined : around(facts, quiet)
     if (inside !== undefined) return inside[1]
   }
   return null
 }
 
+/** In a quiet stretch a breakthrough goes the way strong ones are sent, whatever its level. */
+function sentAsStrong(facts: Facts, entry: PendingNotification): boolean {
+  if (entry.level === 'strong') return true
+  return facts.params.quiet.some(
+    quiet => breaks(quiet, entry) && around(facts, quiet) !== undefined,
+  )
+}
+
 /** Row 4: it was in the inbox at a reminder instant of its batch not after now, and not taken since. */
 function dueAtBatch(facts: Facts, entry: PendingNotification): boolean {
   const { params, now } = facts
-  const batch = params.batches.find(each => each.name === batchOf(params, entry))
+  const asStrong = sentAsStrong(facts, entry) && params.strong.kind === 'batch'
+  const name = asStrong ? batchOf(params, { ...entry, level: 'strong' }) : batchOf(params, entry)
+  const batch = params.batches.find(each => each.name === name)
   if (batch === undefined) return false
   const [last] = scheduleAround(batch.schedule, now, facts.zone)
   const at = Math.max(last ?? -Infinity, facts.lastQuietEnd ?? -Infinity)
@@ -188,6 +201,9 @@ function dueAtBatch(facts: Facts, entry: PendingNotification): boolean {
   if (params.remind === null || reminded >= at) return false
   return now >= reminded + params.remind.afterMs
 }
+
+const dueNow = (facts: Facts, entry: PendingNotification) =>
+  entry.remindedAt === null && facts.params.strong.kind === 'now' && sentAsStrong(facts, entry)
 
 const busy = (view: StrategyView) =>
   view.situation.kind === 'agent' && view.situation.running === true
@@ -216,9 +232,7 @@ function plan(view: StrategyView) {
     const quietEnd = quietHold(facts, entry)
     if (quietEnd !== null) asks.push(quietEnd)
     else if (params.holdWhenBusy && busy(view)) continue
-    else if (entry.level === 'strong' && entry.remindedAt === null && params.strong.kind === 'now')
-      chosen.push(entry)
-    else if (dueAtBatch(facts, entry)) chosen.push(entry)
+    else if (dueNow(facts, entry) || dueAtBatch(facts, entry)) chosen.push(entry)
   }
   for (const batch of params.batches) {
     const [, next] = scheduleAround(batch.schedule, facts.now, facts.zone)
