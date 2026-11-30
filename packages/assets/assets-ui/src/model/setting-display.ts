@@ -6,6 +6,7 @@ import type { Row, Sent } from './settings-machine.ts'
 type Layer = 'default' | 'organization' | 'tenant'
 type Permission = Extract<SettingView, { kind: 'permission' }>
 type Secret = Extract<SettingView, { kind: 'secret' }>
+type Ordinary = Extract<SettingView, { kind: 'ordinary' }>
 
 const SOURCE: Readonly<Record<Layer, string>> = {
   tenant: '这一层设的',
@@ -42,6 +43,21 @@ export function plainValue(value: JsonValue): string {
   }
 }
 
+export function enumLabelOf(
+  view: Ordinary,
+  value: JsonValue,
+): Readonly<{ title: string; description: string }> | undefined {
+  const text = writeJsonText(value)
+  return view.enumLabels?.find(label => writeJsonText(label.value) === text)
+}
+
+export function ordinaryValue(view: Ordinary, value: JsonValue): string {
+  const named = enumLabelOf(view, value)?.title
+  if (named !== undefined) return named
+  const plain = plainValue(value)
+  return value.kind === 'number' && view.unit !== undefined ? `${plain} ${view.unit}` : plain
+}
+
 export const choiceLabel = (view: Permission, value: string): string =>
   view.choices.find(choice => choice.value === value)?.label ?? value
 
@@ -75,7 +91,9 @@ export function shownValue(view: SettingView): string {
         ? choiceLabel(view, view.effective.value)
         : (permissionBlocked(view) ?? '')
     case 'ordinary':
-      return view.effective.value.kind === 'set' ? plainValue(view.effective.value.value) : '没有值'
+      return view.effective.value.kind === 'set'
+        ? ordinaryValue(view, view.effective.value.value)
+        : '没有值'
     case 'secret':
       return SECRET_WORD[view.own]
   }

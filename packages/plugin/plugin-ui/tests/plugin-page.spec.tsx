@@ -224,6 +224,25 @@ describe('the settings and permissions of one plugin', () => {
     expect(declared.asked).toEqual(['open t plugin:tool-kit', 'close plugin:tool-kit'])
   })
 
+  it('disabled, draws none of its rows and says they apply, and are changed here, once it is enabled', () => {
+    const declared = declaredOf({ 'plugin:tool-kit': ['greeting'] })
+    const fake = viewOf({ kind: 'read', asset: { effect: EFFECT } }, false, ['invoke'], declared)
+    render(
+      <PluginPage
+        governance={fake.governance}
+        tenant="t"
+        pointAt="tool-kit"
+        go={() => undefined}
+      />,
+    )
+    const region = screen.getByRole('region', { name: 'tool-kit' })
+    expect(screen.getByText('启用之后，它的设置与权限才生效，也在这里改。')).toBeTruthy()
+    expect([...region.querySelectorAll('p')].map(row => row.textContent)).not.toContain(
+      'asset invoke',
+    )
+    expect(screen.queryByText('它带来的东西都没有要设的。')).toBeNull()
+  })
+
   it('with neither, says it has nothing to set', () => {
     shown({ kind: 'read', asset: { effect: EFFECT } })
     expect(screen.getByText('它带来的东西都没有要设的。')).toBeTruthy()

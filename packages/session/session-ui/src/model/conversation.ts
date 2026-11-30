@@ -5,6 +5,7 @@ import {
   type Kept,
   type LiveBlock,
 } from './content.ts'
+import { deliveredFiles } from './file-preview.ts'
 import { compareDecimal, isRecord, listOf, plainOfTree, textOf, type Plain } from './plain.ts'
 
 export type CallOutcome = 'returned' | 'denied' | 'background' | 'ended' | 'cancelled'
@@ -146,6 +147,13 @@ function messageParts({ blocks, id }: MessageRead, prefix: string): Part[] {
   blocks.forEach((block, at) => {
     const key = `${prefix}:${at}`
     if (isRecord(block) && block['kind'] === 'reasoning_state') return
+    if (
+      isRecord(block) &&
+      block['kind'] === 'file' &&
+      isRecord(block['visibility']) &&
+      block['visibility']['toHuman'] === false
+    )
+      return
     if (isRecord(block) && block['kind'] === 'tool_result') {
       result = { parts: [], outcome: 'returned' }
       parts.push({ kind: 'tool-result', key, callId: textOf(block['callId']) ?? '', result })
@@ -161,6 +169,21 @@ function messageParts({ blocks, id }: MessageRead, prefix: string): Part[] {
     else parts.push(part)
   })
   return parts
+}
+
+function toolMessageParts(entry: HistoryEntry, message: MessageRead): Part[] {
+  const parts = messageParts(message, entry.entryId)
+  const files = new Set(deliveredFiles([entry]).map(file => file.source.content))
+  if (files.size === 0) return parts
+  const delivered = (part: Part): boolean =>
+    part.kind === 'media' && part.source !== null && files.has(part.source.content)
+  return parts.flatMap((part): Part[] => {
+    if (part.kind !== 'tool-result' || part.result.outcome !== 'returned') return [part]
+    const cards = part.result.parts.filter(delivered)
+    if (cards.length === 0) return [part]
+    const details = part.result.parts.filter(each => !delivered(each))
+    return [{ ...part, result: { ...part.result, parts: details } }, ...cards]
+  })
 }
 
 type MessageRead = Readonly<{ role: string; id: string | null; blocks: readonly Plain[] }>
@@ -274,7 +297,7 @@ function walkOf(entries: readonly HistoryEntry[]): Walk {
     if (entry.kind === 'message.delivered' && message?.role === 'user' && id !== null)
       walk.taken.add(id)
     if (entry.kind !== 'message.tool' || message === null) continue
-    const parts = messageParts(message, entry.entryId)
+    const parts = toolMessageParts(entry, message)
     walk.toolParts.set(entry.entryId, parts)
     for (const part of parts) {
       if (part.kind !== 'tool-result') continue

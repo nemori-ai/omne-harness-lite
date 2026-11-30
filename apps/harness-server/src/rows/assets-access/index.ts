@@ -7,11 +7,13 @@ import {
   assetChangesKey,
   assetManagementKey,
 } from '@omne-harness/assets-cordis-contract'
+import type { AssetChanges } from '@omne-harness/assets-cordis-contract/cordis'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import { defineRow } from '../../row.ts'
 import { tenantSettingsKey } from '../governance/tenant-settings-service.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { settingsSecretItemsKey } from '../settings/index.ts'
+import { settingsChanges } from './changes.ts'
 import { unifySettings } from './settings.ts'
 
 function targetTenantPrincipals(ctx: Context): TargetTenantPrincipals {
@@ -36,7 +38,10 @@ const plugin = createAssetsAccessPlugin({
   settings: settingsOf,
   categories: ctx => ctx.get(assetCategoriesKey)?.view,
   management: ctx => ctx.get(assetManagementKey)?.management,
-  changes: ctx => ctx.get(assetChangesKey),
+  changes(ctx) {
+    const assets = ctx.get(assetChangesKey) as AssetChanges | undefined
+    return assets === undefined ? undefined : settingsChanges(ctx, assets)
+  },
 })
 
 export const assetsAccessRow = defineRow({

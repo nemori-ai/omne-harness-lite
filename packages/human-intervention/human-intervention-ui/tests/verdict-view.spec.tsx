@@ -100,6 +100,20 @@ describe('钮式：一节、露在外面的选项少而短', () => {
     expect(glyphOf(button('下一版'))).toBeNull()
   })
 
+  it('draws a question’s description as Markdown, as the conversation draws the agent’s words', async () => {
+    const item = questionItem()
+    const question = item.card.question
+    const description = '## 目的\n\n照这份正文设下目标。\n\n- [A1] 命令 `pnpm run build`'
+    await listed([{ ...item, card: { ...item.card, question: { ...question, description } } }])
+    const text = document.querySelector<HTMLElement>('.hitl-text')!
+    expect(text.querySelector('h2')?.textContent).toBe('目的')
+    expect([...text.querySelectorAll('li')].map(each => each.textContent)).toEqual([
+      '[A1] 命令 pnpm run build',
+    ])
+    expect(text.querySelector('code')?.textContent).toBe('pnpm run build')
+    expect(text.textContent).not.toMatch(/##|`/)
+  })
+
   it('puts an option’s description in its button’s tooltip', async () => {
     await listed([questionItem()])
     await act(async () => button('主干').focus())

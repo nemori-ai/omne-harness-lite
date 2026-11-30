@@ -9,6 +9,7 @@ import {
   InlineNotice,
   LoadingIndicator,
   LoadingState,
+  Prose,
   RetryIcon,
   StateWord,
   UndoIcon,
@@ -22,6 +23,7 @@ import type { InboxDriver } from '../model/inbox-driver.ts'
 import {
   isOpen,
   keyOf,
+  typeLabelOf,
   type Entry,
   type MarkOperation,
   type Notice,
@@ -98,9 +100,11 @@ function causeText(cause: Cause): string {
 
 function Detail({
   opened,
+  state,
   driver,
 }: {
   readonly opened: Opened
+  readonly state: State
   readonly driver: InboxDriver
 }): JSX.Element {
   const { view } = opened
@@ -121,12 +125,13 @@ function Detail({
         <p>正文现在读不出，稍后再试。</p>
       </InlineNotice>
     )
+  const typeLabel = typeLabelOf(state, view.source, view.type)
   return (
     <div className="notification-detail" {...notificationRowDetail.props}>
       <FactList>
         {view.subject === null ? null : <FactRow term="对象">{view.subject}</FactRow>}
         <FactRow term="类型">
-          <code className="notification-code">{view.type}</code>
+          {typeLabel ?? <code className="notification-code">{view.type}</code>}
         </FactRow>
         {view.locator === null ? null : (
           <FactRow term="去处">
@@ -138,7 +143,9 @@ function Detail({
       {view.body === '' ? (
         <p className="notification-quiet">这一条没有正文。</p>
       ) : (
-        <p className="notification-body">{view.body}</p>
+        <div className="notification-body">
+          <Prose text={view.body} unlinked />
+        </div>
       )}
     </div>
   )
@@ -168,8 +175,14 @@ export function EntryRow(props: EntryRowProps): JSX.Element {
     row.current?.querySelector<HTMLElement>('.notification-title')?.focus({ preventScroll: true })
   }, [found])
   useSettleCue(row, found, { disabled: !found })
+  const open = props.state.opened?.key === keyOf(entry)
   return (
-    <li ref={row} className="notification-row" {...notificationRow.props}>
+    <li
+      ref={row}
+      className="notification-row"
+      {...notificationRow.props}
+      {...(open && { 'data-glide-row': '', 'data-selected': 'true' })}
+    >
       {props.drawn(entry, () => (
         <RowBody {...props} />
       ))}
@@ -185,7 +198,7 @@ function RowBody({ entry, source, state, driver }: EntryRowProps): JSX.Element {
   const label = stateOf(entry)
   return (
     <>
-      <div className="notification-head" data-glide-row="">
+      <div className="notification-head" {...(opened === null && { 'data-glide-row': '' })}>
         <span className="notification-mark">
           {isFresh(entry) ? <span className="notification-dot" aria-hidden="true" /> : null}
         </span>
@@ -232,13 +245,15 @@ function RowBody({ entry, source, state, driver }: EntryRowProps): JSX.Element {
         <div className="notification-more">
           {notice === undefined ? null : (
             <InlineNotice
-              tone={notice === 'denied' ? 'danger' : notice === 'unknown' ? 'unknown' : 'caution'}
+              tone={
+                notice === 'unavailable' ? 'danger' : notice === 'unknown' ? 'unknown' : 'neutral'
+              }
               role="status"
             >
               <p>{NOTICE[notice]}</p>
             </InlineNotice>
           )}
-          {opened === null ? null : <Detail opened={opened} driver={driver} />}
+          {opened === null ? null : <Detail opened={opened} state={state} driver={driver} />}
         </div>
       )}
     </>

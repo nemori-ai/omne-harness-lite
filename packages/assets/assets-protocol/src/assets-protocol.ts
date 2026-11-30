@@ -243,6 +243,18 @@ const settingView = {
       effective: { rule: object({ value: { rule: presence }, source: { rule: nullable(layer) } }) },
       lockedBy: { rule: nullable(literal('organization')) },
       editable: { rule: editable },
+      enumLabels: {
+        rule: array(
+          object({
+            value: { rule: json },
+            title: { rule: anyText },
+            description: { rule: anyText },
+          }),
+        ),
+        optional: true,
+        since: 7,
+      },
+      unit: { rule: anyText, optional: true, since: 7 },
     }),
     object({
       ...head,

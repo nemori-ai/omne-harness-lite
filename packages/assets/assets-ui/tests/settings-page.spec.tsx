@@ -141,6 +141,30 @@ it('枚举的点一档就写：写的是独立归属的这一项，值是挑的�
   })
 })
 
+it('枚举的选项写声明给的名字与一句说明，值仍是原值；数写声明给的单位', async () => {
+  const labelled = {
+    ...WHICH,
+    enumLabels: [
+      { value: text('cn'), title: '中国法定节假日', description: '按国务院发布的放假安排。' },
+      { value: text('iso'), title: '只看周末', description: '周六周日休息。' },
+    ],
+  } as SettingView
+  const wait = {
+    ...ordinary(CALENDAR, CALENDAR_GROUP, 'wait', '等多久', schema({ type: text('integer') })),
+    unit: '分钟',
+  } as SettingView
+  await opened([TIMEZONE, labelled, wait])
+  const which = within(row('生效的日历'))
+  expect(which.getAllByRole('radio').map(radio => (radio as HTMLInputElement).value)).toEqual([
+    'cn',
+    'iso',
+  ])
+  expect(which.getByRole('radio', { name: '中国法定节假日' })).toBeTruthy()
+  expect(which.getByText('按国务院发布的放假安排。')).toBeTruthy()
+  expect(which.queryByText('cn')).toBeNull()
+  expect(within(row('等多久')).getByText('分钟')).toBeTruthy()
+})
+
 it('文本的填好再点「设置」：值是填的文本；没填时不能交', async () => {
   const fake = await opened()
   const timezone = within(row('时区'))
