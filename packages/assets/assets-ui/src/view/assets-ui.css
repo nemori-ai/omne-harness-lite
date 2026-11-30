@@ -338,6 +338,13 @@
     font-size: var(--omne-text-caption);
   }
 
+  .assets-setting-unit {
+    align-self: center;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    white-space: nowrap;
+  }
+
   .assets-setting-secret,
   .assets-setting-value {
     display: flex;

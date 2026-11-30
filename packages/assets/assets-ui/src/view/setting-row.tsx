@@ -39,6 +39,7 @@ import { assetsControl } from '../model/points.ts'
 import {
   effectiveSwitch,
   effectiveText,
+  enumLabelOf,
   heldSent,
   LOCK_REASON,
   SECRET_WORD,
@@ -88,7 +89,13 @@ function controlFor(view: SettingView): ValueControl {
 
 function choicesOf(view: SettingView, control: ValueControl): readonly Choice[] | null {
   if (view.kind === 'permission') return view.choices
-  return control.kind === 'pick' ? control.values.map(value => ({ value, label: value })) : null
+  if (view.kind !== 'ordinary' || control.kind !== 'pick') return null
+  return control.values.map(value => {
+    const named = enumLabelOf(view, { kind: 'string', value })
+    return named === undefined
+      ? { value, label: value }
+      : { value, label: named.title, description: named.description }
+  })
 }
 
 const busyOf = (row: Row): boolean =>
@@ -385,6 +392,9 @@ function NumberValue({ row, driver }: Props): JSX.Element {
         readOnly={busyOf(row)}
         onChange={event => type(event.target.value)}
       />
+      {view.kind === 'ordinary' && view.unit !== undefined ? (
+        <span className="assets-setting-unit">{view.unit}</span>
+      ) : null}
       <SetButton row={row} disabled={!ready} />
     </form>
   )

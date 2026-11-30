@@ -352,6 +352,19 @@ describe('answers', () => {
     rejects(codec, { item: { ...views.ordinary, declaration: withoutGroup } })
   })
 
+  it('an ordinary view carries the names of its enum values and its unit from revision 7, and not before', () => {
+    const codec = operations['describe-setting'].outcomes.succeeded
+    const labels = [{ value: 'read', title: '许读', description: '可以读工作区之外的文件。' }]
+    const labelled = { item: { ...views.ordinary, enumLabels: labels, unit: '分钟' } }
+    expectRoundTrip(codec, labelled)
+    const read = codec.read(tree(labelled), limits)
+    if (!read.ok) throw new Error('the labelled view does not read')
+    const older = codec.write(read.value, limits, 6)
+    expect(older.ok && JSON.parse(writeJsonText(older.value))).toEqual({ item: views.ordinary })
+    expect(codec.read(tree(labelled), limits, 6).ok).toBe(false)
+    rejects(codec, { item: { ...views.ordinary, enumLabels: [{ value: 'read', title: '许读' }] } })
+  })
+
   it.each(Object.entries(views))('a described %s view carries its revision', (_, view) => {
     const codec = operations['describe-setting'].outcomes.succeeded
     expectRoundTrip(codec, { item: view })

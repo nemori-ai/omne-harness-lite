@@ -344,7 +344,9 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
         </p>
         <Brought told={told} enabled={row.enabled} go={go} />
         <h3 className="plugin-view-section">设置与权限</h3>
-        {settings.length === 0 && own.keys.length === 0 ? (
+        {!row.enabled ? (
+          <p className="plugin-view-hint">启用之后，它的设置与权限才生效，也在这里改。</p>
+        ) : settings.length === 0 && own.keys.length === 0 ? (
           <p className="plugin-view-hint">它带来的东西都没有要设的。</p>
         ) : (
           <ul className="plugin-view-settings">
