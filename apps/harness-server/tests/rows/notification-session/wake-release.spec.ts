@@ -139,7 +139,7 @@ describe('notifications reach the session of an entrusted agent on the release t
         expect(woken.map(({ depth }) => depth)).toEqual([1])
         expect(woken[0]?.text).toContain('Source: agent.posts\nEvent type: post')
         expect(woken[0]?.text).toContain(`Emitted by: the agent of session ${writer}`)
-        expect(woken[0]?.text).toContain('The note you left on that subscription:\nrelay it')
+        expect(woken[0]?.text).toContain('carry it out:\nrelay it')
         expect(woken[0]?.text).toContain('Title: p1')
         const deeper = wokenIn(await settled(tree, last, 2))
         expect(deeper.map(({ depth }) => depth)).toEqual([2])
