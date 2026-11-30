@@ -100,17 +100,15 @@ describe('the desktop assembly and DRB', () => {
       kind: 'adopted',
       bindings: { sessions: { point: 'session.picker' } },
     })
-    const picker = await screen.findByRole('combobox', { name: '新会话的工作区' })
-    fireEvent.keyDown(picker, { key: 'Enter' })
-    expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual([
-      '不选工作区',
-      '写论文',
-    ])
+    const picker = await screen.findByRole('button', { name: '新会话的工作区' })
+    fireEvent.pointerDown(picker, { button: 0, ctrlKey: false })
+    const options = await screen.findAllByRole('menuitemradio')
+    expect(options.map(option => option.textContent)).toEqual(['不选工作区', '写论文'])
   })
 
   it('without drbs/v1: the session interface lists no DRB, and the DRB page says what it lacks', async () => {
     const shell = await mounted(false)
-    expect(screen.queryByRole('combobox', { name: '新会话的工作区' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '新会话的工作区' })).toBeNull()
     expect(shell.lacks('pages', 'drbs')).toEqual([{ kind: 'connecting' }])
   })
 })
