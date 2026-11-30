@@ -12,7 +12,6 @@ export type DrbCallSource = Readonly<{
   session: string
   /** The application services of DRB, read at each call; undefined when they cannot be had now. */
   services(): DrbServices | undefined
-  /** How this call makes the one call of an operation: a child of itself, admitted by the gate of the target tool. Undefined: it cannot. */
   calling?: Calling
   /** The DRB the session of this call has selected now: null when it uses none. A fact of the session. */
   selected(): Promise<PortRead<DrbId | null>>
