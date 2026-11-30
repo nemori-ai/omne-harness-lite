@@ -78,6 +78,24 @@ describe('a gateway whose script passes a request on', () => {
     for (const close of closing.splice(0)) await close()
   })
 
+  it('tells each request how long it spent answering the ones before it, and nothing for the first', async () => {
+    const told: (number | undefined)[] = []
+    const gateway = await startModelGateway(request => {
+      told.push(request.answeredMs)
+      const until = performance.now() + 20
+      while (performance.now() < until);
+      return scriptedAnswer(SCRIPT, request)
+    })
+    gateway.trustInProcess()
+    closing.push(() => gateway.close())
+    for (const text of ['你好', '你好', '你好'])
+      await (await fetch(gateway.url, { method: 'POST', body: chat(text) })).text()
+    const [first = -1, second = -1, third = -1] = told
+    expect(first).toBe(0)
+    expect(second).toBeGreaterThanOrEqual(20)
+    expect(third).toBeGreaterThanOrEqual(second + 20)
+  })
+
   it('sends the request as it came, authorization and body, and gives back what the provider answered; the next request is the script’s again', async () => {
     const upstream = await provider()
     closing.push(upstream.close)

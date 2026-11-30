@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
 import { parseArgs } from 'node:util'
@@ -22,12 +22,12 @@ import { createLabClock, readSavedTime, saveTime } from './clock.ts'
 import { answer, parseDuration, readingOf } from './control.ts'
 import { startModelGateway, type ModelGateway } from './model-gateway/gateway.ts'
 import {
-  fittingStep,
+  answeredBy,
   parseModelScript,
   providerUrlOf,
-  scriptedAnswer,
   withCompactionTrigger,
   withModelRoute,
+  type ModelScript,
 } from './model-gateway/script.ts'
 import { LAB_EXAMINER_ROW, labExaminerRow } from './examiner.ts'
 import { LAB_PROGRAMS_ROW, labProgramsRow } from './programs.ts'
@@ -81,9 +81,21 @@ function claimed(dir: string): boolean {
   return false
 }
 
-/** A gateway that answers every model request by the script in `file`, read anew each time so a journey can change it; what the script leaves to the provider is passed on. */
+/** The script in `file` as it is now: parsed again when the file changed, so a journey can change it and a long script is not parsed at every request. */
+function scriptReader(file: string): () => ModelScript {
+  let held: Readonly<{ stamp: string; script: ModelScript }> | undefined
+  return () => {
+    const { ino, size, mtimeNs } = statSync(file, { bigint: true })
+    const stamp = `${String(ino)}:${String(size)}:${String(mtimeNs)}`
+    if (held?.stamp !== stamp)
+      held = { stamp, script: parseModelScript(readFileSync(file, 'utf8')) }
+    return held.script
+  }
+}
+
+/** A gateway that answers every model request by the script in `file`; what the script leaves to the provider is passed on. */
 async function scriptedModel(file: string, counted: ReadingsSource): Promise<ModelGateway> {
-  const read = () => parseModelScript(readFileSync(file, 'utf8'))
+  const read = scriptReader(file)
   try {
     read()
   } catch (error) {
@@ -91,9 +103,9 @@ async function scriptedModel(file: string, counted: ReadingsSource): Promise<Mod
   }
   const gateway = await startModelGateway(
     request => {
-      const script = read()
-      recordWriter(stepLine(request, counted, fittingStep(script, request)))
-      return scriptedAnswer(script, request)
+      const { step, answer } = answeredBy(read(), request)
+      recordWriter(stepLine(request, counted, step))
+      return answer
     },
     request => providerUrlOf(read(), request),
   )

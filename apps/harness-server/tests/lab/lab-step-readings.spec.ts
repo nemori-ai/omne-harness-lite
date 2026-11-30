@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { generatedText } from '../../src/lab/model-gateway/script.ts'
 import { freePort, killTree, runOmne, serverBin } from '../r9/support.ts'
 
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
@@ -84,10 +85,30 @@ const SCRIPT = {
     { when: { has: [WORDS, 'call_lab_list'] }, say: '整理好了。' },
   ],
 }
+const NEXT_WORDS = '再整理一次 lm_r0002'
+const FOLLOWING = {
+  steps: [],
+  follow: {
+    prefix: 'lm_',
+    after: {
+      lm_r0002: {
+        text: { seed: 4, bytes: 120 },
+        call: [
+          {
+            id: 'lm_r0002_s0001_c0001',
+            tool: 'Files',
+            arguments: { command: 'list', params: { path: '.' } },
+          },
+        ],
+      },
+      lm_r0002_s0001_c0001: { say: '第二轮好了。' },
+    },
+  },
+}
 
 describe('the lab assembly says what the storage counted at each model request', () => {
   it(
-    'writes one line for each request the script answered, with the readings of the storage then, and answers a readings line on demand',
+    'writes one line for each request the script answered, with the readings of the storage then and what the gateway spent; takes a changed script at the next request, and a step that says and calls',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const home = join(root, 'home')
@@ -138,6 +159,25 @@ describe('the lab assembly says what the storage counted at each model request',
       expect(committed(steps[0])).toBeGreaterThan(0)
       expect(committed(steps[1])).toBeGreaterThan(committed(steps[0]))
       expect(read(steps[1])).toBeGreaterThan(read(steps[0]))
+
+      writeFileSync(script, JSON.stringify(FOLLOWING))
+      expect((await omne(['send-input', '--session', session, '--text', NEXT_WORDS])).status).toBe(
+        0,
+      )
+      let history = ''
+      await until(async () => {
+        history = (await omne(['read-history', '--session', session])).stdout
+        return (history.match(/run\.terminal: .* ended: completed/gu) ?? []).length === 2
+      }, 'the second run to end')
+      const all = linesOf(serving.out(), 'lab-step')
+      expect(all.map(step => step['step'])).toEqual([0, 1, 0, 1])
+      expect(history).toContain(generatedText(4, 120))
+      expect(history).toContain('[tool call Files lm_r0002_s0001_c0001]')
+      expect(history).toContain('第二轮好了。')
+      const spent = all.map(step => Number(step['gatewayMs']))
+      expect(spent[0]).toBe(0)
+      for (const [at, value] of spent.entries())
+        if (at > 0) expect(value).toBeGreaterThan(spent[at - 1] ?? Number.NaN)
 
       serving.child.stdin?.write('readings\n')
       await until(() => linesOf(serving.out(), 'lab-storage').length === 1, 'the readings line')
