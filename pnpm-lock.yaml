@@ -347,6 +347,9 @@ catalogs:
     oxlint:
       specifier: 1.88.0
       version: 1.88.0
+    pdfjs-dist:
+      specifier: 6.5.438
+      version: 6.5.438
     quickjs-wasi:
       specifier: 3.6.2
       version: 3.6.2
@@ -742,6 +745,9 @@ importers:
       happy-dom:
         specifier: 'catalog:'
         version: 21.0.4
+      pdfjs-dist:
+        specifier: 'catalog:'
+        version: 6.5.438
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -5935,7 +5941,7 @@ importers:
         version: link:../media-contract
       unpdf:
         specifier: 'catalog:'
-        version: 2.2.1
+        version: 2.2.1(pdfjs-dist@6.5.438)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -6109,7 +6115,7 @@ importers:
         version: 19.3.0(react@19.3.0)
       unpdf:
         specifier: 'catalog:'
-        version: 2.2.1
+        version: 2.2.1(pdfjs-dist@6.5.438)
       xlsx:
         specifier: 'catalog:'
         version: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
@@ -15495,6 +15501,10 @@ packages:
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
 
+  pdfjs-dist@6.5.438:
+    resolution: {integrity: sha512-vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHOg1JYOvLhP756boddFxpA==}
+    engines: {node: '>=22.13.0 || >=24'}
+
   pe-library@0.4.1:
     resolution: {integrity: sha512-eRWB5LBz7PpDu4PUlwT0PhnQfTQJlDDdPa35urV4Osrm0t0AqQFGn+UIkU3klZvwJ8KPO3VbBFsXquA6p6kqZw==}
     engines: {node: '>=12', npm: '>=6'}
@@ -16599,6 +16609,9 @@ packages:
 
   zwitch@2.0.4:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
+
+ignoredOptionalDependencies:
+  - '@napi-rs/canvas'
 
 snapshots:
 
@@ -22226,6 +22239,8 @@ snapshots:
 
   pathe@2.0.3: {}
 
+  pdfjs-dist@6.5.438: {}
+
   pe-library@0.4.1: {}
 
   picocolors@1.1.1: {}
@@ -23215,7 +23230,9 @@ snapshots:
 
   universalify@2.0.1: {}
 
-  unpdf@2.2.1: {}
+  unpdf@2.2.1(pdfjs-dist@6.5.438):
+    optionalDependencies:
+      pdfjs-dist: 6.5.438
 
   unpipe@1.0.0: {}
 

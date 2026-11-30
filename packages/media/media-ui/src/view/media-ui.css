@@ -207,6 +207,22 @@
     max-width: 100%;
     height: auto;
   }
+  /* A reader fills the column its host gives it: the tool rows stay, and only its stage scrolls. */
+  .omne-media-pages,
+  .omne-word-reader,
+  .omne-office-reader {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+    min-height: 0;
+  }
+  .omne-media-stage {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+  }
   .omne-media-pages nav {
     display: flex;
     align-items: center;
@@ -244,9 +260,6 @@
 
 @layer omne-builtin {
   .omne-office-reader {
-    display: grid;
-    min-width: 0;
-    gap: var(--omne-space-inline);
-    container-type: inline-size;
+    container-type: size;
   }
 }
