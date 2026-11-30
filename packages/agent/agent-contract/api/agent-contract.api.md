@@ -251,6 +251,7 @@
 - `LoopExtensionImplementation` · `extensions.d.ts`
 - `LoopFacts` · `evaluation.d.ts`
 - `LoopFailure` · `loop-record.d.ts`
+- `LoopFailureCause` · `loop-record.d.ts`
 - `LoopFinishTarget` · `loop-record.d.ts`
 - `LoopHumanWait` · `loop-record.d.ts`
 - `LoopIssueTarget` · `loop-record.d.ts`
@@ -3388,6 +3389,7 @@ export {};
 
 ```ts
 import { type Outcome } from '@omne-harness/operation-result';
+import type { ModelCallId, ModelFault } from '@omne-harness/model-contract';
 import type { Failure } from './evaluation.ts';
 import type { ActionId, AgentOperationId, CardRoundId, ConsumptionId, DurableEvidence, InputBatchId, PassageId } from './identity.ts';
 import type { DenialCategory } from './passages.ts';
@@ -3420,12 +3422,26 @@ export type LoopActTarget = Readonly<{
     actions: readonly ActionId[];
 }>;
 export type LoopEffectTarget = LoopIssueTarget | LoopActTarget;
+export type LoopFailureCause = Readonly<{
+    kind: 'no-reply';
+    call: ModelCallId;
+    fault: ModelFault | null;
+}> | Readonly<{
+    kind: 'cannot-fit';
+    reason: 'fixed' | 'after-compaction';
+}> | Readonly<{
+    kind: 'compaction-failed' | 'message-rejected';
+}>;
 export type LoopFailure = Readonly<{
-    category: 'exception' | 'invariant' | 'rejected';
-    failureKind: Failure['kind'];
     diagnostic: string;
     at: string;
-}>;
+}> & (Readonly<{
+    kind: 'node-failed';
+    category: 'exception' | 'invariant' | 'rejected';
+    failureKind: Failure['kind'];
+}> | Readonly<{
+    kind: 'extension-stop';
+}> | LoopFailureCause);
 export type LoopFinishTarget = Readonly<{
     kind: 'finish';
     outcome: Readonly<{
@@ -3450,7 +3466,8 @@ export type LoopAnswer = Readonly<{
 }> | Readonly<{
     kind: 'failed';
     consumption: ConsumptionId | null;
-    cause: string;
+    cause: LoopFailureCause;
+    diagnostic: string;
 }>;
 export type NeededCompaction = Extract<Preparation, {
     kind: 'needs-compaction';
@@ -3471,6 +3488,7 @@ export type LoopOutcome = Readonly<{
 export type LoopVerdict = Readonly<{
     kind: 'allowed';
     concurrent: boolean;
+    request: DurableEvidence | null;
 }> | Readonly<{
     kind: 'denied';
     by: string;

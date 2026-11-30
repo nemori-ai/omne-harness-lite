@@ -252,7 +252,12 @@ describe('a loop execution in the Session log', () => {
         outcome: 'go',
         effect: null,
       },
-      { kind: 'judged', call: 2, action, verdict: { kind: 'allowed', concurrent: false } },
+      {
+        kind: 'judged',
+        call: 2,
+        action,
+        verdict: { kind: 'allowed', concurrent: false, request: null },
+      },
     ]
     const batch: LoopRecordEntry = {
       kind: 'asked',

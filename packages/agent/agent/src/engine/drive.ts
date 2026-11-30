@@ -40,7 +40,7 @@ import { diagnosticOf } from '../loop/diagnostic.ts'
 import { agentEvidence, stepOf } from '../loop/identities.ts'
 import { placeholderCandidate, toolResultCandidate } from '../loop/tools.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
-import { admissionPlace, admitAsking, sourceHalt } from './admission-steps.ts'
+import { admissionPlace, admitAsking, allowedRequest, sourceHalt } from './admission-steps.ts'
 import { BatchSteps } from './batch-steps.ts'
 import { CardSteps, plainData } from './card-steps.ts'
 import type { AgentMeasurer } from '../measure.ts'
@@ -651,10 +651,11 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (decision.kind === 'deny') return blocked('admission', decision.reason)
     if (decision.kind === 'undecidable') return blocked('admission', decision.diagnostic)
     if (decision.kind !== 'allow') return 'idle'
-    const prepared = await requests.prepare({ ...input, effectiveArguments, definition })
-    if ('failure' in prepared) return unjudged(prepared.failure)
+    const allowed = { action, original: tool.original, effectiveArguments, definition }
+    const prepared = await allowedRequest(this, requests, allowed)
+    if ('unprepared' in prepared) return unjudged(prepared.unprepared)
     const issued: LoopRecordEntry = { kind: 'issued', call, target }
-    return this.life.intend(read, call, 'issue', action, prepared.ok, issued)
+    return this.life.intend(read, call, 'issue', action, prepared.request, issued)
   }
 
   private async started(read: LoopRecordRead, view: LoopRecordView): Promise<Step | null> {

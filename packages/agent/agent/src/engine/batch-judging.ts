@@ -6,6 +6,7 @@ import {
   loopHumanWaits,
   type ActionId,
   type AdmissionDecision,
+  type DurableEvidence,
   type LoopCard,
   type LoopRecordEntry,
   type LoopRecordRead,
@@ -14,6 +15,7 @@ import {
 } from '@omne-harness/agent-contract'
 import {
   admissionPlace,
+  allowedRequest,
   askAdmission,
   ASKED_AGAIN,
   CLOSED_UNANSWERED,
@@ -21,6 +23,7 @@ import {
   type Asked,
   sourceHalt,
 } from './admission-steps.ts'
+import { toolRequestMaterial } from '../loop/tools.ts'
 import type { BatchCall, BatchSteps } from './batch-steps.ts'
 import { asking, plainData } from './card-steps.ts'
 import type { LoopDrive, Step } from './drive.ts'
@@ -63,13 +66,16 @@ export class BatchJudging<P, B extends ContentBlock> {
     if (entries.length === 0 && asks.length === 0) return this.present(read, view, waiting)
     const first = await this.ask(read, batch, asks)
     if (first.kind !== 'asked') return this.halt(read, view, batch, first)
-    const opened = this.decide(read, view, batch.call, asks, first, entries)
+    const kept = new Map<ActionId, AdmissionAsk>()
+    const opened = this.decide(read, view, batch.call, asks, first, entries, kept)
     if (waiting.length > 0 && entries.some(entry => entry.kind === 'judged')) {
-      const again = await this.again(read, view, batch, waiting)
+      const again = await this.again(read, view, batch, waiting, kept)
       if (again.kind !== 'asked') return this.halt(read, view, batch, again)
       entries.push(...again.entries)
     }
-    const step = await this.save(read, view, batch.call, entries)
+    const fixed = await this.fixed(entries, kept)
+    if (!Array.isArray(fixed)) return this.halt(read, view, batch, fixed)
+    const step = await this.save(read, view, batch.call, fixed)
     if (step === 'progress') for (const round of opened) this.host.cards.opened(round)
     return step
   }
@@ -121,14 +127,21 @@ export class BatchJudging<P, B extends ContentBlock> {
     view: LoopRecordView,
     call: number,
     asks: readonly Asking[],
-    first: Readonly<{ decisions: readonly Decided[]; passages: readonly Asked['passage'][] }>,
+    first: Readonly<{
+      decisions: readonly Decided[]
+      settled: readonly string[]
+      passages: readonly Asked['passage'][]
+    }>,
     entries: LoopRecordEntry[],
+    kept: Map<ActionId, AdmissionAsk>,
   ): readonly LoopCard['round'][] {
     const { cards } = this.host
     const opened: LoopCard['round'][] = []
     for (const [at, { ask, concurrent }] of asks.entries()) {
       const decision = first.decisions[at]!
       const place = admissionPlace(call, ask.action)
+      if (decision.kind === 'allow')
+        kept.set(ask.action, { ...ask, effectiveArguments: first.settled[at]! })
       if (decision.kind !== 'need-decision')
         entries.push(judged(call, ask.action, verdictOf(decision, concurrent)))
       else if (cards.repeats(read, view, place, decision.card))
@@ -226,10 +239,18 @@ export class BatchJudging<P, B extends ContentBlock> {
     batch: BatchCall,
     asks: readonly Asking[],
   ): Promise<
-    Halt | Moved | Readonly<{ kind: 'asked'; decisions: Decided[]; passages: Asked['passage'][] }>
+    | Halt
+    | Moved
+    | Readonly<{
+        kind: 'asked'
+        decisions: Decided[]
+        settled: string[]
+        passages: Asked['passage'][]
+      }>
   > {
     const mark = { id: this.batchId(batch), pass: randomUUID() }
     const decisions: Decided[] = []
+    const settled: string[] = []
     const passages: Asked['passage'][] = []
     for (const { ask, last } of asks) {
       const asked = await askAdmission(this.host, read, last, ask, mark)
@@ -242,9 +263,10 @@ export class BatchJudging<P, B extends ContentBlock> {
       if (decision.kind === 'undecidable')
         return { kind: 'undecidable', reason: decision.diagnostic }
       decisions.push(decision)
+      settled.push(asked.ok.effectiveArguments)
       passages.push(asked.ok.passage)
     }
-    return { kind: 'asked', decisions, passages }
+    return { kind: 'asked', decisions, settled, passages }
   }
 
   // Asked again without its card, a waiting action that no longer needs the person is withdrawn, unless they answered.
@@ -253,6 +275,7 @@ export class BatchJudging<P, B extends ContentBlock> {
     view: LoopRecordView,
     batch: BatchCall,
     waiting: readonly Waiting[],
+    kept: Map<ActionId, AdmissionAsk>,
   ): Promise<Halt | Moved | Readonly<{ kind: 'asked'; entries: LoopRecordEntry[] }>> {
     const asked = await this.ask(
       read,
@@ -268,11 +291,14 @@ export class BatchJudging<P, B extends ContentBlock> {
       if (typeof left !== 'object' || !('answered' in left)) return { kind: 'step', step: left }
       if (left.answered !== null)
         entries.push({ kind: 'card-answered', round: last.round, answer: plainData(left.answered) })
-      else
+      else {
         entries.push(
           { kind: 'card-closed', round: last.round, why: 'superseded' },
           judged(batch.call, ask.action, verdictOf(decision, concurrent)),
         )
+        if (decision.kind === 'allow')
+          kept.set(ask.action, { ...ask, effectiveArguments: asked.settled[at]! })
+      }
     }
     return { kind: 'asked', entries }
   }
@@ -332,6 +358,49 @@ export class BatchJudging<P, B extends ContentBlock> {
     })
   }
 
+  private async fixed(
+    entries: readonly LoopRecordEntry[],
+    kept: ReadonlyMap<ActionId, AdmissionAsk>,
+  ): Promise<LoopRecordEntry[] | Halt | Moved> {
+    const out: LoopRecordEntry[] = []
+    for (const entry of entries) {
+      if (entry.kind !== 'judged' || entry.verdict.kind !== 'allowed') {
+        out.push(entry)
+        continue
+      }
+      const ask = kept.get(entry.action)
+      if (ask === undefined) throw new TypeError(`${entry.action} is allowed without its ask`)
+      const request = await this.requested(ask)
+      if (!('evidence' in request)) return request
+      out.push({ ...entry, verdict: { ...entry.verdict, request: request.evidence } })
+    }
+    return out
+  }
+
+  private async requested(
+    ask: AdmissionAsk,
+  ): Promise<Readonly<{ evidence: DurableEvidence }> | Halt | Moved> {
+    const { host } = this
+    const requests = host.deps.toolRequests
+    if (requests === undefined)
+      return { kind: 'undecidable', reason: 'no trusted Tool request source is assembled' }
+    const prepared = await allowedRequest(host, requests, ask)
+    if ('unprepared' in prepared) {
+      const failure = prepared.unprepared
+      return sourceHalt(failure) ?? { kind: 'step', step: await host.unless(failure) }
+    }
+    const { request } = prepared
+    const kept = await host.deps.materials.preserve({
+      ...host.at(),
+      identity: `${host.execution}/${ask.action}/allowed`,
+      consumer: request.consumer,
+      value: toolRequestMaterial(request),
+      readers: 'until-release',
+    })
+    if ('failure' in kept) return { kind: 'step', step: await host.unless(kept.failure) }
+    return { evidence: kept.ok }
+  }
+
   private batchId(batch: BatchCall) {
     const id = `${this.host.execution}/act/${batch.call}`
     return minted(decodeActionBatchId(id), id)
@@ -355,6 +424,6 @@ function verdictOf(
   concurrent: boolean,
 ): LoopVerdict {
   return decision.kind === 'allow'
-    ? { kind: 'allowed', concurrent }
+    ? { kind: 'allowed', concurrent, request: null }
     : { kind: 'denied', by: 'admission', reason: decision.reason, category: decision.category }
 }

@@ -15,6 +15,8 @@ import {
   type PassageId,
 } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
+import type { ToolInvokeRequest } from '@omne-harness/tool-contract'
+import { canonical } from '../canonical.ts'
 import type { HandBack } from '../loop/tools.ts'
 import {
   asking,
@@ -25,10 +27,9 @@ import {
   type Replied,
 } from './card-steps.ts'
 import type { LoopDrive, Step } from './drive.ts'
-import { minted } from './requests.ts'
+import { loopConsumer, minted } from './requests.ts'
 
-// Admission judges an action once its chain went on. When it needs a person, a card asks; the answer goes back to
-// admission, which judges again with it.
+// Admission judges an action once its chain went on; a card asks a person, and admission judges again with the answer.
 
 export type AdmissionAsk = Readonly<{
   action: ActionId
@@ -47,6 +48,28 @@ export const sourceHalt = (
     : failure.kind === 'denied'
       ? { kind: 'undecidable', reason: 'the port refused to judge this action' }
       : null
+
+type ToolRequests = NonNullable<LoopDrive<unknown, ContentBlock>['deps']['toolRequests']>
+
+/** The request the trusted source prepares for an allowed action is that action as judged; any other is invalid (Agent SPEC 256). */
+export async function allowedRequest<P, B extends ContentBlock>(
+  host: LoopDrive<P, B>,
+  requests: ToolRequests,
+  { action, original, effectiveArguments, definition }: AdmissionAsk,
+): Promise<Readonly<{ request: ToolInvokeRequest }> | Readonly<{ unprepared: Failure }>> {
+  const consumer = loopConsumer(host.execution, action)
+  const input = { ...host.at(), action, original, effectiveArguments, consumer, definition }
+  const prepared = await requests.prepare(input)
+  if ('failure' in prepared) return { unprepared: prepared.failure }
+  const request = prepared.ok
+  const same =
+    canonical(request.consumer) === canonical(consumer) &&
+    request.arguments.effective === effectiveArguments &&
+    canonical(request.availability.definition) === canonical(definition)
+  if (same) return { request }
+  const reason = `the request for ${action} is not the allowed action`
+  return { unprepared: { kind: 'invalid', field: 'toolRequests', reason } }
+}
 
 export type Admitted =
   | Readonly<{ kind: 'step'; step: Step }>

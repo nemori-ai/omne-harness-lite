@@ -503,6 +503,16 @@ describe('reading a stored entry', () => {
       agentPassed(6, 'before_terminal', 'veto'),
       { kind: 'reminded', call: 0, point: 'execution_started', action: null, index: 0 },
       ...BATCH_ENTRIES,
+      {
+        kind: 'judged',
+        call: 3,
+        action: action('kept'),
+        verdict: {
+          kind: 'allowed',
+          concurrent: false,
+          request: { owner: 'agent', record: 'kept', revision: '1', digest: 'sha256:kept' },
+        },
+      },
       CANCELLED,
       finished('fail'),
     ] satisfies LoopRecordEntry[]
@@ -555,7 +565,7 @@ const allowed = (call: number, name: string, concurrent = false): LoopRecordEntr
   kind: 'judged',
   call,
   action: action(name),
-  verdict: { kind: 'allowed', concurrent },
+  verdict: { kind: 'allowed', concurrent, request: null },
 })
 const denied = (call: number, name: string): LoopRecordEntry => ({
   kind: 'judged',
@@ -1164,7 +1174,7 @@ describe('nested actions on a loop execution record', () => {
     ordinal,
     verdict,
   })
-  const ALLOW: LoopVerdict = { kind: 'allowed', concurrent: false }
+  const ALLOW: LoopVerdict = { kind: 'allowed', concurrent: false, request: null }
   const DENY: LoopVerdict = { kind: 'denied', by: 'admission', reason: 'no', category: 'rule' }
   const out = [ADOPTED, act(1, 'a'), ...beforeAct(1, 'a'), allowed(1, 'a'), sent(1, 'a')]
   const nestedPass = [

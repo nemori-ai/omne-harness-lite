@@ -91,7 +91,7 @@ export type LoopOutcome =
   | Readonly<{ kind: 'fail'; failure: LoopFailure }>
 
 export type LoopVerdict =
-  | Readonly<{ kind: 'allowed'; concurrent: boolean }>
+  | Readonly<{ kind: 'allowed'; concurrent: boolean; request: DurableEvidence | null }>
   | Readonly<{
       kind: 'denied'
       by: string

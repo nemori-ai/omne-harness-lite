@@ -1,5 +1,5 @@
 import type { ContentBlock } from '@omne-harness/content-block'
-import { resolveToolInvocationRef, type ToolDefinition } from '@omne-harness/tool-contract'
+import { resolveToolInvocationRef } from '@omne-harness/tool-contract'
 import type { Message } from '@omne-harness/message'
 import {
   loopSendable,
@@ -23,6 +23,7 @@ import { agentEvidence, toolConsumption } from '../loop/identities.ts'
 import {
   answeredCandidate,
   deniedCandidate,
+  fixedRequestOf,
   placeholderCandidate,
   toolPlaceholderProduced,
   toolResultCandidate,
@@ -32,12 +33,10 @@ import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import { slotIndex, type OutsideCall, type Stance, type Unanswered } from './call-life.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { askedAction, type ActCall } from './model-call.ts'
-import { admissionPlace, chosenArguments, guidanceWords } from './admission-steps.ts'
+import { admissionPlace, guidanceWords } from './admission-steps.ts'
 import { BatchJudging } from './batch-judging.ts'
 import { isSaid } from './message-steps.ts'
-import { conclusionsOf, effectOf, rewrittenArguments } from './passes.ts'
 import { toolAnswer } from './reading.ts'
-import { loopConsumer } from './requests.ts'
 import { toolResultOf } from './result-steps.ts'
 
 // A batch is the actions of one model reply: each is judged on its own, then the denied take their slots and the
@@ -154,60 +153,24 @@ export class BatchSteps<P, B extends ContentBlock> {
   private async send(read: LoopRecordRead, batch: BatchCall, index: number): Promise<Step> {
     const { host } = this
     const { call } = batch
-    const proposed = await this.proposed(batch, index)
-    if ('failure' in proposed) return this.host.unless(proposed.failure)
-    const { action, original } = proposed.ok
-    const requests = host.deps.toolRequests
-    if (requests === undefined) throw new TypeError(`call ${call} sends with no request source`)
-    const consumer = loopConsumer(host.execution, action)
-    const input = { ...host.at(), action, original, consumer }
-    const described = await requests.describe({
-      ...input,
-      effectiveArguments: proposed.ok.effectiveArguments,
-    })
-    if ('failure' in described) return host.unless(described.failure)
-    if (described.ok.kind !== 'tool') return host.halt('invariant', `${action}: no longer a tool`)
-    const effectiveArguments = this.leftBy(read, batch, proposed.ok, described.ok.definition)
-    const definition = described.ok.definition.adoption
-    const prepared = await requests.prepare({ ...input, effectiveArguments, definition })
-    if ('failure' in prepared) return host.unless(prepared.failure)
-    const sent: LoopRecordEntry = { kind: 'sent', call, action }
-    const verdicts = host.folded(read).acts.flatMap(act => (act.call === call ? [act.verdict] : []))
-    const batchDecision = agentEvidence(`${host.execution}/loop/call-${call}/batch`, verdicts)
-    const request = { ...prepared.ok, batchDecision }
-    return host.life.intend(read, call, `sent-${index}`, action, request, sent)
-  }
-
-  // The arguments go out as the before-call pass left them: recomputed from its recorded conclusions.
-  private leftBy(
-    read: LoopRecordRead,
-    batch: BatchCall,
-    { action, original, effectiveArguments }: ActCall,
-    definition: ToolDefinition,
-  ): string {
-    const before = this.host
-      .folded(read)
-      .passes.find(
-        pass =>
-          pass.call === batch.call && pass.point === 'before_action' && pass.action === action,
+    const acts = host.folded(read).acts.filter(act => act.call === call)
+    const act = acts[index]
+    const verdict = act?.verdict
+    if (act === undefined || verdict?.kind !== 'allowed' || verdict.request === null)
+      throw new TypeError(
+        `call ${call} sends action ${index} without the request it was allowed with`,
       )
-    if (before?.outcome !== 'go') throw new TypeError(`${action} is sent before its pass went on`)
-    const subject = {
-      action,
-      original,
-      effectiveArguments,
-      definition,
-      batch: batch.target.actions,
-    }
-    const effect = effectOf(subject, conclusionsOf(read.entries, before))
-    return (
-      chosenArguments(
-        read,
-        this.host.cards.rounds(this.host.folded(read), admissionPlace(batch.call, action)).at(-1),
-      ) ??
-      rewrittenArguments(effect) ??
-      effectiveArguments
+    const kept = await host.deps.materials.read({ ...host.access, source: verdict.request })
+    if ('failure' in kept) return host.unless(kept.failure)
+    const allowed = fixedRequestOf(kept.ok)
+    if (allowed === null) throw new TypeError(`${act.action} keeps no Tool request`)
+    const batchDecision = agentEvidence(
+      `${host.execution}/loop/call-${call}/batch`,
+      acts.map(each => each.verdict),
     )
+    const sent: LoopRecordEntry = { kind: 'sent', call, action: act.action }
+    const request = { ...allowed, batchDecision }
+    return host.life.intend(read, call, `sent-${index}`, act.action, request, sent)
   }
 
   async settle(

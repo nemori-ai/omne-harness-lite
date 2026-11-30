@@ -184,7 +184,7 @@ export class NestedSteps<P, B extends ContentBlock> {
           category: decision.category,
         })
       case 'allow':
-        return this.conclude(read, position, { kind: 'allowed', concurrent: false })
+        return this.conclude(read, position, { kind: 'allowed', concurrent: false, request: null })
     }
   }
 

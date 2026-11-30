@@ -1,9 +1,10 @@
 // @module-tag slow
 import { afterEach, expect, it } from 'vitest'
+import { testAdoption, testEvidence, testToolDefinition } from '@omne-harness/agent/testing'
 import type { LoopScript } from '@omne-harness/agent-contract/testing'
 import { succeed } from '@omne-harness/operation-result'
 import { appendedTo, entriesOf, openLoop, silent } from './loop-world.ts'
-import { openW2World, replyText, toolCallBlock, type W2World } from './w2-world.ts'
+import { openW2World, preparedRequest, replyText, toolCallBlock, type W2World } from './w2-world.ts'
 
 const worlds: W2World[] = []
 afterEach(async () => {
@@ -46,6 +47,76 @@ it("hands a batch action over with the batch's decision and the scope budget, th
     { budget: 1, decided: true },
     { budget: 1, decided: false },
   ])
+})
+
+const actOnce: LoopScript = async call => {
+  await call('take')
+  const reply = (await call('model')) as Readonly<{
+    actions: readonly Readonly<{ id: string }>[]
+  }>
+  await call('act', { ids: reply.actions.map(action => action.id) })
+  return call('finish', 'read')
+}
+const suggesting = () =>
+  ({ parts: [toolCallBlock('call-read')], reason: 'tool-suggestions' }) as const
+
+type Asked = Parameters<typeof preparedRequest>[0]
+const elsewhere = (input: Asked): Asked => ({ ...input, effectiveArguments: '{"path":"x"}' })
+const otherTool = (input: Asked): Asked => ({ ...input, definition: testAdoption('w2-other') })
+const otherCall = (input: Asked): Asked => ({
+  ...input,
+  consumer: { ...input.consumer, position: 'another-action' },
+})
+
+it.each([
+  ['a batch action', 'arguments', actOnce, elsewhere],
+  ['a batch action', 'definition', actOnce, otherTool],
+  ['a batch action', 'consumer', actOnce, otherCall],
+  ['the program call', 'arguments', reader, elsewhere],
+])(
+  'fails the execution when the trusted source prepares %s with other %s than allowed',
+  async (_, field, script, drift) => {
+    const w = await openLoop(worlds, script, {
+      model: suggesting,
+      tool: () => ({ content: [replyText('read', 'read')] }),
+      toolRequests: { prepare: async input => ({ ok: preparedRequest(drift(input)) }) },
+    })
+    await w.createSession(`drift-${script === reader ? 'program' : 'batch'}-${field}`)
+    await w.accept('in-1', 'read it')
+    await w.until(async () => (await w.lastOutcome()) === 'failed', 15_000)
+    const [ended] = w.endedRuns()
+    if (ended === undefined) throw new Error('the Run did not end')
+    const end = await w.runEnd(ended.run)
+    expect(end).toMatchObject({
+      conclusion: 'fail',
+      failure: { kind: 'node-failed', category: 'rejected' },
+    })
+    expect(JSON.stringify(end)).toContain('is not the allowed action')
+    expect(w.tools.invoke.calls).toHaveLength(0)
+  },
+)
+
+it('hands Tool the request kept when the action was allowed, though the tool is described anew after that', async () => {
+  let judged = false
+  const described = (name: string) => testToolDefinition(testAdoption(name))
+  const w = await openLoop(worlds, actOnce, {
+    model: suggesting,
+    tool: () => ({ content: [replyText('read', 'read')] }),
+    toolRequests: {
+      describe: async () => ({
+        ok: { kind: 'tool', definition: described(judged ? 'w2-read_file-next' : 'w2-read_file') },
+      }),
+    },
+  })
+  w.admission.always(async () => {
+    judged = true
+    return succeed({ kind: 'allow', evidence: testEvidence('admission/allowed') })
+  })
+  await w.createSession('tool-request-kept')
+  await w.accept('in-1', 'read it')
+  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  const sent = w.tools.invoke.calls.map(({ request }) => request.availability.definition)
+  expect(sent).toEqual([testAdoption('w2-read_file')])
 })
 
 it('puts the answer a trusted source gave for a call into history as its result, not as a permission left undecided', async () => {

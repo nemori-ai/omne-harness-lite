@@ -243,19 +243,24 @@ function plainJson(value: unknown): unknown {
   }
 }
 
-function fixedToolRequest(consumer: ToolInvokeRequest['consumer']): ToolInvokeRequest {
+type RequestInput = Parameters<NonNullable<Dependencies['toolRequests']>['prepare']>[0]
+
+// Built from what it is asked for, as the trusted source is: the arguments and the definition are the judged ones.
+export function preparedRequest(input: RequestInput): ToolInvokeRequest {
+  const { consumer, definition, effectiveArguments: effective } = input
   const adoption = (name: string) => testAdoption(`w2-${name}`)
+  const original = JSON.stringify(plainJson(input.original.arguments))
   return ok(
     judgeToolInvokeRequest({
       availability: {
         kind: 'available',
         executor: adoption('executor'),
         layer: { kind: 'official' },
-        definition: adoption('read_file'),
+        definition,
         name: 'read_file',
       },
       command: null,
-      arguments: { original: '{}', effective: '{}', complete: true },
+      arguments: { original, effective, complete: true },
       label: { intent: null, tool: 'read_file', command: null, preview: '' },
       settings: adoption('settings'),
       context: adoption('context'),
@@ -343,7 +348,7 @@ export async function openW2World(options: W2Options) {
       ok: { kind: 'tool', definition: testToolDefinition(testAdoption('w2-read_file')) },
     }),
     prepare: async input => {
-      const request = fixedToolRequest(input.consumer)
+      const request = preparedRequest(input)
       toolRequests.push(request)
       return { ok: request }
     },

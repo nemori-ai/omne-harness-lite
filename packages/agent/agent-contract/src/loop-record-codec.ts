@@ -485,11 +485,14 @@ function position(entry: Plain): Read<Readonly<{ parent: ActionId; ordinal: numb
 function verdict(value: unknown): Read<LoopVerdict> {
   if (!isPlain(value)) return fail('the verdict is not an object')
   if (value['kind'] === 'allowed') {
-    const read = fields(value, ['kind', 'concurrent'], 'the verdict')
+    const read = fields(value, ['kind', 'concurrent', 'request'], 'the verdict')
     if (!('ok' in read)) return read
     const { concurrent } = read.ok
     if (typeof concurrent !== 'boolean') return fail('the concurrency is not a boolean')
-    return succeed({ kind: 'allowed', concurrent })
+    if (read.ok['request'] === null) return succeed({ kind: 'allowed', concurrent, request: null })
+    const request = judgeEvidence(read.ok['request'])
+    if (!('ok' in request)) return fail('the allowed request is not evidence')
+    return succeed({ kind: 'allowed', concurrent, request: request.ok })
   }
   if (value['kind'] !== 'denied') return fail('the verdict is unknown')
   const read = fields(value, ['kind', 'by', 'reason', 'category'], 'the verdict')
