@@ -208,11 +208,22 @@ describe('the body of an admitted call', () => {
     const p = process(sqlite)
     const input = p.admit('paged', requestOf(20_000))
     expect(await p.commands.admit(input)).toHaveProperty('ok')
+    expect(await p.commands.loadRequest(input)).toEqual({ ok: input.request })
     p.reads.length = 0
     expect(await p.commands.loadRequest(input)).toEqual({ ok: input.request })
     const bodyReads = p.reads.filter(read => read.handler === 'model.request')
     expect(bodyReads).toHaveLength(chunkRows(sqlite, 'mcall_paged').length)
     for (const read of bodyReads) expect(read.bytes).toBeLessThan(CHUNK_BYTES + 4096)
+  })
+
+  it('hands the request it admitted to the send in the same process, with no body read', async () => {
+    const sqlite = sqliteStorage()
+    const p = process(sqlite)
+    const input = p.admit('kept', requestOf(20_000))
+    expect(await p.commands.admit(input)).toHaveProperty('ok')
+    p.reads.length = 0
+    expect(await p.commands.loadRequest(input)).toEqual({ ok: input.request })
+    expect(p.reads.filter(read => read.handler === 'model.request')).toEqual([])
   })
 
   it('does not admit on the chunks of another input', async () => {

@@ -7,6 +7,7 @@ import {
   type ModelOperationId,
   type VisibleBlock,
 } from '@omne-harness/model-contract'
+import { isJudgedModelRequest } from '@omne-harness/model-contract/provider'
 import {
   hasRecoveryWork,
   type Binding,
@@ -165,6 +166,33 @@ function admittedBody(tenant: string, staged: Staged): AdmittedBody | null {
   const call = staged.write.call
   if (call === undefined) return null
   return { tenant, call: call.state.call, digest: call.requestDigest, request: staged.write.body }
+}
+
+const ADMITTED_BODIES = 16
+
+class AdmittedBodies {
+  readonly #held = new Map<string, FixedModelRequest>()
+
+  keep(body: AdmittedBody): void {
+    if (!isJudgedModelRequest(body.request)) return
+    const key = JSON.stringify([body.tenant, body.call])
+    this.#held.delete(key)
+    this.#held.set(key, body.request)
+    if (this.#held.size <= ADMITTED_BODIES) return
+    const oldest = this.#held.keys().next().value
+    if (oldest !== undefined) this.#held.delete(oldest)
+  }
+
+  take(tenant: string, call: ModelCallId): FixedModelRequest | undefined {
+    const key = JSON.stringify([tenant, call])
+    const held = this.#held.get(key)
+    this.#held.delete(key)
+    return held
+  }
+
+  drop(tenant: string, call: ModelCallId): void {
+    this.#held.delete(JSON.stringify([tenant, call]))
+  }
 }
 
 const refOf = (body: AdmittedBody) => ({
@@ -600,6 +628,7 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
   const unresolved = new Unresolved(unresolvedLimit)
   const generations = new Generations()
   const swept = new Set<string>()
+  const admittedBodies = new AdmittedBodies()
   let current: Attempt | null = null
 
   const active = (): Attempt => {
@@ -704,7 +733,22 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     read: CallRead,
   ): Promise<Step> {
     const admitted = admittedBody(tenant, staged)
-    if (admitted === null) return commitFacts(domain, tenant, staged, read, null)
+    if (admitted !== null) {
+      const step = await commitAdmitted(domain, tenant, staged, read, admitted)
+      if (step.kind === 'done' && step.failure === null) admittedBodies.keep(admitted)
+      return step
+    }
+    if (stagedCall(staged)?.request === null) admittedBodies.drop(tenant, stagedCallId(staged))
+    return commitFacts(domain, tenant, staged, read, null)
+  }
+
+  async function commitAdmitted(
+    domain: DomainRef,
+    tenant: string,
+    staged: Staged,
+    read: CallRead,
+    admitted: AdmittedBody,
+  ): Promise<Step> {
     // Before a tenant's first admission in this process, delete the chunks no call owns: one
     // process writes the database, so none is in flight. A sweep that did not commit runs again.
     const sweep = !swept.has(tenant)
@@ -858,6 +902,8 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     documents: tenant => active().documents(tenant),
     held: () => active().held(),
     readBody: async (tenant, call) => {
+      const kept = admittedBodies.take(tenant, call)
+      if (kept !== undefined) return succeed(kept)
       const domain = await domainOf(domains, tenant)
       return 'failure' in domain ? domain : readRequestBody(storage, domain.ok, { tenant, call })
     },
