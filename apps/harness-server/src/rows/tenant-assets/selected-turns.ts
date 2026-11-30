@@ -1,4 +1,3 @@
-import type { Context } from '@deepseek-ai/cordis'
 import type { Json, LayerSource } from '@omne-harness/drb-contract'
 import { workspaceCodec, type WorkspaceId } from '@omne-harness/legal-identity'
 import type { InstanceId } from '@omne-harness/workspace-contract'
@@ -12,16 +11,10 @@ export type SelectedMember =
 export type SelectedTurn =
   | Readonly<{
       state: 'adopted'
-      drb: string
       revision: number
       members: readonly SelectedMember[]
     }>
   | Readonly<{ state: 'not-applicable' | 'unreadable'; reason: string }>
-
-export type SelectedTurns = Readonly<{
-  remember(tenant: string, key: string, turn: SelectedTurn): void
-  recall(tenant: string, key: string): SelectedTurn | undefined
-}>
 
 /** The key a workspace source of a turn is adopted under: the turn's, and which source it is. */
 export const memberKey = (turn: string, member: string): string => `${turn}\n${member}`
@@ -54,34 +47,4 @@ export function membersOf(layer: readonly LayerSource[]): readonly SelectedMembe
     members.push(member)
   }
   return members
-}
-
-const KEPT = 1024
-
-/** The turns of this process, the latest ones kept; a turn not kept reads as not known. */
-export function createSelectedTurns(kept = KEPT): SelectedTurns {
-  const turns = new Map<string, SelectedTurn>()
-  const at = (tenant: string, key: string) => `${tenant}\n${key}`
-  return {
-    remember(tenant, key, turn) {
-      const place = at(tenant, key)
-      turns.delete(place)
-      turns.set(place, turn)
-      for (const oldest of turns.keys()) {
-        if (turns.size <= kept) break
-        turns.delete(oldest)
-      }
-    },
-    recall: (tenant, key) => turns.get(at(tenant, key)),
-  }
-}
-
-const books = new WeakMap<object, SelectedTurns>()
-
-export function selectedTurnsOf(ctx: Context): SelectedTurns {
-  const found = books.get(ctx.root)
-  if (found !== undefined) return found
-  const made = createSelectedTurns()
-  books.set(ctx.root, made)
-  return made
 }

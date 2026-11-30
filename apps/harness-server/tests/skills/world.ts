@@ -35,7 +35,7 @@ const NO_OFFICIAL: OfficialSkillPorts = { assets: () => [], directoryOf: () => u
 const NO_WORKSPACE = {
   sources: () => undefined,
   contractOf: () => undefined,
-  selected: () => undefined,
+  drb: () => undefined,
 }
 
 /** One tenant's Skills on real sqlite, called through the Skills author and its binding. */

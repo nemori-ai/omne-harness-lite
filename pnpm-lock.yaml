@@ -1346,6 +1346,9 @@ importers:
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../packages/common/content-block
+      '@omne-harness/drb':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb
       '@omne-harness/goal-protocol':
         specifier: workspace:*
         version: link:../../packages/goal/goal-protocol
