@@ -55,7 +55,7 @@ export interface ProgramCalls {
     target: Readonly<{ tool: string; command: string }>,
     args: Json,
   ): Promise<CallOutcome>
-  unsettled(tenant: TenantId, calls: readonly string[]): Promise<PortRead<readonly string[]>>
+  unsettled(asker: Asker, calls: readonly string[]): Promise<PortRead<readonly string[]>>
   outcome(asker: Asker, call: string): Promise<PortRead<Json>>
 }
 

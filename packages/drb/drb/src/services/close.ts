@@ -59,7 +59,7 @@ async function standingAt(
     consumers?.using(asker.tenant, reached) ?? NOTHING,
     subscriptions?.of(asker.tenant, id) ?? NOTHING,
     schedules?.intending(asker.tenant, id) ?? NOTHING,
-    made.length === 0 ? NOTHING : (programCalls?.unsettled(asker.tenant, made) ?? NOTHING),
+    made.length === 0 ? NOTHING : (programCalls?.unsettled(asker, made) ?? NOTHING),
   ])
   if (users.kind === 'unavailable') return users
   if (subscribers.kind === 'unavailable') return subscribers

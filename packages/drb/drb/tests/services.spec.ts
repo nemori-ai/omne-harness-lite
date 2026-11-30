@@ -116,7 +116,7 @@ describe('building and reading a DRB', () => {
     expect(view.recent.map(entry => entry.what.kind)).toEqual(['created'])
   })
 
-  it('answers a DRB of another tenant and one that never was as not found, and says so when the users cannot be read', async () => {
+  it('answers a DRB of another tenant and one that never was as not found; a port nothing adapts adds no user and no subscriber', async () => {
     const w = world()
     const id = await w.make('Spring', [])
     expect(codeOf(await w.services.manage.show(OTHER, id))).toBe('not-found')
@@ -124,9 +124,14 @@ describe('building and reading a DRB', () => {
     w.ports.without('consumers', 'subscriptions')
     const view = valueOf(await w.services.manage.show(ASKER, id))
     expect([view.users, view.subscribers]).toEqual([
-      { kind: 'unavailable', reason: 'nothing adapts the port "consumers" of DRB now' },
-      { kind: 'unavailable', reason: 'nothing adapts the port "subscriptions" of DRB now' },
+      { kind: 'read', value: [] },
+      { kind: 'read', value: [] },
     ])
+    const away = { kind: 'unavailable' as const, reason: 'the sessions are away' }
+    const given = w.ports.ports()
+    ;(given as { consumers: unknown }).consumers = { ...given.consumers, using: async () => away }
+    expect(valueOf(await w.services.manage.show(ASKER, id)).users).toEqual(away)
+    w.ports.without('consumers', 'subscriptions')
     w.store.unreadable(true)
     expect(await w.services.manage.show(ASKER, id)).toEqual({
       kind: 'basis-unavailable',

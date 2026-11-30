@@ -21,8 +21,24 @@ export function standingOf(drb: DrbBody): Standing {
   return drb.life.state === 'open' ? drb.life.sleep : 'released'
 }
 
-export function actorText(actor: DrbActorBody): string {
-  return actor.kind === 'person' ? '人' : `agent（会话 ${actor.consumer}）`
+/** How a session is said to a person: by the name the session interface gives it, else by the start of its id. */
+export type SessionNaming = (session: string) => string
+const cut = (id: string): string => (id.length > 16 ? `${id.slice(0, 8)}…` : id)
+export const sessionById: SessionNaming = session => `会话 ${cut(session)}`
+export function sessionsNamed(names: ReadonlyMap<string, string>): SessionNaming {
+  return session => {
+    const name = names.get(session)
+    return name === undefined ? sessionById(session) : `会话「${name}」`
+  }
+}
+/** A call as a person reads it: the start of its own id, not the whole reference. */
+export function callText(call: string): string {
+  const id = /call-([0-9a-f]{8})/u.exec(call)
+  return id === null ? cut(call) : `${id[1] ?? ''}…`
+}
+
+export function actorText(actor: DrbActorBody, say: SessionNaming = sessionById): string {
+  return actor.kind === 'person' ? '人' : `agent（${say(actor.consumer)}）`
 }
 
 /** What a person reads of an availability besides its state word: none for ready, the reason or next step else. */
@@ -60,24 +76,24 @@ const LIFE_WORDS = {
   deleted: '删除了它',
 } as const
 
-export function entryText(entry: DrbEntryBody): string {
+export function entryText(entry: DrbEntryBody, say: SessionNaming = sessionById): string {
   const { what } = entry
-  const who = actorText(entry.by)
+  const who = actorText(entry.by, say)
   switch (what.kind) {
     case 'operation':
       return `${who}经成员 ${what.member.join('/')} 做了 ${what.operation}`
     case 'call':
-      return `第 ${String(what.of)} 条的调用是 ${what.call}`
+      return `第 ${String(what.of)} 条的调用是 ${callText(what.call)}`
     case 'no-call':
       return `第 ${String(what.of)} 条没有发出：${what.reason}`
     case 'handoff':
-      return `${who}请会话 ${what.to} 接手`
+      return `${who}请${say(what.to)} 接手`
     case 'used':
-      return `${who}让会话 ${what.consumer} 用它`
+      return `${who}让${say(what.consumer)} 用它`
     case 'left':
-      return `${who}让会话 ${what.consumer} 不再用它`
+      return `${who}让${say(what.consumer)} 不再用它`
     case 'unsettled-at-release':
-      return `调用 ${what.call} 在释放时结局不知道`
+      return `调用 ${callText(what.call)} 在释放时结局不知道`
     default:
       return `${who}${LIFE_WORDS[what.kind]}（第 ${String(what.revision)} 版）`
   }

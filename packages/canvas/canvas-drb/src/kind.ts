@@ -82,7 +82,7 @@ function available(look: Look): Availability {
 /** The DRB resource kind `canvas.pile`: one pile on the canvas of the asker's tenant. */
 export function createCanvasPileKind(ports: CanvasPilePorts): ResourceKind {
   return {
-    title: 'Canvas pile',
+    title: '画布的一叠',
     reference:
       'one pile on the canvas by its id, no scope: {"kind":"canvas.pile","identity":"<pile id>"}',
     resolve: async (ref, asker) => resolved(await lookAt(ports, ref, asker)),

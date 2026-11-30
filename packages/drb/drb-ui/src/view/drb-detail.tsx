@@ -29,6 +29,7 @@ import {
 import { encodeInstant } from '@omne-harness/utc-instant'
 import { useState, type JSX } from 'react'
 import { useReading } from '../model/reading.ts'
+import { useSessionNaming } from '../model/session-names.ts'
 import type { DrbSessionPicker } from '../model/sessions.ts'
 import {
   actorText,
@@ -146,10 +147,11 @@ function Actions({
 function Reading({ view, ...props }: DrbDetailProps & Readonly<{ view: DrbViewBody }>) {
   const { drb } = view
   const word = STANDING_WORD[view.standing]
+  const say = useSessionNaming(props.sessions, props.tenant)
   return (
     <>
       <p>
-        {actorText(drb.createdBy)}建的 · <Ago at={encodeInstant(drb.createdAt)} />
+        {actorText(drb.createdBy, say)}建的 · <Ago at={encodeInstant(drb.createdAt)} />
       </p>
       <FactList aria-label="DRB 的说明">
         <FactRow term="用途">
@@ -160,7 +162,7 @@ function Reading({ view, ...props }: DrbDetailProps & Readonly<{ view: DrbViewBo
         <FactRow term="第几版">{drb.definition.revision}</FactRow>
         {drb.life.state === 'open' ? null : (
           <FactRow term="释放">
-            {actorText(drb.life.by)} · <Ago at={encodeInstant(drb.life.at)} />
+            {actorText(drb.life.by, say)} · <Ago at={encodeInstant(drb.life.at)} />
           </FactRow>
         )}
       </FactList>
@@ -172,7 +174,7 @@ function Reading({ view, ...props }: DrbDetailProps & Readonly<{ view: DrbViewBo
       <Members view={view} {...props} />
       <Section id="drb-users" title="谁在用">
         <PortList read={view.users} empty="没有会话在用它。">
-          {value => value.map(user => user.ref)}
+          {value => value.map(user => say(user.ref))}
         </PortList>
       </Section>
       <Section id="drb-subscribers" title="谁订了">
@@ -187,7 +189,7 @@ function Reading({ view, ...props }: DrbDetailProps & Readonly<{ view: DrbViewBo
           <ul>
             {view.recent.map(entry => (
               <li key={entry.seq}>
-                {entryText(entry)} · <Ago at={encodeInstant(entry.at)} />
+                {entryText(entry, say)} · <Ago at={encodeInstant(entry.at)} />
               </li>
             ))}
           </ul>

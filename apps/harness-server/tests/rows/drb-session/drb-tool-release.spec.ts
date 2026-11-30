@@ -49,6 +49,7 @@ const planned = toolCallsByRequest(body => {
 /** A kind for this test only: a member is a directory on this machine, and gives it as its root. */
 const directoryKind: ResourceKind = {
   title: 'Test directory',
+  reference: 'identity names it',
   resolve: async ref => ({ state: 'found', title: ref.identity, describe: 'a directory' }),
   availability: async () => ({ state: 'ready' }),
   operations: async ref => ({

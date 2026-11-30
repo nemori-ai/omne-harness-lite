@@ -105,6 +105,42 @@ it('opens one: what it is, who made it, its state, its members each with whether
     expect([said, text.includes(said)]).toEqual([said, true])
 })
 
+it('names the sessions as the session interface names them, and cuts the id of one it does not list', async () => {
+  const long = 'b0d9ae489ae5f8713ffc941384613ecf7a5598671f02e19a0084d8f660967c50'
+  const picker: DrbSessionPicker = {
+    list: async () => ({
+      kind: 'listed',
+      sessions: [
+        { session: 'session-1', label: '春季筹备' },
+        { session: 'session-7', label: '写海报' },
+      ],
+    }),
+  }
+  const { page } = await opened(
+    'Spring',
+    {
+      show: () => ({
+        outcome: 'succeeded',
+        body: {
+          ...VIEW,
+          users: {
+            kind: 'read',
+            value: [
+              { ref: 'session-7', idleSince: null },
+              { ref: long, idleSince: null },
+            ],
+          },
+        },
+      }),
+    },
+    { sessions: readerOf(picker) },
+  )
+  const text = page.container.textContent ?? ''
+  for (const said of ['agent（会话「春季筹备」）建的', '「写海报」', '会话 b0d9ae48…'])
+    expect([said, text.includes(said)]).toEqual([said, true])
+  expect(text.includes(long)).toBe(false)
+})
+
 it('says the DRB is not found, and that the basis is unavailable, when show answers so', async () => {
   const gone = await opened('Spring', {
     show: () => ({ outcome: 'not-found', body: refusal('not-found', 'no such DRB', 'list') }),
@@ -202,7 +238,7 @@ it('hands it to a session picked from those that can take it, none chosen by def
   fireEvent.click(page.getByRole('button', { name: '交给某个会话' }))
   await settle()
   // The picker is another module's: it is asked with the tenant as the shell writes it, which it reads itself.
-  expect(askedOf).toEqual([TENANT])
+  expect([...new Set(askedOf)]).toEqual([TENANT])
   const give = screen.getByRole('button', { name: '交给它' }) as HTMLButtonElement
   expect(give.disabled).toBe(true)
   fireEvent.click(screen.getByRole('radio', { name: /回信/ }))

@@ -31,7 +31,7 @@ import {
 } from '@omne-harness/drb-contract'
 import type { Asking } from '../asking.ts'
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
-import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
+import { liveOf, type DrbDependencies } from './context.ts'
 
 const RECENT = 20
 const DEFAULT_SLEEP: SleepPolicy = { kind: 'never', reason: 'no sleep policy was given' }
@@ -106,11 +106,12 @@ async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Ou
   const members = open
     ? await Promise.all(drb.definition.members.map(member => memberView(live.value.asking, member)))
     : null
-  const none = <T>(name: string): PortRead<T> => ({ kind: 'unavailable', reason: NO_PORT(name) })
+  // As in the impact: a port this deployment does not adapt adds nobody; one it adapts and cannot read is not known.
+  const nobody = <T>(): PortRead<readonly T[]> => ({ kind: 'read', value: [] })
   const [users, subscribers] = await Promise.all([
     ports.consumers?.using(asker.tenant, reachedFrom(live.value.tenant, drb.id)) ??
-      none<readonly Consumer[]>('consumers'),
-    ports.subscriptions?.of(asker.tenant, drb.id) ?? none<readonly string[]>('subscriptions'),
+      nobody<Consumer>(),
+    ports.subscriptions?.of(asker.tenant, drb.id) ?? nobody<string>(),
   ])
   return done({
     drb,

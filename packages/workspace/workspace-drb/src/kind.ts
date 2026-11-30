@@ -138,7 +138,7 @@ function usable(look: Look): Extract<Look, { state: 'ready' }> | string {
 /** The DRB resource kind `workspace`: an instance of a workspace, or a directory under it. */
 export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
   return {
-    title: 'Workspace',
+    title: '工作区的目录',
     reference: WRITTEN,
     resolve: async (ref, asker) => resolved(await lookAt(ports, ref, asker)),
     availability: async (ref, asker) => available(await lookAt(ports, ref, asker)),

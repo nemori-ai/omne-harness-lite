@@ -108,7 +108,7 @@ function available(look: Look): Availability {
 /** The DRB resource kind `asset`: one asset, held as a capability of the selected resource layer or as an object to manage. */
 export function createAssetKind(ports: AssetMemberPorts): ResourceKind {
   return {
-    title: 'Asset',
+    title: '资产',
     reference:
       'an asset by <category>:<name>; scope says how it is used, as a capability the session gets or as an object to manage: {"kind":"asset","identity":"skill:brand-voice","scope":{"as":"capability"}}',
     resolve: async (ref, asker) => resolved(await lookAt(ports, ref, asker), ref),

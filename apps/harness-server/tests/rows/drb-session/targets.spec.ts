@@ -26,6 +26,7 @@ const PRINCIPAL = 'work-principal' as never
 function directories(given: Readonly<Record<string, Contribution | 'throws'>>): ResourceKind {
   return {
     title: 'Directory',
+    reference: 'identity names it',
     resolve: async ref => ({ state: 'found', title: ref.identity, describe: 'a directory' }),
     availability: async () => ({ state: 'ready' }),
     operations: async () => ({ state: 'unsupported', reason: 'not in this test' }),

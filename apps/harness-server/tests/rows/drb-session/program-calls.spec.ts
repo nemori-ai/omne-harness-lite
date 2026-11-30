@@ -5,11 +5,7 @@ import {
   decodeToolOperationId,
   encodeToolInvocationRef,
 } from '@omne-harness/tool-contract'
-import {
-  NO_ROUTE,
-  NO_SYSTEM_READ,
-  drbProgramCalls,
-} from '../../../src/rows/drb-session/program-calls.ts'
+import { NO_ROUTE, drbProgramCalls } from '../../../src/rows/drb-session/program-calls.ts'
 import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
@@ -74,15 +70,36 @@ describe("DRB's program calls over the tool runtime", () => {
     })
   })
 
-  it('makes no call for an asker without its own calling, and cannot read which calls still run', async () => {
+  it('makes no call for an asker without its own calling', async () => {
     const { calls } = port(null)
     expect(await calls.call(ASKER, { tool: 'Files', command: 'write' }, {})).toEqual({
       kind: 'unavailable',
       reason: NO_ROUTE,
     })
-    expect(await calls.unsettled(ASKER.tenant, [REF])).toEqual({
+  })
+
+  it('reads which calls still run in the name of who asks: a settled one and one never accepted are over', async () => {
+    const found = (state: unknown) => ({ ok: { kind: 'found', state } })
+    const settled = port(
+      found({ phase: 'settled', terminal: { kind: 'returned' }, effect: 'none' }),
+    )
+    expect(await settled.calls.unsettled(ASKER, [REF])).toEqual({ kind: 'read', value: [] })
+    expect(settled.asked).toEqual([{ principal: 'the-asker', tenant: TENANT, reference: REF }])
+    const never = port({ ok: { kind: 'not-accepted' } })
+    expect(await never.calls.unsettled(ASKER, [REF])).toEqual({ kind: 'read', value: [] })
+    const running = port(found({ phase: 'running' }))
+    expect(await running.calls.unsettled(ASKER, [REF, REF])).toEqual({ kind: 'read', value: [REF] })
+    expect(await port(null).calls.unsettled(ASKER, [])).toEqual({ kind: 'read', value: [] })
+  })
+
+  it('answers unavailable for all of them when one call cannot be read', async () => {
+    expect(await port({ failure: { kind: 'denied' } }).calls.unsettled(ASKER, [REF])).toEqual({
       kind: 'unavailable',
-      reason: NO_SYSTEM_READ,
+      reason: 'the tool runtime answered denied',
+    })
+    expect(await port(new Error('away')).calls.unsettled(ASKER, [REF])).toEqual({
+      kind: 'unavailable',
+      reason: 'the tool runtime did not answer',
     })
   })
 })

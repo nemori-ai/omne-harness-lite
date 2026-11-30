@@ -166,7 +166,7 @@ export function fakePorts() {
         ? { kind: 'called', call: id, result: { did: target.command, args } }
         : nextCall(call, id)
     },
-    unsettled: async (_tenant, asked) => read(asked.filter(call => live.has(call))),
+    unsettled: async (_asker, asked) => read(asked.filter(call => live.has(call))),
     outcome: async (_asker, call) => read({ outcomeOf: call, ended: !live.has(call) }),
   }
   const all: DrbPorts = { consumers, subscriptions, handoffs, schedules, programCalls }
