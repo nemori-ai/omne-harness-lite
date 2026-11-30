@@ -1,5 +1,4 @@
 import type {
-  AttentionStrategy,
   AuthorityAnswer,
   CallContext,
   Creator,
@@ -59,6 +58,3 @@ export interface StandingItems {
 export interface ClockHints {
   wakeAt(tenant: TenantId, instant: Instant): void
 }
-
-/** The attention strategy a recipient chose; null while it chose none and the default applies. */
-export type StrategyOf = (tenant: TenantId, recipient: RecipientRef) => AttentionStrategy | null

@@ -14,6 +14,7 @@ import {
   type NotificationView,
   type RecipientRef,
   type SendIdentity,
+  type StrategyRecord,
   type Subscription,
   type SubscriptionKey,
   type TenantId,
@@ -28,7 +29,7 @@ import {
 } from '../transactions/deliver.ts'
 import { writeDestination } from '../transactions/destinations.ts'
 import { markNotification } from '../transactions/mark.ts'
-import { writeBeat, writeSubscription } from '../transactions/subscribe.ts'
+import { writeBeat, writeStrategy, writeSubscription } from '../transactions/subscribe.ts'
 import type { NotificationTxn, SendRecord, StoredUnit } from '../txn.ts'
 
 /** One tenant's facts. Plain data, so a transaction is a copy that replaces the original. */
@@ -38,6 +39,7 @@ export type TenantFacts = {
   recipients: Map<string, RecipientRef>
   subscriptions: Map<string, Subscription>
   beats: Map<string, Beat>
+  strategies: Map<string, StrategyRecord>
   destinations: Map<string, Destination>
   units: Map<string, StoredUnit>
   reminders: Set<string>
@@ -61,6 +63,7 @@ const emptyFacts = (): TenantFacts => ({
   recipients: new Map([['person', { kind: 'person' }]]),
   subscriptions: new Map(),
   beats: new Map(),
+  strategies: new Map(),
   destinations: new Map(),
   units: new Map(),
   reminders: new Set(),
@@ -113,6 +116,8 @@ const unresolved = (marks: Marks) => marks.resolved === null && marks.superseded
 
 const beatOf = (facts: TenantFacts, recipient: RecipientRef): Beat =>
   facts.beats.get(recipientKey(recipient)) ?? { kind: 'default' }
+const strategyOf = (facts: TenantFacts, recipient: RecipientRef) =>
+  facts.strategies.get(recipientKey(recipient)) ?? null
 
 function boxEntry(facts: TenantFacts, record: NotificationRecord): BoxEntry {
   const send = facts.sends.get(sendKey(record.identity.source, record.identity.eventId))!
@@ -160,6 +165,10 @@ export function memoryTxn(facts: TenantFacts): NotificationTxn {
     },
     setBeat(recipient, beat) {
       facts.beats.set(recipientKey(recipient), beat)
+    },
+    strategy: recipient => strategyOf(facts, recipient),
+    putStrategy(recipient, record) {
+      facts.strategies.set(recipientKey(recipient), record)
     },
     nextSequence: () => ++facts.sequence,
     notification: (recipient, identity) =>
@@ -315,11 +324,13 @@ export function createMemoryStore(): MemoryStore {
         writeBeat(txn, command)
         return null
       }),
+    setStrategy: (tenant, command) => commit(tenant, txn => writeStrategy(txn, command)),
     subscription: async (tenant, key) =>
       read(tenant, facts => facts.subscriptions.get(subscriptionKey(key)) ?? null),
     subscriptions: async (tenant, recipient) =>
       read(tenant, facts => memoryTxn(facts).subscriptionsOf(recipient)),
     beat: async (tenant, recipient) => read(tenant, facts => beatOf(facts, recipient)),
+    strategy: async (tenant, recipient) => read(tenant, facts => strategyOf(facts, recipient)),
     destination: (tenant, command) => commit(tenant, txn => writeDestination(txn, command)),
     formStrong: (tenant, command) => commit(tenant, txn => formStrongUnit(txn, command)),
     formBeat: (tenant, command) => commit(tenant, txn => formBeatUnit(txn, command)),
@@ -348,6 +359,7 @@ export function createMemoryStore(): MemoryStore {
       read(tenant, facts => ({
         lastUnitAt: identities.map(identity => lastUnitAt(facts, recipient, identity)),
         recentUnits: recentUnits(facts, recipient, limit),
+        strategy: strategyOf(facts, recipient),
       })),
     unresolved: async (tenant, recipient) =>
       read(tenant, facts => memoryTxn(facts).unresolved(recipient)),

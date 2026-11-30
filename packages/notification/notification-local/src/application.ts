@@ -221,6 +221,8 @@ export async function createNotificationLocalApplication(
       clock,
       defaults,
       beatRange,
+      defaultBeatMinutes: policy.beat.defaultMinutes,
+      ...(strategies === undefined ? {} : { strategies }),
     }),
     destinations: createDestinations({ authority, store, channels, defaults }),
     catalog: createCatalog({ authority, sources, channels }),

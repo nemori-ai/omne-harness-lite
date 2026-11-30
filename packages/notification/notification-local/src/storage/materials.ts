@@ -13,6 +13,7 @@ import {
   PARTICIPANT,
   PROTOCOL,
   ROW_LIMIT,
+  STRATEGY_MIGRATION,
 } from './schema.ts'
 
 export type NotificationSqlMaterials = Readonly<{
@@ -33,6 +34,7 @@ export function notificationSqlMaterials(): NotificationSqlMaterials {
   const participant = file('participant')
   const migration = file('migration')
   const members = file('migration-members')
+  const strategies = file('migration-strategies')
   const reader = file('read')
   return {
     participants: [
@@ -57,6 +59,12 @@ export function notificationSqlMaterials(): NotificationSqlMaterials {
         checksum: members.digest,
         requires: [MIGRATION],
       },
+      {
+        ...STRATEGY_MIGRATION,
+        moduleUrl: strategies.moduleUrl,
+        checksum: strategies.digest,
+        requires: [MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -66,7 +74,7 @@ export function notificationSqlMaterials(): NotificationSqlMaterials {
         codeDigest: reader.digest,
         ordering: 'snapshot',
         readTables: ALL_TABLES,
-        requiresMigrations: [MIGRATION, MEMBERS_MIGRATION],
+        requiresMigrations: [MIGRATION, MEMBERS_MIGRATION, STRATEGY_MIGRATION],
         maxRowsRead: 4 * ROW_LIMIT,
         maxOutputBytes: 8 * 1024 * 1024,
       },

@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { createDelivery, createStrategyRegistry } from '@omne-harness/notification'
+import {
+  createDelivery,
+  createStrategyRegistry,
+  createSubscriptions,
+} from '@omne-harness/notification'
 import {
   eventTypeNameSchema,
   tieredDefaults,
   tieredKind,
+  TIERED_KIND,
   type TieredParams,
   type Instant,
   type StrategyKind,
@@ -11,6 +16,7 @@ import {
 import { declared, defaults, MINUTE, request, world } from './world.ts'
 
 const ZERO = new Date(0).toISOString() as Instant
+const PERSON = { kind: 'person' } as const
 const weakType = eventTypeNameSchema.parse('noted')
 const digestType = eventTypeNameSchema.parse('digest')
 
@@ -29,7 +35,7 @@ function kindOf(boundMs: number, remind: (level: 'strong' | 'weak') => boolean):
 }
 
 /** The world of the delivery tests, its delivery taking strategies: every recipient uses `name`. */
-function strategyWorld(name: string, kind: StrategyKind | null, params: unknown = null) {
+function strategyWorld(name: string | null, kind: StrategyKind | null, params: unknown = null) {
   const w = world(
     declared({ defaults: { person: 'strong', agent: 'off' } }),
     declared({ name: weakType, defaults: { person: 'weak', agent: 'off' } }),
@@ -37,6 +43,7 @@ function strategyWorld(name: string, kind: StrategyKind | null, params: unknown 
   )
   const strategies = createStrategyRegistry()
   if (kind !== null) strategies.register('test.kind', kind)
+  strategies.register(TIERED_KIND, tieredKind)
   const delivery = createDelivery({
     store: w.store,
     channels: w.channels,
@@ -53,10 +60,22 @@ function strategyWorld(name: string, kind: StrategyKind | null, params: unknown 
       defaultBeatMinutes: 30,
     },
     strategies,
-    strategyOf: () => ({ kind: name, params, revision: 1, since: ZERO }),
   })
+  const chosen = name === null ? null : { kind: name, params }
+  const set =
+    chosen === null
+      ? Promise.resolve()
+      : w.store.setStrategy(w.ctx.tenant, { recipient: PERSON, chosen, at: ZERO })
   w.clock.set('2026-11-18T06:01:00.000Z')
-  return { ...w, advance: () => delivery.advance(w.ctx.tenant) }
+  const subscriptions = createSubscriptions({
+    ...w,
+    defaults,
+    beatRange: { min: 5, max: 1440 },
+    strategies,
+    defaultBeatMinutes: 30,
+  })
+  const advance = () => set.then(() => delivery.advance(w.ctx.tenant))
+  return { ...w, subscriptions, advance }
 }
 const ids = (delivery: { unit: { members: readonly { eventId: string }[] } }) =>
   delivery.unit.members.map(member => member.eventId)
@@ -188,5 +207,106 @@ describe('the official kind with params of its own, through the delivery', () =>
     w.clock.set('2026-11-18T06:06:00.000Z')
     await w.advance()
     expect(units(w)).toEqual([['strong', ['e1']]])
+  })
+})
+
+describe('the strategy record of a recipient, read and set by the owner', () => {
+  const unset = (w: ReturnType<typeof strategyWorld>) =>
+    w.subscriptions.setStrategy(w.ctx, PERSON, null)
+  const weeklyParams = tiered({
+    batches: [...tieredDefaults(30).batches, weekly('07:00')],
+    assign: [{ by: 'type', equals: 'noted', batch: 'weekly' }],
+  })
+
+  it('reads the default with revision 0 for a recipient that never chose one', async () => {
+    const w = strategyWorld(null, null)
+    expect(await w.subscriptions.strategy(w.ctx, PERSON)).toEqual({
+      kind: 'done',
+      recalled: false,
+      value: {
+        chosen: null,
+        effective: { kind: TIERED_KIND, params: tieredDefaults(30), revision: 0, since: ZERO },
+      },
+    })
+  })
+
+  it('switches to a chosen one, recalls the same one, and returns to the default as the next revision', async () => {
+    const w = strategyWorld(null, null)
+    const chosen = { kind: TIERED_KIND, params: weeklyParams }
+    w.clock.set('2026-11-18T06:05:00.000Z')
+    const switched = { chosen, effective: { ...chosen, revision: 1, since: w.clock.now() } }
+    expect(await w.subscriptions.setStrategy(w.ctx, PERSON, chosen)).toEqual({
+      kind: 'done',
+      recalled: false,
+      value: switched,
+    })
+    expect(await w.subscriptions.strategy(w.ctx, PERSON)).toMatchObject({ value: switched })
+    w.clock.set('2026-11-18T06:06:00.000Z')
+    const reordered = { kind: TIERED_KIND, params: JSON.parse(JSON.stringify(weeklyParams)) }
+    expect(await w.subscriptions.setStrategy(w.ctx, PERSON, reordered)).toEqual({
+      kind: 'done',
+      recalled: true,
+      value: switched,
+    })
+    w.clock.set('2026-11-18T06:07:00.000Z')
+    const back = await unset(w)
+    expect(back).toMatchObject({ recalled: false, value: { chosen: null } })
+    expect(back.kind === 'done' && back.value.effective).toEqual({
+      kind: TIERED_KIND,
+      params: tieredDefaults(30),
+      revision: 2,
+      since: '2026-11-18T06:07:00.000Z',
+    })
+  })
+
+  it('refuses a kind it does not know and params the kind refuses, writing nothing', async () => {
+    const w = strategyWorld(null, null)
+    const before = w.store.commits()
+    expect(await w.subscriptions.setStrategy(w.ctx, PERSON, { kind: 'nope', params: {} })).toEqual({
+      kind: 'refused',
+      reason: 'unknown-kind',
+    })
+    const bad = await w.subscriptions.setStrategy(w.ctx, PERSON, {
+      kind: TIERED_KIND,
+      params: { batches: 'weekly' },
+    })
+    expect(bad).toMatchObject({ kind: 'refused', reason: { kind: 'not-usable' } })
+    expect(bad.kind === 'refused' && typeof bad.reason === 'object' && bad.reason.why).toBeTruthy()
+    expect(w.store.commits()).toBe(before)
+    expect(await w.subscriptions.strategy(w.ctx, PERSON)).toMatchObject({
+      value: { chosen: null, effective: { revision: 0 } },
+    })
+  })
+
+  it('lets only the owner set one, and the authority decide who reads and sets', async () => {
+    const w = strategyWorld(null, null)
+    w.authority.answer(() => 'denied')
+    expect(await w.subscriptions.strategy(w.ctx, PERSON)).toEqual({
+      kind: 'refused',
+      reason: 'not-permitted',
+    })
+    expect(await unset(w)).toEqual({ kind: 'refused', reason: 'not-permitted' })
+  })
+})
+
+describe('switching the strategy', () => {
+  it('counts the deadline of what is pending from the switch, not from the strategy before', async () => {
+    const w = strategyWorld(
+      'test.kind',
+      kindOf(10 * MINUTE, () => false),
+    )
+    await w.sending.send(w.ctx, request('w1', { type: weakType }))
+    await w.advance()
+    w.clock.set('2026-11-18T06:06:00.000Z')
+    const next = { kind: 'test.kind', params: { again: true } }
+    expect(await w.subscriptions.setStrategy(w.ctx, PERSON, next)).toMatchObject({
+      value: { effective: { revision: 2, since: '2026-11-18T06:06:00.000Z' } },
+    })
+    w.clock.set('2026-11-18T06:11:00.000Z')
+    await w.advance()
+    expect(units(w)).toEqual([])
+    w.clock.set('2026-11-18T06:16:00.000Z')
+    await w.advance()
+    expect(units(w)).toEqual([['beat', ['w1']]])
   })
 })

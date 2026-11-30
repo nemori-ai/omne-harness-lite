@@ -9,6 +9,7 @@ import {
   type NotificationRecord,
   type RecipientRef,
   type SendIdentity,
+  type StrategyRecord,
   type SubscriptionKey,
 } from '@omne-harness/notification-contract'
 import type { NotificationTxn, SendRecord, UnitMembership } from '@omne-harness/notification'
@@ -20,6 +21,8 @@ import {
   marksSchema,
   MEMBERS_TABLE,
   ROW_LIMIT,
+  STRATEGIES_TABLE,
+  strategyRecordSchema,
   sendRecordSchema,
   storedUnitSchema,
   subscriptionSchema,
@@ -140,6 +143,23 @@ export function beatOf(port: SqlPort, recipient: RecipientRef): Beat {
   return one(rows(port, beatSchema, sql, [recipientKey(recipient)])) ?? { kind: 'default' }
 }
 
+export function strategyOf(port: SqlPort, recipient: RecipientRef): StrategyRecord | null {
+  const sql = `SELECT record FROM ${STRATEGIES_TABLE} WHERE recipient = ?`
+  return one(rows(port, strategyRecordSchema, sql, [recipientKey(recipient)]))
+}
+
+function strategyTxn(port: SqlPort): Pick<NotificationTxn, 'strategy' | 'putStrategy'> {
+  return {
+    strategy: recipient => strategyOf(port, recipient),
+    putStrategy(recipient, record) {
+      port.execute(
+        `INSERT INTO ${STRATEGIES_TABLE} (recipient, record) VALUES (?, ?) ON CONFLICT(recipient) DO UPDATE SET record = excluded.record`,
+        [recipientKey(recipient), JSON.stringify(record)],
+      )
+    },
+  }
+}
+
 /** The person is a recipient of every tenant, written or not, and always the first. */
 export function recipientsOf(port: SqlPort): RecipientRef[] {
   const sql = "SELECT record FROM nt_recipients WHERE recipient <> 'person' ORDER BY rowid"
@@ -217,6 +237,7 @@ export function sqlTxn(port: SqlPort): NotificationTxn {
         [recipientKey(recipient), JSON.stringify(beat)],
       )
     },
+    ...strategyTxn(port),
     nextSequence() {
       const next = currentSequence(port) + 1
       port.execute(

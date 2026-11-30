@@ -1,10 +1,10 @@
 import {
   deadlineOf,
+  effectiveStrategy,
   hostDecision,
   remindable,
   tieredDefaults,
   tieredKind,
-  TIERED_KIND,
   type AttentionStrategy,
   type BoxEntry,
   type Destination,
@@ -15,9 +15,9 @@ import {
   type SendIdentity,
   type StrategyAnswer,
   type StrategyKind,
+  type StrategyRecord,
   type TenantId,
 } from '@omne-harness/notification-contract'
-import type { StrategyOf } from './ports.ts'
 import type { NotificationStrategies } from './registries.ts'
 import type { NotificationStore } from './store.ts'
 
@@ -31,7 +31,6 @@ export type Gate = Readonly<{
 export type GateInput = Readonly<{
   store: NotificationStore
   strategies: NotificationStrategies | undefined
-  strategyOf: StrategyOf | undefined
   tenant: TenantId
   now: Instant
   recipient: RecipientRef
@@ -45,14 +44,16 @@ const FAR = new Date(Date.UTC(9999, 0, 1)).toISOString() as Instant
 const earlier = (instant: Instant): Instant =>
   new Date(Date.parse(instant) - 1).toISOString() as Instant
 
-function kindFor(input: GateInput): Readonly<{
+function kindFor(
+  input: GateInput,
+  record: StrategyRecord | null,
+): Readonly<{
   strategy: AttentionStrategy
   kind: StrategyKind
   params: unknown
 }> {
   const defaults = tieredDefaults(input.beatMinutes)
-  const fallback = { kind: TIERED_KIND, params: defaults, revision: 0, since: ZERO }
-  const strategy = input.strategyOf?.(input.tenant, input.recipient) ?? fallback
+  const strategy = effectiveStrategy(record, input.beatMinutes)
   const found = input.strategies?.lookup(strategy.kind, input.tenant)
   return found?.kind === 'registered'
     ? { strategy, kind: found.strategy, params: strategy.params }
@@ -94,7 +95,7 @@ async function lastUnits(input: GateInput, rest: readonly BoxEntry[]) {
     const old = entry.level === 'strong' || entry.sequence <= floor
     return old ? earlier(entry.acceptedAt) : null
   })
-  return { remindedAt, recentUnits: read.value.recentUnits }
+  return { remindedAt, recentUnits: read.value.recentUnits, strategy: read.value.strategy }
 }
 
 /** The pending of one recipient: the strong not yet in a strong unit, first; then the rest that is remindable. */
@@ -112,7 +113,7 @@ export async function gateOf(input: GateInput): Promise<Gate> {
   const rest = box.filter(entry => remindable(entry) && !first.has(idOf(entry.identity)))
   const known = await lastUnits(input, rest)
   if (known === null) return null
-  const { strategy, kind, params } = kindFor(input)
+  const { strategy, kind, params } = kindFor(input, known.strategy)
   const pending = [
     ...[...first.values()].map(entry => pendingOf(entry, null)),
     ...rest.map((entry, at) => pendingOf(entry, known.remindedAt[at] ?? null)),

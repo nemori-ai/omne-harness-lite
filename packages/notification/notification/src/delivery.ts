@@ -22,13 +22,7 @@ import {
   type TenantId,
 } from '@omne-harness/notification-contract'
 import { gateOf, type Batched } from './attention-gate.ts'
-import type {
-  ClockHints,
-  Clock,
-  NotificationAuthority,
-  StandingItems,
-  StrategyOf,
-} from './ports.ts'
+import type { ClockHints, Clock, NotificationAuthority, StandingItems } from './ports.ts'
 import type {
   NotificationChannels,
   NotificationSources,
@@ -58,7 +52,6 @@ export type DeliveryDependencies = Readonly<{
   defaults: RecipientDefaults
   config: DeliveryConfig
   strategies?: NotificationStrategies
-  strategyOf?: StrategyOf
 }>
 
 export interface NotificationDelivery {
@@ -103,7 +96,7 @@ type Standing = Readonly<{
 }>
 
 const UNREADABLE: Standing = { openAt: () => null, strong: [] }
-const minutesOf = (beat: Beat, fallback: number | null) =>
+export const minutesOf = (beat: Beat, fallback: number | null) =>
   beat.kind === 'every' ? beat.minutes : beat.kind === 'off' ? null : fallback
 const startOf = (slot: number, minutes: number) =>
   new Date(slot * minutes * 60_000).toISOString() as Instant
@@ -228,11 +221,10 @@ async function gateFor(
   recipient: RecipientRef,
   open: readonly Readonly<{ destination: Destination }>[],
 ) {
-  const { store, strategies, strategyOf } = deps
+  const { store, strategies } = deps
   return gateOf({
     store,
     strategies,
-    strategyOf,
     tenant: pass.tenant,
     now: pass.now,
     recipient,

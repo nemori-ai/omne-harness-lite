@@ -624,7 +624,11 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       const id = (eventId: string) => command(eventId).request.identity
       const facts = async (limit: number) =>
         value(await store.attention(T1, PERSON, [id('s1'), id('never')], limit))
-      assert.deepEqual(await facts(5), { lastUnitAt: [null, null], recentUnits: [] })
+      assert.deepEqual(await facts(5), {
+        lastUnitAt: [null, null],
+        recentUnits: [],
+        strategy: null,
+      })
       committed(await store.formStrong(T1, { ...FORM, now: at(2) }))
       assert.deepEqual(
         value(await store.pendingStrong(T1, INBOX)).map(entry => entry.identity.eventId),
@@ -643,18 +647,28 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         defaults: DEFAULTS,
       }
       committed(await store.formBeat(T1, beat))
-      assert.deepEqual(await facts(5), { lastUnitAt: [at(6), null], recentUnits: [at(2), at(6)] })
-      assert.deepEqual(await facts(1), { lastUnitAt: [at(6), null], recentUnits: [at(6)] })
+      assert.deepEqual(await facts(5), {
+        lastUnitAt: [at(6), null],
+        recentUnits: [at(2), at(6)],
+        strategy: null,
+      })
+      assert.deepEqual(await facts(1), {
+        lastUnitAt: [at(6), null],
+        recentUnits: [at(6)],
+        strategy: null,
+      })
       assert.deepEqual(
         value(await store.attention(T1, { kind: 'agent', ref: 'a1' }, [id('s1')], 5)),
         {
           lastUnitAt: [null],
           recentUnits: [],
+          strategy: null,
         },
       )
       assert.deepEqual(value(await store.attention(T2, PERSON, [id('s1')], 5)), {
         lastUnitAt: [null],
         recentUnits: [],
+        strategy: null,
       })
     },
   },
@@ -676,6 +690,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       assert.deepEqual(value(await store.attention(T1, PERSON, [identity], 5)), {
         lastUnitAt: [null],
         recentUnits: [at(1)],
+        strategy: null,
       })
       assert.deepEqual(
         value(await store.attention(T1, PERSON, [{ ...identity, eventId: '' }], 5)).lastUnitAt,
@@ -855,6 +870,28 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       )
       assert.deepEqual(left, ['in-app', 'pager'])
       assert.deepEqual(value(await store.destinations(T2, PERSON)), [])
+    },
+  },
+  {
+    name: 'a recipient has at most one strategy record: each switch is the next revision from its instant, per recipient and tenant',
+    async run(create) {
+      const store = await create()
+      const agent: RecipientRef = { kind: 'agent', ref: 'a1' }
+      assert.equal(value(await store.strategy(T1, PERSON)), null)
+      const chosen = { kind: 'demo', params: { batches: [{ name: 'weekly', boundMs: 60_000 }] } }
+      const first = committed(await store.setStrategy(T1, { recipient: PERSON, chosen, at: at(1) }))
+      assert.deepEqual(first, { chosen, revision: 1, since: at(1) })
+      const back = { recipient: PERSON, chosen: null, at: at(2) }
+      const second = committed(await store.setStrategy(T1, back))
+      assert.deepEqual(second, { chosen: null, revision: 2, since: at(2) })
+      assert.deepEqual(value(await store.strategy(T1, PERSON)), second)
+      assert.deepEqual(value(await store.attention(T1, PERSON, [], 5)).strategy, second)
+      assert.equal(value(await store.strategy(T1, agent)), null)
+      assert.equal(value(await store.attention(T1, agent, [], 5)).strategy, null)
+      assert.equal(value(await store.strategy(T2, PERSON)), null)
+      const own = committed(await store.setStrategy(T2, { recipient: PERSON, chosen, at: at(3) }))
+      assert.deepEqual(own, { chosen, revision: 1, since: at(3) })
+      assert.deepEqual(value(await store.strategy(T1, PERSON)), second)
     },
   },
 ]

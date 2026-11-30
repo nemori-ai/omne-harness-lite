@@ -1,5 +1,6 @@
 import {
   decideSubscription,
+  effectiveStrategy,
   findEventType,
   parseWith,
   recipientRefSchema,
@@ -14,6 +15,10 @@ import {
   type NotificationSubscriptions,
   type ParseRefusal,
   type RecipientRef,
+  type StrategyChoice,
+  type StrategyReading,
+  type StrategyRecord,
+  type StrategyRefusal,
   type Subscription,
   type SubscriptionChange,
   type SubscriptionDecision,
@@ -21,7 +26,8 @@ import {
   type TenantId,
 } from '@omne-harness/notification-contract'
 import { ask, type Clock, type NotificationAuthority, type SubscriptionCreators } from './ports.ts'
-import type { NotificationSources } from './registries.ts'
+import { minutesOf } from './delivery.ts'
+import type { NotificationSources, NotificationStrategies } from './registries.ts'
 import type { NotificationStore } from './store.ts'
 import type { RecipientDefaults } from './transactions/destinations.ts'
 
@@ -34,10 +40,12 @@ export type SubscriptionsDependencies = Readonly<{
   defaults: RecipientDefaults
   /** The interval a beat may take, in minutes. */
   beatRange: Readonly<{ min: number; max: number }>
+  strategies?: NotificationStrategies
+  defaultBeatMinutes?: number | null
 }>
 
 const UNAVAILABLE = { kind: 'basis-unavailable' } as const
-const refuse = <R extends string>(reason: R) => ({ kind: 'refused', reason }) as const
+const refuse = <R>(reason: R) => ({ kind: 'refused', reason }) as const
 type Blocked = typeof UNAVAILABLE | ReturnType<typeof refuse<'not-permitted'>>
 
 function declaredType(
@@ -190,8 +198,90 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
       if (answer.kind === 'rolled-back') return UNAVAILABLE
       return { kind: 'done', recalled: false, value: beat }
     },
+
+    ...strategyMethods(deps, gate),
   }
 }
+
+type Gate = (
+  ctx: CallContext,
+  kind: 'subscribe-for' | 'read-inbox',
+  recipient: RecipientRef,
+) => Promise<Blocked | null>
+
+/** The record and what it comes to under the recipient's beat now. Null: either cannot be read. */
+async function reading(deps: SubscriptionsDependencies, ctx: CallContext, recipient: RecipientRef) {
+  const record = await deps.store.strategy(ctx.tenant, recipient)
+  const beat = await deps.store.beat(ctx.tenant, recipient)
+  if (record.kind === 'unavailable' || beat.kind === 'unavailable') return null
+  return { record: record.value, minutes: minutesOf(beat.value, deps.defaultBeatMinutes ?? null) }
+}
+
+function choiceRefusal(
+  deps: SubscriptionsDependencies,
+  ctx: CallContext,
+  chosen: StrategyChoice,
+): StrategyRefusal | null {
+  if (chosen === null) return null
+  const found = deps.strategies?.lookup(chosen.kind, ctx.tenant)
+  if (found?.kind !== 'registered') return 'unknown-kind'
+  const checked = found.strategy.validate(chosen.params, null)
+  return checked.kind === 'usable' ? null : { kind: 'not-usable', why: checked.reason }
+}
+
+function strategyMethods(
+  deps: SubscriptionsDependencies,
+  gate: Gate,
+): Pick<NotificationSubscriptions, 'strategy' | 'setStrategy'> {
+  return {
+    async strategy(ctx, input) {
+      const recipient = parseWith(recipientRefSchema, input)
+      if ('refused' in recipient) return refuse('invalid-request')
+      const blocked = await gate(ctx, 'read-inbox', recipient.ok)
+      if (blocked !== null) return blocked
+      const read = await reading(deps, ctx, recipient.ok)
+      if (read === null) return UNAVAILABLE
+      return { kind: 'done', recalled: false, value: readingOf(read.record, read.minutes) }
+    },
+
+    async setStrategy(ctx, input, chosen) {
+      const recipient = parseWith(recipientRefSchema, input)
+      if ('refused' in recipient) return refuse('invalid-request')
+      if (ctx.actor.kind !== 'owner') return refuse('not-permitted')
+      const blocked = await gate(ctx, 'subscribe-for', recipient.ok)
+      if (blocked !== null) return blocked
+      const refusal = choiceRefusal(deps, ctx, chosen)
+      if (refusal !== null) return refuse(refusal)
+      const current = await reading(deps, ctx, recipient.ok)
+      if (current === null) return UNAVAILABLE
+      if (sameChoice(current.record?.chosen ?? null, chosen))
+        return { kind: 'done', recalled: true, value: readingOf(current.record, current.minutes) }
+      const command = { recipient: recipient.ok, chosen, at: deps.clock.now() }
+      const answer = await deps.store.setStrategy(ctx.tenant, command)
+      if (answer.kind === 'unknown') return { kind: 'unknown' }
+      if (answer.kind === 'rolled-back') return UNAVAILABLE
+      return { kind: 'done', recalled: false, value: readingOf(answer.value, current.minutes) }
+    },
+  }
+}
+
+const readingOf = (record: StrategyRecord | null, minutes: number | null): StrategyReading => ({
+  chosen: record?.chosen ?? null,
+  effective: effectiveStrategy(record, minutes),
+})
+
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
+  const keys = Object.keys(value).sort()
+  const record = value as Record<string, unknown>
+  return `{${keys.map(key => `${JSON.stringify(key)}:${canonical(record[key])}`).join(',')}}`
+}
+
+const sameChoice = (a: StrategyChoice, b: StrategyChoice) =>
+  a === null || b === null
+    ? a === b
+    : a.kind === b.kind && canonical(a.params) === canonical(b.params)
 
 function validBeat(beat: Beat): boolean {
   if (beat?.kind === 'default' || beat?.kind === 'off') return true

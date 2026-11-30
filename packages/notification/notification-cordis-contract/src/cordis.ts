@@ -76,6 +76,8 @@ export abstract class NotificationSubscriptionsService
   abstract readonly list: NotificationSubscriptions['list']
   abstract readonly beat: NotificationSubscriptions['beat']
   abstract readonly setBeat: NotificationSubscriptions['setBeat']
+  abstract readonly strategy: NotificationSubscriptions['strategy']
+  abstract readonly setStrategy: NotificationSubscriptions['setStrategy']
 }
 export const notificationSubscriptionsKey = NotificationSubscriptionsService.provide
 

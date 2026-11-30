@@ -4,6 +4,7 @@ import type { JsonValue } from '@omne-harness/sql-contract'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import migration from '../../src/storage/migration.ts'
 import members from '../../src/storage/migration-members.ts'
+import strategies from '../../src/storage/migration-strategies.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 
@@ -40,6 +41,7 @@ export function createInProcessStore(): NotificationStore {
       db = new DatabaseSync(':memory:')
       migration.up(portOf(db))
       members.up(portOf(db))
+      strategies.up(portOf(db))
       databases.set(tenant, db)
     }
     return db
@@ -79,6 +81,7 @@ export function createInProcessStore(): NotificationStore {
     mark: (tenant, command) => commit(tenant, 'mark', command),
     subscribe: (tenant, command) => commit(tenant, 'subscribe', command),
     setBeat: (tenant, command) => commit(tenant, 'setBeat', command),
+    setStrategy: (tenant, command) => commit(tenant, 'setStrategy', command),
     destination: (tenant, command) => commit(tenant, 'destination', command),
     formStrong: (tenant, command) => commit(tenant, 'formStrong', command),
     formBeat: (tenant, command) => commit(tenant, 'formBeat', command),
@@ -90,6 +93,7 @@ export function createInProcessStore(): NotificationStore {
     subscription: (tenant, key) => read(tenant, 'subscription', key),
     subscriptions: (tenant, recipient) => read(tenant, 'subscriptions', recipient),
     beat: (tenant, recipient) => read(tenant, 'beat', recipient),
+    strategy: (tenant, recipient) => read(tenant, 'strategy', recipient),
     destinations: (tenant, recipient) => read(tenant, 'destinations', recipient),
     delivery: (tenant, now) => read(tenant, 'delivery', now),
     pendingStrong: (tenant, ref) => read(tenant, 'pendingStrong', ref),

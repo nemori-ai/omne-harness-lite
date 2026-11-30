@@ -14,6 +14,7 @@ import type {
   RecipientRef,
   SendIdentity,
   SourceName,
+  StrategyRecord,
   Subscription,
   SubscriptionKey,
   TenantId,
@@ -29,7 +30,12 @@ import type {
 } from './transactions/deliver.ts'
 import type { DestinationCommand, DestinationResultOf } from './transactions/destinations.ts'
 import type { MarkCommand, MarkResult } from './transactions/mark.ts'
-import type { BeatCommand, SubscribeCommand, SubscribeResult } from './transactions/subscribe.ts'
+import type {
+  BeatCommand,
+  StrategyCommand,
+  SubscribeCommand,
+  SubscribeResult,
+} from './transactions/subscribe.ts'
 import type { SendRecord, StoredUnit } from './txn.ts'
 
 /** What a commit answered. `unknown`: it is not known whether the facts were written. */
@@ -58,6 +64,7 @@ export interface NotificationStore {
   mark(tenant: TenantId, command: MarkCommand): Promise<StoreAnswer<MarkResult>>
   subscribe(tenant: TenantId, command: SubscribeCommand): Promise<StoreAnswer<SubscribeResult>>
   setBeat(tenant: TenantId, command: BeatCommand): Promise<StoreAnswer<null>>
+  setStrategy(tenant: TenantId, command: StrategyCommand): Promise<StoreAnswer<StrategyRecord>>
   destination<C extends DestinationCommand>(
     tenant: TenantId,
     command: C,
@@ -77,6 +84,7 @@ export interface NotificationStore {
     recipient: RecipientRef,
   ): Promise<StoreRead<readonly Subscription[]>>
   beat(tenant: TenantId, recipient: RecipientRef): Promise<StoreRead<Beat>>
+  strategy(tenant: TenantId, recipient: RecipientRef): Promise<StoreRead<StrategyRecord | null>>
   destinations(
     tenant: TenantId,
     recipient: RecipientRef,
@@ -91,7 +99,7 @@ export interface NotificationStore {
     type: EventTypeName,
   ): Promise<StoreRead<readonly Subscription[]>>
   reminded(tenant: TenantId, recipient: RecipientRef): Promise<StoreRead<readonly string[]>>
-  /** For each of these notifications the latest a unit held it, and the latest `limit` units of the recipient. */
+  /** For each of these notifications the latest a unit held it, the latest `limit` units of the recipient and its strategy record. */
   attention(
     tenant: TenantId,
     recipient: RecipientRef,
@@ -103,4 +111,5 @@ export interface NotificationStore {
 export type AttentionFacts = Readonly<{
   lastUnitAt: readonly (Instant | null)[]
   recentUnits: readonly Instant[]
+  strategy: StrategyRecord | null
 }>

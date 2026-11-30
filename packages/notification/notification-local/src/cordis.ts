@@ -68,6 +68,8 @@ class LocalSubscriptions extends NotificationSubscriptionsService {
   readonly list: NotificationSubscriptions['list']
   readonly beat: NotificationSubscriptions['beat']
   readonly setBeat: NotificationSubscriptions['setBeat']
+  readonly strategy: NotificationSubscriptions['strategy']
+  readonly setStrategy: NotificationSubscriptions['setStrategy']
   constructor(ctx: Context, face: NotificationSubscriptions) {
     super(ctx)
     this.set = face.set
@@ -75,6 +77,8 @@ class LocalSubscriptions extends NotificationSubscriptionsService {
     this.list = face.list
     this.beat = face.beat
     this.setBeat = face.setBeat
+    this.strategy = face.strategy
+    this.setStrategy = face.setStrategy
   }
 }
 

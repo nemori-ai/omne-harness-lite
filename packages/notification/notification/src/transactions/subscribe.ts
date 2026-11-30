@@ -1,7 +1,10 @@
 import {
   sameSubscription,
   type Beat,
+  type Instant,
   type RecipientRef,
+  type StrategyChoice,
+  type StrategyRecord,
   type Subscription,
   type SubscriptionKey,
 } from '@omne-harness/notification-contract'
@@ -35,4 +38,18 @@ export type BeatCommand = Readonly<{ recipient: RecipientRef; beat: Beat }>
 
 export function writeBeat(txn: NotificationTxn, command: BeatCommand): void {
   txn.setBeat(command.recipient, command.beat)
+}
+
+export type StrategyCommand = Readonly<{
+  recipient: RecipientRef
+  chosen: StrategyChoice
+  at: Instant
+}>
+
+/** The switch: the next revision, counted from this instant. */
+export function writeStrategy(txn: NotificationTxn, command: StrategyCommand): StrategyRecord {
+  const revision = (txn.strategy(command.recipient)?.revision ?? 0) + 1
+  const record = { chosen: command.chosen, revision, since: command.at }
+  txn.putStrategy(command.recipient, record)
+  return record
 }

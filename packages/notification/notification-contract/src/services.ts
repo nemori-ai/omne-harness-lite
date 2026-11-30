@@ -17,6 +17,7 @@ import type {
   sendIdentitySchema,
   sendRequestSchema,
 } from './values.ts'
+import type { StrategyChoice, StrategyReading } from './attention.ts'
 import type { MarkOperation } from './decide-mark.ts'
 import type { Destination, DestinationRef, MinLevel } from './delivery-model.ts'
 import type {
@@ -150,6 +151,15 @@ export interface NotificationSubscriptions {
     recipient: RecipientRef,
     beat: Beat,
   ): Promise<Outcome<Beat, BeatRefusal>>
+  strategy(
+    ctx: CallContext,
+    recipient: RecipientRef,
+  ): Promise<Outcome<StrategyReading, RecipientRefusal>>
+  setStrategy(
+    ctx: CallContext,
+    recipient: RecipientRef,
+    chosen: StrategyChoice,
+  ): Promise<Outcome<StrategyReading, StrategyRefusal>>
 }
 
 export type DestinationState = 'enabled' | 'disabled' | 'channel-absent'

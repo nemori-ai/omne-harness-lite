@@ -18,6 +18,7 @@ import {
   BOX,
   lastUnitAt,
   recentUnits,
+  strategyOf,
   notificationOf,
   recipientsOf,
   select,
@@ -128,6 +129,7 @@ const READS = {
   subscriptionsFor: (port: SqlPort, source: never, type: never) =>
     sqlTxn(port).subscriptionsFor(source, type),
   beat: beatOf,
+  strategy: strategyOf,
   destinations: (port: SqlPort, recipient: RecipientRef) => sqlTxn(port).destinations(recipient),
   pendingStrong(port: SqlPort, ref: DestinationRef) {
     const txn = sqlTxn(port)
@@ -143,6 +145,7 @@ const READS = {
     return {
       lastUnitAt: identities.map(identity => lastUnitAt(port, recipient, identity)),
       recentUnits: recentUnits(port, recipient, limit),
+      strategy: strategyOf(port, recipient),
     }
   },
   unresolved: (port: SqlPort, recipient: RecipientRef) => sqlTxn(port).unresolved(recipient),

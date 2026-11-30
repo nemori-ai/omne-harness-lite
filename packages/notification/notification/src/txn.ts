@@ -13,6 +13,7 @@ import type {
   RecipientRef,
   SendIdentity,
   SourceName,
+  StrategyRecord,
   Subscription,
   SubscriptionKey,
   UnitKind,
@@ -59,6 +60,8 @@ export interface NotificationTxn {
   putSubscription(subscription: Subscription): void
   deleteSubscription(key: SubscriptionKey): void
   setBeat(recipient: RecipientRef, beat: Beat): void
+  strategy(recipient: RecipientRef): StrategyRecord | null
+  putStrategy(recipient: RecipientRef, record: StrategyRecord): void
 
   nextSequence(): number
   notification(recipient: RecipientRef, identity: SendIdentity): NotificationRecord | null
