@@ -1,0 +1,117 @@
+import type { Instant } from './values.ts'
+
+export type AttentionStrategy = Readonly<{
+  kind: string
+  params: unknown
+  revision: number
+  /** When it was switched to: the deadlines of what was pending then count from here. */
+  since: Instant
+}>
+
+export type PendingNotification = Readonly<{
+  id: string
+  level: 'strong' | 'weak'
+  source: string
+  type: string
+  attributes: Readonly<Record<string, string>>
+  acceptedAt: Instant
+  batch: string
+  replaceKey: string | null
+  named: boolean
+}>
+
+export type RecipientSituation =
+  | Readonly<{ kind: 'agent'; running: boolean | 'unknown' }>
+  | Readonly<{ kind: 'person'; focus: boolean }>
+
+export type StrategyView = Readonly<{
+  now: Instant
+  pending: readonly PendingNotification[]
+  situation: RecipientSituation
+  lastUnitAt: Instant | null
+  params: unknown
+}>
+
+/** `askAgainAt` null: ask again only when something changes. */
+export type StrategyAnswer = Readonly<{ remind: readonly string[]; askAgainAt: Instant | null }>
+
+export type Batch = Readonly<{ name: string; boundMs: number }>
+export type WakeCeiling = Readonly<{ windowMs: number; max: number }>
+export type StrategyValidation =
+  | Readonly<{ kind: 'usable' }>
+  | Readonly<{ kind: 'refused'; reason: string }>
+
+/** One item of the point `notification.strategies`. Every function is pure: no model, no clock, no outside call. */
+export interface StrategyKind {
+  readonly title: string
+  batches(params: unknown): readonly Batch[] | null
+  batchOf(params: unknown, entry: Omit<PendingNotification, 'batch'>): string
+  validate(params: unknown, ceiling: WakeCeiling | null): StrategyValidation
+  plan(view: StrategyView): StrategyAnswer
+}
+
+export function boundsHold(batches: readonly Batch[], ceiling: WakeCeiling | null): boolean {
+  return ceiling === null || batches.every(batch => batch.boundMs >= ceiling.windowMs)
+}
+
+const ms = (instant: Instant): number => Date.parse(instant)
+const at = (value: number): Instant => new Date(value).toISOString() as Instant
+
+export type Due = Readonly<{ id: string; deadline: Instant }>
+
+/** The later of its arrival and the switch, plus the reminder bound of its batch. */
+export function deadlineOf(
+  entry: Pick<PendingNotification, 'acceptedAt' | 'batch'>,
+  strategy: Pick<AttentionStrategy, 'since'>,
+  batches: readonly Batch[],
+): Instant | null {
+  const batch = batches.find(each => each.name === entry.batch)
+  if (batch === undefined) return null
+  return at(Math.max(ms(entry.acceptedAt), ms(strategy.since)) + batch.boundMs)
+}
+
+/** The earliest instant a unit may form: now, unless the window already holds `max` units. */
+export function nextAllowed(
+  now: Instant,
+  ceiling: WakeCeiling | null,
+  unitsInWindow: readonly Instant[],
+): Instant {
+  if (ceiling === null) return now
+  const inside = unitsInWindow
+    .map(ms)
+    .filter(time => time > ms(now) - ceiling.windowMs)
+    .sort((a, b) => a - b)
+  if (inside.length < ceiling.max) return now
+  return at((inside[inside.length - ceiling.max] ?? ms(now)) + ceiling.windowMs)
+}
+
+export type HostDecision = Readonly<{ form: readonly string[] | null; lookAt: Instant | null }>
+
+const earliest = (instants: readonly (Instant | null)[]): Instant | null =>
+  instants.filter((each): each is Instant => each !== null).sort()[0] ?? null
+
+/** What the host does whatever the kind answered: force at a deadline, keep the wake ceiling, take along what would expire. */
+export function hostDecision(
+  input: Readonly<{
+    now: Instant
+    due: readonly Due[]
+    ceiling: WakeCeiling | null
+    unitsInWindow: readonly Instant[]
+    answer: StrategyAnswer
+  }>,
+): HostDecision {
+  const { now, due, ceiling, unitsInWindow, answer } = input
+  if (due.length === 0) return { form: null, lookAt: null }
+  const allowed = nextAllowed(now, ceiling, unitsInWindow)
+  const reached = due.filter(each => each.deadline <= now).map(each => each.id)
+  const asked = answer.remind.filter(id => due.some(each => each.id === id))
+  const wanted = [...new Set([...reached, ...asked])]
+  const soonest = earliest(due.map(each => each.deadline))
+  if (allowed > now) return { form: null, lookAt: earliest([answer.askAgainAt, soonest, allowed]) }
+  if (wanted.length === 0) return { form: null, lookAt: earliest([answer.askAgainAt, soonest]) }
+  const after = nextAllowed(now, ceiling, [...unitsInWindow, now])
+  const alongside = due.filter(each => each.deadline < after).map(each => each.id)
+  const members = [...new Set([...wanted, ...alongside])]
+  const left = due.filter(each => !members.includes(each.id)).map(each => each.deadline)
+  return { form: members, lookAt: earliest([answer.askAgainAt, earliest(left)]) }
+}
