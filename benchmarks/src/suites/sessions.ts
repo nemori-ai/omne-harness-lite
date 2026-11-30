@@ -25,6 +25,7 @@ import {
   gatesOf,
   OWN_BYTES,
   OWN_READS,
+  QUANTITIES,
   UNSWEPT_READS,
   READ_BUDGET,
   READS,
@@ -32,8 +33,10 @@ import {
   sampleOf,
   timesOf,
   VIEWED_BUDGET,
+  WALL,
   type Axis,
   type Budget,
+  type UnitBudget,
 } from './scale.ts'
 import { SERIES_ROUNDS, seriesGatesOf, seriesReadingsOf } from './series.ts'
 
@@ -65,6 +68,7 @@ const LIMITS = [
   'The script reports what it read and wrote, as an upstream does. An upstream that reports nothing is not covered: the meter then has no call to start from, and every request reads again each earlier call its history cites.',
   'Counts are those of the storage port: SQL statements, pages and system calls under a read or a commit are not counted.',
   'Times are those of one run on one machine and gate nothing.',
+  'The wall time of a step runs from one model request reaching the script to the next, taken where the driver receives the line the lab writes for each: it holds the answer of the script, the run of the tool and what the lab does to write that line.',
 ]
 
 export type Tier = Readonly<{
@@ -160,7 +164,7 @@ export function measuredOf(
       : { gates: [], controls: [] }
   return {
     readings: [
-      ...readingsOf(steps, axis),
+      ...readingsOf(steps, { ...axis, read: [...(axis.read ?? QUANTITIES), WALL] }),
       ...floorOf(steps),
       ...(series === undefined ? [] : seriesReadingsOf(trajectory.rounds)),
       ...timesOf(trajectory),
@@ -196,6 +200,23 @@ const BUDGET: Budget = {
   from: 'the cost model: what a step reads once the writer answers the standing of the account and the version of the work from its own view',
 }
 
+const UNIT: UnitBudget = {
+  commits: 8,
+  reads: 20,
+  from: 'the cost model of a step as one unit of work: what the domains write joins one write set, the process reads from that set what it wrote, and the set is committed once before each effect outside the process',
+}
+
+const within = (reason: string): Acceptance => ({ card: '#1811', reason })
+
+const NOT_ONE_UNIT: Readonly<Record<string, Acceptance>> = {
+  'commits of a step within the budget of a unit of work': within(
+    'a step commits once for every move of its state machines, each commit on its own: the journal of the Agent, Tool, Session and Model, 81 commits when this was accepted. The budget runs B1 to B3 of #1667 join what no effect outside the process stands between',
+  ),
+  'reads of a step within the budget of a unit of work': within(
+    'a step reads back what the process has just written and reduces it again, and reads whole records where it needs one row: 284 reads when this was accepted. The budget runs B1 to B5 of #1667 take these out',
+  ),
+}
+
 const SMALL_TOOL =
   'The tool is the listing of a directory with one file: large results, background calls and attachments are in their own suites.'
 
@@ -203,6 +224,17 @@ const steps = (count: number): RoundShape => ({
   steps: Array.from({ length: count }, () => [LIST]),
 })
 const rounds = (count: number): RoundShape[] => Array.from({ length: count }, () => steps(1))
+
+export const stepsJudged = (trajectory: Trajectory, tier: Tier): Judged =>
+  measuredOf(trajectory, {
+    name: 'step',
+    from: 'multi-step: a step reads and commits the same whichever step of the round it is',
+    scales: tier.scales,
+    placeOf: step => step.step,
+    budget: BUDGET,
+    unit: UNIT,
+    known: { 'commit bytes beyond the request of a step': REQUEST_NAMED, ...NOT_ONE_UNIT },
+  })
 
 export const MULTI_STEP = suiteOf({
   id: 'multi-step',
@@ -212,16 +244,27 @@ export const MULTI_STEP = suiteOf({
     short: { rounds: [steps(32)], scales: [4, 8, 16, 32] },
     full: { rounds: [steps(64)], scales: [8, 16, 32, 64] },
   },
-  judge: (trajectory, tier) =>
-    measuredOf(trajectory, {
-      name: 'step',
-      from: 'multi-step: a step reads and commits the same whichever step of the round it is',
-      scales: tier.scales,
-      placeOf: step => step.step,
-      budget: BUDGET,
-      known: { 'commit bytes beyond the request of a step': REQUEST_NAMED },
-    }),
+  judge: stepsJudged,
 })
+
+export const roundsJudged = (trajectory: Trajectory, tier: Tier): Judged =>
+  measuredOf(
+    trajectory,
+    {
+      name: 'round',
+      from: 'multi-round: a step reads and commits the same however many rounds came before',
+      scales: tier.scales,
+      placeOf: step => step.round,
+      budget: BUDGET,
+      unit: UNIT,
+      known: {
+        'commit bytes beyond the request of a step': REQUEST_NAMED,
+        ...NOT_ONE_UNIT,
+        ...tier.known,
+      },
+    },
+    tier.known ?? {},
+  )
 
 export const MULTI_ROUND = suiteOf({
   id: 'multi-round',
@@ -244,19 +287,7 @@ export const MULTI_ROUND = suiteOf({
       },
     },
   },
-  judge: (trajectory, tier) =>
-    measuredOf(
-      trajectory,
-      {
-        name: 'round',
-        from: 'multi-round: a step reads and commits the same however many rounds came before',
-        scales: tier.scales,
-        placeOf: step => step.round,
-        budget: BUDGET,
-        known: { 'commit bytes beyond the request of a step': REQUEST_NAMED, ...tier.known },
-      },
-      tier.known ?? {},
-    ),
+  judge: roundsJudged,
 })
 
 const KIB = 1024

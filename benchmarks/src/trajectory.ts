@@ -17,6 +17,7 @@ export type Step = Readonly<{
   requestBytes: number
   homeBytes: number
   otherRequests: number
+  wallMs: number
   byHandler: Readonly<Record<string, number>>
   byParticipant: Readonly<Record<string, number>>
 }>
@@ -129,6 +130,7 @@ export function stepsOf(lines: readonly StepLine[], places: readonly (Place | nu
         requestBytes: line.requestBytes,
         homeBytes: line.homeBytes,
         otherRequests: open.others,
+        wallMs: line.receivedMs - open.line.receivedMs,
         byHandler: gained(a.handlers, b.handlers),
         byParticipant: gained(a.participants, b.participants),
       })
