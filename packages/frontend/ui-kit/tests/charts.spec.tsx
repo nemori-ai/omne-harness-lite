@@ -208,6 +208,19 @@ describe.each([
     ).toBe('3 3')
   })
 
+  it('names an unknown on the first x from its line rightward, clear of the numbers on the y axis', async () => {
+    const week = [
+      { label: '11-17', values: { input: null, output: null } },
+      { label: '11-18', values: { input: 3, output: 4 } },
+    ]
+    const { container } = render(<Chart label="按天的 token" series={series} rows={week} />)
+    await settle()
+    const named = [...container.querySelectorAll('.omne-chart-plot text')].find(
+      text => text.textContent === '未知',
+    )
+    expect(named?.getAttribute('text-anchor')).toBe('start')
+  })
+
   it('folds the table behind the kit disclosure, never a native one', async () => {
     const { container, getByRole } = render(
       <Chart label="按天的 token" series={series} rows={rows} />,

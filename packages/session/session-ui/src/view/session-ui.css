@@ -90,9 +90,6 @@
     color: var(--omne-ink-primary);
     text-align: left;
   }
-  .omne-session-item:disabled {
-    opacity: 0.6;
-  }
   .omne-session-item-title,
   .omne-archived-title {
     display: block;
@@ -142,6 +139,9 @@
   /* The archived sessions open in place under their row; a row cannot be opened, so it has no pointer and no hover. */
   .omne-archived {
     min-width: 0;
+  }
+  .omne-archived > .omne-disclosure > .omne-disclosure-trigger {
+    margin-inline-start: 0;
   }
   .omne-archived-find {
     margin-bottom: var(--omne-space-inline);
@@ -276,10 +276,15 @@
   }
   .omne-session-choice[data-folded] {
     position: absolute;
+    width: max-content;
     inset-block-start: 0;
     inset-inline-end: 0;
     visibility: hidden;
     pointer-events: none;
+  }
+  .omne-session-folded-label {
+    flex: none;
+    white-space: nowrap;
   }
   .omne-session-folded-value {
     min-width: 0;
@@ -330,11 +335,25 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .omne-session-place-line {
+    display: flex;
+    min-width: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    font-weight: var(--omne-weight-regular);
+  }
+  .omne-session-place-line .omne-session-workspace-place {
+    max-width: none;
+  }
   .omne-session-workspace-note {
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
   }
+  /* A receipt is said once under the end's controls, out of their row: it never decides what folds. */
   .omne-session-receipt {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-end: 0;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
     white-space: nowrap;
@@ -849,6 +868,19 @@
     background: var(--omne-surface-field);
     box-shadow: 0 0 0 1px var(--omne-line-subtle);
     transition: box-shadow var(--omne-motion-feedback) var(--omne-motion-ease);
+  }
+  /* An archived session keeps its transcript to read; one line where the composer stood says so and leads back. */
+  .omne-session-archived {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--omne-space-inline);
+    margin: calc(var(--spacing) * 3 - var(--omne-space-inline)) 0 0;
+    padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-ui);
   }
   .omne-composer:has([data-slot='textarea']:focus-visible) {
     box-shadow: 0 0 0 1px var(--omne-line-focus);

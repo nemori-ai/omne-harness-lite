@@ -14,6 +14,7 @@ import {
   StateWord,
   StopIcon,
   type StateLabel,
+  ProcessIcon,
 } from '@omne-harness/ui-kit'
 import {
   useCallback,
@@ -41,7 +42,7 @@ function useBackgroundCalls(store: BackgroundCallsStore, tenant: string, session
 /** Each state Tool reports, as the shared table names it; a stop under way is still work in progress. */
 const STATE_WORD: Readonly<Record<BackgroundCallItem['status'], StateLabel>> = {
   queued: 'queued',
-  running: 'working',
+  running: 'background',
   'ended-pending': 'ended',
   stopping: 'working',
   unknown: 'unknown',
@@ -174,7 +175,7 @@ export function BackgroundPane({
   return (
     <section className="omne-background-pane" aria-label="本会话的后台调用">
       {view.calls.length === 0 ? (
-        <EmptyState title="没有在后台的调用。" />
+        <EmptyState icon={ProcessIcon} title="没有在后台的调用。" />
       ) : (
         <ul className="omne-background-calls">
           {view.calls.map(call => (

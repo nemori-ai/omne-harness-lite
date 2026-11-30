@@ -130,6 +130,22 @@ describe('the outcomes of plugin/v1 go to the wire and back unchanged', () => {
     expect(readSample(succeeded, { clients: [{ ...reported }] }).ok).toBe(false)
   })
 
+  it('a member this shell does not carry goes as the manifest writes it, the empty key of a point without keys too', () => {
+    const body = operations['report-loaded'].body
+    const notCarried = [
+      { point: 'shell.pages', key: '', id: 'notes' },
+      { point: 'desk.tray-title', key: '' },
+      { point: 'desk.widget', key: 'pomodoro.timer' },
+    ]
+    const told = { tenant, client: 'widgets-1', ...reported, plugins: [{ ...loaded, notCarried }] }
+    expectRoundTrip(body, told)
+    expectRoundTrip(operations['list-reports'].outcomes.succeeded, {
+      clients: [{ client: 'widgets-1', ...reported, plugins: [{ ...loaded, notCarried }] }],
+    })
+    const before = { ...told, plugins: [{ ...loaded, elsewhere: notCarried }] }
+    expect(readSample(body, before).ok).toBe(false)
+  })
+
   it('observe-wanted opens on one side of a tenant for one client, and says only that it may have changed', () => {
     const observation = pluginProtocol.observations['observe-wanted']
     expectRoundTrip(observation.open, { tenant, side: 'client', client: 'desktop-1' })

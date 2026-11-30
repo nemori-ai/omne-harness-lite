@@ -7,6 +7,7 @@ export {
   sessionComposerKey,
   sessionModelChoiceKey,
   sessionPickerKey,
+  sessionRunsEndedKey,
   sessionUiModule,
   type SessionUiOptions,
 } from './module.tsx'
@@ -19,6 +20,7 @@ export type {
 export type { ComposerDrafts, DraftOffer } from './model/composer-drafts.ts'
 export type { PictureIntake, PicturesTaken } from './model/pictures.ts'
 export type { SessionComposer } from './model/composer-handles.ts'
+export type { SessionRunsEnded } from './model/runs-ended.ts'
 export type {
   Assist,
   AssistAnswer,
@@ -52,6 +54,7 @@ export {
   SESSION_CALL_DETAIL,
   SESSION_COMPOSER_ATTACHMENTS,
   SESSION_DOCK,
+  SESSION_FILE_NAME,
   SESSION_RUN_FAILURE,
   SESSION_SIDE,
   SESSION_STATUS,
@@ -60,6 +63,7 @@ export {
   sessionCallDetail,
   sessionComposerAttachments,
   sessionDock,
+  sessionFileName,
   sessionRunFailure,
   sessionSide,
   sessionStatus,
@@ -67,6 +71,7 @@ export {
   type SessionBlockSubject,
   type SessionCallSubject,
   type SessionDraftSubject,
+  type SessionFileNameSubject,
   type SessionRunFailureSubject,
   type SessionSubject,
   type SessionToolCallSubject,

@@ -215,10 +215,46 @@ describe('the page of one plugin', () => {
     expect(screen.queryByText(/it is disabled/u)).toBeNull()
     cleanup()
 
-    shown({ kind: 'read', asset: { effect: off('the server stopped loading it') } })
+    shown({ kind: 'read', asset: { effect: off('the server stopped loading it: twice') } })
     expect(screen.getByText('没有生效')).toBeTruthy()
-    expect(screen.getByText(/the server stopped loading it/u)).toBeTruthy()
+    expect(screen.getByText(/服务端停止装它了/u)).toBeTruthy()
+    expect(screen.queryByText(/the server/u)).toBeNull()
     expect(screen.getByText('有一处没有生效，原因写在那一样下面。别的照常。')).toBeTruthy()
+  })
+
+  it('a reason it has no words for is not shown as it is: only the status word, the server words on hover', () => {
+    shown({
+      kind: 'read',
+      asset: {
+        effect: {
+          ...EFFECT,
+          places: EFFECT.places.map(place => ({
+            ...place,
+            standing: 'not known',
+            says: 'a client has not loaded it yet',
+          })),
+        },
+      },
+    })
+    expect(screen.getByText(/有一个连着的客户端还没有报它装上了。/u)).toBeTruthy()
+    expect(screen.queryByText(/a client/u)).toBeNull()
+    cleanup()
+    shown({
+      kind: 'read',
+      asset: {
+        effect: {
+          ...EFFECT,
+          places: EFFECT.places.map(place => ({
+            ...place,
+            standing: 'odd',
+            says: 'something new',
+          })),
+        },
+      },
+    })
+    const trouble = document.querySelector('.plugin-view-member-trouble')
+    expect(trouble?.textContent?.trim()).toBe('还不知道')
+    expect(trouble?.getAttribute('title')).toBe('odd · something new')
   })
 })
 
@@ -465,7 +501,9 @@ describe('the list of the plugins and the way in and back', () => {
     cleanup()
     pageOver(listOf())
     expect(screen.getByText('装上的插件会列在这里。')).toBeTruthy()
-    expect(screen.getByText('在会话里让 agent 写一份并发布。')).toBeTruthy()
+    expect(
+      screen.getByText('在会话里让 agent 写一份并发布，或按「新建」上传一个目录。'),
+    ).toBeTruthy()
     cleanup()
     const tones = (['refused', 'unavailable'] as const).map(kind => {
       pageOver({ kind: 'unreadable', notice: { kind, text: kind } })
@@ -476,14 +514,14 @@ describe('the list of the plugins and the way in and back', () => {
     expect(tones).toEqual(['danger', 'caution'])
   })
 
-  it('opens one with the focus on the way back; Escape goes back to the list with the focus on that row', () => {
+  it('opens one with the focus on its title; one Escape goes back to the list with the focus on that row', () => {
     pageOver(listOf(named('alpha'), named('beta')))
     const row = screen.getByRole('button', { name: /beta/u })
     fireEvent.click(row)
-    const back = screen.getByRole('button', { name: '回到列表' })
-    expect(document.activeElement).toBe(back)
+    const title = screen.getByRole('heading', { name: 'beta', level: 2 })
+    expect(document.activeElement).toBe(title)
     expect(document.querySelector('.list-reading-toolbar-name')?.textContent).toBe('插件 › beta')
-    fireEvent.keyDown(back, { key: 'Escape' })
+    fireEvent.keyDown(title, { key: 'Escape' })
     expect(screen.queryByRole('button', { name: '回到列表' })).toBeNull()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /beta/u }))
   })
@@ -542,5 +580,126 @@ describe('the switch and the panels of one plugin', () => {
     const trouble = screen.getByText('还不知道').closest('.plugin-view-member-trouble')
     expect(trouble?.getAttribute('title')).toBe('shadowed')
     expect(screen.queryByText('shadowed')).toBeNull()
+  })
+})
+
+describe('two plugins on one key, and one that did not load (UR-0607, UR-0608, UR-0610)', () => {
+  const page = {
+    point: 'shell.pages',
+    key: '',
+    id: 'notes',
+    side: 'client' as const,
+    category: null,
+  }
+  const at = (standing: string, says: string): PluginEffect => ({
+    ...EFFECT,
+    places: [{ ...page, categoryTitle: null, standing, says, pointTitle: '一级页面' }],
+  })
+
+  it('says in its words which plugin it is in conflict with, and leads there', () => {
+    const go = vi.fn()
+    const fake = viewOf(
+      {
+        kind: 'read',
+        asset: { effect: at('conflict', 'with plugin notes-copy; neither is in effect') },
+      },
+      true,
+    )
+    render(<PluginPage governance={fake.governance} tenant="t" pointAt="tool-kit" go={go} />)
+    expect(
+      screen.getByText(
+        /和插件「notes-copy」放在了同一处，两份都不生效；禁用或移除其中一份，另一份就生效。/u,
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText(/with plugin/u)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '去插件「notes-copy」' }))
+    expect(go).toHaveBeenCalledWith('plugin', 'notes-copy')
+  })
+
+  it('says a load that failed in one sentence, the cause as it came under 详情', () => {
+    shown({
+      kind: 'read',
+      asset: {
+        effect: at(
+          'not in effect',
+          'the client could not load it: member 1 (shell.pages ): page.js exports no function named pages',
+        ),
+      },
+    })
+    expect(screen.getByText(/客户端没能装上它：改好文件再发布一次，或禁用它。/u)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '详情' }))
+    expect(
+      screen.getByText('member 1 (shell.pages ): page.js exports no function named pages'),
+    ).toBeTruthy()
+  })
+
+  it('removing one of two in conflict lists what it takes back apart from the other that comes back', async () => {
+    const effect: PluginEffect = {
+      ...at('conflict', 'with plugin notes-page; neither is in effect'),
+      remove: [
+        {
+          mark: '-',
+          of: null,
+          ...page,
+          id: 'notes',
+          says: '→ no longer in effect',
+          title: 'Notes',
+          pointTitle: '一级页面',
+        },
+        {
+          mark: '~',
+          of: 'notes-page',
+          ...page,
+          id: 'notes',
+          says: 'conflict → in effect',
+          title: 'Notes',
+          pointTitle: '一级页面',
+        },
+      ],
+    }
+    pageOver(
+      listOf({ ...named('tool-kit'), detail: { kind: 'read', asset: { effect } } }),
+      'tool-kit',
+    )
+    fireEvent.pointerDown(screen.getByRole('button', { name: '更多' }), {
+      button: 0,
+      ctrlKey: false,
+    })
+    fireEvent.click(await screen.findByRole('menuitem', { name: '移除整份…' }))
+    const panel = await screen.findByRole('dialog')
+    expect(within(panel).getByRole('list', { name: '收回' }).textContent).toBe(
+      '「Notes」（一级页面）',
+    )
+    expect(within(panel).getByRole('list', { name: '别的插件' }).textContent).toBe(
+      '插件「notes-page」的「Notes」（一级页面）重新生效',
+    )
+  })
+
+  it('when the one shown is removed, goes back to the list with the focus on it', () => {
+    const listeners = new Set<() => void>()
+    let snapshot = listOf(named('alpha'), named('beta'))
+    const view: PluginView = {
+      subscribe: listener => {
+        listeners.add(listener)
+        return () => void listeners.delete(listener)
+      },
+      getSnapshot: () => snapshot,
+      read: () => undefined,
+      openAsset: () => undefined,
+      closeAsset: () => undefined,
+      setEnabled: () => undefined,
+      remove: () => undefined,
+      close: () => undefined,
+      Row: () => null,
+    }
+    const governance = { open: () => view, openIndependent: declaredOf({}).openIndependent }
+    render(<PluginPage governance={governance} tenant="t" pointAt="beta" go={() => undefined} />)
+    expect(screen.getByRole('heading', { name: 'beta', level: 2 })).toBeTruthy()
+    snapshot = listOf(named('alpha'))
+    act(() => {
+      for (const listener of listeners) listener()
+    })
+    expect(screen.queryByRole('heading', { name: 'beta', level: 2 })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /alpha/u }))
   })
 })

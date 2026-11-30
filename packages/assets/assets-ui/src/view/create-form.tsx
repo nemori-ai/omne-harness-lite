@@ -3,6 +3,7 @@ import type { JsonValue } from '@omne-harness/json-text'
 import {
   Button,
   Field,
+  fieldHintId,
   Input,
   LoadingState,
   RadioGroup,
@@ -17,10 +18,12 @@ import { bodyOfFields, bodyOfText, type Entered } from '../model/create-body.ts'
 import type { Creating } from '../model/creation.ts'
 import type { CategoryGovernance } from '../model/governance.ts'
 import { formOf, type FormField } from '../model/value-control.ts'
+import { nameFileOf, writtenName } from '../model/written-name.ts'
 import { assetsCreate, assetsCreateSubmit } from '../parts.ts'
 
 type Creatable = Exclude<CreationDetail, { kind: 'none' }>
-type Limits = Extract<CreationDetail, { kind: 'directory' }>['limits']
+type Directory = Extract<CreationDetail, { kind: 'directory' }>
+type Limits = Directory['limits']
 
 export type CreateFormProps = Readonly<{
   view: CategoryGovernance
@@ -36,15 +39,35 @@ const busy = (creating: Creating): boolean =>
 /** The form a category's creation asks for; the server's answer is the only judgment. */
 export function CreateForm({ view, creation, hint, creating, listed }: CreateFormProps) {
   const [name, setName] = useState('')
+  const [written, setWritten] = useState<string | undefined>(undefined)
   const [round, setRound] = useState(0)
   const nameBox = useRef<HTMLInputElement>(null)
   const id = useId()
   const trimmed = name.trim()
   const blocked = busy(creating) || trimmed === ''
+  const same = trimmed !== '' && listed(trimmed)
+  const sameText = `已有同名的 ${trimmed}：提交后会成为它的新版本。`
+  const nameAt = creation.kind === 'directory' ? creation.nameAt : undefined
+  const differs = written !== undefined && trimmed !== '' && trimmed !== written
+  const differsText =
+    nameAt === undefined
+      ? ''
+      : `${nameFileOf(nameAt)} 里写的名字是 ${written ?? ''}，和这里填的不同：服务端不会收下。`
+  const nameHints = [same ? sameText : '', differs ? differsText : ''].filter(text => text !== '')
+  const filled = useRef<string | undefined>(undefined)
+  const picked = (found: string | undefined) => {
+    const was = filled.current
+    filled.current = found
+    setWritten(found)
+    if (found === undefined) return
+    setName(current => (current.trim() === '' || current.trim() === was ? found : current))
+  }
   // A creation that went through empties the form; focus that was in it, or lost, waits in the name.
   useEffect(() => {
     if (creating.kind !== 'done') return
     setName('')
+    setWritten(undefined)
+    filled.current = undefined
     setRound(count => count + 1)
     const active = document.activeElement
     const box = nameBox.current
@@ -62,12 +85,12 @@ export function CreateForm({ view, creation, hint, creating, listed }: CreateFor
       <Field
         id={`${id}-name`}
         label="名字（必填）"
-        {...(trimmed !== '' &&
-          listed(trimmed) && { hint: `已有同名的 ${trimmed}：提交后会成为它的新版本。` })}
+        {...(nameHints.length > 0 && { hint: nameHints.join(' ') })}
       >
         <Input
           ref={nameBox}
           id={`${id}-name`}
+          {...(nameHints.length > 0 && { 'aria-describedby': fieldHintId(`${id}-name`) })}
           value={name}
           onChange={event => setName(event.target.value)}
         />
@@ -83,6 +106,8 @@ export function CreateForm({ view, creation, hint, creating, listed }: CreateFor
         <DirectoryBody
           key={round}
           limits={creation.limits}
+          nameAt={creation.nameAt}
+          picked={picked}
           blocked={blocked}
           submit={files => view.createFromDirectory(trimmed, files)}
         />
@@ -176,6 +201,7 @@ function DataBody({
         <Field id={`${id}-body`} label="正文（JSON）" hint={JSON_HINT}>
           <Textarea
             id={`${id}-body`}
+            aria-describedby={fieldHintId(`${id}-body`)}
             value={text}
             onChange={event => setText(event.target.value)}
           />
@@ -238,10 +264,14 @@ function overLimits(files: readonly LocalFile[], limits: Limits): readonly strin
 
 function DirectoryBody({
   limits,
+  nameAt,
+  picked: pickedName,
   blocked,
   submit,
 }: {
   readonly limits: Limits
+  readonly nameAt: Directory['nameAt']
+  readonly picked: (written: string | undefined) => void
   readonly blocked: boolean
   readonly submit: (files: readonly LocalFile[]) => void
 }) {
@@ -250,7 +280,11 @@ function DirectoryBody({
   const choose = (event: ChangeEvent<HTMLInputElement>) => {
     const list = [...(event.target.files ?? [])]
     setPicked({ kind: 'reading' })
-    void pickedOf(list).then(setPicked)
+    void pickedOf(list).then(read => {
+      setPicked(read)
+      if (nameAt !== undefined)
+        pickedName(read.kind === 'read' ? writtenName(read.files, nameAt) : undefined)
+    })
   }
   const files = picked.kind === 'read' ? picked.files : []
   const total = files.reduce((sum, file) => sum + file.bytes.length, 0)

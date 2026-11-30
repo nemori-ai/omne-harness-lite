@@ -1,4 +1,6 @@
+import { useSizeFactor } from '@omne-harness/ui-kit'
 import { useLayoutEffect, useRef, useState } from 'react'
+import { READING_MIN, SIDE_MIN } from './side-frame.tsx'
 
 const KEY = 'omne.session.side.width-percent'
 const MIN = 24
@@ -33,13 +35,16 @@ export function SideDivider({
   const dragged = useRef<number | undefined>(undefined)
   const [preferred, setPreferred] = useState(remembered)
   const percent = preferred ?? (preview ? 42 : 28)
+  const factor = useSizeFactor()
   useLayoutEffect(() => {
     const layout = handle.current?.closest<HTMLElement>('.omne-session-body')
-    if (layout) layout.style.gridTemplateColumns = `minmax(0, 1fr) ${percent}%`
+    const most = `100% - var(--omne-space-page) - ${READING_MIN * factor}px`
+    if (layout)
+      layout.style.gridTemplateColumns = `minmax(0, 1fr) clamp(${SIDE_MIN * factor}px, ${percent}%, calc(${most}))`
     return () => {
       layout?.style.removeProperty('grid-template-columns')
     }
-  }, [percent])
+  }, [percent, factor])
   const store = (value: number) => {
     setPreferred(value)
     remember(value)

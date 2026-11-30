@@ -10,7 +10,7 @@ A plugin is one directory with `plugin.json` at its root. Each member puts one i
 ## The method
 
 1. Find the place. Call `OmneExtensionPoints find` with the person's words, or walk `tree` level by level. `show <point>` tells you these things about a point: whether plugins may put there, and why not; what a member gives; a member to copy; what your code is called with. For `plugin.ports` it also tells how to ask for a port.
-2. Write the directory in the workspace with Files: `plugin.json` and the files its members name. Copy the member `show` gave. Change the values, not the field names.
+2. Write the directory in the workspace with Files: `plugin.json` and the files its members name. Copy the member `show` gave. Change the values, not the field names. Give each member a `title` in the person's words: the plugin's page in the app and the panels before disabling or removing it call the member by it.
 3. Before publishing, call `OmneExtensions impact` with category `plugin` and `dir`. It says what would take effect and what would not, and why.
 4. Publish with `OmneExtensions publish`. Give category `plugin`, the name in `plugin.json`, and `dir`.
 5. Check with `OmneExtensions show`, category `plugin` and the name. It lists each member and whether it is in effect, with the reason when it is not.
@@ -21,7 +21,7 @@ A plugin is one directory with `plugin.json` at its root. Each member puts one i
 
 ## A page and its server side
 
-A page is drawn as soon as the plugin loads, hidden until the person opens it, so its first calls run before anyone looks. Its protocol can reach the app a moment after the page. Until then a call answers `{ outcome: 'unavailable' }`. Read that as not yet: ask again after a short wait, as `notes-page` does, and keep an error for the other outcomes.
+A page is drawn as soon as the plugin loads, hidden until the person opens it, so its first calls run before anyone looks. Its protocol can reach the app a moment after the page. Until then a call answers `{ outcome: 'unavailable' }`. Read that as not yet: ask again after a short wait, as `notes-page` does, and keep an error for the other outcomes. Build the page from the shared parts your code receives as `ui`, as the app's own pages are: `ui.PageColumn` with `ui.PageHeader` on top, and `ui.LoadingState` while you wait. The app does not frame a page for you.
 
 ## Examples
 
@@ -33,6 +33,6 @@ Each directory is a whole plugin. A test of the release publishes it as it is he
 | `examples/send-button-look/` | A look on the client: the accent token of the app, and the style of the send button. |
 | `examples/sidebar-right/` | The sidebar on the right of the window, on `shell.layout` with the key `shell.sidebar`. Disable or remove the plugin and the sidebar is on the left again. The app's own files do not change. |
 | `examples/notes-page/` | A page in the sidebar that shows notes its own server side keeps: a client page that needs `notes/v1`, and the server protocol `notes/v1`. The page asks again until the server side answers. |
-| `examples/page-reader/` | A tool the agent calls in a session: `reader__read` on `tool.entry-sources`, which reads a page through the port `web`. The first call asks the person, as any tool of a plugin does. |
+| `examples/page-reader/` | A tool the agent calls in a session: `reader__read` on `tool.entry-sources`, which reads a page through the port `web`. Whether a call asks the person first follows the permission handling of the session, as for any tool of a plugin: a session that asks when needed asks at the first call, a session that skips asking runs it at once. |
 
 To start from one, copy its directory into the workspace, give it a new name in `plugin.json`, and change what it does.

@@ -75,17 +75,25 @@ const SENTENCES: Readonly<Record<string, string>> = {
 
 const UNKNOWN: Notice = {
   kind: 'unknown',
-  text: '结果不明：可能已经建了，也可能没有。先确认一次再决定。',
+  text: '结果不明：可能已经建了，也可能没有，先确认一次再决定。',
 }
 
-const noticeOf = (outcome: string): Notice =>
-  refusal(outcome, SENTENCES[outcome] ?? `服务端答：${outcome}。`)
+const UNSAID = '服务端没有收下这一份，也没有说是哪一处不合。'
+
+function noticeOf(outcome: string): Notice {
+  const said = SENTENCES[outcome]
+  return said === undefined
+    ? { ...refusal(outcome, '服务端没有收下这一份。'), detail: outcome }
+    : refusal(outcome, said)
+}
 
 const same = (creating: Creating): CreationStep => ({ creating, effects: [], reread: false })
 
 type Settled = Readonly<{ outcome: string; body?: unknown }>
 
 const FILE_NAME = /[\w.-]+\.(?:md|json)\b/u
+const LINE = /\bline (\d+)\b/u
+const NAMES = /names (\S+); it is published as (\S+)$/u
 
 const REASONS: ReadonlyMap<string, (detail: string) => string> = new Map(
   Object.entries({
@@ -95,7 +103,19 @@ const REASONS: ReadonlyMap<string, (detail: string) => string> = new Map(
         ? '目录根下缺这一类要的清单文件，见上面的提示。'
         : `目录根下没有 ${file}。`
     },
-    'name-mismatch': () => '清单里写的名字和填的名字不一样，改成一样再提交。',
+    'name-mismatch': detail => {
+      const [, written, filled] = NAMES.exec(detail) ?? []
+      return written === undefined || filled === undefined
+        ? '清单里写的名字和填的名字不一样，改成一样再提交。'
+        : `清单里写的名字是 ${written}，填的是 ${filled}；改成一样再提交。`
+    },
+    'not-json': detail => {
+      const file = FILE_NAME.exec(detail)?.[0] ?? '清单'
+      const line = LINE.exec(detail)?.[1]
+      return line === undefined
+        ? `${file} 不是合法的 JSON。`
+        : `${file} 不是合法的 JSON，错在第 ${line} 行。`
+    },
     malformed: detail =>
       detail === '' ? '清单不合这一类的写法。' : `清单不合这一类的写法：${detail}。`,
     'declaration-format-unsupported': () => '清单的格式版本不认得。',
@@ -104,20 +124,33 @@ const REASONS: ReadonlyMap<string, (detail: string) => string> = new Map(
     'irreplaceable-official': () => '部署自带一份同名的，不能替换；换一个名字。',
     'capability-name': () => '这个名字不能用作资产的名字。',
     incomplete: () => '上传没有传全，没有新建。',
+    'invalid-input': () => '正文不合这一类的规定，没有新建。',
+    'body-not-read': () => '正文读不出来，没有新建。',
+    'limit-exceeded': () => '超过了这一类的上限，没有新建。',
+    'not-a-directory-category': () => '这一类不收目录，没有新建。',
+    'creation-closed': () => '这一类不在这里新建。',
+    'source-failed': () => '上传的文件读不出来，没有新建。',
   }),
 )
 
-function reasonText(reason: string | undefined): string {
-  if (reason === undefined) return '服务端没有收下：不合这一类的规定。'
+const SERVER_CODE = /^[a-z][a-z0-9-]*(?::.*)?$/u
+
+function reasonNotice(reason: string | undefined): Notice {
+  const refused = (text: string): Notice => ({ kind: 'refused', text })
+  if (reason === undefined) return refused('服务端没有收下：不合这一类的规定。')
   const [code = '', ...rest] = reason.split(':')
   const said = REASONS.get(code)
-  return said === undefined ? `服务端没有收下：${reason}。` : said(rest.join(':').trim())
+  if (said !== undefined) return refused(said(rest.join(':').trim()))
+  return SERVER_CODE.test(reason)
+    ? { ...refused(UNSAID), detail: reason }
+    : refused(`服务端没有收下：${reason}。`)
 }
 
-function invalidText(body: unknown): string {
+function invalidNotice(body: unknown): Notice {
   const { reason, missing } = (body ?? {}) as { reason?: string; missing?: readonly string[] }
   const lacking = missing === undefined || missing.length === 0 ? '' : `缺：${missing.join('、')}。`
-  return `${reasonText(reason)}${lacking}`
+  const notice = reasonNotice(reason)
+  return { ...notice, text: `${notice.text}${lacking}` }
 }
 
 /** One answer of a creation or of its recall, as the slot records it. */
@@ -138,7 +171,7 @@ function settle(
       return { creating: { kind: 'done', text }, effects: [], reread: true }
     }
     case 'invalid':
-      return same({ kind: 'refused', notice: { kind: 'refused', text: invalidText(answer.body) } })
+      return same({ kind: 'refused', notice: invalidNotice(answer.body) })
     case 'unknown':
     case 'uncertain':
       return same({

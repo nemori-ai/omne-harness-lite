@@ -7,6 +7,7 @@ import {
   StatusPill,
   useSettleCue,
   NoticeLine,
+  ResourceIcon,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore, type JSX, type ReactNode } from 'react'
 import type {
@@ -205,6 +206,7 @@ function AssetList({
       ) : null}
       {assets.entries.length === 0 ? (
         <EmptyState
+          icon={ResourceIcon}
           title="这一类的资产会列在这里。"
           {...(creatable && { hint: '按「新建」加第一份。' })}
         />

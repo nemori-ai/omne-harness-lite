@@ -1,4 +1,5 @@
 import {
+  Button,
   ConversationIcon,
   DropdownMenu,
   DropdownMenuContent,
@@ -32,6 +33,7 @@ import {
 import type { SessionBlockSubject } from '../points.ts'
 import { OpenPreview } from './open-preview.tsx'
 import { PreviewBoundary, PreviewContext, type WebPreviewProps } from './preview.tsx'
+import type { ArchivedStanding } from '../model/archive.ts'
 import type { ComposerAssistant } from '../model/composer-assistant.ts'
 import {
   EMPTY_CONTENT,
@@ -70,6 +72,7 @@ import {
   HeadingEntriesContext,
   HeadingRevisionContext,
   useHeadingFold,
+  useSaidOnce,
   type HeadingFold,
 } from './heading-fold.tsx'
 import { useModelChoiceAsked } from '../model/model-choice-ask.ts'
@@ -106,6 +109,7 @@ export type ConversationPageProps = Readonly<{
   attachments?: (session: string, draft: string) => ReactNode
   assistant?: Reader<ComposerAssistant>
   block?: Parts['block']
+  fileName?: Parts['fileName']
   toolCall?: Parts['toolCall']
   reply?: Parts['reply']
   heading?: (session: string) => ReactNode
@@ -120,6 +124,7 @@ export type ConversationPageProps = Readonly<{
   queue?: (session: string, revision: string | null) => ReactNode
   /** While calls wait for a person, the composer says that what is sent now waits in line. */
   waitingCalls?: WaitingCalls
+  archived?: ArchivedStanding
   webPreview?: (props: WebPreviewProps) => ReactNode
 }>
 
@@ -134,6 +139,7 @@ export function ConversationPage({
   attachments = () => null,
   assistant,
   block = (_session, _kind, _source, fallback) => fallback,
+  fileName = (_session, _source, fallback) => fallback,
   toolCall = (_session, _part, generic) => generic(),
   reply = () => null,
   heading = () => null,
@@ -141,6 +147,7 @@ export function ConversationPage({
   work = () => null,
   queue = () => null,
   waitingCalls,
+  archived,
   webPreview,
 }: ConversationPageProps) {
   const handle = useSession(workspaces, scope)
@@ -169,6 +176,7 @@ export function ConversationPage({
           attachments={attachments}
           assistant={assistant}
           block={block}
+          fileName={fileName}
           toolCall={toolCall}
           reply={reply}
           heading={heading}
@@ -176,6 +184,7 @@ export function ConversationPage({
           work={work}
           queue={queue}
           waitingCalls={waitingCalls}
+          archived={archived}
           webPreview={webPreview}
         />
       )
@@ -198,6 +207,7 @@ type Parts = Readonly<{
     revision: string | null,
     preview?: Pick<SessionBlockSubject, 'preview' | 'openPreview' | 'openWeb'>,
   ) => ReactNode
+  fileName: (session: string, source: BlockSource, fallback: string) => ReactNode
   toolCall: (session: string, part: ToolCallPart, generic: () => ReactNode) => ReactNode
   reply: (session: string, run: string, revision: string | null) => ReactNode
   work: (
@@ -207,6 +217,7 @@ type Parts = Readonly<{
   ) => ReactNode
   queue: (session: string, revision: string | null) => ReactNode
   waitingCalls: WaitingCalls | undefined
+  archived: ArchivedStanding | undefined
   webPreview: ((props: WebPreviewProps) => ReactNode) | undefined
 }>
 
@@ -292,6 +303,9 @@ function Page({
                 state.kind === 'open' ? state.revision : null,
                 { preview: true, openWeb },
               )
+        }
+        renderTitle={(source, fallback) =>
+          known === null ? fallback : parts.fileName(known, source, fallback)
         }
         {...(parts.webPreview === undefined ? {} : { webPreview: parts.webPreview })}
       >
@@ -422,24 +436,11 @@ function SessionMore({
   )
 }
 
-function useSaidOnce(said: string | null, say: (text: string | null) => void): void {
-  useEffect(() => {
-    if (said === null) return undefined
-    const next = (): void => say(null)
-    document.addEventListener('pointerdown', next, true)
-    document.addEventListener('keydown', next, true)
-    return () => {
-      document.removeEventListener('pointerdown', next, true)
-      document.removeEventListener('keydown', next, true)
-    }
-  }, [said, say])
-}
-
 const COPIED_SHOWN_MS = 1500
 const COPY_LABEL = {
   idle: '复制会话标识',
   copied: '已复制会话标识',
-  failed: '没有复制成功',
+  failed: '没有复制成',
 } as const
 
 function CopyItem({ value }: { readonly value: string }) {
@@ -565,8 +566,11 @@ function OpenSession({
   work,
   queue,
   waitingCalls,
+  archived,
 }: Parts & { readonly state: Open; readonly claim: boolean; readonly driver: SessionDriver }) {
   const waiting = useWaitingCalls(waitingCalls, scope, state.session)
+  const shut = useArchived(archived, scope, state.session)
+  const [restored, setRestored] = useState(false)
   const preview = useContext(PreviewContext)
   const lined = useMemo(() => inLine(state.content.entries), [state.content.entries])
   const { session } = state
@@ -626,17 +630,28 @@ function OpenSession({
             {state.waiting.fact.kind === 'waiting'
               ? null
               : work(state.session, state.revision, lined)}
-            <Composer
-              state={state}
-              claim={claim}
-              driver={driver}
-              scope={scope}
-              status={status(state.session)}
-              waiting={waiting}
-              drafts={drafts}
-              attachments={attachments}
-              {...(assistant === undefined ? {} : { assistant })}
-            />
+            {shut && archived !== undefined && scope !== undefined ? (
+              <ArchivedLine
+                restore={async () => {
+                  setRestored(true)
+                  const said = await archived.restore(scope, state.session)
+                  driver.loadList()
+                  return said
+                }}
+              />
+            ) : (
+              <Composer
+                state={state}
+                claim={claim || restored}
+                driver={driver}
+                scope={scope}
+                status={status(state.session)}
+                waiting={waiting}
+                drafts={drafts}
+                attachments={attachments}
+                {...(assistant === undefined ? {} : { assistant })}
+              />
+            )}
           </CallsWaitContext.Provider>
         </ReplySlotContext.Provider>
       </ToolCallSlotContext.Provider>
@@ -645,6 +660,41 @@ function OpenSession({
 }
 
 const NOTHING_TO_STOP = () => {}
+
+function useArchived(
+  standing: ArchivedStanding | undefined,
+  tenant: string | undefined,
+  session: string,
+): boolean {
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      standing === undefined || tenant === undefined
+        ? NOTHING_TO_STOP
+        : standing.subscribe(tenant, listener),
+    [standing, tenant],
+  )
+  return useSyncExternalStore(subscribe, () =>
+    standing === undefined || tenant === undefined ? false : standing.read(tenant, session),
+  )
+}
+
+function ArchivedLine({ restore }: { readonly restore: () => Promise<string> }) {
+  const [said, setSaid] = useState<string | null>(null)
+  return (
+    <p className="omne-session-archived" role="status">
+      这段会话已归档。
+      {said === null ? null : <span>{said}</span>}
+      <Button
+        type="button"
+        variant="link"
+        size="compact"
+        onClick={() => void restore().then(setSaid)}
+      >
+        恢复
+      </Button>
+    </p>
+  )
+}
 
 function useWaitingCalls(
   calls: WaitingCalls | undefined,

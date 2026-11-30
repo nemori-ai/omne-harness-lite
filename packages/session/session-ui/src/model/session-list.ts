@@ -26,6 +26,7 @@ export type SessionList =
 
 export type ListEvent =
   | Readonly<{ kind: 'list-load' }>
+  | Readonly<{ kind: 'list-back' }>
   | Readonly<{ kind: 'list-more' }>
   | Readonly<{ kind: 'list-read'; token: number; answer: ListAnswer }>
 
@@ -114,6 +115,8 @@ export function stepList(list: SessionList, event: ListEvent): ListStep {
   switch (event.kind) {
     case 'list-load':
       return readFirst(list)
+    case 'list-back':
+      return list.kind === 'reading' ? { list, effects: [] } : readFirst(list)
     case 'list-more':
       return readMore(list)
     case 'list-read':

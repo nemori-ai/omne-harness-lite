@@ -145,10 +145,7 @@ describe('纸上的媒体对象', () => {
     )
     await settle()
     const lines = [...document.querySelectorAll('[data-omne-part="media.file"]')]
-    expect(lines.map(line => line.textContent)).toEqual([
-      'application/pdf · 2.0 KB',
-      '2 秒 · 62.5 KB',
-    ])
+    expect(lines.map(line => line.textContent)).toEqual(['PDF 文档 · 2.0 KB', '2 秒 · 62.5 KB'])
     expect(reads(media)).toEqual([])
   })
 
@@ -212,7 +209,7 @@ describe('纸上的媒体对象', () => {
       ['pile', true],
       ['search', false],
     ])
-    expect(objects[2]?.textContent).toBe('image/png · 10 B')
+    expect(objects[2]?.textContent).toBe('图片 · 10 B')
     expect(reads(media)).toHaveLength(2)
   })
 })
@@ -246,7 +243,7 @@ describe('拖到纸上的文件', () => {
       new File(['hi'], 'archive.zip', { type: 'application/zip' }),
     ]
     render(<>{handed(shell, subject(files))}</>)
-    expect(screen.getByText('此格式不能作为会话附件')).not.toBeNull()
+    expect(screen.getByText('这类文件放不到纸上')).not.toBeNull()
     expect(done()).toBe(0)
     await settle()
     const committed = media.calls.find(call => call.operation === 'commit-upload')
@@ -267,7 +264,7 @@ describe('拖到纸上的文件', () => {
     const rows = [...document.querySelectorAll('[data-omne-part="media.intake"] li')]
     expect(rows.map(row => [row.getAttribute('data-state'), row.textContent])).toEqual([
       ['ready', 'a.png已备好'],
-      ['failed', 'archive.zip此格式不能作为会话附件'],
+      ['failed', 'archive.zip这类文件放不到纸上'],
     ])
   })
 

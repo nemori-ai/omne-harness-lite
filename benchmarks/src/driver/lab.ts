@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { filled } from '../script.ts'
 import { ended, freePort, ran, until } from './process.ts'
 
@@ -38,6 +38,7 @@ export type StepLine = Readonly<{
   homeBytes: number
   requestDigest: string
   step: number | null
+  gatewayMs?: number
   storage: Readings
   receivedMs: number
 }>
@@ -122,6 +123,17 @@ function processorMsOf(pid: number | undefined): number | null {
   }
 }
 
+const BUS = ['XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS'] as const
+
+function sessionBus(): NodeJS.ProcessEnv {
+  const given: NodeJS.ProcessEnv = {}
+  for (const name of BUS) {
+    const value = process.env[name]
+    if (value !== undefined) given[name] = value
+  }
+  return given
+}
+
 const labBin = (root: string): string =>
   join(root, 'apps', 'harness-server', 'dist', 'lab', 'bin.js')
 
@@ -141,8 +153,12 @@ export async function startLab(
   mkdirSync(workspace, { recursive: true })
   if (!existsSync(join(workspace, 'notes.md')))
     writeFileSync(join(workspace, 'notes.md'), '- one note\n')
-  for (const [name, bytes] of Object.entries(input.files ?? {}))
-    if (!existsSync(join(workspace, name))) writeFileSync(join(workspace, name), filled(bytes))
+  for (const [name, bytes] of Object.entries(input.files ?? {})) {
+    const file = join(workspace, name)
+    if (existsSync(file)) continue
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, filled(bytes))
+  }
   writeFileSync(scriptFile, JSON.stringify(input.script))
   const env: NodeJS.ProcessEnv = {
     PATH: process.env['PATH'] ?? '',
@@ -150,6 +166,7 @@ export async function startLab(
     USERPROFILE: input.directory,
     OMNE_SERVER_HOME: home,
     NO_COLOR: '1',
+    ...sessionBus(),
   }
   const port = await portOf(input.directory, async chosen => {
     const key = ['sk', 'or', 'v1', 'lab', randomBytes(12).toString('hex')].join('-')

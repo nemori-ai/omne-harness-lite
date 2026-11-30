@@ -29,10 +29,12 @@ describe('the line a model request leaves in the lab', () => {
       homeBytes: 0,
       requestDigest: `sha256:${createHash('sha256').update(rawBody).digest('hex')}`,
       step: null,
+      gatewayMs: 0,
       storage: COUNTED,
     })
     expect(stepLine({ index: 4, rawBody, path: '/p' }, up).request).toBe(5)
     expect(stepLine({ index: 0, rawBody, path: '/p' }, up, 3).step).toBe(3)
+    expect(stepLine({ index: 1, rawBody, path: '/p', answeredMs: 12.5 }, up).gatewayMs).toBe(12.5)
   })
 
   it('says how many of the bytes spell the place the lab runs in, so a count can leave them out', () => {

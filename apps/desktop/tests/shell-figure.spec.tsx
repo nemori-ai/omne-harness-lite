@@ -170,16 +170,36 @@ describe('外壳：按形', () => {
         </header>
       </div>,
     )
-    pressSeat()
+    const home = () => pressed.push('went home')
+    pressSeat(home)
     expect(pressed).toEqual(['header'])
     view.container.querySelector('header')!.setAttribute('hidden', '')
-    pressSeat()
+    pressSeat(home)
     expect(pressed).toEqual(['header', 'home'])
   })
 
   it('坐在门上时没有控件，按形什么都不做', () => {
     render(<span data-figure-seat="gate" />)
     expect(activeSeat()?.dataset['figureSeat']).toBe('gate')
-    expect(() => pressSeat()).not.toThrow()
+    expect(() => pressSeat(() => undefined)).not.toThrow()
+  })
+
+  it('反面上只有外壳自己的座位时形坐在那里，按形回到正面的家；反面那一项自己放了座位，形坐它的', () => {
+    const pressed: string[] = []
+    const view = render(
+      <section>
+        <span data-figure-seat="back" />
+      </section>,
+    )
+    expect(activeSeat()?.dataset['figureSeat']).toBe('back')
+    pressSeat(() => pressed.push('went home'))
+    expect(pressed).toEqual(['went home'])
+    render(
+      <button type="button" onClick={() => pressed.push('paper')}>
+        <span data-figure-seat="canvas.paper" />
+      </button>,
+      { container: view.container.querySelector('section')! },
+    )
+    expect(activeSeat()?.dataset['figureSeat']).toBe('canvas.paper')
   })
 })

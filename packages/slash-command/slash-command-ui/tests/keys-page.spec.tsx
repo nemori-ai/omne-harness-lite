@@ -126,7 +126,7 @@ describe('the page of commands and keys (C16)', () => {
     const { written } = page()
     fireEvent.click(within(row('停止这一轮')).getByRole('button', { name: '改键' }))
     await press('c', 'KeyC', { metaKey: true })
-    expect(screen.getByText('Mod+C 是系统或编辑的键，不能绑')).toBeTruthy()
+    expect(screen.getByText('⌘C 是系统或编辑的键，不能绑')).toBeTruthy()
     fireEvent.click(within(row('停止这一轮')).getByRole('button', { name: '改键' }))
     await press('s', 'KeyS')
     expect(screen.getByText(/不带修饰键的字符键会挡住打字/u)).toBeTruthy()

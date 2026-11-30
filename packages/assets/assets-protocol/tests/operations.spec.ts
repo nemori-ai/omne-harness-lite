@@ -365,6 +365,25 @@ describe('answers', () => {
     rejects(codec, { item: { ...views.ordinary, enumLabels: [{ value: 'read', title: '许读' }] } })
   })
 
+  it('a directory category says where a package writes its name from revision 8, and not before', () => {
+    const codec = operations['describe-category'].outcomes.succeeded
+    const limits8 = { files: 1, fileBytes: 2, totalBytes: 3 }
+    const base = { category: 'plugin', title: '插件', summary: '一份清单。', hint: null }
+    const named = {
+      ...base,
+      creation: { kind: 'directory', limits: limits8, nameAt: 'plugin.json#/name' },
+    }
+    expectRoundTrip(codec, named)
+    const read = codec.read(tree(named), limits)
+    if (!read.ok) throw new Error('the named category does not read')
+    const older = codec.write(read.value, limits, 7)
+    expect(older.ok && JSON.parse(writeJsonText(older.value))).toEqual({
+      ...base,
+      creation: { kind: 'directory', limits: limits8 },
+    })
+    expect(codec.read(tree(named), limits, 7).ok).toBe(false)
+  })
+
   it.each(Object.entries(views))('a described %s view carries its revision', (_, view) => {
     const codec = operations['describe-setting'].outcomes.succeeded
     expectRoundTrip(codec, { item: view })

@@ -166,17 +166,21 @@ function Schedules({
             )}
           </ReadBlock>
         </ListReadingDirectory>
-        <ListReadingMain {...scheduleReading.props}>
+        <ListReadingMain
+          {...scheduleReading.props}
+          reading={jumped !== undefined ? `job ${jumped}` : (picked?.schedule ?? null)}
+        >
           {jumped !== undefined ? (
             <JobDetailView
               key={`${jumped} ${round}`}
               client={client}
               tenant={tenant}
-              opened={{ job: jumped, local: null }}
+              opened={{ job: jumped, local: undefined }}
               backLabel="回到日程"
               onBack={() => back(undefined)}
               round={round + quiet}
               {...opener}
+              {...(titles === undefined ? {} : { titles })}
             />
           ) : picked === undefined ? (
             <ReadingState>

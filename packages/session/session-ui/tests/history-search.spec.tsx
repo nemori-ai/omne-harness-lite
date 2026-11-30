@@ -114,6 +114,15 @@ describe('what a search asks for', () => {
 })
 
 describe('the store of a search', () => {
+  it('a new search leaves the hits on screen until its answer replaces them', async () => {
+    const { store } = storeWith([found([hit('7')]), found([hit('8')])])
+    await store.search(TENANT, WORDS)
+    const again = store.search(TENANT, { ...WORDS, text: '别的' })
+    expect(store.read(TENANT)).toMatchObject({ kind: 'searching', hits: [hit('7')] })
+    await again
+    expect(store.read(TENANT)).toMatchObject({ kind: 'listed', hits: [hit('8')] })
+  })
+
   it('asks Session and shows what it answered; "only mine" asks for the messages of the person', async () => {
     const { store, search } = storeWith([found([hit('7')]), found([])])
     const seen: string[] = []

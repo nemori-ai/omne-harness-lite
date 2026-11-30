@@ -22,11 +22,6 @@
   font-size: var(--omne-text-ui);
 }
 
-.notification-column > .notification-live {
-  margin: 0;
-  font-size: var(--omne-text-caption);
-}
-
 .notification-scope {
   display: flex;
 }

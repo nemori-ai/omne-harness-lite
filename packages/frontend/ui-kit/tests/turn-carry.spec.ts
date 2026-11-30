@@ -83,3 +83,33 @@ describe('the brush that carries the edge of a face', () => {
     expect(journeys.travelling).toBe(false)
   })
 })
+
+describe('the wake behind the carrying brush', () => {
+  it('stays a short stretch at the fold when a frame comes late', () => {
+    const journeys = new Journeys(SIZE)
+    let remnants: readonly Remnant[] = []
+    journeys.subscribe(next => (remnants = next))
+    const [from, to, start, ms] = [6, 1194, 100, 600]
+    journeys.go({
+      left: null,
+      at: { x: from, y: 300 },
+      from: { point: { x: from, y: 300 }, heading: [1, 0] },
+      to: { point: { x: to, y: 300 }, heading: [1, 0] },
+      weight: 1,
+      seed: 7,
+      land: vi.fn(),
+      duration: ms,
+      start,
+      reached: vi.fn(),
+      along: { from, to },
+    })
+    for (let time = start; time <= 300; time += 16) at(time)
+    const carried = remnants.at(-1)!
+    const length = (brushedOf(carried.frame.marks[0]!.stroke).length * SIZE) / CANVAS
+    for (const time of [600, 650]) {
+      at(time)
+      const wet = (carried.written - carried.tail!.to) * length
+      expect(wet, `wet ink at ${time}`).toBeLessThanOrEqual(200)
+    }
+  })
+})

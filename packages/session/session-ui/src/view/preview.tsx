@@ -30,7 +30,7 @@ import {
   type PreviewTab,
 } from '../model/preview-tabs.ts'
 import { PreviewTabStrip } from './preview-tab-strip.tsx'
-import { SideFrameContext } from './side-frame.tsx'
+import { SideFrameContext, type SideFrame } from './side-frame.tsx'
 
 export const PREVIEW_TAB = 'session.preview'
 export type WebPreviewProps = Readonly<{
@@ -54,6 +54,7 @@ export function PreviewBoundary({
   openedThrough,
   readThrough,
   renderFile,
+  renderTitle,
   webPreview,
   children,
 }: Readonly<{
@@ -63,6 +64,7 @@ export function PreviewBoundary({
   openedThrough: string | null
   readThrough: string | null
   renderFile: (source: BlockSource, openWeb: (url: string) => void) => ReactNode
+  renderTitle?: (source: BlockSource, fallback: string) => ReactNode
   webPreview?: (props: WebPreviewProps) => ReactNode
   children: (entry: AttachedEntry | undefined) => ReactNode
 }>) {
@@ -71,9 +73,21 @@ export function PreviewBoundary({
   const [previews, setPreviews] = useState(EMPTY_PREVIEWS)
   const files = useMemo(() => deliveredFiles(entries), [entries])
   const opener = useRef<HTMLButtonElement>(null)
+  const before = useRef<Parameters<SideFrame['restore']>[0] | null>(null)
+  const show = (): void => {
+    if (frame === null) return
+    before.current ??= { shown: frame.shown, chosen: frame.chosen }
+    frame.reveal(PREVIEW_TAB, false)
+  }
+  const shut = (key: string): void => {
+    const next = closePreview(previews, key)
+    setPreviews(next)
+    if (next.active === null && before.current !== null) frame?.restore(before.current)
+    if (next.active === null) before.current = null
+  }
   const select = (target: PreviewTarget, from: string | null = null): void => {
     setPreviews(state => openPreview(state, target, from))
-    frame?.reveal(PREVIEW_TAB, false)
+    show()
   }
   const consumed = useRef<string | null>(null)
   useEffect(() => {
@@ -82,7 +96,7 @@ export function PreviewBoundary({
     consumed.current = readThrough
     if (next !== undefined) {
       setPreviews(state => openPreview(state, { kind: 'file', file: next }))
-      frame?.reveal(PREVIEW_TAB, false)
+      show()
     }
   }, [entries, openedThrough, readThrough, frame])
   const actions: PreviewActions = {
@@ -109,6 +123,10 @@ export function PreviewBoundary({
     const next = previewLink(href, files)
     if (next !== null && scope !== undefined && session !== null) select(next, from)
   }
+  const titleOf = (tab: PreviewTab): ReactNode =>
+    tab.target.kind === 'file' && renderTitle !== undefined
+      ? renderTitle(tab.target.file.source, previewTitle(tab))
+      : previewTitle(tab)
   const render = (tab: PreviewTab): ReactNode => {
     const target = tab.target
     const lastFile = previews.tabs.find(item => item.key === tab.from)
@@ -125,7 +143,7 @@ export function PreviewBoundary({
                 onClick={() => setPreviews(state => ({ ...state, active: lastFile.key }))}
               >
                 <BackIcon aria-hidden="true" />
-                回到 {previewTitle(lastFile)}
+                回到 {titleOf(lastFile)}
               </Button>
             )}
             {webPreview === undefined || scope === undefined || session === null ? (
@@ -156,8 +174,9 @@ export function PreviewBoundary({
               <PreviewTabStrip
                 id={tabId}
                 state={previews}
+                title={titleOf}
                 choose={key => setPreviews(state => ({ ...state, active: key }))}
-                close={key => setPreviews(state => closePreview(state, key))}
+                close={shut}
                 opener={opener}
               />
               {previews.tabs.map((tab, index) => (

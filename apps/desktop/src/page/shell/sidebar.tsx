@@ -71,6 +71,7 @@ export type ThemeSwitch = {
 export type SizeSwitch = Pick<SizeController, 'current' | 'set' | 'subscribe'>
 
 export const RECONNECTING_TEXT = '连不上服务。正在重连……'
+export const CONNECTING_TEXT = '正在连接服务……'
 
 const THEMES: readonly (readonly [ThemeChoice, string])[] = [
   ['light', '浅色'],
@@ -159,7 +160,7 @@ function Home(props: {
         {props.seat === false ? (
           <span className="shell-home-seat" />
         ) : (
-          <FigureSeat name="home" className="shell-home-seat" />
+          <FigureSeat key={toward} name="home" className="shell-home-seat" />
         )}
       </a>
     </ActionTooltip>
@@ -363,6 +364,7 @@ function SidebarBody(props: SidebarProps & { expanded: boolean; choose: (id: str
   const rest = pages.slice(1)
   const primary = rest.filter(page => segmentOf(page) === 'primary')
   const utility = rest.filter(page => segmentOf(page) === 'utility')
+  const primaryItems = items.filter(item => segmentOf(item) === 'primary')
   const entries = (segment: Segment) =>
     items
       .filter(item => segmentOf(item) === segment)
@@ -386,7 +388,13 @@ function SidebarBody(props: SidebarProps & { expanded: boolean; choose: (id: str
     >
       <div className="shell-navigation-main">
         {rows('页面', primary, false)}
-        <div className="shell-sidebar-primary">{entries('primary')}</div>
+        <div className="shell-sidebar-primary">
+          {expanded && props.connectivity !== 'connected' && primaryItems.length === 0 ? (
+            <LoadingState className="shell-connecting" label={CONNECTING_TEXT} />
+          ) : (
+            entries('primary')
+          )}
+        </div>
       </div>
       <div className="shell-secondary">
         {utility.length === 0 ? null : rows('次要页面', utility, true)}
@@ -508,14 +516,12 @@ function SheetNavigation(
 }
 
 /** Below 768 a sheet over an inert page; the home beside its toggle is the seat until the sheet's own has come in. */
-export function NarrowNavigation(
-  props: SidebarProps & { side: SidebarSide; covering: (open: boolean) => void },
-) {
+export function NarrowNavigation(props: SidebarProps & { covering: (open: boolean) => void }) {
   const [openedOn, setOpenedOn] = useState<{ readonly page: string | undefined } | null>(null)
   if (openedOn !== null && openedOn.page !== props.shown) setOpenedOn(null)
   const open = openedOn !== null
   const [inside, arrived] = useArrived(open)
-  const { covering, side, ...navigation } = props
+  const { covering, ...navigation } = props
   useEffect(() => {
     covering(open)
     return () => covering(false)
@@ -526,7 +532,7 @@ export function NarrowNavigation(
     close()
   }
   return (
-    <Toward.Provider value={towardOf(side)}>
+    <Toward.Provider value="right">
       <aside
         className="shell-sidebar"
         {...shellSidebar.props}
@@ -556,7 +562,7 @@ export function NarrowNavigation(
             </IconButton>
           </SheetTrigger>
           <SheetContent
-            side={towardOf(side)}
+            side="right"
             className="shell-sheet"
             closeLabel={SHEET_LABEL}
             aria-describedby={undefined}

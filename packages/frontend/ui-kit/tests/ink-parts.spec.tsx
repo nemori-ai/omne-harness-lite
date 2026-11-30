@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   FigureLabel,
@@ -240,4 +240,24 @@ describe('the pieces that draw in ink carry the data the caller gives (FE-I69)',
       expect(named.replace(` ${PART}="part"`, '')).toBe(bare)
     },
   )
+})
+
+describe('a bubble of ink never makes anyone wait (K11)', () => {
+  it.each([
+    ['a key pressed anywhere', () => fireEvent.keyDown(document.body, { key: 'x' })],
+    ['a press anywhere', () => fireEvent.pointerDown(document.body)],
+  ])('finishes its ink at once on %s while it is writing', (_, press) => {
+    const wait = frames()
+    render(
+      <InkBubble figure={FIGURE} origin={[340, 160]} role="note" reduced={false}>
+        字
+      </InkBubble>,
+    )
+    wait(40)
+    const bubble = found('.omne-ink-bubble')
+    expect(bubble.getAttribute('data-ink')).toBe('writing')
+    press()
+    wait(20)
+    expect(bubble.getAttribute('data-ink')).toBe('open')
+  })
 })

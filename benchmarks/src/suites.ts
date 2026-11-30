@@ -9,6 +9,7 @@ import {
   MULTI_STEP,
   TOOL_RESULT,
 } from './suites/sessions.ts'
+import { LONG_SESSION } from './suites/long.ts'
 import { TWO_TENANTS } from './suites/tenants.ts'
 
 export const SUITES: readonly Suite[] = [
@@ -21,4 +22,5 @@ export const SUITES: readonly Suite[] = [
   BACKGROUND_CALLS,
   ATTACHMENTS,
   TWO_TENANTS,
+  LONG_SESSION,
 ]

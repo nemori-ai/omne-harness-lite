@@ -60,11 +60,15 @@ system
           session-ui#1  [effective]
         session.dock
           session-ui#1  [effective]
+        session.file-name
+          session-ui#1  [effective]
         session.model-choice
           session-ui#1  [effective]
         session.picker
           session-ui#1  [effective]
         session.run-failure
+          session-ui#1  [effective]
+        session.runs-ended
           session-ui#1  [effective]
         session.side
           session-ui#1  [effective]
@@ -248,12 +252,17 @@ system
       session.dock  [list, v1.2]
         decisions-in-session  [effective, human-intervention-ui#1]
         background-calls  [effective, session-ui#1]
+      session.file-name  [keyed-one]
+        file
+          media-ui#1  [effective]
       session.model-choice  [one, closed: grants-itself]
         session-ui#1  [effective]
       session.picker  [one, closed: grants-itself]
         session-ui#1  [effective]
       session.run-failure  [list, v1.2]
         model-credential  [effective, model-ui#1]
+      session.runs-ended  [one, closed: grants-itself]
+        session-ui#1  [effective]
       session.side  [list, v1.2]
         goal  [effective, goal-ui#1]
         usage  [effective, usage-ui#1]

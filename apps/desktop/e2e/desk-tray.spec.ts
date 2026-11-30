@@ -13,6 +13,20 @@ const tray = (app: ElectronApplication) =>
     labels: globalThis.desktopTray?.labels() ?? null,
   }))
 
+const ticked = (app: ElectronApplication) =>
+  app.evaluate(() => globalThis.desktopTray?.checked() ?? null)
+
+/** The window whose document has this title, once it is there. */
+async function windowTitled(app: ElectronApplication, title: string) {
+  const find = async () => {
+    for (const page of app.windows())
+      if ((await page.title().catch(() => '')) === title) return page
+    return undefined
+  }
+  await expect.poll(async () => (await find()) !== undefined, { timeout: 30_000 }).toBe(true)
+  return (await find())!
+}
+
 const click = (app: ElectronApplication, label: string) =>
   app.evaluate((_electron, row) => globalThis.desktopTray?.click(row), label)
 
@@ -54,6 +68,16 @@ test('the menu bar item tells the plugin sentence and opens, closes and quits', 
     await expect.poll(() => titles(app)).toEqual(['坏的钟'])
     await click(app, '番茄钟')
     await expect.poll(() => titles(app)).toEqual(['坏的钟', '番茄钟'])
+  })
+
+  await test.step('after the close on the widget itself, its row is unticked and one click opens it (UR-0652)', async () => {
+    const widget = await windowTitled(app, '番茄钟')
+    await widget.locator('.widget-close').click()
+    await expect.poll(() => titles(app)).toEqual(['坏的钟'])
+    await expect.poll(() => ticked(app)).toEqual(['坏的钟'])
+    await click(app, '番茄钟')
+    await expect.poll(() => titles(app)).toEqual(['坏的钟', '番茄钟'])
+    await expect.poll(() => ticked(app)).toEqual(['坏的钟', '番茄钟'])
   })
 
   await test.step('it opens the main window after it was closed', async () => {

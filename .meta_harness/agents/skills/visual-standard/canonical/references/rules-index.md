@@ -44,7 +44,7 @@
 | S1 | 间距只有四种角色：行内控件之间、相关的块与反馈之间、分开的段之间、页面级。一轮之间隔一个段，一轮里的块之间隔一个块 | `--omne-space-inline`、`-block`、`-section`、`-page` | 刻度 |
 | S2 | 圆角只有四种：芯片、控件、卡片、窗口；状态胶囊是两头圆的胶囊 | `--omne-radius-chip`、`-control`、`-card`、`-window`、`-pill` | 刻度 |
 | S3 | 控件高度按控件坐在哪里选：紧凑（芯片、行、表格、展开触发器里面）、默认、强调、触控。图标三档：紧凑控件与芯片里、挨着文字、只有图标的控件的整张脸。芯片与状态胶囊同一个高度。菜单与选项行用默认高度；导航行（侧栏、栏加窗格的栏）用导航行高；列表行按内容长高，用行的内边距。成员的样式不设控件高度 | `--omne-control-height-compact`、`--omne-control-height`、`-large`、`-touch`；`--omne-icon-compact`、`-label`、`-face`；`--omne-chip-height`；`--omne-nav-row-height`；`--omne-row-padding` | 刻度 |
-| S4 | 三个断点：768 以下侧栏变成抽屉；1100 以下列表加阅读与栏加窗格并成一栏；对话区不小于 1160 时侧边内容停靠在旁边。没有别的断点。视口的断点按窗口宽度，不跟字号档 | — | 断点 |
+| S4 | 三个断点：768 以下侧栏变成抽屉；1100 以下列表加阅读与栏加窗格并成一栏；对话区不小于 832 时侧边内容停靠在旁边（对话列 400 加侧边列 320，再加页的留白与两列之间的间距）。没有别的断点。视口的断点按窗口宽度，不跟字号档 | — | 断点 |
 | S5 | 要看的窗口：1440×900（基线）、1100×760、720×480 | `--omne-sidebar-width`、`--omne-sidebar-rail-width` | 人看 |
 | S6 | 页面家族：单列页用 `PageColumn` 与 `PageHeader`，最宽 1200px，左右留 40px（768 以下 16px），第一个标题落在同一条竖线上。列表加阅读的目录栏 252px，栏里所有东西共用一个内边距（先搜索，再筛选，再行），选中一条记录列表不重新挂载；阅读面的空闲状态只有一句话。栏加窗格的栏 200px。停靠的侧边内容 320px，与主列隔 32px。页头只由 `PageHeader` 画，页面不画自己的头线 | `PageColumn`、`PageHeader`；列表加阅读的 `ListReadingPage`、`ListReadingWorkspace`、`ListReadingDirectory`、`DirectorySearch`、`ListReadingRow`、`ListReadingMain`、`ReadingToolbar`、`ReadingDocument`、`ReadingState`；栏加窗格的 `RailPane` | 人看 |
 | S7 | 阅读的宽度：对话与阅读面的正文一行约 35 个汉字：来源字体（仓耳今楷）里的 70ch，连纸的内边距量出来是 `37.3em`（来源的纸在正文 16px 时宽 597），写成与字体无关的长度（我们的字体里 `ch` 更宽，不用 `ch` 写）；对话列与输入框最宽约 740px。对话列里画出来的每一行（决策卡片、通知、回执、日期分隔）结束在同一条右边上 | `--omne-measure-reading` | 人看 |

@@ -41,6 +41,7 @@ const MAP_ACTIONS = [
   action('palette.close', 'Escape', 'overlay'),
   action('palette.toggle', 'Mod+K', 'overlay'),
   action('session.send', 'Enter', 'composer', 'control'),
+  action('shell.prev-region', 'Shift+F6', 'global'),
 ]
 const MAP = keymapOf(MAP_ACTIONS)
 
@@ -120,6 +121,12 @@ describe('where one key goes (表三)', () => {
       'Enter',
       { ...idle, typing: true },
       { kind: 'typed' },
+    ],
+    [
+      'in a field a function key types nothing: it is a command as anywhere',
+      'Shift+F6',
+      { ...idle, typing: true },
+      { kind: 'action', action: 'shell.prev-region', layer: 'global' },
     ],
     [
       'in a field Escape gives the focus back',
@@ -235,6 +242,11 @@ describe('giving a key to an action', () => {
       why: `${chord} 是系统或编辑的键，不能绑`,
     }),
   )
+
+  it('names a reserved key the way the caller writes keys', () =>
+    expect(
+      judgeBinding(MAP, stop, 'Mod+R', undefined, chord => chordLabel(chord, true)),
+    ).toMatchObject({ ok: false, why: '⌘R 是系统或编辑的键，不能绑' }))
 
   it('gives a key only to a control or an action of the interface, and a typing key only where nobody types', () => {
     const command = { id: 'slash-command.x', kind: 'command', keys: [] } as const

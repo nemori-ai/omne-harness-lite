@@ -131,6 +131,11 @@ export class ArchivedDirectory {
 
   read = (tenant: string): ArchivedScan | undefined => this.#scans.get(tenant)
 
+  has = (tenant: string, session: string): boolean => {
+    const scan = this.#scans.get(tenant)
+    return scan?.kind === 'read' && scan.rows.has(session)
+  }
+
   subscribe(tenant: string, listener: () => void): () => void {
     const listeners = this.#listeners.get(tenant) ?? new Set()
     this.#listeners.set(tenant, listeners)

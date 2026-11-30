@@ -8,6 +8,7 @@ import {
   PageHeader,
   RetryIcon,
   Segmented,
+  MailIcon,
 } from '@omne-harness/ui-kit'
 import type { JSX, ReactNode } from 'react'
 import type { InboxDriver } from '../model/inbox-driver.ts'
@@ -105,9 +106,9 @@ function LiveLine({ state }: { readonly state: State }): JSX.Element | null {
     )
   if (state.live.kind === 'retrying')
     return (
-      <p className="notification-quiet notification-live" role="status">
-        更新暂时连不上，列表可能不是最新的，正在重连。
-      </p>
+      <InlineNotice tone="neutral" role="status">
+        <p>更新暂时连不上，列表可能不是最新的，正在重连。</p>
+      </InlineNotice>
     )
   return null
 }
@@ -198,6 +199,7 @@ function Body({ state, driver, focus, row }: BodyProps): JSX.Element {
       />
       {!empty ? null : read.kind === 'ready' ? (
         <EmptyState
+          icon={MailIcon}
           role="status"
           title={state.filter === 'all' ? '收件箱是空的' : '没有未了结的通知'}
           hint="来源发给你的通知会列在这里。"

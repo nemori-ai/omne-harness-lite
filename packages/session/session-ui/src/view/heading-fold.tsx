@@ -57,6 +57,19 @@ export function useHeadingOpening(rank: FoldRank): boolean {
   return fold.place === 'menu' && fold.opening === rank
 }
 
+export function useSaidOnce(said: string | null, say: (text: string | null) => void): void {
+  useEffect(() => {
+    if (said === null) return undefined
+    const next = (): void => say(null)
+    document.addEventListener('pointerdown', next, true)
+    document.addEventListener('keydown', next, true)
+    return () => {
+      document.removeEventListener('pointerdown', next, true)
+      document.removeEventListener('keydown', next, true)
+    }
+  }, [said, say])
+}
+
 export function useHeadingFolded(rank: FoldRank): boolean {
   return useContext(HeadingFoldContext).folded >= rank
 }
@@ -145,7 +158,7 @@ export function FoldedChoice({
 }) {
   const face = (
     <>
-      {label}
+      <span className="omne-session-folded-label">{label}</span>
       <span className="omne-session-folded-value">{shown}</span>
     </>
   )
@@ -220,7 +233,9 @@ function foldFor(
     (row.clientWidth - sum(middle.map(widthOf)) - 2 * lengthOf(getComputedStyle(row).columnGap)) / 2
   const endStyle = getComputedStyle(end)
   const held = new Set<Element>(choices.values())
-  const rest = [...end.children].filter(child => !held.has(child))
+  const rest = [...end.children].filter(
+    child => !held.has(child) && getComputedStyle(child).position !== 'absolute',
+  )
   for (let folded = 0; folded < ALL_FOLDED; folded += 1) {
     const inline = [...choices].filter(([rank]) => rank > folded).map(([, element]) => element)
     const right =

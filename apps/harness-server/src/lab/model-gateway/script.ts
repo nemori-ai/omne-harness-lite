@@ -18,17 +18,34 @@ const generated = z.strictObject({
     .min(1)
     .max(8 * 1024 * 1024),
 })
-const step = z
+const answer = {
+  say: z.string().min(1).optional(),
+  text: generated.optional(),
+  call: z.array(call).min(1).optional(),
+  reasoning: generated.optional(),
+}
+type Answer = Readonly<{
+  say?: string | undefined
+  text?: z.infer<typeof generated> | undefined
+  call?: readonly z.infer<typeof call>[] | undefined
+  reasoning?: z.infer<typeof generated> | undefined
+}>
+const ANSWERS =
+  'a step says a sentence (say) or generated text (text), calls tools (call), or says and then calls; it does not both say and generate'
+const answers = (given: Answer): boolean =>
+  (given.say === undefined || given.text === undefined) &&
+  (given.say !== undefined || given.text !== undefined || given.call !== undefined)
+const step = z.strictObject({ when, ...answer }).refine(answers, ANSWERS)
+const MARK = /^[A-Za-z0-9_]+$/u
+const follow = z
   .strictObject({
-    when,
-    say: z.string().min(1).optional(),
-    text: generated.optional(),
-    call: z.array(call).min(1).optional(),
-    reasoning: generated.optional(),
+    prefix: z.string().regex(MARK),
+    after: z.record(z.string(), z.strictObject(answer).refine(answers, ANSWERS)),
   })
   .refine(
-    given => [given.say, given.text, given.call].filter(one => one !== undefined).length === 1,
-    'a step says a sentence (say), says generated text (text) or calls tools (call), one of the three',
+    given =>
+      Object.keys(given.after).every(mark => mark.startsWith(given.prefix) && MARK.test(mark)),
+    'every mark of follow begins with its prefix and holds letters, digits and underscores only',
   )
 const judging = z.strictObject({
   when,
@@ -38,6 +55,7 @@ const judging = z.strictObject({
 })
 const script = z.strictObject({
   steps: z.array(step),
+  follow: follow.optional(),
   judgings: z.array(judging).default([]),
   provider: z.array(when).default([]),
   usage: z.boolean().default(false),
@@ -47,6 +65,7 @@ const script = z.strictObject({
 export type ModelScript = z.infer<typeof script>
 type When = z.infer<typeof when>
 type Judging = z.infer<typeof judging>
+type Follow = NonNullable<ModelScript['follow']>
 
 function jsonOf(text: string): unknown {
   try {
@@ -110,9 +129,7 @@ export function generatedText(seed: number, bytes: number): string {
   return `${text.slice(0, bytes - 1)}.`
 }
 
-type Step = ModelScript['steps'][number]
-
-const reasoningOf = (found: Step | undefined): object[] =>
+const reasoningOf = (found: Answer | undefined): object[] =>
   found?.reasoning === undefined
     ? []
     : [
@@ -132,7 +149,7 @@ const reasoningOf = (found: Step | undefined): object[] =>
 const tokens = (text: string): number => Math.ceil(Buffer.byteLength(text) / 4)
 
 // What an upstream sends last: how much it read and wrote. The script counts four bytes to a token.
-function usageFrame(asked: string, said: string, found: Step | undefined): ChatFrame {
+function usageFrame(asked: string, said: string, found: Answer | undefined): ChatFrame {
   const reasoning =
     found?.reasoning === undefined
       ? 0
@@ -149,33 +166,32 @@ function usageFrame(asked: string, said: string, found: Step | undefined): ChatF
   }
 }
 
-function chatAnswer(found: Step | undefined, model: string, counted: string | null): GatewayAnswer {
+function spokenBy(found: Answer | undefined): string | undefined {
+  if (found === undefined) return NO_STEP
+  return found.text === undefined ? found.say : generatedText(found.text.seed, found.text.bytes)
+}
+
+function chatAnswer(
+  found: Answer | undefined,
+  model: string,
+  counted: string | null,
+): GatewayAnswer {
   const serving = { model, provider: model.startsWith('anthropic/') ? 'Anthropic' : 'OpenAI' }
-  const thought = reasoningOf(found).map(delta => ({ ...serving, choices: [{ delta }] }))
-  const usage = (said: string) => (counted === null ? [] : [usageFrame(counted, said, found)])
-  if (found?.call === undefined) {
-    const content =
-      found?.text === undefined
-        ? (found?.say ?? NO_STEP)
-        : generatedText(found.text.seed, found.text.bytes)
-    return stream([
-      ...thought,
-      { ...serving, choices: [{ delta: { content } }] },
-      { choices: [{ delta: {}, finish_reason: 'stop' }] },
-      ...usage(content),
-    ])
-  }
-  const calls = found.call.map((made, index) => ({
+  const framed = (delta: object) => ({ ...serving, choices: [{ delta }] })
+  const content = spokenBy(found)
+  const calls = (found?.call ?? []).map((made, index) => ({
     index,
     id: made.id,
     type: 'function',
     function: { name: made.tool, arguments: JSON.stringify(made.arguments) },
   }))
+  const said = `${content ?? ''}${calls.map(made => made.function.arguments).join('')}`
   return stream([
-    ...thought,
-    { ...serving, choices: [{ delta: { tool_calls: calls } }] },
-    { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
-    ...usage(calls.map(made => made.function.arguments).join('')),
+    ...reasoningOf(found).map(framed),
+    ...(content === undefined ? [] : [framed({ content })]),
+    ...(calls.length === 0 ? [] : [framed({ tool_calls: calls })]),
+    { choices: [{ delta: {}, finish_reason: calls.length === 0 ? 'stop' : 'tool_calls' }] },
+    ...(counted === null ? [] : [usageFrame(counted, said, found)]),
   ])
 }
 
@@ -234,33 +250,74 @@ export function providerUrlOf(
   return `${origin}${path}`
 }
 
-/** The answer a script gives one request: a judging by `judgings`, any other request by `steps`. */
-export function fittingStep(
-  given: ModelScript,
-  request: Parameters<GatewayScript>[0],
-): number | null {
-  if (decisionOf(request.rawBody) !== null) return null
-  const found = given.steps.findIndex(rule => fits(rule.when, request.body))
-  return found < 0 ? null : found
+type Fitting = Readonly<{ index: number; answer: Answer }>
+const tables = new WeakMap<Follow, ReadonlyMap<string, Fitting>>()
+
+function tableOf(given: Follow): ReadonlyMap<string, Fitting> {
+  const known = tables.get(given)
+  if (known !== undefined) return known
+  const table = new Map(
+    Object.entries(given.after).map(([mark, entry], index) => [mark, { index, answer: entry }]),
+  )
+  tables.set(given, table)
+  return table
 }
 
-export function scriptedAnswer(
+const inMark = (code: number): boolean =>
+  (code >= 48 && code <= 57) ||
+  (code >= 65 && code <= 90) ||
+  (code >= 97 && code <= 122) ||
+  code === 95
+
+function followed(given: Follow, body: string): Fitting | undefined {
+  const table = tableOf(given)
+  let at = body.lastIndexOf(given.prefix)
+  while (at >= 0) {
+    let end = at + given.prefix.length
+    while (end < body.length && inMark(body.charCodeAt(end))) end += 1
+    const found = table.get(body.slice(at, end))
+    if (found !== undefined) return found
+    at = at === 0 ? -1 : body.lastIndexOf(given.prefix, at - 1)
+  }
+  return undefined
+}
+
+function fitting(given: ModelScript, body: string): Fitting | undefined {
+  const at = given.steps.findIndex(rule => fits(rule.when, body))
+  const rule = given.steps[at]
+  if (rule !== undefined) return { index: at, answer: rule }
+  const found = given.follow === undefined ? undefined : followed(given.follow, body)
+  return found === undefined
+    ? undefined
+    : { index: given.steps.length + found.index, answer: found.answer }
+}
+
+export function answeredBy(
   given: ModelScript,
   request: Parameters<GatewayScript>[0],
-): GatewayAnswer {
+): Readonly<{ step: number | null; answer: GatewayAnswer }> {
   const decision = decisionOf(request.rawBody)
-  if (decision !== null)
-    return decisionAnswer(
-      given.judgings.find(rule => fits(rule.when, request.rawBody)),
-      decision,
-    )
+  if (decision !== null) {
+    const judged = given.judgings.find(rule => fits(rule.when, request.rawBody))
+    return { step: null, answer: decisionAnswer(judged, decision) }
+  }
+  const found = fitting(given, request.body)
   const model = (JSON.parse(request.body) as { model?: string }).model ?? 'm'
-  return chatAnswer(
-    given.steps.find(rule => fits(rule.when, request.body)),
-    model,
-    given.usage ? request.body : null,
-  )
+  return {
+    step: found?.index ?? null,
+    answer: chatAnswer(found?.answer, model, given.usage ? request.body : null),
+  }
 }
+
+export const fittingStep = (
+  given: ModelScript,
+  request: Parameters<GatewayScript>[0],
+): number | null => answeredBy(given, request).step
+
+export const scriptedAnswer = (
+  given: ModelScript,
+  request: Parameters<GatewayScript>[0],
+): GatewayAnswer => answeredBy(given, request).answer
 
 type Operation = Readonly<{
   kind: 'replace'

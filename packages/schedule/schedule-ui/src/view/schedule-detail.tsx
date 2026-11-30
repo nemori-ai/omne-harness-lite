@@ -71,6 +71,7 @@ export function ScheduleDetailView(props: ScheduleDetailProps): JSX.Element {
         onBack={() => setJob(null)}
         round={round}
         {...(props.onOpenSession === undefined ? {} : { onOpenSession: props.onOpenSession })}
+        {...(props.titles === undefined ? {} : { titles: props.titles })}
       />
     )
   return <ScheduleReading {...props} round={round} onOpen={setJob} />

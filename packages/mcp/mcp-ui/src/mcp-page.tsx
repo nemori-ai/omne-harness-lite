@@ -11,6 +11,7 @@ import {
   MoreIcon,
   NoticeLine,
   StatusPill,
+  ConnectionIcon,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
 import { EndpointConnect } from './endpoint-connect.tsx'
@@ -102,7 +103,7 @@ function McpBody({ reach }: { readonly reach: Reach }): JSX.Element {
               }}
             />
           ) : snapshot.holdings.length === 0 ? (
-            <EmptyState title={NO_ENDPOINT} hint={NO_ENDPOINT_HINT} />
+            <EmptyState icon={ConnectionIcon} title={NO_ENDPOINT} hint={NO_ENDPOINT_HINT} />
           ) : null}
           {snapshot.holdings.map(endpoint => (
             <Endpoint

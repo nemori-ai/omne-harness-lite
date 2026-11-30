@@ -175,7 +175,7 @@ describe('a page whose module lacks a protocol it needs', () => {
     const w = await world({ kind: 'connecting' })
     expect(w.said()).toEqual([])
     expect(w.notes()?.querySelector('[data-notes]')).toBeNull()
-    expect(w.notes()?.querySelector('.shell-connecting')?.textContent).toContain('正在连接服务')
+    expect(w.notes()?.querySelector('.omne-loading-state')?.textContent).toContain('正在连接服务')
   })
 
   it('mounts the page anew when the protocol is back', async () => {
@@ -199,7 +199,7 @@ describe('a connection that comes after the page', () => {
       modules: [chatPage, notesModule({ count: 0 })],
     })
     await shell.provide(CHAT)
-    expect(section('notes')?.querySelector('.shell-connecting')).not.toBeNull()
+    expect(section('notes')?.querySelector('.omne-loading-state')).not.toBeNull()
     expect(section('notes')?.querySelector('.shell-page-lack')).toBeNull()
     const connection = {
       availability: {
@@ -213,7 +213,7 @@ describe('a connection that comes after the page', () => {
       shell.root.reflect.provide('connection', connection)
       await settle()
     })
-    expect(section('notes')?.querySelector('.shell-connecting')).toBeNull()
+    expect(section('notes')?.querySelector('.omne-loading-state')).toBeNull()
     expect(
       [...(section('notes')?.querySelectorAll('.shell-page-lack') ?? [])].map(e => e.textContent),
     ).toEqual(['这一页现在用不了：服务端没有提供它要用的 notes/v1。'])
@@ -226,7 +226,7 @@ describe('the login gate of a module that lacks a protocol it needs', () => {
   it('waits while the connection has not told what is served, then says what is missing, then is the gate', async () => {
     const w = await world({ kind: 'connecting' }, 'signed-out')
     expect(card()?.querySelector('[data-notes-gate]')).toBeNull()
-    expect(card()?.querySelector('.shell-connecting')?.textContent).toContain('正在连接服务')
+    expect(card()?.querySelector('.omne-loading-state')?.textContent).toContain('正在连接服务')
     await w.tell(NOTES, { kind: 'absent' })
     expect(
       [...(card()?.querySelectorAll('.shell-page-lack') ?? [])].map(e => e.textContent),

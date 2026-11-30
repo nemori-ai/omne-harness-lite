@@ -5,7 +5,7 @@ import { readingCopy, type PrintDocument } from '../model/preview-document.ts'
 import { readWhole, type MediaClient, type Reference } from '../model/upload.ts'
 import { isOfficeType } from '../model/document-types.ts'
 import { mountReadingCopy } from './reading-copy.ts'
-import { PdfPages } from './pdf-pages.tsx'
+import { PdfPages, type PdfData } from './pdf-pages.tsx'
 
 const OfficePreview = lazy(async () => ({
   default: (await import('./office-preview.tsx')).OfficePreview,
@@ -26,6 +26,7 @@ export function FilePreview({
   name,
   openWeb,
   print,
+  pdfData,
 }: Readonly<{
   client: MediaClient
   tenant: TenantId
@@ -33,6 +34,7 @@ export function FilePreview({
   name: string
   openWeb?: ((url: string) => void) | undefined
   print?: PrintDocument | undefined
+  pdfData?: PdfData | undefined
 }>) {
   const article = useRef<HTMLElement>(null)
   const [view, setView] = useState<Preview>({ kind: 'reading' })
@@ -96,7 +98,7 @@ export function FilePreview({
         />
       </Suspense>
     )
-  if (view.kind === 'pdf') return <PdfPages bytes={view.bytes} />
+  if (view.kind === 'pdf') return <PdfPages bytes={view.bytes} data={pdfData} />
   return (
     <>
       {print && (

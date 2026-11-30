@@ -1,6 +1,7 @@
 import {
   BackIcon,
   Button,
+  Disclosure,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -13,12 +14,14 @@ import {
   ListReadingRow,
   LoadingState,
   MoreIcon,
+  OpenIcon,
   ReadingDocument,
   ReadingToolbar,
   StatusPill,
   Switch,
+  ResourceIcon,
 } from '@omne-harness/ui-kit'
-import { memberName } from '@omne-harness/plugin-protocol'
+import { BACK_IN_EFFECT, memberName, rivalIn } from '@omne-harness/plugin-protocol'
 import {
   useCallback,
   useEffect,
@@ -41,6 +44,7 @@ import type {
 } from './plugin-port.ts'
 import type { KeptDataFace } from './kept-data.ts'
 import { ClearPanel, KeptSection, useKept } from './kept-section.tsx'
+import { causeOf, standingWords } from './standing-words.ts'
 
 export const PLUGIN_CATEGORY = 'plugin'
 
@@ -109,6 +113,13 @@ function PluginBody({ view, declared, pointAt, go, data }: BodyProps): JSX.Eleme
     for (const row of rows) if (row.dataset['pluginRow'] === name) row.focus()
   }, [shown])
   const listed = snapshot.kind === 'read' ? snapshot.assets : snapshot
+  const gone =
+    shown !== null && 'entries' in listed && !listed.entries.some(each => each.row.name === shown)
+  useEffect(() => {
+    if (!gone) return
+    setShown(null)
+    list.current?.querySelector<HTMLElement>('[data-plugin-row]')?.focus()
+  }, [gone])
   if (listed.kind === 'reading') return <LoadingState label={`正在读取${PLUGIN_TITLE}……`} />
   if (listed.kind === 'unreadable') return <Notice notice={listed.notice} retry={view.read} />
   const entry = shown === null ? undefined : listed.entries.find(each => each.row.name === shown)
@@ -119,7 +130,7 @@ function PluginBody({ view, declared, pointAt, go, data }: BodyProps): JSX.Eleme
   return (
     <>
       {listed.entries.length === 0 ? (
-        <EmptyState title={NO_PLUGIN} hint={NO_PLUGIN_HINT} />
+        <EmptyState icon={ResourceIcon} title={NO_PLUGIN} hint={NO_PLUGIN_HINT} />
       ) : (
         <div hidden={entry !== undefined}>
           <GlideMenu>
@@ -157,7 +168,7 @@ function PluginBody({ view, declared, pointAt, go, data }: BodyProps): JSX.Eleme
 }
 
 const NO_PLUGIN = `装上的${PLUGIN_TITLE}会列在这里。`
-const NO_PLUGIN_HINT = '在会话里让 agent 写一份并发布。'
+const NO_PLUGIN_HINT = '在会话里让 agent 写一份并发布，或按「新建」上传一个目录。'
 const TONE = { refused: 'danger', unavailable: 'caution', unknown: 'unknown' } as const
 
 const toneOf = (kind: string) => (kind in TONE ? TONE[kind as keyof typeof TONE] : 'caution')
@@ -194,6 +205,12 @@ const STANDING: Readonly<Record<string, string>> = {
 }
 
 const standingOf = (standing: string): string => STANDING[standing] ?? '还不知道'
+
+const unshownWords = ({ standing, says }: PlacedMember): string | undefined => {
+  const words = [standing in STANDING ? '' : standing, standingWords(says) === null ? says : '']
+  const left = words.filter(word => word !== '').join(' · ')
+  return left === '' ? undefined : left
+}
 
 /** What the page can tell of what the plugin brought: still being read the first time, or told (nothing when it cannot tell). */
 type Told =
@@ -264,7 +281,7 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
   const brings = effect?.places.filter(place => place.code === true) ?? []
   const Row = view.Row
   const busy = action.kind === 'submitting' || action.kind === 'unknown'
-  const back = useRef<HTMLButtonElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const more = useRef<HTMLButtonElement>(null)
   const askedFrom = useRef<HTMLElement | null>(null)
@@ -272,7 +289,7 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
     askedFrom.current = kind === 'remove' ? more.current : toggle.current
     setAsking(kind)
   }
-  useEffect(() => back.current?.focus(), [])
+  useEffect(() => heading.current?.focus(), [])
   const leave = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || event.defaultPrevented) return
     event.preventDefault()
@@ -289,7 +306,7 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
           </>
         }
         back={
-          <IconButton ref={back} label="回到列表" onClick={onBack}>
+          <IconButton label="回到列表" onClick={onBack}>
             <BackIcon aria-hidden="true" />
           </IconButton>
         }
@@ -320,7 +337,9 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
         </DropdownMenu>
       </ReadingToolbar>
       <ReadingDocument>
-        <h2 className="plugin-view-title">{title}</h2>
+        <h2 ref={heading} className="plugin-view-title" tabIndex={-1} data-initial-focus="">
+          {title}
+        </h2>
         {row.summary !== null && (
           <p className="plugin-view-description">{row.summary.description}</p>
         )}
@@ -426,16 +445,27 @@ function Member({
   go,
 }: Readonly<{ member: PlacedMember; enabled: boolean; go: Go }>): JSX.Element {
   const { category } = member
+  const troubled = enabled && member.standing !== 'in effect'
+  const rival = troubled ? rivalIn(member.says) : undefined
+  const cause = troubled ? causeOf(member.says) : undefined
   return (
     <li className="plugin-view-member">
       <span>{memberName(member)}</span>
-      {enabled && member.standing !== 'in effect' && (
-        <span
-          className="plugin-view-member-trouble"
-          {...(!(member.standing in STANDING) && { title: member.standing })}
-        >
-          <StatusPill tone="caution">{standingOf(member.standing)}</StatusPill> {member.says}
-        </span>
+      {troubled && (
+        <div className="plugin-view-member-trouble" title={unshownWords(member)}>
+          <StatusPill tone="caution">{standingOf(member.standing)}</StatusPill>{' '}
+          {standingWords(member.says)}
+          {rival !== undefined && (
+            <IconButton label={`去插件「${rival}」`} onClick={() => go(PLUGIN_CATEGORY, rival)}>
+              <OpenIcon aria-hidden="true" />
+            </IconButton>
+          )}
+          {cause !== undefined && (
+            <Disclosure label="详情">
+              <code className="plugin-view-cause">{cause}</code>
+            </Disclosure>
+          )}
+        </div>
       )}
       {category !== null && (
         <Button variant="link" onClick={() => go(category, member.key)}>
@@ -526,13 +556,31 @@ function CodeList({ places }: Readonly<{ places: readonly PlacedMember[] }>): JS
 function TakenBackList({ lines }: Readonly<{ lines: readonly TakenBack[] | null }>): JSX.Element {
   if (lines === null) return <p>这一次说不出会收回什么。</p>
   if (lines.length === 0) return <p>没有要收回的。</p>
+  const own = lines.filter(line => line.of === null)
+  const others = lines.filter(line => line.of !== null)
+  const keyOf = (line: TakenBack): string =>
+    `${line.of ?? ''}\n${line.point}\n${line.key}\n${line.id ?? ''}`
   return (
-    <ul className="plugin-view-taken-back">
-      {lines.map(line => (
-        <li key={`${line.of ?? ''}\n${line.point}\n${line.key}\n${line.id ?? ''}`}>
-          {memberName(line)}
-        </li>
-      ))}
-    </ul>
+    <>
+      {own.length > 0 && (
+        <ul className="plugin-view-taken-back" aria-label="收回">
+          {own.map(line => (
+            <li key={keyOf(line)}>{memberName(line)}</li>
+          ))}
+        </ul>
+      )}
+      {others.length > 0 && (
+        <ul className="plugin-view-taken-back" aria-label="别的插件">
+          {others.map(line => (
+            <li key={keyOf(line)}>
+              插件「{line.of}」的{memberName(line)}
+              {line.says === BACK_IN_EFFECT
+                ? '重新生效'
+                : '等着：它的点随这一份一起走，回来后再放上'}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   )
 }

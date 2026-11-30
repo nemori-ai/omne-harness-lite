@@ -18,7 +18,12 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { useOffered } from './use-offered.ts'
-import type { ModelChoice, ModelSelectionStore, ReasoningEffort } from '../model/model-selection.ts'
+import {
+  EFFORT_WORD,
+  type ModelChoice,
+  type ModelSelectionStore,
+  type ReasoningEffort,
+} from '../model/model-selection.ts'
 import {
   FOLD_RANK,
   FoldedChoice,
@@ -29,17 +34,12 @@ import {
   useHeadingFolded,
   useHeadingOpening,
   useHeadingRead,
+  useSaidOnce,
 } from './heading-fold.tsx'
 import { useModelChoiceAsked } from '../model/model-choice-ask.ts'
 import { sessionHeaderModel } from '../parts.ts'
 
 const EFFORTS = ['low', 'medium', 'high', 'xhigh'] as const satisfies readonly ReasoningEffort[]
-const EFFORT_WORD: Readonly<Record<ReasoningEffort, string>> = {
-  low: '低',
-  medium: '中',
-  high: '高',
-  xhigh: '极高',
-}
 const DEFAULT = 'default'
 const defaultLabel = (choice: ModelChoice | undefined) =>
   `模型默认（${choice?.defaultReasoningEffort === undefined ? '供应商默认' : EFFORT_WORD[choice.defaultReasoningEffort]}）`
@@ -185,6 +185,7 @@ export function ModelAction({ store, tenant, session }: Props) {
   const listing = useOffered(store, where, inBar)
   const entries = useContext(HeadingEntriesContext)
   const [said, say] = useState<string | null>(null)
+  useSaidOnce(said, say)
   const [open, setOpen] = useAskedOpen({ store, tenant, session }, inBar)
   const opening = useHeadingOpening(FOLD_RANK.model)
   useEffect(() => {
@@ -254,7 +255,11 @@ export function ModelAction({ store, tenant, session }: Props) {
         <span className="omne-session-model" {...sessionHeaderModel.props}>
           <InlineChoice {...modelChoice(say)} open={open} onOpenChange={setOpen} />
           <InlineChoice {...effortChoice(say)} />
-          {said === null ? null : <span role="status">{said}</span>}
+          {said === null ? null : (
+            <span className="omne-session-receipt" role="status">
+              {said}
+            </span>
+          )}
         </span>
       }
       menu={tell => (

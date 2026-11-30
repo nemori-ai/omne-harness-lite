@@ -232,6 +232,8 @@ describe('the model in the heading of a conversation', () => {
     expect(select.mock.calls[0]?.[0]).toMatchObject({ session: SESSION, model: CLAUDE })
     expect(screen.getByRole('status').textContent).toBe(`已换成 ${CLAUDE}`)
     expect(screen.getByRole('combobox', { name: '模型' }).textContent).toBe('claude-y')
+    fireEvent.keyDown(document.body, { key: '/' })
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('asked to open from elsewhere, the choice of this session opens; that of another session stays shut', async () => {

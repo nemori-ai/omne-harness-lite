@@ -170,6 +170,18 @@ async function falseImage(
   return null
 }
 
+function notJson(text: string): string | null {
+  try {
+    JSON.parse(text)
+    return null
+  } catch (error) {
+    const at = /position (\d+)/u.exec(error instanceof Error ? error.message : '')?.[1]
+    const line =
+      at === undefined ? '' : ` line ${String(text.slice(0, Number(at)).split('\n').length)}`
+    return `not-json: ${MANIFEST_FILE}${line}`
+  }
+}
+
 async function readPackage(
   pkg: PackageReader,
   fault: Fault,
@@ -177,12 +189,12 @@ async function readPackage(
   const listed = await pkg.manifest()
   if (!('ok' in listed)) return fail({ kind: 'source-failed', failure: listed.failure })
   const entry = listed.ok.entries.find(found => found.path === MANIFEST_FILE)
-  if (entry === undefined) return invalid(`the package has no ${MANIFEST_FILE}`)
+  if (entry === undefined) return invalid(`manifest-missing: the package has no ${MANIFEST_FILE}`)
   const opened = await pkg.open(entry.path, entry.digest)
   if (!('ok' in opened)) return fail({ kind: 'source-failed', failure: opened.failure })
   const text = new TextDecoder().decode(opened.ok)
   const read = readManifest(text)
-  if (read.kind === 'refused') return invalid(read.reason)
+  if (read.kind === 'refused') return invalid(notJson(text) ?? read.reason)
   const held = judgePackage(read.manifest, listed.ok.entries)
   if (!held.ok) return invalid(held.reason)
   const untrue = await falseImage(pkg, listed.ok.entries)
@@ -199,6 +211,7 @@ function layoutOf(categories: CategoryView, namespace: string, fault: Fault): Pa
   return {
     namespace,
     limits: PLUGIN_PACKAGE_LIMITS,
+    nameAt: `${MANIFEST_FILE}#/name`,
     async inspect(pkg) {
       const read = await readPackage(pkg, fault)
       if (!('ok' in read)) return read
@@ -235,7 +248,7 @@ function judged(fault: Fault): BodyContract['judge'] {
       ? { ok: true }
       : {
           ok: false,
-          rejected: `the manifest names ${manifest.name}; it is published as ${published}`,
+          rejected: `name-mismatch: the manifest names ${manifest.name}; it is published as ${published}`,
         }
   }
 }
@@ -253,6 +266,11 @@ function packageContract(
     judge: judged(fault),
     deriveDeclarations: () => ({ entries: [] }),
     references: () => [],
+    summarize(body) {
+      const manifest = manifestOf(body)
+      if (typeof manifest === 'string') throw new Error(manifest)
+      return { title: manifest.name, description: manifest.summary, facts: [] }
+    },
   }
 }
 

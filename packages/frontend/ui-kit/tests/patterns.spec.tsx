@@ -38,6 +38,7 @@ import {
   ValuePill,
   formatInstant,
   formatRelative,
+  ConversationIcon,
 } from '../src/index.ts'
 import { CopyButton } from '../src/patterns/ai/copy-button.tsx'
 import { Shimmer } from '../src/patterns/ai/shimmer.tsx'
@@ -65,6 +66,22 @@ it('IconButton is named by its label and reports a click', () => {
   expect(button.getAttribute('data-size')).toBe('icon')
   fireEvent.click(button)
   expect(onClick).toHaveBeenCalledTimes(1)
+})
+
+it('IconButton rests in muted ink and takes the primary ink under the pointer, on focus and while open (I4)', () => {
+  render(
+    <TooltipProvider>
+      <IconButton label="更多" className="host">
+        <DoneIcon />
+      </IconButton>
+    </TooltipProvider>,
+  )
+  const classes = screen.getByRole('button', { name: '更多' }).className.split(' ')
+  expect(classes).toContain('text-ink-muted')
+  expect(classes).not.toContain('text-ink-primary')
+  for (const state of ['hover', 'focus-visible', 'aria-expanded', 'aria-pressed'])
+    expect(classes).toContain(`${state}:text-ink-primary`)
+  expect(classes).toContain('host')
 })
 
 it('IconButton reads its key each time its tooltip opens and draws it in a key cap after the name', async () => {
@@ -104,7 +121,7 @@ it('ActionTooltip wraps an existing control without renaming it', () => {
 it('CopyButton writes the value to the clipboard and says it was copied', async () => {
   const writeText = vi.fn(async () => undefined)
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-  render(<CopyButton value="abc" label="复制" copiedLabel="已复制" />)
+  render(<CopyButton value="abc" label="复制" copiedLabel="已复制" failedLabel="没有复制成" />)
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: '复制' }))
   })
@@ -154,14 +171,18 @@ it('Disclosure folds and unfolds its content and keeps aria-expanded true to it'
   expect(trigger.getAttribute('aria-expanded')).toBe('false')
 })
 
-it('EmptyState shows one sentence, a hint and an action', () => {
-  render(
+it('EmptyState shows the icon of the thing on the paper, one sentence, a hint and an action', () => {
+  const { container } = render(
     <EmptyState
+      icon={ConversationIcon}
       title="还没有会话"
       hint="新建一个开始"
       action={<button type="button">新建</button>}
     />,
   )
+  expect(
+    container.querySelector('.empty-state > .empty-state-mark:first-child > svg'),
+  ).not.toBeNull()
   expect(screen.getByText('还没有会话').className).toContain('empty-state-title')
   expect(screen.getByText('新建一个开始')).toBeTruthy()
   expect(screen.getByRole('button', { name: '新建' })).toBeTruthy()
@@ -207,6 +228,16 @@ it('NoticeLine tells a refusal in red and an unavailable read in caution as aler
   expect(screen.getByRole('status').getAttribute('data-tone')).toBe('neutral')
   fireEvent.click(screen.getByRole('button', { name: '重试' }))
   expect(onClick).toHaveBeenCalledTimes(1)
+})
+
+it('NoticeLine keeps a code the server gave out of its sentence, folded under 详情', () => {
+  render(
+    <NoticeLine notice={{ kind: 'refused', text: '服务端没有收下这一份。', detail: 'x-code' }} />,
+  )
+  const line = screen.getByRole('alert')
+  expect(line.querySelector('p')?.textContent).toBe('服务端没有收下这一份。')
+  expect(screen.getByText('详情')).toBeTruthy()
+  expect(line.querySelector('code')?.textContent).toBe('x-code')
 })
 
 it('ReadBlock draws one read in its block: 读取中 while out, the value, a domain refusal neutral without retry, 读不出 with its tone and 重试', () => {

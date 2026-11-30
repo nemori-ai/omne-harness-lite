@@ -94,6 +94,10 @@ export const NONE_CONNECTED =
 const spotText = ({ point, key, id }: Readonly<{ point: string; key: string; id?: string }>) =>
   [point, key, id].filter(each => each !== undefined).join(' ')
 
+type Spot = Readonly<{ point: string; key: string; id?: string }>
+const notCarriedOf = (plugin: ClientTree['plugins'][number]): readonly Spot[] =>
+  plugin.notCarried ?? plugin.elsewhere ?? []
+
 const elsewhereText = (
   spots: readonly Readonly<{ point: string; key: string; id?: string }>[] = [],
 ) => (spots.length === 0 ? '' : `; not carried here: ${spots.map(spotText).join(', ')}`)
@@ -105,7 +109,7 @@ export function uncarriedLines(clients: readonly ClientTree[]): string[] {
   for (const client of telling)
     for (const plugin of client.plugins)
       for (const at of new Set(
-        (plugin.elsewhere ?? []).map(each => `${plugin.name}\n${each.point}\n${each.key}`),
+        notCarriedOf(plugin).map(each => `${plugin.name}\n${each.point}\n${each.key}`),
       ))
         counts.set(at, (counts.get(at) ?? 0) + 1)
   return [...counts]
@@ -140,7 +144,7 @@ export function clientTreeLines(
   const plugins = client.plugins.map(plugin => [
     `  plugin ${plugin.name}`,
     plugin.version,
-    `${plugin.state}${plugin.reason === null ? '' : `: ${plugin.reason}`}${elsewhereText(plugin.elsewhere)}`,
+    `${plugin.state}${plugin.reason === null ? '' : `: ${plugin.reason}`}${elsewhereText(notCarriedOf(plugin))}`,
   ])
   return [...lines, ...columns(plugins)]
 }

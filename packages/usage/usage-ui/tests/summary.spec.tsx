@@ -96,6 +96,16 @@ describe('the summary widget writes what is unknown as unknown, never as zero', 
     ])
   })
 
+  it('writes the cost unknown with the tokens it is reckoned on: no zero beside an unknown token count', async () => {
+    const base = measures(1)
+    const figures = await summaryOf({
+      ...base,
+      tokens: { ...base.tokens, input: unknownSum, output: unknownSum },
+      cost: { sums: [], unknown: 0 },
+    })
+    expect(figures.slice(0, 2)).toEqual(['费用—', 'Token（输入与输出）—'])
+  })
+
   it('writes a zero cost when nothing was payable and nothing is unknown, and joins two units', async () => {
     const base = measures(1)
     expect((await summaryOf({ ...base, cost: { sums: [], unknown: 0 } }))[0]).toBe('费用0 USD')

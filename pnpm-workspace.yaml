@@ -40,6 +40,8 @@ catalog:
   immutable: 5.1.9
   sharp: 0.35.3
   unpdf: 2.2.1
+  # 只取 pdf.js 的 cmaps 与 standard_fonts 两个数据目录，随桌面的页面发布；版本跟 unpdf 内置的 pdf.js 相同（unpdf 2.2.1 是 6.5.438）。
+  pdfjs-dist: 6.5.438
   docx-preview: 0.4.1
   xlsx: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
   '@office-kit/pptx': 0.30.0
@@ -154,6 +156,10 @@ shellEmulator: true
 
 # 依赖过期时 pnpm run／exec 失败并提示安装，不自己安装：安装只走文档写明的准备命令与 scripts/check.sh 的启动段。
 verifyDepsBeforeRun: error
+
+# pdfjs-dist 只用数据目录，不装它可选的画布二进制：unpdf 在 Node 里读 PDF 时也就不会换上它。
+ignoredOptionalDependencies:
+  - '@napi-rs/canvas'
 
 # 不缓存构建脚本运行后的包目录：否则带脚本的安装取 store 里以前的构建结果，node-pty 可能缺 prebuilds。
 sideEffectsCache: false

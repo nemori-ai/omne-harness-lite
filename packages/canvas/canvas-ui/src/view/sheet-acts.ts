@@ -135,6 +135,7 @@ export function pileActs(deps: SheetDeps): PileActs {
       deps.send({ op: 'scatter', body: { pile: pile.id } })
     },
     out(item) {
+      deps.aim({ kind: 'item', id: item.id })
       deps.send({ op: 'arrange', body: { items: [{ item: item.id, pile: null }] } })
     },
     take(item) {

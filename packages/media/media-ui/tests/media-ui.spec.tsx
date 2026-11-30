@@ -32,12 +32,20 @@ const block = defineRenderPoint<MediaBlockSubject>({
   key: 'the kind of the block',
   summary: 'How a block of a message that is not text is drawn, by its kind.',
 })
+const fileName = defineRenderPoint<
+  Pick<MediaBlockSubject, 'session' | 'message' | 'block' | 'content'>
+>({
+  title: 'test',
+  name: 'session.file-name',
+  key: 'the kind of the block',
+  summary: 'The name a person knows a file by.',
+})
 const kindOf = (content: unknown): string => (content as { kind: string }).kind
 
 /** The host of these points is not on this tree: the case stands in for it and declares them. */
 async function startShell() {
   const started = await startBare()
-  for (const point of [attachments, block]) point.declare(started.shell)
+  for (const point of [attachments, block, fileName]) point.declare(started.shell)
   return started
 }
 const all = (entries: readonly { id: string; node: React.ReactNode }[]) =>
@@ -74,6 +82,7 @@ async function mounted(media: FakeMedia, microphone?: Microphone, screenSource?:
     createMediaUiModule({
       composerAttachments: attachments,
       block,
+      fileName,
       drafts: draftsKey,
       ...(microphone === undefined ? {} : { microphone }),
       ...(screenSource === undefined ? {} : { screen: screenSource }),
@@ -452,7 +461,7 @@ describe('消息里一块非文字内容', () => {
   const reads = (media: FakeMedia) =>
     media.calls.filter(call => call.operation === 'read-media-page').map(call => call.body)
 
-  it('图片画成缩略图：带显示目标读一份小的；点开读原件，再点收起', async () => {
+  it('图片画成缩略图：带显示目标读一份小的；点开读原件，再点收起，焦点一直在这张图上', async () => {
     const media = fakeMedia(4)
     stored(media)
     const { shell } = await mounted(media)
@@ -478,7 +487,10 @@ describe('消息里一块非文字内容', () => {
         },
       },
     ])
-    fireEvent.click(screen.getByRole('button', { name: '看原图' }))
+    const picked = screen.getByRole('button', { name: '看原图' })
+    picked.focus()
+    fireEvent.click(picked)
+    expect(document.activeElement).toBe(picked)
     await settle()
     expect(
       reads(media)
@@ -492,7 +504,7 @@ describe('消息里一块非文字内容', () => {
     expect(screen.getByRole('img', { name: '图片 64×48' }).getAttribute('src')).toBe('blob:made-2')
     fireEvent.click(screen.getByRole('button', { name: '收起' }))
     await settle()
-    expect(screen.getByRole('button', { name: '看原图' })).not.toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '看原图' }))
   })
 
   it('宿主重画时不重读：同一块的图片只读一遍', async () => {
@@ -703,7 +715,7 @@ describe('消息里一块非文字内容', () => {
     expect(lines.map(line => line.textContent)).toEqual([
       '1 分 0 秒 · 10 B',
       '2 分 5 秒 · 10 B',
-      'audio/wav · 10 B',
+      '音频 · 10 B',
     ])
     fireEvent.click(screen.getAllByRole('button', { name: '播放' })[0]!)
     expect(screen.getByText('正在读语音…')).not.toBeNull()
@@ -772,7 +784,7 @@ describe('消息里一块非文字内容', () => {
     const { shell } = await mounted(media)
     render(<>{drawn(shell, file)}</>)
     await settle()
-    expect(screen.getByText('季度报告.pdf · application/pdf · 10 B')).not.toBeNull()
+    expect(screen.getByText('季度报告.pdf · PDF 文档 · 10 B')).not.toBeNull()
     expect(reads(media)).toEqual([])
     const retrieve = screen.getByRole('button', { name: '取回' })
     fireEvent.click(retrieve)
@@ -786,6 +798,50 @@ describe('消息里一块非文字内容', () => {
     expect(reads(media).every(body => !('target' in body))).toBe(true)
     expect([...new Uint8Array(await blobs[0]!.arrayBuffer())]).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    ])
+  })
+
+  it('只要名字时，文件块只写人认得它的那个名字：块上没有就取上传时的名字，与文件行同一个读法', async () => {
+    const media = fakeMedia(4)
+    media.once('describe-media', () => ({
+      outcome: 'succeeded',
+      body: { state: 'held', name: 'report.docx', preprocess: { kind: 'not-needed' } },
+    }))
+    const { shell } = await mounted(media)
+    const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    const content = { ...file, ref: { ...ref, mediaType: docx } }
+    const { container } = render(
+      <span>
+        {fileName.draw(
+          shell,
+          'file',
+          { session: 'ses_a', message: 'msg_1', block: 'blk_file', content },
+          () => '会话读到的名字',
+        )}
+      </span>,
+    )
+    await settle()
+    expect(container.textContent).toBe('report.docx')
+    expect(container.firstElementChild?.children).toHaveLength(0)
+  })
+
+  it('文件行写人认得的类型，原样的媒体类型收进提示', async () => {
+    const media = fakeMedia(4)
+    const { shell } = await mounted(media)
+    const office = [
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'application/x-made-up',
+    ]
+    render(<>{office.map(mediaType => drawn(shell, { ...file, ref: { ...ref, mediaType } }))}</>)
+    await settle()
+    const lines = [...document.querySelectorAll('[data-omne-part="media.file"]')]
+    expect(lines.map(line => [line.textContent, line.getAttribute('title')])).toEqual([
+      ['Word 文档 · 10 B', office[0]],
+      ['Excel 表格 · 10 B', office[1]],
+      ['PowerPoint 演示文稿 · 10 B', office[2]],
+      ['application/x-made-up · 10 B', office[3]],
     ])
   })
 
@@ -804,7 +860,7 @@ describe('消息里一块非文字内容', () => {
       </>,
     )
     await settle()
-    expect(screen.getByText('application/pdf · 10 B')).not.toBeNull()
+    expect(screen.getByText('PDF 文档 · 10 B')).not.toBeNull()
     for (const button of screen.getAllByRole('button', { name: '取回' })) {
       fireEvent.click(button)
       await settle()
@@ -878,7 +934,7 @@ describe('消息里一块非文字内容', () => {
     expect(
       lines.map(line => [line.querySelector('svg')?.getAttribute('data-icon'), line.textContent]),
     ).toEqual([
-      ['file', 'application/pdf · 2.0 KB'],
+      ['file', 'PDF 文档 · 2.0 KB'],
       ['image', '这一块的内容读不懂'],
     ])
     expect(lines.every(line => line.classList.contains('omne-media-line'))).toBe(true)

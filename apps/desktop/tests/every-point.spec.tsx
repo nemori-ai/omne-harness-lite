@@ -99,6 +99,7 @@ const CLOSED = {
   'session.composer-intake': 'grants-itself',
   'session.model-choice': 'grants-itself',
   'session.picker': 'grants-itself',
+  'session.runs-ended': 'grants-itself',
   'slash-command.composer': 'grants-itself',
   'workspace.choices': 'grants-itself',
 }

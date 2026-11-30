@@ -110,6 +110,11 @@
     font-size: var(--omne-text-caption);
   }
 
+  .plugin-view-cause {
+    font-family: var(--omne-font-mono);
+    overflow-wrap: anywhere;
+  }
+
   .plugin-view-title {
     margin: 0;
     color: var(--omne-ink-primary);

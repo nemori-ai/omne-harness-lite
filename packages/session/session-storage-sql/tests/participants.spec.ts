@@ -71,6 +71,7 @@ describe('the ./participants entry', () => {
     expect(Object.keys(entry).sort()).toEqual([
       'EXECUTION_BATCH_MAX_FACTS',
       'EXECUTION_FACT_MAX_BYTES',
+      'EXECUTION_ITEM_KEYS_A_READ',
       'EXECUTION_RECORD_HANDLERS',
       'EXECUTION_RECORD_PARTICIPANT',
       'EXECUTION_RECORD_PROTOCOL',

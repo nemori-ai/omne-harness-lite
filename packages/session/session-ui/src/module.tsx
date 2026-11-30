@@ -16,7 +16,7 @@ import {
 } from '@omne-harness/shell-contract/cordis'
 import { Fragment, type ReactNode } from 'react'
 import type { WebPreviewProps } from './view/preview.tsx'
-import { ArchiveStore } from './model/archive.ts'
+import { ArchiveStore, archivedStanding } from './model/archive.ts'
 import { BlockReads, type BlockReadsSource } from './model/block-reads.ts'
 import { writeConversationSubject } from './model/conversation-subject.ts'
 import { toolCallState, toolResultText, type BlockSource } from './model/conversation.ts'
@@ -51,6 +51,7 @@ import {
 } from './model/workspace-selection.ts'
 import {
   sessionBlockRender,
+  sessionFileName,
   sessionCallDetail,
   sessionRunFailure,
   sessionComposerAttachments,
@@ -82,6 +83,7 @@ import { SessionListPanel, SessionListRail } from './view/session-list-panel.tsx
 import { SidePanel } from './view/side-panel.tsx'
 import { SubjectOpener } from './view/subject-opener.tsx'
 import { WorkspaceAction } from './view/workspace-selection.tsx'
+import { runsEndedOf, type SessionRunsEnded } from './model/runs-ended.ts'
 
 export const CONVERSATION_PAGE = 'conversation'
 export const SESSION_LIST = 'session-list'
@@ -119,6 +121,7 @@ export const sessionComposerKey = serviceKey<SessionComposer>('session.composer'
 export const sessionModelChoiceKey =
   serviceKey<Pick<ModelChoiceAsk, 'open'>>('session.model-choice')
 export const sessionPickerKey = serviceKey<SessionPicker>('session.picker')
+export const sessionRunsEndedKey = serviceKey<SessionRunsEnded>('session.runs-ended')
 
 const SESSION_POINTS = [
   sessionDock,
@@ -127,6 +130,7 @@ const SESSION_POINTS = [
   sessionCallDetail,
   sessionComposerAttachments,
   sessionBlockRender,
+  sessionFileName,
   sessionToolCall,
   sessionRunFailure,
 ]
@@ -157,6 +161,11 @@ function blockDrawer(shell: ShellService, reads: BlockReads, scope: string | und
       }
     />
   )
+}
+
+function fileNameDrawer(shell: ShellService) {
+  return (session: string, source: BlockSource, fallback: string): ReactNode =>
+    sessionFileName.draw(shell, 'file', { session, ...source }, () => fallback)
 }
 
 function replyDrawer(reads: BlockReads, scope: string | undefined) {
@@ -359,6 +368,18 @@ function providedModelChoiceAsk(provide: Given[2]): ModelChoiceAsk {
   return ask
 }
 
+function archivesOf(client: Given[1]['session']) {
+  const archive = new ArchiveStore(client)
+  const archived = new ArchivedDirectory(client)
+  return { archive, archived, standing: archivedStanding(archive, archived) }
+}
+
+function providedWorkspaces(client: Given[1]['session'], provide: Given[2]): SessionWorkspaces {
+  const workspaces = new SessionWorkspaces({ client })
+  provide(sessionRunsEndedKey, runsEndedOf(workspaces))
+  return workspaces
+}
+
 const apply = (
   options: SessionUiOptions,
   shell: Given[0],
@@ -387,16 +408,15 @@ const apply = (
     attachWhile(drbChoices, source => places.attachDrbs(source)),
     attachWhile(blockReads, source => reads.attach(source)),
   ]
-  const workspaces = new SessionWorkspaces({ client })
+  const workspaces = providedWorkspaces(client, provide)
   const background = new BackgroundCallsStore(client)
-  const archive = new ArchiveStore(client)
   const modes = new PermissionModeStore(client)
   const held = new SessionWorkStore(client)
   const waitingCalls = waitingCallsOf(held)
   const focus = new EntryFocus()
   const figure = new SessionFigure(report => shell.figure(report))
   const conversationShown = shownOn(shell)
-  const archived = new ArchivedDirectory(client)
+  const { archive, archived, standing } = archivesOf(client)
   putOnCanvas(shell, options, workspaces, archived)
   const keys = sessionKeys(shell, workspaces, client, PAGES)
   provide(sessionComposerKey, keys.composer)
@@ -469,6 +489,7 @@ const apply = (
                   )
                 }
                 waitingCalls={waitingCalls}
+                archived={standing}
                 {...placesOf(shell)}
                 drafts={drafts}
                 assistant={assistant}
@@ -476,6 +497,7 @@ const apply = (
                   sessionComposerAttachments.slot(shell, { session, draft }, fragments)
                 }
                 block={blockDrawer(shell, reads, scope)}
+                fileName={fileNameDrawer(shell)}
                 {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
                 reply={replyDrawer(reads, scope)}
                 toolCall={toolCallDrawer(shell)}

@@ -658,6 +658,23 @@ describe('its frame loop rests when nothing happens', () => {
     body.dispose()
   })
 
+  it('hands what the figure left on its seat to the journey in the same turn it leaves, so no frame is drawn without it', () => {
+    const time = frameClock()
+    const body = new FigureBody()
+    const journeys = new Journeys(FIGURE_SIZE)
+    body.writeAnew()
+    time.wait(WRITE.circle + 50)
+    const bodyMarks: number[] = []
+    body.subscribe(frame => bodyMarks.push(frame.marks.length))
+    const left: number[] = []
+    journeys.subscribe(remnants => left.push(remnants.length))
+    journeys.travel(body, { x: 33, y: 80 }, { x: 840, y: 68 }, () => undefined)
+    expect(bodyMarks.at(-1)).toBe(0)
+    expect(left.at(-1)).toBeGreaterThan(0)
+    journeys.dispose()
+    body.dispose()
+  })
+
   it('asks for no frame once a journey has come down and what it left has dried', () => {
     const time = frameClock()
     const body = new FigureBody()
@@ -781,6 +798,31 @@ describe('what it does stays long enough to be seen (doing.ts)', () => {
     at(20, () => policy.follow(null, { kind: 'landed', serial: 2 }))
     at(30, () => policy.follow(null, { kind: 'landed', serial: 2 }))
     expect(moments).toEqual(['received', 'landed'])
+  })
+})
+
+describe('a seat drawn anew in another place (UR-0057)', () => {
+  it('is walked to from where the figure sat, not jumped to, though it keeps its name', () => {
+    const time = frameClock()
+    placeSeats()
+    const store = new FigureStore()
+    const wide = seatElement(HOME)
+    const leave = store.seatAt(HOME.name, { element: wide, priority: 1, beside: () => undefined })
+    time.wait(800)
+    expect(store.getSnapshot()).toMatchObject({ seat: HOME.name, phase: 'seated' })
+    wide.remove()
+    leave()
+    moved.set(HOME.name, [636, 28])
+    store.seatAt(HOME.name, { element: seatElement(HOME), priority: 1, beside: () => undefined })
+    expect(store.getSnapshot().phase).toBe('flying')
+    expect(store.journeys.travelling).toBe(true)
+    time.wait(3000)
+    expect(store.getSnapshot()).toMatchObject({
+      seat: HOME.name,
+      phase: 'seated',
+      point: { x: 636, y: 28 },
+    })
+    store.dispose()
   })
 })
 

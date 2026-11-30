@@ -70,6 +70,7 @@ const creationDetail = oneOf(
         totalBytes: { rule: count },
       }),
     },
+    nameAt: { rule: text, optional: true, since: 8 },
   }),
 )
 

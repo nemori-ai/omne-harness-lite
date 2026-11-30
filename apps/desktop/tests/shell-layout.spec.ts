@@ -8,7 +8,7 @@ const RULES = cssRules(readFileSync(new URL('../src/page/styles.css', import.met
 
 const RAIL = ".shell-navigation-content[data-expanded='false']"
 const EXPANDED = ".shell-navigation-content[data-expanded='true']"
-const NARROW = normalise('@media (max-width: 767px)')
+const NARROW = ".shell-front[data-layout='narrow'] > .shell-sidebar"
 
 /** The value of `property` in the one rule with this selector, inside these at-rules. */
 function value(selector: string, property: string, context: readonly string[] = []): string {
@@ -90,9 +90,53 @@ describe('外壳的版式：窄条', () => {
 })
 
 describe('外壳的版式：窄窗口（OD-19）', () => {
-  it('窄于 768 时侧栏是页面角上并排的家与抽屉的开关', () => {
-    expect(value('.shell-sidebar', 'position', [NARROW])).toBe('fixed')
-    expect(value('.shell-sidebar', 'flex-direction', [NARROW])).toBe('row')
-    expect(value('.shell-sidebar', 'width', [NARROW])).toBe('auto')
+  it('窄于 768 时侧栏是页面角上并排的家与抽屉的开关；版式跟外壳画的那一种走，不另用媒体查询（UR-0057）', () => {
+    expect(value(NARROW, 'position')).toBe('fixed')
+    expect(value(NARROW, 'flex-direction')).toBe('row')
+    expect(value(NARROW, 'width')).toBe('auto')
+    expect(RULES.some(rule => rule.context.some(part => /76[78]px/u.test(part)))).toBe(false)
+  })
+})
+
+describe('外壳的版式：侧栏在哪一边都一样（UR-0616、UR-0618）', () => {
+  const WIDE = ".shell-front[data-layout='wide']:not([inert])"
+  const END = ".shell-front[data-layout='wide'][data-side='end']:not([inert])"
+  it('宽窗口的正面露着时，浮层只铺侧栏之外的那一块：侧栏在左让左边，在右让右边，展开与窄条各让各的宽', () => {
+    expect(value(`${WIDE}:has(> .shell-sidebar) ~ .shell-float`, 'left')).toBe(
+      'var(--omne-sidebar-width)',
+    )
+    expect(value(`${WIDE}:has(> .shell-sidebar[data-width='rail']) ~ .shell-float`, 'left')).toBe(
+      'var(--omne-sidebar-rail-width)',
+    )
+    expect(value(`${END}:has(> .shell-sidebar) ~ .shell-float`, 'right')).toBe(
+      'var(--omne-sidebar-width)',
+    )
+    expect(value(`${END}:has(> .shell-sidebar) ~ .shell-float`, 'left')).toBe('0')
+    expect(value(`${END}:has(> .shell-sidebar[data-width='rail']) ~ .shell-float`, 'right')).toBe(
+      'var(--omne-sidebar-rail-width)',
+    )
+  })
+
+  it('窄窗口的角不随侧栏换边：没有一条规则按侧栏的边挪它', () => {
+    expect(
+      RULES.some(
+        rule =>
+          rule.selector.includes("data-layout='narrow'") && rule.selector.includes('data-side'),
+      ),
+    ).toBe(false)
+  })
+})
+
+describe('外壳的版式：反面的座位归外壳（UR-0588、UR-0662）', () => {
+  it('外壳的反面座位在正面家的那一处；反面那一项自己没放座位时，它画的东西从座位下面开始', () => {
+    expect(value('.shell-back-seat', 'position')).toBe('absolute')
+    expect(value('.shell-back-seat', 'left')).toBe('var(--omne-space-block)')
+    expect(
+      value('.shell-back:not(:has(.omne-figure-seat:not(.shell-back-seat)))', 'padding-top'),
+    ).toBe(
+      normalise(
+        'calc(var(--omne-window-inset) + var(--omne-space-block) * 2 + var(--omne-control-height))',
+      ),
+    )
   })
 })

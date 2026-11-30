@@ -15,6 +15,8 @@ import { fileNote } from '../src/model/file-preview.ts'
 import { PreviewBoundary, PreviewContext } from '../src/view/preview.tsx'
 import { toPlain } from '../src/model/plain.ts'
 import { messageEntry } from './fixtures/frames.ts'
+import { userMessage } from '@omne-harness/session-protocol'
+import type { BlockSource } from '../src/model/conversation.ts'
 
 afterEach(cleanup)
 const target = (n: number): PreviewTarget => ({ kind: 'web', url: `https://example.org/${n}` })
@@ -227,4 +229,59 @@ it('keeps a web tab without a way back unless a file preview opened it', () => {
   expect(state.tabs[1]?.from).toBeNull()
   state = openPreview(state, target(2), file)
   expect(state.tabs[2]?.from).toBe(file)
+})
+
+it('a file the person attached is titled by the drawer of file blocks, the reader the bubble uses, not by a name the block does not carry', async () => {
+  const ref = {
+    storage: 'media',
+    key: 'k-report',
+    mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    bytes: '1709',
+    digest: 'sha256:report',
+  }
+  const message = await userMessage({
+    inputId: 'input-1',
+    text: '看看这份文件',
+    attachments: [{ kind: 'file', ref }],
+  })
+  const payload = toPlain({
+    kind: 'object',
+    entries: [
+      { key: 'kind', value: { kind: 'string', value: 'message.user' } },
+      { key: 'message', value: message },
+    ],
+  })
+  const attached = { entryId: '0', revision: '0', kind: 'message.user', payload }
+  const blocks = (payload as { message: { id: string; blocks: { id: string }[] } }).message
+  const file = blocks.blocks[1]!
+  const source: BlockSource = { message: blocks.id, block: file.id, content: file }
+  const uploaded: Readonly<Record<string, string>> = { 'k-report': 'report.docx' }
+  function Open() {
+    const preview = useContext(PreviewContext)
+    return <button onClick={() => preview?.openFile(source)}>预览文件</button>
+  }
+  render(
+    <PreviewBoundary
+      scope="tenant"
+      session="one"
+      entries={[attached]}
+      openedThrough="0"
+      readThrough="0"
+      renderFile={() => null}
+      renderTitle={(drawn, fallback) => {
+        const content = drawn.content as { ref: { key: string } }
+        return uploaded[content.ref.key] ?? fallback
+      }}
+    >
+      {entry => (
+        <>
+          <Open />
+          {entry?.node}
+        </>
+      )}
+    </PreviewBoundary>,
+  )
+  fireEvent.click(screen.getByText('预览文件'))
+  expect(screen.getByRole('tab').textContent).toBe('report.docx')
+  expect(screen.getByRole('button', { name: '关闭 report.docx' })).toBeTruthy()
 })

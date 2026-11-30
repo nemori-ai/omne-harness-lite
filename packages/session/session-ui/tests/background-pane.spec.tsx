@@ -76,8 +76,8 @@ describe('a call in 后台 is one process row (C26)', () => {
     expect(trigger.querySelector('.omne-background-call-intent')?.textContent).toBe('构建前端产物')
     const word = trigger.querySelector('[data-state-word]')
     expect([word?.getAttribute('data-state-word'), word?.textContent]).toEqual([
-      'working',
-      '处理中',
+      'background',
+      '在后台',
     ])
   })
 
@@ -89,14 +89,14 @@ describe('a call in 后台 is one process row (C26)', () => {
     )
     expect(words.map(word => word?.getAttribute('data-state-word'))).toEqual([
       'queued',
-      'working',
+      'background',
       'ended',
       'working',
       'unknown',
     ])
     expect(words.map(word => word?.textContent)).toEqual([
       '排队中',
-      '处理中',
+      '在后台',
       '已结束',
       '处理中',
       '未确认',
@@ -185,7 +185,7 @@ describe('a call in 后台 is one process row (C26)', () => {
       within(rowOf(id).querySelector<HTMLElement>('.omne-background-call-row')!)
         .getAllByRole('button')
         .map(button => button.getAttribute('aria-label') ?? button.textContent)
-    expect(actions('b1')).toEqual(['构建前端产物处理中', '停止'])
+    expect(actions('b1')).toEqual(['构建前端产物在后台', '停止'])
     expect(iconButton(rowOf('b1'), '停止', 'stop').getAttribute('data-size')).toBe('icon-compact')
     expect(actions('b2')).toHaveLength(1)
     expect(actions('b3')).toHaveLength(1)
@@ -423,7 +423,7 @@ describe('pressing the hint opens the side area on 后台 (C26)', () => {
   })
 
   it('narrow: the light ink bubble opens on 后台, and the tab stays chosen when it docks again', async () => {
-    const room = stubRoom(1100, BOXES)
+    const room = stubRoom(800, BOXES)
     await openedWithCalls()
     expect(side()).toBeNull()
     fireEvent.click(hint(), { detail: 1 })
@@ -435,7 +435,7 @@ describe('pressing the hint opens the side area on 后台 (C26)', () => {
   })
 
   it('pressed from the keyboard, the bubble takes the focus; from the pointer, it does not', async () => {
-    stubRoom(1100, BOXES)
+    stubRoom(800, BOXES)
     await openedWithCalls()
     const frame = async () =>
       act(async () => {

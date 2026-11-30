@@ -76,6 +76,39 @@ describe('会话里的卡', () => {
     expect(shown.querySelectorAll('[data-omne-part="human-intervention.paper"]')).toHaveLength(1)
   })
 
+  it('C9 一轮停了：这一轮的卡不再画，别的轮的照旧；服务端还列着它也一样', async () => {
+    const { fake, hub } = setup()
+    const ended = new Set<string>()
+    const listeners = new Set<() => void>()
+    const runs = {
+      subscribe: (tenant: string, listener: () => void) => {
+        expect(tenant).toBe(TENANT)
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+      ended: (_tenant: string, session: string, run: string) =>
+        session === SESSION && ended.has(run),
+    }
+    const reader = { get: () => runs, subscribe: () => () => {} }
+    const ofRun = (key: string, runRef: string): HumanInterventionCardItem => {
+      const item = questionItem(key)
+      return { ...item, origin: { ...item.origin, runRef } }
+    }
+    render(<SessionCards hub={hub} tenant={TENANT} session={SESSION} ended={reader} />)
+    await answer(fake, 'list-cards', page([ofRun('card-1', 'run-1'), ofRun('card-2', 'run-2')]))
+    expect(within(region()!).getAllByRole('article')).toHaveLength(2)
+    act(() => {
+      ended.add('run-1')
+      for (const listener of listeners) listener()
+    })
+    expect(within(region()!).getAllByRole('article')).toHaveLength(1)
+    act(() => {
+      ended.add('run-2')
+      for (const listener of listeners) listener()
+    })
+    expect(region()).toBeNull()
+  })
+
   it('C2 这个会话没有卡：什么都不渲染', async () => {
     const { fake, hub } = setup()
     const view = render(<SessionCards hub={hub} tenant={TENANT} session={SESSION} />)

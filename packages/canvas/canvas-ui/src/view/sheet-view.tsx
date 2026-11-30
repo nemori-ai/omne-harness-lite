@@ -119,7 +119,7 @@ function Notices({ state, dismiss }: Readonly<{ state: CanvasState; dismiss: () 
   return (
     <div className="canvas-notices">
       {state.live === 'retrying' ? (
-        <InlineNotice tone="caution" role="status">
+        <InlineNotice tone="neutral" role="status">
           画布的更新暂时连不上，纸上可能不是最新的，正在重连。
         </InlineNotice>
       ) : null}
@@ -260,6 +260,7 @@ export function SheetView(props: SheetViewProps): JSX.Element {
         round={round}
         at={layers.finder.at}
         place={layers.placeNear(layers.finder.at)}
+        putBack={layers.placeNear(undefined)}
         docked={layers.finder.docked}
         onSheet={reference => onSheet(canvas, reference)}
         placed={item => aim(aimOf(item))}

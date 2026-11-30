@@ -14,6 +14,8 @@ body,
   padding: var(--omne-space-page);
   color: var(--omne-ink-muted);
   text-align: center;
+  animation: omne-fade-up var(--omne-motion-enter) var(--omne-motion-ease-enter)
+    var(--omne-motion-enter) both;
 }
 
 .shell-skip {
@@ -64,6 +66,27 @@ body,
   background: var(--omne-surface-page);
 }
 
+/* The shell's seat on the back is where the home is on the front; a back that brings its own seat takes the figure. */
+.shell-back-seat {
+  position: absolute;
+  top: calc(var(--omne-window-inset) + var(--omne-space-block));
+  left: var(--omne-space-block);
+  width: var(--omne-control-height);
+  height: var(--omne-control-height);
+  pointer-events: none;
+}
+
+.shell-back-turn {
+  position: absolute;
+  top: calc(var(--omne-window-inset) + var(--omne-space-block));
+  right: var(--omne-space-block);
+}
+
+/* A back with no seat of its own starts below the shell's seat, so the figure does not sit on what it draws. */
+.shell-back:not(:has(.omne-figure-seat:not(.shell-back-seat))) {
+  padding-top: calc(var(--omne-window-inset) + var(--omne-space-block) * 2 + var(--omne-control-height));
+}
+
 /* Both faces stay mounted; the one put away is laid out but neither seen nor reached. */
 .shell-face[inert] {
   visibility: hidden;
@@ -96,6 +119,22 @@ html[data-face='back'] .booting {
 
 .shell-float > * {
   pointer-events: auto;
+}
+
+/* In a wide window the floats keep to the workspace: the sidebar, on whichever side, is not under them. */
+.shell-front[data-layout='wide']:not([inert]):has(> .shell-sidebar) ~ .shell-float {
+  left: var(--omne-sidebar-width);
+}
+.shell-front[data-layout='wide']:not([inert]):has(> .shell-sidebar[data-width='rail']) ~ .shell-float {
+  left: var(--omne-sidebar-rail-width);
+}
+.shell-front[data-layout='wide'][data-side='end']:not([inert]):has(> .shell-sidebar) ~ .shell-float {
+  right: var(--omne-sidebar-width);
+  left: 0;
+}
+.shell-front[data-layout='wide'][data-side='end']:not([inert]):has(> .shell-sidebar[data-width='rail'])
+  ~ .shell-float {
+  right: var(--omne-sidebar-rail-width);
 }
 
 .shell-float-item {
@@ -249,8 +288,8 @@ html[data-face='back'] .booting {
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  margin-inline: calc(-1 * var(--omne-ring-room));
-  padding: var(--omne-space-inline) var(--omne-ring-room) 0;
+  margin: 0 calc(-1 * var(--omne-ring-room)) calc(-1 * var(--omne-ring-room));
+  padding: var(--omne-space-inline) var(--omne-ring-room) var(--omne-ring-room);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -273,6 +312,10 @@ html[data-face='back'] .booting {
   line-height: var(--omne-leading-wrapped);
 }
 
+.shell-sidebar-primary > .shell-connecting {
+  padding-inline: calc((var(--omne-nav-row-height) - var(--omne-icon-label)) / 2);
+}
+
 .shell-navigation-main {
   display: flex;
   flex: 1;
@@ -292,6 +335,13 @@ html[data-face='back'] .booting {
   padding: var(--omne-ring-room);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* At the 老花 size the pages' rows leave the items too little room: the column scrolls as one, with one scrollbar. */
+:root[data-size='reading'] .shell-sidebar-primary {
+  flex: none;
+  min-height: auto;
+  overflow: visible;
 }
 
 .shell-nav,
@@ -511,11 +561,13 @@ html[data-face='back'] .booting {
 }
 
 .shell-banner,
-.shell-page-lack {
+.shell-page-lack,
+.shell-page-failed {
   margin: var(--omne-space-inline) var(--omne-space-block) 0;
 }
 
-.shell-page-lack {
+.shell-page-lack,
+.shell-page-failed {
   max-width: var(--omne-measure-decision);
 }
 
@@ -568,6 +620,14 @@ html[data-face='back'] .booting {
   width: min(100%, var(--omne-measure-decision));
 }
 
+/* The line comes and goes over the gate's own top room: the seat, and the ink out of its gap, stay where they are. */
+.shell-outside > .shell-reconnecting {
+  position: absolute;
+  top: calc(var(--omne-window-inset) + var(--omne-space-block));
+  inset-inline: 0;
+  margin-inline: auto;
+}
+
 .shell-gate {
   display: flex;
   flex-direction: column;
@@ -610,82 +670,70 @@ html[data-face='back'] .booting {
   letter-spacing: var(--omne-reading-tracking);
 }
 
-.shell-connecting {
-  animation: omne-fade-up var(--omne-motion-enter) var(--omne-motion-ease-enter)
-    var(--omne-motion-enter) both;
+/* The layout is the one the shell draws, not a media query of its own, so the sidebar and its seat change in the
+   same moment as the components do. */
+.shell-front[data-layout='wide']:has(> .shell-sidebar) {
+  grid-template-columns: var(--omne-sidebar-width) minmax(0, 1fr);
+}
+.shell-front[data-layout='wide']:has(> .shell-sidebar[data-width='rail']) {
+  grid-template-columns: var(--omne-sidebar-rail-width) minmax(0, 1fr);
+}
+.shell-front[data-layout='wide'][data-side='end']:has(> .shell-sidebar) {
+  grid-template-columns: minmax(0, 1fr) var(--omne-sidebar-width);
+}
+.shell-front[data-layout='wide'][data-side='end']:has(> .shell-sidebar[data-width='rail']) {
+  grid-template-columns: minmax(0, 1fr) var(--omne-sidebar-rail-width);
+}
+.shell-front[data-layout='wide'][data-side='end'] > .shell-sidebar {
+  grid-row: 1;
+  grid-column: 2;
+}
+.shell-front[data-layout='wide'][data-side='end'] > .shell-workspace {
+  grid-row: 1;
+  grid-column: 1;
+}
+.shell-front[data-layout='wide'][data-side='end'] .shell-fold svg {
+  transform: scaleX(-1);
+}
+.shell-front[data-layout='wide'] > .shell-sidebar[data-width] {
+  width: auto;
+  min-width: 0;
+}
+.shell-front[data-layout='wide']:has(> .shell-sidebar[data-fold-ready='true']) {
+  transition: grid-template-columns var(--omne-motion-layout) var(--omne-motion-ease-enter);
+}
+.shell-front[data-layout='wide']
+  > .shell-sidebar[data-fold-ready='true'][data-width='rail'][data-labels='shown']
+  .shell-link-label {
+  opacity: 0;
+  transition: opacity var(--omne-motion-exit) var(--omne-motion-ease-exit);
 }
 
-@media (min-width: 768px) {
-  .shell-front:has(> .shell-sidebar) {
-    grid-template-columns: var(--omne-sidebar-width) minmax(0, 1fr);
-  }
-  .shell-front:has(> .shell-sidebar[data-width='rail']) {
-    grid-template-columns: var(--omne-sidebar-rail-width) minmax(0, 1fr);
-  }
-  .shell-front[data-side='end']:has(> .shell-sidebar) {
-    grid-template-columns: minmax(0, 1fr) var(--omne-sidebar-width);
-  }
-  .shell-front[data-side='end']:has(> .shell-sidebar[data-width='rail']) {
-    grid-template-columns: minmax(0, 1fr) var(--omne-sidebar-rail-width);
-  }
-  .shell-front[data-side='end'] > .shell-sidebar {
-    grid-row: 1;
-    grid-column: 2;
-  }
-  .shell-front[data-side='end'] > .shell-workspace {
-    grid-row: 1;
-    grid-column: 1;
-  }
-  .shell-front[data-side='end'] .shell-fold svg {
-    transform: scaleX(-1);
-  }
-  .shell-front > .shell-sidebar[data-width] {
-    width: auto;
-    min-width: 0;
-  }
-  .shell-front:has(> .shell-sidebar[data-fold-ready='true']) {
-    transition: grid-template-columns var(--omne-motion-layout) var(--omne-motion-ease-enter);
-  }
-  .shell-sidebar[data-fold-ready='true'][data-width='rail'][data-labels='shown'] .shell-link-label {
-    opacity: 0;
-    transition: opacity var(--omne-motion-exit) var(--omne-motion-ease-exit);
-  }
+/* Below 768 the sidebar is the home and the sheet's toggle side by side in the page's top corner (OD-19). The corner
+   has the page's own ground a space around them, so what the page scrolls goes under it, not through the figure. */
+.shell-front[data-layout='narrow'] {
+  display: block;
 }
-
-/* Below 768 the sidebar is the home and the sheet's toggle side by side in the page's top corner (OD-19). */
-@media (max-width: 767px) {
-  .shell-front {
-    display: block;
-  }
-  .shell-sidebar {
-    position: fixed;
-    top: calc(var(--omne-window-inset) + var(--omne-space-inline));
-    right: var(--omne-space-inline);
-    z-index: 35;
-    flex-direction: row;
-    align-items: center;
-    gap: var(--omne-space-inline);
-    width: auto;
-    height: var(--omne-control-height-touch);
-    padding: 0;
-    background: transparent;
-    overflow: visible;
-  }
-  .shell-front[data-side='end'] > .shell-sidebar {
-    right: auto;
-    left: var(--omne-space-inline);
-  }
-  .shell-sidebar > .shell-reconnecting {
-    position: absolute;
-    right: 100%;
-    margin-inline: var(--omne-space-inline);
-    padding: 0;
-    white-space: nowrap;
-  }
-  .shell-front[data-side='end'] > .shell-sidebar > .shell-reconnecting {
-    right: auto;
-    left: 100%;
-  }
+.shell-front[data-layout='narrow'] > .shell-sidebar {
+  position: fixed;
+  top: var(--omne-window-inset);
+  right: var(--omne-space-inline);
+  z-index: 35;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--omne-space-inline);
+  width: auto;
+  height: calc(var(--omne-control-height-touch) + 2 * var(--omne-space-inline));
+  padding: var(--omne-space-inline) 0 var(--omne-space-inline) var(--omne-space-inline);
+  background: var(--omne-surface-page);
+  overflow: visible;
+}
+.shell-front[data-layout='narrow'] > .shell-sidebar > .shell-reconnecting {
+  position: absolute;
+  right: 100%;
+  margin-inline: var(--omne-space-inline);
+  padding: 0;
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -693,8 +741,7 @@ html[data-face='back'] .booting {
   .shell-front > .shell-sidebar[data-width] {
     transition: none !important;
   }
-  .shell-page,
-  .shell-connecting {
+  .shell-page {
     animation: none;
   }
 }

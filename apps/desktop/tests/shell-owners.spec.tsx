@@ -135,13 +135,18 @@ describe('外壳：装错的地方写进日志', () => {
   })
 })
 
-type Stub = ShellSlots & { tell(slot: SlotName): void; watching(): number }
+type Stub = ShellSlots & {
+  owner(slot: 'pages', id: string): string | undefined
+  tell(slot: SlotName): void
+  watching(): number
+}
 
 function stub(tag: string): Stub {
   const watchers = new Set<{ slot: SlotName; listener: () => void }>()
   return {
     items: () => [{ id: tag }] as never,
     conflicts: () => [{ slot: 'gate', anchor: undefined, id: tag, by: [tag] }] as never,
+    owner: () => tag,
     subscribe(slot, listener) {
       const watcher = { slot, listener }
       watchers.add(watcher)

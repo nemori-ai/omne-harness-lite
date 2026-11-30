@@ -12,8 +12,10 @@ import {
 
 export const AGENT_NAME = 'Agent'
 
-/** The page width (px at the standard size) the docked column needs, drawn at the app's size like the column. */
-const DOCK_ROOM = 1160
+export const READING_MIN = 400
+export const SIDE_MIN = 320
+/** Docked when both columns keep their least width (measured, see SPEC), the page's padding (2 × 40) and gap (32). */
+const DOCK_ROOM = READING_MIN + SIDE_MIN + 2 * 40 + 32
 
 const dockFits = (width: number, factor: number): boolean => width >= DOCK_ROOM * factor
 
@@ -32,6 +34,7 @@ export type SideFrame = Readonly<{
   toggle: (keyboard: boolean) => void
   reveal: (id: string, keyboard: boolean) => void
   close: (returnFocus: boolean) => void
+  restore: (was: Readonly<{ shown: boolean; chosen: string | undefined }>) => void
   hold: (present: boolean) => void
 }>
 
@@ -85,6 +88,12 @@ export function useSideFrame(page: HTMLElement | null): SideFrame {
     setOpen(false)
     if (returnFocus) control.current?.focus()
   }, [])
+  const restore = useCallback((was: Readonly<{ shown: boolean; chosen: string | undefined }>) => {
+    setChosen(was.chosen)
+    if (was.shown) return
+    setFolded(true)
+    setOpen(false)
+  }, [])
   return useMemo(
     () => ({
       wide,
@@ -99,9 +108,10 @@ export function useSideFrame(page: HTMLElement | null): SideFrame {
       toggle,
       reveal,
       close,
+      restore,
       hold: setPresent,
     }),
-    [wide, folded, open, openedByKeyboard, present, sideId, chosen, toggle, reveal, close],
+    [wide, folded, open, openedByKeyboard, present, sideId, chosen, toggle, reveal, close, restore],
   )
 }
 

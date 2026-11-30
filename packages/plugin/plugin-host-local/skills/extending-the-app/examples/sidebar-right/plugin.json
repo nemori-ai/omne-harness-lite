@@ -1,12 +1,13 @@
 {
   "schema": 1,
   "name": "sidebar-right",
-  "summary": "The sidebar on the right of the window; in a narrow window the menu moves to the left.",
+  "summary": "The sidebar on the right of the window; in a narrow window the menu stays on the right, as it always is.",
   "client": {
     "members": [
       {
         "point": "shell.layout",
         "key": "shell.sidebar",
+        "title": "侧栏放在右边",
         "data": { "side": "end" }
       }
     ]

@@ -8,6 +8,7 @@ import {
 import { sampleReceivedModelResult } from '@omne-harness/agent-contract/testing'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { EXECUTION_ITEM_KEYS_A_READ } from '@omne-harness/session-storage-sql/participants'
 import { readItems } from '../src/cordis/item-read.ts'
 import { readerOf } from '../src/cordis/journal-read.ts'
 import { canonical } from '../src/testing/canonical.ts'
@@ -170,6 +171,37 @@ it('a preserve writes the same about a material whether or not its consumer is b
     // The call is bound now: the replica knows which execution consumes at this position.
     const bound = await preserve('after-the-call')
     expect(await kept(bound)).toEqual(await kept(unbound))
+  } finally {
+    await s.close()
+  }
+})
+
+it('reads back by key more items of one execution than one request to the store may name', async () => {
+  const s = await sqlScene('items-past-one-request')
+  try {
+    ok(await s.view.journal.open(s.openInput))
+    const sources: DurableEvidence[] = []
+    for (let index = 0; index <= EXECUTION_ITEM_KEYS_A_READ; index += 1)
+      sources.push(
+        ok(
+          await s.view.materials.preserve({
+            ...s.access,
+            execution: s.execution,
+            identity: `m${String(index)}`,
+            consumer: CONSUMER,
+            value: factsMaterial(`m${String(index)}`),
+          }),
+        ),
+      )
+    const tenant = tenantCodec.encode(s.access.tenant)
+    if (!tenant.ok) throw new Error('fixture: the tenant encodes')
+    const read = await readItems(
+      readerOf(s.storage, s.domain),
+      { tenant: tenant.value, session: s.access.session, execution: s.execution },
+      sources.map(source => ({ family: 'material', item: canonical(source) })),
+    )
+    expect(read).toMatchObject({ kind: 'read' })
+    expect(read.kind === 'read' ? read.items : []).toHaveLength(sources.length)
   } finally {
     await s.close()
   }

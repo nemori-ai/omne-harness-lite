@@ -20,6 +20,13 @@ const STANDINGS: Readonly<Record<WorkspaceSummaryBody['standing'], string>> = {
   owner: '拥有者',
 }
 
+/** A workspace as a person names it: the last part of its directory. */
+export const directoryName = (address: string): string =>
+  address
+    .split(/[\\/]/u)
+    .filter(part => part !== '')
+    .at(-1) ?? address
+
 export const standingText = (standing: WorkspaceSummaryBody['standing']): string =>
   STANDINGS[standing]
 

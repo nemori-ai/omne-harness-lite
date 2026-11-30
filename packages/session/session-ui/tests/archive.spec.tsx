@@ -6,6 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@omne-ha
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   ArchiveStore,
+  archivedStanding,
   archiveText,
   archivedByText,
   unarchiveText,
@@ -215,6 +216,23 @@ describe('the archived list (C29)', () => {
     expect(rowOf('c').previousElementSibling?.textContent).toBe('已撤销归档')
   })
 
+  it('after an unarchive the focus goes to the row now in its place, else back to the heading', async () => {
+    const { store } = clientWith([page([item('a'), item('b')]), page([item('a')]), page([])])
+    const { workspaces } = workspacesWith()
+    render(<ArchivedSessions store={store} workspaces={workspaces} tenant={TENANT} />)
+    const heading = screen.getByRole('button', { name: '已归档' })
+    await act(async () => fireEvent.click(heading))
+    const undoOf = (session: string) =>
+      within(screen.getByText(`title ${session}`).closest('li')!).getByRole('button', {
+        name: '撤销归档',
+      })
+    undoOf('b').focus()
+    await act(async () => fireEvent.click(undoOf('b')))
+    expect(document.activeElement).toBe(undoOf('a'))
+    await act(async () => fireEvent.click(undoOf('a')))
+    expect(document.activeElement).toBe(heading)
+  })
+
   it('says a list it cannot read and an empty list, both in a neutral voice', async () => {
     const { store } = clientWith([{ outcome: 'basis-unavailable' }, page([])])
     const { workspaces } = workspacesWith()
@@ -313,5 +331,28 @@ describe('the end of the archived list reads on by itself, with no 更多 (C29, 
     expect(view.watched()).toEqual([])
     await act(async () => view.enter())
     expect(listed).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('whether the open session is archived, as the client knows it', () => {
+  it('an answer here comes first, then the archived list read, then the directory the search scanned', async () => {
+    const { store } = clientWith([page([item('listed')]), page([])])
+    const scanned = new Set(['scanned'])
+    const heard = vi.fn()
+    const standing = archivedStanding(store, {
+      subscribe: () => () => {},
+      has: (_tenant, session) => scanned.has(session),
+    })
+    standing.subscribe(TENANT, heard)
+    const read = () =>
+      ['listed', 'scanned', 'here', 'neither'].map(session => standing.read(TENANT, session))
+    expect(read()).toEqual([false, true, false, false])
+    await store.load(TENANT, '')
+    expect(read()).toEqual([true, true, false, false])
+    await store.archive(TENANT, 'here')
+    expect(read()).toEqual([false, true, true, false])
+    expect(heard).toHaveBeenCalled()
+    await standing.restore(TENANT, 'scanned')
+    expect(read()).toEqual([false, false, true, false])
   })
 })

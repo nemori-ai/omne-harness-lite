@@ -5,7 +5,7 @@ import type { PageItem, SidebarItem } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { bindRegionKeys } from '../src/page/shell/keys.ts'
 import { activeSeat } from '../src/page/shell/seats.ts'
-import { RECONNECTING_TEXT, SHEET_LABEL } from '../src/page/shell/sidebar.tsx'
+import { CONNECTING_TEXT, RECONNECTING_TEXT, SHEET_LABEL } from '../src/page/shell/sidebar.tsx'
 import { bindSizeKeys } from '../src/page/shell/size.ts'
 import { WINDOW_CHROME_ATTRIBUTE, markWindowChrome } from '../src/page/shell/window-chrome.ts'
 import { current, home, navTitles, section, settle, setup } from './support/shell-setup.tsx'
@@ -469,6 +469,26 @@ describe('外壳：窄窗口的抽屉', () => {
     expect(lines()[0]!.parentElement).toBe(corner)
     act(() => t.connectivity.set('connected'))
     expect(lines()).toHaveLength(0)
+  })
+
+  it('还没连上时，侧栏区那一段的位置写「正在连接服务……」，不留一块空白；连上、或那一段已经有项时不写（UR-0226）', async () => {
+    const t = await setup({ login: 'signed-in', modules: [PAGES] })
+    const primary = () => document.querySelector<HTMLElement>('.shell-sidebar-primary')!
+    const waiting = () => within(primary()).queryByRole('status', { name: CONNECTING_TEXT })
+    act(() => t.connectivity.set('connecting'))
+    expect(waiting()).not.toBeNull()
+    act(() => t.connectivity.set('disconnected'))
+    expect(waiting()).not.toBeNull()
+    act(() => t.connectivity.set('connected'))
+    expect(waiting()).toBeNull()
+    cleanup()
+    const listed = await setup({
+      login: 'signed-in',
+      modules: [PAGES, sideOf({ id: 'list', order: 0, text: '会话列表' })],
+    })
+    act(() => listed.connectivity.set('disconnected'))
+    expect(waiting()).toBeNull()
+    expect(primary().textContent).toContain('会话列表')
   })
 
   it('抽屉里点当前的那一页也关上', async () => {

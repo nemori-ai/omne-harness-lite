@@ -97,6 +97,13 @@ export function ToldAtHome(props: { state: ShellState; sidebar: RefObject<HTMLEl
     told.dismiss()
     props.sidebar.current?.querySelector<HTMLElement>('.shell-home')?.focus({ preventScroll: true })
   }
+  const giveBack = (event: Event): void => {
+    event.preventDefault()
+    const host = props.sidebar.current
+    const words =
+      told.said() === undefined ? null : host?.querySelector<HTMLElement>('.omne-told-note-words')
+    ;(words ?? host?.querySelector<HTMLElement>('.shell-home'))?.focus({ preventScroll: true })
+  }
   const chosen = (): void => {
     setAsking(false)
     told.dismiss()
@@ -118,7 +125,7 @@ export function ToldAtHome(props: { state: ShellState; sidebar: RefObject<HTMLEl
         {telling?.text ?? ''}
       </span>
       {ask === undefined ? null : (
-        <PopoverContent side="right" align="start">
+        <PopoverContent side="right" align="start" onCloseAutoFocus={giveBack}>
           <PageAskChoice
             ask={ask}
             choose={choice => choosePage(ask.version, choice)}

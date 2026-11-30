@@ -17,7 +17,7 @@ Workspace 包组回答一个问题：加在一份物理资源上的这层逻辑�
 | `workspace-asset-source` | 薄适配：把来源采用记录接成资产的层来源与读口。不认识任何类别 |
 | `workspace-protocol` | 协议：人能做的操作与观察。纯数据 |
 | `workspace-access` | 协议的接入插件 |
-| `workspace-ui` | 界面模块：「工作区」一页，登记、列出、查看、授予参与与移除；在客户端树上给出这个租户能在哪些实例里工作（`workspaceChoicesKey`），别的界面模块经装配拿去选 |
+| `workspace-ui` | 界面模块：「工作区」一页，登记、列出、查看、授予参与与移除；在客户端树上给出这个租户能在哪些实例里工作（`workspaceChoicesKey`），别的界面模块经装配拿去选；每一项的名字与「工作区」一页相同，是目录的最后一段，两项会同名时写整个目录 |
 | `workspace-tools` | 给 agent 的工具：更换当前会话的工作区 |
 | `workspace-drb` | DRB 的资源种类 `workspace`（见[作为 DRB 的资源](#作为-drb-的资源)）：只依赖 `drb-contract` 与 `workspace-contract`，附着核验与文件范围经它声明的端口来问 |
 

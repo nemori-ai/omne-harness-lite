@@ -41,7 +41,7 @@ import {
   workspaceRegister,
 } from '../parts.ts'
 import { commit, recheck, type CommitName, type Pending, type Told } from '../model/commits.ts'
-import { availabilityText, readRefusal, standingText } from '../model/words.ts'
+import { availabilityText, directoryName, readRefusal, standingText } from '../model/words.ts'
 
 type Client = ClientOf<WorkspaceProtocol>
 type Answer = Readonly<{ outcome: string; body?: unknown }>
@@ -139,14 +139,8 @@ export function WorkspacesPage({
 
 type Row = Readonly<{ summary: WorkspaceSummaryBody; address: string | null }>
 
-const lastPart = (address: string): string =>
-  address
-    .split(/[\\/]/u)
-    .filter(part => part !== '')
-    .at(-1) ?? address
-
 const nameOf = (row: Row): string =>
-  row.address === null ? row.summary.workspace : lastPart(row.address)
+  row.address === null ? row.summary.workspace : directoryName(row.address)
 
 async function readRows(client: Client, tenant: TenantId): Promise<Read<readonly Row[]>> {
   const listed = answered(
@@ -212,7 +206,7 @@ function Workspaces({ client, tenant, newId, onChange }: Props): JSX.Element {
             onShow={row => open({ kind: 'workspace', row })}
           />
         </ListReadingDirectory>
-        <ListReadingMain>
+        <ListReadingMain reading={registering ? 'register' : (showing?.summary.workspace ?? null)}>
           {registering ? (
             <Register
               client={client}
@@ -275,7 +269,8 @@ function WorkspaceRows({
   if (list.kind === 'unread') return <LoadingState label="正在读……" />
   if (list.kind === 'unreadable')
     return <InlineNotice tone="neutral">列不出：{list.reason}</InlineNotice>
-  if (list.value.length === 0) return <EmptyState title="还没有工作区。登记一个目录开始。" />
+  if (list.value.length === 0)
+    return <EmptyState icon={FolderIcon} title="还没有工作区。登记一个目录开始。" />
   return (
     <>
       {list.value.map(row => (
