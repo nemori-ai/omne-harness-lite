@@ -24,7 +24,7 @@ export const workspaceUiModule = defineUiModule({
       id: WORKSPACES_PAGE_ID,
       title: '工作区',
       order: WORKSPACES_PAGE_ORDER,
-      icon: 'resource',
+      icon: 'folder',
       render: ({ scope }) =>
         scope === undefined ? null : (
           <WorkspacesPage client={client} tenant={scope} onChange={choices.touch} />
