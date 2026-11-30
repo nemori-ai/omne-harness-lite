@@ -49,12 +49,13 @@ export type StepLine = Readonly<{
   homeBytes: number
   requestDigest: string
   step: number | null
+  gatewayMs: number
   storage: StorageReadings | null
 }>
 
-/** The line a model request leaves as it arrives: which request, what it carried, what the storage had counted. */
+/** The line a model request leaves as it arrives: which request, what it carried, what the gateway had spent on the ones before, what the storage had counted. */
 export function stepLine(
-  request: Readonly<{ index: number; rawBody: string; path: string }>,
+  request: Readonly<{ index: number; rawBody: string; path: string; answeredMs?: number }>,
   source: ReadingsSource,
   step: number | null = null,
   home: string = homedir(),
@@ -67,6 +68,7 @@ export function stepLine(
     homeBytes: (request.rawBody.split(home).length - 1) * Buffer.byteLength(home),
     requestDigest: `sha256:${createHash('sha256').update(request.rawBody).digest('hex')}`,
     step,
+    gatewayMs: request.answeredMs ?? 0,
     storage: source.read?.() ?? null,
   }
 }
