@@ -18,6 +18,7 @@ export type PendingNotification = Readonly<{
   batch: string
   replaceKey: string | null
   named: boolean
+  remindedAt: Instant | null
 }>
 
 export type RecipientSituation =

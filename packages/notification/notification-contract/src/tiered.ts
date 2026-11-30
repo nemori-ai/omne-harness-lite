@@ -36,7 +36,7 @@ function batchesOf(params: TieredParams): readonly Batch[] {
 const after = (instant: Instant, ms: number): Instant =>
   new Date(Date.parse(instant) + ms).toISOString() as Instant
 
-/** Strong at once, weak at the beat: what was in the inbox when the current slot started. */
+/** A strong one at once the first time; at the beat, what was in the inbox when the slot started and was not yet taken in this slot. */
 export const tieredKind: StrategyKind = {
   title: 'Strong at once, weak at the beat',
   batches: params => {
@@ -61,13 +61,17 @@ export const tieredKind: StrategyKind = {
   },
   plan(view) {
     const params = parsed(view.params) ?? tieredDefaults(null)
-    const strong = view.pending.filter(each => each.level === 'strong').map(each => each.id)
-    if (params.beat === null) return { remind: strong, askAgainAt: null }
-    const minutes = params.beat.everyMinutes
-    const slot = beatSlot(view.now, minutes)
-    const weak = view.pending
-      .filter(each => each.level === 'weak' && each.acceptedAt <= slot.start)
+    const first = view.pending
+      .filter(each => each.level === 'strong' && each.remindedAt === null)
       .map(each => each.id)
-    return { remind: [...strong, ...weak], askAgainAt: after(slot.start, minutes * 60_000) }
+    if (params.beat === null) return { remind: first, askAgainAt: null }
+    const minutes = params.beat.everyMinutes
+    const { start } = beatSlot(view.now, minutes)
+    const beat = view.pending
+      .filter(each => !first.includes(each.id))
+      .filter(each => each.acceptedAt <= start)
+      .filter(each => each.remindedAt === null || each.remindedAt < start)
+      .map(each => each.id)
+    return { remind: [...first, ...beat], askAgainAt: after(start, minutes * 60_000) }
   },
 }

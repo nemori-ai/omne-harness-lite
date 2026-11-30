@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  beatSlot,
   boundsHold,
   planStrong,
   remindable,
@@ -35,6 +36,11 @@ function boxOf(seed: number) {
   const beatMinutes = random.int(1, 30)
   const now = minute(random.int(0, 240))
   const box: BoxEntry[] = []
+  /** Today's pending strong: unresolved, not superseded, not yet in a strong unit. */
+  const pendingStrong = new Set<string>()
+  /** When each was last in a unit, as the kind is told: never for a pending strong one, else before the slot or never. */
+  const remindedAt = new Map<string, Instant | null>()
+  const slotStart = beatSlot(now, beatMinutes).start
   for (let n = random.int(0, 8); n > 0; n -= 1) {
     const id = `e${String(box.length)}`
     const acceptedAt = minute(random.int(0, 240))
@@ -61,11 +67,21 @@ function boxOf(seed: number) {
       external: false,
       origin: null,
     })
+    const entry = box.at(-1)!
+    const open = entry.marks.resolved === null && entry.marks.supersededBy === null
+    if (entry.level === 'strong' && open && random.chance(0.5)) pendingStrong.add(id)
+    const before = Math.floor((Date.parse(slotStart) - BASE) / 60_000)
+    remindedAt.set(
+      id,
+      pendingStrong.has(id) || random.chance(0.5)
+        ? null
+        : minute(random.int(before - 60, before - 1)),
+    )
   }
-  return { box, now, beatMinutes, recipient }
+  return { box, now, beatMinutes, recipient, pendingStrong, remindedAt }
 }
 
-const pendingOf = (entry: BoxEntry): PendingNotification => ({
+const pendingOf = (entry: BoxEntry, remindedAt: Instant | null = null): PendingNotification => ({
   id: entry.identity.eventId,
   level: entry.level,
   source: entry.source,
@@ -75,6 +91,7 @@ const pendingOf = (entry: BoxEntry): PendingNotification => ({
   batch: 'beat',
   replaceKey: entry.replaceKey,
   named: false,
+  remindedAt,
 })
 
 const facts = (minLevel: 'weak' | 'strong'): DestinationFacts => ({
@@ -85,11 +102,16 @@ const facts = (minLevel: 'weak' | 'strong'): DestinationFacts => ({
   minIntervalMs: 0,
 })
 
-const answered = (entries: readonly BoxEntry[], now: Instant, beatMinutes: number) =>
+const answered = (
+  entries: readonly BoxEntry[],
+  now: Instant,
+  beatMinutes: number,
+  reminded: ReadonlyMap<string, Instant | null> = new Map(),
+) =>
   new Set(
     tieredKind.plan({
       now,
-      pending: entries.map(pendingOf),
+      pending: entries.map(entry => pendingOf(entry, reminded.get(entry.identity.eventId) ?? null)),
       situation: { kind: 'person', focus: false },
       lastUnitAt: null,
       params: tieredDefaults(beatMinutes),
@@ -103,7 +125,15 @@ function forBoxes(property: (made: ReturnType<typeof boxOf>) => void): number {
   const distinct = new Set<string>()
   for (let seed = 1; seed <= RUNS; seed += 1) {
     const made = boxOf(seed)
-    distinct.add(JSON.stringify([made.now, made.beatMinutes, made.box]))
+    distinct.add(
+      JSON.stringify([
+        made.now,
+        made.beatMinutes,
+        made.box,
+        [...made.pendingStrong],
+        [...made.remindedAt],
+      ]),
+    )
     try {
       property(made)
     } catch (error) {
@@ -122,6 +152,21 @@ describe('the default of notification.tiered is today rules, box by box', () => 
       expect(answered(pending, now, beatMinutes)).toEqual(formed)
     })
     process.stdout.write(`strong: ${String(distinct)} distinct boxes\n`)
+    expect(distinct).toBeGreaterThan(2000)
+  })
+
+  it('what was taken in this slot is not reminded again in the same slot', () => {
+    const distinct = forBoxes(({ box, now, beatMinutes, pendingStrong }) => {
+      const { start } = beatSlot(now, beatMinutes)
+      const taken = new Map<string, Instant | null>(
+        box
+          .filter(entry => !pendingStrong.has(entry.identity.eventId))
+          .map(entry => [entry.identity.eventId, start]),
+      )
+      const again = answered(box.filter(remindable), now, beatMinutes, taken)
+      expect([...again].filter(id => taken.has(id))).toEqual([])
+    })
+    process.stdout.write(`taken: ${String(distinct)} distinct boxes\n`)
     expect(distinct).toBeGreaterThan(2000)
   })
 })
