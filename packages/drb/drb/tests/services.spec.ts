@@ -370,6 +370,33 @@ describe('using, handing over and ending a DRB', () => {
     expect((await w.services.use.handoff(ASKER, PERSON, input)).kind).toBe('basis-unavailable')
   })
 
+  it('gives no impact and closes nothing while one of the four ports cannot be read', async () => {
+    const cases = [
+      ['consumers', 'using'],
+      ['subscriptions', 'of'],
+      ['schedules', 'intending'],
+      ['programCalls', 'unsettled'],
+    ] as const
+    for (const [name, method] of cases) {
+      const w = world()
+      const id = await w.make('book', [['drafts', dir('/drafts')]])
+      valueOf(
+        await w.services.operate.do(ASKER, AGENT, {
+          drb: id,
+          operation: 'drafts.write',
+          input: { path: 'a' },
+          request: null,
+        }),
+      )
+      const port = w.ports.ports()[name] as unknown as Record<string, unknown>
+      port[method] = async () => ({ kind: 'unavailable', reason: `${name} is down` })
+      const down = { kind: 'basis-unavailable', reason: `${name} is down` }
+      expect(await w.services.close.impact(ASKER, id, 'release'), name).toEqual(down)
+      expect(await w.services.close.release(ASKER, PERSON, id, 'any'), name).toEqual(down)
+      expect(valueOf(await w.services.manage.show(ASKER, id)).drb.life.state, name).toBe('open')
+    }
+  })
+
   it('reads the impact with a basis that does not depend on the order of what was read, and releases only on the basis that holds now', async () => {
     const w = world()
     const id = await w.make('Spring', [
