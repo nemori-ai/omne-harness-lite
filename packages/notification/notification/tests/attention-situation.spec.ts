@@ -159,6 +159,23 @@ describe('the zone of the tenant', () => {
     ])
   })
 
+  it('is not read for params that count no wall clock, and is read for a weekly batch', async () => {
+    let asked = 0
+    const zoneOf = async () => {
+      asked += 1
+      return 'UTC'
+    }
+    const plain = situated({ recipient: PERSON, params: hold({ holdWhenBusy: false }), zoneOf })
+    await plain.sending.send(plain.ctx, request('s1'))
+    await plain.advance()
+    expect(plain.units(plain.inApp)).toEqual([['strong', ['s1']]])
+    expect(asked).toBe(0)
+    const timed = situated({ recipient: PERSON, params: toWeekly(weekly([1], '09:00')), zoneOf })
+    await timed.sending.send(timed.ctx, request('s2'))
+    await timed.advance()
+    expect(asked).toBeGreaterThan(0)
+  })
+
   it('Asia/Shanghai: a weekly batch of Monday 09:00 is formed on Monday at 01:00 UTC', async () => {
     const params = toWeekly(weekly([1], '09:00'))
     const w = situated({ recipient: PERSON, params, zoneOf: async () => 'Asia/Shanghai' })

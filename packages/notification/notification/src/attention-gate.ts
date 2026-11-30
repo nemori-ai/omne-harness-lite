@@ -63,7 +63,8 @@ function kindFor(
     : { strategy: { ...strategy, since: ZERO }, kind: tieredKind, params: defaults }
 }
 
-async function zoneFor(input: GateInput): Promise<string | null> {
+async function zoneFor(input: GateInput, used: boolean): Promise<string | null> {
+  if (!used) return null
   if (input.zoneOf === undefined) return 'UTC'
   try {
     return await input.zoneOf(input.tenant)
@@ -167,7 +168,7 @@ export async function gateOf(input: GateInput): Promise<Gate> {
     (a, b) => (a === null || b > a ? b : a),
     null,
   )
-  const zone = await zoneFor(input)
+  const zone = await zoneFor(input, kind.usesZone?.(params) ?? true)
   const view = { now, pending, situation, lastUnitAt, params, zone, recentUnits }
   let answer: StrategyAnswer
   try {

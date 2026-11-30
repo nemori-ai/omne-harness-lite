@@ -191,6 +191,20 @@ describe('the strategy in effect for a recipient', () => {
   })
 })
 
+describe('whether the kind counts the wall clock of the recipient', () => {
+  it('does for a weekly batch or a quiet stretch, and not for the defaults', () => {
+    const weeklyBatch = {
+      name: 'weekly',
+      schedule: { kind: 'weekly', weekdays: [1], times: ['09:00'] },
+      boundMs: 86_400_000,
+    } as const
+    expect(tieredKind.usesZone?.(tieredDefaults(30))).toBe(false)
+    expect(tieredKind.usesZone?.(params({ batches: [none, weeklyBatch] }))).toBe(true)
+    expect(tieredKind.usesZone?.(params({ quiet: nightly([]) }))).toBe(true)
+    expect(tieredKind.usesZone?.({ not: 'params' })).toBe(false)
+  })
+})
+
 describe('the product scenes, as the kind answers them', () => {
   const weekly = {
     name: 'weekly',

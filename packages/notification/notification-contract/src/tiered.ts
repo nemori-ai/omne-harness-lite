@@ -334,4 +334,11 @@ export const tieredKind: StrategyKind = {
   batchOf: (params, entry) => batchOf(parsed(params) ?? tieredDefaults(null), entry),
   validate,
   plan,
+  usesZone: params => {
+    const read = parsed(params)
+    return (
+      read !== null &&
+      (read.quiet.length > 0 || read.batches.some(batch => batch.schedule.kind === 'weekly'))
+    )
+  },
 }

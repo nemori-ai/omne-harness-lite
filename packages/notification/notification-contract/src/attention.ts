@@ -60,6 +60,7 @@ export interface StrategyKind {
   batchOf(params: unknown, entry: Omit<PendingNotification, 'batch'>): string
   validate(params: unknown, ceiling: WakeCeiling | null): StrategyValidation
   plan(view: StrategyView): StrategyAnswer
+  usesZone?(params: unknown): boolean
 }
 
 export function boundsHold(batches: readonly Batch[], ceiling: WakeCeiling | null): boolean {
