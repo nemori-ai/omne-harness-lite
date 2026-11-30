@@ -9,8 +9,8 @@ import argparse, hashlib, json, os, pathlib, re, subprocess, time
 ROOT = pathlib.Path(__file__).resolve().parent
 MODULE = 'SettleGate'
 JAR_SHA256 = '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88'
-CASES = [('positive', None), ('no-gate', 'EffectAfterSync'), ('no-pre-settle', 'DurablePrefix'),
-         ('retry-after-failure', 'NoFalseSettle')]
+CASES = [('positive', None), ('no-gate', 'EffectAfterSync'), ('no-pre-sync', 'DurablePrefix'),
+         ('retry-after-failure', 'NoFalseSync'), ('late-content', 'EffectAfterSync')]
 parser = argparse.ArgumentParser()
 parser.add_argument('--case')
 parser.add_argument('--jar', default=os.environ.get('TLA2TOOLS_JAR'))

@@ -18,6 +18,7 @@ import {
 import {
   createObservationHub,
   type HubDiagnosticCode,
+  type HubSettings,
   type ObservationHub,
 } from '../observation-hub/hub.ts'
 import type { LoginCheck } from '../observation-hub/records.ts'
@@ -35,6 +36,8 @@ import {
   EMPTY_BODY,
   rejectedBody,
   writeAnswer,
+  OPEN_GATE,
+  type OutboundGate,
   writeBare,
   writeNotExecuted,
   type NotExecuted,
@@ -54,6 +57,7 @@ export type PipelineAccess = Readonly<{
   server?: ServerIdentity
   clock?: Clock
   diagnostics?: (event: PipelineDiagnostic) => void
+  beforeOutbound?: OutboundGate
 }>
 
 export type RequestSlots = Readonly<{
@@ -420,22 +424,31 @@ export type Pipeline = Readonly<{
   endObservations: () => Promise<void>
 }>
 
+const hubSettingsOf = (
+  access: PipelineAccess,
+  settings: PipelineSettings,
+  clock: Clock,
+  beforeOutbound: OutboundGate,
+): HubSettings => ({
+  limits: settings.observations,
+  heartbeatMs: settings.heartbeatMs,
+  loginCheckIntervalMs: settings.heartbeatMs,
+  frameQueueBytes: access.frameQueueBytes,
+  graceMs: access.graceMs,
+  clock,
+  writeLimits: settings.writeLimits,
+  beforeOutbound,
+})
+
 export function createPipeline(access: PipelineAccess, settings: PipelineSettings): Pipeline {
   const clock = access.clock ?? systemClock
+  const pass = access.beforeOutbound ?? OPEN_GATE
   let unrecognised = 0
   const observationKey = (address: Address, messageId: string, login?: SignedIn): string =>
     login === undefined
       ? `unrecognised:${(unrecognised += 1)}`
       : [login.proof, address.path, messageId].join('\n')
-  const hub: ObservationHub = createObservationHub({
-    limits: settings.observations,
-    heartbeatMs: settings.heartbeatMs,
-    loginCheckIntervalMs: settings.heartbeatMs,
-    frameQueueBytes: access.frameQueueBytes,
-    graceMs: access.graceMs,
-    clock,
-    writeLimits: settings.writeLimits,
-  })
+  const hub: ObservationHub = createObservationHub(hubSettingsOf(access, settings, clock, pass))
   const diagnose = quietly(access.diagnostics)
 
   async function serve(
@@ -450,7 +463,7 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
     const opening = openingOf(req, entered)
     if (opening.kind === 'refused') {
       note(opening.code)
-      writeAnswer(res, { ...refused(opening.rejection, true), ...opening.carried })
+      void writeAnswer(res, { ...refused(opening.rejection, true), ...opening.carried }, pass)
       entered.leave()
       return
     }
@@ -461,7 +474,7 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
       outcome: 'denied' | 'basis-unavailable' | 'protocol-rejected',
       body = EMPTY_BODY,
     ): void => {
-      writeAnswer(res, { outcome, body, messageId, close: true })
+      void writeAnswer(res, { outcome, body, messageId, close: true }, pass)
       entered.leave()
     }
     const interrupted = (by: Interruption): void => {
@@ -495,7 +508,7 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
           return early('protocol-rejected', rejectedBody(overLimit(failure.maxBytes)))
         case 'rejected':
           note('access.body-rejected')
-          writeAnswer(res, { ...refused(failure.rejection, false), messageId })
+          void writeAnswer(res, { ...refused(failure.rejection, false), messageId }, pass)
           entered.leave()
       }
     }
@@ -545,7 +558,7 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
       limits: settings.writeLimits,
       config: { graceMs: access.graceMs },
       clock,
-      respond: answer => writeAnswer(res, { ...answer, messageId, close: false }),
+      respond: answer => writeAnswer(res, { ...answer, messageId, close: false }, pass),
       ...loginHooks(access.identity, login, member.contract, note),
       note,
     })

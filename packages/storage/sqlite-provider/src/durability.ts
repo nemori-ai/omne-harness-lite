@@ -1,0 +1,147 @@
+import { open } from 'node:fs/promises'
+import type { StorageScope, StorageSyncCount, StorageSyncResult } from '@omne-harness/sql-contract'
+
+export type SyncLog = (databaseFile: string) => Promise<void>
+
+export const syncLog: SyncLog = async databaseFile => {
+  let log
+  try {
+    log = await open(`${databaseFile}-wal`, 'r+')
+  } catch (error) {
+    if ((error as { code?: unknown } | null)?.code === 'ENOENT') return
+    throw error
+  }
+  try {
+    await log.datasync()
+  } finally {
+    await log.close()
+  }
+}
+
+type Ledger = {
+  readonly domain: string
+  scope: StorageScope | null
+  sent: number
+  synced: number
+  readonly unanswered: Map<number, Promise<void>>
+  flight: Promise<void> | null
+  broken: string | null
+  flights: number
+  failures: number
+}
+
+export type DurabilityDeps = Readonly<{
+  fileOf(domain: string): string
+  syncLog: SyncLog
+  answerWaitMs: number
+  quarantine(domain: string, diagnostic: string): void
+}>
+
+const SYNC_FAILED = 'sync_failed'
+const ANSWER_WAIT_EXPIRED = 'sync_wait_expired'
+
+function within(work: Promise<unknown>, ms: number): Promise<boolean> {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(false), ms)
+    void work.then(() => {
+      clearTimeout(timer)
+      resolve(true)
+    })
+  })
+}
+
+/** Which writes of each domain took effect and which of them a sync of the log covered. */
+export class Durability {
+  readonly #ledgers = new Map<string, Ledger>()
+  readonly #deps: DurabilityDeps
+
+  constructor(deps: DurabilityDeps) {
+    this.#deps = deps
+  }
+
+  #ledgerOf(domain: string): Ledger {
+    const found = this.#ledgers.get(domain)
+    if (found !== undefined) return found
+    const made: Ledger = {
+      domain,
+      scope: null,
+      sent: 0,
+      synced: 0,
+      unanswered: new Map(),
+      flight: null,
+      broken: null,
+      flights: 0,
+      failures: 0,
+    }
+    this.#ledgers.set(domain, made)
+    return made
+  }
+
+  scoped(domain: string, scope: StorageScope): void {
+    this.#ledgerOf(domain).scope = scope
+  }
+
+  brokenOf(domain: string): string | null {
+    return this.#ledgers.get(domain)?.broken ?? null
+  }
+
+  /** A request that may write went to the writer of the domain; it counts from now, whatever its answer. */
+  sent(domain: string, answered: Promise<unknown>): void {
+    const ledger = this.#ledgerOf(domain)
+    if (ledger.scope?.kind === 'system') return
+    ledger.sent += 1
+    const order = ledger.sent
+    const forget = (): void => void ledger.unanswered.delete(order)
+    ledger.unanswered.set(order, answered.then(forget, forget))
+  }
+
+  async sync(tenant?: string): Promise<StorageSyncResult> {
+    const outcomes = await Promise.all(
+      [...this.#ledgers.values()].map(ledger => this.#cover(ledger, tenant)),
+    )
+    const diagnostic = outcomes.find(outcome => outcome !== null)
+    return diagnostic === undefined ? { kind: 'synced' } : { kind: 'unknown', diagnostic }
+  }
+
+  async #cover(ledger: Ledger, tenant: string | undefined): Promise<string | null> {
+    const outside = (): boolean =>
+      ledger.scope?.kind === 'system' ||
+      (tenant !== undefined && ledger.scope?.kind === 'tenant' && ledger.scope.tenant !== tenant)
+    if (outside()) return null
+    const upTo = ledger.sent
+    if (ledger.broken === null && ledger.synced >= upTo) return null
+    const before = [...ledger.unanswered].filter(([order]) => order <= upTo).map(([, wait]) => wait)
+    if (before.length > 0 && !(await within(Promise.all(before), this.#deps.answerWaitMs)))
+      return ANSWER_WAIT_EXPIRED
+    if (outside()) return null
+    for (;;) {
+      if (ledger.broken !== null) return ledger.broken
+      if (ledger.synced >= upTo) return null
+      ledger.flight ??= this.#fly(ledger)
+      await ledger.flight
+    }
+  }
+
+  async #fly(ledger: Ledger): Promise<void> {
+    const firstUnanswered = ledger.unanswered.keys().next()
+    const covers = firstUnanswered.done === true ? ledger.sent : firstUnanswered.value - 1
+    try {
+      await this.#deps.syncLog(this.#deps.fileOf(ledger.domain))
+      ledger.synced = Math.max(ledger.synced, covers)
+      ledger.flights += 1
+    } catch {
+      ledger.broken = SYNC_FAILED
+      ledger.failures += 1
+      this.#deps.quarantine(ledger.domain, SYNC_FAILED)
+    } finally {
+      ledger.flight = null
+    }
+  }
+
+  counts(): StorageSyncCount[] {
+    return [...this.#ledgers.values()]
+      .filter(ledger => ledger.flights + ledger.failures > 0)
+      .sort((a, b) => (a.domain < b.domain ? -1 : 1))
+      .map(ledger => ({ domain: ledger.domain, synced: ledger.flights, failed: ledger.failures }))
+  }
+}

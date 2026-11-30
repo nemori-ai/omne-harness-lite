@@ -326,6 +326,44 @@ describe('tool-bindings: the start authority proxy and the bundle author executi
     expect(await proxy.consume(call)).toMatchObject({ failure: { kind: 'unavailable' } })
   })
 
+  it('answers started only after the gate lets the effect leave, and unknown when the gate refuses', async () => {
+    const root = new Context()
+    const started = succeed({ kind: 'started' as const, acceptance: {} as never })
+    const notStarted = succeed({ kind: 'not-started' as const, exclusion: {} as never })
+    let answer: typeof started | typeof notStarted = started
+    class Provider extends ToolStartAuthorityService<unknown> {
+      readonly exclude: ToolStartAuthority<unknown>['exclude'] = async () => fail({} as never)
+      readonly prepare: ToolStartAuthority<unknown>['prepare'] = async () => fail({} as never)
+      readonly consume: ToolStartAuthority<unknown>['consume'] = async () => answer
+      readonly inspect: ToolStartAuthority<unknown>['inspect'] = async () => answer
+      readonly invalidate: ToolStartAuthority<unknown>['invalidate'] = async () => fail({} as never)
+    }
+    await root.plugin({ name: 'provider', apply: (ctx: Context) => void new Provider(ctx) })
+    const asked: unknown[] = []
+    let refuse = false
+    let open: () => void = () => undefined
+    const proxy = startAuthorityProxy(root, scope => {
+      asked.push(scope)
+      if (refuse) return Promise.reject(new Error('not on disk'))
+      return new Promise<void>(resolve => (open = resolve))
+    })
+    let settled = false
+    const consumed = proxy.consume(call).then(value => ((settled = true), value))
+    await vi.waitFor(() => expect(asked).toHaveLength(1))
+    expect(asked[0]).toHaveProperty('tenant')
+    expect(settled).toBe(false)
+    open()
+    expect(await consumed).toEqual(started)
+    refuse = true
+    for (const ask of [proxy.consume(call), proxy.inspect(call)])
+      expect(await ask).toEqual({
+        ok: { kind: 'unknown', diagnostic: 'what the start rests on is not on disk' },
+      })
+    answer = notStarted
+    expect(await proxy.inspect(call)).toEqual(notStarted)
+    expect(asked).toHaveLength(3)
+  })
+
   it('reads the current provider on every call', async () => {
     const root = new Context()
     const proxy = startAuthorityProxy(root)

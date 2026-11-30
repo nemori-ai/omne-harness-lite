@@ -12,8 +12,14 @@ import type {
   StorageControl,
   StorageHost,
   StorageReadings,
+  StorageSyncResult,
 } from '@omne-harness/sql-contract'
-import { StorageHostService, storageHostKey } from '@omne-harness/sql-contract/cordis'
+import {
+  StorageHostService,
+  StorageSyncService,
+  storageHostKey,
+  storageSyncKey,
+} from '@omne-harness/sql-contract/cordis'
 import { S0_ASSEMBLY_LIFECYCLE_KEY } from '../row.ts'
 import { productionStorageCatalog } from '../rows/storage/production-catalog.ts'
 import { monotonicClock } from '../shutdown.ts'
@@ -154,7 +160,16 @@ export class StorageHostAdapter extends StorageHostService {
         all.map(one => one.queries),
         ['domain'],
       ),
+      syncs: summed(
+        all.map(one => one.syncs),
+        ['domain'],
+      ),
     }
+  }
+
+  async sync(input?: Readonly<{ tenant?: string }>): Promise<StorageSyncResult> {
+    const answers = await Promise.all(this.state.controls.map(control => control.sync(input)))
+    return answers.find(answer => answer.kind === 'unknown') ?? { kind: 'synced' }
   }
 
   constructor(ctx: Context, materials: SqlMaterialCatalog) {
@@ -203,19 +218,43 @@ export type StorageHostOptions = Readonly<{
   catalog?: () => SqlMaterialCatalog | Promise<SqlMaterialCatalog>
 }>
 
+type Hosts = StorageHostAdapter[]
+const HOSTS = Symbol('storage hosts of this assembly')
+const noHosts = (): Hosts => []
+
 export function storageHostModule(options: StorageHostOptions = {}): EntryObjectModule {
   const build = options.catalog ?? productionStorageCatalog
   return {
     name: storageHostKey,
     implementation: 'real',
     registersFor: [STORAGE_ROW],
-    async install(scope) {
+    async install(scope, env) {
       const catalog = await build()
       const problems = catalogProblems(catalog)
       if (problems.length > 0) throw new Error(`storage materials rejected: ${problems.join('; ')}`)
-      new StorageHostAdapter(scope, catalog)
+      env.once(HOSTS, noHosts).push(new StorageHostAdapter(scope, catalog))
     },
   }
 }
 
 export const storageHost: EntryObjectModule = storageHostModule()
+
+class EntryStorageSync extends StorageSyncService {
+  readonly sync: StorageSyncService['sync']
+
+  constructor(ctx: Context, hosts: Hosts) {
+    super(ctx)
+    this.sync = async input => {
+      const answers = await Promise.all(hosts.map(host => host.sync(input)))
+      return answers.find(answer => answer.kind === 'unknown') ?? { kind: 'synced' }
+    }
+  }
+}
+
+export const storageSync: EntryObjectModule = {
+  name: storageSyncKey,
+  implementation: 'real',
+  install(scope, env) {
+    new EntryStorageSync(scope, env.once(HOSTS, noHosts))
+  },
+}

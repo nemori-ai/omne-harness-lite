@@ -21,7 +21,7 @@ import {
   type SendDemand,
   type SendResult,
 } from '@omne-harness/model-contract/provider'
-import type { Outcome } from '@omne-harness/operation-result'
+import { fail, type Outcome } from '@omne-harness/operation-result'
 import { SendLifetime, ownedFacts } from './lifetime.ts'
 import type {
   CredentialSelection,
@@ -160,6 +160,21 @@ function operation(): ModelOperationId {
   const decoded = decodeModelOperationId(`mop_${randomBytes(16).toString('hex')}`)
   if ('ok' in decoded) return decoded.ok
   throw new Error('invalid generated Model operation')
+}
+
+async function confirmedForStart<P>(
+  options: ModelSendBoundaryOptions<P>,
+  entry: Materialization,
+  written: ReturnType<Commands['recordMaterialization']>,
+): ReturnType<Commands['recordMaterialization']> {
+  const result = await written
+  if ('failure' in result || options.beforeStart === undefined) return result
+  try {
+    await options.beforeStart({ tenant: entry.tenant })
+    return result
+  } catch {
+    return fail({ kind: 'commit-unknown', operation: entry.operation })
+  }
 }
 
 export function createAttemptRunner<P>(
@@ -350,7 +365,7 @@ export function createAttemptRunner<P>(
           window: attempt.window,
         },
         confirmation: 'new',
-        run: entry => commands.recordMaterialization(entry),
+        run: entry => confirmedForStart(options, entry, commands.recordMaterialization(entry)),
       },
     }
     return { kind: 'continue' }

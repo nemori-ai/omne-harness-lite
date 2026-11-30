@@ -8,6 +8,7 @@ import type {
 } from '@omne-harness/sql-contract'
 import type { SqliteStorageConfig } from './config.ts'
 import type { Domains, Lifecycle } from './domains.ts'
+import type { Durability } from './durability.ts'
 import type { ReaderPool } from './reader-pool.ts'
 
 export class ReportLatch {
@@ -60,10 +61,11 @@ export type CloseDeps = Readonly<{
   lifecycle: Lifecycle
   admission: Readonly<{ close(): void }>
   domains: Domains
+  durability: Durability
   inFlight: InFlight
   readers: ReaderPool
   latch: ReportLatch
-  readings: Readonly<{ snapshot(): StorageReadings }>
+  readings: Readonly<{ snapshot(): Omit<StorageReadings, 'syncs'> }>
 }>
 
 const sleep = (ms: number, signal: AbortSignal): Promise<'deadline'> =>
@@ -75,6 +77,7 @@ const sleep = (ms: number, signal: AbortSignal): Promise<'deadline'> =>
 export function createControl(deps: CloseDeps): StorageControl {
   let drain: Promise<void> | null = null
   let drained = false
+  let unsynced: string | null = null
   let deadlineAt = 0
 
   const start = (): Promise<void> => {
@@ -84,10 +87,15 @@ export function createControl(deps: CloseDeps): StorageControl {
         deps.config.closeDeadlineMs
       deps.lifecycle.closing = true
       deps.admission.close()
-      drain = Promise.all([deps.domains.closeAll(), deps.readers.closeAll()]).then(
-        () => void (drained = true),
-        () => void (drained = true),
-      )
+      drain = Promise.all([deps.domains.closeAll(), deps.readers.closeAll()])
+        .then(
+          () => deps.durability.sync(),
+          () => deps.durability.sync(),
+        )
+        .then(synced => {
+          if (synced.kind === 'unknown') unsynced = synced.diagnostic
+          drained = true
+        })
     }
     return drain
   }
@@ -125,6 +133,7 @@ export function createControl(deps: CloseDeps): StorageControl {
         ),
       ])
       stop.abort()
+      if (unsynced !== null) throw new Error(`storage closed with writes not on disk: ${unsynced}`)
       if (winner === 'closed' || drained) return { kind: 'closed' }
       deps.inFlight.expireAll()
       const left = residuals()
@@ -134,6 +143,7 @@ export function createControl(deps: CloseDeps): StorageControl {
     assemblyReportSettled(): void {
       deps.latch.settle()
     },
-    readings: () => deps.readings.snapshot(),
+    readings: () => ({ ...deps.readings.snapshot(), syncs: deps.durability.counts() }),
+    sync: input => deps.durability.sync(input?.tenant),
   }
 }

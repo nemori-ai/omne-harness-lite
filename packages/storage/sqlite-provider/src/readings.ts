@@ -85,7 +85,7 @@ export class Readings {
     tally[kind === 'unknown' ? 'unknown' : 'answered'] += 1
   }
 
-  snapshot(): StorageReadings {
+  snapshot(): Omit<StorageReadings, 'syncs'> {
     const pair = (key: string): readonly [string, string] => {
       const at = key.indexOf(SEPARATOR)
       return [key.slice(0, at), key.slice(at + 1)]
