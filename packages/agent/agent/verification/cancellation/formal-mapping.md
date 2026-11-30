@@ -14,7 +14,7 @@
 | [PA-08](../../../../session/SPEC.md#终态控制与取消) | 按权威顺序处理取消与正常终结的竞争。Agent 已结束但 Session 尚未解释时，取消仍可先成为 Run 终态                      |
 | [Session C3](../../../../session/SPEC.md#协调器与调度器)                    | 保存取消意图之后，沿原关联传播。传播完成不等于生产者已停止                                                          |
 
-本模型补上派发、取消和接收的组合交错。现有 [Finishing 模型](../../../agent-contract/verification/models/Finishing.tla) 继续负责候选、判断、责任清单、原操作认回和条件终结的细节。Model reception 模型 继续负责接收共同提交与资格核验。本资源不替换这两份模型，也没有证明三个模型之间的精化关系。
+本模型补上派发、取消和接收的组合交错。现有 [Finishing 模型](../../../agent-contract/verification/models/Finishing.tla) 继续负责候选、判断、责任清单、原操作认回和条件终结的细节。Model reception 模型 继续负责接收共同提交与资格核验。本资源不替换这两份模型，也没有证明三个模型之间的精化关系。单个调用从意图到结局的一生（只有意图、受理不明、交保管、取消之后可收的写入、落定）归 [call-life 模型](../call-life/formal-mapping.md)。
 
 ## 状态、范围和动作
 
