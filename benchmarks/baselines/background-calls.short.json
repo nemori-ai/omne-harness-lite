@@ -5,7 +5,7 @@
   "tier": "short",
   "workload": "wl-66e51d7f4502",
   "assembly": "asm-a29a9e077bd0",
-  "commit": "5b26a037cf0e9f7c65227a17afb2fb0cb79ebb11",
+  "commit": "6fcf6aab4a1f7778e67ea490dd2041e8c31e38db",
   "counts": {
     "commits of a step by tenant-1/execution-record at open background calls 16": 32,
     "commits of a step by tenant-1/model at open background calls 16": 11,
@@ -13,13 +13,14 @@
     "commits of a step by tenant-1/session-ordinary-basis at open background calls 16": 10,
     "commits of a step by tenant-1/tool at open background calls 16": 10,
     "commits of a step on an empty session": 68,
-    "request bytes after a step at open background calls 16": 70886.5,
-    "request bytes after a step at open background calls 2": 64177,
-    "request bytes after a step at open background calls 4": 65135.5,
-    "request bytes after a step at open background calls 8": 67052.5
+    "request bytes after a step at open background calls 16": 75472.5,
+    "request bytes after a step at open background calls 2": 68763,
+    "request bytes after a step at open background calls 4": 69721.5,
+    "request bytes after a step at open background calls 8": 71638.5
   },
   "digests": [
     "081454b31e828c8a",
+    "0ac5d5bb218db8c3",
     "12d9b4c6f01fe885",
     "1aaf8625bb43760c",
     "1b4222f231d59a03",
