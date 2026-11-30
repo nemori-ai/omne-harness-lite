@@ -20,6 +20,7 @@ export type MarkOperation = 'seen' | 'done' | 'dismiss' | 'restore'
 export type Ref = Pick<Entry, 'source' | 'event'>
 
 export const keyOf = (ref: Ref): string => JSON.stringify([ref.source, ref.event])
+const typeKey = (source: string, type: string): string => JSON.stringify([source, type])
 
 export const PAGE_CAP = 20
 
@@ -52,6 +53,7 @@ export type Opened = Readonly<{
 
 export type Catalog = Readonly<{
   labels: Readonly<Record<string, string>>
+  types: Readonly<Record<string, string>>
   reading: number | null
 }>
 
@@ -79,7 +81,7 @@ export const INITIAL: State = {
   marking: {},
   notices: {},
   opened: null,
-  catalog: { labels: {}, reading: null },
+  catalog: { labels: {}, types: {}, reading: null },
 }
 
 export type Event =
@@ -271,11 +273,16 @@ function sourcesAnswered(state: State, event: Extract<Event, { kind: 'sources-an
   const { catalog } = state
   if (catalog.reading !== event.token) return still(state)
   const { answer } = event
-  const labels =
-    answer.outcome === 'succeeded'
-      ? Object.fromEntries(answer.body.sources.map(source => [source.name, source.label]))
-      : catalog.labels
-  return still({ ...state, catalog: { labels, reading: null } })
+  if (answer.outcome !== 'succeeded')
+    return still({ ...state, catalog: { ...catalog, reading: null } })
+  const { sources } = answer.body
+  const labels = Object.fromEntries(sources.map(source => [source.name, source.label]))
+  const types = Object.fromEntries(
+    sources.flatMap(source =>
+      source.types.map(type => [typeKey(source.name, type.name), type.label]),
+    ),
+  )
+  return still({ ...state, catalog: { labels, types, reading: null } })
 }
 
 function frame(state: State, event: Extract<Event, { kind: 'frame' }>): Step {
@@ -348,3 +355,8 @@ export const openCount = (state: State): number => state.entries.filter(isOpen).
 
 export const labelOf = (state: State, source: string): string | undefined =>
   Object.hasOwn(state.catalog.labels, source) ? state.catalog.labels[source] : undefined
+
+export const typeLabelOf = (state: State, source: string, type: string): string | undefined => {
+  const key = typeKey(source, type)
+  return Object.hasOwn(state.catalog.types, key) ? state.catalog.types[key] : undefined
+}

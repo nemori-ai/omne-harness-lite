@@ -13,6 +13,7 @@ import {
   IconButton,
   LoadingState,
   PermissionIcon,
+  Prose,
   QuestionIcon,
   RetryIcon,
   StateWord,
@@ -139,7 +140,9 @@ export function CardView({
         {question.title}
       </h3>
       {release || question.description === '' ? null : (
-        <p className="hitl-text">{question.description}</p>
+        <div className="hitl-text">
+          <Prose text={question.description} unlinked />
+        </div>
       )}
       {release ? null : <p className="hitl-who">{whoOf(item)}</p>}
       {release ? <ReleaseCall question={question} /> : null}

@@ -4,6 +4,7 @@ import {
   Ago,
   Button,
   CloseIcon,
+  Disclosure,
   EditIcon,
   IconButton,
   InlineConfirm,
@@ -14,6 +15,7 @@ import {
   PauseIcon,
   PlayIcon,
   Prose,
+  RetryIcon,
   Select,
   SelectContent,
   SelectItem,
@@ -23,6 +25,8 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableHead,
+  TableHeader,
   TableRow,
   Textarea,
 } from '@omne-harness/ui-kit'
@@ -65,62 +69,84 @@ function Heading({ children }: { readonly children: ReactNode }) {
   return <h3 className="goal-heading">{children}</h3>
 }
 
-function GapTable({ goal }: { readonly goal: GoalView }) {
-  return (
-    <Table className="goal-gap">
-      <TableBody>
-        {goal.gap.map(row => (
-          <TableRow key={row.id} data-open={row.open ? 'yes' : 'no'} data-reading={row.value}>
-            <TableCell className="goal-gap-id">{row.id}</TableCell>
-            <TableCell>
-              {row.ought}
-              {howOf(row) === null ? null : <span className="goal-how">{howOf(row)}</span>}
-              {row.short === null || row.short === '' ? null : (
-                <span className="goal-how">{row.short}</span>
-              )}
-            </TableCell>
-            <TableCell className="goal-gap-reading">
-              {readingOf(row)}
-              {readerOf(row) === null ? null : (
-                <span className="goal-quiet">
-                  （{SOURCE_WORDS[readerOf(row) ?? ''] ?? readerOf(row)}）
-                </span>
-              )}
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  )
-}
-
+type Said = Readonly<{ status?: string; note?: string }>
 type Told = Readonly<{
-  criteria?: Readonly<Record<string, Readonly<{ status?: string; note?: string }>>>
+  criteria?: Readonly<Record<string, Said>>
   obstacle?: Readonly<{ what?: string }> | null
   deliverables?: readonly string[]
   notes?: readonly string[]
 }>
 
-function Progress({ goal }: { readonly goal: GoalView }) {
-  const told = useMemo(() => JSON.parse(writeJsonText(goal.progress)) as Told, [goal.progress])
-  const criteria = Object.entries(told.criteria ?? {})
+const toldOf = (goal: GoalView): Told => JSON.parse(writeJsonText(goal.progress)) as Told
+const saidText = (said: Said): string =>
+  [STATUS_WORDS[said.status ?? ''] ?? said.status, said.note].filter(Boolean).join(' · ')
+
+function GapTable({ goal, told }: { readonly goal: GoalView; readonly told: Told }) {
+  return (
+    <Table className="goal-gap">
+      <TableHeader>
+        <TableRow>
+          <TableHead>编号</TableHead>
+          <TableHead>应当</TableHead>
+          <TableHead>怎样判</TableHead>
+          <TableHead>读数</TableHead>
+          <TableHead>来源</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {goal.gap.map(row => {
+          const said = told.criteria?.[row.id]
+          const reader = readerOf(row)
+          return (
+            <TableRow key={row.id} data-open={row.open ? 'yes' : 'no'} data-reading={row.value}>
+              <TableCell className="goal-gap-id">{row.id}</TableCell>
+              <TableCell>
+                {row.ought}
+                {row.short === null || row.short === '' ? null : (
+                  <span className="goal-how">{row.short}</span>
+                )}
+              </TableCell>
+              <TableCell className="goal-quiet">{howOf(row)}</TableCell>
+              <TableCell className="goal-gap-reading">
+                {readingOf(row)}
+                {said === undefined || saidText(said) === '' ? null : (
+                  <span className="goal-how">自述：{saidText(said)}</span>
+                )}
+              </TableCell>
+              <TableCell className="goal-quiet goal-gap-source">
+                {reader === null ? null : (SOURCE_WORDS[reader] ?? reader)}
+              </TableCell>
+            </TableRow>
+          )
+        })}
+      </TableBody>
+    </Table>
+  )
+}
+
+function Progress({ goal, told }: { readonly goal: GoalView; readonly told: Told }) {
+  const inTable = new Set(goal.gap.map(row => row.id))
+  const all = Object.entries(told.criteria ?? {})
+  const criteria = all.filter(([id]) => !inTable.has(id))
   const lines = [...(told.deliverables ?? []), ...(told.notes ?? [])]
   if (criteria.length === 0 && lines.length === 0 && !told.obstacle)
-    return <p className="goal-quiet">agent 还没有记进展。</p>
+    return all.length === 0 ? <p className="goal-quiet">agent 还没有记进展。</p> : null
   return (
-    <ul className="goal-list">
-      {criteria.map(([id, entry]) => (
-        <li key={id}>
-          <span className="goal-gap-id">{id}</span>
-          {STATUS_WORDS[entry.status ?? ''] ?? entry.status}
-          {entry.note ? <span className="goal-quiet"> · {entry.note}</span> : null}
-        </li>
-      ))}
-      {told.obstacle?.what ? <li>阻碍：{told.obstacle.what}</li> : null}
-      {lines.map(line => (
-        <li key={line}>{line}</li>
-      ))}
-    </ul>
+    <>
+      <Heading>agent 记的进展</Heading>
+      <ul className="goal-list">
+        {criteria.map(([id, entry]) => (
+          <li key={id}>
+            <span className="goal-gap-id">{id}</span>
+            {saidText(entry)}
+          </li>
+        ))}
+        {told.obstacle?.what ? <li>阻碍：{told.obstacle.what}</li> : null}
+        {lines.map(line => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </>
   )
 }
 
@@ -347,13 +373,21 @@ export function GoalPanel({ driver, onOpenSession }: GoalPanelProps) {
   useEffect(() => driver.retain(), [driver])
   const goal = state.goal
   const body = useMemo(() => (goal === null ? null : bodyOf(goal)), [goal])
+  const told = useMemo(() => (goal === null ? {} : toldOf(goal)), [goal])
   if (state.read !== 'read')
     return (
       <section className="goal-panel" {...goalPanel.props} aria-label="目标">
         {state.read === 'loading' ? (
           <LoadingState label="正在读这段会话的目标" />
         ) : (
-          <InlineNotice tone="caution">{UNREAD[state.read]}</InlineNotice>
+          <InlineNotice
+            tone="caution"
+            {...(state.read === 'unavailable' && {
+              action: { label: '重试', icon: RetryIcon, onClick: () => void driver.read() },
+            })}
+          >
+            {UNREAD[state.read]}
+          </InlineNotice>
         )}
       </section>
     )
@@ -405,14 +439,14 @@ export function GoalPanel({ driver, onOpenSession }: GoalPanelProps) {
           </IconButton>
         )}
       </div>
-      <GapTable goal={goal} />
+      <GapTable goal={goal} told={told} />
+      <Progress goal={goal} told={told} />
       <JudgeChoiceRow state={state} driver={driver} />
-      <Heading>正文</Heading>
-      <div className="goal-body">
-        <Prose text={goal.rendered} unlinked />
-      </div>
-      <Heading>agent 记的进展</Heading>
-      <Progress goal={goal} />
+      <Disclosure label="正文" triggerClassName="goal-heading">
+        <div className="goal-body">
+          <Prose text={goal.rendered} unlinked />
+        </div>
+      </Disclosure>
       <Heading>来历</Heading>
       <History goal={goal} />
     </section>
