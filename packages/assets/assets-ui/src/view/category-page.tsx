@@ -35,6 +35,8 @@ type CategoryPageProps = Readonly<{
   tenant: TenantId
   category: string
   extras: Extras
+  /** The asset of this category the shell points at: its page is opened once it is listed. */
+  pointAt?: string | undefined
 }>
 
 function useView(governance: GovernanceModel, tenant: TenantId, category: string) {
@@ -48,9 +50,11 @@ function useView(governance: GovernanceModel, tenant: TenantId, category: string
 }
 
 /** The generic page of one category: everything comes through the governance port. */
-export function CategoryPage({ governance, tenant, category, extras }: CategoryPageProps) {
+export function CategoryPage({ governance, tenant, category, extras, pointAt }: CategoryPageProps) {
   const view = useView(governance, tenant, category)
-  return view === null ? null : <CategoryBody view={view} category={category} extras={extras} />
+  return view === null ? null : (
+    <CategoryBody view={view} category={category} extras={extras} pointAt={pointAt} />
+  )
 }
 
 /** The head above a page a category brings itself, named as its tab: the same as on the generic page. */
@@ -74,7 +78,12 @@ const LIST_PARTIAL = {
   text: '列表不全：有的来源暂时读不出，这里没有列全。',
 } as const
 
-function CategoryBody({ view, category, extras }: Shown): JSX.Element {
+function CategoryBody({
+  view,
+  category,
+  extras,
+  pointAt,
+}: Shown & Readonly<{ pointAt?: string | undefined }>): JSX.Element {
   const snapshot = useSyncExternalStore(view.subscribe, view.getSnapshot)
   const claimLines = useSyncExternalStore(extras.claims.subscribe, () => extras.claims.of(category))
   const claimed = claimLines === '' ? [] : claimLines.split('\n')
@@ -104,6 +113,13 @@ function CategoryBody({ view, category, extras }: Shown): JSX.Element {
     view.dismissCreate()
     setShown(name)
   }
+  const opened = useRef<string | undefined>(undefined)
+  const pointed = entries?.some(each => each.row.name === pointAt) === true
+  useEffect(() => {
+    if (pointAt === opened.current || !pointed || pointAt === undefined) return
+    opened.current = pointAt
+    enter(pointAt)
+  })
   const leave = (): void => {
     if (shown === null) return
     if (entry?.row.from === undefined) view.closeAsset(shown)

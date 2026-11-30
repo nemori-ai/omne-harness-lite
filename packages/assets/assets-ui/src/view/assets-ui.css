@@ -46,6 +46,10 @@
     justify-items: start;
   }
 
+  .assets-page-panel:has(.list-reading-toolbar) > .assets-category-head {
+    display: none;
+  }
+
   .assets-category-title {
     display: flex;
     align-items: center;

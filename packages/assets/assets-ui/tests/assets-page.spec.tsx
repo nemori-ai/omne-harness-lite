@@ -450,3 +450,31 @@ it('A12 外壳指到一类时选中它（不进任何一份的页）；指到另
   await settle()
   expect(selected()).toEqual(['工具'])
 })
+
+it('A13 外壳指到一类里的一份（类别:名字）时，通用窗格读到它就打开它的页；Escape 回到列表，焦点在那一行', async () => {
+  const fake = createFakeClient()
+  serveSettings(fake)
+  serveAssetReads(fake, [assetRow('tool', 'grep'), assetRow('tool', 'shell')])
+  const governance = createGovernance({ client: fake.client })
+  const names = createCategoryNames(fake.client)
+  render(
+    <AssetsPage
+      governance={governance}
+      tenant={TENANT}
+      categoryNames={names}
+      pointAt="tool:shell"
+    />,
+  )
+  ;(await fake.next('list-categories')).answer({
+    outcome: 'succeeded',
+    body: { items: [categoryItem(['tool', '工具'])], next: null },
+  })
+  await settle()
+  const page = screen.getByRole('region', { name: 'shell' })
+  const back = within(page).getByRole('button', { name: '回到列表' })
+  expect(document.activeElement).toBe(back)
+  fireEvent.keyDown(back, { key: 'Escape' })
+  await settle()
+  expect(screen.queryByRole('region', { name: 'shell' })).toBeNull()
+  expect((document.activeElement as HTMLElement).dataset['assetRow']).toBe('shell')
+})

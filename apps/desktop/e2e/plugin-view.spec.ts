@@ -17,7 +17,7 @@ test('a plugin has its own page in the assets: what it brought, its permission, 
 
   await test.step('the plugin tab lists it; its page tells what it brought by where it works', async () => {
     await page.getByRole('link', { name: '资产' }).click()
-    await page.getByRole('tab', { name: 'Plugin' }).click()
+    await page.getByRole('tab', { name: '插件' }).click()
     await page
       .getByRole('button', { name: /tool-kit/u })
       .first()
@@ -41,13 +41,11 @@ test('a plugin has its own page in the assets: what it brought, its permission, 
       .getByRole('button', { name: /里看/u })
       .first()
       .click()
-    const row = page.getByRole('listitem', { name: 'wordcount' })
-    await expect(row).toContainText('来自 Plugin「tool-kit」', { timeout: 30_000 })
-    await row.getByRole('button').first().click()
     const card = page.getByRole('region', { name: 'wordcount' })
+    await expect(card).toContainText('来自 插件「tool-kit」', { timeout: 30_000 })
     await expect(card).toContainText('启用、禁用、移除与设置都在那一份里')
     await expect(card.getByRole('switch')).toHaveCount(0)
-    await card.getByRole('button', { name: '去 Plugin「tool-kit」' }).click()
+    await card.getByRole('button', { name: '去 插件「tool-kit」' }).click()
     await expect(view.getByRole('heading', { name: '它带来了什么' })).toBeVisible({
       timeout: 30_000,
     })
