@@ -42,7 +42,7 @@ export function WordReader({
   const [saving, setSaving] = useState(false)
   const source = useMemo(
     () =>
-      `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>html,body{margin:0}.docx-wrapper{min-height:100vh;box-sizing:border-box}section.docx{max-width:none}</style>${printable(view)}<style>@media screen{.docx-wrapper{background:ButtonFace;padding:1em;color-scheme:light dark}.docx-wrapper>section.docx{width:210mm;min-height:297mm;color-scheme:light;outline:1px solid GrayText;box-shadow:none}}body{background:Canvas}</style>`,
+      `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>:root{color-scheme:light dark}html,body{margin:0}.docx-wrapper{min-height:100vh;box-sizing:border-box}section.docx{max-width:none}</style>${printable(view)}<style>@media screen{html,body,.docx-wrapper{background:transparent}.docx-wrapper{padding:1em}.docx-wrapper>section.docx{width:210mm;min-height:297mm;color-scheme:light;background:Canvas;color:CanvasText;outline:1px solid GrayText;box-shadow:none}}</style>`,
     [view],
   )
   useEffect(() => {
@@ -52,6 +52,7 @@ export function WordReader({
     const paper = wrapper.querySelector<HTMLElement>('section.docx')
     if (!paper) return
     const fit = () => {
+      if (!host.checkVisibility()) return
       const width = paper.offsetWidth || 794
       wrapper.style.zoom = String(
         zoom === 'fit'

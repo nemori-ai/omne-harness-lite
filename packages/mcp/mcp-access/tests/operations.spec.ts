@@ -422,7 +422,7 @@ describe('step 4: read-endpoint', () => {
           catalog: { kind: 'acquired', actions: 2 },
         },
         actions: [
-          { name: 'search', summary: '[peer] Search the docs.', available: true, reason: null },
+          { name: 'search', summary: 'Search the docs.', available: true, reason: null },
           {
             name: 'fetch',
             summary: 'The endpoint gave no description.',

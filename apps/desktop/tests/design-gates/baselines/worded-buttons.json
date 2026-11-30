@@ -94,10 +94,10 @@
     "packages/session/session-ui/src/view/conversation-page.tsx | 恢复": {
       "commit": 1
     },
-    "packages/session/session-ui/src/view/preview-tab-strip.tsx | {previewTitle(tab)}": {
+    "packages/session/session-ui/src/view/preview-tab-strip.tsx | {title(tab)}": {
       "name": 1
     },
-    "packages/session/session-ui/src/view/preview.tsx | 回到 {previewTitle(lastFile)}": {
+    "packages/session/session-ui/src/view/preview.tsx | 回到 {titleOf(lastFile)}": {
       "name": 1
     },
     "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话 {place.place}": {

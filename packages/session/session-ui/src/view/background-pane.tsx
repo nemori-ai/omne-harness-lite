@@ -41,7 +41,7 @@ function useBackgroundCalls(store: BackgroundCallsStore, tenant: string, session
 /** Each state Tool reports, as the shared table names it; a stop under way is still work in progress. */
 const STATE_WORD: Readonly<Record<BackgroundCallItem['status'], StateLabel>> = {
   queued: 'queued',
-  running: 'working',
+  running: 'background',
   'ended-pending': 'ended',
   stopping: 'working',
   unknown: 'unknown',

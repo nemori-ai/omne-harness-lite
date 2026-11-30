@@ -21,6 +21,7 @@ import { FilePreview } from './file-preview.tsx'
 import { IMAGE_TYPES } from '../model/attachment-tray.ts'
 import { mediaFile, mediaPicture, mediaRead } from '../parts.ts'
 import { UNREADABLE, unreadableOf, type Unreadable } from '../model/prepare.ts'
+import { kindName } from '../model/document-types.ts'
 import { saveName } from '../model/save-name.ts'
 import { readWhole, type DisplayTarget, type MediaClient, type Reference } from '../model/upload.ts'
 
@@ -33,6 +34,7 @@ export type MediaBlockProps = Readonly<{
   content: unknown
   modelRead?: string | undefined
   preview?: true | undefined
+  title?: true | undefined
   openPreview?: (() => void) | undefined
   openWeb?: ((url: string) => void) | undefined
   printDocument?: PrintDocument | undefined
@@ -315,14 +317,14 @@ function Retrieve({ client, tenant, medium, name }: RetrieveProps) {
   )
 }
 
+const nameOf = (content: unknown, described: Described | null): string | undefined =>
+  isRecord(content) && typeof content['name'] === 'string' ? content['name'] : described?.name
+
 function FileLine(
   props: MediaBlockProps & { readonly read: Read; readonly described: Described | null },
 ) {
   const { ref } = props.read
-  const name =
-    isRecord(props.content) && typeof props.content['name'] === 'string'
-      ? props.content['name']
-      : props.described?.name
+  const name = nameOf(props.content, props.described)
   return (
     <>
       <div className="omne-media-row">
@@ -331,10 +333,10 @@ function FileLine(
             {saveName(name, ref.mediaType)}
           </h3>
         ) : (
-          <p className="omne-media-line" {...mediaFile.props}>
+          <p className="omne-media-line" title={ref.mediaType} {...mediaFile.props}>
             <KindGlyph kind={props.read.kind} />
             {name === undefined ? '' : `${name} · `}
-            {ref.mediaType} · {sizeText(ref.bytes)}
+            {kindName(ref.mediaType)} · {sizeText(ref.bytes)}
           </p>
         )}
         {props.openPreview && (
@@ -363,6 +365,8 @@ function FileBlock(props: MediaBlockProps) {
   const read = readBlock(props.content)
   const described = useDescription(props, typeof read === 'string' ? null : read.ref, true)
   const note = described === null ? null : unreadableOf(described.preprocess)
+  if (props.title && typeof read !== 'string')
+    return <>{saveName(nameOf(props.content, described), read.ref.mediaType)}</>
   return (
     <WithRead kind="file" modelRead={props.modelRead} note={note}>
       {typeof read === 'string' ? (
@@ -397,11 +401,11 @@ function Voice(props: MediaBlockProps & { readonly read: Read }) {
   const inline = isRecord(props.content) && typeof props.content['transcript'] === 'string'
   const described = useDescription(props, ref, !inline)
   const transcript = transcriptOf(props.content, described)
-  const length = durationText(props.content) ?? ref.mediaType
+  const length = durationText(props.content) ?? kindName(ref.mediaType)
   return (
     <div className="omne-media-voice">
       <div className="omne-media-row">
-        <p className="omne-media-line" {...mediaFile.props}>
+        <p className="omne-media-line" title={ref.mediaType} {...mediaFile.props}>
           <KindGlyph kind={props.read.kind} />
           {length} · {sizeText(ref.bytes)}
         </p>

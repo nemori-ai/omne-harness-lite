@@ -54,6 +54,7 @@ export function PreviewBoundary({
   openedThrough,
   readThrough,
   renderFile,
+  renderTitle,
   webPreview,
   children,
 }: Readonly<{
@@ -63,6 +64,7 @@ export function PreviewBoundary({
   openedThrough: string | null
   readThrough: string | null
   renderFile: (source: BlockSource, openWeb: (url: string) => void) => ReactNode
+  renderTitle?: (source: BlockSource, fallback: string) => ReactNode
   webPreview?: (props: WebPreviewProps) => ReactNode
   children: (entry: AttachedEntry | undefined) => ReactNode
 }>) {
@@ -109,6 +111,10 @@ export function PreviewBoundary({
     const next = previewLink(href, files)
     if (next !== null && scope !== undefined && session !== null) select(next, from)
   }
+  const titleOf = (tab: PreviewTab): ReactNode =>
+    tab.target.kind === 'file' && renderTitle !== undefined
+      ? renderTitle(tab.target.file.source, previewTitle(tab))
+      : previewTitle(tab)
   const render = (tab: PreviewTab): ReactNode => {
     const target = tab.target
     const lastFile = previews.tabs.find(item => item.key === tab.from)
@@ -125,7 +131,7 @@ export function PreviewBoundary({
                 onClick={() => setPreviews(state => ({ ...state, active: lastFile.key }))}
               >
                 <BackIcon aria-hidden="true" />
-                回到 {previewTitle(lastFile)}
+                回到 {titleOf(lastFile)}
               </Button>
             )}
             {webPreview === undefined || scope === undefined || session === null ? (
@@ -156,6 +162,7 @@ export function PreviewBoundary({
               <PreviewTabStrip
                 id={tabId}
                 state={previews}
+                title={titleOf}
                 choose={key => setPreviews(state => ({ ...state, active: key }))}
                 close={key => setPreviews(state => closePreview(state, key))}
                 opener={opener}

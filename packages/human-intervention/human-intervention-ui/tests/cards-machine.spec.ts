@@ -13,6 +13,7 @@ import {
   submittable,
   type Draft,
   type Effect,
+  type CardAnswer,
   type Event,
   type ReplyAnswer,
   type State,
@@ -969,14 +970,56 @@ describe('一组的作答', () => {
     ])
   })
 
-  it('G13 卡不在列表里了：草稿跟着去掉', () => {
+  it('G13 卡不在列表里了：没填的直接去掉；填了的带着人填的进「已关闭」，再读这张卡问原因', () => {
     const state = step(listed([A, B]), { kind: 'draft', key: KB, draft: PICK_MAIN }).state
     const gone = run(
       state,
       { kind: 'read-list' },
-      { kind: 'list-answered', token: 2, answer: page([A]) },
+      { kind: 'list-answered', token: 2, answer: page([]) },
+    )
+    expect(gone.state.entries).toEqual([])
+    expect(gone.state.drafts).toEqual({})
+    expect(gone.state.closed.map(closed => [closed.key, closed.draft, closed.notice.text])).toEqual(
+      [[KB, PICK_MAIN, '这次提问已经关掉。']],
+    )
+    expect(gone.effects).toContainEqual({ kind: 'read-card', key: KB, card: B.card.ref })
+    expect(gone.effects.some(effect => effect.kind === 'read-card' && effect.key === KA)).toBe(
+      false,
+    )
+  })
+
+  it('G13b 读回这张卡：已决定写「已在别处答了」，已失效按原因翻译，读不到留通用的一句', () => {
+    const state = run(
+      step(listed([B]), { kind: 'draft', key: KB, draft: PICK_MAIN }).state,
+      { kind: 'read-list' },
+      { kind: 'list-answered', token: 2, answer: page([]) },
     ).state
-    expect(gone.drafts).toEqual({})
+    const decided = { ...B.card, kind: 'decided', decision: {}, delivery: { kind: 'pending' } }
+    const read = (card: unknown) =>
+      step(state, {
+        kind: 'card-read',
+        key: KB,
+        answer: { outcome: 'succeeded', body: { item: { ...B, card } } } as CardAnswer,
+      }).state.closed[0]?.notice.text
+    expect(read(decided)).toBe(ALREADY_DECIDED.text)
+    expect(
+      read({ ...B.card, kind: 'invalidated', reason: 'archived', terminalEvidenceRef: 'e' }),
+    ).toBe('这次提问已经关掉：会话已归档。')
+    expect(
+      step(state, { kind: 'card-read', key: KB, answer: { outcome: 'unavailable' } }).state,
+    ).toBe(state)
+  })
+
+  it('G13c 读到的是不全的一页：填了的卡不当作关掉，原样留着', () => {
+    const state = step(listed([A, B]), { kind: 'draft', key: KB, draft: PICK_MAIN }).state
+    const partial = run(
+      state,
+      { kind: 'read-list' },
+      { kind: 'list-answered', token: 2, answer: page([A], null, 'partial') },
+    )
+    expect(partial.state.entries.map(entry => entry.key)).toEqual([KA, KB])
+    expect(partial.state.drafts[KB]).toEqual(PICK_MAIN)
+    expect(partial.state.closed).toEqual([])
   })
 })
 
