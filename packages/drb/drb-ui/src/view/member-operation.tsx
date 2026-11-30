@@ -33,7 +33,7 @@ type Told =
 
 const NOT_DONE: Readonly<Record<string, string>> = {
   denied: '这次登录不能为这个租户做这件事。',
-  'basis-unavailable': '服务端暂时取不到依据，这次没有做。',
+  'basis-unavailable': '这次没有做：服务端此刻做不了这一步。',
   'protocol-rejected': '服务端不认这次请求，这次没有做。',
 }
 

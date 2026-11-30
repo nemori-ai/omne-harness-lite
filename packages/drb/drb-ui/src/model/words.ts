@@ -24,11 +24,18 @@ export function standingOf(drb: DrbBody): Standing {
 /** How a session is said to a person: by the name the session interface gives it, else by the start of its id. */
 export type SessionNaming = (session: string) => string
 const cut = (id: string): string => (id.length > 16 ? `${id.slice(0, 8)}…` : id)
+const NAME_LENGTH = 15
+const cutName = (name: string): string => {
+  const points = [...name]
+  return points.length <= NAME_LENGTH ? name : `${points.slice(0, NAME_LENGTH).join('')}…`
+}
+export type MemberNaming = (path: readonly string[]) => string
+export const memberById: MemberNaming = path => path.join('/')
 export const sessionById: SessionNaming = session => `会话 ${cut(session)}`
 export function sessionsNamed(names: ReadonlyMap<string, string>): SessionNaming {
   return session => {
     const name = names.get(session)
-    return name === undefined ? sessionById(session) : `会话「${name}」`
+    return name === undefined ? sessionById(session) : `会话「${cutName(name)}」`
   }
 }
 /** A call as a person reads it: the start of its own id, not the whole reference. */
@@ -76,12 +83,16 @@ const LIFE_WORDS = {
   deleted: '删除了它',
 } as const
 
-export function entryText(entry: DrbEntryBody, say: SessionNaming = sessionById): string {
+export function entryText(
+  entry: DrbEntryBody,
+  say: SessionNaming = sessionById,
+  member: MemberNaming = memberById,
+): string {
   const { what } = entry
   const who = actorText(entry.by, say)
   switch (what.kind) {
     case 'operation':
-      return `${who}经成员 ${what.member.join('/')} 做了 ${what.operation}`
+      return `${who}经成员${member(what.member)}发起了 ${what.operation}`
     case 'call':
       return `第 ${String(what.of)} 条的调用是 ${callText(what.call)}`
     case 'no-call':

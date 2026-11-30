@@ -35,6 +35,9 @@ import {
   actorText,
   availabilityText,
   entryText,
+  memberById,
+  type MemberNaming,
+  type SessionNaming,
   refusedText,
   STANDING_WORD,
 } from '../model/words.ts'
@@ -69,6 +72,7 @@ export function DrbDetail(props: DrbDetailProps): JSX.Element {
   )
   const [closing, setClosing] = useState<Closing | null>(null)
   const shown = view.kind === 'read' ? view.value : null
+  const say = useSessionNaming(props.sessions, tenant)
   return (
     <>
       <ReadingToolbar
@@ -83,7 +87,7 @@ export function DrbDetail(props: DrbDetailProps): JSX.Element {
       </ReadingToolbar>
       <ReadingDocument>
         <Drawn reading={view} reread={reread} refused={refusedText}>
-          {value => <Reading view={value} {...props} />}
+          {value => <Reading view={value} say={say} {...props} />}
         </Drawn>
       </ReadingDocument>
       {closing === null ? null : (
@@ -92,6 +96,7 @@ export function DrbDetail(props: DrbDetailProps): JSX.Element {
           tenant={tenant}
           drb={picked.id}
           closing={closing}
+          say={say}
           onDone={() => {
             setClosing(null)
             if (closing === 'delete') props.onGone()
@@ -144,10 +149,18 @@ function Actions({
 }
 
 /** What it is, whose, in what state, who changed it; then its members, who uses it and what was done. */
-function Reading({ view, ...props }: DrbDetailProps & Readonly<{ view: DrbViewBody }>) {
+function Reading({
+  view,
+  say,
+  ...props
+}: DrbDetailProps & Readonly<{ view: DrbViewBody; say: SessionNaming }>) {
   const { drb } = view
   const word = STANDING_WORD[view.standing]
-  const say = useSessionNaming(props.sessions, props.tenant)
+  const roles = new Map(drb.definition.members.map(each => [each.id, each.role.name]))
+  const member: MemberNaming = path => {
+    const role = path.length === 1 ? roles.get(path[0] ?? '') : undefined
+    return role === undefined ? ` ${memberById(path)} ` : `「${role}」`
+  }
   return (
     <>
       <p>
@@ -189,7 +202,7 @@ function Reading({ view, ...props }: DrbDetailProps & Readonly<{ view: DrbViewBo
           <ul>
             {view.recent.map(entry => (
               <li key={entry.seq}>
-                {entryText(entry, say)} · <Ago at={encodeInstant(entry.at)} />
+                {entryText(entry, say, member)} · <Ago at={encodeInstant(entry.at)} />
               </li>
             ))}
           </ul>

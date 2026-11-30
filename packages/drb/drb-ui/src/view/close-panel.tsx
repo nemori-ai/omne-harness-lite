@@ -4,7 +4,7 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import { Checkbox, ImpactPanel, InlineNotice, Label, LoadingState } from '@omne-harness/ui-kit'
 import { useEffect, useState, type JSX } from 'react'
 import { readOnce, UNREADABLE_TEXT, type Reading } from '../model/reading.ts'
-import { refusalText } from '../model/words.ts'
+import { refusalText, type SessionNaming } from '../model/words.ts'
 
 type Client = ClientOf<DrbProtocol>
 export type Closing = 'release' | 'delete'
@@ -21,6 +21,7 @@ export type ClosePanelProps = Readonly<{
   tenant: TenantId
   drb: string
   closing: Closing
+  say: SessionNaming
   onDone: () => void
   onCancel: () => void
 }>
@@ -92,7 +93,7 @@ export function ClosePanel(props: ClosePanelProps): JSX.Element {
             affected: (
               <>
                 <p>在用它的会话</p>
-                {lines(read.impact.users, '没有。')}
+                {lines(read.impact.users.map(props.say), '没有。')}
                 <p>订了它的</p>
                 {lines(read.impact.subscribers, '没有。')}
                 <p>打算用它的日程</p>

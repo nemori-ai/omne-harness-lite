@@ -24,7 +24,7 @@ describe('recognising a workspace member', () => {
     expect(await world.kind.resolve(DRAFTS, ASKER)).toEqual({
       state: 'found',
       title: `ws-1 (${INSTANCE})`,
-      describe: `the directory ${ROOT}/docs/drafts`,
+      describe: `目录 ${ROOT}/docs/drafts`,
     })
     expect(world.asked).toEqual([{ workspace: 'ws-1', instance: INSTANCE }])
   })
@@ -45,7 +45,7 @@ describe('recognising a workspace member', () => {
     expect(await world.kind.resolve(WHOLE, ASKER)).toEqual({
       state: 'found',
       title: `ws-1 (${INSTANCE})`,
-      describe: 'an instance not there now',
+      describe: '这个实例现在不在',
     })
     expect(await world.kind.availability(WHOLE, ASKER)).toEqual({
       state: 'missing',

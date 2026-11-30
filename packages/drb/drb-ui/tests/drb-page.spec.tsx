@@ -141,6 +141,58 @@ it('names the sessions as the session interface names them, and cuts the id of o
   expect(text.includes(long)).toBe(false)
 })
 
+it('cuts a long session name, and names sessions on the impact panel too', async () => {
+  const name = '我要办一场春季新品活动，会跨好几次对话。请把这两样东西放在一起'
+  const picker: DrbSessionPicker = {
+    list: async () => ({ kind: 'listed', sessions: [{ session: 'session-7', label: name }] }),
+  }
+  const { page } = await opened(
+    'Spring',
+    { impact: () => ({ outcome: 'succeeded', body: IMPACT }) },
+    { sessions: readerOf(picker) },
+  )
+  const text = page.container.textContent ?? ''
+  expect(text.includes('会话「我要办一场春季新品活动，会跨好…」')).toBe(true)
+  expect(text.includes(name)).toBe(false)
+  await menu(page.getByRole('button', { name: '更多' }), '释放…')
+  const panel = screen.getByRole('dialog').textContent ?? ''
+  expect(IMPACT.impact.users).toEqual(['session-7'])
+  expect(panel.includes('会话「我要办一场春季新品活动，会跨好…」')).toBe(true)
+})
+
+it('names the member of an operation by its role and says it was asked for, not that it was done', async () => {
+  const first = VIEW.drb.definition.members[0]
+  if (first === undefined) throw new Error('the fixture has no member')
+  const recent = [
+    {
+      ...VIEW.recent[0],
+      seq: 2,
+      by: person,
+      what: {
+        kind: 'operation',
+        member: [first.id],
+        operation: 'list',
+        request: null,
+        intent: 'x',
+      },
+    },
+    {
+      ...VIEW.recent[0],
+      seq: 3,
+      by: person,
+      what: { kind: 'no-call', of: 2, reason: 'nobody makes it' },
+    },
+  ]
+  const { page } = await opened('Spring', {
+    show: () => ({ outcome: 'succeeded', body: { ...VIEW, recent } }),
+  })
+  const text = page.container.textContent ?? ''
+  expect(text.slice(text.indexOf('经手记录'))).toContain(
+    `人经成员「${first.role.name}」发起了 list`,
+  )
+  expect(text.includes('第 2 条没有发出：nobody makes it')).toBe(true)
+})
+
 it('says the DRB is not found, and that the basis is unavailable, when show answers so', async () => {
   const gone = await opened('Spring', {
     show: () => ({ outcome: 'not-found', body: refusal('not-found', 'no such DRB', 'list') }),
@@ -191,7 +243,13 @@ it('shows a refusal with its reason and next step, and an unknown result with th
       seq: 2,
       at,
       by: person,
-      what: { kind: 'operation', member: ['m1'], operation: 'write', request: null, intent: 'x' },
+      what: {
+        kind: 'operation',
+        member: ['m1'],
+        operation: 'write',
+        request: null,
+        intent: 'x',
+      },
     },
     { seq: 3, at, by: person, what: { kind: 'call', of: 2, call: 'call-9' } },
   ]

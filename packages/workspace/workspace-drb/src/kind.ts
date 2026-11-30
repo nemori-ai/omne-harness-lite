@@ -107,7 +107,7 @@ function resolved(look: Look): Resolved {
   return {
     state: 'found',
     title: `${look.target.workspace} (${look.target.instance})`,
-    describe: look.state === 'ready' ? `the directory ${look.root}` : 'an instance not there now',
+    describe: look.state === 'ready' ? `目录 ${look.root}` : '这个实例现在不在',
   }
 }
 
