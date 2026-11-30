@@ -1,14 +1,15 @@
-import type { AgentCheckpoint, VoidedIntent } from '@omne-harness/agent-contract'
-import type { FactOf } from './facts.ts'
+import type { AgentCheckpoint, AgentEventBody, VoidedIntent } from '@omne-harness/agent-contract'
+import { voidedEvent, type FactOf } from './facts.ts'
 import type { ExecutionView } from './view.ts'
 
 type Voided = FactOf<'intent.voided'>
 type Closing = Pick<ExecutionView, 'voided' | 'requests' | 'adopted'>
 
+/** The facts of the intents a checkpoint voided, and the events they project, in their order. */
 export function voidedFacts(
   view: Pick<ExecutionView, 'requests' | 'intents'>,
   added: readonly VoidedIntent[],
-): Voided[] | null {
+): Readonly<{ facts: Voided[]; events: AgentEventBody[] }> | null {
   const facts: Voided[] = []
   for (const item of added) {
     const basis = structuredClone(item.basis)
@@ -32,7 +33,7 @@ export function voidedFacts(
       cause: item.cause,
     })
   }
-  return facts
+  return { facts, events: facts.map(voidedEvent) }
 }
 
 export function modelAttempt(checkpoint: Pick<AgentCheckpoint, 'step' | 'voided'>): number {

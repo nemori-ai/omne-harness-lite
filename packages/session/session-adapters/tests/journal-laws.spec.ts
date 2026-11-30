@@ -1089,7 +1089,7 @@ describe('the checkpoint of a folded view takes the input batch and the voided i
       cause: 'not-accepted' as const,
       basis: evidence('tool/refused'),
     }
-    const facts = voidedFacts(execution, [refused]) ?? []
+    const { facts, events } = voidedFacts(execution, [refused]) ?? { facts: [], events: [] }
     expect(facts).toEqual([
       {
         kind: 'intent.voided',
@@ -1097,6 +1097,14 @@ describe('the checkpoint of a folded view takes the input batch and the voided i
         step: refused.step,
         action: refused.action,
         consumption: execution.intents.get(refused.action)?.pending.consumption,
+        cause: 'not-accepted',
+        basis: refused.basis,
+      },
+    ])
+    expect(events).toEqual([
+      {
+        kind: 'voided',
+        consumption: facts[0]?.consumption,
         cause: 'not-accepted',
         basis: refused.basis,
       },

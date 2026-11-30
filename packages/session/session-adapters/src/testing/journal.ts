@@ -2712,7 +2712,7 @@ export function createJournal<P>(
         const closed = voidedFacts(view, voidedNow)
         if (closed === null)
           return answer(fail(invalid('checkpoint.voided', 'the voided request was not adopted')))
-        facts.push(...closed)
+        facts.push(...closed.facts)
         const { step } = input.checkpoint
         const brought = eventFacts(execution, input.events, {
           step,
@@ -2876,7 +2876,7 @@ export function createJournal<P>(
             }
             admissionStatistics.checkpointWrites += 1
             execution.revision = revision
-            appendEvents(execution, input.events, evidence)
+            appendEvents(execution, [...closed.events, ...input.events], evidence)
           },
         }
       }
