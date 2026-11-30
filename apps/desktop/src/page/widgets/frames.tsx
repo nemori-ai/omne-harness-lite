@@ -10,6 +10,12 @@ export const UNREADABLE = '这块小组件现在读不出'
 /** A window this narrow is tucked to a tab at its edge; the main process makes it 10 px wide. */
 const TAB_WIDTH = 12
 
+/** Whether a window touches the right edge of its screen: there its content stays flush right as it narrows. */
+function onRightEdge(window: Window): boolean {
+  const { availWidth, availLeft = 0 } = window.screen as Screen & { availLeft?: number }
+  return window.screenX + window.outerWidth >= availLeft + availWidth - 1
+}
+
 class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
   override state = { failed: false }
   static getDerivedStateFromError(): { failed: boolean } {
@@ -49,6 +55,7 @@ function Frame({
 }>): ReactNode {
   const [body, setBody] = useState<HTMLElement | undefined>()
   const [tucked, setTucked] = useState(false)
+  const [anchor, setAnchor] = useState<'left' | 'right'>('left')
   const { key, title, plugin } = widget
   useEffect(() => {
     let child: Window | null = null
@@ -63,7 +70,10 @@ function Frame({
         opened.document.title = title
         adoptStyles(document, opened.document)
         setBody(opened.document.body)
-        const measure = (): void => setTucked(opened.innerWidth <= TAB_WIDTH)
+        const measure = (): void => {
+          setTucked(opened.innerWidth <= TAB_WIDTH)
+          setAnchor(onRightEdge(opened) ? 'right' : 'left')
+        }
         opened.addEventListener('resize', measure)
         measure()
       })
@@ -77,8 +87,12 @@ function Frame({
   const subject: WidgetSubject = { name: key, tucked }
   const drop = (): void => void desk.grip(key, 'drop')
   return createPortal(
-    <div className="widget-frame" data-tucked={tucked ? '' : undefined}>
-      <div className="widget-tab" aria-hidden="true" />
+    <div
+      className="widget-frame"
+      data-tucked={tucked ? '' : undefined}
+      data-anchor={anchor}
+      style={{ inlineSize: `${String(widget.width)}px` }}
+    >
       <header
         className="widget-bar"
         data-control="widget-grip"
@@ -103,6 +117,7 @@ function Frame({
           ))}
         </Guard>
       </main>
+      <div className="widget-tab" aria-hidden="true" />
     </div>,
     body,
     key,

@@ -65,8 +65,12 @@ function world(displays: Display[] = [LEFT_SCREEN, RIGHT_SCREEN]) {
   const window = () => {
     const one = {
       placed: [] as Rect[],
+      animated: [] as boolean[],
       shown: 0,
-      place: (bounds: Rect) => void one.placed.push(bounds),
+      place: (bounds: Rect, animate = false) => {
+        one.placed.push(bounds)
+        one.animated.push(animate)
+      },
       show: () => void (one.shown += 1),
       close: () => undefined,
       gone: () => false,
@@ -149,6 +153,7 @@ describe('a docked widget under the cursor', () => {
     expect(window.placed).toHaveLength(1)
     t.pass(100)
     expect(window.placed.at(-1)).toEqual({ x: 1440 - TAB_PX, y: 37, width: TAB_PX, height: 150 })
+    expect(window.animated).toEqual([false, true])
     t.moveTo({ x: 1435, y: 100 })
     let rested = 0
     while (window.placed.at(-1)?.width === TAB_PX && rested < 1_000) {
@@ -194,6 +199,7 @@ describe('lifting a widget by its title bar', () => {
     t.moveTo({ x: 30, y: 300 })
     t.pass(POLL_MS.drag)
     expect(window.placed.at(-1)).toMatchObject({ x: 20, y: 290 })
+    expect(window.animated.at(-1)).toBe(false)
     t.pass(100)
     t.motion.drop('clock.face')
     expect(window.placed.at(-1)).toMatchObject({ x: 0, y: 290 })

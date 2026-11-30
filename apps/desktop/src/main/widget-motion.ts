@@ -14,7 +14,8 @@ export type Screens = Readonly<{
 export type Timer = Readonly<{ now(): number; after(ms: number, run: () => void): () => void }>
 
 export type WidgetWindow = Readonly<{
-  place(bounds: Rect): void
+  /** `animate`: the change between open and tucked, shown as the window sliding; a lift follows the cursor at once. */
+  place(bounds: Rect, animate?: boolean): void
   show(): void
   close(): void
   gone(): boolean
@@ -131,7 +132,7 @@ function step(one: Moving, event: DockEvent): void {
   const before = one.dock.look
   one.dock = stepDock(one.dock, event)
   if (one.dock.look === before) return
-  if (one.dock.look !== 'hidden') one.window.place(shown(one))
+  if (one.dock.look !== 'hidden') one.window.place(shown(one), true)
   one.insideSince = undefined
   one.outsideSince = undefined
   one.wasInside = false

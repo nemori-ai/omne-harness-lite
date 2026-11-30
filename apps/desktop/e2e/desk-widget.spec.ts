@@ -80,7 +80,7 @@ test('a widget from a tenant plugin opens on the desktop, takes a new version in
       .toBe(true)
   })
 
-  await test.step('a window as narrow as a tab draws only the tab and keeps the drawing mounted', async () => {
+  await test.step('a window as narrow as a tab shows the tab over the drawing, which keeps its width and stays mounted', async () => {
     const resize = (width: number) =>
       app.evaluate(({ BrowserWindow }, wide) => {
         const widget = BrowserWindow.getAllWindows().find(each => each.getTitle() === '番茄钟')
@@ -89,11 +89,19 @@ test('a widget from a tenant plugin opens on the desktop, takes a new version in
           widget.setBounds({ ...bounds, width: wide })
       }, width)
     await resize(10)
-    await expect(clock.locator('.widget-frame[data-tucked] > .widget-tab')).toBeVisible()
-    await expect(clock.locator('.widget-bar')).toBeHidden()
+    await expect(clock.locator('.widget-frame[data-tucked] > .widget-tab')).toHaveCSS(
+      'opacity',
+      '1',
+    )
+    expect(
+      await clock.locator('.widget-frame').evaluate(frame => frame.getBoundingClientRect().width),
+    ).toBe(220)
     await expect(clock.locator('[data-desk-clock="face"]')).toHaveCount(1)
     await resize(220)
-    await expect(clock.locator('.widget-frame:not([data-tucked]) .widget-bar')).toBeVisible()
+    await expect(clock.locator('.widget-frame:not([data-tucked]) > .widget-tab')).toHaveCSS(
+      'opacity',
+      '0',
+    )
   })
 
   await test.step('a new version of the plugin is drawn in the same window', async () => {

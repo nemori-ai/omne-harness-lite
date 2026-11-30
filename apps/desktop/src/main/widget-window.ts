@@ -7,6 +7,7 @@ import {
   Tray,
   type MenuItemConstructorOptions,
   screen,
+  systemPreferences,
   type BrowserWindowConstructorOptions,
   type Cookie,
   type Cookies,
@@ -47,7 +48,11 @@ export function widgetWindowOptions(): BrowserWindowConstructorOptions {
 
 function adapted(window: BrowserWindow): WidgetWindow {
   return {
-    place: bounds => window.setBounds(bounds),
+    place: (bounds, animate = false) =>
+      window.setBounds(
+        bounds,
+        animate && !systemPreferences.getAnimationSettings().prefersReducedMotion,
+      ),
     show: () => window.showInactive(),
     close: () => window.destroy(),
     gone: () => window.isDestroyed(),
