@@ -23,7 +23,7 @@
 | `stance` | `drive.closing` 算出的处境 |
 | `HandOver` | `CallLife.handOver`：原请求交 Tool，受理写关联，拒收即 `unanswered` |
 | `Contact` | `CallLife.contact`（工具）与 `ModelSteps.stand`（模型） |
-| `Custody`、`Feed`、`Finish` | `ControlSteps.cancel` 的交保管、各处 `settle` 的喂回、收尾 |
+| `Custody`、`Feed`、`Finish` | `EndSteps.close` 取消候选的交保管、各处 `settle` 的喂回、`EndSteps.close` 的收尾 |
 | `Writes` | 写入者 `closesCancel` 与 `effectsOf` |
 | `Settled` | Session 的落定谓词 |
 

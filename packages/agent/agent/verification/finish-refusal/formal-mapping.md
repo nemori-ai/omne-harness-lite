@@ -18,7 +18,7 @@ Session 可以拒绝 Agent 的条件终结。Agent 重读自己的事实后，�
 
 ## 实现守护
 
-`tests/loop-terminal.spec.ts` 经真实 coordinator 分别注入 changed 和 blocked。首次 runExecution 必须返回到内存等待，候选保持一份；等待期间 revision 不变；时钟到期且拒绝解除后，仍用原候选结束。测试注入器在第三次重复尝试时返回 unavailable，给错误实现设置有限退出点，断言必须在此前的尝试次数上判红。
+引擎里收尾的写下只在 `packages/agent/agent/src/engine/end-steps.ts` 的 `EndSteps.close`：脚本收尾被 Session 拒（答 `changed`）时重读记录，修订没变就等，不另写候选；修订变了才再走一遍。`packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts` 经真实的引擎与 Session，让 Session 在收尾时拿着一份还没交进来的输入：收尾过了 `before_terminal` 之后等着，发出的收尾只有一份完成候选，不再调模型；输入交进来之后收尾被否决，脚本取了它、再调一次模型，以完成收尾。
 
 从仓库根运行以下命令，输出目录须不存在。
 

@@ -5,7 +5,6 @@ import {
   type ControlRecord,
   type DurableEvidence,
   type LoopObligation,
-  type LoopRecordEntry,
   type LoopRecordRead,
   type LoopRecordView,
   type PendingCall,
@@ -21,10 +20,8 @@ import {
 import { cancelInterrupt } from '../loop/coordinator-helpers.ts'
 import type { LoopDrive, Step } from './drive.ts'
 
-// Controls live on the record: each one on a call goes to its callee once, whoever asked. After a cancel the decider
-// sleeps; each call still waited for is told, handed to the custodian, and the end waits on no call of unknown fate.
-
-type Fate = 'handed' | 'unknown' | Step
+// Controls live on the record: each one on a call goes to its callee once, whoever asked. A cancel is established and
+// each call still waited for is told it is no longer held; what is left to close belongs to the end.
 
 export type Urgent = Readonly<{ operation: AgentOperationId; reason: DurableEvidence }>
 
@@ -57,7 +54,12 @@ export class ControlSteps<P, B extends ContentBlock> {
     return null
   }
 
-  async cancel(read: LoopRecordRead, view: LoopRecordView, cancel: ControlRecord): Promise<Step> {
+  // Null once the cancel is established and every call waited for was told; the drive then hands it to the end.
+  async cancel(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+    cancel: ControlRecord,
+  ): Promise<Step | null> {
     const { deps, access, execution } = this.host
     const { stages } = cancel
     if (
@@ -67,34 +69,7 @@ export class ControlSteps<P, B extends ContentBlock> {
       const established = await establishCancellation(deps.journal, access, execution, cancel)
       return 'failure' in established ? this.host.unless(established.failure) : 'progress'
     }
-    const asked = await this.ask(read, view, cancel)
-    if (asked !== null) return asked
-    const append: LoopRecordEntry[] =
-      view.state.kind === 'open' ? [{ kind: 'cancelled', control: cancel.operation }] : []
-    let unknown = false
-    for (const owed of loopObligations(view)) {
-      if (owed.kind === 'card') {
-        const left = await this.host.cards.withdraw(read, view, owed.round, 'cancelled')
-        if (typeof left !== 'object' || !('answered' in left)) return left
-        append.push({ kind: 'card-closed', round: owed.round, why: 'cancelled' })
-        continue
-      }
-      if (owed.kind === 'compact') {
-        const left = await this.host.compacts.cancel(view, owed.call)
-        if (left !== null) return left
-      }
-      const fate = await this.fateOf(read, view, owed)
-      if (fate !== 'handed' && fate !== 'unknown') return fate
-      if (fate === 'unknown') unknown = true
-      else {
-        const action = owed.kind === 'act' ? owed.action : null
-        append.push({ kind: 'custody', call: owed.call, action, why: 'cancel' })
-      }
-    }
-    if (!unknown) append.push({ kind: 'finished', outcome: { kind: 'cancelled' } })
-    return append.length > 0
-      ? this.host.commit(read, 0, `cancel-${view.length}`, { append })
-      : 'idle'
+    return this.ask(read, view, cancel)
   }
 
   async release(read: LoopRecordRead, view: LoopRecordView, urgent: Urgent): Promise<Step | null> {
@@ -154,28 +129,5 @@ export class ControlSteps<P, B extends ContentBlock> {
   private pendingOf(read: LoopRecordRead, owed: LoopObligation): PendingCall | null {
     if (!('action' in owed)) return null
     return read.effects.find(item => item.action === owed.action)?.pending ?? null
-  }
-
-  // A call whose result is there or held goes to the custodian; no result coming is its answer; unknown holds the end.
-  private async fateOf(
-    read: LoopRecordRead,
-    view: LoopRecordView,
-    owed: LoopObligation,
-  ): Promise<Fate> {
-    if (!('action' in owed) || !read.effects.some(item => item.action === owed.action))
-      return 'handed'
-    const standing = await this.host.life.stand(read, view, owed, 'closing')
-    switch (standing.kind) {
-      case 'arrived':
-      case 'placeholder':
-      case 'held':
-        return 'handed'
-      case 'unknown':
-        return 'unknown'
-      case 'unanswered':
-        return this.host.life.unanswered(read, view, owed, standing)
-      case 'moved':
-        return standing.step
-    }
   }
 }

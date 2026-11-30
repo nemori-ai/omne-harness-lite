@@ -77,8 +77,16 @@ describe('a control on a loop call that Tool refuses', () => {
       return 'ok' in stop && stop.ok.answer.kind !== 'not-found'
     }, 15_000)
     await w.until(() => w.tools.commands.control.calls.length > 0, 15_000)
-    ran = false
     gate.resolve()
+    // The result is in while Tool still holds the call: the end passes before_terminal and waits on the control.
+    await w.until(
+      async () =>
+        (await entriesOf(w, execution)).some(
+          entry => entry.kind === 'agent-passed' && entry.point === 'before_terminal',
+        ),
+      15_000,
+    )
+    ran = false
     await w.until(() => w.endedRuns().length === 1, 30_000)
     expect(atEnd).toEqual([
       expect.objectContaining({

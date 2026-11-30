@@ -15,6 +15,13 @@ const AXES: readonly Readonly<{ axis: string; mark: string; owners: readonly str
   { axis: 'the stance of an execution', mark: 'this.stopped === null', owners: ['drive.ts'] },
   { axis: 'a pass at a point', mark: 'requested.has(', owners: ['pass-run.ts'] },
   { axis: 'a pass at a point', mark: 'requested.add(', owners: ['pass-run.ts'] },
+  { axis: 'the end of an execution', mark: "kind: 'finished'", owners: ['end-steps.ts'] },
+  { axis: 'the end of an execution', mark: "why: 'cancel'", owners: ['end-steps.ts'] },
+  {
+    axis: 'the end of an execution',
+    mark: 'loopObligations(view).length',
+    owners: ['end-steps.ts'],
+  },
 ]
 
 const sources = readdirSync(ENGINE)

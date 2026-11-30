@@ -306,7 +306,10 @@ export class LoopDrive<P, B extends ContentBlock> {
         ? control.operation === state.control
         : control.command.kind === 'cancel',
     )
-    if (cancel !== undefined) return this.controls.cancel(read.ok, view, cancel)
+    if (cancel !== undefined) {
+      const told = await this.controls.cancel(read.ok, view, cancel)
+      return told ?? this.ends.close(read.ok, view, { kind: 'cancel', control: cancel.operation })
+    }
     if (state.kind === 'cancelled')
       throw new TypeError(`the record is cancelled by ${state.control}, a control it does not hold`)
     const [urgent] = this.urgent
@@ -345,8 +348,10 @@ export class LoopDrive<P, B extends ContentBlock> {
       const aside = asideOf(read.ok.entries)
       if (aside !== null) return this.stop(aside)
     }
-    if (this.stopped !== null)
-      return this.ends.end(read.ok, view, { kind: 'fail', failure: this.stopped })
+    if (this.stopped !== null) {
+      const outcome = { kind: 'fail', failure: this.stopped } as const
+      return this.ends.close(read.ok, view, { kind: 'fault', outcome })
+    }
     const started = await this.started(read.ok, view)
     if (started !== null) return started
     const passing = view.calls.find(call => call.kind === 'pass' && !call.fed && !call.held)
@@ -366,8 +371,10 @@ export class LoopDrive<P, B extends ContentBlock> {
     }
     if (pending.length > 0) return 'idle'
     const asked = view.calls.find(isAskedEnd)
-    if (asked !== undefined && loopObligations(view).length === 0)
-      return this.ends.close(read.ok, asked.call, asked.target.outcome)
+    if (asked !== undefined) {
+      const { call, target } = asked
+      return this.ends.close(read.ok, view, { kind: 'script', call, outcome: target.outcome })
+    }
     const answers = await this.answers.of(read.ok, view)
     if ('failure' in answers) return this.unless(answers.failure)
     const woke = await wake(this.deps.loops.programs, {
@@ -424,11 +431,11 @@ export class LoopDrive<P, B extends ContentBlock> {
       case 'extend':
         return this.points.open(read, call, request.point, request.object)
       case 'finish':
-        return this.ends.end(read, view, { kind: 'complete' }, call, request.reply)
+        return this.ends.ask(read, view, { kind: 'complete' }, call, request.reply)
       case 'fail': {
         const failure = await this.stamped(nodeFailure('exception', request.reason))
         if ('failure' in failure) return { kind: 'lost', failure: failure.failure }
-        return this.ends.end(read, view, { kind: 'fail', failure: failure.ok }, call)
+        return this.ends.ask(read, view, { kind: 'fail', failure: failure.ok }, call)
       }
     }
   }
