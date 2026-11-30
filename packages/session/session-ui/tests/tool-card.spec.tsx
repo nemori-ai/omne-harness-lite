@@ -52,6 +52,54 @@ function liveOf(content: string, value: string): Live {
 const line = (name: RegExp) => screen.getByRole('button', { name })
 const word = (button: HTMLElement) => button.querySelector('[data-state-word], .omne-process-word')
 
+it('keeps each delivered file version in the transcript and leaves ordinary receipts in their own calls', () => {
+  const calls = messageEntry('1', '1', 'assistant', [
+    toolCallBlock('c1', 'Files', { command: 'publish' }),
+    toolCallBlock('c2', 'Files', { command: 'preview' }),
+  ])
+  const marker = (callId: string) => ({ kind: 'tool_result', id: callId, callId, visibility })
+  const file = (id: string, toHuman = true) => ({
+    kind: 'file',
+    id,
+    name: 'notes.md',
+    visibility: { toHuman, toModel: true },
+    ref: {
+      storage: 'media',
+      key: id,
+      digest: 'sha256:' + id,
+      bytes: '8',
+      mediaType: 'text/markdown',
+    },
+  })
+  const receipt = messageEntry(
+    '2',
+    '2',
+    'tool',
+    [
+      marker('c2'),
+      file('new'),
+      file('private', false),
+      marker('c1'),
+      { kind: 'text', id: 'receipt', text: 'done', visibility },
+      file('old'),
+    ],
+    'result-message',
+  )
+  const items = itemsOf([calls, receipt])
+  const parts = items.flatMap(item => ('parts' in item ? item.parts : []))
+  expect(parts.flatMap(part => (part.kind === 'media' ? [part.source?.block] : []))).toEqual([
+    'new',
+    'old',
+  ])
+  for (const part of parts) {
+    if (part.kind === 'tool-call') {
+      expect(part.result?.parts.some(detail => detail.kind === 'media')).toBe(false)
+      if (part.callId === 'c1')
+        expect(part.result?.parts).toMatchObject([{ kind: 'text', text: 'done' }])
+    }
+  }
+})
+
 it('服务端写出的参数是内部的树：界面模型把它转成普通的值', () => {
   expect(toolCall().arguments).toEqual({
     path: 'notes/todo.md',

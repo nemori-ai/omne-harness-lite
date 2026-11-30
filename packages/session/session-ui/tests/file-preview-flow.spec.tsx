@@ -108,6 +108,11 @@ it.each([1440, 600])(
     })
     await settle()
     const beforeNavigation = [...mounted.shell.navigated]
+    const card = screen.getByRole('button', { name: '预览已交付文件' })
+    fireEvent.click(card)
+    await settle()
+    expect(screen.getByTestId('file-preview').textContent).toContain('message-file|file-1')
+    expect(screen.getAllByRole('button', { name: '预览已交付文件', hidden: true })).toHaveLength(1)
     fireEvent.click(screen.getByRole('link', { name: '阅读报告' }))
     await settle()
     expect(screen.getByTestId('file-preview').textContent).toContain('message-file|file-1')
