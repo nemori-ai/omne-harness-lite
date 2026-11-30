@@ -1,0 +1,47 @@
+{
+  "scope": "finite safety and liveness model of guest-modules: tenants with one worker thread each, calls through the bridge with a deadline, interrupt and termination of the thread, exit observed by the supervisor, idle reclaim, process stop, the call's host port and a port call lent out; two tenants and three calls, at most one start failure and one crash per tenant, bounds in MCGuestModules and the configs; no proof of the implementation",
+  "cases": [
+    {
+      "name": "guest-holds",
+      "model": "models/MCGuestModules.tla",
+      "config": "models/guest-holds.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "guest-bad-late-overwrites",
+      "model": "models/MCGuestModules.tla",
+      "config": "models/guest-bad-late-overwrites.cfg",
+      "expected": "SettleOnce"
+    },
+    {
+      "name": "guest-bad-port-open",
+      "model": "models/MCGuestModules.tla",
+      "config": "models/guest-bad-port-open.cfg",
+      "expected": "PortClosed"
+    },
+    {
+      "name": "guest-bad-kill-all",
+      "model": "models/MCGuestModules.tla",
+      "config": "models/guest-bad-kill-all.cfg",
+      "expected": "Isolation"
+    },
+    {
+      "name": "guest-bad-report-early",
+      "model": "models/MCGuestModules.tla",
+      "config": "models/guest-bad-report-early.cfg",
+      "expected": "OneThread"
+    },
+    {
+      "name": "guest-bad-deliver-late",
+      "model": "models/MCGuestModules.tla",
+      "config": "models/guest-bad-deliver-late.cfg",
+      "expected": "NoLateDelivery"
+    },
+    {
+      "name": "guest-bad-never-kill",
+      "model": "models/MCGuestModules.tla",
+      "config": "models/guest-bad-never-kill.cfg",
+      "expected": "temporal:Settles"
+    }
+  ]
+}
