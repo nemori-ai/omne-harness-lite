@@ -65,7 +65,7 @@ import {
   createSessionWorkPrincipals,
   sessionWorkPrincipals,
 } from '../../../src/entry/session-work-principals.ts'
-import { storageHost } from '../../../src/entry/storage-host.ts'
+import { storageHost, storageSync } from '../../../src/entry/storage-host.ts'
 import {
   toolContributionAuthority,
   toolReleaseRegistrant,
@@ -279,6 +279,7 @@ const entryObjects = (work: EntryObjectModule): readonly EntryObjectModule[] => 
   work,
   ...executionAuthorities,
   storageHost,
+  storageSync,
   cursorSigning,
   workPrincipal(WORK_A, TENANT_A),
   workPrincipal(WORK_B, TENANT_B),

@@ -390,6 +390,7 @@ export type AccessSide = Readonly<{
 export type AccessSideOptions = Readonly<{
   frameQueueBytes?: number
   availabilityBacklog?: number
+  beforeOutbound?: () => Promise<void>
   server?: NonNullable<Parameters<typeof accessContribution>[3]>
 }>
 
@@ -411,6 +412,7 @@ export function accessSide(
       frameQueueBytes: options.frameQueueBytes ?? FRAME_QUEUE_BYTES,
       availabilityBacklog: options.availabilityBacklog ?? AVAILABILITY_BACKLOG,
       ...(options.server === undefined ? {} : { server: options.server }),
+      ...(options.beforeOutbound === undefined ? {} : { beforeOutbound: options.beforeOutbound }),
       clock: accessClock,
       diagnostics,
     },

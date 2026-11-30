@@ -92,7 +92,7 @@ export function paperRow(
   }
 }
 
-const latestFirst = (left: ListedSession, right: ListedSession): number => {
+export const latestFirst = (left: ListedSession, right: ListedSession): number => {
   if (left.lastActivityAt === null || right.lastActivityAt === null)
     return (left.lastActivityAt === null ? 1 : 0) - (right.lastActivityAt === null ? 1 : 0)
   return compareInstants(right.lastActivityAt, left.lastActivityAt)

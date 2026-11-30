@@ -39,6 +39,7 @@ import { observationTiming } from '../../model/observation.ts'
 import { createModelQualification } from '../../model/qualification.ts'
 import { officialSendSources } from '../../model/sources.ts'
 import { releaseFamilies } from '../../model/families.ts'
+import { OUTBOUND_GATE_KEY, outboundGateOf, scopeOfTenant } from '../../outbound-gate.ts'
 import { defineRow } from '../../row.ts'
 import { providerRoutes } from '../../assets/model-providers.ts'
 import { credentialLayerSupplier } from '../../model/credential-layer.ts'
@@ -53,6 +54,7 @@ const INJECT = [
   modelClockKey,
   principalVerifierKey,
   tenantStandingKey,
+  OUTBOUND_GATE_KEY,
 ] as const
 
 type Injected = Readonly<{
@@ -110,6 +112,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
     )
   const manifestDigest = recordsManifestDigest()
   const given = injected(ctx)
+  const pass = outboundGateOf(ctx)
   const qualification = createModelQualification({
     verifier: given.principalVerifier,
     standing: given.tenantStanding,
@@ -202,6 +205,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
           supplierOf: credentialLayerSupplier(() => sendCredential.port),
         },
         executionChannel: () => handle.executionChannel(),
+        beforeStart: ({ tenant }) => pass(scopeOfTenant(tenant)),
         installMaterialization: materialization.install,
         installReceive: receive.install,
       })

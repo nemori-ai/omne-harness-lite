@@ -29,6 +29,7 @@ export type Readings = Readonly<{
   commits: readonly CommitCount[]
   participants: readonly Readonly<{ domain: string; participant: string; committed: number }>[]
   queries: readonly Readonly<{ domain: string; answered: number; unknown: number }>[]
+  syncs?: readonly Readonly<{ domain: string; synced: number; failed: number }>[]
 }>
 
 export type StepLine = Readonly<{

@@ -1,9 +1,15 @@
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
-import { actionAt, chordOf, keymapOf, type KeyPress } from '@omne-harness/shell-contract'
+import {
+  actionAt,
+  chordLabel,
+  chordOf,
+  keymapOf,
+  type KeyPress,
+} from '@omne-harness/shell-contract'
 import type { ShellService } from '@omne-harness/shell-contract/cordis'
 import type { ReactNode } from 'react'
-import { CallControls } from './model/call-controls.ts'
+import { CallControls, type CallSaid } from './model/call-controls.ts'
 import { ComposerHandles, composerOf, type SendWay } from './model/composer-handles.ts'
 import { sessionActions, type SessionActionDeps } from './model/session-actions.ts'
 import type { SessionWorkspaces } from './model/session-workspaces.ts'
@@ -26,42 +32,44 @@ export function sessionKeys(
 ) {
   const handles = new ComposerHandles()
   const scope = (): string | undefined => shell.scope.get()
+  const driver = () => {
+    const now = scope()
+    return now === undefined ? undefined : workspaces.peek(now)
+  }
+  const controls = new CallControls(client)
   const actions = sessionActions({
     scope,
-    driver: () => {
-      const now = scope()
-      return now === undefined ? undefined : workspaces.peek(now)
-    },
+    driver,
     composer: handles,
-    calls: new CallControls(client),
+    calls: controls,
     show: page => shell.navigate(page),
     pages,
   })
-  const tell = (title: string): void =>
-    shell.toast({ id: 'session-action', tone: 'attention', title })
-  const run = (id: string): void => {
-    const action = actions.find(item => item.id === id)
-    if (action === undefined) return
-    const can = action.available()
-    if (can !== true) return tell(can)
-    Promise.resolve()
-      .then(action.run)
-      .catch((error: unknown) => tell(error instanceof Error ? error.message : action.title))
-  }
+  const keymap = () => keymapOf(shell.items('actions'), shell.keyChanges(), MAC)
   const composer: ComposerKeys = {
     handles,
     wayOf: (press: KeyPress) => {
       const chord = chordOf(press, MAC)
       if (chord === null) return null
-      const changes = shell.keyChanges()
-      const id = actionAt(keymapOf(shell.items('actions'), changes, MAC), 'composer', chord)
+      const id = actionAt(keymap(), 'composer', chord)
       return id === undefined ? null : (WAYS[id] ?? null)
     },
+    keyOf: (action: string) => {
+      const row = keymap().find(each => each.action === action)
+      return row === undefined ? null : chordLabel(row.chord, MAC)
+    },
   }
-  const calls: CallControlSlot = {
-    background: () => run('session.background'),
-    stop: () => run('session.stop-call'),
-  }
+  // A control pressed on a call's own line acts on that call; why it did not take is said under that line.
+  const onCall =
+    (act: 'background' | 'stop') =>
+    async (call: string): Promise<CallSaid> => {
+      const state = driver()?.getState().session
+      const now = scope()
+      if (state?.kind !== 'open' || now === undefined)
+        return { text: '没有打开的会话', failed: true }
+      return controls[act](now, state.session, call)
+    }
+  const calls: CallControlSlot = { background: onCall('background'), stop: onCall('stop') }
   const around = (page: ReactNode): ReactNode => (
     <ComposerKeysContext.Provider value={composer}>
       <CallControlContext.Provider value={calls}>{page}</CallControlContext.Provider>

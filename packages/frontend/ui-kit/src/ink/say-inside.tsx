@@ -11,6 +11,7 @@ import {
 import { Textarea } from '../controls/textarea.tsx'
 import { CloseIcon, ConversationIcon } from '../icons/index.ts'
 import { IconButton } from '../patterns/icon-button.tsx'
+import { Prose } from '../prose/prose.tsx'
 import { useRedrawn } from '../redraw/redraw.ts'
 import {
   hasPictures,
@@ -197,7 +198,11 @@ function SayReplyBlock({
         stuck.current = atEnd(event.currentTarget)
       }}
     >
-      {reply.text !== '' && <p className="omne-say-reply-text">{reply.text}</p>}
+      {reply.text !== '' && (
+        <div className="omne-say-reply-text">
+          <Prose text={reply.text} isAnimating={reply.state === 'coming'} />
+        </div>
+      )}
       {reply.state === 'unknown' && <p className="omne-say-reply-told">{words.replyUnknown}</p>}
       {reply.more === true && <p className="omne-say-reply-told">{words.replyMore}</p>}
     </div>
@@ -217,7 +222,8 @@ function SayRow({
 }): React.JSX.Element {
   return (
     <div className="omne-say-row">
-      {note.fate?.kind === 'accepted' && (
+      {(note.fate?.kind === 'accepted' ||
+        (note.fate?.kind === 'unknown' && note.fate.openable === true)) && (
         <IconButton label={words.open} size="icon-compact" onClick={act.open}>
           <ConversationIcon />
         </IconButton>

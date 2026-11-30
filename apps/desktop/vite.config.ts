@@ -51,6 +51,7 @@ export default defineConfig({
         index: fileURLToPath(new URL('./src/page/index.html', import.meta.url)),
         shot: fileURLToPath(new URL('./src/page/shot.html', import.meta.url)),
         desk: fileURLToPath(new URL('./src/page/desk.html', import.meta.url)),
+        widget: fileURLToPath(new URL('./src/page/widget.html', import.meta.url)),
       },
     },
   },

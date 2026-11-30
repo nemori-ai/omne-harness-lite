@@ -213,7 +213,7 @@ describe('the model in the heading of a conversation', () => {
     const { store } = storeWith([selection(GPT, '1')])
     render(<ModelAction store={store} tenant={TENANT} session={SESSION} />)
     await settle()
-    expect(screen.getByText(`模型：${GPT}`)).toBeTruthy()
+    expect(screen.getByText('模型：gpt-x')).toBeTruthy()
     expect(screen.queryByRole('combobox')).toBeNull()
   })
 
@@ -223,7 +223,7 @@ describe('the model in the heading of a conversation', () => {
     render(<ModelAction store={store} tenant={TENANT} session={SESSION} />)
     await settle()
     const trigger = screen.getByRole('combobox', { name: '模型' })
-    expect(trigger.textContent).toContain(GPT)
+    expect(trigger.textContent).toBe('gpt-x')
     fireEvent.keyDown(trigger, { key: 'Enter' })
     await screen.findByRole('option', { name: /claude-y/u })
     expect(screen.queryByRole('option', { name: /locked-z/u })).toBeNull()
@@ -231,7 +231,7 @@ describe('the model in the heading of a conversation', () => {
     await settle()
     expect(select.mock.calls[0]?.[0]).toMatchObject({ session: SESSION, model: CLAUDE })
     expect(screen.getByRole('status').textContent).toBe(`已换成 ${CLAUDE}`)
-    expect(screen.getByRole('combobox', { name: '模型' }).textContent).toContain(CLAUDE)
+    expect(screen.getByRole('combobox', { name: '模型' }).textContent).toBe('claude-y')
   })
 
   it('asked to open from elsewhere, the choice of this session opens; that of another session stays shut', async () => {
@@ -287,11 +287,11 @@ describe('the model in the heading of a conversation', () => {
     render(<ModelAction store={store} tenant={TENANT} session={SESSION} />)
     await settle()
     const effort = screen.getByRole('combobox', { name: '推理强度' })
-    expect(effort.textContent).toContain('模型默认（medium）')
+    expect(effort.textContent).toBe('推理 · 默认')
     fireEvent.keyDown(effort, { key: 'Enter' })
     const [first] = await screen.findAllByRole('option')
     expect([first?.textContent, first?.getAttribute('aria-disabled')]).toEqual([
-      '模型默认（medium）',
+      '模型默认（中）',
       null,
     ])
   })
@@ -310,23 +310,23 @@ describe('the model in the heading of a conversation', () => {
     fireEvent.keyDown(screen.getByRole('combobox', { name: '推理强度' }), { key: 'Enter' })
     expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual([
       '模型默认（供应商默认）',
-      'low',
-      'medium',
-      'high',
-      'xhigh（此型号未提供）',
+      '低',
+      '中',
+      '高',
+      '极高（此型号未提供）',
     ])
     expect(
-      screen.getByRole('option', { name: /xhigh.*此型号未提供/u }).getAttribute('aria-disabled'),
+      screen.getByRole('option', { name: /极高.*此型号未提供/u }).getAttribute('aria-disabled'),
     ).toBe('true')
-    fireEvent.click(screen.getByRole('option', { name: 'high' }))
+    fireEvent.click(screen.getByRole('option', { name: '高' }))
     await settle()
     expect(select.mock.calls[0]?.[0]).toMatchObject({ model: GPT, reasoningEffort: 'high' })
-    expect(screen.getByRole('combobox', { name: '推理强度' }).textContent).toContain('high')
+    expect(screen.getByRole('combobox', { name: '推理强度' }).textContent).toBe('推理 · 高')
   })
 
   it.each([
     [['high'], undefined, 'high'],
-    [[], '未提供 high，切换并使用模型默认强度', undefined],
+    [[], '未提供高档，切换并使用模型默认强度', undefined],
   ] as const)(
     'makes the effort used after switching explicit for a target offering %j',
     async (offered, note, expected) => {
@@ -374,8 +374,8 @@ describe('the model in the heading of a conversation', () => {
     render(<ModelAction store={store} tenant={TENANT} session={SESSION} />)
     await settle()
     const count = source.asked.length
-    await choose('推理强度', '^high$')
-    expect(screen.getByRole('combobox', { name: '推理强度' }).textContent).toContain('medium')
+    await choose('推理强度', '^高$')
+    expect(screen.getByRole('combobox', { name: '推理强度' }).textContent).toBe('推理 · 中')
     expect(screen.getByRole('status').textContent).toBe('没有换：这个模型不支持所选推理强度')
     expect(source.asked.length).toBe(count + 1)
     expect(source.asked.at(-1)).toEqual([TENANT, SESSION])
@@ -437,7 +437,7 @@ describe('the model in the heading of a conversation', () => {
     await settle()
     expect(asked).toEqual([[TENANT, SESSION]])
     fireEvent.keyDown(screen.getByRole('combobox', { name: '模型' }), { key: 'Enter' })
-    const stopped = await screen.findByRole('option', { name: /text\/only/u })
+    const stopped = await screen.findByRole('option', { name: /only/u })
     expect(stopped.getAttribute('aria-disabled')).toBe('true')
     expect(stopped.textContent).toContain('读不了这段会话里的 2 块内容')
     expect(screen.queryByRole('option', { name: /locked-z/u })).toBeNull()
@@ -468,7 +468,7 @@ describe('the model in the heading of a conversation', () => {
       [TENANT, SESSION],
       [TENANT, SESSION],
     ])
-    const option = await screen.findByRole('option', { name: /text\/only/u })
+    const option = await screen.findByRole('option', { name: /only/u })
     expect(option.getAttribute('aria-disabled')).toBe('true')
     expect(option.textContent).toContain('读不了这段会话里的 1 块内容')
   })
@@ -534,7 +534,7 @@ describe('the model in the heading of a conversation', () => {
     await settle()
     await choose('模型', 'claude-y')
     expect(screen.getByRole('status').textContent).toBe('没有换：这个模型已撤下')
-    expect(screen.getByRole('combobox', { name: '模型' }).textContent).toContain(GPT)
+    expect(screen.getByRole('combobox', { name: '模型' }).textContent).toBe('gpt-x')
   })
 
   it('the current model stays shown when the list does not have it', async () => {
@@ -542,7 +542,7 @@ describe('the model in the heading of a conversation', () => {
     store.attach(sourceOf(LISTED))
     render(<ModelAction store={store} tenant={TENANT} session={SESSION} />)
     await settle()
-    expect(screen.getByRole('combobox', { name: '模型' }).textContent).toContain('other/gone')
+    expect(screen.getByRole('combobox', { name: '模型' }).textContent).toBe('gone')
   })
 
   it('a model that cannot be read is said, with or without a list', async () => {

@@ -46,7 +46,7 @@ import { admitRequest } from './send-input.ts'
 export type SessionCreateInput = Parameters<SessionManagement<Principal>['create']>[0]
 
 export type SessionAccessPluginInput<S = SessionAccessSettings> = Readonly<{
-  journal: (settings: S) => Promise<RequestJournal>
+  journal: (settings: S, ctx: Context) => Promise<RequestJournal>
   principals: (ctx: Context) => TargetTenantPrincipals
   facts: PrincipalFacts
   definitions: (ctx: Context) => DefinitionResolver | undefined
@@ -114,7 +114,7 @@ export function createSessionAccessPlugin<S extends SessionAccessSettings>(
         const calls = ctx.get(accessCallsKey) as AccessCallsService | undefined
         return calls === undefined ? NOT_EXECUTED : calls.call(call)
       }
-      const opening = input.journal(settings)
+      const opening = input.journal(settings, ctx)
       let drain: ReturnType<typeof createRequestDrain> | undefined
       ctx.effect(() => async () => {
         drain?.stop()

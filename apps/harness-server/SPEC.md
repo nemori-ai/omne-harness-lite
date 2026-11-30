@@ -101,7 +101,7 @@
 
 - 入口对象按注册表次序安装，晚于装载前检查与状态锁，早于第一行。一个名字只有一个模块；名字取定义包的键常量；受信与否由受信表决定，模块不自报。
 - 安装只构造服务定义的子类，不提供普通值。安装抛出时不装载任何行，退出 3。入口对象的值不进任何输出。
-- 一次运行内共享的对象只经入口的一次性共享表取得；同一个键第二次给出不同的构造时，安装失败。
+- 一次运行内共享的对象只经入口的一次性共享表取得；同一个键第二次给出不同的构造时，安装失败。入口对象 `storageSync` 把各存储提供者的 `sync` 合成一个；有对外效果或在存储之外留耐久事实的行注入它，在那一步之前等它答 `synced`。哪些行、哪一步、被拒绝时怎样，见[对外之前过闸](../../docs/architecture/runtime/application-assembly.md#对外之前过闸)。
 - 主体签发者只交给受信持有者：入口的主体模块与接入行。系统主体按组件名签发；组件名只用来在授予表里定位，不是凭据。
 - 时间源是入口最先准备好的运行时对象，一次运行一个。启动函数的调用方可以交来一个；不交时是系统时间源，发行的入口不交。各行的时钟、本地提供者的定时与周期清扫都从它来，行里不自己建时间源，也不直接读宿主的钟。规则见[时间](../../docs/architecture/runtime/time.md#装配)。
 
@@ -489,7 +489,7 @@
 - Agent 宿主行要求联合提交里有消息：本发行的日志只以消息联合提交把 Agent 的消息写进会话历史，少了它，工具消息会漏出历史而不报错，所以缺它时行装载失败。
 - 宿主文件的责任域由每次运行的入口创建，保留在入口闭包里，行重载共用同一个域。周期维护串行，行重载不新建周期；一次维护抛出只记诊断，之后的周期照常。
 - 遥测行的禁用实现是在场的实现，不是缺席，发射行照常 ACTIVE。发射行注入遥测，把成员已有的观察回调接上。记录按所属工作的租户作用域，系统作用域的操作按系统作用域；既没有租户、又不是系统作用域的记录不落到系统作用域，计为无效。日志桥在装载任何行之前登记，导出不高于 WARN 的消息；本行以 node 实现就绪时才把日志交给运行时，禁用时直写，不缓冲。输出在启动时固定，改出口或预算要重启。
-- DRB：提供者一行，服务全部租户，每个租户的 DRB、成员图版本、经手记录与发件箱存在这个租户自己的事务域里，发件箱的待办在进程起来之后照常交给通知。资源种类各成一行往 `drb.resources` 放一项（`drb-kind-workspace`、`drb-kind-asset`、`drb-kind-canvas-pile`、`drb-kind-drb`），宿主行不在时那一种不放，用到它的成员答没有这种资源，其余照常。四个端口各成一行：`drb-session` 把会话适配成使用者端口（此刻所选资源是哪几份 DRB 的没归档的会话与各自的闲置时刻），同时把 DRB 适配成会话的 DRB 目标端口（核验选择；步前给工作目录的根与所选资源层的来源），并在选择变了与会话归档时请 DRB 剪订阅；`drb-notification` 把通知适配成订阅端口，并把 DRB 登记成通知来源，范围带准入与关闭；`drb-handoff` 在会话的输入来源拓展点登记来源「DRB 的接手」；`drb-calls` 把 Tool 的程序调用适配成程序调用端口。工具 `DRB` 是发行内置作者：`do` 经程序调用以发起的会话的主体发子调用，准入按目标工具的关口判；`drb.release`、`drb.delete` 两道关口带上界询问；官方指导 Skill `drb` 随发行。`drb-access` 行把 `drbs/v1` 挂上入口，人直接的操作以成员的登录主体行事，记录写人。`SwitchWorkspace` 只换工作区，选 DRB 用 `DRB use`，两者提交同一种会话声明「选资源」。
+- DRB：提供者一行 `drb`，服务全部租户，每个租户的 DRB、成员图版本、经手记录与发件箱存在这个租户自己的事务域里，组合版本是 `harness-drb/` 加清单摘要的前 16 位，问资源种类一次的上界 `kindTimeoutMs` 由运维层给；发件箱的待办在进程起来之后照常交给通知。资源种类各成一行往 `drb.resources` 放一项（`drb-kind-workspace`、`drb-kind-asset`、`drb-kind-canvas-pile`、`drb-kind-drb`），宿主行不在时那一种不放，用到它的成员答没有这种资源，其余照常。四个端口各成一行：`drb-session` 把会话适配成使用者端口（此刻所选资源是哪几份 DRB 的没归档的会话与各自的闲置时刻：以 DRB 的系统主体列目录，授予随这一行安装，每个会话的工作以它自己的协调者主体读），同时把 DRB 适配成会话的 DRB 目标端口（核验选择；步前给工作目录的根、合起来的文件范围与所选资源层的来源；会话接入与步前动作每次调用经它现取 DRB），并在选择变了与会话归档时请 DRB 剪订阅；`drb-notification` 把通知适配成订阅端口，并把 DRB 登记成通知来源，范围带准入与关闭；`drb-handoff` 在会话的输入来源拓展点登记来源「DRB 的接手」；`drb-calls` 把 Tool 的程序调用适配成程序调用端口。工具 `DRB` 是发行内置作者：`do` 经程序调用以发起的会话的主体发子调用，准入按目标工具的关口判；`drb.release`、`drb.delete` 两道关口带上界询问；官方指导 Skill `drb` 随发行。`drb-access` 行把 `drbs/v1` 挂上入口，人直接的操作以成员的登录主体行事，记录写人。`SwitchWorkspace` 只换工作区，选 DRB 用 `DRB use`，两者提交同一种会话声明「选资源」。
 
 ### 本机单用户档
 
@@ -578,7 +578,7 @@
 | HS-41 | 名字像秘密的变量不进 Shell 的环境                                                            | 服务的秘密经 Shell 泄露给模型                         | `tests/local/operator-defaults.spec.ts`、`serve-local.spec.ts`                                                                             |
 | HS-42 | 本机档的位置规则与命令行客户端的副本一致                                                     | 客户端连到错误的端口                                  | 本应用的 `locations.spec.ts` 与客户端的 `local-server.spec.ts` 各固定一份                                                                  |
 | HS-43 | 读的排队时限等于已发出的写的观察上界，不短于一次读可以运行的时间                             | 排在一个合法的读或一次冷启动后面的读被判成不可用      | `tests/local/operator-defaults.spec.ts`、`read-wait-budget.spec.ts`                                                                        |
-| HS-44 | 指定了工作区的创建与更换，只在工作区核验答合法时提交；附着与确认依据取自工作区的答复 | 会话附着了一个这个租户无权使用的工作区，或一个不存在的实例 | 会话接入层的处理函数在提交之前调「工作区目标」端口（`packages/session/session-access/tests/select-workspace.spec.ts`）；发行树上的用例 `tests/rows/session-access/workspace-release.spec.ts` |
+| HS-44 | 指定了工作区的创建与更换，只在工作区核验答合法时提交；附着与确认依据取自工作区的答复。选 DRB 同样只在 DRB 答这个租户的、在用时提交，确认依据取自 DRB 的答复 | 会话附着了一个这个租户无权使用的工作区，或一个不存在的实例 | 会话接入层的处理函数在提交之前调「工作区目标」端口（`packages/session/session-access/tests/select-workspace.spec.ts`）；发行树上的用例 `tests/rows/session-access/workspace-release.spec.ts` |
 | HS-45 | 模型发出一次调用所依据的工作目录与文件范围，等于这次调用固定请求里钉住的那一份；两者只随一步开始之前的动作更换，设置在一步中途改了，这一步受理的调用仍照这一步开始时的范围 | 模型发出的命令落在它没被告知的目录里 | 模型 `WorkingDirectory` 的 `ToldDirectory`、`ToldAtBoundary`（`packages/session/session-adapters/verification/working-directory`）；发行树上的 `tests/rows/working-directory-release.spec.ts` 与 `tests/rows/working-directory-tools-release.spec.ts` |
 | HS-46 | 固定请求带了工作区实例的调用，每次取落点之前按当时的关系再核一次资格，核不过的调用什么都做不成并以拒绝收场；会话工作目录是「选了但用不了」或读不到时，需要环境的调用答不可用，不改用默认目录 | 被移除的租户继续在工作区里干活；或文件被写进另一个项目 | `tests/rows/tool-runtime/pinned-directory.spec.ts`、`tests/entry/tool-requests.spec.ts`；发行树上的 `tests/rows/working-directory-tools-release.spec.ts` |
 | HS-47 | 一轮里对工作区层的每次求值用的是这一轮开始时采用的那一份来源读取；没有选工作区的会话没有工作区层 | 一轮跑到一半能用的 Skill 变了；或没选工作区的会话用上了某个项目的 Skill | `tests/rows/workspace-skills-release.spec.ts`（发行树：下一轮读到、这一轮里改了不生效、没选的会话与被移除的租户读不到）；`tests/rows/tool-bindings/skills.spec.ts` 的作用域 |

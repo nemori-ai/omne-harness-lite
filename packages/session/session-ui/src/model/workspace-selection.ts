@@ -16,11 +16,23 @@ export type SelectedResource = NonNullable<Read['resource']>
 export type WorkspaceChoice = WorkspaceTarget &
   Readonly<{ label: string; selectable: boolean; note: string | null }>
 export type WorkspaceChoiceListing = Listing<WorkspaceChoice>
+export type DrbChoice = Readonly<{
+  drb: string
+  label: string
+  selectable: boolean
+  note: string | null
+}>
+export type DrbChoiceListing = Listing<DrbChoice>
 
 /** What the session interface needs from whoever lists workspaces. It does not know who that is. */
 export interface WorkspaceChoiceSource {
   list(tenant: string): Promise<WorkspaceChoiceListing>
   /** Calls the listener when the lists may have changed, so they are read again; returns how to stop. */
+  changed?(listener: () => void): () => void
+}
+export interface DrbChoiceSource {
+  list(tenant: string): Promise<DrbChoiceListing>
+  title(tenant: string, drb: string): Promise<string | null>
   changed?(listener: () => void): () => void
 }
 /** Where the application assembly hands a list of workspaces to the session interface. */
@@ -73,10 +85,26 @@ export const workspaceAt = (resource: Read['resource']): WorkspaceTarget | null 
 export const sameTarget = (a: WorkspaceTarget | null, b: WorkspaceTarget | null): boolean =>
   a === null || b === null ? a === b : a.workspace === b.workspace && a.instance === b.instance
 
-// Session is the authority on where a session works, the attached source on what can be picked.
+export type Offering<C> = Readonly<{
+  choices(tenant: string): ChoicesView<C>
+  subscribeChoices(tenant: string, listener: () => void): () => void
+  loadChoices(tenant: string): Promise<void>
+}>
+
+const offeringOf = <C>(offered: OfferedChoices<C>): Offering<C> => ({
+  choices: tenant => offered.choices(tenant),
+  subscribeChoices: (tenant, listener) => offered.subscribe(tenant, listener),
+  loadChoices: tenant => offered.load(tenant),
+})
+
+// Session is the authority on where a session works, the attached sources on what can be picked.
 export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
   private readonly selections = new Cells<WorkspaceSelectionView>(UNREAD)
   private readonly offered = new OfferedChoices<WorkspaceChoice>()
+  private readonly drbOffered = new OfferedChoices<DrbChoice>()
+  private readonly titles = new Cells<string | null>(null)
+  private drbSource: DrbChoiceSource | null = null
+  readonly drbs: Offering<DrbChoice> = offeringOf(this.drbOffered)
   private readonly client: Client
   private readonly newId: () => string
 
@@ -110,17 +138,12 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
   async select(
     tenant: string,
     session: string,
-    workspace: WorkspaceTarget | null,
+    resource: SelectedResource | null,
   ): Promise<string> {
     const owner = readTenantText(tenant)
     if (owner === undefined) return '没有送达：租户读不懂'
     const answer = await notSent(() =>
-      this.client['select-resource']({
-        tenant: owner,
-        session,
-        controlId: this.newId(),
-        resource: workspace === null ? null : { kind: 'workspace', ...workspace },
-      }),
+      this.client['select-resource']({ tenant: owner, session, controlId: this.newId(), resource }),
     )
     await this.load(tenant, session)
     return selectText(answer)
@@ -140,6 +163,41 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
 
   attach(source: WorkspaceChoiceSource): () => void {
     return this.offered.attach(source)
+  }
+
+  drbTitle(tenant: string, drb: string): string | null {
+    return this.titles.read(keyOf(tenant, drb))
+  }
+
+  subscribeDrbTitle(tenant: string, drb: string, listener: () => void): () => void {
+    return this.titles.subscribe(keyOf(tenant, drb), listener)
+  }
+
+  async loadDrbTitle(tenant: string, drb: string): Promise<void> {
+    const source = this.drbSource
+    if (source === null) return
+    const title = await source.title(tenant, drb).catch(() => null)
+    if (this.drbSource === source) this.titles.show(keyOf(tenant, drb), title)
+  }
+
+  attachDrbs(source: DrbChoiceSource): () => void {
+    this.drbSource = source
+    this.retitle()
+    const detach = this.drbOffered.attach(source)
+    return () => {
+      detach()
+      if (this.drbSource !== source) return
+      this.drbSource = null
+      this.retitle()
+    }
+  }
+
+  private retitle(): void {
+    for (const key of this.titles.keys()) {
+      this.titles.show(key, null)
+      const [tenant, drb] = JSON.parse(key) as [string, string]
+      void this.loadDrbTitle(tenant, drb)
+    }
   }
 }
 

@@ -57,7 +57,17 @@ it('A2 draws what is done, to which schedule, and the next three times', async (
   })
   expect(view.container.textContent).toContain('新建并生效')
   expect(view.container.textContent).toContain('交月报')
-  expect(view.getByLabelText('接下来三次').children).toHaveLength(3)
+  expect(view.getByLabelText('接下来 3 次').children).toHaveLength(3)
+})
+
+it('A2a names the list of times by how many there are', async () => {
+  const [entry] = await contributed()
+  const view = draw(entry!.render, {
+    action: 'create',
+    name: '交月报',
+    next: { kind: 'times', times: ['2026-11-30 17:00', '2026-12-31 17:00'] },
+  })
+  expect(view.getByLabelText('接下来 2 次').children).toHaveLength(2)
 })
 
 it('A2b puts the activation part on what it draws', async () => {

@@ -177,7 +177,7 @@ function ToldLine({ told, call }: Readonly<{ told: Told; call: string | null }>)
       )
     case 'refused':
       return (
-        <InlineNotice tone="caution" title="被拒">
+        <InlineNotice tone="caution" title="没有执行">
           {refusalText(told.refusal)}
         </InlineNotice>
       )

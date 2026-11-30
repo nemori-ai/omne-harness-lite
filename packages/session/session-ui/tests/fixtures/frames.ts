@@ -81,6 +81,28 @@ export function userEntry(
   )
 }
 
+/** The words of a person a run took, placed where it took them. */
+export function deliveredEntry(
+  entryId: string,
+  revision: string,
+  text: string,
+  messageId: string,
+): WireEntry {
+  return {
+    entryId,
+    revision,
+    kind: 'message.delivered',
+    payload: toTree({
+      kind: 'message.delivered',
+      message: {
+        id: messageId,
+        role: 'user',
+        blocks: [{ kind: 'text', id: 'b', visibility, text }],
+      },
+    }),
+  }
+}
+
 export function assistantEntry(entryId: string, revision: string, text: string): WireEntry {
   return messageEntry(entryId, revision, 'assistant', [{ kind: 'text', id: 'b', visibility, text }])
 }

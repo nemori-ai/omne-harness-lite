@@ -275,6 +275,14 @@ export abstract class ShellService extends Service implements ShellSlots {
     ])
   }
 
+  carries(_point: string): boolean | undefined {
+    return undefined
+  }
+
+  form(): string | undefined {
+    return undefined
+  }
+
   described(): Described {
     const registry = this.registry()
     const catalog = list<Contract>(registry, CATALOG, null, [])

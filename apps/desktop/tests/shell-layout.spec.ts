@@ -22,23 +22,26 @@ function value(selector: string, property: string, context: readonly string[] = 
 }
 
 describe('外壳的版式：侧栏底部（OD-22）', () => {
-  it('utility 段的页面排成一行安静的项（来源 `.shell-utility-nav`）：排不下才换行，每项长到分满这一行；窄条里收成一列', () => {
-    expect(value('.shell-utility-nav', 'display')).toBe('flex')
-    expect(value('.shell-utility-nav', 'flex-wrap')).toBe('wrap')
+  it('utility 段的页面是安静的项（来源 `.shell-utility-nav`）：展开时排成两列，每列和最宽的那一项一样宽，同一列的项从同一条竖线开始；窄条里收成一列', () => {
     expect(value('.shell-utility-nav', 'gap')).toBe('1px')
+    expect(value(`${EXPANDED} .shell-utility-nav`, 'display')).toBe('grid')
+    expect(value(`${EXPANDED} .shell-utility-nav`, 'grid-template-columns')).toBe(
+      normalise('repeat(2, minmax(max-content, 1fr))'),
+    )
     expect(value(`${RAIL} .shell-utility-nav`, 'flex-direction')).toBe('column')
   })
 
-  it('一项是图标加名字（来源 `.shell-utility-button`）：字与图标隔 8，行首的一项与导航的图标同一列，别的项内边距收到 8（三项在四档字号下排成一行由观感走查量）', () => {
+  it('一项是图标加名字（来源 `.shell-utility-button`）：字与图标隔 8，每一项的图标都从导航的图标列那样的内边距开始，末尾收到 8', () => {
     const ITEM = `${EXPANDED} .shell-utility-nav > .shell-nav-link`
-    expect(value(ITEM, 'flex')).toBe('1 0 auto')
     expect(value(ITEM, 'width')).toBe('auto')
     expect(value(ITEM, 'gap')).toBe(normalise('calc(var(--spacing) * 2)'))
     expect(value(ITEM, 'min-height')).toBe('var(--omne-control-height)')
-    expect(value(ITEM, 'padding-inline')).toBe(normalise('calc(var(--spacing) * 2)'))
-    expect(value(`${ITEM}:first-child`, 'padding-inline-start')).toBe(
-      normalise('calc((var(--omne-nav-row-height) - var(--omne-icon-label)) / 2)'),
+    expect(value(ITEM, 'padding-inline')).toBe(
+      normalise(
+        'calc((var(--omne-nav-row-height) - var(--omne-icon-label)) / 2) calc(var(--spacing) * 2)',
+      ),
     )
+    expect(RULES.some(rule => rule.selector === normalise(`${ITEM}:first-child`))).toBe(false)
   })
 
   it('选中的一格画的是导航行选中时的那一种底', () => {
@@ -50,6 +53,27 @@ describe('外壳的版式：侧栏底部（OD-22）', () => {
   it('最后一行左右两头各一样，底边对齐：左边的通知往上长，「外观」不跟着挪', () => {
     expect(value('.shell-footer-row', 'justify-content')).toBe('space-between')
     expect(value('.shell-footer-row', 'align-items')).toBe('flex-end')
+  })
+})
+
+describe('外壳的版式：家那一行在两态里不动（UR-0055）', () => {
+  it('一个高度，家在顶上：展开时折叠钮在它旁边，窄条里在它下面；两态都不另给高度与上边距', () => {
+    expect(value('.shell-brand-row', 'align-items')).toBe('flex-start')
+    expect(value('.shell-brand-row', 'padding')).toBe(normalise('var(--omne-space-inline) 0'))
+    expect(value('.shell-brand-row', 'min-height')).toBe(
+      normalise(
+        'calc( var(--omne-control-height) * 2 + var(--omne-space-inline) * 3 + var(--omne-space-block) )',
+      ),
+    )
+    const rail = ".shell-sidebar[data-labels='hidden'] .shell-brand-row"
+    expect(value(rail, 'justify-content')).toBe('flex-start')
+    expect(
+      RULES.some(
+        rule =>
+          rule.selector === normalise(rail) &&
+          rule.declarations.some(d => /min-height|padding/.test(d.property)),
+      ),
+    ).toBe(false)
   })
 })
 

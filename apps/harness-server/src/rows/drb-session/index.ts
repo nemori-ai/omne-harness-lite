@@ -1,0 +1,66 @@
+import type { Context } from '@deepseek-ai/cordis'
+import { z } from 'zod'
+import { drbPortsKey, type DrbPortsService } from '@omne-harness/drb-cordis-contract/cordis'
+import type { SessionDirectory } from '@omne-harness/session-contract'
+import {
+  sessionKey,
+  sessionWorkPrincipalsKey,
+  type SessionService,
+} from '@omne-harness/session-cordis-contract/cordis'
+import { DRB_PRINCIPAL_KEY } from '../../entry/drb-principal.ts'
+import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
+import { defineRow } from '../../row.ts'
+import { DRB_COMPONENT } from '../authorization/grants.ts'
+import { installRowGrant } from '../authorization/row-grants.ts'
+import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
+import { sessionConsumers, workFactsOf, type ConsumerReads } from './consumers.ts'
+
+export const drbSessionConfig = z.strictObject({})
+
+/** Session read the way DRB's consumers port reads it, each service taken at each read. */
+function consumerReads(ctx: Context, system: unknown): ConsumerReads {
+  const reader = ctx.intercept(sessionKey, { caller: 'reader' })
+  const readWork = sessionWorkReaderOf(ctx)
+  return {
+    system,
+    directory: () =>
+      (reader.get(sessionKey, false) as SessionService | undefined)?.directory as
+        | SessionDirectory<unknown>
+        | undefined,
+    async readWork(tenant, session) {
+      if (ctx.get(sessionWorkPrincipalsKey, false) === undefined) return undefined
+      const issued = await coordinatorPrincipalsOf(ctx)({ tenant, session })
+      if ('failure' in issued) return issued
+      const work = await readWork({ principal: issued.ok, tenant, session })
+      return work === undefined || 'failure' in work ? work : { ok: workFactsOf(work.ok) }
+    },
+  }
+}
+
+/** The side of sessions that knows DRB: it attaches DRB's consumers port while DRB's ports are there.
+ * The DRB targets that session access and the step use read DRB at each call (`targets.ts`). */
+export const drbSessionRow = defineRow({
+  row: 'drb-session',
+  implementation: 'real',
+  swap: 'implementation',
+  manifest: {
+    provides: [],
+    injects: [DRB_PRINCIPAL_KEY],
+    sameProviderGroup: null,
+  },
+  lifecycle: { kind: 'body', phase: 'composition' },
+  Config: drbSessionConfig,
+  async body(ctx, raw) {
+    drbSessionConfig.parse(raw)
+    installRowGrant(ctx, DRB_COMPONENT)
+    const consumers = sessionConsumers(consumerReads(ctx, ctx.get(DRB_PRINCIPAL_KEY) as unknown))
+    ctx.inject([drbPortsKey], child => {
+      ;(child.get(drbPortsKey) as DrbPortsService).attach('consumers', consumers)
+    })
+    return {
+      async stop() {
+        return { kind: 'settled' }
+      },
+    }
+  },
+})

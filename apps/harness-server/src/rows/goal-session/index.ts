@@ -10,6 +10,7 @@ import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { sessionInputSourcesKey, sessionKey } from '@omne-harness/session-cordis-contract/cordis'
 import { GOAL_PRINCIPAL_KEY } from '../../entry/goal-principal.ts'
 import { definitionMappingsKey } from '../agent-adoptions/definition-mappings.ts'
+import { OUTBOUND_GATE_KEY, outboundGateOf } from '../../outbound-gate.ts'
 import { defineRow } from '../../row.ts'
 import { GOAL_COMPONENT } from '../authorization/grants.ts'
 import { goalHolder } from '../goal/holder.ts'
@@ -17,7 +18,7 @@ import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { sessionCallsOf } from './calls.ts'
 import { examinerCallsOf } from './examiner-calls.ts'
 import { createExamining } from './examining.ts'
-import { shellRunner } from './rerun.ts'
+import { afterGate, shellRunner } from './rerun.ts'
 import { describeCall } from './observed.ts'
 
 /** How long one command run again may take before it is stopped. */
@@ -30,7 +31,13 @@ export const goalSessionRow = defineRow({
   swap: 'implementation',
   manifest: {
     provides: [],
-    injects: [sessionKey, sessionInputSourcesKey, definitionMappingsKey, GOAL_PRINCIPAL_KEY],
+    injects: [
+      sessionKey,
+      sessionInputSourcesKey,
+      definitionMappingsKey,
+      GOAL_PRINCIPAL_KEY,
+      OUTBOUND_GATE_KEY,
+    ],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'body', phase: 'composition' },
@@ -51,7 +58,7 @@ export const goalSessionRow = defineRow({
     const examinerCalls = examinerCallsOf(ctx, examinerPorts, sessionCalls.reminderWith)
     const history = createGoalHistory(sessionCalls, describeCall)
     const examining = createExamining({
-      rerun: { runner: shellRunner, timeoutMs: RERUN_TIMEOUT_MS },
+      rerun: { runner: afterGate(shellRunner, outboundGateOf(ctx)), timeoutMs: RERUN_TIMEOUT_MS },
       system,
       checking: () => ctx.get(goalCheckingKey),
       report: error => ctx.logger('goal-session').warn(error),

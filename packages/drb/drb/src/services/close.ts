@@ -4,6 +4,7 @@ import {
   admit,
   canonicalImpact,
   DRB_KIND,
+  reachedFrom,
   refusal,
   standingOf,
   type Actor,
@@ -40,6 +41,7 @@ function tracked(operations: Operations) {
 }
 
 const NOTHING = { kind: 'read' as const, value: [] }
+const UNREAD = 'the DRB storage cannot be read now'
 type Standing = Omit<Impact, 'unsettled'> & Readonly<{ calls: readonly string[] }>
 
 // A port the deployment does not adapt adds nothing; one it adapts and cannot read makes all of this unknown.
@@ -50,8 +52,11 @@ async function standingAt(
   made: readonly string[],
 ): Promise<PortRead<Standing>> {
   const { consumers, subscriptions, schedules, programCalls } = deps.ports()
+  const all = await deps.store.live(asker.tenant)
+  if (all.kind === 'unavailable') return { kind: 'unavailable', reason: UNREAD }
+  const reached = reachedFrom(new Map(all.value.map(drb => [drb.id, drb])), id)
   const [users, subscribers, intending, live] = await Promise.all([
-    consumers?.using(asker.tenant, id) ?? NOTHING,
+    consumers?.using(asker.tenant, reached) ?? NOTHING,
     subscriptions?.of(asker.tenant, id) ?? NOTHING,
     schedules?.intending(asker.tenant, id) ?? NOTHING,
     made.length === 0 ? NOTHING : (programCalls?.unsettled(asker.tenant, made) ?? NOTHING),

@@ -80,13 +80,13 @@ const CALLS: Calls = {
       token,
       answer,
     })),
-  'create-session': ({ createCallId, model, workspace }, { client }) =>
+  'create-session': ({ createCallId, model, resource }, { client }) =>
     notSent(() =>
       client['create-session']({
         createCallId,
         purpose: '',
         ...(model === undefined ? {} : { model }),
-        ...(workspace === undefined ? {} : { resource: { kind: 'workspace', ...workspace } }),
+        ...(resource === undefined ? {} : { resource }),
       }),
     ).then(answer => ({
       kind: 'create-answered',
@@ -262,6 +262,19 @@ export class SessionDriver {
   readInputFate(session: string, inputId: string): Promise<FateAnswer> {
     const { client, tenant } = this.#deps
     return notSent(() => client['read-input-fate']({ tenant, session, inputId }))
+  }
+
+  /** Sends again, as a new input, words that were not sent. */
+  async resend(acceptId: string): Promise<void> {
+    const inputId = this.#deps.newId()
+    const messageId = await userMessageId(inputId)
+    this.dispatch({
+      kind: 'resend',
+      from: acceptId,
+      acceptId: this.#deps.newId(),
+      inputId,
+      messageId,
+    })
   }
 
   confirmSend(acceptId: string): void {

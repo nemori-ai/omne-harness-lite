@@ -525,6 +525,12 @@ importers:
       '@omne-harness/client-assembly':
         specifier: workspace:*
         version: link:../../packages/access/client-assembly
+      '@omne-harness/drb-protocol':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb-protocol
+      '@omne-harness/drb-ui':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb-ui
       '@omne-harness/dynamis':
         specifier: workspace:*
         version: link:../../packages/dynamis/dynamis
@@ -841,6 +847,9 @@ importers:
       '@omne-harness/drb-cordis-contract':
         specifier: workspace:*
         version: link:../../packages/drb/drb-cordis-contract
+      '@omne-harness/drb-local':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb-local
       '@omne-harness/dynamis':
         specifier: workspace:*
         version: link:../../packages/dynamis/dynamis

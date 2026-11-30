@@ -34,6 +34,7 @@ export {
   type PluginProtocol,
   type ReportedPoint,
   type PluginRefusal,
+  type PluginSpot,
   type ReportedPointContract,
 } from './plugin-protocol.ts'
 export {

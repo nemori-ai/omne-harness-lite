@@ -438,14 +438,18 @@ describe('impact, release and delete', () => {
 
   it('impact answers unavailable while the users cannot be read', async () => {
     const { d, a, id } = await oneDrb()
-    d.ports.without('consumers')
+    const down = 'the session directory is down'
+    const DOWN = `cannot be answered now: ${down}`
+    const consumers = d.ports.ports().consumers
+    if (consumers !== undefined)
+      consumers.using = async () => ({ kind: 'unavailable', reason: down })
     expect(await a.failure('impact', { drb: id, action: 'release' })).toMatchObject({
       kind: 'unavailable',
-      reason: NO_CONSUMERS,
+      reason: DOWN,
     })
     expect(await a.failure('release', { drb: id, basis: 'sha256:x' })).toMatchObject({
       kind: 'unavailable',
-      reason: NO_CONSUMERS,
+      reason: DOWN,
     })
   })
 })

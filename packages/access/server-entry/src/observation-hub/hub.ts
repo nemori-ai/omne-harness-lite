@@ -2,7 +2,7 @@ import type { ServerResponse } from 'node:http'
 import type { FrameSource } from '@omne-harness/access-cordis-contract'
 import { writeJsonText, type JsonLimits, type JsonValue } from '@omne-harness/json-text'
 import type { ObservationContract } from '@omne-harness/public-contract'
-import { EMPTY_BODY, writeAnswer } from '../pipeline/answer.ts'
+import { EMPTY_BODY, OPEN_GATE, writeAnswer, type OutboundGate } from '../pipeline/answer.ts'
 import { watchCall } from '../pipeline/watch.ts'
 import type { Entered } from '../registry/registry.ts'
 import type { Clock } from '../settle/settle.ts'
@@ -29,6 +29,7 @@ export type HubSettings = Readonly<{
   graceMs: number
   clock: Clock
   writeLimits: JsonLimits
+  beforeOutbound?: OutboundGate
 }>
 
 export type HubOpen = Readonly<{
@@ -122,6 +123,7 @@ function nextStep(frames: Frames, ended: Promise<Step>): Promise<Step> {
 }
 
 export function createObservationHub(settings: HubSettings): ObservationHub {
+  const pass = settings.beforeOutbound ?? OPEN_GATE
   const records = createObservationRecords<string>({
     limits: { ...settings.limits, cancelRetentionMs: 0 },
     loginCheckIntervalMs: settings.loginCheckIntervalMs,
@@ -154,7 +156,7 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
     if (decided.kind === 'interrupted' && decided.by === 'gone') return undefined
     if (decided.kind === 'threw') note('access.frame-source-fault')
     const outcome = decided.kind === 'done' ? decided.value.outcome : 'basis-unavailable'
-    writeAnswer(res, { outcome, body: EMPTY_BODY, messageId, close: false })
+    await writeAnswer(res, { outcome, body: EMPTY_BODY, messageId, close: false }, pass)
     return undefined
   }
 
@@ -225,7 +227,11 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
     })
     if (claim === undefined) {
       input.note('access.observation-full')
-      writeAnswer(res, { outcome: 'basis-unavailable', body: EMPTY_BODY, messageId, close: false })
+      await writeAnswer(
+        res,
+        { outcome: 'basis-unavailable', body: EMPTY_BODY, messageId, close: false },
+        pass,
+      )
       return entered.leave()
     }
     const source = new AbortController()
@@ -235,7 +241,7 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
       source.abort()
       return entered.leave()
     }
-    const stream = new SseStream(res, settings.heartbeatMs, settings.clock)
+    const stream = new SseStream(res, settings.heartbeatMs, settings.clock, pass)
     stream.open(200, undefined, { 'omne-message-id': messageId })
     claim.attach(stream)
     const onAbort = (): void => claim.end('unavailable')

@@ -15,6 +15,8 @@ export const TIERS = [
 export type CompletionIndex = Readonly<{
   byName: readonly NamedEntry[]
   segments: readonly Readonly<{ key: string; entry: NamedEntry }>[]
+  /** Where each full name stands in the catalogue: the order its sources give. */
+  listed?: ReadonlyMap<string, number>
 }>
 export type Found = Readonly<{ entry: NamedEntry; tier: Tier }>
 export type Typing = Readonly<{
@@ -58,7 +60,11 @@ export function indexOf(lookup: Lookup): CompletionIndex {
     })
     segments.push({ key: entry.full, entry })
   }
-  return { byName, segments: segments.sort(byKey(segment => segment.key)) }
+  return {
+    byName,
+    segments: segments.sort(byKey(segment => segment.key)),
+    listed: new Map(lookup.entries.map((entry, at) => [entry.full, at])),
+  }
 }
 
 const inOrder = (query: string, name: string): boolean => {
@@ -103,14 +109,18 @@ function bySegment(index: CompletionIndex, query: string, put: Put): void {
   }
 }
 
+const byListing = (listed: CompletionIndex['listed']) => (a: Found, b: Found) =>
+  (listed?.get(a.entry.full) ?? 0) - (listed?.get(b.entry.full) ?? 0)
+
 const compareFound =
-  (query: string) =>
+  (query: string, listed: CompletionIndex['listed']) =>
   (a: Found, b: Found): number =>
     a.tier - b.tier ||
     Number(a.entry.unavailable !== undefined) - Number(b.entry.unavailable !== undefined) ||
     rankOf(a.entry.kind) - rankOf(b.entry.kind) ||
-    (query === '' ? 0 : a.entry.name.length - b.entry.name.length) ||
-    byKey<Found>(one => one.entry.name)(a, b)
+    (query === ''
+      ? byListing(listed)(a, b)
+      : a.entry.name.length - b.entry.name.length || byKey<Found>(one => one.entry.name)(a, b))
 
 export function search(
   index: CompletionIndex,
@@ -135,7 +145,7 @@ export function search(
   }
   if (short())
     for (const entry of index.byName) if (entry.title.toLowerCase().includes(query)) put(entry, 6)
-  const items = [...found.values()].sort(compareFound(query))
+  const items = [...found.values()].sort(compareFound(query, index.listed))
   return { total: items.length, items: items.slice(0, limit) }
 }
 

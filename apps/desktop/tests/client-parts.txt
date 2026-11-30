@@ -33,6 +33,15 @@ canvas.pile | 一摞 | 叠成一叠的几页：能挪、打开、改名、散开
 canvas.status | 状态栏 | 纸下沿的一条窄栏：查找、磁吸开关、远近的读数，与看着的那一样是什么、谁摆的、什么时候 | canvas.view | tokens style | 读到画布之后 | canvas-ui
 canvas.turn | 「翻到正面」的记号 | 反面一角的记号，按它翻到正面 | canvas.view | tokens style | 登录之后 | canvas-ui
 canvas.view | 画布 | 反面上的画布：纸面、它上面的提示，与下沿的状态栏 | shell.app | tokens style | 登录之后 | canvas-ui
+drb.hand | 交给会话 | 选一个会话，让它用这份 DRB | drb.reading | tokens style | 打开一份在用的之后 | drb-ui
+drb.list | DRB 列表 | 在用的或已释放的 DRB，按词找 | drb.page | tokens style | 一直在 | drb-ui
+drb.list.row | 一份 DRB | 列表里的一行 | drb.list | tokens style | 有 DRB 时 | drb-ui
+drb.member | 一样成员 | 它是什么、此刻能不能用、能做的操作 | drb.reading | tokens style | 打开一份之后 | drb-ui
+drb.operation | 做一个操作 | 填参数、发出、看结局 | drb.member | tokens style | 点了一样成员的一个操作之后 | drb-ui
+drb.page | DRB 页 | 这个租户的 DRB：找、打开、经它做事、交给会话、收场 | shell.workspace.page | tokens style | 一直在 | drb-ui
+drb.reading | DRB 的详情 | 一份 DRB 的说明、成员、谁在用与经手记录 | drb.page | tokens style | 打开一份之后 | drb-ui
+drb.record | 经手记录 | 谁在什么时候经它做了什么 | drb.reading | tokens style | 打开一份之后 | drb-ui
+drb.refresh | 刷新 | 重读列表与打开的那一份 | drb.page | tokens style | 一直在 | drb-ui
 goal.panel | 目标面板 | 这段会话的目标：差多少、正文、进展与来历 | session.side | tokens style | 打开一段会话时 | goal-ui
 human-intervention.page | 待你决定页 | 等你回答或放行的卡 | shell.workspace.page | tokens style | 一直在 | human-intervention-ui
 human-intervention.page.group | 一段会话的卡 | 同一段会话的卡放在一组 | human-intervention.page | tokens style | 有卡时 | human-intervention-ui
@@ -146,6 +155,7 @@ shell.workspace.page | 一页 | 主区里一个页面的容器 | shell.workspace
 tool.call-children | 子调用 | 一次调用之下每个子调用的一行 | session.side.background-call | tokens style | 调用发起过子调用时 | tool-ui
 tool.call-output | 调用的输出 | 一项后台调用写出的文字 | session.side.background-call | tokens style | 调用有文字输出时 | tool-ui
 tool.code-card | Code 的调用 | 对话里一次 Code 调用：过程行、程序与子调用 | session.transcript | tokens style | 对话里有 Code 的调用时 | tool-ui
+tool.shell-call | Shell 的调用 | 对话里一次跑完的 Shell 调用：过程行、命令、怎样结束与输出 | session.transcript | tokens style | 对话里有跑完的 Shell 调用时 | tool-ui
 usage.card | 用量的卡 | 面板里的一张图或一组数 | usage.panel | tokens style | 面板里有卡时 | usage-ui
 usage.occupancy | 上下文占用 | 这段会话的上下文用了百分之几 | – | tokens style | 读到占用时 | usage-ui
 usage.page | 用量页 | 这个租户用了多少 | shell.workspace.page | tokens style | 一直在 | usage-ui

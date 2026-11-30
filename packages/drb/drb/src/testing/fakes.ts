@@ -114,15 +114,11 @@ export function fakePorts() {
   const scheduled = new Map<DrbId, readonly string[]>()
   const answers = { select: DONE, hand: DONE, subscribe: DONE }
   let nextCall: ((call: Call, id: string) => CallOutcome) | null = null
-  /** The reach of a selection, set by the test: which DRBs the consumer that selected `key` reaches. */
-  const reaches = new Map<DrbId, readonly DrbId[]>()
-
   const consumers: Consumers = {
-    async using(_tenant: TenantId, drb: DrbId) {
+    async using(_tenant: TenantId, drbs: readonly DrbId[]) {
       const using: Consumer[] = []
       for (const [ref, at] of selected)
-        if (at !== null && (at === drb || (reaches.get(at) ?? []).includes(drb)))
-          using.push({ ref, idleSince: idle.get(ref) ?? null })
+        if (at !== null && drbs.includes(at)) using.push({ ref, idleSince: idle.get(ref) ?? null })
       return read(using)
     },
     async select(_asker, consumer, drb) {
@@ -176,7 +172,6 @@ export function fakePorts() {
     },
     selected,
     idle,
-    reaches,
     subscribed,
     pruned,
     handed,

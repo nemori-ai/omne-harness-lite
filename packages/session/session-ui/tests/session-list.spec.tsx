@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { arrange, type ListedSession, type SessionList } from '../src/model/session-list.ts'
 import { SessionListView } from '../src/view/session-list-panel.tsx'
 import { createFakeClient } from './fixtures/fake-client.ts'
-import { listed, listPage } from './fixtures/frames.ts'
+import { listed, listPage, page } from './fixtures/frames.ts'
 import { stubInView } from './fixtures/in-view.ts'
 import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
 
@@ -66,6 +66,26 @@ describe('会话列表的顶上一行', () => {
       createCallId: expect.any(String),
       purpose: '',
     })
+  })
+
+  it('建好的会话打开时，焦点落在它的输入框里：建会话是为了写；打开一段已有的会话不抢焦点', async () => {
+    const fake = createFakeClient()
+    await mountModule(fake.client, TENANT)
+    ;(await fake.next('list-sessions')).answer(listPage([listed('ses_old', '旧的')]))
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: '旧的' }))
+    await settle()
+    ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page([], '1') })
+    await settle()
+    expect(document.activeElement).not.toBe(screen.getByRole('textbox', { name: '输入消息' }))
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    fireEvent.click(screen.getByRole('button', { name: '新建会话' }))
+    ;(await fake.next('create-session')).answer({
+      outcome: 'succeeded',
+      body: { session: 'ses_new', recovered: false },
+    })
+    await settle()
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: '输入消息' }))
   })
 })
 

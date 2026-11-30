@@ -82,10 +82,11 @@ describe('session-access row', () => {
   it('declares the manifest of the stub table', () => {
     const declared = rowDeclarationOf(sessionAccessRow)
     expect(declared?.row).toBe('session-access')
-    expect(declared?.manifest.injects).toEqual(['accessRegistry', 'principalIssuer'])
+    expect(declared?.manifest.injects).toEqual(['accessRegistry', 'principalIssuer', 'storageSync'])
     expect(rowManifests.get(declared!.row)?.injects).toEqual([
       's0.accessRegistry',
       's0.principalIssuer',
+      's0.storageSync',
     ])
   })
 

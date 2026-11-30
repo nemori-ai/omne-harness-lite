@@ -4,7 +4,7 @@ import {
   type ActionItem,
   type ActionLayer,
 } from '@omne-harness/shell-contract'
-import { CommandPalette, type PaletteItem } from '@omne-harness/ui-kit'
+import { blockingOverlay, CommandPalette, type PaletteItem } from '@omne-harness/ui-kit'
 import { useSyncExternalStore } from 'react'
 import type { Watched } from './state.ts'
 
@@ -31,10 +31,33 @@ export function paletteSwitch(): PaletteSwitch {
 const GROUP = '帮助'
 const always = (): true => true
 
+const SHUT_FRAMES = 30
+
+const another = (): HTMLElement | undefined => {
+  const found = blockingOverlay()
+  return found?.closest('.omne-palette') == null ? found : undefined
+}
+
+/** One layer at a time: a menu or list open elsewhere is shut as by a press outside it; the palette opens a frame after it has gone and given its focus back. */
+export function afterOthersShut(then: () => void): void {
+  const other = another()
+  if (other === undefined) return then()
+  const Press = typeof PointerEvent === 'function' ? PointerEvent : MouseEvent
+  document.body.dispatchEvent(new Press('pointerdown', { bubbles: true, button: 0 }))
+  let left = SHUT_FRAMES
+  const wait = (): void => {
+    if (!other.isConnected) requestAnimationFrame(() => then())
+    else if ((left -= 1) > 0) requestAnimationFrame(wait)
+  }
+  requestAnimationFrame(wait)
+}
+
 /** ⌘K for the palette, again to shut it; ⌘/ and ? for the keys of this moment. */
 export function paletteActions(palette: PaletteSwitch): readonly ActionItem[] {
-  const flip = (mode: PaletteMode) => (): void =>
-    palette.set(palette.get() === mode ? 'closed' : mode)
+  const flip = (mode: PaletteMode) => (): void => {
+    if (palette.get() === mode) palette.set('closed')
+    else afterOthersShut(() => palette.set(mode))
+  }
   return [
     {
       id: 'shell.palette',

@@ -88,11 +88,13 @@ describe('what a release or a delete would end, shown on its card', () => {
       label: '要做的',
       value: '删除 DRB',
     })
-    d.ports.without('consumers')
+    const consumers = d.ports.ports().consumers
+    if (consumers !== undefined)
+      consumers.using = async () => ({ kind: 'unavailable', reason: 'the directory is down' })
     expect(await described(d, 'delete', { drb: id, basis: deleting })).toEqual([
       { label: '要做的', value: '删除 DRB' },
       { label: 'DRB', value: id },
-      { label: '影响', value: '现在读不到：nothing adapts the port "consumers" of DRB now' },
+      { label: '影响', value: '现在读不到：the directory is down' },
     ])
   })
 })

@@ -99,7 +99,7 @@ describe('the release card body', () => {
     expect(card.getByText('参数太长，只显示开头。全文摘要 digest-of-all')).toBeTruthy()
   })
 
-  it('in rows, makes the one-time options the first rows, then the lasting three in 这一类动作, then 自己写，或不回答', async () => {
+  it('in rows, makes the one-time options the first rows, then the lasting three in 这一类动作, then the line for own words with 不回答这一题 beside it', async () => {
     const card = await inRows()
     const names = () =>
       card
@@ -107,16 +107,10 @@ describe('the release card body', () => {
         .map(radio => radio.querySelector('.omne-choice-label')?.textContent)
     expect(names()).toEqual(['本次不放行', '本次放行'])
     fireEvent.click(card.getByRole('button', { name: '这一类动作' }))
-    fireEvent.click(card.getByRole('button', { name: '自己写，或不回答' }))
-    expect(names()).toEqual([
-      '本次不放行',
-      '本次放行',
-      '本会话放行',
-      '始终放行',
-      '始终禁止',
-      '用自己的话回答',
-      '不回答这一题',
-    ])
+    expect(names()).toEqual(['本次不放行', '本次放行', '本会话放行', '始终放行', '始终禁止'])
+    expect(card.queryByRole('button', { name: '自己写，或不回答' })).toBeNull()
+    expect(card.getByRole('textbox', { name: '用自己的话回答' })).toBeTruthy()
+    expect(card.getByRole('button', { name: '不回答这一题' })).toBeTruthy()
     for (const label of ['本次不放行', '本次放行', '本会话放行', '始终放行', '始终禁止'])
       expect(card.getByText(`${label}的作用范围`)).toBeTruthy()
   })
@@ -124,17 +118,8 @@ describe('the release card body', () => {
   it('an option it does not offer is shown and cannot be chosen', async () => {
     const card = await inRows()
     fireEvent.click(card.getByRole('button', { name: '这一类动作' }))
-    fireEvent.click(card.getByRole('button', { name: '自己写，或不回答' }))
     const radios = card.getAllByRole('radio') as HTMLButtonElement[]
-    expect(radios.map(radio => radio.disabled)).toEqual([
-      false,
-      true,
-      true,
-      true,
-      true,
-      false,
-      false,
-    ])
+    expect(radios.map(radio => radio.disabled)).toEqual([false, true, true, true, true])
   })
 
   it('gives no option a default choice or focus', async () => {
@@ -143,14 +128,16 @@ describe('the release card body', () => {
     expect(card.getAllByRole('radio', { hidden: true })).not.toContain(document.activeElement)
   })
 
-  it('arms the one submit in the danger ink while a lasting option is chosen, and keeps its fold open', async () => {
+  it('arms the one submit while a lasting option is chosen: still the default ink, with the consequence said under it; keeps its fold open', async () => {
     const card = await inRows(offering('deny-once', 'allow-session'))
     expect(submit().dataset['variant']).toBe('default')
     const fold = card.getByRole('button', { name: '这一类动作' })
     fireEvent.click(fold)
     fireEvent.click(card.getByRole('radio', { name: '本会话放行' }))
-    expect(submit().dataset['variant']).toBe('destructive')
-    expect(screen.getByText('选了有持续效果的一档：以后同一类动作照它处理。')).toBeTruthy()
+    expect(submit().dataset['variant']).toBe('default')
+    const arming = screen.getByText('选了有持续效果的一档：以后同一类动作照它处理。')
+    expect(submit().getAttribute('aria-describedby')).toBe(arming.id)
+    expect(arming.closest('.hitl-arming')).toBe(arming)
     fireEvent.click(fold)
     expect(fold.getAttribute('aria-expanded')).toBe('true')
     fireEvent.click(card.getByRole('radio', { name: '本次不放行' }))
@@ -200,9 +187,10 @@ it('draws a kind it does not know with the common body, so the card is not lost'
     card: { ...known.card, question: { ...known.card.question, kind: 'survey' } },
   } as unknown as HumanInterventionCardItem
   const card = await shown(item)
-  expect(card.getByText('survey · Ask')).toBeTruthy()
+  expect(card.getByText('survey')).toBeTruthy()
   expect(card.getByText('用哪个分支发布？')).toBeTruthy()
   expect(card.getByText('有两个候选分支。')).toBeTruthy()
   expect(screen.getByRole('button', { name: '主干' })).toBeTruthy()
-  expect(card.getAllByRole('radio', { hidden: true })).toHaveLength(2)
+  expect(card.queryAllByRole('radio', { hidden: true })).toHaveLength(0)
+  expect(card.getByRole('textbox', { name: '用自己的话回答' })).toBeTruthy()
 })

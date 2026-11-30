@@ -38,11 +38,15 @@ export type LiveStatus =
   | Readonly<{ kind: 'refreshing' }>
   | null
 
+/** What a reply had written when its run was cancelled or failed and the log kept none of it: the view keeps it. */
+export type Kept = Readonly<{ anchor: string; blocks: readonly LiveBlock[] }>
+
 export type Content = Readonly<{
   entries: readonly HistoryEntry[]
   live: Live | null
   liveStatus: LiveStatus
   readThrough: string | null
+  kept: readonly Kept[]
 }>
 
 export const EMPTY_CONTENT: Content = {
@@ -50,6 +54,7 @@ export const EMPTY_CONTENT: Content = {
   live: null,
   liveStatus: null,
   readThrough: null,
+  kept: [],
 }
 
 export type WireEntry = Readonly<{
@@ -104,13 +109,32 @@ export function readThroughTo(content: Content, upper: string): Content {
   return { ...content, readThrough: maxDecimal(content.readThrough, upper) }
 }
 
+const STOPPED = new Set(['cancelled', 'failed'])
+
+/** Whether the run the reply belonged to ended cancelled or failed after it began, with no reply of its in the log. */
+function stoppedAfter(entries: readonly HistoryEntry[], anchor: string): boolean {
+  for (const entry of entries) {
+    if (compareDecimal(entry.revision, anchor) <= 0) continue
+    if (entry.kind === 'message.assistant') return false
+    const outcome = terminalOf(entry)?.outcome
+    if (outcome !== undefined) return outcome !== null && STOPPED.has(outcome)
+  }
+  return false
+}
+
+const writes = (block: LiveBlock): boolean =>
+  block.kind === 'sealed' || (block.content === 'text' && block.value.trim() !== '')
+
 export function settleLive(content: Content, revision: string): Content {
-  if (content.live === null)
-    return content.liveStatus === null ? content : { ...content, liveStatus: null }
-  if (content.readThrough === null) return content
-  return compareDecimal(content.readThrough, revision) >= 0
-    ? { ...content, live: null, liveStatus: null }
-    : content
+  const live = content.live
+  if (live === null) return content.liveStatus === null ? content : { ...content, liveStatus: null }
+  if (content.readThrough === null || compareDecimal(content.readThrough, revision) < 0)
+    return content
+  const kept =
+    live.blocks.some(writes) && stoppedAfter(content.entries, live.anchor)
+      ? [...content.kept, { anchor: live.anchor, blocks: live.blocks }]
+      : content.kept
+  return { ...content, live: null, liveStatus: null, kept }
 }
 
 function blockOf(value: Plain): LiveBlock | null {

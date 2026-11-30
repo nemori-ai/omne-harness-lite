@@ -16,7 +16,6 @@
     "packages/frontend/ui-kit/src/patterns/ai/trace.tsx | class left-[3px]": 1,
     "packages/frontend/ui-kit/src/patterns/ai/trace.tsx | class ml-[5px]": 1,
     "packages/frontend/ui-kit/src/patterns/loading-state.css | css line-height: 1": 1,
-    "packages/identity/identity-ui/src/view/identity-ui.css | css gap 14px": 1,
     "packages/session/session-ui/src/view/session-ui.css | css gap 8px": 2,
     "packages/session/session-ui/src/view/session-ui.css | css padding 4px": 1,
     "packages/session/session-ui/src/view/session-ui.css | css padding 8px": 1

@@ -34,26 +34,33 @@ function Inputs({ items }: { readonly items: readonly QueuedInput[] }) {
   return (
     <ul className="omne-session-work-list">
       {items.map(input => (
-        <li key={input.input}>
-          {input.source.label}：{input.preview}
-        </li>
+        <li key={input.input}>{input.preview}</li>
       ))}
     </ul>
   )
 }
 
-/** The inputs no run took yet, one line unfolding into the list; calls waiting for a person have their cards. */
-export function SessionWork({ store, tenant, session, revision }: WorkProps) {
+/** The words a person sent while a run was underway that no run took yet, one line unfolding into the list. */
+export function SessionWork({
+  store,
+  tenant,
+  session,
+  revision,
+  inLine,
+}: WorkProps & { readonly inLine: (position: string) => boolean }) {
   const pending = useSessionWork(store, tenant, session, revision).pending
-  if (pending.kind === 'unread' || (pending.kind === 'read' && pending.items.length === 0))
-    return null
+  const items =
+    pending.kind === 'read'
+      ? pending.items.filter(input => input.role === 'user' && inLine(input.position))
+      : []
+  if (pending.kind === 'unread' || (pending.kind === 'read' && items.length === 0)) return null
   return (
     <section className="omne-session-work" aria-label="排着的话" {...sessionQueue.props}>
       {pending.kind === 'unreadable' ? (
         <p className="omne-session-work-line">还排着哪些话现在读不到：{because(pending.outcome)}</p>
       ) : (
-        <Disclosure label={heading(pending.items.length, pending.more)} triggerClassName="text-xs">
-          <Inputs items={pending.items} />
+        <Disclosure label={heading(items.length, pending.more)} triggerClassName="text-xs">
+          <Inputs items={items} />
         </Disclosure>
       )}
     </section>

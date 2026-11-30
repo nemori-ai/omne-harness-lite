@@ -291,4 +291,31 @@ describe('身份的界面模块', () => {
     })
     expect(t.calls.logouts).toBe(1)
   })
+
+  it('窄条里查不到：圆上一个记号，提示写原因，菜单里多一项「重试」；重试查到就没有记号（UR-0413）', async () => {
+    const t = await setup()
+    let answers = 0
+    await serveProtocol(t.root, identityProtocol, {
+      'query-current-tenant': async () =>
+        (answers += 1) === 1
+          ? { outcome: 'unavailable', body: {} }
+          : { outcome: 'succeeded', body: { tenantId: tenantId() } },
+    })
+    await settle()
+    await act(async () => {
+      render(<>{t.shell.items('sidebar')[0]!.rail!({ scope: undefined })}</>)
+    })
+    const circle = document.querySelector<HTMLElement>('.identity-account-rail')!
+    expect(circle.dataset['tone']).toBe('caution')
+    expect(circle.getAttribute('aria-label')).not.toBe(HINT)
+    const menu = await openMenu(circle)
+    await act(async () => {
+      fireEvent.click(within(menu).getByRole('menuitem', { name: '重试' }))
+    })
+    await act(async () => {
+      await settle()
+    })
+    expect(circle.hasAttribute('data-tone')).toBe(false)
+    expect(circle.getAttribute('aria-label')).toBe(HINT)
+  })
 })

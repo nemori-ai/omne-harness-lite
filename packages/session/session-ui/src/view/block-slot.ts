@@ -1,4 +1,5 @@
 import { createContext, type ReactNode } from 'react'
+import type { CallSaid } from '../model/call-controls.ts'
 import type { BlockSource, Part } from '../model/conversation.ts'
 
 /** Draws a block of a message that is not words, by its kind; `fallback` is what stands there with no drawing. */
@@ -18,10 +19,13 @@ export type ReplySlot = (run: string) => ReactNode
 
 export const ReplySlotContext = createContext<ReplySlot | null>(null)
 
-/** What a person can do to a call the run waits on: send it to the background, or stop it. */
+/** What a person can do to a call the run waits on: send it to the background, or stop it; each answers what to say under the call, or null. */
 export type CallControlSlot = Readonly<{
-  background: (call: string) => void
-  stop: (call: string) => void
+  background: (call: string) => Promise<CallSaid>
+  stop: (call: string) => Promise<CallSaid>
 }>
 
 export const CallControlContext = createContext<CallControlSlot | null>(null)
+
+/** Whether a call of the open session waits for a person's decision: a working call then says no word of its own. */
+export const CallsWaitContext = createContext(false)

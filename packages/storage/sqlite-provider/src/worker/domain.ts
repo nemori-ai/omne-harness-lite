@@ -20,7 +20,7 @@ import {
   runMigrations,
 } from './migrate.ts'
 import { MaterialMismatch, ModuleCache } from './modules.ts'
-import { applyPragmas, isSupportedSqliteVersion } from './open.ts'
+import { applyPragmas, applySyncMode, isSupportedSqliteVersion } from './open.ts'
 import type { OpenReply, RegisterReply, RegistrationSpec, WorkerEnv } from './protocol.ts'
 import { PROVIDER_SCHEMA, findSingletons } from './schema.ts'
 
@@ -255,13 +255,17 @@ export async function openDomain(
     const pragmas = applyPragmas(db, env)
     if (pragmas.kind === 'mismatch') return { kind: 'quarantined', diagnostic: pragmas.diagnostic }
     const binding = readBinding(db)
-    if (binding === null)
-      return create === null ? { kind: 'absent' } : await createDomain(env, state, db, create)
-    if (binding.transaction_domain !== env.domain)
+    if (binding === null && create === null) return { kind: 'absent' }
+    if (binding !== null && binding.transaction_domain !== env.domain)
       return { kind: 'quarantined', diagnostic: 'binding_domain_mismatch' }
-    const scope = parseScope(binding.scope)
-    if (scope === null) return { kind: 'quarantined', diagnostic: 'binding_scope_invalid' }
-    return await reopenDomain(env, state, db, scope)
+    const scope = binding === null ? create?.scope : parseScope(binding.scope)
+    if (scope === undefined || scope === null)
+      return { kind: 'quarantined', diagnostic: 'binding_scope_invalid' }
+    const mode = applySyncMode(db, scope)
+    if (mode.kind === 'mismatch') return { kind: 'quarantined', diagnostic: mode.diagnostic }
+    return binding === null && create !== null
+      ? await createDomain(env, state, db, create)
+      : await reopenDomain(env, state, db, scope)
   } catch (error) {
     return failure('open_error', error, creating)
   }

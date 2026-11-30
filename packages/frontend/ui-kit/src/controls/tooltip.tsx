@@ -43,8 +43,17 @@ function Tooltip({
   )
 }
 
+const shownFocus = (element: Element): boolean => {
+  try {
+    return element.matches(':focus-visible')
+  } catch {
+    return true
+  }
+}
+
 function TooltipTrigger({
   onPointerDown,
+  onFocus,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
   const dismiss = React.useContext(TooltipDismiss)
@@ -55,6 +64,10 @@ function TooltipTrigger({
       onPointerDown={event => {
         onPointerDown?.(event)
         dismiss?.()
+      }}
+      onFocus={event => {
+        onFocus?.(event)
+        if (!shownFocus(event.currentTarget)) event.preventDefault()
       }}
     />
   )

@@ -18,6 +18,7 @@ export type Step = Readonly<{
   homeBytes: number
   otherRequests: number
   wallMs: number
+  syncs?: number
   byHandler: Readonly<Record<string, number>>
   byParticipant: Readonly<Record<string, number>>
 }>
@@ -72,6 +73,7 @@ type Flat = Readonly<{
   reads: number
   commits: number
   bytes: number
+  syncs: number
   handlers: Readonly<Record<string, number>>
   participants: Readonly<Record<string, number>>
 }>
@@ -87,6 +89,7 @@ function flat(readings: Readings, names: ReadonlyMap<string, string>): Flat {
     reads: readings.reads.reduce((sum, item) => sum + item.read, 0),
     commits: readings.commits.reduce((sum, item) => sum + item.committed, 0),
     bytes: readings.commits.reduce((sum, item) => sum + item.bytes, 0),
+    syncs: (readings.syncs ?? []).reduce((sum, item) => sum + item.synced, 0),
     handlers,
     participants,
   }
@@ -131,6 +134,7 @@ export function stepsOf(lines: readonly StepLine[], places: readonly (Place | nu
         homeBytes: line.homeBytes,
         otherRequests: open.others,
         wallMs: line.receivedMs - open.line.receivedMs,
+        syncs: b.syncs - a.syncs,
         byHandler: gained(a.handlers, b.handlers),
         byParticipant: gained(a.participants, b.participants),
       })

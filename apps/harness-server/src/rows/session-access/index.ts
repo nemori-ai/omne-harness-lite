@@ -13,6 +13,7 @@ import {
   type DefinitionResolver,
   type ListFilters,
   type PrincipalFacts,
+  type RequestJournal,
   type SessionListEntry,
   type SessionListing,
   type TargetTenantPrincipals,
@@ -38,12 +39,19 @@ import {
   type ContextCreation,
 } from '../../assembly/session-context-initialization.ts'
 import { LOCAL_HISTORY_KINDS } from '../../local/operator-defaults.ts'
+import {
+  OUTBOUND_GATE_KEY,
+  mayLeave,
+  outboundGateOf,
+  type BeforeOutbound,
+} from '../../outbound-gate.ts'
 import { defineRow } from '../../row.ts'
 import { sessionCommandsPlugin } from './commands.ts'
 import { accessIdentityOfCall, memberActingOfCall } from '../server-entry/identity.ts'
 import { runFailureCauses } from './causes.ts'
 import { modelTargets } from './model-targets.ts'
 import { workspaceTargets } from './workspace-targets.ts'
+import { drbTargets } from '../drb-session/targets.ts'
 import { resourceSelections } from './resource-selections.ts'
 import { loopSelections, loopTargets } from './loops.ts'
 import { sessionPermissionModes } from './permission-modes.ts'
@@ -188,9 +196,21 @@ function prepareCreation(input: SessionCreateInput): SessionCreateInput {
   return { ...input, creation: { ...input.creation, initialization } }
 }
 
+/** A request leaves the queue only once the commit that took it in is on disk: the queue file syncs itself. */
+export function leavingOnDisk(journal: RequestJournal, pass: BeforeOutbound): RequestJournal {
+  return {
+    pending: journal.pending,
+    close: () => journal.close(),
+    async append(record) {
+      if (record.kind === 'left' && !(await mayLeave(pass))) return false
+      return journal.append(record)
+    },
+  }
+}
+
 const plugin = createSessionAccessPlugin({
-  journal: (config: z.infer<typeof sessionAccessConfig>) =>
-    openRequestJournal(config.requestJournalFile),
+  journal: async (config: z.infer<typeof sessionAccessConfig>, ctx) =>
+    leavingOnDisk(await openRequestJournal(config.requestJournalFile), outboundGateOf(ctx)),
   principals: targetTenantPrincipals,
   facts: principalFacts,
   definitions: definitionsOf,
@@ -198,6 +218,7 @@ const plugin = createSessionAccessPlugin({
   causes: runFailureCauses,
   modelTargets,
   workspaceTargets,
+  drbTargets,
   resourceSelections,
   loopTargets,
   loopSelections,
@@ -211,13 +232,13 @@ export const sessionAccessRow = defineRow({
   swap: 'implementation',
   manifest: {
     provides: [],
-    injects: [accessRegistryKey, principalIssuerKey],
+    injects: [accessRegistryKey, principalIssuerKey, OUTBOUND_GATE_KEY],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },
   plugin: {
     ...plugin,
-    inject: [accessRegistryKey, principalIssuerKey],
+    inject: [accessRegistryKey, principalIssuerKey, OUTBOUND_GATE_KEY],
     Config: sessionAccessConfig,
     async apply(ctx: Context, config: z.infer<typeof sessionAccessConfig>) {
       ctx.plugin(sessionCommandsPlugin(principalFacts))

@@ -42,6 +42,8 @@ export type DrbPageProps = Readonly<{
   tenant: string
   sessions?: Reader<DrbSessionPicker>
   newId?: () => string
+  /** Told whenever the DRBs of the tenant may have changed, here or on the server. */
+  onChange?: () => void
 }>
 
 export function DrbPage({ tenant, ...rest }: DrbPageProps): JSX.Element {
@@ -63,17 +65,18 @@ function Drbs({
   tenant,
   sessions,
   newId,
+  onChange,
 }: Omit<DrbPageProps, 'tenant'> & Readonly<{ tenant: TenantId; newId: () => string }>) {
   const [state, setState] = useState<State>('open')
   const [text, setText] = useState('')
   const [round, setRound] = useState(0)
   const [quiet, setQuiet] = useState(0)
   const [picked, setPicked] = useState<DrbBody | null>(null)
-  useDrbChanges(
-    client,
-    tenant,
-    useCallback(() => setQuiet(value => value + 1), []),
-  )
+  const changed = useCallback(() => {
+    setQuiet(value => value + 1)
+    onChange?.()
+  }, [onChange])
+  useDrbChanges(client, tenant, changed)
   const [listing, reread] = useReading<{ drbs: readonly DrbBody[] }>(
     `${state} ${text} ${String(round)}`,
     signal => client.list({ tenant, state, text, limit: LIST_LIMIT }, { signal }),
@@ -163,8 +166,9 @@ function Drbs({
               onGone={() => {
                 setPicked(null)
                 setRound(value => value + 1)
+                onChange?.()
               }}
-              onChanged={() => setQuiet(value => value + 1)}
+              onChanged={changed}
             />
           )}
         </ListReadingMain>

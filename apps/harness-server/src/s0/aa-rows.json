@@ -108,6 +108,8 @@
     "canvas",
     "session-canvas",
     "media-canvas",
+    "drb",
+    "drb-session",
     "server-entry",
     "identity-access",
     "session-access",
@@ -577,6 +579,21 @@
         "storage",
         "tenantDomainLookup",
         "tenantDomainRegistration"
+      ]
+    },
+    {
+      "row": "drb",
+      "names": [
+        "storage",
+        "tenantDomainLookup",
+        "tenantDomainRegistration"
+      ]
+    },
+    {
+      "row": "drb-session",
+      "names": [
+        "drbPrincipal",
+        "sessionWorkPrincipals"
       ]
     },
     {
