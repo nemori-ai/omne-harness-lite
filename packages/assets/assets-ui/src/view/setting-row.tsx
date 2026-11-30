@@ -34,6 +34,7 @@ import {
 import type { CategoryGovernance } from '../model/governance.ts'
 import type { SettingsDriver } from '../model/settings-driver.ts'
 import type { Row, Sent } from '../model/settings-machine.ts'
+import { NUMBER } from '../model/create-body.ts'
 import { assetsControl } from '../model/points.ts'
 import {
   effectiveSwitch,
@@ -361,6 +362,34 @@ function TextValue({ row, driver }: Props): JSX.Element {
   )
 }
 
+function NumberValue({ row, driver }: Props): JSX.Element {
+  const view = row.view
+  const [typed, type] = useDraft<string>(view.revision)
+  const set = view.kind === 'ordinary' && view.effective.value.kind === 'set'
+  const value = set ? view.effective.value.value : null
+  const shown = value?.kind === 'number' ? value.lexeme : ''
+  const lexeme = (typed ?? shown).trim()
+  const ready = NUMBER.test(lexeme) && lexeme !== shown
+  return (
+    <form
+      className="assets-setting-value"
+      onSubmit={event => {
+        event.preventDefault()
+        if (!busyOf(row) && ready) driver.setValue(row.key, { kind: 'number', lexeme })
+      }}
+    >
+      <Input
+        aria-label={`${view.declaration.title}：填一个数`}
+        inputMode="decimal"
+        value={typed ?? shown}
+        readOnly={busyOf(row)}
+        onChange={event => type(event.target.value)}
+      />
+      <SetButton row={row} disabled={!ready} />
+    </form>
+  )
+}
+
 function SecretInput({ row, driver }: Props): JSX.Element | null {
   const [typed, setTyped] = useState('')
   const view = row.view
@@ -459,6 +488,7 @@ function OwnControls({ row, driver }: Props): ReactNode {
   if (view.kind === 'secret') return <SecretInput row={row} driver={driver} />
   if (control.kind === 'text') return <TextValue row={row} driver={driver} />
   if (control.kind === 'switch') return <SwitchPick row={row} driver={driver} />
+  if (control.kind === 'number') return <NumberValue row={row} driver={driver} />
   return <p className="assets-setting-locked-value">{shownValue(view)}</p>
 }
 

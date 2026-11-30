@@ -350,3 +350,21 @@ it("R13 once a confirmed clear lands and the ⋯ goes, focus is on the row's con
   expect(within(row('调用权限')).queryByRole('button', { name: '更多' })).toBeNull()
   expect(document.activeElement).toBe(within(row('调用权限')).getByRole('radio', { name: '询问' }))
 })
+
+it('R-number a number item with no value has a number field and 设置, says 没有值 once, and writes what was typed as a number', async () => {
+  const fake = await opened([ordinary('connect-timeout', '连接超时', 'integer')])
+  const timeout = within(row('连接超时'))
+  const field = timeout.getByRole('textbox', { name: '连接超时：填一个数' }) as HTMLInputElement
+  expect(field.inputMode).toBe('decimal')
+  const control = row('连接超时').querySelector<HTMLElement>('.assets-setting-control')!
+  expect(within(control).getAllByText('没有值')).toHaveLength(1)
+  const press = () => timeout.getByRole('button', { name: '设置' }) as HTMLButtonElement
+  fireEvent.change(field, { target: { value: 'abc' } })
+  expect(press().disabled).toBe(true)
+  fireEvent.change(field, { target: { value: '30000' } })
+  fireEvent.click(press())
+  const call = await answer(fake, 'set-setting', { outcome: 'succeeded', body: { revision: '4' } })
+  expect(call.body).toMatchObject({
+    value: { kind: 'ordinary', value: { kind: 'number', lexeme: '30000' } },
+  })
+})

@@ -49,7 +49,7 @@
     "packages/identity/identity-ui/src/view/login-card.tsx | 请稍候……/{TITLE[form.mode]}": {
       "commit": 1
     },
-    "packages/mcp/mcp-ui/src/create-form.tsx | 添加": {
+    "packages/mcp/mcp-ui/src/create-form.tsx | 新建": {
       "commit": 1
     },
     "packages/media/media-ui/src/view/attachment-tray.tsx | 打开系统设置": {

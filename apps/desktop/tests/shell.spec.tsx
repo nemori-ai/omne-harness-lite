@@ -1128,20 +1128,18 @@ describe('资产页：类别带来自己的页面（MCP）', () => {
   const tabTexts = () => [...page().querySelectorAll('[role=tab]')].map(tab => tab.textContent)
   const shownPanel = () => page().querySelector('[role=tabpanel]:not([hidden])')!
 
-  it('MCP 的界面模块在：MCP 这一类画它自己的页面，不画通用的；权限它自己画，别的设置项用默认部件', async () => {
+  it('MCP 的界面模块在：MCP 这一类画它自己的页面，不画通用的；调用权限与别的设置项都用默认部件，权限在前', async () => {
     await opened([...fakeAssets, assetsUiModule, mcpUiModule])
     expect(tabTexts()).toEqual(['MCP'])
     const panel = shownPanel()
     expect(panel.querySelector('.mcp-page')).not.toBeNull()
     expect(panel.querySelector('.assets-category')).toBeNull()
     expect(
-      screen
-        .getByRole('group', { name: '调用这个接入点的动作' })
-        .querySelector('[aria-pressed="true"]')?.textContent,
+      panel.querySelector('[role="radio"][aria-checked="true"]')?.getAttribute('aria-label'),
     ).toBe('询问')
     expect(
       [...panel.querySelectorAll('.assets-setting-title')].map(title => title.textContent),
-    ).toEqual(['连接目标'])
+    ).toEqual(['调用这个接入点的动作', '连接目标'])
   })
 
   it('MCP 的界面模块撤下：这一类回到通用的页面；它回来，又画它自己的', async () => {

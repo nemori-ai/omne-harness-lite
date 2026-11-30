@@ -1,9 +1,10 @@
 import type { McpProtocol } from '@omne-harness/mcp-protocol'
 import { readTenantText, type Codec } from '@omne-harness/public-contract'
-import { InlineNotice, LoadingIndicator, LoadingState } from '@omne-harness/ui-kit'
+import { Disclosure, InlineNotice, LoadingIndicator, LoadingState } from '@omne-harness/ui-kit'
 import { useCallback, useEffect, useState, type JSX } from 'react'
 import { mcpEndpointActions, mcpEndpointStatus } from './parts.ts'
 import type { McpStatus } from './port.ts'
+import { reasonOf } from './reasons.ts'
 
 type Succeeded = McpProtocol['operations']['read-endpoint']['outcomes']['succeeded']
 export type ReadBody = Succeeded extends Codec<infer T> ? T : never
@@ -74,6 +75,7 @@ export function useEndpointState(
   tenant: string,
   name: string,
   changes = 0,
+  settings = '',
 ): Readonly<{ state: EndpointState; refresh: () => void; reread: () => void }> {
   const [state, setState] = useState<EndpointState>({ kind: 'reading' })
   const [turn, setTurn] = useState(0)
@@ -99,7 +101,7 @@ export function useEndpointState(
     return () => {
       live = false
     }
-  }, [status, tenant, name, turn, changes])
+  }, [status, tenant, name, turn, changes, settings])
   const refresh = () => {
     const owner = readTenantText(tenant)
     if (status === null || owner === undefined) return
@@ -125,28 +127,47 @@ function skillsText(skills: Endpoint['skills']): string | undefined {
   return `带 ${String(skills.taken)} 个技能${refused}`
 }
 
-function statusText({ connection, credential, credentialState, use, skills }: Endpoint): string {
+type Said = Readonly<{ text: string; raw: readonly string[] }>
+
+function statusText({ connection, credential, credentialState, use, skills }: Endpoint): Said {
   const said = CONNECTION[connection.state]
-  const parts = [connection.reason === null ? said : `${said}：${connection.reason}`]
+  const raw: string[] = []
+  const reason = (text: string): string => {
+    raw.push(text)
+    return reasonOf(text).said
+  }
+  const parts = [connection.reason === null ? said : `${said}：${reason(connection.reason)}`]
   const credentialSaid = CREDENTIAL[credentialState ?? credential]
   if (credentialSaid !== undefined) parts.push(credentialSaid)
-  if (use.kind === 'blocked') parts.push(`不能用：${use.reason}`)
+  if (use.kind === 'blocked') parts.push(`不能用：${reason(use.reason)}`)
   const skillsSaid = skillsText(skills)
   if (skillsSaid !== undefined) parts.push(skillsSaid)
-  return parts.join('；')
+  return { text: parts.join('；'), raw }
+}
+
+function RawReason({ raw }: { readonly raw: readonly string[] }): JSX.Element | null {
+  return raw.length === 0 ? null : (
+    <Disclosure label="详情">
+      <code className="mcp-endpoint-raw">{raw.join('\n')}</code>
+    </Disclosure>
+  )
 }
 
 export function EndpointStatus({ state }: { readonly state: EndpointState }): JSX.Element {
+  const said = state.kind === 'read' ? statusText(state.body.endpoint) : null
   return (
-    <p className="mcp-endpoint-status" {...mcpEndpointStatus.props}>
+    <div className="mcp-endpoint-status" {...mcpEndpointStatus.props}>
       {state.kind === 'reading' ? (
         <LoadingState label="正在读取状态……" />
-      ) : state.kind === 'read' ? (
-        statusText(state.body.endpoint)
+      ) : said === null ? (
+        <p>状态读不出。</p>
       ) : (
-        '状态读不出。'
+        <>
+          <p>{said.text}</p>
+          <RawReason raw={said.raw} />
+        </>
       )}
-    </p>
+    </div>
   )
 }
 
@@ -187,15 +208,21 @@ function NotAcquired({
   readonly refreshing: boolean
   readonly refresh: () => void
 }): JSX.Element {
-  const why = catalog.kind === 'not-acquired' ? catalog.reason : null
+  const why = catalog.kind === 'not-acquired' && catalog.reason !== null ? catalog.reason : null
   return (
     <div className="mcp-endpoint-actions" aria-busy={refreshing} {...mcpEndpointActions.props}>
       <InlineNotice
         tone="neutral"
         role="status"
-        {...(refreshing ? {} : { action: { label: '刷新', onClick: refresh } })}
+        {...(why === null ? {} : { detail: why })}
+        action={{
+          label: '刷新',
+          onClick: () => {
+            if (!refreshing) refresh()
+          },
+        }}
       >
-        <p>{why === null ? '动作清单还没取得。' : `动作清单还没取得：${why}`}</p>
+        <p>{why === null ? '动作清单还没取得。' : `动作清单还没取得：${reasonOf(why).said}。`}</p>
       </InlineNotice>
       {refreshing ? <LoadingIndicator size="sm" /> : null}
     </div>
@@ -212,10 +239,13 @@ function ActionList({
       {actions.map(action => (
         <li key={action.name} className="mcp-action">
           <span className="mcp-action-name">{action.name}</span>
-          <span className="mcp-action-summary">
+          <span
+            className="mcp-action-summary"
+            {...(action.available || action.reason === null ? {} : { title: action.reason })}
+          >
             {action.available
               ? action.summary
-              : `${action.summary}（用不了：${action.reason ?? ''}）`}
+              : `${action.summary}（用不了${action.reason === null ? '' : `：${reasonOf(action.reason).said}`}）`}
           </span>
         </li>
       ))}
