@@ -1,6 +1,6 @@
 import type { CanvasItemBody, CanvasPileBody } from '@omne-harness/canvas-protocol'
 import { Input, PaperPile, PaperSpot, type PaperBox } from '@omne-harness/ui-kit'
-import { useState, type JSX } from 'react'
+import { useRef, useState, type JSX } from 'react'
 import type { KindStanding } from '../model/kinds.ts'
 import { canvasPile } from '../parts.ts'
 import { ThingMenu, WhoSaid } from './aside.tsx'
@@ -87,6 +87,16 @@ function Rename({
   done,
 }: Readonly<{ box: PaperBox; name: string; done: (name: string | null | undefined) => void }>) {
   const [text, setText] = useState(name)
+  const ended = useRef(false)
+  const end = (named: string | null | undefined): void => {
+    if (ended.current) return
+    ended.current = true
+    done(named)
+  }
+  const commit = (): void => {
+    const trimmed = text.trim()
+    end(trimmed === '' ? null : trimmed)
+  }
   return (
     <PaperSpot
       at={{ x: box.x + box.width / 2, y: box.y + box.height / 2 }}
@@ -97,14 +107,13 @@ function Rename({
         aria-label="一叠的名字"
         value={text}
         onChange={event => setText(event.target.value)}
-        onBlur={() => done(undefined)}
+        onBlur={commit}
         onKeyDown={event => {
           event.stopPropagation()
-          if (event.key === 'Escape') done(undefined)
+          if (event.key === 'Escape') end(undefined)
           if (event.key !== 'Enter') return
           event.preventDefault()
-          const trimmed = text.trim()
-          done(trimmed === '' ? null : trimmed)
+          commit()
         }}
       />
     </PaperSpot>

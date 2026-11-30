@@ -1105,12 +1105,31 @@
   .omne-paper-session[data-frame='sheet'] .list-reading-row-title {
     font-size: var(--omne-text-body);
   }
+  .omne-paper-session:not([data-frame='search']) {
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: 100%;
+    padding-block: calc(var(--spacing) * 1.5);
+  }
+  .omne-paper-session:not([data-frame='search']) .list-reading-row-body {
+    min-height: 0;
+    overflow: clip;
+    overflow-clip-margin: var(--omne-ring-room);
+  }
+  .omne-paper-session:not([data-frame='search']) .list-reading-row-title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
   .omne-paper-line {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--omne-space-inline);
     min-width: 0;
+  }
+  .omne-paper-on-sheet {
+    color: var(--omne-ink-faint);
   }
   .omne-paper-said,
   .omne-paper-pick-none {

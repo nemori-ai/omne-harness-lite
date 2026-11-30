@@ -59,9 +59,18 @@ export function useLookedAt(): LookedAt {
 
 type Seen = Thing | Readonly<{ kind: 'many'; count: number }> | undefined
 
-/** The pointer first, then the focus, then what is selected. */
-function seenOf(looks: Looks, selected: ReadonlySet<string>): Seen {
-  const looked = looks.over ?? looks.focus
+/** Whether a thing looked at still lies on the sheet: a page taken away or put in a pile is looked at no more. */
+function present(canvas: CanvasBody, thing: Thing | undefined): thing is Thing {
+  if (thing === undefined) return false
+  if (thing.kind === 'pile') return canvas.piles.some(pile => pile.id === thing.id)
+  return canvas.items.some(
+    item => item.id === thing.id && item.state === 'on' && item.pile === null,
+  )
+}
+
+/** The pointer first, then the focus, then what is selected; each only while it is still on the sheet. */
+function seenOf(looks: Looks, selected: ReadonlySet<string>, canvas: CanvasBody): Seen {
+  const looked = [looks.over, looks.focus].find(thing => present(canvas, thing))
   if (looked !== undefined) return looked
   if (selected.size === 1) return { kind: 'item', id: [...selected][0]! }
   return selected.size > 1 ? { kind: 'many', count: selected.size } : undefined
@@ -139,7 +148,7 @@ export function CanvasStatus({ looking, canvas, standing, selected, tools }: Can
   return (
     <PaperStatus
       tools={tools}
-      info={said(seenOf(looks, selected), canvas, standing)}
+      info={said(seenOf(looks, selected, canvas), canvas, standing)}
       {...canvasStatus.props}
     />
   )

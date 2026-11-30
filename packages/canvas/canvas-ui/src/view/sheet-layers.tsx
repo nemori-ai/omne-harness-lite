@@ -26,7 +26,9 @@ export type PlaceNear = (reference: CanvasReference, placing?: CanvasPlacing) =>
 
 type Looking = Readonly<{ view: PaperView; look: (next: PaperView) => void }>
 
-type Opened = Readonly<{ at: PaperPoint }>
+type Opened = Readonly<{ at: PaperPoint; docked: boolean }>
+
+export type Aim = Readonly<{ kind: 'item' | 'pile'; id: string }> | Readonly<{ kind: 'paper' }>
 
 const middle = (box: PaperBox): PaperPoint => ({
   x: Math.round(box.x + box.width / 2),
@@ -78,9 +80,9 @@ export function useLayers(
     dropped,
     found,
     placeNear,
-    open(at: PaperPoint | undefined, from: Element | null): void {
+    open(at: PaperPoint | undefined, from: Element | null, docked = false): void {
       opener.current = from
-      setFinder({ at: at ?? centre() })
+      setFinder({ at: at ?? centre(), docked })
     },
     closeFinder: useCallback((refocus: boolean) => {
       const from = opener.current
@@ -95,6 +97,48 @@ export function useLayers(
       setDropped(was => was.filter(one => one.id !== id))
     },
   }
+}
+
+function aimed(root: HTMLElement, canvas: CanvasBody, aim: Aim): HTMLElement | null {
+  if (aim.kind === 'paper') return root.querySelector<HTMLElement>('.omne-paper-surface')
+  const pile = aim.kind === 'pile' ? aim.id : canvas.items.find(one => one.id === aim.id)?.pile
+  const thing = root.querySelector(
+    typeof pile === 'string' ? `[data-pile="${pile}"]` : `[data-item="${aim.id}"]`,
+  )
+  return (
+    thing?.querySelector<HTMLElement>('[data-slot="paper-handle"], button:not([disabled])') ?? null
+  )
+}
+
+export const aimOf = (item: CanvasItemBody): Aim =>
+  item.pile === null ? { kind: 'item', id: item.id } : { kind: 'pile', id: item.pile }
+
+const lost = (): boolean =>
+  document.activeElement === null || document.activeElement === document.body
+
+export function useFocusAim(root: RefObject<HTMLElement | null>, canvas: CanvasBody) {
+  const aim = useRef<Aim | undefined>(undefined)
+  useEffect(() => {
+    const drop = (): void => {
+      aim.current = undefined
+    }
+    window.addEventListener('keydown', drop, true)
+    window.addEventListener('pointerdown', drop, true)
+    return () => {
+      window.removeEventListener('keydown', drop, true)
+      window.removeEventListener('pointerdown', drop, true)
+    }
+  }, [])
+  useEffect(() => {
+    const element = root.current
+    if (aim.current === undefined || element === null || !lost()) return
+    const target = aimed(element, canvas, aim.current) ?? aimed(element, canvas, { kind: 'paper' })
+    aim.current = undefined
+    target?.focus()
+  })
+  return useCallback((next: Aim): void => {
+    aim.current = next
+  }, [])
 }
 
 function writing(element: Element | null): boolean {

@@ -32,6 +32,10 @@
     display: contents;
   }
 
+  .canvas-content {
+    height: 100%;
+  }
+
   .canvas-generic {
     display: flex;
     flex-direction: column;
@@ -150,7 +154,18 @@
     width: calc(var(--spacing) * 90);
     max-height: calc(var(--spacing) * 120);
     padding: var(--omne-space-block);
+    border-radius: var(--omne-radius-card);
     background-color: var(--omne-surface-page);
+    box-shadow: var(--omne-elevation-raised);
+  }
+  .canvas-finder-dock {
+    position: absolute;
+    bottom: calc(var(--omne-control-height) + var(--omne-space-inline));
+    left: var(--omne-space-inline);
+    z-index: 2;
+  }
+  .canvas-finder-dock > .canvas-finder {
+    position: static;
   }
   .canvas-finder-found {
     display: flex;

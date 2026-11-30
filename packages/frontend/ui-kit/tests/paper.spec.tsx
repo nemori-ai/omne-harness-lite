@@ -1,5 +1,13 @@
 // @vitest-environment happy-dom
-import { cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -138,6 +146,37 @@ describe('a page', () => {
     expect(placed('报告')).toEqual({ ...BOX, x: 144, y: 128 })
     release(handle, [41, 27])
     expect(placed('报告')).toEqual({ ...BOX, x: 145, y: 128 })
+  })
+
+  it('stays faint where it was let go while the caller waits, and goes back when the caller settles elsewhere', () => {
+    let settle: (box: typeof BOX | undefined) => void = () => undefined
+    function Waiting(): React.JSX.Element {
+      const [state, setState] = useState({ box: BOX, pending: false })
+      settle = box => setState(was => ({ box: box ?? was.box, pending: false }))
+      return (
+        <Board>
+          <PaperPage
+            box={state.box}
+            name="报告"
+            pending={state.pending}
+            onPlace={() => setState(was => ({ ...was, pending: true }))}
+          />
+        </Board>
+      )
+    }
+    render(<Waiting />)
+    const handle = screen.getByRole('button', { name: '挪动报告' })
+    drag(handle, [100, 100], [157, 131])
+    release(handle, [157, 131])
+    const landing = { ...BOX, x: 153, y: 127 }
+    expect(placed('报告')).toEqual(landing)
+    expect(screen.getByRole('group', { name: '报告' }).getAttribute('aria-busy')).toBe('true')
+    act(() => settle(undefined))
+    expect(placed('报告')).toEqual(BOX)
+    drag(handle, [100, 100], [157, 131])
+    release(handle, [157, 131])
+    act(() => settle(landing))
+    expect(placed('报告')).toEqual(landing)
   })
 
   it('converts the pointer by the zoom and the size step, and stops at the edge of the paper', () => {

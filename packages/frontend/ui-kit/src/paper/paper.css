@@ -202,7 +202,7 @@
 }
 .omne-paper-pile[data-state='closed'] .omne-paper-pile-leaf {
   position: absolute;
-  inset: calc(var(--spacing) * 6.75) calc(var(--spacing) * 5.25) 0 0;
+  inset: 0;
   transform: translate(
     calc(var(--omne-paper-depth) * var(--spacing) * 1.75),
     calc(var(--omne-paper-depth) * var(--spacing) * -2.25)

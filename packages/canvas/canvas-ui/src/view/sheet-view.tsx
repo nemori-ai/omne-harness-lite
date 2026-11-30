@@ -32,7 +32,15 @@ import { IntakeSpot } from './intake.tsx'
 import { ItemPage } from './item-page.tsx'
 import { ITEM_DRAG, PileView } from './pile-view.tsx'
 import { droppedOut, itemActs, pileActs, type Selection } from './sheet-acts.ts'
-import { bareAt, FinderKey, FoundMark, useLayers, type Place } from './sheet-layers.tsx'
+import {
+  aimOf,
+  bareAt,
+  FinderKey,
+  FoundMark,
+  useFocusAim,
+  useLayers,
+  type Place,
+} from './sheet-layers.tsx'
 import { CanvasStatus, useLookedAt, type LookedAt } from './status.tsx'
 import { useLatest, useSame, useSteady } from './steady.ts'
 
@@ -86,6 +94,14 @@ function useRound(host: CanvasHost): number {
 
 const itemText = (item: CanvasItemBody): string =>
   JSON.stringify({ ...item, when: encodeInstant(item.when) })
+
+const onSheet = (canvas: CanvasBody, reference: CanvasItemBody['reference']): boolean =>
+  canvas.items.some(
+    item =>
+      item.state === 'on' &&
+      item.reference.kind === reference.kind &&
+      item.reference.ref === reference.ref,
+  )
 
 const byRank = (one: CanvasItemBody, other: CanvasItemBody): number => one.rank - other.rank
 
@@ -189,6 +205,7 @@ export function SheetView(props: SheetViewProps): JSX.Element {
   const looks = useLookedAt()
   const layers = useLayers({ canvas, sheet, looking, place: props.place })
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
+  const aim = useFocusAim(root, canvas)
   const deps = {
     canvas,
     sheet,
@@ -196,6 +213,7 @@ export function SheetView(props: SheetViewProps): JSX.Element {
     select,
     send,
     newPile: () => `pile-${crypto.randomUUID()}`,
+    aim,
   }
   const latest = useLatest(deps)
   const acts = useMemo(() => itemActs(latest), [latest])
@@ -205,6 +223,22 @@ export function SheetView(props: SheetViewProps): JSX.Element {
     canvas.piles.map(pile => ({ id: pile.id, name: pile.name ?? '没有名字的一叠' })),
   )
   const loose = items.filter(item => item.state === 'on' && item.pile === null).sort(byRank)
+  const finder =
+    layers.finder === undefined ? null : (
+      <Finder
+        host={host}
+        scope={scope}
+        kinds={state.kinds}
+        round={round}
+        at={layers.finder.at}
+        place={layers.placeNear(layers.finder.at)}
+        docked={layers.finder.docked}
+        onSheet={reference => onSheet(canvas, reference)}
+        placed={item => aim(aimOf(item))}
+        lookAway={props.lookAway}
+        close={layers.closeFinder}
+      />
+    )
   return (
     <div
       ref={root}
@@ -294,26 +328,16 @@ export function SheetView(props: SheetViewProps): JSX.Element {
           />
         ))}
         {layers.found === undefined ? null : <FoundMark box={layers.found} />}
-        {layers.finder === undefined ? null : (
-          <Finder
-            host={host}
-            scope={scope}
-            kinds={state.kinds}
-            round={round}
-            at={layers.finder.at}
-            place={layers.placeNear(layers.finder.at)}
-            lookAway={props.lookAway}
-            close={layers.closeFinder}
-          />
-        )}
+        {layers.finder === undefined || layers.finder.docked ? null : finder}
       </PaperSurface>
+      {layers.finder?.docked === true ? finder : null}
       <Notices state={state} dismiss={dismiss} />
       <CanvasStatus
         looking={looks}
         canvas={canvas}
         standing={standing}
         selected={selected}
-        tools={<Tools looking={looking} find={opener => layers.open(undefined, opener)} />}
+        tools={<Tools looking={looking} find={opener => layers.open(undefined, opener, true)} />}
       />
     </div>
   )
