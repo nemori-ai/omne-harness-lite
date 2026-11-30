@@ -28,14 +28,18 @@ export async function assetsOf(origin: string, name: string) {
   return { tenant: tenantId, assets }
 }
 
-/** Publishes one directory (a fixture by its name unless another is given) file by file, as an upload does. */
+/**
+ * Publishes one directory (a fixture by its name unless another is given) file by file, as an upload does;
+ * answers the holding to remove it by. A second version needs an operation of its own.
+ */
 export async function publish(
   assets: Assets,
   tenant: TenantId,
   category: string,
   name: string,
   dir = join(FIXTURES, name),
-) {
+  operation = `e2e-${name}`,
+): Promise<string> {
   const encoder = new TextEncoder()
   const paths = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter(path =>
     statSync(join(dir, path)).isFile(),
@@ -44,7 +48,6 @@ export async function publish(
     path,
     bytes: encoder.encode(readFileSync(join(dir, path), 'utf8')),
   }))
-  const operation = `e2e-${name}`
   const manifest = files.map(({ path, bytes }) => ({ path, bytes: bytes.length }))
   const begun = await assets['begin-asset-upload']({ tenant, operation, category, name, manifest })
   if (begun.outcome !== 'succeeded') throw new Error(`begin ${name}: ${begun.outcome}`)
@@ -60,6 +63,7 @@ export async function publish(
   }
   const made = await assets['commit-asset-upload']({ tenant, upload: operation })
   if (made.outcome !== 'succeeded') throw new Error(`commit ${name}: ${made.outcome}`)
+  return made.body.holding
 }
 
 /** Wears a skin, or the built-in look, where a person does: the skin category of the assets page. */

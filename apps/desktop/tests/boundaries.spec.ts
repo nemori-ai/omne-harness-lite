@@ -117,7 +117,7 @@ describe('边界', () => {
     expect(offending('main', bad)).toEqual([])
   })
 
-  it('主进程里只有入口、拒绝远程调试、窗口、截图的遮罩窗口、桌面层的窗口、试起页面包的窗口、看界面的窗口、utility 进程的启动与视觉镜像的两处导入 electron，其余换成替身就能测', () => {
+  it('主进程里只有入口、拒绝远程调试、窗口、截图的遮罩窗口、桌面层的窗口、试起页面包的窗口、看界面的窗口、小组件宿主页与小组件的窗口、utility 进程的启动与视觉镜像的两处导入 electron，其余换成替身就能测', () => {
     const using = files(join(SRC, 'main'))
       .filter(file => imports(file).includes('electron'))
       .map(file => relative(join(SRC, 'main'), file))
@@ -132,6 +132,7 @@ describe('边界', () => {
       'utility-process.ts',
       'visual-ipc.ts',
       'visual-look.ts',
+      'widget-window.ts',
       'window.ts',
     ])
   })
@@ -168,6 +169,7 @@ describe('边界', () => {
       'main.ts: saved, utility, log, updates.onTrial, {',
       'page-candidate.ts: undefined',
       'screen-overlay.ts: undefined',
+      'widget-window.ts: undefined',
     ])
     expect(readFileSync(join(SRC, 'main', 'window.ts'), 'utf8')).toContain(
       'new BrowserWindow(windowOptions(state, process.platform, look))',
@@ -249,11 +251,11 @@ describe('边界', () => {
     expect(offending('page/shell', bad)).toEqual([])
   })
 
-  it('页面里只有装配文件点名领域的成员', () => {
+  it('页面里只有两份装配文件点名领域的成员：主窗口的与小组件宿主页的', () => {
     const naming = files(join(SRC, 'page'))
       .filter(file => imports(file).some(specifier => DOMAIN_MEMBERS.has(memberOf(specifier))))
       .map(file => relative(SRC, file))
-    expect(naming).toEqual(['page/assembly.tsx'])
+    expect(naming).toEqual(['page/assembly.tsx', 'page/widgets/assembly.tsx'])
   })
 
   it('装配文件列出十八个界面模块', () => {

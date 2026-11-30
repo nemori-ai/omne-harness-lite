@@ -39,6 +39,7 @@
 - `PluginManifest` · `manifest.d.ts`
 - `PluginProtocol` · `plugin-protocol.d.ts`
 - `PluginRefusal` · `plugin-protocol.d.ts`
+- `PluginSpot` · `plugin-protocol.d.ts`
 - `PointRules` · `judge-member.d.ts`
 - `Port` · `ports.d.ts`
 - `PortAnswer` · `ports.d.ts`
@@ -123,7 +124,7 @@ export declare function standingOf(states: ReadonlyMap<string, Kept>): FloorStan
 ```ts
 export { MANIFEST_FILE, MANIFEST_SCHEMA, insidePackage, memberKind, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type PluginKind, type PluginManifest, type Side, type SideName, } from './manifest.ts';
 export { FILE_SUFFIXES, IMAGE_HEAD_BYTES, IMAGE_SUFFIXES, fileRefs, imageFault, judgePackage, memberDigest, membersOf, type PackageFile, type PackageJudgment, type PlacedMember, } from './package.ts';
-export { pluginProtocol, type PluginProtocol, type ReportedPoint, type PluginRefusal, type ReportedPointContract, } from './plugin-protocol.ts';
+export { pluginProtocol, type PluginProtocol, type ReportedPoint, type PluginRefusal, type PluginSpot, type ReportedPointContract, } from './plugin-protocol.ts';
 export { UNWANTED, lacksText, stepSide, type Absent, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
 export { NO_FLOOR, fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf, type FloorPort, type FloorStanding, } from './floor.ts';
 export { createLoader, type Kept, type Listed, type Loader, type LoaderDeps, type Outcome, } from './loader.ts';
@@ -425,6 +426,27 @@ declare const refusal: {
                     };
                 };
             };
+        };
+    };
+};
+declare const spot: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly point: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly key: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly id: {
+            readonly rule: {
+                readonly kind: 'text';
+            };
+            readonly optional: true;
         };
     };
 };
@@ -731,6 +753,7 @@ export declare const pluginProtocol: {
             readonly limit: "input";
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly client: string;
+                readonly form?: string;
                 readonly handed?: readonly string[];
                 readonly parts: readonly {
                     readonly closed?: {
@@ -744,6 +767,11 @@ export declare const pluginProtocol: {
                     readonly within: string | null;
                 }[];
                 readonly plugins: readonly {
+                    readonly elsewhere?: readonly {
+                        readonly id?: string;
+                        readonly key: string;
+                        readonly point: string;
+                    }[];
                     readonly name: string;
                     readonly reason: string | null;
                     readonly refused?: readonly {
@@ -804,6 +832,7 @@ export declare const pluginProtocol: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly clients: readonly {
                         readonly client: string;
+                        readonly form?: string;
                         readonly handed?: readonly string[];
                         readonly parts: readonly {
                             readonly closed?: {
@@ -817,6 +846,11 @@ export declare const pluginProtocol: {
                             readonly within: string | null;
                         }[];
                         readonly plugins: readonly {
+                            readonly elsewhere?: readonly {
+                                readonly id?: string;
+                                readonly key: string;
+                                readonly point: string;
+                            }[];
                             readonly name: string;
                             readonly reason: string | null;
                             readonly refused?: readonly {
@@ -947,6 +981,7 @@ export type PluginProtocol = typeof pluginProtocol;
 export type ReportedPoint = RuleValue<typeof point>;
 export type ReportedPointContract = NonNullable<ReportedPoint['contract']>;
 export type PluginRefusal = RuleValue<typeof refusal>;
+export type PluginSpot = RuleValue<typeof spot>;
 export {};
 ```
 

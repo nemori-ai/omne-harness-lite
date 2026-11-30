@@ -25,7 +25,7 @@ test.skip(process.platform !== 'darwin', '桌面层这一版只在 macOS 上有�
 const mainWindow = (app: ElectronApplication, act: 'minimize' | 'restore' | 'close') =>
   app.evaluate(({ BrowserWindow }, what) => {
     const main = BrowserWindow.getAllWindows().find(
-      each => !/\/(desk|shot)\.html/.test(each.webContents.getURL()),
+      each => !/\/(desk|shot|widget)\.html|^about:blank$/.test(each.webContents.getURL()),
     )
     main?.[what]()
   }, act)
@@ -34,7 +34,7 @@ const mainWindow = (app: ElectronApplication, act: 'minimize' | 'restore' | 'clo
 const mainFocused = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
-      .find(each => !/\/(desk|shot)\.html/.test(each.webContents.getURL()))
+      .find(each => !/\/(desk|shot|widget)\.html|^about:blank$/.test(each.webContents.getURL()))
       ?.isFocused(),
   )
 
@@ -106,7 +106,7 @@ test('在桌面上拿起形：放到别处它停在那里；拖回主窗口里�
   const [left, top] = (await desk.evaluate('[screenX, screenY]')) as [number, number]
   const content = await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
-      .find(each => !/\/(desk|shot)\.html/.test(each.webContents.getURL()))!
+      .find(each => !/\/(desk|shot|widget)\.html|^about:blank$/.test(each.webContents.getURL()))!
       .getContentBounds(),
   )
   // A point of this screen well clear of its edges and outside the main window: nothing clamps it.
@@ -204,7 +204,7 @@ test('形在桌面上时开始一轮、让它问一个问题：桌面层的形�
   await expect(figure).toHaveAttribute('data-mode', 'rest')
 })
 
-test('回来：按空座、桌面层没了、主窗口重新加载、退出登录；最小化不动它；刚回来就再拿出去；关掉主窗口应用退出', async ({
+test('回来：按空座、桌面层没了、主窗口重新加载、退出登录；最小化不动它；刚回来就再拿出去；关掉主窗口桌面层跟着没了', async ({
   launchApp,
 }) => {
   test.setTimeout(300_000)
@@ -255,11 +255,16 @@ test('回来：按空座、桌面层没了、主窗口重新加载、退出登�
   await liftOut(page)
   await onDesk(app)
 
+  // On macOS the app stays without its main window; the desk layer goes with it.
   const launched = app.process()
   await mainWindow(app, 'close')
-  await expect
-    .poll(() => launched.exitCode ?? launched.signalCode, { timeout: 15_000 })
-    .not.toBeNull()
+  if (process.platform === 'darwin') {
+    await expect.poll(() => deskWindow(app), { timeout: 15_000 }).toBeNull()
+    expect(launched.exitCode ?? launched.signalCode).toBeNull()
+  } else
+    await expect
+      .poll(() => launched.exitCode ?? launched.signalCode, { timeout: 15_000 })
+      .not.toBeNull()
 })
 
 type Rect = Readonly<{ x: number; y: number; width: number; height: number }>
@@ -281,7 +286,7 @@ const middleOf = (rect: Rect): Point => ({
 async function besideMain(app: ElectronApplication, page: Page): Promise<Rect> {
   const room = await app.evaluate(({ BrowserWindow, screen }) => {
     const main = BrowserWindow.getAllWindows().find(
-      each => !/\/(desk|shot)\.html/.test(each.webContents.getURL()),
+      each => !/\/(desk|shot|widget)\.html|^about:blank$/.test(each.webContents.getURL()),
     )!
     const area = screen.getDisplayMatching(main.getBounds()).workArea
     const was = main.getBounds()
@@ -372,7 +377,7 @@ async function inFront(page: Page, other: OtherWindow): Promise<void> {
 const contentOf = (app: ElectronApplication): Promise<Rect> =>
   app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
-      .find(each => !/\/(desk|shot)\.html/.test(each.webContents.getURL()))!
+      .find(each => !/\/(desk|shot|widget)\.html|^about:blank$/.test(each.webContents.getURL()))!
       .getContentBounds(),
   )
 

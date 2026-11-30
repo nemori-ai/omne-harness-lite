@@ -373,6 +373,8 @@ OTel的forceFlush完成不自动表示每条记录导出成功。提供者核对
 
 客户端另有五处：通知面板的栏 `notification.inbox-sections` 是一个附着位置；会话交给随身入口两个部位的画法的口（会话列表、打开着的会话、说一句话、去对话页，见[会话的规格](../../packages/session/SPEC.md#协议接入与界面)）是宿主交给贡献方的口；外壳交给反面那一项的口 `turn`（翻到另一面，没有结果，见[外壳契约](../../packages/frontend/SPEC.md#插入位置)）与画布交给挑法与收法的口（挑法拿到 `pick`，把挑中的一个引用交给画布；收法拿到 `place`，把收好的一个引用交给画布摆上，收完调 `done`，见[画布的规格](../../packages/canvas/SPEC.md)）是宿主交给贡献方的口；外壳的瞬时提示与[形口](../../.meta_harness/design/ubiquitous_language/terms/interaction-and-dispatch.md#ul-figure-port--形口--figure-port)是宿主交给贡献方的口，不是拓展点，见[外壳契约](../../packages/frontend/SPEC.md#外壳契约)。
 
+桌面应用的小组件宿主页另有两个按键选画法的点：桌面小组件 `desk.widget`（按小组件的名字放，一项交数据与渲染函数）与菜单栏的标题 `desk.tray-title`（只放一个，一项交一个订阅一句话的函数）。两个点都开着，只在这棵树上；十问的答案归[桌面应用的规格](../../apps/desktop/SPEC.md#桌面小组件)。
+
 会话的受理前处理 `session.before-intake` 放一列有次序的处理件，现在由媒体领域放一项。解析器 `session.utterance-resolver` 只放一项，由命令领域放，官方的一项带锁。两个点都开着，读者按发问的租户读；没有列进表里，规则归[会话的规格](../../packages/session/SPEC.md)与[命令的规格](../../packages/slash-command/SPEC.md#解析受理的解析一步)。
 
 服务端各领域另有这些点，都没有列进表里，规则归各自的规格：开着的有工作区的管理类型 `workspace.types`、媒体的转换引擎 `media.engines`、日程的程序 `schedule.programs`、Loop 拓展件的内建实现 `loop-extension.builtins`，读者按发问的租户读，整个部署的一项带锁；关着的有字节存储 `media.stores`（`one-per-process`），用量来源 `usage.sources`、执行环境的提供者 `execution.providers` 与设施 `execution.facilities`、系统拓展 `harness.system-extensions`、工具等待的决定路由 `tool.decision-routes`（`judges-or-records`），日程的执行方 `schedule.executors` 与成果承接者 `schedule.carriers`（`grants-itself`）。
