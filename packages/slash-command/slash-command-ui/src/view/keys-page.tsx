@@ -9,6 +9,7 @@ import {
 import {
   EditIcon,
   IconButton,
+  InlineConfirm,
   InlineNotice,
   PageColumn,
   PageHeader,
@@ -161,7 +162,12 @@ function useKeyAnswers(
   const keymap = keymapOf(all, { ...now, ...changes }, mac)
   const keyOf = (id: string): KeymapRow | undefined => keymap.find(row => row.action === id)
   const give = (action: ActionItem, chord: string): void => {
-    const judged = judgeBinding(keymap, action, chord)
+    const judged = judgeBinding(
+      keymap,
+      action,
+      chord,
+      id => all.find(each => each.id === id)?.title,
+    )
     if (judged.ok) return void bindings.change({ ...changes, [action.id]: judged.chord })
     const { clash } = judged
     const mine = keyOf(action.id)?.chord ?? null
@@ -223,9 +229,15 @@ export function KeysPage({
             <IconButton label="按一个键查它绑在哪" onClick={() => setAsking({ kind: 'which' })}>
               <SearchIcon aria-hidden="true" />
             </IconButton>
-            <IconButton label="全部恢复缺省" onClick={() => void bindings.change({})}>
+            <InlineConfirm
+              tone="default"
+              aria-label="全部恢复缺省"
+              disabled={Object.keys(changes).length === 0}
+              confirmLabel={`恢复 ${String(Object.keys(changes).length)} 处改过的键`}
+              onConfirm={() => void bindings.change({})}
+            >
               <UndoIcon aria-hidden="true" />
-            </IconButton>
+            </InlineConfirm>
           </>
         }
       />

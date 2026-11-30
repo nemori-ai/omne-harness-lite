@@ -38,7 +38,7 @@ export function CodeCard({
   const program = programOf(subject.arguments)
   const reference = subject.call !== null && REFERENCE.test(subject.call) ? subject.call : null
   return (
-    <div className="flex flex-col gap-1" {...toolCodeCard.props}>
+    <div className="omne-process-stack" {...toolCodeCard.props}>
       {generic()}
       {program === null ? null : (
         <Disclosure label="程序">

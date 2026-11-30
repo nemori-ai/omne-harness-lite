@@ -102,7 +102,7 @@ it('「更多」里复制会话标识：复制整串，菜单不收，回执是�
   expect(within(menu).getByRole('menuitem', { name: '已复制会话标识' })).toBeTruthy()
 })
 
-it('「更多」里归档：不问，按下就发；结果是页头里出现一次的回执，列表重读', async () => {
+it('「更多」里归档：不问，按下就发；结果是页头里出现一次的回执，人的下一个动作把它收走；列表重读', async () => {
   const fake = createFakeClient()
   await openLong(fake)
   const menu = await openMore()
@@ -121,6 +121,28 @@ it('「更多」里归档：不问，按下就发；结果是页头里出现一�
     ['status', '已归档；收起 1 轮，撤回 2 项后台调用'],
   ])
   expect((await fake.next('list-sessions')).body).toMatchObject({ cursor: null })
+  fireEvent.keyDown(document.body, { key: 'Tab' })
+  expect(heading().querySelector('.omne-session-receipt')).toBeNull()
+})
+
+it('收进「更多」的选择在最上面，会话标识在分隔线之后，归档最后', async () => {
+  layOut(560)
+  const fake = createFakeClient()
+  await openWithChoices(fake)
+  const menu = await openMore()
+  const order = [...menu.querySelectorAll('[role="menuitem"], [role="separator"], dl')].map(node =>
+    node.getAttribute('role') === 'separator' ? '—' : (node.textContent ?? ''),
+  )
+  expect(order).toEqual([
+    '模型gpt-x',
+    '推理强度默认',
+    '权限处理需要时问我',
+    '—',
+    `会话标识${LONG.slice(0, 12)}…`,
+    '复制会话标识',
+    '—',
+    '归档',
+  ])
 })
 
 it('观察：在连时页头什么都不画；断开重连时页头下面一行中性的字，写第几次', async () => {
@@ -154,7 +176,7 @@ it('页头：会话还不在列表里时，主标题是「新会话」', async (
   expect(within(heading()).getByRole('heading').textContent).toBe('新会话')
 })
 
-it('没有会话时没有头部、座位不在，形留在家；主区正中只有一行，不画成标题', async () => {
+it('没有会话时没有头部、座位不在，形留在家；主区是共用的空状态，一句话，不画成标题', async () => {
   const fake = createFakeClient()
   const { rerender } = await mountModule(fake.client, undefined)
   const page = () => screen.getByRole('region', { name: '对话' })
@@ -274,7 +296,7 @@ it('头部三栏放不下：右端只用自己那一栏，留出远端让开的�
   const cases: readonly (readonly [number, number, readonly string[], readonly string[]])[] = [
     [1000, 0, ['模型', '权限处理'], []],
     [800, 0, ['模型'], ['权限处理需要时问我']],
-    [560, 0, [], ['模型openai/gpt-x', '权限处理需要时问我']],
+    [560, 0, [], ['模型gpt-x', '权限处理需要时问我']],
     [1000, 100, ['模型'], ['权限处理需要时问我']],
   ]
   for (const [row, corner, bar, folded] of cases) {
@@ -288,6 +310,47 @@ it('头部三栏放不下：右端只用自己那一栏，留出远端让开的�
     expect(foldedItems(await openMore())).toEqual(folded)
     cleanup()
     vi.restoreAllMocks()
+  }
+})
+
+it('头部在宽窄之间来回：缩回同一个宽度，收进「更多」的与一开始就是这个宽度时一样，页头在会话打开之后也被量着', async () => {
+  const watched: { observed: Set<Element>; changed: () => void }[] = []
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      readonly observed = new Set<Element>()
+      constructor(readonly changed: () => void) {
+        watched.push(this)
+      }
+      observe(element: Element) {
+        this.observed.add(element)
+      }
+      unobserve(element: Element) {
+        this.observed.delete(element)
+      }
+      disconnect() {
+        this.observed.clear()
+      }
+    },
+  )
+  const resize = (row: number) => {
+    vi.restoreAllMocks()
+    layOut(row)
+    act(() => {
+      for (const observer of watched) if (observer.observed.has(heading())) observer.changed()
+    })
+  }
+  try {
+    layOut(800)
+    const fake = createFakeClient()
+    await openWithChoices(fake)
+    expect(shownInBar()).toEqual(['模型'])
+    resize(1000)
+    expect(shownInBar()).toEqual(['模型', '权限处理'])
+    resize(800)
+    expect(shownInBar()).toEqual(['模型'])
+  } finally {
+    vi.unstubAllGlobals()
   }
 })
 
@@ -335,7 +398,7 @@ it('收进「更多」的型号选择，打开时按这段会话重读列表：�
   await settle()
   expect(asked.length).toBe(before + 1)
   expect(asked.at(-1)).toBe(LONG)
-  const stopped = within(choices).getByRole('menuitemradio', { name: /text\/only/u })
+  const stopped = within(choices).getByRole('menuitemradio', { name: /only/u })
   expect(stopped.getAttribute('aria-disabled')).toBe('true')
   expect(stopped.textContent).toContain('读不了这段会话里的 1 块内容')
 })
@@ -371,7 +434,7 @@ it('型号收进「更多」时别处要换型号：「更多」打开，直接�
   expect(screen.queryByRole('menu')).toBeNull()
   act(() => providedOn(shell, sessionModelChoiceKey)?.open(LONG))
   const choices = await screen.findByRole('menu', { name: /^模型/ })
-  fireEvent.click(within(choices).getByRole('menuitemradio', { name: 'test/other' }))
+  fireEvent.click(within(choices).getByRole('menuitemradio', { name: 'other' }))
   expect((await fake.next('select-model')).body).toMatchObject({
     session: LONG,
     model: 'test/other',
@@ -409,10 +472,10 @@ it('收进「更多」的推理强度沿用型号能力，选择后读回会话�
   const choices = await screen.findByRole('menu', { name: /^推理强度/ })
   expect(
     within(choices)
-      .getByRole('menuitemradio', { name: /low.*此型号未提供/u })
+      .getByRole('menuitemradio', { name: /低.*此型号未提供/u })
       .getAttribute('aria-disabled'),
   ).toBe('true')
-  fireEvent.click(within(choices).getByRole('menuitemradio', { name: 'xhigh' }))
+  fireEvent.click(within(choices).getByRole('menuitemradio', { name: '极高' }))
   const change = await fake.next('select-model')
   expect(change.body).toMatchObject({ session: LONG, model, reasoningEffort: 'xhigh' })
   change.answer({ outcome: 'succeeded', body: { controlId: 'c', model, credential: 'available' } })
@@ -423,7 +486,7 @@ it('收进「更多」的推理强度沿用型号能力，选择后读回会话�
   })
   await settle()
   expect(within(await openMore()).getByRole('menuitem', { name: /^推理强度/ }).textContent).toBe(
-    '推理强度xhigh',
+    '推理强度极高',
   )
 })
 
@@ -611,7 +674,7 @@ it('头部跟着会话的修订号重读：谁改的都一样，观察到新的�
   await settle()
   await answerAll(SHOP, 'anthropic/claude-y', 'bypass-permissions', '2')
   expect({ before, after: shown() }).toEqual({
-    before: ['blog', '模型：openai/gpt-x推理强度：模型默认（供应商默认）', '需要时问我'],
-    after: ['shop', '模型：anthropic/claude-y推理强度：模型默认（供应商默认）', '跳过询问'],
+    before: ['blog', '模型：gpt-x推理强度：默认', '需要时问我'],
+    after: ['shop', '模型：claude-y推理强度：默认', '跳过询问'],
   })
 })

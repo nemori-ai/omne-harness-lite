@@ -150,6 +150,7 @@ export type Event =
   | Readonly<{ kind: 'say'; to: SayTo; words: Words }>
   | Readonly<{ kind: 'send-answered'; session: string; acceptId: string; answer: SendAnswer }>
   | Readonly<{ kind: 'send-confirm'; acceptId: string }>
+  | Readonly<{ kind: 'resend'; from: string; acceptId: string; inputId: string; messageId: string }>
   | Readonly<{ kind: 'send-confirmed'; session: string; acceptId: string; answer: SendQueryAnswer }>
   | Readonly<{ kind: 'cancel'; controlId: string; urgency?: Urgency }>
   | Readonly<{ kind: 'cancel-answered'; session: string; controlId: string; answer: CancelAnswer }>
@@ -276,6 +277,7 @@ const HANDLERS: Handlers = {
   'send-answered': (state, event) => afterSend(state, onSendAnswered(state, event)),
   'send-confirmed': (state, event) => onSendConfirmed(state, event),
   'send-confirm': (state, event) => onSendConfirm(state, event.acceptId),
+  resend: (state, event) => onResend(state, event),
   cancel: (state, event) => onCancel(state, event.controlId, event.urgency ?? 'graceful'),
   'cancel-answered': (state, event) => onCancelAnswered(state, event),
   frame: (state, event) => afterFrame(state, event.frame, onFrame(state, event)),
@@ -520,13 +522,36 @@ function onSendConfirmed(state: State, event: Extract<Event, { kind: 'send-confi
       return same(
         updateInput(open, event.acceptId, {
           status: 'not-committed',
-          notice: { kind: 'refused', text: '已确认：这条消息没有被受理。可以重新发送。' },
+          notice: { kind: 'refused', text: '已确认：这条消息没有被受理。' },
         }),
       )
     default:
       return same(
         updateInput(open, event.acceptId, { status: 'unknown', notice: STILL_UNKNOWN('发送') }),
       )
+  }
+}
+
+const NOT_SENT_STATUS: ReadonlySet<InputStatus> = new Set(['refused', 'not-committed'])
+
+function onResend(state: State, event: Extract<Event, { kind: 'resend' }>): Step {
+  if (state.kind !== 'open') return same(state)
+  const failed = state.inputs.find(input => input.acceptId === event.from)
+  if (failed === undefined || !NOT_SENT_STATUS.has(failed.status)) return same(state)
+  const { acceptId, inputId, messageId } = event
+  const input = pending({
+    text: failed.text,
+    attachments: failed.attachments,
+    acceptId,
+    inputId,
+    messageId,
+  })
+  return {
+    state: {
+      ...state,
+      inputs: state.inputs.map(held => (held.acceptId === event.from ? input : held)),
+    },
+    effects: [sending(state.session, input)],
   }
 }
 

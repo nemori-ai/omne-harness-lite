@@ -153,6 +153,15 @@ function actions(note: ShellNote, view: NoteView) {
   }
 }
 
+function useWindowSize(): void {
+  const [, setSize] = useState(0)
+  useEffect(() => {
+    const resized = (): void => setSize(n => n + 1)
+    window.addEventListener('resize', resized)
+    return () => window.removeEventListener('resize', resized)
+  }, [])
+}
+
 type WindowNoteProps = Readonly<{
   note: ShellNote
   view: NoteView
@@ -162,6 +171,7 @@ type WindowNoteProps = Readonly<{
 
 /** The note in the window, written from the element a floating item opened it on, over the floating items. */
 export function WindowNote({ note, view, layer, settings }: WindowNoteProps) {
+  useWindowSize()
   const own = useRef<HTMLElement>(null)
   const spot = view.window
   const close = useClose(note, spot, own)

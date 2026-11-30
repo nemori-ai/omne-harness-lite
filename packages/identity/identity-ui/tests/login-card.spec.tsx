@@ -131,6 +131,54 @@ describe('登录门', () => {
     expect(registerText('unknown')).toBe(registerText('uncertain'))
   })
 
+  it('语气照各条：登录名或密码不对、服务不可用与别的注册结果是失败；不知道、不能注册、不开放注册是中性（UR-0405）', async () => {
+    const tone = () => screen.queryByRole('alert')?.getAttribute('data-tone') ?? null
+    for (const [login, expected] of [
+      ['auth-failed', 'danger'],
+      ['unavailable', 'danger'],
+      ['unknown', 'neutral'],
+    ] as const) {
+      setup({ login })
+      await fillAndSubmit('alice', 'pw')
+      expect(tone(), login).toBe(expected)
+      cleanup()
+    }
+    for (const [outcome, expected] of [
+      ['not-loginable', 'neutral'],
+      ['stage-not-provided', 'neutral'],
+      ['uncertain', 'neutral'],
+      ['unknown', 'neutral'],
+      ['x', 'danger'],
+    ] as const) {
+      setup({ register: async () => ({ outcome, body: {} }) })
+      fireEvent.click(screen.getByRole('button', { name: '第一次使用' }))
+      await fillAndSubmit('bob', 'pw')
+      expect(tone(), outcome).toBe(expected)
+      cleanup()
+    }
+  })
+
+  it('提交中字段不变灰、照样能写；只有主钮写「请稍候……」并报忙（UR-0404）', async () => {
+    let release: (result: LoginResult) => void = () => {}
+    const model = createLoginModel({
+      register: {} as Register,
+      login: () =>
+        new Promise(resolve => {
+          release = resolve
+        }),
+    })
+    render(<LoginCard model={model} />)
+    await fillAndSubmit('alice', 'pw')
+    expect(input('loginIdentifier').disabled).toBe(false)
+    expect(input('credential').disabled).toBe(false)
+    const submit = screen.getByRole('button', { name: '请稍候……' })
+    expect(submit.getAttribute('aria-busy')).toBe('true')
+    expect((submit as HTMLButtonElement).disabled).toBe(false)
+    await act(async () => release('signed-in'))
+    expect(submit.textContent).toBe('登录')
+    expect(submit.getAttribute('aria-busy')).toBeNull()
+  })
+
   it('等着答复时不再交第二次', async () => {
     let release: (result: LoginResult) => void = () => {}
     const handedOver: LoginCredentials[] = []

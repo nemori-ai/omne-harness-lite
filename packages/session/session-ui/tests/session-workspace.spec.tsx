@@ -125,7 +125,7 @@ it('主场景：新建会话、发一句话、流式回复、被历史替换、�
   const stopButton = screen.getByRole('button', { name: '停止' })
   expect(
     document.getElementById(stopButton.getAttribute('aria-describedby') ?? '')?.textContent,
-  ).toBe('停止这一轮。还没答的问题会一起关掉。')
+  ).toBe('有还没答的问题时会一起关掉。')
   fireEvent.click(screen.getByRole('button', { name: '停止' }))
   const cancel = await fake.next('cancel-run')
   expect(cancel.body).toMatchObject({ session: SESSION, run: 'run_1', urgency: 'graceful' })
@@ -261,7 +261,7 @@ it('列表项有最近活动时刻时写成相对时间，机读的值是那个 
   expect(time?.getAttribute('title')).toBe(formatInstant('2026-11-13T07:00:00Z'))
 })
 
-it('列表项：无标题写「未命名的会话」与标识前 8 位，无时刻不显示，已冻结标出；末尾进了视野就接着读', async () => {
+it('列表项：无标题写「新会话」，标识不在表面，无时刻不显示，已冻结标出；末尾进了视野就接着读', async () => {
   const view = stubInView()
   const fake = createFakeClient()
   await mountModule(fake.client, TENANT)
@@ -280,7 +280,8 @@ it('列表项：无标题写「未命名的会话」与标识前 8 位，无时�
   )
   await settle()
   const list = screen.getByRole('navigation', { name: '会话列表' })
-  expect(list.textContent).toContain('未命名的会话 ses_1234')
+  expect(list.textContent).toContain('新会话')
+  expect(list.textContent).not.toContain('ses_1234')
   expect(list.textContent).not.toContain('ses_12345')
   expect(screen.getByRole('button', { name: /冻住的/ }).textContent).toContain('已冻结')
   expect(screen.getByRole('button', { name: /平常的/ }).textContent).toBe('平常的')
@@ -295,7 +296,7 @@ it('列表项：无标题写「未命名的会话」与标识前 8 位，无时�
   await settle()
   expect(
     [...list.querySelectorAll('.omne-session-item-title')].map(node => node.textContent),
-  ).toEqual(['未命名的会话 ses_1234', '冻住的', '平常的', '更早的'])
+  ).toEqual(['新会话', '冻住的', '平常的', '更早的'])
   expect(view.watched()).toEqual([])
 })
 

@@ -2,16 +2,28 @@ import {
   DropdownMenuItem,
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@omne-harness/ui-kit'
-import { useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import {
+  Fragment,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { useOffered } from './use-offered.ts'
 import type { ModelChoice, ModelSelectionStore, ReasoningEffort } from '../model/model-selection.ts'
 import {
   FOLD_RANK,
   FoldedChoice,
+  type FoldedOption,
+  groupsOf,
   HeadingChoice,
   HeadingEntriesContext,
   useHeadingFolded,
@@ -22,11 +34,25 @@ import { useModelChoiceAsked } from '../model/model-choice-ask.ts'
 import { sessionHeaderModel } from '../parts.ts'
 
 const EFFORTS = ['low', 'medium', 'high', 'xhigh'] as const satisfies readonly ReasoningEffort[]
+const EFFORT_WORD: Readonly<Record<ReasoningEffort, string>> = {
+  low: '低',
+  medium: '中',
+  high: '高',
+  xhigh: '极高',
+}
 const DEFAULT = 'default'
 const defaultLabel = (choice: ModelChoice | undefined) =>
-  `模型默认（${choice?.defaultReasoningEffort ?? '供应商默认'}）`
+  `模型默认（${choice?.defaultReasoningEffort === undefined ? '供应商默认' : EFFORT_WORD[choice.defaultReasoningEffort]}）`
+const effortFace = (effort: ReasoningEffort | undefined) =>
+  `推理 · ${effort === undefined ? '默认' : EFFORT_WORD[effort]}`
 
-type ChoiceProps = Parameters<typeof FoldedChoice>[0]
+/** A route is the provider, then the model's own name: the name is what a person reads, the provider its group. */
+const nameOf = (route: string): string => route.slice(route.lastIndexOf('/') + 1)
+const providerOf = (route: string): string | undefined =>
+  route.includes('/') ? route.slice(0, route.indexOf('/')) : undefined
+
+/** `brief` is the face in the bar when it differs from the value the `⋯` writes after the name. */
+type ChoiceProps = Parameters<typeof FoldedChoice>[0] & Readonly<{ brief?: string }>
 
 type Opening = Readonly<{ open?: boolean; onOpenChange?: (open: boolean) => void }>
 
@@ -34,6 +60,7 @@ function InlineChoice({
   label,
   value,
   shown,
+  brief = shown,
   options,
   onPick,
   onOpen,
@@ -57,24 +84,39 @@ function InlineChoice({
       }}
     >
       <SelectTrigger aria-label={label} size="sm">
-        <SelectValue>{shown}</SelectValue>
+        <SelectValue>{brief}</SelectValue>
       </SelectTrigger>
-      <SelectContent>
-        {options.map(option => (
-          <SelectItem
-            key={option.value}
-            className="omne-session-model-option"
-            value={option.value}
-            disabled={option.disabled ?? false}
-          >
-            {option.label}
-            {option.note == null ? null : (
-              <span className="omne-session-model-note">（{option.note}）</span>
+      <SelectContent position="popper" align="end">
+        {groupsOf(options).map(group => (
+          <Fragment key={group.name ?? ''}>
+            {group.name === undefined ? (
+              group.options.map(optionItem)
+            ) : (
+              <SelectGroup>
+                <SelectLabel>{group.name}</SelectLabel>
+                {group.options.map(optionItem)}
+              </SelectGroup>
             )}
-          </SelectItem>
+          </Fragment>
         ))}
       </SelectContent>
     </Select>
+  )
+}
+
+function optionItem(option: FoldedOption) {
+  return (
+    <SelectItem
+      key={option.value}
+      className="omne-session-model-option"
+      value={option.value}
+      disabled={option.disabled ?? false}
+    >
+      {option.label}
+      {option.note == null ? null : (
+        <span className="omne-session-model-note">（{option.note}）</span>
+      )}
+    </SelectItem>
   )
 }
 
@@ -83,9 +125,21 @@ function routeOption(choice: ModelChoice, previous: ReasoningEffort | undefined)
     previous !== undefined && choice.reasoningEfforts?.includes(previous) ? previous : undefined
   const usesDefault = choice.selectable && previous !== effort
   const note = usesDefault
-    ? [choice.note, `未提供 ${previous}，切换并使用模型默认强度`].filter(Boolean).join('；')
+    ? [
+        choice.note,
+        `未提供${previous === undefined ? '' : EFFORT_WORD[previous]}档，切换并使用模型默认强度`,
+      ]
+        .filter(Boolean)
+        .join('；')
     : choice.note
-  return { value: choice.route, label: choice.route, disabled: !choice.selectable, note, effort }
+  return {
+    value: choice.route,
+    label: nameOf(choice.route),
+    group: providerOf(choice.route),
+    disabled: !choice.selectable,
+    note,
+    effort,
+  }
 }
 
 // A model that cannot be picked is offered while it is the current one, or while this session's
@@ -101,7 +155,8 @@ function routesOf(
   if (!choices.some(choice => choice.route === model))
     routes.unshift({
       value: model,
-      label: model,
+      label: nameOf(model),
+      group: providerOf(model),
       disabled: true,
       note: '不在现在的列表里',
       effort: undefined,
@@ -161,7 +216,7 @@ export function ModelAction({ store, tenant, session }: Props) {
   const modelChoice = (tell: (text: string) => void): ChoiceProps => ({
     label: '模型',
     value: view.model,
-    shown: view.model,
+    shown: nameOf(view.model),
     options: routes,
     // What the session holds changes as it goes: the list is read again whenever it is opened.
     onOpen: () => void store.loadChoices(where),
@@ -174,7 +229,8 @@ export function ModelAction({ store, tenant, session }: Props) {
   const effortChoice = (tell: (text: string) => void): ChoiceProps => ({
     label: '推理强度',
     value: view.reasoningEffort ?? DEFAULT,
-    shown: view.reasoningEffort ?? defaultLabel(current),
+    shown: view.reasoningEffort === undefined ? '默认' : EFFORT_WORD[view.reasoningEffort],
+    brief: effortFace(view.reasoningEffort),
     options:
       choices === null
         ? null
@@ -184,7 +240,7 @@ export function ModelAction({ store, tenant, session }: Props) {
               const supported = current?.reasoningEfforts?.includes(value)
               return {
                 value,
-                label: value,
+                label: EFFORT_WORD[value],
                 disabled: !current?.selectable || !supported,
                 note: supported ? null : '此型号未提供',
               }

@@ -726,6 +726,21 @@ describe('一组的作答', () => {
     expect(done.drafts).toEqual({})
   })
 
+  it('G3b 一次提交进行中，记下的题原地留着（不能再改），整次提交结束时一起离开纸', () => {
+    const first = step(drafted(), { kind: 'submit-group', group: SESSION, planned: PLAN })
+    const second = step(first.state, reply(KA, 'r-a', DECIDED)).state
+    const held = sheetOf(second, SESSION)
+    expect(held.recorded.map(recorded => recorded.key)).toEqual([KA])
+    expect(held.recorded[0]).toMatchObject({ item: A, draft: PICK_MAIN })
+    expect(held.entries.map(entry => entry.key)).toEqual([KB, KC])
+    expect(step(second, { kind: 'draft', key: KA, draft: EMPTY_DRAFT }).state).toBe(second)
+    const third = step(second, reply(KB, 'r-b', DECIDED)).state
+    expect(sheetOf(third, SESSION).recorded.map(recorded => recorded.key)).toEqual([KA, KB])
+    const done = step(third, reply(KC, 'r-c', DECIDED)).state
+    expect(sheetOf(done, SESSION).recorded).toEqual([])
+    expect(done.recorded).toEqual([])
+  })
+
   it('G4 一题已在别处答了、一题所在的提问已关掉、一题记下：结局逐题，没记上的留着人填的', () => {
     const done = run(
       drafted(),

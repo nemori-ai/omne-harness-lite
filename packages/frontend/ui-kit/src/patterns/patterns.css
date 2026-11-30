@@ -667,7 +667,8 @@
   padding: var(--omne-space-inline) 0;
 }
 .omne-palette-group {
-  padding: var(--omne-space-inline) var(--omne-row-padding) 0;
+  margin-top: var(--omne-space-inline);
+  padding: 0 var(--omne-row-padding);
   color: var(--omne-ink-faint);
   font-size: var(--omne-text-caption);
 }

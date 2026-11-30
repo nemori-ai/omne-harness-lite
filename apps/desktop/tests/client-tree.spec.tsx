@@ -77,6 +77,7 @@ it('每个点由一个宿主声明，点的名字以宿主开头', async () => {
     'canvas.picker',
     'connection.protocols',
     'connection.server-points',
+    'desktop.session-titles',
     'dynamis.points',
     'human-intervention.release-detail',
     'identity.account-preferences',

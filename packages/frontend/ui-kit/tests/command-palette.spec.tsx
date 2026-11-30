@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeAll, expect, it } from 'vitest'
@@ -102,4 +104,46 @@ it('a click picks too, and composing text is left to the input method', () => {
   expect(picked).toEqual([])
   act(() => void fireEvent.mouseDown(screen.getAllByRole('option')[0]!))
   expect(picked).toEqual(['a.stop'])
+})
+
+it('with nothing typed, what can run now comes first: a group none of whose items can run goes last, still with its reasons, and the arrows walk the rows as drawn', () => {
+  const picked: string[] = []
+  render(
+    <CommandPalette
+      open
+      onOpenChange={() => undefined}
+      label="命令面板"
+      placeholder="找一条命令"
+      empty="没有"
+      items={[
+        { id: 'a.retry', title: '重试', group: '这一轮', unavailable: '没有可以重试的一轮' },
+        { id: 'a.stop', title: '停止这一轮', group: '这一轮', unavailable: '没有在跑的一轮' },
+        { id: 'b.wide', title: '加宽阅读区', group: '版式', unavailable: '这一页没有阅读区' },
+        { id: 'b.side', title: '收起侧栏', group: '版式' },
+        { id: 'c.new', title: '新建会话', group: '会话' },
+      ]}
+      onPick={id => picked.push(id)}
+    />,
+  )
+  expect(titles()).toEqual(['收起侧栏', '加宽阅读区', '新建会话', '重试', '停止这一轮'])
+  expect(screen.getAllByRole('group').map(group => group.getAttribute('aria-label'))).toEqual([
+    '版式',
+    '会话',
+    '这一轮',
+  ])
+  expect(screen.getAllByRole('option')[3]!.textContent).toContain('没有可以重试的一轮')
+  fireEvent.keyDown(search(), { key: 'ArrowDown' })
+  fireEvent.keyDown(search(), { key: 'ArrowDown' })
+  fireEvent.keyDown(search(), { key: 'Enter' })
+  expect(picked).toEqual(['c.new'])
+})
+
+it('a group heading starts on the line the names of its rows start on', () => {
+  const css = readFileSync(join(import.meta.dirname, '../src/patterns/patterns.css'), 'utf8')
+  const rule = (selector: string) => {
+    const start = css.indexOf(`${selector} {`)
+    return css.slice(start, css.indexOf('}', start))
+  }
+  expect(rule('.omne-palette-group')).toMatch(/padding: 0 var\(--omne-row-padding\);/)
+  expect(rule('.omne-palette-row')).toMatch(/padding: 0 var\(--omne-row-padding\);/)
 })

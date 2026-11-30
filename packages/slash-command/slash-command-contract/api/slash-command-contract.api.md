@@ -172,6 +172,7 @@ export type CompletionIndex = Readonly<{
         key: string;
         entry: NamedEntry;
     }>[];
+    listed?: ReadonlyMap<string, number>;
 }>;
 export type Found = Readonly<{
     entry: NamedEntry;

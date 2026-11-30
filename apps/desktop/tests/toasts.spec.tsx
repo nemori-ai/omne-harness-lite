@@ -141,6 +141,26 @@ describe('外壳：瞬时提示画成告知笺', () => {
     expect(document.querySelectorAll('.omne-told-note:not([inert])')).toHaveLength(1)
   })
 
+  it('读屏与键盘（UR-0456）：同一句进隐藏的礼貌状态区；Tab 在家之后、折叠钮之前；Escape 点掉它，焦点回到家', async () => {
+    const t = await signedIn()
+    act(() => t.m.shell.toast(toast('a', { body: '一行正文' })))
+    const told = screen.getByRole('button', { name: '提示 a：一行正文' })
+    const said = [...document.querySelectorAll('.shell-sidebar .sr-only[role="status"]')]
+    expect(said.map(found => found.textContent)).toContain('提示 a：一行正文')
+    const order = [
+      ...document.querySelectorAll<HTMLElement>(
+        '.shell-sidebar .shell-home, .shell-sidebar .omne-told-note-words, .shell-sidebar .shell-fold',
+      ),
+    ]
+    const named = ['shell-home', 'omne-told-note-words', 'shell-fold']
+    expect(order.map(found => named.find(name => found.classList.contains(name)))).toEqual(named)
+    act(() => told.focus())
+    fireEvent.keyDown(told, { key: 'Escape' })
+    expect(t.state.told.said()).toBeUndefined()
+    expect(document.activeElement).toBe(document.querySelector('.shell-sidebar .shell-home'))
+    expect(said.map(found => found.textContent)).not.toContain('提示 a：一行正文')
+  })
+
   it('同一个模块再交同一个标识：原地替换字，不另写一张', async () => {
     const t = await signedIn()
     act(() => t.m.shell.toast(toast('a', { title: '旧的' })))

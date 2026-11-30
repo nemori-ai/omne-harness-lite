@@ -143,7 +143,7 @@ describe('a session on the paper', () => {
     )
     await settle()
     const [untitled, frozen] = screen.getAllByRole('button')
-    expect(untitled?.textContent).toBe('未命名的会话 ses_0123')
+    expect(untitled?.textContent).toBe('新会话')
     expect(frozen?.textContent).toBe('冻住的已冻结')
   })
 

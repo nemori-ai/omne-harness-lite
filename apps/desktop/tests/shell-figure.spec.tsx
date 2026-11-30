@@ -5,6 +5,7 @@ import type { FigureReport } from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { FigureSeat } from '@omne-harness/ui-kit'
 import { activeSeat, pressSeat } from '../src/page/shell/seats.ts'
+import { RECONNECTING_TEXT } from '../src/page/shell/sidebar.tsx'
 import { current, home, settle, setup } from './support/shell-setup.tsx'
 
 const rect = (left: number, top: number, side: number): DOMRect =>
@@ -87,6 +88,18 @@ describe('外壳：一个页面一个形（FE-I18）', () => {
     const figures = document.querySelectorAll<HTMLElement>('.omne-figure-carried')
     expect(figures).toHaveLength(1)
     expect(figures[0]!.style.width).toBe('56px')
+  })
+})
+
+describe('外壳：听不到服务端时形不说在做事（UR-0453）', () => {
+  it('断开时形停笔，隐藏的状态与侧栏同一句；连上了照形口说的', async () => {
+    const a = reporter('a', 0)
+    const t = await setup({ login: 'signed-in', modules: [a.plugin] })
+    a.report({ doing: 'writing', subject: '整理清单' })
+    act(() => t.connectivity.set('disconnected'))
+    expect(said()).toBe(RECONNECTING_TEXT)
+    act(() => t.connectivity.set('connected'))
+    expect(said()).toBe('Agent 在写：整理清单')
   })
 })
 

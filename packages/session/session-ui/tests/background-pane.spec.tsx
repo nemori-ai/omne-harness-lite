@@ -68,10 +68,11 @@ function pane(calls: readonly BackgroundCallItem[], answer?: Promise<string>) {
 }
 
 describe('a call in 后台 is one process row (C26)', () => {
-  it('the row is the short number in monospace, the intent and a word from the state table', () => {
+  it('the row is the intent and a word from the state table; the short number is in the unfolded action', () => {
     pane([item('b1')])
     const trigger = triggerOf('b1')
-    expect(trigger.querySelector('.omne-background-call-id')?.textContent).toBe('b1')
+    expect(trigger.querySelector('.omne-background-call-id')).toBeNull()
+    expect(detailOf('b1').querySelector('.omne-background-call-id')?.textContent).toBe('b1')
     expect(trigger.querySelector('.omne-background-call-intent')?.textContent).toBe('构建前端产物')
     const word = trigger.querySelector('[data-state-word]')
     expect([word?.getAttribute('data-state-word'), word?.textContent]).toEqual([
@@ -102,7 +103,7 @@ describe('a call in 后台 is one process row (C26)', () => {
     ])
   })
 
-  it('it unfolds in place: the action, the command and its preview on a code surface, the last line, then the detail', () => {
+  it("it unfolds in place: the action, the command and its preview on a code surface, then the detail; the last line is the output's own", () => {
     const { detail } = pane([item('b1')])
     expect(triggerOf('b1').getAttribute('aria-expanded')).toBe('false')
     expect(detailOf('b1').getAttribute('aria-hidden')).toBe('true')
@@ -114,13 +115,12 @@ describe('a call in 后台 is one process row (C26)', () => {
     expect(parts.map(part => part.className || part.tagName)).toEqual([
       'omne-background-call-action',
       'code-surface',
-      'omne-background-call-last',
       'I',
     ])
-    expect(parts[0]?.textContent).toBe('Shell')
+    expect(parts[0]?.textContent).toBe('Shellb1')
     expect(parts[1]?.querySelector('.code-surface-name')?.textContent).toBe('execute')
     expect(parts[1]?.querySelector('pre')?.textContent).toBe('pnpm build')
-    expect(parts[2]?.textContent).toBe('step 3/7')
+    expect(shown.textContent).not.toContain('step 3/7')
     expect(detail).toHaveBeenCalledWith('ref-b1')
     expect(screen.getByTestId('detail-ref-b1')).toBeTruthy()
   })
@@ -135,7 +135,11 @@ describe('a call in 后台 is one process row (C26)', () => {
     ])
     const action = (id: string) =>
       rowOf(id).querySelector('.omne-background-call-action')?.textContent
-    expect([action('b1'), action('b2'), action('b3')]).toEqual(['Files read', 'Files', 'Files'])
+    expect([action('b1'), action('b2'), action('b3')]).toEqual([
+      'Files readb1',
+      'Filesb2',
+      'Filesb3',
+    ])
     expect(rowOf('b1').querySelector('.code-surface')).toBeNull()
     expect(rowOf('b2').querySelector('.code-surface')).toBeNull()
     expect(rowOf('b3').querySelector('.code-surface-name')?.textContent).toBe('预览')
@@ -181,7 +185,7 @@ describe('a call in 后台 is one process row (C26)', () => {
       within(rowOf(id).querySelector<HTMLElement>('.omne-background-call-row')!)
         .getAllByRole('button')
         .map(button => button.getAttribute('aria-label') ?? button.textContent)
-    expect(actions('b1')).toEqual(['b1构建前端产物处理中', '停止'])
+    expect(actions('b1')).toEqual(['构建前端产物处理中', '停止'])
     expect(iconButton(rowOf('b1'), '停止', 'stop').getAttribute('data-size')).toBe('icon-compact')
     expect(actions('b2')).toHaveLength(1)
     expect(actions('b3')).toHaveLength(1)
@@ -314,6 +318,37 @@ describe('the 后台 item of the side area (C26)', () => {
       <SideWithBackground entries={[]} store={idle} tenant="t" session="s" detail={() => null} />,
     )
     expect(container.textContent).toBe('')
+  })
+})
+
+describe('when the last call in the background ends (C26)', () => {
+  it('后台 stays for this session and says it is empty; another session has none', () => {
+    const others = [{ id: 'notes', label: '笔记', node: <p>notes</p> }]
+    const running = storeWith({ kind: 'listed', calls: [item('b1')] }).store
+    const idle = storeWith({ kind: 'listed', calls: [] }).store
+    const side = (store: BackgroundCallsStore, session: string) => (
+      <SideWithBackground
+        entries={others}
+        store={store}
+        tenant="t"
+        session={session}
+        detail={() => null}
+      />
+    )
+    const view = render(side(running, 's'))
+    fireEvent.click(screen.getByRole('button', { name: /^后台/ }))
+    view.rerender(side(idle, 's'))
+    const tab = screen.getByRole('button', { name: /^后台/ })
+    expect(tab.querySelector('.omne-session-side-number')).toBeNull()
+    expect(screen.getByText('没有在后台的调用。')).toBeTruthy()
+    view.rerender(side(idle, 'other'))
+    expect(screen.queryByRole('button', { name: /^后台/ })).toBeNull()
+  })
+
+  it('a call whose output no domain draws keeps its last line', () => {
+    const made = storeWith({ kind: 'listed', calls: [item('b1')] })
+    render(<BackgroundPane store={made.store} tenant="t" session="s" detail={() => []} />)
+    expect(rowOf('b1').querySelector('.omne-background-call-last')?.textContent).toBe('step 3/7')
   })
 })
 

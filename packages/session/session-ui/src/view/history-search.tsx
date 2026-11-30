@@ -31,6 +31,7 @@ import {
 import { sessionName, shownBy } from '../model/session-list.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import { ReadOnEnd } from './read-on-end.tsx'
+import { AGENT_NAME } from './side-frame.tsx'
 import { useSession } from './use-session.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
 import { sessionSearch, sessionSearchHit } from '../parts.ts'
@@ -46,8 +47,8 @@ type Props = Readonly<{
 }>
 
 const KIND: Readonly<Record<SearchHit['kind'], string>> = {
-  'message.user': '我',
-  'message.assistant': 'agent',
+  'message.user': '你',
+  'message.assistant': AGENT_NAME,
   'message.tool': '工具结果',
   'message.system_reminder': '系统提醒',
   'message.tool_internal': '内部工具消息',

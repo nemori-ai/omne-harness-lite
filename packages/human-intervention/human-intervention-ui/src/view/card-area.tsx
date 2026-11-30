@@ -6,6 +6,7 @@ import {
   DotPager,
   LoadingIndicator,
   STATE_LABELS,
+  useArrival,
   WarningIcon,
   type DotMark,
 } from '@omne-harness/ui-kit'
@@ -43,6 +44,11 @@ function shownOf(state: State, sheet: Sheet): Shown[] {
       draft: state.drafts[entry.key] ?? EMPTY_DRAFT,
     })),
     ...sheet.closed.map(closed => ({ kind: 'closed' as const, key: closed.key, closed })),
+    ...sheet.recorded.map(recorded => ({
+      kind: 'recorded' as const,
+      key: recorded.key,
+      recorded,
+    })),
   ]
 }
 
@@ -58,6 +64,7 @@ function inPlace(shown: readonly Shown[], before: readonly string[]): Shown[] {
 /** What a section's dot says: amber while it waits on the person, ink once answered, danger when it was not taken, faint when neutral. */
 function dotOf(card: Shown): Readonly<{ mark: DotMark; word: string }> {
   if (card.kind === 'closed') return { mark: 'quiet', word: STATE_LABELS.closed }
+  if (card.kind === 'recorded') return { mark: 'filled', word: '已记下' }
   const submit = card.entry.submit
   if (submit.kind === 'submitting') return { mark: 'filled', word: '正在提交' }
   if (submit.kind === 'unknown') return { mark: 'quiet', word: STATE_LABELS.unknown }
@@ -107,14 +114,12 @@ function OptionButton({
   main,
   waiting,
   disabled,
-  quiet,
   onPress,
 }: Readonly<{
   option: Exposed
   main: boolean
   waiting: boolean
   disabled: boolean
-  quiet: string | undefined
   onPress: () => void
 }>): JSX.Element {
   const face = (
@@ -122,7 +127,9 @@ function OptionButton({
       variant={main ? 'default' : 'outline'}
       disabled={disabled}
       aria-busy={waiting || undefined}
-      {...(quiet !== undefined && { 'aria-describedby': quiet })}
+      onFocus={event => {
+        if (!event.currentTarget.matches(':focus-visible')) event.preventDefault()
+      }}
       onClick={onPress}
     >
       <RoleGlyph role={option.role} waiting={waiting} />
@@ -153,7 +160,6 @@ function Foot({
   const unanswered = sheet.missing.length > 0 ? sheet.missing : sheet.ready ? [] : sheet.open
   const first = unanswered[0]
   const firstOpen = sheet.open[0]
-  const said = sheet.running || armed
   const linked = !sheet.running && sheet.entries.length > 1
   const held = verdict !== null && (sheet.running || busy(verdict.entry.submit))
   const choice = verdict?.draft.choice
@@ -181,7 +187,6 @@ function Foot({
                 main={at === options.length - 1}
                 waiting={waiting}
                 disabled={held || !option.offered}
-                quiet={waiting ? quiet : undefined}
                 onPress={() => verdict?.pick(option)}
               />
             )
@@ -194,11 +199,11 @@ function Foot({
               </Button>
             )}
             <Button
-              variant={armed ? 'destructive' : 'default'}
+              variant="default"
               {...humanInterventionPaperFootSubmit.props}
               disabled={!sheet.ready}
               aria-busy={sheet.running || undefined}
-              {...(said && { 'aria-describedby': quiet })}
+              {...(armed && { 'aria-describedby': quiet })}
               onClick={submit}
             >
               {sheet.running ? <LoadingIndicator /> : <DoneIcon aria-hidden="true" />}
@@ -207,19 +212,19 @@ function Foot({
           </>
         )}
       </div>
-      {sheet.running ? (
-        <p id={quiet} className="hitl-quiet" role="status">
-          正在提交……
-        </p>
-      ) : armed ? (
-        <p id={quiet} className="hitl-quiet" role="status">
-          <span className="hitl-arming">
-            <WarningIcon aria-hidden="true" />
-            <strong>选了有持续效果的一档：以后同一类动作照它处理。</strong>
-          </span>
-        </p>
-      ) : null}
+      {armed ? <Arming id={quiet} /> : null}
     </div>
+  )
+}
+
+function Arming({ id }: Readonly<{ id: string }>): JSX.Element {
+  const line = useRef<HTMLParagraphElement>(null)
+  useArrival(line)
+  return (
+    <p ref={line} id={id} className="hitl-quiet hitl-arming" role="status">
+      <WarningIcon aria-hidden="true" />
+      选了有持续效果的一档：以后同一类动作照它处理。
+    </p>
   )
 }
 
@@ -343,7 +348,7 @@ export function CardArea({ driver, state, group }: Props): JSX.Element | null {
             shown={card.key === current}
             optionsAsButtons={buttons !== null}
             cancels={cancels}
-            disabled={card.kind === 'closed' || sheet.running || busy(card.entry.submit)}
+            disabled={card.kind !== 'pending' || sheet.running || busy(card.entry.submit)}
             driver={driver}
             onDraft={value => driver.draft(card.key, value)}
           />

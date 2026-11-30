@@ -119,7 +119,7 @@ describe('钮式：一节、露在外面的选项少而短', () => {
     expect(button('本次放行').querySelector('[data-loading-indicator], svg')).not.toBeNull()
     expect(glyphOf(button('本次放行'))).not.toBe('done')
     expect(button('本次不放行').disabled).toBe(true)
-    expect(screen.getByText('正在提交……')).toBeTruthy()
+    expect(screen.getByRole('status', { name: '正在提交' })).toBeTruthy()
     sent.answer(DECIDED(offering(...ALL)))
     await settle()
     expect(document.querySelector('.hitl-paper')).toBeNull()
@@ -149,27 +149,20 @@ describe('钮式：一节、露在外面的选项少而短', () => {
   })
 })
 
-describe('「自己写，或不回答」与「这一类动作」两个折叠', () => {
-  it('keeps 用自己的话回答 and 不回答这一题 in a quiet fold below the options, closed at first', async () => {
+describe('自己的话、不回答与「这一类动作」', () => {
+  it('keeps the line for own words always there below the options, 不回答这一题 beside it; no fold', async () => {
     await listed([questionItem()])
-    const fold = button('自己写，或不回答')
-    expect(fold.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(fold)
-    expect(fold.getAttribute('aria-expanded')).toBe('true')
-    expect(
-      screen
-        .getAllByRole('radio')
-        .map(radio => radio.querySelector('.omne-choice-label')?.textContent),
-    ).toEqual(['用自己的话回答', '不回答这一题'])
+    expect(screen.queryByRole('button', { name: '自己写，或不回答' })).toBeNull()
+    expect(screen.getByRole('textbox', { name: '用自己的话回答' })).toBeTruthy()
+    expect(button('不回答这一题').getAttribute('aria-pressed')).toBe('false')
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
+    expect(footNames()).toEqual(['主干', '下一版'])
   })
 
-  it('choosing a row in the fold turns the buttons into 取消 and 提交; 提交 sends that choice', async () => {
+  it('writing in the line turns the buttons into 取消 and 提交; 提交 sends the words', async () => {
     const fake = await listed([questionItem()])
-    fireEvent.click(button('自己写，或不回答'))
-    fireEvent.click(screen.getByRole('radio', { name: '用自己的话回答' }))
-    expect(footNames()).toEqual(['取消', '提交'])
-    expect(button('提交').disabled).toBe(true)
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '先发主干' } })
+    expect(footNames()).toEqual(['取消', '提交'])
     expect(button('提交').disabled).toBe(false)
     fireEvent.click(button('提交'))
     expect((await fake.next('submit-reply')).body).toMatchObject({
@@ -177,27 +170,22 @@ describe('「自己写，或不回答」与「这一类动作」两个折叠', (
     })
   })
 
-  it('取消 clears the choice, folds the fold and brings the option buttons back; the words stay', async () => {
+  it('取消 clears the choice and brings the option buttons back; the words stay in the line', async () => {
     await listed([questionItem()])
-    fireEvent.click(button('自己写，或不回答'))
-    fireEvent.click(screen.getByRole('radio', { name: '用自己的话回答' }))
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '先发主干' } })
     fireEvent.click(button('取消'))
     expect(footNames()).toEqual(['主干', '下一版'])
-    expect(button('自己写，或不回答').getAttribute('aria-expanded')).toBe('false')
-    expect(screen.queryByRole('radio', { checked: true, hidden: true })).toBeNull()
-    fireEvent.click(button('自己写，或不回答'))
-    fireEvent.click(screen.getByRole('radio', { name: '用自己的话回答' }))
-    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('先发主干')
+    const field = screen.getByRole('textbox') as HTMLTextAreaElement
+    expect(field.value).toBe('先发主干')
+    expect(field.closest('.hitl-field')?.getAttribute('data-chosen')).toBe('false')
+    fireEvent.pointerDown(field)
+    expect(footNames()).toEqual(['取消', '提交'])
   })
 
-  it('不回答这一题 in the fold also turns the buttons into 取消 and 提交, and keeps the fold open', async () => {
+  it('不回答这一题 also turns the buttons into 取消 and 提交, and says what skipping means', async () => {
     const fake = await listed([questionItem()])
-    const fold = button('自己写，或不回答')
-    fireEvent.click(fold)
-    fireEvent.click(screen.getByRole('radio', { name: '不回答这一题' }))
-    fireEvent.click(fold)
-    expect(fold.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(button('不回答这一题'))
+    expect(button('不回答这一题').getAttribute('aria-pressed')).toBe('true')
     expect(footNames()).toEqual(['取消', '提交'])
     fireEvent.click(button('提交'))
     expect((await fake.next('submit-reply')).body).toMatchObject({ reply: { kind: 'decline' } })
@@ -208,7 +196,7 @@ describe('「自己写，或不回答」与「这一类动作」两个折叠', (
     fireEvent.click(button('这一类动作'))
     fireEvent.click(screen.getByRole('radio', { name: '本会话放行' }))
     expect(footNames()).toEqual(['取消', '提交'])
-    expect(button('提交').dataset['variant']).toBe('destructive')
+    expect(button('提交').dataset['variant']).toBe('default')
     expect(screen.getByText('选了有持续效果的一档：以后同一类动作照它处理。')).toBeTruthy()
     fireEvent.click(button('取消'))
     expect(footNames()).toEqual(['本次不放行', '本次放行'])
