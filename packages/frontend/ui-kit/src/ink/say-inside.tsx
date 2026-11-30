@@ -200,7 +200,7 @@ function SayReplyBlock({
     >
       {reply.text !== '' && (
         <div className="omne-say-reply-text">
-          <Prose text={reply.text} isAnimating={reply.state === "coming"} />
+          <Prose text={reply.text} isAnimating={reply.state === 'coming'} />
         </div>
       )}
       {reply.state === 'unknown' && <p className="omne-say-reply-told">{words.replyUnknown}</p>}

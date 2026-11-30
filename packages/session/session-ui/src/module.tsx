@@ -189,7 +189,11 @@ function placesOf(shell: ShellService) {
 
 function workOf(held: SessionWorkStore, scope: string | undefined) {
   return {
-    work: (session: string, revision: string | null, inLine: (position: string) => boolean): ReactNode =>
+    work: (
+      session: string,
+      revision: string | null,
+      inLine: (position: string) => boolean,
+    ): ReactNode =>
       scope === undefined ? null : (
         <SessionWork
           store={held}

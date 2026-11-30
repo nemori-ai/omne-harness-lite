@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import { type DataAttributes } from '../patterns/ai/data-attributes.ts'
 import { dataApart } from './data-apart.ts'

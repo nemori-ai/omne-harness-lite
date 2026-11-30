@@ -289,7 +289,11 @@ describe('what the line says', () => {
 
   it('not known, said to a conversation it knows: the last row has 去对话页', () => {
     frameClock()
-    const { told: hands } = open({ ...NOTE, target: 's1', fate: { kind: 'unknown', openable: true } })
+    const { told: hands } = open({
+      ...NOTE,
+      target: 's1',
+      fate: { kind: 'unknown', openable: true },
+    })
     expect(line().textContent).toBe('不知道有没有发出去，到对话页看一下')
     fireEvent.click(goTo()!)
     expect(hands.onOpen).toHaveBeenCalledOnce()
@@ -891,7 +895,9 @@ describe('the inside of the frame, drawn by a redraw (C3)', () => {
 describe('its field (K3)', () => {
   it('is a field like the others: its own line turns to the focus line, no ring around it', () => {
     expect(cssRule('.omne-say-field')).not.toMatch(/border: 0|padding: 0|background: transparent/)
-    expect(cssRule('.omne-say-field:focus-visible')).toMatch(/border-color: var\(--omne-line-focus\)/)
+    expect(cssRule('.omne-say-field:focus-visible')).toMatch(
+      /border-color: var\(--omne-line-focus\)/,
+    )
     expect(cssRule('.omne-say-field:focus-visible')).toMatch(/outline: none/)
   })
 })
