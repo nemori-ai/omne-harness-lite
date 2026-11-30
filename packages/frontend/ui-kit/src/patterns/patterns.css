@@ -667,7 +667,8 @@
   padding: var(--omne-space-inline) 0;
 }
 .omne-palette-group {
-  padding: var(--omne-space-inline) var(--omne-row-padding) 0;
+  margin-top: var(--omne-space-inline);
+  padding: 0 var(--omne-row-padding);
   color: var(--omne-ink-faint);
   font-size: var(--omne-text-caption);
 }
@@ -695,6 +696,19 @@
   color: var(--omne-ink-muted);
   font-size: var(--omne-text-caption);
 }
+.omne-save-receipt {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 1);
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  white-space: nowrap;
+}
+.omne-save-receipt > svg {
+  flex-shrink: 0;
+  width: var(--omne-icon-compact);
+  height: var(--omne-icon-compact);
+}
 .omne-keycap {
   padding: 0 calc(var(--spacing) * 1.5);
   border: 1px solid var(--omne-line-subtle);
@@ -703,4 +717,68 @@
   font-family: inherit;
   font-size: var(--omne-text-caption);
   white-space: nowrap;
+}
+.omne-rail-pane {
+  display: grid;
+  grid-template-columns: calc(var(--spacing) * 50) minmax(0, 1fr);
+  column-gap: var(--omne-space-page);
+  align-items: start;
+  min-width: 0;
+}
+.omne-rail-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.omne-rail-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--omne-nav-row-height);
+  padding: 0 calc((var(--omne-nav-row-height) - var(--omne-icon-label)) / 2);
+  border-radius: var(--omne-radius-control);
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-ui);
+  line-height: var(--omne-leading-ui);
+  text-align: left;
+  white-space: nowrap;
+}
+.omne-rail-row:hover,
+.omne-rail-row[data-selected='true'] {
+  color: var(--omne-ink-primary);
+}
+.omne-rail-panes {
+  min-width: 0;
+}
+@media (max-width: 1099px) {
+  .omne-rail-pane {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--omne-space-section);
+  }
+  .omne-rail {
+    margin-inline: calc(-1 * var(--omne-space-section));
+    padding: var(--omne-ring-room) var(--omne-space-section);
+    overflow-x: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--omne-space-section),
+      black calc(100% - var(--omne-space-section)),
+      transparent
+    );
+  }
+  .omne-rail > [data-glide-highlight] {
+    display: none;
+  }
+  .omne-rail-rows {
+    flex-direction: row;
+    width: max-content;
+  }
+  .omne-rail-row:hover {
+    background: var(--omne-hover);
+  }
+  .omne-rail-row[data-selected='true'] {
+    background: var(--omne-selected);
+  }
 }

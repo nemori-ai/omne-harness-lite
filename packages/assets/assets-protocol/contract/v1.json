@@ -5,11 +5,12 @@
     "3": "sha256:7be64b15dc032604b467c193e2552ecd24cad5bff312c8bdb22adafd819ac00f",
     "4": "sha256:1b45f07a5e1c2dd8e7467ccd415e2bdb837e856dfaa13132c430fa1d11742e23",
     "5": "sha256:95ec2fa76f35a8e9dacfcdf48d26b08fd2b82cd4ed879f64fe7f4d9d65fa5e6c",
-    "6": "sha256:a705b92f8320db8d8a12c71555111fb617fa41ea8762b408208f8d5f94d16e5f"
+    "6": "sha256:a705b92f8320db8d8a12c71555111fb617fa41ea8762b408208f8d5f94d16e5f",
+    "7": "sha256:63c71114b5ea5f425fdd319a2206fc9f23175738fcda5cb7be9b28cd8864c505"
   },
   "major": 1,
   "name": "assets",
-  "revision": 6,
+  "revision": 7,
   "rules": {
     "observations": {
       "observe-assets": {
@@ -1610,6 +1611,33 @@
                             "kind": "object"
                           }
                         },
+                        "enumLabels": {
+                          "optional": true,
+                          "rule": {
+                            "item": {
+                              "fields": {
+                                "description": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "title": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "value": {
+                                  "rule": {
+                                    "kind": "json"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "kind": "array"
+                          },
+                          "since": 7
+                        },
                         "item": {
                           "rule": {
                             "kind": "text"
@@ -1734,6 +1762,13 @@
                           "rule": {
                             "kind": "revision"
                           }
+                        },
+                        "unit": {
+                          "optional": true,
+                          "rule": {
+                            "kind": "string"
+                          },
+                          "since": 7
                         },
                         "valueSchema": {
                           "rule": {
@@ -2880,6 +2915,33 @@
                               "kind": "object"
                             }
                           },
+                          "enumLabels": {
+                            "optional": true,
+                            "rule": {
+                              "item": {
+                                "fields": {
+                                  "description": {
+                                    "rule": {
+                                      "kind": "string"
+                                    }
+                                  },
+                                  "title": {
+                                    "rule": {
+                                      "kind": "string"
+                                    }
+                                  },
+                                  "value": {
+                                    "rule": {
+                                      "kind": "json"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              "kind": "array"
+                            },
+                            "since": 7
+                          },
                           "item": {
                             "rule": {
                               "kind": "text"
@@ -3004,6 +3066,13 @@
                             "rule": {
                               "kind": "revision"
                             }
+                          },
+                          "unit": {
+                            "optional": true,
+                            "rule": {
+                              "kind": "string"
+                            },
+                            "since": 7
                           },
                           "valueSchema": {
                             "rule": {

@@ -94,7 +94,7 @@ const BODY = { name: 'openrouter', models: [GLM53, GLM52, VISION] }
 const BOTH = { name: 'openrouter', models: [GLM53, GLM52, VISION, JUDGE] }
 
 type Own = Readonly<{ kind: 'unset' } | { kind: 'set'; value: JsonValue }>
-type Write = Readonly<{ kind: string; notice?: Readonly<{ text: string }> }>
+type Write = Readonly<{ kind: string; notice?: Readonly<{ kind?: string; text: string }> }>
 type Settings = Readonly<{
   switches?: Own
   efforts?: Own
@@ -235,7 +235,7 @@ it('claims the two model settings, and draws a row for each model of the catalog
   ])
   expect(screen.getByRole('heading', { name: '模型' })).toBeTruthy()
   expect(screen.queryByText(/不能改/u)).toBeNull()
-  expect(screen.getAllByRole('row')).toHaveLength(3)
+  expect(screen.getAllByRole('row')).toHaveLength(4)
   const glm = rowOf('GLM 5.3')
   expect(glm.getByText('z-ai/glm-5.3')).toBeTruthy()
   expect(glm.getByText('收：文字 · 发：文字')).toBeTruthy()
@@ -268,14 +268,21 @@ it('turning a switch writes the whole map of this layer with that model changed'
   ])
 })
 
-it('draws one group for each kind of model, chat first, each with its own rows', async () => {
+const groupsShown = () =>
+  screen.getAllByRole('rowgroup').map(group => ({
+    title: within(group).getByRole('columnheader').textContent,
+    rows: within(group).getAllByRole('row').length - 1,
+  }))
+
+it('draws one group for each kind of model, chat first, each with its own rows, in one table so their columns line up', async () => {
   await shown(BOTH, { switches: UNSET, efforts: UNSET })
-  const groups = screen.getAllByRole('table')
-  expect(groups.map(group => group.getAttribute('aria-label'))).toEqual(['聊天', '判定'])
-  expect(screen.getByRole('heading', { name: '聊天' })).toBeTruthy()
-  expect(screen.getByRole('heading', { name: '判定' })).toBeTruthy()
-  expect(within(groups[0] as HTMLElement).getAllByRole('row')).toHaveLength(3)
-  expect(within(groups[1] as HTMLElement).getAllByRole('row')).toHaveLength(1)
+  expect(screen.getAllByRole('table').map(table => table.getAttribute('aria-label'))).toEqual([
+    '模型',
+  ])
+  expect(groupsShown()).toEqual([
+    { title: '聊天', rows: 3 },
+    { title: '判定', rows: 1 },
+  ])
 })
 
 it('a decisions model shows its question limit, takes no effort, and its switch writes under its own kind', async () => {
@@ -302,10 +309,7 @@ it('a live model shows its session limit under its own group, takes no effort, a
     { name: 'openai', models: [TALK, JUDGE] },
     { switches: UNSET, efforts: UNSET },
   )
-  expect(screen.getAllByRole('table').map(group => group.getAttribute('aria-label'))).toEqual([
-    '判定',
-    '实时',
-  ])
+  expect(groupsShown().map(group => group.title)).toEqual(['判定', '实时'])
   const talk = rowOf('GPT Live')
   expect(talk.getByText('单次至多 1800 秒')).toBeTruthy()
   expect(talk.queryByRole('combobox')).toBeNull()
@@ -368,7 +372,34 @@ it('while a write is out the switches wait; a refused one says why; an unknown o
       write: { kind: 'unknown', notice: { text: '不知道写没写进去。' } },
     }),
   )
-  expect(document.querySelector('[data-inline-notice]')?.getAttribute('data-tone')).toBe('caution')
+  expect(document.querySelector('[data-inline-notice]')?.getAttribute('data-tone')).toBe('neutral')
+  fireEvent.click(screen.getByRole('button', { name: '再确认' }))
+  expect(fake.confirms).toEqual(['k-switches'])
+})
+
+it('a write a row made that did not land says, under that row, what was not done to which model and why', async () => {
+  const fake = await shown(BODY, { switches: UNSET, efforts: UNSET })
+  fireEvent.click(rowOf('GLM 5.3').getByRole('switch', { name: '启用 GLM 5.3' }))
+  act(() =>
+    fake.change({
+      switches: UNSET,
+      efforts: UNSET,
+      write: { kind: 'refused', notice: { kind: 'unavailable', text: '没有发出去。' } },
+    }),
+  )
+  const notice = screen.getByText('GLM 5.3 没有停用：连不上服务，没有发出去。')
+  expect(notice.closest('[data-inline-notice]')?.getAttribute('data-tone')).toBe('caution')
+  const below = notice.closest('tr')?.previousElementSibling
+  expect(below?.textContent).toContain('GLM 5.3')
+  expect(screen.getAllByText(/没有发出去/u)).toHaveLength(1)
+  act(() =>
+    fake.change({
+      switches: UNSET,
+      efforts: UNSET,
+      write: { kind: 'unknown', notice: { text: '结果未知，正在确认。' } },
+    }),
+  )
+  expect(screen.getByText('GLM 5.3 的停用：结果未知，正在确认。')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '再确认' }))
   expect(fake.confirms).toEqual(['k-switches'])
 })

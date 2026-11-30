@@ -8,6 +8,7 @@ import { SchedulePage } from '../src/index.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient, type Call, type FakeClient } from './fixtures/fake-client.ts'
 import { stubInView } from './fixtures/in-view.ts'
+import { stubSized } from './fixtures/sized.ts'
 
 type Client = ClientOf<ScheduleProtocol>
 const OPERATIONS = Object.keys(scheduleProtocol.operations)
@@ -96,7 +97,7 @@ it('L1 each schedule is a row: its name, a word only when it is not in effect an
 })
 
 it.each([
-  [{ control: 'active', standing: 'blocked' }, '暂时受阻', '2026-11-30 17:00'],
+  [{ control: 'active', standing: 'blocked' }, '暂时受阻', '接上后再算'],
   [{ control: 'active', standing: 'terminallyInvalidated' }, '永久失效', '2026-11-30 17:00'],
   [{ control: 'paused', standing: 'blocked' }, '暂停', '暂停中'],
   [{ control: 'superseded', standing: 'ready' }, '已被取代', '没有下一次'],
@@ -129,9 +130,24 @@ it('P0 an opened schedule has its name and its next times as parts', async () =>
   expect(on('schedule.upcoming')[0]?.classList.contains('schedule-upcoming')).toBe(true)
 })
 
+/** The two reads a page shown again with an empty list sends: the list, and whether ended ones are left. */
+async function bothAgain(fake: FakeClient<Client>) {
+  const calls = [await fake.next('list-schedules'), await fake.next('list-schedules')]
+  const ended = calls.find(call => (call.body as { limit: number }).limit === 1)!
+  return { list: calls.find(call => call !== ended)!, ended }
+}
+
+async function noneEnded(fake: FakeClient<Client>, items: unknown[] = []) {
+  const ended = await fake.next('list-schedules')
+  expect(ended.body).toMatchObject({ terminal: true, cursor: null, limit: 1 })
+  await answer(ended, { outcome: 'succeeded', body: { items, next: null } })
+}
+
 it('L2 no schedule yet: the list says nothing and the reading pane says what will be here', async () => {
-  await listed([])
-  expect(screen.getByText('命令行与 agent 建的日程会列在这里。')).toBeTruthy()
+  const fake = await listed([])
+  expect(screen.queryByText('agent 建的日程会列在这里。')).toBeNull()
+  await noneEnded(fake)
+  expect(screen.getByText('agent 建的日程会列在这里。')).toBeTruthy()
   expect(screen.queryByText('选一个日程看它的安排。')).toBeNull()
   expect(workspace().getAttribute('data-empty')).toBe('true')
   expect(document.querySelector('.list-reading-list')?.textContent).toBe('')
@@ -150,7 +166,21 @@ it('L3 a list that cannot be read says why in a notice and reads again on 重试
     outcome: 'succeeded',
     body: { items: [], next: null },
   })
-  expect(screen.getByText('命令行与 agent 建的日程会列在这里。')).toBeTruthy()
+  await noneEnded(fake)
+  expect(screen.getByText('agent 建的日程会列在这里。')).toBeTruthy()
+})
+
+it('L2b only ended schedules are left: the reading pane says there is none current and where the ended ones are', async () => {
+  const fake = await listed([])
+  await noneEnded(fake, [{ ...MONTHLY, control: 'exhausted' }])
+  expect(screen.getByText('没有当前的日程；已结束的在「全部，含已结束的」里。')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '全部，含已结束的' }))
+  await answer(await fake.next('list-schedules'), {
+    outcome: 'succeeded',
+    body: { items: [], next: null },
+  })
+  expect(screen.getByText('agent 建的日程会列在这里。')).toBeTruthy()
+  expect(listCalls(fake)).toBe(3)
 })
 
 it.each([
@@ -237,12 +267,16 @@ it('D1 picking one opens its record: the name, who made it and how long ago, its
   })
   expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('月报提醒')
   const byline = screen.getByRole('heading', { level: 2 }).nextElementSibling
-  expect(byline?.textContent).toMatch(/^agent（会话 ses_1）建的 · \S/)
+  expect(byline?.textContent).toMatch(/^agent 在会话 ses_1 里建的 · \S/)
   expect(byline?.querySelector('time')?.getAttribute('dateTime')).toBe('2026-11-17T03:00:00Z')
   const facts = screen.getByLabelText('日程详情').textContent
   expect(facts).toContain('状态生效')
   expect(facts).toContain('能否运行能按时运行')
-  expect(facts).toContain('下一次2026-11-30 17:00（cn-legal-holidays，版本 2026.1）')
+  expect(facts).toContain('下一次2026-11-30 17:00修订')
+  expect(
+    screen.getByText('按 cn-legal-holidays，版本 2026.1；到点时按当时的定义重新核'),
+  ).toBeTruthy()
+  expect(screen.getByLabelText('时间表').textContent).not.toContain('cn-legal-holidays')
   expect(facts).toContain('修订2')
   expect(facts).not.toContain('凭什么生效')
   expect(screen.getByLabelText('时间表').children).toHaveLength(2)
@@ -282,7 +316,7 @@ it.each([
 
 it.each([
   [{ kind: 'human' }, '你建的'],
-  [{ kind: 'agent', session: 'ses_2' }, 'agent（会话 ses_2）建的'],
+  [{ kind: 'agent', session: 'a174d50a474c38d227643f01' }, 'agent 在会话 a174d50a 里建的'],
   [{ kind: 'system' }, '系统建的'],
 ])(
   'D2 the author %o reads in the byline as who made it, and no fact says what it took effect on',
@@ -340,4 +374,154 @@ it('D6 回到列表 closes the record without reading the list again', async () 
   expect(screen.getByText('选一个日程看它的安排。')).toBeTruthy()
   expect(row('月报提醒').getAttribute('aria-current')).toBeNull()
   expect(listCalls(fake)).toBe(1)
+})
+
+it('L7 the page shown again reads the list again behind the rows shown, and what an agent made meanwhile is listed', async () => {
+  const sized = stubSized()
+  const fake = await listed([])
+  await noneEnded(fake)
+  act(() => sized.hide())
+  act(() => sized.hide())
+  expect(listCalls(fake)).toBe(2)
+  act(() => sized.show())
+  const { list: again, ended } = await bothAgain(fake)
+  expect(again.body).toMatchObject({ terminal: false, cursor: null })
+  expect(screen.queryByRole('status', { name: '读取中' })).toBeNull()
+  await answer(again, { outcome: 'succeeded', body: { items: [MONTHLY], next: null } })
+  expect(row('月报提醒')).toBeTruthy()
+  expect(ended.body).toMatchObject({ terminal: true, limit: 1 })
+  expect(listCalls(fake)).toBe(4)
+})
+
+it('L7b the page first laid out is not read twice; shown again with one open, the record and its times are read too', async () => {
+  const sized = stubSized()
+  const fake = await listed([MONTHLY])
+  act(() => sized.show())
+  expect(listCalls(fake)).toBe(1)
+  const { read, preview } = await picked(fake)
+  await answer(read, { outcome: 'succeeded', body: DETAIL })
+  await answer(preview, { outcome: 'succeeded', body: { upcoming: [NEXT], complete: true } })
+  act(() => sized.hide())
+  act(() => sized.show())
+  await answer(await fake.next('list-schedules'), {
+    outcome: 'succeeded',
+    body: { items: [MONTHLY], next: null },
+  })
+  expect((await fake.next('read-schedule')).body).toMatchObject({ schedule: 'sch_monthly' })
+  expect((await fake.next('preview')).body).toMatchObject({ count: 5 })
+  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('月报提醒')
+})
+
+it('D6b back from a schedule puts the focus on its row', async () => {
+  const fake = await listed([MONTHLY, WEEKLY])
+  await picked(fake)
+  fireEvent.click(screen.getByRole('button', { name: '回到列表' }))
+  expect(document.activeElement).toBe(row('月报提醒'))
+})
+
+it('D2b an agent’s session is named by its title, its whole reference in the tooltip, and goes back to it', async () => {
+  const fake = createFakeClient<Client>(OPERATIONS)
+  const opened: unknown[] = []
+  const asked: unknown[] = []
+  const source = {
+    read: (tenant: unknown, sessions: readonly string[]) => {
+      asked.push(sessions)
+      return Promise.resolve(new Map([[sessions[0]!, '帮我建一个月报日程']]))
+    },
+  }
+  render(
+    <SchedulePage
+      client={fake.client}
+      tenant={TENANT}
+      titles={{ get: () => source, subscribe: () => () => undefined }}
+      onOpenSession={(...args) => opened.push(args)}
+    />,
+  )
+  await answer(await fake.next('list-schedules'), {
+    outcome: 'succeeded',
+    body: { items: [MONTHLY], next: null },
+  })
+  const { read } = await picked(fake)
+  await answer(read, { outcome: 'succeeded', body: DETAIL })
+  const byline = screen.getByRole('heading', { level: 2 }).nextElementSibling!
+  expect(byline.textContent).toMatch(/^agent 在会话「帮我建一个月报日程」里建的 · \S/)
+  expect(asked).toEqual([['ses_1']])
+  const link = within(byline as HTMLElement).getByRole('button', { name: '「帮我建一个月报日程」' })
+  expect(link.getAttribute('title')).toBe('ses_1')
+  fireEvent.click(link)
+  expect(opened).toEqual([['ses_1']])
+})
+
+it('D2c 刷新 keeps the title last read on the line until it is read again', async () => {
+  const fake = createFakeClient<Client>(OPERATIONS)
+  let reads = 0
+  const source = {
+    read: (tenant: unknown, sessions: readonly string[]) => {
+      reads += 1
+      return reads === 1
+        ? Promise.resolve(new Map([[sessions[0]!, '帮我建一个月报日程']]))
+        : new Promise<ReadonlyMap<string, string | null>>(() => undefined)
+    },
+  }
+  render(
+    <SchedulePage
+      client={fake.client}
+      tenant={TENANT}
+      titles={{ get: () => source, subscribe: () => () => undefined }}
+    />,
+  )
+  await answer(await fake.next('list-schedules'), {
+    outcome: 'succeeded',
+    body: { items: [MONTHLY], next: null },
+  })
+  const { read } = await picked(fake)
+  await answer(read, { outcome: 'succeeded', body: DETAIL })
+  fireEvent.click(screen.getByRole('button', { name: '刷新' }))
+  await answer(await fake.next('list-schedules'), {
+    outcome: 'succeeded',
+    body: { items: [MONTHLY], next: null },
+  })
+  await answer(await fake.next('read-schedule'), { outcome: 'succeeded', body: DETAIL })
+  expect(reads).toBe(2)
+  const byline = screen.getByRole('heading', { level: 2 }).nextElementSibling!
+  expect(byline.textContent).toMatch(/^agent 在会话「帮我建一个月报日程」里建的 · \S/)
+})
+
+it('D1d a blocked schedule writes no next time that has gone by', async () => {
+  const fake = await listed([{ ...MONTHLY, standing: 'blocked' }])
+  const { read } = await picked(fake)
+  await answer(read, { outcome: 'succeeded', body: { ...DETAIL, standing: 'blocked' } })
+  expect(screen.getByLabelText('日程详情').textContent).toContain('下一次接上后再算')
+  expect(screen.getByLabelText('日程详情').textContent).not.toContain('2026-11-30 17:00')
+})
+
+it('L7c an empty list shown again asks again whether ended ones are left, behind the sentence shown', async () => {
+  const sized = stubSized()
+  const fake = await listed([])
+  await noneEnded(fake)
+  act(() => sized.hide())
+  act(() => sized.show())
+  const { list, ended } = await bothAgain(fake)
+  await answer(list, { outcome: 'succeeded', body: { items: [], next: null } })
+  expect(screen.getByText('agent 建的日程会列在这里。')).toBeTruthy()
+  await answer(ended, {
+    outcome: 'succeeded',
+    body: { items: [{ ...MONTHLY, control: 'stopped' }], next: null },
+  })
+  expect(screen.getByText('没有当前的日程；已结束的在「全部，含已结束的」里。')).toBeTruthy()
+})
+
+it('L4b the next page of the list in flight is reading at the end; one that cannot be read says why with 重试', async () => {
+  const fake = await listed([MONTHLY], 'c1')
+  act(() => inView.enter())
+  const more = await fake.next('list-schedules')
+  expect(screen.getByRole('status', { name: '读取中' })).toBeTruthy()
+  expect(document.querySelector('p [role=status]')).toBeNull()
+  await answer(more, { outcome: 'unavailable' })
+  expect(row('月报提醒')).toBeTruthy()
+  fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: '重试' }))
+  const again = await fake.next('list-schedules')
+  expect(again.body).toMatchObject({ cursor: 'c1' })
+  await answer(again, { outcome: 'succeeded', body: { items: [WEEKLY], next: null } })
+  expect(row('未命名')).toBeTruthy()
 })

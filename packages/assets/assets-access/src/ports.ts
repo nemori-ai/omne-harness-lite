@@ -72,6 +72,8 @@ export type SettingView = Readonly<{
         effective: Readonly<{ value: Presence; source: Layer | null }>
         lockedBy: 'organization' | null
         editable: Editable
+        enumLabels?: readonly Readonly<{ value: SettingJson; title: string; description: string }>[]
+        unit?: string
       }>
     | Readonly<{
         kind: 'permission'

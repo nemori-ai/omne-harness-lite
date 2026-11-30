@@ -87,6 +87,9 @@ export type SessionBlockSubject = Readonly<{
   content: unknown
   /** Which representation the model read of this block in its latest request, when known. */
   read?: 'original' | 'fitted' | 'derived' | 'transcript'
+  preview?: true
+  openPreview?: () => void
+  openWeb?: (url: string) => void
 }>
 
 const BLOCK_EXAMPLE = [
@@ -105,6 +108,7 @@ const TOOL_CALL_EXAMPLE = [
 
 export const SESSION_COMPOSER_ATTACHMENTS = 'session.composer-attachments'
 export const SESSION_BLOCK_RENDER = 'session.block-render'
+export const SESSION_FILE_NAME = 'session.file-name'
 export const SESSION_TOOL_CALL = 'session.tool-call'
 
 export const TOOL_NAMES = 'tool.tools'
@@ -125,6 +129,28 @@ export const sessionBlockRender: RenderPoint<SessionBlockSubject> = defineRender
   subject:
     'one block of a message: session, message and block, its ids; content, the block as the history holds it; read, which form of it the model read last (original, fitted, derived or transcript), when known',
   example: BLOCK_EXAMPLE,
+})
+
+export type SessionFileNameSubject = Readonly<{
+  session: string
+  message: string
+  block: string
+  content: unknown
+}>
+
+export const sessionFileName: RenderPoint<SessionFileNameSubject> = defineRenderPoint({
+  name: SESSION_FILE_NAME,
+  title: '文件的名字',
+  key: 'the kind of the block, such as file',
+  summary:
+    'The name a person knows a file of a message by, as plain text, where the block itself is not drawn: the title of its preview tab.',
+  subject:
+    'one block of a message: session, message and block, its ids; content, the block as the history holds it',
+  example: [
+    '{"point":"session.file-name","key":"file","module":"file-name.js","export":"name"}',
+    'file-name.js:',
+    'export const name = ({ React }) => ({ subject, generic }) => subject.content.name ?? generic()',
+  ].join('\n'),
 })
 
 /** One call of a tool, as the transcript holds it. */

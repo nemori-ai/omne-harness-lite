@@ -479,6 +479,7 @@ export type ReleaseFacts = Readonly<{
         session: string;
     }>;
     gate: GateRef;
+    ceiling?: 'ask' | 'deny' | undefined;
 }>;
 export type ReleaseBasis = Readonly<{
     verdict: string;

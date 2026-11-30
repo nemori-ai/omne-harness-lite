@@ -11,6 +11,7 @@ import {
 } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { useMemo, type ReactNode } from 'react'
+import type { PrintDocument } from './model/preview-document.ts'
 import type { Drafts } from './model/attachment-tray.ts'
 import { MEDIA_OBJECT, type PlacedReference, type Placing } from './model/files-intake.ts'
 import { createPictureIntake, type PictureIntake } from './model/picture-intake.ts'
@@ -22,7 +23,7 @@ import type { AssetPort } from './view/asset-body.ts'
 import { AttachmentTrayView } from './view/attachment-tray.tsx'
 import { CanvasFiles, CanvasObject, type CanvasFrame } from './view/canvas.tsx'
 import { ConverterBlock } from './view/converter-block.tsx'
-import { MEDIA_BLOCKS } from './view/media-block.tsx'
+import { FileName, MEDIA_BLOCKS } from './view/media-block.tsx'
 import { browserMicrophone } from './view/microphone.ts'
 
 export { mediaParts } from './parts.ts'
@@ -45,6 +46,9 @@ export type MediaBlockSubject = Readonly<{
   message: string
   block: string
   content: unknown
+  preview?: true
+  openPreview?: () => void
+  openWeb?: (url: string) => void
   /** Which representation the model read of this block in its latest request, when known. */
   read?: string
 }>
@@ -57,8 +61,10 @@ export type MediaCanvasIntakeSubject = Readonly<{
 }>
 
 export type MediaUiOptions = Readonly<{
+  printDocument?: PrintDocument
   composerAttachments?: PointSink<MediaDraftSubject>
   block?: RenderPointSink<MediaBlockSubject>
+  fileName?: RenderPointSink<Pick<MediaBlockSubject, 'session' | 'message' | 'block' | 'content'>>
   /** Where recordings come from; the browser's microphone when not given. */
   microphone?: Microphone
   screen?: ScreenSource
@@ -119,6 +125,11 @@ export function createMediaUiModule(options: MediaUiOptions = {}) {
           </Scoped>
         ),
       })
+      options.fileName?.put(shell, 'file', ({ scope, subject }) => (
+        <Scoped scope={scope}>
+          {tenant => <FileName client={client} tenant={tenant} content={subject.content} />}
+        </Scoped>
+      ))
       for (const [kind, Block] of Object.entries(MEDIA_BLOCKS))
         options.block?.put(shell, kind, ({ scope, subject }) => (
           <Scoped scope={scope}>
@@ -128,6 +139,10 @@ export function createMediaUiModule(options: MediaUiOptions = {}) {
                 tenant={tenant}
                 content={subject.content}
                 modelRead={subject.read}
+                preview={subject.preview}
+                openPreview={subject.openPreview}
+                openWeb={subject.openWeb}
+                printDocument={options.printDocument}
               />
             )}
           </Scoped>

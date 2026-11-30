@@ -90,7 +90,7 @@ describe('the desktop assembly and the workspace', () => {
       sessionParts(() => true),
       true,
     )
-    expect(await screen.findByRole('combobox', { name: '新会话的工作区' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: '新会话的工作区' })).toBeTruthy()
     expect(shell.items('pages').map(page => page.id)).toEqual([
       'conversation',
       'history-search',
@@ -104,7 +104,7 @@ describe('the desktop assembly and the workspace', () => {
       false,
     )
     expect(screen.getByRole('button', { name: '新建会话' })).toBeTruthy()
-    expect(screen.queryByRole('combobox', { name: '新会话的工作区' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '新会话的工作区' })).toBeNull()
     expect(shell.items('pages').map(page => page.id)).toEqual(['conversation', 'history-search'])
   })
 
@@ -113,7 +113,7 @@ describe('the desktop assembly and the workspace', () => {
       sessionParts(() => true),
       false,
     )
-    expect(screen.queryByRole('combobox', { name: '新会话的工作区' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '新会话的工作区' })).toBeNull()
     expect(shell.items('pages').map(page => page.id)).toEqual([
       'conversation',
       'history-search',

@@ -4,10 +4,18 @@ import {
 } from '@omne-harness/human-intervention-protocol'
 import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
-import { needProtocol, type PointSink } from '@omne-harness/shell-contract'
+import {
+  needPoint,
+  needProtocol,
+  type PointSink,
+  type Reader,
+  type ServiceKey,
+} from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { CardsHub } from './model/cards-hub.ts'
 import { awaitingCount } from './model/cards-machine.ts'
+import type { RunsEnded } from './model/runs-ended.ts'
+import type { SessionTitles } from './model/session-titles.ts'
 import { DecisionsPage } from './view/decisions-page.tsx'
 import { PendingBadge } from './view/pending-badge.tsx'
 import { DetailHost, declareReleaseDetail } from './view/release-detail.tsx'
@@ -20,11 +28,19 @@ const IN_SESSION_ID = 'decisions-in-session'
 
 export type HumanInterventionUiOptions = Readonly<{
   sessionDock?: PointSink<{ readonly session: string }>
+  sessionTitles?: ServiceKey<SessionTitles>
+  runsEnded?: ServiceKey<RunsEnded>
 }>
 
 type UiModule = ReturnType<typeof defineUiModule>
 
-function contribute(shell: ShellService, hub: CardsHub, options: HumanInterventionUiOptions): void {
+function contribute(
+  shell: ShellService,
+  hub: CardsHub,
+  options: HumanInterventionUiOptions,
+  titles: Reader<SessionTitles>,
+  ended: Reader<RunsEnded>,
+): void {
   shell.contribute('pages', {
     id: PAGE_ID,
     title: '待你决定',
@@ -34,7 +50,7 @@ function contribute(shell: ShellService, hub: CardsHub, options: HumanInterventi
     render: ({ scope }) =>
       scope === undefined ? null : (
         <DetailHost.Provider value={shell}>
-          <DecisionsPage hub={hub} tenant={scope} />
+          <DecisionsPage hub={hub} tenant={scope} titles={titles} />
         </DetailHost.Provider>
       ),
   })
@@ -54,7 +70,7 @@ function contribute(shell: ShellService, hub: CardsHub, options: HumanInterventi
     render: ({ scope, subject }) =>
       scope === undefined ? null : (
         <DetailHost.Provider value={shell}>
-          <SessionCards hub={hub} tenant={scope} session={subject.session} />
+          <SessionCards hub={hub} tenant={scope} session={subject.session} ended={ended} />
         </DetailHost.Provider>
       ),
   })
@@ -105,13 +121,15 @@ export function createHumanInterventionUiModule(
     needs: {
       humanIntervention:
         needProtocol<ClientOf<HumanInterventionProtocol>>(humanInterventionProtocol),
+      sessionTitles: needPoint(options.sessionTitles, { optional: true }),
+      runsEnded: needPoint(options.runsEnded, { optional: true }),
     },
-    apply(shell, { humanIntervention: client }) {
+    apply(shell, { humanIntervention: client, sessionTitles, runsEnded }) {
       for (const part of humanInterventionParts) part.declare(shell)
       const hub = new CardsHub({ client })
       const stopFigure = reportAwaiting(shell, hub)
       declareReleaseDetail(shell)
-      contribute(shell, hub, options)
+      contribute(shell, hub, options, sessionTitles, runsEnded)
       return () => {
         stopFigure()
         hub.dispose()

@@ -57,8 +57,8 @@ describe('/goal on the release tree', () => {
         expect(card.question.title).toBe('确认这个目标')
         expect(card.question.description).toContain('## 目的\n把改动说明写进 CHANGELOG')
         expect(card.question.description).toContain('- [A1] 改动说明写进了 CHANGELOG')
-        expect(card.question.options.map(option => option.label)).toEqual(['确认', '不设了'])
-        expect(readConfirmOption(card.question.options[0]!.id)?.base).toEqual({
+        expect(card.question.options.map(option => option.label)).toEqual(['不设了', '确认'])
+        expect(readConfirmOption(card.question.options[1]!.id)?.base).toEqual({
           generation: 0,
           revision: 0,
           live: false,

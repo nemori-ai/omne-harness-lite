@@ -31,6 +31,7 @@ export const releasedGateSchema = z.strictObject({
   id: z.string().min(1),
   title: z.string().min(1),
   default: z.enum(['deny', 'ask', 'auto']),
+  ceiling: z.enum(['ask', 'deny']).optional(),
   commands: z.array(z.string().min(1)),
 })
 export type ReleasedGate = z.infer<typeof releasedGateSchema>
@@ -62,10 +63,15 @@ function gatePolicy(name: string, gate: ReleasedGate) {
     title: `${name}：${gate.title}`,
     description: `控制 ${name} 工具里归「${gate.title}」的命令${commands}。允许调用不代表执行环境可用或操作一定成功。`,
     default: gate.default,
+    ...(gate.ceiling === undefined ? {} : { ceiling: gate.ceiling }),
   })
 }
 
-export function gateRules(gate: Pick<ReleasedGate, 'title' | 'default'> & { description: string }) {
+const UNDER_CEILING = { ask: ['deny', 'ask'], deny: ['deny'] } as const
+
+export function gateRules(
+  gate: Pick<ReleasedGate, 'title' | 'default' | 'ceiling'> & { description: string },
+) {
   return {
     title: gate.title,
     description: gate.description,
@@ -89,7 +95,10 @@ export function gateRules(gate: Pick<ReleasedGate, 'title' | 'default'> & { desc
         [2, 1, 0],
       ],
     },
-    defaultRule: { pick: gate.default, allowedSet: null },
+    defaultRule: {
+      pick: gate.default,
+      allowedSet: gate.ceiling === undefined ? null : [...UNDER_CEILING[gate.ceiling]],
+    },
     effects: [
       { value: 'deny', effect: 'deny' },
       { value: 'ask', effect: 'need-decision' },

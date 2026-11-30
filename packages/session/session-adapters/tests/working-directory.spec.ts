@@ -31,6 +31,7 @@ import {
 } from '../src/cordis/working-directory-commit.ts'
 import {
   createStepDirectory,
+  type DrbDirectoryTargets,
   type StepDirectoryInput,
   type WorkingDirectoryTargets,
 } from '../src/cordis/working-directory-step.ts'
@@ -53,7 +54,7 @@ function workspace(index: number): WorkspaceId {
 const textOf = (id: WorkspaceId) => (workspaceCodec.encode(id) as { value: string }).value
 const blog = { workspace: workspace(1), instance: 'wsi_blog' }
 const shop = { workspace: workspace(2), instance: 'wsi_shop' }
-type Reach = Readonly<{ read?: string; write?: string }>
+type Reach = Readonly<{ read?: string | readonly string[]; write?: string | readonly string[] }>
 const inside = (directory: string): Reach => ({ read: directory, write: directory })
 const attached = (
   at: typeof blog,
@@ -168,6 +169,130 @@ function boundary(
   const at = (snapshot: Snapshot) => step.refresh({ ...access, scope: SCOPE, snapshot })
   return { at, asked }
 }
+
+type Roots = Awaited<ReturnType<DrbDirectoryTargets<string>['roots']>>
+
+/** A session that stands at a DRB, and a boundary whose DRB owner answers `roots`. */
+function drbBoundary(roots: (() => Roots | Promise<Roots>) | undefined) {
+  const asked: unknown[] = []
+  const step = createStepDirectory<string>({
+    defaultDirectory: DEFAULT,
+    targets: () => undefined,
+    ...(roots === undefined
+      ? {}
+      : {
+          drbTargets: () => ({
+            roots: async input => {
+              asked.push(input)
+              return roots()
+            },
+          }),
+        }),
+    recover: async () => ({ kind: 'ready' }),
+  })
+  const at = (drb: string, contextRecords: Records) =>
+    step.refresh({
+      ...access,
+      scope: SCOPE,
+      snapshot: {
+        creation: { workspace: null, workspaceAttachment: null, drb: { drb, basis: 'in-use@1' } },
+        changes: [],
+        contextRecords,
+      } as unknown as Snapshot,
+    })
+  return { at, asked }
+}
+
+describe('the working directory of a session that selected a DRB', () => {
+  const HELD = [registration(true)]
+  const notes = { member: 'm1', directory: '/srv/notes', files: inside('/srv/notes') }
+  const blogRoot = { member: 'm2', directory: '/srv/blog', files: inside('/srv/blog') }
+  const both: Reach = { read: ['/srv/notes', '/srv/blog'], write: ['/srv/notes', '/srv/blog'] }
+  const usable: Roots = { kind: 'usable', roots: [notes, blogRoot], files: both }
+  const value: WorkingDirectory = {
+    state: 'drb',
+    drb: 'drb_1',
+    roots: [notes, blogRoot],
+    directory: '/srv/notes',
+    files: both,
+  }
+
+  it('commits the roots in their order with what they reach together, the first root the directory', async () => {
+    const b = drbBoundary(() => usable)
+    expect(await b.at('drb_1', HELD)).toEqual({ kind: 'commit', value })
+    const { principal, tenant } = access
+    expect(b.asked).toEqual([{ principal, tenant, drb: 'drb_1' }])
+    expect(await b.at('drb_1', [...HELD, committed('step-1', value)])).toEqual({
+      kind: 'refreshed',
+    })
+  })
+
+  it('commits the new value when the order of the roots changed', async () => {
+    const swapped: Roots = { kind: 'usable', roots: [blogRoot, notes], files: both }
+    const b = drbBoundary(() => swapped)
+    expect(await b.at('drb_1', [...HELD, committed('step-1', value)])).toEqual({
+      kind: 'commit',
+      value: { ...value, roots: [blogRoot, notes], directory: '/srv/blog' },
+    })
+  })
+
+  it('starts commands at the server default when no member gives a directory, with the reach the owner answered', async () => {
+    const b = drbBoundary(() => ({ kind: 'usable', roots: [], files: { read: [], write: [] } }))
+    expect(await b.at('drb_1', HELD)).toEqual({
+      kind: 'commit',
+      value: {
+        state: 'drb',
+        drb: 'drb_1',
+        roots: [],
+        directory: DEFAULT,
+        files: { read: [], write: [] },
+      },
+    })
+  })
+
+  it('is selected but unusable, with the DRB and the reason, when the DRB is not in use', async () => {
+    const b = drbBoundary(() => ({ kind: 'refused', reason: 'released' }))
+    expect(await b.at('drb_1', HELD)).toEqual({
+      kind: 'commit',
+      value: { state: 'unusable', drb: 'drb_1', reason: 'released' },
+    })
+  })
+
+  it('fails the step when the owner cannot answer or is not installed, and never falls to the default', async () => {
+    const down = drbBoundary(() => ({ kind: 'unavailable', diagnostic: 'the DRB store is down' }))
+    expect(await down.at('drb_1', HELD)).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'the DRB store is down',
+    })
+    expect(await drbBoundary(undefined).at('drb_1', HELD)).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'the DRB owner is not installed',
+    })
+  })
+
+  it('admits each of its values into the block and refuses a mix of the two unusable shapes', () => {
+    const { schema } = workingDirectoryDescriptor
+    expect(schema.parse(value)).toEqual(value)
+    expect(schema.parse({ state: 'unusable', drb: 'drb_1', reason: 'released' })).toEqual({
+      state: 'unusable',
+      drb: 'drb_1',
+      reason: 'released',
+    })
+    for (const bad of [
+      { state: 'unusable', drb: 'drb_1', workspace: 'w', instance: 'i', reason: 'r' },
+      {
+        state: 'drb',
+        drb: 'drb_1',
+        roots: [{ member: 'm1', directory: '/a' }],
+        directory: '/a',
+        files: {},
+      },
+      { state: 'drb', drb: 'drb_1', roots: [], files: {} },
+    ])
+      expect(schema.safeParse(bad).success, JSON.stringify(bad)).toBe(false)
+    expect(SESSION_WORKING_DIRECTORY.revision).toBe('3')
+  })
+})
 
 describe('the working directory decided at a step boundary', () => {
   const HELD = [registration(true)]

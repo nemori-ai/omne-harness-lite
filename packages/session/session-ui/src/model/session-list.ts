@@ -33,8 +33,9 @@ export type ListEffect = Readonly<{ kind: 'list-sessions'; token: number; cursor
 
 export type ListStep = Readonly<{ list: SessionList; effects: readonly ListEffect[] }>
 
+/** What a session is called to a person; one with no title yet is a new session, its id is not on the surface. */
 export function sessionName(item: ListedSession): string {
-  return item.title ?? `未命名的会话 ${item.session.slice(0, 8)}`
+  return item.title ?? '新会话'
 }
 
 export type Relation = NonNullable<ListedSession['relation']>

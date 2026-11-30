@@ -1,4 +1,5 @@
 import type { TenantId } from '@omne-harness/public-contract'
+import { DOCUMENT_TYPES } from './document-types.ts'
 import { prepareMedium, type Failed, type Ready } from './prepare.ts'
 import { uploadMedium, type Committed, type MediaClient, type Reference } from './upload.ts'
 
@@ -53,6 +54,7 @@ export type TrayDeps = Readonly<{
   newId: () => string
   preview: (file: PickedFile) => string | null
   release: (preview: string) => void
+  notTaken?: string
 }> &
   DraftOf
 
@@ -67,10 +69,10 @@ export const ACCEPTED_TYPES: readonly string[] = [
   'audio/webm',
   'audio/flac',
   'audio/aac',
-  'application/pdf',
+  ...DOCUMENT_TYPES,
 ]
 const SOURCE = 'media'
-const NOT_ACCEPTED = '只能附加图片、语音或 PDF'
+const NOT_ACCEPTED = '此格式不能作为会话附件'
 const kindOf = (mediaType: string): AttachmentKind =>
   mediaType.startsWith('image/') ? 'image' : mediaType.startsWith('audio/') ? 'voice' : 'file'
 
@@ -101,7 +103,9 @@ export class AttachmentTray {
         name: file.name,
         bytes: file.size,
         preview: IMAGE_TYPES.includes(file.type) ? this.#deps.preview(file) : null,
-        state: accepted ? { kind: 'uploading', sent: 0 } : { kind: 'failed', reason: NOT_ACCEPTED },
+        state: accepted
+          ? { kind: 'uploading', sent: 0 }
+          : { kind: 'failed', reason: this.#deps.notTaken ?? NOT_ACCEPTED },
       }
     })
     this.#changed([...this.#items, ...added])

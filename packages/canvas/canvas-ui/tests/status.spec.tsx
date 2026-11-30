@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
-import { canvas, handle, item, opened, page, pile, screen } from './fixtures/canvas.tsx'
+import { canvas, handle, item, opened, page, pile, reread, screen } from './fixtures/canvas.tsx'
 
 beforeAll(stubAnimation)
 afterEach(cleanup)
@@ -78,6 +78,18 @@ describe('the status bar under the paper says what is looked at', () => {
     over(surface())
     expect(says()).toMatch(/^便签agent/u)
     blur()
+    expect(says()).toBeNull()
+  })
+
+  it('stops saying a page under the pointer once it is taken away or put in a pile', async () => {
+    const world = await opened(canvas([A, B]))
+    over(page('a'))
+    focusOn(handle('b'))
+    world.fake.observations[0]?.frame()
+    await reread(world, canvas([B]))
+    expect(says()).toMatch(/^便签agent/u)
+    world.fake.observations[0]?.frame()
+    await reread(world, canvas([{ ...B, pile: 'p' }], [pile('p', { name: '周报' })]))
     expect(says()).toBeNull()
   })
 

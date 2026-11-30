@@ -11,25 +11,15 @@ export type McpStatus = Pick<Client, 'read-endpoint' | 'refresh-endpoint'> &
 
 export type McpNotice = Readonly<{ kind: 'refused' | 'unavailable' | 'unknown'; text: string }>
 
-export type McpPermission = Readonly<{
-  kind: 'permission'
-  declaration: Readonly<{ title: string }>
-  choices: readonly Readonly<{ value: string; label: string }>[]
-  own: string | null
-  effective:
-    | Readonly<{ kind: 'value'; value: string }>
-    | Readonly<{ kind: 'prohibited' | 'empty-bound' }>
-  editable: Readonly<{ kind: 'yes' | 'no' }>
-}>
-
 export type McpWrite =
   | Readonly<{ kind: 'none' | 'submitting' | 'succeeded' }>
   | Readonly<{ kind: 'unknown'; confirming: boolean; notice: McpNotice }>
   | Readonly<{ kind: 'unconfirmed' | 'refused'; notice: McpNotice }>
 
+/** One setting of an endpoint; the page draws every one with the default part `Row`. */
 export type McpRow = Readonly<{
   key: string
-  view: McpPermission | Readonly<{ kind: 'ordinary' | 'secret'; item: string }>
+  view: Readonly<{ kind: 'permission' | 'ordinary' | 'secret'; item: string; revision: string }>
   read: Readonly<{ kind: 'read' | 'reading' | 'failed' }>
   write: McpWrite
 }>
@@ -43,6 +33,24 @@ export type McpCreating =
   | Readonly<{ kind: 'done'; text: string }>
   | Readonly<{ kind: 'refused'; notice: McpNotice }>
 
+/** Where the last enable, disable or remove of one endpoint stands. */
+export type McpAssetAction =
+  | Readonly<{ kind: 'none' | 'submitting' }>
+  | Readonly<{ kind: 'unknown'; confirming: boolean; notice: McpNotice }>
+  | Readonly<{ kind: 'done'; text: string }>
+  | Readonly<{ kind: 'refused'; notice: McpNotice }>
+
+/** An endpoint as an asset: whether it is in use, whether the deployment brought it, and its action. */
+export type McpAsset = Readonly<{
+  row: Readonly<{ name: string; enabled: boolean; origin: 'customized' | 'official' }>
+  action: McpAssetAction
+}>
+
+export type McpAssets =
+  | Readonly<{ kind: 'reading' }>
+  | Readonly<{ kind: 'unreadable'; notice: McpNotice }>
+  | Readonly<{ kind: 'read'; entries: readonly McpAsset[] }>
+
 export type McpSnapshot =
   | Readonly<{ kind: 'reading' }>
   | Readonly<{ kind: 'unreadable'; notice: McpNotice }>
@@ -50,6 +58,7 @@ export type McpSnapshot =
       kind: 'read'
       holdings: readonly McpEndpoint[]
       partial: boolean
+      assets: McpAssets
       creating: McpCreating
     }>
 
@@ -64,13 +73,14 @@ export type McpView = Readonly<{
   subscribe: (listener: () => void) => () => void
   getSnapshot: () => McpSnapshot
   read: () => void
-  set: (key: string, pick: string) => void
   setValue: (key: string, value: McpText) => void
   setSecret: (key: string, secret: string) => void
   createFromData: (name: string, body: McpBody) => void
   confirmCreate: () => void
-  clear: (key: string) => void
   confirm: (key: string) => void
+  setEnabled: (name: string, enabled: boolean) => void
+  remove: (name: string) => void
+  confirmAsset: (name: string) => void
   close: () => void
   Row: ComponentType<{ rowKey: string }>
 }>

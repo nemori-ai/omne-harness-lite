@@ -40,6 +40,8 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Canvas/lock:deny',
         'Canvas/read:auto',
         'Code/run:auto',
+        'DRB/delete:ask',
+        'DRB/release:ask',
         'Files/read:auto',
         'Files/write:ask',
         'Goal/propose:auto',
@@ -78,6 +80,9 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Web/fetch:ask',
         'Web/read:auto',
       ])
+      // A gate its owner bounds at ask (DRB release and delete) offers only deny and ask.
+      const boundOf = (value: (typeof permissions)[number]) =>
+        nameOf(value.owner) === 'DRB' ? ['deny', 'ask'] : null
       for (const value of permissions)
         expect(value).toMatchObject({
           kind: 'permission',
@@ -85,7 +90,7 @@ it('a login principal sets the Shell run permission to deny on the release tree 
           declaration: { title: expect.any(String), appliesAt: expect.any(String) },
           own: null,
           effective: { kind: 'value', value: value.default, source: 'default' },
-          bound: null,
+          bound: boundOf(value),
           editable: { kind: 'yes' },
         })
       const before = await face.describe(item)

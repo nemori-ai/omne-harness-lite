@@ -39,12 +39,12 @@ afterEach(() => {
 })
 
 function Transcript({ rows = 0 }: { readonly rows?: number }) {
-  const { scroller, onScroll } = useFollowBottom(rows)
+  const { scroller, onScroll } = useFollowBottom(null, rows)
   return <div data-testid="transcript" ref={scroller} onScroll={onScroll} />
 }
 
 function WithEnd({ rows = 0 }: { readonly rows?: number }) {
-  const { scroller, onScroll } = useFollowBottom(rows)
+  const { scroller, onScroll } = useFollowBottom(null, rows)
   return (
     <div data-testid="transcript" ref={scroller} onScroll={onScroll}>
       <div data-testid="row" />
@@ -54,7 +54,7 @@ function WithEnd({ rows = 0 }: { readonly rows?: number }) {
 }
 
 function Growing({ extra }: { readonly extra: boolean }) {
-  const { scroller, onScroll } = useFollowBottom()
+  const { scroller, onScroll } = useFollowBottom(null)
   return (
     <div data-testid="transcript" ref={scroller} onScroll={onScroll}>
       <div data-testid="row" />
@@ -224,4 +224,49 @@ it('watches rows that come later too', async () => {
   view.rerender(<Growing extra />)
   await new Promise(resolve => setTimeout(resolve, 0))
   expect(observed[0]!.targets).toContain(view.getByTestId('later'))
+})
+
+function Unfolding({ sent }: { readonly sent: string | null }) {
+  const { scroller, onScroll, onClickCapture } = useFollowBottom(sent)
+  return (
+    <div
+      data-testid="transcript"
+      ref={scroller}
+      onScroll={onScroll}
+      onClickCapture={onClickCapture}
+    >
+      <button type="button" aria-expanded="false">
+        展开
+      </button>
+      <button type="button" aria-expanded="false" aria-haspopup="menu">
+        菜单
+      </button>
+    </div>
+  )
+}
+
+it('leaves the transcript where it is when the reader unfolds a row, and follows again once he sends', () => {
+  const view = render(<Unfolding sent={null} />)
+  const element = view.getByTestId('transcript')
+  followedAt(element, 900, 300)
+  element.scrollTop = 600
+
+  fireEvent.click(view.getByText('展开'))
+  sized(element, 1400, 300)
+  observed[0]!.callback()
+  expect(element.scrollTop).toBe(600)
+
+  view.rerender(<Unfolding sent="accept_1" />)
+  expect(element.scrollTop).toBe(1400)
+})
+
+it('keeps following when the reader opens a menu in the transcript', () => {
+  const view = render(<Unfolding sent={null} />)
+  const element = view.getByTestId('transcript')
+  followedAt(element, 900, 300)
+
+  fireEvent.click(view.getByText('菜单'))
+  sized(element, 1400, 300)
+  observed[0]!.callback()
+  expect(element.scrollTop).toBe(1400)
 })

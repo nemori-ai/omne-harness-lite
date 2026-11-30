@@ -19,7 +19,7 @@ function random(seed: number): (n: number) => number {
 
 const LETTERS = 'abcdeiknorst'
 
-it('any run of a name finds it; the tiers that were there before stay first; an empty query ranks as before; and the inputs differ', () => {
+it('any run of a name finds it; the tiers that were there before stay first; an empty query keeps the order of the catalogue; and the inputs differ', () => {
   const pick = random(20261125)
   const word = () =>
     Array.from({ length: 1 + pick(5) }, () => LETTERS[pick(LETTERS.length)]).join('')
@@ -61,7 +61,7 @@ it('any run of a name finds it; the tiers that were there before stay first; an 
       )
         broken['oldFirst']?.push(`${query}:${item.entry.name}`)
     const empty = search(index, '', 'mid', 1000).items.map(item => item.entry.name)
-    if (empty.join() !== [...names].sort().join()) broken['emptyOrder']?.push(names.join())
+    if (empty.join() !== names.join()) broken['emptyOrder']?.push(names.join())
   }
   console.log(`matching inputs ${total}, distinct ${distinct.size}`)
   expect(distinct.size).toBeGreaterThan(3900)

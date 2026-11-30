@@ -1,0 +1,37 @@
+{
+  "name": "@omne-harness/canvas-drb",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The DRB resource kind of a canvas pile: look at it, put an item in, take one out",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@omne-harness/canvas-contract": "workspace:*",
+    "@omne-harness/drb-contract": "workspace:*"
+  },
+  "devDependencies": {
+    "@omne-harness/drb": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

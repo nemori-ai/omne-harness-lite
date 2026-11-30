@@ -3,9 +3,10 @@ import './fixtures/dom.ts'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { parseInstant } from '@omne-harness/utc-instant'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@omne-harness/ui-kit'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   ArchiveStore,
+  archivedStanding,
   archiveText,
   archivedByText,
   unarchiveText,
@@ -91,12 +92,12 @@ describe('the words of an archive (C28)', () => {
     ).toBe('它没有归档')
   })
 
-  it('names how each session was archived, and an unknown way as unknown', () => {
+  it('names how each session was archived when it was not the usual way, and an unknown way as unknown', () => {
     expect(
       (['person', 'auto', 'parent', null] as const).map(by =>
         archivedByText(item('s', { archivedBy: by })),
       ),
-    ).toEqual(['有人归档', '闲置后自动归档', '随上级会话归档', '归档方式不明'])
+    ).toEqual([null, '闲置后自动归档', '随上级会话归档', '归档方式不明'])
   })
 })
 
@@ -122,14 +123,41 @@ describe('the archived list (C29)', () => {
     const { workspaces, loadList } = workspacesWith()
     render(<ArchivedSessions store={store} workspaces={workspaces} tenant={TENANT} />)
     await act(async () => fireEvent.click(screen.getByRole('button', { name: '已归档' })))
-    expect(screen.getByText('title a')).toBeTruthy()
-    expect(screen.getByText('有人归档')).toBeTruthy()
+    expect(screen.getByText('title a').closest('li')?.textContent).toBe('title a')
     await act(async () => fireEvent.click(screen.getByRole('button', { name: '撤销归档' })))
     expect(unarchive).toHaveBeenCalledWith(expect.objectContaining({ session: 'a' }))
     expect(listed).toHaveBeenCalledTimes(2)
     expect(loadList).toHaveBeenCalled()
     expect(screen.getByRole('status').textContent).toBe('已撤销归档')
     expect(screen.getByText('没有已归档的会话。')).toBeTruthy()
+  })
+
+  it('offers finding by title only past a glance of rows, and brings what it opened into view', async () => {
+    const few = clientWith([page([item('a')])])
+    const { workspaces } = workspacesWith()
+    const scrolled = vi.fn()
+    const original = Element.prototype.scrollIntoView
+    Object.assign(Element.prototype, { scrollIntoView: scrolled })
+    onTestFinished(() => {
+      Object.assign(Element.prototype, { scrollIntoView: original })
+    })
+    const measured = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    onTestFinished(() => measured.mockRestore())
+    measured.mockImplementation(function (this: HTMLElement) {
+      const below = this.classList.contains('omne-archived')
+      return { top: below ? 700 : 0, bottom: below ? 900 : 0, height: below ? 200 : 0 } as DOMRect
+    })
+    const { unmount } = render(
+      <ArchivedSessions store={few.store} workspaces={workspaces} tenant={TENANT} />,
+    )
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: '已归档' })))
+    expect(screen.queryByRole('textbox', { name: '按标题里的字找' })).toBeNull()
+    expect(scrolled.mock.calls).toEqual([[{ block: 'end' }]])
+    unmount()
+    const many = clientWith([page(['a', 'b', 'c', 'd', 'e', 'f'].map(letter => item(letter)))])
+    render(<ArchivedSessions store={many.store} workspaces={workspaces} tenant={TENANT} />)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: '已归档' })))
+    expect(screen.getByRole('textbox', { name: '按标题里的字找' })).toBeTruthy()
   })
 
   it('opens in place under its own row, not as an overlay, and reads the list when opened', async () => {
@@ -286,5 +314,28 @@ describe('the end of the archived list reads on by itself, with no 更多 (C29, 
     expect(view.watched()).toEqual([])
     await act(async () => view.enter())
     expect(listed).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('whether the open session is archived, as the client knows it', () => {
+  it('an answer here comes first, then the archived list read, then the directory the search scanned', async () => {
+    const { store } = clientWith([page([item('listed')]), page([])])
+    const scanned = new Set(['scanned'])
+    const heard = vi.fn()
+    const standing = archivedStanding(store, {
+      subscribe: () => () => {},
+      has: (_tenant, session) => scanned.has(session),
+    })
+    standing.subscribe(TENANT, heard)
+    const read = () =>
+      ['listed', 'scanned', 'here', 'neither'].map(session => standing.read(TENANT, session))
+    expect(read()).toEqual([false, true, false, false])
+    await store.load(TENANT, '')
+    expect(read()).toEqual([true, true, false, false])
+    await store.archive(TENANT, 'here')
+    expect(read()).toEqual([false, true, true, false])
+    expect(heard).toHaveBeenCalled()
+    await standing.restore(TENANT, 'scanned')
+    expect(read()).toEqual([false, false, true, false])
   })
 })

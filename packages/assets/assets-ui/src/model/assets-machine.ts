@@ -131,9 +131,12 @@ const SENTENCES: Readonly<Record<Refusal, string>> = {
 }
 
 const NOT_WRITABLE: Readonly<Record<'official' | 'removed', string>> = {
-  official: '这一份是部署装的官方资产，不能停用或移除。',
+  official: '这一份是部署装的官方资产，不能禁用或移除。',
   removed: '这一份已经移除了。',
 }
+
+/** The light receipt of an action that changed nothing; a change itself is seen where it lands. */
+export const NO_CHANGE = '没有变化：已经是这个状态。'
 
 const DONE: Readonly<Record<AssetRequest['kind'], string>> = {
   enable: '已启用。',
@@ -291,7 +294,7 @@ function settle(
     case 'succeeded':
       return reread(record({ kind: 'done', text: DONE[sent.request.kind] }))
     case 'no-change':
-      return reread(record({ kind: 'done', text: '没有变化：已经是这个状态。' }))
+      return reread(record({ kind: 'done', text: NO_CHANGE }))
     case 'not-writable':
       return same(
         record({
@@ -309,7 +312,10 @@ function settle(
           kind: 'unknown',
           sent,
           confirming: false,
-          notice: { kind: 'unknown', text: '结果不明：可能已经改了，也可能没有。认回一下再决定。' },
+          notice: {
+            kind: 'unknown',
+            text: '结果不明：可能已经改了，也可能没有。先确认一次再决定。',
+          },
         }),
       )
     case 'conflict':
@@ -402,6 +408,7 @@ export function stepAssets(state: AssetsState, event: AssetsEvent): AssetsStep {
     case 'create-answered':
     case 'confirm-create':
     case 'confirm-create-answered':
+    case 'dismiss-create':
       return creation(state, event)
   }
 }

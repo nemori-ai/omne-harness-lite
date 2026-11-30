@@ -1,6 +1,6 @@
 import type { ActionItem, ActionLayer } from './slots.ts'
 
-/** The keys of the system and of editing: copy, paste, undo, quit, close, and moving the focus. */
+/** The keys of the system and of editing: copy, paste, undo, reload, quit, close, and moving the focus. */
 export const RESERVED_CHORDS: readonly string[] = Object.freeze([
   'Mod+C',
   'Mod+V',
@@ -8,6 +8,8 @@ export const RESERVED_CHORDS: readonly string[] = Object.freeze([
   'Mod+A',
   'Mod+Z',
   'Mod+Shift+Z',
+  'Mod+R',
+  'Mod+Shift+R',
   'Mod+Q',
   'Mod+W',
   'Tab',
@@ -99,6 +101,7 @@ export function normalChord(chord: string): string {
 }
 
 export const bareChord = (chord: string): boolean => !/(^|\+)(Ctrl|Mod|Alt)\+/u.test(chord)
+const typesNothing = (chord: string): boolean => /(?:^|\+)F\d{1,2}$/u.test(chord)
 const printable = (chord: string): boolean =>
   bareChord(chord) && chord.replace('Shift+', '').length === 1
 
@@ -111,6 +114,7 @@ export function chordLabel(chord: string, mac: boolean): string {
     .replace('Shift+', '⇧')
     .replace('Enter', '↩')
     .replace('Escape', 'Esc')
+    .replace(/(^|[⌘⌃⌥⇧])Plus$/u, '$1+')
 }
 
 export type KeymapRow = Readonly<{ layer: ActionLayer; chord: string; action: string }>
@@ -161,11 +165,12 @@ export type KeyAnswer =
   | Readonly<{ kind: 'action'; action: string; layer: ActionLayer }>
   | Readonly<{ kind: 'ignored' | 'swallowed' | 'typed' | 'leave' | 'nothing' | 'unbound' }>
 
-/** Where one key goes: innermost layer first; an overlay keeps every key; in a field a bare key types, bound or not. */
+/** Where one key goes: innermost layer first; an overlay keeps every key; in a field a bare key but F1–F12 types. */
 export function resolveKey(keymap: readonly KeymapRow[], chord: string, view: KeyView): KeyAnswer {
   if (view.composing) return { kind: 'ignored' }
   for (const layer of layersOf(view)) {
-    if (layer === 'composer' && bareChord(chord) && chord !== 'Escape') return { kind: 'typed' }
+    if (layer === 'composer' && bareChord(chord) && chord !== 'Escape' && !typesNothing(chord))
+      return { kind: 'typed' }
     const hit = actionAt(keymap, layer, chord)
     if (hit !== undefined) return { kind: 'action', action: hit, layer }
     if (layer === 'overlay') return { kind: 'swallowed' }
@@ -178,26 +183,35 @@ export type BindingJudgment =
   | Readonly<{ ok: true; chord: string }>
   | Readonly<{ ok: false; why: string; clash?: string }>
 
-/** Whether a chord can be given to an action: not a reserved key, not a key that types, not one taken where it is seen. */
+/** Whether a chord can be given to an action: not a reserved key, not a key that types, not one taken where it is seen; a clash is named by the title `titleOf` gives, a reserved key as `keyOf` writes it. */
 export function judgeBinding(
   keymap: readonly KeymapRow[],
   action: Pick<ActionItem, 'id' | 'kind' | 'keys'>,
   written: string,
+  titleOf: (id: string) => string | undefined = () => undefined,
+  keyOf: (chord: string) => string = chord => chord,
 ): BindingJudgment {
   const chord = normalChord(written)
   if (action.kind !== 'control' && action.kind !== 'ui')
     return { ok: false, why: '键只能绑到控制与界面动作上' }
   if (RESERVED_CHORDS.includes(chord))
-    return { ok: false, why: `${chord} 是系统或编辑的键，不能绑` }
+    return { ok: false, why: `${keyOf(chord)} 是系统或编辑的键，不能绑` }
   const layer = action.keys?.[0]?.layer ?? 'global'
+  if (layer === 'system' && bareChord(chord))
+    return { ok: false, why: '在任何应用里都按得到的键要带修饰键' }
   if (layer !== 'page' && printable(chord))
     return { ok: false, why: '不带修饰键的字符键会挡住打字，只能绑在「没有打字时」的动作上' }
   const sees = (other: ActionLayer): boolean =>
-    other === layer || other === 'global' || layer === 'global'
+    other === layer ||
+    (layer !== 'system' && other !== 'system' && (other === 'global' || layer === 'global'))
   const clash = keymap.find(
     row => row.chord === chord && row.action !== action.id && sees(row.layer),
   )
-  if (clash !== undefined) return { ok: false, why: `和 ${clash.action} 撞了`, clash: clash.action }
+  if (clash !== undefined) {
+    const named = titleOf(clash.action)
+    const who = named === undefined ? ` ${clash.action} ` : `「${named}」`
+    return { ok: false, why: `和${who}撞了`, clash: clash.action }
+  }
   return { ok: true, chord }
 }
 

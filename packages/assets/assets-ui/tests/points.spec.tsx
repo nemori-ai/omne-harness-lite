@@ -162,7 +162,10 @@ it('往一个类别的 assets.category 下放的项，只在选中这一类时�
     }),
   )
   await showTab('工具')
-  expect(document.querySelector('[data-category-item]')).toBeNull()
+  const visible = [...document.querySelectorAll('[data-category-item]')].filter(
+    item => item.closest('[hidden]') === null,
+  )
+  expect(visible).toEqual([])
   await showTab('模型')
   const item = document.querySelector<HTMLElement>('[data-category-item]')
   expect(item?.textContent).toBe('新建一个model')

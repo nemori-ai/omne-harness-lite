@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
 import { sessionProtocol } from '@omne-harness/session-protocol'
 import { partsOn } from '@omne-harness/shell-contract'
@@ -157,4 +157,21 @@ it('M4 declares its 29 parts when the protocol is served', async () => {
     ['session.transcript.tool-call', 'session.transcript'],
     ['session.transcript.user-message', 'session.transcript'],
   ])
+})
+
+it('侧栏折成窄条时会话列表留一个「新建会话」圆钮：提示带上绑着的键，按它建会话并换到对话页', async () => {
+  const fake = createFakeClient()
+  const mounted = await mountModule(fake.client, TENANT)
+  ;(await fake.next('list-sessions')).answer(listPage([]))
+  const list = mounted.shell.items('sidebar').find(item => item.id === 'session-list')
+  const rail = list?.rail
+  if (rail === undefined) throw new Error('the session list draws nothing on the rail')
+  const { container } = render(<>{rail({ scope: TENANT })}</>)
+  await settle()
+  const button = within(container).getByRole('button', { name: '新建会话' })
+  await act(async () => button.focus())
+  expect((await screen.findByRole('tooltip')).textContent).toMatch(/^新建会话（.+N）$/u)
+  fireEvent.click(button)
+  expect((await fake.next('create-session')).body).not.toHaveProperty('workspace')
+  expect(mounted.shell.page.get()).toBe('conversation')
 })

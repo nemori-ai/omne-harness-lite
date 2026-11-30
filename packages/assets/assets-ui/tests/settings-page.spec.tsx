@@ -141,6 +141,30 @@ it('枚举的点一档就写：写的是独立归属的这一项，值是挑的�
   })
 })
 
+it('枚举的选项写声明给的名字与一句说明，值仍是原值；数写声明给的单位', async () => {
+  const labelled = {
+    ...WHICH,
+    enumLabels: [
+      { value: text('cn'), title: '中国法定节假日', description: '按国务院发布的放假安排。' },
+      { value: text('iso'), title: '只看周末', description: '周六周日休息。' },
+    ],
+  } as SettingView
+  const wait = {
+    ...ordinary(CALENDAR, CALENDAR_GROUP, 'wait', '等多久', schema({ type: text('integer') })),
+    unit: '分钟',
+  } as SettingView
+  await opened([TIMEZONE, labelled, wait])
+  const which = within(row('生效的日历'))
+  expect(which.getAllByRole('radio').map(radio => (radio as HTMLInputElement).value)).toEqual([
+    'cn',
+    'iso',
+  ])
+  expect(which.getByRole('radio', { name: '中国法定节假日' })).toBeTruthy()
+  expect(which.getByText('按国务院发布的放假安排。')).toBeTruthy()
+  expect(which.queryByText('cn')).toBeNull()
+  expect(within(row('等多久')).getByText('分钟')).toBeTruthy()
+})
+
 it('文本的填好再点「设置」：值是填的文本；没填时不能交', async () => {
   const fake = await opened()
   const timezone = within(row('时区'))
@@ -215,7 +239,7 @@ it('读不了时一句话与「重试」，重试从头再读；没有一项时�
   expect(again.body).toMatchObject({ scope: INDEPENDENT, after: null })
   again.answer({ outcome: 'succeeded', body: { items: [], next: null, completeness: 'complete' } })
   await settle()
-  expect(screen.getByText('这一层还没有不属于资产的设置。')).toBeTruthy()
+  expect(screen.getByText('不属于资产的设置会按组列在这里。')).toBeTruthy()
 })
 
 it('P0 the settings page, its groups and its rows carry their parts', async () => {
@@ -223,6 +247,10 @@ it('P0 the settings page, its groups and its rows carry their parts', async () =
   const on = (name: string) => document.querySelectorAll(`[data-omne-part="${name}"]`)
   expect(on('assets.settings-page')[0]?.classList.contains('assets-settings')).toBe(true)
   expect(on('assets.settings-page.group')).toHaveLength(2)
+  expect([...on('assets.settings-page.group')].map(group => group.className)).toEqual([
+    'omne-section',
+    'omne-section',
+  ])
   expect(on('assets.setting')[0]?.tagName).toBe('LI')
   expect(on('assets.setting.control')[0]?.classList.contains('assets-setting-control')).toBe(true)
 })

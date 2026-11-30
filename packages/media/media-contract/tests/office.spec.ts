@@ -1,0 +1,75 @@
+import { crc32 } from 'node:zlib'
+import { describe, expect, it } from 'vitest'
+import { matchesMediaType } from '@omne-harness/media-contract'
+
+function archive(names: readonly string[], flags = 0): Uint8Array {
+  const local: Buffer[] = []
+  const central: Buffer[] = []
+  let offset = 0
+  for (const name of names) {
+    const path = Buffer.from(name)
+    const data = Buffer.from('<root/>')
+    const header = Buffer.alloc(30)
+    header.writeUInt32LE(0x04034b50)
+    header.writeUInt16LE(20, 4)
+    header.writeUInt16LE(flags, 6)
+    header.writeUInt32LE(crc32(data), 14)
+    header.writeUInt32LE(data.length, 18)
+    header.writeUInt32LE(data.length, 22)
+    header.writeUInt16LE(path.length, 26)
+    local.push(header, path, data)
+    const entry = Buffer.alloc(46)
+    entry.writeUInt32LE(0x02014b50)
+    entry.writeUInt16LE(20, 4)
+    entry.writeUInt16LE(20, 6)
+    entry.writeUInt16LE(flags, 8)
+    entry.writeUInt32LE(crc32(data), 16)
+    entry.writeUInt32LE(data.length, 20)
+    entry.writeUInt32LE(data.length, 24)
+    entry.writeUInt16LE(path.length, 28)
+    entry.writeUInt32LE(offset, 42)
+    central.push(entry, path)
+    offset += header.length + path.length + data.length
+  }
+  const directory = Buffer.concat(central)
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50)
+  end.writeUInt16LE(names.length, 8)
+  end.writeUInt16LE(names.length, 10)
+  end.writeUInt32LE(directory.length, 12)
+  end.writeUInt32LE(offset, 16)
+  return Buffer.concat([...local, directory, end])
+}
+
+const base = ['[Content_Types].xml', '_rels/.rels']
+const types = [
+  ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'word/document.xml'],
+  ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xl/workbook.xml'],
+  [
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'ppt/presentation.xml',
+  ],
+] as const
+
+describe('Office publication verifies the package without extracting it', () => {
+  it.each(types)(
+    'accepts a %s package and refuses a different Office document type',
+    (type, main) => {
+      expect(matchesMediaType(type, archive([...base, main]))).toBe(true)
+      expect(matchesMediaType(type, archive([...base, 'other.xml']))).toBe(false)
+      expect(matchesMediaType(type, new Uint8Array([0x50, 0x4b, 3, 4]))).toBe(false)
+    },
+  )
+
+  it('refuses encryption, macros, traversal, duplicate entries and truncated directories', () => {
+    const [type, main] = types[0]
+    for (const bytes of [
+      archive([...base, main], 1),
+      archive([...base, main, 'word/vbaProject.bin']),
+      archive([...base, main, '../outside']),
+      archive([...base, main, main]),
+      archive([...base, main]).slice(0, -1),
+    ])
+      expect(matchesMediaType(type, bytes)).toBe(false)
+  })
+})

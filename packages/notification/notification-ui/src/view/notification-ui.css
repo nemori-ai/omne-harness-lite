@@ -119,7 +119,7 @@
 }
 
 /* The row's ground is the glide menu's; the title draws none of its own under the pointer. */
-.notification-list .notification-title[data-control]:is(:hover, :active) {
+.notification-list .notification-title[data-control]:is(:hover, :active, [aria-expanded='true']) {
   background-color: transparent;
 }
 
@@ -167,8 +167,7 @@
 }
 
 .notification-body {
-  margin: 0;
-  white-space: pre-wrap;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 

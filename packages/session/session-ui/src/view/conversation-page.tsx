@@ -1,16 +1,23 @@
 import {
+  Button,
+  ConversationIcon,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  EmptyState,
   IconButton,
+  LoadingState,
   MoreIcon,
+  OutOfTouch,
   RetryIcon,
   ValuePill,
+  NoticeLine,
+  InlineNotice,
 } from '@omne-harness/ui-kit'
-import type { Reader } from '@omne-harness/shell-contract'
+import type { AttachedEntry, Reader } from '@omne-harness/shell-contract'
 import {
   Fragment,
   useCallback,
@@ -23,6 +30,10 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
+import type { SessionBlockSubject } from '../points.ts'
+import { OpenPreview } from './open-preview.tsx'
+import { PreviewBoundary, PreviewContext, type WebPreviewProps } from './preview.tsx'
+import type { ArchivedStanding } from '../model/archive.ts'
 import type { ComposerAssistant } from '../model/composer-assistant.ts'
 import {
   EMPTY_CONTENT,
@@ -34,7 +45,10 @@ import {
 import type { ComposerDraftStore } from '../model/composer-drafts.ts'
 import {
   conversationItems,
+  firstFrom,
+  inLine,
   joinFailures,
+  sentKey,
   type BlockSource,
   type Item,
 } from '../model/conversation.ts'
@@ -46,6 +60,7 @@ import type { Cause, Waiting } from '../model/waiting.ts'
 import type { SessionRunFailureSubject } from '../points.ts'
 import {
   BlockSlotContext,
+  CallsWaitContext,
   ReplySlotContext,
   ToolCallSlotContext,
   type ToolCallPart,
@@ -57,12 +72,12 @@ import {
   HeadingEntriesContext,
   HeadingRevisionContext,
   useHeadingFold,
+  useSaidOnce,
   type HeadingFold,
 } from './heading-fold.tsx'
 import { useModelChoiceAsked } from '../model/model-choice-ask.ts'
-import { NoticeLine } from './notice.tsx'
 import { PartDrawContext } from './part-draw.ts'
-import { Bubble, ItemView, speakerOf } from './parts.tsx'
+import { ItemView, speakerOf } from './parts.tsx'
 import { useFollowBottom } from './scroll.ts'
 import { FigureControl, SideFrameContext, useSideFrame } from './side-frame.tsx'
 import { TranscriptRow, usePublication } from './transcript-arrivals.tsx'
@@ -75,7 +90,6 @@ import {
   sessionHeaderMore,
   sessionHeaderTitle,
   sessionTranscript,
-  sessionTranscriptUserMessage,
 } from '../parts.ts'
 
 type WaitingCalls = Readonly<{
@@ -87,7 +101,7 @@ export type ConversationPageProps = Readonly<{
   workspaces: SessionWorkspaces
   scope: string | undefined
   dock: (session: string) => ReactNode
-  side: (session: string) => ReactNode
+  side: (session: string, preview?: AttachedEntry) => ReactNode
   status?: (session: string) => ReactNode
   /** What the domain that knows how to set a failed run right puts under its reason. */
   failure?: (subject: SessionRunFailureSubject) => ReactNode
@@ -95,16 +109,23 @@ export type ConversationPageProps = Readonly<{
   attachments?: (session: string, draft: string) => ReactNode
   assistant?: Reader<ComposerAssistant>
   block?: Parts['block']
+  fileName?: Parts['fileName']
   toolCall?: Parts['toolCall']
   reply?: Parts['reply']
   heading?: (session: string) => ReactNode
   /** Verbs on the open session in its `⋯`, such as archiving it; each tells what came of it through `say`. */
   more?: (session: string, say: (text: string) => void) => ReactNode
-  /** What the open session still holds, read again at each log position. */
-  work?: (session: string, revision: string | null) => ReactNode
+  /** What the open session still holds, read again at each log position; `inLine` tells whether the input accepted at a position waits in line. */
+  work?: (
+    session: string,
+    revision: string | null,
+    inLine: (position: string) => boolean,
+  ) => ReactNode
   queue?: (session: string, revision: string | null) => ReactNode
   /** While calls wait for a person, the composer says that what is sent now waits in line. */
   waitingCalls?: WaitingCalls
+  archived?: ArchivedStanding
+  webPreview?: (props: WebPreviewProps) => ReactNode
 }>
 
 export function ConversationPage({
@@ -118,6 +139,7 @@ export function ConversationPage({
   attachments = () => null,
   assistant,
   block = (_session, _kind, _source, fallback) => fallback,
+  fileName = (_session, _source, fallback) => fallback,
   toolCall = (_session, _part, generic) => generic(),
   reply = () => null,
   heading = () => null,
@@ -125,6 +147,8 @@ export function ConversationPage({
   work = () => null,
   queue = () => null,
   waitingCalls,
+  archived,
+  webPreview,
 }: ConversationPageProps) {
   const handle = useSession(workspaces, scope)
   // Without a session there is no header and no seat: the figure stays at home (OD-42).
@@ -152,6 +176,7 @@ export function ConversationPage({
           attachments={attachments}
           assistant={assistant}
           block={block}
+          fileName={fileName}
           toolCall={toolCall}
           reply={reply}
           heading={heading}
@@ -159,6 +184,8 @@ export function ConversationPage({
           work={work}
           queue={queue}
           waitingCalls={waitingCalls}
+          archived={archived}
+          webPreview={webPreview}
         />
       )
   }
@@ -178,12 +205,20 @@ type Parts = Readonly<{
     source: BlockSource,
     fallback: ReactNode,
     revision: string | null,
+    preview?: Pick<SessionBlockSubject, 'preview' | 'openPreview' | 'openWeb'>,
   ) => ReactNode
+  fileName: (session: string, source: BlockSource, fallback: string) => ReactNode
   toolCall: (session: string, part: ToolCallPart, generic: () => ReactNode) => ReactNode
   reply: (session: string, run: string, revision: string | null) => ReactNode
-  work: (session: string, revision: string | null) => ReactNode
+  work: (
+    session: string,
+    revision: string | null,
+    inLine: (position: string) => boolean,
+  ) => ReactNode
   queue: (session: string, revision: string | null) => ReactNode
   waitingCalls: WaitingCalls | undefined
+  archived: ArchivedStanding | undefined
+  webPreview: ((props: WebPreviewProps) => ReactNode) | undefined
 }>
 
 const NO_ENTRIES: readonly HistoryEntry[] = []
@@ -196,18 +231,20 @@ function Page({
   ...parts
 }: Parts & {
   readonly driver: SessionDriver
-  readonly side: (session: string) => ReactNode
+  readonly side: (session: string, preview?: AttachedEntry) => ReactNode
   readonly heading: (session: string) => ReactNode
   readonly more: (session: string, say: (text: string) => void) => ReactNode
 }) {
   const { session: state, list } = useSyncExternalStore(driver.subscribe, driver.getState)
+  const made = useMade(state)
   const [page, setPage] = useState<HTMLDivElement | null>(null)
   const frame = useSideFrame(page)
-  const title = titleOf(state, list)
+  const title = useTitle(state, list)
   const fold = useHeadingFold(frame.header, title)
   const known = state.kind === 'open' || state.kind === 'unavailable' ? state.session : null
   const open = state.kind === 'open' ? state.session : null
   const drawer = useContext(PartDrawContext)
+  const outOfTouch = useBackInTouch(driver)
   if (state.kind === 'none')
     return (
       <div className="omne-session-page" data-empty="" ref={setPage}>
@@ -222,6 +259,7 @@ function Page({
       </h2>
       <FigureControl frame={frame} />
       <div className="omne-session-bar-end" ref={fold.end}>
+        {known === null ? null : <OpenPreview />}
         <HeadingFoldContext.Provider value={fold.bar}>
           <HeadingRevisionContext.Provider value={state.kind === 'open' ? state.revision : null}>
             <HeadingEntriesContext.Provider
@@ -245,19 +283,58 @@ function Page({
   )
   return (
     <SideFrameContext.Provider value={frame}>
-      <div className="omne-session-page" ref={setPage}>
-        <Backdrop empty={false} />
-        {drawer === null ? header() : sessionHeader.draw(drawer, header, { title })}
-        <div className="omne-session-body">
-          <div className="omne-session-main">
-            <ConnectionLine state={state} />
-            <Body state={state} driver={driver} {...parts} />
+      <PreviewBoundary
+        key={JSON.stringify([parts.scope, known])}
+        scope={parts.scope}
+        session={known}
+        openedThrough={state.kind === 'open' ? state.openedThrough : null}
+        readThrough={state.kind === 'open' ? state.content.readThrough : null}
+        entries={
+          state.kind === 'open' || state.kind === 'unavailable' ? state.content.entries : NO_ENTRIES
+        }
+        renderFile={(source, openWeb) =>
+          known === null
+            ? null
+            : parts.block(
+                known,
+                'file',
+                source,
+                <p>此文件没有可用的预览。</p>,
+                state.kind === 'open' ? state.revision : null,
+                { preview: true, openWeb },
+              )
+        }
+        renderTitle={(source, fallback) =>
+          known === null ? fallback : parts.fileName(known, source, fallback)
+        }
+        {...(parts.webPreview === undefined ? {} : { webPreview: parts.webPreview })}
+      >
+        {preview => (
+          <div className="omne-session-page" ref={setPage}>
+            <Backdrop empty={false} />
+            {drawer === null ? header() : sessionHeader.draw(drawer, header, { title })}
+            <div className="omne-session-body">
+              <div className="omne-session-main">
+                <Body state={state} made={made} driver={driver} {...parts} />
+                {outOfTouch ? null : <ConnectionLine state={state} />}
+              </div>
+              {state.kind === 'open' ? side(state.session, preview) : null}
+            </div>
           </div>
-          {state.kind === 'open' ? side(state.session) : null}
-        </div>
-      </div>
+        )}
+      </PreviewBoundary>
     </SideFrameContext.Provider>
   )
+}
+
+function useMade(state: State): string | null {
+  const before = useRef<State['kind']>(state.kind)
+  const [made, setMade] = useState<string | null>(null)
+  useEffect(() => {
+    if (before.current === 'creating' && state.kind === 'open') setMade(state.session)
+    before.current = state.kind
+  }, [state])
+  return made
 }
 
 function Backdrop({ empty }: { readonly empty: boolean }) {
@@ -271,18 +348,17 @@ function Backdrop({ empty }: { readonly empty: boolean }) {
   )
 }
 
-function titleOf(state: State, list: SessionList): string {
-  switch (state.kind) {
-    case 'none':
-      return ''
-    case 'creating':
-      return '正在建会话'
-    case 'open':
-    case 'unavailable': {
-      const listed = shownBy(list)?.sessions.find(item => item.session === state.session)
-      return listed === undefined ? '新会话' : sessionName(listed)
-    }
-  }
+type Named = Readonly<{ session: string; title: string }>
+
+function useTitle(state: State, list: SessionList): string {
+  const [named, setNamed] = useState<Named | null>(null)
+  if (state.kind === 'none') return ''
+  if (state.kind === 'creating') return '正在建会话'
+  const listed = shownBy(list)?.sessions.find(item => item.session === state.session)
+  const title = listed === undefined ? undefined : sessionName(listed)
+  if (title !== undefined && (named?.session !== state.session || named.title !== title))
+    setNamed({ session: state.session, title })
+  return title ?? (named?.session === state.session ? named.title : '新会话')
 }
 
 const SHOWN_ID = 12
@@ -316,6 +392,7 @@ function SessionMore({
     if (folded >= FOLD_RANK.model) setOpen('model')
   }, [folded])
   useModelChoiceAsked(session, asked)
+  useSaidOnce(said, say)
   return (
     <>
       {said === null ? null : (
@@ -330,6 +407,14 @@ function SessionMore({
           </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="omne-session-more">
+          {folded === 0 ? null : (
+            <>
+              <HeadingFoldContext.Provider value={menu}>
+                {choices(session)}
+              </HeadingFoldContext.Provider>
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuLabel className="omne-session-facts">
             <dl>
               <dt>会话标识</dt>
@@ -339,14 +424,6 @@ function SessionMore({
             </dl>
           </DropdownMenuLabel>
           <CopyItem value={session} />
-          {folded === 0 ? null : (
-            <>
-              <DropdownMenuSeparator />
-              <HeadingFoldContext.Provider value={menu}>
-                {choices(session)}
-              </HeadingFoldContext.Provider>
-            </>
-          )}
           {verbs === null ? null : (
             <>
               <DropdownMenuSeparator />
@@ -363,7 +440,7 @@ const COPIED_SHOWN_MS = 1500
 const COPY_LABEL = {
   idle: '复制会话标识',
   copied: '已复制会话标识',
-  failed: '没有复制成功',
+  failed: '没有复制成',
 } as const
 
 function CopyItem({ value }: { readonly value: string }) {
@@ -394,26 +471,38 @@ function CopyItem({ value }: { readonly value: string }) {
   )
 }
 
+/** While the shell says the connection is gone the page says nothing more; once it is back the session is observed now. */
+function useBackInTouch(driver: SessionDriver): boolean {
+  const outOfTouch = useContext(OutOfTouch)
+  const was = useRef(outOfTouch)
+  useEffect(() => {
+    if (was.current && !outOfTouch) driver.backInTouch()
+    was.current = outOfTouch
+  }, [driver, outOfTouch])
+  return outOfTouch
+}
+
 function ConnectionLine({ state }: { readonly state: State }) {
   if (state.kind !== 'open' || state.observation.kind !== 'reconnecting') return null
-  return (
-    <p className="omne-session-connection" role="status">
-      更新断开了，正在第 {state.observation.attempt} 次重连
-    </p>
-  )
+  return <LoadingState className="omne-session-connection" label="更新断开了，正在重连……" />
 }
 
 function Body({
   state,
+  made = null,
   driver,
   ...parts
-}: Parts & { readonly state: State; readonly driver: SessionDriver }) {
+}: Parts & {
+  readonly state: State
+  readonly made?: string | null
+  readonly driver: SessionDriver
+}) {
   switch (state.kind) {
     case 'none':
       return (
         <div className="omne-empty" data-empty="none">
           {state.notice === null ? null : <NoticeLine notice={state.notice} />}
-          <p>点「新建会话」开始一段对话。</p>
+          <EmptyState icon={ConversationIcon} title="点「新建会话」开始一段对话。" />
         </div>
       )
     case 'creating':
@@ -436,7 +525,7 @@ function Body({
     case 'unavailable':
       return (
         <>
-          <NoticeLine notice={state.notice} />
+          <InlineNotice tone="neutral">{state.notice.text}</InlineNotice>
           <Conversation
             epoch={state.session}
             content={state.content}
@@ -448,12 +537,21 @@ function Body({
         </>
       )
     case 'open':
-      return <OpenSession key={state.session} state={state} driver={driver} {...parts} />
+      return (
+        <OpenSession
+          key={state.session}
+          state={state}
+          claim={made === state.session}
+          driver={driver}
+          {...parts}
+        />
+      )
   }
 }
 
 function OpenSession({
   state,
+  claim,
   driver,
   scope,
   dock,
@@ -468,14 +566,33 @@ function OpenSession({
   work,
   queue,
   waitingCalls,
-}: Parts & { readonly state: Open; readonly driver: SessionDriver }) {
+  archived,
+}: Parts & { readonly state: Open; readonly claim: boolean; readonly driver: SessionDriver }) {
   const waiting = useWaitingCalls(waitingCalls, scope, state.session)
+  const shut = useArchived(archived, scope, state.session)
+  const [restored, setRestored] = useState(false)
+  const preview = useContext(PreviewContext)
+  const lined = useMemo(() => inLine(state.content.entries), [state.content.entries])
   const { session } = state
   const { revision } = state
   const drawn = useMemo(
     () => (kind: string, source: BlockSource, fallback: ReactNode) =>
-      block(session, kind, source, fallback, revision),
-    [block, session, revision],
+      block(
+        session,
+        kind,
+        source,
+        fallback,
+        revision,
+        kind === 'file' && preview !== null
+          ? {
+              openPreview: () => preview.openFile(source),
+              openWeb: url => {
+                preview.openLink(url)
+              },
+            }
+          : undefined,
+      ),
+    [block, session, revision, preview],
   )
   const called = useMemo(
     () => (part: ToolCallPart, generic: () => ReactNode) => toolCall(session, part, generic),
@@ -489,37 +606,53 @@ function OpenSession({
     <BlockSlotContext.Provider value={drawn}>
       <ToolCallSlotContext.Provider value={called}>
         <ReplySlotContext.Provider value={replied}>
-          {state.notice === null ? null : <NoticeLine notice={state.notice} />}
-          {state.history.failure === null ? null : <NoticeLine notice={state.history.failure} />}
-          <Conversation
-            epoch={state.session}
-            content={state.content}
-            runActive={underWay(state.run)}
-            inputs={state.inputs}
-            waiting={state.waiting}
-            driver={driver}
-            dock={dock(state.session)}
-            queue={queue(state.session, state.revision)}
-            failure={cause =>
-              failure({
-                session: state.session,
-                cause: cause.kind,
-                detail: cause.detail,
-                fault: cause.fault,
-              })
-            }
-          />
-          {state.waiting.fact.kind === 'waiting' ? null : work(state.session, state.revision)}
-          <Composer
-            state={state}
-            driver={driver}
-            scope={scope}
-            status={status(state.session)}
-            waiting={waiting}
-            drafts={drafts}
-            attachments={attachments}
-            {...(assistant === undefined ? {} : { assistant })}
-          />
+          <CallsWaitContext.Provider value={waiting > 0}>
+            {state.notice === null ? null : <NoticeLine notice={state.notice} />}
+            {state.history.failure === null ? null : <NoticeLine notice={state.history.failure} />}
+            <Conversation
+              epoch={state.session}
+              content={state.content}
+              runActive={underWay(state.run)}
+              inputs={state.inputs}
+              waiting={state.waiting}
+              driver={driver}
+              dock={dock(state.session)}
+              queue={queue(state.session, state.revision)}
+              failure={cause =>
+                failure({
+                  session: state.session,
+                  cause: cause.kind,
+                  detail: cause.detail,
+                  fault: cause.fault,
+                })
+              }
+            />
+            {state.waiting.fact.kind === 'waiting'
+              ? null
+              : work(state.session, state.revision, lined)}
+            {shut && archived !== undefined && scope !== undefined ? (
+              <ArchivedLine
+                restore={async () => {
+                  setRestored(true)
+                  const said = await archived.restore(scope, state.session)
+                  driver.loadList()
+                  return said
+                }}
+              />
+            ) : (
+              <Composer
+                state={state}
+                claim={claim || restored}
+                driver={driver}
+                scope={scope}
+                status={status(state.session)}
+                waiting={waiting}
+                drafts={drafts}
+                attachments={attachments}
+                {...(assistant === undefined ? {} : { assistant })}
+              />
+            )}
+          </CallsWaitContext.Provider>
         </ReplySlotContext.Provider>
       </ToolCallSlotContext.Provider>
     </BlockSlotContext.Provider>
@@ -527,6 +660,41 @@ function OpenSession({
 }
 
 const NOTHING_TO_STOP = () => {}
+
+function useArchived(
+  standing: ArchivedStanding | undefined,
+  tenant: string | undefined,
+  session: string,
+): boolean {
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      standing === undefined || tenant === undefined
+        ? NOTHING_TO_STOP
+        : standing.subscribe(tenant, listener),
+    [standing, tenant],
+  )
+  return useSyncExternalStore(subscribe, () =>
+    standing === undefined || tenant === undefined ? false : standing.read(tenant, session),
+  )
+}
+
+function ArchivedLine({ restore }: { readonly restore: () => Promise<string> }) {
+  const [said, setSaid] = useState<string | null>(null)
+  return (
+    <p className="omne-session-archived" role="status">
+      这段会话已归档。
+      {said === null ? null : <span>{said}</span>}
+      <Button
+        type="button"
+        variant="link"
+        size="compact"
+        onClick={() => void restore().then(setSaid)}
+      >
+        恢复
+      </Button>
+    </p>
+  )
+}
 
 function useWaitingCalls(
   calls: WaitingCalls | undefined,
@@ -615,11 +783,12 @@ function Conversation({
   const committed = useMemo(
     () =>
       joinFailures(
-        conversationItems({ ...EMPTY_CONTENT, entries: content.entries }, runActive).filter(
-          item => weights.get(item.key) !== 'unspoken',
-        ),
+        conversationItems(
+          { ...EMPTY_CONTENT, entries: content.entries, kept: content.kept },
+          runActive,
+        ).filter(item => weights.get(item.key) !== 'unspoken'),
       ),
-    [content.entries, runActive, weights],
+    [content.entries, content.kept, runActive, weights],
   )
   const live = useMemo(
     () =>
@@ -635,20 +804,34 @@ function Conversation({
     lastTerminalFailed(content) && waitsUnread(waiting),
   )
   const loaded = content.readThrough !== null && !holding
-  const { scroller, onScroll } = useFollowBottom(committed, live, inputs, waiting, holding)
+  const shownInputs = runActive ? inputs.filter(input => !waitsInLine(input)) : inputs
+  const { scroller, onScroll, onClickCapture } = useFollowBottom(
+    sentLast(inputs),
+    committed,
+    live,
+    shownInputs,
+    waiting,
+    holding,
+  )
   const keys = [
-    ...committed.map(item => item.key),
-    ...inputs.map(input => `input:${input.acceptId}`),
+    ...committed.map(rowKey),
+    ...shownInputs.map(input => sentKey(input.messageId)),
     ...live.map(item => item.key),
   ]
   const publication = usePublication(epoch, keys, loaded)
-  const arriving = (key: string) => publication.arrivals.has(key)
+  const arriving = (key: string) => publication.arrivals.has(key) && !key.startsWith('kept:')
   const anchor = waitingAnchor(committed, waiting)
   const anchored = committed.find(item => item.key === anchor)
   const retried = anchored?.kind === 'marker' && (anchored.failures ?? 1) > 1
-  const rows = useMemo(() => committed.map(item => item.key), [committed])
-  const startOf = useCallback((run: string) => runStartOf(content.entries, run), [content.entries])
-  const found = useShownEntry(epoch, scroller, rows, loaded, startOf)
+  const entries = useMemo(() => committed.map(item => item.key), [committed])
+  const startOf = useCallback(
+    (run: string) => {
+      const start = runStartOf(content.entries, run)
+      return start === null ? null : (firstFrom(committed, start)?.key ?? start)
+    },
+    [content.entries, committed],
+  )
+  const found = useShownEntry(epoch, scroller, entries, loaded, startOf)
   const shown = useShownOnce(loaded)
   const notice = (
     <WaitingNotice
@@ -660,47 +843,52 @@ function Conversation({
       {...(failure === undefined ? {} : { failure })}
     />
   )
+  const rows: ReactNode[] = []
+  for (const item of committed) {
+    const key = rowKey(item)
+    rows.push(
+      <TranscriptRow
+        key={key}
+        arriving={arriving(key)}
+        speaker={speakerOf(item)}
+        entry={item.key}
+        found={item.key === found}
+      >
+        <ItemView
+          item={item}
+          failed={weights.get(item.key) === 'failed'}
+          receipt={weights.get(item.key) === 'receipt'}
+        />
+      </TranscriptRow>,
+    )
+    if (item.key === anchor) rows.push(<Fragment key="waiting-notice">{notice}</Fragment>)
+  }
+  if (anchor === null) rows.push(<Fragment key="waiting-notice">{notice}</Fragment>)
+  for (const input of shownInputs) {
+    const key = sentKey(input.messageId)
+    rows.push(
+      <TranscriptRow key={key} arriving={arriving(key)} speaker="user">
+        {pendingInputView(input, driver)}
+      </TranscriptRow>,
+    )
+  }
+  for (const item of live)
+    rows.push(
+      <TranscriptRow key={item.key} arriving={arriving(item.key)} speaker={speakerOf(item)}>
+        <ItemView item={item} />
+      </TranscriptRow>,
+    )
   return (
     <div
       className="omne-conversation"
       ref={scroller}
       onScroll={onScroll}
+      onClickCapture={onClickCapture}
       {...sessionTranscript.props}
     >
       {holding ? null : (
         <>
-          {committed.map(item => (
-            <Fragment key={item.key}>
-              <TranscriptRow
-                arriving={arriving(item.key)}
-                speaker={speakerOf(item)}
-                entry={item.key}
-                found={item.key === found}
-              >
-                <ItemView
-                  item={item}
-                  failed={weights.get(item.key) === 'failed'}
-                  receipt={weights.get(item.key) === 'receipt'}
-                />
-              </TranscriptRow>
-              {item.key === anchor ? notice : null}
-            </Fragment>
-          ))}
-          {anchor === null ? notice : null}
-          {inputs.map(input => (
-            <TranscriptRow
-              key={input.acceptId}
-              arriving={arriving(`input:${input.acceptId}`)}
-              speaker="user"
-            >
-              <PendingInputView input={input} driver={driver} />
-            </TranscriptRow>
-          ))}
-          {live.map(item => (
-            <TranscriptRow key={item.key} arriving={arriving(item.key)} speaker={speakerOf(item)}>
-              <ItemView item={item} />
-            </TranscriptRow>
-          ))}
+          {rows}
           {content.liveStatus?.kind === 'gap' ? (
             <p className="omne-live-status">
               {`回复的内容丢了一段（${content.liveStatus.reason === 'buffer' ? '缓冲放不下' : '来源的历史不够'}），正在重新取……`}
@@ -713,38 +901,55 @@ function Conversation({
   )
 }
 
-function PendingInputView({
-  input,
-  driver,
-}: {
-  readonly input: PendingInput
-  readonly driver: SessionDriver
-}) {
-  return (
-    <article
-      className="omne-message"
-      data-role="user"
-      data-pending={input.status}
-      {...sessionTranscriptUserMessage.props}
-    >
-      <span className="omne-message-speaker">你</span>
-      <Bubble role="user" live={false}>
-        {input.text}
-      </Bubble>
+const SENT_NOT_TAKEN: ReadonlySet<PendingInput['status']> = new Set([
+  'sending',
+  'accepted',
+  'confirming',
+])
+
+const waitsInLine = (input: PendingInput): boolean => SENT_NOT_TAKEN.has(input.status)
+
+const sentLast = (inputs: readonly PendingInput[]): string | null => inputs.at(-1)?.acceptId ?? null
+
+const rowKey = (item: Item): string =>
+  item.kind === 'message' && item.role === 'user' && item.message !== undefined
+    ? sentKey(item.message)
+    : item.key
+
+/** Words the log does not hold yet, drawn as the log will draw them, in the row the log's will keep. */
+function pendingInputView(input: PendingInput, driver: SessionDriver): ReactNode {
+  const key = sentKey(input.messageId)
+  const item: Item = {
+    kind: 'message',
+    key,
+    role: 'user',
+    parts: [{ kind: 'text', key: `${key}:0`, text: input.text }],
+    live: false,
+    message: input.messageId,
+  }
+  const note = (
+    <>
       {input.attachments.length === 0 ? null : (
         <p className="omne-placeholder">附件 {input.attachments.length} 份</p>
       )}
-      <InputNote input={input} onConfirm={() => driver.confirmSend(input.acceptId)} />
-    </article>
+      <InputNote
+        input={input}
+        onConfirm={() => driver.confirmSend(input.acceptId)}
+        onResend={() => void driver.resend(input.acceptId)}
+      />
+    </>
   )
+  return <ItemView item={item} sending={{ status: input.status, note }} />
 }
 
 function InputNote({
   input,
   onConfirm,
+  onResend,
 }: {
   readonly input: PendingInput
   readonly onConfirm: () => void
+  readonly onResend: () => void
 }) {
   if (input.notice === null || input.status === 'sending' || input.status === 'accepted')
     return null
@@ -754,6 +959,11 @@ function InputNote({
       {input.notice.text}
       {input.status === 'unknown' ? (
         <IconButton label="再确认一次" size="icon-compact" onClick={onConfirm}>
+          <RetryIcon aria-hidden="true" />
+        </IconButton>
+      ) : null}
+      {failed ? (
+        <IconButton label="重新发送" size="icon-compact" onClick={onResend}>
           <RetryIcon aria-hidden="true" />
         </IconButton>
       ) : null}

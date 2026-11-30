@@ -1,6 +1,13 @@
 import { readTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { AttachedEntry, AttachedLayout } from '@omne-harness/shell-contract'
-import { Button, EmptyState, LoadingState, PageColumn, PageHeader } from '@omne-harness/ui-kit'
+import {
+  EmptyState,
+  LoadingState,
+  PageColumn,
+  PageHeader,
+  RailPane,
+  NoticeLine,
+} from '@omne-harness/ui-kit'
 import { useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
 import type { CategoriesRead, CategoryNames } from '../model/category-names.ts'
 import type { GovernanceModel } from '../model/governance.ts'
@@ -8,7 +15,6 @@ import { NO_CLAIMS, type HoldingClaims } from '../model/holding-claims.ts'
 import { assetsPage, assetsPanel, assetsTabs, assetsTabsTab } from '../parts.ts'
 import type { CreateFormSlot } from './category-head.tsx'
 import { CategoryPage, CategoryPageHead, type Extras } from './category-page.tsx'
-import { NoticeLine } from './notice.tsx'
 
 export type AssetsPageProps = Readonly<{
   governance: GovernanceModel
@@ -25,6 +31,8 @@ export type AssetsPageProps = Readonly<{
   /** The category the shell points at, with `:<name>` when it points at one of it: the category is chosen when it is there. */
   pointAt?: string
 }>
+
+const ASSETS_DESCRIPTION = '你的租户持有的资产，按类别列出。'
 
 const nothing = (): null => null
 const nowhere = (): void => undefined
@@ -84,6 +92,7 @@ export function AssetsPage(props: AssetsPageProps): JSX.Element {
   if (tenant === undefined)
     return (
       <PageColumn className="assets-page" {...assetsPage.props}>
+        <PageHeader title="资产" description={ASSETS_DESCRIPTION} />
         <NoticeLine notice={{ kind: 'refused', text: '外壳给的租户读不懂，资产页不能工作。' }} />
       </PageColumn>
     )
@@ -96,13 +105,14 @@ export function AssetsPage(props: AssetsPageProps): JSX.Element {
     open: props.open ?? nowhere,
     createForm: props.createFormSlot ?? genericForm,
   }
-  const generic = (category: string) => (
+  const generic = (category: string, asset: string | undefined) => (
     <CategoryPage
       key={category}
       governance={props.governance}
       tenant={tenant}
       category={category}
       extras={extras}
+      pointAt={asset}
     />
   )
   const head = (category: string, label: string) => (
@@ -116,7 +126,7 @@ export function AssetsPage(props: AssetsPageProps): JSX.Element {
   )
   return (
     <PageColumn className="assets-page" {...assetsPage.props}>
-      <PageHeader title="资产" description="这一层：当前租户" />
+      <PageHeader title="资产" description={ASSETS_DESCRIPTION} />
       {categories.kind === 'failed' && (
         <NoticeLine notice={categories.notice} action={{ label: '重试', onClick: retry }} />
       )}
@@ -141,7 +151,7 @@ type OverviewProps = Readonly<{
   categories: Categories
   extras: Extras
   pages: (layout: AttachedLayout, asset?: string) => ReactNode
-  generic: (category: string) => ReactNode
+  generic: (category: string, asset: string | undefined) => ReactNode
   head: (category: string, label: string) => ReactNode
   pointAt: string | undefined
 }>
@@ -157,14 +167,14 @@ function Overview({ categories, extras, pages, generic, head, pointAt }: Overvie
   const data = categories.kind === 'read' ? [...categories.names.keys()].sort(byCodeUnit) : []
   return pages(
     entries => (
-      <Tabs
+      <Rail
         entries={entries}
         data={data}
         reading={categories.kind === 'reading'}
         chosen={chosen}
         choose={setChosen}
         extras={extras}
-        generic={generic}
+        generic={category => generic(category, category === pointed ? asset : undefined)}
         head={head}
       />
     ),
@@ -172,7 +182,7 @@ function Overview({ categories, extras, pages, generic, head, pointAt }: Overvie
   )
 }
 
-type TabsProps = Readonly<{
+type RailProps = Readonly<{
   entries: readonly AttachedEntry[]
   data: readonly string[]
   reading: boolean
@@ -183,68 +193,50 @@ type TabsProps = Readonly<{
   head: (category: string, label: string) => ReactNode
 }>
 
-function Tabs({ entries, data, reading, chosen, choose, extras, generic, head }: TabsProps) {
+function Rail({ entries, data, reading, chosen, choose, extras, generic, head }: RailProps) {
   const contributed = new Map(entries.map(entry => [entry.id, entry]))
   const ids = [...contributed.keys(), ...data.filter(category => !contributed.has(category))]
   const shown = chosen !== null && ids.includes(chosen) ? chosen : ids[0]
+  const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set())
   // The first one shown counts as chosen: a category that arrives later does not take the pane away.
   useEffect(() => {
     if (chosen === null && shown !== undefined) choose(shown)
   }, [shown, chosen, choose])
+  useEffect(() => {
+    if (shown !== undefined && !visited.has(shown)) setVisited(new Set([...visited, shown]))
+  }, [shown, visited])
   if (shown === undefined)
     return reading ? (
       <LoadingState label="正在读取资产……" />
     ) : (
-      <EmptyState title="这一层还没有可以管的资产，也没有类别带来自己的页面。" />
+      <EmptyState title="资产的各个类别会列在这里。" hint="这个部署还没有登记任何类别。" />
     )
-  const selected = shown
   const labelOf = (category: string) => contributed.get(category)?.label ?? extras.label(category)
+  const paneOf = (category: string): ReactNode => {
+    const page = contributed.get(category)
+    if (page !== undefined)
+      return (
+        <>
+          {head(category, labelOf(category))}
+          {page.node}
+        </>
+      )
+    return category === shown || visited.has(category) ? generic(category) : null
+  }
   return (
-    <div className="assets-page-body">
-      <div
-        role="tablist"
-        aria-label="资产的类别"
-        className="assets-page-tabs"
-        {...assetsTabs.props}
-      >
-        {ids.map(category => (
-          <Button
-            key={category}
-            role="tab"
-            variant="ghost"
-            className="assets-page-tab"
-            {...assetsTabsTab.props}
-            aria-selected={category === selected}
-            data-active={category === selected}
-            onClick={() => choose(category)}
-          >
-            {labelOf(category)}
-          </Button>
-        ))}
-      </div>
-      {ids.map(category => {
-        const page = contributed.get(category)
-        if (page === undefined && category !== selected) return null
-        return (
-          <section
-            key={category}
-            role="tabpanel"
-            aria-label={labelOf(category)}
-            hidden={category !== selected}
-            className="assets-page-panel"
-            {...assetsPanel.props}
-          >
-            {page === undefined ? (
-              generic(category)
-            ) : (
-              <>
-                {head(category, labelOf(category))}
-                {page.node}
-              </>
-            )}
-          </section>
-        )
-      })}
-    </div>
+    <RailPane
+      className="assets-page-body"
+      label="资产的类别"
+      selected={shown}
+      onSelect={choose}
+      railData={assetsTabs.props}
+      rowData={assetsTabsTab.props}
+      paneData={assetsPanel.props}
+      items={ids.map(category => ({
+        id: category,
+        label: labelOf(category),
+        pane: paneOf(category),
+      }))}
+    />
   )
 }

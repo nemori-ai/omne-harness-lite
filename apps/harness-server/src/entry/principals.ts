@@ -22,6 +22,7 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import {
   DISPATCH_COMPONENT,
+  DRB_COMPONENT,
   GOAL_COMPONENT,
   NOTIFICATION_COMPONENT,
   SCHEDULE_COMPONENT,
@@ -44,6 +45,7 @@ export const ENTRY_COMPONENTS = Object.freeze({
   goal: GOAL_COMPONENT,
   schedule: SCHEDULE_COMPONENT,
   notification: NOTIFICATION_COMPONENT,
+  drb: DRB_COMPONENT,
 })
 
 type EntryPrincipals = Readonly<{
@@ -61,6 +63,7 @@ type EntryPrincipals = Readonly<{
   goalActor: SystemPrincipal
   scheduleActor: SystemPrincipal
   notificationActor: SystemPrincipal
+  drbActor: SystemPrincipal
 }>
 
 function issueSystem(issuer: PrincipalIssuer, component: string): SystemPrincipal {
@@ -89,6 +92,7 @@ function createEntryPrincipals(): EntryPrincipals {
     goalActor: issueSystem(issuer, ENTRY_COMPONENTS.goal),
     scheduleActor: issueSystem(issuer, ENTRY_COMPONENTS.schedule),
     notificationActor: issueSystem(issuer, ENTRY_COMPONENTS.notification),
+    drbActor: issueSystem(issuer, ENTRY_COMPONENTS.drb),
   })
 }
 
@@ -190,6 +194,11 @@ export function schedulePrincipalOf(env: EntryEnv): SystemPrincipal {
 /** The system principal notifications work as: it puts a delivery unit into the session it is for, and nothing else. */
 export function notificationPrincipalOf(env: EntryEnv): SystemPrincipal {
   return principalsOf(env).notificationActor
+}
+
+/** The system principal DRB's consumers port works as: it lists the sessions of a tenant, and nothing else. */
+export function drbPrincipalOf(env: EntryEnv): SystemPrincipal {
+  return principalsOf(env).drbActor
 }
 
 export type SessionWorkIssue = (

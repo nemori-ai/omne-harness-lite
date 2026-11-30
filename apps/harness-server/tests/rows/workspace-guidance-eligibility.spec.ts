@@ -97,7 +97,7 @@ it.each([
           mkdirSync(b)
           writeFileSync(join(b, 'AGENTS.md'), 'LEGAL_WORKSPACE_B_318')
           await command(tree, [
-            'select-workspace',
+            'select-resource',
             '--session',
             session,
             ...(await registered(tree, b)),
@@ -183,7 +183,7 @@ it.each([
                 () => historyOf(tree, session),
                 entries => entries.filter(entry => entry.kind === 'run.terminal').length > ordinal,
               )
-              await command(tree, ['select-workspace', '--session', session, ...selected])
+              await command(tree, ['select-resource', '--session', session, ...selected])
               await run(tree, session, ordinal + 2)
               expect(requests.at(-1)?.split(body).length).toBe(2)
             }

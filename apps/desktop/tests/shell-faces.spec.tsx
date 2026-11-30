@@ -97,12 +97,12 @@ function backModule(
 }
 
 const homing = (): Plugin.Object =>
-  backModule(({ turn, home }) => (
+  backModule(({ turn, home, waitingTitle }) => (
     <>
       <button type="button" onClick={turn}>
         翻回去
       </button>
-      <button type="button" onClick={home}>
+      <button type="button" onClick={home} title={waitingTitle ?? ''}>
         回家
       </button>
     </>
@@ -222,6 +222,21 @@ describe('外壳：两面', () => {
     expect(section('settings')?.hidden).toBe(false)
     expect(section('chat')?.hidden).toBe(true)
     expect(screen.getByText('对话占位')).toBe(chat)
+  })
+
+  it('每一面记着自己的焦点：翻回来时还给原来那个控件（UR-0462）', async () => {
+    await signedIn([homing()])
+    const fold = document.querySelector<HTMLElement>('.shell-fold')!
+    act(() => fold.focus())
+    expect(press()).toBe(true)
+    expect(onShow()).toBe('back')
+    const turnBack = screen.getByRole('button', { name: '翻回去' })
+    act(() => turnBack.focus())
+    expect(press()).toBe(true)
+    expect(onShow()).toBe('front')
+    expect(document.activeElement).toBe(fold)
+    expect(press()).toBe(true)
+    expect(document.activeElement).toBe(turnBack)
   })
 
   it('只认这个平台的那一组：换成另一个修饰键、多按 Alt、按 ⌘⇧P 都不翻', async () => {
@@ -396,7 +411,10 @@ describe('外壳：两面', () => {
     const t = await signedIn([homing(), later.plugin])
     await t.provide(CHAT)
     press()
+    const homeTitle = () => screen.getByRole('button', { name: '回家' }).title
+    expect(homeTitle()).toBe('')
     later.report({ doing: 'idle', waiting: 1, waitingPage: 'later' })
+    expect(homeTitle()).toBe('later')
     goHome()
     expect(onShow()).toBe('front')
     expect(section('later')?.hidden).toBe(false)

@@ -17,7 +17,7 @@ export {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './controls/dropdown-menu.tsx'
-export { Field, Section } from './controls/field.tsx'
+export { Field, fieldHintId, Section } from './controls/field.tsx'
 export { Input } from './controls/input.tsx'
 export { Label } from './controls/label.tsx'
 export {
@@ -54,7 +54,7 @@ export {
   SheetTrigger,
 } from './controls/sheet.tsx'
 export { Switch } from './controls/switch.tsx'
-export { Table, TableBody, TableCell, TableRow } from './controls/table.tsx'
+export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './controls/table.tsx'
 export { Textarea } from './controls/textarea.tsx'
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './controls/tooltip.tsx'
 
@@ -62,19 +62,14 @@ export { Ago } from './patterns/ago.tsx'
 export { type DataAttributes } from './patterns/ai/data-attributes.ts'
 export { EntityChip, type EntityKind, EntityKindIcon } from './patterns/ai/entity-chip.tsx'
 export { GlideMenu } from './patterns/ai/glide-menu.tsx'
+export { ProcessLine } from './patterns/ai/process-line.tsx'
 export { ReceiptPill, type ReceiptTone } from './patterns/ai/receipt-pill.tsx'
 export { STATE_FACT, STATE_LABELS, type StateLabel } from './patterns/ai/state-labels.ts'
 export { StateWord } from './patterns/ai/state-word.tsx'
 export { type MarkPhase, StatusMark } from './patterns/ai/status-mark.tsx'
 export { StatusPill } from './patterns/ai/status-pill.tsx'
 export { FACT_INK, FACT_TONE, type Fact, type Tone } from './patterns/ai/tone.ts'
-export {
-  TraceHeader,
-  TraceRow,
-  TraceRows,
-  type TraceState,
-  type TraceStatus,
-} from './patterns/ai/trace.tsx'
+export { TraceRow, TraceRows, type TraceState, type TraceStatus } from './patterns/ai/trace.tsx'
 export { ValuePill } from './patterns/ai/value-pill.tsx'
 export { ChoiceList, ChoiceRow } from './patterns/choice-list.tsx'
 export { CommandPalette, type PaletteItem } from './patterns/command-palette.tsx'
@@ -90,9 +85,13 @@ export { ActionTooltip, AppTooltipProvider, IconButton } from './patterns/icon-b
 export {
   InlineNotice,
   type InlineNoticeProps,
+  NoticeLine,
+  type NoticeTone,
   type NoticeAction,
+  type NoticeFact,
 } from './patterns/inline-notice.tsx'
 export { LoadingIndicator, LoadingState, useLoopPause } from './patterns/loading-state.tsx'
+export { type BlockRead, ReadBlock } from './patterns/read-block.tsx'
 export {
   DirectorySearch,
   ListReadingDirectory,
@@ -106,6 +105,7 @@ export {
 } from './patterns/list-reading.tsx'
 export { PageColumn } from './patterns/page-column.tsx'
 export { PageHeader } from './patterns/page-header.tsx'
+export { RailPane, type RailItem } from './patterns/rail-pane.tsx'
 export { SaveReceipt } from './patterns/save-receipt.tsx'
 export { SettingRow } from './patterns/setting-row.tsx'
 export {
@@ -195,6 +195,7 @@ export { type Doing, type FigureMoment } from './ink/body.ts'
 export { InkBubble } from './ink/ink-bubble.tsx'
 export { inkLookChanged } from './ink/ink-canvas.ts'
 export { InkMotes, type InkMotesDoing } from './ink/motes-ink.tsx'
+export { OutOfTouch } from './ink/out-of-touch.ts'
 export { type BubbleInk } from './ink/note-ink.ts'
 export { FigureSeat } from './ink/seat.tsx'
 export { FigureStage, type FigureControl } from './ink/figure-stage.tsx'

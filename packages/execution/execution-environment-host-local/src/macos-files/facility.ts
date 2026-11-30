@@ -12,11 +12,10 @@ import {
 } from '@omne-harness/execution-environment-contract'
 import type { HostFilesLimits } from '../host-file-tree.ts'
 import { failed, reject } from '../host-paths.ts'
-import { createMacosPaths, requestRefusal, type RootIdentity } from './paths.ts'
+import type { RootAt } from '../scope-fences.ts'
+import { createMacosPaths, requestRefusal, type MacosRootIdentity } from './paths.ts'
 import type { Metadata, NativeInput, NativeReply } from './protocol.ts'
 import { filesHelper, invoke } from './transport.ts'
-
-type Identity = () => Promise<RootIdentity | undefined>
 
 type Files = Pick<
   FileSystemFacility<unknown>,
@@ -117,7 +116,7 @@ function nativeRunner(at: NativeScope) {
 }
 
 type MacosFilesOptions = Readonly<{
-  rootIdentity: Readonly<Record<FileEffect, Identity | undefined>>
+  rootIdentity: Readonly<Record<FileEffect, RootAt<MacosRootIdentity> | undefined>>
   limits: HostFilesLimits
   unbounded: Pick<Files, 'read' | 'write' | 'stat'>
   prerequisite(): Promise<boolean>

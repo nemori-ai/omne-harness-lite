@@ -64,13 +64,14 @@ export function serveAssetReads(
   rows: readonly AssetRowView[],
   describe: (row: AssetRowView) => unknown = described,
   creationOf?: Creation | ((category: string) => Creation | undefined),
+  completeness: 'complete' | 'partial' = 'complete',
 ): void {
   serve(fake, 'list-assets', body => ({
     outcome: 'succeeded',
     body: {
       items: rows.filter(row => row.category === body['category']),
       next: null,
-      completeness: 'complete',
+      completeness,
     },
   }))
   serve(fake, 'describe-category', body => {

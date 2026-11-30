@@ -1,17 +1,19 @@
 import type { CategoryView } from '@omne-harness/assets'
+import type { DrbId, DrbServices, TenantId as DrbTenantId } from '@omne-harness/drb-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 import {
   judgeRunStart,
   runIdOf,
-  workspaceSelection,
+  selectedResource,
   type AdoptionEvidenceCommand,
+  type SelectedResource,
   type SessionAccess,
   type SessionFailure,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { layoutsOf } from '@omne-harness/workspace-asset-source'
 import type { InstanceId, WorkspaceSources } from '@omne-harness/workspace-contract'
 import { tenantText } from '../../entry/tenant-scope.ts'
+import { adoptMembers, layoutsNow, membersOf } from '../tenant-assets/selected-turns.ts'
 
 export type RunSourcesPorts = Readonly<{
   readWork(
@@ -19,6 +21,7 @@ export type RunSourcesPorts = Readonly<{
   ): Promise<Outcome<WorkSnapshot, SessionFailure>> | undefined
   sources(): WorkspaceSources<unknown> | undefined
   categories(): CategoryView | undefined
+  drb(): Pick<DrbServices, 'selection'> | undefined
   report(reason: string): void
 }>
 
@@ -32,27 +35,45 @@ function runKeyOf(snapshot: WorkSnapshot, command: StartRun): string | null {
   return runIdOf(snapshot.session, judged.initial[0], predecessor)
 }
 
-/** Reads the workspace of the session once under the key of a run; null when it has none or was read. */
+type SelectedDrb = Extract<SelectedResource, { kind: 'drb' }>
+
+/** The DRB records what it gave under the key once; each workspace it gave is adopted under its own key, again harmlessly. */
+async function adoptDrb(
+  ports: RunSourcesPorts,
+  access: SessionAccess<unknown>,
+  selected: SelectedDrb,
+  key: string,
+): Promise<string | null> {
+  const drb = ports.drb()
+  if (drb === undefined) return 'the DRB service is absent'
+  const who = { tenant: tenantText(access.tenant) as DrbTenantId, principal: access.principal }
+  const answer = await drb.selection.adopt(who, selected.drb as DrbId, key)
+  if (answer.kind === 'refused') return `the DRB refused the adoption: ${answer.refusal.reason}`
+  if (answer.kind === 'basis-unavailable')
+    return `the DRB cannot give its sources: ${answer.reason}`
+  if (answer.kind !== 'done') return `the DRB selection answered ${answer.kind}`
+  if (answer.value.state === 'unusable') return null
+  const members = membersOf(answer.value.layer)
+  return typeof members === 'string' ? members : adoptMembers(ports, access, members, key)
+}
+
 export async function adoptWorkspace(
   ports: RunSourcesPorts,
   access: SessionAccess<unknown>,
   work: WorkSnapshot,
   key: string,
 ): Promise<string | null> {
-  const selection = workspaceSelection(work)
+  const selection = selectedResource(work)
   if (selection === null) return null
+  if (selection.kind === 'drb') return adoptDrb(ports, access, selection, key)
   const sources = ports.sources()
-  const categories = ports.categories()
-  if (sources === undefined || categories === undefined) return 'the workspace sources are absent'
-  const asker = tenantText(access.tenant)
-  const contracts = categories
-    .list(asker)
-    .flatMap(item => categories.lookup(item.category, asker) ?? [])
+  const layouts = layoutsNow(ports, tenantText(access.tenant))
+  if (sources === undefined || layouts === undefined) return 'the workspace sources are absent'
   const adopted = await sources.adopt(access, {
     workspace: selection.workspace,
     instance: selection.attachment.instance as InstanceId,
     key,
-    layouts: layoutsOf(contracts),
+    layouts,
   })
   return adopted.kind === 'adopted' ? null : `the workspace sources answered ${adopted.kind}`
 }
@@ -88,8 +109,7 @@ export async function adoptForStartedRun(
   }
 }
 
-// Once for the run a command starts. A failure is reported and leaves the run without a workspace
-// layer: it never stands in the way of the start.
+// A failure is reported and leaves the run without a selected-resource layer; it never stands in the way of the start.
 export async function adoptRunSources(
   ports: RunSourcesPorts,
   command: StartRun,

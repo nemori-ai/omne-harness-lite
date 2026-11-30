@@ -182,7 +182,7 @@ describe('where the file and command tools of a session work', () => {
           async () => existsSync(join(blog, 'started')),
           started => started,
         )
-        await ok(tree, ['select-workspace', '--session', session, ...toShop])
+        await ok(tree, ['select-resource', '--session', session, ...toShop])
         writeFileSync(join(blog, 'go'), '')
         await runsEnded(tree, session, 1)
         expect(realpathSync(read(join(blog, 'late.txt')))).toBe(blog)
@@ -206,7 +206,7 @@ describe('where the file and command tools of a session work', () => {
         await send(tree, session, plan([shell('pwd > same-step.txt')]))
         // The call waits for a person. The change of workspace is committed while it waits.
         const card = await pendingCard(tree, session, 'the command of the step')
-        await ok(tree, ['select-workspace', '--session', session, ...toShop])
+        await ok(tree, ['select-resource', '--session', session, ...toShop])
         await answerCard(tree, card, ['--option', 'allow-once'], 'reply-same-step')
         await runsEnded(tree, session, 1)
         expect(realpathSync(read(join(blog, 'same-step.txt')))).toBe(blog)
@@ -301,7 +301,7 @@ describe('the working directory of a call over a restart of the server', () => {
             async () => held,
             count => count > 0,
           )
-          await ok(tree, ['select-workspace', '--session', session, ...toShop])
+          await ok(tree, ['select-resource', '--session', session, ...toShop])
         },
         async tree => {
           await runsEnded(tree, session, 1)
@@ -360,7 +360,7 @@ describe('the working directory of a call over a restart of the server', () => {
         },
         async tree => {
           // Recovery puts back the last step's value, not the newest selection.
-          await ok(tree, ['select-workspace', '--session', session, ...inShop])
+          await ok(tree, ['select-resource', '--session', session, ...inShop])
           const card = await pendingCard(tree, session, 'the command, after the selection')
           await answerCard(tree, card, ['--option', 'allow-once'], 'reply-recovered')
           await runsEnded(tree, session, 1)

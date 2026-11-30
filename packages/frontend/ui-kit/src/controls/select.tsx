@@ -108,15 +108,19 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       data-glide-row=""
-
-      className={cn('choice-menu-row cursor-default outline-hidden select-none', className)}
+      className={cn(
+        "relative flex cursor-default items-center gap-2 rounded-control min-h-(--omne-control-height) py-1.5 pr-2 pl-8 text-sm outline-hidden select-none focus:text-ink-primary data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        className,
+      )}
       {...props}
       data-control="row"
     >
+      <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
+        <SelectPrimitive.ItemIndicator>
+          <DoneIcon className="size-4" />
+        </SelectPrimitive.ItemIndicator>
+      </span>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-      <SelectPrimitive.ItemIndicator asChild>
-        <DoneIcon aria-hidden="true" className="choice-menu-check" />
-      </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>
   )
 }

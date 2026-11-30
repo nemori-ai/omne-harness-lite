@@ -1,10 +1,11 @@
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
-import type {
-  EnvironmentBinding,
-  FilesScope,
-  OriginalAcquisition,
-  Placement,
+import {
+  filesScopeKey,
+  type EnvironmentBinding,
+  type FilesScope,
+  type OriginalAcquisition,
+  type Placement,
 } from '@omne-harness/execution-environment-contract'
 
 export function sameScope(left: ScopeRef | undefined, right: ScopeRef | undefined): boolean {
@@ -91,7 +92,7 @@ export function fingerprint(original: OriginalAcquisition): string {
     [...new Set(p.requirement.facilities)].sort(),
     [...new Set(p.requirement.isolation)].sort(),
     p.requirement.allowedBindings.map(bindingFacts),
-    p.filesScope === undefined ? null : [p.filesScope.read ?? null, p.filesScope.write ?? null],
+    filesScopeKey(p.filesScope),
   ])
 }
 

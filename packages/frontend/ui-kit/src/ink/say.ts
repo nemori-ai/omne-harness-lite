@@ -22,7 +22,7 @@ export type SayFate =
   | { readonly kind: 'sending' }
   | { readonly kind: 'accepted' }
   | { readonly kind: 'failed'; readonly reason: string }
-  | { readonly kind: 'unknown' }
+  | { readonly kind: 'unknown'; readonly openable?: boolean | undefined }
 
 export interface SayPicture {
   readonly name: string
@@ -164,32 +164,61 @@ const centreOf = (box: Box): Placement => ({
   y: box.y + box.height / 2,
 })
 
-export function besideSpot(
+function spotsBeside(
   figure: Box,
   size: { readonly width: number; readonly height: number },
-  bounds: Box,
-): Spot {
+): readonly Spot[] {
   const { x, y } = centreOf(figure)
   const { width, height } = size
   const [right, left] = [x + NOTE_GAP.x, x - NOTE_GAP.x - width]
   const [below, above] = [y + NOTE_GAP.y, y - NOTE_GAP.y - height]
-  const spots: readonly Spot[] = [
+  return [
     { left: right, top: below },
     { left, top: below },
     { left: right, top: above },
     { left, top: above },
   ]
+}
+
+export function besideSide(
+  figure: Box,
+  size: { readonly width: number; readonly height: number },
+  bounds: Box,
+): number {
+  const spots = spotsBeside(figure, size)
   const [x1, y1] = [bounds.x + bounds.width, bounds.y + bounds.height]
   const outside = (spot: Spot): number =>
     Math.max(0, bounds.x - spot.left) +
-    Math.max(0, spot.left + width - x1) +
+    Math.max(0, spot.left + size.width - x1) +
     Math.max(0, bounds.y - spot.top) +
-    Math.max(0, spot.top + height - y1)
-  const best =
-    spots.find(spot => outside(spot) === 0) ??
-    spots.reduce((was, spot) => (outside(spot) < outside(was) ? spot : was))
+    Math.max(0, spot.top + size.height - y1)
+  const fits = spots.findIndex(spot => outside(spot) === 0)
+  if (fits !== -1) return fits
+  return spots.reduce(
+    (best, spot, at) => (outside(spot) < outside(spots[best] ?? spot) ? at : best),
+    0,
+  )
+}
+
+export function spotOn(
+  side: number,
+  figure: Box,
+  size: { readonly width: number; readonly height: number },
+  bounds: Box,
+): Spot {
+  const spots = spotsBeside(figure, size)
+  const chosen = spots[side] ?? spots[0] ?? { left: bounds.x, top: bounds.y }
+  const [x1, y1] = [bounds.x + bounds.width, bounds.y + bounds.height]
   return {
-    left: Math.max(bounds.x, Math.min(x1 - width, best.left)),
-    top: Math.max(bounds.y, Math.min(y1 - height, best.top)),
+    left: Math.max(bounds.x, Math.min(x1 - size.width, chosen.left)),
+    top: Math.max(bounds.y, Math.min(y1 - size.height, chosen.top)),
   }
+}
+
+export function besideSpot(
+  figure: Box,
+  size: { readonly width: number; readonly height: number },
+  bounds: Box,
+): Spot {
+  return spotOn(besideSide(figure, size, bounds), figure, size, bounds)
 }

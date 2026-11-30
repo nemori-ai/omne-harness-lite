@@ -61,7 +61,7 @@ const bar = () => {
 }
 /** Opens the panel's `⋯` and gives its menu. */
 const openMenu = async () => {
-  fireEvent.pointerDown(within(bar()).getByRole('button', { name: '更多操作' }), {
+  fireEvent.pointerDown(within(bar()).getByRole('button', { name: '更多' }), {
     button: 0,
     ctrlKey: false,
   })
@@ -77,15 +77,51 @@ const fromMenu = async (name: string) => {
   fireEvent.click(within(await openMenu()).getByRole('menuitem', { name }))
   await settle()
 }
-const choose = async (label: string, value: string, within?: HTMLElement | null) => {
-  const scope = within ?? document.body
-  const field = [...scope.querySelectorAll('label')].find(node =>
-    node.textContent?.startsWith(label),
-  )
-  const select = field?.querySelector('select')
-  if (select === null || select === undefined) throw new Error(`no field ${label}`)
-  fireEvent.change(select, { target: { value } })
+/** Opens the `⋯` of one card while editing and gives its menu. */
+const openCard = async (id: string) => {
+  const trigger = card(id)?.querySelector<HTMLElement>('.usage-card-menu')
+  if (trigger === null || trigger === undefined) throw new Error(`no menu on ${id}`)
+  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false })
   await settle()
+  return screen.getByRole('menu')
+}
+/** Chooses an item of a card's `⋯`. */
+const onCard = async (id: string, name: string) => {
+  fireEvent.click(within(await openCard(id)).getByRole('menuitem', { name }))
+  await settle()
+}
+/** Opens a submenu of a card's `⋯` and gives its choices. */
+const subOf = async (id: string, name: string) => {
+  fireEvent.keyDown(within(await openCard(id)).getByRole('menuitem', { name }), {
+    key: 'ArrowRight',
+  })
+  await settle()
+  const menus = screen.getAllByRole('menu')
+  return menus[menus.length - 1] as HTMLElement
+}
+const radios = (menu: HTMLElement) =>
+  within(menu)
+    .getAllByRole('menuitemradio')
+    .map(item => [item.textContent, item.getAttribute('aria-checked')])
+/** Picks one choice in a submenu of a card's `⋯`. */
+const pickOn = async (id: string, sub: string, name: string) => {
+  fireEvent.click(within(await subOf(id, sub)).getByRole('menuitemradio', { name }))
+  await settle()
+}
+const addTrigger = () => screen.queryByRole('combobox', { name: '加一张' })
+/** Adds a card from the panel's foot. */
+const add = async (name: string) => {
+  const trigger = addTrigger()
+  if (trigger === null) throw new Error('no 加一张')
+  fireEvent.keyDown(trigger, { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('option', { name }))
+  await settle()
+}
+/** Presses 恢复缺省 and then confirms it. */
+const reset = async () => {
+  await click('恢复缺省')
+  expect(screen.getByText('你摆的卡片、宽度与画法都会丢掉，回到缺省。')).toBeTruthy()
+  await click('恢复缺省')
 }
 
 const DEFAULT = [
@@ -119,17 +155,17 @@ describe('the panel is the charts-first set of widgets in the order of its layou
   it('edits: moves, removes, adds, resizes and changes the presentation, each saved; resets to the default', async () => {
     const { store } = await page()
     await fromMenu('编辑面板')
-    await click('下移', card('usage.summary'))
+    await onCard('usage.summary', '下移')
     expect(widgets().slice(0, 2)).toEqual(['usage.tokens', 'usage.summary'])
-    await click('上移', card('usage.summary'))
+    await onCard('usage.summary', '上移')
     expect(widgets().slice(0, 2)).toEqual(['usage.summary', 'usage.tokens'])
-    await click('去掉', card('usage.tools'))
+    await onCard('usage.tools', '去掉')
     expect(widgets()).toEqual(DEFAULT.slice(0, 5))
-    await choose('加一张卡片', 'usage.tools')
+    await add('工具执行')
     expect(widgets()).toEqual(DEFAULT)
-    await choose('宽度', '3', card('usage.cache'))
+    await pickOn('usage.cache', '宽度', '宽')
     expect(card('usage.cache')?.dataset['width']).toBe('3')
-    await choose('画法', 'usage.area', card('usage.tokens'))
+    await pickOn('usage.tokens', '画法', '面积')
     expect(card('usage.tokens')?.querySelector('.recharts-area')).not.toBeNull()
     expect(card('usage.tokens')?.querySelector('.recharts-bar')).toBeNull()
     expect(store.read().tenant?.find(item => item.widget === 'usage.tokens')).toEqual({
@@ -137,7 +173,7 @@ describe('the panel is the charts-first set of widgets in the order of its layou
       width: 2,
       presentation: 'usage.area',
     })
-    await click('恢复缺省')
+    await reset()
     expect(widgets()).toEqual(DEFAULT)
     expect(store.read().tenant).toBeUndefined()
     expect(card('usage.tokens')?.querySelector('.recharts-bar')).not.toBeNull()
@@ -146,14 +182,12 @@ describe('the panel is the charts-first set of widgets in the order of its layou
   it('keeps the first and last widget where they are when moved past the end', async () => {
     await page()
     await fromMenu('编辑面板')
-    const first = [...(card('usage.summary')?.querySelectorAll('button') ?? [])].find(
-      node => node.textContent === '上移',
-    )
-    expect(first?.hasAttribute('disabled')).toBe(true)
-    const last = [...(card('usage.tools')?.querySelectorAll('button') ?? [])].find(
-      node => node.textContent === '下移',
-    )
-    expect(last?.hasAttribute('disabled')).toBe(true)
+    const first = within(await openCard('usage.summary')).getByRole('menuitem', { name: '上移' })
+    expect(first.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    await settle()
+    const last = within(await openCard('usage.tools')).getByRole('menuitem', { name: '下移' })
+    expect(last.getAttribute('aria-disabled')).toBe('true')
   })
 })
 
@@ -167,6 +201,8 @@ describe('each item of a layout by the rows of T8 (C28)', () => {
     })
     await page({ store })
     expect(card('gone.widget')?.textContent).toContain('这张卡片不可用')
+    const note = within(card('gone.widget') as HTMLElement).getByRole('status')
+    expect(note.getAttribute('data-tone')).toBe('caution')
     await click('去掉', card('gone.widget'))
     expect(widgets()).toEqual(['usage.summary'])
     expect(store.read().tenant?.map(item => item.widget)).toEqual(['usage.summary'])
@@ -202,6 +238,9 @@ describe('each item of a layout by the rows of T8 (C28)', () => {
     await page({ store })
     expect(card('usage.tokens')?.textContent).toContain('所选的画法不在了')
     expect(card('usage.tokens')?.querySelector('.recharts-bar')).not.toBeNull()
+    await click('去掉', card('usage.tokens'))
+    expect(card('usage.tokens')?.textContent).not.toContain('所选的画法不在了')
+    expect(store.read().tenant).toEqual([{ widget: 'usage.tokens', width: 2, presentation: null }])
   })
 
   it('a widget whose declared default is not registered either is a placeholder', async () => {
@@ -224,6 +263,8 @@ describe('each item of a layout by the rows of T8 (C28)', () => {
       }),
     )
     expect(card('test.orphan')?.textContent).toContain('这张卡片现在画不出来')
+    await click('去掉', card('test.orphan'))
+    expect(widgets()).toEqual([])
   })
 
   it('a widget that throws shows its own error and the others draw', async () => {
@@ -244,6 +285,9 @@ describe('each item of a layout by the rows of T8 (C28)', () => {
       }),
     )
     expect(card('test.broken')?.textContent).toContain('这张卡片出错了')
+    expect(
+      card('test.broken')?.querySelector('[data-inline-notice]')?.getAttribute('data-tone'),
+    ).toBe('danger')
     expect(card('usage.summary')?.textContent).toContain('0.0123 USD')
   })
 
@@ -292,7 +336,54 @@ describe('a read that is refused', () => {
   it('says why on the widget and draws no number', async () => {
     await page({}, call => (call.operation === 'query-usage' ? { outcome: 'denied' } : undefined))
     expect(card('usage.summary')?.textContent).toContain('没有权限，或登录已失效。')
-    expect(card('usage.tokens')?.querySelector('svg')).toBeNull()
+    expect(card('usage.tokens')?.querySelector('.recharts-surface')).toBeNull()
+  })
+
+  it('says each reason in its tone: one that may pass offers 重试, one outside the protocol keeps its name in 详情', async () => {
+    let outcome = 'unavailable'
+    const { fake } = await page({}, call =>
+      call.operation === 'query-usage' ? { outcome } : undefined,
+    )
+    const notice = () =>
+      card('usage.tokens')?.querySelector<HTMLElement>('[data-inline-notice]') ?? null
+    expect(notice()?.getAttribute('data-tone')).toBe('caution')
+    expect(notice()?.textContent).toContain('连不上服务，稍后再试。')
+    const before = fake.calls.length
+    outcome = 'strange'
+    await click('重试', card('usage.tokens'))
+    expect(fake.calls.length).toBeGreaterThan(before)
+    expect(notice()?.getAttribute('data-tone')).toBe('danger')
+    expect(notice()?.textContent).toContain('读取没有成功。')
+    expect(within(notice() as HTMLElement).getByText('详情')).toBeTruthy()
+    expect(within(notice() as HTMLElement).queryByRole('button', { name: '重试' })).toBeNull()
+    outcome = 'denied'
+    await fromMenu('刷新')
+    expect(notice()?.getAttribute('data-tone')).toBe('neutral')
+  })
+
+  it('the page has the page header of every page: 用量, and the range and ⋯ at its end', async () => {
+    await page()
+    const header = document.querySelector('.page-header')
+    expect(header?.querySelector('h1')?.textContent).toBe('用量')
+    expect(header?.querySelector('.page-header-actions')?.contains(bar())).toBe(true)
+    expect(document.querySelectorAll('h2')).toHaveLength(0)
+  })
+
+  it('another range keeps the cards drawn until its answer is in', async () => {
+    const { fake } = await page()
+    expect(card('usage.tokens')?.querySelector('.recharts-bar')).not.toBeNull()
+    const drawn = card('usage.tokens')?.querySelector('.usage-drawn')
+    const thirty = [...document.querySelectorAll('[data-segment]')].find(
+      node => node.textContent === '30 天',
+    )
+    const before = fake.calls.length
+    fireEvent.click(thirty as Element)
+    expect(document.querySelector('.omne-loading-state')).toBeNull()
+    expect(card('usage.tokens')?.querySelector('.recharts-bar')).not.toBeNull()
+    await settle()
+    expect(fake.calls.length).toBeGreaterThan(before)
+    expect(document.querySelector('.omne-loading-state')).toBeNull()
+    expect(card('usage.tokens')?.querySelector('.usage-drawn')).toBe(drawn)
   })
 
   it('reads again on refresh', async () => {
@@ -304,7 +395,7 @@ describe('a read that is refused', () => {
 
   it('the top of the panel is the range and one ⋯ (A2): 编辑面板, 完成 while editing, and 刷新', async () => {
     await page()
-    const more = within(bar()).getByRole('button', { name: '更多操作' })
+    const more = within(bar()).getByRole('button', { name: '更多' })
     expect(more.textContent?.trim()).toBe('')
     expect(more.querySelector('svg[data-icon="more"][aria-hidden="true"]')).not.toBeNull()
     expect(
@@ -312,7 +403,7 @@ describe('a read that is refused', () => {
         .getAllByRole('button')
         .filter(button => !button.hasAttribute('data-segment'))
         .map(button => button.getAttribute('aria-label')),
-    ).toEqual(['更多操作'])
+    ).toEqual(['更多'])
     expect(bar().textContent).not.toMatch(/刷新|编辑面板|完成/u)
     expect(menuItems(await openMenu())).toEqual(['编辑面板', '刷新'])
     fireEvent.click(screen.getByRole('menuitem', { name: '编辑面板' }))
@@ -326,12 +417,7 @@ describe('a read that is refused', () => {
 })
 
 describe('the details of editing (C28)', () => {
-  const fieldOf = (label: string, within?: HTMLElement | null) =>
-    [...(within ?? document.body).querySelectorAll('label')]
-      .find(node => node.textContent?.startsWith(label))
-      ?.querySelector('select') ?? null
-
-  it('shows the controls only while editing, labelled by the widget, and names a missing one by its id', async () => {
+  it('shows each card its ⋯ only while editing, named by the widget, and a missing one by its id', async () => {
     const store = memoryLayoutStore({
       tenant: [
         { widget: 'usage.summary', width: 3, presentation: null },
@@ -339,43 +425,65 @@ describe('the details of editing (C28)', () => {
       ],
     })
     await page({ store })
-    expect(card('usage.summary')?.querySelector('.usage-edit')).toBeNull()
-    expect(card('gone.widget')?.querySelector('.usage-edit')?.getAttribute('aria-label')).toBe(
-      '编辑「gone.widget」',
-    )
+    expect(document.querySelector('.usage-card-menu')).toBeNull()
+    expect(
+      within(card('gone.widget') as HTMLElement).getByRole('button', { name: '去掉' }),
+    ).toBeTruthy()
     await fromMenu('编辑面板')
     const menu = await openMenu()
     expect(menuItems(menu)).toEqual(['完成', '刷新'])
     fireEvent.keyDown(menu, { key: 'Escape' })
     await settle()
-    expect(card('usage.summary')?.querySelector('.usage-edit')?.getAttribute('aria-label')).toBe(
-      '编辑「概览」',
-    )
     expect(
-      [...(fieldOf('宽度', card('usage.summary'))?.options ?? [])].map(option => option.text),
-    ).toEqual(['窄', '中', '宽'])
+      [...document.querySelectorAll('.usage-card-menu')].map(node =>
+        node.getAttribute('aria-label'),
+      ),
+    ).toEqual(['编辑「概览」', '编辑「gone.widget」'])
+    expect(document.querySelectorAll('select')).toHaveLength(0)
+    expect(menuItems(await openCard('usage.summary'))).toEqual(['上移', '下移', '宽度', '去掉'])
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    await settle()
+    expect(radios(await subOf('usage.summary', '宽度'))).toEqual([
+      ['窄', 'false'],
+      ['中', 'false'],
+      ['宽', 'true'],
+    ])
   })
 
   it('offers no presentation for a widget that draws itself, and the default first for one that does not', async () => {
     const { store } = await page()
     await fromMenu('编辑面板')
-    expect(fieldOf('画法', card('usage.summary'))).toBeNull()
-    const drawing = fieldOf('画法', card('usage.tokens'))
-    expect(drawing?.value).toBe('')
-    expect([...(drawing?.options ?? [])].map(option => option.text)).toEqual([
-      '缺省',
-      '堆叠柱',
-      '折线',
-      '面积',
+    expect(menuItems(await openCard('usage.summary'))).not.toContain('画法')
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    await settle()
+    expect(radios(await subOf('usage.tokens', '画法'))).toEqual([
+      ['缺省', 'true'],
+      ['堆叠柱', 'false'],
+      ['折线', 'false'],
+      ['面积', 'false'],
     ])
-    await choose('画法', 'usage.line', card('usage.tokens'))
-    await choose('画法', '', card('usage.tokens'))
+    fireEvent.keyDown(screen.getAllByRole('menu')[0] as HTMLElement, { key: 'Escape' })
+    await settle()
+    await pickOn('usage.tokens', '画法', '折线')
+    expect(store.read().tenant?.find(item => item.widget === 'usage.tokens')?.presentation).toBe(
+      'usage.line',
+    )
+    await pickOn('usage.tokens', '画法', '缺省')
     expect(
       store.read().tenant?.find(item => item.widget === 'usage.tokens')?.presentation,
     ).toBeNull()
   })
 
-  it('offers to add only the widgets not in the layout, by label or else id, and adds nothing for the prompt', async () => {
+  it('a move keeps the card mounted, so what it holds open stays open', async () => {
+    await page()
+    await fromMenu('编辑面板')
+    const tokens = card('usage.tokens')
+    await onCard('usage.tokens', '下移')
+    expect(widgets().slice(1, 3)).toEqual(['usage.by-model', 'usage.tokens'])
+    expect(card('usage.tokens')).toBe(tokens)
+  })
+
+  it('offers to add only the widgets not in the layout, by label or else id, from the shared drop-down', async () => {
     const store = memoryLayoutStore({
       tenant: [{ widget: 'usage.summary', width: 3, presentation: null }],
     })
@@ -387,9 +495,10 @@ describe('the details of editing (C28)', () => {
       }),
     )
     await fromMenu('编辑面板')
-    const adding = fieldOf('加一张卡片')
-    expect([...(adding?.options ?? [])].map(option => option.text)).toEqual([
-      '选一张',
+    const trigger = addTrigger()
+    if (trigger === null) throw new Error('no 加一张')
+    fireEvent.keyDown(trigger, { key: 'Enter' })
+    expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual([
       '按时间的 token',
       '按模型的 token',
       '缓存读写',
@@ -397,11 +506,12 @@ describe('the details of editing (C28)', () => {
       '工具执行',
       'test.nameless',
     ])
-    await choose('加一张卡片', '')
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' })
+    await settle()
     expect(widgets()).toEqual(['usage.summary'])
   })
 
-  it('takes the position out of the stored layouts on reset, leaving the others', async () => {
+  it('恢复缺省 asks first; cancelled, the layout stays; confirmed, the position leaves the stored layouts', async () => {
     const store = memoryLayoutStore({
       tenant: [{ widget: 'usage.summary', width: 3, presentation: null }],
       session: [{ widget: 'usage.tokens', width: 3, presentation: null }],
@@ -409,6 +519,9 @@ describe('the details of editing (C28)', () => {
     await page({ store })
     await fromMenu('编辑面板')
     await click('恢复缺省')
+    await click('取消')
+    expect(Object.keys(store.read())).toEqual(['tenant', 'session'])
+    await reset()
     expect(Object.keys(store.read())).toEqual(['session'])
   })
 

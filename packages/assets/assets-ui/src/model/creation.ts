@@ -49,6 +49,7 @@ export type CreationEvent =
   | Readonly<{ kind: 'create-answered'; operation: string; answer: CreateAnswer }>
   | Readonly<{ kind: 'confirm-create' }>
   | Readonly<{ kind: 'confirm-create-answered'; operation: string; answer: CreateRecallAnswer }>
+  | Readonly<{ kind: 'dismiss-create' }>
 
 export type CreationEffect =
   | Readonly<{ kind: 'create'; operation: string; request: CreateRequest }>
@@ -74,20 +75,68 @@ const SENTENCES: Readonly<Record<string, string>> = {
 
 const UNKNOWN: Notice = {
   kind: 'unknown',
-  text: '结果不明：可能已经建了，也可能没有。认回一下再决定。',
+  text: '结果不明：可能已经建了，也可能没有，先确认一次再决定。',
 }
 
-const noticeOf = (outcome: string): Notice =>
-  refusal(outcome, SENTENCES[outcome] ?? `服务端答：${outcome}。`)
+const UNSAID = '服务端没有收下这一份，也没有说是哪一处不合。'
+
+function noticeOf(outcome: string): Notice {
+  const said = SENTENCES[outcome]
+  return said === undefined
+    ? { ...refusal(outcome, '服务端没有收下这一份。'), detail: outcome }
+    : refusal(outcome, said)
+}
 
 const same = (creating: Creating): CreationStep => ({ creating, effects: [], reread: false })
 
 type Settled = Readonly<{ outcome: string; body?: unknown }>
 
-function invalidText(body: unknown): string {
+const FILE_NAME = /[\w.-]+\.(?:md|json)\b/u
+
+const REASONS: ReadonlyMap<string, (detail: string) => string> = new Map(
+  Object.entries({
+    'manifest-missing': detail => {
+      const file = FILE_NAME.exec(detail)?.[0]
+      return file === undefined
+        ? '目录根下缺这一类要的清单文件，见上面的提示。'
+        : `目录根下没有 ${file}。`
+    },
+    'name-mismatch': () => '清单里写的名字和填的名字不一样，改成一样再提交。',
+    malformed: detail =>
+      detail === '' ? '清单不合这一类的写法。' : `清单不合这一类的写法：${detail}。`,
+    'declaration-format-unsupported': () => '清单的格式版本不认得。',
+    'outside-package': () => '有路径指到了目录外面。',
+    'bad-path': () => '有文件名不能用作路径，改个名字。',
+    'irreplaceable-official': () => '部署自带一份同名的，不能替换；换一个名字。',
+    'capability-name': () => '这个名字不能用作资产的名字。',
+    incomplete: () => '上传没有传全，没有新建。',
+    'invalid-input': () => '正文不合这一类的规定，没有新建。',
+    'body-not-read': () => '正文读不出来，没有新建。',
+    'limit-exceeded': () => '超过了这一类的上限，没有新建。',
+    'not-a-directory-category': () => '这一类不收目录，没有新建。',
+    'creation-closed': () => '这一类不在这里新建。',
+    'source-failed': () => '上传的文件读不出来，没有新建。',
+  }),
+)
+
+const SERVER_CODE = /^[a-z][a-z0-9-]*(?::.*)?$/u
+
+function reasonNotice(reason: string | undefined): Notice {
+  const refused = (text: string): Notice => ({ kind: 'refused', text })
+  if (reason === undefined) return refused('服务端没有收下：不合这一类的规定。')
+  const [code = '', ...rest] = reason.split(':')
+  const said = REASONS.get(code)
+  if (said !== undefined) return refused(said(rest.join(':').trim()))
+  return SERVER_CODE.test(reason)
+    ? { ...refused(UNSAID), detail: reason }
+    : refused(`服务端没有收下：${reason}。`)
+}
+
+function invalidNotice(body: unknown): Notice {
   const { reason, missing } = (body ?? {}) as { reason?: string; missing?: readonly string[] }
   const lacking = missing === undefined || missing.length === 0 ? '' : `缺：${missing.join('、')}。`
-  return `服务端没有收下：${reason ?? '不合这一类的规定'}。${lacking}`
+  const notice = reasonNotice(reason)
+  return { ...notice, text: `${notice.text}${lacking}` }
 }
 
 /** One answer of a creation or of its recall, as the slot records it. */
@@ -108,7 +157,7 @@ function settle(
       return { creating: { kind: 'done', text }, effects: [], reread: true }
     }
     case 'invalid':
-      return same({ kind: 'refused', notice: { kind: 'refused', text: invalidText(answer.body) } })
+      return same({ kind: 'refused', notice: invalidNotice(answer.body) })
     case 'unknown':
     case 'uncertain':
       return same({
@@ -189,5 +238,9 @@ export function stepCreation(
       if (creating.kind !== 'unknown' || !creating.confirming) return same(creating)
       if (creating.operation !== event.operation) return same(creating)
       return recalled(creating, event.answer)
+    case 'dismiss-create':
+      return creating.kind === 'done' || creating.kind === 'refused'
+        ? same(NOT_CREATING)
+        : same(creating)
   }
 }

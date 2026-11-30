@@ -302,11 +302,13 @@ describe('每样东西什么时候离开状态：不知道', () => {
     expect(t.names()).toEqual([])
   })
 
-  it('结局：不知道；say 抛出也是不知道', async () => {
+  it('结局：不知道；say 抛出也是不知道；说给已有的会话时去得了那个会话', async () => {
     const t = filled({ say: () => Promise.resolve({ kind: 'unknown' }) })
     t.note.send('半句', S1, [])
     await flushed()
-    expect(t.drawn().fate).toEqual({ kind: 'unknown' })
+    expect(t.drawn().fate).toEqual({ kind: 'unknown', openable: true })
+    expect(t.note.show()).toBe(true)
+    expect(t.one.shown).toEqual([[SCOPE, 's-1']])
     const thrown = filled({
       say: () => {
         throw new Error('module gone')
@@ -314,7 +316,15 @@ describe('每样东西什么时候离开状态：不知道', () => {
     })
     thrown.note.send('半句', S1, [])
     await flushed()
-    expect(thrown.drawn().fate).toEqual({ kind: 'unknown' })
+    expect(thrown.drawn().fate).toEqual({ kind: 'unknown', openable: true })
+  })
+
+  it('结局：说给新会话而不知道时，不知道去哪个会话', async () => {
+    const t = filled({ say: () => Promise.resolve({ kind: 'unknown' }) })
+    t.note.send('半句', NEW, [])
+    await flushed()
+    expect(t.drawn().fate).toEqual({ kind: 'unknown' })
+    expect(t.note.show()).toBe(false)
   })
 
   it('字、说给谁、edit 与说明不变', async () => {
@@ -342,12 +352,19 @@ describe('每样东西什么时候离开状态：人改了字', () => {
     }
   })
 
-  it('结局：受理了留着', async () => {
-    const t = filled()
-    t.note.send('半句', S1, [])
-    await flushed()
-    t.note.write('下一句', S1)
-    expect(t.drawn().fate).toEqual({ kind: 'accepted' })
+  it('结局：受理了在人写下一句或换说给谁时清掉；字与说给谁都没变的回写不清', async () => {
+    for (const [words, to] of [
+      ['下一句', undefined],
+      ['', NEW],
+    ] as const) {
+      const t = filled()
+      t.note.send('半句', S1, [])
+      await flushed()
+      t.note.write('', undefined)
+      expect(t.drawn().fate).toEqual({ kind: 'accepted' })
+      t.note.write(words, to)
+      expect(t.drawn().fate).toBeNull()
+    }
   })
 
   it('图与说明不变', () => {
@@ -769,7 +786,7 @@ describe('说话笺的状态：发送的边', () => {
     const t = filled({ say: () => Promise.reject(new Error('closed')) })
     t.note.send('半句', S1, [])
     await flushed()
-    expect(t.drawn().fate).toEqual({ kind: 'unknown' })
+    expect(t.drawn().fate).toEqual({ kind: 'unknown', openable: true })
   })
 
   it('只交发送时留着的那几张图', () => {
@@ -836,11 +853,10 @@ describe('回的话：表里「回的话」一列', () => {
     }
   })
 
-  it('人改了字、读窗口的答复到了、人去掉一张图、收起：回的话不变，还在跟', async () => {
+  it('读窗口的答复到了、人去掉一张图、收起：回的话不变，还在跟', async () => {
     const t = replying()
     await t.accepted()
     t.heard.calls[0]!.give({ text: '一半', state: 'coming' })
-    t.note.write('又写了', S1)
     t.note.give(SEEN)
     t.note.unpicture(t.view().pictures[0]!.id)
     t.note.close()
@@ -861,6 +877,17 @@ describe('回的话：表里「回的话」一列', () => {
     expect(t.reply()).toEqual({ text: '一半', state: 'unknown' })
     t.heard.calls[0]!.give({ text: '一半又一半', state: 'coming' })
     expect(t.reply()).toEqual({ text: '一半', state: 'unknown' })
+  })
+
+  it('人写下一句：停止跟，回的话离开笺，迟到的一次叫不进状态', async () => {
+    const t = replying()
+    await t.accepted()
+    t.heard.calls[0]!.give({ text: '一半', state: 'coming' })
+    t.note.write('半句草稿', undefined)
+    expect(t.heard.calls[0]!.stops).toBe(1)
+    expect(t.reply()).toBeUndefined()
+    t.heard.calls[0]!.give({ text: '一半又一半', state: 'coming' })
+    expect(t.reply()).toBeUndefined()
   })
 
   it('租户换了：停止跟，回的话随整份丢掉', async () => {

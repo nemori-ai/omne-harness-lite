@@ -79,7 +79,26 @@ describe('the creation slot', () => {
       { outcome: 'invalid', body: { reason: 'body-invalid', missing: ['url', 'name'] } },
       {
         kind: 'refused',
-        notice: { kind: 'refused', text: '服务端没有收下：body-invalid。缺：url、name。' },
+        notice: {
+          kind: 'refused',
+          text: '服务端没有收下这一份，也没有说是哪一处不合。缺：url、name。',
+          detail: 'body-invalid',
+        },
+      },
+      false,
+    ],
+    [
+      'invalid, a code it knows',
+      { outcome: 'invalid', body: { reason: 'invalid-input' } },
+      { kind: 'refused', notice: { kind: 'refused', text: '正文不合这一类的规定，没有新建。' } },
+      false,
+    ],
+    [
+      'an outcome it does not know',
+      { outcome: 'surprised', body: {} },
+      {
+        kind: 'refused',
+        notice: { kind: 'refused', text: '服务端没有收下这一份。', detail: 'surprised' },
       },
       false,
     ],
@@ -220,5 +239,18 @@ describe('the creation slot', () => {
       answer: { outcome: 'conflict', body: {} },
     }).creating
     expect(run(done, { kind: 'create', operation: 'op-2', request: DATA }).effects).toHaveLength(1)
+  })
+
+  it('settled: leaving the form drops its line; a creation still going is not dropped', () => {
+    const done = run(sending(), {
+      kind: 'create-answered',
+      operation: 'op-1',
+      answer: { outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: true } },
+    }).creating
+    expect(done.kind).toBe('done')
+    expect(run(done, { kind: 'dismiss-create' }).creating).toBe(NOT_CREATING)
+    const going = sending()
+    expect(run(going, { kind: 'dismiss-create' }).creating).toBe(going)
+    expect(run(unknown(), { kind: 'dismiss-create' }).creating.kind).toBe('unknown')
   })
 })

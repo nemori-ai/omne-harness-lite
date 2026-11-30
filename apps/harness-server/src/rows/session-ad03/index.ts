@@ -29,6 +29,7 @@ import {
 } from './working-directory.ts'
 import { workspaceOutsideFilesKey } from '../workspace-outside-files/service.ts'
 import { workspaceTargets } from '../session-access/workspace-targets.ts'
+import { drbDirectoryTargets } from '../drb-session/targets.ts'
 import { adoptedContextDefinitions } from '../../assembly/context-definitions.ts'
 import { defineRow } from '../../row.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
@@ -91,6 +92,7 @@ const plugin: Plugin.Object = {
       guidance: readWorkspaceGuidance,
       targets: () =>
         reachingTargets(workspaceTargets(ctx), () => ctx.get(workspaceOutsideFilesKey)),
+      drbTargets: () => drbDirectoryTargets(ctx),
       recover: input => bundle.recoverSession(input),
     })
     await ctx.plugin(bundle.holder)

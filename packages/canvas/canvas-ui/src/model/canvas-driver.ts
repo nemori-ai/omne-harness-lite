@@ -122,9 +122,17 @@ export class CanvasDriver {
     this.#set(notice === undefined ? {} : { notice })
   }
 
-  async place(reference: CanvasItemBody['reference'], near: Spot, size?: Size): Promise<Placed> {
+  async place(
+    reference: CanvasItemBody['reference'],
+    near: Spot | undefined,
+    size?: Size,
+  ): Promise<Placed> {
     if (this.#disposed) return placedOf(undefined)
-    const body = { reference, near, ...(size === undefined ? {} : { size }) }
+    const body = {
+      reference,
+      ...(near === undefined ? {} : { near }),
+      ...(size === undefined ? {} : { size }),
+    }
     return placedOf(await this.#run({ op: 'place', body }))
   }
 

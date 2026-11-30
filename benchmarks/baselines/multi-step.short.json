@@ -5,7 +5,7 @@
   "tier": "short",
   "workload": "wl-58d21b9c6346",
   "assembly": "asm-a29a9e077bd0",
-  "commit": "ea1ae65ea154511e398c41d25d3382b16978b72a",
+  "commit": "6fcf6aab4a1f7778e67ea490dd2041e8c31e38db",
   "counts": {
     "commits of a step at step 16": 81,
     "commits of a step at step 32": 81,
@@ -16,16 +16,17 @@
     "commits of a step by tenant-1/session at step 32": 11,
     "commits of a step by tenant-1/session-ordinary-basis at step 32": 11,
     "commits of a step by tenant-1/tool at step 32": 30,
-    "commits of a step on an empty session": 81,
-    "request bytes after a step at step 16": 70852.5,
-    "request bytes after a step at step 32": 78496.5,
-    "request bytes after a step at step 4": 65121.5,
-    "request bytes after a step at step 8": 67030.5
+    "commits of a step on an empty session": 82,
+    "request bytes after a step at step 16": 75438.5,
+    "request bytes after a step at step 32": 83082.5,
+    "request bytes after a step at step 4": 69707.5,
+    "request bytes after a step at step 8": 71616.5
   },
   "digests": [
     "081454b31e828c8a",
     "0858da773fa952ec",
     "089200608b513366",
+    "0ac5d5bb218db8c3",
     "12d9b4c6f01fe885",
     "1aaf8625bb43760c",
     "1b4222f231d59a03",

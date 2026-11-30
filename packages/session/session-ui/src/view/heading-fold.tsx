@@ -1,5 +1,6 @@
 import {
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSub,
@@ -8,6 +9,7 @@ import {
 } from '@omne-harness/ui-kit'
 import {
   createContext,
+  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -53,6 +55,19 @@ type HeadingReader = Readonly<{ load(tenant: string, session: string): Promise<v
 export function useHeadingOpening(rank: FoldRank): boolean {
   const fold = useContext(HeadingFoldContext)
   return fold.place === 'menu' && fold.opening === rank
+}
+
+export function useSaidOnce(said: string | null, say: (text: string | null) => void): void {
+  useEffect(() => {
+    if (said === null) return undefined
+    const next = (): void => say(null)
+    document.addEventListener('pointerdown', next, true)
+    document.addEventListener('keydown', next, true)
+    return () => {
+      document.removeEventListener('pointerdown', next, true)
+      document.removeEventListener('keydown', next, true)
+    }
+  }, [said, say])
 }
 
 export function useHeadingFolded(rank: FoldRank): boolean {
@@ -105,9 +120,23 @@ export function HeadingChoice({
 export type FoldedOption = Readonly<{
   value: string
   label: string
+  group?: string | undefined
   note?: string | null
+  detail?: string
   disabled?: boolean
 }>
+
+export type OptionGroup = Readonly<{ name: string | undefined; options: readonly FoldedOption[] }>
+
+export function groupsOf(options: readonly FoldedOption[]): readonly OptionGroup[] {
+  const groups: { name: string | undefined; options: FoldedOption[] }[] = []
+  for (const option of options) {
+    const last = groups.at(-1)
+    if (last !== undefined && last.name === option.group) last.options.push(option)
+    else groups.push({ name: option.group, options: [option] })
+  }
+  return groups
+}
 
 /** In the `⋯`: the name and the value in force, opening on the values when there are any. */
 export function FoldedChoice({
@@ -129,7 +158,7 @@ export function FoldedChoice({
 }) {
   const face = (
     <>
-      {label}
+      <span className="omne-session-folded-label">{label}</span>
       <span className="omne-session-folded-value">{shown}</span>
     </>
   )
@@ -155,17 +184,31 @@ export function FoldedChoice({
       <DropdownMenuSubTrigger ref={trigger}>{face}</DropdownMenuSubTrigger>
       <DropdownMenuSubContent>
         <DropdownMenuRadioGroup value={value} onValueChange={onPick}>
-          {options.map(option => (
-            <DropdownMenuRadioItem
-              key={option.value}
-              value={option.value}
-              disabled={option.disabled ?? false}
-            >
-              {option.label}
-              {option.note === undefined || option.note === null ? null : (
-                <span className="omne-session-model-note">（{option.note}）</span>
+          {groupsOf(options).map(group => (
+            <Fragment key={group.name ?? ''}>
+              {group.name === undefined ? null : (
+                <DropdownMenuLabel>{group.name}</DropdownMenuLabel>
               )}
-            </DropdownMenuRadioItem>
+              {group.options.map(option => (
+                <DropdownMenuRadioItem
+                  key={option.value}
+                  value={option.value}
+                  disabled={option.disabled ?? false}
+                >
+                  {option.detail === undefined ? (
+                    option.label
+                  ) : (
+                    <span className="omne-session-option-text">
+                      {option.label}
+                      <span className="omne-session-option-detail">{option.detail}</span>
+                    </span>
+                  )}
+                  {option.note === undefined || option.note === null ? null : (
+                    <span className="omne-session-model-note">（{option.note}）</span>
+                  )}
+                </DropdownMenuRadioItem>
+              ))}
+            </Fragment>
           ))}
         </DropdownMenuRadioGroup>
       </DropdownMenuSubContent>
@@ -190,7 +233,9 @@ function foldFor(
     (row.clientWidth - sum(middle.map(widthOf)) - 2 * lengthOf(getComputedStyle(row).columnGap)) / 2
   const endStyle = getComputedStyle(end)
   const held = new Set<Element>(choices.values())
-  const rest = [...end.children].filter(child => !held.has(child))
+  const rest = [...end.children].filter(
+    child => !held.has(child) && getComputedStyle(child).position !== 'absolute',
+  )
   for (let folded = 0; folded < ALL_FOLDED; folded += 1) {
     const inline = [...choices].filter(([rank]) => rank > folded).map(([, element]) => element)
     const right =
@@ -227,21 +272,36 @@ export function useHeadingFold(bar: RefObject<HTMLElement | null>, words: string
     },
     [measure],
   )
+  const watched = useRef<readonly Element[]>([])
   useLayoutEffect(() => {
     const fonts = typeof document === 'undefined' ? undefined : document.fonts
     fonts?.addEventListener('loadingdone', measure)
     if (typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver(measure)
       watch.current = observer
-      for (const element of [bar.current, title.current, end.current, ...choices.current.values()])
-        if (element !== null) observer.observe(element)
+      for (const element of choices.current.values()) observer.observe(element)
     }
     return () => {
       fonts?.removeEventListener('loadingdone', measure)
       watch.current?.disconnect()
       watch.current = null
+      watched.current = []
     }
-  }, [bar, measure])
+  }, [measure])
+  useLayoutEffect(() => {
+    const now: readonly Element[] = [bar.current, title.current, end.current].filter(
+      (element): element is HTMLElement => element !== null,
+    )
+    if (
+      now.length === watched.current.length &&
+      now.every((one, at) => one === watched.current[at])
+    )
+      return
+    for (const old of watched.current) if (!now.includes(old)) watch.current?.unobserve(old)
+    for (const element of now) watch.current?.observe(element)
+    watched.current = now
+    measure()
+  })
   useLayoutEffect(measure, [measure, words])
   const inBar = useMemo<HeadingFold>(() => ({ place: 'bar', folded, register }), [folded, register])
   return { folded, title, end, bar: inBar }

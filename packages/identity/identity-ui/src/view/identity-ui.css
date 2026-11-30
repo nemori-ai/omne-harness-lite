@@ -9,10 +9,14 @@
   gap: var(--omne-space-block);
 }
 
+.identity-login > [data-slot='segmented'] {
+  align-self: flex-start;
+}
+
 .identity-login-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--omne-space-block);
 }
 
 .identity-account {
@@ -72,8 +76,24 @@
 
 /* On the rail the account is a circle as wide as the column, like every other circle there. */
 .identity-account-rail {
+  position: relative;
   width: var(--omne-nav-row-height);
   height: var(--omne-nav-row-height);
   border-radius: var(--omne-radius-pill);
+}
+
+.identity-account-rail[data-tone]::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--omne-space-inline) / 2);
+  right: calc(var(--omne-space-inline) / 2);
+  width: var(--omne-space-inline);
+  height: var(--omne-space-inline);
+  border-radius: var(--omne-radius-pill);
+  background: var(--omne-ink-muted);
+}
+
+.identity-account-rail[data-tone='caution']::after {
+  background: var(--omne-caution-ink);
 }
 }

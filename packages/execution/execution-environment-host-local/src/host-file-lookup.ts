@@ -35,7 +35,8 @@ function lookupResult(result: {
 }
 
 function createMacosFileLookup(root: string, expected?: string): FileLookup {
-  const locate = createMacosPaths(createMacosRootIdentity(root, expected))
+  const identity = createMacosRootIdentity(root, expected)
+  const locate = createMacosPaths(() => identity)
   return async path => {
     const endpoint = await locate(path)
     if (!endpoint.ok) return endpoint

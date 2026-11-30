@@ -86,6 +86,8 @@ const CLOSED = {
   'human-intervention.release-detail': 'speaks-as-system',
   'connection.protocols': 'grants-itself',
   'connection.server-points': 'grants-itself',
+  'desktop.session-titles': 'grants-itself',
+  'drb.choices': 'grants-itself',
   'plugin.ports': 'grants-itself',
   'plugin.guest-forms': 'grants-itself',
   'assets.governance': 'grants-itself',
@@ -96,6 +98,8 @@ const CLOSED = {
   'session.composer': 'grants-itself',
   'session.composer-intake': 'grants-itself',
   'session.model-choice': 'grants-itself',
+  'session.picker': 'grants-itself',
+  'session.runs-ended': 'grants-itself',
   'slash-command.composer': 'grants-itself',
   'workspace.choices': 'grants-itself',
 }

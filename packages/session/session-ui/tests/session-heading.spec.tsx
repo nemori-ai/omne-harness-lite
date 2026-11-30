@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
@@ -102,7 +103,7 @@ it('「更多」里复制会话标识：复制整串，菜单不收，回执是�
   expect(within(menu).getByRole('menuitem', { name: '已复制会话标识' })).toBeTruthy()
 })
 
-it('「更多」里归档：不问，按下就发；结果是页头里出现一次的回执，列表重读', async () => {
+it('「更多」里归档：不问，按下就发；结果是页头里出现一次的回执，人的下一个动作把它收走；列表重读', async () => {
   const fake = createFakeClient()
   await openLong(fake)
   const menu = await openMore()
@@ -120,10 +121,91 @@ it('「更多」里归档：不问，按下就发；结果是页头里出现一�
   expect(said.map(node => [node.getAttribute('role'), node.textContent])).toEqual([
     ['status', '已归档；收起 1 轮，撤回 2 项后台调用'],
   ])
-  expect((await fake.next('list-sessions')).body).toMatchObject({ cursor: null })
+  const reread = await fake.next('list-sessions')
+  expect(reread.body).toMatchObject({ cursor: null })
+  reread.answer(listPage([]))
+  await settle()
+  expect(heading().textContent).toContain('say hello')
+  expect(heading().textContent).not.toContain('新会话')
+  fireEvent.keyDown(document.body, { key: 'Tab' })
+  expect(heading().querySelector('.omne-session-receipt')).toBeNull()
 })
 
-it('观察：在连时页头什么都不画；断开重连时页头下面一行中性的字，写第几次', async () => {
+it('归档打开的会话：留在这一页，转写照读；输入框换成一行「这段会话已归档。」加「恢复」；恢复后输入框回来、焦点在里面', async () => {
+  const fake = createFakeClient()
+  await openLong(fake)
+  const composer = () => screen.queryByRole('textbox', { name: '输入消息' })
+  expect(composer()).not.toBeNull()
+  fireEvent.click(within(await openMore()).getByRole('menuitem', { name: '归档' }))
+  ;(await fake.next('archive-session')).answer({
+    outcome: 'succeeded',
+    body: { kind: 'archived', controlId: 'c', runs: 0, backgroundCalls: 0 },
+  })
+  await settle()
+  ;(await fake.next('list-sessions')).answer(listPage([]))
+  await settle()
+  expect(composer()).toBeNull()
+  const line = screen.getByText('这段会话已归档。', { exact: false })
+  expect(line.closest('[role="status"]')).toBe(line)
+  expect(
+    within(line)
+      .getAllByRole('button')
+      .map(button => button.textContent),
+  ).toEqual(['恢复'])
+  expect(screen.getByRole('region', { name: '对话' }).querySelector('header')).not.toBeNull()
+  const back = within(line).getByRole('button', { name: '恢复' })
+  back.focus()
+  fireEvent.click(back)
+  const restore = await fake.next('unarchive-session')
+  expect(restore.body).toMatchObject({ session: LONG })
+  restore.answer({ outcome: 'succeeded', body: { kind: 'unarchived', controlId: 'c' } })
+  await settle()
+  expect(screen.queryByText('这段会话已归档。', { exact: false })).toBeNull()
+  expect(document.activeElement).toBe(composer())
+  ;(await fake.next('list-sessions')).answer(listPage([listed(LONG, 'say hello')]))
+  await settle()
+  expect(document.activeElement).toBe(composer())
+})
+
+it('恢复没有成：那一行还在，写明原因，输入框不回来', async () => {
+  const fake = createFakeClient()
+  await openLong(fake)
+  fireEvent.click(within(await openMore()).getByRole('menuitem', { name: '归档' }))
+  ;(await fake.next('archive-session')).answer({
+    outcome: 'succeeded',
+    body: { kind: 'already-archived', controlId: 'c' },
+  })
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: '恢复' }))
+  ;(await fake.next('unarchive-session')).answer({ outcome: 'conflict' })
+  await settle()
+  expect(document.querySelector('.omne-session-archived')?.textContent).toBe(
+    '这段会话已归档。撤销归档没有完成：conflict恢复',
+  )
+  expect(screen.queryByRole('textbox', { name: '输入消息' })).toBeNull()
+})
+
+it('收进「更多」的选择在最上面，会话标识在分隔线之后，归档最后', async () => {
+  layOut(560)
+  const fake = createFakeClient()
+  await openWithChoices(fake)
+  const menu = await openMore()
+  const order = [...menu.querySelectorAll('[role="menuitem"], [role="separator"], dl')].map(node =>
+    node.getAttribute('role') === 'separator' ? '—' : (node.textContent ?? ''),
+  )
+  expect(order).toEqual([
+    '模型gpt-x',
+    '推理强度默认',
+    '权限处理需要时问我',
+    '—',
+    `会话标识${LONG.slice(0, 12)}…`,
+    '复制会话标识',
+    '—',
+    '归档',
+  ])
+})
+
+it('观察：在连时页头什么都不画；断开重连时页头下面一行中性的字，不写第几次', async () => {
   const fake = createFakeClient()
   await openLong(fake)
   const page = screen.getByRole('region', { name: '对话' })
@@ -134,10 +216,22 @@ it('观察：在连时页头什么都不画；断开重连时页头下面一行�
   act(() => observation.end({ kind: 'uncertain' }))
   await settle()
   const line = page.querySelector('.omne-session-connection')
-  expect(line?.textContent).toBe('更新断开了，正在第 1 次重连')
+  expect(line?.textContent).toBe('更新断开了，正在重连……')
   expect(line?.getAttribute('role')).toBe('status')
+  expect(page.querySelectorAll('.omne-session-connection').length).toBe(1)
   expect(heading().contains(line ?? null)).toBe(false)
   expect(line?.parentElement?.classList.contains('omne-session-main')).toBe(true)
+})
+
+it('会话不可用（被拒）：页里一句中性的原因，不是红色', async () => {
+  const fake = createFakeClient()
+  await openLong(fake)
+  const observation = fake.observations[0]
+  if (observation === undefined) throw new Error('no observation')
+  act(() => observation.end({ kind: 'ended', reason: 'denied' }))
+  await settle()
+  const notice = screen.getByText(/会话不可用/u).closest('[data-tone]')
+  expect(notice?.getAttribute('data-tone')).toBe('neutral')
 })
 
 it('页头：会话还不在列表里时，主标题是「新会话」', async () => {
@@ -154,7 +248,7 @@ it('页头：会话还不在列表里时，主标题是「新会话」', async (
   expect(within(heading()).getByRole('heading').textContent).toBe('新会话')
 })
 
-it('没有会话时没有头部、座位不在，形留在家；主区正中只有一行，不画成标题', async () => {
+it('没有会话时没有头部、座位不在，形留在家；主区是共用的空状态，一句话，不画成标题', async () => {
   const fake = createFakeClient()
   const { rerender } = await mountModule(fake.client, undefined)
   const page = () => screen.getByRole('region', { name: '对话' })
@@ -196,6 +290,17 @@ it('对话头：页头里放形的座位，名字 header、优先级 2，在正�
  * side. The title and the end each have a side column, (row − 120 − 2 × 16) / 2: the end wants 398, 240 with the
  * permissions folded, 32 with both.
  */
+/** A receipt is as wide as a long model name; where the stylesheet puts it is read from the stylesheet. */
+const RECEIPT_WIDTH = 300
+const STYLES = readFileSync('src/view/session-ui.css', 'utf8')
+const ruleOf = (selector: string): string =>
+  new RegExp(`\\n\\s*${selector.replace(/[[\]().]/gu, '\\$&')} \\{([^}]*)\\}`, 'u').exec(
+    STYLES,
+  )?.[1] ?? ''
+const RECEIPT_POSITION = /position: absolute;/u.test(ruleOf('.omne-session-receipt'))
+  ? 'absolute'
+  : 'static'
+
 const CHOICE_WIDTHS = [
   ['.omne-session-model', 200],
   ['.omne-session-workspace', 180],
@@ -206,10 +311,17 @@ function layOut(row: number, corner = 0): void {
     element.matches('[aria-label="更多"]') ||
     (element.parentElement?.classList.contains('omne-session-bar-end') === true &&
       element.querySelector('[aria-label="更多"]') !== null)
+  const inFlow = (receipt: Element) => window.getComputedStyle(receipt).position !== 'absolute'
+  const said = (element: HTMLElement): number =>
+    [...element.querySelectorAll('.omne-session-receipt')].filter(inFlow).length * RECEIPT_WIDTH
   const width = (element: HTMLElement): number => {
     if (element.classList.contains('omne-session-figure')) return 120
+    if (element.classList.contains('omne-session-receipt')) return RECEIPT_WIDTH
     if (element.classList.contains('omne-session-choice'))
-      return CHOICE_WIDTHS.find(([name]) => element.querySelector(name) !== null)?.[1] ?? 150
+      return (
+        (CHOICE_WIDTHS.find(([name]) => element.querySelector(name) !== null)?.[1] ?? 150) +
+        said(element)
+      )
     return isMore(element) ? 32 : 0
   }
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
@@ -229,7 +341,9 @@ function layOut(row: number, corner = 0): void {
       ? { columnGap: '16px' }
       : element.classList.contains('omne-session-bar-end')
         ? { columnGap: '8px', marginInlineEnd: `${corner}px` }
-        : {}
+        : element.classList.contains('omne-session-receipt')
+          ? { position: RECEIPT_POSITION }
+          : {}
     return new Proxy(real, {
       get: (target, key) => {
         if (typeof key === 'string' && key in own) return own[key]
@@ -274,7 +388,7 @@ it('头部三栏放不下：右端只用自己那一栏，留出远端让开的�
   const cases: readonly (readonly [number, number, readonly string[], readonly string[]])[] = [
     [1000, 0, ['模型', '权限处理'], []],
     [800, 0, ['模型'], ['权限处理需要时问我']],
-    [560, 0, [], ['模型openai/gpt-x', '权限处理需要时问我']],
+    [560, 0, [], ['模型gpt-x', '权限处理需要时问我']],
     [1000, 100, ['模型'], ['权限处理需要时问我']],
   ]
   for (const [row, corner, bar, folded] of cases) {
@@ -288,6 +402,133 @@ it('头部三栏放不下：右端只用自己那一栏，留出远端让开的�
     expect(foldedItems(await openMore())).toEqual(folded)
     cleanup()
     vi.restoreAllMocks()
+  }
+})
+
+it('头部在宽窄之间来回：缩回同一个宽度，收进「更多」的与一开始就是这个宽度时一样，页头在会话打开之后也被量着', async () => {
+  const watched: { observed: Set<Element>; changed: () => void }[] = []
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      readonly observed = new Set<Element>()
+      constructor(readonly changed: () => void) {
+        watched.push(this)
+      }
+      observe(element: Element) {
+        this.observed.add(element)
+      }
+      unobserve(element: Element) {
+        this.observed.delete(element)
+      }
+      disconnect() {
+        this.observed.clear()
+      }
+    },
+  )
+  const resize = (row: number) => {
+    vi.restoreAllMocks()
+    layOut(row)
+    act(() => {
+      for (const observer of watched) if (observer.observed.has(heading())) observer.changed()
+    })
+  }
+  try {
+    layOut(800)
+    const fake = createFakeClient()
+    await openWithChoices(fake)
+    expect(shownInBar()).toEqual(['模型'])
+    resize(1000)
+    expect(shownInBar()).toEqual(['模型', '权限处理'])
+    resize(800)
+    expect(shownInBar()).toEqual(['模型'])
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('页头的宽度由什么变都停在一种排法上（UR-0585）：回执不在控件那一行里，收起的选择照它自己的宽量', async () => {
+  expect(ruleOf('.omne-session-choice[data-folded]')).toContain('width: max-content;')
+  expect(RECEIPT_POSITION).toBe('absolute')
+  const watched: { observed: Set<Element>; changed: () => void }[] = []
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      readonly observed = new Set<Element>()
+      constructor(readonly changed: () => void) {
+        watched.push(this)
+      }
+      observe(element: Element) {
+        this.observed.add(element)
+      }
+      unobserve(element: Element) {
+        this.observed.delete(element)
+      }
+      disconnect() {
+        this.observed.clear()
+      }
+    },
+  )
+  const measured = () => {
+    act(() => {
+      for (const observer of watched) if (observer.observed.size > 0) observer.changed()
+    })
+    return shownInBar()
+  }
+  try {
+    layOut(1000)
+    const fake = createFakeClient()
+    const root = await openLong(fake)
+    const model = 'test/reasoner'
+    await act(async () => {
+      providerOf(root, TAKEN.modelChoices).attach({
+        list: async () => ({
+          kind: 'listed',
+          choices: [
+            { route: model, selectable: true, note: null, reasoningEfforts: ['high', 'xhigh'] },
+            { route: 'test/other', selectable: true, note: null, reasoningEfforts: ['high'] },
+          ],
+        }),
+      })
+    })
+    ;(await fake.next('read-model-selection')).answer({
+      outcome: 'succeeded',
+      body: { model, revision: '1', reasoningEffort: 'high' },
+    })
+    ;(await fake.next('read-permission-mode')).answer({
+      outcome: 'succeeded',
+      body: { mode: 'auto_permission', revision: '1' },
+    })
+    await settle()
+    expect(shownInBar()).toEqual(['模型', '权限处理'])
+    const pick = async (name: string, option: string, revision: string, body: object) => {
+      fireEvent.keyDown(within(heading()).getByRole('combobox', { name }), { key: 'Enter' })
+      fireEvent.click(await screen.findByRole('option', { name: new RegExp(option, 'u') }))
+      ;(await fake.next('select-model')).answer({
+        outcome: 'succeeded',
+        body: { controlId: `c${revision}`, model, credential: 'available' },
+      })
+      await settle()
+      ;(await fake.next('read-model-selection')).answer({
+        outcome: 'succeeded',
+        body: { revision, ...body },
+      })
+      await settle()
+    }
+    await pick('推理强度', '极高', '2', { model, reasoningEffort: 'xhigh' })
+    expect(within(heading()).getByRole('status').textContent).toBe('推理强度已设为极高')
+    expect([measured(), measured(), measured()]).toEqual([
+      ['模型', '权限处理'],
+      ['模型', '权限处理'],
+      ['模型', '权限处理'],
+    ])
+    await pick('模型', 'other', '3', { model: 'test/other', reasoningEffort: 'high' })
+    expect([measured(), measured(), measured()]).toEqual([
+      ['模型', '权限处理'],
+      ['模型', '权限处理'],
+      ['模型', '权限处理'],
+    ])
+  } finally {
+    vi.unstubAllGlobals()
   }
 })
 
@@ -335,7 +576,7 @@ it('收进「更多」的型号选择，打开时按这段会话重读列表：�
   await settle()
   expect(asked.length).toBe(before + 1)
   expect(asked.at(-1)).toBe(LONG)
-  const stopped = within(choices).getByRole('menuitemradio', { name: /text\/only/u })
+  const stopped = within(choices).getByRole('menuitemradio', { name: /only/u })
   expect(stopped.getAttribute('aria-disabled')).toBe('true')
   expect(stopped.textContent).toContain('读不了这段会话里的 1 块内容')
 })
@@ -371,7 +612,7 @@ it('型号收进「更多」时别处要换型号：「更多」打开，直接�
   expect(screen.queryByRole('menu')).toBeNull()
   act(() => providedOn(shell, sessionModelChoiceKey)?.open(LONG))
   const choices = await screen.findByRole('menu', { name: /^模型/ })
-  fireEvent.click(within(choices).getByRole('menuitemradio', { name: 'test/other' }))
+  fireEvent.click(within(choices).getByRole('menuitemradio', { name: 'other' }))
   expect((await fake.next('select-model')).body).toMatchObject({
     session: LONG,
     model: 'test/other',
@@ -409,10 +650,10 @@ it('收进「更多」的推理强度沿用型号能力，选择后读回会话�
   const choices = await screen.findByRole('menu', { name: /^推理强度/ })
   expect(
     within(choices)
-      .getByRole('menuitemradio', { name: /low.*此型号未提供/u })
+      .getByRole('menuitemradio', { name: /低.*此型号未提供/u })
       .getAttribute('aria-disabled'),
   ).toBe('true')
-  fireEvent.click(within(choices).getByRole('menuitemradio', { name: 'xhigh' }))
+  fireEvent.click(within(choices).getByRole('menuitemradio', { name: '极高' }))
   const change = await fake.next('select-model')
   expect(change.body).toMatchObject({ session: LONG, model, reasoningEffort: 'xhigh' })
   change.answer({ outcome: 'succeeded', body: { controlId: 'c', model, credential: 'available' } })
@@ -423,7 +664,7 @@ it('收进「更多」的推理强度沿用型号能力，选择后读回会话�
   })
   await settle()
   expect(within(await openMore()).getByRole('menuitem', { name: /^推理强度/ }).textContent).toBe(
-    '推理强度xhigh',
+    '推理强度极高',
   )
 })
 
@@ -435,7 +676,16 @@ it('收进「更多」的权限处理照样能改：选一个值就发；改成�
   const trigger = within(menu).getByRole('menuitem', { name: /^权限处理/ })
   fireEvent.keyDown(trigger, { key: 'ArrowRight' })
   const choices = await screen.findByRole('menu', { name: /^权限处理/ })
-  fireEvent.click(within(choices).getByRole('menuitemradio', { name: '跳过询问' }))
+  expect(
+    within(choices)
+      .getAllByRole('menuitemradio')
+      .map(item => item.textContent),
+  ).toEqual([
+    '需要时拒绝agent 要你许可的动作直接不做',
+    '需要时问我agent 要你许可的动作先停下来问你',
+    '跳过询问agent 的动作不再问你，直接做',
+  ])
+  fireEvent.click(within(choices).getByRole('menuitemradio', { name: /^跳过询问/u }))
   const change = await fake.next('change-permission-mode')
   expect(change.body).toMatchObject({
     session: LONG,
@@ -460,6 +710,7 @@ it('收进「更多」的权限处理照样能改：选一个值就发；改成�
 
 const BLOG = { workspace: 'wsp_blog', instance: 'wsi_blog' }
 const SHOP = { workspace: 'wsp_shop', instance: 'wsi_shop' }
+const at = (target: typeof BLOG) => ({ kind: 'workspace', ...target })
 
 it('头部放不下：工作区最先收进「更多」，菜单里写当前的工作区与工作目录，照样能换', async () => {
   layOut(1000)
@@ -480,14 +731,15 @@ it('头部放不下：工作区最先收进「更多」，菜单里写当前的�
   const attached = (workspace: typeof BLOG, revision: string) => ({
     outcome: 'succeeded' as const,
     body: {
-      workspace,
+      resource: at(workspace),
       state: 'attached',
       directory: `/srv/${workspace.instance.slice(4)}`,
+      roots: [],
       reason: null,
       revision,
     },
   })
-  ;(await fake.next('read-workspace-selection')).answer(attached(BLOG, '1'))
+  ;(await fake.next('read-resource-selection')).answer(attached(BLOG, '1'))
   ;(await fake.next('read-model-selection')).answer({
     outcome: 'succeeded',
     body: { model: 'openai/gpt-x', revision: '1' },
@@ -500,7 +752,14 @@ it('头部放不下：工作区最先收进「更多」，菜单里写当前的�
   expect(shownInBar()).toEqual(['模型', '权限处理'])
   const menu = await openMore()
   expect(foldedItems(menu)).toEqual(['工作区blog'])
-  expect(within(menu).getByTitle('工作目录：/srv/blog').textContent).toBe('工作目录：/srv/blog')
+  const place = within(menu).getByTitle('工作目录：/srv/blog')
+  expect(place.textContent).toBe('工作目录：/srv/blog')
+  expect(place.closest('[data-disabled]')).toBeNull()
+  expect(
+    within(menu)
+      .getByRole('menuitem', { name: /^工作区/ })
+      .querySelector('.omne-session-folded-label')?.textContent,
+  ).toBe('工作区')
   fireEvent.keyDown(within(menu).getByRole('menuitem', { name: /^工作区/ }), { key: 'ArrowRight' })
   const choices = await screen.findByRole('menu', { name: /^工作区/ })
   expect(
@@ -509,11 +768,11 @@ it('头部放不下：工作区最先收进「更多」，菜单里写当前的�
       .map(item => item.textContent),
   ).toEqual(['不选工作区', 'blog', 'shop'])
   fireEvent.click(within(choices).getByRole('menuitemradio', { name: 'shop' }))
-  const moved = await fake.next('select-workspace')
-  expect(moved.body).toMatchObject({ session: LONG, workspace: SHOP })
+  const moved = await fake.next('select-resource')
+  expect(moved.body).toMatchObject({ session: LONG, resource: at(SHOP) })
   moved.answer({ outcome: 'succeeded', body: { controlId: 'c', directory: '/srv/shop' } })
   await settle()
-  ;(await fake.next('read-workspace-selection')).answer(attached(SHOP, '2'))
+  ;(await fake.next('read-resource-selection')).answer(attached(SHOP, '2'))
   await settle()
   expect(heading().querySelector('.omne-session-receipt')?.textContent).toBe('已换到 /srv/shop')
   expect(foldedItems(await openMore())).toEqual(['工作区shop'])
@@ -530,9 +789,10 @@ it.each([
     {
       outcome: 'succeeded',
       body: {
-        workspace: null,
+        resource: null,
         state: 'default',
         directory: '/srv/default',
+        roots: [],
         reason: null,
         revision: '1',
       },
@@ -544,7 +804,7 @@ it.each([
   layOut(1000)
   const fake = createFakeClient()
   await openLong(fake)
-  ;(await fake.next('read-workspace-selection')).answer(read)
+  ;(await fake.next('read-resource-selection')).answer(read)
   ;(await fake.next('read-model-selection')).answer({
     outcome: 'succeeded',
     body: { model: 'openai/gpt-x', revision: '1' },
@@ -555,9 +815,9 @@ it.each([
   })
   await settle()
   expect(shownInBar()).toEqual(['模型', '权限处理'])
-  const items = menuItems(await openMore())
-  expect(items).toContain(said)
-  expect(items.filter(text => text?.startsWith('工作区') === true)).toEqual([])
+  const menu = await openMore()
+  expect(within(menu).getByText(said)).toBeTruthy()
+  expect(menuItems(menu).filter(text => text?.startsWith('工作区') === true)).toEqual([])
 })
 
 it('头部跟着会话的修订号重读：谁改的都一样，观察到新的修订号，模型、工作区、权限处理都读回服务端此刻的值', async () => {
@@ -577,7 +837,14 @@ it('头部跟着会话的修订号重读：谁改的都一样，观察到新的�
   })
   const workspaceAt = (workspace: typeof BLOG, revision: string) => ({
     outcome: 'succeeded' as const,
-    body: { workspace, state: 'attached', directory: '/srv/x', reason: null, revision },
+    body: {
+      resource: at(workspace),
+      state: 'attached',
+      directory: '/srv/x',
+      roots: [],
+      reason: null,
+      revision,
+    },
   })
   const answerAll = async (
     workspace: typeof BLOG,
@@ -585,7 +852,7 @@ it('头部跟着会话的修订号重读：谁改的都一样，观察到新的�
     mode: string,
     revision: string,
   ): Promise<void> => {
-    ;(await fake.next('read-workspace-selection')).answer(workspaceAt(workspace, revision))
+    ;(await fake.next('read-resource-selection')).answer(workspaceAt(workspace, revision))
     ;(await fake.next('read-model-selection')).answer({
       outcome: 'succeeded',
       body: { model, revision },
@@ -611,7 +878,7 @@ it('头部跟着会话的修订号重读：谁改的都一样，观察到新的�
   await settle()
   await answerAll(SHOP, 'anthropic/claude-y', 'bypass-permissions', '2')
   expect({ before, after: shown() }).toEqual({
-    before: ['blog', '模型：openai/gpt-x推理强度：模型默认（供应商默认）', '需要时问我'],
-    after: ['shop', '模型：anthropic/claude-y推理强度：模型默认（供应商默认）', '跳过询问'],
+    before: ['blog', '模型：gpt-x推理强度：默认', '需要时问我'],
+    after: ['shop', '模型：claude-y推理强度：默认', '跳过询问'],
   })
 })

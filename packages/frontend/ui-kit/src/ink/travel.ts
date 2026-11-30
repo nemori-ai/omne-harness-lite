@@ -280,6 +280,18 @@ function timingOf(way: Timed | undefined, reached: () => void): WayTiming {
   }
 }
 
+function shareAt(passed: readonly { t: number; share: number }[], time: number): number | null {
+  for (let i = passed.length - 1; i >= 0; i -= 1) {
+    const before = passed[i]!
+    if (before.t > time) continue
+    const after = passed[i + 1]
+    if (after === undefined) return before.share
+    const u = (time - before.t) / Math.max(1e-6, after.t - before.t)
+    return before.share + (after.share - before.share) * u
+  }
+  return null
+}
+
 const stillWet = (way: Way): number =>
   way.held && way.land !== null ? 1 - Math.min(0.6, HELD_INK / brushedOf(way.stroke).length) : 1
 
@@ -544,11 +556,7 @@ export class Journeys {
       const fade = ms(way.fade)
       if (way.land !== null && !way.held) this.advance(way, now)
       way.passed.push({ t: now, share: remnant.written })
-      const at = (time: number): number | null => {
-        for (let i = way.passed.length - 1; i >= 0; i -= 1)
-          if (way.passed[i]!.t <= time) return way.passed[i]!.share
-        return null
-      }
+      const at = (time: number): number | null => shareAt(way.passed, time)
       const wet = stillWet(way)
       const to = at(now - linger)
       const gone = Math.max(way.gone, Math.min(wet, at(now - linger - fade * 4) ?? 0))

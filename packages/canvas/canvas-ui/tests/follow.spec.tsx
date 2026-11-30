@@ -67,6 +67,9 @@ describe('the canvas follows the server without the page being reloaded', () => 
     world.fake.observations[0]?.end({ kind: 'unavailable' })
     await settle()
     expect(screen.getByRole('status').textContent).toContain('正在重连')
+    expect(screen.getByRole('status').dataset['tone'], 'the neutral notice every page uses').toBe(
+      'neutral',
+    )
     expect(placedAt(page('a'))).toMatchObject({ x: 80, y: 80 })
     await wait(250)
     expect(world.fake.observations).toHaveLength(2)

@@ -63,7 +63,7 @@ describe('会话里的卡', () => {
     expect(shown.className).toBe('hitl-session-cards')
     expect(within(shown).getAllByRole('article')).toHaveLength(1)
     expect(within(shown).queryByRole('tablist')).toBeNull()
-    expect(within(shown).getByText('Agent 在问你 · Ask')).toBeTruthy()
+    expect(within(shown).getByText('Agent 在问你')).toBeTruthy()
     expect(shown.querySelectorAll('.hitl-paper')).toHaveLength(1)
   })
 
@@ -74,6 +74,39 @@ describe('会话里的卡', () => {
     const shown = region()!
     expect(shown.getAttribute('data-omne-part')).toBe('human-intervention.session-cards')
     expect(shown.querySelectorAll('[data-omne-part="human-intervention.paper"]')).toHaveLength(1)
+  })
+
+  it('C9 一轮停了：这一轮的卡不再画，别的轮的照旧；服务端还列着它也一样', async () => {
+    const { fake, hub } = setup()
+    const ended = new Set<string>()
+    const listeners = new Set<() => void>()
+    const runs = {
+      subscribe: (tenant: string, listener: () => void) => {
+        expect(tenant).toBe(TENANT)
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+      ended: (_tenant: string, session: string, run: string) =>
+        session === SESSION && ended.has(run),
+    }
+    const reader = { get: () => runs, subscribe: () => () => {} }
+    const ofRun = (key: string, runRef: string): HumanInterventionCardItem => {
+      const item = questionItem(key)
+      return { ...item, origin: { ...item.origin, runRef } }
+    }
+    render(<SessionCards hub={hub} tenant={TENANT} session={SESSION} ended={reader} />)
+    await answer(fake, 'list-cards', page([ofRun('card-1', 'run-1'), ofRun('card-2', 'run-2')]))
+    expect(within(region()!).getAllByRole('article')).toHaveLength(2)
+    act(() => {
+      ended.add('run-1')
+      for (const listener of listeners) listener()
+    })
+    expect(within(region()!).getAllByRole('article')).toHaveLength(1)
+    act(() => {
+      ended.add('run-2')
+      for (const listener of listeners) listener()
+    })
+    expect(region()).toBeNull()
   })
 
   it('C2 这个会话没有卡：什么都不渲染', async () => {
@@ -141,8 +174,8 @@ describe('会话里的卡', () => {
     fireEvent.click(inSessionView.getByRole('button', { name: '提交' }))
     const submit = await fake.next('submit-reply')
     await settle()
-    expect(inSessionView.getByText('正在提交……')).toBeTruthy()
-    expect(mineInPage.getByText('正在提交……')).toBeTruthy()
+    expect(inSessionView.getByRole('status', { name: '正在提交' })).toBeTruthy()
+    expect(mineInPage.getByRole('status', { name: '正在提交' })).toBeTruthy()
     submit.answer({
       outcome: 'succeeded',
       body: {
@@ -229,6 +262,9 @@ describe('导航上的张数', () => {
     await answer(fake, 'list-cards', page([questionItem(), extensionItem()]))
     expect(view.container.textContent).toBe('2')
     expect(view.container.querySelector('[data-count-pill]')?.textContent).toBe('2')
+    expect(view.container.querySelector('[data-count-pill]')?.getAttribute('aria-label')).toBe(
+      '2 张待你决定',
+    )
     fake.observations[0]!.frame()
     await answer(fake, 'list-cards', page([]))
     expect(view.container.innerHTML).toBe('')
@@ -263,4 +299,77 @@ describe('导航上的张数', () => {
     view.unmount()
     expect(fake.observations[0]!.signal.aborted).toBe(true)
   })
+})
+
+const DECIDED_ONE = {
+  outcome: 'succeeded',
+  body: {
+    kind: 'decided',
+    decisionRef: {
+      card: questionItem().card.ref,
+      decisionId: 'd',
+      submission: { tenantRef: 't', actorRef: 'a', operationId: 'o' },
+    },
+    revision: '2',
+    delivery: 'pending',
+  },
+}
+
+it('C9 卡离开时焦点交给这一处的输入框，不落回页面', async () => {
+  const { fake, hub } = setup()
+  render(
+    <div data-keyboard-region="main">
+      <SessionCards hub={hub} tenant={TENANT} session={SESSION} />
+      <textarea aria-label="输入消息" />
+    </div>,
+  )
+  await answer(fake, 'list-cards', page([questionItem()]))
+  const composer = screen.getByRole('textbox', { name: '输入消息' })
+  composer.getClientRects = () => [new DOMRect(0, 0, 10, 10)] as unknown as DOMRectList
+  const main = screen.getByRole('button', { name: '主干' })
+  act(() => main.focus())
+  fireEvent.click(main)
+  await answer(fake, 'submit-reply', DECIDED_ONE)
+  expect(region()).toBeNull()
+  expect(document.activeElement).toBe(composer)
+})
+
+it('C10 纸比它所在的滚动区高、又被跟到纸底时，滚到纸顶：先看见题目；人自己滚到纸中间时不动', async () => {
+  const observed: ResizeObserverCallback[] = []
+  const was = globalThis.ResizeObserver
+  globalThis.ResizeObserver = class {
+    constructor(callback: ResizeObserverCallback) {
+      observed.push(callback)
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+  try {
+    const { fake, hub } = setup()
+    render(
+      <div data-testid="view" style={{ overflowY: 'auto' }}>
+        <SessionCards hub={hub} tenant={TENANT} session={SESSION} />
+      </div>,
+    )
+    await answer(fake, 'list-cards', page([questionItem()]))
+    const view = screen.getByTestId('view')
+    const paper = view.querySelector<HTMLElement>('.hitl-paper')!
+    Object.defineProperty(view, 'clientHeight', { value: 178 })
+    view.getBoundingClientRect = () => new DOMRect(0, 100, 720, 178)
+    const at = (top: number) => {
+      paper.getBoundingClientRect = () => new DOMRect(0, top, 640, 354)
+      view.scrollTop = 500
+      for (const callback of observed) callback([], {} as ResizeObserver)
+    }
+    at(100 + 178 - 354)
+    await settle()
+    await act(() => new Promise(resolve => requestAnimationFrame(() => resolve(undefined))))
+    expect(view.scrollTop).toBe(500 - 176)
+    at(100 - 80)
+    await act(() => new Promise(resolve => requestAnimationFrame(() => resolve(undefined))))
+    expect(view.scrollTop).toBe(500)
+  } finally {
+    globalThis.ResizeObserver = was
+  }
 })

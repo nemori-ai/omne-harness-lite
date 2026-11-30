@@ -42,7 +42,11 @@ export function PageAskChoice(props: {
       </FactList>
       {failed ? <p role="status">没有交给应用，再试一次</p> : null}
       <div className="shell-page-ask-actions">
-        <Button disabled={waiting !== undefined} onClick={() => void pick('now')}>
+        <Button
+          data-initial-focus=""
+          disabled={waiting !== undefined}
+          onClick={() => void pick('now')}
+        >
           现在换
         </Button>
         <Button

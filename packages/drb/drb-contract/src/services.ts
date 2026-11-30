@@ -1,0 +1,205 @@
+import type { Aggregate } from './aggregate.ts'
+import type { Change } from './adjust.ts'
+import type { Derived } from './derive.ts'
+import type { Standing } from './lifecycle.ts'
+import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts'
+import type { Impact } from './release.ts'
+import type {
+  Asker,
+  Availability,
+  ChangesAnswer,
+  KindView,
+  Resolved,
+  SettleEvent,
+} from './resource.ts'
+import type {
+  Actor,
+  Drb,
+  DrbId,
+  Instant,
+  Json,
+  Member,
+  MemberId,
+  MemberPath,
+  RecordEntry,
+  Refusal,
+  ResourceRef,
+  Role,
+  SleepPolicy,
+  TenantId,
+} from './values.ts'
+
+/** The four answers every operation of DRB uses. A refusal is a value, never a throw. */
+export type Outcome<T> =
+  | Readonly<{ kind: 'done'; value: T }>
+  | Readonly<{ kind: 'refused'; refusal: Refusal }>
+  | Readonly<{ kind: 'basis-unavailable'; reason: string }>
+  | Readonly<{ kind: 'unknown' }>
+
+/** What a commit owes another domain; it is handed over after the commit, and again after a restart. */
+export type OutboxItem =
+  | Readonly<{
+      id: string
+      kind: 'source-closed'
+      drb: DrbId
+      how: 'released' | 'deleted'
+      at: Instant
+    }>
+  | Readonly<{
+      id: string
+      kind: 'member-life'
+      holder: DrbId
+      member: DrbId
+      how: 'released' | 'deleted'
+      at: Instant
+    }>
+
+export type PendingSettle = Readonly<{
+  drb: DrbId
+  member: MemberId
+  event: SettleEvent
+  since: Instant
+  reason: string
+}>
+
+export type OperationView = Readonly<{
+  name: string
+  summary: string
+  parameters: Json
+  effect: 'internal' | 'external'
+  conditions: readonly string[]
+}>
+export type MemberView = Readonly<{
+  member: Member
+  resolved: Resolved
+  availability: Availability
+  operations: readonly OperationView[] | Readonly<{ unsupported: string }>
+  changes: ChangesAnswer
+}>
+export type DrbView = Readonly<{
+  drb: Drb
+  standing: Standing
+  /** Null for a released DRB: its members are listed by its definition and not asked. */
+  members: readonly MemberView[] | null
+  aggregate: Aggregate | null
+  users: PortRead<readonly Consumer[]>
+  subscribers: PortRead<readonly string[]>
+  recent: readonly RecordEntry[]
+  pending: readonly PendingSettle[]
+}>
+
+export type NewMember = Readonly<{ ref: ResourceRef; role: Role }>
+export type CreateInput = Readonly<{
+  title: string
+  purpose: string
+  scope: string
+  members: readonly NewMember[]
+  sleep?: SleepPolicy
+  request: string
+}>
+export type DeriveInput = Omit<CreateInput, 'members'> &
+  Readonly<{
+    from: DrbId
+    keep: readonly Readonly<{ member: MemberId; ref?: ResourceRef; role?: Role }>[]
+    /** Holds the source itself as a member; it must be in use. */
+    reference: boolean
+    add: readonly NewMember[]
+  }>
+export type Created = Readonly<{ drb: Drb; recalled: boolean; members: readonly MemberView[] }>
+export type ListQuery = Readonly<{ state: 'open' | 'released'; text: string; limit: number }>
+
+export type DoInput = Readonly<{
+  drb: DrbId
+  operation: string
+  input: Json
+  request: string | null
+}>
+export type Done = Readonly<{ call: string | null; result: Json; recalled: boolean }>
+
+export type ImpactView = Readonly<{
+  action: 'release' | 'delete'
+  open: boolean
+  impact: Impact
+  /** What the person confirms: the digest of the impact in its canonical text. */
+  basis: string
+  stays: readonly string[]
+  seenSeq: number
+  calls: readonly string[]
+}>
+export type Closed = Readonly<{ drb: Drb; pending: readonly string[] }>
+
+export type Selection =
+  | (Derived & Readonly<{ state: 'usable'; revision: number; unread: readonly MemberPath[] }>)
+  | Readonly<{ state: 'unusable'; reason: string }>
+
+export interface DrbManage {
+  kinds(asker: Asker): Promise<Outcome<readonly KindView[]>>
+  show(asker: Asker, id: DrbId): Promise<Outcome<DrbView>>
+  list(asker: Asker, query: ListQuery): Promise<Outcome<readonly Drb[]>>
+  create(asker: Asker, by: Actor, input: CreateInput): Promise<Outcome<Created>>
+  derive(asker: Asker, by: Actor, input: DeriveInput): Promise<Outcome<Created>>
+  adjust(
+    asker: Asker,
+    by: Actor,
+    id: DrbId,
+    expected: number,
+    change: Change,
+  ): Promise<Outcome<Readonly<{ drb: Drb; added: readonly MemberId[] }>>>
+  history(
+    asker: Asker,
+    id: DrbId,
+    after: number,
+    limit: number,
+  ): Promise<Outcome<readonly RecordEntry[]>>
+}
+
+export interface DrbUse {
+  use(
+    asker: Asker,
+    by: Actor,
+    consumer: string,
+    drb: DrbId,
+    request: string,
+  ): Promise<Outcome<null>>
+  leave(asker: Asker, by: Actor, consumer: string, request: string): Promise<Outcome<DrbId | null>>
+  subscribe(asker: Asker, consumer: string, drb: DrbId, filter: Json | null): Promise<Outcome<null>>
+  unsubscribe(asker: Asker, consumer: string, drb: DrbId): Promise<Outcome<null>>
+  handoff(
+    asker: Asker,
+    by: Actor,
+    input: Readonly<{ drb: DrbId; to: string; request: string; words: string }>,
+  ): Promise<Outcome<null>>
+}
+
+export interface DrbOperate {
+  do(asker: Asker, by: Actor, input: DoInput, calling?: Calling): Promise<Outcome<Done>>
+}
+
+export interface DrbClose {
+  impact(asker: Asker, id: DrbId, action: 'release' | 'delete'): Promise<Outcome<ImpactView>>
+  release(asker: Asker, by: Actor, id: DrbId, basis: string): Promise<Outcome<Closed>>
+  delete(asker: Asker, by: Actor, id: DrbId, basis: string): Promise<Outcome<Closed>>
+  sleep(asker: Asker, by: Actor, id: DrbId): Promise<Outcome<Closed>>
+  wake(asker: Asker, by: Actor, id: DrbId): Promise<Outcome<Closed>>
+}
+
+export interface DrbSelections {
+  of(asker: Asker, id: DrbId): Promise<Outcome<Selection>>
+  adopt(asker: Asker, id: DrbId, key: string): Promise<Outcome<Selection>>
+  adopted(asker: Asker, key: string): Promise<Outcome<Selection | null>>
+}
+
+export interface DrbOutbox {
+  pending(tenant: TenantId): Promise<PortRead<readonly OutboxItem[]>>
+  handed(tenant: TenantId, id: string): Promise<PortAnswer>
+}
+
+/** The application services of DRB: the one implementation the tool, the protocol and the adapters share. */
+export type DrbServices = Readonly<{
+  manage: DrbManage
+  use: DrbUse
+  operate: DrbOperate
+  close: DrbClose
+  selection: DrbSelections
+  outbox: DrbOutbox
+}>

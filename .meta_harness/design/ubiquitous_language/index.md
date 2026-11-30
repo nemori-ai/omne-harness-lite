@@ -485,6 +485,7 @@
 | [UL-companion-entry](terms/interaction-and-dispatch.md#ul-companion-entry--随身入口--companion-entry) | 随身入口 | Companion Entry | 浮在整个窗口与两面之上、能拖到任何地方的一处，在哪一面、哪一页都能对 agent 说一句话；**不是形** |
 | [UL-ink-motes](terms/interaction-and-dispatch.md#ul-ink-motes--墨点--ink-motes) | 墨点 | Ink Motes | 随身入口默认的样子：同一支笔点出的几粒墨，落在一个不画出来的圆上；**只会点与干，不算一个形** |
 | [UL-desk-layer](terms/interaction-and-dispatch.md#ul-desk-layer--桌面层--desk-layer) | 桌面层 | Desk Layer | 桌面应用在自己窗口之外的一块画面：透明、在所有窗口之上、点得穿，只画被拿出窗口的形与它身边写出的东西，样子和窗口里是同一套；**不存事实，界面模块放不进东西** |
+| [UL-desktop-widget](terms/interaction-and-dispatch.md#ul-desktop-widget--桌面小组件--desktop-widget) | 桌面小组件 | Desktop Widget | 一份 plugin 放在桌面上的一块常驻小窗口：在所有窗口之上，标题栏由应用画并写明来源，数据经服务端；**位置与关没关掉只记在设备上，不是它的事实** |
 | [UL-say-note](terms/interaction-and-dispatch.md#ul-say-note--说话笺--say-note) | 说话笺 | Say Note | 随身入口或桌面上的形写出的一张笺：选说给谁、写一句话、发出去，回的话与看过的窗口的图也在这里；**应用里只有一张，同一刻至多开着一处** |
 | [UL-observation-frame](terms/interaction-and-dispatch.md#ul-observation-frame--观测框--observation-frame) | 观测框 | Observation Frame | 拿着形按住 ⌘ 时围住光标下那个别的应用窗口的一笔墨；**框的是哪个读的就是哪个，没有框就不读** |
 | [UL-size-tier](terms/interaction-and-dispatch.md#ul-size-tier--字号档--size-tier) | 字号档 | Size Tier | 整个界面一起放大缩小的档位，**恰四档**：小楷、中楷、大楷、老花；不是窗口缩放 |

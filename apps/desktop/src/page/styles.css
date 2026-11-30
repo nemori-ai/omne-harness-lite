@@ -151,21 +151,48 @@ html[data-face='back'] .booting {
   -webkit-app-region: drag;
 }
 
+/* The line under the home takes the room the home row keeps there, so nothing under it moves when it comes and goes;
+   on the rail its mark stands between the home and the fold button. */
+.shell-brand-row > .shell-reconnecting {
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--omne-space-inline);
+  padding-block: 0;
+}
+
+.shell-sidebar[data-labels='hidden'] .shell-brand-row > .shell-reconnecting {
+  top: calc(var(--omne-space-inline) * 2 + var(--omne-control-height));
+  bottom: auto;
+  display: flex;
+  justify-content: center;
+  height: var(--omne-space-block);
+  padding: 0;
+}
+
+/* The home stands at one place on the rail and when labelled, so the figure and the rows under it stay still as the
+   sidebar folds: one height for both, the home at its top; the fold button beside it, or under it on the rail. */
 .shell-brand-row {
+  position: relative;
   display: flex;
   flex: none;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--omne-space-inline);
-  min-height: calc(var(--omne-space-page) * 3);
-  padding: var(--omne-space-block) 0 var(--omne-space-inline);
+  min-height: calc(
+    var(--omne-control-height) * 2 + var(--omne-space-inline) * 3 + var(--omne-space-block)
+  );
+  padding: var(--omne-space-inline) 0;
+}
+
+.shell-sidebar[data-labels='shown'] .shell-brand-row > .shell-fold {
+  margin-top: calc(var(--omne-space-inline) / 2);
 }
 
 .shell-sidebar[data-labels='hidden'] .shell-brand-row {
   flex-direction: column;
-  justify-content: center;
-  gap: var(--omne-space-inline);
-  padding: var(--omne-space-inline) 0 0;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--omne-space-block);
 }
 
 .shell-home {
@@ -222,14 +249,14 @@ html[data-face='back'] .booting {
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  margin-inline: calc(-1 * var(--omne-ring-room));
-  padding: var(--omne-space-inline) var(--omne-ring-room) 0;
+  margin: 0 calc(-1 * var(--omne-ring-room)) calc(-1 * var(--omne-ring-room));
+  padding: var(--omne-space-inline) var(--omne-ring-room) var(--omne-ring-room);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
 .shell-navigation-content[data-expanded='false'] .shell-link-label,
-.shell-navigation-content[data-expanded='false'] .shell-reconnecting > span:last-child {
+.shell-sidebar[data-labels='hidden'] .shell-brand-row > .shell-reconnecting > span:last-child {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -244,6 +271,10 @@ html[data-face='back'] .booting {
   color: var(--omne-ink-muted);
   font-size: var(--omne-text-ui);
   line-height: var(--omne-leading-wrapped);
+}
+
+.shell-sidebar-primary > .shell-connecting {
+  padding-inline: calc((var(--omne-nav-row-height) - var(--omne-icon-label)) / 2);
 }
 
 .shell-navigation-main {
@@ -265,6 +296,13 @@ html[data-face='back'] .booting {
   padding: var(--omne-ring-room);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* At the 老花 size the pages' rows leave the items too little room: the column scrolls as one, with one scrollbar. */
+:root[data-size='reading'] .shell-sidebar-primary {
+  flex: none;
+  min-height: auto;
+  overflow: visible;
 }
 
 .shell-nav,
@@ -356,30 +394,29 @@ html[data-face='back'] .booting {
   min-width: 0;
 }
 
-/* The foot (SPEC 页面, OD-22, OD-43) has one arrangement, two rows. First the utility pages as one row of quiet items,
-   the source's `.shell-utility-nav`: a row that wraps only when it cannot hold them, each item growing to share it,
-   1 apart like the nav rows. An item is the source's `.shell-utility-button`, icon and name 8 apart at the control
-   height; the row's first item starts on the nav's icon column and the others keep 8 at either side, so three fit
-   one row at every size, where the sidebar grows less than the type. An item is a quiet row of its own, so its
-   selected ground is drawn here, the same ground the gliding rows have. The last row holds the sidebar slot's
-   utility items on the left, free to grow upward, and the appearance button on the right. On the rail every one of
-   them is a circle in one column. */
+/* The foot (SPEC 页面, OD-22, OD-43) has one arrangement, two rows. First the utility pages as quiet items in two
+   columns, each as wide as its widest name, so every item of a column starts on the same line and the first column
+   starts on the nav's icon column; 1 apart like the nav rows. An item is the source's `.shell-utility-button`, icon
+   and name 8 apart at the control height. An item is a quiet row of its own, so its selected ground is drawn here,
+   the same ground the gliding rows have. The last row holds the sidebar slot's utility items on the left, free to
+   grow upward, and the appearance button on the right. On the rail every one of them is a circle in one column. */
 .shell-utility-nav {
   display: flex;
   flex-wrap: wrap;
   gap: 1px;
 }
 
+.shell-navigation-content[data-expanded='true'] .shell-utility-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(max-content, 1fr));
+}
+
 .shell-navigation-content[data-expanded='true'] .shell-utility-nav > .shell-nav-link {
-  flex: 1 0 auto;
   width: auto;
   gap: calc(var(--spacing) * 2);
   min-height: var(--omne-control-height);
-  padding-inline: calc(var(--spacing) * 2);
-}
-
-.shell-navigation-content[data-expanded='true'] .shell-utility-nav > .shell-nav-link:first-child {
-  padding-inline-start: calc((var(--omne-nav-row-height) - var(--omne-icon-label)) / 2);
+  padding-inline: calc((var(--omne-nav-row-height) - var(--omne-icon-label)) / 2)
+    calc(var(--spacing) * 2);
 }
 
 .shell-utility-nav > .shell-nav-link[data-selected='true'] {
@@ -454,6 +491,25 @@ html[data-face='back'] .booting {
     calc((var(--omne-sidebar-rail-width) - var(--omne-nav-row-height)) / 2) var(--omne-space-block);
 }
 
+/* In the drawer one part scrolls, the pages and the slot's items; the entries at its foot stay in sight (M9). */
+.shell-sheet .shell-navigation-content {
+  overflow: visible;
+}
+
+.shell-sheet .shell-navigation-main {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: calc(-1 * var(--omne-ring-room));
+  padding: var(--omne-ring-room);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.shell-sheet .shell-sidebar-primary {
+  flex: none;
+  overflow: visible;
+}
+
 .shell-workspace {
   position: relative;
   display: flex;
@@ -523,6 +579,14 @@ html[data-face='back'] .booting {
   width: min(100%, var(--omne-measure-decision));
 }
 
+/* The line comes and goes over the gate's own top room: the seat, and the ink out of its gap, stay where they are. */
+.shell-outside > .shell-reconnecting {
+  position: absolute;
+  top: calc(var(--omne-window-inset) + var(--omne-space-block));
+  inset-inline: 0;
+  margin-inline: auto;
+}
+
 .shell-gate {
   display: flex;
   flex-direction: column;
@@ -565,76 +629,84 @@ html[data-face='back'] .booting {
   letter-spacing: var(--omne-reading-tracking);
 }
 
-.shell-gate-closed {
-  margin: 0;
-  color: var(--omne-ink-muted);
-}
-
 .shell-connecting {
   animation: omne-fade-up var(--omne-motion-enter) var(--omne-motion-ease-enter)
     var(--omne-motion-enter) both;
 }
 
-@media (min-width: 768px) {
-  .shell-front:has(> .shell-sidebar) {
-    grid-template-columns: var(--omne-sidebar-width) minmax(0, 1fr);
-  }
-  .shell-front:has(> .shell-sidebar[data-width='rail']) {
-    grid-template-columns: var(--omne-sidebar-rail-width) minmax(0, 1fr);
-  }
-  .shell-front[data-side='end']:has(> .shell-sidebar) {
-    grid-template-columns: minmax(0, 1fr) var(--omne-sidebar-width);
-  }
-  .shell-front[data-side='end']:has(> .shell-sidebar[data-width='rail']) {
-    grid-template-columns: minmax(0, 1fr) var(--omne-sidebar-rail-width);
-  }
-  .shell-front[data-side='end'] > .shell-sidebar {
-    grid-row: 1;
-    grid-column: 2;
-  }
-  .shell-front[data-side='end'] > .shell-workspace {
-    grid-row: 1;
-    grid-column: 1;
-  }
-  .shell-front[data-side='end'] .shell-fold svg {
-    transform: scaleX(-1);
-  }
-  .shell-front > .shell-sidebar[data-width] {
-    width: auto;
-    min-width: 0;
-  }
-  .shell-front:has(> .shell-sidebar[data-fold-ready='true']) {
-    transition: grid-template-columns var(--omne-motion-layout) var(--omne-motion-ease-enter);
-  }
-  .shell-sidebar[data-fold-ready='true'][data-width='rail'][data-labels='shown'] .shell-link-label {
-    opacity: 0;
-    transition: opacity var(--omne-motion-exit) var(--omne-motion-ease-exit);
-  }
+/* The layout is the one the shell draws, not a media query of its own, so the sidebar and its seat change in the
+   same moment as the components do. */
+.shell-front[data-layout='wide']:has(> .shell-sidebar) {
+  grid-template-columns: var(--omne-sidebar-width) minmax(0, 1fr);
+}
+.shell-front[data-layout='wide']:has(> .shell-sidebar[data-width='rail']) {
+  grid-template-columns: var(--omne-sidebar-rail-width) minmax(0, 1fr);
+}
+.shell-front[data-layout='wide'][data-side='end']:has(> .shell-sidebar) {
+  grid-template-columns: minmax(0, 1fr) var(--omne-sidebar-width);
+}
+.shell-front[data-layout='wide'][data-side='end']:has(> .shell-sidebar[data-width='rail']) {
+  grid-template-columns: minmax(0, 1fr) var(--omne-sidebar-rail-width);
+}
+.shell-front[data-layout='wide'][data-side='end'] > .shell-sidebar {
+  grid-row: 1;
+  grid-column: 2;
+}
+.shell-front[data-layout='wide'][data-side='end'] > .shell-workspace {
+  grid-row: 1;
+  grid-column: 1;
+}
+.shell-front[data-layout='wide'][data-side='end'] .shell-fold svg {
+  transform: scaleX(-1);
+}
+.shell-front[data-layout='wide'] > .shell-sidebar[data-width] {
+  width: auto;
+  min-width: 0;
+}
+.shell-front[data-layout='wide']:has(> .shell-sidebar[data-fold-ready='true']) {
+  transition: grid-template-columns var(--omne-motion-layout) var(--omne-motion-ease-enter);
+}
+.shell-front[data-layout='wide']
+  > .shell-sidebar[data-fold-ready='true'][data-width='rail'][data-labels='shown']
+  .shell-link-label {
+  opacity: 0;
+  transition: opacity var(--omne-motion-exit) var(--omne-motion-ease-exit);
 }
 
-/* Below 768 the sidebar is the home and the sheet's toggle side by side in the page's top corner (OD-19). */
-@media (max-width: 767px) {
-  .shell-front {
-    display: block;
-  }
-  .shell-sidebar {
-    position: fixed;
-    top: calc(var(--omne-window-inset) + var(--omne-space-inline));
-    right: var(--omne-space-inline);
-    z-index: 35;
-    flex-direction: row;
-    align-items: center;
-    gap: var(--omne-space-inline);
-    width: auto;
-    height: var(--omne-control-height-touch);
-    padding: 0;
-    background: transparent;
-    overflow: visible;
-  }
-  .shell-front[data-side='end'] > .shell-sidebar {
-    right: auto;
-    left: var(--omne-space-inline);
-  }
+/* Below 768 the sidebar is the home and the sheet's toggle side by side in the page's top corner (OD-19). The corner
+   has the page's own ground a space around them, so what the page scrolls goes under it, not through the figure. */
+.shell-front[data-layout='narrow'] {
+  display: block;
+}
+.shell-front[data-layout='narrow'] > .shell-sidebar {
+  position: fixed;
+  top: var(--omne-window-inset);
+  right: var(--omne-space-inline);
+  z-index: 35;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--omne-space-inline);
+  width: auto;
+  height: calc(var(--omne-control-height-touch) + 2 * var(--omne-space-inline));
+  padding: var(--omne-space-inline) 0 var(--omne-space-inline) var(--omne-space-inline);
+  background: var(--omne-surface-page);
+  overflow: visible;
+}
+.shell-front[data-layout='narrow'][data-side='end'] > .shell-sidebar {
+  right: auto;
+  left: var(--omne-space-inline);
+  padding: var(--omne-space-inline) var(--omne-space-inline) var(--omne-space-inline) 0;
+}
+.shell-front[data-layout='narrow'] > .shell-sidebar > .shell-reconnecting {
+  position: absolute;
+  right: 100%;
+  margin-inline: var(--omne-space-inline);
+  padding: 0;
+  white-space: nowrap;
+}
+.shell-front[data-layout='narrow'][data-side='end'] > .shell-sidebar > .shell-reconnecting {
+  right: auto;
+  left: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {

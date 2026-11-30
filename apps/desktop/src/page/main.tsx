@@ -44,6 +44,11 @@ async function viewMain(element: HTMLElement, view: ViewAsked): Promise<void> {
   }).start()
   const size = createSizeController({ read: () => view.size, write: () => undefined })
   const bridge = await connectPageBridge(httpChannel(window.location.origin))
+  const stopPreviewLogout = bridge.loginState.subscribe(() => {
+    if (['signed-out', 'signing-out'].includes(bridge.loginState.state()))
+      void window.omneDesktop?.webPreview?.({ action: 'reset', id: 'logout' })
+  })
+  window.addEventListener('pagehide', stopPreviewLogout, { once: true })
   const watched = watchConnectivity(bridge.transport)
   const state = createShellState(shellLogin(bridge), {
     notices: () => () => undefined,
@@ -116,6 +121,11 @@ async function main(): Promise<void> {
     write: tier => visual.actions.setSize(tier),
   })
   const bridge = await connectPageBridge(httpChannel(window.location.origin))
+  const stopPreviewLogout = bridge.loginState.subscribe(() => {
+    if (['signed-out', 'signing-out'].includes(bridge.loginState.state()))
+      void window.omneDesktop?.webPreview?.({ action: 'reset', id: 'logout' })
+  })
+  window.addEventListener('pagehide', stopPreviewLogout, { once: true })
   const watched = watchConnectivity(bridge.transport)
   let gate: (text: string) => void = () => undefined
   const state = createShellState(shellLogin(bridge), {

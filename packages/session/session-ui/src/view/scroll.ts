@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef, type MouseEvent } from 'react'
 
 const NEAR_BOTTOM_PX = 32
 
@@ -42,8 +42,10 @@ function observeRows(element: HTMLElement, onResize: () => void): () => void {
   }
 }
 
-/** Keeps the end in view until the reader scrolls up: on each change named, and when the box or anything in it resizes. */
-export function useFollowBottom(...changes: readonly unknown[]) {
+const UNFOLDS = '[aria-expanded]:not([aria-haspopup])'
+
+/** Keeps the end in view until the reader scrolls up or unfolds a row (it stays put); sending brings it back. */
+export function useFollowBottom(sent: string | null, ...changes: readonly unknown[]) {
   const scroller = useRef<HTMLDivElement | null>(null)
   const pinned = useRef(true)
   const followed = useRef<ScrollExtent | null>(null)
@@ -57,10 +59,19 @@ export function useFollowBottom(...changes: readonly unknown[]) {
     const element = scroller.current
     if (element !== null) pinned.current = staysAtEnd(followed.current, element)
   }, [])
+  const onClickCapture = useCallback((event: MouseEvent<HTMLElement>) => {
+    if (event.target instanceof Element && event.target.closest(UNFOLDS) !== null)
+      pinned.current = false
+  }, [])
+  useLayoutEffect(() => {
+    if (sent === null) return
+    pinned.current = true
+    follow()
+  }, [sent, follow])
   useLayoutEffect(follow, changes)
   useLayoutEffect(() => {
     const element = scroller.current
     return element === null ? undefined : observeRows(element, follow)
   }, [follow])
-  return { scroller, onScroll }
+  return { scroller, onScroll, onClickCapture }
 }

@@ -12,6 +12,7 @@ export type SystemPurpose =
   | 'resident-references'
   | 'released-scopes'
   | 'pending-sessions'
+  | 'session-directory'
   | 'scope-release-receive'
   | 'session-create'
   | 'session-input'

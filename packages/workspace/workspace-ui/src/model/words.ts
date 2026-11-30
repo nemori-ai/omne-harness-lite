@@ -1,6 +1,6 @@
 import type { WorkspaceInstanceBody, WorkspaceSummaryBody } from '@omne-harness/workspace-protocol'
 
-const REASONS: Readonly<Record<string, string>> = {
+export const REASONS: Readonly<Partial<Record<string, string>>> = {
   'not-a-participant': '对方还不是这个工作区的参与者',
   'owner-needs-none': '拥有者不需要授予',
   'not-an-admin': '对方不是管理员',
@@ -19,6 +19,13 @@ const STANDINGS: Readonly<Record<WorkspaceSummaryBody['standing'], string>> = {
   admin: '管理员',
   owner: '拥有者',
 }
+
+/** A workspace as a person names it: the last part of its directory. */
+export const directoryName = (address: string): string =>
+  address
+    .split(/[\\/]/u)
+    .filter(part => part !== '')
+    .at(-1) ?? address
 
 export const standingText = (standing: WorkspaceSummaryBody['standing']): string =>
   STANDINGS[standing]

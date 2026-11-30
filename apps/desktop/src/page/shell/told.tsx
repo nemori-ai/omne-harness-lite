@@ -31,9 +31,9 @@ export function toldLineCap(room: number, line: number, padding: number): number
 }
 
 function linesDown(host: HTMLElement, top: number): number | undefined {
-  const row = host.querySelector(
-    '.shell-navigation-content :is(.shell-reconnecting, .shell-nav-link)',
-  )
+  const row =
+    host.querySelector('.shell-brand-row > .shell-reconnecting') ??
+    host.querySelector('.shell-navigation-content .shell-nav-link')
   const note = host.querySelector('.omne-told-note')
   const words = note?.querySelector('.omne-told-note-words')
   if (row == null || note == null || words == null) return undefined
@@ -93,6 +93,17 @@ export function ToldAtHome(props: { state: ShellState; sidebar: RefObject<HTMLEl
     told.dismiss()
     if (toast?.action !== undefined) page.choose(toast.action.page, toast.action.subject)
   }
+  const dismiss = (): void => {
+    told.dismiss()
+    props.sidebar.current?.querySelector<HTMLElement>('.shell-home')?.focus({ preventScroll: true })
+  }
+  const giveBack = (event: Event): void => {
+    event.preventDefault()
+    const host = props.sidebar.current
+    const words =
+      told.said() === undefined ? null : host?.querySelector<HTMLElement>('.omne-told-note-words')
+    ;(words ?? host?.querySelector<HTMLElement>('.shell-home'))?.focus({ preventScroll: true })
+  }
   const chosen = (): void => {
     setAsking(false)
     told.dismiss()
@@ -102,10 +113,19 @@ export function ToldAtHome(props: { state: ShellState; sidebar: RefObject<HTMLEl
     <Popover open={asking && ask !== undefined} onOpenChange={setAsking}>
       <PopoverAnchor virtualRef={noteBox} />
       <div className="shell-told" style={room === undefined ? undefined : { maxWidth: room.width }}>
-        <ToldNote said={telling} onOpen={open} maxLines={room?.lines} {...shellFigureTold.props} />
+        <ToldNote
+          said={telling}
+          onOpen={open}
+          onDismiss={dismiss}
+          maxLines={room?.lines}
+          {...shellFigureTold.props}
+        />
       </div>
+      <span className="sr-only" role="status">
+        {telling?.text ?? ''}
+      </span>
       {ask === undefined ? null : (
-        <PopoverContent side="right" align="start">
+        <PopoverContent side="right" align="start" onCloseAutoFocus={giveBack}>
           <PageAskChoice
             ask={ask}
             choose={choice => choosePage(ask.version, choice)}

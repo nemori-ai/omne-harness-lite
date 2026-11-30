@@ -46,6 +46,7 @@ import type { Connectivity } from '../connectivity.ts'
 import { goHome } from './home.ts'
 import { useSlot, useWatched } from './hooks.ts'
 import { Item } from './item.tsx'
+import { keyOfAction } from './keys.ts'
 import { useSidebarFoldMotion, type SidebarWidth } from './sidebar-motion.ts'
 import {
   shellSidebar,
@@ -70,6 +71,7 @@ export type ThemeSwitch = {
 export type SizeSwitch = Pick<SizeController, 'current' | 'set' | 'subscribe'>
 
 export const RECONNECTING_TEXT = '连不上服务。正在重连……'
+export const CONNECTING_TEXT = '正在连接服务……'
 
 const THEMES: readonly (readonly [ThemeChoice, string])[] = [
   ['light', '浅色'],
@@ -165,13 +167,19 @@ function Home(props: {
   )
 }
 
-function keepInView(row: HTMLElement): () => void {
-  const reveal = (): void => row.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+function keepInColumnView(row: HTMLElement): () => void {
+  const column = row.closest<HTMLElement>('.shell-navigation-content')
+  if (column === null) return () => undefined
+  const reveal = (): void => {
+    const { top, bottom } = row.getBoundingClientRect()
+    const within = column.getBoundingClientRect()
+    if (top < within.top) column.scrollTop -= within.top - top
+    else if (bottom > within.bottom) column.scrollTop += bottom - within.bottom
+  }
   reveal()
   const resized = new ResizeObserver(reveal)
   resized.observe(row)
-  const column = row.closest('.shell-navigation-content')
-  if (column !== null) resized.observe(column)
+  resized.observe(column)
   return () => resized.disconnect()
 }
 
@@ -189,7 +197,7 @@ function PageRow(props: {
   useLayoutEffect(() => {
     const element = row.current
     if (!selected || element === null) return undefined
-    return keepInView(element)
+    return keepInColumnView(element)
   }, [selected])
   return (
     <RowHint expanded={props.expanded} label={page.title}>
@@ -333,6 +341,7 @@ function TurnMark(props: { state: ShellState; expanded: boolean }) {
     <IconButton
       label={TURN_LABEL}
       tooltipSide={props.expanded ? 'top' : toward}
+      shortcut={keyOfAction(props.state, 'shell.turn-face')}
       className="shell-turn"
       data-turn=""
       {...shellSidebarTurn.props}
@@ -355,6 +364,7 @@ function SidebarBody(props: SidebarProps & { expanded: boolean; choose: (id: str
   const rest = pages.slice(1)
   const primary = rest.filter(page => segmentOf(page) === 'primary')
   const utility = rest.filter(page => segmentOf(page) === 'utility')
+  const primaryItems = items.filter(item => segmentOf(item) === 'primary')
   const entries = (segment: Segment) =>
     items
       .filter(item => segmentOf(item) === segment)
@@ -376,10 +386,15 @@ function SidebarBody(props: SidebarProps & { expanded: boolean; choose: (id: str
       data-expanded={expanded ? 'true' : 'false'}
       data-count-dots={expanded ? undefined : ''}
     >
-      <Reconnecting connectivity={props.connectivity} />
       <div className="shell-navigation-main">
         {rows('页面', primary, false)}
-        <div className="shell-sidebar-primary">{entries('primary')}</div>
+        <div className="shell-sidebar-primary">
+          {expanded && props.connectivity !== 'connected' && primaryItems.length === 0 ? (
+            <LoadingState className="shell-connecting" label={CONNECTING_TEXT} />
+          ) : (
+            entries('primary')
+          )}
+        </div>
       </div>
       <div className="shell-secondary">
         {utility.length === 0 ? null : rows('次要页面', utility, true)}
@@ -427,9 +442,11 @@ export function Sidebar(
             page={props.homePage}
             go={() => goHome(props.state)}
           />
+          {props.told}
           <IconButton
             label={expanded ? '收起侧栏' : '展开侧栏'}
             tooltipSide={towardOf(props.side)}
+            shortcut={keyOfAction(props.state, 'shell.sidebar')}
             className="shell-fold"
             {...shellSidebarFold.props}
             onClick={() => {
@@ -439,8 +456,8 @@ export function Sidebar(
           >
             <FoldIcon aria-hidden="true" data-icon-reversed={expanded ? undefined : ''} />
           </IconButton>
+          <Reconnecting connectivity={props.connectivity} />
         </div>
-        {props.told}
         <SidebarBody {...props} expanded={fold.labels} choose={props.state.page.choose} />
       </aside>
     </Toward.Provider>
@@ -491,6 +508,7 @@ function SheetNavigation(
           go={props.home}
           seat={props.seat}
         />
+        <Reconnecting connectivity={props.connectivity} />
       </div>
       <SidebarBody {...props} expanded choose={props.choose} />
     </div>
@@ -564,6 +582,7 @@ export function NarrowNavigation(
             />
           </SheetContent>
         </Sheet>
+        {open ? null : <Reconnecting connectivity={navigation.connectivity} />}
       </aside>
     </Toward.Provider>
   )

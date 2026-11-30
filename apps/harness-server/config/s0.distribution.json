@@ -536,6 +536,21 @@
       "config": {}
     },
     {
+      "id": "drb",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "drb-session",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "drb-resources",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "server-entry",
       "plugin": "stubPlugin",
       "config": {}
@@ -592,6 +607,11 @@
     },
     {
       "id": "notification-access",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "drb-access",
       "plugin": "stubPlugin",
       "config": {}
     },

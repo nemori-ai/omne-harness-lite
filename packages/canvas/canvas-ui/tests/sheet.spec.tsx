@@ -142,7 +142,7 @@ describe('a drag is a preview; the release sends a command, and the sheet is rea
     return world
   }
 
-  it('the landing goes out on the grid; until the answer the page is not settled and stays where it was', async () => {
+  it('the landing goes out on the grid; until the answer the page is not settled and stays faint where it was let go', async () => {
     const world = await dragged()
     const sent = await world.fake.next('arrange')
     expect(sent.body).toEqual({
@@ -151,7 +151,7 @@ describe('a drag is a preview; the release sends a command, and the sheet is rea
       items: [{ item: 'a', at: { x: 96, y: 104 } }],
     })
     expect(page('a').getAttribute('aria-busy')).toBe('true')
-    expect(placedAt(page('a'))).toMatchObject({ x: 80, y: 80 })
+    expect(placedAt(page('a'))).toMatchObject({ x: 96, y: 104 })
     sent.answer({ outcome: 'succeeded', body: { revision: 2 } })
     await settle()
     expect(page('a').getAttribute('aria-busy')).toBe('true')

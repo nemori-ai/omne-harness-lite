@@ -94,6 +94,7 @@ export type Open = Readonly<{
   history: History
   revision: string | null
   content: Content
+  openedThrough: string | null
   inputs: readonly PendingInput[]
   notice: Notice | null
   waiting: Waiting
@@ -126,10 +127,12 @@ export type State =
   | Open
   | Readonly<{ kind: 'unavailable'; session: string; notice: Notice; content: Content }>
 
+type CreateBody = Parameters<ClientOf<SessionProtocol>['create-session']>[0]
+
 /** What a new session is created with; a part left out is the definition's own. */
 export type CreateChoice = Readonly<{
   model?: string
-  workspace?: Readonly<{ workspace: string; instance: string }>
+  resource?: NonNullable<CreateBody['resource']>
 }>
 
 export type Event =
@@ -150,6 +153,7 @@ export type Event =
   | Readonly<{ kind: 'say'; to: SayTo; words: Words }>
   | Readonly<{ kind: 'send-answered'; session: string; acceptId: string; answer: SendAnswer }>
   | Readonly<{ kind: 'send-confirm'; acceptId: string }>
+  | Readonly<{ kind: 'resend'; from: string; acceptId: string; inputId: string; messageId: string }>
   | Readonly<{ kind: 'send-confirmed'; session: string; acceptId: string; answer: SendQueryAnswer }>
   | Readonly<{ kind: 'cancel'; controlId: string; urgency?: Urgency }>
   | Readonly<{ kind: 'cancel-answered'; session: string; controlId: string; answer: CancelAnswer }>
@@ -161,6 +165,7 @@ export type Event =
       end: ObservationEnd
     }>
   | Readonly<{ kind: 'reconnect-due'; session: string; generation: number }>
+  | Readonly<{ kind: 'back-in-touch' }>
   | Readonly<{ kind: 'history-read'; session: string; token: number; answer: HistoryAnswer }>
   | Readonly<{ kind: 'open-session'; session: string }>
   | Readonly<{ kind: 'waiting-read'; session: string; token: number; answer: WaitingAnswer }>
@@ -241,6 +246,7 @@ function opened(session: string, first: Words | null = null): Step {
     history: { reading: 1, issued: 1, again: false, failure: null },
     revision: null,
     content: EMPTY_CONTENT,
+    openedThrough: null,
     inputs,
     notice: null,
     waiting: waiting.waiting,
@@ -276,11 +282,13 @@ const HANDLERS: Handlers = {
   'send-answered': (state, event) => afterSend(state, onSendAnswered(state, event)),
   'send-confirmed': (state, event) => onSendConfirmed(state, event),
   'send-confirm': (state, event) => onSendConfirm(state, event.acceptId),
+  resend: (state, event) => onResend(state, event),
   cancel: (state, event) => onCancel(state, event.controlId, event.urgency ?? 'graceful'),
   'cancel-answered': (state, event) => onCancelAnswered(state, event),
   frame: (state, event) => afterFrame(state, event.frame, onFrame(state, event)),
   'observation-ended': (state, event) => onObservationEnded(state, event),
   'reconnect-due': (state, event) => onReconnectDue(state, event),
+  'back-in-touch': state => onBackInTouch(state),
   'history-read': (state, event) => afterHistory(state, event, onHistoryRead(state, event)),
   'open-session': (state, event) => onOpenSession(state, event.session),
   'waiting-read': (state, event) =>
@@ -520,13 +528,36 @@ function onSendConfirmed(state: State, event: Extract<Event, { kind: 'send-confi
       return same(
         updateInput(open, event.acceptId, {
           status: 'not-committed',
-          notice: { kind: 'refused', text: '已确认：这条消息没有被受理。可以重新发送。' },
+          notice: { kind: 'refused', text: '已确认：这条消息没有被受理。' },
         }),
       )
     default:
       return same(
         updateInput(open, event.acceptId, { status: 'unknown', notice: STILL_UNKNOWN('发送') }),
       )
+  }
+}
+
+const NOT_SENT_STATUS: ReadonlySet<InputStatus> = new Set(['refused', 'not-committed'])
+
+function onResend(state: State, event: Extract<Event, { kind: 'resend' }>): Step {
+  if (state.kind !== 'open') return same(state)
+  const failed = state.inputs.find(input => input.acceptId === event.from)
+  if (failed === undefined || !NOT_SENT_STATUS.has(failed.status)) return same(state)
+  const { acceptId, inputId, messageId } = event
+  const input = pending({
+    text: failed.text,
+    attachments: failed.attachments,
+    acceptId,
+    inputId,
+    messageId,
+  })
+  return {
+    state: {
+      ...state,
+      inputs: state.inputs.map(held => (held.acceptId === event.from ? input : held)),
+    },
+    effects: [sending(state.session, input)],
   }
 }
 
@@ -584,7 +615,7 @@ function cancelAnswered(state: Open, run: Cancelling, answer: CancelAnswer): Ope
         run: { ...run, unknown: true },
         notice: {
           kind: 'unknown',
-          text: '取消的结果未知。可以再点一次「停止」确认，用的是同一次取消。',
+          text: '取消的结果未知。可以按「再确认停止」确认，用的是同一次取消。',
         },
       }
     case 'unavailable':
@@ -736,6 +767,12 @@ function onReconnectDue(state: State, event: Extract<Event, { kind: 'reconnect-d
   }
 }
 
+function onBackInTouch(state: State): Step {
+  return state.kind === 'open' && state.observation.kind === 'reconnecting'
+    ? reobserve(state, 0)
+    : same(state)
+}
+
 type HistoryPage = Extract<HistoryAnswer, { outcome: 'succeeded' }>['body']
 
 function onHistoryRead(state: State, event: Extract<Event, { kind: 'history-read' }>): Step {
@@ -786,6 +823,7 @@ function historyDone(merged: Open, upper: string): Open {
   return {
     ...merged,
     history: { ...merged.history, reading: null, again: false, failure: null },
+    openedThrough: merged.openedThrough ?? upper,
     content:
       merged.run.kind === 'idle' && merged.revision !== null
         ? settleLive(read, merged.revision)

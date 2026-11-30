@@ -124,10 +124,11 @@ it('L1b 一行有哪一层都没有的密钥时写「还没填密钥」；部署
   expect(item('filled').queryByText('还没填密钥')).toBeNull()
 })
 
-it('A1 点一行进入这一份的页：页头写它在哪一类，列表藏起来不卸下；「回到列表」回去，焦点回到那一行', async () => {
+it('A1 点一行进入这一份的页：页头写它在哪一类，名字只作一次大标题，列表藏起来不卸下；「回到列表」回去，焦点回到那一行', async () => {
   await shown([skill('review'), skill('notes')])
   const page = await enterAsset('review')
-  expect(page.getByText(/技能/).textContent).toContain('review')
+  expect(assetPage().querySelector('.list-reading-toolbar-name')?.textContent).toBe('技能')
+  expect(page.getAllByRole('heading', { name: 'review' })).toHaveLength(1)
   expect(assetRows()).toEqual([])
   const hidden = document.querySelector('.assets-category-list')
   expect(hidden?.hasAttribute('hidden')).toBe(true)
@@ -160,7 +161,7 @@ it('L3 类别交来的文本只当文本显示：简介与事实里的 <script> 
   const summary = { title: markup, description: markup, facts: [{ name: '来历', text: markup }] }
   await shown([skill('review', { summary })])
   const page = await enterAsset('review')
-  fireEvent.click(page.getByRole('button', { name: '详情' }))
+  fireEvent.click(page.getByRole('button', { name: '这一份的详情' }))
   await settle()
   expect(document.querySelector('script')).toBeNull()
   expect(document.querySelector('.assets-page b')).toBeNull()
@@ -187,17 +188,22 @@ it('L5 详情收着，点开是事实（短版本号，全文在提示里）、�
         },
   )
   const review = await enterAsset('review')
-  expect(review.getByRole('button', { name: '详情' }).getAttribute('aria-expanded')).toBe('false')
-  fireEvent.click(review.getByRole('button', { name: '详情' }))
+  expect(review.getByRole('button', { name: '这一份的详情' }).getAttribute('aria-expanded')).toBe(
+    'false',
+  )
+  fireEvent.click(review.getByRole('button', { name: '这一份的详情' }))
   await settle()
   expect(review.getByText('作者').nextElementSibling?.textContent).toBe('小组')
   expect(review.getByText('现在能不能用').nextElementSibling?.textContent).toBe('在用')
   const version = review.getByText('000000000000')
-  expect(version.getAttribute('title')).toBe(skill('review').version)
-  expect(within(review.getByRole('list', { name: '文件' })).getByText('SKILL.md')).toBeTruthy()
+  expect(version.tabIndex).toBe(0)
+  expect(version.getAttribute('aria-label')).toBe(skill('review').version)
+  expect(review.getByRole('heading', { name: '文件' })).toBeTruthy()
+  const files = within(review.getByRole('list', { name: '文件' }))
+  expect(files.getByText('SKILL.md').nextElementSibling?.textContent).toBe('9 字节')
   await backToList()
   const limits = await enterAsset('limits')
-  fireEvent.click(limits.getByRole('button', { name: '详情' }))
+  fireEvent.click(limits.getByRole('button', { name: '这一份的详情' }))
   await settle()
   expect(limits.getByText('现在能不能用').nextElementSibling?.textContent).toBe(
     '不在用：被上层挡住（organization）',
@@ -215,42 +221,52 @@ it('A3 设置一块：没有设置项时写「这一份没有可以改的设置�
 
 async function disable(fake: FakeClient) {
   const page = await enterAsset('review')
-  fireEvent.pointerDown(page.getByRole('button', { name: '更多' }), { button: 0, ctrlKey: false })
-  const menu = await screen.findByRole('menu')
-  fireEvent.click(within(menu).getByRole('menuitem', { name: '禁用' }))
+  fireEvent.click(page.getByRole('switch', { name: '启用「review」' }))
   return { page, sent: await fake.next('set-asset-enabled') }
 }
 
-it('L6 禁用在「更多」里：发出去，成功后说已禁用并重读；移除先说明不可逆，确认才发，移除之后回到列表', async () => {
-  const rows = [skill('review')]
+it('L6 启用是页头的开关加状态字：禁用发出去，成功后只有状态字换成「已禁用」，不另写通知；移除在 ⋯ 里先说明不可逆，确认才发，之后回到列表，焦点在原位置那一行', async () => {
+  const rows = [skill('review'), skill('notes')]
   const fake = await shown(rows)
   const { page, sent } = await disable(fake)
   expect(sent.body).toMatchObject({ holding: 'held-skill-review', enabled: false })
+  rows.splice(0, 1, skill('review', { enabled: false }))
   sent.answer({ outcome: 'succeeded', body: {} })
   await settle()
-  expect(page.getByText('已禁用。')).toBeTruthy()
+  await settle()
+  expect(page.getByText('已禁用')).toBeTruthy()
+  expect(page.queryByText('已禁用。')).toBeNull()
+  expect(page.queryByRole('status')).toBeNull()
   expect(fake.calls.filter(call => call.operation === 'list-assets').length).toBeGreaterThan(1)
 
-  fireEvent.click(page.getByRole('button', { name: '移除' }))
+  fireEvent.pointerDown(page.getByRole('button', { name: '更多' }), { button: 0, ctrlKey: false })
+  const menu = await screen.findByRole('menu')
+  fireEvent.click(within(menu).getByRole('menuitem', { name: '移除…' }))
+  await settle()
   expect(fake.calls.some(call => call.operation === 'remove-asset')).toBe(false)
-  expect(page.getByText('移除不能撤销，这一份的设置也随之退出。')).toBeTruthy()
+  const dialog = within(await screen.findByRole('dialog', { name: '移除「review」' }))
+  expect(dialog.getByText('不会保留：这一份的设置也随之退出；移除不能撤销。')).toBeTruthy()
   rows.splice(0, 1)
-  fireEvent.click(page.getByRole('button', { name: '确认移除' }))
+  fireEvent.click(dialog.getByRole('button', { name: '确认移除' }))
   const removal = await fake.next('remove-asset')
   expect(removal.body).toMatchObject({ holding: 'held-skill-review' })
   removal.answer({ outcome: 'succeeded', body: {} })
   await settle()
   await settle()
   expect(document.querySelector('.assets-asset')).toBeNull()
+  expect(document.activeElement?.getAttribute('data-asset-row')).toBe('notes')
 })
 
-it('L7 结果不明：动作不可用，给「认回」；认回用同一个操作标识与同一个请求', async () => {
+it('L7 结果不明：开关不再发，给「再确认一次」；确认用同一个操作标识与同一个请求', async () => {
   const fake = await shown([skill('review')])
   const { page, sent } = await disable(fake)
   sent.answer({ outcome: 'unknown' })
   await settle()
-  expect((page.getByRole('button', { name: '更多' }) as HTMLButtonElement).disabled).toBe(true)
-  fireEvent.click(page.getByRole('button', { name: '认回' }))
+  const toggle = page.getByRole('switch', { name: '启用「review」' })
+  expect(toggle.getAttribute('aria-busy')).toBe('true')
+  fireEvent.click(toggle)
+  expect(fake.calls.filter(call => call.operation === 'set-asset-enabled')).toHaveLength(1)
+  fireEvent.click(page.getByRole('button', { name: '再确认一次' }))
   const recall = await fake.next('query-asset-operation')
   expect(recall.body).toMatchObject({
     operation: (sent.body as { operation: string }).operation,
@@ -275,6 +291,34 @@ it('C16 页面开着时别处新建一份：不用人动就重读并显示；断
   await settle()
   expect(screen.queryByRole('listitem', { name: 'review' })).toBeNull()
   expect(screen.getByRole('listitem', { name: 'notes' })).toBeTruthy()
+})
+
+it('C17 别处来的变化只让变了的那一行落定一次，别的行不动', async () => {
+  const rows = [skill('review'), skill('notes')]
+  const fake = await shown(rows)
+  const stream = await fake.nextStream()
+  stream.frame()
+  await settle()
+  await settle()
+  const played: string[] = []
+  const prototype = Element.prototype as unknown as Record<string, unknown>
+  const [animate, rects] = [prototype['animate'], prototype['getClientRects']]
+  Object.assign(Element.prototype, {
+    getClientRects: () => [{}],
+    animate(this: Element) {
+      played.push(this.getAttribute('aria-label') ?? this.tagName)
+      return { cancel: () => undefined, finished: Promise.resolve() }
+    },
+  })
+  try {
+    rows.splice(1, 1, skill('notes', { enabled: false }))
+    stream.frame()
+    await settle()
+    await settle()
+  } finally {
+    Object.assign(Element.prototype, { animate, getClientRects: rects })
+  }
+  expect(played.filter(name => name === 'notes' || name === 'review')).toEqual(['notes'])
 })
 
 it('C14 递归：类别自己的页面经治理口拿到的列表与动作结果，与通用页面的相同', async () => {
@@ -330,7 +374,7 @@ it('C14 递归：类别自己的页面经治理口拿到的列表与动作结果
       : undefined
   expect(action).toEqual({ kind: 'done', text: '已禁用。' })
   const page = await enterAsset('review')
-  expect(page.getByText('已禁用。')).toBeTruthy()
+  expect(page.queryByText('已禁用。')).toBeNull()
   own.close()
 })
 

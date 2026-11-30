@@ -86,7 +86,7 @@ describe('外壳：登录之外', () => {
     expect(screen.getByText('正在连接服务……')).toBeTruthy()
     expect(screen.queryByText(NO_LOGIN_TEXT)).toBeNull()
     act(() => t.connectivity.set('connected'))
-    expect(screen.getByText(NO_LOGIN_TEXT)).toBeTruthy()
+    expect(screen.getByText(NO_LOGIN_TEXT).closest('.empty-state')).not.toBeNull()
   })
 
   it('正在退出时只显示「正在退出」', async () => {
@@ -169,7 +169,7 @@ describe('外壳：没起来的', () => {
 
 describe('外壳：连接', () => {
   it.each(['signed-out', 'signed-in'] as const)(
-    '%s 时连接断开：一行中性的字写原因、说正在重连，带活动标记；连上了这行就走',
+    '%s 时连接断开：一行中性的字写原因、说正在重连，带活动标记，登录后写在家那一行留着的地方；连上了这行就走',
     async login => {
       const t = await setup({ login })
       expect(screen.queryByRole('status', { name: RECONNECTING_TEXT })).toBeNull()
@@ -179,7 +179,7 @@ describe('外壳：连接', () => {
       expect(line.querySelector('[data-loading-indicator]')).not.toBeNull()
       expect(screen.queryByRole('alert')).toBeNull()
       if (login === 'signed-in')
-        expect(document.querySelector('.shell-sidebar')?.contains(line)).toBe(true)
+        expect(line.parentElement?.classList.contains('shell-brand-row')).toBe(true)
       else
         expect(
           document.querySelector('.shell-outside')?.firstElementChild?.nextElementSibling,
@@ -815,7 +815,7 @@ describe('外壳：一项坏了只坏这一项', () => {
     await act(async () => {
       await settle()
     })
-    expect(section('settings')?.textContent).toContain('这一层还没有不属于资产的设置。')
+    expect(section('settings')?.textContent).toContain('不属于资产的设置会按组列在这里。')
   })
 
   it('侧栏区的一项抛出：只有它读不出，别的侧栏项与页面照常', async () => {
@@ -1128,20 +1128,18 @@ describe('资产页：类别带来自己的页面（MCP）', () => {
   const tabTexts = () => [...page().querySelectorAll('[role=tab]')].map(tab => tab.textContent)
   const shownPanel = () => page().querySelector('[role=tabpanel]:not([hidden])')!
 
-  it('MCP 的界面模块在：MCP 这一类画它自己的页面，不画通用的；权限它自己画，别的设置项用默认部件', async () => {
+  it('MCP 的界面模块在：MCP 这一类画它自己的页面，不画通用的；调用权限与别的设置项都用默认部件，权限在前', async () => {
     await opened([...fakeAssets, assetsUiModule, mcpUiModule])
     expect(tabTexts()).toEqual(['MCP'])
     const panel = shownPanel()
     expect(panel.querySelector('.mcp-page')).not.toBeNull()
     expect(panel.querySelector('.assets-category')).toBeNull()
     expect(
-      screen
-        .getByRole('group', { name: '调用这个接入点的动作' })
-        .querySelector('[aria-pressed="true"]')?.textContent,
+      panel.querySelector('[role="radio"][aria-checked="true"]')?.getAttribute('aria-label'),
     ).toBe('询问')
     expect(
       [...panel.querySelectorAll('.assets-setting-title')].map(title => title.textContent),
-    ).toEqual(['连接目标'])
+    ).toEqual(['调用这个接入点的动作', '连接目标'])
   })
 
   it('MCP 的界面模块撤下：这一类回到通用的页面；它回来，又画它自己的', async () => {

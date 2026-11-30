@@ -1,0 +1,14 @@
+@import '@omne-harness/ui-kit/layers.css';
+@layer omne-builtin {
+  .omne-word-reader {
+    display: grid;
+    min-width: 0;
+    gap: var(--omne-space-inline);
+  }
+  .omne-word-reader iframe {
+    width: 100%;
+    height: 70vh;
+    border: 1px solid var(--omne-line-subtle);
+    background: var(--omne-surface-panel-soft);
+  }
+}

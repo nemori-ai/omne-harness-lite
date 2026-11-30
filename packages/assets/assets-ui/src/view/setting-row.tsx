@@ -16,11 +16,14 @@ import {
   MoreIcon,
   RadioGroup,
   RadioGroupItem,
+  StateWord,
   Switch,
+  NoticeLine,
 } from '@omne-harness/ui-kit'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { RenderDrawer } from '@omne-harness/shell-contract'
 import {
+  createContext,
   useContext,
   useEffect,
   useRef,
@@ -33,13 +36,14 @@ import {
 import type { CategoryGovernance } from '../model/governance.ts'
 import type { SettingsDriver } from '../model/settings-driver.ts'
 import type { Row, Sent } from '../model/settings-machine.ts'
+import { NUMBER } from '../model/create-body.ts'
 import { assetsControl } from '../model/points.ts'
 import {
   effectiveSwitch,
   effectiveText,
+  enumLabelOf,
   heldSent,
   LOCK_REASON,
-  SECRET_WORD,
   shownPick,
   shownValue,
   sourceLine,
@@ -48,7 +52,6 @@ import {
 import { controlOf, valueKindOf, type ValueControl } from '../model/value-control.ts'
 import { assetsSetting, assetsSettingControl } from '../parts.ts'
 import { ControlDrawContext } from './control-draw.ts'
-import { NoticeLine } from './notice.tsx'
 import { WriteReceipt } from './write-receipt.tsx'
 import { Facts, hasOwn } from './setting-facts.tsx'
 
@@ -76,6 +79,8 @@ export function boundRow(drawer: RenderDrawer) {
 }
 type Choice = Readonly<{ value: string; label: string; description?: string }>
 
+const SetPresent = createContext<(present: boolean) => void>(() => undefined)
+
 const NO_CONTROL: ValueControl = { kind: 'none' }
 
 function controlFor(view: SettingView): ValueControl {
@@ -84,7 +89,13 @@ function controlFor(view: SettingView): ValueControl {
 
 function choicesOf(view: SettingView, control: ValueControl): readonly Choice[] | null {
   if (view.kind === 'permission') return view.choices
-  return control.kind === 'pick' ? control.values.map(value => ({ value, label: value })) : null
+  if (view.kind !== 'ordinary' || control.kind !== 'pick') return null
+  return control.values.map(value => {
+    const named = enumLabelOf(view, { kind: 'string', value })
+    return named === undefined
+      ? { value, label: value }
+      : { value, label: named.title, description: named.description }
+  })
 }
 
 const busyOf = (row: Row): boolean =>
@@ -106,6 +117,7 @@ export function RowView({ row, driver }: Props): JSX.Element {
   const control = useRef<HTMLDivElement>(null)
   const cleared = useRef(false)
   const own = hasOwn(view)
+  const [pressable, setPressable] = useState(false)
   useEffect(() => {
     if (own || !cleared.current) return
     cleared.current = false
@@ -114,47 +126,52 @@ export function RowView({ row, driver }: Props): JSX.Element {
   }, [own])
   return (
     <li className="assets-setting" data-kind={view.kind} {...assetsSetting.props}>
-      <div className="assets-setting-main">
-        <div className="assets-setting-head">
-          <h4 className="assets-setting-title">{title}</h4>
-        </div>
-        <p className="assets-setting-purpose">{purpose}</p>
-      </div>
-      {failed ? null : (
-        <div
-          ref={control}
-          className="assets-setting-control"
-          aria-busy={busyOf(row)}
-          {...assetsSettingControl.props}
-        >
-          <Controls row={row} driver={driver} />
-          <div className="assets-setting-foot">
-            <Source row={row} />
-            <ClearMenu
-              row={row}
-              driver={driver}
-              onClear={() => {
-                cleared.current = true
-              }}
-            />
+      <div className="assets-setting-grid">
+        <div className="assets-setting-main">
+          <div className="assets-setting-head">
+            <h4 className="assets-setting-title">{title}</h4>
           </div>
+          <p className="assets-setting-purpose">{purpose}</p>
         </div>
-      )}
-      {failed ? null : (
-        <Disclosure label="详情" className="assets-setting-detail">
-          <FactList>
-            <Facts view={view} />
-          </FactList>
-        </Disclosure>
-      )}
-      <div className="assets-setting-notice">
-        {row.read.kind === 'failed' ? (
-          <NoticeLine
-            notice={row.read.notice}
-            action={{ label: '重试', onClick: () => driver.retryRow(row.key) }}
-          />
-        ) : null}
-        <WriteLine row={row} driver={driver} />
+        {failed ? null : (
+          <div
+            ref={control}
+            className="assets-setting-control"
+            aria-busy={busyOf(row)}
+            {...assetsSettingControl.props}
+          >
+            <SetPresent.Provider value={setPressable}>
+              <Controls row={row} driver={driver} />
+            </SetPresent.Provider>
+            <div className="assets-setting-foot">
+              {pressable ? <WriteReceipt write={row.write} /> : null}
+              <Source row={row} />
+              <ClearMenu
+                row={row}
+                driver={driver}
+                onClear={() => {
+                  cleared.current = true
+                }}
+              />
+            </div>
+          </div>
+        )}
+        {failed ? null : (
+          <Disclosure label="详情" className="assets-setting-detail">
+            <FactList>
+              <Facts view={view} />
+            </FactList>
+          </Disclosure>
+        )}
+        <div className="assets-setting-notice">
+          {row.read.kind === 'failed' ? (
+            <NoticeLine
+              notice={row.read.notice}
+              action={{ label: '重试', onClick: () => driver.retryRow(row.key) }}
+            />
+          ) : null}
+          <WriteLine row={row} driver={driver} />
+        </div>
       </div>
     </li>
   )
@@ -196,12 +213,13 @@ function ClearMenu({
     <InlineConfirm
       className="assets-setting-clear"
       tone="default"
+      undoable
       size="compact"
       confirmLabel="清除"
       consequence={`清除之后：${view.declaration.clearEffect}`}
       pending={sentKind(row) === 'clear' && waiting(row)}
-      disabled={busy}
       onConfirm={() => {
+        if (busy) return
         onClear()
         driver.clear(row.key)
       }}
@@ -209,7 +227,7 @@ function ClearMenu({
       rest={arm => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <IconButton ref={more} label="更多" size="icon-compact" disabled={busy}>
+            <IconButton ref={more} label="更多" size="icon-compact" aria-busy={busy}>
               <MoreIcon aria-hidden="true" />
             </IconButton>
           </DropdownMenuTrigger>
@@ -251,7 +269,7 @@ function Choices({
   const busy = busyOf(row)
   return (
     <fieldset className="assets-setting-choices" aria-busy={pending}>
-      <legend>{title}：挑一档</legend>
+      <legend className="sr-only">{title}：挑一档</legend>
       <RadioGroup
         value={shown ?? ''}
         onValueChange={value => {
@@ -275,7 +293,7 @@ function Choices({
   )
 }
 
-/** The press that writes, with its wait inside it and the receipt beside it. */
+/** The press that writes, with its wait inside it; its receipt is on the line under it. */
 function SetButton({
   row,
   disabled,
@@ -286,18 +304,24 @@ function SetButton({
   readonly onPress?: () => void
 }): JSX.Element {
   const pending = sentKind(row) !== 'clear' && sentKind(row) !== null && waiting(row)
+  const present = useContext(SetPresent)
+  useEffect(() => {
+    present(true)
+    return () => present(false)
+  }, [present])
   return (
-    <span className="assets-setting-set">
-      <Button
-        type={onPress === undefined ? 'submit' : 'button'}
-        disabled={disabled || busyOf(row)}
-        onClick={onPress}
-      >
-        {pending ? <LoadingIndicator size="sm" /> : null}
-        设置
-      </Button>
-      <WriteReceipt write={row.write} />
-    </span>
+    <Button
+      type={onPress === undefined ? 'submit' : 'button'}
+      disabled={disabled}
+      aria-busy={busyOf(row)}
+      onClick={event => {
+        if (busyOf(row)) event.preventDefault()
+        else onPress?.()
+      }}
+    >
+      {pending ? <LoadingIndicator size="sm" /> : null}
+      设置
+    </Button>
   )
 }
 
@@ -352,15 +376,44 @@ function TextValue({ row, driver }: Props): JSX.Element {
   )
 }
 
+function NumberValue({ row, driver }: Props): JSX.Element {
+  const view = row.view
+  const [typed, type] = useDraft<string>(view.revision)
+  const set = view.kind === 'ordinary' && view.effective.value.kind === 'set'
+  const value = set ? view.effective.value.value : null
+  const shown = value?.kind === 'number' ? value.lexeme : ''
+  const lexeme = (typed ?? shown).trim()
+  const ready = NUMBER.test(lexeme) && lexeme !== shown
+  return (
+    <form
+      className="assets-setting-value"
+      onSubmit={event => {
+        event.preventDefault()
+        if (!busyOf(row) && ready) driver.setValue(row.key, { kind: 'number', lexeme })
+      }}
+    >
+      <Input
+        aria-label={`${view.declaration.title}：填一个数`}
+        inputMode="decimal"
+        value={typed ?? shown}
+        readOnly={busyOf(row)}
+        onChange={event => type(event.target.value)}
+      />
+      {view.kind === 'ordinary' && view.unit !== undefined ? (
+        <span className="assets-setting-unit">{view.unit}</span>
+      ) : null}
+      <SetButton row={row} disabled={!ready} />
+    </form>
+  )
+}
+
 function SecretInput({ row, driver }: Props): JSX.Element | null {
   const [typed, setTyped] = useState('')
   const view = row.view
   if (view.kind !== 'secret') return null
   return (
     <>
-      <span className="assets-setting-secret-word" data-own={view.own}>
-        {SECRET_WORD[view.own]}
-      </span>
+      <StateWord state={view.own} />
       <form
         className="assets-setting-secret"
         onSubmit={event => {
@@ -450,6 +503,7 @@ function OwnControls({ row, driver }: Props): ReactNode {
   if (view.kind === 'secret') return <SecretInput row={row} driver={driver} />
   if (control.kind === 'text') return <TextValue row={row} driver={driver} />
   if (control.kind === 'switch') return <SwitchPick row={row} driver={driver} />
+  if (control.kind === 'number') return <NumberValue row={row} driver={driver} />
   return <p className="assets-setting-locked-value">{shownValue(view)}</p>
 }
 

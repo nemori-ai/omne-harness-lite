@@ -68,6 +68,7 @@ export type {
   ToolCallDirectory,
   ToolEnvironmentDeclaration,
   ToolGate,
+  ToolGateCeiling,
   ToolGateDefault,
   ToolImplementationShape,
   ToolInvocation,

@@ -12,7 +12,7 @@ import { cn } from '../lib/utils.ts'
 import { useRedrawn } from '../redraw/redraw.ts'
 import { useArrival } from '../motion/motion.ts'
 import { Button } from '../controls/button.tsx'
-import { TONE_SURFACE, type Tone } from './ai/tone.ts'
+import { FACT_TONE, TONE_SURFACE, type Tone } from './ai/tone.ts'
 import { Disclosure } from './disclosure.tsx'
 import { IconButton } from './icon-button.tsx'
 
@@ -24,6 +24,8 @@ const TONE_ICON: Record<Tone, Icon> = {
   good: DoneIcon,
 }
 
+export type NoticeTone = Tone | 'unknown'
+
 export interface NoticeAction {
   readonly label: string
   readonly onClick: () => void
@@ -31,7 +33,7 @@ export interface NoticeAction {
 }
 
 export interface InlineNoticeProps {
-  readonly tone?: Tone
+  readonly tone?: NoticeTone
   readonly title?: React.ReactNode
   readonly children?: React.ReactNode
   readonly detail?: string
@@ -50,7 +52,7 @@ function defaultRole(tone: Tone): 'alert' | 'status' {
 }
 
 export function InlineNotice({
-  tone = 'danger',
+  tone: named = 'danger',
   title,
   children,
   detail,
@@ -59,10 +61,11 @@ export function InlineNotice({
   onDismiss,
   dismissLabel = '关闭',
   still = false,
-  role = defaultRole(tone),
+  role,
   className,
   'data-testid': testId,
 }: InlineNoticeProps): React.JSX.Element {
+  const tone = named === 'unknown' ? FACT_TONE.unknown : named
   const root = useRef<HTMLDivElement>(null)
   useArrival(root, { still })
   const ToneIcon = TONE_ICON[tone]
@@ -73,7 +76,7 @@ export function InlineNotice({
       data-inline-notice=""
       data-tone={tone}
       {...(testId !== undefined && { 'data-testid': testId })}
-      role={role}
+      role={role ?? defaultRole(tone)}
       className={cn(
         'flex items-start gap-2 rounded-control px-2.5 py-2 text-sm leading-(--omne-leading-wrapped)',
         TONE_SURFACE[tone],
@@ -90,7 +93,12 @@ export function InlineNotice({
           </Disclosure>
         )}
         {action !== undefined && (
-          <Button type="button" variant="ghost" className="-ml-2 mt-1" onClick={action.onClick}>
+          <Button
+            type="button"
+            variant="ghost"
+            className="-ml-2 mt-1 [&_svg]:text-ink-muted hover:[&_svg]:text-ink-primary focus-visible:[&_svg]:text-ink-primary"
+            onClick={action.onClick}
+          >
             {action.icon !== undefined && <action.icon aria-hidden="true" />}
             {action.label}
           </Button>
@@ -109,4 +117,31 @@ export function InlineNotice({
       )}
     </div>
   ))
+}
+
+export interface NoticeFact {
+  readonly kind: 'refused' | 'unavailable' | 'unknown'
+  readonly text: string
+  readonly detail?: string | undefined
+}
+
+const FACT_NOTICE_TONE = { refused: 'danger', unavailable: 'caution', unknown: 'unknown' } as const
+
+export function NoticeLine({
+  notice,
+  action,
+}: {
+  readonly notice: NoticeFact
+  readonly action?: NoticeAction | undefined
+}): React.JSX.Element {
+  return (
+    <InlineNotice
+      tone={FACT_NOTICE_TONE[notice.kind]}
+      role={notice.kind === 'unknown' ? 'status' : 'alert'}
+      {...(action === undefined ? {} : { action })}
+      {...(notice.detail === undefined ? {} : { detail: notice.detail })}
+    >
+      <p>{notice.text}</p>
+    </InlineNotice>
+  )
 }

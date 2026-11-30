@@ -119,6 +119,7 @@ function applyWorkspaceChanged(
       kind: 'workspace',
       value: entry.workspace,
       workspaceAttachment: entry.workspaceAttachment,
+      ...(entry.drb === undefined ? {} : { drb: entry.drb }),
       basis: entry.basis,
     },
   ]

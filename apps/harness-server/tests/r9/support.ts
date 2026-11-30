@@ -318,6 +318,7 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
       Schedules: { resultMaxBytes: 65_536 },
       Jobs: { resultMaxBytes: 65_536 },
       Notifications: { resultMaxBytes: 65_536 },
+      DRB: { resultMaxBytes: 65_536 },
       Canvas: { resultMaxBytes: 65_536 },
       AppView: { resultMaxBytes: 65_536, ...LOCAL_IMAGE_BUDGET },
       Sessions: { resultMaxBytes: 131_072 },
@@ -527,6 +528,7 @@ export function operatorLayer(options: {
       { kind: 'replace', id: 'goal', config: { policy: GOAL_POLICY } },
       { kind: 'replace', id: 'goal-decisions', config: { pollMs: 20, deadlineMs: 30_000 } },
       { kind: 'replace', id: 'canvas', config: { policy: CANVAS_POLICY } },
+      { kind: 'replace', id: 'drb', config: { kindTimeoutMs: 10_000 } },
       { kind: 'replace', id: 'workspace', config: { node: 'local' } },
       {
         kind: 'replace',

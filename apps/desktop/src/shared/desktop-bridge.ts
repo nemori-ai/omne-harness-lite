@@ -1,3 +1,9 @@
+import type {
+  PrintPreviewInput,
+  PrintPreviewResult,
+  WebPreviewCommand,
+  WebPreviewState,
+} from './preview-bridge.ts'
 import type { VisualRecord } from './visual-record.ts'
 
 /** The main process's mirror of the visual record: its canonical JSON, and whether it is not yet on disk. */
@@ -12,6 +18,8 @@ export const VISUAL_IPC = { read: 'omne:visual:read', push: 'omne:visual:push' }
 
 /** What the preload script puts on the main window's page, and nothing else. */
 export interface OmneDesktopBridge {
+  webPreview?(this: void, command: WebPreviewCommand): Promise<WebPreviewState>
+  printPreview?(this: void, input: PrintPreviewInput): Promise<PrintPreviewResult>
   readonly visual: {
     readonly seed: VisualMirrorSnapshot | null
     read(this: void): VisualMirrorSnapshot

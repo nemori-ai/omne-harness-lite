@@ -26,6 +26,7 @@ const CODING = [
   'Calendar',
   'Canvas',
   'Code',
+  'DRB',
   'Files',
   'Notifications',
   'OmneExtensionPoints',

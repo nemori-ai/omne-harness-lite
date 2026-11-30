@@ -2,10 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { FLOAT_GRIP_ATTRIBUTE, type FloatItem, type FloatNote } from '@omne-harness/shell-contract'
 import {
   DEFAULT_PLACE,
+  boxOf,
+  clearOf,
   cornerOf,
   kept,
   placeAt,
   styleOf,
+  type Box,
   type Extent,
   type FloatPlace,
   type FloatPlaces,
@@ -56,6 +59,76 @@ function useRoom(frame: React.RefObject<HTMLDivElement | null>): Room | null {
     return () => observer.disconnect()
   }, [frame])
   return room
+}
+
+const CONTROL =
+  'a[href], button, input, select, textarea, [role="button"], [role="link"], [tabindex]:not([tabindex="-1"])'
+
+function scrollsAway(element: Element): boolean {
+  for (let at = element.parentElement; at !== null; at = at.parentElement) {
+    const { overflowY } = getComputedStyle(at)
+    if ((overflowY === 'auto' || overflowY === 'scroll') && at.scrollHeight > at.clientHeight)
+      return true
+  }
+  return false
+}
+
+const sameBoxes = (was: readonly Box[], now: readonly Box[]): boolean =>
+  was.length === now.length &&
+  was.every(
+    (box, at) =>
+      box.left === now[at]?.left &&
+      box.top === now[at]?.top &&
+      box.width === now[at]?.width &&
+      box.height === now[at]?.height,
+  )
+
+function useFixedControls(
+  frame: React.RefObject<HTMLDivElement | null>,
+  column: Readonly<{ left: number; width: number }> | null,
+): readonly Box[] {
+  const [controls, setControls] = useState<readonly Box[]>([])
+  const left = column?.left
+  const width = column?.width
+  useLayoutEffect(() => {
+    const layer = frame.current?.parentElement
+    if (layer == null || left === undefined || width === undefined) {
+      setControls(was => (was.length === 0 ? was : []))
+      return undefined
+    }
+    const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => ask())
+    let asked = 0
+    const measure = (): void => {
+      asked = 0
+      const within = layer.getBoundingClientRect()
+      const found: HTMLElement[] = []
+      const boxes: Box[] = []
+      for (const element of document.querySelectorAll<HTMLElement>(CONTROL)) {
+        if (layer.contains(element) || element.closest('[inert]') !== null) continue
+        const { left: x, top, width: w, height } = element.getBoundingClientRect()
+        if (w === 0 || height === 0) continue
+        const at = x - within.left
+        if (at >= left + width || at + w <= left || scrollsAway(element)) continue
+        found.push(element)
+        boxes.push({ left: at, top: top - within.top, width: w, height })
+      }
+      resized?.disconnect()
+      for (const element of found) resized?.observe(element)
+      setControls(was => (sameBoxes(was, boxes) ? was : boxes))
+    }
+    const ask = (): void => {
+      if (asked === 0) asked = requestAnimationFrame(measure)
+    }
+    measure()
+    const changed = new MutationObserver(ask)
+    changed.observe(document.body, { childList: true, subtree: true })
+    return () => {
+      cancelAnimationFrame(asked)
+      changed.disconnect()
+      resized?.disconnect()
+    }
+  }, [frame, left, width])
+  return controls
 }
 
 type Dragged = Readonly<{
@@ -158,9 +231,14 @@ type FrameProps = Readonly<{
 /** One floating item where a person left it: dragged by its grip, kept whole inside the window. */
 function Frame({ item, scope, places, note }: FrameProps) {
   const frame = useRef<HTMLDivElement>(null)
-  const [place, setPlace] = useState<FloatPlace>(() => places.read(item.id) ?? DEFAULT_PLACE)
+  const [place, setPlace] = useState<FloatPlace | undefined>(() => places.read(item.id))
   const [carried, setCarried] = useState<FloatPlace | null>(null)
   const room = useRoom(frame)
+  const clearing = place === undefined && carried === null && room !== null
+  const controls = useFixedControls(
+    frame,
+    clearing ? boxOf(DEFAULT_PLACE, room.window, room.item) : null,
+  )
   useDrag(frame, {
     carry: setCarried,
     drop(at) {
@@ -168,7 +246,10 @@ function Frame({ item, scope, places, note }: FrameProps) {
       setPlace(at)
     },
   })
-  const shown = carried ?? place
+  const shown =
+    carried ??
+    place ??
+    (room === null ? DEFAULT_PLACE : clearOf(DEFAULT_PLACE, room.window, room.item, controls))
   const drawn = room === null ? shown : kept(shown, room.window, room.item)
   const dragging = carried !== null
   const { close } = note

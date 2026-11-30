@@ -25,15 +25,21 @@ describe('what a drawing of a tool call is told of the call', () => {
   })
 
   it('a call with a result is completed, whether or not the run ended', () => {
-    expect(toolCallState(call({ result: { parts: [] } }))).toBe('completed')
-    expect(toolCallState(call({ result: { parts: [] }, ended: true }))).toBe('completed')
+    expect(toolCallState(call({ result: { parts: [], outcome: 'returned' } }))).toBe('completed')
+    expect(toolCallState(call({ result: { parts: [], outcome: 'returned' }, ended: true }))).toBe(
+      'completed',
+    )
   })
 
   it('the result is its words, one under another; what is not words is left out', () => {
     expect(toolResultText(call())).toBeNull()
     expect(
-      toolResultText(call({ result: { parts: [words('a', '一'), picture, words('b', '二')] } })),
+      toolResultText(
+        call({
+          result: { parts: [words('a', '一'), picture, words('b', '二')], outcome: 'returned' },
+        }),
+      ),
     ).toBe('一\n二')
-    expect(toolResultText(call({ result: { parts: [picture] } }))).toBe('')
+    expect(toolResultText(call({ result: { parts: [picture], outcome: 'returned' } }))).toBe('')
   })
 })

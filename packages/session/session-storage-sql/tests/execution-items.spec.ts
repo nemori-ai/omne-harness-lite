@@ -7,6 +7,7 @@ import {
   decodeExecutionRecordItems,
   decodeExecutionRecordOpenItems,
   decodeExecutionRecordReply,
+  EXECUTION_ITEM_KEYS_A_READ,
   executionRecordBlobFacts,
   executionRecordFacts,
   type ExecutionItemRecord,
@@ -164,6 +165,44 @@ describe('the items of an execution', () => {
       items: [{ family: 'intent', item: 'a1', open: false, pub: '2', body: { closed: true } }],
       rest: [],
     })
+  })
+
+  it('takes one to EXECUTION_ITEM_KEYS_A_READ keys in a read, every one a key; refuses any other list whole', async () => {
+    const a = await session()
+    await publish(a, nth(1, [opened('intent', 'a1')]))
+    const keys = (count: number) =>
+      Array.from({ length: count }, (_, at) => ({ family: 'intent', item: `k${String(at)}` }))
+    // The provider answers a handler that throws as unavailable; this in-process store lets it throw.
+    const asked = async (list: unknown): Promise<'read' | 'refused'> => {
+      try {
+        const result = await a.provider.storage.read({
+          domain: {
+            scope: { kind: 'tenant', tenant: textOf(TENANT_A) },
+            transactionDomain: 'dom_0',
+          },
+          handler: 'execution-record.items',
+          protocol: '1',
+          requestKey: 'r',
+          input: { ...scope, keys: list } as JsonValue,
+        })
+        return result.kind === 'read' ? 'read' : 'refused'
+      } catch {
+        return 'refused'
+      }
+    }
+    expect(await asked(keys(EXECUTION_ITEM_KEYS_A_READ))).toBe('read')
+    expect(await asked([{ family: 'intent', item: 'a1' }])).toBe('read')
+    for (const list of [
+      keys(EXECUTION_ITEM_KEYS_A_READ + 1),
+      [],
+      'intent',
+      [
+        { family: 'intent', item: 'a1' },
+        { family: '', item: 'a2' },
+      ],
+      [{ family: 'intent', item: 'a1' }, { family: 'intent' }],
+    ])
+      expect(await asked(list), JSON.stringify(list).slice(0, 80)).toBe('refused')
   })
 
   it('takes an item of any size its publication carries, and reads it back whole', async () => {

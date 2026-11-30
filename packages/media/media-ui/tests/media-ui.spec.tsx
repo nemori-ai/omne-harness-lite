@@ -32,12 +32,20 @@ const block = defineRenderPoint<MediaBlockSubject>({
   key: 'the kind of the block',
   summary: 'How a block of a message that is not text is drawn, by its kind.',
 })
+const fileName = defineRenderPoint<
+  Pick<MediaBlockSubject, 'session' | 'message' | 'block' | 'content'>
+>({
+  title: 'test',
+  name: 'session.file-name',
+  key: 'the kind of the block',
+  summary: 'The name a person knows a file by.',
+})
 const kindOf = (content: unknown): string => (content as { kind: string }).kind
 
 /** The host of these points is not on this tree: the case stands in for it and declares them. */
 async function startShell() {
   const started = await startBare()
-  for (const point of [attachments, block]) point.declare(started.shell)
+  for (const point of [attachments, block, fileName]) point.declare(started.shell)
   return started
 }
 const all = (entries: readonly { id: string; node: React.ReactNode }[]) =>
@@ -74,6 +82,7 @@ async function mounted(media: FakeMedia, microphone?: Microphone, screenSource?:
     createMediaUiModule({
       composerAttachments: attachments,
       block,
+      fileName,
       drafts: draftsKey,
       ...(microphone === undefined ? {} : { microphone }),
       ...(screenSource === undefined ? {} : { screen: screenSource }),
@@ -151,11 +160,11 @@ describe('输入框的附件区', () => {
     await settle()
     const input = screen.getByLabelText('选择附件') as HTMLInputElement
     expect(input.accept).toBe(
-      'image/png,image/jpeg,image/webp,image/gif,audio/wav,audio/x-wav,audio/mpeg,audio/mp4,audio/ogg,audio/webm,audio/flac,audio/aac,application/pdf',
+      'image/png,image/jpeg,image/webp,image/gif,audio/wav,audio/x-wav,audio/mpeg,audio/mp4,audio/ogg,audio/webm,audio/flac,audio/aac,text/plain,text/markdown,text/html,text/csv,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation',
     )
     const on = (name: string) => document.querySelectorAll(`[data-omne-part="${name}"]`)
     expect(on('media.tray')[0]?.classList.contains('omne-media-tray')).toBe(true)
-    expect(on('media.tray.attach')[0]?.getAttribute('aria-label')).toBe('附加图片、语音或 PDF')
+    expect(on('media.tray.attach')[0]?.getAttribute('aria-label')).toBe('选择会话附件')
     expect(on('media.tray.record')[0]?.getAttribute('aria-label')).toBe('按住录音')
     expect(on('media.tray.chip')).toHaveLength(0)
     fireEvent.change(input, { target: { files: [png('a.png', [1, 2, 3, 4, 5])] } })
@@ -187,12 +196,15 @@ describe('输入框的附件区', () => {
     input.click = () => {
       opened += 1
     }
-    fireEvent.click(screen.getByRole('button', { name: '附加图片、语音或 PDF' }))
+    fireEvent.click(screen.getByRole('button', { name: '选择会话附件' }))
     expect(opened).toBe(1)
     fireEvent.change(input, { target: { files: [png('a.png', [1, 2, 3])] } })
     await settle()
-    fireEvent.click(screen.getByRole('button', { name: '去掉 a.png' }))
+    const remove = screen.getByRole('button', { name: '去掉 a.png' })
+    expect(remove.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+    fireEvent.click(remove)
     expect(screen.queryByText('a.png')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '选择会话附件' }))
     expect(offers.at(-1)).toMatchObject({ attachments: [], ready: true })
   })
 
@@ -282,6 +294,14 @@ describe('输入框的附件区', () => {
     expect(offers.at(-1)).toMatchObject({ ready: true, attachments: [{ kind: 'voice' }] })
     const begun = media.calls.find(call => call.operation === 'begin-upload')
     expect(begun?.body).toMatchObject({ mediaType: 'audio/wav', bytes: 48 })
+    fireEvent.pointerDown(button)
+    await settle()
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false)
+    await settle()
+    expect(button.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.pointerUp(button)
+    await settle()
+    expect(screen.queryByText('录音 2.wav')).toBeNull()
     refuse = true
     fireEvent.keyDown(button, { key: ' ' })
     await settle()
@@ -360,7 +380,18 @@ describe('输入框的附件区', () => {
     expect(dropped).toBe(false)
     expect(screen.getByText('dropped.png')).not.toBeNull()
     expect(fireEvent.dragOver(form, { dataTransfer: { types: ['Files'] } })).toBe(false)
+    expect(form.hasAttribute('data-media-drop')).toBe(true)
+    const leave = (to: Element | null) =>
+      form.dispatchEvent(new MouseEvent('dragleave', { bubbles: true, relatedTarget: to }))
+    leave(form.querySelector('button'))
+    expect(form.hasAttribute('data-media-drop')).toBe(true)
+    leave(document.body)
+    expect(form.hasAttribute('data-media-drop')).toBe(false)
+    fireEvent.dragOver(form, { dataTransfer: { types: ['Files'] } })
+    fireEvent.drop(form, { dataTransfer: { files: [png('again.png', [4])] } })
+    expect(form.hasAttribute('data-media-drop')).toBe(false)
     expect(fireEvent.dragOver(form, { dataTransfer: { types: ['text/plain'] } })).toBe(true)
+    expect(form.hasAttribute('data-media-drop')).toBe(false)
   })
 
   it('宿主重画（同一份草稿）时附件还在：不重新上传，也不丢', async () => {
@@ -526,11 +557,11 @@ describe('消息里一块非文字内容', () => {
     )
     await settle()
     const voices = [...document.querySelectorAll('.omne-media-block')]
-      .filter(each => each.textContent?.includes('〔voice〕'))
+      .filter(each => each.querySelector('[data-icon="audio"]') !== null)
       .map(each => each.querySelector('.omne-media-read')?.textContent)
     expect(voices).toEqual(['模型读的是原件', '模型读的是转写'])
     const files = [...document.querySelectorAll('.omne-media-block')]
-      .filter(each => each.textContent?.includes('〔file〕'))
+      .filter(each => each.querySelector('[data-icon="file"]') !== null)
       .map(each => each.querySelector('.omne-media-read')?.textContent)
     expect(files).toEqual(['模型读的是提取的文字', '模型读的是另一种表示'])
     expect(screen.getAllByText('模型读的是原件')).toHaveLength(1)
@@ -601,7 +632,7 @@ describe('消息里一块非文字内容', () => {
     const { shell } = await mounted(media)
     render(<>{drawn(shell, voice)}</>)
     await settle()
-    expect(screen.getByText('〔voice〕7 秒 · 10 B')).not.toBeNull()
+    expect(screen.getByText('7 秒 · 10 B')).not.toBeNull()
     expect(screen.getByText('今天下午三点开会')).not.toBeNull()
     expect(media.calls).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: '播放' }))
@@ -613,6 +644,11 @@ describe('消息里一块非文字内容', () => {
     expect([...new Uint8Array(await blobs[0]!.arrayBuffer())]).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
     ])
+    expect(screen.queryByRole('button', { name: '播放' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '收起播放器' }))
+    expect(document.querySelector('audio')).toBeNull()
+    expect(screen.getByRole('button', { name: '播放' })).not.toBeNull()
+    expect(screen.getByText('今天下午三点开会')).not.toBeNull()
   })
 
   it('块里没有转写时取描述里转出来的文字；转写另存的只写一句', async () => {
@@ -674,9 +710,9 @@ describe('消息里一块非文字内容', () => {
     await settle()
     const lines = [...document.querySelectorAll('[data-omne-part="media.file"]')]
     expect(lines.map(line => line.textContent)).toEqual([
-      '〔voice〕1 分 0 秒 · 10 B',
-      '〔voice〕2 分 5 秒 · 10 B',
-      '〔voice〕audio/wav · 10 B',
+      '1 分 0 秒 · 10 B',
+      '2 分 5 秒 · 10 B',
+      '音频 · 10 B',
     ])
     fireEvent.click(screen.getAllByRole('button', { name: '播放' })[0]!)
     expect(screen.getByText('正在读语音…')).not.toBeNull()
@@ -713,8 +749,11 @@ describe('消息里一块非文字内容', () => {
     await settle()
     expect(document.querySelector('.omne-media-transcript')).toBeNull()
     expect(screen.getAllByText('模型读的是提取的文字')).toHaveLength(2)
-    expect(screen.getByText('〔file〕这一块的内容读不懂')).not.toBeNull()
-    expect(screen.getByText('〔voice〕这一块的内容读不懂')).not.toBeNull()
+    expect(
+      screen
+        .getAllByText('这一块的内容读不懂')
+        .map(line => line.querySelector('svg')?.dataset['icon']),
+    ).toEqual(['file', 'audio'])
     expect(media.calls.filter(call => call.operation === 'describe-media')).toHaveLength(2)
   })
 
@@ -742,7 +781,7 @@ describe('消息里一块非文字内容', () => {
     const { shell } = await mounted(media)
     render(<>{drawn(shell, file)}</>)
     await settle()
-    expect(screen.getByText('〔file〕季度报告.pdf · application/pdf · 10 B')).not.toBeNull()
+    expect(screen.getByText('季度报告.pdf · PDF 文档 · 10 B')).not.toBeNull()
     expect(reads(media)).toEqual([])
     const retrieve = screen.getByRole('button', { name: '取回' })
     fireEvent.click(retrieve)
@@ -756,6 +795,50 @@ describe('消息里一块非文字内容', () => {
     expect(reads(media).every(body => !('target' in body))).toBe(true)
     expect([...new Uint8Array(await blobs[0]!.arrayBuffer())]).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    ])
+  })
+
+  it('只要名字时，文件块只写人认得它的那个名字：块上没有就取上传时的名字，与文件行同一个读法', async () => {
+    const media = fakeMedia(4)
+    media.once('describe-media', () => ({
+      outcome: 'succeeded',
+      body: { state: 'held', name: 'report.docx', preprocess: { kind: 'not-needed' } },
+    }))
+    const { shell } = await mounted(media)
+    const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    const content = { ...file, ref: { ...ref, mediaType: docx } }
+    const { container } = render(
+      <span>
+        {fileName.draw(
+          shell,
+          'file',
+          { session: 'ses_a', message: 'msg_1', block: 'blk_file', content },
+          () => '会话读到的名字',
+        )}
+      </span>,
+    )
+    await settle()
+    expect(container.textContent).toBe('report.docx')
+    expect(container.firstElementChild?.children).toHaveLength(0)
+  })
+
+  it('文件行写人认得的类型，原样的媒体类型收进提示', async () => {
+    const media = fakeMedia(4)
+    const { shell } = await mounted(media)
+    const office = [
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'application/x-made-up',
+    ]
+    render(<>{office.map(mediaType => drawn(shell, { ...file, ref: { ...ref, mediaType } }))}</>)
+    await settle()
+    const lines = [...document.querySelectorAll('[data-omne-part="media.file"]')]
+    expect(lines.map(line => [line.textContent, line.getAttribute('title')])).toEqual([
+      ['Word 文档 · 10 B', office[0]],
+      ['Excel 表格 · 10 B', office[1]],
+      ['PowerPoint 演示文稿 · 10 B', office[2]],
+      ['application/x-made-up · 10 B', office[3]],
     ])
   })
 
@@ -774,7 +857,7 @@ describe('消息里一块非文字内容', () => {
       </>,
     )
     await settle()
-    expect(screen.getByText('〔file〕application/pdf · 10 B')).not.toBeNull()
+    expect(screen.getByText('PDF 文档 · 10 B')).not.toBeNull()
     for (const button of screen.getAllByRole('button', { name: '取回' })) {
       fireEvent.click(button)
       await settle()
@@ -844,12 +927,12 @@ describe('消息里一块非文字内容', () => {
       </>,
     )
     await settle()
-    expect(screen.getByText('〔file〕application/pdf · 2.0 KB')).not.toBeNull()
-    expect(screen.getByText('〔image〕这一块的内容读不懂')).not.toBeNull()
     const lines = [...document.querySelectorAll('[data-omne-part="media.file"]')]
-    expect(lines.map(line => line.textContent)).toEqual([
-      '〔file〕application/pdf · 2.0 KB',
-      '〔image〕这一块的内容读不懂',
+    expect(
+      lines.map(line => [line.querySelector('svg')?.getAttribute('data-icon'), line.textContent]),
+    ).toEqual([
+      ['file', 'PDF 文档 · 2.0 KB'],
+      ['image', '这一块的内容读不懂'],
     ])
     expect(lines.every(line => line.classList.contains('omne-media-line'))).toBe(true)
     expect(reads(media)).toEqual([])
