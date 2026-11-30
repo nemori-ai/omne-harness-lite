@@ -1,6 +1,22 @@
 import { expect, it } from 'vitest'
 
-it('draft cordis entry exports nothing until the accepted binding replaces it', async () => {
-  const cordis = (await import('@omne-harness/drb-cordis-contract/cordis')) as Record<string, unknown>
-  expect(Object.keys(cordis)).toEqual([])
+it('the cordis entry exports the four services, their keys, the point and its helpers', async () => {
+  const cordis = (await import('@omne-harness/drb-cordis-contract/cordis')) as Record<
+    string,
+    unknown
+  >
+  expect(Object.keys(cordis).sort()).toEqual([
+    'DrbChangesService',
+    'DrbPortsService',
+    'DrbResourcesService',
+    'DrbService',
+    'RESOURCE_KIND_EXAMPLE',
+    'drbChangesKey',
+    'drbKey',
+    'drbPortsKey',
+    'drbResourcesKey',
+    'putResourceKind',
+    'resourceKindProblem',
+    'resourcesOn',
+  ])
 })
