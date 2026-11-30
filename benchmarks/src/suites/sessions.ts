@@ -344,6 +344,23 @@ const launching = (count: number): RoundShape => ({
   steps: Array.from({ length: count }, () => [BACKGROUND]),
 })
 
+const DUE_TIMERS: Acceptance = {
+  card: '#1823',
+  reason:
+    'with calls that really run in the background, the reads of a step rise with the calls that are open: about 295, 326, 390 and 1350 to 1570 at 2, 4, 8 and 16, of which the due timers of the tool ledger (tool.due.read) are 1080 to 1300 at 16, and a step takes 4.3 to 5.2 s there against 0.95 s. Every run of a call instance first reads the due timers of its tenant and wakes the call of the next one (tool-host-local, foreground-timers): a candidate cause, not yet told apart by an experiment. The baseline before this card was taken without the session bus in the environment of the lab: the product then answered that a call had started in the background while no process ran.',
+}
+
+export const backgroundJudged = (trajectory: Trajectory, tier: Tier): Judged =>
+  measuredOf(trajectory, {
+    name: 'open background calls',
+    from: 'background-calls: a step reads and commits the same however many calls are open in the background',
+    scales: tier.scales,
+    placeOf: step => step.step,
+    gated: [clocked(COMMITS), READS],
+    read: [clocked(COMMITS), clocked(COMMIT_BYTES), READS],
+    known: { 'reads of a step': DUE_TIMERS, ...tier.known },
+  })
+
 export const BACKGROUND_CALLS = suiteOf({
   id: 'background-calls',
   title: 'commands left running in the background: what a step costs as more of them are open',
@@ -355,16 +372,7 @@ export const BACKGROUND_CALLS = suiteOf({
     short: { rounds: [launching(16)], scales: [2, 4, 8, 16] },
     full: { rounds: [launching(32)], scales: [4, 8, 16, 32] },
   },
-  judge: (trajectory, tier) =>
-    measuredOf(trajectory, {
-      name: 'open background calls',
-      from: 'background-calls: a step reads and commits the same however many calls are open in the background',
-      scales: tier.scales,
-      placeOf: step => step.step,
-      gated: [COMMITS, READS],
-      read: [COMMITS, clocked(COMMIT_BYTES), READS],
-      known: {},
-    }),
+  judge: backgroundJudged,
 })
 
 const ATTACHED_KIB = [64, 128, 256, 512]

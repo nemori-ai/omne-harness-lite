@@ -4,6 +4,7 @@ import { profilingOf, type StepLine } from '../src/driver/lab.ts'
 import { callId, LIST, requestsOf, roundMark, scriptOf, type RoundShape } from '../src/script.ts'
 import { SUITES } from '../src/suites.ts'
 import {
+  backgroundJudged,
   measuredOf,
   MULTI_ROUND,
   MULTI_STEP,
@@ -705,6 +706,47 @@ describe('the suites', () => {
       expect(JSON.stringify(suite.plan('full').workload)).not.toBe(JSON.stringify(short.workload))
       expect(() => suite.plan('huge')).toThrow('has no tier huge')
     }
+  })
+
+  it('judge the open background calls by what really running calls cost: the reads that rise stand as known, the commits are read by the clock', () => {
+    const measured = [296, 326, 394, 1500]
+    const costs = (at: number): Partial<Step> => ({
+      reads: measured[Math.ceil(Math.log2(at)) - 1] ?? 296,
+      commits: at > 8 ? 61 : at > 4 ? 70 : 69,
+    })
+    const trajectory: Trajectory = {
+      steps: round(costs),
+      openings: [],
+      watchings: [],
+      rounds: [],
+      digests: [],
+      kinds: {},
+      entryKinds: [],
+      wallMs: 1,
+      processorMs: null,
+      requests: 17,
+      session: 's',
+      others: 0,
+    }
+    const judgedOf = backgroundJudged(trajectory, { rounds: [], scales: [2, 4, 8, 16] })
+    const verdicts = judged(judgedOf)
+    const reads = verdicts.find(item => item.gate.name === 'reads of a step')
+    expect([reads?.gate.state, reads?.outcome, reads?.gate.known?.card]).toEqual([
+      'fail',
+      'pass',
+      '#1823',
+    ])
+    expect(verdicts.find(item => item.gate.name === 'commits of a step')?.gate.state).toBe('pass')
+    expect(
+      judgedOf.readings.find(
+        reading => reading.name === 'commits of a step at open background calls 16',
+      )?.kind,
+    ).toBe('clocked')
+    const level = backgroundJudged(
+      { ...trajectory, steps: round() },
+      { rounds: [], scales: [2, 4, 8, 16] },
+    )
+    expect(judged(level).find(item => item.gate.name === 'reads of a step')?.outcome).toBe('fail')
   })
 
   it('ask different questions: many steps of one round, many rounds of one step', () => {
