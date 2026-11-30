@@ -1,3 +1,8 @@
 reservation.cfg pass
-bad-hidden-reservation.cfg NoReclaimHeld
-bad-draining-admission.cfg NoAdmissionWhileDraining
+live.cfg pass
+bad-many-slots.cfg OneDrive
+bad-forget-unknown.cfg UnknownKeepsSlot
+bad-late-drain-flag.cfg NoAdmissionWhileDraining
+bad-drain-ignores-admitting.cfg NoRetiredWork
+bad-hide-admitting.cfg ReportTruthful
+bad-throw-unanswered.cfg temporal

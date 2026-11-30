@@ -216,21 +216,30 @@ export class LoopDrive<P, B extends ContentBlock> {
 
   async run(signal: AbortSignal): Promise<Failure | null> {
     this.signal = signal
-    let ended: Step = 'idle'
-    while (!signal.aborted && (await this.handed()) === false) {
-      ended = await this.measurer.segment('run', this.execution, () => this.advance(), isLost)
-      if (ended === 'ended' || ended === 'yielded' || typeof ended === 'object') break
-      // A wait the clock cannot time stops the drive; the next stimulus drives the execution again.
-      const untimed = ended === 'idle' ? await this.news.until(signal) : null
-      if (untimed !== null) {
-        ended = { kind: 'lost', failure: untimed }
-        break
-      }
+    let answer: Failure = {
+      kind: 'unavailable',
+      owner: 'loop-engine',
+      diagnostic: 'the drive threw',
     }
-    const failure = typeof ended === 'object' ? ended.failure : null
-    const gone = signal.aborted || ended === 'yielded'
-    this.handover.answer(fail(failure ?? { kind: gone ? 'stale-advance' : 'terminal' }))
-    return failure
+    try {
+      let ended: Step = 'idle'
+      while (!signal.aborted && (await this.handed()) === false) {
+        ended = await this.measurer.segment('run', this.execution, () => this.advance(), isLost)
+        if (ended === 'ended' || ended === 'yielded' || typeof ended === 'object') break
+        // A wait the clock cannot time stops the drive; the next stimulus drives the execution again.
+        const untimed = ended === 'idle' ? await this.news.until(signal) : null
+        if (untimed !== null) {
+          ended = { kind: 'lost', failure: untimed }
+          break
+        }
+      }
+      const failure = typeof ended === 'object' ? ended.failure : null
+      const gone = signal.aborted || ended === 'yielded'
+      answer = failure ?? { kind: gone ? 'stale-advance' : 'terminal' }
+      return failure
+    } finally {
+      this.handover.answer(fail(answer))
+    }
   }
 
   private async advance(): Promise<Step> {

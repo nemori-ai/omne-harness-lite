@@ -36,7 +36,7 @@ import { nestedInbox } from '../nested-inbox.ts'
 import { submitAccepting, type Ended } from '../submit.ts'
 import { resolveLoop } from '../official-loop/index.ts'
 import { LoopDrive, type LoopEngineDependencies } from './drive.ts'
-import { drainingRefusal, runtimeControl, type Drain } from './runtime-control.ts'
+import { RuntimeSlot, type Attempt } from './slot.ts'
 
 export type LoopInvoke<P> = Parameters<AgentRuntime<P>['invoke']>[0] & Readonly<{ loop: string }>
 
@@ -81,7 +81,7 @@ type Kept<P, B extends ContentBlock> = Readonly<{
 function handleOf<P, B extends ContentBlock>(
   { deps, guard, ended }: Kept<P, B>,
   execution: AgentExecutionId,
-  drive: LoopDrive<P, B>,
+  driven: () => LoopDrive<P, B> | undefined,
 ): AgentExecutionHandle<P> {
   const target = { kind: 'execution' as const, execution }
   return {
@@ -93,9 +93,10 @@ function handleOf<P, B extends ContentBlock>(
         if (input.execution !== execution) return fail(foreign)
         const answer = await submitAccepting(deps, input, ended)
         if (!('ok' in answer)) return answer
+        const drive = driven()
         if (input.value.priority === 'urgent')
-          drive.release({ operation: answer.ok.operation, reason: answer.ok.evidence })
-        else drive.poke()
+          drive?.release({ operation: answer.ok.operation, reason: answer.ok.evidence })
+        else drive?.poke()
         return answer
       },
     },
@@ -221,6 +222,33 @@ function drivesOf<P, B extends ContentBlock>(
     })
 }
 
+type DriveOf<P, B extends ContentBlock> = ReturnType<typeof drivesOf<P, B>>
+
+// Unavailable leaves an opening already unknown still unknown; a first one it did not commit.
+async function attemptOpen<P, B extends ContentBlock>(
+  deps: LoopRuntimeDependencies<P, B>,
+  driveOf: DriveOf<P, B>,
+  input: LoopInvoke<P>,
+  runtime: InvocationRuntime,
+  known: Opening<P> | null,
+): Promise<Attempt<LoopDrive<P, B>, Opening<P>>> {
+  const pending = known === null ? await openingOf(deps, input, runtime) : succeed(known)
+  if ('failure' in pending) return { kind: 'not-taken', failure: pending.failure }
+  const { request, loop } = pending.ok
+  const opened = await deps.loops.journal.openLoop(request)
+  if ('failure' in opened) {
+    const { failure } = opened
+    const unknown =
+      failure.kind === 'commit-unknown' || (failure.kind === 'unavailable' && known !== null)
+    return unknown
+      ? { kind: 'unknown', opening: pending.ok, failure }
+      : { kind: 'not-taken', failure }
+  }
+  const { principal, tenant, execution } = request
+  const drive = driveOf({ principal, tenant }, execution, opened.ok.authority, loop)
+  return { kind: 'driven', drive }
+}
+
 export function createLoopRuntime<P, B extends ContentBlock>(
   deps: LoopRuntimeDependencies<P, B>,
   options: AgentRuntimeOptions,
@@ -228,17 +256,19 @@ export function createLoopRuntime<P, B extends ContentBlock>(
 ): LoopRuntime<P> {
   const { binding } = options
   const guard = accessGuard<P>(binding.tenant, deps.access)
-  const openings = new Map<AgentExecutionId, Opening<P>>()
-  const drives = new Map<
-    AgentExecutionId,
-    Readonly<{ drive: LoopDrive<P, B>; stop: AbortController }>
-  >()
-  const drain: Drain = { on: false }
+  const { instance } = binding
   const measurer = createAgentMeasurer(reports.measure, binding.tenant)
   const refused = (answer: Outcome<unknown, Failure>) => 'failure' in answer
+  const slot = new RuntimeSlot<LoopDrive<P, B>, Opening<P>>(
+    instance,
+    (execution, drive, failure) => {
+      inbox.stopped(execution)
+      reports.stopped(execution, failure, drive.reached)
+    },
+  )
   const inbox = nestedInbox(
-    execution => drives.has(execution),
-    execution => drives.get(execution)?.drive.poke(),
+    execution => slot.driveOf(execution) !== undefined,
+    execution => slot.driveOf(execution)?.poke(),
   )
   const driveOf = drivesOf(deps, options, reports, measurer, inbox)
 
@@ -249,24 +279,15 @@ export function createLoopRuntime<P, B extends ContentBlock>(
     return succeed(!('ok' in folded) || folded.ok.state.kind !== 'open')
   }
 
-  function started(execution: AgentExecutionId, drive: LoopDrive<P, B>): AgentExecutionHandle<P> {
-    const held = { drive, stop: new AbortController() }
-    drives.set(execution, held)
-    const stopped = (failure: Failure | null) => {
-      if (drives.get(execution) === held) drives.delete(execution)
-      inbox.stopped(execution)
-      reports.stopped(execution, failure, drive.reached)
-    }
-    void drive
-      .run(held.stop.signal)
-      .then(stopped, (error: unknown) =>
-        stopped({ kind: 'unavailable', owner: 'loop-engine', diagnostic: String(error) }),
-      )
-    return handleOf({ deps, guard, ended }, execution, drive)
-  }
+  const handle = (execution: AgentExecutionId): AgentExecutionHandle<P> =>
+    handleOf({ deps, guard, ended }, execution, () => slot.driveOf(execution))
+  const answered =
+    (execution: AgentExecutionId) =>
+    (outcome: Outcome<null, Failure>): Outcome<AgentExecutionHandle<P>, Failure> =>
+      'failure' in outcome ? outcome : succeed(handle(execution))
 
   const runtimeOf = (input: LoopInvoke<P>): InvocationRuntime => ({
-    instance: binding.instance,
+    instance,
     scope: binding.scope,
     definition: binding.definition,
     grant: input.grant,
@@ -274,64 +295,66 @@ export function createLoopRuntime<P, B extends ContentBlock>(
 
   return {
     async invoke(input) {
-      const passed = await guard(input, 'invoke', { kind: 'instance', instance: binding.instance })
+      const passed = await guard(input, 'invoke', { kind: 'instance', instance })
       if ('failure' in passed) return passed
-      if (drain.on) return fail(drainingRefusal('invoke'))
-      const { execution } = input
-      const running = drives.get(execution)
-      if (running !== undefined)
-        return succeed(handleOf({ deps, guard, ended }, execution, running.drive))
-      return measurer.segment('accept', execution, () => open(input), refused)
+      const { execution, operation } = input
+      const admitted = { execution, operation, asked: askedOf(input) }
+      const row = slot.row(admitted)
+      switch (row.kind) {
+        case 'refused':
+          return fail(row.failure)
+        case 'recognised':
+          return succeed(handle(execution))
+        case 'join':
+          return answered(execution)(await row.outcome)
+        case 'retry':
+        case 'admit': {
+          const known = row.kind === 'retry' ? row.opening : null
+          const attempt = () => attemptOpen(deps, driveOf, input, runtimeOf(input), known)
+          const taken = () => slot.admit(admitted, attempt)
+          return measurer.segment(
+            'accept',
+            execution,
+            async () => answered(execution)(await taken()),
+            refused,
+          )
+        }
+      }
     },
     async resume(input) {
-      const passed = await guard(input, 'resume', { kind: 'execution', execution: input.execution })
+      const { execution, operation } = input
+      const passed = await guard(input, 'resume', { kind: 'execution', execution })
       if ('failure' in passed) return passed
-      if (drain.on) return fail(drainingRefusal('resume'))
-      return measurer.segment('accept', input.execution, () => takeUp(input), refused)
+      const taken = () => slot.resume(execution, operation, () => takeUp(input))
+      return measurer.segment(
+        'accept',
+        execution,
+        async () => answered(execution)(await taken()),
+        refused,
+      )
     },
-    ...runtimeControl(guard, binding.instance, drives, drain, () => [...openings.keys()]),
+    quiesce: input =>
+      slot.quiesce(
+        () => guard(input, 'quiesce', { kind: 'instance', instance }),
+        input.operation,
+        input.reason,
+      ),
+    async handOver(input) {
+      const { execution, operation, reason } = input
+      const passed = await guard(input, 'detach', { kind: 'execution', execution })
+      if ('failure' in passed) return passed
+      return slot.handOver(execution, { operation, reason })
+    },
     nested: inbox.guarded(input =>
       guard(input, 'submit', { kind: 'execution', execution: input.execution }),
     ),
-    state: () => {
-      const { instance } = binding
-      const [driven] = drives.values()
-      if (driven === undefined) return { kind: openings.size === 0 ? 'idle' : 'reserved', instance }
-      const { execution, executionAttachment } = driven.drive.authority
-      return { kind: 'occupied', instance, execution, executionAttachment }
-    },
-  }
-
-  async function open(input: LoopInvoke<P>): Reply<AgentExecutionHandle<P>> {
-    const known = openings.get(input.execution)
-    // An unknown opening is retried only by the operation that submitted it, asking the same.
-    if (known !== undefined && known.request.operation !== input.operation)
-      return fail({ kind: 'busy' })
-    if (known !== undefined && known.asked !== askedOf(input))
-      return fail({ kind: 'conflict', operation: input.operation })
-    const pending =
-      known === undefined ? await openingOf(deps, input, runtimeOf(input)) : succeed(known)
-    if ('failure' in pending) return pending
-    const { request, loop } = pending.ok
-    const opened = await deps.loops.journal.openLoop(request)
-    const kind = 'failure' in opened ? opened.failure.kind : null
-    // Unavailable leaves an opening already unknown still unknown; a first one it did not commit.
-    if (kind === 'commit-unknown' || (kind === 'unavailable' && known !== undefined))
-      openings.set(request.execution, pending.ok)
-    else openings.delete(request.execution)
-    if ('failure' in opened) return opened
-    const { principal, tenant, execution } = request
-    const drive = driveOf({ principal, tenant }, execution, opened.ok.authority, loop)
-    return succeed(started(execution, drive))
+    state: () => slot.state(),
   }
 
   async function takeUp(
     input: Parameters<LoopRuntime<P>['resume']>[0],
-  ): Reply<AgentExecutionHandle<P>> {
+  ): Promise<Attempt<LoopDrive<P, B>, Opening<P>>> {
     const { execution, operation, principal, tenant, grant, recovery } = input
-    // Session resumes only what it took back: a drive still here holds an attachment no longer in force.
-    drives.get(execution)?.stop.abort()
-    const instance = binding.instance
     const attached = await deps.journal.attach({
       principal,
       tenant,
@@ -342,23 +365,23 @@ export function createLoopRuntime<P, B extends ContentBlock>(
       recovery,
       takeover: null,
     })
-    if ('failure' in attached) return attached
+    if ('failure' in attached) return { kind: 'not-taken', failure: attached.failure }
     const read = await deps.loops.journal.loadLoop({ principal, tenant, execution })
-    if ('failure' in read) return read
+    if ('failure' in read) return { kind: 'not-taken', failure: read.failure }
     const folded = foldLoopRecord(read.ok.entries)
     if (!('ok' in folded)) {
       const reason = `the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`
-      return fail({ kind: 'invalid', field: 'execution', reason })
+      return { kind: 'not-taken', failure: { kind: 'invalid', field: 'execution', reason } }
     }
     const { name, version } = folded.ok.adoption
     const resolved = await resolveLoop(deps.loops.definitions, { principal, tenant, name })
-    if ('failure' in resolved) return resolved
+    if ('failure' in resolved) return { kind: 'not-taken', failure: resolved.failure }
     const drive = driveOf({ principal, tenant }, execution, attached.ok.authority, resolved.ok)
     if (resolved.ok.version !== version) {
       const gone = `the adopted loop ${name} version ${version} is no longer held (now ${resolved.ok.version})`
       const halted = await drive.halt('rejected', gone)
-      if (typeof halted === 'object') return fail(halted.failure)
+      if (typeof halted === 'object') return { kind: 'not-taken', failure: halted.failure }
     }
-    return succeed(started(execution, drive))
+    return { kind: 'driven', drive }
   }
 }

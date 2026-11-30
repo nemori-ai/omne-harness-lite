@@ -173,3 +173,30 @@ describe('a loop execution that is ending', () => {
     expect(await attachmentOf(w, execution)).toEqual(held)
   })
 })
+
+describe('a loop drive that throws', () => {
+  it('still answers the handover waiting on it: the reload is not left waiting (Agent SPEC 172)', async () => {
+    const w = await openLoop(worlds, reader, {
+      model: silent,
+      tool: () => ({ content: [replyText('read', 'read')], hold: never() }),
+    })
+    await w.createSession('loop-handover-throws')
+    await w.accept('in-1', 'read it')
+    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    const execution = await w.execution()
+    const held = await attachmentOf(w, execution)
+    // The host reads the record once to route the handover; every read after it, the drive's, throws.
+    const journal = loopJournal(w) as { loadLoop: (input: never) => Promise<unknown> }
+    const load = journal.loadLoop.bind(journal)
+    let reads = 0
+    journal.loadLoop = input => {
+      reads += 1
+      if (reads > 1) throw new Error('the record cannot be read')
+      return load(input)
+    }
+    let answer: unknown = 'unanswered'
+    void reload(w, execution, held).then(answered => (answer = answered))
+    await w.until(() => answer !== 'unanswered', 15_000)
+    expect(answer).toMatchObject({ failure: { kind: 'unavailable', owner: 'loop-engine' } })
+  })
+})
