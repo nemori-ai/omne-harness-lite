@@ -183,6 +183,20 @@ describe('the product scenes, as the kind answers them', () => {
     expect(deadlineOf({ ...news, batch: 'weekly' }, since, oneDay)).toBe('2026-12-03T10:00:00.000Z')
   })
 
+  it('what is assigned to a batch goes with that batch even when it is strong; the rest of the strong go at once', () => {
+    const urgent: PendingNotification = { ...news, id: 'urgent', level: 'strong' }
+    const other = strong('other', { acceptedAt: t('2026-12-02T10:00:00.000Z') })
+    expect(plan('2026-12-02T12:00:00.000Z', [urgent, other], digest)).toEqual({
+      remind: ['other'],
+      askAgainAt: '2026-12-07T09:00:00.000Z',
+    })
+    expect(plan('2026-12-07T09:00:00.000Z', [urgent], digest).remind).toEqual(['urgent'])
+    expect(tieredKind.batchOf(digest, urgent)).toBe('weekly')
+    const strongToBeat = { ...digest, strong: { kind: 'batch', batch: 'beat' } } as const
+    expect(tieredKind.batchOf(strongToBeat, urgent)).toBe('weekly')
+    expect(tieredKind.batchOf(strongToBeat, other)).toBe('beat')
+  })
+
   it('scene 10: at night a failed job breaks through at once, and the weak one waits for 08:00', () => {
     const given = params({ quiet: nightly(['job-failed']) })
     const weak = entry('weak', { acceptedAt: t('2026-11-30T23:10:00.000Z') })

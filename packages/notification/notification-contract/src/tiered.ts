@@ -98,15 +98,16 @@ const parsed = (params: unknown): TieredParams | null => {
 const batchesOf = (params: TieredParams): readonly Batch[] =>
   params.batches.map(({ name: batch, boundMs }) => ({ name: batch, boundMs }))
 
-function batchOf(
-  params: TieredParams,
-  entry: Pick<PendingNotification, 'level' | 'source' | 'type'>,
-) {
+type Assignable = Pick<PendingNotification, 'level' | 'source' | 'type'>
+const assigned = (params: TieredParams, entry: Assignable) =>
+  params.assign.find(rule => (rule.by === 'source' ? entry.source : entry.type) === rule.equals)
+    ?.batch ?? null
+
+function batchOf(params: TieredParams, entry: Assignable) {
+  const named = assigned(params, entry)
+  if (named !== null) return named
   if (entry.level === 'strong' && params.strong.kind === 'batch') return params.strong.batch
-  const hit = params.assign.find(
-    rule => (rule.by === 'source' ? entry.source : entry.type) === rule.equals,
-  )
-  return hit?.batch ?? params.batches[0]!.name
+  return params.batches[0]!.name
 }
 
 const WEEK = 8
@@ -203,7 +204,10 @@ function dueAtBatch(facts: Facts, entry: PendingNotification): boolean {
 }
 
 const dueNow = (facts: Facts, entry: PendingNotification) =>
-  entry.remindedAt === null && facts.params.strong.kind === 'now' && sentAsStrong(facts, entry)
+  entry.remindedAt === null &&
+  facts.params.strong.kind === 'now' &&
+  assigned(facts.params, entry) === null &&
+  sentAsStrong(facts, entry)
 
 const busy = (view: StrategyView) =>
   view.situation.kind === 'agent' && view.situation.running === true
