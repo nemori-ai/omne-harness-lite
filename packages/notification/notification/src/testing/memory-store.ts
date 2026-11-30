@@ -68,6 +68,8 @@ const emptyFacts = (): TenantFacts => ({
   sequence: 0,
 })
 
+const MARKER = { source: '', eventId: '' }
+
 const membersOf = (facts: TenantFacts, recipient: RecipientRef) =>
   [...facts.members.values()].filter(member => member.recipient === recipientKey(recipient))
 
@@ -202,7 +204,8 @@ export function memoryTxn(facts: TenantFacts): NotificationTxn {
     },
     noteMembers(unit, members) {
       const recipient = recipientKey(unit.destination.recipient)
-      for (const { source, eventId } of members) {
+      const rows = members.length === 0 ? [MARKER] : members
+      for (const { source, eventId } of rows) {
         const member = {
           recipient,
           destination: unit.destination.id,

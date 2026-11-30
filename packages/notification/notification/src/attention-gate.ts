@@ -12,6 +12,7 @@ import {
   type Instant,
   type PendingNotification,
   type RecipientRef,
+  type SendIdentity,
   type StrategyAnswer,
   type StrategyKind,
   type TenantId,
@@ -22,8 +23,8 @@ import type { NotificationStore } from './store.ts'
 
 /** Which of today's two plannings the host lets run for one recipient; null lets both run as without a strategy. */
 export type Gate = Readonly<{
-  strong(destination: Destination): boolean
-  beat: boolean
+  strong(destination: Destination): readonly SendIdentity[]
+  beats(destination: Destination): readonly Batched[]
   lookAt: Instant | null
 }> | null
 
@@ -58,12 +59,14 @@ function kindFor(input: GateInput): Readonly<{
     : { strategy: { ...strategy, since: ZERO }, kind: tieredKind, params: defaults }
 }
 
+const idOf = (identity: SendIdentity) => JSON.stringify([identity.source, identity.eventId])
+
 function pendingOf(
   entry: BoxEntry,
   remindedAt: Instant | null,
 ): Omit<PendingNotification, 'batch'> {
   return {
-    id: entry.identity.eventId,
+    id: idOf(entry.identity),
     level: entry.level,
     source: entry.source,
     type: entry.type,
@@ -75,24 +78,44 @@ function pendingOf(
   }
 }
 
+export type Batched = Readonly<{ key: string | null; members: readonly SendIdentity[] }>
+const RECENT = 16
+
+/** When each of the rest was last in a unit; one older than every cursor and not in the index was, just before it arrived. */
+async function lastUnits(input: GateInput, rest: readonly BoxEntry[]) {
+  const identities = rest.map(entry => entry.identity)
+  const read = await input.store.attention(input.tenant, input.recipient, identities, RECENT)
+  if (read.kind === 'unavailable') return null
+  const floor = Math.min(...input.destinations.map(destination => destination.strongCursor))
+  const remindedAt = rest.map((entry, at) => {
+    const known = read.value.lastUnitAt[at] ?? null
+    if (known !== null) return known
+    // A strong one that is not pending strong was quiet or in a strong unit: never a first time.
+    const old = entry.level === 'strong' || entry.sequence <= floor
+    return old ? earlier(entry.acceptedAt) : null
+  })
+  return { remindedAt, recentUnits: read.value.recentUnits }
+}
+
 /** The pending of one recipient: the strong not yet in a strong unit, first; then the rest that is remindable. */
 export async function gateOf(input: GateInput): Promise<Gate> {
   const { store, tenant, now, recipient, destinations, box } = input
   if (box === null) return null
-  const strongOf = new Map<string, Set<string>>()
+  const strongOf = new Map<string, readonly BoxEntry[]>()
   const first = new Map<string, BoxEntry>()
   for (const destination of destinations) {
     const read = await store.pendingStrong(tenant, destination)
     if (read.kind === 'unavailable') return null
-    strongOf.set(destination.id, new Set(read.value.map(entry => entry.identity.eventId)))
-    for (const entry of read.value) first.set(entry.identity.eventId, entry)
+    strongOf.set(destination.id, read.value)
+    for (const entry of read.value) first.set(idOf(entry.identity), entry)
   }
-  // Not the first time: one instant before arrival, so a beat takes what arrived at its start.
-  const rest = box.filter(entry => remindable(entry) && !first.has(entry.identity.eventId))
+  const rest = box.filter(entry => remindable(entry) && !first.has(idOf(entry.identity)))
+  const known = await lastUnits(input, rest)
+  if (known === null) return null
   const { strategy, kind, params } = kindFor(input)
   const pending = [
     ...[...first.values()].map(entry => pendingOf(entry, null)),
-    ...rest.map(entry => pendingOf(entry, earlier(entry.acceptedAt))),
+    ...rest.map((entry, at) => pendingOf(entry, known.remindedAt[at] ?? null)),
   ].map(entry => ({ ...entry, batch: kind.batchOf(params, entry) }))
   if (pending.length === 0) return null
   const batches = kind.batches(params) ?? []
@@ -104,7 +127,8 @@ export async function gateOf(input: GateInput): Promise<Gate> {
     recipient.kind === 'agent'
       ? ({ kind: 'agent', running: 'unknown' } as const)
       : ({ kind: 'person', focus: false } as const)
-  const view = { now, pending, situation, lastUnitAt: null, params, zone: 'UTC', recentUnits: [] }
+  const recentUnits = known.recentUnits
+  const view = { now, pending, situation, lastUnitAt: null, params, zone: 'UTC', recentUnits }
   let answer: StrategyAnswer
   try {
     answer = kind.plan(view)
@@ -113,9 +137,26 @@ export async function gateOf(input: GateInput): Promise<Gate> {
   }
   const decision = hostDecision({ now, due, ceiling: null, unitsInWindow: [], answer })
   const members = new Set(decision.form ?? [])
+  const byId = new Map([...first.values(), ...rest].map(entry => [idOf(entry.identity), entry]))
+  const strongFor = (destination: Destination) =>
+    (strongOf.get(destination.id) ?? []).filter(entry => members.has(idOf(entry.identity)))
+  const defaultBatch = batches[0]?.name ?? null
+  function beats(destination: Destination): readonly Batched[] {
+    if (destination.minLevel !== 'weak') return []
+    const own = new Set(strongFor(destination).map(entry => idOf(entry.identity)))
+    const grouped = new Map<string, SendIdentity[]>()
+    for (const entry of pending) {
+      if (!members.has(entry.id) || own.has(entry.id)) continue
+      grouped.set(entry.batch, [...(grouped.get(entry.batch) ?? []), byId.get(entry.id)!.identity])
+    }
+    return [...grouped].map(([batch, identities]) => ({
+      key: batch === defaultBatch ? null : `${batch}@${now}`,
+      members: identities,
+    }))
+  }
   return {
-    strong: destination => [...(strongOf.get(destination.id) ?? [])].some(id => members.has(id)),
-    beat: [...members].some(id => !first.has(id)),
+    strong: destination => strongFor(destination).map(entry => entry.identity),
+    beats,
     lookAt: decision.lookAt,
   }
 }

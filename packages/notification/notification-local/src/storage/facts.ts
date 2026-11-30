@@ -95,7 +95,8 @@ const IN_STRONG_UNIT = `SELECT 1 FROM ${MEMBERS_TABLE} m WHERE m.recipient = n.r
 function noteMembers(port: SqlPort, unit: UnitMembership, members: readonly SendIdentity[]) {
   const sql = `INSERT OR IGNORE INTO ${MEMBERS_TABLE} (recipient, destination, source, event_id, unit, kind, formed_at) VALUES (?, ?, ?, ?, ?, ?, ?)`
   const recipient = recipientKey(unit.destination.recipient)
-  for (const { source, eventId } of members)
+  const rows = members.length === 0 ? [{ source: '', eventId: '' }] : members
+  for (const { source, eventId } of rows)
     port.execute(sql, [
       recipient,
       unit.destination.id,

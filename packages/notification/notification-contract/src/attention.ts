@@ -62,15 +62,21 @@ const at = (value: number): Instant => new Date(value).toISOString() as Instant
 
 export type Due = Readonly<{ id: string; deadline: Instant }>
 
-/** The later of its arrival and the switch, plus the reminder bound of its batch. */
+/** The latest of its arrival, the switch and its last unit, plus the reminder bound of its batch. */
 export function deadlineOf(
-  entry: Pick<PendingNotification, 'acceptedAt' | 'batch'>,
+  entry: Pick<PendingNotification, 'acceptedAt' | 'batch'> &
+    Partial<Pick<PendingNotification, 'remindedAt'>>,
   strategy: Pick<AttentionStrategy, 'since'>,
   batches: readonly Batch[],
 ): Instant | null {
   const batch = batches.find(each => each.name === entry.batch)
   if (batch === undefined) return null
-  return at(Math.max(ms(entry.acceptedAt), ms(strategy.since)) + batch.boundMs)
+  const from = Math.max(
+    ms(entry.acceptedAt),
+    ms(strategy.since),
+    ms(entry.remindedAt ?? entry.acceptedAt),
+  )
+  return at(from + batch.boundMs)
 }
 
 /** The earliest instant a unit may form: now, unless the window already holds `max` units. */

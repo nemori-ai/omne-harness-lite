@@ -659,6 +659,31 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
     },
   },
   {
+    name: 'a unit without members is counted among the recent units, and holds no notification',
+    async run(create) {
+      const store = await create()
+      const item = {
+        id: 'i1',
+        source: SOURCE,
+        type: TYPE,
+        subject: null,
+        title: 'Open',
+        locator: null,
+        since: at(0),
+      }
+      committed(await store.remind(T1, { recipient: PERSON, item, defaults: DEFAULTS, now: at(1) }))
+      const identity = command('x').request.identity
+      assert.deepEqual(value(await store.attention(T1, PERSON, [identity], 5)), {
+        lastUnitAt: [null],
+        recentUnits: [at(1)],
+      })
+      assert.deepEqual(
+        value(await store.attention(T1, PERSON, [{ ...identity, eventId: '' }], 5)).lastUnitAt,
+        [null],
+      )
+    },
+  },
+  {
     name: 'a beat unit is formed once per slot and never empty',
     async run(create) {
       const store = await create()

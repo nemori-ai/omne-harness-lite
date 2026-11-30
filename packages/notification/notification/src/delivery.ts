@@ -16,11 +16,12 @@ import {
   type Instant,
   type RecipientRef,
   type RetryPolicy,
+  type SendIdentity,
   type StandingItem,
   type StandingRead,
   type TenantId,
 } from '@omne-harness/notification-contract'
-import { gateOf } from './attention-gate.ts'
+import { gateOf, type Batched } from './attention-gate.ts'
 import type {
   ClockHints,
   Clock,
@@ -202,6 +203,63 @@ function openOf(channels: NotificationChannels, pass: Pass, recipient: Recipient
     })
 }
 
+const among = (only: readonly SendIdentity[]) => (entry: BoxEntry) =>
+  only.some(
+    each => each.source === entry.identity.source && each.eventId === entry.identity.eventId,
+  )
+
+async function disclosureFor(
+  deps: DeliveryDependencies,
+  pass: Pass,
+  destination: Destination,
+  channel: ChannelContribution,
+): Promise<Disclosure | 'unavailable'> {
+  if (!channel.leavesSystem) return { kind: 'full' }
+  try {
+    return await deps.authority.disclosure(pass.tenant, destination)
+  } catch {
+    return 'unavailable'
+  }
+}
+
+async function gateFor(
+  deps: DeliveryDependencies,
+  pass: Pass,
+  recipient: RecipientRef,
+  open: readonly Readonly<{ destination: Destination }>[],
+) {
+  const { store, strategies, strategyOf } = deps
+  return gateOf({
+    store,
+    strategies,
+    strategyOf,
+    tenant: pass.tenant,
+    now: pass.now,
+    recipient,
+    box: await pass.box(recipient),
+    beatMinutes: pass.beatMinutes(recipient),
+    destinations: open.map(each => each.destination),
+  })
+}
+
+function batchCommand(pass: Pass, destination: Destination, standing: Standing, batch: Batched) {
+  const minutes = pass.beatMinutes(destination.recipient)
+  const slot = minutes === null ? { index: 0, start: pass.now } : beatSlot(pass.now, minutes)
+  const nextSlot = batch.key === null && minutes !== null ? startOf(slot.index + 1, minutes) : null
+  const key = batch.key ?? (minutes === null ? `beat@${pass.now}` : undefined)
+  const standingOpen =
+    batch.key === null ? standing.openAt(destination.recipient, slot.start) : null
+  const command = {
+    destination,
+    slot,
+    now: pass.now,
+    standingOpen,
+    only: batch.members,
+    ...(key === undefined ? {} : { key }),
+  }
+  return { command, nextSlot }
+}
+
 export function createDelivery(deps: DeliveryDependencies): NotificationDelivery {
   const { store, channels, config, defaults } = deps
 
@@ -241,28 +299,21 @@ export function createDelivery(deps: DeliveryDependencies): NotificationDelivery
     if (answer.value.kind === 'formed') await deliver(pass, answer.value.unit)
   }
 
-  async function disclosureFor(
+  async function strong(
     pass: Pass,
     destination: Destination,
     channel: ChannelContribution,
-  ): Promise<Disclosure | 'unavailable'> {
-    if (!channel.leavesSystem) return { kind: 'full' }
-    try {
-      return await deps.authority.disclosure(pass.tenant, destination)
-    } catch {
-      return 'unavailable'
-    }
-  }
-
-  async function strong(pass: Pass, destination: Destination, channel: ChannelContribution) {
+    only?: readonly SendIdentity[],
+  ) {
     const pending = await store.pendingStrong(pass.tenant, destination)
     if (pending.kind === 'unavailable') return
     const minIntervalMs = channel.defaultMinIntervalMs
     const facts = { ...destination, channelPresent: true, minIntervalMs }
-    const plan = planStrong(pass.now, facts, pending.value)
+    const chosen = only === undefined ? pending.value : pending.value.filter(among(only))
+    const plan = planStrong(pass.now, facts, chosen)
     if (plan.kind === 'wait') wake(pass, plan.until)
     if (plan.kind !== 'form') return
-    const disclosure = await disclosureFor(pass, destination, channel)
+    const disclosure = await disclosureFor(deps, pass, destination, channel)
     if (disclosure === 'unavailable') return
     const { now } = pass
     const command = {
@@ -272,8 +323,16 @@ export function createDelivery(deps: DeliveryDependencies): NotificationDelivery
       listLimit: config.listLimit,
       disclosure,
       defaults,
+      ...(only === undefined ? {} : { only }),
     }
     await formed(pass, await store.formStrong(pass.tenant, command))
+  }
+
+  async function batched(pass: Pass, destination: Destination, standing: Standing, batch: Batched) {
+    const { command, nextSlot } = batchCommand(pass, destination, standing, batch)
+    if (nextSlot !== null) wake(pass, nextSlot)
+    const full = { ...command, listLimit: config.listLimit, defaults }
+    await formed(pass, await store.formBeat(pass.tenant, full))
   }
 
   async function beat(pass: Pass, destination: Destination, standing: Standing) {
@@ -308,15 +367,17 @@ export function createDelivery(deps: DeliveryDependencies): NotificationDelivery
     const standing = await readStanding(deps, pass)
     for (const recipient of pass.recipients) {
       const open = openOf(channels, pass, recipient)
-      const destinations = open.map(each => each.destination)
-      const box = await pass.box(recipient)
-      const beatMinutes = pass.beatMinutes(recipient)
-      const { strategies, strategyOf } = deps
-      const facts = { store, strategies, strategyOf, tenant, now, recipient, box, beatMinutes }
-      const gate = await gateOf({ ...facts, destinations })
+      const gate = await gateFor(deps, pass, recipient, open)
       for (const { destination, channel } of open) {
-        if (gate === null || gate.strong(destination)) await strong(pass, destination, channel)
-        if (gate === null || gate.beat) await beat(pass, destination, standing)
+        if (gate === null) {
+          await strong(pass, destination, channel)
+          await beat(pass, destination, standing)
+          continue
+        }
+        const only = gate.strong(destination)
+        if (only.length > 0) await strong(pass, destination, channel, only)
+        for (const batch of gate.beats(destination))
+          if (batch.members.length > 0) await batched(pass, destination, standing, batch)
       }
       const lookAt = gate?.lookAt ?? null
       if (lookAt !== null && !pass.woken.has(lookAt)) wake(pass, lookAt)
