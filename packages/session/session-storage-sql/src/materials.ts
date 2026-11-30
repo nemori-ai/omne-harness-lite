@@ -76,6 +76,7 @@ import {
   COMPACTION_INDEX_TABLES,
 } from './worker/compaction-index-migration.ts'
 import { CALL_LEFT_MIGRATION, CALL_LEFT_TABLES } from './worker/call-left.ts'
+import { CALL_LEFT_POSITION_MIGRATION } from './worker/call-left-position-migration.ts'
 import { FORK_MIGRATION, FORK_TABLES } from './worker/fork.ts'
 
 const extension = import.meta.url.endsWith('.ts') ? '.ts' : '.js'
@@ -631,6 +632,9 @@ export function sessionStorageMaterials(
         PERMISSION_CURRENT_MIGRATION,
       ]),
       migrationOf(CALL_LEFT_MIGRATION, 'call-left-migration', [migrationRef]),
+      migrationOf(CALL_LEFT_POSITION_MIGRATION, 'call-left-position-migration', [
+        CALL_LEFT_MIGRATION,
+      ]),
       migrationOf(FORK_MIGRATION, 'fork-migration', [COMPACTION_INDEX_MIGRATION]),
       migrationOf(sessionStandingMigrationRef, 'session-standing-migration', [
         sessionArchiveMigrationRef,

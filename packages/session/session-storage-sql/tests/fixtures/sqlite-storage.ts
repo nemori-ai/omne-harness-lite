@@ -1,6 +1,7 @@
 import modelProvenanceMigration from '../../src/worker/model-provenance-migration.ts'
 import readPermissionMode from '../../src/worker/read-permission-mode.ts'
 import callLeftMigration from '../../src/worker/call-left-migration.ts'
+import callLeftPositionMigration from '../../src/worker/call-left-position-migration.ts'
 import forkMigration from '../../src/worker/fork-migration.ts'
 import compactionIndexMigration from '../../src/worker/compaction-index-migration.ts'
 import readEntryMessage from '../../src/worker/read-entry-message.ts'
@@ -168,6 +169,7 @@ const MIGRATIONS: readonly MigrationModule[] = [
   adoptionMigration,
   compactionIndexMigration,
   callLeftMigration,
+  callLeftPositionMigration,
   forkMigration,
 ]
 
