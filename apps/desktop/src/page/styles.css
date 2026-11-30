@@ -66,6 +66,27 @@ body,
   background: var(--omne-surface-page);
 }
 
+/* The shell's seat on the back is where the home is on the front; a back that brings its own seat takes the figure. */
+.shell-back-seat {
+  position: absolute;
+  top: calc(var(--omne-window-inset) + var(--omne-space-block));
+  left: var(--omne-space-block);
+  width: var(--omne-control-height);
+  height: var(--omne-control-height);
+  pointer-events: none;
+}
+
+.shell-back-turn {
+  position: absolute;
+  top: calc(var(--omne-window-inset) + var(--omne-space-block));
+  right: var(--omne-space-block);
+}
+
+/* A back with no seat of its own starts below the shell's seat, so the figure does not sit on what it draws. */
+.shell-back:not(:has(.omne-figure-seat:not(.shell-back-seat))) {
+  padding-top: calc(var(--omne-window-inset) + var(--omne-space-block) * 2 + var(--omne-control-height));
+}
+
 /* Both faces stay mounted; the one put away is laid out but neither seen nor reached. */
 .shell-face[inert] {
   visibility: hidden;
@@ -98,6 +119,22 @@ html[data-face='back'] .booting {
 
 .shell-float > * {
   pointer-events: auto;
+}
+
+/* In a wide window the floats keep to the workspace: the sidebar, on whichever side, is not under them. */
+.shell-front[data-layout='wide']:not([inert]):has(> .shell-sidebar) ~ .shell-float {
+  left: var(--omne-sidebar-width);
+}
+.shell-front[data-layout='wide']:not([inert]):has(> .shell-sidebar[data-width='rail']) ~ .shell-float {
+  left: var(--omne-sidebar-rail-width);
+}
+.shell-front[data-layout='wide'][data-side='end']:not([inert]):has(> .shell-sidebar) ~ .shell-float {
+  right: var(--omne-sidebar-width);
+  left: 0;
+}
+.shell-front[data-layout='wide'][data-side='end']:not([inert]):has(> .shell-sidebar[data-width='rail'])
+  ~ .shell-float {
+  right: var(--omne-sidebar-rail-width);
 }
 
 .shell-float-item {
@@ -689,21 +726,12 @@ html[data-face='back'] .booting {
   background: var(--omne-surface-page);
   overflow: visible;
 }
-.shell-front[data-layout='narrow'][data-side='end'] > .shell-sidebar {
-  right: auto;
-  left: var(--omne-space-inline);
-  padding: var(--omne-space-inline) var(--omne-space-inline) var(--omne-space-inline) 0;
-}
 .shell-front[data-layout='narrow'] > .shell-sidebar > .shell-reconnecting {
   position: absolute;
   right: 100%;
   margin-inline: var(--omne-space-inline);
   padding: 0;
   white-space: nowrap;
-}
-.shell-front[data-layout='narrow'][data-side='end'] > .shell-sidebar > .shell-reconnecting {
-  right: auto;
-  left: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {

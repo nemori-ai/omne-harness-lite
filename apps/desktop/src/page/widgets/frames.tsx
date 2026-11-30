@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { ShellService } from '@omne-harness/shell-contract/cordis'
 import { CloseIcon, IconButton } from '@omne-harness/ui-kit'
 import type { DeskClient } from './desk.ts'
+import { mirrorRoot } from './look.ts'
 import { widgetsNow, type PluginOf, type Standing } from './model.ts'
 import { WIDGET_POINT, type WidgetSubject } from './points.ts'
 
@@ -30,11 +31,12 @@ class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
-/** Copies the styles of the host page into a window it opened, so the widget looks as the page does. */
-function adoptStyles(from: Document, into: Document): void {
-  into.documentElement.className = from.documentElement.className
+/** Copies the styles of the host page into a window it opened, and keeps its root the host's root, so the
+ widget looks as the page does now. */
+function adoptLook(from: Document, into: Document): () => void {
   for (const node of from.querySelectorAll('style, link[rel="stylesheet"]'))
     into.head.append(node.cloneNode(true))
+  return mirrorRoot(from.documentElement, into.documentElement)
 }
 
 export type Opener = (key: string) => Window | null
@@ -60,6 +62,7 @@ function Frame({
   useEffect(() => {
     let child: Window | null = null
     let gone = false
+    let unmirror = (): void => undefined
     void desk
       .open({ key, title, width: widget.width, height: widget.height, edge: widget.edge })
       .then(taken => {
@@ -68,7 +71,7 @@ function Frame({
         if (child === null) return
         const opened = child
         opened.document.title = title
-        adoptStyles(document, opened.document)
+        unmirror = adoptLook(document, opened.document)
         setBody(opened.document.body)
         const measure = (): void => {
           setTucked(opened.innerWidth <= TAB_WIDTH)
@@ -79,6 +82,7 @@ function Frame({
       })
     return () => {
       gone = true
+      unmirror()
       child?.close()
       void desk.close(key, 'gone')
     }

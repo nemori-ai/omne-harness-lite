@@ -241,16 +241,32 @@ describe('外壳：页面', () => {
     expect(screen.getByText('对话占位')).toBe(chat)
   })
 
-  it('撤掉当前显示的页面，回到次序最前的一页；它回来也不抢回前面', async () => {
+  it('撤掉正看着的那一页：原地一句谁撤的，焦点落在那里；它回来也不抢回前面；去别处它就不在了', async () => {
     const t = await setup({ login: 'signed-in' })
     await t.provide(CHAT)
     const withdraw = await t.provide(SETTINGS)
     fireEvent.click(screen.getByRole('link', { name: '设置' }))
     await withdraw()
     expect(section('settings')).toBeNull()
-    expect(current()).toBe('家')
+    expect(section('chat')!.hidden).toBe(true)
+    expect(current()).toBeUndefined()
+    const gone = document.querySelector<HTMLElement>('[data-page-gone="settings"]')!
+    expect(gone.textContent).toContain('「设置」这一页随「fake-page-settings」撤下了。')
+    expect(document.activeElement).toBe(gone)
     await t.provide(SETTINGS)
+    expect(current()).toBeUndefined()
+    fireEvent.click(home()!)
     expect(current()).toBe('家')
+    expect(document.querySelector('[data-page-gone]')).toBeNull()
+  })
+
+  it('没有点过的那一页撤下时不留话，主区仍是次序最前的一页', async () => {
+    const t = await setup({ login: 'signed-in' })
+    await t.provide(CHAT)
+    const withdraw = await t.provide(SETTINGS)
+    await withdraw()
+    expect(current()).toBe('家')
+    expect(document.querySelector('[data-page-gone]')).toBeNull()
   })
 
   it('一页都没有时主区空着', async () => {
@@ -285,7 +301,7 @@ describe('外壳：页面', () => {
     await withdraw()
     stop()
     act(() => t.service.navigate('chat'))
-    expect(seen).toEqual(['settings', 'chat', 'settings', 'chat'])
+    expect(seen).toEqual(['settings', 'chat', 'settings', undefined])
     expect(Object.keys(t.service.page).sort()).toEqual(['get', 'subscribe'])
   })
 

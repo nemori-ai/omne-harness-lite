@@ -46,6 +46,7 @@ import '@omne-harness/notification-ui/notification-ui.css'
 import type { InspectionResult } from '@omne-harness/interface-protocol'
 import { measure, waitFor } from '@omne-harness/interface-ui'
 import { createInterfaceUiModule } from '@omne-harness/interface-ui/cordis'
+import { pluginOfFiber } from '@omne-harness/plugin-protocol'
 import { createPluginUiModule, createPluginViewModule } from '@omne-harness/plugin-ui/cordis'
 import '@omne-harness/plugin-ui/plugin-ui.css'
 import type { ProtocolContract } from '@omne-harness/public-contract'
@@ -282,3 +283,8 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
 
 /** The page a person uses: it remembers on this device and takes requests to draw. */
 export const assembly = pageAssembly({ store: () => window.localStorage, viewing: false })
+
+export const ownerName = (by: string): string => {
+  const plugin = pluginOfFiber(by)
+  return plugin === undefined ? `「${by}」` : `插件「${plugin}」`
+}

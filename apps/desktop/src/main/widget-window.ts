@@ -138,6 +138,8 @@ function menuBarItem(
     globalThis.desktopTray = {
       title: () => title ?? '',
       labels: () => lines.flatMap(line => ('label' in line ? [line.label] : [])),
+      checked: () =>
+        lines.flatMap(line => (line.kind === 'row' && line.checked ? [line.label] : [])),
       click: label => {
         const found = lines.find(line => 'label' in line && line.label === label)
         const click = found === undefined ? undefined : item(found).click
