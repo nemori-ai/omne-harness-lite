@@ -92,7 +92,7 @@ export interface NotificationTxn {
   unit(id: string): StoredUnit | null
   putUnit(unit: StoredUnit): void
   noteMembers(unit: UnitMembership, members: readonly SendIdentity[]): void
-  lastUnitAt(recipient: RecipientRef, identity: SendIdentity): Instant | null
+  lastUnitAt(destination: DestinationRef, identity: SendIdentity): Instant | null
   recentUnits(recipient: RecipientRef, limit: number): readonly Instant[]
 
   reminded(recipient: RecipientRef, item: string): boolean

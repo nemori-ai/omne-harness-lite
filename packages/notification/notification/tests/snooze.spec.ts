@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { instantSchema } from '@omne-harness/notification-contract'
-import { agent, declared, request, world } from './world.ts'
+import { fakeChannel } from '@omne-harness/notification/testing'
+import { agent, declared, person, request, world } from './world.ts'
 
 const strong = () => declared({ defaults: { person: 'strong', agent: 'off' } })
 const members = (deliveries: readonly { unit: { members: readonly { eventId: string }[] } }[]) =>
@@ -14,6 +15,45 @@ async function snoozed(w: ReturnType<typeof world>, eventId: string, until: stri
 }
 
 describe('remind me later', () => {
+  async function twoPlaces(...types: Parameters<typeof world>) {
+    const w = world(...types)
+    const mail = fakeChannel('mail')
+    w.channels.register(mail)
+    const place = { recipient: person, channel: 'mail', address: 'me@x', minLevel: 'weak' }
+    await w.destinations.add(w.ctx, place as never)
+    return { w, mail }
+  }
+
+  it('reminds of a seen strong one at its time once on each of two destinations', async () => {
+    const { w, mail } = await twoPlaces(strong())
+    w.clock.set(T('06:01'))
+    await w.sending.send(w.ctx, request('e1'))
+    await w.advance()
+    await w.inbox.mark(w.ctx, w.ref('e1'), 'seen')
+    await snoozed(w, 'e1', '07:01')
+    for (const at of ['07:01', '07:02', '07:30', '08:00']) {
+      w.clock.set(T(at))
+      await w.advance()
+    }
+    for (const place of [w.inApp, mail]) {
+      expect(place.deliveries.map(each => each.unit.kind)).toEqual(['strong', 'strong'])
+      expect(members(place.deliveries)).toEqual([['e1'], ['e1']])
+    }
+  })
+
+  it('carries a seen weak one in the first beat after its time once on each of two destinations', async () => {
+    const { w, mail } = await twoPlaces()
+    w.clock.set(T('06:01'))
+    await w.sending.send(w.ctx, request('w1'))
+    await w.inbox.mark(w.ctx, w.ref('w1'), 'seen')
+    await snoozed(w, 'w1', '07:01')
+    for (const at of ['06:30', '07:00', '07:30', '08:00', '08:30']) {
+      w.clock.set(T(at))
+      await w.advance()
+    }
+    for (const place of [w.inApp, mail]) expect(members(place.deliveries)).toEqual([['w1']])
+  })
+
   it('keeps a weak one out of every beat until its time, in the inbox, then the first beat after carries it', async () => {
     const w = world()
     w.clock.set(T('06:01'))

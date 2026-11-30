@@ -40,6 +40,8 @@ export const DEFAULTS: RecipientDefaults = {
 }
 const at = (minute: number) =>
   instantSchema.parse(new Date(Date.UTC(2026, 10, 18, 6, minute)).toISOString())
+const pendingIds = async (store: NotificationStore, on: DestinationRef, minute: number) =>
+  value(await store.pendingStrong(T1, on, at(minute))).map(entry => entry.identity.eventId)
 const UNCHOSEN = { strategy: null, focus: false, ceiling: null, failure: null } as const
 const failed = (reason: string, minute: number) => ({ kind: 'demo', reason, at: at(minute) })
 
@@ -235,21 +237,26 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
     },
   },
   {
-    name: 'a snooze time is kept with the marks, and a strong one is not pending before it',
+    name: 'a snooze time is kept with the marks; a strong one is pending at it once on each destination',
     async run(create) {
       const store = await create()
+      const mail = { recipient: PERSON, channel: MAIL, address: 'a', minLevel: 'strong' } as const
+      const add = { kind: 'add', ...mail, defaults: DEFAULTS } as const
+      const added = committed(await store.destination(T1, add))
+      const other = { recipient: PERSON, id: added.kind === 'written' ? added.destination.id : '' }
       committed(await store.accept(T1, strong('later')))
+      for (const destination of [INBOX, other])
+        committed(await store.formStrong(T1, { ...FORM, destination, now: at(1) }))
       const ref = { recipient: PERSON, identity: command('later').request.identity }
       const marks = { ...UNMARKED, snoozedUntil: at(20) }
       const snoozed = committed(await store.snooze(T1, { ref, until: at(20), now: at(2) }))
       assert.deepEqual(snoozed, { kind: 'applied', marks })
       assert.deepEqual(value(await store.notification(T1, ref))?.marks, marks)
-      assert.deepEqual(value(await store.pendingStrong(T1, INBOX, at(19))), [])
-      const due = value(await store.pendingStrong(T1, INBOX, at(20)))
-      assert.deepEqual(
-        due.map(entry => entry.identity.eventId),
-        ['later'],
-      )
+      const ids = (on: DestinationRef, minute: number) => pendingIds(store, on, minute)
+      assert.deepEqual([await ids(INBOX, 19), await ids(other, 19)], [[], []])
+      assert.deepEqual([await ids(INBOX, 20), await ids(other, 20)], [['later'], ['later']])
+      committed(await store.formStrong(T1, { ...FORM, now: at(20) }))
+      assert.deepEqual([await ids(INBOX, 21), await ids(other, 21)], [[], ['later']])
     },
   },
   {
@@ -655,14 +662,8 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         ...UNCHOSEN,
       })
       committed(await store.formStrong(T1, { ...FORM, now: at(2) }))
-      assert.deepEqual(
-        value(await store.pendingStrong(T1, INBOX, at(9))).map(entry => entry.identity.eventId),
-        [],
-      )
-      assert.deepEqual(
-        value(await store.pendingStrong(T1, other, at(9))).map(entry => entry.identity.eventId),
-        ['s1'],
-      )
+      const ids = (on: DestinationRef) => pendingIds(store, on, 9)
+      assert.deepEqual([await ids(INBOX), await ids(other)], [[], ['s1']])
       const beat = {
         destination: INBOX,
         slot: { index: 1, start: at(5) },

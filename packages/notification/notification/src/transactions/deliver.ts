@@ -76,7 +76,7 @@ export function strongPendingAt(
   const woken = txn
     .unresolved(recipient)
     .filter(entry => entry.level === 'strong' && !entry.quiet && !beyond.some(sameId(entry)))
-    .filter(entry => snoozeDue(entry, now, txn.lastUnitAt(recipient, entry.identity)))
+    .filter(entry => snoozeDue(entry, now, txn.lastUnitAt(destination, entry.identity)))
   return [...beyond.filter(entry => !asleep(entry, now)), ...woken].sort(
     (a, b) => a.sequence - b.sequence,
   )
@@ -165,7 +165,7 @@ export function formBeatUnit(txn: NotificationTxn, command: FormBeatCommand): Fo
   const plan =
     command.only === undefined
       ? planBeat(command.slot, facts, box, command.standingOpen, entry =>
-          txn.lastUnitAt(destination.recipient, entry.identity),
+          txn.lastUnitAt(destination, entry.identity),
         )
       : chosenBeat(box.filter(within(command.only)), command.standingOpen)
   if (plan.kind !== 'form') return plan

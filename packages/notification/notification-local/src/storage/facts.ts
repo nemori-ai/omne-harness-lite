@@ -118,9 +118,16 @@ function noteMembers(port: SqlPort, unit: UnitMembership, members: readonly Send
     ])
 }
 
-export function lastUnitAt(port: SqlPort, recipient: RecipientRef, identity: SendIdentity) {
-  const sql = `SELECT MAX(formed_at) FROM ${MEMBERS_TABLE} WHERE recipient = ? AND source = ? AND event_id = ?`
-  const [row] = select(port, sql, [recipientKey(recipient), identity.source, identity.eventId])
+export function lastUnitAt(
+  port: SqlPort,
+  recipient: RecipientRef,
+  identity: SendIdentity,
+  on: string | null = null,
+) {
+  const where = on === null ? '' : ' AND destination = ?'
+  const sql = `SELECT MAX(formed_at) FROM ${MEMBERS_TABLE} WHERE recipient = ? AND source = ? AND event_id = ?${where}`
+  const params = [recipientKey(recipient), identity.source, identity.eventId]
+  const [row] = select(port, sql, on === null ? params : [...params, on])
   return row?.[0] === null || row?.[0] === undefined ? null : instantSchema.parse(row[0])
 }
 
@@ -378,7 +385,8 @@ export function sqlTxn(port: SqlPort): NotificationTxn {
       )
     },
     noteMembers: (unit, members) => noteMembers(port, unit, members),
-    lastUnitAt: (recipient, identity) => lastUnitAt(port, recipient, identity),
+    lastUnitAt: (destination, identity) =>
+      lastUnitAt(port, destination.recipient, identity, destination.id),
     recentUnits: (recipient, limit) => recentUnits(port, recipient, limit),
     reminded(recipient, item) {
       const sql = 'SELECT item FROM nt_reminders WHERE recipient = ? AND item = ?'

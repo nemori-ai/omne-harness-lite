@@ -102,8 +102,14 @@ function inStrongUnit(facts: TenantFacts, ref: DestinationRef, identity: SendIde
   )
 }
 
-function lastUnitAt(facts: TenantFacts, recipient: RecipientRef, identity: SendIdentity) {
+function lastUnitAt(
+  facts: TenantFacts,
+  recipient: RecipientRef,
+  identity: SendIdentity,
+  on: string | null = null,
+) {
   const times = membersOf(facts, recipient)
+    .filter(member => on === null || member.destination === on)
     .filter(member => member.source === identity.source && member.eventId === identity.eventId)
     .map(member => member.formedAt)
     .sort()
@@ -259,7 +265,8 @@ export function memoryTxn(facts: TenantFacts): NotificationTxn {
         facts.members.set(key, member)
       }
     },
-    lastUnitAt: (recipient, identity) => lastUnitAt(facts, recipient, identity),
+    lastUnitAt: (destination, identity) =>
+      lastUnitAt(facts, destination.recipient, identity, destination.id),
     recentUnits: (recipient, limit) => recentUnits(facts, recipient, limit),
     reminded: (recipient, item) => facts.reminders.has(reminderKey(recipient, item)),
     insertReminder(recipient, item) {
