@@ -102,6 +102,7 @@ const FIRST_BATCH: readonly (readonly [string, string, Where])[] = [
   ['shell.palette', 'Mod+K', 'field'],
   ['shell.palette', 'Mod+K', 'overlay'],
   ['shell.shortcuts', 'Mod+/', 'field'],
+  ['shell.shortcuts', 'Mod+/', 'overlay'],
   ['shell.shortcuts', '?', 'page'],
 ]
 

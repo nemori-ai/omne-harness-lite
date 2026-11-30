@@ -121,7 +121,8 @@
 .omne-paper-page:not(:hover):not(:focus-within):not([data-selected]):not([data-gesture])
   > .omne-paper-name
   .omne-paper-quiet,
-.omne-paper-pile-leaf:not(:hover):not(:focus-within) > .omne-paper-quiet {
+.omne-paper-pile-leaf:not(:hover):not(:focus-within):not(:has([aria-expanded='true']))
+  > .omne-paper-quiet {
   opacity: 0;
 }
 .omne-paper-aside {
@@ -239,7 +240,12 @@
   flex: none;
   height: calc(var(--omne-paper-leaf-h) * 1px);
 }
-.omne-paper-pile[data-state='open'] .omne-paper-pile-leaf > .omne-paper-name-text {
+.omne-paper-pile-leaf-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--omne-space-inline);
+  height: calc(var(--spacing) * 4.5);
   font-size: var(--omne-text-caption);
   line-height: var(--omne-leading-ui);
   color: var(--omne-ink-faint);

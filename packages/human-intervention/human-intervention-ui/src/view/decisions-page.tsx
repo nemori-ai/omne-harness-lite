@@ -6,6 +6,7 @@ import {
   PageColumn,
   PageHeader,
   RetryIcon,
+  NoticeLine,
 } from '@omne-harness/ui-kit'
 import type { Reader } from '@omne-harness/shell-contract'
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type JSX } from 'react'
@@ -15,7 +16,6 @@ import type { SessionTitles } from '../model/session-titles.ts'
 import { groupOf, sheetOf, type Live, type Recorded, type State } from '../model/cards-machine.ts'
 import { CardArea } from './card-area.tsx'
 import { useFocusHandoff } from './handoff.ts'
-import { NoticeLine } from './notice.tsx'
 import { ReceiptLines, useReceipts } from './receipts.tsx'
 import { useCards, useTenant } from './use-cards.ts'
 import { humanInterventionPage, humanInterventionPageGroup } from '../parts.ts'

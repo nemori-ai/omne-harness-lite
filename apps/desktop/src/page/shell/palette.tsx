@@ -53,7 +53,7 @@ export function afterOthersShut(then: () => void): void {
   requestAnimationFrame(wait)
 }
 
-/** ⌘K for the palette, again to shut it; ⌘/ and ? for the keys of this moment. */
+/** ⌘K for the palette and ⌘/ for the keys of this moment, each again to shut it; ? opens the keys too. */
 export function paletteActions(palette: PaletteSwitch): readonly ActionItem[] {
   const flip = (mode: PaletteMode) => (): void => {
     if (palette.get() === mode) palette.set('closed')
@@ -81,6 +81,7 @@ export function paletteActions(palette: PaletteSwitch): readonly ActionItem[] {
       order: 41,
       keys: [
         { chord: 'Mod+/', layer: 'global' },
+        { chord: 'Mod+/', layer: 'overlay' },
         { chord: '?', layer: 'page' },
       ],
       available: always,

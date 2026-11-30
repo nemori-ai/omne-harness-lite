@@ -99,7 +99,7 @@ export function DesktopWebPreview({
               ? (state.failure ?? state.notice ?? (state.loading ? '正在载入…' : ''))
               : '正在打开网页…'}
       </div>
-      {state.kind === 'ready' && state.notice && (
+      {state.kind === 'ready' && (state.notice || state.failure) && (
         <IconButton label="在系统浏览器打开" onClick={() => act('external')}>
           <OpenIcon aria-hidden="true" />
         </IconButton>

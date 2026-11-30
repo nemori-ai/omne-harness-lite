@@ -1,5 +1,13 @@
 import { Dialog as PalettePrimitive } from 'radix-ui'
-import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react'
 import { Input } from '../controls/input.tsx'
 import { cn } from '../lib/utils.ts'
 import { EmptyState } from './empty-state.tsx'
@@ -78,7 +86,9 @@ export function CommandPalette({
     () => groupsOf(ranked(items, query)).flatMap(([, members]) => members),
     [items, query],
   )
-  const selected = shown[Math.min(at, shown.length - 1)]
+  const picking = onPick !== undefined
+  const list = useRef<HTMLDivElement>(null)
+  const selected = picking ? shown[Math.min(at, shown.length - 1)] : undefined
   const pick = (item: PaletteItem | undefined): void => {
     if (item === undefined || item.unavailable !== undefined || onPick === undefined) return
     onOpenChange(false)
@@ -87,7 +97,11 @@ export function CommandPalette({
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.nativeEvent.isComposing) return
     const step = STEPS[event.key]
-    if (step !== undefined && shown.length > 0) {
+    if (step !== undefined && !picking) {
+      event.preventDefault()
+      const row = list.current?.querySelector<HTMLElement>('.omne-palette-row')
+      list.current?.scrollBy({ top: step * (row?.offsetHeight ?? 0) })
+    } else if (step !== undefined && shown.length > 0) {
       event.preventDefault()
       setAt((Math.min(at, shown.length - 1) + step + shown.length) % shown.length)
     } else if (event.key === 'Enter') {
@@ -113,10 +127,15 @@ export function CommandPalette({
             className="omne-palette-search"
             aria-label={placeholder}
             placeholder={placeholder}
-            role="combobox"
-            aria-expanded="true"
-            aria-controls={listId}
-            aria-activedescendant={selected === undefined ? undefined : `${listId}-${selected.id}`}
+            {...(picking
+              ? {
+                  role: 'combobox',
+                  'aria-expanded': true,
+                  'aria-controls': listId,
+                  'aria-activedescendant':
+                    selected === undefined ? undefined : `${listId}-${selected.id}`,
+                }
+              : { 'aria-controls': listId })}
             value={query}
             onChange={event => {
               setQuery(event.target.value)
@@ -124,10 +143,16 @@ export function CommandPalette({
             }}
             onKeyDown={onKeyDown}
           />
-          <div id={listId} role="listbox" aria-label={label} className="omne-palette-list">
+          <div
+            ref={list}
+            id={listId}
+            role={picking ? 'listbox' : 'region'}
+            aria-label={label}
+            className="omne-palette-list"
+          >
             {shown.length === 0 ? <EmptyState title={empty} still /> : null}
             {groupsOf(shown).map(([group, members]) => (
-              <div key={group} role="group" aria-label={group}>
+              <div key={group} role={picking ? 'group' : 'list'} aria-label={group}>
                 <p className="omne-palette-group" aria-hidden="true">
                   {group}
                 </p>
@@ -135,15 +160,19 @@ export function CommandPalette({
                   <div
                     key={item.id}
                     id={`${listId}-${item.id}`}
-                    role="option"
-                    aria-selected={item === selected}
-                    aria-disabled={item.unavailable !== undefined}
                     className={cn('omne-palette-row', item === selected && 'is-selected')}
-                    data-glide-row=""
-                    onMouseDown={event => {
-                      event.preventDefault()
-                      pick(item)
-                    }}
+                    {...(picking
+                      ? {
+                          role: 'option',
+                          'aria-selected': item === selected,
+                          'aria-disabled': item.unavailable !== undefined,
+                          'data-glide-row': '',
+                          onMouseDown: (event: MouseEvent) => {
+                            event.preventDefault()
+                            pick(item)
+                          },
+                        }
+                      : { role: 'listitem' })}
                   >
                     <span>{item.title}</span>
                     {item.unavailable === undefined ? null : (

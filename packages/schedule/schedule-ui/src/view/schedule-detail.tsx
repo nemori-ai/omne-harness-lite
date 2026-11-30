@@ -11,6 +11,7 @@ import {
   ReadingDocument,
   ReadingToolbar,
   StatusPill,
+  ReadBlock,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
 import { useCallback, useState, type JSX } from 'react'
@@ -26,7 +27,7 @@ import {
   type ScheduleDetail,
   type Succeeded,
 } from '../model/words.ts'
-import { Drawn } from './drawn.tsx'
+import { shown } from './shown.ts'
 import { JobDetailView, type JobDetailProps, type OpenedJob } from './job-detail.tsx'
 import { ScheduleRuns, useJobChanges } from './schedule-runs.tsx'
 import { scheduleTitle } from '../parts.ts'
@@ -115,11 +116,11 @@ function ScheduleReading({
         }
       />
       <ReadingDocument>
-        <Drawn reading={detail} reread={rereadDetail} refused={() => '看不到这条日程。'}>
+        <ReadBlock read={shown(detail, () => '看不到这条日程。')} onRetry={rereadDetail}>
           {value => (
             <Record detail={value} tenant={tenant} titles={titles} onOpenSession={onOpenSession} />
           )}
-        </Drawn>
+        </ReadBlock>
         {detail.kind !== 'reading' && (
           <ScheduleRuns
             client={client}

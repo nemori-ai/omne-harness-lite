@@ -10,8 +10,8 @@ export const assetsPage = definePart({
 
 export const assetsTabs = definePart({
   name: 'assets.tabs',
-  label: '类别页签',
-  summary: '一排资产的类别',
+  label: '类别栏',
+  summary: '一列资产的类别，窄时是一条横条',
   within: 'assets.page',
   depths: ['tokens', 'style'],
   when: '有类别时',
@@ -19,8 +19,8 @@ export const assetsTabs = definePart({
 
 export const assetsTabsTab = definePart({
   name: 'assets.tabs.tab',
-  label: '一个页签',
-  summary: '一类资产的页签',
+  label: '栏里的一行',
+  summary: '一类资产在栏里的一行',
   within: 'assets.tabs',
   depths: ['tokens', 'style'],
   when: '有类别时',

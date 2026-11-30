@@ -1,9 +1,7 @@
 {
   "gate": "scale",
   "entries": {
-    "packages/assets/assets-ui/src/view/assets-ui.css | css gap 2px": 1,
     "packages/assets/assets-ui/src/view/assets-ui.css | css grid-template-columns 22rem": 1,
-    "packages/assets/assets-ui/src/view/assets-ui.css | css padding-inline 10px": 1,
     "packages/frontend/ui-kit/src/controls/dropdown-menu.tsx | class min-w-[8rem]": 2,
     "packages/frontend/ui-kit/src/controls/select.tsx | class min-w-[8rem]": 1,
     "packages/frontend/ui-kit/src/controls/switch.tsx | class h-[1.15rem]": 1,

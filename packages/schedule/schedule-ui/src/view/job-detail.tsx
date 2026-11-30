@@ -13,6 +13,7 @@ import {
   ReadingDocument,
   ReadingToolbar,
   Section,
+  ReadBlock,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
 import { useRef, useState, type JSX } from 'react'
@@ -28,7 +29,7 @@ import { beganAt, deliveredOf, sessionOf } from '../model/job-session.ts'
 import { readOnce, UNREADABLE_TEXT, useReading, type Reading } from '../model/reading.ts'
 import { localText } from '../model/words.ts'
 import { scheduleJob, scheduleJobCancel } from '../parts.ts'
-import { Drawn } from './drawn.tsx'
+import { shown } from './shown.ts'
 import { JobWord } from './job-word.tsx'
 
 type Client = ClientOf<ScheduleProtocol>
@@ -87,9 +88,9 @@ export function JobDetailView(props: JobDetailProps): JSX.Element {
         )}
       </ReadingToolbar>
       <ReadingDocument>
-        <Drawn reading={detail} reread={reread} refused={() => '看不到这份作业。'}>
+        <ReadBlock read={shown(detail, () => '看不到这份作业。')} onRetry={reread}>
           {value => <Job detail={value} onOpenSession={props.onOpenSession} />}
-        </Drawn>
+        </ReadBlock>
       </ReadingDocument>
     </>
   )

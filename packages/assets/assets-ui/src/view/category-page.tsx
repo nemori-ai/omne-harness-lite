@@ -5,12 +5,14 @@ import {
   ListReadingRow,
   LoadingState,
   StatusPill,
+  useSettleCue,
+  NoticeLine,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore, type JSX, type ReactNode } from 'react'
 import type {
   AssetEntry,
-  CategoryAssets,
   CategoryGovernance,
+  CategorySnapshot,
   GovernanceModel,
 } from '../model/governance.ts'
 import type { HoldingClaims } from '../model/holding-claims.ts'
@@ -19,7 +21,6 @@ import { assetsCategory, assetsItem, assetsList } from '../parts.ts'
 import { AssetPage } from './asset-page.tsx'
 import { BroughtPage, bringerOf } from './brought-page.tsx'
 import { CategoryHead, type CreateFormSlot } from './category-head.tsx'
-import { NoticeLine } from './notice.tsx'
 
 export type Extras = Readonly<{
   label: (category: string) => string
@@ -89,23 +90,24 @@ function CategoryBody({
   const claimed = claimLines === '' ? [] : claimLines.split('\n')
   const [shown, setShown] = useState<string | null>(null)
   const list = useRef<HTMLDivElement>(null)
-  const returnTo = useRef<string | null>(null)
-  const retry = { label: '重试', onClick: view.read }
+  const returnTo = useRef<Readonly<{ name: string }> | Readonly<{ at: number }> | null>(null)
+  const shownAt = useRef(0)
   const entries =
     snapshot.kind === 'read' && snapshot.assets.kind === 'read' ? snapshot.assets.entries : null
   const entry = shown === null ? undefined : entries?.find(each => each.row.name === shown)
-  // An asset that left the list (removed here or elsewhere) takes its page with it.
+  if (entry !== undefined && entries !== null) shownAt.current = entries.indexOf(entry)
+  // An asset that left the list (removed here or elsewhere) takes its page with it; focus waits where it was.
   useEffect(() => {
     if (shown === null || entries === null || entry !== undefined) return
     view.closeAsset(shown)
+    returnTo.current = { at: shownAt.current }
     setShown(null)
   }, [view, shown, entries, entry])
   useEffect(() => {
-    const name = returnTo.current
-    if (shown !== null || name === null) return
+    const target = returnTo.current
+    if (shown !== null || target === null) return
     returnTo.current = null
-    const rows = list.current?.querySelectorAll<HTMLElement>('[data-asset-row]') ?? []
-    for (const row of rows) if (row.dataset['assetRow'] === name) row.focus()
+    focusAfter(list.current, target)
   }, [shown])
   const enter = (name: string): void => {
     const brought = entries?.find(each => each.row.name === name)?.row.from !== undefined
@@ -123,7 +125,7 @@ function CategoryBody({
   const leave = (): void => {
     if (shown === null) return
     if (entry?.row.from === undefined) view.closeAsset(shown)
-    returnTo.current = shown
+    returnTo.current = { name: shown }
     setShown(null)
   }
   return (
@@ -136,18 +138,14 @@ function CategoryBody({
           createForm={extras.createForm}
         />
         <div className="assets-category-slot">{extras.categorySlot(category)}</div>
-        {snapshot.kind === 'reading' && <LoadingState label="正在读取这一类的资产……" />}
-        {snapshot.kind === 'unreadable' && <NoticeLine notice={snapshot.notice} action={retry} />}
-        {snapshot.kind === 'read' && snapshot.partial && <NoticeLine notice={LIST_PARTIAL} />}
-        {snapshot.kind === 'read' && (
-          <AssetList
-            assets={snapshot.assets}
-            view={view}
-            category={category}
-            extras={extras}
-            enter={enter}
-          />
-        )}
+        <AssetList
+          snapshot={snapshot}
+          creatable={snapshot.kind === 'read' && snapshot.creation?.kind !== 'none'}
+          view={view}
+          category={category}
+          extras={extras}
+          enter={enter}
+        />
       </div>
       {entry !== undefined && entry.row.from !== undefined && (
         <BroughtPage
@@ -172,19 +170,44 @@ function CategoryBody({
   )
 }
 
+function focusAfter(
+  list: HTMLElement | null,
+  target: Readonly<{ name: string }> | Readonly<{ at: number }>,
+): void {
+  const rows = [...(list?.querySelectorAll<HTMLElement>('[data-asset-row]') ?? [])]
+  const row =
+    'name' in target
+      ? rows.find(each => each.dataset['assetRow'] === target.name)
+      : (rows[target.at] ?? rows.at(-1))
+  const fallback =
+    list?.querySelector<HTMLElement>('[aria-expanded]') ??
+    list?.querySelector<HTMLElement>('.assets-category-title')
+  ;(row ?? fallback)?.focus()
+}
+
 type Listing = Shown & { readonly enter: (name: string) => void }
 
-function AssetList({ assets, ...shown }: Listing & { readonly assets: CategoryAssets }) {
-  if (assets.kind === 'reading') return <LoadingState label="正在读取这一类的资产……" />
-  if (assets.kind === 'unreadable')
-    return (
-      <NoticeLine notice={assets.notice} action={{ label: '重试', onClick: shown.view.read }} />
-    )
+function AssetList({
+  snapshot,
+  creatable,
+  ...shown
+}: Listing & { readonly snapshot: CategorySnapshot; readonly creatable: boolean }) {
+  const retry = { label: '重试', onClick: shown.view.read }
+  if (snapshot.kind === 'unreadable') return <NoticeLine notice={snapshot.notice} action={retry} />
+  const assets = snapshot.kind === 'read' ? snapshot.assets : null
+  if (assets === null || assets.kind === 'reading')
+    return <LoadingState label="正在读取这一类的资产……" />
+  if (assets.kind === 'unreadable') return <NoticeLine notice={assets.notice} action={retry} />
   return (
     <>
-      {assets.partial && <NoticeLine notice={LIST_PARTIAL} />}
+      {(snapshot.kind === 'read' && snapshot.partial) || assets.partial ? (
+        <NoticeLine notice={LIST_PARTIAL} />
+      ) : null}
       {assets.entries.length === 0 ? (
-        <EmptyState title="这一类还没有资产。" />
+        <EmptyState
+          title="这一类的资产会列在这里。"
+          {...(creatable && { hint: '按「新建」加第一份。' })}
+        />
       ) : (
         <GlideMenu>
           <ul
@@ -223,8 +246,10 @@ function AssetItem({
     mark => mark !== false,
   )
   const missing = lacksKey(entry.settings)
+  const item = useRef<HTMLLIElement>(null)
+  useSettleCue(item, `${row.version}\n${row.enabled}\n${row.holding}\n${missing}`)
   return (
-    <li className="assets-item" aria-label={row.name} {...assetsItem.props}>
+    <li ref={item} className="assets-item" aria-label={row.name} {...assetsItem.props}>
       <ListReadingRow
         data-asset-row={row.name}
         title={row.summary?.title ?? row.name}

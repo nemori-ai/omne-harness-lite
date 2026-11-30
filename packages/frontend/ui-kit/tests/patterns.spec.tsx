@@ -18,6 +18,8 @@ import {
   ImpactPanel,
   InlineConfirm,
   InlineNotice,
+  NoticeLine,
+  ReadBlock,
   LoadingIndicator,
   LoadingState,
   PageColumn,
@@ -184,6 +186,69 @@ it('InlineNotice draws a result not known in the neutral tone, as a status', () 
   const [unknown, neutral] = screen.getAllByRole('status')
   expect(unknown?.getAttribute('data-tone')).toBe('neutral')
   expect(unknown?.className).toBe(neutral?.className)
+})
+
+it('NoticeLine tells a refusal in red and an unavailable read in caution as alerts, and an unknown result neutral as a status', () => {
+  const onClick = vi.fn()
+  render(
+    <>
+      <NoticeLine notice={{ kind: 'refused', text: '拒绝了' }} />
+      <NoticeLine
+        notice={{ kind: 'unavailable', text: '读不出' }}
+        action={{ label: '重试', onClick }}
+      />
+      <NoticeLine notice={{ kind: 'unknown', text: '不知道' }} />
+    </>,
+  )
+  expect(screen.getAllByRole('alert').map(each => each.getAttribute('data-tone'))).toEqual([
+    'danger',
+    'caution',
+  ])
+  expect(screen.getByRole('status').getAttribute('data-tone')).toBe('neutral')
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  expect(onClick).toHaveBeenCalledTimes(1)
+})
+
+it('ReadBlock draws one read in its block: 读取中 while out, the value, a domain refusal neutral without retry, 读不出 with its tone and 重试', () => {
+  const onRetry = vi.fn()
+  const draw = (value: string) => <p>{value}</p>
+  const { rerender } = render(
+    <ReadBlock read={{ kind: 'reading' }} onRetry={onRetry}>
+      {draw}
+    </ReadBlock>,
+  )
+  expect(screen.getByText('读取中')).toBeTruthy()
+  expect(document.querySelector('p > div')).toBeNull()
+  rerender(
+    <ReadBlock read={{ kind: 'read', value: '三条' }} onRetry={onRetry}>
+      {draw}
+    </ReadBlock>,
+  )
+  expect(screen.getByText('三条')).toBeTruthy()
+  rerender(
+    <ReadBlock read={{ kind: 'refused', text: '看不到这条日程。' }} onRetry={onRetry}>
+      {draw}
+    </ReadBlock>,
+  )
+  const refused = screen.getByRole('status')
+  expect([refused.getAttribute('data-tone'), refused.textContent]).toEqual([
+    'neutral',
+    '看不到这条日程。',
+  ])
+  expect(screen.queryByRole('button', { name: '重试' })).toBeNull()
+  rerender(
+    <ReadBlock
+      read={{ kind: 'unreadable', tone: 'caution', text: '连不上服务端。' }}
+      onRetry={onRetry}
+    >
+      {draw}
+    </ReadBlock>,
+  )
+  const unreadable = screen.getByRole('alert')
+  expect(unreadable.getAttribute('data-tone')).toBe('caution')
+  expect(unreadable.textContent).toContain(`${STATE_LABELS.unreadable}：连不上服务端。`)
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  expect(onRetry).toHaveBeenCalledTimes(1)
 })
 
 it('InlineNotice runs its action, dismisses, and shows its detail behind a disclosure', () => {
@@ -647,6 +712,25 @@ it('InlineConfirm backs out with its cancel label and with Escape', () => {
   fireEvent.click(screen.getByRole('button', { name: '执行' }))
   fireEvent.keyDown(screen.getByRole('button', { name: '确定' }), { key: 'Escape' })
   expect(screen.getByRole('button', { name: '执行' })).toBeTruthy()
+  expect(onConfirm).not.toHaveBeenCalled()
+})
+
+it('InlineConfirm opens on cancel when it cannot be undone, and on the commit when it can', () => {
+  const onConfirm = vi.fn()
+  render(
+    <TooltipProvider>
+      <InlineConfirm tone="danger" confirmLabel="确认移除" onConfirm={onConfirm}>
+        移除
+      </InlineConfirm>
+      <InlineConfirm tone="default" undoable confirmLabel="确认停用" onConfirm={onConfirm}>
+        停用
+      </InlineConfirm>
+    </TooltipProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '移除' }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: '取消' }))
+  fireEvent.click(screen.getByRole('button', { name: '停用' }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: '确认停用' }))
   expect(onConfirm).not.toHaveBeenCalled()
 })
 

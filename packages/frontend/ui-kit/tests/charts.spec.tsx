@@ -168,6 +168,46 @@ describe.each([
     expect(container.querySelector('.omne-chart-table [aria-label="未知"]')).not.toBeNull()
   })
 
+  it('names each series in a legend in its color when there is more than one, and draws none for one', async () => {
+    const { container } = render(<Chart label="按天的 token" series={series} rows={rows} />)
+    await settle()
+    const legend = [...container.querySelectorAll('.omne-chart-legend li')].map(item => [
+      item.textContent,
+      item.querySelector('.omne-chart-swatch')?.className.match(/omne-chart-color-\d/u)?.[0],
+    ])
+    expect(legend).toEqual([
+      ['输入', 'omne-chart-color-1'],
+      ['输出', 'omne-chart-color-2'],
+    ])
+    cleanup()
+    const one = render(<Chart label="输入" series={series.slice(0, 1)} rows={rows} />).container
+    await settle()
+    expect(one.querySelector('.omne-chart-legend')).toBeNull()
+  })
+
+  it('marks an x with an unknown value on the plot, and names a run of the same unknown once: 未知 when all are unknown there, how many when some are', async () => {
+    const week = [
+      { label: '11-17', values: { input: 0, output: 0 } },
+      { label: '11-18', values: { input: null, output: null } },
+      { label: '11-19', values: { input: null, output: null } },
+      { label: '11-20', values: { input: null, output: 4 } },
+    ]
+    const { container } = render(<Chart label="按天的 token" series={series} rows={week} />)
+    await settle()
+    expect(container.querySelector('figure')?.dataset['state']).toBe('drawn')
+    const marks = [...container.querySelectorAll('.omne-chart-unknown line')].map(line =>
+      line.getAttribute('x'),
+    )
+    expect(marks).toEqual(['11-18', '11-19', '11-20'])
+    const words = [...container.querySelectorAll('.omne-chart-plot text')].map(
+      text => text.textContent,
+    )
+    expect(words.filter(word => word?.startsWith('未知'))).toEqual(['未知', '未知 1 项'])
+    expect(
+      container.querySelector('.omne-chart-unknown line')?.getAttribute('stroke-dasharray'),
+    ).toBe('3 3')
+  })
+
   it('folds the table behind the kit disclosure, never a native one', async () => {
     const { container, getByRole } = render(
       <Chart label="按天的 token" series={series} rows={rows} />,
@@ -235,6 +275,7 @@ describe.each([
     expect(dots).toHaveLength(1)
     expect(dots[0]?.getAttribute('fill')).toBe('currentColor')
     expect(dots[0]?.getAttribute('stroke')).toBe('none')
+    expect(dots[0]?.closest('[class*="omne-chart-color-1"]')).not.toBeNull()
   })
 
   it('draws no dot where the line reaches the point from a known neighbour', async () => {
@@ -271,7 +312,7 @@ describe('the share bar', () => {
       ['模型 B', '1', '25%'],
       ['模型 C', UNKNOWN_TEXT, UNKNOWN_TEXT],
     ])
-    const swatch = '.omne-share-legend .omne-chart-swatch.omne-chart-color-3'
+    const swatch = '.omne-chart-legend .omne-chart-swatch.omne-chart-color-3'
     expect(container.querySelector(swatch)).not.toBeNull()
     expect(segments.map(rect => rect.getAttribute('tabindex'))).toEqual(['0', '0'])
     expect(segments[0]?.getAttribute('aria-label')).toBe('模型 A 3（75%）')

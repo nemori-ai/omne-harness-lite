@@ -350,9 +350,11 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
           <p className="plugin-view-hint">它带来的东西都没有要设的。</p>
         ) : (
           <ul className="plugin-view-settings">
-            {settings.map(setting => (
-              <Row key={setting.key} rowKey={setting.key} />
-            ))}
+            {settings
+              .filter(setting => setting.view.kind === 'permission')
+              .map(setting => (
+                <Row key={setting.key} rowKey={setting.key} />
+              ))}
             {OwnRow !== undefined && own.keys.map(key => <OwnRow key={key} rowKey={key} />)}
           </ul>
         )}

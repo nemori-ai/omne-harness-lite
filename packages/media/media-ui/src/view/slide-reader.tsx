@@ -2,15 +2,9 @@ import { BackIcon, ChoiceList, ChoiceRow, IconButton } from '@omne-harness/ui-ki
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { emptySlideWheel, slideAfterWheel, slideWheel } from './slide-wheel.ts'
 
-export function slideStep(at: number, count: number, key: string): number {
-  const last = Math.max(0, count - 1)
-  const current = Math.max(0, Math.min(last, at))
-  if (key === 'Home') return 0
-  if (key === 'End') return last
-  if (key === 'ArrowRight' || key === 'PageDown') return Math.min(last, current + 1)
-  if (key === 'ArrowLeft' || key === 'PageUp') return Math.max(0, current - 1)
-  return current
-}
+import { PAGING_KEYS, pageStep as slideStep } from '../model/page-step.ts'
+
+export { slideStep }
 
 export function fitSlide(width: number, height: number, boxWidth: number, boxHeight: number) {
   if (width <= 0 || height <= 0 || boxWidth <= 0 || boxHeight <= 0) return undefined
@@ -125,12 +119,7 @@ export function SlideReader({
               aria-label={`${name} 第 ${at + 1} 页`}
               tabIndex={0}
               onKeyDown={event => {
-                if (
-                  !['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'].includes(
-                    event.key,
-                  )
-                )
-                  return
+                if (!PAGING_KEYS.includes(event.key)) return
                 event.preventDefault()
                 select(slideStep(at, slides.length, event.key))
               }}

@@ -12,6 +12,8 @@ const BODY_REACH = FIGURE_SIZE * 0.4
 export const SEATLESS_HOLD = 500
 const NEAR = 1.5
 
+const SEAT_CONTROL = 'a[href], button, [tabindex]'
+
 export type Phase = 'seated' | 'flying' | 'held' | 'dropped'
 
 export interface SeatBeside {
@@ -322,6 +324,10 @@ export class FigureStore {
 
   public seatPoint(): Placement | null {
     return this.seatList()?.centre ?? null
+  }
+
+  public seatControl(): HTMLElement | null {
+    return this.seatList()?.options.element.closest<HTMLElement>(SEAT_CONTROL) ?? null
   }
 
   public setAway(away: boolean): void {

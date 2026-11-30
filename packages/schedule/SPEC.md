@@ -271,7 +271,7 @@
 - 读不出与被拒：写在出事的那一块里，是一条 `InlineNotice`，用下面的句子与语气；读不出的都带「重试」（重试的字形加这个词），领域答的拒绝不带。外壳给的租户读不懂时，页头下面一条「读不懂当前的租户。」，不发调用。
 - 内容过长：名字在行里与阅读面的标题里都换行；工具条里的名字一行截断。
 - 反馈：唯一的写入是 Job 详情里的「取消这一次」，它的回执是 Job 重读之后的状态。分段控件自己就是回执：换范围就重读列表，选中的那一条留着。选一行只有阅读面到达。
-- 用的件：`ListReadingPage`、`ListReadingWorkspace`、`ListReadingDirectory`、`ListReadingRow`、`ListReadingMain`、`ReadingToolbar`、`ReadingDocument`、`ReadingState`；`Segmented`；`Section`；`FactList`、`FactRow`；`StatusPill`；`Ago`；`IconButton`；`LoadingState`、`EmptyState`、`InlineNotice`。状态的词不经 `StateWord`：日程的控制状态与能否运行不在共用件的状态词表里，`StateWord` 自带的词会被状态词的门数成违例。
+- 用的件：`ListReadingPage`、`ListReadingWorkspace`、`ListReadingDirectory`、`ListReadingRow`、`ListReadingMain`、`ReadingToolbar`、`ReadingDocument`、`ReadingState`；`Segmented`；`Section`；`FactList`、`FactRow`；`StatusPill`；`Ago`；`IconButton`；`ReadBlock`（每一块的一次读）；`LoadingState`、`EmptyState`、`InlineNotice`。状态的词不经 `StateWord`：日程的控制状态与能否运行不在共用件的状态词表里，`StateWord` 自带的词会被状态词的门数成违例。
 
 **一份安排的执行**（日程页阅读面里的一节，标识 `schedule-runs`）
 

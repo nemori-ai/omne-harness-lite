@@ -1,7 +1,7 @@
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ScheduleProtocol } from '@omne-harness/schedule-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
-import { Button, InlineNotice, Section } from '@omne-harness/ui-kit'
+import { Button, InlineNotice, Section, ReadBlock } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
 import { useEffect, useRef, useState, type CSSProperties, type JSX } from 'react'
 import {
@@ -24,7 +24,7 @@ import {
   type Upcoming,
 } from '../model/words.ts'
 import { scheduleHappened, scheduleRun, scheduleUpcoming } from '../parts.ts'
-import { Drawn } from './drawn.tsx'
+import { shown } from './shown.ts'
 import type { OpenedJob } from './job-detail.tsx'
 import { JobWord } from './job-word.tsx'
 import { ReadOnEnd } from './read-on-end.tsx'
@@ -102,9 +102,9 @@ export function ScheduleRuns(props: RunsProps): JSX.Element {
       </h3>
       {unplanned === undefined ? (
         <div style={room}>
-          <Drawn reading={preview} reread={rereadPreview} refused={previewRefusal}>
+          <ReadBlock read={shown(preview, previewRefusal)} onRetry={rereadPreview}>
             {value => <UpcomingList preview={value} />}
-          </Drawn>
+          </ReadBlock>
         </div>
       ) : (
         <p className="schedule-note">{unplanned}</p>
@@ -159,7 +159,7 @@ function Happened({ client, tenant, schedule, round, blocked, onOpen }: RunsProp
   const [first, reread] = useReading<Page>(schedule, signal => readPage(null, signal), round)
   const earlier = useEarlier(readPage, first)
   return (
-    <Drawn reading={first} reread={reread} refused={() => '看不到这条日程。'}>
+    <ReadBlock read={shown(first, () => '看不到这条日程。')} onRetry={reread}>
       {page => {
         const pages = [page, ...earlier.pages]
         const items = pages.flatMap(each => each.items)
@@ -175,18 +175,17 @@ function Happened({ client, tenant, schedule, round, blocked, onOpen }: RunsProp
             {tail === undefined ? (
               <ReadOnEnd next={pages.at(-1)?.next ?? null} onEnd={earlier.ask} />
             ) : (
-              <Drawn
-                reading={tail.reading}
-                reread={() => earlier.ask(tail.cursor)}
-                refused={() => '看不到这条日程。'}
+              <ReadBlock
+                read={shown(tail.reading, () => '看不到这条日程。')}
+                onRetry={() => earlier.ask(tail.cursor)}
               >
                 {() => null}
-              </Drawn>
+              </ReadBlock>
             )}
           </>
         )
       }}
-    </Drawn>
+    </ReadBlock>
   )
 }
 

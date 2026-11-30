@@ -45,9 +45,13 @@ const entryWith = (
   detail: PluginDetail | null,
   enabled: boolean,
   settings: readonly string[] = [],
+  ordinary: ReadonlySet<string> = new Set(),
 ): PluginEntry => ({
   row: { name: 'tool-kit', enabled, summary: null },
-  settings: settings.map(key => ({ key })),
+  settings: settings.map(key => ({
+    key,
+    view: { kind: ordinary.has(key) ? 'ordinary' : 'permission' },
+  })),
   detail,
   action: { kind: 'none' },
 })
@@ -75,13 +79,21 @@ function viewOf(
   enabled: boolean,
   settings: readonly string[] = [],
   declared = declaredOf({}),
+  ordinary: readonly string[] = [],
 ) {
   const listeners = new Set<() => void>()
   let snapshot: PluginSnapshot
+  let shownDetail = detail
+  let unadopted = new Set(ordinary)
   const hold = (next: PluginDetail | null): void => {
+    shownDetail = next
     snapshot = {
       kind: 'read',
-      assets: { kind: 'read', entries: [entryWith(next, enabled, settings)], partial: false },
+      assets: {
+        kind: 'read',
+        entries: [entryWith(next, enabled, settings, unadopted)],
+        partial: false,
+      },
     }
   }
   hold(detail)
@@ -106,8 +118,15 @@ function viewOf(
       for (const listener of listeners) listener()
     })
   }
+  const adopt = (): void => {
+    unadopted = new Set()
+    hold(shownDetail)
+    act(() => {
+      for (const listener of listeners) listener()
+    })
+  }
   const governance = { open: () => view, openIndependent: declared.openIndependent }
-  return { governance, setEnabled, move }
+  return { governance, setEnabled, move, adopt }
 }
 
 const shown = (detail: PluginDetail | null, enabled = true) => {
@@ -241,6 +260,25 @@ describe('the settings and permissions of one plugin', () => {
       'asset invoke',
     )
     expect(screen.queryByText('它带来的东西都没有要设的。')).toBeNull()
+  })
+
+  it('enabled before governance adopts the gate of its tools, draws no row for it until it is a permission', () => {
+    const declared = declaredOf({})
+    const fake = viewOf({ kind: 'read', asset: { effect: EFFECT } }, true, ['invoke'], declared, [
+      'invoke',
+    ])
+    render(
+      <PluginPage
+        governance={fake.governance}
+        tenant="t"
+        pointAt="tool-kit"
+        go={() => undefined}
+      />,
+    )
+    expect(screen.queryByText('asset invoke')).toBeNull()
+    expect(screen.queryByText('它带来的东西都没有要设的。')).toBeNull()
+    fake.adopt()
+    expect(screen.getByText('asset invoke')).toBeTruthy()
   })
 
   it('with neither, says it has nothing to set', () => {

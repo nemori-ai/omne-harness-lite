@@ -223,6 +223,8 @@ describe('giving a key to an action', () => {
     'Mod+A',
     'Mod+Z',
     'Mod+Shift+Z',
+    'Mod+R',
+    'Mod+Shift+R',
     'Mod+Q',
     'Mod+W',
     'Tab',

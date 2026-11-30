@@ -7,9 +7,6 @@
     "apps/desktop/src/page/shell/page-ask.tsx | 空闲时换": {
       "choice": 1
     },
-    "packages/assets/assets-ui/src/view/assets-page.tsx | {labelOf(category)}": {
-      "R9": 1
-    },
     "packages/assets/assets-ui/src/view/category-head.tsx | 收起/新建": {
       "R9": 1
     },
@@ -95,6 +92,9 @@
       "commit": 1
     },
     "packages/session/session-ui/src/view/preview-tab-strip.tsx | {previewTitle(tab)}": {
+      "name": 1
+    },
+    "packages/session/session-ui/src/view/preview.tsx | 回到 {previewTitle(lastFile)}": {
       "name": 1
     },
     "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话 {place.place}": {

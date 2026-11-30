@@ -75,7 +75,7 @@ const SENTENCES: Readonly<Record<string, string>> = {
 
 const UNKNOWN: Notice = {
   kind: 'unknown',
-  text: '结果不明：可能已经建了，也可能没有。认回一下再决定。',
+  text: '结果不明：可能已经建了，也可能没有。先确认一次再决定。',
 }
 
 const noticeOf = (outcome: string): Notice =>

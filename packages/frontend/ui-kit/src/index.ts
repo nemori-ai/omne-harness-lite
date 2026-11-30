@@ -85,10 +85,13 @@ export { ActionTooltip, AppTooltipProvider, IconButton } from './patterns/icon-b
 export {
   InlineNotice,
   type InlineNoticeProps,
+  NoticeLine,
   type NoticeTone,
   type NoticeAction,
+  type NoticeFact,
 } from './patterns/inline-notice.tsx'
 export { LoadingIndicator, LoadingState, useLoopPause } from './patterns/loading-state.tsx'
+export { type BlockRead, ReadBlock } from './patterns/read-block.tsx'
 export {
   DirectorySearch,
   ListReadingDirectory,
@@ -102,6 +105,7 @@ export {
 } from './patterns/list-reading.tsx'
 export { PageColumn } from './patterns/page-column.tsx'
 export { PageHeader } from './patterns/page-header.tsx'
+export { RailPane, type RailItem } from './patterns/rail-pane.tsx'
 export { SaveReceipt } from './patterns/save-receipt.tsx'
 export { SettingRow } from './patterns/setting-row.tsx'
 export {

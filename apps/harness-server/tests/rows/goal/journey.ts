@@ -131,7 +131,7 @@ export async function confirmedToTheEnd(tree: ReleaseTree, session: string, card
     '--revision',
     card.revision,
     '--option',
-    card.question.options[0]!.id,
+    card.question.options[1]!.id,
     '--reply-id',
     'reply-goal-1',
   ])

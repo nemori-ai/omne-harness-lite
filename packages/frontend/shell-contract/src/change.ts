@@ -224,7 +224,7 @@ export const keymapContract: Contract = {
     'the keys are one key with its modifiers, as Mod+Shift+J: one line of 1 to 40 characters, not a key of the system or of editing',
   summary:
     'The keys of the actions, by the name of the action: an item gives one action its keys, and every other action keeps its own. The keys the person changed stand above these; the keys an action comes with stand below.',
-  example: '{"point":"shell.keymap","key":"weather.refresh","data":{"keys":"Mod+Shift+R"}}',
+  example: '{"point":"shell.keymap","key":"weather.refresh","data":{"keys":"Mod+Shift+U"}}',
 }
 
 export function keyEntry(action: string, item: KeyItem, scope: Scope): Entry<KeyItem> {
@@ -802,7 +802,7 @@ export const shellGuestForms: Readonly<Record<string, ClientGuestForm>> = {
   [KEYMAP_POINT]: {
     form: given => {
       if (!isEntries(given) || typeof given['keys'] !== 'string')
-        throw new Error('the data is not a record of keys, as {"keys":"Mod+Shift+R"}')
+        throw new Error('the data is not a record of keys, as {"keys":"Mod+Shift+U"}')
       return { keys: given['keys'] }
     },
     gives: 'data: the keys of the action the key names',

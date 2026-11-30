@@ -300,7 +300,7 @@ it('R11 a secret: the state word of this layer at the control, the deployment la
     secretView({ owner: OWNER, editable: { kind: 'yes' }, own: 'unset', official: 'available' }),
   ])
   const control = () => row('模型供应商的密钥').querySelector('.assets-setting-control')!
-  expect(control().querySelector('.assets-setting-secret-word')?.textContent).toBe('未配置')
+  expect(control().querySelector('[data-state-word]')?.textContent).toBe('未配置')
   expect(foot('模型供应商的密钥')).toBe('部署层：可用')
   const secret = within(row('模型供应商的密钥'))
   fireEvent.change(secret.getByLabelText(/输入秘密/), { target: { value: 'k-1' } })
@@ -317,7 +317,7 @@ it('R11 a secret: the state word of this layer at the control, the deployment la
       }),
     },
   })
-  expect(control().querySelector('.assets-setting-secret-word')?.textContent).toBe('可用')
+  expect(control().querySelector('[data-state-word]')?.textContent).toBe('可用')
   expect(secret.queryByRole('status')).toBeNull()
 })
 
@@ -367,4 +367,21 @@ it('R-number a number item with no value has a number field and 设置, says 没
   expect(call.body).toMatchObject({
     value: { kind: 'ordinary', value: { kind: 'number', lexeme: '30000' } },
   })
+})
+
+it('R14 while a write is out only 设置 waits: nothing in the row greys out, and a second press sends nothing', async () => {
+  const fake = await opened([ordinary('timezone', '时区', 'string')])
+  const zone = within(row('时区'))
+  fireEvent.change(zone.getByRole('textbox', { name: '时区：填一个值' }), {
+    target: { value: 'Asia/Tokyo' },
+  })
+  fireEvent.click(zone.getByRole('button', { name: '设置' }))
+  const sent = await fake.next('set-setting')
+  await settle()
+  const press = zone.getByRole('button', { name: '设置' }) as HTMLButtonElement
+  expect(press.getAttribute('aria-busy')).toBe('true')
+  expect(row('时区').querySelectorAll(':disabled')).toHaveLength(0)
+  fireEvent.click(press)
+  await settle()
+  expect(writes(fake)).toEqual([sent])
 })
