@@ -50,8 +50,8 @@ async function inUse() {
 }
 
 const STAYS = [
-  'the members themselves: what they point to is not touched',
-  'the records of the sessions and the outcomes of the calls made through it',
+  '成员本身：它们指向的东西不动',
+  '各会话的记录，以及经它发出的调用的结局',
 ]
 
 describe('what a release or a delete would end, shown on its card', () => {
@@ -64,7 +64,7 @@ describe('what a release or a delete would end, shown on its card', () => {
       { label: '订阅者', value: [SESSION] },
       { label: '打算用它的日程', value: '没有' },
       { label: '没收场的操作', value: '没有' },
-      { label: '留下的', value: STAYS },
+      { label: '留下的', value: [...STAYS].sort() },
       { label: '依据', value: '与现在的影响一致' },
     ])
   })

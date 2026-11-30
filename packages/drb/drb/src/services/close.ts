@@ -19,8 +19,8 @@ import { liveOf, type DrbDependencies } from './context.ts'
 
 const RECORDS = 100_000
 const STAYS = [
-  'the members themselves: what they point to is not touched',
-  'the records of the sessions and the outcomes of the calls made through it',
+  '成员本身：它们指向的东西不动',
+  '各会话的记录，以及经它发出的调用的结局',
 ]
 const digest = (text: string) => `sha256:${createHash('sha256').update(text).digest('hex')}`
 const ALREADY = (how: string) =>
