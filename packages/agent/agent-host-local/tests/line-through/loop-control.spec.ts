@@ -35,6 +35,59 @@ const builder: LoopScript = async call => {
 
 const background = { kind: 'inline', value: { ok: true, background: true } }
 
+// Session hears no stage of a control after the record ends: the end waits until the call is known stopped.
+describe('a control on a loop call that Tool refuses', () => {
+  it('is followed until the call has stopped, and only then does the record end (W-1)', async () => {
+    const gate = Promise.withResolvers<void>()
+    let ran = true
+    const w = await openLoop(worlds, builder, {
+      model: silent,
+      tool: index =>
+        index === 0
+          ? { content: [replyText('built', 'built')], hold: gate.promise }
+          : { content: [replyText(`read-${index}`, 'read')] },
+    })
+    w.tools.queries.contact.always(() => ({ ok: { kind: ran ? 'holding' : 'settled' } }))
+    const journal = loopJournal(w) as unknown as {
+      appendLoop: (input: { append: readonly LoopRecordEntry[] }) => Promise<unknown>
+    }
+    const append = journal.appendLoop.bind(journal)
+    const atEnd: unknown[] = []
+    await w.createSession('loop-interrupt-refused')
+    await w.accept('in-1', 'build it')
+    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    const execution = await w.execution()
+    const reference = await waitedToolCall(w, execution)
+    const interrupt = async () =>
+      ok(await loopJournal(w).loadLoop({ ...w.agentAccess, execution })).controls.find(
+        record => record.command.kind === 'interrupt-tool',
+      )?.stages
+    journal.appendLoop = async input => {
+      if (input.append.some(entry => entry.kind === 'finished')) atEnd.push(await interrupt())
+      return append(input)
+    }
+    let attempt = 0
+    await w.until(async () => {
+      attempt += 1
+      const stop = await w.intake.work.stopCall({
+        ...intakeAccess,
+        operation: operationId(`interrupt-${attempt}`),
+        producer: { kind: 'tool', call: reference },
+      })
+      return 'ok' in stop && stop.ok.answer.kind !== 'not-found'
+    }, 15_000)
+    await w.until(() => w.tools.commands.control.calls.length > 0, 15_000)
+    ran = false
+    gate.resolve()
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+    expect(atEnd).toEqual([
+      expect.objectContaining({
+        'physically-stopped': expect.objectContaining({ state: 'reached' }),
+      }),
+    ])
+  })
+})
+
 describe('a loop call that goes to the background', () => {
   it('is handed to the custodian when Tool started it there: the decider hears it went, and its result becomes an input, never an answer', async () => {
     const gate = Promise.withResolvers<void>()

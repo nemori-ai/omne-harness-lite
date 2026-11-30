@@ -13,6 +13,7 @@ import {
   toolCalls,
   toolCallsByRequest,
   toolResults,
+  unsettledExecutions,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 
@@ -120,11 +121,17 @@ function seed(tree: ReleaseTree, files: Readonly<Record<string, string>>): strin
   return directory
 }
 
+// A Run's execution settles a little after the Run ends; the tree stops only once it has, as the other release cases do.
 async function ended(tree: ReleaseTree, session: string, what: string, runs = 1) {
   const entries = await pollUntil(
     `the Run of ${what} to end`,
     () => historyOf(tree, session),
     value => value.filter(entry => entry.kind === 'run.terminal').length === runs,
+  )
+  await pollUntil(
+    `the execution of ${what} to settle`,
+    () => unsettledExecutions(tree.storageRoot, session),
+    count => count === 0,
   )
   return { session, entries, result: toolResults(entries).join('\n') }
 }
@@ -339,19 +346,27 @@ it.each([
   },
 )
 
-it('HS-53 without the row of the restricted domain Code is not available, and other tools run as before', async () => {
+// The loop that drives a Run is a program as well (Agent SPEC, the script's domain): with no domain, nothing runs on the
+// host, and the Run waits for its domain as for any dependency that is not there. Its input is never taken, so a
+// cancelled Run is followed by another for it; archiving the session ends that.
+it('HS-53 without the row of the restricted domain no program runs, Code or the loop: the Run waits until the session is archived', async () => {
   const exit = await onReleaseTree(
     { script: codeScript, permission: 'bypass-permissions', withoutRows: ['execution-program'] },
     async tree => {
-      seed(tree, { 'a.txt': 'still readable' })
-      const { session, result } = await ran(tree, 'read')
-      expect(result).toContain('Code is not available now (dependency-unavailable:program.run)')
-      expect(callsOf(tree, 'Code')).toHaveLength(0)
-      const sent = await tree.cli(['send-input', '--session', session, '--text', 'start: direct'])
-      expect(sent.status, sent.stderr).toBe(0)
-      const direct = await ended(tree, session, 'the direct read', 2)
-      expect(direct.result).toContain('still readable')
-      expect(callsOf(tree, 'Files')).toHaveLength(1)
+      const session = await tree.startSession('start: code read')
+      await pollUntil(
+        'the Run to start',
+        () => historyOf(tree, session),
+        entries => entries.some(entry => entry.kind === 'run.started'),
+      )
+      await new Promise(resolve => setTimeout(resolve, 2_000))
+      const waiting = await historyOf(tree, session)
+      expect(waiting.map(entry => entry.kind)).not.toContain('run.terminal')
+      expect(toolCalls(tree.storageRoot)).toEqual([])
+      const archived = await tree.cli(['archive-session', '--session', session])
+      expect(archived.status, archived.stderr).toBe(0)
+      await ended(tree, session, 'the Run of the archived session')
+      expect(toolCalls(tree.storageRoot)).toEqual([])
     },
   )
   expect(exit).toBe(0)

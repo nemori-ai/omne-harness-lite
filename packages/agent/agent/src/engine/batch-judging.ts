@@ -165,7 +165,7 @@ export class BatchJudging<P, B extends ContentBlock> {
     const { host } = this
     const proposed = await this.steps.proposed(batch, index)
     if ('failure' in proposed)
-      return { kind: 'step', step: { kind: 'lost', failure: proposed.failure } }
+      return { kind: 'step', step: await this.host.unless(proposed.failure) }
     const { action, original, effectiveArguments } = proposed.ok
     const requests = host.deps.toolRequests
     if (requests === undefined)
@@ -179,7 +179,9 @@ export class BatchJudging<P, B extends ContentBlock> {
       consumer,
     })
     if ('failure' in described)
-      return halted(described.failure) ?? { kind: 'step', step: host.unless(described.failure) }
+      return (
+        halted(described.failure) ?? { kind: 'step', step: await host.unless(described.failure) }
+      )
     if (described.ok.kind === 'answered')
       return {
         kind: 'verdict',
@@ -236,7 +238,9 @@ export class BatchJudging<P, B extends ContentBlock> {
     for (const { ask, last } of asks) {
       const asked = await askAdmission(this.host, read, last, ask, mark)
       if ('failure' in asked)
-        return halted(asked.failure) ?? { kind: 'step', step: this.host.unless(asked.failure) }
+        return (
+          halted(asked.failure) ?? { kind: 'step', step: await this.host.unless(asked.failure) }
+        )
       const { decision } = asked.ok
       if (decision.kind === 'unavailable') return { kind: 'wait' }
       if (decision.kind === 'undecidable')

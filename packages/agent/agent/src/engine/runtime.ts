@@ -23,6 +23,7 @@ import {
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { accessGuard, type AccessGuard } from '../access.ts'
+import { canonical } from '../canonical.ts'
 import type { AgentDependencies, AgentRuntimeOptions } from '../construction.ts'
 import {
   acceptanceOf,
@@ -42,10 +43,8 @@ export type LoopInvoke<P> = Parameters<AgentRuntime<P>['invoke']>[0] & Readonly<
 /** The runtime of the loop engine: an execution it opens is driven by the loop the session chose. */
 export type LoopRuntime<P> = AgentRuntimeControl<P> &
   Readonly<{
-    /** The admission a program asks under an action of an execution this runtime drives. */
     nested: NestedActionAdmission<P>
     invoke(input: LoopInvoke<P>): Reply<AgentExecutionHandle<P>>
-    /** A new live drive of an execution whose last one is gone: it attaches and goes on from the record. */
     resume(input: Parameters<AgentRuntime<P>['resume']>[0]): Reply<AgentExecutionHandle<P>>
     /** Idle; reserved while an opening it submitted has an unknown commit; occupied by the execution it drives. */
     state(): AgentState
@@ -129,7 +128,10 @@ function handleOf<P, B extends ContentBlock>(
 }
 
 // Every initial input passes message admission before the execution opens with them.
-type Opening<P> = Readonly<{ request: LoopJournalOpen<P>; loop: ResolvedLoop }>
+type Opening<P> = Readonly<{ request: LoopJournalOpen<P>; loop: ResolvedLoop; asked: string }>
+
+const askedOf = <P>({ execution, initial, grant, loop }: LoopInvoke<P>): string =>
+  canonical({ execution, initial, grant, loop })
 
 async function openingOf<P, B extends ContentBlock>(
   deps: LoopRuntimeDependencies<P, B>,
@@ -158,7 +160,7 @@ async function openingOf<P, B extends ContentBlock>(
     runtime,
     adoption,
   }
-  return succeed({ request, loop: resolved.ok })
+  return succeed({ request, loop: resolved.ok, asked: askedOf(input) })
 }
 
 async function originalsOf<P, B extends ContentBlock>(
@@ -302,12 +304,19 @@ export function createLoopRuntime<P, B extends ContentBlock>(
 
   async function open(input: LoopInvoke<P>): Reply<AgentExecutionHandle<P>> {
     const known = openings.get(input.execution)
+    // An unknown opening is retried only by the operation that submitted it, asking the same.
+    if (known !== undefined && known.request.operation !== input.operation)
+      return fail({ kind: 'busy' })
+    if (known !== undefined && known.asked !== askedOf(input))
+      return fail({ kind: 'conflict', operation: input.operation })
     const pending =
       known === undefined ? await openingOf(deps, input, runtimeOf(input)) : succeed(known)
     if ('failure' in pending) return pending
     const { request, loop } = pending.ok
     const opened = await deps.loops.journal.openLoop(request)
-    if ('failure' in opened && opened.failure.kind === 'commit-unknown')
+    const kind = 'failure' in opened ? opened.failure.kind : null
+    // Unavailable leaves an opening already unknown still unknown; a first one it did not commit.
+    if (kind === 'commit-unknown' || (kind === 'unavailable' && known !== undefined))
       openings.set(request.execution, pending.ok)
     else openings.delete(request.execution)
     if ('failure' in opened) return opened
@@ -337,8 +346,10 @@ export function createLoopRuntime<P, B extends ContentBlock>(
     const read = await deps.loops.journal.loadLoop({ principal, tenant, execution })
     if ('failure' in read) return read
     const folded = foldLoopRecord(read.ok.entries)
-    if (!('ok' in folded))
-      throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
+    if (!('ok' in folded)) {
+      const reason = `the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`
+      return fail({ kind: 'invalid', field: 'execution', reason })
+    }
     const { name, version } = folded.ok.adoption
     const resolved = await resolveLoop(deps.loops.definitions, { principal, tenant, name })
     if ('failure' in resolved) return resolved

@@ -1,13 +1,43 @@
-import type { Access, AgentExecutionId, ExecutionRevision } from '@omne-harness/agent-contract'
+import { setImmediate as yieldTurn } from 'node:timers/promises'
+import type {
+  Access,
+  AgentClock,
+  AgentExecutionId,
+  ExecutionRevision,
+  Failure,
+} from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { AgentDependencies } from '../construction.ts'
+import { diagnosticOf } from '../loop/diagnostic.ts'
 import {
   reconciliationDelayAt,
   reconciliationPacer,
   type ReconciliationPacer,
 } from '../loop/reconciliation.ts'
 
-type Reads<P> = Pick<AgentDependencies<P, ContentBlock>, 'journal' | 'cards'>
+type Reads<P> = Pick<AgentDependencies<P, ContentBlock>, 'journal' | 'cards' | 'clock'>
+type Waited = 'elapsed' | 'cancelled' | Failure
+
+export const clockDefect = (error: unknown): Failure => ({
+  kind: 'unavailable',
+  owner: '@omne-harness/agent#defect',
+  diagnostic: diagnosticOf(error),
+})
+
+/** Waits `ms` on the assembled clock: until its now plus `ms`. A clock that cannot tell the time answers its failure. */
+export async function waitOn(clock: AgentClock, ms: number, signal: AbortSignal): Promise<Waited> {
+  const now = await clock.now()
+  if ('failure' in now) return now.failure
+  const at = new Date(Date.parse(now.ok) + ms)
+  if (!Number.isFinite(at.getTime()) || at.getUTCFullYear() > 9999)
+    return {
+      kind: 'unavailable',
+      owner: 'agentClock',
+      diagnostic: 'check time exceeds the UTC instant range',
+    }
+  const waited = await clock.waitUntil(at.toISOString(), signal)
+  return 'failure' in waited ? waited.failure : waited.ok
+}
 
 /** How an idle drive waits: until the record moves, a person replies, it is poked, the fallback check is due or it ends. */
 export class ChangeWait<P> {
@@ -20,9 +50,8 @@ export class ChangeWait<P> {
   private readonly held: () => Promise<boolean>
   private cursor: string | null = null
   private poked: (() => void) | null = null
-  /** Whether a card is presented: a person's reply comes by the card port, not the record. */
+  private missed = false
   awaitsPerson = false
-  /** The revision the drive last read: the check comes later while it does not move. */
   revision: ExecutionRevision | null = null
 
   constructor(
@@ -47,23 +76,39 @@ export class ChangeWait<P> {
   }
 
   poke(): void {
-    this.poked?.()
+    if (this.poked === null) this.missed = true
+    else this.poked()
   }
 
-  async until(signal: AbortSignal): Promise<void> {
+  async until(signal: AbortSignal): Promise<Failure | null> {
+    if (this.missed) {
+      this.missed = false
+      return null
+    }
     const wait = new AbortController()
     const stop = () => wait.abort()
+    let deaf = false
+    let failed: Failure | null = null
     this.poked = stop
     signal.addEventListener('abort', stop, { once: true })
-    let timer: ReturnType<typeof setTimeout> | undefined
     // At each check the wait goes on while every callee still holds its call; it reads nothing.
-    const arm = () => {
-      timer = setTimeout(() => {
+    const checks = async (): Promise<Failure | null> => {
+      for (;;) {
+        const due = await this.due(wait.signal)
+        if (due !== 'elapsed') return due === 'cancelled' ? null : due
         this.pacer.timerWoke()
-        this.held().then(held => (held && !wait.signal.aborted ? arm() : stop()), stop)
-      }, this.delay())
+        // A check due at once, as with a zero delay, still lets the process take a turn before the next.
+        await yieldTurn()
+        const held = await this.held().catch(() => false)
+        if (!held || deaf || wait.signal.aborted) return null
+      }
     }
-    arm()
+    checks()
+      .catch((error: unknown) => clockDefect(error))
+      .then(failure => {
+        failed = failure
+        stop()
+      })
     if (this.awaitsPerson) this.replied(wait).catch(() => undefined)
     try {
       const pages = this.deps.journal.output.events({
@@ -74,7 +119,10 @@ export class ChangeWait<P> {
       })
       let heard = false
       for await (const page of pages) {
-        if (!('ok' in page) || page.ok.kind !== 'page') break
+        if (!('ok' in page) || page.ok.kind !== 'page') {
+          deaf = true
+          break
+        }
         this.cursor = page.ok.next
         heard = page.ok.events.length > 0
         if (heard) break
@@ -85,10 +133,15 @@ export class ChangeWait<P> {
     } catch (error) {
       if (!wait.signal.aborted) throw error
     } finally {
-      clearTimeout(timer)
+      stop()
       signal.removeEventListener('abort', stop)
       this.poked = null
     }
+    return failed
+  }
+
+  private due(signal: AbortSignal): Promise<Waited> {
+    return waitOn(this.deps.clock, this.delay(), signal)
   }
 
   private async replied(wait: AbortController): Promise<void> {

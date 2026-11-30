@@ -17,7 +17,8 @@ const warned = (w: W2World, prefix: string) => w.warnings.filter(text => text.st
 const stopped = (w: W2World) => warned(w, 'agent run stopped on a failure')
 const endedFailed = (w: W2World) => warned(w, 'agent run ended with a failure')
 
-// A Run whose execution the Journal refuses to let take its input, for good: its drive stops there.
+// A Run whose record refuses the take and every write after it: the node failure cannot be written as an end, so
+// the drive stops.
 async function refused(name: string) {
   const w = await openW2World({
     model: () => ({ parts: [replyText('reply', 'never asked')], reason: 'stop' }),
@@ -25,10 +26,11 @@ async function refused(name: string) {
   worlds.push(w)
   const journal = loopJournal(w) as { appendLoop: AgentLoopJournal<unknown>['appendLoop'] }
   const append = journal.appendLoop.bind(journal)
-  journal.appendLoop = input =>
-    String(input.operation) === 'loop-1-take'
-      ? Promise.resolve({ failure: STORAGE_REFUSED })
-      : append(input)
+  let refusing = false
+  journal.appendLoop = input => {
+    refusing ||= String(input.operation) === 'loop-1-take'
+    return refusing ? Promise.resolve({ failure: STORAGE_REFUSED }) : append(input)
+  }
   await w.createSession(name)
   await w.accept(`${name}-in`, 'hello')
   await w.until(() => stopped(w).length > 0)
@@ -41,7 +43,7 @@ async function attachmentOf(w: W2World, execution: AgentExecutionId) {
   return read.executionAttachment
 }
 
-describe('a run that stops on a node failure', () => {
+describe('a run that stops: its end cannot be written', () => {
   it('writes one named warn record through the host log', async () => {
     const { w, execution } = await refused('stops-once')
     const { instance } = await attachmentOf(w, execution)

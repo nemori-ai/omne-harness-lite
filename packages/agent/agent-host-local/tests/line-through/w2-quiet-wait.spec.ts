@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentLoopJournal } from '@omne-harness/agent-contract'
 import { loopJournal } from './loop-world.ts'
-import { openW2World, replyText, toolCallBlock, type W2World } from './w2-world.ts'
+import { nextCheck, openW2World, replyText, toolCallBlock, type W2World } from './w2-world.ts'
 
 const worlds: W2World[] = []
 afterEach(async () => {
@@ -47,10 +47,15 @@ describe('a loop execution that waits for the results of its Tool calls', () => 
       // The scope allows one call at a time: the second action of the batch waits behind the first.
       await w.until(() => w.tools.invoke.calls.length === 1)
       const asked = () => w.tools.queries.contact.calls.length
+      await nextCheck(w)
       await w.until(() => asked() >= 2, 15_000)
       const before = { ...touched }
       const from = asked()
-      await w.until(() => asked() >= from + 4, 20_000)
+      // Each check the clock brings asks Tool once more.
+      for (let check = 1; check <= 4; check += 1) {
+        await nextCheck(w)
+        await w.until(() => asked() >= from + check, 10_000)
+      }
       expect(touched).toEqual(before)
       expect(w.tools.invoke.calls).toHaveLength(1)
     } finally {

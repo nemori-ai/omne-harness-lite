@@ -330,6 +330,7 @@ const LONG_RUN_LIMITS = {
 
 const DEFAULT_DELAY_MS = 300
 const RELEASES_PER_SAVE = 3
+const QUIET_MS = 50
 
 export async function openW2World(options: W2Options) {
   const counters: RoundCounters = createRoundCounters()
@@ -569,11 +570,16 @@ export async function openW2World(options: W2Options) {
     },
   })
 
+  // A save releases the checks that follow it. The engine also checks on time alone (a dependency tried again, a
+  // callee asked whether it still holds a call, a control followed): while nothing is saved, time passes too, one
+  // near wait per quiet spell.
   let budget = 0
   let releases = 0
   let driving = true
+  let quietSince = Date.now()
   afterSave = () => {
     budget += RELEASES_PER_SAVE
+    quietSince = Date.now()
   }
   const nearWait = (): number | null => {
     const horizon = Date.parse(w.clock.now()) + 60_000
@@ -585,9 +591,11 @@ export async function openW2World(options: W2Options) {
   }
   const driver = (async () => {
     while (driving) {
-      const at = budget > 0 ? nearWait() : null
+      const quiet = Date.now() - quietSince >= QUIET_MS
+      const at = budget > 0 || quiet ? nearWait() : null
       if (at !== null) {
-        budget -= 1
+        if (budget > 0) budget -= 1
+        else quietSince = Date.now()
         releases += 1
         w.clock.advanceTo(new Date(at).toISOString())
       }
@@ -1077,6 +1085,12 @@ const HOST_SERVICES = {
   handoff: 'agentMessageHandoff',
   models: 'modelRuntime',
 } as const
+
+/** Brings the drive's next check: the world's clock moves only when told to, one reconciliation delay at a time. */
+export async function nextCheck(w: W2World): Promise<void> {
+  await w.until(() => w.clock.pending().length > 0, 10_000)
+  w.clock.advanceTo(new Date(Date.parse(w.clock.now()) + 1_000).toISOString())
+}
 
 /** A service the host reads on every call, as the engine and the current loop both meet it: a test replaces a method on it in place. */
 export function hostService<K extends keyof typeof HOST_SERVICES>(

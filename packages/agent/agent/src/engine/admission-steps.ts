@@ -59,7 +59,7 @@ export async function admitAsking<P, B extends ContentBlock>(
   if (last?.state === 'closed')
     return { kind: 'refused', reason: CLOSED_UNANSWERED, category: 'card-closed' }
   const asked = await askAdmission(host, read, last, ask, null)
-  if ('failure' in asked) return { kind: 'step', step: host.unless(asked.failure) }
+  if ('failure' in asked) return { kind: 'step', step: await host.unless(asked.failure) }
   const { decision, effectiveArguments, passage } = asked.ok
   if (decision.kind !== 'need-decision') return { kind: 'decided', decision, effectiveArguments }
   if (host.cards.repeats(read, view, place, decision.card))

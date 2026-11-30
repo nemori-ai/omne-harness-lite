@@ -180,6 +180,7 @@ describe('a program that asks for an action under a waiting call of the batch', 
     const verdict = asker(w, execution, parent)(1)
     await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
     person.reply = answered('allow-once')
+    w.cards.changes.emit()
     expect(await verdict).toEqual({ kind: 'allowed' })
     expect(w.cards.present.calls).toHaveLength(1)
     release()

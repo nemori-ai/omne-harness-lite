@@ -8,7 +8,7 @@ import {
 } from '@omne-harness/agent-contract'
 import { scriptedLoops, unchosenLoops } from '@omne-harness/agent-contract/testing'
 import { judgeMessage, parseMessageId } from '@omne-harness/message'
-import { fail } from '@omne-harness/operation-result'
+import { fail, succeed } from '@omne-harness/operation-result'
 import { afterEach, expect, it } from 'vitest'
 import {
   IDLE_MS,
@@ -27,15 +27,13 @@ afterEach(async () => {
   for (const host of opened.splice(0)) await host.dispose()
 })
 
-function initial(): AcceptedInput {
+function initial(text = 'hello'): AcceptedInput {
   const id = parseMessageId(`msg_${'a'.repeat(24)}`)
   if (!id.ok) throw new Error('invalid fixture message id')
   const judged = judgeMessage({
     role: 'user',
     id: id.value,
-    blocks: [
-      { kind: 'text', id: 'blk_1', visibility: { toHuman: true, toModel: true }, text: 'hello' },
-    ],
+    blocks: [{ kind: 'text', id: 'blk_1', visibility: { toHuman: true, toModel: true }, text }],
   })
   if (!('ok' in judged)) throw new Error('fixture message refused')
   return {
@@ -103,7 +101,7 @@ it('the loop engine keeps an opening slot out of idle reclamation, then releases
   expect(host.retired).toMatchObject([{ instance, reason: 'withdrawn' }])
 })
 
-it('the loop engine keeps the slot of an opening whose commit is unknown, and submits that opening again as it was', async () => {
+it('the loop engine keeps the slot of an opening whose commit is unknown, and submits that opening again as it was when asked the same', async () => {
   const execution = ok(decodeAgentExecutionId('unknown-opening'))
   const submitted: unknown[] = []
   let known = false
@@ -150,6 +148,19 @@ it('the loop engine keeps the slot of an opening whose commit is unknown, and su
   host.advance(IDLE_MS + 1)
   await turns()
   expect(host.retired).toEqual([])
+  const otherwise = (operation: string, text: string) =>
+    runtime.invoke({
+      ...caller('a'),
+      execution,
+      operation: ok(decodeAgentOperationId(operation)),
+      initial: [initial(text)],
+      grant: null,
+    })
+  expect(await otherwise('another-invoke', 'hello')).toMatchObject({ failure: { kind: 'busy' } })
+  expect(await otherwise('unknown-invoke', 'not the same')).toMatchObject({
+    failure: { kind: 'conflict' },
+  })
+  expect(submitted).toHaveLength(1)
   known = true
   ok(await invoke())
   expect(submitted).toHaveLength(2)
@@ -210,4 +221,30 @@ it('gives the instance back to idle reclamation once its loop execution has ende
   ])
   await turns()
   expect(host.retired).toMatchObject([{ instance, reason: 'withdrawn' }])
+})
+
+it('the loop engine answers the resume of an execution whose record does not fold, instead of throwing', async () => {
+  const execution = ok(decodeAgentExecutionId('unfolded-execution'))
+  const loops = scriptedLoops<unknown>({ stalled: () => new Promise<null>(() => undefined) })
+  const issuedFirst: LoopRecordEntry = {
+    kind: 'issued',
+    call: 1,
+    target: { kind: 'finish', outcome: { kind: 'complete' } },
+  }
+  // Session took the execution back: the attachment it resumes on stands.
+  const host = await openWorld({
+    loops: { ...loops, journal: recordedLoop(execution, [issuedFirst]) },
+    journal: port => ({ ...port, attach: async () => succeed(null) as never }),
+  })
+  opened.push(host)
+  const { instance } = ok(await host.provision.acquire(slotOf('a')))
+  const runtime = ok(await host.directory.resolve({ ...caller('a'), instance }))
+  const resumed = await runtime.resume({
+    ...caller('a'),
+    execution,
+    operation: ok(decodeAgentOperationId('unfolded-resume')),
+    recovery: null,
+    grant: null,
+  } as never)
+  expect(resumed).toMatchObject({ failure: { kind: 'invalid', field: 'execution' } })
 })

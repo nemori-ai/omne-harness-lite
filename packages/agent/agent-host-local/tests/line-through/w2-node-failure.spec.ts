@@ -133,8 +133,17 @@ it('retains a failed execution and hands its untaken input to the Run a new inpu
     awaitingPerson: true,
   })
   expect(w.modelCalls).toHaveLength(0)
-  // The fault ends the execution before it takes anything: its record is the failed end alone.
+  // The fault ends the execution before it takes anything: the end passes before_terminal, then it is written.
   expect(landed).toEqual([
+    { kind: 'agent-pass', call: 0, action: null, point: 'before_terminal', chain: [] },
+    {
+      kind: 'agent-passed',
+      call: 0,
+      action: null,
+      point: 'before_terminal',
+      outcome: 'go',
+      effect: null,
+    },
     {
       kind: 'finished',
       outcome: { kind: 'fail', failure: expect.objectContaining({ category: 'exception' }) },

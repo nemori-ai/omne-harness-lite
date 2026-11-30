@@ -644,6 +644,79 @@ describe('a session that chose a loop', () => {
     expect(JSON.stringify(await w.runEnd(ended.run))).toContain('did not take the veto')
   })
 
+  it('ends a node failure through the points of the end too: before_terminal under the execution, then its observers', async () => {
+    let runs = 0
+    const drifting: LoopScript = async call => {
+      runs += 1
+      await call('take')
+      const name = runs >= 3 ? 'list_files' : 'read_file'
+      await call('tool', { name, arguments: { path: 'README.md' } })
+      return call('finish', 'never reached on the record')
+    }
+    const atEnds: W2Options['enabledExtensions'] = {
+      async read(input) {
+        const position = input.position
+        const members =
+          position === 'before_terminal' || position === 'after_terminal'
+            ? [
+                {
+                  declaration: {
+                    ...GUARD,
+                    name: `at-${position}`,
+                    position,
+                    power: 'observe' as const,
+                  },
+                  implementation: GUARD_VERSION,
+                },
+              ]
+            : []
+        return succeed({
+          members,
+          basis: { owner: 'test', record: 'r', revision: '1', digest: 'test:r' },
+        })
+      },
+    }
+    const w = await openLooped({ drifting }, 'drifting', undefined, undefined, atEnds)
+    const heard: ExtensionInput[] = []
+    w.extensions.always(async () =>
+      succeed({
+        implementation: GUARD_VERSION,
+        invoke: async (input: ExtensionInput) => {
+          heard.push(input)
+          return { kind: 'output' as const, value: { kind: 'observed' } }
+        },
+      }),
+    )
+    const journal = w.ctx.get(agentLoopJournalKey) as
+      | { appendLoop: AgentLoopJournal<unknown>['appendLoop'] }
+      | undefined
+    if (journal === undefined) throw new Error('no loop journal is assembled')
+    const landed: LoopRecordEntry[] = []
+    const append = journal.appendLoop.bind(journal)
+    journal.appendLoop = async input => {
+      const answer = await append(input)
+      if ('ok' in answer) landed.push(...input.append)
+      return answer
+    }
+    await w.createSession('loop-drift-ends')
+    await w.runRound(1, 'read the readme', 30_000)
+    expect(await w.lastOutcome()).toBe('failed')
+    await w.until(() => heard.length >= 2, 15_000)
+    const atEnd = landed.filter(
+      entry =>
+        entry.kind === 'finished' ||
+        (entry.kind === 'agent-pass' &&
+          (entry.point === 'before_terminal' || entry.point === 'after_terminal')),
+    )
+    expect(atEnd).toMatchObject([
+      { kind: 'agent-pass', call: 0, point: 'before_terminal' },
+      { kind: 'agent-pass', call: 0, point: 'after_terminal' },
+      { kind: 'finished', outcome: { kind: 'fail', failure: { kind: 'node-failed' } } },
+    ])
+    expect(heard[0]?.subject).toMatchObject({ proposed: { kind: 'fail' } })
+    expect(heard[1]?.subject).toMatchObject({ terminal: { kind: 'fail' } })
+  })
+
   it('stops at the call where a replay asks otherwise than the record holds', async () => {
     let runs = 0
     const drifting: LoopScript = async call => {

@@ -64,9 +64,10 @@ describe('a reply message admission rejects', () => {
       heard.push(await call('model'))
       return call('finish')
     }
+    // The backoff is a wait of the engine, on the clock the assembly gives it: it is measured on that clock.
     const at: number[] = []
     const model: ModelScript = () => {
-      at.push(Date.now())
+      at.push(Date.parse(w.clock.now()))
       return at.length === 1
         ? {
             parts: [replyText('rough', 'rough'), toolCallBlock('call-rough')],

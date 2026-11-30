@@ -38,13 +38,14 @@ export class ControlSteps<P, B extends ContentBlock> {
     this.host = host
   }
 
-  /** Sends the next accepted control on a call that has not reached its callee yet; null when every one has. */
+  // A control not concluded is owed: the normal end waits for it, since Session hears no stage after the end.
   async forward(read: LoopRecordRead): Promise<Step | null> {
     const { deps, access, execution } = this.host
+    this.host.controlsOwed = false
     for (const record of read.controls) {
       const { stages } = record
-      if (stages['producer-confirmed'] !== undefined || stages['physically-stopped'] !== undefined)
-        continue
+      if (stages['producer-confirmed']?.state === 'reached') continue
+      if (stages['physically-stopped']?.state === 'reached') continue
       const tool = toolControlOf(record)
       const advanced =
         record.modelInvocation !== undefined
@@ -53,7 +54,8 @@ export class ControlSteps<P, B extends ContentBlock> {
             ? null
             : await advanceToolControl(deps, access, execution, tool)
       if (advanced === null) continue
-      return 'failure' in advanced ? this.host.unless(advanced.failure) : 'progress'
+      if ('failure' in advanced) return this.host.unless(advanced.failure)
+      this.host.controlsOwed = true
     }
     return null
   }

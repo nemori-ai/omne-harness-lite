@@ -17,6 +17,7 @@ import { contactMainCall } from '../loop/contact.ts'
 import { invocationParts, stepOf } from '../loop/identities.ts'
 import { noReplyReason } from '../loop/model-result.ts'
 import { beforeModelCall, preparedBy } from '../loop/extension-positions.ts'
+import { clockDefect, waitOn } from './change-wait.ts'
 import { lastAnswered } from './compact-steps.ts'
 import type { AskedEntry, LoopDrive, Step } from './drive.ts'
 import {
@@ -54,7 +55,8 @@ export class ModelSteps<P, B extends ContentBlock> {
     const inputs = read.inputBatch
     if (inputs === null)
       return this.host.halt('invariant', `call ${call}: model() before any take()`)
-    await this.backoff(read, call)
+    const untimed = await this.backoff(read, call)
+    if (untimed !== null) return { kind: 'lost', failure: untimed }
     if (this.host.signal.aborted) return 'idle'
     const advance = this.host.authority
     const conditions = await this.host.deps.conditions.read({
@@ -237,7 +239,7 @@ export class ModelSteps<P, B extends ContentBlock> {
       throw new TypeError(`call ${call} was issued without its model effect`)
     const pending = effect.pending
     const received = await modelReceived(this.host.deps, this.host.at(), pending)
-    if ('failure' in received) return { kind: 'lost', failure: received.failure }
+    if ('failure' in received) return this.host.unless(received.failure)
     if (received.ok !== null) return this.feed(read, call, pending, received.ok)
     const request = this.modelRequests.get(call)
     const known = this.acceptance.get(action)
@@ -347,10 +349,14 @@ export class ModelSteps<P, B extends ContentBlock> {
   }
 
   // After a reply was rejected, the next model call waits the configured denial backoff first; once per call.
-  private async backoff(read: LoopRecordRead, call: number): Promise<void> {
-    if (this.backedOff.has(call)) return
+  private async backoff(read: LoopRecordRead, call: number): Promise<Failure | null> {
+    if (this.backedOff.has(call)) return null
     this.backedOff.add(call)
-    if (rejectedInARow(read.entries) > 0) await pause(this.host.backoffMs, this.host.signal)
+    if (rejectedInARow(read.entries) === 0) return null
+    const waited = await waitOn(this.host.deps.clock, this.host.backoffMs, this.host.signal).catch(
+      clockDefect,
+    )
+    return typeof waited === 'object' ? waited : null
   }
 
   private async feed(
@@ -360,7 +366,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     entry: ReceivedEntry,
   ): Promise<Step> {
     const result = await modelResultOf(this.host.deps, this.host.at(), call, entry)
-    if ('failure' in result) return { kind: 'lost', failure: result.failure }
+    if ('failure' in result) return this.host.unless(result.failure)
     const { producer } = result.ok.produced
     if (result.ok.kind === 'reply' && producer.kind === 'model') {
       const model = producer.call
@@ -436,12 +442,6 @@ function rejectedInARow(entries: readonly LoopRecordEntry[]): number {
   const kept = replies.findLastIndex(kind => kind !== 'rejected')
   return replies.length - 1 - kept
 }
-
-const pause = (ms: number, signal: AbortSignal) =>
-  new Promise<void>(resolve => {
-    const timer = setTimeout(resolve, ms)
-    signal.addEventListener('abort', () => (clearTimeout(timer), resolve()), { once: true })
-  })
 
 /** The compaction the history adopted for the compact call answered last before this model call, if it was one. */
 function resumeOf(

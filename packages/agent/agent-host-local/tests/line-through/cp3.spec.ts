@@ -180,10 +180,18 @@ describe('CP3: from a Session input to the save of the Model result on the sessi
     }
     let saved = await unmoved()
     await until(async () => (saved ??= await unmoved()) !== null)
+    // The drive hears a saved result through the record and may have taken it in already: the call's consumption is
+    // then on what it fed, not on an effect still open.
     const effect = saved!.effects.find(item => item.pending.kind === 'model')
-    if (effect === undefined || effect.pending.kind !== 'model') throw new Error('no Model call')
+    const fed = saved!.entries.find(
+      entry => entry.kind === 'fed' && entry.answer.kind === 'received',
+    )
+    const consumption =
+      effect?.pending.consumption ??
+      (fed?.kind === 'fed' && fed.answer.kind === 'received' ? fed.answer.consumption : undefined)
+    if (consumption === undefined) throw new Error('no Model call')
     expect(await entriesOf(w.freshEntries(), { ...agent, execution })).toEqual([
-      expect.objectContaining({ kind: 'received', consumption: effect.pending.consumption }),
+      expect.objectContaining({ kind: 'received', consumption }),
     ])
 
     const messages = async (): Promise<string[]> => {

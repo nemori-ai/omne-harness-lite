@@ -98,7 +98,7 @@ export class ResultSteps<P, B extends ContentBlock> {
     const step = await this.host.write(read, call, phase, { append: [landed], ...said.parts })
     if (step !== 'progress') return step === 'changed' ? 'idle' : step
     const again = await this.host.deps.loops.journal.loadLoop(this.host.at())
-    if ('failure' in again) return { kind: 'lost', failure: again.failure }
+    if ('failure' in again) return this.host.unless(again.failure)
     return this.processedBy(again.ok, at, processing)
   }
 

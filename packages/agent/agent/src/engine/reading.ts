@@ -7,17 +7,18 @@ import type {
   LoopCall,
   LoopData,
   LoopFailureCause,
+  LoopFinishTarget,
   LoopRecordEntry,
   LoopRecordView,
 } from '@omne-harness/agent-contract'
 
 // What the engine reads off results and records: answers for the decider, whether an end is asked, what ends the execution.
 
-export const isAskedEnd = (call: LoopCall): boolean =>
-  call.kind === 'issued' &&
-  !call.fed &&
-  call.target.kind === 'finish' &&
-  call.target.outcome.kind === 'complete'
+type AskedEnd = Extract<LoopCall, { kind: 'issued' }> & Readonly<{ target: LoopFinishTarget }>
+
+/** An end the script asked, complete or failed, that is not written yet. */
+export const isAskedEnd = (call: LoopCall): call is AskedEnd =>
+  call.kind === 'issued' && !call.fed && call.target.kind === 'finish'
 
 export const textOf = (message: Message): string =>
   message.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n')

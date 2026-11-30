@@ -1,6 +1,7 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
   loopObligations,
+  type DurableEvidence,
   type Failure,
   type LoopRecordEntry,
   type LoopRecordRead,
@@ -26,8 +27,10 @@ const endAt = (call: number, position: 'before_terminal' | 'after_terminal') =>
 
 const NOT_TAKEN = 'the session holds input not taken'
 
-// How a loop execution ends: the end is asked, passes before_terminal, is written with the observers of the end
-// pinned, and those run after it.
+const conclusionOf = (outcome: Ending, cause: DurableEvidence) =>
+  outcome.kind === 'complete' ? ({ kind: 'complete' } as const) : { kind: outcome.kind, cause }
+
+// How a loop execution ends: asked, through before_terminal, written with its observers pinned, then they run.
 export class EndSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
 
@@ -43,14 +46,12 @@ export class EndSteps<P, B extends ContentBlock> {
     reply: string | null = null,
   ): Promise<Step> {
     if (loopObligations(view).length > 0) return 'idle'
-    const finished: LoopRecordEntry = { kind: 'finished', outcome }
-    if (call === undefined) return this.host.commit(read, 0, 'stopped', { append: [finished] })
+    if (call === undefined) return this.stopped(read, outcome)
     const issued: LoopRecordEntry = {
       kind: 'issued',
       call,
       target: { kind: 'finish', outcome: outcome.kind === 'fail' ? outcome : { kind: 'complete' } },
     }
-    // The reply enters history by its own Session participation; the end is asked next.
     if (reply !== null) {
       const said = this.reply(call, reply)
       return this.host.commit(read, call, 'reply', {
@@ -64,37 +65,55 @@ export class EndSteps<P, B extends ContentBlock> {
         },
       })
     }
-    if (outcome.kind === 'complete')
-      return this.host.commit(read, call, 'ask-end', { append: [issued] })
-    const observers = await this.observers(read, call)
-    if ('failure' in observers) return this.host.unless(observers.failure)
-    const step = await this.host.write(read, call, 'finish', {
-      append: [issued, ...observers.ok, finished],
-    })
-    return step === 'changed' ? 'idle' : step
+    return this.host.commit(read, call, 'ask-end', { append: [issued] })
   }
 
-  // A complete end asked and not answered yet: it passes before_terminal, then is written once Session lets the run end.
-  async close(read: LoopRecordRead, call: number): Promise<Step> {
+  // An asked end passes before_terminal; only a complete one waits for input not taken; a veto goes to the script.
+  async close(read: LoopRecordRead, call: number, outcome: Ending): Promise<Step> {
     const { deps } = this.host
-    const held = await deps.journal.inputs({ ...this.host.at(), watermark: read.inputWatermark })
-    if ('failure' in held) return { kind: 'lost', failure: held.failure }
-    if (held.ok.batch.ordered.length > 0) return this.vetoed(read, call, NOT_TAKEN)
+    if (outcome.kind === 'complete') {
+      const held = await deps.journal.inputs({ ...this.host.at(), watermark: read.inputWatermark })
+      if ('failure' in held) return this.host.unless(held.failure)
+      if (held.ok.batch.ordered.length > 0) return this.vetoed(read, call, NOT_TAKEN)
+    }
     const basis = agentEvidence(`${this.host.execution}/loop/call-${call}/finish`)
-    const subject = { proposed: { kind: 'complete' } as const, basis }
-    const passed = await this.host.pass(read, call, null, endAt(call, 'before_terminal'), subject)
+    const proposed = conclusionOf(outcome, basis)
+    const passed = await this.host.pass(read, call, null, endAt(call, 'before_terminal'), {
+      proposed,
+      basis,
+    })
     if (typeof passed !== 'object' || !('effect' in passed)) return passed
     if (passed.effect.route === 'vetoed') return this.vetoed(read, call, vetoReason(passed.effect))
-    const finished: LoopRecordEntry = { kind: 'finished', outcome: { kind: 'complete' } }
-    const observers = await this.observers(read, call)
-    if ('failure' in observers) return this.host.unless(observers.failure)
-    const step = await this.host.write(read, call, 'finish', {
-      append: [...observers.ok, finished],
-    })
+    const step = await this.written(read, call, outcome)
     return step === 'changed' ? this.refused(read) : step
   }
 
-  // The observers of the end are pinned in the commit that writes it: the Journal holds the record until they ran.
+  // After a node failure the end passes before_terminal at call 0; nothing is left to take a veto, so it goes on.
+  private async stopped(read: LoopRecordRead, outcome: Ending): Promise<Step> {
+    const basis = agentEvidence(`${this.host.execution}/loop/stopped`, outcome)
+    const place = { ...endAt(0, 'before_terminal'), id: `${this.host.execution}/before_terminal` }
+    const proposed = conclusionOf(outcome, basis)
+    const passed = await this.host.pass(read, 0, null, place, { proposed, basis })
+    if (typeof passed !== 'object' || !('effect' in passed)) return passed
+    const step = await this.written(read, 0, outcome)
+    return step === 'changed' ? 'progress' : step
+  }
+
+  // Every call has its result by now; a control still owed holds a normal end, as Session hears no stage after it.
+  private async written(
+    read: LoopRecordRead,
+    call: number,
+    outcome: Ending,
+  ): Promise<Step | 'changed'> {
+    if (this.host.controlsOwed) return 'idle'
+    const observers = await this.observers(read, call)
+    if ('failure' in observers) return this.host.unless(observers.failure)
+    const finished: LoopRecordEntry = { kind: 'finished', outcome }
+    return this.host.write(read, call, call === 0 ? 'stopped' : 'finish', {
+      append: [...observers.ok, finished],
+    })
+  }
+
   private async observers(
     read: LoopRecordRead,
     call: number,

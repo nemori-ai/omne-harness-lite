@@ -9,7 +9,7 @@ export async function stillHeld<P, B extends ContentBlock>(
   drive: LoopDrive<P, B>,
   read: LoopRecordRead | null,
 ): Promise<boolean> {
-  if (read === null || drive.dependency) return false
+  if (read === null || drive.dependency || drive.controlsOwed) return false
   let asked = 0
   for (const { action, pending } of read.effects) {
     if (pending.kind === 'model') {

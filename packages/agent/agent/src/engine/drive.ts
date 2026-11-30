@@ -1,7 +1,6 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import { resolveToolInvocationRef } from '@omne-harness/tool-contract'
 import {
-  decodeAgentOperationId,
   decodePassageId,
   toolActionOf,
   foldLoopRecord,
@@ -52,6 +51,7 @@ import { BatchSteps } from './batch-steps.ts'
 import { CardSteps, plainData } from './card-steps.ts'
 import type { AgentMeasurer } from '../measure.ts'
 import { Answers } from './answers.ts'
+import { Writes, type Committed } from './writes.ts'
 import { ChangeWait } from './change-wait.ts'
 import { stillHeld } from './holding.ts'
 import { CompactSteps } from './compact-steps.ts'
@@ -119,9 +119,13 @@ export type LoopEngineDependencies<P, B extends ContentBlock> = Pick<
 > &
   Readonly<{ loops: LoopEnginePorts<P> }>
 
-export type Step = 'progress' | 'idle' | 'ended' | Readonly<{ kind: 'lost'; failure: Failure }>
+export type Step =
+  | 'progress'
+  | 'idle'
+  | 'ended'
+  | 'yielded'
+  | Readonly<{ kind: 'lost'; failure: Failure }>
 const isLost = (step: Step): boolean => typeof step === 'object'
-type Committed = Step | 'changed'
 export type Commit = Partial<
   Pick<
     LoopJournalCommit<unknown>,
@@ -142,7 +146,6 @@ export type DriveFor<P> = Readonly<{
   authority: Authority
   scope: DurableEvidence
   loop: LoopDefinition
-  /** How long the next model call waits after a model reply was rejected. */
   backoffMs: number
   compactionProvider: CompactionProviderBinding
   delaysMs: readonly number[]
@@ -174,13 +177,16 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly loop: LoopDefinition
   readonly backoffMs: number
   readonly compactionProvider: CompactionProviderBinding
-  private readonly endedFailed: (failure: LoopFailure) => void
+  readonly endedFailed: (failure: LoopFailure) => void
   private readonly measurer: AgentMeasurer
   private stopped: LoopFailure | null = null
   private lastRead: LoopRecordRead | null = null
   private readonly held = () => stillHeld(this, this.lastRead)
-  /** Whether the last step stopped on a dependency that was not there: the next check steps to try again. */
   dependency = false
+  /** A control waits on its callee: the record does not end, and each check steps to follow it. */
+  controlsOwed = false
+  private revoked = false
+  readonly writes: Writes<P, B> = new Writes(this)
   private readonly news: ChangeWait<P>
   reached = 0
   private readonly urgent: Urgent[] = []
@@ -220,11 +226,17 @@ export class LoopDrive<P, B extends ContentBlock> {
     let ended: Step = 'idle'
     while (!signal.aborted && (await this.handed()) === false) {
       ended = await this.measurer.segment('run', this.execution, () => this.advance(), isLost)
-      if (ended === 'ended' || typeof ended === 'object') break
-      if (ended === 'idle') await this.news.until(signal)
+      if (ended === 'ended' || ended === 'yielded' || typeof ended === 'object') break
+      // A wait the clock cannot time stops the drive; the next stimulus drives the execution again.
+      const untimed = ended === 'idle' ? await this.news.until(signal) : null
+      if (untimed !== null) {
+        ended = { kind: 'lost', failure: untimed }
+        break
+      }
     }
     const failure = typeof ended === 'object' ? ended.failure : null
-    this.handover.answer(fail(failure ?? { kind: signal.aborted ? 'stale-advance' : 'terminal' }))
+    const gone = signal.aborted || ended === 'yielded'
+    this.handover.answer(fail(failure ?? { kind: gone ? 'stale-advance' : 'terminal' }))
     return failure
   }
 
@@ -238,6 +250,11 @@ export class LoopDrive<P, B extends ContentBlock> {
   private async handed(): Promise<boolean> {
     const asked = this.handover.pending
     if (asked === null) return false
+    const operation = this.writes.pending
+    if (operation !== null) {
+      this.handover.answer(fail({ kind: 'commit-unknown', operation }))
+      return false
+    }
     const detached = await this.detach(asked)
     this.handover.answer(detached)
     return 'ok' in detached
@@ -257,8 +274,10 @@ export class LoopDrive<P, B extends ContentBlock> {
 
   private async step(): Promise<Step> {
     this.dependency = false
+    const recognised = await this.writes.recognise()
+    if (recognised !== null) return recognised
     const read = await this.deps.loops.journal.loadLoop(this.at())
-    if ('failure' in read) return { kind: 'lost', failure: read.failure }
+    if ('failure' in read) return this.unless(read.failure)
     const folded = foldLoopRecord(read.ok.entries)
     if (!('ok' in folded))
       throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
@@ -267,6 +286,13 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.lastRead = read.ok
     this.reached = view.calls.length
     this.news.awaitsPerson = view.cards.some(card => card.state === 'presented')
+    if (this.revoked) {
+      const attached = read.ok.executionAttachment?.executionAttachment
+      if (attached !== this.authority.executionAttachment) return 'yielded'
+      const cancelling = read.ok.controls.some(control => control.command.kind === 'cancel')
+      if (view.state.kind === 'open' && !cancelling) return 'idle'
+      this.revoked = false
+    }
     if (view.state.kind === 'finished') return this.ends.observe(read.ok, view)
     const reprocessed = await this.results.reprocess(read.ok)
     if (reprocessed !== null) return reprocessed
@@ -338,16 +364,16 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (pending.length > 0) return 'idle'
     const asked = view.calls.find(isAskedEnd)
     if (asked !== undefined && loopObligations(view).length === 0)
-      return this.ends.close(read.ok, asked.call)
+      return this.ends.close(read.ok, asked.call, asked.target.outcome)
     const answers = await this.answers.of(read.ok, view)
-    if ('failure' in answers) return { kind: 'lost', failure: answers.failure }
+    if ('failure' in answers) return this.unless(answers.failure)
     const woke = await wake(this.deps.loops.programs, {
       ...this.at(),
       source: this.loop.source,
       view,
       answers: answers.ok,
     })
-    if ('failure' in woke) return { kind: 'lost', failure: woke.failure }
+    if ('failure' in woke) return this.unless(woke.failure)
     switch (woke.ok.kind) {
       case 'waiting':
         return 'idle'
@@ -515,7 +541,7 @@ export class LoopDrive<P, B extends ContentBlock> {
 
   private async take(read: LoopRecordRead, call: number): Promise<Step> {
     const taken = await this.deps.journal.inputs({ ...this.at(), watermark: read.inputWatermark })
-    if ('failure' in taken) return { kind: 'lost', failure: taken.failure }
+    if ('failure' in taken) return this.unless(taken.failure)
     const advance = this.authority
     const conditions = await this.deps.conditions.read({ ...this.access, advance, previous: null })
     if ('failure' in conditions) return this.unless(conditions.failure)
@@ -560,7 +586,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     const consumer = loopConsumer(this.execution, action)
     const input = { ...this.at(), action, ...tool, consumer }
     const described = await requests.describe(input)
-    if ('failure' in described) return { kind: 'lost', failure: described.failure }
+    if ('failure' in described) return this.unless(described.failure)
     if (described.ok.kind === 'answered') return blocked('tool-requests', described.ok.text)
     const definition = described.ok.definition.adoption
     const place = { id: `${action}/before_action`, action, position: 'before_action' as const }
@@ -591,7 +617,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (decision.kind === 'deny') return blocked('admission', decision.reason)
     if (decision.kind !== 'allow') return 'idle'
     const prepared = await requests.prepare({ ...input, effectiveArguments, definition })
-    if ('failure' in prepared) return { kind: 'lost', failure: prepared.failure }
+    if ('failure' in prepared) return this.unless(prepared.failure)
     const fixed = await this.deps.materials.preserve({
       ...this.at(),
       identity: `${this.execution}/${action}/request`,
@@ -638,12 +664,12 @@ export class LoopDrive<P, B extends ContentBlock> {
     const { call } = issued
     const { material: source, ...expected } = entry
     const material = await this.deps.materials.read({ ...this.access, source })
-    if ('failure' in material) return { kind: 'lost', failure: material.failure }
+    if ('failure' in material) return this.unless(material.failure)
     const delivery = readToolDeliveryMaterial(this.access, material.ok, expected)
     if (delivery?.kind !== 'placeholder')
       throw new TypeError(`the placeholder of call ${call} is not readable`)
     const act = await this.actionOf(issued, pending)
-    if ('failure' in act) return { kind: 'lost', failure: act.failure }
+    if ('failure' in act) return this.unless(act.failure)
     const tool = minted(resolveToolInvocationRef(pending.reference, this.access.tenant), 'call')
     const notice = placeholderCandidate(this.execution, act.ok, tool.call, delivery.source)
     const text = notice.blocks
@@ -705,7 +731,7 @@ export class LoopDrive<P, B extends ContentBlock> {
       ...this.at(),
       consumption: pending.consumption,
     })
-    if ('failure' in received) return { kind: 'lost', failure: received.failure }
+    if ('failure' in received) return this.unless(received.failure)
     const delivered = (kind: 'placeholder' | 'result') =>
       received.ok.find(item => item.delivery.producer === 'tool' && item.delivery.key.kind === kind)
     const placeholder = delivered('placeholder')
@@ -715,13 +741,13 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (entry !== undefined && pending.association === 'associated') {
       const { material: source, ...expected } = entry
       const material = await this.deps.materials.read({ ...this.access, source })
-      if ('failure' in material) return { kind: 'lost', failure: material.failure }
+      if ('failure' in material) return this.unless(material.failure)
       const delivery = readToolDeliveryMaterial(this.access, material.ok, expected)
       if (delivery?.kind !== 'result')
         throw new TypeError(`the result of call ${call} is not readable`)
       const result = toolResultOf(this.access.tenant, pending.reference, delivery)
       const act = await this.actionOf(issued, pending)
-      if ('failure' in act) return { kind: 'lost', failure: act.failure }
+      if ('failure' in act) return this.unless(act.failure)
       const candidate = toolResultCandidate(this.execution, act.ok, delivery.value.content)
       const { id } = act.ok
       const place = { id: `${id}/after_action`, action: id, position: 'after_action' } as const
@@ -793,8 +819,10 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (pending.kind !== 'tool')
       throw new TypeError(`${effect.action} hands a non-tool effect to Tool`)
     const kept = await this.deps.materials.read({ ...this.access, source: pending.fixed })
-    if ('failure' in kept)
-      return kept.failure.kind === 'unavailable' ? 'idle' : { kind: 'lost', failure: kept.failure }
+    if ('failure' in kept) {
+      const step = await this.unless(kept.failure)
+      return step === 'progress' || step === 'ended' ? 'idle' : step
+    }
     const request = fixedRequestOf(kept.ok)
     if (request === null)
       throw new TypeError(`${effect.action} keeps a Tool request that is not one`)
@@ -852,7 +880,6 @@ export class LoopDrive<P, B extends ContentBlock> {
     return 'idle'
   }
 
-  /** Every wait as the commit leaves it: the producers of the open calls, then the cards a person has before them. */
   waitsOf(
     read: LoopRecordRead,
     open: ReadonlySet<ActionId>,
@@ -879,7 +906,6 @@ export class LoopDrive<P, B extends ContentBlock> {
     return new Set(loopObligations(view).flatMap(owed => ('action' in owed ? [owed.action] : [])))
   }
 
-  // The veto a finish of this call was answered with, when the decider ended without asking anything after it.
   private unTakenVeto(view: LoopRecordView, call: number): string | null {
     const recorded = view.calls[call - 1]
     if (recorded?.kind !== 'issued' || recorded.target.kind !== 'finish' || !recorded.fed)
@@ -893,31 +919,8 @@ export class LoopDrive<P, B extends ContentBlock> {
     return committed === 'changed' ? 'idle' : committed
   }
 
-  async write(
-    read: LoopRecordRead,
-    call: number,
-    phase: string,
-    change: Commit,
-  ): Promise<Committed> {
-    const operation = minted(decodeAgentOperationId(`loop-${call}-${phase}`), phase)
-    const committed = await this.deps.loops.journal.appendLoop({
-      ...this.at(),
-      operation,
-      authority: this.authority,
-      expected: read.revision,
-      append: [],
-      events: [],
-      effects: [],
-      caller: { kind: 'none' },
-      ...change,
-    })
-    if (!('failure' in committed)) {
-      const ended = change.append?.find(entry => entry.kind === 'finished')
-      if (ended?.kind === 'finished' && ended.outcome.kind === 'fail')
-        this.endedFailed(ended.outcome.failure)
-      return 'progress'
-    }
-    return committed.failure.kind === 'changed' ? 'changed' : this.unless(committed.failure)
+  write(read: LoopRecordRead, call: number, phase: string, change: Commit): Promise<Committed> {
+    return this.writes.write(read, call, phase, change)
   }
 
   // A local exception is a node fault: the first one ends the execution failed, one while ending stops the drive.
@@ -926,14 +929,41 @@ export class LoopDrive<P, B extends ContentBlock> {
     return this.halt('exception', diagnosticOf(error))
   }
 
-  unless(failure: Failure): Step {
-    if (failure.kind !== 'unavailable') return { kind: 'lost', failure }
-    this.dependency = true
-    return 'idle'
+  // Each kind of failure a port answers has one handling, whichever port it came from.
+  unless(failure: Failure): Step | Promise<Step> {
+    switch (failure.kind) {
+      case 'unavailable':
+      case 'not-ready':
+      case 'busy':
+      case 'commit-unknown':
+        this.dependency = true
+        return 'idle'
+      case 'changed':
+        return 'progress'
+      case 'stale-advance':
+        this.revoked = true
+        return 'idle'
+      case 'terminal':
+        return 'ended'
+      // The Agent's own refusal is no node fault: the drive stops and the execution waits for a later attachment.
+      case 'denied':
+      case 'reclaimed':
+        return { kind: 'lost', failure }
+      case 'invalid':
+      case 'conflict':
+      case 'unsupported':
+        if (this.stopped !== null) return { kind: 'lost', failure }
+        return this.halt('rejected', JSON.stringify(failure), failure.kind)
+    }
   }
 
-  halt(category: NodeCategory, diagnostic: string): Promise<Step> {
-    return this.stop(nodeFailure(category, diagnostic))
+  halt(
+    category: NodeCategory,
+    diagnostic: string,
+    kind: Failure['kind'] = 'invalid',
+  ): Promise<Step> {
+    if (this.stopped !== null) return Promise.resolve('progress')
+    return this.stop({ kind: 'node-failed', category, failureKind: kind, diagnostic })
   }
 
   private async stop(failure: Unstamped): Promise<Step> {

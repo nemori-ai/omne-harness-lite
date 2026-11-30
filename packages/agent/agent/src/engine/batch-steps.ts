@@ -88,7 +88,7 @@ export class BatchSteps<P, B extends ContentBlock> {
   ): Promise<Step> {
     const { call } = batch
     const proposed = await this.proposed(batch, index)
-    if ('failure' in proposed) return { kind: 'lost', failure: proposed.failure }
+    if ('failure' in proposed) return this.host.unless(proposed.failure)
     const { action, act } = proposed.ok
     if (verdict?.kind !== 'denied') throw new TypeError(`call ${call} denies ${action} unjudged`)
     const last = this.host.cards.rounds(this.host.folded(read), admissionPlace(call, action)).at(-1)
@@ -115,7 +115,7 @@ export class BatchSteps<P, B extends ContentBlock> {
     const { host } = this
     const { call } = batch
     const proposed = await this.proposed(batch, index)
-    if ('failure' in proposed) return { kind: 'lost', failure: proposed.failure }
+    if ('failure' in proposed) return this.host.unless(proposed.failure)
     const { action, original } = proposed.ok
     const requests = host.deps.toolRequests
     if (requests === undefined) throw new TypeError(`call ${call} sends with no request source`)
@@ -204,7 +204,7 @@ export class BatchSteps<P, B extends ContentBlock> {
       ...this.host.at(),
       consumption: pending.consumption,
     })
-    if ('failure' in received) return { kind: 'lost', failure: received.failure }
+    if ('failure' in received) return this.host.unless(received.failure)
     const delivered = (kind: 'placeholder' | 'result') =>
       received.ok.find(item => item.delivery.producer === 'tool' && item.delivery.key.kind === kind)
     const placeholder = delivered('placeholder')
@@ -247,7 +247,7 @@ export class BatchSteps<P, B extends ContentBlock> {
     entry: ReceivedEntry,
   ): Promise<Step> {
     const notice = await this.placeholderOf(batch, index, entry)
-    if ('failure' in notice) return { kind: 'lost', failure: notice.failure }
+    if ('failure' in notice) return this.host.unless(notice.failure)
     const { message, call, result } = notice.ok
     const source = { kind: 'tool-result' as const, action: act.action, call, result }
     const at = { call: batch.call, slot: `message-${index}`, source }
@@ -272,13 +272,13 @@ export class BatchSteps<P, B extends ContentBlock> {
     const { host } = this
     const { material: source, ...expected } = entry
     const material = await host.deps.materials.read({ ...host.access, source })
-    if ('failure' in material) return { kind: 'lost', failure: material.failure }
+    if ('failure' in material) return this.host.unless(material.failure)
     const delivery = readToolDeliveryMaterial(host.access, material.ok, expected)
     if (delivery?.kind !== 'result')
       throw new TypeError(`the result of ${act.action} is not readable`)
     const result = toolResultOf(host.access.tenant, pending.reference, delivery)
     const proposed = await this.proposed(batch, index)
-    if ('failure' in proposed) return { kind: 'lost', failure: proposed.failure }
+    if ('failure' in proposed) return this.host.unless(proposed.failure)
     const candidate = toolResultCandidate(host.execution, proposed.ok.act, delivery.value.content)
     const id = act.action
     const place = { id: `${id}/after_action`, action: id, position: 'after_action' } as const

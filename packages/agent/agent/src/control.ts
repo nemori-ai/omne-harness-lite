@@ -357,6 +357,12 @@ export async function advanceToolControl<P>(
   }
   if (record.stages['physically-stopped']?.state === 'reached') return succeed(undefined)
   if (record.stages['producer-confirmed']?.state === 'reached') return succeed(undefined)
+  // A call Tool reports settled has stopped: what the control asks of it is done, whatever Tool answers the control.
+  const contact = await ports.tools.queries
+    .contact({ ...access, reference: record.toolInvocation })
+    .catch(() => null)
+  if (contact !== null && 'ok' in contact && contact.ok.kind === 'settled')
+    return save('physically-stopped', 'reached', contact.ok, null, '/settled')
   if (record.stages['producer-confirmed']?.state === 'unresolved') return reconcileAttempt()
   const requesting = await save('producer-confirmed', 'unresolved', { kind: 'requesting' }, null)
   if ('failure' in requesting) return requesting
@@ -389,8 +395,7 @@ export async function advanceAcceptedControl<P>(
   execution: AgentExecutionId,
   operation: AgentOperationId,
 ): Promise<Outcome<void, Failure>> {
-  // A writer hands its whole control request in; each port gets the access alone, so the control's
-  // operation never names a material, a Tool command or a read of its own.
+  // Each port gets the access alone: a control's operation never names a material, command or read of its own.
   const access: Access<P> = { principal: given.principal, tenant: given.tenant }
   const loaded = await ports.journal.load({ ...access, execution })
   if ('failure' in loaded) return loaded
