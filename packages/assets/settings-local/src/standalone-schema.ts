@@ -30,16 +30,18 @@ export const StandaloneMutationSchema = z.discriminatedUnion('kind', [
       .max(Number.MAX_SAFE_INTEGER - 1)
       .nullable(),
   }),
-  z.strictObject({
-    kind: z.literal('retire'),
-    operationId: SettingsIdSchema,
-    target: SettingsTargetSchema,
-    expectedRevision: z
-      .number()
-      .int()
-      .nonnegative()
-      .max(Number.MAX_SAFE_INTEGER - 1),
-  }),
+  ...(['retire', 'withdraw', 'restore'] as const).map(kind =>
+    z.strictObject({
+      kind: z.literal(kind),
+      operationId: SettingsIdSchema,
+      target: SettingsTargetSchema,
+      expectedRevision: z
+        .number()
+        .int()
+        .nonnegative()
+        .max(Number.MAX_SAFE_INTEGER - 1),
+    }),
+  ),
 ])
 export const StandaloneRecordSchema = z.strictObject({
   projection: SettingsTargetProjectionSchema.omit({ sources: true, enabled: true }).extend({
@@ -47,6 +49,8 @@ export const StandaloneRecordSchema = z.strictObject({
     publicationRef: StandalonePublicationRefSchema.nullable(),
   }),
   retired: z.boolean(),
+  /** Withdrawn by its owner: out like a retired one, and the owner can restore it. */
+  withdrawn: z.literal(true).optional(),
 })
 export type StandaloneMutation = z.infer<typeof StandaloneMutationSchema>
 

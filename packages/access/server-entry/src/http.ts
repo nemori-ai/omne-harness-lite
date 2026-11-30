@@ -126,7 +126,12 @@ export function createServerEntry(input: {
       const access = input.access
       try {
         takeDownAccess = access?.registry.own(
-          accessContribution(access.registry, access.availabilityBacklog, access.tenantScope),
+          accessContribution(
+            access.registry,
+            access.availabilityBacklog,
+            access.tenantScope,
+            access.server,
+          ),
         )
       } catch (error) {
         return Promise.reject(error)

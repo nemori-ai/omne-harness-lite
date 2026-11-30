@@ -159,6 +159,34 @@ it('keeps the value of a disabled holding for management and still writes it', a
     }),
   ).toMatchObject({ kind: 'committed', revision: 2 })
 })
+it('keeps the value of a withdrawn holding: while withdrawn nobody writes it; restored, it reads back as it was', async () => {
+  const w = await open()
+  opened.push(w)
+  const command = {
+    ...w.change,
+    operationId: 'asset-change',
+    target: w.target,
+    definitionRef: definitionRef(),
+  }
+  expect(await w.write(w.principal, command)).toMatchObject({ kind: 'committed', revision: 1 })
+  const change = (operationId: string, expectedRevision: number, kind: 'withdraw' | 'restore') =>
+    w.assets.changeHolding({
+      operationId,
+      holdingRef: w.target.holdingRef,
+      scopeRef: w.target.scopeRef,
+      expectedRevision,
+      change: { kind },
+    })
+  expect(await change('withdraw', 1, 'withdraw')).toMatchObject({ kind: 'committed', revision: 2 })
+  expect(
+    await w.write(w.principal, { ...command, operationId: 'while-withdrawn', expectedRevision: 1 }),
+  ).toEqual({ kind: 'rejected', reason: 'forbidden' })
+  expect(await change('restore', 2, 'restore')).toMatchObject({ kind: 'committed', revision: 3 })
+  expect(
+    await w.service.queries.evaluate(w.principal, { ...w.view, targets: [w.target] }),
+  ).toMatchObject({ kind: 'complete', entries: [{ revision: 1 }] })
+})
+
 it('refuses a holding that does not exist and the same reference under another policy', async () => {
   const w = await open()
   opened.push(w)

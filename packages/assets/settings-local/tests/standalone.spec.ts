@@ -199,6 +199,51 @@ it('keeps independent ownership persistent and its retirement irreversible', asy
     await w.owner.mutate({ ...provision, operationId: 'revive', expectedRevision: 2 }),
   ).toMatchObject({ kind: 'rejected', reason: 'forbidden' })
 })
+it('withdraws an independent target and restores it: withdrawn, it is out of projections and refuses provision; restored, it is back', async () => {
+  const w = await open()
+  const provision = {
+    kind: 'provision' as const,
+    operationId: 'provision',
+    expectedRevision: null,
+    record: w.record,
+  }
+  const change = (kind: 'withdraw' | 'restore', operationId: string, expectedRevision: number) =>
+    w.owner.mutate({ kind, operationId, target: w.target, expectedRevision })
+  expect(await w.owner.mutate(provision)).toMatchObject({ kind: 'committed', revision: 1 })
+  expect(await change('withdraw', 'withdraw', 1)).toMatchObject({ kind: 'committed', revision: 2 })
+  expect(await w.owner.readTarget(w.target)).toMatchObject({
+    kind: 'found',
+    retired: false,
+    withdrawn: true,
+  })
+  expect(await publication(w)).toMatchObject({ kind: 'rolled_back' })
+  expect(
+    await w.owner.mutate({ ...provision, operationId: 'provision-withdrawn', expectedRevision: 2 }),
+  ).toMatchObject({ kind: 'rejected', reason: 'forbidden' })
+  expect(await change('restore', 'restore', 2)).toMatchObject({ kind: 'committed', revision: 3 })
+  expect(await w.owner.readTarget(w.target)).toMatchObject({
+    kind: 'found',
+    retired: false,
+    withdrawn: false,
+    projection: { ownerRevision: 3 },
+  })
+  expect(await publication(w)).not.toMatchObject({ kind: 'rolled_back' })
+  expect(await change('restore', 'restore-held', 3)).toMatchObject({ kind: 'rejected' })
+  expect(
+    await w.owner.mutate({
+      kind: 'retire',
+      operationId: 'retire',
+      target: w.target,
+      expectedRevision: 3,
+    }),
+  ).toMatchObject({ kind: 'committed', revision: 4 })
+  expect(await publication(w)).toMatchObject({ kind: 'rolled_back' })
+  expect(await change('restore', 'restore-retired', 4)).toMatchObject({
+    kind: 'rejected',
+    reason: 'forbidden',
+  })
+})
+
 it('rejects conflicting target versions against the real owner', async () => {
   const w = await open()
   expect(

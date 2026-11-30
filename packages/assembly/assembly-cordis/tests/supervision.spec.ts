@@ -381,6 +381,40 @@ describe('重跑的行的句柄', () => {
     await settle()
     expect(exits).toEqual([{ code: 3, reason: 'start-failed', row: 'user' }])
   })
+
+  it('停止从登记与它的晚启动之间开始：那一行不启动', async () => {
+    const log: string[] = []
+    const { supervisor } = await watched('rerun')
+    await supervisor.startAll()
+    supervisor.add(handle('user', log))
+    supervisor.enterStopping()
+    await settle()
+    expect(log.filter(line => line.startsWith('start:'))).toEqual([])
+  })
+
+  it('晚启动抛错只以 3 退出一次；停止开始之后抛的不再退出', async () => {
+    const { supervisor, exits } = await watched('rerun')
+    await supervisor.startAll()
+    const fail = { start: () => Promise.reject(new Error('no port')) }
+    const first = supervisor.add(handle('user', [], fail))
+    await settle()
+    first()
+    supervisor.add(handle('user', [], fail))
+    await settle()
+    expect(exits).toEqual([{ code: 3, reason: 'start-failed', row: 'user' }])
+    const late = await watched('rerun')
+    await late.supervisor.startAll()
+    late.supervisor.add(
+      handle('user', [], {
+        start: async () => {
+          late.supervisor.enterStopping()
+          throw new Error('no port')
+        },
+      }),
+    )
+    await settle()
+    expect(late.exits).toEqual([])
+  })
 })
 
 describe('活的树上的依赖边', () => {

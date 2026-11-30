@@ -1,3 +1,4 @@
+import type { ServerIdentity } from '../availability/availability.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { isDeepStrictEqual } from 'node:util'
 import type {
@@ -50,6 +51,7 @@ export type PipelineAccess = Readonly<{
   tenantScope?: (tenant: string) => Scope
   frameQueueBytes: number
   availabilityBacklog: number
+  server?: ServerIdentity
   clock?: Clock
   diagnostics?: (event: PipelineDiagnostic) => void
 }>

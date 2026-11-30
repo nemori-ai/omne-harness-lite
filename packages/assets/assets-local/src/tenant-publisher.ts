@@ -38,6 +38,7 @@ const REJECTIONS: Readonly<Record<Failure['reason'], Refused>> = Object.freeze({
   identity_conflict: CONFLICT,
   holding_exists: CONFLICT,
   holding_removed: CONFLICT,
+  holding_withdrawn: CONFLICT,
   operation_conflict: Object.freeze({ kind: 'operation-conflict' }),
   unknown_category: Object.freeze({ kind: 'unknown-category' }),
 })
