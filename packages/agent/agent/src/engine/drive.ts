@@ -40,7 +40,7 @@ import { diagnosticOf } from '../loop/diagnostic.ts'
 import { agentEvidence, stepOf } from '../loop/identities.ts'
 import { placeholderCandidate, toolResultCandidate } from '../loop/tools.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
-import { admissionPlace, admitAsking } from './admission-steps.ts'
+import { admissionPlace, admitAsking, sourceHalt } from './admission-steps.ts'
 import { BatchSteps } from './batch-steps.ts'
 import { CardSteps, plainData } from './card-steps.ts'
 import type { AgentMeasurer } from '../measure.ts'
@@ -613,8 +613,14 @@ export class LoopDrive<P, B extends ContentBlock> {
     const { action } = target
     const consumer = loopConsumer(this.execution, action)
     const input = { ...this.at(), action, ...tool, consumer }
+    const unjudged = (failure: Failure) => {
+      const halt = sourceHalt(failure)
+      return halt?.kind === 'undecidable'
+        ? blocked('tool-requests', halt.reason)
+        : this.unless(failure)
+    }
     const described = await requests.describe(input)
-    if ('failure' in described) return this.unless(described.failure)
+    if ('failure' in described) return unjudged(described.failure)
     if (described.ok.kind === 'answered') return blocked('tool-requests', described.ok.text)
     const definition = described.ok.definition.adoption
     const place = { id: `${action}/before_action`, action, position: 'before_action' as const }
@@ -643,9 +649,10 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (judged.kind === 'refused') return blocked('admission', judged.reason)
     const { decision, effectiveArguments } = judged
     if (decision.kind === 'deny') return blocked('admission', decision.reason)
+    if (decision.kind === 'undecidable') return blocked('admission', decision.diagnostic)
     if (decision.kind !== 'allow') return 'idle'
     const prepared = await requests.prepare({ ...input, effectiveArguments, definition })
-    if ('failure' in prepared) return this.unless(prepared.failure)
+    if ('failure' in prepared) return unjudged(prepared.failure)
     const issued: LoopRecordEntry = { kind: 'issued', call, target }
     return this.life.intend(read, call, 'issue', action, prepared.ok, issued)
   }

@@ -15,7 +15,7 @@ import {
 } from '@omne-harness/agent-contract'
 import type { NestedRequest } from '../loop/nested-steps.ts'
 import { json } from '../receiving-values.ts'
-import { admissionPlace, admitAsking } from './admission-steps.ts'
+import { admissionPlace, admitAsking, sourceHalt } from './admission-steps.ts'
 import { asking, plainData } from './card-steps.ts'
 import type { Closing, LoopDrive, Step } from './drive.ts'
 import { rewrittenArguments, vetoReason } from './passes.ts'
@@ -127,10 +127,12 @@ export class NestedSteps<P, B extends ContentBlock> {
       ...at,
       consumer: loopConsumer(host.execution, action),
     })
-    if ('failure' in described)
-      return described.failure.kind === 'unavailable'
-        ? 'unanswerable'
-        : host.unless(described.failure)
+    if ('failure' in described) {
+      const halt = sourceHalt(described.failure)
+      if (halt?.kind === 'wait') return 'unanswerable'
+      if (halt === null) return host.unless(described.failure)
+      return this.conclude(read, position, denial('tool-requests', halt.reason))
+    }
     if (described.ok.kind === 'answered')
       return this.conclude(read, position, denial('tool-requests', described.ok.text))
     const { definition } = described.ok

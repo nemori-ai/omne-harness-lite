@@ -6,7 +6,6 @@ import {
   loopHumanWaits,
   type ActionId,
   type AdmissionDecision,
-  type Failure,
   type LoopCard,
   type LoopRecordEntry,
   type LoopRecordRead,
@@ -20,6 +19,7 @@ import {
   CLOSED_UNANSWERED,
   type AdmissionAsk,
   type Asked,
+  sourceHalt,
 } from './admission-steps.ts'
 import type { BatchCall, BatchSteps } from './batch-steps.ts'
 import { asking, plainData } from './card-steps.ts'
@@ -46,13 +46,6 @@ type Chained =
   | Halt
 type Halt = Readonly<{ kind: 'wait' }> | Readonly<{ kind: 'undecidable'; reason: string }>
 type Decided = Exclude<AdmissionDecision, { kind: 'unavailable' | 'undecidable' }>
-
-const halted = (failure: Failure): Halt | null =>
-  failure.kind === 'unavailable'
-    ? { kind: 'wait' }
-    : failure.kind === 'denied'
-      ? { kind: 'undecidable', reason: 'admission refused to judge this batch' }
-      : null
 
 export class BatchJudging<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
@@ -180,7 +173,10 @@ export class BatchJudging<P, B extends ContentBlock> {
     })
     if ('failure' in described)
       return (
-        halted(described.failure) ?? { kind: 'step', step: await host.unless(described.failure) }
+        sourceHalt(described.failure) ?? {
+          kind: 'step',
+          step: await host.unless(described.failure),
+        }
       )
     if (described.ok.kind === 'answered')
       return {
@@ -239,7 +235,7 @@ export class BatchJudging<P, B extends ContentBlock> {
       const asked = await askAdmission(this.host, read, last, ask, mark)
       if ('failure' in asked)
         return (
-          halted(asked.failure) ?? { kind: 'step', step: await this.host.unless(asked.failure) }
+          sourceHalt(asked.failure) ?? { kind: 'step', step: await this.host.unless(asked.failure) }
         )
       const { decision } = asked.ok
       if (decision.kind === 'unavailable') return { kind: 'wait' }

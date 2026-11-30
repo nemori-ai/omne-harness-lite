@@ -38,6 +38,16 @@ export type AdmissionAsk = Readonly<{
   nested?: Readonly<{ parent: ActionId; ordinal: number }>
 }>
 
+/** How an answer of the admission port or the trusted request source is taken (Agent SPEC 256); null: the step's own. */
+export const sourceHalt = (
+  failure: Failure,
+): Readonly<{ kind: 'wait' }> | Readonly<{ kind: 'undecidable'; reason: string }> | null =>
+  failure.kind === 'unavailable'
+    ? { kind: 'wait' }
+    : failure.kind === 'denied'
+      ? { kind: 'undecidable', reason: 'the port refused to judge this action' }
+      : null
+
 export type Admitted =
   | Readonly<{ kind: 'step'; step: Step }>
   | Readonly<{ kind: 'refused'; reason: string; category: DenialCategory }>
@@ -59,7 +69,13 @@ export async function admitAsking<P, B extends ContentBlock>(
   if (last?.state === 'closed')
     return { kind: 'refused', reason: CLOSED_UNANSWERED, category: 'card-closed' }
   const asked = await askAdmission(host, read, last, ask, null)
-  if ('failure' in asked) return { kind: 'step', step: await host.unless(asked.failure) }
+  if ('failure' in asked) {
+    const halt = sourceHalt(asked.failure)
+    if (halt?.kind !== 'undecidable')
+      return { kind: 'step', step: await host.unless(asked.failure) }
+    const decision = { kind: 'undecidable', diagnostic: halt.reason } as const
+    return { kind: 'decided', decision, effectiveArguments: ask.effectiveArguments }
+  }
   const { decision, effectiveArguments, passage } = asked.ok
   if (decision.kind !== 'need-decision') return { kind: 'decided', decision, effectiveArguments }
   if (host.cards.repeats(read, view, place, decision.card))
@@ -137,7 +153,6 @@ const cardDraftOfRound = (read: LoopRecordRead, round: LoopCard['round']) => {
   return request === undefined ? null : cardDraftOf(request)
 }
 
-/** Where admission's card for an action asks: the call, and the action when the call is a batch. */
 export const admissionPlace = (call: number, action: ActionId | null): CardPlace => ({
   call,
   action,

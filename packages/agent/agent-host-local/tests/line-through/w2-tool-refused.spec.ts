@@ -1,6 +1,7 @@
 // @module-tag slow
 import { afterEach, expect, it } from 'vitest'
 import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { succeed } from '@omne-harness/operation-result'
 import { appendedTo, entriesOf, openLoop, silent } from './loop-world.ts'
 import { openW2World, replyText, toolCallBlock, type W2World } from './w2-world.ts'
 
@@ -77,6 +78,55 @@ it('puts the answer a trusted source gave for a call into history as its result,
   )
   expect(texts).toEqual([USAGE])
   expect(w.tools.invoke.calls).toHaveLength(0)
+})
+
+// A port that refuses to judge the program's own call leaves it undecided: the call is blocked, the run goes on.
+const blockedBy = async (w: W2World, landed: readonly { kind: string }[]) => {
+  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  return landed.flatMap(entry => {
+    const fed = entry as Readonly<{ kind: string; answer?: { value?: { blocked?: string } } }>
+    return fed.kind === 'fed' && fed.answer?.value?.blocked !== undefined
+      ? [fed.answer.value.blocked]
+      : []
+  })
+}
+
+it('blocks the program call the request source refuses to describe, and goes on', async () => {
+  const w = await openLoop(worlds, reader, {
+    model: silent,
+    tool: () => ({ content: [replyText('read', 'read')] }),
+    toolRequests: { describe: async () => ({ failure: { kind: 'denied', action: 'describe' } }) },
+  })
+  const landed = appendedTo(w)
+  await w.createSession('tool-describe-denied')
+  await w.accept('in-1', 'read it')
+  expect(await blockedBy(w, landed)).toEqual(['tool-requests'])
+})
+
+it('blocks the program call the admission port refuses to judge, and goes on', async () => {
+  const w = await openLoop(worlds, reader, {
+    model: silent,
+    tool: () => ({ content: [replyText('read', 'read')] }),
+  })
+  w.admission.always(async () => ({ failure: { kind: 'denied', action: 'admit' } }))
+  const landed = appendedTo(w)
+  await w.createSession('tool-admission-denied')
+  await w.accept('in-1', 'read it')
+  expect(await blockedBy(w, landed)).toEqual(['admission'])
+})
+
+it('blocks the program call admission cannot decide, instead of waiting on it', async () => {
+  const w = await openLoop(worlds, reader, {
+    model: silent,
+    tool: () => ({ content: [replyText('read', 'read')] }),
+  })
+  w.admission.always(async () =>
+    succeed({ kind: 'undecidable', diagnostic: 'no rule matches this deployment' }),
+  )
+  const landed = appendedTo(w)
+  await w.createSession('tool-admission-undecidable')
+  await w.accept('in-1', 'read it')
+  expect(await blockedBy(w, landed)).toEqual(['admission'])
 })
 
 // A hand-over Tool cannot answer now is waited on and sent again as it was; only a definite refusal answers the call.
