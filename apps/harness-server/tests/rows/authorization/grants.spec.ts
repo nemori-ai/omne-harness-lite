@@ -62,6 +62,7 @@ describe('the release grant table', () => {
       'agent-host',
       'dispatch',
       'goal',
+      'notification',
       'schedule',
       'sessionPrincipals.maintainer',
       'tenant-domain-scanner',

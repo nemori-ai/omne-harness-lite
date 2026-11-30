@@ -265,6 +265,7 @@ describe('system principals against the release action matrix (验收 2)', () =>
       'goal',
       'governanceDirectoryPrincipals',
       'governanceInstallationPrincipals',
+      'notification',
       'schedule',
       'sessionModesPrincipals',
       'sessionPrincipals.coordinator',
