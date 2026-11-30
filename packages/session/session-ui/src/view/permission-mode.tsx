@@ -21,7 +21,18 @@ const MODES = Object.keys(MODE_LABELS) as PermissionMode[]
 
 const modeOf = (value: string): PermissionMode | undefined => MODES.find(mode => mode === value)
 
-const OPTIONS = MODES.map(mode => ({ value: mode, label: MODE_LABELS[mode] }))
+/** What each mode does to the agent's actions, read before choosing: a choice that takes asks nothing more. */
+const CONSEQUENCE: Readonly<Record<PermissionMode, string>> = {
+  never: 'agent 要你许可的动作直接不做',
+  auto_permission: 'agent 要你许可的动作先停下来问你',
+  'bypass-permissions': 'agent 的动作不再问你，直接做',
+}
+
+const OPTIONS = MODES.map(mode => ({
+  value: mode,
+  label: MODE_LABELS[mode],
+  detail: CONSEQUENCE[mode],
+}))
 
 /** How the session handles permissions: a quiet dropdown in the heading whose face is the mode in force. */
 export function PermissionModeAction({ store, tenant, session }: Props) {
@@ -68,7 +79,10 @@ export function PermissionModeAction({ store, tenant, session }: Props) {
             <SelectContent>
               {MODES.map(mode => (
                 <SelectItem key={mode} value={mode}>
-                  {MODE_LABELS[mode]}
+                  <span className="omne-session-option-text">
+                    {MODE_LABELS[mode]}
+                    <span className="omne-session-option-detail">{CONSEQUENCE[mode]}</span>
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>

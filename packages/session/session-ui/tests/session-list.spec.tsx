@@ -186,10 +186,33 @@ describe('会话列表的行', () => {
 })
 
 describe('会话列表的加载、空与读不到', () => {
-  it('读首页时一行「正在读会话列表……」；空时列表什么都不写，主区的那一句已经说了，顶上就是「新建会话」', async () => {
+  it('读得快时什么加载字都不出现：首页读完在一个入场之内，没有一刻写「正在读会话列表……」', async () => {
+    document.documentElement.style.setProperty('--omne-motion-enter', '240ms')
+    vi.useFakeTimers()
+    try {
+      const fake = createFakeClient()
+      await mountModule(fake.client, TENANT)
+      const first = await fake.next('list-sessions')
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200)
+      })
+      expect(list().textContent).not.toContain('正在读会话列表')
+      first.answer(listPage([listed('ses_a', '甲')]))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(400)
+      })
+      expect(list().textContent).not.toContain('正在读会话列表')
+    } finally {
+      vi.useRealTimers()
+      document.documentElement.style.removeProperty('--omne-motion-enter')
+    }
+  })
+
+  it('读得慢时晚一个入场才写「正在读会话列表……」；空时列表什么都不写，主区的那一句已经说了，顶上就是「新建会话」', async () => {
     const fake = createFakeClient()
     await mountModule(fake.client, TENANT)
     const first = await fake.next('list-sessions')
+    await settle()
     expect(within(list()).getByRole('status').textContent).toBe('正在读会话列表……')
     first.answer(listPage([]))
     await settle()
@@ -408,17 +431,44 @@ describe('the session list as a person sees it', () => {
     expect(rows()).toHaveLength(6)
   })
 
-  it('says so when the relation a person picked has no session in what is loaded', () => {
-    render(
-      <SessionListView
-        list={{ ...read, page: { ...read.page, sessions: [A, B] } } as SessionList}
-        current={null}
-        locked={false}
-        onOpen={vi.fn()}
-        driver={{} as never}
-      />,
-    )
-    fireEvent.click(screen.getByRole('button', { name: '交接而来' }))
-    expect(screen.getByText('已载入的会话里没有这一类。')).toBeTruthy()
+  const listOf = (sessions: readonly ListedSession[], next: string | null): SessionList => ({
+    kind: 'read',
+    issued: 1,
+    page: { sessions, next, completeness: 'complete' },
+  })
+  const view = (list: SessionList, driver: object = {}) => (
+    <SessionListView
+      list={list}
+      current={null}
+      locked={false}
+      onOpen={vi.fn()}
+      driver={driver as never}
+    />
+  )
+
+  it('draws no relation tabs while every session is a main one; they come with the first other kind', () => {
+    const { rerender } = render(view(listOf([A, B], null)))
+    expect(screen.queryByRole('radiogroup', { name: '按关系看' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '子会话' })).toBeNull()
+    rerender(view(listOf([A, B, A1], null)))
+    expect(screen.getByRole('button', { name: '子会话' })).toBeTruthy()
+  })
+
+  it('reads on past the pages loaded until the kind picked shows, and says how many it read when there is none', () => {
+    const loadMoreSessions = vi.fn()
+    const driver = { loadMoreSessions }
+    const { rerender } = render(view(listOf([A, HANDED], 'p2'), driver))
+    fireEvent.click(screen.getByRole('button', { name: '子会话' }))
+    expect(loadMoreSessions).toHaveBeenCalledTimes(1)
+    expect(document.querySelector('.omne-sessions-note')).toBeNull()
+    rerender(view(listOf([A, HANDED, B], 'p3'), driver))
+    expect(loadMoreSessions).toHaveBeenCalledTimes(2)
+    rerender(view(listOf([A, HANDED, B, A1], null), driver))
+    expect(rows().map(row => row.text.slice(0, 4))).toEqual(['会话 c'])
+    fireEvent.click(screen.getByRole('button', { name: '主会话' }))
+    fireEvent.click(screen.getByRole('button', { name: '子会话' }))
+    expect(loadMoreSessions).toHaveBeenCalledTimes(2)
+    rerender(view(listOf([A, HANDED, B], null), driver))
+    expect(screen.getByText('读完了 3 个会话，没有子会话。')).toBeTruthy()
   })
 })

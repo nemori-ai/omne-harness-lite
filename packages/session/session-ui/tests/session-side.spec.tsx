@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { Context } from '@deepseek-ai/cordis'
-import { act, cleanup, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { moveRegion } from '@omne-harness/ui-kit'
 import { createPortal } from 'react-dom'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -10,6 +10,7 @@ import { assistantEntry, listed, listPage, page } from './fixtures/frames.ts'
 import { iconButton } from './fixtures/icon-button.ts'
 import { stubRoom } from './fixtures/room.ts'
 import { mountModule } from './fixtures/shell.tsx'
+import { SidePanel } from '../src/view/side-panel.tsx'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -499,4 +500,23 @@ it('经带类型的点往 session.dock 放的项，出现在转写的末尾，�
   const dock = typed.closest('.omne-session-dock')
   expect(dock?.parentElement?.classList.contains('omne-conversation')).toBe(true)
   expect(dock?.parentElement?.lastElementChild).toBe(dock)
+})
+
+it('没有选过时侧边区开在有东西在跑的那一项；换页签再换回来，那一页的滚动位置还在', () => {
+  render(
+    <SidePanel
+      entries={[
+        { id: 'goal', label: '目标', node: <p>没有目标</p> },
+        { id: 'background-calls', label: '后台', count: 1, node: <p>一项</p> },
+      ]}
+    />,
+  )
+  const body = () => document.querySelector<HTMLElement>('.omne-session-side-body')!
+  expect(screen.getByText('一项').closest<HTMLElement>('[data-side-pane]')?.hidden).toBe(false)
+  body().scrollTop = 120
+  fireEvent.scroll(body())
+  fireEvent.click(screen.getByRole('button', { name: '目标' }))
+  expect(body().scrollTop).toBe(0)
+  fireEvent.click(screen.getByRole('button', { name: /后台/u }))
+  expect(body().scrollTop).toBe(120)
 })

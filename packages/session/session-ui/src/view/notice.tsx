@@ -6,13 +6,15 @@ const TONE = { refused: 'danger', unavailable: 'caution', unknown: 'unknown' } a
 export function NoticeLine({
   notice,
   action,
+  neutral = false,
 }: {
   readonly notice: Notice
   readonly action?: NoticeAction | undefined
+  readonly neutral?: boolean
 }) {
   return (
     <InlineNotice
-      tone={TONE[notice.kind]}
+      tone={neutral ? 'neutral' : TONE[notice.kind]}
       role={notice.kind === 'unknown' ? 'status' : 'alert'}
       {...(action === undefined ? {} : { action })}
     >

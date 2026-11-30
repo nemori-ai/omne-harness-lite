@@ -145,7 +145,7 @@ it('收进「更多」的选择在最上面，会话标识在分隔线之后，�
   ])
 })
 
-it('观察：在连时页头什么都不画；断开重连时页头下面一行中性的字，写第几次', async () => {
+it('观察：在连时页头什么都不画；断开重连时页头下面一行中性的字，不写第几次', async () => {
   const fake = createFakeClient()
   await openLong(fake)
   const page = screen.getByRole('region', { name: '对话' })
@@ -156,10 +156,22 @@ it('观察：在连时页头什么都不画；断开重连时页头下面一行�
   act(() => observation.end({ kind: 'uncertain' }))
   await settle()
   const line = page.querySelector('.omne-session-connection')
-  expect(line?.textContent).toBe('更新断开了，正在第 1 次重连')
+  expect(line?.textContent).toBe('更新断开了，正在重连……')
   expect(line?.getAttribute('role')).toBe('status')
+  expect(page.querySelectorAll('.omne-session-connection').length).toBe(1)
   expect(heading().contains(line ?? null)).toBe(false)
   expect(line?.parentElement?.classList.contains('omne-session-main')).toBe(true)
+})
+
+it('会话不可用（被拒）：页里一句中性的原因，不是红色', async () => {
+  const fake = createFakeClient()
+  await openLong(fake)
+  const observation = fake.observations[0]
+  if (observation === undefined) throw new Error('no observation')
+  act(() => observation.end({ kind: 'ended', reason: 'denied' }))
+  await settle()
+  const notice = screen.getByText(/会话不可用/u).closest('[data-tone]')
+  expect(notice?.getAttribute('data-tone')).toBe('neutral')
 })
 
 it('页头：会话还不在列表里时，主标题是「新会话」', async () => {
@@ -498,7 +510,16 @@ it('收进「更多」的权限处理照样能改：选一个值就发；改成�
   const trigger = within(menu).getByRole('menuitem', { name: /^权限处理/ })
   fireEvent.keyDown(trigger, { key: 'ArrowRight' })
   const choices = await screen.findByRole('menu', { name: /^权限处理/ })
-  fireEvent.click(within(choices).getByRole('menuitemradio', { name: '跳过询问' }))
+  expect(
+    within(choices)
+      .getAllByRole('menuitemradio')
+      .map(item => item.textContent),
+  ).toEqual([
+    '需要时拒绝agent 要你许可的动作直接不做',
+    '需要时问我agent 要你许可的动作先停下来问你',
+    '跳过询问agent 的动作不再问你，直接做',
+  ])
+  fireEvent.click(within(choices).getByRole('menuitemradio', { name: /^跳过询问/u }))
   const change = await fake.next('change-permission-mode')
   expect(change.body).toMatchObject({
     session: LONG,

@@ -163,6 +163,7 @@ export type Event =
       end: ObservationEnd
     }>
   | Readonly<{ kind: 'reconnect-due'; session: string; generation: number }>
+  | Readonly<{ kind: 'back-in-touch' }>
   | Readonly<{ kind: 'history-read'; session: string; token: number; answer: HistoryAnswer }>
   | Readonly<{ kind: 'open-session'; session: string }>
   | Readonly<{ kind: 'waiting-read'; session: string; token: number; answer: WaitingAnswer }>
@@ -285,6 +286,7 @@ const HANDLERS: Handlers = {
   frame: (state, event) => afterFrame(state, event.frame, onFrame(state, event)),
   'observation-ended': (state, event) => onObservationEnded(state, event),
   'reconnect-due': (state, event) => onReconnectDue(state, event),
+  'back-in-touch': state => onBackInTouch(state),
   'history-read': (state, event) => afterHistory(state, event, onHistoryRead(state, event)),
   'open-session': (state, event) => onOpenSession(state, event.session),
   'waiting-read': (state, event) =>
@@ -611,7 +613,7 @@ function cancelAnswered(state: Open, run: Cancelling, answer: CancelAnswer): Ope
         run: { ...run, unknown: true },
         notice: {
           kind: 'unknown',
-          text: '取消的结果未知。可以再点一次「停止」确认，用的是同一次取消。',
+          text: '取消的结果未知。可以按「再确认停止」确认，用的是同一次取消。',
         },
       }
     case 'unavailable':
@@ -761,6 +763,12 @@ function onReconnectDue(state: State, event: Extract<Event, { kind: 'reconnect-d
     state,
     effects: [{ kind: 'observe', session: state.session, generation: event.generation }],
   }
+}
+
+function onBackInTouch(state: State): Step {
+  return state.kind === 'open' && state.observation.kind === 'reconnecting'
+    ? reobserve(state, 0)
+    : same(state)
 }
 
 type HistoryPage = Extract<HistoryAnswer, { outcome: 'succeeded' }>['body']
