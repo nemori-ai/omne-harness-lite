@@ -19,6 +19,7 @@ import {
   InlineConfirm,
   InlineNotice,
   NoticeLine,
+  ReadBlock,
   LoadingIndicator,
   LoadingState,
   PageColumn,
@@ -206,6 +207,48 @@ it('NoticeLine tells a refusal in red and an unavailable read in caution as aler
   expect(screen.getByRole('status').getAttribute('data-tone')).toBe('neutral')
   fireEvent.click(screen.getByRole('button', { name: '重试' }))
   expect(onClick).toHaveBeenCalledTimes(1)
+})
+
+it('ReadBlock draws one read in its block: 读取中 while out, the value, a domain refusal neutral without retry, 读不出 with its tone and 重试', () => {
+  const onRetry = vi.fn()
+  const draw = (value: string) => <p>{value}</p>
+  const { rerender } = render(
+    <ReadBlock read={{ kind: 'reading' }} onRetry={onRetry}>
+      {draw}
+    </ReadBlock>,
+  )
+  expect(screen.getByText('读取中')).toBeTruthy()
+  expect(document.querySelector('p > div')).toBeNull()
+  rerender(
+    <ReadBlock read={{ kind: 'read', value: '三条' }} onRetry={onRetry}>
+      {draw}
+    </ReadBlock>,
+  )
+  expect(screen.getByText('三条')).toBeTruthy()
+  rerender(
+    <ReadBlock read={{ kind: 'refused', text: '看不到这条日程。' }} onRetry={onRetry}>
+      {draw}
+    </ReadBlock>,
+  )
+  const refused = screen.getByRole('status')
+  expect([refused.getAttribute('data-tone'), refused.textContent]).toEqual([
+    'neutral',
+    '看不到这条日程。',
+  ])
+  expect(screen.queryByRole('button', { name: '重试' })).toBeNull()
+  rerender(
+    <ReadBlock
+      read={{ kind: 'unreadable', tone: 'caution', text: '连不上服务端。' }}
+      onRetry={onRetry}
+    >
+      {draw}
+    </ReadBlock>,
+  )
+  const unreadable = screen.getByRole('alert')
+  expect(unreadable.getAttribute('data-tone')).toBe('caution')
+  expect(unreadable.textContent).toContain(`${STATE_LABELS.unreadable}：连不上服务端。`)
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  expect(onRetry).toHaveBeenCalledTimes(1)
 })
 
 it('InlineNotice runs its action, dismisses, and shows its detail behind a disclosure', () => {

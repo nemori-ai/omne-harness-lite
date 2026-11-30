@@ -23,10 +23,10 @@ export const LOCK_REASON: Readonly<
 }
 
 export const SECRET_WORD: Readonly<Record<Secret['own'], string>> = {
-  unset: '未配置',
+  unset: STATE_LABELS.unset,
   available: STATE_LABELS.available,
-  revoked: '已吊销',
-  unreadable: '读不出',
+  revoked: STATE_LABELS.revoked,
+  unreadable: STATE_LABELS.unreadable,
 }
 
 /** A value as people read it: a text without quotes, a switch as 开 or 关, a number as written. */

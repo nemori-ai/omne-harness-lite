@@ -1,12 +1,18 @@
 import type { AssetsProtocol } from '@omne-harness/assets-protocol'
 import { readTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
-import { EmptyState, LoadingState, PageColumn, PageHeader, Section } from '@omne-harness/ui-kit'
+import {
+  EmptyState,
+  LoadingState,
+  PageColumn,
+  PageHeader,
+  Section,
+  NoticeLine,
+} from '@omne-harness/ui-kit'
 import { useEffect, useMemo, useState, useSyncExternalStore, type JSX } from 'react'
 import { groupsOf } from '../model/setting-groups.ts'
 import { SettingsDriver } from '../model/settings-driver.ts'
 import { assetsSettingsPage, assetsSettingsPageGroup } from '../parts.ts'
-import { NoticeLine } from './notice.tsx'
 import { RowView } from './setting-row.tsx'
 
 export type SettingsPageProps = Readonly<{

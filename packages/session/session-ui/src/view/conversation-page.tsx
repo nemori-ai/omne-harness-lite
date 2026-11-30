@@ -13,6 +13,8 @@ import {
   OutOfTouch,
   RetryIcon,
   ValuePill,
+  NoticeLine,
+  InlineNotice,
 } from '@omne-harness/ui-kit'
 import type { AttachedEntry, Reader } from '@omne-harness/shell-contract'
 import {
@@ -71,7 +73,6 @@ import {
   type HeadingFold,
 } from './heading-fold.tsx'
 import { useModelChoiceAsked } from '../model/model-choice-ask.ts'
-import { NoticeLine } from './notice.tsx'
 import { PartDrawContext } from './part-draw.ts'
 import { ItemView, speakerOf } from './parts.tsx'
 import { useFollowBottom } from './scroll.ts'
@@ -523,7 +524,7 @@ function Body({
     case 'unavailable':
       return (
         <>
-          <NoticeLine notice={state.notice} neutral />
+          <InlineNotice tone="neutral">{state.notice.text}</InlineNotice>
           <Conversation
             epoch={state.session}
             content={state.content}

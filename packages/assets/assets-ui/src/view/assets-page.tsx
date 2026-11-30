@@ -1,6 +1,13 @@
 import { readTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { AttachedEntry, AttachedLayout } from '@omne-harness/shell-contract'
-import { EmptyState, LoadingState, PageColumn, PageHeader, RailPane } from '@omne-harness/ui-kit'
+import {
+  EmptyState,
+  LoadingState,
+  PageColumn,
+  PageHeader,
+  RailPane,
+  NoticeLine,
+} from '@omne-harness/ui-kit'
 import { useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
 import type { CategoriesRead, CategoryNames } from '../model/category-names.ts'
 import type { GovernanceModel } from '../model/governance.ts'
@@ -8,7 +15,6 @@ import { NO_CLAIMS, type HoldingClaims } from '../model/holding-claims.ts'
 import { assetsPage, assetsPanel, assetsTabs, assetsTabsTab } from '../parts.ts'
 import type { CreateFormSlot } from './category-head.tsx'
 import { CategoryPage, CategoryPageHead, type Extras } from './category-page.tsx'
-import { NoticeLine } from './notice.tsx'
 
 export type AssetsPageProps = Readonly<{
   governance: GovernanceModel

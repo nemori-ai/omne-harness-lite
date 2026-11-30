@@ -119,7 +119,7 @@ const withAsset = (
   }
 }
 
-it('M6 the ⋯ of an endpoint disables it at once; removing asks once, with what goes', async () => {
+it('M6 the ⋯ of an endpoint disables it at once; 移除… asks once in the impact panel, focus on 不移除, and sends only on 确认移除', async () => {
   const fake = shown()
   let menu = await openMenu()
   await act(async () => {
@@ -128,12 +128,63 @@ it('M6 the ⋯ of an endpoint disables it at once; removing asks once, with what
   expect(fake.calls).toEqual(['setEnabled context7 false'])
   menu = await openMenu()
   await act(async () => {
-    fireEvent.click(within(menu).getByRole('menuitem', { name: '移除' }))
+    fireEvent.click(within(menu).getByRole('menuitem', { name: '移除…' }))
   })
+  const dialog = within(await screen.findByRole('dialog', { name: '移除「context7」' }))
+  expect(dialog.getByText(/移除不能撤销/u)).toBeTruthy()
+  expect(document.activeElement).toBe(dialog.getByRole('button', { name: '不移除' }))
   expect(fake.calls).toEqual(['setEnabled context7 false'])
-  expect(screen.getByText(/移除不能撤销/u)).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: '确认移除' }))
+  fireEvent.click(dialog.getByRole('button', { name: '不移除' }))
+  expect(fake.calls).toEqual(['setEnabled context7 false'])
+  menu = await openMenu()
+  await act(async () => {
+    fireEvent.click(within(menu).getByRole('menuitem', { name: '移除…' }))
+  })
+  const again = within(await screen.findByRole('dialog', { name: '移除「context7」' }))
+  fireEvent.click(again.getByRole('button', { name: '确认移除' }))
   expect(fake.calls).toEqual(['setEnabled context7 false', 'remove context7'])
+})
+
+it('M6b once a removed endpoint leaves the list, focus lands on the one now in its place, or the last', async () => {
+  const fake = fakeGovernance(
+    readOf(
+      endpoint('alpha', [permissionRow({ key: 'a' })]),
+      endpoint('beta', [permissionRow({ key: 'b' })]),
+      endpoint('gamma', [permissionRow({ key: 'c' })]),
+    ),
+  )
+  render(<McpPage governance={fake.governance} tenant={TENANT} status={null} />)
+  const removeVia = async (name: string) => {
+    const section = within(screen.getByRole('region', { name }))
+    fireEvent.pointerDown(section.getByRole('button', { name: '更多' }), {
+      button: 0,
+      ctrlKey: false,
+    })
+    const menu = await screen.findByRole('menu')
+    await act(async () => {
+      fireEvent.click(within(menu).getByRole('menuitem', { name: '移除…' }))
+    })
+    const dialog = within(await screen.findByRole('dialog', { name: `移除「${name}」` }))
+    fireEvent.click(dialog.getByRole('button', { name: '确认移除' }))
+  }
+  await removeVia('beta')
+  act(() =>
+    fake.show(
+      readOf(
+        endpoint('alpha', [permissionRow({ key: 'a' })]),
+        endpoint('gamma', [permissionRow({ key: 'c' })]),
+      ),
+    ),
+  )
+  expect(document.activeElement).toBe(
+    within(screen.getByRole('region', { name: 'gamma' })).getByRole('button', { name: '更多' }),
+  )
+  await removeVia('gamma')
+  act(() => fake.show(readOf(endpoint('alpha', [permissionRow({ key: 'a' })]))))
+  expect(document.activeElement).toBe(
+    within(screen.getByRole('region', { name: 'alpha' })).getByRole('button', { name: '更多' }),
+  )
+  expect(fake.calls).toEqual(['remove beta', 'remove gamma'])
 })
 
 it('M7 a disabled endpoint says so and its ⋯ enables it; one the deployment brought has no ⋯', async () => {

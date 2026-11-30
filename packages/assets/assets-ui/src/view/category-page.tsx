@@ -6,6 +6,7 @@ import {
   LoadingState,
   StatusPill,
   useSettleCue,
+  NoticeLine,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore, type JSX, type ReactNode } from 'react'
 import type {
@@ -20,7 +21,6 @@ import { assetsCategory, assetsItem, assetsList } from '../parts.ts'
 import { AssetPage } from './asset-page.tsx'
 import { BroughtPage, bringerOf } from './brought-page.tsx'
 import { CategoryHead, type CreateFormSlot } from './category-head.tsx'
-import { NoticeLine } from './notice.tsx'
 
 export type Extras = Readonly<{
   label: (category: string) => string

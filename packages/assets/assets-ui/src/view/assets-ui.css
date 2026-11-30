@@ -343,14 +343,6 @@
     white-space: nowrap;
   }
 
-  .assets-setting-secret-word {
-    color: var(--omne-ink-muted);
-  }
-
-  .assets-setting-secret-word[data-own='unset'] {
-    color: var(--omne-ink-faint);
-  }
-
   .assets-setting-choice-label {
     display: inline-flex;
     align-items: center;

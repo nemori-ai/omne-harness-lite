@@ -16,7 +16,9 @@ import {
   MoreIcon,
   RadioGroup,
   RadioGroupItem,
+  StateWord,
   Switch,
+  NoticeLine,
 } from '@omne-harness/ui-kit'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { RenderDrawer } from '@omne-harness/shell-contract'
@@ -42,7 +44,6 @@ import {
   enumLabelOf,
   heldSent,
   LOCK_REASON,
-  SECRET_WORD,
   shownPick,
   shownValue,
   sourceLine,
@@ -51,7 +52,6 @@ import {
 import { controlOf, valueKindOf, type ValueControl } from '../model/value-control.ts'
 import { assetsSetting, assetsSettingControl } from '../parts.ts'
 import { ControlDrawContext } from './control-draw.ts'
-import { NoticeLine } from './notice.tsx'
 import { WriteReceipt } from './write-receipt.tsx'
 import { Facts, hasOwn } from './setting-facts.tsx'
 
@@ -413,9 +413,7 @@ function SecretInput({ row, driver }: Props): JSX.Element | null {
   if (view.kind !== 'secret') return null
   return (
     <>
-      <span className="assets-setting-secret-word" data-own={view.own}>
-        {SECRET_WORD[view.own]}
-      </span>
+      <StateWord state={view.own} />
       <form
         className="assets-setting-secret"
         onSubmit={event => {

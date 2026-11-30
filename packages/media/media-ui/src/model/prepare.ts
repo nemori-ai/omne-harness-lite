@@ -1,4 +1,5 @@
 import type { TenantId } from '@omne-harness/public-contract'
+import { STATE_LABELS } from '@omne-harness/ui-kit'
 import type { MediaClient, Reference } from './upload.ts'
 
 /** What the attachment shows once its representation is ready. */
@@ -33,8 +34,8 @@ export type Unreadable = NonNullable<Inconvertible['reason']>
 
 /** Why nothing could be taken out of a file, in words. */
 export const UNREADABLE: Readonly<Record<Unreadable, string>> = {
-  encrypted: '读不出：文件加密了',
-  damaged: '读不出：文件损坏了',
+  encrypted: `${STATE_LABELS.unreadable}：文件加密了`,
+  damaged: `${STATE_LABELS.unreadable}：文件损坏了`,
   'no-text': '里面没有能提取的文字（例如扫描件）',
 }
 

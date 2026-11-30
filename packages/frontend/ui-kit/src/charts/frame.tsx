@@ -38,6 +38,29 @@ export function Unknown({ copy }: { readonly copy: ChartCopy }): React.JSX.Eleme
   return <span aria-label={copy.unknownValue}>{UNKNOWN_TEXT}</span>
 }
 
+export function ChartLegend({
+  series,
+  children,
+}: {
+  readonly series: readonly Readonly<{ key: string; label: string; index?: number }>[]
+  readonly children?: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <ul className="omne-chart-legend">
+      {series.map((item, at) => (
+        <li key={item.key}>
+          <span
+            className={cn('omne-chart-swatch', markClass(item.index ?? at))}
+            aria-hidden="true"
+          />
+          {item.label}
+        </li>
+      ))}
+      {children}
+    </ul>
+  )
+}
+
 export function ChartFrame({
   label,
   state,
