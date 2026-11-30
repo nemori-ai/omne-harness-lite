@@ -9,6 +9,8 @@ const STATEMENTS = [
   'CREATE TABLE drb_outbox (id TEXT PRIMARY KEY, record TEXT NOT NULL)',
   'CREATE TABLE drb_pending (drb TEXT NOT NULL, member TEXT NOT NULL, event TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(drb, member, event))',
   'CREATE TABLE drb_graph (name TEXT PRIMARY KEY, version INTEGER NOT NULL)',
+  'CREATE TABLE drb_adoptions (key TEXT PRIMARY KEY, drb TEXT NOT NULL, record TEXT NOT NULL)',
+  'CREATE INDEX drb_adoptions_drb ON drb_adoptions(drb)',
 ]
 
 export default {

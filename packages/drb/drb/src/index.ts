@@ -34,7 +34,8 @@ export {
   type OperationCommand,
   type OperationResult,
 } from './transactions/operate.ts'
-export type { DrbTxn, OperationEntry, RequestRecord } from './txn.ts'
+export { adoptSelection, type AdoptCommand, type AdoptResult } from './transactions/select.ts'
+export type { AdoptedSelection, DrbTxn, OperationEntry, RequestRecord } from './txn.ts'
 
 import type { DrbServices, PortAnswer } from '@omne-harness/drb-contract'
 import { createClose } from './services/close.ts'

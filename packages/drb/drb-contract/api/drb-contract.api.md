@@ -660,6 +660,8 @@ export interface DrbClose {
 }
 export interface DrbSelections {
     of(asker: Asker, id: DrbId): Promise<Outcome<Selection>>;
+    adopt(asker: Asker, id: DrbId, key: string): Promise<Outcome<Selection>>;
+    adopted(asker: Asker, key: string): Promise<Outcome<Selection | null>>;
 }
 export interface DrbOutbox {
     pending(tenant: TenantId): Promise<PortRead<readonly OutboxItem[]>>;

@@ -18,6 +18,7 @@ const READS = {
   operations: (port: SqlPort, drb: never) => sqlTxn(port).operations(drb),
   outbox: (port: SqlPort) => sqlTxn(port).outbox(),
   pendingOf: (port: SqlPort, drb: never) => sqlTxn(port).pending(drb),
+  adoption: (port: SqlPort, key: string) => sqlTxn(port).adoption(key),
 } as const
 
 const requestSchema = z.strictObject({

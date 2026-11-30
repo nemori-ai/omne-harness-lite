@@ -1,4 +1,5 @@
 import {
+  adoptSelection,
   adjustDrb,
   closeDrb,
   createDrb,
@@ -24,6 +25,7 @@ const RUN: Record<ScriptName, (txn: DrbTxn, command: never) => unknown> = {
   close: closeDrb,
   pending: writePending,
   dropOutbox,
+  adopt: adoptSelection,
 }
 
 export default {

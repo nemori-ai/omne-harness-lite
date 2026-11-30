@@ -34,7 +34,14 @@ const creation = (id: DrbId, request: string) => ({
   intent: `intent-${request}`,
 })
 
-it('keeps the DRBs, their records, the request keys and what the outbox owes when the storage is opened again', async () => {
+const ADOPTION = {
+  drb: A,
+  revision: 1,
+  roots: [{ directory: '/w', scope: { read: ['/w'] }, from: ['m1'] }],
+  layer: [{ key: 'workspace:w', source: { kind: 'workspace' }, from: ['m1'] }],
+}
+
+it('keeps the DRBs, their records, the request keys, what keys adopted and what the outbox owes when the storage is opened again', async () => {
   const root = temporaryRoot()
   const first = await openSqlWorld({ root })
   let made: unknown
@@ -67,6 +74,10 @@ it('keeps the DRBs, their records, the request keys and what the outbox owes whe
       }),
     )
     expect(released.kind).toBe('closed')
+    const adopted = committed(
+      await first.store.adopt(T1, { key: 'run-1', adoption: ADOPTION as never }),
+    )
+    expect(adopted).toEqual({ kind: 'recorded', adoption: ADOPTION })
   } finally {
     await first.close()
   }
@@ -82,6 +93,12 @@ it('keeps the DRBs, their records, the request keys and what the outbox owes whe
       'created',
       'operation',
     ])
+    expect(value(await store.adoption(T1, 'run-1'))).toEqual(ADOPTION)
+    const later = { ...ADOPTION, revision: 2 }
+    expect(committed(await store.adopt(T1, { key: 'run-1', adoption: later as never }))).toEqual({
+      kind: 'recalled',
+      adoption: ADOPTION,
+    })
     expect(value(await store.outbox(T1))).toEqual([
       { id: `closed:${B}`, kind: 'source-closed', drb: B, how: 'released', at: at(3) },
     ])

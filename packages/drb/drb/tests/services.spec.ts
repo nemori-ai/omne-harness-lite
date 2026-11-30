@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { DrbId, MemberId } from '@omne-harness/drb-contract'
+import type { DrbId, MemberId, ResourceKind } from '@omne-harness/drb-contract'
+import { directoryKind } from '../src/testing/index.ts'
 import { AGENT, ASKER, codeOf, dir, inner, OTHER, PERSON, role, valueOf, world } from './world.ts'
 
 const m = (n: number) => `m${String(n)}` as MemberId
@@ -551,5 +552,95 @@ describe('what a session that selected a DRB gets', () => {
       state: 'unusable',
       reason: 'no such DRB',
     })
+  })
+})
+
+describe('what a turn adopts from a DRB under a key', () => {
+  /** A directory kind that counts what it is asked to contribute, and fails while told to. */
+  function counted() {
+    const base = directoryKind()
+    const state = { asked: 0, failing: false }
+    const kind: ResourceKind = {
+      ...base,
+      contributes: (ref, asker) => {
+        state.asked += 1
+        return state.failing ? Promise.reject(new Error('away')) : base.contributes(ref, asker)
+      },
+    }
+    return { kind, state }
+  }
+
+  it('records it once: the same key answers what it recorded without asking a member, another key asks again', async () => {
+    const c = counted()
+    const w = world([], { kinds: { counted: c.kind } })
+    const id = await w.make('Spring', [['notes', { kind: 'counted', identity: '/notes' }]])
+    const first = valueOf(await w.services.selection.adopt(ASKER, id, 'run-1'))
+    expect(first).toEqual({ ...valueOf(await w.services.selection.of(ASKER, id)), unread: [] })
+    expect(first).toMatchObject({ state: 'usable', revision: 1, layer: [{ from: [m(1)] }] })
+    const asked = c.state.asked
+    expect(valueOf(await w.services.selection.adopt(ASKER, id, 'run-1'))).toEqual(first)
+    expect(valueOf(await w.services.selection.adopted(ASKER, 'run-1'))).toEqual(first)
+    expect(c.state.asked).toBe(asked)
+    valueOf(await w.services.selection.adopt(ASKER, id, 'run-2'))
+    expect(c.state.asked).toBe(asked + 1)
+    expect(valueOf(await w.services.selection.adopted(ASKER, 'run-3'))).toBeNull()
+    expect(valueOf(await w.services.selection.adopted(OTHER, 'run-1'))).toBeNull()
+  })
+
+  it('refuses a key to another DRB, and keeps what the key recorded', async () => {
+    const w = world()
+    const a = await w.make('A', [['notes', dir('/notes')]])
+    const b = await w.make('B', [['drafts', dir('/drafts')]])
+    const recorded = valueOf(await w.services.selection.adopt(ASKER, a, 'run-1'))
+    expect(codeOf(await w.services.selection.adopt(ASKER, b, 'run-1'))).toBe('key-taken')
+    expect(valueOf(await w.services.selection.adopted(ASKER, 'run-1'))).toEqual(recorded)
+  })
+
+  it('records nothing while a member does not answer, and says which; once it answers, it is recorded', async () => {
+    const c = counted()
+    const w = world([], { kinds: { counted: c.kind } })
+    const id = await w.make('Spring', [
+      ['notes', dir('/notes')],
+      ['slow', { kind: 'counted', identity: '/slow' }],
+    ])
+    c.state.failing = true
+    expect(await w.services.selection.adopt(ASKER, id, 'run-1')).toEqual({
+      kind: 'basis-unavailable',
+      reason: 'these members did not answer: m2',
+    })
+    expect(valueOf(await w.services.selection.adopted(ASKER, 'run-1'))).toBeNull()
+    c.state.failing = false
+    expect(valueOf(await w.services.selection.adopt(ASKER, id, 'run-1'))).toMatchObject({
+      state: 'usable',
+      unread: [],
+      layer: [{ from: [m(1)] }, { from: [m(2)] }],
+    })
+    expect(valueOf(await w.services.selection.adopted(ASKER, 'run-1'))).not.toBeNull()
+  })
+
+  it('records nothing for a DRB not in use, and drops what keys recorded once the DRB is deleted', async () => {
+    const w = world()
+    const id = await w.make('Spring', [['notes', dir('/notes')]])
+    valueOf(await w.services.selection.adopt(ASKER, id, 'run-1'))
+    const gone = await w.make('Gone', [['drafts', dir('/drafts')]])
+    const basis = valueOf(await w.services.close.impact(ASKER, gone, 'release')).basis
+    valueOf(await w.services.close.release(ASKER, PERSON, gone, basis))
+    expect(valueOf(await w.services.selection.adopt(ASKER, gone, 'run-2'))).toMatchObject({
+      state: 'unusable',
+    })
+    expect(valueOf(await w.services.selection.adopted(ASKER, 'run-2'))).toBeNull()
+    const removal = valueOf(await w.services.close.impact(ASKER, id, 'delete')).basis
+    valueOf(await w.services.close.delete(ASKER, PERSON, id, removal))
+    expect(valueOf(await w.services.selection.adopted(ASKER, 'run-1'))).toBeNull()
+  })
+
+  it('answers unknown when the commit is not known, and basis unavailable when the record cannot be read', async () => {
+    const w = world()
+    const id = await w.make('Spring', [['notes', dir('/notes')]])
+    w.store.failNext('unknown')
+    expect(await w.services.selection.adopt(ASKER, id, 'run-1')).toEqual({ kind: 'unknown' })
+    w.store.unreadable(true)
+    expect(codeOf(await w.services.selection.adopted(ASKER, 'run-1'))).toBe('basis-unavailable')
+    expect(codeOf(await w.services.selection.adopt(ASKER, id, 'run-1'))).toBe('basis-unavailable')
   })
 })

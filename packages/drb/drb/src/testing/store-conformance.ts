@@ -11,6 +11,7 @@ import {
 import type { DrbStore, StoreAnswer, StoreRead } from '../store.ts'
 import type { CloseCommand } from '../transactions/close.ts'
 import type { CreateCommand } from '../transactions/manage.ts'
+import type { AdoptedSelection } from '../txn.ts'
 
 export type StoreCase = Readonly<{
   name: string
@@ -75,6 +76,13 @@ const operation = (name: string, request: string | null, intent = 'i1', minute =
   intent,
   by: BY,
   at: at(minute),
+})
+
+const adoption = (name: string, revision: number, source: string): AdoptedSelection => ({
+  drb: id(name),
+  revision,
+  roots: [{ directory: `/${source}`, scope: null, from: [m(1)] }],
+  layer: [{ key: `workspace:${source}`, source: { kind: 'workspace', at: source }, from: [m(1)] }],
 })
 
 export const storeConformance: readonly StoreCase[] = [
@@ -519,6 +527,55 @@ export const storeConformance: readonly StoreCase[] = [
       assert.deepEqual(
         value(await store.records(T1, id('a'), 2, 2)).map(entry => entry.seq),
         [3, 4],
+      )
+    },
+  },
+  {
+    name: 'a key records what one DRB gave once: asked again it answers that, another DRB is refused it, a tenant has its own keys',
+    async run(create) {
+      const store = await create()
+      committed(await store.create(T1, creation('a')))
+      committed(await store.create(T1, creation('b')))
+      assert.equal(value(await store.adoption(T1, 'run-1')), null)
+      const given = adoption('a', 2, 'w1')
+      assert.deepEqual(committed(await store.adopt(T1, { key: 'run-1', adoption: given })), {
+        kind: 'recorded',
+        adoption: given,
+      })
+      const later = adoption('a', 3, 'w2')
+      assert.deepEqual(committed(await store.adopt(T1, { key: 'run-1', adoption: later })), {
+        kind: 'recalled',
+        adoption: given,
+      })
+      assert.deepEqual(
+        committed(await store.adopt(T1, { key: 'run-1', adoption: adoption('b', 1, 'w3') })),
+        { kind: 'taken', drb: id('a') },
+      )
+      assert.deepEqual(value(await store.adoption(T1, 'run-1')), given)
+      assert.equal(value(await store.adoption(T2, 'run-1')), null)
+    },
+  },
+  {
+    name: 'a delete drops what keys recorded from that DRB, and only from it; a release keeps them',
+    async run(create) {
+      const store = await create()
+      for (const name of ['a', 'b']) committed(await store.create(T1, creation(name)))
+      for (const [key, name] of [
+        ['k-a', 'a'],
+        ['k-b', 'b'],
+        ['k-a2', 'a'],
+      ] as const)
+        committed(await store.adopt(T1, { key, adoption: adoption(name, 1, key) }))
+      committed(await store.close(T1, closing('b')))
+      assert.deepEqual(value(await store.adoption(T1, 'k-b')), adoption('b', 1, 'k-b'))
+      committed(await store.close(T1, closing('a', { action: 'delete' })))
+      assert.deepEqual(
+        [
+          value(await store.adoption(T1, 'k-a')),
+          value(await store.adoption(T1, 'k-a2')),
+          value(await store.adoption(T1, 'k-b')),
+        ],
+        [null, null, adoption('b', 1, 'k-b')],
       )
     },
   },

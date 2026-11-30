@@ -14,7 +14,8 @@ import type {
   OperationCommand,
   OperationResult,
 } from './transactions/operate.ts'
-import type { OperationEntry } from './txn.ts'
+import type { AdoptCommand, AdoptResult } from './transactions/select.ts'
+import type { AdoptedSelection, OperationEntry } from './txn.ts'
 
 /** What a commit answered. `unknown`: it is not known whether the facts were written. */
 export type StoreAnswer<T> =
@@ -35,6 +36,7 @@ export interface DrbStore {
   close(tenant: TenantId, command: CloseCommand): Promise<StoreAnswer<CloseResult>>
   pending(tenant: TenantId, command: PendingCommand): Promise<StoreAnswer<null>>
   dropOutbox(tenant: TenantId, id: string): Promise<StoreAnswer<null>>
+  adopt(tenant: TenantId, command: AdoptCommand): Promise<StoreAnswer<AdoptResult>>
 
   get(tenant: TenantId, id: DrbId): Promise<StoreRead<Drb | null>>
   /** Every DRB of the tenant that is not deleted: what the member graph and a derivation are read from. */
@@ -49,4 +51,5 @@ export interface DrbStore {
   operations(tenant: TenantId, drb: DrbId): Promise<StoreRead<readonly OperationEntry[]>>
   outbox(tenant: TenantId): Promise<StoreRead<readonly OutboxItem[]>>
   pendingOf(tenant: TenantId, drb: DrbId): Promise<StoreRead<readonly PendingSettle[]>>
+  adoption(tenant: TenantId, key: string): Promise<StoreRead<AdoptedSelection | null>>
 }
