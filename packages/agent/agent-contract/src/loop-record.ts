@@ -984,7 +984,7 @@ function finished(draft: Draft, outcome: LoopOutcome): Step {
   const cancelled = draft.state.kind === 'cancelled'
   if (cancelled !== (outcome.kind === 'cancelled')) return 'finish-outcome'
   if (outcome.kind === 'complete' && !draft.calls.some(finishCalled)) return 'finish-outcome'
-  if (loopObligations(draft).length > 0 || draft.passes.some(passOpenAtEnd))
+  if (loopObligations(draft).length > 0 || (!cancelled && draft.passes.some(passOpenAtEnd)))
     return 'obligations-open'
   draft.state = { kind: 'finished', outcome }
   return null

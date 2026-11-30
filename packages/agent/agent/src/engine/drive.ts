@@ -48,13 +48,14 @@ import { Answers } from './answers.ts'
 import { Writes, type Committed } from './writes.ts'
 import { ChangeWait } from './change-wait.ts'
 import { CallLife, openActions, type Stance } from './call-life.ts'
+import { PassRun } from './pass-run.ts'
 import { CompactSteps } from './compact-steps.ts'
 import { isSaid, MessageSteps } from './message-steps.ts'
 import { wake, type AskedCall } from './replay.ts'
 import {
   chainOf,
   concludeMember,
-  memberKey,
+  passKey,
   conclusionsOf,
   effectOf,
   ended,
@@ -148,7 +149,7 @@ export type DriveFor<P> = Readonly<{
 
 export class LoopDrive<P, B extends ContentBlock> {
   readonly answers = new Answers<P, B>(this)
-  readonly requested = new Set<string>()
+  readonly passes = new PassRun<P, B>(this)
   readonly life = new CallLife<P, B>(this)
   readonly models = new ModelSteps<P, B>(this)
   private readonly points = new PointSteps<P, B>(this)
@@ -444,7 +445,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     const passOf = (view: LoopRecordView) =>
       view.passes.find(item => item.call === call && item.point === point && item.action === serves)
     const recorded = passOf(this.folded(read))
-    const key = (ordinal: number) => memberKey(call, serves, point, ordinal)
+    const key = passKey(call, serves, point)
     const phase = serves === null ? point : `${point}-${serves}`
     if (recorded === undefined) {
       const chain =
@@ -468,7 +469,7 @@ export class LoopDrive<P, B extends ContentBlock> {
         outcome: 'go',
         effect: null,
       }
-      if (members.length > 0) this.requested.add(key(0))
+      if (members.length > 0) this.passes.opened(key)
       return this.commit(read, call, `${phase}-open`, {
         append: members.length === 0 ? [opened, passed] : [opened],
       })
@@ -476,59 +477,65 @@ export class LoopDrive<P, B extends ContentBlock> {
     const conclusions = conclusionsOf(read.entries, recorded)
     if (recorded.outcome !== null) return { effect: effectOf(subject, conclusions) }
     const chain = chainOf(place, recorded)
-    const ordinal = conclusions.length
-    const fresh = this.requested.has(key(ordinal))
-    const moved = await this.cards.member(
+    return this.passes.next(
       read,
-      this.folded(read),
-      { call, action: serves, point: `${point}/${ordinal}` },
-      asked =>
-        concludeMember(
-          this.deps,
-          this.at(),
-          chain,
-          ordinal,
-          place.action,
-          subject,
-          conclusions,
-          fresh,
-          this.signal,
-          asked,
-        ),
-      concluded =>
-        'ok' in concluded && concluded.ok.kind === 'ask'
-          ? {
-              card: concluded.ok.conclusion.output.card,
-              passage: concluded.ok.conclusion.passage,
-              ask: plainData(concluded.ok.conclusion),
-            }
-          : null,
+      {
+        key,
+        call,
+        phase,
+        place: ordinal => ({ call, action: serves, point: `${point}/${ordinal}` }),
+        conclude: (ordinal, fresh, asked) =>
+          concludeMember(
+            this.deps,
+            this.at(),
+            chain,
+            ordinal,
+            place.action,
+            subject,
+            conclusions,
+            fresh,
+            this.signal,
+            asked,
+          ),
+        askOf: concluded =>
+          'ok' in concluded && concluded.ok.kind === 'ask'
+            ? {
+                card: concluded.ok.conclusion.output.card,
+                passage: concluded.ok.conclusion.passage,
+                ask: plainData(concluded.ok.conclusion),
+              }
+            : null,
+        read: async concluded => {
+          if ('failure' in concluded)
+            return { kind: 'moved', step: await this.unless(concluded.failure) }
+          return concluded.ok.kind === 'final'
+            ? { kind: 'concluded', conclusion: concluded.ok.conclusion }
+            : { kind: 'pending' }
+        },
+        ends: all => ended(chain, all),
+        entries: (index, conclusion, all, last) => {
+          const member: LoopRecordEntry = {
+            kind: 'agent-member',
+            call,
+            point,
+            action: serves,
+            index,
+            conclusion: JSON.parse(JSON.stringify(conclusion)) as LoopData,
+          }
+          if (!last) return [member]
+          const outcome = effectOf(subject, all).route === 'vetoed' ? 'veto' : 'go'
+          return [
+            member,
+            { kind: 'agent-passed', call, point, action: serves, outcome, effect: null },
+          ]
+        },
+        waits: (view, ordinal) => {
+          const now = passOf(view)
+          return now?.outcome === null && now.members === ordinal
+        },
+      },
+      conclusions,
     )
-    if ('step' in moved) return moved.step
-    const concluded = moved.result
-    if ('failure' in concluded) return this.unless(concluded.failure)
-    if (concluded.ok.kind !== 'final') return 'idle'
-    const conclusion = JSON.parse(JSON.stringify(concluded.ok.conclusion)) as LoopData
-    const all = [...conclusions, concluded.ok.conclusion]
-    const member: LoopRecordEntry = {
-      kind: 'agent-member',
-      call,
-      point,
-      action: serves,
-      index: ordinal,
-      conclusion,
-    }
-    const done = ended(chain, all)
-    const outcome = effectOf(subject, all).route === 'vetoed' ? 'veto' : 'go'
-    if (!done) this.requested.add(key(ordinal + 1))
-    const append: LoopRecordEntry[] = done
-      ? [member, { kind: 'agent-passed', call, point, action: serves, outcome, effect: null }]
-      : [member]
-    return this.keep(read, call, `${phase}-${ordinal}`, current => {
-      const folded = foldLoopRecord(current.entries)
-      const now = 'ok' in folded ? passOf(folded.ok) : undefined
-      return now?.outcome === null && now.members === ordinal ? { append } : null
-    })
   }
 
   folded(read: LoopRecordRead): LoopRecordView {

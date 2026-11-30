@@ -28,18 +28,22 @@ TLC 在下面的上限内穷举了全部可达状态。结论只对这个模型�
 | `view`、`viewUp` | 租户此刻启用的集合；视图读不读得到 | 环境 |
 | `opened`、`snap`、`st`、`concl`、`left`、`cancelled` | 经过已开；记下的链；每件的调用状态与结论；已离开位置；取消已生效 | 耐久（执行记录） |
 | `online`、`mine`、`tried`、`known`、`inflight`、`decidedEmpty` | 协调者进程在不在；本进程提交了这件的已请求；本进程调过它；本进程手里的结果；在途的调用；本进程读到空链 | 易失，崩溃清空 |
+| `ended` | 执行记录已收尾 | 耐久（执行记录） |
 | `snap0`、`runs`、`freshStarts`、`runsAfterConcl`、`startsAfterCancel`、`leftUnread` 与四个计数 | 只用于陈述性质与限定状态空间 | 幽灵变量 |
+
+引擎里一次经过的机制只在一处：`packages/agent/agent/src/engine/pass-run.ts` 的 `PassRun`；Agent 的点（`drive.pass`，链由 `passes.ts` 的 `openChain` 读）与环的点（`point-steps.ts`）各给一个适配，只答怎样问成员、结论写成哪几条、怎样归约。
 
 | 动作 | 对应的实现步骤 |
 | --- | --- |
-| `OpenPass` | 读视图；一次提交写入链快照与第一件的已请求 |
+| `OpenPass` | 读视图；一次提交写入链快照（`agent-pass`／`pass-opened` 的 `chain`），`PassRun.opened` 记下第一件为本进程请求过 |
 | `SeeEmpty`、`LeaveEmpty` | 读到空链，不开经过；所在节点自己的提交离开位置 |
 | `Launch` | 取实现并调用。实现此刻不在：全新调用证实没有开始，得到不可用；重放保持原状态等待 |
 | `Return` | 调用返回合法输出，或结果丢失 |
-| `Conclude` | 一次提交写入这件的结论与下一件的已请求。否决不开下一件 |
+| `Conclude` | `PassRun.next`：一次提交写入这件的结论（`agent-member`／`member`），提交带守卫（记录里这次经过的成员数仍等于序号）；没截断就记下一件为本进程请求过。否决不开下一件 |
 | `Apply` | 链走完或被否决截断，采纳效果并离开位置 |
 | `Crash`、`Takeover` | 进程崩溃，易失状态清空；新实例接管，沿耐久记录继续 |
 | `Flip`、`ViewDown`、`ViewUp`、`Cancel` | 租户装或卸一件；视图读不到与恢复；取消生效 |
+| `EndCancelled` | 取消收尾：开着的经过随取消作废，收尾不等它（`agent-contract` 折叠对取消收尾不要求经过结束；规格「取消与责任」） |
 
 链的顺序用编号的大小表示。
 
@@ -55,6 +59,7 @@ TLC 在下面的上限内穷举了全部可达状态。结论只对这个模型�
 | `NoStartAfterCancel` | 取消生效之后没有新的调用开始 |
 | `NeverLeftUnread` | 视图读不到时，不按空链离开位置 |
 | `InOrder` | 成员按链序运行；否决之后没有成员开始 |
+| `CancelEnds` | 取消了的执行终会收尾，不论开着哪个经过（时序，用带公平性的 `LiveSpec`） |
 
 ## 配置与结果
 
@@ -70,6 +75,8 @@ TLC 在下面的上限内穷举了全部可达状态。结论只对这个模型�
 | `bad-unknown` | 把丢失的结果写成不可用 | 违反 `UnavailableNeverRan` |
 | `bad-cancel` | 取消生效后仍开始调用 | 违反 `NoStartAfterCancel` |
 | `bad-unreadable` | 把读不到当作空链 | 违反 `NeverLeftUnread` |
+| `live-cancel` | 无；取消收尾放进边界 | 通过 |
+| `bad-end-waits` | 取消收尾要等开着的经过先离开 | 违反 `CancelEnds`（时序） |
 | `reach-applied` | 链运行后被采纳 | 到达 |
 | `reach-hot-install` | Run 开始时没装、之后装上的成员进入了链 | 到达 |
 | `reach-replay` | 同一个成员物理运行了两次 | 到达 |
@@ -106,15 +113,16 @@ TLC 在下面的上限内穷举了全部可达状态。结论只对这个模型�
 
 ## 转契约测试的清单
 
-每条性质一个测试，都在 `packages/agent/agent/tests/position-pass-contract.spec.ts`，用例名以性质名开头。测试断言模型给出的结论，并写明去掉哪个检查它会变红。
+每条性质一个测试，都在 `packages/agent/agent-host-local/tests/line-through/position-pass.spec.ts`，跑的是真实的引擎、Session 与存储，用例名以性质名开头。现行环上的旧用例 `packages/agent/agent/tests/position-pass-contract.spec.ts` 随现行的环一起删除。「去掉什么会变红」由 `tmp` 里的变异脚本逐条验过。
 
 | 性质 | 测试断言 | 去掉什么会变红 |
 | --- | --- | --- |
-| `SnapStable` | 经过开着时改变视图，接管后链不变 | 接管时不读记下的链快照 |
-| `OnlySnapRuns` | 经过当中新装的成员在这次经过里不运行 | 每件调用前重读视图 |
-| `NoRecall` | 结论提交后崩溃，接管后实现的调用次数不增加 | 恢复路由不看结论 |
-| `FreshOnce` | 调用在途时崩溃，接管后的调用模式是重放 | 恢复时以全新模式调用 |
-| `UnavailableNeverRan` | 结果丢失后不形成不可用的结论 | 把传输失败映射成不可用 |
-| `NoStartAfterCancel` | 调用在途时取消生效，在途的返回不被采纳，后一个成员不开始 | 提交被别的写入抢先时不查取消 |
-| `NeverLeftUnread` | 视图答读不到时，前置位置等待，不离开 | 把读不到映射成空链 |
-| `InOrder` | 否决之后的成员没有已请求的记录 | 结论提交时无条件开下一件 |
+| `SnapStable` | 经过开着时把视图里的 b 换成 c，链仍是开的那一刻的 a、b，b 照跑 | 每个成员调用前重读视图，不用记下的链 |
+| `OnlySnapRuns` | 经过当中新装的成员在这次经过里不运行 | 同上 |
+| `NoRecall` | 成员 a 的结论已记下、b 在途时进程丢了，接管之后只调 b | 接管后从第 0 个成员重开 |
+| `FreshOnce` | 进程丢时在途的 b，接管之后以重放调用，不再全新 | 一律全新调用（`PassRun` 不看本进程请求过没有） |
+| `UnavailableNeverRan` | 丢了的结果不形成结论；b 由重放得出结论 | 重放时答不可用 |
+| `NoStartAfterCancel` | 取消成立之后不开始新成员，在途成员的返回不记下 | 写入者在取消之后收成员结论 |
+| `NeverLeftUnread` | 视图读不到时位置在等：读过两次仍没开经过、没发调用，读得到之后照常走完 | 读不到当空链 |
+| `InOrder` | a 否决之后 b 没有被请求，经过以否决结束，调用没发出 | 否决之后照开下一个（`ended` 不看否决） |
+| `CancelEnds` | 成员在途时取消，执行照样以取消收尾（同 `NoStartAfterCancel` 那条用例） | 折叠对取消收尾要求经过先结束 |

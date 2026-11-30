@@ -41,14 +41,14 @@ ASSUME AllowCancel \in BOOLEAN
 VARIABLES view, viewUp, opened, snap, st, concl, left, cancelled,
           online, mine, tried, known, inflight, decidedEmpty,
           snap0, runs, freshStarts, runsAfterConcl, startsAfterCancel,
-          leftUnread, crashes, flips, downs, losses
+          leftUnread, crashes, flips, downs, losses, ended
 
 durable  == <<opened, snap, st, concl, left, cancelled>>
 volatile == <<online, mine, tried, known, inflight, decidedEmpty>>
 env      == <<view, viewUp>>
 ghosts   == <<snap0, runs, freshStarts, runsAfterConcl, startsAfterCancel,
               leftUnread, crashes, flips, downs, losses>>
-vars     == <<env, durable, volatile, ghosts>>
+vars     == <<env, durable, volatile, ghosts, ended>>
 
 None == 0
 Min(S) == CHOOSE x \in S : \A y \in S : x <= y
@@ -78,6 +78,7 @@ Init ==
   /\ snap0 = {} /\ runs = [e \in Exts |-> 0] /\ freshStarts = [e \in Exts |-> 0]
   /\ runsAfterConcl = [e \in Exts |-> 0] /\ startsAfterCancel = 0
   /\ leftUnread = FALSE /\ crashes = 0 /\ flips = 0 /\ downs = 0 /\ losses = 0
+  /\ ended = FALSE
 
 (***************************************************************************)
 (* Arriving at the position: read the view once.                           *)
@@ -214,13 +215,23 @@ Cancel ==
   /\ cancelled' = TRUE
   /\ UNCHANGED <<env, opened, snap, st, concl, left, volatile, ghosts>>
 
-Next ==
+PassNext ==
   \/ OpenPass \/ SeeEmpty \/ LeaveEmpty \/ Apply
   \/ \E e \in Exts : Launch(e) \/ Conclude(e) \/ Flip(e)
   \/ \E e \in Exts, r \in {"observed", "veto", "lost"} : Return(e, r)
   \/ Crash \/ Takeover \/ ViewDown \/ ViewUp \/ Cancel
 
+\* The cancel ends the record. An open pass is void with it: the end does not wait for the pass to leave.
+EndCancelled ==
+  /\ cancelled /\ ~ended
+  /\ Bad = "EndWaitsPass" => (left \/ ~opened)
+  /\ ended' = TRUE
+  /\ UNCHANGED <<env, durable, volatile, ghosts>>
+
+Next == (PassNext /\ UNCHANGED ended) \/ EndCancelled
+
 Spec == Init /\ [][Next]_vars
+LiveSpec == Spec /\ WF_vars(EndCancelled)
 
 (***************************************************************************)
 (* Properties.                                                             *)
@@ -258,4 +269,7 @@ NeverAppliedAfterRun == ~(opened /\ left /\ \E e \in Exts : runs[e] > 0)
 NeverHotInstall      == ~(opened /\ \E e \in snap0 : e \notin InitView)
 NeverReplayed        == \A e \in Exts : runs[e] <= 1
 NeverSkippedRevoked  == \A e \in Exts : concl[e] # "unavailable"
-===============================================================================
+
+\* A cancelled execution ends, whatever pass is open.
+CancelEnds == cancelled ~> ended
+===========================================================================

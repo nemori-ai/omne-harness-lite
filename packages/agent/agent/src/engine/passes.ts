@@ -41,12 +41,8 @@ type At<P> = Access<P> & Readonly<{ execution: AgentExecutionId }>
 
 export type PassAt = PassPlace & Readonly<{ id: string; action: ActionId | null }>
 
-export const memberKey = (
-  call: number,
-  serves: ActionId | null,
-  point: AgentPoint,
-  ordinal: number,
-): string => `${call}/${serves ?? '-'}/${point}/${ordinal}`
+export const passKey = (call: number, serves: ActionId | null, point: AgentPoint): string =>
+  `${call}/${serves ?? '-'}/${point}`
 
 type Named = Readonly<{ declaration: Readonly<{ name: string }>; implementation: unknown }>
 

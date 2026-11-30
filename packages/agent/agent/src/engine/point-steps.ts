@@ -1,6 +1,5 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
-  foldLoopRecord,
   judgeCardDraft,
   loopPointPosition,
   pointObjectProblem,
@@ -167,7 +166,6 @@ function concluded(
 }
 
 export class PointSteps<P, B extends ContentBlock> {
-  private readonly requested = new Set<string>()
   private readonly host: LoopDrive<P, B>
 
   constructor(host: LoopDrive<P, B>) {
@@ -192,7 +190,7 @@ export class PointSteps<P, B extends ContentBlock> {
     if (members !== null && 'failure' in members) return this.host.unless(members.failure)
     const chain = distinct(members?.ok.members ?? []).map(member => JSON.stringify(member))
     const opened: LoopRecordEntry = { kind: 'pass-opened', call, point: name, object, chain }
-    if (chain.length > 0) this.requested.add(`${call}/0`)
+    if (chain.length > 0) this.host.passes.opened(`loop/${call}`)
     const answer = { object } as const
     return this.host.commit(read, call, 'pass-open', {
       append:
@@ -214,42 +212,46 @@ export class PointSteps<P, B extends ContentBlock> {
         ? [entry.conclusion as unknown as LoopPointConclusion]
         : [],
     )
-    const ordinal = earlier.length
-    const moved = await this.host.cards.member(
+    return this.host.passes.next(
       read,
-      this.host.folded(read),
-      { call, action: null, point: `${pass.point}/${ordinal}` },
-      asked => this.conclude(call, point, members, ordinal, object, earlier, asked),
-      concluded =>
-        concluded !== 'unresolved' && 'asks' in concluded
-          ? {
-              card: concluded.asks,
-              passage: concluded.passage,
-              ask: plainData({ asks: concluded.asks, passage: concluded.passage }),
-            }
-          : null,
+      {
+        key: `loop/${call}`,
+        call,
+        phase: 'pass',
+        place: ordinal => ({ call, action: null, point: `${pass.point}/${ordinal}` }),
+        conclude: (ordinal, fresh, asked) =>
+          this.conclude(call, point, members, ordinal, object, earlier, fresh, asked),
+        askOf: concluded =>
+          concluded !== 'unresolved' && 'asks' in concluded
+            ? {
+                card: concluded.asks,
+                passage: concluded.passage,
+                ask: plainData({ asks: concluded.asks, passage: concluded.passage }),
+              }
+            : null,
+        read: async concluded =>
+          concluded === 'unresolved' || 'asks' in concluded
+            ? { kind: 'pending' }
+            : { kind: 'concluded', conclusion: concluded },
+        ends: all => all.length === members.length || all.some(item => item.output.kind === 'veto'),
+        entries: (index, conclusion, all, last) => {
+          const member: LoopRecordEntry = {
+            kind: 'member',
+            call,
+            index,
+            conclusion: JSON.parse(JSON.stringify(conclusion)) as LoopData,
+          }
+          if (!last) return [member]
+          const answer = answerOf(object, all)
+          return [member, { kind: 'fed', call, answer: { kind: 'inline', value: answer } }]
+        },
+        waits: (view, ordinal) => {
+          const now = view.calls[call - 1]
+          return now?.kind === 'pass' && !now.fed && now.members === ordinal
+        },
+      },
+      earlier,
     )
-    if ('step' in moved) return moved.step
-    const conclusion = moved.result
-    if (conclusion === 'unresolved' || 'asks' in conclusion) return 'idle'
-    const all = [...earlier, conclusion]
-    const done = all.length === members.length || conclusion.output.kind === 'veto'
-    const member: LoopRecordEntry = {
-      kind: 'member',
-      call,
-      index: ordinal,
-      conclusion: JSON.parse(JSON.stringify(conclusion)) as LoopData,
-    }
-    if (!done) this.requested.add(`${call}/${ordinal + 1}`)
-    const answer = answerOf(object, all)
-    const append: LoopRecordEntry[] = done
-      ? [member, { kind: 'fed', call, answer: { kind: 'inline', value: answer } }]
-      : [member]
-    return this.host.keep(read, call, `pass-${ordinal}`, current => {
-      const folded = foldLoopRecord(current.entries)
-      const now = 'ok' in folded ? folded.ok.calls[call - 1] : undefined
-      return now?.kind === 'pass' && !now.fed && now.members === ordinal ? { append } : null
-    })
   }
 
   private async conclude(
@@ -259,6 +261,7 @@ export class PointSteps<P, B extends ContentBlock> {
     ordinal: number,
     object: LoopPointObject,
     earlier: readonly LoopPointConclusion[],
+    fresh: boolean,
     asked: MemberCards,
   ): Promise<Concluded> {
     const member = members[ordinal]
@@ -277,7 +280,7 @@ export class PointSteps<P, B extends ContentBlock> {
     const { declaration, implementation } = member
     const { position } = declaration
     const passage: LoopPointPassage = { id, position, ordinal, declaration, implementation }
-    const replay = !this.requested.has(`${call}/${ordinal}`) || asked.rounds.length > 0
+    const replay = !fresh || asked.rounds.length > 0
     if (asked.given !== null) {
       const given = concluded(point, member, objectAfter(object, earlier), asked.given, replay)
       return given === 'unresolved' || 'asks' in given ? 'unresolved' : said(given)

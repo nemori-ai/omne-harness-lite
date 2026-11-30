@@ -11,7 +11,7 @@ import { judgeMessage } from '@omne-harness/message'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { agentEvidence } from '../loop/identities.ts'
 import type { LoopDrive, Step } from './drive.ts'
-import { memberKey, openChain, vetoReason } from './passes.ts'
+import { passKey, openChain, vetoReason } from './passes.ts'
 import { loopAction } from './requests.ts'
 
 type Ending = Extract<LoopRecordEntry, { kind: 'finished' }>['outcome']
@@ -128,7 +128,7 @@ export class EndSteps<P, B extends ContentBlock> {
     if ('failure' in chain) return chain
     const { members } = chain.ok
     if (members.length === 0) return succeed([])
-    this.host.requested.add(memberKey(call, null, 'after_terminal', 0))
+    this.host.passes.opened(passKey(call, null, 'after_terminal'))
     const pinned = members.map(member => JSON.stringify(member))
     return succeed([
       { kind: 'agent-pass', call, point: 'after_terminal', action: null, chain: pinned },

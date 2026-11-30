@@ -462,6 +462,19 @@ describe('the responsibilities a loop execution still holds', () => {
     expect(loopObligations(read)).toEqual([])
   })
 
+  it("let a cancel end with a pass at Agent's point still open: the pass is void with the call it guarded", () => {
+    const open = [
+      ADOPTED,
+      asked(1),
+      agentPass(1, 'before_action', ['a', 'b']),
+      agentMember(1, 'before_action', 0),
+    ]
+    expect(breaks([...open, CANCELLED, finished('cancelled')])).toBeNull()
+    expect(breaks([...open, finishing(2), finished('complete')])).toMatchObject({
+      rule: 'obligations-open',
+    })
+  })
+
   it('keep a call whose result is not known: it is neither fed nor handed over, so nothing ends', () => {
     const read = view([ADOPTED, ...model(1), CANCELLED])
     expect(loopObligations(read)).toEqual([{ call: 1, kind: 'model', action: 'model-1' }])
