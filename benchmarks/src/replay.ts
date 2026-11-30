@@ -11,6 +11,8 @@ import { RUNS_COMMAND, stepsOfShape, WRITES_FILE, type CallKind, type Shape } fr
 
 export const TOKEN_BYTES = 4
 export const MAX_BLOCK_BYTES = 200_000
+export const MAX_ARGUMENT_BYTES = 60_000
+export const MAX_REASONING_BYTES = 60_000
 const SUMMARY_BYTES = 16_000
 const CLOSING_BYTES = 2
 
@@ -111,10 +113,10 @@ function within(step: Scaled, spill: number): Readonly<{ step: Scaled; clamped: 
   return {
     step: {
       text: cut(taken.text),
-      reasoning: cut(step.reasoning),
+      reasoning: cut(step.reasoning, MAX_REASONING_BYTES),
       calls: taken.calls.map(call => ({
         kind: call.kind,
-        args: cut(call.args),
+        args: cut(call.args, MAX_ARGUMENT_BYTES),
         result: cut(call.result),
       })),
       input: step.input,

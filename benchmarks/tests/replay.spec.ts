@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   allocated,
+  MAX_ARGUMENT_BYTES,
   MAX_BLOCK_BYTES,
+  MAX_REASONING_BYTES,
   playedOf,
   replayOf,
   sizedBytes,
@@ -191,6 +193,20 @@ describe('what a step of a replay carries', () => {
     const { steps, clampedBytes } = allocated(given)
     expect(steps[0]?.calls[0]?.result).toBe(MAX_BLOCK_BYTES)
     expect(clampedBytes).toBe(400_000 - MAX_BLOCK_BYTES)
+  })
+
+  it('cuts the arguments of a call to what the product takes of one call and counts what it left out', () => {
+    const given = shape([{ u: 0, steps: [step(0, [call(10, 0)]), step(50_000, [])] }])
+    const { steps, clampedBytes } = allocated(given)
+    expect(steps[0]?.calls[0]?.args).toBe(MAX_ARGUMENT_BYTES)
+    expect(clampedBytes).toBe(200_000 - MAX_ARGUMENT_BYTES)
+  })
+
+  it('cuts the reasoning of a step to what the product takes of one reply', () => {
+    const given = shape([{ u: 0, steps: [step(0, [], 0, 10), step(50_000, [])] }])
+    const { steps, clampedBytes } = allocated(given)
+    expect(steps[0]?.reasoning).toBe(MAX_REASONING_BYTES)
+    expect(clampedBytes).toBe(200_000 - MAX_REASONING_BYTES)
   })
 
   it('keeps an input within one argument of the command line and hands the rest to the first result after it', () => {
