@@ -1,0 +1,298 @@
+import { describe, expect, it } from 'vitest'
+import { drbProtocol } from '@omne-harness/drb-protocol'
+import { expectRoundTrip, readSample, tenant } from './fixtures/samples.ts'
+
+const { operations, observations } = drbProtocol
+const at = '2026-11-30T10:01:00Z'
+const person = { kind: 'person', principal: 'p1' }
+const agent = { kind: 'agent', principal: 'p1', consumer: 'session-1' }
+const member = {
+  id: 'm1',
+  ref: { kind: 'workspace', identity: '/drafts', scope: { path: 'posters' } },
+  role: { name: 'drafts', purpose: 'the drafts' },
+}
+const drb = {
+  id: 'drb_00000001',
+  definition: {
+    revision: 2,
+    title: 'Spring',
+    purpose: 'the campaign',
+    scope: '',
+    members: [member, { ...member, id: 'm2', ref: { kind: 'drb', identity: 'drb_00000002' } }],
+    sleep: { kind: 'idle', afterMinutes: 30 },
+  },
+  minted: 2,
+  createdBy: agent,
+  derivedFrom: null,
+  life: { state: 'open', sleep: 'awake' },
+  createdAt: at,
+  updatedAt: at,
+}
+const released = {
+  ...drb,
+  definition: { ...drb.definition, sleep: { kind: 'never', reason: 'kept awake' } },
+  derivedFrom: { drb: 'drb_00000009', revision: 1 },
+  life: { state: 'released', at, by: person },
+}
+const operation = {
+  name: 'write',
+  summary: 'write in this directory',
+  parameters: { type: 'object' },
+  effect: 'internal',
+  conditions: [],
+}
+const memberView = {
+  member,
+  resolved: { state: 'found', title: '/drafts', describe: 'a directory' },
+  availability: { state: 'ready' },
+  operations: { state: 'supported', list: [operation] },
+  changes: { state: 'query-only', how: 'search reads it again' },
+}
+const refusal = {
+  code: 'released',
+  reason: 'this DRB was released',
+  next: 'derive makes a new one',
+}
+
+const READS = ['list', 'show', 'history', 'impact']
+const COMMITS = [
+  'create',
+  'derive',
+  'adjust',
+  'use',
+  'leave',
+  'subscribe',
+  'unsubscribe',
+  'handoff',
+  'do',
+  'release',
+  'delete',
+]
+const INPUT = ['create', 'derive', 'adjust', 'handoff', 'do']
+
+describe('drbs/v1', () => {
+  it('is drbs major 1 with four reads, eleven commits and one observation, each for a login', () => {
+    expect([drbProtocol.name, drbProtocol.major]).toEqual(['drbs', 1])
+    expect(Object.keys(operations).sort()).toEqual([...READS, ...COMMITS].sort())
+    expect(Object.keys(observations)).toEqual(['changed'])
+    for (const [name, each] of Object.entries(operations))
+      expect([name, each.identity, each.effect, each.limit, each.countsAsAccess]).toEqual([
+        name,
+        'login',
+        READS.includes(name) ? 'read' : 'commit',
+        INPUT.includes(name) ? 'input' : 'small',
+        true,
+      ])
+  })
+
+  it('answers a refusal as a value with code, reason and next; unknown only for commits', () => {
+    for (const [name, each] of Object.entries(operations)) {
+      const outcomes = Object.keys(each.outcomes)
+      expect([name, outcomes.includes('unknown')]).toEqual([name, COMMITS.includes(name)])
+      expectRoundTrip(each.outcomes.invalid, refusal)
+      expectRoundTrip(each.outcomes.invalid, { ...refusal, detail: { basis: 'b2' } })
+      expect(readSample(each.outcomes.invalid, { ...refusal, next: undefined }).ok).toBe(false)
+      expect([name, outcomes.includes('not-found')]).toEqual([name, name !== 'list'])
+    }
+  })
+})
+
+describe('reading', () => {
+  it('lists in use or released by words, a page at most a hundred', () => {
+    const body = { tenant, state: 'open', text: 'spring', limit: 20 }
+    expectRoundTrip(operations.list.body, body)
+    expectRoundTrip(operations.list.body, { ...body, state: 'released', text: '' })
+    for (const bad of [
+      { ...body, state: 'deleted' },
+      { ...body, limit: 101 },
+      { ...body, more: 1 },
+    ])
+      expect(readSample(operations.list.body, bad).ok).toBe(false)
+    expectRoundTrip(operations.list.outcomes.succeeded, { drbs: [drb, released] })
+  })
+
+  it('shows one with members, who uses it, who subscribed and the record', () => {
+    expectRoundTrip(operations.show.body, { tenant, drb: 'drb_00000001' })
+    const view = {
+      drb,
+      standing: 'awake',
+      members: [
+        memberView,
+        {
+          ...memberView,
+          resolved: { state: 'basis-unavailable', reason: 'boom' },
+          availability: { state: 'missing', condition: 'a grant', next: 'grant it' },
+          operations: { state: 'unsupported', reason: 'read only' },
+          changes: { state: 'observable', source: 'workspace', filter: null },
+        },
+        {
+          ...memberView,
+          resolved: { state: 'not-found' },
+          availability: { state: 'basis-unavailable', reason: 'boom' },
+          changes: { state: 'unsupported', reason: 'none' },
+        },
+      ],
+      aggregate: { ready: 1, notReady: 1, unknown: 1 },
+      users: { kind: 'read', value: [{ ref: 'session-1', idleSince: null }] },
+      subscribers: { kind: 'unavailable', reason: 'notification is away' },
+      recent: [
+        { seq: 1, at, by: agent, what: { kind: 'created', revision: 1 } },
+        {
+          seq: 2,
+          at,
+          by: person,
+          what: {
+            kind: 'operation',
+            member: ['m1'],
+            operation: 'write',
+            request: null,
+            intent: 'x',
+          },
+        },
+        { seq: 3, at, by: person, what: { kind: 'call', of: 2, call: 'call-1' } },
+        { seq: 4, at, by: person, what: { kind: 'no-call', of: 2, reason: 'refused' } },
+        { seq: 5, at, by: person, what: { kind: 'handoff', to: 'session-2', input: 'r1' } },
+        { seq: 6, at, by: person, what: { kind: 'used', consumer: 'session-2' } },
+        { seq: 7, at, by: person, what: { kind: 'unsettled-at-release', call: 'call-1' } },
+      ],
+      pending: [{ member: 'm1', event: 'release', since: at, reason: 'still busy' }],
+    }
+    expectRoundTrip(operations.show.outcomes.succeeded, view)
+    expectRoundTrip(operations.show.outcomes.succeeded, {
+      ...view,
+      drb: released,
+      standing: 'released',
+      members: null,
+      aggregate: null,
+    })
+    expect(
+      readSample(operations.show.outcomes.succeeded, { ...view, standing: 'deleted' }).ok,
+    ).toBe(false)
+  })
+
+  it('reads the record after a sequence number', () => {
+    expectRoundTrip(operations.history.body, { tenant, drb: 'drb_1', after: 0, limit: 50 })
+    expectRoundTrip(operations.history.outcomes.succeeded, { entries: [] })
+  })
+
+  it('reads the impact of a release or a delete with its basis', () => {
+    for (const action of ['release', 'delete'])
+      expectRoundTrip(operations.impact.body, { tenant, drb: 'drb_1', action })
+    expect(readSample(operations.impact.body, { tenant, drb: 'drb_1', action: 'sleep' }).ok).toBe(
+      false,
+    )
+    expectRoundTrip(operations.impact.outcomes.succeeded, {
+      action: 'release',
+      impact: {
+        users: ['session-1'],
+        subscribers: [],
+        schedules: ['job-1'],
+        unsettled: ['call-1'],
+      },
+      basis: 'b1',
+      stays: ['the members and what is in them'],
+      seenSeq: 4,
+      calls: ['call-1'],
+    })
+  })
+})
+
+describe('committing', () => {
+  const describing = { title: 'Spring', purpose: '', scope: '', request: 'r1' }
+
+  it('creates with members and a request key, and recalls it as no change', () => {
+    const body = { tenant, ...describing, members: [{ ref: member.ref, role: member.role }] }
+    expectRoundTrip(operations.create.body, body)
+    expectRoundTrip(operations.create.body, { ...body, sleep: { kind: 'never', reason: '' } })
+    expect(readSample(operations.create.body, { ...body, title: '' }).ok).toBe(false)
+    expect(readSample(operations.create.body, { ...body, request: undefined }).ok).toBe(false)
+    expectRoundTrip(operations.create.outcomes.succeeded, { drb, members: [memberView] })
+    expectRoundTrip(operations.create.outcomes['no-change'], { drb, members: [] })
+  })
+
+  it('derives from another, keeping, referring and adding', () => {
+    expectRoundTrip(operations.derive.body, {
+      tenant,
+      ...describing,
+      from: 'drb_1',
+      keep: [{ member: 'm1' }, { member: 'm2', ref: member.ref, role: member.role }],
+      reference: true,
+      add: [],
+    })
+  })
+
+  it('adjusts on an expected revision', () => {
+    const body = { tenant, drb: 'drb_1', expected: 2, change: {} }
+    expectRoundTrip(operations.adjust.body, body)
+    expectRoundTrip(operations.adjust.body, {
+      ...body,
+      change: {
+        title: 'Summer',
+        purpose: 'p',
+        scope: 's',
+        sleep: { kind: 'idle', afterMinutes: 5 },
+        remove: ['m1'],
+        add: [{ ref: member.ref, role: member.role, at: 0 }],
+        move: [{ id: 'm2', to: 0 }],
+        roles: [{ id: 'm2', role: member.role }],
+      },
+    })
+    expect(readSample(operations.adjust.body, { ...body, expected: 0 }).ok).toBe(false)
+    expectRoundTrip(operations.adjust.outcomes.succeeded, { drb, added: ['m3'] })
+  })
+
+  it('asks a named session to use or leave, subscribes a consumer, and hands over', () => {
+    expectRoundTrip(operations.use.body, { tenant, drb: 'drb_1', session: 'session-2' })
+    expect(readSample(operations.use.body, { tenant, drb: 'drb_1' }).ok).toBe(false)
+    expectRoundTrip(operations.use.outcomes.succeeded, {})
+    expectRoundTrip(operations.leave.body, { tenant, session: 'session-2' })
+    expectRoundTrip(operations.leave.outcomes.succeeded, { left: 'drb_1' })
+    expectRoundTrip(operations.leave.outcomes.succeeded, { left: null })
+    expectRoundTrip(operations.subscribe.body, {
+      tenant,
+      drb: 'drb_1',
+      consumer: 'session-2',
+      filter: { member: 'm1' },
+    })
+    expectRoundTrip(operations.unsubscribe.body, { tenant, drb: 'drb_1', consumer: 'session-2' })
+    expectRoundTrip(operations.handoff.body, {
+      tenant,
+      drb: 'drb_1',
+      to: 'session-2',
+      request: 'h1',
+      words: 'take it from here',
+    })
+  })
+
+  it('does an operation of a member and answers the call it made', () => {
+    const body = {
+      tenant,
+      drb: 'drb_1',
+      operation: 'drafts.write',
+      input: { path: 'a' },
+      request: null,
+    }
+    expectRoundTrip(operations.do.body, body)
+    expectRoundTrip(operations.do.body, { ...body, request: 'k1' })
+    expect(readSample(operations.do.body, { ...body, operation: '' }).ok).toBe(false)
+    expectRoundTrip(operations.do.outcomes.succeeded, { call: 'call-1', result: { ok: true } })
+    expectRoundTrip(operations.do.outcomes['no-change'], { call: 'call-1', result: null })
+  })
+
+  it('releases and deletes on a basis', () => {
+    for (const name of ['release', 'delete'] as const) {
+      expectRoundTrip(operations[name].body, { tenant, drb: 'drb_1', basis: 'b1' })
+      expect(readSample(operations[name].body, { tenant, drb: 'drb_1', basis: '' }).ok).toBe(false)
+      expectRoundTrip(operations[name].outcomes.succeeded, { drb: released, pending: [] })
+    }
+  })
+})
+
+describe('the observation', () => {
+  it('opens on a tenant and says only that something may have changed', () => {
+    expectRoundTrip(observations.changed.open, { tenant })
+    expectRoundTrip(observations.changed.frame, { kind: 'changed' })
+    expect(readSample(observations.changed.frame, { kind: 'changed', drb: 'drb_1' }).ok).toBe(false)
+    expect(observations.changed.ends).toEqual([])
+  })
+})

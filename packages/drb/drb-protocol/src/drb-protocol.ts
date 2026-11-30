@@ -1,0 +1,395 @@
+import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
+
+type Fields = Readonly<Record<string, { readonly rule: Rule; readonly optional?: true }>>
+
+const text = { kind: 'text' } as const
+const string = { kind: 'string' } as const
+const tenant = { kind: 'tenant' } as const
+const instant = { kind: 'instant' } as const
+const count = { kind: 'count' } as const
+const positive = { kind: 'positive-integer' } as const
+const pageLimit = { kind: 'page-limit' } as const
+const boolean = { kind: 'boolean' } as const
+const json = { kind: 'json' } as const
+const parameters = { kind: 'parameters' } as const
+const nothing = { kind: 'null' } as const
+
+const object = <const F extends Fields>(fields: F) => ({ kind: 'object', fields }) as const
+const literal = <const V extends readonly string[]>(...values: V) =>
+  ({ kind: 'literal', values }) as const
+const nullable = <const R extends Rule>(rule: R) =>
+  ({ kind: 'one-of', rules: [rule, nothing] }) as const
+const array = <const R extends Rule>(item: R) => ({ kind: 'array', item }) as const
+const atMost = <const R extends Rule>(max: number, item: R) =>
+  ({ kind: 'array', item, max }) as const
+const oneOf = <const R extends readonly Rule[]>(...rules: R) => ({ kind: 'one-of', rules }) as const
+const is = <const K extends string>(value: K) => ({ rule: literal(value) })
+
+const MEMBERS = 64
+
+const actor = oneOf(
+  object({ kind: is('person'), principal: { rule: text } }),
+  object({ kind: is('agent'), principal: { rule: text }, consumer: { rule: text } }),
+)
+const ref = object({
+  kind: { rule: text },
+  identity: { rule: text },
+  scope: { rule: json, optional: true },
+})
+const role = object({ name: { rule: text }, purpose: { rule: string } })
+const member = object({ id: { rule: text }, ref: { rule: ref }, role: { rule: role } })
+const sleep = oneOf(
+  object({ kind: is('never'), reason: { rule: string } }),
+  object({ kind: is('idle'), afterMinutes: { rule: positive } }),
+)
+const life = oneOf(
+  object({ state: is('open'), sleep: { rule: literal('awake', 'sleeping') } }),
+  object({
+    state: { rule: literal('released', 'deleted') },
+    at: { rule: instant },
+    by: { rule: actor },
+  }),
+)
+/** A deleted DRB keeps its identity with an emptied definition, so its title may be empty. */
+const drb = object({
+  id: { rule: text },
+  definition: {
+    rule: object({
+      revision: { rule: positive },
+      title: { rule: string },
+      purpose: { rule: string },
+      scope: { rule: string },
+      members: { rule: atMost(MEMBERS, member) },
+      sleep: { rule: sleep },
+    }),
+  },
+  minted: { rule: count },
+  createdBy: { rule: actor },
+  derivedFrom: { rule: nullable(object({ drb: { rule: text }, revision: { rule: positive } })) },
+  life: { rule: life },
+  createdAt: { rule: instant },
+  updatedAt: { rule: instant },
+})
+const resolved = oneOf(
+  object({ state: is('found'), title: { rule: string }, describe: { rule: string } }),
+  object({ state: is('not-found') }),
+  object({ state: is('basis-unavailable'), reason: { rule: string } }),
+)
+const availability = oneOf(
+  object({ state: is('ready') }),
+  object({ state: is('missing'), condition: { rule: string }, next: { rule: string } }),
+  object({
+    state: { rule: literal('unavailable', 'basis-unavailable') },
+    reason: { rule: string },
+  }),
+)
+const operation = object({
+  name: { rule: text },
+  summary: { rule: string },
+  parameters: { rule: json },
+  effect: { rule: literal('internal', 'external') },
+  conditions: { rule: array(string) },
+})
+const changes = oneOf(
+  object({ state: is('observable'), source: { rule: text }, filter: { rule: json } }),
+  object({ state: is('query-only'), how: { rule: string } }),
+  object({ state: is('unsupported'), reason: { rule: string } }),
+)
+const memberView = object({
+  member: { rule: member },
+  resolved: { rule: resolved },
+  availability: { rule: availability },
+  operations: {
+    rule: oneOf(
+      object({ state: is('supported'), list: { rule: array(operation) } }),
+      object({ state: is('unsupported'), reason: { rule: string } }),
+    ),
+  },
+  changes: { rule: changes },
+})
+const portRead = <const R extends Rule>(value: R) =>
+  oneOf(
+    object({ kind: is('read'), value: { rule: value } }),
+    object({ kind: is('unavailable'), reason: { rule: string } }),
+  )
+const what = oneOf(
+  object({
+    kind: {
+      rule: literal('created', 'adjusted', 'derived', 'slept', 'woke', 'released', 'deleted'),
+    },
+    revision: { rule: positive },
+  }),
+  object({
+    kind: is('operation'),
+    member: { rule: array(text) },
+    operation: { rule: text },
+    request: { rule: nullable(text) },
+    intent: { rule: string },
+  }),
+  object({ kind: is('call'), of: { rule: count }, call: { rule: text } }),
+  object({ kind: is('no-call'), of: { rule: count }, reason: { rule: string } }),
+  object({ kind: is('handoff'), to: { rule: text }, input: { rule: text } }),
+  object({ kind: { rule: literal('used', 'left') }, consumer: { rule: text } }),
+  object({ kind: is('unsettled-at-release'), call: { rule: text } }),
+)
+const entry = object({
+  seq: { rule: count },
+  at: { rule: instant },
+  by: { rule: actor },
+  what: { rule: what },
+})
+const view = object({
+  drb: { rule: drb },
+  standing: { rule: literal('awake', 'sleeping', 'released') },
+  members: { rule: nullable(array(memberView)) },
+  aggregate: {
+    rule: nullable(
+      object({ ready: { rule: count }, notReady: { rule: count }, unknown: { rule: count } }),
+    ),
+  },
+  users: {
+    rule: portRead(array(object({ ref: { rule: text }, idleSince: { rule: nullable(instant) } }))),
+  },
+  subscribers: { rule: portRead(array(text)) },
+  recent: { rule: array(entry) },
+  pending: {
+    rule: array(
+      object({
+        member: { rule: text },
+        event: { rule: literal('sleep', 'wake', 'release', 'delete') },
+        since: { rule: instant },
+        reason: { rule: string },
+      }),
+    ),
+  },
+})
+const newMember = object({ ref: { rule: ref }, role: { rule: role } })
+const describing = {
+  title: { rule: text },
+  purpose: { rule: string },
+  scope: { rule: string },
+  sleep: { rule: sleep, optional: true },
+  request: { rule: text },
+} as const
+const created = ruleCodec(object({ drb: { rule: drb }, members: { rule: array(memberView) } }))
+const impact = object({
+  action: { rule: literal('release', 'delete') },
+  impact: {
+    rule: object({
+      users: { rule: array(text) },
+      subscribers: { rule: array(text) },
+      schedules: { rule: array(text) },
+      unsettled: { rule: array(text) },
+    }),
+  },
+  basis: { rule: text },
+  stays: { rule: array(string) },
+  seenSeq: { rule: count },
+  calls: { rule: array(text) },
+})
+const closed = ruleCodec(object({ drb: { rule: drb }, pending: { rule: array(string) } }))
+
+const refusalRule = object({
+  code: { rule: text },
+  reason: { rule: string },
+  next: { rule: string },
+  detail: { rule: parameters, optional: true },
+})
+const refusal = ruleCodec(refusalRule)
+const none = ruleCodec(object({}))
+
+const ofTenant = { tenant: { rule: tenant } } as const
+const ofDrb = { ...ofTenant, drb: { rule: text } } as const
+
+const read = { identity: 'login', effect: 'read', limit: 'small', countsAsAccess: true } as const
+const commit = { ...read, effect: 'commit' } as const
+/** `invalid` is a refusal of DRB other than not found; `not-found` is the same answer for absent, deleted and unseen. */
+const refusals = { invalid: refusal, 'not-found': refusal } as const
+
+/** The commands of the tool DRB on the same services. After `unknown` the same body again recalls what became of it. */
+export const drbProtocol = defineProtocol({
+  name: 'drbs',
+  major: 1,
+  operations: {
+    list: {
+      ...read,
+      body: ruleCodec(
+        object({
+          ...ofTenant,
+          state: { rule: literal('open', 'released') },
+          text: { rule: string },
+          limit: { rule: pageLimit },
+        }),
+      ),
+      outcomes: { succeeded: ruleCodec(object({ drbs: { rule: array(drb) } })), invalid: refusal },
+    },
+    show: {
+      ...read,
+      body: ruleCodec(object(ofDrb)),
+      outcomes: { succeeded: ruleCodec(view), ...refusals },
+    },
+    history: {
+      ...read,
+      body: ruleCodec(object({ ...ofDrb, after: { rule: count }, limit: { rule: pageLimit } })),
+      outcomes: { succeeded: ruleCodec(object({ entries: { rule: array(entry) } })), ...refusals },
+    },
+    create: {
+      ...commit,
+      limit: 'input',
+      body: ruleCodec(
+        object({ ...ofTenant, ...describing, members: { rule: atMost(MEMBERS, newMember) } }),
+      ),
+      outcomes: { succeeded: created, 'no-change': created, ...refusals },
+    },
+    derive: {
+      ...commit,
+      limit: 'input',
+      body: ruleCodec(
+        object({
+          ...ofTenant,
+          ...describing,
+          from: { rule: text },
+          keep: {
+            rule: atMost(
+              MEMBERS,
+              object({
+                member: { rule: text },
+                ref: { rule: ref, optional: true },
+                role: { rule: role, optional: true },
+              }),
+            ),
+          },
+          reference: { rule: boolean },
+          add: { rule: atMost(MEMBERS, newMember) },
+        }),
+      ),
+      outcomes: { succeeded: created, 'no-change': created, ...refusals },
+    },
+    adjust: {
+      ...commit,
+      limit: 'input',
+      body: ruleCodec(
+        object({
+          ...ofDrb,
+          expected: { rule: positive },
+          change: {
+            rule: object({
+              title: { rule: text, optional: true },
+              purpose: { rule: string, optional: true },
+              scope: { rule: string, optional: true },
+              sleep: { rule: sleep, optional: true },
+              remove: { rule: atMost(MEMBERS, text), optional: true },
+              add: {
+                rule: atMost(
+                  MEMBERS,
+                  object({
+                    ref: { rule: ref },
+                    role: { rule: role },
+                    at: { rule: count, optional: true },
+                  }),
+                ),
+                optional: true,
+              },
+              move: {
+                rule: atMost(MEMBERS, object({ id: { rule: text }, to: { rule: count } })),
+                optional: true,
+              },
+              roles: {
+                rule: atMost(MEMBERS, object({ id: { rule: text }, role: { rule: role } })),
+                optional: true,
+              },
+            }),
+          },
+        }),
+      ),
+      outcomes: {
+        succeeded: ruleCodec(object({ drb: { rule: drb }, added: { rule: array(text) } })),
+        ...refusals,
+      },
+    },
+    use: {
+      ...commit,
+      body: ruleCodec(object({ ...ofDrb, session: { rule: text } })),
+      outcomes: { succeeded: none, ...refusals },
+    },
+    leave: {
+      ...commit,
+      body: ruleCodec(object({ ...ofTenant, session: { rule: text } })),
+      outcomes: { succeeded: ruleCodec(object({ left: { rule: nullable(text) } })), ...refusals },
+    },
+    subscribe: {
+      ...commit,
+      body: ruleCodec(
+        object({ ...ofDrb, consumer: { rule: text }, filter: { rule: nullable(json) } }),
+      ),
+      outcomes: { succeeded: none, ...refusals },
+    },
+    unsubscribe: {
+      ...commit,
+      body: ruleCodec(object({ ...ofDrb, consumer: { rule: text } })),
+      outcomes: { succeeded: none, ...refusals },
+    },
+    handoff: {
+      ...commit,
+      limit: 'input',
+      body: ruleCodec(
+        object({ ...ofDrb, to: { rule: text }, request: { rule: text }, words: { rule: string } }),
+      ),
+      outcomes: { succeeded: none, ...refusals },
+    },
+    /** One operation of a member, `<member>.<operation>`; `call` names the call of the target tool. */
+    do: {
+      ...commit,
+      limit: 'input',
+      body: ruleCodec(
+        object({
+          ...ofDrb,
+          operation: { rule: text },
+          input: { rule: json },
+          request: { rule: nullable(text) },
+        }),
+      ),
+      outcomes: {
+        succeeded: ruleCodec(object({ call: { rule: nullable(text) }, result: { rule: json } })),
+        'no-change': ruleCodec(object({ call: { rule: nullable(text) }, result: { rule: json } })),
+        ...refusals,
+      },
+    },
+    impact: {
+      ...read,
+      body: ruleCodec(object({ ...ofDrb, action: { rule: literal('release', 'delete') } })),
+      outcomes: { succeeded: ruleCodec(impact), ...refusals },
+    },
+    /** Takes effect only on the basis of the impact now; otherwise `invalid` with `impact-changed` and the new basis. */
+    release: {
+      ...commit,
+      body: ruleCodec(object({ ...ofDrb, basis: { rule: text } })),
+      outcomes: { succeeded: closed, ...refusals },
+    },
+    delete: {
+      ...commit,
+      body: ruleCodec(object({ ...ofDrb, basis: { rule: text } })),
+      outcomes: { succeeded: closed, ...refusals },
+    },
+  },
+  observations: {
+    /** A frame says the DRBs of the tenant may have changed, never what they are now. The observer reads again. */
+    changed: {
+      identity: 'login',
+      open: ruleCodec(object(ofTenant)),
+      frame: ruleCodec(object({ kind: is('changed') })),
+      ends: [],
+    },
+  },
+})
+
+export type DrbProtocol = typeof drbProtocol
+export type DrbBody = RuleValue<typeof drb>
+export type DrbViewBody = RuleValue<typeof view>
+export type DrbMemberViewBody = RuleValue<typeof memberView>
+export type DrbOperationBody = RuleValue<typeof operation>
+export type DrbAvailabilityBody = RuleValue<typeof availability>
+export type DrbActorBody = RuleValue<typeof actor>
+export type DrbEntryBody = RuleValue<typeof entry>
+export type DrbImpactBody = RuleValue<typeof impact>
+export type DrbRefusalBody = RuleValue<typeof refusalRule>

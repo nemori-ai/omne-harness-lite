@@ -1,0 +1,37 @@
+import { drbProtocol, type DrbProtocol } from '@omne-harness/drb-protocol'
+import type { ClientOf } from '@omne-harness/sdk/core'
+import { needPoint, needProtocol, type ServiceKey } from '@omne-harness/shell-contract'
+import { defineUiModule } from '@omne-harness/shell-contract/cordis'
+import type { DrbSessionPicker } from './model/sessions.ts'
+import { drbParts } from './parts.ts'
+import { DrbPage } from './view/drb-page.tsx'
+
+export const DRB_PAGE_ID = 'drbs'
+export const DRB_PAGE_ORDER = 16
+
+/** What the assembly hands in: where a session is picked, as the session interface provides it. The page works without it, with no handing to a session. */
+export type DrbUiOptions = Readonly<{ sessions?: ServiceKey<DrbSessionPicker> }>
+
+/** The DRB page, placed whether or not `drbs/v1` is served. */
+export function createDrbUiModule(options: DrbUiOptions = {}) {
+  return defineUiModule({
+    name: 'drb-ui',
+    needs: {
+      drb: needProtocol<ClientOf<DrbProtocol>>(drbProtocol),
+      sessions: needPoint(options.sessions, { optional: true }),
+    },
+    apply(shell, { drb: client, sessions }) {
+      for (const part of drbParts) part.declare(shell)
+      shell.contribute('pages', {
+        id: DRB_PAGE_ID,
+        title: 'DRB',
+        order: DRB_PAGE_ORDER,
+        icon: 'matter',
+        render: ({ scope }) =>
+          scope === undefined ? null : (
+            <DrbPage client={client} tenant={scope} sessions={sessions} />
+          ),
+      })
+    },
+  })
+}

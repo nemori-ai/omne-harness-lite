@@ -1,0 +1,297 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeAll, expect, it } from 'vitest'
+import { DrbPage, type DrbSessionPicker } from '../src/index.ts'
+import { stubAnimation } from './fixtures/dom-stubs.ts'
+import { scriptedClient, tree, type Script } from './fixtures/fake-client.ts'
+import {
+  IMPACT,
+  NAPPING,
+  RELEASED,
+  RELEASED_VIEW,
+  SPRING,
+  TENANT,
+  VIEW,
+  at,
+  person,
+  refusal,
+} from './fixtures/samples.ts'
+
+const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 0)))
+const LISTED: Script = {
+  list: body => ({
+    outcome: 'succeeded',
+    body: { drbs: body.state === 'open' ? [SPRING, NAPPING] : [RELEASED] },
+  }),
+  show: body => ({ outcome: 'succeeded', body: body.drb === RELEASED.id ? RELEASED_VIEW : VIEW }),
+}
+const readerOf = (picker: DrbSessionPicker) => ({ get: () => picker, subscribe: () => () => {} })
+
+beforeAll(stubAnimation)
+afterEach(cleanup)
+
+async function drawn(script: Script = {}, more: Partial<Parameters<typeof DrbPage>[0]> = {}) {
+  const fake = scriptedClient({ ...LISTED, ...script })
+  const page = render(
+    <DrbPage client={fake.client} tenant={TENANT} newId={() => 'req-1'} {...more} />,
+  )
+  await settle()
+  return { fake, page }
+}
+
+async function opened(title: string, script: Script = {}, more = {}) {
+  const shown = await drawn(script, more)
+  fireEvent.click(shown.page.getByRole('button', { name: new RegExp(title) }))
+  await settle()
+  return shown
+}
+
+async function menu(button: HTMLElement, item: string) {
+  fireEvent.pointerDown(button, { button: 0, ctrlKey: false })
+  const found = await screen.findByRole('menu')
+  fireEvent.click(within(found).getByRole('menuitem', { name: item }))
+  await settle()
+}
+
+it('lists the DRBs in use of the tenant with their state words, finds by words, and lists the released apart', async () => {
+  const { fake, page } = await drawn()
+  expect(fake.last('list')).toMatchObject({ state: 'open', text: '', limit: 100 })
+  const rows = page.getAllByRole('button', { name: /Spring|Nap/ })
+  expect(rows.map(row => row.textContent?.includes('休眠'))).toEqual([false, true])
+  fireEvent.change(page.getByRole('textbox', { name: '按标题、用途找' }), {
+    target: { value: '海报' },
+  })
+  await settle()
+  expect(fake.last('list')).toMatchObject({ state: 'open', text: '海报' })
+  fireEvent.click(page.getByRole('button', { name: '已释放的' }))
+  await settle()
+  expect(fake.last('list')).toMatchObject({ state: 'released' })
+  expect(page.getByRole('button', { name: /Old/ }).textContent).toContain('已释放')
+})
+
+it('says what will be listed when there is none, and why nothing could be read with a retry', async () => {
+  const empty = await drawn({ list: () => ({ outcome: 'succeeded', body: { drbs: [] } }) })
+  expect(empty.page.getByText('你或 agent 为一件事建的 DRB 会列在这里。')).toBeTruthy()
+  cleanup()
+  let answer = 'basis-unavailable'
+  const failed = await drawn({
+    list: () =>
+      answer === 'succeeded'
+        ? { outcome: 'succeeded', body: { drbs: [SPRING] } }
+        : { outcome: answer },
+  })
+  expect(failed.page.getByText('读不出：服务端暂时取不到依据。')).toBeTruthy()
+  answer = 'succeeded'
+  fireEvent.click(failed.page.getByRole('button', { name: '重试' }))
+  await settle()
+  expect(failed.page.getByRole('button', { name: /Spring/ })).toBeTruthy()
+})
+
+it('opens one: what it is, who made it, its state, its members each with whether it can be used, who uses it and its record', async () => {
+  const { fake, page } = await opened('Spring')
+  expect(fake.last('show')).toEqual({ tenant: expect.anything(), drb: SPRING.id })
+  const text = page.container.textContent ?? ''
+  for (const said of [
+    'agent（会话 session-1）建的',
+    '春季活动的海报',
+    '今年春天',
+    'the drafts · /drafts：一个目录',
+    '可用',
+    '不可用：磁盘不在',
+    'session-7',
+    '此刻读不到：通知暂时不在',
+    'agent（会话 session-1）建了它（第 1 版）',
+  ])
+    expect([said, text.includes(said)]).toEqual([said, true])
+})
+
+it('says the DRB is not found, and that the basis is unavailable, when show answers so', async () => {
+  const gone = await opened('Spring', {
+    show: () => ({ outcome: 'not-found', body: refusal('not-found', 'no such DRB', 'list') }),
+  })
+  expect(gone.page.getByText('找不到这份 DRB：它不在，或已删除。')).toBeTruthy()
+  cleanup()
+  const away = await opened('Spring', { show: () => ({ outcome: 'basis-unavailable' }) })
+  expect(away.page.getByText('读不出：服务端暂时取不到依据。')).toBeTruthy()
+})
+
+async function doWrite(answer: Script['do'], recent: readonly unknown[] = VIEW.recent) {
+  const shown = await opened('Spring', {
+    do: answer!,
+    show: () => ({ outcome: 'succeeded', body: { ...VIEW, recent } }),
+  })
+  await menu(shown.page.getByRole('button', { name: 'drafts 能做的操作' }), '在草稿箱里写一份')
+  fireEvent.change(shown.page.getByLabelText('path'), { target: { value: 'a.md' } })
+  fireEvent.click(shown.page.getByRole('button', { name: '发出' }))
+  await settle()
+  return shown
+}
+
+it('does an operation of a member with the parameters it takes, and shows its result with the call', async () => {
+  const { fake, page } = await doWrite(() => ({
+    outcome: 'succeeded',
+    body: { call: 'call-1', result: { written: 'a.md' } },
+  }))
+  expect(fake.last('do')).toMatchObject({
+    drb: SPRING.id,
+    operation: 'm1.write',
+    input: tree({ path: 'a.md' }),
+    request: null,
+  })
+  expect(page.getByText('调用 call-1，结果在详情里。')).toBeTruthy()
+  expect(page.getByText('做完了')).toBeTruthy()
+})
+
+it('shows a refusal with its reason and next step, and an unknown result with the call the record has', async () => {
+  const refused = await doWrite(() => ({
+    outcome: 'invalid',
+    body: refusal('out-of-scope', '越出了成员的范围', '待在它管的目录里'),
+  }))
+  expect(refused.page.getByText('越出了成员的范围。下一步：待在它管的目录里')).toBeTruthy()
+  cleanup()
+  const recent = [
+    ...VIEW.recent,
+    {
+      seq: 2,
+      at,
+      by: person,
+      what: { kind: 'operation', member: ['m1'], operation: 'write', request: null, intent: 'x' },
+    },
+    { seq: 3, at, by: person, what: { kind: 'call', of: 2, call: 'call-9' } },
+  ]
+  const unknown = await doWrite(() => ({ outcome: 'unknown' }), recent)
+  expect(unknown.page.getByText('结果不知道')).toBeTruthy()
+  expect(unknown.page.getByText(/不知道调用 call-9 的结局/)).toBeTruthy()
+})
+
+it('gives an operation with an effect outside one request key, so sending it again recalls', async () => {
+  const { fake, page } = await opened('Spring', {
+    do: () => ({ outcome: 'no-change', body: { call: 'call-2', result: null } }),
+  })
+  await menu(page.getByRole('button', { name: 'drafts 能做的操作' }), '发出去')
+  fireEvent.change(page.getByLabelText('path'), { target: { value: 'b.md' } })
+  fireEvent.click(page.getByRole('button', { name: '发出' }))
+  await settle()
+  fireEvent.click(page.getByRole('button', { name: '发出' }))
+  await settle()
+  expect(fake.sent.filter(each => each.name === 'do').map(each => each.body.request)).toEqual([
+    'req-1',
+    'req-1',
+  ])
+})
+
+it('hands it to a session picked from those that can take it, none chosen by default', async () => {
+  const picker: DrbSessionPicker = {
+    list: async () => ({
+      kind: 'listed',
+      sessions: [
+        { session: 'session-7', label: '写海报' },
+        { session: 'session-8', label: '回信' },
+      ],
+    }),
+  }
+  const { fake, page } = await opened(
+    'Spring',
+    { use: () => ({ outcome: 'succeeded', body: {} }) },
+    { sessions: readerOf(picker) },
+  )
+  fireEvent.click(page.getByRole('button', { name: '交给某个会话' }))
+  await settle()
+  const give = screen.getByRole('button', { name: '交给它' }) as HTMLButtonElement
+  expect(give.disabled).toBe(true)
+  fireEvent.click(screen.getByRole('radio', { name: /回信/ }))
+  fireEvent.click(give)
+  await settle()
+  expect(fake.last('use')).toMatchObject({ drb: SPRING.id, session: 'session-8' })
+  expect(screen.getByText('那个会话下一轮起用它。')).toBeTruthy()
+})
+
+it('has no handing to a session without the picker, and says so when no session can take it', async () => {
+  const without = await opened('Spring')
+  expect(without.page.queryByRole('button', { name: '交给某个会话' })).toBeNull()
+  cleanup()
+  const none = await opened(
+    'Spring',
+    {},
+    {
+      sessions: readerOf({ list: async () => ({ kind: 'listed', sessions: [] }) }),
+    },
+  )
+  fireEvent.click(none.page.getByRole('button', { name: '交给某个会话' }))
+  await settle()
+  expect(screen.getByText('没有能用它的会话：先开一个会话再交。')).toBeTruthy()
+})
+
+it('releases after the impact: who uses it, who subscribed, what is unfinished, what stays; on a changed impact shows the new one', async () => {
+  let basis = 'basis-1'
+  const { fake, page } = await opened('Spring', {
+    impact: () => ({ outcome: 'succeeded', body: { ...IMPACT, basis } }),
+    release: body =>
+      body.basis === basis
+        ? { outcome: 'succeeded', body: { drb: RELEASED, pending: [] } }
+        : {
+            outcome: 'invalid',
+            body: { ...refusal('impact-changed', 'changed', 'read again'), detail: { basis } },
+          },
+  })
+  await menu(page.getByRole('button', { name: '更多' }), '释放…')
+  const dialog = await screen.findByRole('dialog')
+  for (const said of ['session-7', 'session-8', 'call-3', '成员指向的目录与里面的文件'])
+    expect([said, dialog.textContent?.includes(said)]).toEqual([said, true])
+  basis = 'basis-2'
+  fireEvent.click(within(dialog).getByRole('button', { name: '释放' }))
+  await settle()
+  expect(fake.last('release')).toMatchObject({ basis: 'basis-1' })
+  expect(within(dialog).getByText('确认之后影响变了：下面是新的影响，看过再确认。')).toBeTruthy()
+  expect(fake.names().filter(name => name === 'impact')).toHaveLength(2)
+  fireEvent.click(within(dialog).getByRole('button', { name: '释放' }))
+  await settle()
+  expect(fake.last('release')).toMatchObject({ basis: 'basis-2' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('offers delete only on a released one, says it cannot be undone, and sends only after the person says so', async () => {
+  const open = await opened('Spring')
+  fireEvent.pointerDown(open.page.getByRole('button', { name: '更多' }), {
+    button: 0,
+    ctrlKey: false,
+  })
+  expect(
+    within(await screen.findByRole('menu')).queryByRole('menuitem', { name: '删除…' }),
+  ).toBeNull()
+  cleanup()
+  const deleting = { ...IMPACT, action: 'delete', basis: 'basis-d' }
+  const { fake, page } = await drawn({
+    impact: () => ({ outcome: 'succeeded', body: deleting }),
+    delete: () => ({ outcome: 'succeeded', body: { drb: RELEASED, pending: [] } }),
+  })
+  fireEvent.click(page.getByRole('button', { name: '已释放的' }))
+  await settle()
+  fireEvent.click(page.getByRole('button', { name: /Old/ }))
+  await settle()
+  await menu(page.getByRole('button', { name: '更多' }), '删除…')
+  const dialog = await screen.findByRole('dialog')
+  expect(dialog.textContent).toContain('删除之后不能恢复')
+  const confirm = within(dialog).getByRole('button', { name: '删除' }) as HTMLButtonElement
+  expect(confirm.disabled).toBe(true)
+  fireEvent.click(within(dialog).getByRole('checkbox'))
+  expect(confirm.disabled).toBe(false)
+  fireEvent.click(confirm)
+  await settle()
+  expect(fake.last('delete')).toMatchObject({ drb: RELEASED.id, basis: 'basis-d' })
+  expect(page.getByText('选一份 DRB 看它的成员与谁在用。')).toBeTruthy()
+})
+
+it('reads the list and the open one again when the server says they may have changed', async () => {
+  const { fake } = await opened('Spring')
+  const before = [
+    fake.names().filter(n => n === 'list').length,
+    fake.names().filter(n => n === 'show').length,
+  ]
+  fake.change()
+  await settle()
+  expect([
+    fake.names().filter(n => n === 'list').length - before[0]!,
+    fake.names().filter(n => n === 'show').length - before[1]!,
+  ]).toEqual([1, 1])
+})
