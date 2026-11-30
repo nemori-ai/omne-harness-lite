@@ -16,6 +16,8 @@ export const EXECUTION_RECORD_HANDLERS = {
   requestChoices: 'execution-record.request-choices',
 } as const
 
+export const EXECUTION_ITEM_KEYS_A_READ = 200
+
 export type ExecutionSessionAdoption = Readonly<{
   reference: string
   pub: string

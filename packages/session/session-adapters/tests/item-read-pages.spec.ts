@@ -1,3 +1,4 @@
+import { EXECUTION_ITEM_KEYS_A_READ } from '@omne-harness/session-storage-sql/participants'
 import { describe, expect, it } from 'vitest'
 import { readItems } from '../src/cordis/item-read.ts'
 import type { Reader } from '../src/cordis/journal-read.ts'
@@ -33,6 +34,30 @@ describe('items read by key across pages', () => {
     expect(found).toMatchObject({ kind: 'read', published: 1 })
     expect(found.kind === 'read' ? found.items.map(item => item.item) : []).toEqual(['a', 'b', 'c'])
     expect(asked).toEqual([['a', 'b', 'c'], ['b', 'c'], ['c']])
+  })
+
+  it('names in one request no more keys than the store takes, however many it was asked for', async () => {
+    const asked: number[] = []
+    const read: Reader = async (_handler, input) => {
+      const keys = (input as { keys: { item: string }[] }).keys
+      asked.push(keys.length)
+      if (keys.length > EXECUTION_ITEM_KEYS_A_READ)
+        return { kind: 'unread', reason: 'read_failed' } as never
+      const taken = keys.slice(0, 150)
+      return {
+        kind: 'read',
+        output: {
+          kind: 'items',
+          published: '1',
+          items: taken.map(item => row(item.item)),
+          rest: keys.slice(150).map(item => key(item.item)),
+        },
+      } as never
+    }
+    const names = Array.from({ length: 2 * EXECUTION_ITEM_KEYS_A_READ + 13 }, (_, at) => `i${at}`)
+    const found = await readItems(read, scope, names.map(key))
+    expect(found.kind === 'read' ? found.items.map(item => item.item) : found).toEqual(names)
+    expect(Math.max(...asked)).toBe(EXECUTION_ITEM_KEYS_A_READ)
   })
 
   it('starts over when the head moves between pages, so every item is of one head', async () => {
