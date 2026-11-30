@@ -477,6 +477,8 @@ const NOTIFICATION_POLICY = {
   },
 }
 
+const DRB = { kindTimeoutMs: 10_000 }
+
 /** Two strong units into one session lie at least this far apart; what comes in between goes in one unit. */
 const NOTIFICATION_SESSION = { minIntervalMs: 600_000 }
 
@@ -659,6 +661,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ...(rows.has('goal') ? ([['goal', { policy: GOAL_POLICY }]] as const) : []),
     ...(rows.has('goal-decisions') ? ([['goal-decisions', GOAL_DECISIONS_POLICY]] as const) : []),
     ...(rows.has('canvas') ? ([['canvas', { policy: CANVAS_POLICY }]] as const) : []),
+    ...(rows.has('drb') ? ([['drb', DRB]] as const) : []),
     ...(rows.has('workspace') ? ([['workspace', { node: LOCAL_NODE }]] as const) : []),
     ['execution-host', { stateDirectory: locations.hostFilesDir }],
     [

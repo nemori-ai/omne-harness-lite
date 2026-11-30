@@ -82,7 +82,7 @@ const SESSION_GOLDEN = {
   'history.readCompactionContext': WORK_ONLY,
   'history.readAdoptedRequest': BOTH,
   pending: [D, M, 'matrix pending-sessions'],
-  'directory.list': BOTH,
+  'directory.list': [M, M, 'matrix session-directory'],
   references: [D, D, 'matrix resident-references'],
   releasedScopes: [D, D, 'matrix released-scopes'],
 } as const satisfies Readonly<Record<SessionAccessOperation, Golden>>

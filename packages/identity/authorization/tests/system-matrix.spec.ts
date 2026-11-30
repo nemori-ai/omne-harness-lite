@@ -32,6 +32,7 @@ describe('the system purpose matrix', () => {
       ['released-scopes', 'none'],
       ['enumerate-tenants', 'none'],
       ['pending-sessions', 'none'],
+      ['session-directory', 'none'],
       ['scope-release-receive', 'request'],
       ['scope-release-load', 'none'],
       ['scope-release-query', 'request'],

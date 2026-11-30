@@ -1,0 +1,258 @@
+import { describe, expect, it } from 'vitest'
+import { createDrbServices } from '@omne-harness/drb'
+import { createMemoryStore, fakePorts, kindsOf } from '@omne-harness/drb/testing'
+import type {
+  Contribution,
+  DrbId,
+  DrbServices,
+  Instant,
+  ResourceKind,
+} from '@omne-harness/drb-contract'
+import type { FilesReach } from '@omne-harness/session-adapters'
+import {
+  drbDirectoryTargetsOf,
+  drbEvidence,
+  drbTargetsOf,
+  drbTenantOf,
+  joinedReach,
+} from '../../../src/rows/drb-session/targets.ts'
+import { fixtureTenant } from '../../entry/support.ts'
+
+const TENANT = fixtureTenant('a')
+const OTHER = fixtureTenant('b')
+const PRINCIPAL = 'work-principal' as never
+
+/** A directory whose contribution the test names by its identity. */
+function directories(given: Readonly<Record<string, Contribution | 'throws'>>): ResourceKind {
+  return {
+    title: 'Directory',
+    resolve: async ref => ({ state: 'found', title: ref.identity, describe: 'a directory' }),
+    availability: async () => ({ state: 'ready' }),
+    operations: async () => ({ state: 'unsupported', reason: 'not in this test' }),
+    changes: async () => ({ state: 'unsupported', reason: 'not in this test' }),
+    async contributes(ref) {
+      const contribution = given[ref.identity]
+      if (contribution === 'throws') throw new Error('this member cannot tell')
+      return contribution ?? { roots: [], layer: [] }
+    },
+    settle: async () => ({ state: 'done' }),
+  }
+}
+
+const root = (directory: string, scope: unknown): Contribution => ({
+  roots: [{ directory, scope: scope as never }],
+  layer: [],
+})
+
+const GIVEN = {
+  '/a': root('/a', { read: '/a', write: '/a' }),
+  '/b': root('/b', { read: ['/b'], write: ['/b'] }),
+  '/r': root('/r', { read: '/r' }),
+  '/odd': root('/odd', { read: 5 }),
+  '/none': { roots: [], layer: [] },
+  '/broken': 'throws',
+} as const
+
+function world() {
+  const store = createMemoryStore()
+  let minted = 0
+  const services = createDrbServices({
+    store,
+    kinds: kindsOf({ workspace: directories(GIVEN) }),
+    ports: fakePorts().ports,
+    clock: { now: () => '2026-11-30T10:00:00.000Z' as Instant },
+    mint: () => `drb_${String((minted += 1)).padStart(8, '0')}` as DrbId,
+    kindTimeoutMs: 200,
+  })
+  const tenant = drbTenantOf(TENANT)
+  if (tenant === null) throw new Error('fixture: the tenant has no DRB name')
+  const asker = { tenant, principal: PRINCIPAL }
+  const person = { kind: 'person', principal: PRINCIPAL } as const
+  async function make(...identities: readonly string[]): Promise<DrbId> {
+    const made = await services.manage.create(asker, person, {
+      title: identities.join(' '),
+      purpose: 'a test',
+      scope: '',
+      members: identities.map((identity, index) => ({
+        ref: { kind: 'workspace', identity },
+        role: { name: `m${String(index)}`, purpose: 'a member' },
+      })),
+      request: identities.join(' '),
+    })
+    if (made.kind !== 'done') throw new Error(`fixture: ${JSON.stringify(made)}`)
+    return made.value.drb.id
+  }
+  async function release(id: DrbId) {
+    const impact = await services.close.impact(asker, id, 'release')
+    if (impact.kind !== 'done') throw new Error('fixture: impact')
+    const closed = await services.close.release(asker, person, id, impact.value.basis)
+    if (closed.kind !== 'done') throw new Error('fixture: release')
+  }
+  async function remove(id: DrbId) {
+    const impact = await services.close.impact(asker, id, 'delete')
+    if (impact.kind !== 'done') throw new Error('fixture: impact')
+    const closed = await services.close.delete(asker, person, id, impact.value.basis)
+    if (closed.kind !== 'done') throw new Error('fixture: delete')
+  }
+  return { store, services, make, release, remove }
+}
+
+const asked = (drb: string, tenant = TENANT) => ({ principal: PRINCIPAL, tenant, drb })
+
+describe('the DRB target of the session protocol: whether a session may select a DRB now', () => {
+  it('answers selectable with the revision as the basis, a whole evidence and the first root as the directory', async () => {
+    const w = world()
+    const id = await w.make('/b', '/a')
+    const targets = drbTargetsOf(() => w.services)
+    expect(await targets.check(asked(id))).toEqual({
+      kind: 'selectable',
+      selected: { drb: id, basis: 'in-use@1' },
+      basis: drbEvidence(id, 1),
+      directory: '/b',
+    })
+    expect(drbEvidence(id, 1)).toEqual({
+      owner: '@omne-harness/drb',
+      record: `drb/${id}`,
+      revision: '1',
+      digest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
+    })
+  })
+
+  it('answers no directory for a DRB with no directory member', async () => {
+    const w = world()
+    const id = await w.make('/none')
+    expect(await drbTargetsOf(() => w.services).check(asked(id))).toEqual({
+      kind: 'selectable',
+      selected: { drb: id, basis: 'in-use@1' },
+      basis: drbEvidence(id, 1),
+      directory: null,
+    })
+  })
+
+  it('answers not-permitted alike for a DRB that is not there, of another tenant, or no DRB name', async () => {
+    const w = world()
+    const id = await w.make('/a')
+    const targets = drbTargetsOf(() => w.services)
+    const refused = { kind: 'refused', reason: 'not-permitted' }
+    expect(await targets.check(asked('drb_zzzzzzzz'))).toEqual(refused)
+    expect(await targets.check(asked(id, OTHER))).toEqual(refused)
+    expect(await targets.check(asked('not a DRB'))).toEqual(refused)
+  })
+
+  it('answers not-in-use for a released DRB', async () => {
+    const w = world()
+    const id = await w.make('/a')
+    await w.release(id)
+    expect(await drbTargetsOf(() => w.services).check(asked(id))).toEqual({
+      kind: 'refused',
+      reason: 'not-in-use',
+    })
+  })
+
+  it('answers a deleted DRB as one that is not there: DRB tells the two apart to no one', async () => {
+    const w = world()
+    const id = await w.make('/a')
+    await w.remove(id)
+    expect(await drbTargetsOf(() => w.services).check(asked(id))).toEqual({
+      kind: 'refused',
+      reason: 'not-permitted',
+    })
+  })
+
+  it('answers unavailable while the provider is not there, the store cannot be read, or DRB does not know', async () => {
+    const w = world()
+    const id = await w.make('/a')
+    expect(await drbTargetsOf(() => undefined).check(asked(id))).toEqual({ kind: 'unavailable' })
+    w.store.unreadable(true)
+    expect(await drbTargetsOf(() => w.services).check(asked(id))).toEqual({ kind: 'unavailable' })
+    const unknown: Pick<DrbServices, 'selection'> = {
+      selection: { of: async () => ({ kind: 'unknown' }) },
+    }
+    expect(await drbTargetsOf(() => unknown).check(asked(id))).toEqual({ kind: 'unavailable' })
+  })
+})
+
+describe('the DRB target of the step: the roots of the selected DRB now', () => {
+  it('gives each root with the path of its member and the reach that member gave, in member order, and the reach of all', async () => {
+    const w = world()
+    const id = await w.make('/b', '/a')
+    const members = await w.services.manage.show(
+      { tenant: drbTenantOf(TENANT)!, principal: PRINCIPAL },
+      id,
+    )
+    if (members.kind !== 'done') throw new Error('fixture: show')
+    const [first, second] = members.value.drb.definition.members.map(member => member.id)
+    expect(await drbDirectoryTargetsOf(() => w.services).roots(asked(id))).toEqual({
+      kind: 'usable',
+      roots: [
+        { member: first, directory: '/b', files: { read: ['/b'], write: ['/b'] } },
+        { member: second, directory: '/a', files: { read: '/a', write: '/a' } },
+      ],
+      files: { read: ['/b', '/a'], write: ['/b', '/a'] },
+    })
+  })
+
+  it('answers unavailable naming the members that did not tell what they give: unread is not none', async () => {
+    const w = world()
+    const id = await w.make('/a', '/broken')
+    const answer = await drbDirectoryTargetsOf(() => w.services).roots(asked(id))
+    expect(answer).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'DRB members that did not answer what they give: m2',
+    })
+  })
+
+  it('answers unavailable for a root whose reach is not a file reach', async () => {
+    const w = world()
+    const id = await w.make('/odd')
+    expect(await drbDirectoryTargetsOf(() => w.services).roots(asked(id))).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'the DRB member m1 gave a root whose reach is no file reach',
+    })
+  })
+
+  it('answers refused with the reason DRB gives for a released DRB, and unavailable without the provider', async () => {
+    const w = world()
+    const id = await w.make('/a')
+    await w.release(id)
+    expect(await drbDirectoryTargetsOf(() => w.services).roots(asked(id))).toEqual({
+      kind: 'refused',
+      reason: 'this DRB was released: nothing is done through it any more',
+    })
+    expect(await drbDirectoryTargetsOf(() => undefined).roots(asked(id))).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'the DRB provider is not installed',
+    })
+  })
+})
+
+describe('the reach of several roots together', () => {
+  const cases: readonly (readonly [string, readonly FilesReach[], FilesReach])[] = [
+    ['no root reaches nothing', [], { read: [], write: [] }],
+    [
+      'a side one root leaves unlimited is unlimited',
+      [{ read: '/a', write: '/a' }, { read: '/r' }],
+      { read: ['/a', '/r'] },
+    ],
+    [
+      'both sides limited by every root join in order',
+      [
+        { read: ['/a', '/x'], write: '/a' },
+        { read: '/b', write: ['/b'] },
+      ],
+      { read: ['/a', '/x', '/b'], write: ['/a', '/b'] },
+    ],
+    [
+      'one root given by two members counts once',
+      [
+        { read: '/a', write: '/a' },
+        { read: ['/a'], write: ['/a'] },
+      ],
+      { read: ['/a'], write: ['/a'] },
+    ],
+    ['one root unlimited on both sides is unlimited', [{}, { read: '/a', write: '/a' }], {}],
+  ]
+  it.each(cases)('%s', (_name, reaches, joined) => {
+    expect(joinedReach(reaches)).toEqual(joined)
+  })
+})
