@@ -213,6 +213,7 @@ function SkinBody({ view, declared, pointAt, go, data, wear, paint }: BodyProps)
         <PluginReading
           key={entry.row.name}
           kind={SKIN_KIND}
+          worn={worn === undefined ? undefined : worn.worn === entry.row.name}
           facts={
             <SkinFacts
               now={nowOf.get(entry.row.name)}

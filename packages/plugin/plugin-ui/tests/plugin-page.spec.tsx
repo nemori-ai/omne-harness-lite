@@ -171,6 +171,43 @@ describe('the page of one plugin', () => {
     expect(screen.getByRole('button', { name: '禁用整份' }).hasAttribute('disabled')).toBe(false)
   })
 
+  it('says agent loses its tools from the next round only of one that brings something for agent', () => {
+    shown({ kind: 'read', asset: { effect: EFFECT } })
+    fireEvent.click(screen.getByRole('switch', { name: '启用「tool-kit」' }))
+    expect(screen.getByRole('dialog').textContent).toContain(
+      '再启用时原样回来。正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。',
+    )
+    cleanup()
+    const look = { ...EFFECT, places: EFFECT.places.map(place => ({ ...place, category: null })) }
+    shown({ kind: 'read', asset: { effect: look } })
+    fireEvent.click(screen.getByRole('switch', { name: '启用「tool-kit」' }))
+    const panel = screen.getByRole('dialog').textContent
+    expect(panel).toContain('再启用时原样回来。')
+    expect(panel).not.toContain('工具。')
+  })
+
+  it('while the panel closes, it still says what it said: the list does not turn into a sentence that it cannot tell', () => {
+    const motion = document.createElement('style')
+    motion.textContent =
+      '[role="dialog"][data-state="open"]{animation-name:in}[role="dialog"][data-state="closed"]{animation-name:out}'
+    document.head.append(motion)
+    try {
+      for (const leave of ['不禁用', '禁用整份']) {
+        shown({ kind: 'read', asset: { effect: EFFECT } })
+        fireEvent.click(screen.getByRole('switch', { name: '启用「tool-kit」' }))
+        const panel = screen.getByRole('dialog')
+        const said = panel.textContent
+        fireEvent.click(screen.getByRole('button', { name: leave }))
+        expect(panel.dataset['state']).toBe('closed')
+        expect(panel.isConnected).toBe(true)
+        expect(panel.textContent).toBe(said)
+        cleanup()
+      }
+    } finally {
+      motion.remove()
+    }
+  })
+
   it('names each member as memberName does, the page and the panel alike: its title, or the title of its point and its id', () => {
     const on = (point: string, id: string, title?: string) => {
       const named = { pointTitle: '一级页面', ...(title !== undefined && { title }) }

@@ -241,6 +241,57 @@ const toldOf = ({ detail }: PluginEntry): Told => {
 
 type Asking = 'enable' | 'disable' | 'remove' | null
 
+type Asked = Readonly<{
+  kind: Exclude<Asking, null>
+  reading: boolean
+  brings: readonly PlacedMember[]
+  takenBack: readonly TakenBack[] | null
+  lead: string | null
+  kept: string | undefined
+}>
+
+type DisableSays = Readonly<{ quiet: boolean; lead: string | null; kept: string }>
+
+function disableSays(
+  effect: PluginEffect | undefined,
+  worn: boolean | undefined,
+  ownsSettings: boolean,
+): DisableSays {
+  const forAgent = effect?.places.some(place => place.category !== null) === true
+  const others = effect?.disable?.some(line => line.of !== null) === true
+  return {
+    quiet: worn === false && effect !== undefined && !forAgent && !others,
+    lead: worn === true ? '正穿着这一套：关掉后界面回到自带的样子。' : null,
+    kept: `${ownsSettings ? '它的设置与权限。' : ''}再启用时原样回来。${forAgent ? '正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。' : ''}`,
+  }
+}
+
+function useAsked(told: Told, worn: boolean | undefined, ownsSettings: boolean) {
+  const effect = told.kind === 'told' ? told.effect : undefined
+  const reading = told.kind === 'reading'
+  const brings = effect?.places.filter(place => place.code === true) ?? []
+  const disable = disableSays(effect, worn, ownsSettings)
+  const [asking, setAsking] = useState<Asking>(null)
+  const [held, setHeld] = useState<Asked | null>(null)
+  const takenBack = asking === null || asking === 'enable' ? null : (effect?.[asking] ?? null)
+  const asked: Asked | null =
+    asking === null
+      ? held
+      : {
+          kind: asking,
+          reading,
+          brings,
+          takenBack,
+          lead: asking === 'disable' ? disable.lead : null,
+          kept: asking === 'disable' ? disable.kept : KEPT[asking],
+        }
+  const settle = (): void => {
+    setHeld(asked)
+    setAsking(null)
+  }
+  return { asking, asked, setAsking, settle, brings, quiet: disable.quiet }
+}
+
 /** The rows of the settings one plugin declared, read while its page is open; none while they are read. */
 function useDeclared(declared: Declared, name: string) {
   const [settings, setSettings] = useState<DeclaredSettings | null>(null)
@@ -273,11 +324,13 @@ export type ReadingProps = Readonly<{
   go: Go
   data: KeptDataFace | undefined
   onBack: () => void
+  worn?: boolean | undefined
 }>
 
 export function PluginReading({
   kind,
   facts,
+  worn,
   entry,
   view,
   declared,
@@ -293,11 +346,9 @@ export function PluginReading({
   const title = row.summary?.title ?? row.name
   const told = toldOf(entry)
   const effect = told.kind === 'told' ? told.effect : undefined
-  const [asking, setAsking] = useState<Asking>(null)
+  const { asking, asked, setAsking, settle, brings, quiet } = useAsked(told, worn, !nothingToSet)
   const publisher = entry.detail?.kind === 'read' ? entry.detail.asset.item?.publisher : undefined
   const troubled = row.enabled && effect?.places.some(place => place.standing !== 'in effect')
-  const takenBack = asking === null || asking === 'enable' ? null : (effect?.[asking] ?? null)
-  const brings = effect?.places.filter(place => place.code === true) ?? []
   const Row = view.Row
   const pressed = action.kind === 'submitting' || action.kind === 'unknown' ? action.sent : null
   const busy = pressed !== null
@@ -344,7 +395,8 @@ export function PluginReading({
           aria-busy={pressed !== null && pressed.request.kind !== 'remove'}
           onCheckedChange={on => {
             if (busy) return
-            if (!on) ask('disable')
+            if (!on && quiet) view.setEnabled(row.name, false)
+            else if (!on) ask('disable')
             else if (told.kind === 'reading' || brings.length > 0) ask('enable')
             else view.setEnabled(row.name, true)
           }}
@@ -409,17 +461,15 @@ export function PluginReading({
         onCleared={kept.reread}
       />
       <AskingPanel
-        asking={asking}
+        open={asking !== null}
+        asked={asked}
         title={title}
-        reading={told.kind === 'reading'}
-        brings={brings}
-        takenBack={takenBack}
         returnFocus={() => askedFrom.current}
-        close={() => setAsking(null)}
+        close={settle}
         confirm={() => {
           if (asking === 'remove') view.remove(row.name)
           else view.setEnabled(row.name, asking === 'enable')
-          setAsking(null)
+          settle()
         }}
       />
     </section>
@@ -539,31 +589,29 @@ function Member({
   )
 }
 
-/** What enabling, disabling or removing would bring or take back, asked before it is done. */
+/** What enabling, disabling or removing would bring or take back, asked before it is done; while it closes, what it last asked. */
 function AskingPanel({
-  asking,
+  open,
+  asked,
   title,
-  reading,
-  brings,
-  takenBack,
   returnFocus,
   close,
   confirm,
 }: Readonly<{
-  asking: Asking
+  open: boolean
+  asked: Asked | null
   title: string
-  reading: boolean
-  brings: readonly PlacedMember[]
-  takenBack: readonly TakenBack[] | null
   returnFocus: () => HTMLElement | null
   close: () => void
   confirm: () => void
-}>): JSX.Element {
+}>): JSX.Element | null {
+  if (asked === null) return null
+  const { kind: asking, reading, brings, takenBack, lead, kept } = asked
   return (
     <ImpactPanel
-      open={asking !== null}
-      onOpenChange={open => {
-        if (!open) close()
+      open={open}
+      onOpenChange={next => {
+        if (!next) close()
       }}
       title={
         asking === 'enable'
@@ -580,10 +628,13 @@ function AskingPanel({
         ) : asking === 'enable' ? (
           <CodeList places={brings} />
         ) : (
-          <TakenBackList lines={takenBack} />
+          <>
+            {lead !== null && <p>{lead}</p>}
+            <TakenBackList lines={takenBack} />
+          </>
         )
       }
-      kept={KEPT[asking ?? 'enable']}
+      kept={kept}
       confirmLabel={
         asking === 'enable' ? '启用整份' : asking === 'remove' ? '移除整份' : '禁用整份'
       }
@@ -598,8 +649,6 @@ function AskingPanel({
 
 const KEPT = {
   enable: undefined,
-  disable:
-    '它的设置与权限。再启用时原样回来。正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。',
   remove: '不会保留：它的设置与权限随之退出；移除不能撤销。',
 } as const
 

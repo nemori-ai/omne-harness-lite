@@ -1,11 +1,16 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Kept } from '@omne-harness/plugin-protocol'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createWear, memoryLookStore, type SkinNow } from '../src/looks.ts'
 import type { Paint } from '../src/view/skin-colours.ts'
 import { HELD_HOW, SkinPage, stateWords } from '../src/view/skin-page.tsx'
-import type { PluginEntry, PluginSnapshot, PluginView } from '../src/view/plugin-port.ts'
+import type {
+  PluginEffect,
+  PluginEntry,
+  PluginSnapshot,
+  PluginView,
+} from '../src/view/plugin-port.ts'
 import { stubAnimation } from './support/dom-stubs.ts'
 
 beforeAll(stubAnimation)
@@ -23,7 +28,10 @@ const INK = entryOf('ink', '墨', '墨：黑的字')
 
 const NOTHING_DECLARED = { kind: 'read', holdings: [] } as const
 
-function governanceOf(entries: readonly PluginEntry[]) {
+function governanceOf(
+  entries: readonly PluginEntry[],
+  setEnabled: PluginView['setEnabled'] = () => undefined,
+) {
   const snapshot: PluginSnapshot = {
     kind: 'read',
     assets: { kind: 'read', entries, partial: false },
@@ -34,7 +42,7 @@ function governanceOf(entries: readonly PluginEntry[]) {
     read: () => undefined,
     openAsset: () => undefined,
     closeAsset: () => undefined,
-    setEnabled: () => undefined,
+    setEnabled,
     remove: () => undefined,
     confirmAsset: () => undefined,
     close: () => undefined,
@@ -78,11 +86,12 @@ function shown(
   entries: readonly PluginEntry[],
   states: Readonly<Record<string, Kept>>,
   paint: Paint = QUIET,
+  setEnabled?: PluginView['setEnabled'],
 ) {
   const worn = wearWith(states)
   render(
     <SkinPage
-      governance={governanceOf(entries)}
+      governance={governanceOf(entries, setEnabled)}
       tenant="t"
       pointAt={undefined}
       go={() => undefined}
@@ -220,6 +229,50 @@ describe('the page of the skins', () => {
     expect(
       screen.getByText(/深色下 shell\.app 的动作色 #d8bb80 离「等你」的琥珀 #dfbf87 太近/u),
     ).toBeDefined()
+  })
+})
+
+const TOKENS = { point: 'shell.tokens', key: 'shell.app', id: null, pointTitle: '令牌' } as const
+const LOOK_ONLY: PluginEffect = {
+  places: [
+    {
+      ...TOKENS,
+      side: 'client',
+      category: null,
+      categoryTitle: null,
+      standing: 'in effect',
+      says: '',
+    },
+  ],
+  advice: null,
+  disable: [{ ...TOKENS, mark: '-', of: null, says: '' }],
+  remove: [{ ...TOKENS, mark: '-', of: null, says: '' }],
+}
+const DRESSED: PluginEntry = { ...SEA, detail: { kind: 'read', asset: { effect: LOOK_ONLY } } }
+
+describe('turning a skin off', () => {
+  it('worn, asks first and says the interface goes back to the look it shipped with, nothing of tools or settings', () => {
+    const setEnabled = vi.fn()
+    shown([DRESSED, INK], { sea: UP, ink: UP }, QUIET, setEnabled)
+    act(() => void fireEvent.click(screen.getByRole('radio', { name: '深海' })))
+    act(() => void fireEvent.click(within(rowOf('深海')).getByRole('button')))
+    fireEvent.click(screen.getByRole('switch', { name: '启用「深海」' }))
+    const panel = screen.getByRole('dialog').textContent
+    expect(panel).toContain('正穿着这一套：关掉后界面回到自带的样子。')
+    expect(panel).toContain('再启用时原样回来。')
+    expect(panel).not.toContain('工具')
+    expect(panel).not.toContain('设置与权限')
+    expect(setEnabled).not.toHaveBeenCalled()
+  })
+
+  it('not worn, has nothing to warn of: the switch turns it off at once', () => {
+    const setEnabled = vi.fn()
+    shown([DRESSED, INK], { sea: UP, ink: UP }, QUIET, setEnabled)
+    act(() => void fireEvent.click(screen.getByRole('radio', { name: '墨' })))
+    act(() => void fireEvent.click(within(rowOf('深海')).getByRole('button')))
+    fireEvent.click(screen.getByRole('switch', { name: '启用「深海」' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(setEnabled.mock.calls).toEqual([['sea', false]])
   })
 })
 
