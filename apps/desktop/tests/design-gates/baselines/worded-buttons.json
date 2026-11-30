@@ -70,6 +70,9 @@
     "packages/model/model-ui/src/view/run-failure-remedy.tsx | 去填/换模型": {
       "primary": 1
     },
+    "packages/notification/notification-ui/src/view/destinations-pane.tsx | 加上": {
+      "commit": 1
+    },
     "packages/notification/notification-ui/src/view/entry-row.tsx | {entry.title}": {
       "name": 1
     },

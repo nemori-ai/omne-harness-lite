@@ -231,7 +231,6 @@
   align-items: center;
   gap: var(--omne-space-inline);
 }
-}
 
 .notification-subscriptions,
 .notification-destinations {
@@ -291,4 +290,10 @@
   display: grid;
   gap: var(--omne-space-inline);
   justify-items: start;
+}
+
+.notification-subscriptions-level,
+.notification-destinations-level {
+  display: inline-flex;
+}
 }
