@@ -21,7 +21,7 @@ const key = {
 const change = { ...key, level: 'strong', note: null, term: { kind: 'standing' } }
 const mail = { recipient: person, channel: 'mail', address: 'me@x', minLevel: 'strong' }
 const mailId = JSON.stringify(['mail', 'me@x'])
-const none = { seenAt: null, resolved: null, supersededBy: null }
+const none = { seenAt: null, resolved: null, supersededBy: null, snoozedUntil: null }
 const NOW = '2026-11-18T06:00:00.000Z'
 const INVALID = { outcome: 'invalid', body: { reason: 'request' } }
 
@@ -44,6 +44,7 @@ const SAMPLES: Record<Name, Record<string, unknown>> = {
   'list-inbox': { recipient: person, filter: 'all', after: null, limit: 10 },
   'read-notification': ref('e1'),
   mark: { ...ref('e1'), operation: 'seen' },
+  'snooze-notification': { ...ref('e1'), until: '2026-11-18T07:00:00.000Z' },
   'query-send': { source: 'demo.things', event: 'e1' },
   'list-subscriptions': { recipient: person },
   'set-subscription': change,
@@ -52,6 +53,7 @@ const SAMPLES: Record<Name, Record<string, unknown>> = {
   'set-beat': { recipient: person, beat: { kind: 'off' } },
   'read-strategy': { recipient: person },
   'set-focus': { recipient: person, on: true },
+  'set-wake-ceiling': { recipient: agent('a'), ceiling: { windowMs: 3_600_000, max: 2 } },
   'set-strategy': { recipient: person, chosen: { kind: TIERED_KIND, params: tieredDefaults(30) } },
   'list-destinations': { recipient: person },
   'add-destination': mail,
@@ -150,11 +152,13 @@ describe('step four', () => {
   const COMMITS = [
     ['send', null, post],
     ['mark', null, SAMPLES.mark],
+    ['snooze-notification', null, SAMPLES['snooze-notification']],
     ['set-subscription', null, change],
     ['remove-subscription', ['set-subscription', change], key],
     ['set-beat', null, SAMPLES['set-beat']],
     ['set-strategy', null, SAMPLES['set-strategy']],
     ['set-focus', null, SAMPLES['set-focus']],
+    ['set-wake-ceiling', null, SAMPLES['set-wake-ceiling']],
     ['add-destination', null, mail],
     ['change-destination', null, SAMPLES['change-destination']],
     ['remove-destination', ['add-destination', mail], SAMPLES['remove-destination']],
@@ -350,7 +354,7 @@ describe('the inbox', () => {
     const mark = (operation: string, event = 'e1') => w.call('mark', { ...ref(event), operation })
     expect(await mark('seen')).toEqual({ outcome: 'succeeded', body: { ...none, seenAt: NOW } })
     expect(await mark('seen')).toEqual({ outcome: 'no-change', body: { ...none, seenAt: NOW } })
-    const done = { seenAt: NOW, resolved: { how: 'done', at: NOW }, supersededBy: null }
+    const done = { ...none, seenAt: NOW, resolved: { how: 'done', at: NOW } }
     expect(await mark('done')).toEqual({ outcome: 'succeeded', body: done })
     expect(await mark('dismiss')).toEqual({
       outcome: 'conflict',
@@ -365,6 +369,27 @@ describe('the inbox', () => {
     })
     expect(await w.call('read-notification', ref('r1'))).toMatchObject({
       body: { marks: { supersededBy: { source: 'demo.things', event: 'r2' } } },
+    })
+  })
+
+  it('snoozes until a time, recalls the same time, takes it back, and names the conflict', async () => {
+    const w = world()
+    await w.send('e1')
+    const later = '2026-11-18T07:00:00.000Z'
+    const snooze = (until: string | null) => w.call('snooze-notification', { ...ref('e1'), until })
+    const snoozed = { ...none, snoozedUntil: later }
+    expect(await snooze(later)).toEqual({ outcome: 'succeeded', body: snoozed })
+    expect(await snooze('2026-11-18T07:00:00Z')).toEqual({ outcome: 'no-change', body: snoozed })
+    expect(await w.call('list-inbox', SAMPLES['list-inbox'])).toMatchObject({
+      body: { entries: [{ marks: snoozed }] },
+    })
+    expect(await snooze(NOW)).toEqual(INVALID)
+    expect(await snooze(null)).toEqual({ outcome: 'succeeded', body: none })
+    await w.call('mark', { ...ref('e1'), operation: 'done' })
+    expect(await snooze(later)).toEqual({ outcome: 'conflict', body: { reason: 'restore-first' } })
+    expect(await w.call('snooze-notification', { ...ref('nope'), until: later })).toEqual({
+      outcome: 'not-found',
+      body: {},
     })
   })
 
@@ -860,6 +885,7 @@ describe('the strategy of a recipient', () => {
         chosen: null,
         effective: { ...tiered, revision: 0, since: '1970-01-01T00:00:00.000Z' },
         focus: false,
+        ceiling: null,
       },
     })
     const set = { recipient: person, chosen: tiered }
@@ -879,6 +905,25 @@ describe('the strategy of a recipient', () => {
     expect(await w.call('set-focus', { recipient: agent('a'), on: true })).toEqual({
       outcome: 'invalid',
       body: { reason: 'request' },
+    })
+  })
+
+  it('sets and takes back the wake ceiling of an agent, and refuses one for the person', async () => {
+    const w = world()
+    const ceiling = { windowMs: 3_600_000, max: 2 }
+    const set = (value: unknown, recipient: unknown = agent('a')) =>
+      w.call('set-wake-ceiling', { recipient, ceiling: value })
+    const capped = await set(ceiling)
+    expect(capped).toMatchObject({ outcome: 'succeeded', body: { ceiling } })
+    expect(await set(ceiling)).toEqual({ ...capped, outcome: 'no-change' })
+    expect(await set(null)).toMatchObject({ outcome: 'succeeded', body: { ceiling: null } })
+    expect(await set({ windowMs: 1, max: 2 })).toEqual({
+      outcome: 'invalid',
+      body: { reason: 'request', why: '' },
+    })
+    expect(await set(ceiling, person)).toEqual({
+      outcome: 'invalid',
+      body: { reason: 'request', why: '' },
     })
   })
 

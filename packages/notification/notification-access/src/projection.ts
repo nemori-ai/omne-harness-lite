@@ -49,12 +49,13 @@ export function tenantTextOf(tenant: LegalTenantId): string {
 }
 
 export function marksOf(marks: Marks): NotificationSummaryBody['marks'] {
-  const { seenAt, resolved, supersededBy } = marks
+  const { seenAt, resolved, supersededBy, snoozedUntil } = marks
   return {
     seenAt: seenAt === null ? null : instantOf(seenAt),
     resolved: resolved === null ? null : { how: resolved.how, at: instantOf(resolved.at) },
     supersededBy:
       supersededBy === null ? null : { source: supersededBy.source, event: supersededBy.eventId },
+    snoozedUntil: snoozedUntil === null ? null : instantOf(snoozedUntil),
   }
 }
 
@@ -144,11 +145,13 @@ export function strategyOf({
   chosen,
   effective,
   focus,
+  ceiling,
 }: StrategyReading): NotificationStrategyBody {
   const { kind, params, revision, since } = effective
   return {
     chosen: chosen === null ? null : { kind: chosen.kind, params: treeOf(chosen.params) },
     effective: { kind, params: treeOf(params), revision, since: instantOf(since) },
     focus,
+    ceiling: ceiling === null ? null : { windowMs: ceiling.windowMs, max: ceiling.max },
   }
 }

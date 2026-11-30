@@ -1,7 +1,7 @@
 {
   "digests": {
     "1": "sha256:10ae6c8f1c40944c018d7c2640c6920831d59545f4fcae60e4447fcb88ed9df4",
-    "2": "sha256:7cb4b9e39583a760d7c3411b53f54e101dda76cdf68c7334af8cecf791167f7b"
+    "2": "sha256:0b105f6c741dd8efc883e6296adc9247a4425ca02b24d6298a898b9de99b4343"
   },
   "major": 2,
   "name": "notification",
@@ -1136,6 +1136,21 @@
                                 ]
                               }
                             },
+                            "snoozedUntil": {
+                              "optional": true,
+                              "rule": {
+                                "kind": "one-of",
+                                "rules": [
+                                  {
+                                    "kind": "instant"
+                                  },
+                                  {
+                                    "kind": "null"
+                                  }
+                                ]
+                              },
+                              "since": 2
+                            },
                             "supersededBy": {
                               "rule": {
                                 "kind": "one-of",
@@ -1874,6 +1889,21 @@
                   ]
                 }
               },
+              "snoozedUntil": {
+                "optional": true,
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "instant"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                },
+                "since": 2
+              },
               "supersededBy": {
                 "rule": {
                   "kind": "one-of",
@@ -1950,6 +1980,21 @@
                     }
                   ]
                 }
+              },
+              "snoozedUntil": {
+                "optional": true,
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "instant"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                },
+                "since": 2
               },
               "supersededBy": {
                 "rule": {
@@ -2085,6 +2130,21 @@
                                       }
                                     ]
                                   }
+                                },
+                                "snoozedUntil": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "one-of",
+                                    "rules": [
+                                      {
+                                        "kind": "instant"
+                                      },
+                                      {
+                                        "kind": "null"
+                                      }
+                                    ]
+                                  },
+                                  "since": 2
                                 },
                                 "supersededBy": {
                                   "rule": {
@@ -2600,6 +2660,21 @@
                         ]
                       }
                     },
+                    "snoozedUntil": {
+                      "optional": true,
+                      "rule": {
+                        "kind": "one-of",
+                        "rules": [
+                          {
+                            "kind": "instant"
+                          },
+                          {
+                            "kind": "null"
+                          }
+                        ]
+                      },
+                      "since": 2
+                    },
                     "supersededBy": {
                       "rule": {
                         "kind": "one-of",
@@ -2777,6 +2852,31 @@
           "protocol-rejected": true,
           "succeeded": {
             "fields": {
+              "ceiling": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "max": {
+                          "rule": {
+                            "kind": "positive-integer"
+                          }
+                        },
+                        "windowMs": {
+                          "rule": {
+                            "kind": "positive-integer"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
               "chosen": {
                 "rule": {
                   "kind": "one-of",
@@ -3645,6 +3745,31 @@
           },
           "no-change": {
             "fields": {
+              "ceiling": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "max": {
+                          "rule": {
+                            "kind": "positive-integer"
+                          }
+                        },
+                        "windowMs": {
+                          "rule": {
+                            "kind": "positive-integer"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
               "chosen": {
                 "rule": {
                   "kind": "one-of",
@@ -3708,6 +3833,31 @@
           "protocol-rejected": true,
           "succeeded": {
             "fields": {
+              "ceiling": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "max": {
+                          "rule": {
+                            "kind": "positive-integer"
+                          }
+                        },
+                        "windowMs": {
+                          "rule": {
+                            "kind": "positive-integer"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
               "chosen": {
                 "rule": {
                   "kind": "one-of",
@@ -3875,6 +4025,31 @@
           },
           "no-change": {
             "fields": {
+              "ceiling": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "max": {
+                          "rule": {
+                            "kind": "positive-integer"
+                          }
+                        },
+                        "windowMs": {
+                          "rule": {
+                            "kind": "positive-integer"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
               "chosen": {
                 "rule": {
                   "kind": "one-of",
@@ -3938,6 +4113,31 @@
           "protocol-rejected": true,
           "succeeded": {
             "fields": {
+              "ceiling": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "max": {
+                          "rule": {
+                            "kind": "positive-integer"
+                          }
+                        },
+                        "windowMs": {
+                          "rule": {
+                            "kind": "positive-integer"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
               "chosen": {
                 "rule": {
                   "kind": "one-of",
@@ -4695,6 +4895,574 @@
           },
           "unknown": true
         }
+      },
+      "set-wake-ceiling": {
+        "body": {
+          "fields": {
+            "ceiling": {
+              "rule": {
+                "kind": "one-of",
+                "rules": [
+                  {
+                    "fields": {
+                      "max": {
+                        "rule": {
+                          "kind": "positive-integer"
+                        }
+                      },
+                      "windowMs": {
+                        "rule": {
+                          "kind": "positive-integer"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  {
+                    "kind": "null"
+                  }
+                ]
+              }
+            },
+            "recipient": {
+              "rule": {
+                "kind": "one-of",
+                "rules": [
+                  {
+                    "fields": {
+                      "kind": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "person"
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  {
+                    "fields": {
+                      "kind": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "agent"
+                          ]
+                        }
+                      },
+                      "ref": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  }
+                ]
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "invalid": {
+            "fields": {
+              "reason": {
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "request",
+                    "bound-shorter"
+                  ]
+                }
+              },
+              "why": {
+                "rule": {
+                  "kind": "string"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "no-change": {
+            "fields": {
+              "ceiling": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "max": {
+                          "rule": {
+                            "kind": "positive-integer"
+                          }
+                        },
+                        "windowMs": {
+                          "rule": {
+                            "kind": "positive-integer"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "chosen": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "kind": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "params": {
+                          "rule": {
+                            "kind": "json"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "effective": {
+                "rule": {
+                  "fields": {
+                    "kind": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "params": {
+                      "rule": {
+                        "kind": "json"
+                      }
+                    },
+                    "revision": {
+                      "rule": {
+                        "kind": "count"
+                      }
+                    },
+                    "since": {
+                      "rule": {
+                        "kind": "instant"
+                      }
+                    }
+                  },
+                  "kind": "object"
+                }
+              },
+              "focus": {
+                "rule": {
+                  "kind": "boolean"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "ceiling": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "max": {
+                          "rule": {
+                            "kind": "positive-integer"
+                          }
+                        },
+                        "windowMs": {
+                          "rule": {
+                            "kind": "positive-integer"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "chosen": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "kind": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "params": {
+                          "rule": {
+                            "kind": "json"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "effective": {
+                "rule": {
+                  "fields": {
+                    "kind": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "params": {
+                      "rule": {
+                        "kind": "json"
+                      }
+                    },
+                    "revision": {
+                      "rule": {
+                        "kind": "count"
+                      }
+                    },
+                    "since": {
+                      "rule": {
+                        "kind": "instant"
+                      }
+                    }
+                  },
+                  "kind": "object"
+                }
+              },
+              "focus": {
+                "rule": {
+                  "kind": "boolean"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "unknown": true
+        },
+        "since": 2
+      },
+      "snooze-notification": {
+        "body": {
+          "fields": {
+            "event": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "recipient": {
+              "rule": {
+                "kind": "one-of",
+                "rules": [
+                  {
+                    "fields": {
+                      "kind": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "person"
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  {
+                    "fields": {
+                      "kind": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "agent"
+                          ]
+                        }
+                      },
+                      "ref": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  }
+                ]
+              }
+            },
+            "source": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            },
+            "until": {
+              "rule": {
+                "kind": "one-of",
+                "rules": [
+                  {
+                    "kind": "instant"
+                  },
+                  {
+                    "kind": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "conflict": {
+            "fields": {
+              "reason": {
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "restore-first",
+                    "superseded"
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "denied": true,
+          "invalid": {
+            "fields": {
+              "reason": {
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "request"
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "no-change": {
+            "fields": {
+              "resolved": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "at": {
+                          "rule": {
+                            "kind": "instant"
+                          }
+                        },
+                        "how": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "done",
+                              "dismissed"
+                            ]
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "seenAt": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "instant"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "snoozedUntil": {
+                "optional": true,
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "instant"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                },
+                "since": 2
+              },
+              "supersededBy": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "event": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "source": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "resolved": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "at": {
+                          "rule": {
+                            "kind": "instant"
+                          }
+                        },
+                        "how": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "done",
+                              "dismissed"
+                            ]
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "seenAt": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "instant"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "snoozedUntil": {
+                "optional": true,
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "instant"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                },
+                "since": 2
+              },
+              "supersededBy": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "event": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "source": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "unknown": true
+        },
+        "since": 2
       }
     }
   }

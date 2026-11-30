@@ -1,17 +1,19 @@
 import type { AccessContribution } from '@omne-harness/access-cordis-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type {
-  BeatRefusal,
-  CallContext,
-  InboxReadRefusal,
-  InboxRefusal,
-  Outcome,
-  ParseRefusal,
-  RecipientRefusal,
-  SendRefusal,
-  StrategyRefusal,
-  SubscriptionRefusal,
-  SubscriptionRemovalRefusal,
+import {
+  instantSchema,
+  type BeatRefusal,
+  type CallContext,
+  type CeilingRefusal,
+  type InboxReadRefusal,
+  type InboxRefusal,
+  type Outcome,
+  type ParseRefusal,
+  type RecipientRefusal,
+  type SendRefusal,
+  type StrategyRefusal,
+  type SubscriptionRefusal,
+  type SubscriptionRemovalRefusal,
 } from '@omne-harness/notification-contract'
 import type { NotificationProtocol } from '@omne-harness/notification-protocol'
 import { createChangeObservation } from './observe-changes.ts'
@@ -76,6 +78,13 @@ function subscriptionRefusal(reason: SubscriptionRefusal) {
     case 'not-own-recipient':
       return DENIED
   }
+}
+
+function ceilingRefusal(reason: CeilingRefusal) {
+  if (reason === 'not-permitted') return DENIED
+  if (typeof reason === 'object')
+    return { outcome: 'invalid', body: { reason: 'bound-shorter', why: reason.batch } } as const
+  return { outcome: 'invalid', body: { reason: 'request', why: '' } } as const
 }
 
 const CONTENT_CONFLICT = { outcome: 'conflict', body: { reason: 'different-content' } } as const
@@ -220,6 +229,19 @@ function inboxHandlers(input: NotificationContributionInput) {
     )
   }
 
+  const snooze: Handlers['snooze-notification'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    const ref = { recipient: body.recipient, identity: identityOf(ready.ctx, body) }
+    const until = body.until === null ? null : instantSchema.safeParse(instantText(body.until))
+    if (until?.success === false) return REQUEST
+    return committing(
+      () => ready.faces.inbox.snooze(ready.ctx, ref, until?.data ?? null),
+      (marks, recalled) => committed(recalled, marksOf(marks)),
+      markRefusal,
+    )
+  }
+
   const querySend: Handlers['query-send'] = async (call, body) => {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
@@ -245,6 +267,7 @@ function inboxHandlers(input: NotificationContributionInput) {
     'list-inbox': listInbox,
     'read-notification': readNotification,
     mark,
+    'snooze-notification': snooze,
     'query-send': querySend,
   }
 }
@@ -367,6 +390,16 @@ function subscriptionHandlers(input: NotificationContributionInput) {
     )
   }
 
+  const setWakeCeiling: Handlers['set-wake-ceiling'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    return committing(
+      () => ready.faces.subscriptions.setCeiling(ready.ctx, body.recipient, body.ceiling),
+      (found, recalled) => committed(recalled, strategyOf(found)),
+      ceilingRefusal,
+    )
+  }
+
   return {
     'list-subscriptions': listSubscriptions,
     'set-subscription': setSubscription,
@@ -376,6 +409,7 @@ function subscriptionHandlers(input: NotificationContributionInput) {
     'read-strategy': readStrategy,
     'set-strategy': setStrategy,
     'set-focus': setFocus,
+    'set-wake-ceiling': setWakeCeiling,
   }
 }
 

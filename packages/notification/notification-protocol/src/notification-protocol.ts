@@ -1,6 +1,8 @@
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
 
-type Fields = Readonly<Record<string, { readonly rule: Rule; readonly optional?: true }>>
+type Fields = Readonly<
+  Record<string, { readonly rule: Rule; readonly optional?: true; readonly since?: number }>
+>
 
 const text = { kind: 'text' } as const
 const string = { kind: 'string' } as const
@@ -59,6 +61,7 @@ const marks = object({
     rule: nullable(object({ how: { rule: literal('done', 'dismissed') }, at: { rule: instant } })),
   },
   supersededBy: { rule: nullable(object(sendRef)) },
+  snoozedUntil: { rule: nullable(instant), optional: true, since: 2 },
 })
 const summaryFields = {
   ...sendRef,
@@ -115,6 +118,7 @@ const strategy = object({
     }),
   },
   focus: { rule: boolean },
+  ceiling: { rule: nullable(object({ windowMs: { rule: positive }, max: { rule: positive } })) },
 })
 const minLevel = literal('strong', 'weak')
 const destination = object({
@@ -249,6 +253,18 @@ export const notificationProtocol = defineProtocol({
         conflict: reasons('restore-first', 'superseded'),
       },
     },
+    'snooze-notification': {
+      ...commit,
+      since: 2,
+      body: ruleCodec(object({ ...ofNotification, until: { rule: nullable(instant) } })),
+      outcomes: {
+        succeeded: ruleCodec(marks),
+        'no-change': ruleCodec(marks),
+        invalid: invalid(),
+        'not-found': none,
+        conflict: reasons('restore-first', 'superseded'),
+      },
+    },
     'query-send': {
       ...read,
       body: ruleCodec(object({ ...ofTenant, ...sendRef })),
@@ -332,6 +348,25 @@ export const notificationProtocol = defineProtocol({
         succeeded: ruleCodec(strategy),
         'no-change': ruleCodec(strategy),
         invalid: invalid(),
+      },
+    },
+    'set-wake-ceiling': {
+      ...commit,
+      since: 2,
+      body: ruleCodec(
+        object({
+          ...ofRecipient,
+          ceiling: {
+            rule: nullable(object({ windowMs: { rule: positive }, max: { rule: positive } })),
+          },
+        }),
+      ),
+      outcomes: {
+        succeeded: ruleCodec(strategy),
+        'no-change': ruleCodec(strategy),
+        invalid: ruleCodec(
+          object({ reason: { rule: literal('request', 'bound-shorter') }, why: { rule: string } }),
+        ),
       },
     },
     'list-destinations': {
