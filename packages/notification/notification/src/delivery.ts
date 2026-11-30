@@ -20,8 +20,19 @@ import {
   type StandingRead,
   type TenantId,
 } from '@omne-harness/notification-contract'
-import type { ClockHints, Clock, NotificationAuthority, StandingItems } from './ports.ts'
-import type { NotificationChannels, NotificationSources } from './registries.ts'
+import { gateOf } from './attention-gate.ts'
+import type {
+  ClockHints,
+  Clock,
+  NotificationAuthority,
+  StandingItems,
+  StrategyOf,
+} from './ports.ts'
+import type {
+  NotificationChannels,
+  NotificationSources,
+  NotificationStrategies,
+} from './registries.ts'
 import type { DeliveryState, NotificationStore, StoreAnswer } from './store.ts'
 import type { FormResult } from './transactions/deliver.ts'
 import { withBuiltin, type RecipientDefaults } from './transactions/destinations.ts'
@@ -45,6 +56,8 @@ export type DeliveryDependencies = Readonly<{
   hints: ClockHints
   defaults: RecipientDefaults
   config: DeliveryConfig
+  strategies?: NotificationStrategies
+  strategyOf?: StrategyOf
 }>
 
 export interface NotificationDelivery {
@@ -102,6 +115,7 @@ type Pass = Readonly<{
   beatMinutes(recipient: RecipientRef): number | null
   /** The unresolved notifications of a recipient, or null when they cannot be read. Read at most once. */
   box(recipient: RecipientRef): Promise<readonly BoxEntry[] | null>
+  woken: Set<string>
 }>
 
 function passOf(
@@ -124,6 +138,7 @@ function passOf(
   return {
     tenant,
     now,
+    woken: new Set(),
     recipients,
     destinations: recipients.flatMap(recipient => withBuiltin(recipient, own(recipient), defaults)),
     beatMinutes: recipient => minutes.get(recipientKey(recipient)) ?? null,
@@ -176,8 +191,24 @@ async function readStanding(deps: DeliveryDependencies, pass: Pass): Promise<Sta
   return { openAt, strong: strongItems }
 }
 
+function openOf(channels: NotificationChannels, pass: Pass, recipient: RecipientRef) {
+  return pass.destinations
+    .filter(destination => sameRecipient(destination.recipient, recipient))
+    .flatMap(destination => {
+      const channel = channels.lookup(destination.channel, pass.tenant)
+      return destination.enabled && channel.kind === 'registered'
+        ? [{ destination, channel: channel.channel }]
+        : []
+    })
+}
+
 export function createDelivery(deps: DeliveryDependencies): NotificationDelivery {
   const { store, channels, config, defaults } = deps
+
+  const wake = (pass: Pass, at: Instant) => {
+    pass.woken.add(at)
+    deps.hints.wakeAt(pass.tenant, at)
+  }
 
   const destinationOf = (pass: Pass, ref: DeliveryUnit['destination']) =>
     pass.destinations.find(
@@ -201,12 +232,12 @@ export function createDelivery(deps: DeliveryDependencies): NotificationDelivery
     const answer = await record(await attempt(channel.channel, delivery, config.deliverTimeoutMs))
     if (answer.kind !== 'committed' || answer.value.kind !== 'recorded') return
     const { plan } = answer.value
-    if (plan.kind === 'retry') deps.hints.wakeAt(pass.tenant, plan.at)
+    if (plan.kind === 'retry') wake(pass, plan.at)
   }
 
   async function formed(pass: Pass, answer: StoreAnswer<FormResult>): Promise<void> {
     if (answer.kind !== 'committed') return
-    if (answer.value.kind === 'wait') deps.hints.wakeAt(pass.tenant, answer.value.until)
+    if (answer.value.kind === 'wait') wake(pass, answer.value.until)
     if (answer.value.kind === 'formed') await deliver(pass, answer.value.unit)
   }
 
@@ -229,7 +260,7 @@ export function createDelivery(deps: DeliveryDependencies): NotificationDelivery
     const minIntervalMs = channel.defaultMinIntervalMs
     const facts = { ...destination, channelPresent: true, minIntervalMs }
     const plan = planStrong(pass.now, facts, pending.value)
-    if (plan.kind === 'wait') deps.hints.wakeAt(pass.tenant, plan.until)
+    if (plan.kind === 'wait') wake(pass, plan.until)
     if (plan.kind !== 'form') return
     const disclosure = await disclosureFor(pass, destination, channel)
     if (disclosure === 'unavailable') return
@@ -249,7 +280,7 @@ export function createDelivery(deps: DeliveryDependencies): NotificationDelivery
     const minutes = pass.beatMinutes(destination.recipient)
     if (minutes === null || destination.minLevel !== 'weak') return
     const slot = beatSlot(pass.now, minutes)
-    deps.hints.wakeAt(pass.tenant, startOf(slot.index + 1, minutes))
+    wake(pass, startOf(slot.index + 1, minutes))
     const box = await pass.box(destination.recipient)
     if (box === null) return
     const standingOpen = standing.openAt(destination.recipient, slot.start)
@@ -275,11 +306,20 @@ export function createDelivery(deps: DeliveryDependencies): NotificationDelivery
     const pass = passOf(deps, tenant, now, read.value)
     for (const due of read.value.due) await deliver(pass, unitOf(due))
     const standing = await readStanding(deps, pass)
-    for (const destination of pass.destinations) {
-      const channel = channels.lookup(destination.channel, tenant)
-      if (!destination.enabled || channel.kind !== 'registered') continue
-      await strong(pass, destination, channel.channel)
-      await beat(pass, destination, standing)
+    for (const recipient of pass.recipients) {
+      const open = openOf(channels, pass, recipient)
+      const destinations = open.map(each => each.destination)
+      const box = await pass.box(recipient)
+      const beatMinutes = pass.beatMinutes(recipient)
+      const { strategies, strategyOf } = deps
+      const facts = { store, strategies, strategyOf, tenant, now, recipient, box, beatMinutes }
+      const gate = await gateOf({ ...facts, destinations })
+      for (const { destination, channel } of open) {
+        if (gate === null || gate.strong(destination)) await strong(pass, destination, channel)
+        if (gate === null || gate.beat) await beat(pass, destination, standing)
+      }
+      const lookAt = gate?.lookAt ?? null
+      if (lookAt !== null && !pass.woken.has(lookAt)) wake(pass, lookAt)
     }
     for (const reminder of standing.strong) await remind(pass, reminder)
   }

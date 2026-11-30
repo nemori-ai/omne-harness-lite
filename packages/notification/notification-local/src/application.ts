@@ -8,7 +8,10 @@ import {
   type NotificationSubscriptions,
   type SourceDeclaration,
   type StandingRead,
+  type StrategyKind,
   type TenantId,
+  tieredKind,
+  TIERED_KIND,
 } from '@omne-harness/notification-contract'
 import {
   createCatalog,
@@ -18,11 +21,13 @@ import {
   createInbox,
   createSending,
   createSourceRegistry,
+  createStrategyRegistry,
   createSubscriptions,
   type Clock,
   type NotificationAuthority,
   type NotificationChannels,
   type NotificationSources,
+  type NotificationStrategies,
   type StandingItems,
   type SubscriptionCreators,
 } from '@omne-harness/notification'
@@ -51,6 +56,7 @@ export type NotificationLocalOptions = Readonly<{
   registry?: Readonly<{
     sources: NotificationSources
     channels: NotificationChannels
+    strategies?: NotificationStrategies
     put(own: Own): () => unknown
   }>
 }>
@@ -58,6 +64,7 @@ export type NotificationLocalOptions = Readonly<{
 export type Own = Readonly<{
   sources: readonly SourceDeclaration[]
   channels: readonly ChannelContribution[]
+  strategies: readonly (readonly [string, StrategyKind])[]
 }>
 
 export type NotificationFaces = Readonly<{
@@ -90,15 +97,18 @@ function standalone(
 ): Readonly<{
   sources: NotificationSources
   channels: NotificationChannels
+  strategies: NotificationStrategies
   withdraw: readonly (() => unknown)[]
 }> {
   const sources = createSourceRegistry(changed)
   const channels = createChannelRegistry(changed)
+  const strategies = createStrategyRegistry()
   const withdraw = [
     ...own.sources.map(source => sources.register(source)),
     ...own.channels.map(channel => channels.register(channel)),
+    ...own.strategies.map(([name, kind]) => strategies.register(name, kind)),
   ]
-  return { sources, channels, withdraw }
+  return { sources, channels, strategies, withdraw }
 }
 
 function createLifetime() {
@@ -143,9 +153,13 @@ export async function createNotificationLocalApplication(
   const changes = createChanges(report)
   const store = observed(createSqlNotificationStore(options.sql), changes)
   const catalogChanged = () => changes.emit({ kind: 'catalog' })
-  const own = { sources: [AGENT_POSTS, NOTIFICATION_SYSTEM], channels: [inAppChannel(changes)] }
+  const own: Own = {
+    sources: [AGENT_POSTS, NOTIFICATION_SYSTEM],
+    channels: [inAppChannel(changes)],
+    strategies: [[TIERED_KIND, tieredKind]],
+  }
   const held = options.registry === undefined ? standalone(own, catalogChanged) : undefined
-  const { sources, channels } = options.registry ?? held!
+  const { sources, channels, strategies } = options.registry ?? held!
   const lifetime = createLifetime()
 
   const advance = (tenant: TenantId) => {
@@ -161,6 +175,7 @@ export async function createNotificationLocalApplication(
     clock,
     hints,
     defaults,
+    ...(strategies === undefined ? {} : { strategies }),
     config: {
       listLimit: policy.listLimit,
       retry: policy.retry,

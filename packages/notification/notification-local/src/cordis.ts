@@ -13,6 +13,8 @@ import {
   NOTIFICATION_CHANNELS_POINT,
   NOTIFICATION_SOURCES_POINT,
   putChannel,
+  putStrategies,
+  strategiesOn,
   putSource,
   sourcesOn,
   type ScopeOf,
@@ -152,18 +154,20 @@ export function createNotificationLocalPlugin() {
       const { scopeOf, ...rest } = config
       const sources = sourcesOn(tree, scopeOf)
       const channels = channelsOn(tree, scopeOf)
+      const strategies = strategiesOn(tree, scopeOf)
       const points = [ctx.plugin(LocalSources, sources), ctx.plugin(LocalChannels, channels)]
       await Promise.all(points.map(fiber => fiber.await()))
       // Each registration is an effect of this plugin: it leaves when the plugin unloads.
       const put = (own: Own) => {
         for (const source of own.sources) putSource(ctx, source)
         for (const channel of own.channels) putChannel(ctx, channel)
+        putStrategies(ctx, own.strategies)
         return () => undefined
       }
       const application = await createNotificationLocalApplication({
         ...rest,
         sql: { ...config.sql, storage: ctx.storage },
-        registry: { sources, channels, put },
+        registry: { sources, channels, strategies, put },
       })
       try {
         const bound = [

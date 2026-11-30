@@ -116,3 +116,17 @@ export function hostDecision(
   const left = due.filter(each => !members.includes(each.id)).map(each => each.deadline)
   return { form: members, lookAt: earliest([answer.askAgainAt, earliest(left)]) }
 }
+
+export type StrategyLookup =
+  | Readonly<{ kind: 'registered'; strategy: StrategyKind }>
+  | Readonly<{ kind: 'absent' }>
+
+const STRATEGY_FUNCTIONS = ['batches', 'batchOf', 'validate', 'plan'] as const
+
+export function strategyProblem(item: unknown): string | null {
+  if (typeof item !== 'object' || item === null) return 'not a strategy kind: not an object'
+  const shaped = item as Record<string, unknown>
+  if (typeof shaped['title'] !== 'string') return 'not a strategy kind: no title'
+  const missing = STRATEGY_FUNCTIONS.filter(name => typeof shaped[name] !== 'function')
+  return missing.length === 0 ? null : `not a strategy kind: no ${missing.join(', ')}`
+}
