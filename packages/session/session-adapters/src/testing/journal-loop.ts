@@ -247,10 +247,8 @@ function closesCancel<P>(execution: LoopExecution, input: LoopJournalCommit<P>):
         const outside = call?.kind === 'issued' && call.target.kind !== 'finish'
         return entry.answer.kind === 'inline' && outside
       }
-      case 'voided': {
-        const call = calls[entry.call - 1]
-        return call?.kind === 'issued' && call.target.kind === 'model'
-      }
+      case 'voided':
+        return entry.again === null
       default:
         return false
     }

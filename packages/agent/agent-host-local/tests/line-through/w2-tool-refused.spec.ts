@@ -282,10 +282,13 @@ it('completes the Run after the Tool refused an action for good', async () => {
     await w.createSession('tool-refused')
     round = w.runRound(1, 'use the tool and finish', 15_000)
     await w.until(() => w.modelCalls.length === 2, 15_000)
-    const slots = (await entriesOf(w, await w.execution())).flatMap(entry =>
-      entry.kind === 'slot' ? [entry.slot] : [],
-    )
+    const entries = await entriesOf(w, await w.execution())
+    const slots = entries.flatMap(entry => (entry.kind === 'slot' ? [entry.slot] : []))
     expect(slots).toMatchObject([{ kind: 'refused' }])
+    // The refusal voids the intent in the commit that slots it (Agent SPEC 123).
+    const at = entries.findIndex(entry => entry.kind === 'voided')
+    expect(entries[at]).toMatchObject({ kind: 'voided', cause: 'not-accepted', again: null })
+    expect(entries[at + 1]).toMatchObject({ kind: 'slot', slot: { kind: 'refused' } })
     const paired = (await w.modelView()).flatMap(message =>
       message.blocks.flatMap(block => (block.kind === 'tool_result' ? [block.callId] : [])),
     )

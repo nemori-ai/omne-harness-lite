@@ -369,7 +369,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     this.modelRequests.delete(call)
     this.acceptance.delete(action)
     const attempt = attemptOf(this.host.folded(read), call)
-    const basis = agentEvidence(`${this.host.execution}/${stepOf(call)}/voided/${attempt}`, {
+    const basis = agentEvidence(`${this.host.execution}/${action}/voided`, {
       reference,
       answer: 'not-accepted',
     })

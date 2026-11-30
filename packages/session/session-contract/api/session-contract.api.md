@@ -1043,7 +1043,7 @@ export declare function associated(binding: CallBinding, purpose: string): Sessi
 export declare function validateRegistration(snapshot: WorkSnapshot, registration: SessionCallRegistration, run?: RunId): void;
 export declare function legacyRegistration(snapshot: WorkSnapshot, consumption: ConsumptionId, binding: CallBinding): SessionCallRegistration;
 export declare function registerCall(draft: Draft, consumption: ConsumptionId, registration: SessionCallRegistration, source: DurableEvidence, association: DurableEvidence | null): void;
-export declare function voidCall(draft: Draft, consumption: ConsumptionId): string | null;
+export declare function voidCall(draft: Draft, consumption: ConsumptionId): null;
 export declare function registeredWaiting(draft: Draft, run: RunId, calls: readonly SessionCallWait[], other: readonly Waiting[]): void;
 export declare function validateResult(binding: CallBinding, result: ProducedResult): void;
 export declare const waitKey: (wait: SessionCallWait) => string;
@@ -4248,8 +4248,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:4f310772d16e3cbac2e01ad77d303ca238167f6f1165a6d756e0c108e826f787";
-export declare const SESSION_RELEASE_DIGEST = "sha256:4f310772d16e3cbac2e01ad77d303ca238167f6f1165a6d756e0c108e826f787";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:5e9d2e557c1eb18d0c1a4da2a9f4aa1d8b4d06d80cacc1fbac1b95286fac972b";
+export declare const SESSION_RELEASE_DIGEST = "sha256:5e9d2e557c1eb18d0c1a4da2a9f4aa1d8b4d06d80cacc1fbac1b95286fac972b";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

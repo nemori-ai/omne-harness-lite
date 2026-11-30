@@ -98,9 +98,10 @@ export class BatchSteps<P, B extends ContentBlock> {
     action: ActionId,
     index: number,
     slot: LoopSlot,
+    before: readonly LoopRecordEntry[] = [],
   ) {
     return this.host.commit(read, call, `${slot.kind}-${index}`, {
-      append: [{ kind: 'slot', call, action, slot }],
+      append: [...before, { kind: 'slot', call, action, slot }],
     })
   }
 
@@ -109,9 +110,10 @@ export class BatchSteps<P, B extends ContentBlock> {
     view: LoopRecordView,
     owed: OutsideCall,
     { why }: Unanswered,
+    voided: readonly LoopRecordEntry[],
   ): Promise<Step> {
     const slot = { kind: 'refused', reason: UNANSWERED[why] } as const
-    return this.fill(read, owed.call, owed.action, slotIndex(view, owed), slot)
+    return this.fill(read, owed.call, owed.action, slotIndex(view, owed), slot, voided)
   }
 
   private async send(read: LoopRecordRead, batch: BatchCall, index: number): Promise<Step> {

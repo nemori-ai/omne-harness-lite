@@ -47,14 +47,16 @@ describe('a call whose intent its callee authoritatively excluded', () => {
     expect((snapshot.callWaits ?? []).map(item => item.consumption)).not.toContain(consumption)
   })
 
-  it('refuses to void a call it never registered', async () => {
+  it('voids a call it never registered without a change: it was never out', async () => {
     const snapshot = await registered()
     const voided = {
       kind: 'call.voided' as const,
       consumption: 'never-bound' as ConsumptionId,
       basis: evidence('not-accepted'),
     }
-    expect(applyExtended(snapshot, voided, evidence('voided'))).toEqual(expect.any(String))
+    const before = structuredClone(snapshot)
+    expect(applyExtended(snapshot, voided, evidence('voided'))).toBeNull()
+    expect(snapshot).toEqual(before)
   })
 })
 

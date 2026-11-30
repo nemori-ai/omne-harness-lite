@@ -955,3 +955,34 @@ describe('a main model call of a loop execution that the Model did not take or l
     ok(await append(s, 'finish', { append: [finishing(3), ends] }))
   })
 })
+
+describe('a tool call of a loop execution that Tool refused for good', () => {
+  it('hears the void written with the refusal and drops its effect', async () => {
+    const s = await loopScene('loop-tool-voided')
+    ok(await append(s, 'take', (await taking(s, 1)).write))
+    const interpret = { ...at(s), sequence: '1', operation: operationId('interpret-take') }
+    ok(await s.backend.controls.interpret(interpret))
+    const tool = toolCall(s.access.tenant)
+    const { action } = tool.pending
+    const effect = { pending: tool.pending, action, authority: s.opened.authority }
+    const target = { kind: 'tool' as const, tool: 'tool', action }
+    ok(await append(s, 'ask', { append: asking(2, target) }))
+    const issued: LoopRecordEntry = { kind: 'issued', call: 2, target }
+    ok(await append(s, 'issue', { append: [issued], effects: [effect] }))
+    const voided: LoopRecordEntry = {
+      kind: 'voided',
+      call: 2,
+      action,
+      cause: 'not-accepted',
+      again: null,
+      basis: evidence('refused'),
+    }
+    const fed: LoopRecordEntry = { kind: 'fed', call: 2, answer: { kind: 'inline', value: null } }
+    ok(await append(s, 'refused', { append: [voided, fed] }))
+    const execution = s.view.controls.facts().view.executions.get(s.execution)
+    expect(execution?.voided).toEqual([
+      expect.objectContaining({ intent: 'tool', action, cause: 'not-accepted' }),
+    ])
+    expect((await read(s)).effects).toEqual([])
+  })
+})

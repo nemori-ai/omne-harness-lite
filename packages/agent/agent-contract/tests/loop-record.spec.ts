@@ -1390,6 +1390,26 @@ describe('a voided model intent on a loop execution record', () => {
     })
   })
 
+  it('voids a tool call or an action Tool refused for good, in the commit that answers it', () => {
+    const toolVoid = (
+      call: number,
+      name: string,
+      cause: 'not-accepted' | 'lost' = 'not-accepted',
+    ) => ({ ...voided(call, cause), action: action(name) }) as const
+    const program = view([ADOPTED, ...tool(1), toolVoid(1, 'tool-1'), fed(1)])
+    expect(program.voided).toEqual([{ call: 1, action: action('tool-1'), cause: 'not-accepted' }])
+    const batch = [ADOPTED, act(1, 'a'), ...beforeAct(1, 'a'), allowed(1, 'a'), sent(1, 'a')]
+    expect(view([...batch, toolVoid(1, 'a')]).voided).toEqual([
+      { call: 1, action: action('a'), cause: 'not-accepted' },
+    ])
+    expect(breaks([...batch, toolVoid(1, 'a', 'lost')])).toMatchObject({ rule: 'not-voidable' })
+    expect(breaks([...batch, { ...toolVoid(1, 'a'), again: action('a-a1') }])).toMatchObject({
+      rule: 'not-voidable',
+    })
+    const refused = slot(1, 'a', { kind: 'refused', reason: 'no such tool' })
+    expect(breaks([...batch, refused, toolVoid(1, 'a')])).toMatchObject({ rule: 'not-voidable' })
+  })
+
   it('sends again only what the Model took no call of, and under another action', () => {
     expect(breaks([ADOPTED, ...model(1), voided(1, 'lost', next.action)])).toEqual({
       at: 5,

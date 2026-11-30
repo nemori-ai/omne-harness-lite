@@ -129,10 +129,10 @@ export function registerCall(
     draft.taken = []
   if (prior?.registration.kind === 'tool-intent') associateWaiting(draft, consumption, binding)
 }
-/** A call whose intent its callee authoritatively excluded is no longer out: it leaves the registrations and waits. */
-export function voidCall(draft: Draft, consumption: ConsumptionId): string | null {
+/** A call whose intent its callee authoritatively excluded is no longer out: it leaves the registrations and waits.
+ * One refused before Session registered it leaves nothing behind. */
+export function voidCall(draft: Draft, consumption: ConsumptionId): null {
   const gone = (item: Readonly<{ consumption: ConsumptionId }>) => item.consumption === consumption
-  if (!(draft.callRegistrations ?? []).some(gone)) return 'a voided call that was never registered'
   const bound = draft.consumptions.find(item => item.id === consumption)
   draft.callRegistrations = (draft.callRegistrations ?? []).filter(item => !gone(item))
   draft.consumptions = draft.consumptions.filter(item => item.id !== consumption)

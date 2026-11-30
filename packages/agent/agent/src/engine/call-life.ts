@@ -12,8 +12,7 @@ import {
 } from '@omne-harness/agent-contract'
 import type { ToolInvokeRequest } from '@omne-harness/tool-contract'
 import { askTool } from '../loop/contact.ts'
-import { agentEvidence, stepOf, toolConsumption } from '../loop/identities.ts'
-import { attemptOf } from './model-call.ts'
+import { agentEvidence, toolConsumption } from '../loop/identities.ts'
 import { fixedRequestOf, toolRequestMaterial } from '../loop/tools.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { loopConsumer } from './requests.ts'
@@ -92,24 +91,28 @@ export class CallLife<P, B extends ContentBlock> {
     standing: Unanswered,
   ): Promise<Step> {
     const { call } = owed
-    if (owed.kind === 'act') return this.host.batches.unanswered(read, view, owed, standing)
+    const voided = this.voidOf(owed, standing)
+    if (owed.kind === 'act') return this.host.batches.unanswered(read, view, owed, standing, voided)
     const value =
       owed.kind === 'model' && standing.why !== 'refused'
         ? MODEL_ANSWERS[standing.why]
         : { ok: false, text: standing.reason }
     const entry: LoopRecordEntry = { kind: 'fed', call, answer: { kind: 'inline', value } }
     const phase = standing.why === 'refused' ? 'rejected' : standing.why
-    if (owed.kind !== 'model' || standing.why === 'refused')
-      return this.host.commit(read, call, phase, { append: [entry] })
-    const cause = standing.why === 'lost' ? 'lost' : 'not-accepted'
-    const attempt = attemptOf(view, call)
-    const basis = agentEvidence(`${this.host.execution}/${stepOf(call)}/voided/${attempt}`, {
+    return this.host.commit(read, call, phase, { append: [...voided, entry] })
+  }
+
+  private voidOf(owed: OutsideCall, { why, reason }: Unanswered): LoopRecordEntry[] {
+    const modelGone = owed.kind === 'model' && why !== 'refused'
+    const toolRefused = owed.kind !== 'model' && why === 'refused'
+    if (!modelGone && !toolRefused) return []
+    const { call, action } = owed
+    const cause = why === 'lost' ? 'lost' : 'not-accepted'
+    const basis = agentEvidence(`${this.host.execution}/${action}/voided`, {
       answer: cause,
-      reason: standing.reason,
+      reason,
     })
-    const { action } = owed
-    const voided: LoopRecordEntry = { kind: 'voided', call, action, cause, again: null, basis }
-    return this.host.commit(read, call, phase, { append: [voided, entry] })
+    return [{ kind: 'voided', call, action, cause, again: null, basis }]
   }
 
   async intend(
