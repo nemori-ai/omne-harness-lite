@@ -5,6 +5,7 @@ import { formatInstant } from '@omne-harness/ui-kit'
 import { parseInstant, type Instant } from '@omne-harness/utc-instant'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { arrange, type ListedSession, type SessionList } from '../src/model/session-list.ts'
+import { BACK_SETTLE_MS } from '../src/model/session-driver.ts'
 import { SessionListView } from '../src/view/session-list-panel.tsx'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { listed, listPage, page } from './fixtures/frames.ts'
@@ -333,6 +334,70 @@ describe('会话列表的末尾：进了视野就接着读，不放「更多」'
     act(() => view.enter())
     await settle()
     expect(reads(fake)).toBe(2)
+  })
+})
+
+describe('回到窗口时重读第一页：别的客户端建的会话跟上', () => {
+  let visibility: DocumentVisibilityState = 'visible'
+  beforeAll(() => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => visibility,
+    })
+  })
+  afterEach(() => {
+    visibility = 'visible'
+  })
+
+  const reads = (fake: ReturnType<typeof createFakeClient>) =>
+    fake.calls.filter(call => call.operation === 'list-sessions').length
+  const settled = () => act(() => new Promise(resolve => setTimeout(resolve, BACK_SETTLE_MS * 2)))
+  const titles = () =>
+    [...list().querySelectorAll('.omne-session-item-title')].map(node => node.textContent)
+  const comeBack = () =>
+    act(() => {
+      window.dispatchEvent(new Event('focus'))
+      document.dispatchEvent(new Event('visibilitychange'))
+      window.dispatchEvent(new Event('focus'))
+    })
+
+  it('一阵焦点与可见只读一次第一页，别处建的会话出现；前台闲着不再读', async () => {
+    const fake = createFakeClient()
+    await mountModule(fake.client, TENANT)
+    ;(await fake.next('list-sessions')).answer(listPage([listed('ses_a', '甲')]))
+    await settle()
+    comeBack()
+    await settled()
+    expect(reads(fake)).toBe(2)
+    const again = await fake.next('list-sessions')
+    expect(again.body).toEqual({ tenant: expect.anything(), cursor: null })
+    again.answer(listPage([listed('ses_b', '乙'), listed('ses_a', '甲')]))
+    await settle()
+    expect(titles()).toEqual(['乙', '甲'])
+    await settled()
+    await settled()
+    expect(reads(fake)).toBe(2)
+  })
+
+  it('读着时回到窗口不再起一次读；页面藏着时不读', async () => {
+    const fake = createFakeClient()
+    await mountModule(fake.client, TENANT)
+    ;(await fake.next('list-sessions')).answer(listPage([listed('ses_a', '甲')]))
+    await settle()
+    visibility = 'hidden'
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    await settled()
+    expect(reads(fake)).toBe(1)
+    visibility = 'visible'
+    comeBack()
+    await settled()
+    const reading = await fake.next('list-sessions')
+    comeBack()
+    await settled()
+    expect(reads(fake)).toBe(2)
+    reading.answer({ outcome: 'basis-unavailable' })
+    await settle()
+    expect(titles()).toEqual(['甲'])
   })
 })
 

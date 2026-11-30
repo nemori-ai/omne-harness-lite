@@ -18,7 +18,12 @@ export type WorkspaceStep = Readonly<{
 export const INITIAL_WORKSPACE: Workspace = { session: INITIAL, list: UNREAD }
 
 function isListEvent(event: WorkspaceEvent): event is ListEvent {
-  return event.kind === 'list-load' || event.kind === 'list-more' || event.kind === 'list-read'
+  return (
+    event.kind === 'list-load' ||
+    event.kind === 'list-back' ||
+    event.kind === 'list-more' ||
+    event.kind === 'list-read'
+  )
 }
 
 export function stepWorkspace(workspace: Workspace, event: WorkspaceEvent): WorkspaceStep {
