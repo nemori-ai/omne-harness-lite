@@ -301,6 +301,38 @@ function Pager({
   )
 }
 
+const scrollerOf = (element: HTMLElement): HTMLElement | null => {
+  for (let at = element.parentElement; at !== null; at = at.parentElement)
+    if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at
+  return null
+}
+
+function useTopInView(paper: RefObject<HTMLDivElement | null>, drawn: boolean): void {
+  useLayoutEffect(() => {
+    const element = paper.current
+    const view = element === null ? null : scrollerOf(element)
+    if (element === null || view === null || typeof ResizeObserver === 'undefined') return undefined
+    let frame = 0
+    const fit = () => {
+      const box = element.getBoundingClientRect()
+      const seen = view.getBoundingClientRect()
+      const footSeen = box.bottom <= seen.top + view.clientHeight
+      if (box.height > view.clientHeight && box.top < seen.top && footSeen)
+        view.scrollTop += box.top - seen.top
+    }
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(fit)
+    })
+    observer.observe(element)
+    observer.observe(view)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
+  }, [paper, drawn])
+}
+
 /** One group of cards is one paper: one section shown at a time under a row of dots, the others stacked unseen in the same cell, and one submit at its foot. */
 export function CardArea({ driver, state, group }: Props): JSX.Element | null {
   const paper = useRef<HTMLDivElement>(null)
@@ -313,6 +345,7 @@ export function CardArea({ driver, state, group }: Props): JSX.Element | null {
   order.current = keys
   const unanswered = new Set([...sheet.missing, ...sheet.open])
   const { current, turn, go } = usePage(paper, keys, key => unanswered.has(key))
+  useTopInView(paper, current !== undefined)
   if (current === undefined) return null
   const buttons = verdictOf(shown.map(itemOf))
   const [only] = sheet.entries

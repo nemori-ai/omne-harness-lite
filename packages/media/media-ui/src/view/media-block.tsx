@@ -1,7 +1,11 @@
 import type { TenantId } from '@omne-harness/public-contract'
 import {
+  AudioIcon,
   Button,
+  CloseIcon,
   DownloadIcon,
+  FileIcon,
+  ImageIcon,
   IconButton,
   LoadingState,
   PlayIcon,
@@ -230,9 +234,20 @@ function WithRead({ kind, modelRead, note = null, children }: Said) {
   )
 }
 
+const KIND_GLYPHS: Readonly<Record<string, typeof FileIcon>> = {
+  image: ImageIcon,
+  voice: AudioIcon,
+}
+
+function KindGlyph({ kind }: Readonly<{ kind: string }>) {
+  const Glyph = KIND_GLYPHS[kind] ?? FileIcon
+  return <Glyph className="omne-media-kind" />
+}
+
 const unread = (kind: string) => (
   <p className="omne-media-line" {...mediaFile.props}>
-    〔{kind}〕这一块的内容读不懂
+    <KindGlyph kind={kind} />
+    这一块的内容读不懂
   </p>
 )
 
@@ -317,7 +332,8 @@ function FileLine(
           </h3>
         ) : (
           <p className="omne-media-line" {...mediaFile.props}>
-            〔{props.read.kind}〕{name === undefined ? '' : `${name} · `}
+            <KindGlyph kind={props.read.kind} />
+            {name === undefined ? '' : `${name} · `}
             {ref.mediaType} · {sizeText(ref.bytes)}
           </p>
         )}
@@ -386,9 +402,19 @@ function Voice(props: MediaBlockProps & { readonly read: Read }) {
     <div className="omne-media-voice">
       <div className="omne-media-row">
         <p className="omne-media-line" {...mediaFile.props}>
-          〔{props.read.kind}〕{length} · {sizeText(ref.bytes)}
+          <KindGlyph kind={props.read.kind} />
+          {length} · {sizeText(ref.bytes)}
         </p>
-        {playing ? null : (
+        {playing ? (
+          <IconButton
+            type="button"
+            size="icon-compact"
+            label="收起播放器"
+            onClick={() => setPlaying(false)}
+          >
+            <CloseIcon />
+          </IconButton>
+        ) : (
           <IconButton
             type="button"
             size="icon-compact"
