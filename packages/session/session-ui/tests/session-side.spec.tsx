@@ -243,37 +243,37 @@ it('停靠的侧边区收起时留在格线轨道里滑走：不藏起元素，�
   expect(sheet()).toBeTruthy()
 })
 
-it('对话区不小于 1160 时停靠，窄于 1160 收在对话头的控件后面；量的是对话区自己的宽度，不是窗口', async () => {
-  const room = stubRoom(1160)
+it('对话区不小于 832 时停靠，窄于 832 收在对话头的控件后面；量的是对话区自己的宽度，不是窗口', async () => {
+  const room = stubRoom(832)
   const { root } = await opened()
   await contribute(root, 'one', ctx => sessionSide.contribute(ctx.shell, side('status', 0, '状态')))
   expect(panel()?.dataset['presentation']).toBe('docked')
   expect(panel()?.previousElementSibling?.className).toBe('omne-session-main')
   fireEvent.click(control())
   vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1920)
-  act(() => room.resize(1130))
+  act(() => room.resize(800))
   expect(panel()).toBeNull()
   expect(screen.queryByTestId('status')).toBeNull()
   expect(control().getAttribute('aria-expanded')).toBe('false')
-  act(() => room.resize(1159))
+  act(() => room.resize(831))
   expect(panel()).toBeNull()
-  act(() => room.resize(1160))
+  act(() => room.resize(832))
   expect(panel()?.dataset['presentation']).toBe('docked')
   expect(control().getAttribute('aria-expanded')).toBe('true')
 })
 
-it('门槛随字号档变：系数 1.25 时对话区 1300 收进墨框、1450 停靠；字号变了宽度不变也重新量', async () => {
+it('门槛随字号档变：系数 1.25 时对话区 1000 收进墨框、1040 停靠；字号变了宽度不变也重新量', async () => {
   document.documentElement.style.setProperty('--omne-size', '1.25')
-  const room = stubRoom(1300)
+  const room = stubRoom(1000)
   const { root } = await opened()
   await contribute(root, 'one', ctx => sessionSide.contribute(ctx.shell, side('status', 0)))
   expect(panel()).toBeNull()
   expect(control().getAttribute('aria-expanded')).toBe('false')
-  act(() => room.resize(1449))
+  act(() => room.resize(1039))
   expect(panel()).toBeNull()
-  act(() => room.resize(1450))
+  act(() => room.resize(1040))
   expect(panel()?.dataset['presentation']).toBe('docked')
-  act(() => room.resize(1300))
+  act(() => room.resize(1000))
   expect(panel()).toBeNull()
   await act(async () => {
     document.documentElement.style.setProperty('--omne-size', '1')
@@ -295,7 +295,7 @@ it('F6 走得到侧边区：停靠时与墨框里都是一个区；收起的停�
   fireEvent.click(screen.getByRole('button', { name: '收起侧边区' }))
   expect(moveRegion('next')).toBe(false)
   expect(document.activeElement).toBe(document.body)
-  act(() => room.resize(1100))
+  act(() => room.resize(800))
   fireEvent.click(control(), { detail: 1 })
   act(() => void moveRegion('next'))
   expect(panel()?.dataset['presentation']).toBe('bubble')
@@ -310,7 +310,7 @@ const boxes = new Map([
 ])
 
 it('窄时按对话头的控件展开淡墨框：盖在页面上，开在头部细线下 8，宽度不越出头部', async () => {
-  stubRoom(1100, boxes)
+  stubRoom(800, boxes)
   vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800)
   const { root } = await opened()
   await contribute(root, 'one', ctx => sessionSide.contribute(ctx.shell, side('status', 0, '状态')))
@@ -332,7 +332,7 @@ it('窄时按对话头的控件展开淡墨框：盖在页面上，开在头部�
 })
 
 it('墨框收起：Escape 收起并把焦点还给对话头的控件；点墨框外面收起；点墨框里面不收', async () => {
-  stubRoom(1100, boxes)
+  stubRoom(800, boxes)
   const { root } = await opened()
   await contribute(root, 'one', ctx => sessionSide.contribute(ctx.shell, side('status', 0)))
   fireEvent.click(control())
@@ -349,7 +349,7 @@ it('墨框收起：Escape 收起并把焦点还给对话头的控件；点墨框
 })
 
 it('墨框里的项经 portal 打开的东西（菜单、下拉）按下不收；按在墨框与控件之外照样收', async () => {
-  stubRoom(1100, boxes)
+  stubRoom(800, boxes)
   const { root } = await opened()
   await contribute(root, 'menu', ctx =>
     sessionSide.contribute(ctx.shell, {
@@ -371,7 +371,7 @@ it('墨框里的项经 portal 打开的东西（菜单、下拉）按下不收�
 })
 
 it('墨框开着时按对话头的控件：这一下不算在别处，控件自己的点按把墨框收起', async () => {
-  stubRoom(1100, boxes)
+  stubRoom(800, boxes)
   const { root } = await opened()
   await contribute(root, 'one', ctx => sessionSide.contribute(ctx.shell, side('status', 0)))
   fireEvent.click(control())
@@ -395,7 +395,7 @@ async function nextFrame(): Promise<void> {
 }
 
 it('从键盘打开墨框，焦点进到墨框里标着的地方；Escape 收起后回到对话头的控件', async () => {
-  stubRoom(1100, boxes)
+  stubRoom(800, boxes)
   const { root } = await opened()
   await contribute(root, 'one', ctx => sessionSide.contribute(ctx.shell, side('status', 0, '状态')))
   openFromKeyboard()
@@ -409,7 +409,7 @@ it('从键盘打开墨框，焦点进到墨框里标着的地方；Escape 收起
 })
 
 it('Escape 之后用指针按形：按下先放掉键盘给的焦点；指针打开的墨框不抢焦点', async () => {
-  stubRoom(1100, boxes)
+  stubRoom(800, boxes)
   const { root } = await opened()
   await contribute(root, 'one', ctx => sessionSide.contribute(ctx.shell, side('status', 0)))
   openFromKeyboard()
@@ -425,7 +425,7 @@ it('Escape 之后用指针按形：按下先放掉键盘给的焦点；指针打
 })
 
 it('按画在座位上的形，外壳经 click() 转给控件：算指针，焦点放掉再像指针那样拿，墨框不抢焦点', async () => {
-  stubRoom(1100, boxes)
+  stubRoom(800, boxes)
   const { root } = await opened()
   await contribute(root, 'one', ctx => sessionSide.contribute(ctx.shell, side('status', 0)))
   openFromKeyboard()
@@ -441,7 +441,7 @@ it('按画在座位上的形，外壳经 click() 转给控件：算指针，焦�
 })
 
 it('墨框开着时按控件上的 Escape 也收起；变宽时墨框收起，侧边区回到停靠', async () => {
-  const room = stubRoom(1100, boxes)
+  const room = stubRoom(800, boxes)
   const { root } = await opened()
   await contribute(root, 'one', ctx => sessionSide.contribute(ctx.shell, side('status', 0)))
   fireEvent.click(control())
@@ -450,7 +450,7 @@ it('墨框开着时按控件上的 Escape 也收起；变宽时墨框收起，�
   fireEvent.click(control())
   act(() => room.resize(1440))
   expect(panel()?.dataset['presentation']).toBe('docked')
-  act(() => room.resize(1100))
+  act(() => room.resize(800))
   expect(control().getAttribute('aria-expanded')).toBe('false')
 })
 
@@ -463,7 +463,7 @@ it('宽窄之间切换时，选中的页签不变', async () => {
   })
   fireEvent.click(control())
   fireEvent.click(screen.getByRole('button', { name: '乙签' }))
-  act(() => room.resize(1100))
+  act(() => room.resize(800))
   fireEvent.click(control())
   expect(panel()?.dataset['presentation']).toBe('bubble')
   expect(screen.getByRole('button', { name: '乙签' }).getAttribute('aria-pressed')).toBe('true')
@@ -475,7 +475,7 @@ it('宽窄之间切换时，选中的页签不变', async () => {
 })
 
 it('没有侧边区的内容时，对话头只有座位与名字，不是控件', async () => {
-  stubRoom(1100, boxes)
+  stubRoom(800, boxes)
   await opened()
   expect(screen.queryByRole('button', { name: 'Agent' })).toBeNull()
   const seat = document.querySelector('.omne-session-bar [data-figure-seat="header"]')

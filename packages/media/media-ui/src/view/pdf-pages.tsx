@@ -3,8 +3,14 @@ import { useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy, PDFDocumentLoadingTask } from 'unpdf/pdfjs'
 import { PAGING_KEYS, pageStep } from '../model/page-step.ts'
 
+/** Where the host serves pdf.js's character maps and standard fonts, for PDFs that do not embed their fonts. */
+export type PdfData = Readonly<{ cMapUrl: string; standardFontDataUrl: string }>
+
 /** PDF originals stay in memory. Render one bounded page at a time; never execute PDF actions. */
-export function PdfPages({ bytes }: Readonly<{ bytes: Uint8Array }>) {
+export function PdfPages({
+  bytes,
+  data,
+}: Readonly<{ bytes: Uint8Array; data?: PdfData | undefined }>) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [pdf, setPdf] = useState<PDFDocumentProxy>()
   const [page, setPage] = useState(1)
@@ -20,6 +26,7 @@ export function PdfPages({ bytes }: Readonly<{ bytes: Uint8Array }>) {
           useSystemFonts: true,
           maxImageSize: 16_777_216,
           useWorkerFetch: false,
+          ...data,
         })
         const opened = await loading.promise
         if (live) setPdf(opened)
@@ -31,7 +38,7 @@ export function PdfPages({ bytes }: Readonly<{ bytes: Uint8Array }>) {
       live = false
       void loading?.destroy()
     }
-  }, [bytes])
+  }, [bytes, data])
   useEffect(() => {
     const paper = canvas.current
     if (!pdf || !paper) return undefined
@@ -75,18 +82,20 @@ export function PdfPages({ bytes }: Readonly<{ bytes: Uint8Array }>) {
           <BackIcon aria-hidden="true" className="omne-media-forward" />
         </IconButton>
       </nav>
-      <canvas
-        ref={canvas}
-        aria-label={`PDF 第 ${page} 页`}
-        role="img"
-        tabIndex={0}
-        aria-keyshortcuts="ArrowLeft ArrowRight PageUp PageDown Home End"
-        onKeyDown={event => {
-          if (!PAGING_KEYS.includes(event.key)) return
-          event.preventDefault()
-          turn(event.key)
-        }}
-      />
+      <div className="omne-media-stage">
+        <canvas
+          ref={canvas}
+          aria-label={`PDF 第 ${page} 页`}
+          role="img"
+          tabIndex={0}
+          aria-keyshortcuts="ArrowLeft ArrowRight PageUp PageDown Home End"
+          onKeyDown={event => {
+            if (!PAGING_KEYS.includes(event.key)) return
+            event.preventDefault()
+            turn(event.key)
+          }}
+        />
+      </div>
     </div>
   )
 }

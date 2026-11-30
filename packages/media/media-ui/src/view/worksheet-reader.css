@@ -2,7 +2,11 @@
 
 @layer omne-builtin {
   .omne-worksheet-reader {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
     min-width: 0;
+    min-height: 0;
     border: 1px solid var(--omne-line-subtle);
     background: var(--omne-surface-panel);
     color: var(--omne-ink-primary);
@@ -51,8 +55,16 @@
     margin-inline-start: auto;
   }
   .omne-worksheet-scroll {
+    flex: 1 1 0;
+    min-height: 0;
     overflow: auto;
-    max-height: 65vh;
+  }
+  /* A short reader keeps its rows for the data: the formula and range rows are the ones seldom needed. */
+  @container (max-height: 30rem) {
+    .omne-worksheet-formula,
+    .omne-worksheet-range {
+      display: none;
+    }
   }
   .omne-worksheet-workbench {
     position: relative;

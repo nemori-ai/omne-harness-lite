@@ -61,18 +61,19 @@
   .omne-preview-back {
     align-self: flex-start;
   }
+  /* A column: a reader that fills it keeps the pane from scrolling, a document taller than it scrolls the pane. */
   .omne-preview-pane {
     flex: 1;
+    flex-direction: column;
     min-height: 0;
     min-width: 0;
     overflow: auto;
   }
+  .omne-preview-pane:not([hidden]) {
+    display: flex;
+  }
   .omne-preview-pane[data-preview-kind='web'] {
     overflow: clip;
     overflow-clip-margin: var(--omne-ring-room);
-  }
-  .omne-preview-pane[data-preview-kind='web']:not([hidden]) {
-    display: flex;
-    flex-direction: column;
   }
 }

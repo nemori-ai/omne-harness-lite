@@ -89,6 +89,7 @@ import { createUsageUiModule } from '@omne-harness/usage-ui/cordis'
 import '@omne-harness/usage-ui/usage-ui.css'
 import { workspaceChoicesKey, workspaceUiModule } from '@omne-harness/workspace-ui/cordis'
 import '@omne-harness/workspace-ui/workspace-ui.css'
+import { PDF_DATA } from '../shared/pdf-data.ts'
 import { pluginFilePath } from '../shared/plugin-path.ts'
 import { storedCanvasPreferences } from './canvas-preferences.ts'
 import { storedFloor, whenDrawn, type PageFloor } from './shell/floor.ts'
@@ -225,6 +226,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
       }),
       createMediaUiModule({
         screen: hostScreen(),
+        pdfData: PDF_DATA,
         ...(typeof window === 'undefined' || !window.omneDesktop?.printPreview
           ? {}
           : { printDocument: window.omneDesktop.printPreview }),

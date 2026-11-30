@@ -18,6 +18,7 @@ import type { ContentBlockKind } from '@omne-harness/content-block'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PrintDocument } from '../model/preview-document.ts'
 import { FilePreview } from './file-preview.tsx'
+import type { PdfData } from './pdf-pages.tsx'
 import { IMAGE_TYPES } from '../model/attachment-tray.ts'
 import { mediaFile, mediaPicture, mediaRead } from '../parts.ts'
 import { UNREADABLE, unreadableOf, type Unreadable } from '../model/prepare.ts'
@@ -37,6 +38,7 @@ export type MediaBlockProps = Readonly<{
   openPreview?: (() => void) | undefined
   openWeb?: ((url: string) => void) | undefined
   printDocument?: PrintDocument | undefined
+  pdfData?: PdfData | undefined
   /** Where the original opens: in place of the thumbnail, as in a message; or over the paper, as on a canvas. */
   opens?: 'in-place' | 'over'
 }>
@@ -363,6 +365,7 @@ function FileLine(
           name={saveName(name, ref.mediaType)}
           openWeb={props.openWeb}
           print={props.printDocument}
+          pdfData={props.pdfData}
         />
       )}
     </>

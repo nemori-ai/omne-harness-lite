@@ -38,7 +38,9 @@ it('opens a wider reading area and remembers keyboard sizing across reopen', () 
   expect(handle.getAttribute('aria-valuenow')).toBe('70')
   fireEvent.keyDown(handle, { key: 'Home' })
   fireEvent.keyDown(handle, { key: 'ArrowLeft' })
-  expect(handle.parentElement?.style.gridTemplateColumns).toBe('minmax(0, 1fr) 26%')
+  expect(handle.parentElement?.style.gridTemplateColumns).toBe(
+    'minmax(0, 1fr) clamp(320px, 26%, calc(100% - var(--omne-space-page) - 400px))',
+  )
   view.unmount()
   dock(false)
   expect(screen.getByRole('separator').getAttribute('aria-valuenow')).toBe('26')
