@@ -350,6 +350,34 @@ describe('the pure decisions of DRB hold over random inputs', () => {
     expect(inputs.size).toBeGreaterThan(1000)
   })
 
+  it('P9b: a bound path is the root and non-empty plain segments, whatever the spelling', () => {
+    let state = 0x9e3779b9
+    const next = (bound: number) => {
+      state = (Math.imul(state, 1664525) + 1013904223) | 0
+      return (state >>> 8) % bound
+    }
+    const pieces = ['a', 'b', 'c', '.', '..', '/', '/', '\\', '//', '.x', '~', 'C:']
+    const inputs = new Set<string>()
+    const outcomes = new Set<string>()
+    for (let run = 0; run < 4000; run += 1) {
+      const input = Array.from({ length: next(9) }, () => pieces[next(pieces.length)]).join('')
+      inputs.add(input)
+      const bound = bindDirectoryPath('/root/drafts/', input)
+      outcomes.add(bound.ok ? 'ok' : bound.reason)
+      if (!bound.ok) continue
+      expect(bound.path.startsWith('/root/drafts/')).toBe(true)
+      const segments = bound.path.slice('/root/drafts/'.length).split('/')
+      expect(segments.length).toBeGreaterThan(0)
+      for (const segment of segments) expect(['', '.', '..']).not.toContain(segment)
+      expect(segments.join('/')).toBe(segments.filter(each => each !== '').join('/'))
+    }
+    console.info(
+      `P9b: ${String(inputs.size)} distinct inputs, outcomes ${[...outcomes].sort().join(',')}`,
+    )
+    expect([...outcomes].sort()).toEqual(['absolute', 'empty', 'ok', 'outside', 'scope-root'])
+    expect(inputs.size).toBeGreaterThan(1500)
+  })
+
   it('P10: a DRB reached along two paths gives once, where the walk first reaches it', () => {
     for (const bFirst of [true, false])
       for (const shared of ['w0', 'w1']) {
