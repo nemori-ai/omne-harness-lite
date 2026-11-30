@@ -220,6 +220,18 @@
 
 .omne-say-to {
   align-self: flex-start;
+  max-inline-size: 100%;
+}
+
+.omne-say-to-list {
+  max-inline-size: var(--radix-select-content-available-width);
+}
+
+.omne-say-to-list [data-slot='select-item'] > span:last-child {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .omne-say-pictures {

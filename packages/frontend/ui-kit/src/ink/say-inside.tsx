@@ -45,19 +45,26 @@ function SayTo({
   readonly onTarget: (target: string) => void
   readonly choosing: React.RefObject<boolean>
 }): React.JSX.Element {
+  const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null)
+  const chosen = note.targets?.find(target => target.id === note.target)
   return (
     <Select
-      value={note.target ?? ''}
+      value={chosen?.id ?? ''}
       onValueChange={onTarget}
       disabled={note.targets === undefined}
       onOpenChange={open => {
         choosing.current = open
       }}
     >
-      <SelectTrigger size="sm" className="omne-say-to" aria-label={label}>
-        <SelectValue placeholder={label} />
+      <SelectTrigger ref={setTrigger} size="sm" className="omne-say-to" aria-label={label}>
+        <SelectValue placeholder={label}>{chosen?.name}</SelectValue>
       </SelectTrigger>
-      <SelectContent position="popper">
+      <SelectContent
+        position="popper"
+        align="start"
+        className="omne-say-to-list"
+        collisionBoundary={trigger?.closest<HTMLElement>('.omne-say-bubble') ?? null}
+      >
         {(note.targets ?? []).map(target => (
           <SelectItem key={target.id} value={target.id}>
             {target.name}
