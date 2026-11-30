@@ -25,6 +25,7 @@ import {
   onReleaseTree,
   pollUntil,
   toolCallsByRequest,
+  toolResults,
   type AddedRow,
   type Entry,
   type ReleaseTree,
@@ -101,6 +102,14 @@ const script = toolCallsByRequest(body => {
         id: `call_post_${named}`,
         tool: 'Notifications',
         arguments: call('send', { id: named, title: named }),
+      },
+    ]
+  if (said.includes('remind me of strong ones at once'))
+    return [
+      {
+        id: 'call_strategy_now',
+        tool: 'Notifications',
+        arguments: call('strategy', { action: 'set', params: tieredDefaults(60) }),
       },
     ]
   const held = /wait for ([a-z0-9-]+)/u.exec(said)?.[1]
@@ -327,6 +336,77 @@ describe('the attention strategy of a recipient on the release tree', () => {
         expect(count(past, 'run.terminal')).toBe(3)
         go('go-2')
         await settled(tree, reader, 4)
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'scene 11: under a wake ceiling of one an hour an agent is refused strong-at-once with the ceiling named, gets the first strong one at once, and the next ones together at the next allowed wake',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const time = simulatedTime({ wall: Date.parse('2026-12-02T10:00:00.000Z') })
+      time.run({ speed: 1 })
+      const options = {
+        script,
+        permission: 'bypass-permissions',
+        extraHistoryKinds: ['message.system_reminder'],
+        time: { source: time.source, protocol: 'simulated-clock' },
+        rowConfig: { 'notification-session': { minIntervalMs: 0 } },
+      } as const
+      const exitCode = await onReleaseTree(options, async tree => {
+        const writer = await tree.startSession('you write posts when asked')
+        await settled(tree, writer, 1)
+        const reader = await tree.startSession(`subscribe to ${writer}`)
+        await settled(tree, reader, 1)
+        const asOwner = { tenant: tenantIn(tree), subject: null, actor: { kind: 'owner' } } as const
+        const ceiling = { windowMs: 3_600_000, max: 1 }
+        const set = await tree.scope
+          .get(notificationSubscriptionsKey)
+          ?.setCeiling(asOwner, { kind: 'agent', ref: reader }, ceiling)
+        expect(set).toMatchObject({ kind: 'done', value: { ceiling } })
+
+        await say(tree, reader, 'remind me of strong ones at once')
+        const refusal = toolResults(await settled(tree, reader, 2)).at(-1)
+        expect(refusal).toMatch(/over-ceiling: .*wake ceiling of 1 per 60 minutes/u)
+
+        const inputs = async (n: number) => {
+          const entries = await pollUntil(
+            `${String(n)} inputs from notifications`,
+            () => historyOf(tree, reader),
+            now => wokenIn(now) >= n,
+          )
+          return entries.filter(isUnitInput).map(entry => JSON.stringify(entry.payload))
+        }
+        await say(tree, writer, 'post now: p1')
+        const first = await inputs(1)
+        expect(first).toHaveLength(1)
+        expect(first[0]).toContain('Title: p1')
+        await settled(tree, reader, 3)
+        await say(tree, writer, 'post now: p2')
+        await settled(tree, writer, 3)
+        await say(tree, writer, 'post now: p3')
+        await settled(tree, writer, 4)
+        time.setWall(Date.parse('2026-12-02T10:30:00.000Z'))
+        await say(tree, writer, 'post now: p4')
+        await settled(tree, writer, 5)
+        time.setWall(Date.parse('2026-12-02T11:01:00.000Z'))
+        const all = await inputs(2)
+        // One input in the first hour. The one of the next hour is one unit of everything due:
+        // what the hour held, and the first one again, which nobody settled.
+        expect(all).toHaveLength(2)
+        expect(all[1]).toContain('4 notification(s) wait in the inbox of this session')
+        for (const name of ['p1', 'p2', 'p3', 'p4']) expect(all[1]).toContain(`.${name}\\"`)
+        expect(all[1]).toContain('wake@2026-12-02T11:01')
+        await settled(tree, reader, 4)
+        time.setWall(Date.parse('2026-12-02T11:40:00.000Z'))
+        await say(tree, writer, 'post now: p5')
+        await settled(tree, writer, 6)
+        time.setWall(Date.parse('2026-12-02T12:02:00.000Z'))
+        const later = await inputs(3)
+        expect(later).toHaveLength(3)
+        expect(later[2]).toContain('.p5\\"')
+        expect(later[2]).toContain('wake@2026-12-02T12:0')
       })
       expect(exitCode).toBe(0)
     },

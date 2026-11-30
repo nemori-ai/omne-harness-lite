@@ -50,7 +50,7 @@ const EXPECTED: Readonly<
     ['read', 'auto', ['help', 'sent', 'inbox', 'read', 'sources', 'subscriptions']],
     ['triage', 'auto', ['done', 'dismiss', 'restore', 'unsubscribe']],
     ['send', 'ask', ['send']],
-    ['subscribe', 'auto', ['subscribe']],
+    ['subscribe', 'auto', ['subscribe', 'strategy']],
   ],
   Canvas: [
     ['read', 'auto', ['help', 'look', 'away', 'kinds']],
