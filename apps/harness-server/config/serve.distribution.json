@@ -1239,6 +1239,11 @@
       "config": {}
     },
     {
+      "id": "drb-resources",
+      "plugin": "drbResourcesRow",
+      "config": {}
+    },
+    {
       "id": "server-entry",
       "plugin": "serverEntryRow",
       "config": {}
@@ -1304,6 +1309,11 @@
     {
       "id": "notification-access",
       "plugin": "notificationAccessRow",
+      "config": {}
+    },
+    {
+      "id": "drb-access",
+      "plugin": "drbAccessRow",
       "config": {}
     },
     {

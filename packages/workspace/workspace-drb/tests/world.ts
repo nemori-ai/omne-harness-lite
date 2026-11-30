@@ -35,6 +35,7 @@ const attachable = (directory: string): Verification => {
 export function workspaceWorld() {
   const asked: Readonly<{ workspace: string; instance: InstanceId }>[] = []
   const reached: string[] = []
+  const instances: string[] = []
   let verification: Verification | Error = attachable(ROOT)
   let reach: Read<FileReach> | Error = { kind: 'read', value: { read: ROOT, write: ROOT } }
   const kind = createWorkspaceKind({
@@ -43,8 +44,9 @@ export function workspaceWorld() {
       if (verification instanceof Error) throw verification
       return verification
     },
-    async reach(_asker, root) {
+    async reach(_asker, root, instance) {
       reached.push(root)
+      instances.push(instance)
       if (reach instanceof Error) throw reach
       return reach
     },
@@ -53,6 +55,7 @@ export function workspaceWorld() {
     kind,
     asked,
     reached,
+    instances,
     verifies(next: Verification | Error) {
       verification = next
     },

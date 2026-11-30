@@ -769,6 +769,9 @@ importers:
       '@omne-harness/assets-cordis-contract':
         specifier: workspace:*
         version: link:../../packages/assets/assets-cordis-contract
+      '@omne-harness/assets-drb':
+        specifier: workspace:*
+        version: link:../../packages/assets/assets-drb
       '@omne-harness/assets-local':
         specifier: workspace:*
         version: link:../../packages/assets/assets-local
@@ -811,6 +814,9 @@ importers:
       '@omne-harness/canvas-cordis-contract':
         specifier: workspace:*
         version: link:../../packages/canvas/canvas-cordis-contract
+      '@omne-harness/canvas-drb':
+        specifier: workspace:*
+        version: link:../../packages/canvas/canvas-drb
       '@omne-harness/canvas-local':
         specifier: workspace:*
         version: link:../../packages/canvas/canvas-local
@@ -841,6 +847,9 @@ importers:
       '@omne-harness/dispatch-tools':
         specifier: workspace:*
         version: link:../../packages/dispatch/dispatch-tools
+      '@omne-harness/drb-access':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb-access
       '@omne-harness/drb-contract':
         specifier: workspace:*
         version: link:../../packages/drb/drb-contract
@@ -1321,6 +1330,9 @@ importers:
       '@omne-harness/workspace-cordis-contract':
         specifier: workspace:*
         version: link:../../packages/workspace/workspace-cordis-contract
+      '@omne-harness/workspace-drb':
+        specifier: workspace:*
+        version: link:../../packages/workspace/workspace-drb
       '@omne-harness/workspace-filesystem':
         specifier: workspace:*
         version: link:../../packages/workspace/workspace-filesystem

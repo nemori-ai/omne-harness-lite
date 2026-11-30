@@ -31,14 +31,14 @@ export type WorkspaceMemberPorts = Readonly<{
     asker: Asker,
     at: Readonly<{ workspace: string; instance: InstanceId }>,
   ): Promise<Verification>
-  /** How far the asker's file requests reach when a session works at `root`. */
-  reach(asker: Asker, root: string): Promise<Read<FileReach>>
+  /** How far the asker's file requests reach when a session works at `root`, a directory under the instance's `instance`. */
+  reach(asker: Asker, root: string, instance: string): Promise<Read<FileReach>>
 }>
 
 type Target = Readonly<{ workspace: string; instance: InstanceId; directory: string | null }>
 
 type Look =
-  | Readonly<{ state: 'ready'; target: Target; root: string }>
+  | Readonly<{ state: 'ready'; target: Target; root: string; instance: string }>
   | Readonly<{ state: 'missing'; target: Target; reason: string }>
   | Readonly<{ state: 'not-found' }>
   | Readonly<{ state: 'basis-unavailable'; reason: string }>
@@ -83,7 +83,12 @@ async function lookAt(ports: WorkspaceMemberPorts, ref: ResourceRef, asker: Aske
     .catch((error: unknown) => ({ kind: 'thrown', reason: failed(error) }) as const)
   switch (verified.kind) {
     case 'attachable':
-      return { state: 'ready', target, root: rootOf(verified.directory, target.directory) }
+      return {
+        state: 'ready',
+        target,
+        root: rootOf(verified.directory, target.directory),
+        instance: verified.directory,
+      }
     case 'instance-unavailable':
       return { state: 'missing', target, reason: verified.reason }
     case 'not-permitted':
@@ -147,7 +152,7 @@ export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
     async contributes(ref, asker): Promise<Contribution> {
       const look = usable(await lookAt(ports, ref, asker))
       if (typeof look === 'string') return NO_CONTRIBUTION
-      const reach = await ports.reach(asker, look.root)
+      const reach = await ports.reach(asker, look.root, look.instance)
       if (reach.kind !== 'read') throw new Error(reach.diagnostic)
       const { workspace, instance } = look.target
       return {

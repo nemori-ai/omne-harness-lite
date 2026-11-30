@@ -110,6 +110,7 @@
     "media-canvas",
     "drb",
     "drb-session",
+    "drb-resources",
     "server-entry",
     "identity-access",
     "session-access",
@@ -122,6 +123,7 @@
     "calendar-access",
     "schedule-access",
     "notification-access",
+    "drb-access",
     "media-access",
     "workspace-access",
     "tool-access",
@@ -691,6 +693,13 @@
     },
     {
       "row": "notification-access",
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
+    },
+    {
+      "row": "drb-access",
       "names": [
         "principalIssuer",
         "tenantStanding"
