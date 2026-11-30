@@ -171,6 +171,9 @@ it('M9 the result is unknown: the control stays on the pick sent, the reason, an
   )
   expect(pressed()).toEqual(['自动'])
   expect(screen.getByRole('status').textContent).toContain(notice.text)
+  expect(
+    screen.getByRole('status').closest<HTMLElement>('[data-inline-notice]')?.dataset['tone'],
+  ).toBe('neutral')
   fireEvent.click(screen.getByRole('button', { name: '再确认一次' }))
   expect(fake.calls).toEqual(['set permission auto', 'confirm permission'])
   cleanup()
@@ -199,7 +202,9 @@ it('M12 this layer may not change the item: the value it has, read-only, no grey
   shown([permissionRow({ view: { editable: { kind: 'no' } } })])
   expect(screen.queryByRole('group', { name: '调用这个接入点的动作' })).toBeNull()
   expect(document.querySelector('.mcp-permission-value')?.textContent).toBe('询问')
-  expect(screen.getByText('这一层不能改这一项。')).toBeTruthy()
+  const closed = screen.getByText('这一层不能改这一项。')
+  expect(closed.querySelector('svg')).not.toBeNull()
+  expect(closed.closest('.setting-row-control')).not.toBeNull()
 })
 
 it('M13 prohibited from outside, or no pick left inside the bound: a read-only value instead of the control', () => {

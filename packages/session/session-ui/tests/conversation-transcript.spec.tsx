@@ -106,6 +106,8 @@ it('标记：正常的一轮开始与完成不画；压缩、取消、失败各�
     ],
     '9',
   )
+  ;(await fake.next('read-waiting')).answer({ outcome: 'succeeded', body: { waiting: null } })
+  await settle()
   expect(transcript().textContent).not.toContain('新的一轮开始')
   expect(transcript().textContent).not.toContain('这一轮已完成')
   const markers = [...transcript().querySelectorAll('.omne-marker')]

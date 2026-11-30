@@ -2,7 +2,7 @@ import { InlineNotice, type NoticeAction } from '@omne-harness/ui-kit'
 import type { JSX } from 'react'
 import type { Notice } from '../model/settings-machine.ts'
 
-const TONE = { refused: 'danger', unavailable: 'caution', unknown: 'caution' } as const
+const TONE = { refused: 'danger', unavailable: 'caution', unknown: 'neutral' } as const
 
 export function NoticeLine({
   notice,

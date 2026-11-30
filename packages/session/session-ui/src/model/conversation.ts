@@ -43,6 +43,7 @@ export type Item =
       label: string
       failedRun: string | null
       run?: string
+      failures?: number
     }>
   | Readonly<{ kind: 'unknown'; key: string; entryKind: string }>
 
@@ -387,4 +388,29 @@ export function toolCallState(part: ToolCallView): 'working' | 'completed' | 'no
 export function toolResultText(part: ToolCallView): string | null {
   if (part.result === null) return null
   return part.result.parts.flatMap(each => (each.kind === 'text' ? [each.text] : [])).join('\n')
+}
+
+type Marker = Extract<Item, { kind: 'marker' }>
+
+const failedMarker = (item: Item | undefined): item is Marker =>
+  item?.kind === 'marker' && item.failedRun !== null
+
+export function joinFailures(items: readonly Item[]): readonly Item[] {
+  const joined: Item[] = []
+  for (const item of items) {
+    const before = joined.at(-1)
+    if (!failedMarker(item) || !failedMarker(before)) {
+      joined.push(item)
+      continue
+    }
+    const failures = (before.failures ?? 1) + 1
+    joined[joined.length - 1] = {
+      ...before,
+      label: `失败了 ${failures} 次`,
+      failedRun: item.failedRun,
+      ...(item.run === undefined ? {} : { run: item.run }),
+      failures,
+    }
+  }
+  return joined
 }
