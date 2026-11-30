@@ -56,6 +56,14 @@ describe('the standing items open for a recipient', () => {
     )
   })
 
+  it('leaves out an item whose source is not registered, beside one that is listed', async () => {
+    const stray = { ...item('i2'), source: 'no.such' as never }
+    const w = standingWorld(item('i1'), stray)
+    expect(await w.inbox.standing(w.ctx, person)).toEqual(
+      done([{ ...item('i1'), level: 'strong' }]),
+    )
+  })
+
   it('lists an item at the level the recipient subscribed', async () => {
     const w = standingWorld(item('i1'))
     await subscribe(w, 'weak')

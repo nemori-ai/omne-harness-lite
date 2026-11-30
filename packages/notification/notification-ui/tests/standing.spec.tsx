@@ -51,6 +51,11 @@ describe('what an answer about the open items becomes', () => {
     ['unknown', { outcome: 'unknown' }, { kind: 'unreadable' }],
     ['invalid', { outcome: 'invalid' }, { kind: 'unreadable' }],
     ['succeeded with no body', { outcome: 'succeeded' }, { kind: 'unreadable' }],
+    [
+      'a refusal that carries a body',
+      { outcome: 'invalid', body: { items: [] } },
+      { kind: 'unreadable' },
+    ],
   ] as const)(
     '%s: only a list read is a list, and none read is never none',
     (_label, answer, state) => {
@@ -89,6 +94,18 @@ describe('the reader of the open items', () => {
     resolvers[0]!(listed(item('old')))
     await settle()
     expect(driver.getState()).toEqual({ kind: 'read', items: [item('new')] })
+  })
+
+  it('a listener that left is not told again', async () => {
+    const driver = new StandingDriver(async () => listed())
+    let told = 0
+    const leave = driver.subscribe(() => (told += 1))
+    driver.read()
+    await settle()
+    leave()
+    driver.read()
+    await settle()
+    expect(told).toBe(1)
   })
 
   it('after it is disposed it reads nothing and tells nobody', async () => {
