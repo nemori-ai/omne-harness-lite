@@ -79,6 +79,9 @@ describe('items read by key across pages', () => {
           rest: (input as { keys: unknown[] }).keys,
         },
       }) as never
-    expect(await readItems(read, scope, [key('a')])).toMatchObject({ kind: 'unavailable' })
+    expect(await readItems(read, scope, [key('a')])).toMatchObject({
+      kind: 'unavailable',
+      diagnostic: expect.stringContaining('read none of its keys'),
+    })
   })
 })
