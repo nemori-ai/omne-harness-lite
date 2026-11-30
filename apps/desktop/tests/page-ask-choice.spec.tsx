@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Popover, PopoverAnchor, PopoverContent } from '@omne-harness/ui-kit'
 import { afterEach, describe, expect, it } from 'vitest'
 import { PageAskChoice } from '../src/page/shell/page-ask.tsx'
 import type { PageAsk } from '../src/page/shell/page-version.ts'
@@ -62,5 +63,21 @@ describe('the choice behind the told note that asks whether to switch the page',
       expect(screen.getByRole('status').textContent).toBe('没有交给应用，再试一次'),
     )
     expect(run.chosen()).toBe(0)
+  })
+})
+
+describe('the choice opened from the told note', () => {
+  it('puts the focus on the first way to switch', async () => {
+    render(
+      <Popover open>
+        <PopoverAnchor />
+        <PopoverContent>
+          <PageAskChoice ask={ask} choose={async () => true} chosen={() => undefined} />
+        </PopoverContent>
+      </Popover>,
+    )
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: '现在换' })),
+    )
   })
 })

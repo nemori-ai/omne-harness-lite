@@ -39,6 +39,7 @@ export type FinderProps = Readonly<{
   at: PaperPoint
   /** Puts the reference near where the finder was opened. */
   place: PlaceNear
+  putBack: PlaceNear
   docked: boolean
   onSheet: (reference: CanvasItemBody['reference']) => boolean
   placed: (item: CanvasItemBody) => void
@@ -185,7 +186,7 @@ const STEPS = new Map<string, 1 | -1>([
 
 /** One line written on the sheet where the finder was opened, and beneath it what can be put on the sheet. */
 export function Finder(props: FinderProps): JSX.Element {
-  const { host, scope, kinds, round, at, place, lookAway, close, onSheet } = props
+  const { host, scope, kinds, round, at, place, putBack, lookAway, close, onSheet } = props
   const root = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const [why, setWhy] = useState<string | undefined>(undefined)
@@ -197,17 +198,20 @@ export function Finder(props: FinderProps): JSX.Element {
     window.addEventListener('pointerdown', down, true)
     return () => window.removeEventListener('pointerdown', down, true)
   }, [close])
-  const put: PlaceAs = (reference, placing) => {
-    setWhy(undefined)
-    void place(reference, placing).then(placed => {
-      if (placed.kind === 'not') {
-        setWhy(placed.why)
-        return
-      }
-      props.placed(placed.item)
-      close(false)
-    })
-  }
+  const putBy =
+    (placer: PlaceNear): PlaceAs =>
+    (reference, placing) => {
+      setWhy(undefined)
+      void placer(reference, placing).then(placed => {
+        if (placed.kind === 'not') {
+          setWhy(placed.why)
+          return
+        }
+        props.placed(placed.item)
+        close(false)
+      })
+    }
+  const put = putBy(place)
   const declared = kinds.kind === 'read' ? kinds.value.filter(kind => kind.kind === 'declared') : []
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     if (event.defaultPrevented || event.nativeEvent.isComposing || root.current === null) return
@@ -274,7 +278,7 @@ export function Finder(props: FinderProps): JSX.Element {
           round={round}
           away={away}
           more={more}
-          put={item => put(item.reference)}
+          put={item => putBy(putBack)(item.reference)}
         />
       </div>
     </div>

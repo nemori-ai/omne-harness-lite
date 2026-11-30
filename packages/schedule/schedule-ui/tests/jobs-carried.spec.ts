@@ -13,6 +13,14 @@ describe('where a Job is carried out, in one line', () => {
     expect(carriedText({ kind: 'session', session: 's-9', account: null })).toBe('会话 s-9')
   })
 
+  it('names the session by its title, or by the first eight characters of its reference', () => {
+    const session = 'a174d50a474c38d227643f017430e0f80cbe26e8098d55e33011be54e52c5ab9'
+    const where = { kind: 'session', session, account: null } as const
+    expect(carriedText(where, '每两分钟写周报')).toBe('会话「每两分钟写周报」')
+    expect(carriedText(where, null)).toBe('会话 a174d50a')
+    expect(carriedText(where)).toBe('会话 a174d50a')
+  })
+
   it.each([
     ['achieved', '目标达成'],
     ['exit:X2', '目标照退出 X2 收场'],

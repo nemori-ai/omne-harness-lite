@@ -27,6 +27,7 @@ import {
 } from '../model/jobs.ts'
 import { beganAt, deliveredOf, sessionOf } from '../model/job-session.ts'
 import { readOnce, UNREADABLE_TEXT, useReading, type Reading } from '../model/reading.ts'
+import { useSessionTitle, type SessionTitlesReader } from '../model/session-titles.ts'
 import { localText } from '../model/words.ts'
 import { scheduleJob, scheduleJobCancel } from '../parts.ts'
 import { shown } from './shown.ts'
@@ -34,8 +35,8 @@ import { JobWord } from './job-word.tsx'
 
 type Client = ClientOf<ScheduleProtocol>
 
-/** The Job a row opened, with the time the row showed, which the toolbar keeps while the Job is read. */
-export type OpenedJob = Readonly<{ job: string; local: string | null }>
+/** The Job opened, with the time its row showed (`undefined` when opened from elsewhere) until the Job is read. */
+export type OpenedJob = Readonly<{ job: string; local: string | null | undefined }>
 
 export type JobDetailProps = Readonly<{
   client: Client
@@ -46,10 +47,11 @@ export type JobDetailProps = Readonly<{
   round: number
   /** Opens the session a Job is carried out in, at the run its work began in; absent: sessions cannot be opened from here. */
   onOpenSession?: (session: string, run?: string) => void
+  titles?: SessionTitlesReader
 }>
 
-const titleOf = (local: string | null) =>
-  local === null ? '直接发起的作业' : `${localText(local)}的作业`
+const titleOf = (local: string | null | undefined) =>
+  local === undefined ? '作业' : local === null ? '直接发起的作业' : `${localText(local)}的作业`
 
 /** The second level of the reading pane: one Job, and 取消这一次 while it has not concluded. */
 export function JobDetailView(props: JobDetailProps): JSX.Element {
@@ -65,7 +67,7 @@ export function JobDetailView(props: JobDetailProps): JSX.Element {
   return (
     <>
       <ReadingToolbar
-        name={titleOf(opened.local)}
+        name={titleOf(detail.kind === 'read' ? detail.value.local : opened.local)}
         back={
           <IconButton label={backLabel} onClick={onBack}>
             <BackIcon aria-hidden="true" />
@@ -89,7 +91,14 @@ export function JobDetailView(props: JobDetailProps): JSX.Element {
       </ReadingToolbar>
       <ReadingDocument>
         <ReadBlock read={shown(detail, () => '看不到这份作业。')} onRetry={reread}>
-          {value => <Job detail={value} onOpenSession={props.onOpenSession} />}
+          {value => (
+            <Job
+              detail={value}
+              tenant={tenant}
+              titles={props.titles}
+              onOpenSession={props.onOpenSession}
+            />
+          )}
         </ReadBlock>
       </ReadingDocument>
     </>
@@ -171,12 +180,15 @@ function Cancel({
 
 type JobProps = Readonly<{
   detail: JobDetail
+  tenant: TenantId
+  titles: SessionTitlesReader | undefined
   onOpenSession: JobDetailProps['onOpenSession'] | undefined
 }>
 
-function Job({ detail, onOpenSession }: JobProps): JSX.Element {
+function Job({ detail, tenant, titles, onOpenSession }: JobProps): JSX.Element {
   const word = jobWord(detail)
   const place = sessionOf(detail.where)
+  const title = useSessionTitle(titles, tenant, place?.session)
   const began = beganAt(detail.events)
   const delivered = deliveredOf(detail.where)
   const open = place !== null && onOpenSession !== undefined && (
@@ -205,7 +217,7 @@ function Job({ detail, onOpenSession }: JobProps): JSX.Element {
         <FactRow term="依据">{basis}</FactRow>
         <FactRow term="要求">{`${requirementText(detail.work)}（受理时冻结）`}</FactRow>
         <FactRow term="承接">
-          {carriedText(detail.where)}
+          <span title={place?.session}>{carriedText(detail.where, title)}</span>
           {open}
         </FactRow>
       </FactList>

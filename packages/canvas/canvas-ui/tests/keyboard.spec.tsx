@@ -109,6 +109,7 @@ describe('everything a person does on the canvas, with the keyboard only', () =>
     press('o')
     const outOfPile = canvas([sized, { ...b, pile: id }], [pile(id, { name: '周报' })])
     expect(await sent(world, 'arrange', outOfPile)).toEqual({ items: [{ item: 'a', pile: null }] })
+    expect(document.activeElement).toBe(handle('a'))
 
     tabTo(pileHandle())
     press('s')

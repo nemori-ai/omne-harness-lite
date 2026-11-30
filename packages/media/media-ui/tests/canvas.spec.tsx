@@ -246,7 +246,7 @@ describe('拖到纸上的文件', () => {
       new File(['hi'], 'archive.zip', { type: 'application/zip' }),
     ]
     render(<>{handed(shell, subject(files))}</>)
-    expect(screen.getByText('此格式不能作为会话附件')).not.toBeNull()
+    expect(screen.getByText('这类文件放不到纸上')).not.toBeNull()
     expect(done()).toBe(0)
     await settle()
     const committed = media.calls.find(call => call.operation === 'commit-upload')
@@ -267,7 +267,7 @@ describe('拖到纸上的文件', () => {
     const rows = [...document.querySelectorAll('[data-omne-part="media.intake"] li')]
     expect(rows.map(row => [row.getAttribute('data-state'), row.textContent])).toEqual([
       ['ready', 'a.png已备好'],
-      ['failed', 'archive.zip此格式不能作为会话附件'],
+      ['failed', 'archive.zip这类文件放不到纸上'],
     ])
   })
 
