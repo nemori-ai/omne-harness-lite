@@ -16,7 +16,7 @@ const EXPECTED: Readonly<
     ['run', 'ask', ['create_session', 'execute', 'close_session']],
   ],
   Files: [
-    ['read', 'auto', ['help', 'read', 'open', 'list', 'find', 'info']],
+    ['read', 'auto', ['help', 'read', 'open', 'list', 'find', 'info', 'preview', 'publish']],
     ['write', 'ask', ['write', 'edit', 'patch', 'move', 'copy', 'delete', 'mkdir']],
   ],
   Tools: [

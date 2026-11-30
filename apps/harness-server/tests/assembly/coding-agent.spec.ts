@@ -40,7 +40,7 @@ async function adoptionsFace() {
 }
 
 describe('the coding entry of the release mapping', () => {
-  it('is a legal definition: the release tools resident, the model attribute, eleven ordered sections, no extension', async () => {
+  it('is a legal definition: the release tools resident, the model attribute, its ordered sections, no extension', async () => {
     const table = await buildTable(config)
     expect(table.mappings.byName('coding')?.candidate).toEqual(entry.candidate)
     const judged = await judgeAgentDefinition(entry.definition)
@@ -79,6 +79,7 @@ describe('the coding entry of the release mapping', () => {
       'autonomy',
       'method',
       'tools',
+      'file-delivery',
       'extensions',
       'agents',
       'reporting',

@@ -200,7 +200,7 @@ describe('adoptedContextDefinitions: the definitions the release adopted', () =>
       ],
       attributes: [{ item: 'model' }],
     })
-    expect((coding.definition as { instructions?: unknown[] }).instructions).toHaveLength(12)
+    expect((coding.definition as { instructions?: unknown[] }).instructions).toHaveLength(13)
   })
 
   it('does not mistake an Agent definition for the independently adopted modes carrier', () => {
