@@ -2,6 +2,7 @@ import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   channelNameSchema,
   type ChannelContribution,
+  type ChannelName,
   type DeliveryResult,
 } from '@omne-harness/notification-contract'
 import {
@@ -13,7 +14,7 @@ import {
 import { unitInput, type Ordinary } from './inputs.ts'
 import { NOTIFICATION_INPUT_SOURCE } from './sources.ts'
 
-export const SESSION_INPUT = channelNameSchema.parse('session-input')
+export const SESSION_INPUT: ChannelName = channelNameSchema.parse('session-input')
 
 /** The answer of Session's intake. `unknown`: it is not known whether the input was committed. */
 export type Accepted = Readonly<{ ok: unknown }> | Readonly<{ failure: SessionFailure }> | 'unknown'
