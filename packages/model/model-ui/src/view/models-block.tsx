@@ -10,9 +10,10 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableHead,
   TableRow,
 } from '@omne-harness/ui-kit'
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { modelProviderModels, modelProviderModelsRow } from '../parts.ts'
 import { bodyOf, useAssetEntry, type AssetPort, type AssetView, type KeyRow } from './asset-body.ts'
 import {
@@ -54,72 +55,93 @@ const UNSET: Own = { kind: 'unset' }
 const ownOf = (row: KeyRow): Own => (row.view.own as Own | undefined) ?? UNSET
 
 type Wired = Readonly<{ view: AssetView; switches: KeyRow; efforts: KeyRow }>
+/** The last write a row of this block made: which setting, for which model, and what it was to do. */
+type Sent = Readonly<{ setting: 'switches' | 'efforts'; model: string; doing: string }>
+type Lines = Readonly<{ sent: Sent | null; send: (sent: Sent) => void }>
+const COLUMNS = 4
 
-function ModelLine({ row, wired }: Readonly<{ row: ModelRow; wired: Wired }>): JSX.Element {
+function ModelLine({
+  row,
+  wired,
+  lines,
+}: Readonly<{ row: ModelRow; wired: Wired; lines: Lines }>): JSX.Element {
   const { view, switches, efforts } = wired
+  const mine = lines.sent?.model === row.model ? lines.sent : null
   // The settings machine takes no change while the row is being written or read again.
   const locked = (setting: KeyRow) =>
     setting.view.editable?.kind === 'no' ||
     setting.write?.kind === 'submitting' ||
     setting.read?.kind === 'reading'
-  const pick = (value: string) =>
+  const pick = (value: string) => {
+    lines.send({ setting: 'efforts', model: row.model, doing: '改缺省推理强度' })
     view.setValue(
       efforts.key ?? '',
       withEntry(ownOf(efforts), row.model, value === PROVIDER_DEFAULT ? undefined : value),
     )
+  }
+  const setting = mine === null ? null : mine.setting === 'switches' ? switches : efforts
   return (
-    <TableRow {...modelProviderModelsRow.props}>
-      <TableCell>
-        <div className="omne-model-row-title">{row.title}</div>
-        {row.title !== row.model && <div className="omne-model-row-fact">{row.model}</div>}
-      </TableCell>
-      <TableCell>
-        <div className="omne-model-row-fact">{`收：${modalities(row.input)} · 发：${modalities(row.output)}`}</div>
-        <Limit row={row} />
-      </TableCell>
-      <TableCell>
-        <Switch
-          checked={row.on}
-          disabled={locked(switches)}
-          aria-label={`启用 ${row.title}`}
-          onCheckedChange={on =>
-            view.setValue(switches.key ?? '', withSwitch(ownOf(switches), row.kind, row.model, on))
-          }
-        />
-        <div className="omne-model-row-fact">
-          {row.onFrom === 'tenant' ? '这一层设的' : '发行缺省'}
-        </div>
-      </TableCell>
-      <TableCell>
-        {row.kind !== 'llm' ? null : row.efforts.length === 0 ? (
-          <span className="omne-model-row-fact">不能调推理强度</span>
-        ) : (
-          <>
-            <div className="omne-model-row-fact">{row.efforts.join('、')}</div>
-            <Select
-              value={row.effort ?? PROVIDER_DEFAULT}
-              onValueChange={pick}
-              disabled={locked(efforts)}
-            >
-              <SelectTrigger aria-label={`${row.title} 的缺省推理强度`} size="sm">
-                <SelectValue>{row.effort ?? '供应商默认'}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={PROVIDER_DEFAULT}>供应商默认</SelectItem>
-                {row.efforts.map(effort => (
-                  <SelectItem key={effort} value={effort}>
-                    {effort}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {row.unsupported !== undefined && (
-              <div className="omne-model-row-fact">{`存的是 ${row.unsupported}，这个模型现在不支持，按供应商默认`}</div>
-            )}
-          </>
-        )}
-      </TableCell>
-    </TableRow>
+    <>
+      <TableRow {...modelProviderModelsRow.props}>
+        <TableCell>
+          <div className="omne-model-row-title">{row.title}</div>
+          {row.title !== row.model && <div className="omne-model-row-fact">{row.model}</div>}
+        </TableCell>
+        <TableCell>
+          <div className="omne-model-row-fact">{`收：${modalities(row.input)} · 发：${modalities(row.output)}`}</div>
+          <Limit row={row} />
+        </TableCell>
+        <TableCell>
+          <Switch
+            checked={row.on}
+            disabled={locked(switches)}
+            aria-label={`启用 ${row.title}`}
+            onCheckedChange={on => {
+              lines.send({ setting: 'switches', model: row.model, doing: on ? '启用' : '停用' })
+              view.setValue(
+                switches.key ?? '',
+                withSwitch(ownOf(switches), row.kind, row.model, on),
+              )
+            }}
+          />
+          <div className="omne-model-row-fact">
+            {row.onFrom === 'tenant' ? '这一层设的' : '发行缺省'}
+          </div>
+        </TableCell>
+        <TableCell>
+          {row.kind !== 'llm' ? null : row.efforts.length === 0 ? (
+            <span className="omne-model-row-fact">不能调推理强度</span>
+          ) : (
+            <>
+              <div className="omne-model-row-fact">{row.efforts.join('、')}</div>
+              <Select
+                value={row.effort ?? PROVIDER_DEFAULT}
+                onValueChange={pick}
+                disabled={locked(efforts)}
+              >
+                <SelectTrigger aria-label={`${row.title} 的缺省推理强度`} size="sm">
+                  <SelectValue>{row.effort ?? '供应商默认'}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={PROVIDER_DEFAULT}>供应商默认</SelectItem>
+                  {row.efforts.map(effort => (
+                    <SelectItem key={effort} value={effort}>
+                      {effort}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {row.unsupported !== undefined && (
+                <div className="omne-model-row-fact">{`存的是 ${row.unsupported}，这个模型现在不支持，按供应商默认`}</div>
+              )}
+            </>
+          )}
+        </TableCell>
+      </TableRow>
+      {mine !== null && setting !== null && (
+        <RowNotice setting={setting} view={view} title={row.title} doing={mine.doing} />
+      )}
+    </>
   )
 }
 
@@ -142,8 +164,12 @@ function Limit({ row }: Readonly<{ row: ModelRow }>): JSX.Element | null {
   return fact === undefined ? null : <div className="omne-model-row-fact">{fact}</div>
 }
 
-// A write this block made that did not land: the settings machine's words; an unknown one can be asked again.
-function WriteNotice({ setting, view }: Readonly<{ setting: KeyRow; view: AssetView }>) {
+// A write that did not land: the settings machine's words; an unknown one can be asked again.
+function WriteNotice({
+  setting,
+  view,
+  text,
+}: Readonly<{ setting: KeyRow; view: AssetView; text?: (said: string) => string }>) {
   const { write } = setting
   if (write?.notice === undefined) return null
   const again =
@@ -152,11 +178,42 @@ function WriteNotice({ setting, view }: Readonly<{ setting: KeyRow; view: AssetV
       : {}
   return (
     <InlineNotice
-      tone={write.kind === 'refused' ? 'danger' : write.kind === 'unknown' ? 'unknown' : 'caution'}
+      tone={
+        write.kind === 'unknown'
+          ? 'unknown'
+          : write.kind === 'refused' && write.notice.kind !== 'unavailable'
+            ? 'danger'
+            : 'caution'
+      }
       {...again}
     >
-      {write.notice.text}
+      {text === undefined ? write.notice.text : text(write.notice.text)}
     </InlineNotice>
+  )
+}
+
+const UNREACHED = '连不上服务，没有发出去。'
+
+/** Under the row that made it: what was not done to which model, and why. */
+function RowNotice({
+  setting,
+  view,
+  title,
+  doing,
+}: Readonly<{ setting: KeyRow; view: AssetView; title: string; doing: string }>) {
+  const { write } = setting
+  if (write?.notice === undefined) return null
+  const unreached = write.notice.kind === 'unavailable'
+  const text = (said: string) =>
+    write.kind === 'unknown'
+      ? `${title} 的${doing}：${said}`
+      : `${title} 没有${doing}：${unreached ? UNREACHED : said}`
+  return (
+    <TableRow className="omne-model-row-notice">
+      <TableCell colSpan={COLUMNS}>
+        <WriteNotice setting={setting} view={view} text={text} />
+      </TableCell>
+    </TableRow>
   )
 }
 
@@ -205,24 +262,28 @@ function ModelsTable({
   wired,
 }: Readonly<{ catalog: readonly CatalogRow[]; wired: Wired }>) {
   const { view, switches, efforts } = wired
+  const [sent, send] = useState<Sent | null>(null)
+  const lines = { sent, send }
   return (
     <Block>
       <>
         <LockNote setting={switches} />
-        <WriteNotice setting={switches} view={view} />
-        <WriteNotice setting={efforts} view={view} />
-        {groupsOf(rowsOf(catalog, ownOf(switches), ownOf(efforts))).map(group => (
-          <div key={group.kind} className="omne-model-group">
-            <h4 className="omne-model-group-title">{KIND_TITLES[group.kind]}</h4>
-            <Table aria-label={KIND_TITLES[group.kind]}>
-              <TableBody>
-                {group.rows.map(row => (
-                  <ModelLine key={row.model} row={row} wired={wired} />
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        ))}
+        {sent?.setting !== 'switches' && <WriteNotice setting={switches} view={view} />}
+        {sent?.setting !== 'efforts' && <WriteNotice setting={efforts} view={view} />}
+        <Table aria-label="模型">
+          {groupsOf(rowsOf(catalog, ownOf(switches), ownOf(efforts))).map(group => (
+            <TableBody key={group.kind} className="omne-model-group">
+              <TableRow className="omne-model-group-row">
+                <TableHead scope="colgroup" colSpan={COLUMNS} className="omne-model-group-title">
+                  {KIND_TITLES[group.kind]}
+                </TableHead>
+              </TableRow>
+              {group.rows.map(row => (
+                <ModelLine key={row.model} row={row} wired={wired} lines={lines} />
+              ))}
+            </TableBody>
+          ))}
+        </Table>
       </>
     </Block>
   )

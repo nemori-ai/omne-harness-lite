@@ -178,7 +178,16 @@ it('F5 同名已在持：提交之前写明会成为它的新版本', async () =
   const form = await openForm()
   named(form, 'taken')
   expect(form.getByText('已有同名的 taken：提交后会成为它的新版本。')).toBeTruthy()
+  expect(accessibleDescription(form.getByLabelText('名字（必填）'))).toBe(
+    '已有同名的 taken：提交后会成为它的新版本。',
+  )
+  named(form, 'fresh')
+  expect(form.getByLabelText('名字（必填）').hasAttribute('aria-describedby')).toBe(false)
 })
+
+/** What a screen reader reads after the field's name: the text its description points at. */
+const accessibleDescription = (field: HTMLElement): string | undefined =>
+  document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent ?? undefined
 
 function picked(path: string, content: string): File {
   const file = new File([content], path.split('/').at(-1)!)

@@ -41,7 +41,7 @@ import {
   workspaceRegister,
 } from '../parts.ts'
 import { commit, recheck, type CommitName, type Pending, type Told } from '../model/commits.ts'
-import { availabilityText, readRefusal, standingText } from '../model/words.ts'
+import { availabilityText, directoryName, readRefusal, standingText } from '../model/words.ts'
 
 type Client = ClientOf<WorkspaceProtocol>
 type Answer = Readonly<{ outcome: string; body?: unknown }>
@@ -139,14 +139,8 @@ export function WorkspacesPage({
 
 type Row = Readonly<{ summary: WorkspaceSummaryBody; address: string | null }>
 
-const lastPart = (address: string): string =>
-  address
-    .split(/[\\/]/u)
-    .filter(part => part !== '')
-    .at(-1) ?? address
-
 const nameOf = (row: Row): string =>
-  row.address === null ? row.summary.workspace : lastPart(row.address)
+  row.address === null ? row.summary.workspace : directoryName(row.address)
 
 async function readRows(client: Client, tenant: TenantId): Promise<Read<readonly Row[]>> {
   const listed = answered(

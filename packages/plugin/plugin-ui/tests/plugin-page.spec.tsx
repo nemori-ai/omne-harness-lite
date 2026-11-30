@@ -215,10 +215,46 @@ describe('the page of one plugin', () => {
     expect(screen.queryByText(/it is disabled/u)).toBeNull()
     cleanup()
 
-    shown({ kind: 'read', asset: { effect: off('the server stopped loading it') } })
+    shown({ kind: 'read', asset: { effect: off('the server stopped loading it: twice') } })
     expect(screen.getByText('没有生效')).toBeTruthy()
-    expect(screen.getByText(/the server stopped loading it/u)).toBeTruthy()
+    expect(screen.getByText(/服务端停止装它了/u)).toBeTruthy()
+    expect(screen.queryByText(/the server/u)).toBeNull()
     expect(screen.getByText('有一处没有生效，原因写在那一样下面。别的照常。')).toBeTruthy()
+  })
+
+  it('a reason it has no words for is not shown as it is: only the status word, the server words on hover', () => {
+    shown({
+      kind: 'read',
+      asset: {
+        effect: {
+          ...EFFECT,
+          places: EFFECT.places.map(place => ({
+            ...place,
+            standing: 'not known',
+            says: 'a client has not loaded it yet',
+          })),
+        },
+      },
+    })
+    expect(screen.getByText(/有一个连着的客户端还没有报它装上了。/u)).toBeTruthy()
+    expect(screen.queryByText(/a client/u)).toBeNull()
+    cleanup()
+    shown({
+      kind: 'read',
+      asset: {
+        effect: {
+          ...EFFECT,
+          places: EFFECT.places.map(place => ({
+            ...place,
+            standing: 'odd',
+            says: 'something new',
+          })),
+        },
+      },
+    })
+    const trouble = document.querySelector('.plugin-view-member-trouble')
+    expect(trouble?.textContent?.trim()).toBe('还不知道')
+    expect(trouble?.getAttribute('title')).toBe('odd · something new')
   })
 })
 
@@ -476,14 +512,14 @@ describe('the list of the plugins and the way in and back', () => {
     expect(tones).toEqual(['danger', 'caution'])
   })
 
-  it('opens one with the focus on the way back; Escape goes back to the list with the focus on that row', () => {
+  it('opens one with the focus on its title; one Escape goes back to the list with the focus on that row', () => {
     pageOver(listOf(named('alpha'), named('beta')))
     const row = screen.getByRole('button', { name: /beta/u })
     fireEvent.click(row)
-    const back = screen.getByRole('button', { name: '回到列表' })
-    expect(document.activeElement).toBe(back)
+    const title = screen.getByRole('heading', { name: 'beta', level: 2 })
+    expect(document.activeElement).toBe(title)
     expect(document.querySelector('.list-reading-toolbar-name')?.textContent).toBe('插件 › beta')
-    fireEvent.keyDown(back, { key: 'Escape' })
+    fireEvent.keyDown(title, { key: 'Escape' })
     expect(screen.queryByRole('button', { name: '回到列表' })).toBeNull()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /beta/u }))
   })

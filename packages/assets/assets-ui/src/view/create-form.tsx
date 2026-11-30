@@ -3,6 +3,7 @@ import type { JsonValue } from '@omne-harness/json-text'
 import {
   Button,
   Field,
+  fieldHintId,
   Input,
   LoadingState,
   RadioGroup,
@@ -41,6 +42,8 @@ export function CreateForm({ view, creation, hint, creating, listed }: CreateFor
   const id = useId()
   const trimmed = name.trim()
   const blocked = busy(creating) || trimmed === ''
+  const same = trimmed !== '' && listed(trimmed)
+  const sameText = `已有同名的 ${trimmed}：提交后会成为它的新版本。`
   // A creation that went through empties the form; focus that was in it, or lost, waits in the name.
   useEffect(() => {
     if (creating.kind !== 'done') return
@@ -59,15 +62,11 @@ export function CreateForm({ view, creation, hint, creating, listed }: CreateFor
       onSubmit={event => event.preventDefault()}
     >
       {hint !== null && <p className="assets-create-hint">{hint}</p>}
-      <Field
-        id={`${id}-name`}
-        label="名字（必填）"
-        {...(trimmed !== '' &&
-          listed(trimmed) && { hint: `已有同名的 ${trimmed}：提交后会成为它的新版本。` })}
-      >
+      <Field id={`${id}-name`} label="名字（必填）" {...(same && { hint: sameText })}>
         <Input
           ref={nameBox}
           id={`${id}-name`}
+          {...(same && { 'aria-describedby': fieldHintId(`${id}-name`) })}
           value={name}
           onChange={event => setName(event.target.value)}
         />
@@ -176,6 +175,7 @@ function DataBody({
         <Field id={`${id}-body`} label="正文（JSON）" hint={JSON_HINT}>
           <Textarea
             id={`${id}-body`}
+            aria-describedby={fieldHintId(`${id}-body`)}
             value={text}
             onChange={event => setText(event.target.value)}
           />

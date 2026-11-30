@@ -225,6 +225,16 @@ it('NoticeLine tells a refusal in red and an unavailable read in caution as aler
   expect(onClick).toHaveBeenCalledTimes(1)
 })
 
+it('NoticeLine keeps a code the server gave out of its sentence, folded under 详情', () => {
+  render(
+    <NoticeLine notice={{ kind: 'refused', text: '服务端没有收下这一份。', detail: 'x-code' }} />,
+  )
+  const line = screen.getByRole('alert')
+  expect(line.querySelector('p')?.textContent).toBe('服务端没有收下这一份。')
+  expect(screen.getByText('详情')).toBeTruthy()
+  expect(line.querySelector('code')?.textContent).toBe('x-code')
+})
+
 it('ReadBlock draws one read in its block: 读取中 while out, the value, a domain refusal neutral without retry, 读不出 with its tone and 重试', () => {
   const onRetry = vi.fn()
   const draw = (value: string) => <p>{value}</p>

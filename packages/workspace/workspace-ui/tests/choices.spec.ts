@@ -47,6 +47,28 @@ const listed = {
 }
 
 describe('the instances a tenant can work in', () => {
+  it('names each by the last part of its directory, and keeps the whole directory where two would read the same', async () => {
+    const twin = (id: string, address: string) => ({
+      ...summary(id),
+      instances: [{ instance: id, address, availability: { kind: 'unknown' } }],
+    })
+    const twins: Record<string, unknown> = {
+      wsp_a: twin('wsp_a', '/work/a/app'),
+      wsp_b: twin('wsp_b', '/work/b/app/'),
+      wsp_c: twin('wsp_c', 'C:\\work\\beta'),
+    }
+    const { choices } = client(
+      { outcome: 'succeeded', body: { workspaces: ['wsp_a', 'wsp_b', 'wsp_c'].map(summary) } },
+      w => twins[w],
+    )
+    const read = await choices.list(TENANT)
+    expect(read.kind === 'listed' && read.choices.map(choice => choice.label)).toEqual([
+      '/work/a/app',
+      '/work/b/app/',
+      'beta',
+    ])
+  })
+
   it('lists each instance of each workspace; only an available one can be picked', async () => {
     const { asked, choices } = client(listed)
     expect(await choices.list(TENANT)).toEqual({
@@ -55,21 +77,21 @@ describe('the instances a tenant can work in', () => {
         {
           workspace: 'wsp_blog',
           instance: 'wsi_main',
-          label: '/srv/wsi_main',
+          label: 'wsi_main',
           selectable: true,
           note: null,
         },
         {
           workspace: 'wsp_blog',
           instance: 'wsi_old',
-          label: '/srv/wsi_old',
+          label: 'wsi_old',
           selectable: false,
           note: '用不了：这个工作区已经不在了',
         },
         {
           workspace: 'wsp_shop',
           instance: 'wsi_shop',
-          label: '/srv/wsi_shop',
+          label: 'wsi_shop',
           selectable: false,
           note: '现在不知道能不能用',
         },

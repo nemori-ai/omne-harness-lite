@@ -752,7 +752,14 @@ it('头部放不下：工作区最先收进「更多」，菜单里写当前的�
   expect(shownInBar()).toEqual(['模型', '权限处理'])
   const menu = await openMore()
   expect(foldedItems(menu)).toEqual(['工作区blog'])
-  expect(within(menu).getByTitle('工作目录：/srv/blog').textContent).toBe('工作目录：/srv/blog')
+  const place = within(menu).getByTitle('工作目录：/srv/blog')
+  expect(place.textContent).toBe('工作目录：/srv/blog')
+  expect(place.closest('[data-disabled]')).toBeNull()
+  expect(
+    within(menu)
+      .getByRole('menuitem', { name: /^工作区/ })
+      .querySelector('.omne-session-folded-label')?.textContent,
+  ).toBe('工作区')
   fireEvent.keyDown(within(menu).getByRole('menuitem', { name: /^工作区/ }), { key: 'ArrowRight' })
   const choices = await screen.findByRole('menu', { name: /^工作区/ })
   expect(
@@ -808,9 +815,9 @@ it.each([
   })
   await settle()
   expect(shownInBar()).toEqual(['模型', '权限处理'])
-  const items = menuItems(await openMore())
-  expect(items).toContain(said)
-  expect(items.filter(text => text?.startsWith('工作区') === true)).toEqual([])
+  const menu = await openMore()
+  expect(within(menu).getByText(said)).toBeTruthy()
+  expect(menuItems(menu).filter(text => text?.startsWith('工作区') === true)).toEqual([])
 })
 
 it('头部跟着会话的修订号重读：谁改的都一样，观察到新的修订号，模型、工作区、权限处理都读回服务端此刻的值', async () => {
