@@ -19,7 +19,8 @@ export const LAYOUT_POINT = 'shell.layout'
 export const PHRASE_POINT = 'shell.say-phrase'
 export const KEYMAP_POINT = 'shell.keymap'
 
-const APP = 'shell.app'
+export const APP_PART = 'shell.app'
+const APP = APP_PART
 const LAYER = 'omne-changes'
 const TENANT = 'tenant'
 const LOOK = 'look'

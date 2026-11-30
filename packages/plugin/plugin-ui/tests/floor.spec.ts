@@ -100,7 +100,9 @@ describe('the loader on the floor', () => {
     const t = await world({ want: ['plugin:brand@v1'], held: true })
     t.source.set(ALICE, [given('brand', 'v1', colored('red'))])
     await vi.waitFor(() =>
-      expect(t.shell.fallen()).toEqual([{ name: 'plugin:brand@v1', why: 'held' }]),
+      expect(t.shell.fallen()).toEqual([
+        { name: 'plugin:brand@v1', why: 'held', label: '插件「brand」' },
+      ]),
     )
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(t.styles()).toEqual([])
@@ -148,7 +150,9 @@ describe('the loader on the floor', () => {
       given('other', 'v1', colored('blue')),
     ])
     await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:other']))
-    expect(t.shell.fallen()).toEqual([{ name: 'plugin:brand@v1', why: 'held' }])
+    expect(t.shell.fallen()).toEqual([
+      { name: 'plugin:brand@v1', why: 'held', label: '插件「brand」' },
+    ])
   })
 
   it('tells the floor to forget what it had from the last run and the list no longer has', async () => {

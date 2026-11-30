@@ -5,7 +5,7 @@ import { createSizeController, resolveTheme, type SizeRoot } from '@omne-harness
 import { CONTENT_SECURITY_POLICY } from '../src/shared/page-policy.ts'
 import { bindSizeKeys } from '../src/page/shell/size.ts'
 import { VISUAL_KEY } from '../src/page/shell/visual.ts'
-import { themeBootScript } from '../src/page/theme-boot.ts'
+import { bootLocal, themeBootScript } from '../src/page/theme-boot.ts'
 import { TOKENS_KEY, dropBootTokens, storedTokens } from '../src/page/shell/boot-tokens.ts'
 import { FACE_KEY, storedFacePreference } from '../src/page/shell/face.ts'
 import { visualRecordKernel, type VisualPreferences } from '../src/shared/visual-record.ts'
@@ -236,6 +236,21 @@ booting('首帧之前整个应用的令牌', () => {
       written: { '--omne-accent': '#0a7a4a', '--omne-surface': 'oklch(98% 0.01 90)' },
       names: '--omne-accent --omne-surface',
     })
+  })
+
+  it('一套皮肤的令牌首帧不写：皮肤的侧栏、形与背景要装上才有，先写颜色就是半套；小组件的窗口照写（UR-0672）', () => {
+    const stored = JSON.stringify({ '--omne-accent': '#0a7a4a', look: 'deepseek-skin' })
+    expect(tinted(stored)).toEqual({ written: {}, names: undefined })
+    const written = new Map<string, string>()
+    const dataset: Record<string, string> = {}
+    bootLocal(
+      { localStorage: { getItem: (key: string) => (key === TOKENS_KEY ? stored : null) } } as never,
+      {
+        dataset,
+        style: { setProperty: (name: string, value: string) => void written.set(name, value) },
+      },
+    )
+    expect(Object.fromEntries(written)).toEqual({ '--omne-accent': '#0a7a4a' })
   })
 
   it.each([

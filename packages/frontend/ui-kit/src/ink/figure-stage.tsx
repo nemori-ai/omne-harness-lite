@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useContext,
   useEffect,
   useImperativeHandle,
@@ -12,10 +13,10 @@ import { useReducedMotion } from '../motion/motion.ts'
 import { type DataAttributes } from '../patterns/ai/data-attributes.ts'
 import { useRedrawn } from '../redraw/redraw.ts'
 import { useSizeFactor } from '../size/use-size-factor.ts'
-import { type Doing, type FigureMoment } from './body.ts'
+import { type Doing, type FigureBody, type FigureMoment } from './body.ts'
 import { dataApart } from './data-apart.ts'
 import { StageContext } from './seat.tsx'
-import { FigureInk } from './figure-ink.tsx'
+import { FigureCount, FigureInk } from './figure-ink.tsx'
 import { FigureJourneys } from './figure-journeys.tsx'
 import { type FigureHand, type PointerAt } from './hand.ts'
 import { FIGURE_SIZE, FigureStore, type FigureSnapshot } from './store.ts'
@@ -197,6 +198,14 @@ function useLifting(store: FigureStore, { liftable, onHand, away, control }: Lif
   )
 }
 
+function useGone(body: FigureBody): boolean {
+  return useSyncExternalStore(
+    useCallback(changed => body.subscribe(() => changed()), [body]),
+    () => body.gone,
+    () => body.gone,
+  )
+}
+
 function Figure({
   store,
   doing,
@@ -212,8 +221,9 @@ function Figure({
     'piece',
     'figure',
     { size, phase: phase === 'dropped' ? 'held' : phase, hover, doing: doing ?? 'idle', waiting },
-    () => <FigureInk body={store.body} size={size} />,
+    () => <FigureInk body={store.body} size={size} tone="ink" />,
   )
+  const gone = useGone(store.body)
   const carried = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const element = carried.current
@@ -229,7 +239,8 @@ function Figure({
       style={{ width: size, height: size }}
     >
       <FigureReach store={store} />
-      {!away && body}
+      {!away && !gone && body}
+      {!away && <FigureCount body={store.body} size={size} />}
     </div>
   )
 }

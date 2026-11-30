@@ -44,6 +44,8 @@ system
           notification-ui#1  [effective]
         notification.object-picker
           notification-ui#1  [effective]
+        plugin-ui.wear
+          plugin-ui#1  [effective]
         plugin.guest-forms
           DesktopShell#1  [effective]
         plugin.ports
@@ -120,12 +122,10 @@ system
           workspace-ui#1  [effective]
   client
     assets
-      assets.category  [keyed-list, v1.2]
-        skin
-          plugin-ui.skins  [effective, plugin-ui#1]
       assets.category-page  [list, v1.2]
         mcp  [effective, mcp-ui#1]
         plugin  [effective, plugin-ui.view#1]
+        skin  [effective, plugin-ui.view#1]
       assets.create-form  [keyed-list, v1.2]
         mcp
           mcp-ui.create  [effective, mcp-ui#1]
@@ -137,6 +137,7 @@ system
         model-provider
           model-provider-access  [effective, model-ui#1]
           model-provider-models  [effective, model-ui#1]
+      assets.category  [keyed-list, v1.2]
       assets.control  [keyed-one]
     canvas
       canvas.element  [keyed-one]
@@ -236,6 +237,9 @@ system
         shell.tokens
           DesktopShell#1  [effective]
       plugin.ports  [keyed-one, build, closed: grants-itself]
+    plugin-ui
+      plugin-ui.wear  [one, closed: grants-itself]
+        plugin-ui#1  [effective]
     session
       session.block-reads-source  [one, closed: grants-itself]
         session-reads-ui#1  [effective]
@@ -517,6 +521,8 @@ system
         notification.page.standing.row
           notification-ui#1  [effective]
         notification.preferences
+          notification-ui#1  [effective]
+        notification.preferences.ceiling
           notification-ui#1  [effective]
         notification.preferences.destinations.add
           notification-ui#1  [effective]

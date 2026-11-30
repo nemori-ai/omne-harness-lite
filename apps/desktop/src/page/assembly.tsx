@@ -4,7 +4,6 @@ import * as ui from '@omne-harness/ui-kit'
 import '@omne-harness/assets-ui/assets-ui.css'
 import {
   assetGovernanceKey,
-  assetsCategory,
   ASSETS_PAGE,
   assetsCategoryPage,
   assetsCreateForm,
@@ -250,7 +249,6 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
       createCanvasUiModule({ preferences: storedCanvasPreferences(store) }),
       createPluginUiModule({
         floor,
-        skinsAbove: assetsCategory,
         looks: looks ?? storedTenantTexts(store, LOOK_KEY),
         reports: !viewing,
         code: {

@@ -1,7 +1,12 @@
 import { Context, type Fiber } from '@deepseek-ai/cordis'
 import { deployment, render as text, tree, type Registry } from '@omne-harness/dynamis'
 import { describe, expect, it } from 'vitest'
-import { defineRenderPoint, tenantScope, type KeyRender } from '@omne-harness/shell-contract'
+import {
+  FELL_BACK,
+  defineRenderPoint,
+  tenantScope,
+  type KeyRender,
+} from '@omne-harness/shell-contract'
 import { ReferenceShell, startShellOf } from '@omne-harness/shell-contract/testing'
 
 type Call = Readonly<{ name: string; state: string }>
@@ -66,6 +71,29 @@ describe('a point that draws by key', () => {
     })
     expect(w.draw('files.write')).toBe('generic:files.write:done')
     expect(w.draw('files.read')).toBe('diff:done')
+  })
+
+  it('tells where a drawing threw while that drawing stands there, and tells the ones who watch (UR-0331)', async () => {
+    const w = await world()
+    let told = 0
+    w.shell.watchAdoptions(() => void (told += 1))
+    const fell = () => w.shell.described().troubles.filter(trouble => trouble.given === FELL_BACK)
+    let take: (() => unknown) | undefined
+    await place(w.root, 'files-ui', ctx => {
+      take = calls.put(ctx.shell, 'files.write', () => {
+        throw new Error('no')
+      })
+    })
+    told = 0
+    expect(fell()).toEqual([])
+    w.draw('files.write')
+    w.draw('files.write')
+    await settle()
+    expect(fell()).toMatchObject([{ point: 'notes.tool-call', key: 'files.write' }])
+    expect(told).toBe(1)
+    await take?.()
+    await settle()
+    expect(fell()).toEqual([])
   })
 
   it('taken back, or with the module that put it unloaded, the key is drawn by the generic drawing again', async () => {

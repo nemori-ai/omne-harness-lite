@@ -88,6 +88,7 @@ notification.page.preferences-toggle | 订阅与提醒的开关 | 打开或收�
 notification.page.standing | 要你处理 | 来源说现在还开着、要你去办的事 | notification.page | tokens style | 有还开着的事，或这些事读不出时 | notification-ui
 notification.page.standing.row | 一件还开着的事 | 事项、来源与它在哪里办 | notification.page.standing | tokens style | 有还开着的事时 | notification-ui
 notification.preferences | 订阅与提醒 | 订什么、怎样提醒、送到哪 | notification.page | tokens style | 打开订阅与提醒之后 | notification-ui
+notification.preferences.ceiling | 给 agent 的叫醒上界 | 挑一个受托 agent，看与改它在一个窗口里至多被叫醒几次 | notification.preferences.pane | tokens style | 有会话界面时 | notification-ui
 notification.preferences.destinations.add | 加一个去处 | 挑渠道、写地址、定最低强度 | notification.preferences.pane | tokens style | 有可加的渠道时 | notification-ui
 notification.preferences.destinations.row | 一个去处 | 渠道、地址、最低强度与是否启用 | notification.preferences.pane | tokens style | 看去处这一格时 | notification-ui
 notification.preferences.pane | 三格里的一格 | 这一格的内容 | notification.preferences | tokens style | 打开订阅与提醒之后 | notification-ui

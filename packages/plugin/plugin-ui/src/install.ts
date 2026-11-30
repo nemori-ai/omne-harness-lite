@@ -3,6 +3,7 @@ import {
   genericItem,
   insidePackage,
   judgeMember,
+  pluginOfFiber,
   reasonText,
   type Absent,
   type Listed,
@@ -403,6 +404,26 @@ export async function installOn(
   if (refusal === undefined) return { kind: 'installed', remove }
   await remove()
   return refusal
+}
+
+export function lostOf(
+  shell: Pick<InstallShell, 'described' | 'changesFor' | 'carries'>,
+  name: string,
+  members: readonly Member[],
+  scope: Scope,
+): readonly Absent[] {
+  const points = new Set(shell.described().points.map(point => point.name))
+  const lacks: Absent[] = []
+  const add = (absent: Absent): void => {
+    if (!lacks.some(lack => lack.kind === absent.kind && lack.name === absent.name))
+      lacks.push(absent)
+  }
+  for (const member of members)
+    if (carried(shell, member) && !points.has(member.point))
+      add({ kind: 'point', name: member.point })
+  for (const { by, absent } of shell.changesFor(scope).refused)
+    if (absent !== undefined && pluginOfFiber(by) === name) add({ kind: 'reference', name: absent })
+  return lacks
 }
 
 export function presentIn(described: Described, lacks: readonly Absent[]): boolean {

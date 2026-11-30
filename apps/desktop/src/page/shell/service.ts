@@ -12,6 +12,7 @@ import {
   type SlotName,
   type ToastBoard,
   TOKENS_POINT,
+  type DrawnAt,
   type Trouble,
 } from '@omne-harness/shell-contract'
 import { ShellService } from '@omne-harness/shell-contract/cordis'
@@ -171,7 +172,7 @@ export class DesktopShell extends ShellService {
     const { css, refused, conflicts, app, side } = this.changes()
     const projection = this.projection(projectedRange)
     this.state.sheet.set(css)
-    this.state.appTokens.set(app)
+    this.state.appTokens.set({ tokens: app, look: this.look() })
     this.state.side.set(side)
     this.state.projection.set(projection)
     const said = [
@@ -264,12 +265,16 @@ export class DesktopShell extends ShellService {
     pick: () => D | undefined,
     put: (drawing: D) => ReactNode,
     fallback: () => ReactNode,
+    at?: DrawnAt,
   ): ReactNode {
     return createElement(Drawn<D & object>, {
       watch: this.watching,
       pick: pick as () => (D & object) | undefined,
       put,
       fallback,
+      ...(at !== undefined && {
+        fell: (drawing: D) => this.fellBackAt(at, () => pick() === drawing),
+      }),
     })
   }
 
