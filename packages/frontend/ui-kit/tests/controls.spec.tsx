@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
@@ -134,6 +136,25 @@ it('Input as a line is the same field: one line under it, no box, the line takin
     expect.arrayContaining(['border-b', 'focus-visible:border-line-focus']),
   )
   expect(input.className).not.toMatch(/(^| )(rounded-control|border|bg-surface-field)( |$)/u)
+})
+
+it('a box Input and a Textarea draw no ring: on focus their own line takes the focus colour (K3)', () => {
+  render(
+    <>
+      <Input aria-label="时区" />
+      <Textarea aria-label="正文" />
+    </>,
+  )
+  for (const name of ['时区', '正文']) {
+    const field = screen.getByRole('textbox', { name })
+    expect(field.className.split(' ')).toEqual(
+      expect.arrayContaining(['border', 'focus-visible:border-line-focus']),
+    )
+  }
+  const base = readFileSync(join(import.meta.dirname, '../src/styles/base.css'), 'utf8')
+  expect(base).toMatch(
+    /\[data-slot='input'\]:focus-visible,\s*\[data-slot='textarea'\]:focus-visible \{\s*outline: none;/u,
+  )
 })
 
 it('Textarea is a labelled multi-line field that reports typing', () => {

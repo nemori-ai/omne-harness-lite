@@ -1,11 +1,14 @@
 @import '@omne-harness/ui-kit/layers.css';
 
 @layer omne-builtin {
-  .omne-model-group + .omne-model-group {
-    margin-top: var(--omne-space-section);
+  .omne-model-group-row {
+    border-bottom: 0;
+  }
+  .omne-model-group + .omne-model-group .omne-model-group-title {
+    padding-top: var(--omne-space-section);
   }
   .omne-model-group-title {
-    margin: 0 0 var(--omne-space-block);
+    padding-inline: 0;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-ui);
     font-weight: var(--omne-weight-strong);
@@ -20,5 +23,8 @@
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
     line-height: var(--omne-leading-wrapped);
+  }
+  .omne-model-row-notice td {
+    white-space: normal;
   }
 }

@@ -31,8 +31,8 @@ export function BroughtPage({ entry, from, label, open, onBack }: BroughtPagePro
   const { row } = entry
   const title = row.summary?.title ?? row.name
   const bringer = `${from.title}「${from.name}」`
-  const back = useRef<HTMLButtonElement>(null)
-  useEffect(() => back.current?.focus(), [])
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => heading.current?.focus(), [])
   const leave = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || event.defaultPrevented) return
     event.preventDefault()
@@ -44,7 +44,7 @@ export function BroughtPage({ entry, from, label, open, onBack }: BroughtPagePro
         <ReadingToolbar
           name={label}
           back={
-            <IconButton ref={back} label="回到列表" onClick={onBack}>
+            <IconButton label="回到列表" onClick={onBack}>
               <BackIcon aria-hidden="true" />
             </IconButton>
           }
@@ -52,7 +52,9 @@ export function BroughtPage({ entry, from, label, open, onBack }: BroughtPagePro
         />
       </div>
       <ReadingDocument>
-        <h2 className="assets-asset-title">{title}</h2>
+        <h2 ref={heading} className="assets-asset-title" tabIndex={-1} data-initial-focus="">
+          {title}
+        </h2>
         <InlineNotice
           tone="info"
           action={{ label: `去 ${bringer}`, onClick: () => open(from.category, from.name) }}

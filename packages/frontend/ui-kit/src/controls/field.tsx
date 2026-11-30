@@ -1,6 +1,8 @@
 import { type DataAttributes } from '../patterns/ai/data-attributes.ts'
 import { Label } from './label.tsx'
 
+export const fieldHintId = (id: string): string => `${id}-hint`
+
 export function Field({
   id,
   label,
@@ -18,7 +20,11 @@ export function Field({
         {label}
       </Label>
       {children}
-      {hint !== undefined && <p className="text-xs text-ink-faint">{hint}</p>}
+      {hint !== undefined && (
+        <p id={fieldHintId(id)} className="text-xs text-ink-faint">
+          {hint}
+        </p>
+      )}
     </div>
   )
 }

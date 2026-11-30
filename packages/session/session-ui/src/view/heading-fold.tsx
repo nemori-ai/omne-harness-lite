@@ -158,7 +158,7 @@ export function FoldedChoice({
 }) {
   const face = (
     <>
-      {label}
+      <span className="omne-session-folded-label">{label}</span>
       <span className="omne-session-folded-value">{shown}</span>
     </>
   )

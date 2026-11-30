@@ -285,6 +285,10 @@
     visibility: hidden;
     pointer-events: none;
   }
+  .omne-session-folded-label {
+    flex: none;
+    white-space: nowrap;
+  }
   .omne-session-folded-value {
     min-width: 0;
     overflow: hidden;
@@ -333,6 +337,16 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .omne-session-place-line {
+    display: flex;
+    min-width: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    font-weight: var(--omne-weight-regular);
+  }
+  .omne-session-place-line .omne-session-workspace-place {
+    max-width: none;
   }
   .omne-session-workspace-note {
     color: var(--omne-ink-muted);

@@ -60,8 +60,8 @@ export function AssetPage({
 }: AssetPageProps): JSX.Element {
   const { row } = entry
   const title = row.summary?.title ?? row.name
-  const back = useRef<HTMLButtonElement>(null)
-  useEffect(() => back.current?.focus(), [])
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => heading.current?.focus(), [])
   const leave = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || event.defaultPrevented) return
     event.preventDefault()
@@ -73,7 +73,7 @@ export function AssetPage({
         <ReadingToolbar
           name={label}
           back={
-            <IconButton ref={back} label="回到列表" onClick={onBack}>
+            <IconButton label="回到列表" onClick={onBack}>
               <BackIcon aria-hidden="true" />
             </IconButton>
           }
@@ -83,7 +83,9 @@ export function AssetPage({
         </ReadingToolbar>
       </div>
       <ReadingDocument>
-        <h2 className="assets-asset-title">{title}</h2>
+        <h2 ref={heading} className="assets-asset-title" tabIndex={-1} data-initial-focus="">
+          {title}
+        </h2>
         {row.summary !== null && row.summary.description !== '' && (
           <p className="assets-asset-description">{row.summary.description}</p>
         )}
