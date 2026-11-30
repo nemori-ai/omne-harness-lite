@@ -242,10 +242,21 @@ describe('committing', () => {
   })
 
   it('asks a named session to use or leave, subscribes a consumer, and hands over', () => {
-    expectRoundTrip(operations.use.body, { tenant, drb: 'drb_1', session: 'session-2' })
-    expect(readSample(operations.use.body, { tenant, drb: 'drb_1' }).ok).toBe(false)
+    expectRoundTrip(operations.use.body, {
+      tenant,
+      drb: 'drb_1',
+      session: 'session-2',
+      controlId: 'c1',
+    })
+    expect(readSample(operations.use.body, { tenant, drb: 'drb_1', controlId: 'c1' }).ok).toBe(
+      false,
+    )
+    expect(readSample(operations.use.body, { tenant, drb: 'drb_1', session: 'session-2' }).ok).toBe(
+      false,
+    )
+    expect(readSample(operations.leave.body, { tenant, session: 'session-2' }).ok).toBe(false)
     expectRoundTrip(operations.use.outcomes.succeeded, {})
-    expectRoundTrip(operations.leave.body, { tenant, session: 'session-2' })
+    expectRoundTrip(operations.leave.body, { tenant, session: 'session-2', controlId: 'c1' })
     expectRoundTrip(operations.leave.outcomes.succeeded, { left: 'drb_1' })
     expectRoundTrip(operations.leave.outcomes.succeeded, { left: null })
     expectRoundTrip(operations.subscribe.body, {

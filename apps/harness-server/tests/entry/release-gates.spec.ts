@@ -42,6 +42,10 @@ const EXPECTED: Readonly<
     ['start', 'auto', ['start']],
     ['cancel', 'auto', ['cancel']],
   ],
+  DRB: [
+    ['release', 'ask', ['release']],
+    ['delete', 'ask', ['delete']],
+  ],
   Notifications: [
     ['read', 'auto', ['help', 'sent', 'inbox', 'read', 'sources', 'subscriptions']],
     ['triage', 'auto', ['done', 'dismiss', 'restore', 'unsubscribe']],
@@ -110,7 +114,25 @@ describe('the gates of the release tools', () => {
   })
 
   it('puts every command under exactly one gate, or under each its arguments choose among, or leaves it ungated only where the release names it', async () => {
-    expect(RELEASE_UNGATED).toEqual({ Ask: ['ask'] })
+    expect(RELEASE_UNGATED).toEqual({
+      Ask: ['ask'],
+      DRB: [
+        'show',
+        'do',
+        'find',
+        'create',
+        'use',
+        'leave',
+        'adjust',
+        'subscribe',
+        'unsubscribe',
+        'handoff',
+        'history',
+        'impact',
+        'derive',
+        'help',
+      ],
+    })
     const catalog = releaseCatalog(release)
     for (const entry of release.manifest.entries) {
       const inspected = await catalog.inspect({ name: entry.asset.name } as never)

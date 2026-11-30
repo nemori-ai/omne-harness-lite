@@ -309,12 +309,12 @@ export const drbProtocol = defineProtocol({
     },
     use: {
       ...commit,
-      body: ruleCodec(object({ ...ofDrb, session: { rule: text } })),
+      body: ruleCodec(object({ ...ofDrb, session: { rule: text }, controlId: { rule: text } })),
       outcomes: { succeeded: none, ...refusals },
     },
     leave: {
       ...commit,
-      body: ruleCodec(object({ ...ofTenant, session: { rule: text } })),
+      body: ruleCodec(object({ ...ofTenant, session: { rule: text }, controlId: { rule: text } })),
       outcomes: { succeeded: ruleCodec(object({ left: { rule: nullable(text) } })), ...refusals },
     },
     subscribe: {

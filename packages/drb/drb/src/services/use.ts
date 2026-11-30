@@ -51,12 +51,18 @@ export function createUse(deps: DrbDependencies) {
   }
 
   return {
-    async use(asker: Asker, by: Actor, consumer: string, drb: DrbId): Promise<Outcome<null>> {
+    async use(
+      asker: Asker,
+      by: Actor,
+      consumer: string,
+      drb: DrbId,
+      request: string,
+    ): Promise<Outcome<null>> {
       const admitted = await inUse(asker, drb)
       if (admitted.kind !== 'done') return admitted
       const { consumers } = deps.ports()
       if (consumers === undefined) return unavailable(NO_PORT('consumers'))
-      const selected = ported(await consumers.select(asker, consumer, drb))
+      const selected = ported(await consumers.select(asker, consumer, drb, request))
       if (selected.kind !== 'done') return selected
       const what = { kind: 'used', consumer } as const
       const noted = await store.note(asker.tenant, { drb, by, at: clock.now(), what })
@@ -65,13 +71,18 @@ export function createUse(deps: DrbDependencies) {
       return done(null)
     },
 
-    async leave(asker: Asker, by: Actor, consumer: string): Promise<Outcome<DrbId | null>> {
+    async leave(
+      asker: Asker,
+      by: Actor,
+      consumer: string,
+      request: string,
+    ): Promise<Outcome<DrbId | null>> {
       const { consumers } = deps.ports()
       if (consumers === undefined) return unavailable(NO_PORT('consumers'))
       const before = await consumers.selected(asker.tenant, consumer)
       if (before.kind === 'unavailable') return unavailable(before.reason)
       if (before.value === null) return done(null)
-      const left = ported(await consumers.select(asker, consumer, null))
+      const left = ported(await consumers.select(asker, consumer, null, request))
       if (left.kind !== 'done') return left
       const what = { kind: 'left', consumer } as const
       await store.note(asker.tenant, { drb: before.value, by, at: clock.now(), what })

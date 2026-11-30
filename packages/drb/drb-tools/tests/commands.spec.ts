@@ -15,6 +15,22 @@ async function oneDrb(use = false) {
 }
 
 describe('show', () => {
+  it('is not permitted when the call is not the agent of a session, and unavailable when that cannot be told', async () => {
+    const denied = caller(domain(), { caller: async () => ({ kind: 'denied' }) })
+    expect(await denied.failure('show')).toEqual({
+      kind: 'unsupported',
+      reason: 'this call does not act as the agent of a session of this tenant',
+    })
+    const unknown = caller(domain(), {
+      caller: async () => ({ kind: 'unavailable', reason: 'the verifier is away' }),
+    })
+    expect(await unknown.failure('leave')).toEqual({
+      kind: 'unavailable',
+      operation: 'DRB.leave',
+      reason: 'cannot be answered now: the verifier is away',
+    })
+  })
+
   it('without drb tells that the session uses none, and how to get one', async () => {
     expect(await caller(domain()).ok('show')).toEqual({
       head: 'done DRB show',
@@ -224,6 +240,25 @@ describe('create', () => {
 })
 
 describe('use and leave', () => {
+  it('asks the session to change its selection under the key of this call', async () => {
+    const { d, a, id } = await oneDrb()
+    await a.ok('use', { drb: id })
+    await a.ok('leave')
+    await caller(d, { call: 'call-2' }).ok('create', {
+      title: 'two',
+      purpose: '',
+      scope: '',
+      members: [],
+      request: 'k2',
+      use: true,
+    })
+    expect(d.ports.selecting).toEqual([
+      { consumer: SESSION, drb: id, request: 'call-of-agent' },
+      { consumer: SESSION, drb: null, request: 'call-of-agent' },
+      { consumer: SESSION, drb: 'drb_00000002', request: 'call-2' },
+    ])
+  })
+
   it('use makes this session use the DRB, leave stops it', async () => {
     const { d, a, id } = await oneDrb()
     expect(await a.ok('use', { drb: id })).toEqual({ head: 'done DRB use', value: { using: id } })

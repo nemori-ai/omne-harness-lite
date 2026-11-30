@@ -117,10 +117,10 @@ export function caller(d: Domain, overrides: Partial<DrbCallSource> = {}) {
   const source: DrbCallSource = {
     tenant: TENANT,
     principal: 'principal-1',
-    agent: 'agent-1',
-    session: SESSION,
+    caller: async () => ({ kind: 'caller', agent: 'agent-1', session: SESSION }),
+    call: 'call-of-agent',
     services: (): DrbServices => d.services,
-    selected: selectionOf(d, overrides.session ?? SESSION),
+    selected: selectionOf(d, SESSION),
     ...overrides,
   }
   const execution = attachDrbSource(scope(), source)

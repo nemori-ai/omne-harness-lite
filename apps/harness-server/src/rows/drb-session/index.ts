@@ -14,15 +14,20 @@ import { DRB_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
 import { sessionConsumers, workFactsOf, type ConsumerReads } from './consumers.ts'
+import { drbTargets } from './targets.ts'
 
 export const drbSessionConfig = z.strictObject({})
 
 /** Session read the way DRB's consumers port reads it, each service taken at each read. */
 function consumerReads(ctx: Context, system: unknown): ConsumerReads {
   const reader = ctx.intercept(sessionKey, { caller: 'reader' })
+  // A selection asked by DRB enters the session as a person's does: through intake.
+  const intake = ctx.intercept(sessionKey, { caller: 'intake' })
   const readWork = sessionWorkReaderOf(ctx)
   return {
     system,
+    targets: drbTargets(ctx),
+    management: () => (intake.get(sessionKey, false) as SessionService | undefined)?.management,
     directory: () =>
       (reader.get(sessionKey, false) as SessionService | undefined)?.directory as
         | SessionDirectory<unknown>

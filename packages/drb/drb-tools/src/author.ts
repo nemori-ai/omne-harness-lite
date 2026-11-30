@@ -108,17 +108,23 @@ const menu: CommandTable = {
 const UNATTACHED = 'the DRB services are not attached to this call'
 const UNAVAILABLE = 'the DRB services are not available now'
 
-function readyOf(
+const NOT_PERMITTED = 'this call does not act as the agent of a session of this tenant'
+
+async function readyOf(
   command: DrbCommandName,
   execution: Pick<ToolExecutionContext, 'signal'>,
-): Ready | Answer {
+): Promise<Ready | Answer> {
   const source = drbSourceOf(execution)
   if (source === undefined) return unavailable(command, UNATTACHED)
   const services = source.services()
   if (services === undefined) return unavailable(command, UNAVAILABLE)
+  const caller = await (async () => source.caller())().catch(() => undefined)
+  if (caller === undefined) return unavailable(command, 'who calls cannot be verified now')
+  if (caller.kind === 'denied') return { failure: { kind: 'unsupported', reason: NOT_PERMITTED } }
+  if (caller.kind === 'unavailable') return unavailable(command, caller.reason)
   const asker: Asker = { tenant: source.tenant, principal: source.principal }
-  const by: Actor = { kind: 'agent', principal: source.agent, consumer: source.session }
-  return { services, source, asker, by }
+  const by: Actor = { kind: 'agent', principal: caller.agent, consumer: caller.session }
+  return { services, source, asker, by, session: caller.session }
 }
 
 /** One call is one request to the DRB services: what they answer is the answer. */
@@ -130,7 +136,7 @@ export async function answerDrb(
     return succeed(
       `done DRB help${args.params.name === undefined ? '' : ` ${args.params.name}`}\n${commandGuide(menu, args.params.name)}`,
     )
-  const ready = readyOf(args.command, execution)
+  const ready = await readyOf(args.command, execution)
   if (!('services' in ready)) return ready
   const handler = HANDLERS[args.command] as Handler<Reaching>
   return handler(ready, args.params as never)

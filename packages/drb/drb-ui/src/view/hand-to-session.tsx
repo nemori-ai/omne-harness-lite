@@ -84,7 +84,7 @@ function Choosing({
   const hand = async (session: string): Promise<void> => {
     setSending(true)
     try {
-      const answer = await client.use({ tenant, drb, session })
+      const answer = await client.use({ tenant, drb, session, controlId: crypto.randomUUID() })
       if (answer.outcome === 'succeeded') {
         setTold({ text: '那个会话下一轮起用它。', done: true })
         onUsed()

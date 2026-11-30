@@ -5,7 +5,7 @@ import {
   judgeReleaseDescription,
 } from '@omne-harness/tool-contract/provider'
 import { checkReleaseDescription } from '@omne-harness/tool-contract/testing'
-import { SESSION, TENANT, author, caller, dir, domain, member, type Domain } from './world.ts'
+import { SESSION, author, caller, dir, domain, member, type Domain } from './world.ts'
 
 const tool = author()
 
@@ -26,7 +26,7 @@ async function described(d: Domain, command: 'release' | 'delete', params: unkno
     describeClosing,
     {
       principal: 'principal-1',
-      tenant: TENANT as never,
+      tenant: { tenant: 'as the call names it, not as DRB does' } as never,
       arguments: decoded.ok as DrbArguments,
       signal,
     },

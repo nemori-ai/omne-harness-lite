@@ -1,6 +1,6 @@
 {
   "digests": {
-    "1": "sha256:c5c867c7f455eb8228eb29d28955b653c6d7d9d04ee5db425368cfa8a96b97a5"
+    "1": "sha256:010e422d398114ff0778c4603df9bb5c5a72d0a7d594eedac23bd4fc91d4b1d3"
   },
   "major": 1,
   "name": "drbs",
@@ -4902,6 +4902,11 @@
       "leave": {
         "body": {
           "fields": {
+            "controlId": {
+              "rule": {
+                "kind": "text"
+              }
+            },
             "session": {
               "rule": {
                 "kind": "text"
@@ -7184,6 +7189,11 @@
       "use": {
         "body": {
           "fields": {
+            "controlId": {
+              "rule": {
+                "kind": "text"
+              }
+            },
             "drb": {
               "rule": {
                 "kind": "text"

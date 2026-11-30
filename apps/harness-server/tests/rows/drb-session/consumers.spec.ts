@@ -7,12 +7,14 @@ import type {
   SessionListItem,
   SessionListPage,
 } from '@omne-harness/session-contract'
+import type { DrbTargetCheck } from '@omne-harness/session-access'
+import { deriveSessionOperation, type SessionManagement } from '@omne-harness/session-contract'
 import {
   sessionConsumers,
   type ConsumerReads,
   type WorkFacts,
 } from '../../../src/rows/drb-session/consumers.ts'
-import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
+import { drbEvidence, drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const TENANT = drbTenantOf(fixtureTenant('a'))!
@@ -66,6 +68,8 @@ function reads(world: World) {
       if (work === undefined || work === 'denied') return fail({ kind: 'denied' })
       return succeed(work)
     },
+    targets: { check: async () => ({ kind: 'unavailable' }) },
+    management: () => undefined,
   }
   return { port, listed }
 }
@@ -140,7 +144,7 @@ describe('the consumers port: the sessions not archived that selected a DRB now'
     })
   })
 
-  it('reads the DRB one session selected, null for a workspace or nothing; selecting through DRB is not adapted', async () => {
+  it('reads the DRB one session selected, null for a workspace or nothing', async () => {
     const { port } = reads({
       pages: [],
       works: { ses_1: selecting(DRB), ses_2: selecting(null) },
@@ -152,9 +156,136 @@ describe('the consumers port: the sessions not archived that selected a DRB now'
       kind: 'unavailable',
       reason: 'session ses_9 answered denied',
     })
-    expect(await consumers.select({ tenant: TENANT, principal: 'p' }, 'ses_1', DRB)).toEqual({
+  })
+})
+
+const BASIS = drbEvidence(DRB, 3)
+const ASKER = { tenant: TENANT, principal: 'the-asker' }
+
+/** The port with DRB's check and Session's management as doubles that keep what they were asked. */
+function askingTo(
+  check: DrbTargetCheck | 'throws',
+  answer: Awaited<ReturnType<SessionManagement<unknown>['change']>> | 'throws' | 'absent',
+) {
+  const changes: unknown[] = []
+  const checks: unknown[] = []
+  const { port } = reads({ pages: [], works: {} })
+  const consumers = sessionConsumers({
+    ...port,
+    targets: {
+      async check(input) {
+        checks.push(input)
+        if (check === 'throws') throw new Error('away')
+        return check
+      },
+    },
+    management: () =>
+      answer === 'absent'
+        ? undefined
+        : {
+            async change(input) {
+              changes.push(input)
+              if (answer === 'throws') throw new Error('lost')
+              return answer
+            },
+          },
+  })
+  return { consumers, changes, checks }
+}
+const SELECTABLE: DrbTargetCheck = {
+  kind: 'selectable',
+  selected: { drb: DRB, basis: 'in-use@3' },
+  basis: BASIS,
+  directory: '/drafts',
+}
+const ok = succeed({}) as never
+const operationOf = (session: string, request: string) =>
+  deriveSessionOperation({
+    kind: 'selection-request',
+    tenant: TENANT,
+    session: session as SessionId,
+    owner: '@omne-harness/drb',
+    request,
+  })
+
+describe('the consumers port: asking a session to change its selection', () => {
+  it('declares the DRB as the asker, under the operation of the request, after DRB says it can be selected', async () => {
+    const w = askingTo(SELECTABLE, ok)
+    expect(await w.consumers.select(ASKER, 'ses_1', DRB, 'call-7')).toEqual({ kind: 'done' })
+    expect(w.checks).toEqual([{ principal: 'the-asker', tenant: fixtureTenant('a'), drb: DRB }])
+    expect(w.changes).toEqual([
+      {
+        principal: 'the-asker',
+        tenant: fixtureTenant('a'),
+        session: 'ses_1',
+        operation: operationOf('ses_1', 'call-7'),
+        declaration: {
+          kind: 'workspace',
+          value: null,
+          workspaceAttachment: null,
+          drb: { drb: DRB, basis: 'in-use@3' },
+          basis: BASIS,
+        },
+      },
+    ])
+    await w.consumers.select(ASKER, 'ses_1', DRB, 'call-7')
+    expect((w.changes[1] as { operation: unknown }).operation).toEqual(
+      operationOf('ses_1', 'call-7'),
+    )
+  })
+
+  it('declares no resource to leave, without asking DRB', async () => {
+    const w = askingTo('throws', ok)
+    expect(await w.consumers.select(ASKER, 'ses_1', null, 'call-8')).toEqual({ kind: 'done' })
+    expect(w.checks).toEqual([])
+    expect((w.changes[0] as { declaration: unknown }).declaration).toEqual({
+      kind: 'workspace',
+      value: null,
+      workspaceAttachment: null,
+      basis: {
+        owner: '@omne-harness/drb',
+        record: 'select/none',
+        revision: '1',
+        digest: '0'.repeat(64),
+      },
+    })
+  })
+
+  it('answers refused, unavailable and unknown each in its place', async () => {
+    const refusedByDrb = askingTo({ kind: 'refused', reason: 'not-in-use' }, ok)
+    expect(await refusedByDrb.consumers.select(ASKER, 'ses_1', DRB, 'r')).toEqual({
+      kind: 'refused',
+      reason: 'not-in-use',
+    })
+    expect(refusedByDrb.changes).toEqual([])
+    const denied = askingTo(SELECTABLE, fail({ kind: 'denied', action: 'change' }) as never)
+    expect(await denied.consumers.select(ASKER, 'ses_1', DRB, 'r')).toEqual({
+      kind: 'refused',
+      reason: 'the session answered denied',
+    })
+    expect(await askingTo('throws', ok).consumers.select(ASKER, 'ses_1', DRB, 'r')).toEqual({
       kind: 'unavailable',
-      reason: 'this release selects a DRB for a session through the session only',
+      reason: 'DRB cannot tell now whether it can be selected',
+    })
+    expect(await askingTo(SELECTABLE, 'absent').consumers.select(ASKER, 'ses_1', DRB, 'r')).toEqual(
+      {
+        kind: 'unavailable',
+        reason: 'the Session service is not there',
+      },
+    )
+    const away = fail({ kind: 'unavailable', owner: 'session', diagnostic: 'x' }) as never
+    expect(await askingTo(SELECTABLE, away).consumers.select(ASKER, 'ses_1', DRB, 'r')).toEqual({
+      kind: 'unavailable',
+      reason: 'the session answered unavailable',
+    })
+    expect(await askingTo(SELECTABLE, 'throws').consumers.select(ASKER, 'ses_1', DRB, 'r')).toEqual(
+      {
+        kind: 'unknown',
+      },
+    )
+    const lost = fail({ kind: 'commit-unknown', operation: 'o' }) as never
+    expect(await askingTo(SELECTABLE, lost).consumers.select(ASKER, 'ses_1', DRB, 'r')).toEqual({
+      kind: 'unknown',
     })
   })
 })

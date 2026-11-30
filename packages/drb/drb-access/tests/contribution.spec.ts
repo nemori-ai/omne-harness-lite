@@ -21,8 +21,8 @@ const SAMPLES: Readonly<Record<Name, (drb: string) => unknown>> = {
     add: [],
   }),
   adjust: drb => ({ tenant: TENANT, drb, expected: 1, change: { title: 'Summer' } }),
-  use: drb => ({ tenant: TENANT, drb, session: 'session-2' }),
-  leave: () => ({ tenant: TENANT, session: 'session-2' }),
+  use: drb => ({ tenant: TENANT, drb, session: 'session-2', controlId: 'c1' }),
+  leave: () => ({ tenant: TENANT, session: 'session-2', controlId: 'c1' }),
   subscribe: drb => ({ tenant: TENANT, drb, consumer: 'session-2', filter: null }),
   unsubscribe: drb => ({ tenant: TENANT, drb, consumer: 'session-2' }),
   handoff: drb => ({ tenant: TENANT, drb, to: 'session-2', request: 'h1', words: 'go on' }),
@@ -185,12 +185,17 @@ describe('using, through the real services', () => {
   it('asks the named session to use it and to leave, and records the person', async () => {
     const w = world()
     const drb = await w.make()
-    expect(await w.call('use', { tenant: TENANT, drb, session: 'session-2' })).toEqual({
+    expect(
+      await w.call('use', { tenant: TENANT, drb, session: 'session-2', controlId: 'c1' }),
+    ).toEqual({
       outcome: 'succeeded',
       body: {},
     })
     expect(w.ports.selected.get('session-2')).toBe(drb)
-    expect(await w.call('leave', { tenant: TENANT, session: 'session-2' })).toEqual({
+    expect(w.ports.selecting).toEqual([{ consumer: 'session-2', drb, request: 'c1' }])
+    expect(
+      await w.call('leave', { tenant: TENANT, session: 'session-2', controlId: 'c2' }),
+    ).toEqual({
       outcome: 'succeeded',
       body: { left: drb },
     })
@@ -199,19 +204,27 @@ describe('using, through the real services', () => {
       [person, { kind: 'used', consumer: 'session-2' }],
       [person, { kind: 'left', consumer: 'session-2' }],
     ])
+    expect(w.ports.selecting.at(-1)).toEqual({ consumer: 'session-2', drb: null, request: 'c2' })
   })
 
   it('answers a session that refuses as invalid, and the port that is not there as unavailable', async () => {
     const w = world()
     const drb = await w.make()
     w.ports.answers.select = { kind: 'refused', reason: 'archived' }
-    const refused = await w.call('use', { tenant: TENANT, drb, session: 'session-2' })
+    const refused = await w.call('use', {
+      tenant: TENANT,
+      drb,
+      session: 'session-2',
+      controlId: 'c1',
+    })
     expect(refused).toEqual({
       outcome: 'invalid',
       body: { code: 'refused-by-consumer', reason: 'archived', next: 'show says how it stands' },
     })
     w.ports.without('consumers')
-    expect(await w.call('use', { tenant: TENANT, drb, session: 'session-2' })).toEqual({
+    expect(
+      await w.call('use', { tenant: TENANT, drb, session: 'session-2', controlId: 'c1' }),
+    ).toEqual({
       outcome: 'basis-unavailable',
     })
   })
@@ -296,7 +309,7 @@ describe('closing, through the real services', () => {
       'release',
       { users: [], subscribers: [], schedules: [], unsettled: [] },
     ])
-    await w.call('use', { tenant: TENANT, drb, session: 'session-2' })
+    await w.call('use', { tenant: TENANT, drb, session: 'session-2', controlId: 'c1' })
     const stale = await w.call('release', { tenant: TENANT, drb, basis: impact.body.basis })
     const again = await w.call('impact', { tenant: TENANT, drb, action: 'release' })
     expect([stale.outcome, stale.body.code, stale.body.detail]).toEqual([

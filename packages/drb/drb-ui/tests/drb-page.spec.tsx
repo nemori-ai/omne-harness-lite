@@ -249,7 +249,12 @@ it('a session that cannot take it is said with the reason, and an answer that is
     expect(screen.getByText(text)).toBeTruthy()
   }
   expect(fake.sent.filter(each => each.name === 'use').map(each => each.body)).toEqual(
-    Array(3).fill({ tenant: expect.anything(), drb: SPRING.id, session: 'session-8' }),
+    Array(3).fill({
+      tenant: expect.anything(),
+      drb: SPRING.id,
+      session: 'session-8',
+      controlId: expect.any(String),
+    }),
   )
   expect(screen.queryByText('那个会话下一轮起用它。')).toBeNull()
 })
