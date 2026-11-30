@@ -49,12 +49,22 @@ async function inUse() {
   return { d, a, id, basis }
 }
 
-const STAYS = [
-  '成员本身：它们指向的东西不动',
-  '各会话的记录，以及经它发出的调用的结局',
-]
+const STAYS = ['成员本身：它们指向的东西不动', '各会话的记录，以及经它发出的调用的结局']
+
+const CARRIES =
+  '它还在用：删除带上释放的后果，下面这些会话不能再用它，订了它的收到已释放；它的说明与记录也没有了'
 
 describe('what a release or a delete would end, shown on its card', () => {
+  it('says a delete of a released one only takes away what it says and its record', async () => {
+    const { d, a, id, basis } = await inUse()
+    await a.ok('release', { drb: id, basis })
+    const deleting = (await a.ok('impact', { drb: id, action: 'delete' })).value.basis as string
+    expect((await described(d, 'delete', { drb: id, basis: deleting }))[2]).toEqual({
+      label: '后果',
+      value: '它已释放：只去掉它的说明与记录',
+    })
+  })
+
   it('names the sessions, the subscribers, the unsettled calls and what stays, on the current basis', async () => {
     const { d, id, basis } = await inUse()
     expect(await described(d, 'release', { drb: id, basis })).toEqual([
@@ -84,10 +94,9 @@ describe('what a release or a delete would end, shown on its card', () => {
   it('describes a delete the same way, and says so when the impact cannot be read', async () => {
     const { d, id } = await inUse()
     const deleting = (await caller(d).ok('impact', { drb: id, action: 'delete' })).value.basis
-    expect((await described(d, 'delete', { drb: id, basis: deleting }))[0]).toEqual({
-      label: '要做的',
-      value: '删除 DRB',
-    })
+    const rows = await described(d, 'delete', { drb: id, basis: deleting })
+    expect(rows[0]).toEqual({ label: '要做的', value: '删除 DRB' })
+    expect(rows[2]).toEqual({ label: '后果', value: CARRIES })
     const consumers = d.ports.ports().consumers
     if (consumers !== undefined)
       consumers.using = async () => ({ kind: 'unavailable', reason: 'the directory is down' })

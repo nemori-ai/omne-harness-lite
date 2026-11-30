@@ -627,6 +627,7 @@ export type Done = Readonly<{
 }>;
 export type ImpactView = Readonly<{
     action: 'release' | 'delete';
+    open: boolean;
     impact: Impact;
     basis: string;
     stays: readonly string[];

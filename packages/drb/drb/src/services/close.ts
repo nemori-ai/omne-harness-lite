@@ -18,10 +18,7 @@ import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import { liveOf, type DrbDependencies } from './context.ts'
 
 const RECORDS = 100_000
-const STAYS = [
-  '成员本身：它们指向的东西不动',
-  '各会话的记录，以及经它发出的调用的结局',
-]
+const STAYS = ['成员本身：它们指向的东西不动', '各会话的记录，以及经它发出的调用的结局']
 const digest = (text: string) => `sha256:${createHash('sha256').update(text).digest('hex')}`
 const ALREADY = (how: string) =>
   refusal(`already-${how}`, `this DRB is ${how} already`, 'nothing is left to do')
@@ -80,6 +77,7 @@ async function impactOf(
   asker: Asker,
   id: DrbId,
   action: 'release' | 'delete',
+  open: boolean,
 ): Promise<Outcome<ImpactView>> {
   const [operations, records] = await Promise.all([
     deps.store.operations(asker.tenant, id),
@@ -94,7 +92,7 @@ async function impactOf(
   const impact: Impact = { ...rest, unsettled: [...calls, ...blind] }
   const basis = digest(`${id}\n${canonicalImpact(action, impact)}`)
   const seenSeq = records.value.at(-1)?.seq ?? 0
-  return done({ action, impact, basis, stays: STAYS, seenSeq, calls })
+  return done({ action, open, impact, basis, stays: STAYS, seenSeq, calls })
 }
 
 /** Lets the kind of each member finish what the event asks; what does not finish is kept as pending and named. */
@@ -147,7 +145,7 @@ async function admitted(
   if (admission.kind === 'idempotent') return already(action)
   if (before.value?.life.state !== 'open')
     return { kind: 'admitted', before: before.value, view: undefined }
-  const now = await impactOf(deps, asker, id, action)
+  const now = await impactOf(deps, asker, id, action, true)
   return now.kind === 'done' ? { kind: 'admitted', before: before.value, view: now.value } : now
 }
 
@@ -215,7 +213,7 @@ export function createClose(deps: DrbDependencies) {
       if (admission.kind === 'refused') return refused(admission.refusal)
       if (admission.kind === 'idempotent' && action === 'release')
         return refused(ALREADY('released'))
-      return impactOf(deps, asker, id, action)
+      return impactOf(deps, asker, id, action, read.value?.life.state === 'open')
     },
     release: (asker: Asker, by: Actor, id: DrbId, basis: string) =>
       close(deps, 'release', asker, by, id, basis),

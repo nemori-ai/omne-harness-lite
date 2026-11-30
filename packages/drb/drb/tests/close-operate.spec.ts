@@ -93,6 +93,8 @@ describe('what the impact says', () => {
     valueOf(await operate(w, id, 'drafts.write'))
     w.ports.live.add('call-2')
     const view = valueOf(await w.services.close.impact(ASKER, id, 'release'))
+    expect(valueOf(await w.services.close.impact(ASKER, id, 'delete')).open).toBe(true)
+    expect(view.open).toBe(true)
     expect(view.stays).toEqual([
       '成员本身：它们指向的东西不动',
       '各会话的记录，以及经它发出的调用的结局',

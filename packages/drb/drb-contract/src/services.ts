@@ -118,6 +118,7 @@ export type Done = Readonly<{ call: string | null; result: Json; recalled: boole
 
 export type ImpactView = Readonly<{
   action: 'release' | 'delete'
+  open: boolean
   impact: Impact
   /** What the person confirms: the digest of the impact in its canonical text. */
   basis: string

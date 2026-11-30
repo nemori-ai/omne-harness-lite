@@ -21,6 +21,10 @@ function listed(label: string, values: readonly string[]): ReleaseRow {
   return { label, value: [...shown, `还有 ${String(sorted.length - shown.length)} 个`] }
 }
 
+const CARRIES =
+  '它还在用：删除带上释放的后果，下面这些会话不能再用它，订了它的收到已释放；它的说明与记录也没有了'
+const ONLY_ITSELF = '它已释放：只去掉它的说明与记录'
+
 function impactRows(outcome: DrbOutcome<ImpactView> | undefined, basis: string): ReleaseRow[] {
   if (outcome === undefined || outcome.kind !== 'done') {
     const why =
@@ -31,9 +35,10 @@ function impactRows(outcome: DrbOutcome<ImpactView> | undefined, basis: string):
           : 'DRB 现在答不出'
     return [{ label: '影响', value: clipped(`现在读不到：${why}`) }]
   }
-  const { impact } = outcome.value
+  const { impact, action, open } = outcome.value
   const current = outcome.value.basis === basis
   return [
+    ...(action === 'delete' ? [{ label: '后果', value: open ? CARRIES : ONLY_ITSELF }] : []),
     listed('受影响的会话', impact.users),
     listed('订阅者', impact.subscribers),
     listed('打算用它的日程', impact.schedules),
