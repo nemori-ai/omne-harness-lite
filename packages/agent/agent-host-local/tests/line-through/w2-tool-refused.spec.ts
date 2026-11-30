@@ -1,7 +1,57 @@
 // @module-tag slow
-import { expect, it } from 'vitest'
-import { entriesOf } from './loop-world.ts'
-import { openW2World, replyText, toolCallBlock } from './w2-world.ts'
+import { afterEach, expect, it } from 'vitest'
+import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { appendedTo, entriesOf, openLoop, silent } from './loop-world.ts'
+import { openW2World, replyText, toolCallBlock, type W2World } from './w2-world.ts'
+
+const worlds: W2World[] = []
+afterEach(async () => {
+  for (const world of worlds.splice(0)) await world.close()
+})
+
+const reader: LoopScript = async call => {
+  await call('take')
+  await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
+  return call('finish', 'read')
+}
+
+// A hand-over Tool cannot answer now is waited on and sent again as it was; only a definite refusal answers the call.
+it('waits on a Tool that cannot answer now and sends the same request again: the action is not refused', async () => {
+  const w = await openLoop(worlds, reader, {
+    model: silent,
+    tool: () => ({ content: [replyText('read', 'read')] }),
+  })
+  w.tools.invoke.once(async () => ({
+    kind: 'rejected',
+    failure: { kind: 'unavailable', dependency: 'tool', diagnostic: 'not now' },
+  }))
+  const landed = appendedTo(w)
+  await w.createSession('tool-unavailable')
+  await w.accept('in-1', 'read it')
+  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  const [first, again] = w.tools.invoke.calls
+  expect(w.tools.invoke.calls).toHaveLength(2)
+  expect(again).toEqual(first)
+  expect(landed.filter(entry => entry.kind === 'slot' || entry.kind === 'fed')).not.toContainEqual(
+    expect.objectContaining({ answer: expect.objectContaining({ kind: 'rejected' }) }),
+  )
+})
+
+it('takes a hand-over that throws as an unknown association, recognised by the same request: no node fault', async () => {
+  const w = await openLoop(worlds, reader, {
+    model: silent,
+    tool: () => ({ content: [replyText('read', 'read')] }),
+  })
+  w.tools.invoke.once(async () => {
+    throw new Error('the answer was lost on the way back')
+  })
+  await w.createSession('tool-throws')
+  await w.accept('in-1', 'read it')
+  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  const [first, again] = w.tools.invoke.calls
+  expect(w.tools.invoke.calls).toHaveLength(2)
+  expect(again).toEqual(first)
+})
 
 it('completes the Run after the Tool refused an action for good', async () => {
   const answer = Promise.withResolvers<void>()

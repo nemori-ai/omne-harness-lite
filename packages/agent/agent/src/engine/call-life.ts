@@ -180,8 +180,16 @@ export class CallLife<P, B extends ContentBlock> {
     const request = fixedRequestOf(kept.ok)
     if (request === null)
       throw new TypeError(`${effect.action} keeps a Tool request that is not one`)
-    const invoked = await this.host.deps.tools.invoke({ ...this.host.access, request })
+    // A hand-over whose answer is lost, or that Tool cannot answer now, is sent again as it was (Agent SPEC 245, 256).
+    const { tools } = this.host.deps
+    const lost = { kind: 'association-unknown' } as const
+    const invoked = await tools.invoke({ ...this.host.access, request }).catch(() => lost)
     if (invoked.kind === 'association-unknown') return 'idle'
+    if (invoked.kind === 'rejected' && invoked.failure.kind === 'unavailable') {
+      const { dependency: owner, diagnostic } = invoked.failure
+      const step = await this.host.unless({ kind: 'unavailable', owner, diagnostic })
+      return step === 'progress' || step === 'ended' ? 'idle' : step
+    }
     if (invoked.kind === 'rejected') return { kind: 'rejected', failure: invoked.failure }
     const association = invoked.kind === 'accepted' ? 'accepted' : 'unknown'
     return {
