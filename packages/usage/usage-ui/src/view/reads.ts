@@ -11,9 +11,13 @@ export type UsageClient = ClientOf<UsageProtocol>
 export type Loaded<T> =
   | Readonly<{ kind: 'loading' }>
   | Readonly<{ kind: 'ready'; value: T }>
-  | Readonly<{ kind: 'refused'; text: string }>
+  | Readonly<{ kind: 'refused'; outcome: string; text: string }>
 
-const REFUSALS: Readonly<Record<string, string>> = {
+/** The outcome the shell's tenant gets when it cannot be read; not one of the protocol's. */
+export const TENANT_UNREADABLE = 'tenant-unreadable'
+
+const REFUSALS: Readonly<Partial<Record<string, string>>> = {
+  [TENANT_UNREADABLE]: '外壳给的租户读不懂。',
   denied: '没有权限，或登录已失效。',
   'basis-unavailable': '服务端暂时读不出用量，稍后再试。',
   'not-found': '没有这个会话。',
@@ -24,8 +28,14 @@ const REFUSALS: Readonly<Record<string, string>> = {
   uncertain: '结果不确定，稍后刷新。',
 }
 
-export const refusalOf = (outcome: string): string =>
-  REFUSALS[outcome] ?? `读取没有成功（${outcome}）。`
+/** A refusal in words; an outcome outside the protocol is said plainly, its name kept for the detail. */
+export const refusalOf = (outcome: string): string => REFUSALS[outcome] ?? '读取没有成功。'
+
+export const refused = (outcome: string): Loaded<never> => ({
+  kind: 'refused',
+  outcome,
+  text: refusalOf(outcome),
+})
 
 const instantOf = (at: Date): Instant => {
   const parsed = parseInstant(at.toISOString())
@@ -55,22 +65,19 @@ export function createUsageReads(client: UsageClient, zone: () => string): Usage
   const once = <T>(key: string, read: () => Promise<Loaded<T>>): Promise<Loaded<T>> => {
     const known = cache.get(key) as Promise<Loaded<T>> | undefined
     if (known !== undefined) return known
-    const pending = read().catch((): Loaded<T> => ({
-      kind: 'refused',
-      text: refusalOf('unavailable'),
-    }))
+    const pending = read().catch((): Loaded<T> => refused('unavailable'))
     cache.set(key, pending)
     return pending
   }
   const answered = <T>(answer: { outcome: string; body?: unknown }): Loaded<T> =>
     answer.outcome === 'succeeded'
       ? { kind: 'ready', value: answer.body as T }
-      : { kind: 'refused', text: refusalOf(answer.outcome) }
+      : refused(answer.outcome)
   return {
     query: (tenantText, shape) =>
       once(JSON.stringify(['query', tenantText, shape]), async () => {
         const tenant = readTenantText(tenantText)
-        if (tenant === undefined) return { kind: 'refused', text: '外壳给的租户读不懂。' }
+        if (tenant === undefined) return refused(TENANT_UNREADABLE)
         const body: QueryBody = {
           tenant,
           scope:
@@ -87,7 +94,7 @@ export function createUsageReads(client: UsageClient, zone: () => string): Usage
     occupancy: (tenantText, session) =>
       once(JSON.stringify(['occupancy', tenantText, session]), async () => {
         const tenant = readTenantText(tenantText)
-        if (tenant === undefined) return { kind: 'refused', text: '外壳给的租户读不懂。' }
+        if (tenant === undefined) return refused(TENANT_UNREADABLE)
         return answered<Occupancy>(await client['read-context-occupancy']({ tenant, session }))
       }),
     refresh: () => {
@@ -103,15 +110,17 @@ export function createUsageReads(client: UsageClient, zone: () => string): Usage
   }
 }
 
-/** The answer to one read, read again on refresh; the last answer to the same question stays until the new one. */
+/** The answer to one read, read again on refresh; the last answer to a question of the same `family` stays until the
+ * new one is in, so a refresh or another range only settles what changed. */
 export function useLoaded<T>(
   reads: UsageReads,
   key: string,
   read: () => Promise<Loaded<T>>,
+  family: string = key,
 ): Loaded<T> {
   const [generation, setGeneration] = useState(reads.generation)
-  const [state, setState] = useState<Readonly<{ key: string; loaded: Loaded<T> }>>({
-    key: '',
+  const [state, setState] = useState<Readonly<{ family: string; loaded: Loaded<T> }>>({
+    family: '',
     loaded: { kind: 'loading' },
   })
   useEffect(() => reads.subscribe(() => setGeneration(reads.generation())), [reads])
@@ -119,11 +128,11 @@ export function useLoaded<T>(
   useEffect(() => {
     let live = true
     void read().then(loaded => {
-      if (live) setState({ key, loaded })
+      if (live) setState({ family, loaded })
     })
     return () => {
       live = false
     }
   }, [token])
-  return state.key === key ? state.loaded : { kind: 'loading' }
+  return state.family === family ? state.loaded : { kind: 'loading' }
 }

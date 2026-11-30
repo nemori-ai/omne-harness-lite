@@ -1,16 +1,31 @@
 import type { AttachedEntry, PointHost } from '@omne-harness/shell-contract'
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   IconButton,
+  InlineConfirm,
+  InlineNotice,
   MoreIcon,
+  PageColumn,
+  PageHeader,
   Segmented,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  useSettleCue,
   type SegmentedOption,
 } from '@omne-harness/ui-kit'
-import { Component, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   addTo,
   arrange,
@@ -30,7 +45,7 @@ import {
 import { RANGE_LABELS, RANGES, type RangeChoice } from '../model/range.ts'
 import { usageCard, usagePanel, usagePanelBar, usagePanelMenu } from '../parts.ts'
 import { usagePresentation, usageWidget, type WidgetSubject } from '../points.ts'
-import { ItemContext, PanelContext, type ItemValue } from './present.tsx'
+import { CardNote, ItemContext, NO_ITEM, PanelContext, type ItemValue } from './present.tsx'
 import type { UsageReads } from './reads.ts'
 
 import type { LayoutStore } from '../model/stored.ts'
@@ -53,9 +68,7 @@ class CardBoundary extends Component<
   }
   override render(): ReactNode {
     return this.state.failed ? (
-      <p className="usage-card-note" role="alert">
-        这张卡片出错了，别的卡片不受影响。
-      </p>
+      <InlineNotice tone="danger">这张卡片出错了，别的卡片不受影响。</InlineNotice>
     ) : (
       this.props.children
     )
@@ -67,8 +80,11 @@ const RANGE_OPTIONS: readonly SegmentedOption<RangeChoice>[] = RANGES.map(value 
   label: RANGE_LABELS[value],
 }))
 const WIDTH_LABELS: Readonly<Record<Width, string>> = { 1: '窄', 2: '中', 3: '宽' }
-const NO_ITEM: ItemValue = { presentation: null, report: () => undefined }
+const DEFAULT_PRESENTATION = '::default'
 
+type Edit = (next: Layout | undefined) => void
+
+/** The presentations registered for a shape, the card's default first. */
 function PresentationChoice({
   shell,
   shape,
@@ -81,24 +97,88 @@ function PresentationChoice({
   readonly onChange: (presentation: string | null) => void
 }): ReactNode {
   return usagePresentation.slot(shell, shape, {}, entries => (
-    <label className="usage-edit-field">
-      画法
-      <select
-        value={value ?? ''}
-        onChange={event => onChange(event.target.value === '' ? null : event.target.value)}
-      >
-        <option value="">缺省</option>
-        {entries.map(entry => (
-          <option key={entry.id} value={entry.id}>
-            {entry.label ?? entry.id}
-          </option>
-        ))}
-      </select>
-    </label>
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>画法</DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
+        <DropdownMenuRadioGroup
+          value={value ?? DEFAULT_PRESENTATION}
+          onValueChange={picked => onChange(picked === DEFAULT_PRESENTATION ? null : picked)}
+        >
+          <DropdownMenuRadioItem value={DEFAULT_PRESENTATION}>缺省</DropdownMenuRadioItem>
+          {entries.map(entry => (
+            <DropdownMenuRadioItem key={entry.id} value={entry.id}>
+              {entry.label ?? entry.id}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   ))
 }
 
-type Edit = (next: Layout | undefined) => void
+/** A card's `⋯` while editing: its place, its width, its presentation, and taking it off the panel. */
+function CardMenu({
+  shell,
+  layout,
+  placed,
+  label,
+  shape,
+  save,
+}: {
+  readonly shell: PointHost
+  readonly layout: Layout
+  readonly placed: Arranged
+  readonly label: string
+  readonly shape: Shape | undefined
+  readonly save: Edit
+}): ReactNode {
+  const { index, item } = placed
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton label={`编辑「${label}」`} size="icon-compact" className="usage-card-menu">
+          <MoreIcon aria-hidden="true" />
+        </IconButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem disabled={index === 0} onSelect={() => save(moveAt(layout, index, -1))}>
+          上移
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={index === layout.length - 1}
+          onSelect={() => save(moveAt(layout, index, 1))}
+        >
+          下移
+        </DropdownMenuItem>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>宽度</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <DropdownMenuRadioGroup
+              value={String(item.width)}
+              onValueChange={width => save(resizeAt(layout, index, Number(width) as Width))}
+            >
+              {WIDTHS.map(width => (
+                <DropdownMenuRadioItem key={width} value={String(width)}>
+                  {WIDTH_LABELS[width]}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        {shape === undefined ? null : (
+          <PresentationChoice
+            shell={shell}
+            shape={shape}
+            value={item.presentation}
+            onChange={value => save(presentAt(layout, index, value))}
+          />
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => save(removeAt(layout, index))}>去掉</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
 
 function CardSlot({
   shell,
@@ -119,78 +199,39 @@ function CardSlot({
   readonly editing: boolean
   readonly save: Edit
 }): ReactNode {
-  const { index } = placed
+  const node = useRef<HTMLElement>(null)
+  useSettleCue(node, placed.index, { disabled: !editing })
   const missing = entry === undefined
   return (
     <article
+      ref={node}
       className="usage-card"
       {...usageCard.props}
       data-width={placed.item.width}
       data-widget={placed.item.widget}
     >
+      {editing ? (
+        <CardMenu
+          shell={shell}
+          layout={layout}
+          placed={placed}
+          label={entry?.label ?? placed.item.widget}
+          shape={shape}
+          save={save}
+        />
+      ) : null}
       {missing ? (
-        <p className="usage-card-note">这张卡片不可用：带来它的模块不在了。</p>
+        <CardNote onDrop={item.remove}>这张卡片不可用：带来它的模块不在了。</CardNote>
       ) : (
         <ItemContext.Provider value={item}>
           <CardBoundary>{entry.node}</CardBoundary>
         </ItemContext.Provider>
       )}
-      {editing || missing ? (
-        <div
-          className="usage-edit"
-          role="group"
-          aria-label={`编辑「${entry?.label ?? placed.item.widget}」`}
-        >
-          {editing ? (
-            <>
-              <Button
-                variant="ghost"
-                disabled={index === 0}
-                onClick={() => save(moveAt(layout, index, -1))}
-              >
-                上移
-              </Button>
-              <Button
-                variant="ghost"
-                disabled={index === layout.length - 1}
-                onClick={() => save(moveAt(layout, index, 1))}
-              >
-                下移
-              </Button>
-              <label className="usage-edit-field">
-                宽度
-                <select
-                  value={placed.item.width}
-                  onChange={event =>
-                    save(resizeAt(layout, index, Number(event.target.value) as Width))
-                  }
-                >
-                  {WIDTHS.map(width => (
-                    <option key={width} value={width}>
-                      {WIDTH_LABELS[width]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {shape === undefined ? null : (
-                <PresentationChoice
-                  shell={shell}
-                  shape={shape}
-                  value={placed.item.presentation}
-                  onChange={value => save(presentAt(layout, index, value))}
-                />
-              )}
-            </>
-          ) : null}
-          <Button variant="ghost" onClick={() => save(removeAt(layout, index))}>
-            去掉
-          </Button>
-        </div>
-      ) : null}
     </article>
   )
 }
 
+/** The foot of the panel while editing: a card to add, and going back to the default, asked first. */
 function EditBar({
   layout,
   absent,
@@ -202,23 +243,28 @@ function EditBar({
 }): ReactNode {
   return (
     <footer className="usage-edit-bar">
-      <label className="usage-edit-field">
-        加一张卡片
-        <select
-          value=""
-          onChange={event => event.target.value !== '' && save(addTo(layout, event.target.value))}
-        >
-          <option value="">选一张</option>
-          {absent.map(entry => (
-            <option key={entry.id} value={entry.id}>
-              {entry.label ?? entry.id}
-            </option>
-          ))}
-        </select>
-      </label>
-      <Button variant="ghost" onClick={() => save(undefined)}>
+      {absent.length === 0 ? null : (
+        <Select key={layout.length} onValueChange={widget => save(addTo(layout, widget))}>
+          <SelectTrigger aria-label="加一张" size="sm">
+            <SelectValue placeholder="加一张" />
+          </SelectTrigger>
+          <SelectContent>
+            {absent.map(entry => (
+              <SelectItem key={entry.id} value={entry.id}>
+                {entry.label ?? entry.id}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      <InlineConfirm
+        tone="default"
+        confirmLabel="恢复缺省"
+        consequence="你摆的卡片、宽度与画法都会丢掉，回到缺省。"
+        onConfirm={() => save(undefined)}
+      >
         恢复缺省
-      </Button>
+      </InlineConfirm>
     </footer>
   )
 }
@@ -236,7 +282,7 @@ function PanelMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton label="更多操作" tooltipSide="bottom" {...usagePanelMenu.props}>
+        <IconButton label="更多" {...usagePanelMenu.props}>
           <MoreIcon aria-hidden="true" />
         </IconButton>
       </DropdownMenuTrigger>
@@ -247,6 +293,18 @@ function PanelMenu({
     </DropdownMenu>
   )
 }
+
+/** Each card's key is its widget, counted when the layout holds it twice, so a move keeps what the card holds. */
+function keysOf(layout: Layout): readonly string[] {
+  const seen = new Map<string, number>()
+  return layout.map(item => {
+    const count = seen.get(item.widget) ?? 0
+    seen.set(item.widget, count + 1)
+    return `${item.widget}#${String(count)}`
+  })
+}
+
+export const USAGE_PAGE_DESCRIPTION = '这个租户用掉的 token、费用、模型请求与工具执行，按时间段看。'
 
 export function Panel({
   shell,
@@ -266,8 +324,9 @@ export function Panel({
   const [range, setRange] = useState<RangeChoice>('week')
   const [user, setUser] = useState<Layouts>(() => sources.store.read())
   const [editing, setEditing] = useState(false)
-  const [shapes, setShapes] = useState<Readonly<Record<number, Shape>>>({})
+  const [shapes, setShapes] = useState<Readonly<Record<string, Shape>>>({})
   const layout = layoutOf(position, { module: sources.module, assembly: sources.assembly, user })
+  const keys = keysOf(layout)
   const subject: WidgetSubject = useMemo(() => ({ session, range }), [session, range])
   const panel = useMemo(() => ({ shell, reads, tenant }), [shell, reads, tenant])
   const save: Edit = next => {
@@ -278,66 +337,74 @@ export function Panel({
   }
   const items = useMemo(
     () =>
-      layout.map((item, index) => ({
+      layout.map((item, index): ItemValue => ({
         presentation: item.presentation,
-        report: (shape: Shape) =>
-          setShapes(known => (known[index] === shape ? known : { ...known, [index]: shape })),
+        report: (shape: Shape) => {
+          const key = keys[index] ?? ''
+          setShapes(known => (known[key] === shape ? known : { ...known, [key]: shape }))
+        },
+        remove: () => save(removeAt(layout, index)),
+        forget: () => save(presentAt(layout, index, null)),
       })),
-    [layout],
+    [layout, user],
   )
+  const bar =
+    position === 'status' ? null : (
+      <div className="usage-panel-bar" {...usagePanelBar.props}>
+        <Segmented label="时间段" value={range} onValueChange={setRange} options={RANGE_OPTIONS} />
+        <PanelMenu
+          editing={editing}
+          onEdit={() => setEditing(on => !on)}
+          onRefresh={() => reads.refresh()}
+        />
+      </div>
+    )
+  const cards = usageWidget.slot(shell, position, subject, entries => {
+    const byId = new Map(entries.map(entry => [entry.id, entry]))
+    return (
+      <>
+        <div className="usage-grid">
+          {arrange(layout, new Set(byId.keys())).map(placed => {
+            const key = keys[placed.index] ?? placed.item.widget
+            return (
+              <CardSlot
+                key={key}
+                shell={shell}
+                layout={layout}
+                placed={placed}
+                entry={byId.get(placed.item.widget)}
+                shape={shapes[key]}
+                item={items[placed.index] ?? NO_ITEM}
+                editing={editing}
+                save={save}
+              />
+            )
+          })}
+        </div>
+        {editing ? (
+          <EditBar
+            layout={layout}
+            absent={entries.filter(entry => !layout.some(item => item.widget === entry.id))}
+            save={save}
+          />
+        ) : null}
+      </>
+    )
+  })
+  const own = { ...usagePanel.props, 'data-position': position, 'data-editing': editing }
   return (
     <PanelContext.Provider value={panel}>
-      <section
-        className="usage-panel"
-        {...usagePanel.props}
-        data-position={position}
-        data-editing={editing}
-      >
-        {position === 'status' ? null : (
-          <header className="usage-panel-bar" {...usagePanelBar.props}>
-            <Segmented
-              label="时间段"
-              value={range}
-              onValueChange={setRange}
-              options={RANGE_OPTIONS}
-            />
-            <PanelMenu
-              editing={editing}
-              onEdit={() => setEditing(on => !on)}
-              onRefresh={() => reads.refresh()}
-            />
-          </header>
-        )}
-        {usageWidget.slot(shell, position, subject, entries => {
-          const byId = new Map(entries.map(entry => [entry.id, entry]))
-          return (
-            <>
-              <div className="usage-grid">
-                {arrange(layout, new Set(byId.keys())).map(placed => (
-                  <CardSlot
-                    key={`${placed.index}:${placed.item.widget}`}
-                    shell={shell}
-                    layout={layout}
-                    placed={placed}
-                    entry={byId.get(placed.item.widget)}
-                    shape={shapes[placed.index]}
-                    item={items[placed.index] ?? NO_ITEM}
-                    editing={editing}
-                    save={save}
-                  />
-                ))}
-              </div>
-              {editing ? (
-                <EditBar
-                  layout={layout}
-                  absent={entries.filter(entry => !layout.some(item => item.widget === entry.id))}
-                  save={save}
-                />
-              ) : null}
-            </>
-          )
-        })}
-      </section>
+      {position === 'tenant' ? (
+        <PageColumn className="usage-panel" {...own}>
+          <PageHeader title="用量" description={USAGE_PAGE_DESCRIPTION} actions={bar} />
+          {cards}
+        </PageColumn>
+      ) : (
+        <section className="usage-panel" {...own}>
+          {bar}
+          {cards}
+        </section>
+      )}
     </PanelContext.Provider>
   )
 }

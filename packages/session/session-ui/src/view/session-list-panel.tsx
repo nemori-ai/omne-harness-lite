@@ -122,20 +122,29 @@ function Panel({
   const place = useNewSessionWorkspace(places, tenant)
   return (
     <div className="omne-session-sidebar" {...sessionList.props}>
-      <Button
-        variant="ghost"
-        className="omne-sessions-new"
-        {...sessionListNew.props}
-        disabled={state.kind === 'creating'}
-        onClick={() => {
-          driver.createSession(place.workspace === undefined ? {} : { workspace: place.workspace })
-          onShow()
-        }}
-      >
-        <AddIcon aria-hidden="true" />
-        <span>新建会话</span>
-      </Button>
-      {place.picker}
+      <div className="omne-sessions-new-row">
+        <Button
+          variant="ghost"
+          className="omne-sessions-new"
+          {...sessionListNew.props}
+          disabled={state.kind === 'creating'}
+          onClick={() => {
+            driver.createSession(
+              place.workspace === undefined ? {} : { workspace: place.workspace },
+            )
+            onShow()
+          }}
+        >
+          <AddIcon aria-hidden="true" />
+          <span>新建会话</span>
+          {place.place === null ? null : (
+            <span className="omne-sessions-new-place" aria-hidden="true">
+              {place.place}
+            </span>
+          )}
+        </Button>
+        {place.picker}
+      </div>
       <SessionListView
         list={list}
         current={current}

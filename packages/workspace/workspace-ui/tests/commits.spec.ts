@@ -35,32 +35,73 @@ const GRANT: Pending = {
 const REMOVE: Pending = { ...GRANT, name: 'remove' } as Pending
 
 describe('a commit on a workspace and what a person is told', () => {
-  it('says each answer, and asks for the list again only when something changed', async () => {
-    const cases: [Pending, Readonly<{ outcome: string; body?: unknown }>, string, boolean][] = [
-      [REGISTER, { outcome: 'succeeded', body: {} }, '已登记', true],
-      [REGISTER, { outcome: 'no-change', body: {} }, '这个目录已经登记过了', true],
-      [GRANT, { outcome: 'no-change', body: {} }, '对方已经是参与者了', true],
-      [REMOVE, { outcome: 'no-change', body: {} }, '对方本来就不在这个工作区里', true],
+  it('says each answer in its tone, a code it does not know only in the detail, and asks for the list again only when something changed', async () => {
+    type Case = [Pending, Readonly<{ outcome: string; body?: unknown }>, object]
+    const cases: Case[] = [
+      [
+        REGISTER,
+        { outcome: 'succeeded', body: {} },
+        { text: '已登记', tone: 'neutral', changed: true },
+      ],
+      [
+        REGISTER,
+        { outcome: 'no-change', body: {} },
+        { text: '这个目录已经登记过了', tone: 'neutral', changed: true },
+      ],
+      [
+        GRANT,
+        { outcome: 'no-change', body: {} },
+        { text: '对方已经是参与者了', tone: 'neutral', changed: true },
+      ],
+      [
+        REMOVE,
+        { outcome: 'no-change', body: {} },
+        { text: '对方本来就不在这个工作区里', tone: 'neutral', changed: true },
+      ],
       [
         REGISTER,
         { outcome: 'invalid', body: { reason: 'occupied' } },
-        '没有登记：这个目录已经属于另一个工作区',
-        false,
+        { text: '没有登记：这个目录已经属于另一个工作区', tone: 'danger', changed: false },
       ],
-      [GRANT, { outcome: 'invalid', body: { reason: 'brand-new' } }, '没有授予：brand-new', false],
+      [
+        GRANT,
+        { outcome: 'invalid', body: { reason: 'brand-new' } },
+        {
+          text: '没有授予：服务端给的原因认不出',
+          tone: 'danger',
+          changed: false,
+          detail: 'brand-new',
+        },
+      ],
       [
         REMOVE,
         { outcome: 'conflict', body: {} },
-        '没有移除：和同时进行的改动冲突，读一遍再试',
-        false,
+        { text: '没有移除：和同时进行的改动冲突，读一遍再试', tone: 'danger', changed: false },
       ],
-      [GRANT, { outcome: 'denied' }, '没有授予：没有权限', false],
-      [REMOVE, { outcome: 'basis-unavailable' }, '没有移除：依据暂时读不到', false],
-      [REGISTER, { outcome: 'protocol-rejected' }, '没有登记成：protocol-rejected', false],
+      [
+        GRANT,
+        { outcome: 'denied' },
+        { text: '没有授予：没有权限', tone: 'danger', changed: false },
+      ],
+      [
+        REMOVE,
+        { outcome: 'basis-unavailable' },
+        { text: '没有移除：依据暂时读不到，稍后再试', tone: 'caution', changed: false },
+      ],
+      [
+        REGISTER,
+        { outcome: 'protocol-rejected' },
+        {
+          text: '没有登记成：服务端的答复认不出',
+          tone: 'danger',
+          changed: false,
+          detail: 'protocol-rejected',
+        },
+      ],
     ]
-    for (const [pending, answer, text, changed] of cases) {
+    for (const [pending, answer, told] of cases) {
       const { client, calls } = clientOf([answer])
-      expect(await commit(client, pending), text).toEqual({ text, changed, pending: null })
+      expect(await commit(client, pending)).toEqual({ ...told, pending: null })
       expect(calls).toEqual([[pending.name, pending.body]])
     }
   })
@@ -69,6 +110,7 @@ describe('a commit on a workspace and what a person is told', () => {
     const done = clientOf([{ outcome: 'unknown' }], [{ outcome: 'succeeded', body: {} }])
     expect(await commit(done.client, GRANT)).toEqual({
       text: '查过了：已授予',
+      tone: 'neutral',
       changed: true,
       pending: null,
     })
@@ -79,12 +121,14 @@ describe('a commit on a workspace and what a person is told', () => {
     const lost = clientOf(['throw'], [{ outcome: 'not-committed', body: {} }])
     expect(await commit(lost.client, REMOVE)).toEqual({
       text: '查过了：没有移除成',
+      tone: 'danger',
       changed: false,
       pending: null,
     })
     const still = clientOf([{ outcome: 'unknown' }], ['throw'])
     expect(await commit(still.client, REGISTER)).toEqual({
-      text: '不知道登记成没有，可以再查一次',
+      text: '不知道登记成没有',
+      tone: 'unknown',
       changed: false,
       pending: REGISTER,
     })

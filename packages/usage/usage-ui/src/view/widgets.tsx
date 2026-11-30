@@ -6,8 +6,12 @@ import {
   formatAmount,
   formatNumber,
   formatPercent,
+  InlineNotice,
+  LoadingState,
+  RetryIcon,
   StatBlock,
   UNKNOWN_TEXT,
+  type NoticeTone,
 } from '@omne-harness/ui-kit'
 import { encodeInstant, type Instant } from '@omne-harness/utc-instant'
 import type { Layouts, Position, Width } from '../model/layout.ts'
@@ -26,7 +30,7 @@ import {
 } from '../model/shapes.ts'
 import { usageWidget, type WidgetSubject } from '../points.ts'
 import { Present, usePanel } from './present.tsx'
-import { useLoaded, type Loaded } from './reads.ts'
+import { refused, TENANT_UNREADABLE, useLoaded, type Loaded } from './reads.ts'
 
 const dateOf = (at: unknown): Date => new Date(encodeInstant(at as Instant))
 const dayLabel = new Intl.DateTimeFormat('zh-CN', { month: '2-digit', day: '2-digit' })
@@ -49,10 +53,46 @@ function useQuery(subject: WidgetSubject, groupBy: QueryBody['groupBy']) {
   const { reads, tenant } = usePanel()
   const window = windowOf(subject.range, new Date())
   const shape = { session: subject.session, window, groupBy }
-  const loaded = useLoaded(reads, JSON.stringify(['query', tenant, shape]), () =>
-    reads.query(tenant, shape),
+  const loaded = useLoaded(
+    reads,
+    JSON.stringify(['query', tenant, shape]),
+    () => reads.query(tenant, shape),
+    JSON.stringify(['query', tenant, subject.session, groupBy]),
   )
   return { loaded, window }
+}
+
+/** The tone of each reason a card could not be read; the ones that may pass by themselves can be tried again. */
+const REFUSED_TONE: Readonly<Partial<Record<string, NoticeTone>>> = {
+  denied: 'neutral',
+  'not-found': 'neutral',
+  unsupported: 'neutral',
+  uncertain: 'neutral',
+  'basis-unavailable': 'caution',
+  unavailable: 'caution',
+  limited: 'caution',
+  invalid: 'danger',
+  [TENANT_UNREADABLE]: 'danger',
+}
+const RETRIED: ReadonlySet<string> = new Set(['basis-unavailable', 'unavailable'])
+
+function Refused({
+  outcome,
+  text,
+}: Readonly<{ outcome: string; text: string }>): React.JSX.Element {
+  const { reads } = usePanel()
+  const tone = REFUSED_TONE[outcome]
+  return (
+    <InlineNotice
+      tone={tone ?? 'danger'}
+      {...(tone === undefined ? { detail: outcome } : {})}
+      {...(RETRIED.has(outcome)
+        ? { action: { label: '重试', icon: RetryIcon, onClick: () => reads.refresh() } }
+        : {})}
+    >
+      {text}
+    </InlineNotice>
+  )
 }
 
 function Waiting<T>({
@@ -66,9 +106,13 @@ function Waiting<T>({
 }): React.JSX.Element {
   if (loaded.kind === 'ready') return <>{children(loaded.value)}</>
   return (
-    <div className="usage-card-wait" role="status" aria-label={label}>
+    <div className="usage-card-wait" role="group" aria-label={label}>
       <span className="usage-card-title">{label}</span>
-      <span>{loaded.kind === 'loading' ? '正在读取……' : loaded.text}</span>
+      {loaded.kind === 'loading' ? (
+        <LoadingState label="正在读取……" />
+      ) : (
+        <Refused outcome={loaded.outcome} text={loaded.text} />
+      )}
     </div>
   )
 }
@@ -208,9 +252,7 @@ function Occupancy({ subject }: { readonly subject: WidgetSubject }): React.JSX.
   const { reads, tenant } = usePanel()
   const session = subject.session
   const loaded = useLoaded(reads, JSON.stringify(['occupancy', tenant, session]), () =>
-    session === null
-      ? Promise.resolve({ kind: 'refused' as const, text: '没有会话。' })
-      : reads.occupancy(tenant, session),
+    session === null ? Promise.resolve(refused('not-found')) : reads.occupancy(tenant, session),
   )
   const reading =
     loaded.kind === 'ready'
