@@ -51,14 +51,10 @@ export class InboxHub {
   }
 
   #standingReader(tenant: TenantId): StandingReader {
-    const ops = this.#deps.client as Readonly<Record<string, unknown>>
+    const { client } = this.#deps
     return async () => {
-      const list = ops['list-standing']
-      if (typeof list !== 'function') return ABSENT
-      return (list as (body: unknown) => Promise<StandingAnswer>)({
-        tenant,
-        recipient: { kind: 'person' },
-      })
+      const list = client['list-standing']
+      return list === undefined ? ABSENT : list({ tenant, recipient: { kind: 'person' } })
     }
   }
 

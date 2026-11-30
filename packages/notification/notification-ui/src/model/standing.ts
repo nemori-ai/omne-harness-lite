@@ -1,16 +1,7 @@
-import type { NotificationSummaryBody } from '@omne-harness/notification-protocol'
+import type { NotificationStandingBody } from '@omne-harness/notification-protocol'
 
 /** One thing a source says is open now and that is for the person, as the protocol lists it. */
-export type StandingEntry = Readonly<{
-  id: string
-  source: string
-  type: string
-  subject: string | null
-  title: string
-  locator: Readonly<{ kind: string; ref: string }> | null
-  since: NotificationSummaryBody['acceptedAt']
-  level: 'weak' | 'strong'
-}>
+export type StandingEntry = NotificationStandingBody
 
 /** `absent`: the server has no such operation or the caller may not read, so the panel draws nothing of it. */
 export type Standing =
