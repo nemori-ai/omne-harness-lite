@@ -28,15 +28,15 @@ export const STANDING_WORDS: Readonly<Record<ScheduleCard['standing'], string>> 
   terminallyInvalidated: '永久失效',
 }
 
-export function authorText(author: ScheduleCard['author']): string {
-  switch (author.kind) {
-    case 'human':
-      return '你'
-    case 'agent':
-      return `agent（会话 ${author.session}）`
-    case 'system':
-      return '系统'
-  }
+export function authorText(author: Exclude<ScheduleCard['author'], { kind: 'agent' }>): string {
+  return author.kind === 'human' ? '你' : '系统'
+}
+
+const SHORT_SESSION = 8
+
+export function sessionText(session: string, title: string | null | undefined): string {
+  if (title !== null && title !== undefined && title !== '') return `「${title}」`
+  return session.slice(0, SHORT_SESSION)
 }
 
 /** A local date-time of the tenant's zone, as a person reads it: `2026-11-30 17:00`. */
@@ -44,10 +44,13 @@ export function localText(local: string): string {
   return local.replace('T', ' ').replace(/:00$/, '')
 }
 
-/** The next time as a person reads it; a schedule not in effect has none, whatever the answer carries. */
-export function nextText(schedule: Pick<ScheduleCard, 'control' | 'next'>): string {
+export const BLOCKED_NEXT = '接上后再算'
+
+/** The next time as a person reads it: none for a schedule not in effect, none known for a blocked one. */
+export function nextText(schedule: Pick<ScheduleCard, 'control' | 'standing' | 'next'>): string {
   if (schedule.control === 'paused') return '暂停中'
   if (schedule.control !== 'active' || schedule.next === null) return '没有下一次'
+  if (schedule.standing === 'blocked') return BLOCKED_NEXT
   return localText(schedule.next.local)
 }
 
@@ -67,9 +70,12 @@ export function unplannedText(control: ScheduleCard['control']): string | undefi
 }
 
 /** The calendar and version an upcoming time's working days came from; none when its days need no calendar. */
-export function calendarText(item: Upcoming): string | undefined {
-  return item.calendar === null ? undefined : `（${item.calendar}，版本 ${item.version ?? '未知'}）`
+export function calendarText(item: Pick<Upcoming, 'calendar' | 'version'>): string | undefined {
+  return item.calendar === null ? undefined : `${item.calendar}，版本 ${item.version ?? '未知'}`
 }
+
+export const sameBasis = (a: Upcoming, b: Upcoming): boolean =>
+  a.calendar === b.calendar && a.version === b.version
 
 /** What a schedule says of itself when it is not the normal one, in effect and able to run on time: the word its
  * row and its record both write, and the tone the record gives it. */

@@ -327,3 +327,111 @@ it('E6 a frame of observe-jobs reads the runs and the record again, behind what 
   expect(happened().children).toHaveLength(1)
   expect(fake.calls.filter(call => call.operation === 'read-schedule')).toHaveLength(2)
 })
+
+const DIRECT = {
+  kind: 'direct',
+  row: 'direct:1',
+  at: instant('2026-11-30T10:00:00Z'),
+  job: { ...CARD, job: 'job_2', origin: 'human', outcome: 'failed' },
+}
+
+it('E7 a Job started directly has its row: a word in place of the time, its state and one fact, and it opens', async () => {
+  const fake = await withRuns([DIRECT, SLOT])
+  const rows = [...happened().children].map(child => child.textContent)
+  expect(rows[0]).toBe('直接发起失败用时 12 分钟')
+  fireEvent.click(screen.getByRole('button', { name: /^直接发起/ }))
+  const read = await fake.next('read-job')
+  expect(read.body).toMatchObject({ job: 'job_2' })
+  await answer(read, { outcome: 'succeeded', body: { ...JOB, job: 'job_2', local: null } })
+  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('直接发起的作业')
+})
+
+it('E8 an earlier page in flight is reading under the rows; one that cannot be read says why and reads again on 重试', async () => {
+  const fake = await withRuns([SLOT], 'c2')
+  act(() => inView.enter())
+  const more = await fake.next('list-jobs')
+  expect(screen.getByRole('status', { name: '读取中' })).toBeTruthy()
+  await answer(more, { outcome: 'unavailable' })
+  expect(happened().children).toHaveLength(1)
+  const notice = screen.getByRole('alert')
+  expect(notice.textContent).toContain('读不出：连不上服务端。')
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  const again = await fake.next('list-jobs')
+  expect(again.body).toMatchObject({ cursor: 'c2' })
+  await answer(again, { outcome: 'succeeded', body: { items: [SKIPPED], next: null } })
+  expect(happened().children).toHaveLength(2)
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('E9 a blocked schedule with nothing happened says that time is held up, not that it has not come', async () => {
+  const fake = await opened({
+    ...DETAIL,
+    standing: 'blocked',
+    reasons: ['carrier-missing:notification'],
+    next: {
+      at: instant('2026-11-30T12:40:00Z'),
+      local: '2026-11-30T20:40:00',
+      calendar: null,
+      version: null,
+    },
+  })
+  await answer(await fake.next('list-jobs'), {
+    outcome: 'succeeded',
+    body: { items: [], next: null },
+  })
+  expect(screen.queryByText('还没有到点。')).toBeNull()
+  expect(
+    screen.getByText('2026-11-30 20:40 这一次受阻；接上之后，受阻的这一段按漏过处理。'),
+  ).toBeTruthy()
+  expect(screen.getByLabelText('日程详情').textContent).toContain('下一次接上后再算')
+})
+
+it('E10 the runs come with the record, and while the next times are read they keep the room of the times asked for', async () => {
+  const fake = createFakeClient<Client>(OPERATIONS)
+  render(<SchedulePage client={fake.client} tenant={TENANT} />)
+  await answer(await fake.next('list-schedules'), {
+    outcome: 'succeeded',
+    body: { items: [MONTHLY], next: null },
+  })
+  fireEvent.click(screen.getByRole('button', { name: /^月报提醒/ }))
+  expect(document.querySelector('#schedule-runs')).toBeNull()
+  expect(screen.getAllByRole('status', { name: '读取中' })).toHaveLength(1)
+  await answer(await fake.next('read-schedule'), { outcome: 'succeeded', body: DETAIL })
+  const room = document.querySelector<HTMLElement>('#schedule-runs h3 + div')!
+  expect(room.style.minBlockSize).toBe('calc(5 * (1lh + var(--spacing)) - var(--spacing))')
+  await answer(await fake.next('preview'), {
+    outcome: 'succeeded',
+    body: { upcoming: [], complete: true },
+  })
+  expect(room.style.minBlockSize).toBe('')
+})
+
+it('J5 a cancel that finds the Job concluded says so, not that it cannot be seen, and the Job is read again', async () => {
+  const fake = await withRuns([SLOT])
+  await openJob(fake)
+  fireEvent.click(screen.getByRole('button', { name: '取消这一次' }))
+  fireEvent.click(screen.getAllByRole('button', { name: '取消这一次' }).at(-1)!)
+  const done = { ...JOB, state: 'concluded', outcome: 'succeeded' }
+  await answer(await fake.next('cancel-job'), {
+    outcome: 'succeeded',
+    body: { changed: false, job: done },
+  })
+  await answer(await fake.next('read-job'), { outcome: 'succeeded', body: done })
+  expect(screen.getByText('这一次已经收场了，不用再取消。')).toBeTruthy()
+  expect(screen.queryByText('看不到这份作业。')).toBeNull()
+  expect(screen.getByLabelText('作业详情').textContent).toContain('状态完成')
+})
+
+it.each([
+  [{ outcome: 'not-visible', body: {} }, '看不到这份作业。'],
+  [{ outcome: 'denied' }, '这次登录不能取消这份作业。'],
+  [{ outcome: 'protocol-rejected' }, '取消没有发出：服务端不认这次请求。'],
+])('J6 a cancel answered %o says %s', async (reply, text) => {
+  const fake = await withRuns([SLOT])
+  await openJob(fake)
+  fireEvent.click(screen.getByRole('button', { name: '取消这一次' }))
+  fireEvent.click(screen.getAllByRole('button', { name: '取消这一次' }).at(-1)!)
+  await answer(await fake.next('cancel-job'), reply)
+  expect(screen.getByText(text)).toBeTruthy()
+  expect(screen.queryByText('没有收到确定的答复')).toBeNull()
+})

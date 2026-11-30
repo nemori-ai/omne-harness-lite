@@ -48,12 +48,36 @@ function hintOf(calendar: Calendar, item: Health | undefined): string {
   return `${calendar.timezone} · ${version} · ${coverage}`
 }
 
+type Fact = readonly [term: string, value: string, original?: string]
+
+const CAUGHT: readonly (readonly [RegExp, string])[] = [
+  [/fetch failed|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ECONNRESET|network/i, '连不上来源'],
+  [/timed? ?out|ETIMEDOUT|abort/i, '来源没有及时答复'],
+]
+
+/** A source's own reason in a person's words; one it cannot say plainly is 「取不到」, the source's words kept for the
+ * tooltip. */
+export function sourceReason(reason: string | null): Readonly<{ text: string; original?: string }> {
+  if (reason === null) return { text: '没有给出原因' }
+  const status = /\b(?:HTTP|status)\D{0,3}(\d{3})\b/i.exec(reason)
+  if (status !== null) return { text: `来源答了 ${status[1]}`, original: reason }
+  const caught = CAUGHT.find(([pattern]) => pattern.test(reason))
+  return { text: caught?.[1] ?? '取不到', original: reason }
+}
+
 /** Which sources failed and why, how many runs failed in a row, then the domain's own words. */
-function factsOf(item: Health): readonly (readonly [string, string])[] {
+function factsOf(item: Health): readonly Fact[] {
   return [
     ...item.sources
       .filter(source => source.observation === 'failed')
-      .map(source => [source.source, source.reason ?? '没有给出原因'] as const),
+      .map(source => {
+        const said = sourceReason(source.reason)
+        const fact: Fact =
+          said.original === undefined
+            ? [source.source, said.text]
+            : [source.source, said.text, said.original]
+        return fact
+      }),
     ...(item.consecutiveFailures > 0
       ? [['连续失败', `${item.consecutiveFailures} 次`] as const]
       : []),
@@ -86,11 +110,11 @@ function CalendarRow({
       hint={hintOf(calendar, health)}
       notice={
         facts.length === 0 ? undefined : (
-          <Disclosure label="来源">
+          <Disclosure label={word === 'failed' ? '为什么失败' : '说明'}>
             <FactList aria-label={`${title}的来源`}>
-              {facts.map(([term, value], at) => (
+              {facts.map(([term, value, original], at) => (
                 <FactRow key={at} term={term}>
-                  {value}
+                  {original === undefined ? value : <span title={original}>{value}</span>}
                 </FactRow>
               ))}
             </FactList>

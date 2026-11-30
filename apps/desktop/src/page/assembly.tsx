@@ -179,7 +179,12 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
       createHumanInterventionUiModule({ sessionDock, sessionTitles: sessionTitlesKey }),
       createGoalUiModule({ sessionSide, conversation: conversationTarget }),
       notificationUiModule,
-      createScheduleUiModule({ releaseDetail, conversation: conversationTarget, sessionStatus }),
+      createScheduleUiModule({
+        releaseDetail,
+        conversation: conversationTarget,
+        sessionStatus,
+        sessionTitles: sessionTitlesKey,
+      }),
       calendarUiModule,
       assetsUiModule,
       createMcpUiModule({
