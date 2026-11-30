@@ -58,8 +58,27 @@ function canonicalObject(value: object): string {
   if (isJudgedModelRequest(value)) judgedTexts.set(value, text)
   return text
 }
+const judgedDigests = new WeakMap<object, string>()
 export function digest(value: unknown): string {
-  return createHash('sha256').update(canonical(value)).digest('hex')
+  if (!isJudgedModelRequest(value))
+    return createHash('sha256').update(canonical(value)).digest('hex')
+  const known = judgedDigests.get(value)
+  if (known !== undefined) return known
+  const made = createHash('sha256').update(canonical(value)).digest('hex')
+  judgedDigests.set(value, made)
+  return made
+}
+export function writeFingerprint(fields: unknown): string {
+  const named =
+    typeof fields === 'object' && fields !== null && !Array.isArray(fields)
+      ? Object.fromEntries(
+          Object.entries(fields).map(([key, value]) => [
+            key,
+            isJudgedModelRequest(value) ? { judged: digest(value) } : value,
+          ]),
+        )
+      : fields
+  return digest({ version: 2, fields: named })
 }
 export function modelRequestDigest(request: FixedModelRequest): string {
   return digest(request)
