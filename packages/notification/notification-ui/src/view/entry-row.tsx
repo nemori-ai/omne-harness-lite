@@ -194,14 +194,63 @@ export function EntryRow(props: EntryRowProps): JSX.Element {
   )
 }
 
+type Until = ReturnType<typeof snoozedUntil>
+
+/** The line under the title: the source, how long ago, the settled state, and until when it is put off. */
+function RowMeta(props: Pick<EntryRowProps, 'entry' | 'source'> & { until: Until }) {
+  const { entry, source, until } = props
+  const label = stateOf(entry)
+  return (
+    <p className="notification-meta">
+      {source === undefined ? null : `${source} · `}
+      <Ago at={encodeInstant(entry.acceptedAt)} />
+      {label === null ? null : (
+        <>
+          {' · '}
+          <StateWord state={label} />
+        </>
+      )}
+      {until === null ? null : (
+        <>
+          {' · 稍后再提醒 · '}
+          <time dateTime={encodeInstant(until)}>{formatInstant(encodeInstant(until))}</time>
+        </>
+      )}
+    </p>
+  )
+}
+
+type RowActionsProps = Pick<EntryRowProps, 'entry' | 'driver'> &
+  Readonly<{ marking: State['marking'][string] | undefined; snoozed: boolean }>
+
+function RowActions({ entry, driver, marking, snoozed }: RowActionsProps) {
+  const key = keyOf(entry)
+  return (
+    <span className="notification-actions" {...notificationRowActions.props}>
+      {actionsOf(entry).map(([operation, name, Glyph]) => (
+        <IconButton
+          key={operation}
+          label={name}
+          size="icon-compact"
+          aria-busy={marking === operation || undefined}
+          onClick={() => driver.mark(key, operation)}
+        >
+          {marking === operation ? <LoadingIndicator size="sm" /> : <Glyph aria-hidden="true" />}
+        </IconButton>
+      ))}
+      {driver.canSnooze() && isOpen(entry) ? (
+        <SnoozeMenu rowKey={key} driver={driver} busy={marking === 'snooze'} snoozed={snoozed} />
+      ) : null}
+    </span>
+  )
+}
+
 function RowBody({ entry, source, state, driver }: EntryRowProps): JSX.Element {
   const key = keyOf(entry)
   const marking = state.marking[key]
   const notice = state.notices[key]
   const opened = state.opened?.key === key ? state.opened : null
-  const label = stateOf(entry)
   const until = snoozedUntil(entry, wallNow())
-  const snoozable = driver.canSnooze() && isOpen(entry)
   return (
     <>
       <div className="notification-head" {...(opened === null && { 'data-glide-row': '' })}>
@@ -218,48 +267,9 @@ function RowBody({ entry, source, state, driver }: EntryRowProps): JSX.Element {
           >
             {entry.title}
           </Button>
-          <p className="notification-meta">
-            {source === undefined ? null : `${source} · `}
-            <Ago at={encodeInstant(entry.acceptedAt)} />
-            {label === null ? null : (
-              <>
-                {' · '}
-                <StateWord state={label} />
-              </>
-            )}
-            {until === null ? null : (
-              <>
-                {' · 稍后再提醒 · '}
-                <time dateTime={encodeInstant(until)}>{formatInstant(encodeInstant(until))}</time>
-              </>
-            )}
-          </p>
+          <RowMeta entry={entry} source={source} until={until} />
         </div>
-        <span className="notification-actions" {...notificationRowActions.props}>
-          {actionsOf(entry).map(([operation, name, Glyph]) => (
-            <IconButton
-              key={operation}
-              label={name}
-              size="icon-compact"
-              aria-busy={marking === operation || undefined}
-              onClick={() => driver.mark(key, operation)}
-            >
-              {marking === operation ? (
-                <LoadingIndicator size="sm" />
-              ) : (
-                <Glyph aria-hidden="true" />
-              )}
-            </IconButton>
-          ))}
-          {snoozable ? (
-            <SnoozeMenu
-              rowKey={key}
-              driver={driver}
-              busy={marking === 'snooze'}
-              snoozed={until !== null}
-            />
-          ) : null}
-        </span>
+        <RowActions entry={entry} driver={driver} marking={marking} snoozed={until !== null} />
       </div>
       {notice === undefined && opened === null ? null : (
         <div className="notification-more">

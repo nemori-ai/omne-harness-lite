@@ -195,6 +195,26 @@ describe('the driver of the preferences of one tenant', () => {
     expect(driver.getState().subscriptions.status).toBe('loading')
   })
 
+  it('reads the agent it is told to look at, and reads it again on retry only after it could not be read', async () => {
+    const { fake, driver } = await ready()
+    const agent = { tenant, recipient: { kind: 'agent', ref: 'ses_1' } }
+    driver.pickAgent('ses_1')
+    const first = await fake.next('read-strategy')
+    expect(first.body).toEqual(agent)
+    first.answer({ outcome: 'unavailable' })
+    await tick()
+    expect(driver.getState().agent?.read.status).toBe('unreadable')
+    driver.retryAgent()
+    const second = await fake.next('read-strategy')
+    expect(second.body).toEqual(agent)
+    second.answer(ok(strategyBody(TIERED, { ceiling: { windowMs: 60_000, max: 1 } })))
+    await tick()
+    expect(driver.getState().agent?.read.value?.ceiling).toEqual({ windowMs: 60_000, max: 1 })
+    driver.retryAgent()
+    await tick()
+    expect(fake.calls.filter(call => call.operation === 'read-strategy')).toHaveLength(3)
+  })
+
   it('sends nothing after it is disposed', async () => {
     const { fake, driver } = await ready()
     const before = fake.calls.length

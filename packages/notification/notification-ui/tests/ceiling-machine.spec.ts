@@ -175,3 +175,36 @@ describe('writing the wake ceiling, the way of every write', () => {
     ])
   })
 })
+
+describe('the landings of ceilings and answers that find nobody', () => {
+  it('each agent has a landing of its own, apart from every other landing', () => {
+    expect(ceilingLanding('a')).toBe('["ceiling","a"]')
+    expect(ceilingLanding('a')).not.toBe(ceilingLanding('b'))
+    const both = run([put('a', HOUR), put('b', TWO)], READY)
+    expect(both.effects).toEqual([
+      {
+        kind: 'write',
+        landing: ceilingLanding('a'),
+        write: { kind: 'ceiling', agent: 'a', ceiling: HOUR },
+      },
+      {
+        kind: 'write',
+        landing: ceilingLanding('b'),
+        write: { kind: 'ceiling', agent: 'b', ceiling: TWO },
+      },
+    ])
+  })
+
+  it('an answer for an agent while none is looked at changes nothing it shows and does not throw', () => {
+    const waiting = run([put('a', TWO)], INITIAL).state
+    const settled = run([written('a', ok(TWO))], waiting).state
+    expect(seen(settled)).toBeNull()
+    expect(settled.attachments[ceilingLanding('a')]).toEqual({ kind: 'settled' })
+    const unknown = run([written('a', { outcome: 'unknown' })], waiting)
+    expect(unknown.effects).toEqual([])
+    expect(unknown.state.attachments[ceilingLanding('a')]).toEqual({
+      kind: 'failed',
+      text: TEXTS.unknown,
+    })
+  })
+})
