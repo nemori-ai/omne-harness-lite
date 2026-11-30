@@ -7000,6 +7000,9 @@ importers:
       '@omne-harness/client-assembly':
         specifier: workspace:*
         version: link:../../access/client-assembly
+      '@omne-harness/json-text':
+        specifier: workspace:*
+        version: link:../../common/json-text
       '@omne-harness/notification-protocol':
         specifier: workspace:*
         version: link:../notification-protocol

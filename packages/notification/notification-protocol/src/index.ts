@@ -9,3 +9,10 @@ export {
   type NotificationSummaryBody,
   type NotificationViewBody,
 } from './notification-protocol.ts'
+export {
+  TIERED_STRATEGY_KIND,
+  isTieredParams,
+  type TieredParamsBody,
+  type TieredSchedule,
+  type TieredScope,
+} from './tiered-params.ts'
