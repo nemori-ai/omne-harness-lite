@@ -535,7 +535,6 @@ export function NarrowNavigation(props: SidebarProps & { covering: (open: boolea
     <Toward.Provider value="right">
       <aside
         className="shell-sidebar"
-        {...shellSidebar.props}
         data-keyboard-region="sidebar"
         tabIndex={-1}
         data-width="sheet"
@@ -564,6 +563,7 @@ export function NarrowNavigation(props: SidebarProps & { covering: (open: boolea
           <SheetContent
             side="right"
             className="shell-sheet"
+            {...shellSidebar.props}
             closeLabel={SHEET_LABEL}
             aria-describedby={undefined}
           >

@@ -5,6 +5,14 @@
   color: var(--omne-ink-primary);
 }
 
+.omne-figure-count {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  overflow: visible;
+}
+
 .omne-figure-paper {
   position: absolute;
   display: block;
@@ -60,6 +68,7 @@
 }
 
 .omne-figure-carried .omne-figure-ink,
+.omne-figure-carried .omne-figure-count,
 .omne-figure-journeys .omne-figure-ink,
 .omne-motes {
   filter: drop-shadow(

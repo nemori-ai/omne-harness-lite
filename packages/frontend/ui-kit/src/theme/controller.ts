@@ -17,6 +17,29 @@ export const THEME_SWITCHING_CLASS = 'theme-switching'
 
 export const COLOR_SCHEME_QUERY = '(prefers-color-scheme: dark)'
 
+type Frozen = ThemeRoot['classList']
+
+const holds = new WeakMap<Frozen, number>()
+
+const nextFrame = (callback: () => void): void => void requestAnimationFrame(callback)
+
+export function freezeTransitions(root: Pick<ThemeRoot, 'classList'>, frame = nextFrame): void {
+  const { classList } = root
+  const hold = (holds.get(classList) ?? 0) + 1
+  holds.set(classList, hold)
+  classList.add(THEME_SWITCHING_CLASS)
+  frame(() =>
+    frame(() => {
+      if (holds.get(classList) === hold) thawTransitions(root)
+    }),
+  )
+}
+
+function thawTransitions({ classList }: Pick<ThemeRoot, 'classList'>): void {
+  holds.delete(classList)
+  classList.remove(THEME_SWITCHING_CLASS)
+}
+
 export function resolveTheme(preference: ThemeChoice, systemPrefersDark: boolean): ResolvedTheme {
   if (preference !== 'system') return preference
   return systemPrefersDark ? 'dark' : 'light'
@@ -44,12 +67,11 @@ class PageThemeController implements ThemeController {
   private readonly onSystemChange = (): void => void this.paint()
   private preference: ThemeChoice = 'system'
   private following = false
-  private frozen = false
 
   public constructor(input: ThemeControllerInput) {
     this.input = input
     this.root = input.root ?? document.documentElement
-    this.frame = input.frame ?? (callback => void requestAnimationFrame(callback))
+    this.frame = input.frame ?? nextFrame
   }
 
   public start(): ResolvedTheme {
@@ -67,7 +89,7 @@ class PageThemeController implements ThemeController {
 
   public dispose(): void {
     this.follow(false)
-    this.thaw()
+    thawTransitions(this.root)
   }
 
   private apply(preference: ThemeChoice): ResolvedTheme {
@@ -78,22 +100,10 @@ class PageThemeController implements ThemeController {
 
   private paint(): ResolvedTheme {
     const resolved = resolveTheme(this.preference, this.input.system?.matches ?? true)
-    if (this.root.dataset.theme !== resolved) this.freeze()
+    if (this.root.dataset.theme !== resolved) freezeTransitions(this.root, this.frame)
     this.root.dataset.theme = resolved
     this.root.dataset.themePreference = this.preference
     return resolved
-  }
-
-  private freeze(): void {
-    this.root.classList.add(THEME_SWITCHING_CLASS)
-    if (this.frozen) return
-    this.frozen = true
-    this.frame(() => this.frame(() => this.thaw()))
-  }
-
-  private thaw(): void {
-    this.frozen = false
-    this.root.classList.remove(THEME_SWITCHING_CLASS)
   }
 
   private follow(wanted: boolean): void {

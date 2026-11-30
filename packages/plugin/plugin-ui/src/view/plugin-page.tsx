@@ -32,6 +32,7 @@ import {
   useSyncExternalStore,
   type JSX,
   type KeyboardEvent,
+  type ReactNode,
 } from 'react'
 import type {
   DeclaredSettings,
@@ -84,7 +85,11 @@ export function PluginPage({
   return <PluginBody view={view} declared={declared} pointAt={pointAt} go={go} data={data} />
 }
 
-type Declared = (name: string) => DeclaredSettings
+export type Declared = (name: string) => DeclaredSettings
+
+export type Kind = Readonly<{ category: string; title: string }>
+
+const PLUGIN_KIND: Kind = { category: PLUGIN_CATEGORY, title: PLUGIN_TITLE }
 
 type BodyProps = Readonly<{
   view: PluginView
@@ -157,6 +162,7 @@ function PluginBody({ view, declared, pointAt, go, data }: BodyProps): JSX.Eleme
       {entry !== undefined && (
         <PluginReading
           key={entry.row.name}
+          kind={PLUGIN_KIND}
           entry={entry}
           view={view}
           declared={declared}
@@ -258,7 +264,9 @@ const NO_SUBSCRIBE = () => () => undefined
 const READING_DECLARED = { kind: 'reading' } as const
 const NOTHING_READ = () => READING_DECLARED
 
-type ReadingProps = Readonly<{
+export type ReadingProps = Readonly<{
+  kind: Kind
+  facts?: ReactNode
   entry: PluginEntry
   view: PluginView
   declared: Declared
@@ -267,10 +275,19 @@ type ReadingProps = Readonly<{
   onBack: () => void
 }>
 
-function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps): JSX.Element {
+export function PluginReading({
+  kind,
+  facts,
+  entry,
+  view,
+  declared,
+  go,
+  data,
+  onBack,
+}: ReadingProps): JSX.Element {
   const { row, settings, action } = entry
   const own = useDeclared(declared, row.name)
-  const OwnRow = own.Row
+  const nothingToSet = settings.length === 0 && own.keys.length === 0
   const kept = useKept(data, row.name)
   const [clearing, setClearing] = useState(false)
   const title = row.summary?.title ?? row.name
@@ -306,7 +323,7 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
       <ReadingToolbar
         name={
           <>
-            {PLUGIN_TITLE}
+            {kind.title}
             <span aria-hidden="true"> › </span>
             {title}
           </>
@@ -354,32 +371,31 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
         {publisher !== undefined && (
           <p className="plugin-view-description">{publishedBy(publisher)}</p>
         )}
+        {facts}
         <ActionLine action={action} confirm={() => view.confirmAsset(row.name)} />
         {troubled === true && (
           <InlineNotice tone="caution" role="status">
             <p>有一处没有生效，原因写在那一样下面。别的照常。</p>
           </InlineNotice>
         )}
-        <h3 className="plugin-view-section">它带来了什么</h3>
-        <p className="plugin-view-hint">
-          一起生效，一起收回，不能单独启用或禁用；要停一个工具，把这份{PLUGIN_TITLE}
-          的权限设成「不允许」。
-        </p>
+        <h3 className="plugin-view-section">
+          {kind === PLUGIN_KIND ? '它带来了什么' : '它改的地方'}
+        </h3>
+        {kind === PLUGIN_KIND && (
+          <p className="plugin-view-hint">
+            一起生效，一起收回，不能单独启用或禁用；要停一个工具，把这份{PLUGIN_TITLE}
+            的权限设成「不允许」。
+          </p>
+        )}
         <Brought told={told} enabled={row.enabled} go={go} />
-        <h3 className="plugin-view-section">设置与权限</h3>
-        {!row.enabled ? (
-          <p className="plugin-view-hint">启用之后，它的设置与权限才生效，也在这里改。</p>
-        ) : settings.length === 0 && own.keys.length === 0 ? (
-          <p className="plugin-view-hint">它带来的东西都没有要设的。</p>
-        ) : (
-          <ul className="plugin-view-settings">
-            {settings
-              .filter(setting => setting.view.kind === 'permission')
-              .map(setting => (
-                <Row key={setting.key} rowKey={setting.key} />
-              ))}
-            {OwnRow !== undefined && own.keys.map(key => <OwnRow key={key} rowKey={key} />)}
-          </ul>
+        {(kind === PLUGIN_KIND || !nothingToSet) && (
+          <SettingsSection
+            enabled={row.enabled}
+            nothingToSet={nothingToSet}
+            permissions={settings.filter(setting => setting.view.kind === 'permission')}
+            Row={Row}
+            own={own}
+          />
         )}
         <KeptSection amount={kept.amount} />
       </ReadingDocument>
@@ -418,6 +434,39 @@ function ActionLine({
   if (action.kind !== 'unknown') return null
   const again = action.confirming ? undefined : { label: '再确认一次', onClick: confirm }
   return <NoticeLine notice={action.notice} action={again} />
+}
+
+function SettingsSection({
+  enabled,
+  nothingToSet,
+  permissions,
+  Row,
+  own,
+}: Readonly<{
+  enabled: boolean
+  nothingToSet: boolean
+  permissions: PluginEntry['settings']
+  Row: PluginView['Row']
+  own: ReturnType<typeof useDeclared>
+}>): JSX.Element {
+  const OwnRow = own.Row
+  return (
+    <>
+      <h3 className="plugin-view-section">设置与权限</h3>
+      {!enabled ? (
+        <p className="plugin-view-hint">启用之后，它的设置与权限才生效，也在这里改。</p>
+      ) : nothingToSet ? (
+        <p className="plugin-view-hint">它带来的东西都没有要设的。</p>
+      ) : (
+        <ul className="plugin-view-settings">
+          {permissions.map(setting => (
+            <Row key={setting.key} rowKey={setting.key} />
+          ))}
+          {OwnRow !== undefined && own.keys.map(key => <OwnRow key={key} rowKey={key} />)}
+        </ul>
+      )}
+    </>
+  )
 }
 
 function Brought({

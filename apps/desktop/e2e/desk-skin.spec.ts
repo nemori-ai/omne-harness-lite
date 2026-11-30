@@ -30,7 +30,7 @@ async function wear(page: Page, choice: keyof typeof SPACING | typeof BUILTIN): 
   const radio = page.getByRole('radio', { name: choice })
   await expect(radio).toBeEnabled({ timeout: 30_000 })
   await radio.click()
-  await expect(page.locator('label.plugin-skin', { has: radio })).toContainText('在用', {
+  await expect(page.locator('li.plugin-skin', { has: radio })).toContainText('在用', {
     timeout: 30_000,
   })
 }
@@ -166,7 +166,7 @@ test('穿着皮肤把形拖出窗口还是皮肤的样子；在窗口里换一�
     await expect.poll(async () => (await deskWindow(app))?.visible).toBe(false)
     await expect(page.getByRole('button', { name: '新建会话' })).toBeEnabled({ timeout: 30_000 })
     await expect(recall(page)).toHaveCount(0)
-    expect(await accentOf(page)).toBe(seaAccent)
+    await expect.poll(() => accentOf(page), { timeout: 30_000 }).toBe(seaAccent)
     await liftOut(page)
     const shown = await deskShown(app)
     await expect(figureOn(shown).locator('[data-e2e-skin="sea"]')).toHaveCount(1)

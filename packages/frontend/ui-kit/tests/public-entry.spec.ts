@@ -235,6 +235,7 @@ const REST = [
   'createThemeController',
   'formatInstant',
   'formatRelative',
+  'freezeTransitions',
   'joinFacts',
   'markSurfaceArrival',
   'objectPart',

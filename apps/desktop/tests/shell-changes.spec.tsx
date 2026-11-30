@@ -183,6 +183,30 @@ describe('the sheet of the changes', () => {
     expect(told).toHaveBeenCalledTimes(2)
   })
 
+  it('holds every transition still for two frames each time it writes a new sheet, as a new theme does (UR-0680)', () => {
+    const frames: (() => void)[] = []
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback))
+    let listener: ((css: string) => void) | undefined
+    const sheet = {
+      get: () => EMPTY,
+      set: () => undefined,
+      subscribe(next: (css: string) => void) {
+        listener = next
+        return () => void (listener = undefined)
+      },
+    }
+    const root = document.documentElement
+    const stop = adoptChanges(document, sheet)
+    listener?.(GREEN)
+    expect(root.classList.contains('theme-switching')).toBe(true)
+    frames.shift()?.()
+    expect(root.classList.contains('theme-switching')).toBe(true)
+    frames.shift()?.()
+    expect(root.classList.contains('theme-switching')).toBe(false)
+    stop()
+    vi.unstubAllGlobals()
+  })
+
   it('a token of the interface is a name under --omne- that the root of the page gives a value', () => {
     document.documentElement.style.setProperty('--omne-accent', '#123')
     document.documentElement.style.setProperty('--kami-ink', '#000')

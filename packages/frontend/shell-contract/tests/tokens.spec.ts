@@ -6,6 +6,7 @@ import {
   changesOn,
   definePart,
   tenantScope,
+  tokensPutBy,
   valueFault,
   type PartDeclaration,
 } from '@omne-harness/shell-contract'
@@ -132,6 +133,21 @@ describe('tokens put on a part', () => {
       layouts: {},
       side: 'start',
       app: {},
+    })
+  })
+
+  it('reads back, by the part, the tokens one module put, and none of another (tokensPutBy)', async () => {
+    const w = await world()
+    await place(w.root, 'brand', ctx => {
+      ctx.shell.putTokens('shell.app', { '--omne-accent': '#0a7' }, alice)
+      ctx.shell.putTokens('notes.composer.send', { '--omne-radius-control': '999px' }, alice)
+    })
+    await place(w.root, 'other', ctx => {
+      ctx.shell.putTokens('notes.composer.send', { '--omne-accent': '#f00' }, alice)
+    })
+    expect(tokensPutBy(w.shell.registry(), fiber => fiber.startsWith('brand'))).toEqual({
+      'shell.app': { '--omne-accent': '#0a7' },
+      'notes.composer.send': { '--omne-radius-control': '999px' },
     })
   })
 

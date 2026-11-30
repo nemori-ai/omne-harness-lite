@@ -158,9 +158,9 @@ describe('外壳：没起来的', () => {
 
   it('底停掉了一份 plugin：写明是哪一份、为什么停、怎样放开；放开了这句话就走', async () => {
     const t = await setup({ login: 'signed-in' })
-    act(() => t.root.shell.markStart('plugin:fancy@0123456789abcdef', 'held'))
+    act(() => t.root.shell.markStart('plugin:fancy@0123456789abcdef', 'held', '皮肤「fancy」'))
     expect(screen.getByRole('alert').textContent).toBe(
-      'plugin:fancy@0123456789abcdef 连着两次让应用起不来，已经停掉。换一版，或者不再装它，就放开。',
+      '皮肤「fancy」 连着两次让应用起不来，已经停掉。换一版，或者禁用再启用，就再试一次。',
     )
     act(() => t.root.shell.markStart('plugin:fancy@0123456789abcdef', 'gone'))
     expect(screen.queryByRole('alert')).toBeNull()

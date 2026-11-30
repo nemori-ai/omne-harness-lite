@@ -7,7 +7,7 @@ import { useSizeFactor } from '../size/use-size-factor.ts'
 import { type Doing, type FigureMoment } from './body.ts'
 import { dataApart } from './data-apart.ts'
 import { FigureReach, placeAt, useFollowing, useOnlyFigure } from './figure-stage.tsx'
-import { FigureInk } from './figure-ink.tsx'
+import { FigureCount, FigureInk } from './figure-ink.tsx'
 import { FigureJourneys } from './figure-journeys.tsx'
 import { LooseStore, type LooseHands, type LooseMode, type LooseWhere } from './loose.ts'
 import { FIGURE_SIZE } from './store.ts'
@@ -48,7 +48,7 @@ function Carried({
     'piece',
     'figure',
     { size, phase: PHASE[mode], hover: false, doing: doing ?? 'idle', waiting },
-    () => <FigureInk body={store.body} size={size} />,
+    () => <FigureInk body={store.body} size={size} tone="ink" />,
   )
   const carried = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -65,6 +65,7 @@ function Carried({
     >
       <FigureReach store={store} />
       {body}
+      <FigureCount body={store.body} size={size} />
     </div>
   )
 }

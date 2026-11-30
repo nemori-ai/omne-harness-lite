@@ -162,6 +162,7 @@ export {
   colorSchemeQuery,
   type ColorSchemeQuery,
   createThemeController,
+  freezeTransitions,
   resolveTheme,
   type ResolvedTheme,
   type ThemeChoice,

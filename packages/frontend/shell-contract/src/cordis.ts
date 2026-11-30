@@ -53,7 +53,16 @@ import {
 } from './change.ts'
 import { GRANTS_ITSELF } from './closed.ts'
 import type { FigureBoard, FigureReport } from './figure-store.ts'
-import type { Described, Fallen, Hosted, ScopeSource, ShellLogin, Trouble } from './host.ts'
+import {
+  FELL_BACK,
+  type Described,
+  type DrawnAt,
+  type Fallen,
+  type Hosted,
+  type ScopeSource,
+  type ShellLogin,
+  type Trouble,
+} from './host.ts'
 import {
   protocolClientOf,
   pointReader,
@@ -174,7 +183,8 @@ export abstract class ShellService extends Service implements ShellSlots {
   private readonly watchers = new Set<Watcher>()
   private readonly required = new Map<string, Readonly<Record<string, Reference>>>()
   private readonly adoptionWatchers = new Set<() => void>()
-  private readonly fell = new Map<string, Fallen['why']>()
+  private readonly fell = new Map<string, Omit<Fallen, 'name'>>()
+  private readonly fellBack = new Map<string, Readonly<{ at: DrawnAt; still: () => boolean }>>()
   private readonly changeWatchers = new Set<() => void>()
   private worn: string | undefined
   private readonly personKeySources: PersonKeys[] = []
@@ -311,7 +321,19 @@ export abstract class ShellService extends Service implements ShellSlots {
           ...(closed !== null && { closed }),
         }))
         .sort((left, right) => (left.name < right.name ? -1 : 1)),
-      troubles: this.troubles(),
+      troubles: [
+        ...this.troubles(),
+        ...Array.from(this.fellBack.values())
+          .filter(({ still }) => still())
+          .map(({ at: { point, key } }) => ({
+            point,
+            key,
+            id: '',
+            at: [],
+            given: FELL_BACK,
+            allows: 'a drawing that draws without throwing: the built-in is drawn there instead',
+          })),
+      ],
     }
   }
 
@@ -465,6 +487,7 @@ export abstract class ShellService extends Service implements ShellSlots {
       () => this.changes().renders.get(part),
       render => render(given),
       builtIn,
+      { point: RENDER_POINT, key: part },
     )
   }
 
@@ -480,6 +503,7 @@ export abstract class ShellService extends Service implements ShellSlots {
       () => this.drawingAt(point, key, lookScope(tenant(), this.worn)),
       render => frame(render({ scope: tenant(), subject: subject as never, generic })),
       generic,
+      { point, key },
     )
   }
 
@@ -498,14 +522,26 @@ export abstract class ShellService extends Service implements ShellSlots {
     pick: () => D | undefined,
     put: (drawing: D) => ReactNode,
     fallback: () => ReactNode,
+    at?: DrawnAt,
   ): ReactNode {
     const drawing = pick()
     if (drawing === undefined) return fallback()
     try {
       return put(drawing)
     } catch {
+      if (at !== undefined) this.fellBackAt(at, () => pick() === drawing)
       return fallback()
     }
+  }
+
+  /** A drawing threw where it drew: the built-in is drawn there instead, and the tree says so while that drawing still stands there. */
+  protected fellBackAt(at: DrawnAt, still: () => boolean): void {
+    const known = `${at.point}\n${at.key}`
+    if (this.fellBack.get(known)?.still() === true) return
+    this.fellBack.set(known, { at, still })
+    queueMicrotask(() => {
+      for (const listener of Array.from(this.adoptionWatchers)) listener()
+    })
   }
 
   watchChanges(listener: () => void): () => void {
@@ -569,16 +605,16 @@ export abstract class ShellService extends Service implements ShellSlots {
   }
 
   fallen(): readonly Fallen[] {
-    return Array.from(this.fell, ([name, why]) => ({ name, why })).sort((left, right) =>
+    return Array.from(this.fell, ([name, fallen]) => ({ name, ...fallen })).sort((left, right) =>
       left.name < right.name ? -1 : 1,
     )
   }
 
-  markStart(name: string, outcome: Fallen['why'] | 'started' | 'gone'): void {
-    const before = this.fell.get(name)
+  markStart(name: string, outcome: Fallen['why'] | 'started' | 'gone', label?: string): void {
+    const before = this.fell.get(name)?.why
     const after = outcome === 'threw' || outcome === 'held' ? outcome : undefined
     if (after === undefined) this.fell.delete(name)
-    else this.fell.set(name, after)
+    else this.fell.set(name, { why: after, ...(label !== undefined && { label }) })
     if (after === 'threw') this.ctx.logger.warn(`shell: the module ${name} threw while it started`)
     if (after === before) return
     for (const listener of Array.from(this.adoptionWatchers)) listener()
