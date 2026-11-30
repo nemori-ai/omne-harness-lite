@@ -75,6 +75,7 @@ it('declares its twenty-two parts, whether or not the protocol is served', async
     ['notification.page.standing', 'notification.page'],
     ['notification.page.standing.row', 'notification.page.standing'],
     ['notification.preferences', 'notification.page'],
+    ['notification.preferences.ceiling', 'notification.preferences.pane'],
     ['notification.preferences.destinations.add', 'notification.preferences.pane'],
     ['notification.preferences.destinations.row', 'notification.preferences.pane'],
     ['notification.preferences.pane', 'notification.preferences'],

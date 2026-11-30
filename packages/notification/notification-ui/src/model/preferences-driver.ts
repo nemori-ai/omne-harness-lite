@@ -60,6 +60,15 @@ export class PreferencesDriver {
     this.dispatch({ kind: 'retry', pane })
   }
 
+  /** Looks at one entrusted agent, by the reference of its session; the agent looked at before is let go. */
+  pickAgent(ref: string): void {
+    this.dispatch({ kind: 'pick-agent', ref })
+  }
+
+  retryAgent(): void {
+    this.dispatch({ kind: 'retry-agent' })
+  }
+
   write(write: Write): void {
     this.dispatch({ kind: 'write', write })
   }
@@ -79,7 +88,15 @@ export class PreferencesDriver {
 
   #run(effect: Effect): void {
     if (effect.kind === 'read') this.#read(effect.pane, effect.token)
-    else
+    else if (effect.kind === 'read-agent') {
+      const target = {
+        tenant: this.#tenant,
+        recipient: { kind: 'agent', ref: effect.ref },
+      } as const
+      void notSent(() => this.#client['read-strategy'](target)).then(answer =>
+        this.dispatch({ kind: 'agent-read', token: effect.token, answer }),
+      )
+    } else
       void this.#send(effect.write).then(answer =>
         this.dispatch({ kind: 'written', landing: effect.landing, ...answer } as Written),
       )
@@ -157,6 +174,14 @@ export class PreferencesDriver {
           client['remove-destination']({ ...target, id: write.id }),
         )
         return { write: write.kind, answer }
+      }
+      case 'ceiling': {
+        const body = {
+          tenant: this.#tenant,
+          recipient: { kind: 'agent', ref: write.agent },
+          ceiling: write.ceiling,
+        } as const
+        return { write: write.kind, answer: await notSent(() => client['set-wake-ceiling'](body)) }
       }
     }
   }

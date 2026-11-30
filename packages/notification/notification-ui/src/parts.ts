@@ -177,6 +177,15 @@ export const notificationStrategyQuiet = definePart({
   when: '策略里有安静时段时',
 })
 
+export const notificationCeiling = definePart({
+  name: 'notification.preferences.ceiling',
+  label: '给 agent 的叫醒上界',
+  summary: '挑一个受托 agent，看与改它在一个窗口里至多被叫醒几次',
+  within: 'notification.preferences.pane',
+  depths: ['tokens', 'style'],
+  when: '有会话界面时',
+})
+
 export const notificationStanding = definePart({
   name: 'notification.page.standing',
   label: '要你处理',
@@ -218,4 +227,5 @@ export const notificationParts = [
   notificationStrategy,
   notificationStrategyBatch,
   notificationStrategyQuiet,
+  notificationCeiling,
 ] as const

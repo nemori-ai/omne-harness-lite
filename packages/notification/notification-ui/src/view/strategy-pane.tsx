@@ -44,6 +44,7 @@ import {
   notificationStrategyBatch,
   notificationStrategyQuiet,
 } from '../parts.ts'
+import { CeilingSection } from './ceiling-section.tsx'
 import { Landed } from './landed.tsx'
 import { blockReadOf, type PaneProps } from './pane.ts'
 import { DraftField } from './strategy-field.tsx'
@@ -56,8 +57,22 @@ const IN_USE = '强通知或归批还在用这一批'
 
 type Change = (params: Params) => void
 
-export function StrategyPane({ driver, state }: PaneProps): JSX.Element {
+export function StrategyPane(props: PaneProps): JSX.Element {
+  const { driver, state } = props
   const shown = shownStrategyOf(state)
+  return (
+    <>
+      <Own driver={driver} state={state} shown={shown} />
+      <CeilingSection {...props} />
+    </>
+  )
+}
+
+function Own({
+  driver,
+  state,
+  shown,
+}: Pick<PaneProps, 'driver' | 'state'> & { shown: Strategy | null }) {
   return (
     <ReadBlock read={blockReadOf(state.strategy)} onRetry={() => driver.retry('strategy')}>
       {() =>
