@@ -1,5 +1,13 @@
-import { SESSION_MODES_PUBLICATION } from '@omne-harness/session-adapters'
-import { sessionInquiryBinding } from '@omne-harness/session-adapters/cordis'
+import {
+  SESSION_MODES_PUBLICATION,
+  SESSION_WORKING_DIRECTORY,
+  SESSION_WORKING_DIRECTORY_BEFORE_DRB,
+} from '@omne-harness/session-adapters'
+import {
+  sessionInquiryBinding,
+  workingDirectoryDescriptor,
+  workingDirectoryModelBinding,
+} from '@omne-harness/session-adapters/cordis'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -216,6 +224,29 @@ it('restores the exact adopted modes binding without declaring a stateful block'
     adoptedContextDefinitions.binding({
       ...ref,
       definition: { ...ref.definition, digest: 'wrong' },
+    }),
+  ).toBeUndefined()
+})
+
+it('a session that registered the working directory before a DRB could be selected keeps its binding and its block', () => {
+  const before = {
+    owner: '@omne-harness/session-adapters',
+    name: 'session.working-directory',
+    revision: '2',
+    digest: 'sha256:7aa57b0505ab9fca91098b66228a74b461fcc5188e376278a37c9d1657db9af2',
+  }
+  expect(SESSION_WORKING_DIRECTORY_BEFORE_DRB).toEqual(before)
+  for (const definition of [before, SESSION_WORKING_DIRECTORY]) {
+    const ref = { definition, key: workingDirectoryModelBinding.key }
+    const need = workingDirectoryModelBinding.need.name
+    expect(adoptedContextDefinitions.binding({ ...ref, need })).toBe(workingDirectoryModelBinding)
+    expect(adoptedContextDefinitions.declaration(ref)).toBe(workingDirectoryDescriptor)
+  }
+  const other = { ...before, revision: '1' }
+  expect(
+    adoptedContextDefinitions.declaration({
+      definition: other,
+      key: workingDirectoryDescriptor.key,
     }),
   ).toBeUndefined()
 })

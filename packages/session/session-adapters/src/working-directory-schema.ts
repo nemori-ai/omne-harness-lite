@@ -58,3 +58,11 @@ export const SESSION_WORKING_DIRECTORY: Adoption = Object.freeze({
     .update(JSON.stringify(z.toJSONSchema(workingDirectorySchema)))
     .digest('hex')}`,
 })
+
+/** The block as sessions created before a DRB could be selected registered it: every value of that revision is a value of this one. */
+export const SESSION_WORKING_DIRECTORY_BEFORE_DRB: Adoption = Object.freeze({
+  owner: SESSION_WORKING_DIRECTORY.owner,
+  name: SESSION_WORKING_DIRECTORY.name,
+  revision: '2',
+  digest: 'sha256:7aa57b0505ab9fca91098b66228a74b461fcc5188e376278a37c9d1657db9af2',
+})
