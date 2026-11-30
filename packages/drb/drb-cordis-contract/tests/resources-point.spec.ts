@@ -28,10 +28,14 @@ class Resources extends DrbResourcesService {
   lookup(name: string, tenant: TenantId) {
     return this.kinds.lookup(name, tenant)
   }
+  list(tenant: TenantId) {
+    return this.kinds.list(tenant)
+  }
 }
 
 const kind = (title: string): ResourceKind => ({
   title,
+  reference: `one ${title} by its id`,
   resolve: async ref => ({ state: 'found', title: ref.identity, describe: title }),
   availability: async () => ({ state: 'ready' }),
   operations: async () => ({ state: 'unsupported', reason: 'none' }),
@@ -91,6 +95,7 @@ describe('the point drb.resources', () => {
       kind: 'effect',
       fields: {
         title: 'string',
+        reference: 'string',
         resolve: 'function',
         availability: 'function',
         operations: 'function',
@@ -114,9 +119,11 @@ describe('the point drb.resources', () => {
       kind: 'registered',
       resource: workspace,
     })
+    expect(kinds.list(T1)).toEqual([{ name: 'workspace', resource: workspace }])
     await fiber.dispose()
     expect(keysOn(root)).toEqual([])
     expect(kinds.lookup('workspace', T1)).toEqual({ kind: 'absent' })
+    expect(kinds.list(T1)).toEqual([])
   })
 
   it('refuses a name that is not <domain> or <domain>.<kind>: the registrant fails and nothing is put', async () => {
@@ -128,7 +135,7 @@ describe('the point drb.resources', () => {
     expect(keysOn(root)).toEqual([])
   })
 
-  it('refuses something that is not a kind: no title, or a function missing', async () => {
+  it('refuses something that is not a kind: no title, no way to write a member, or a function missing', async () => {
     const { root, registering } = await world()
     const { settle: _settle, ...noSettle } = kind('x')
     await expect(registering('no-settle', 'notes', noSettle).await()).rejects.toThrow(
@@ -137,6 +144,9 @@ describe('the point drb.resources', () => {
     await expect(
       registering('no-title', 'notes', { ...kind('x'), title: 3 }).await(),
     ).rejects.toThrow('not a resource kind: title is no text')
+    await expect(
+      registering('no-reference', 'notes', { ...kind('x'), reference: '' }).await(),
+    ).rejects.toThrow('not a resource kind: reference is no text')
     expect(() => putResourceKind(new Context(), 'notes', null as never)).toThrow(
       'not a resource kind: no object',
     )

@@ -1,4 +1,5 @@
 import type {
+  KindView,
   Outcome,
   MemberView,
   DrbView,
@@ -64,8 +65,17 @@ async function memberView(asking: Asking, member: Member): Promise<MemberView> {
 /** Every member that is to be added must be seen by the asker; the first that is not names itself in the refusal. */
 async function unseen(asking: Asking, members: readonly NewMember[]): Promise<Outcome<null>> {
   for (const [index, { ref, role }] of members.entries()) {
-    const resolved = await asking.resolve(ref)
     const what = `member ${String(index + 1)} "${role.name}" (${ref.kind})`
+    const written = (asking.kinds() ?? []).find(each => each.kind === ref.kind)
+    if (written === undefined && asking.kinds() !== undefined)
+      return refused(
+        refusal(
+          'unknown-kind',
+          `${what}: no kind of resource is called "${ref.kind}" here`,
+          `use one of: ${(asking.kinds() ?? []).map(each => each.kind).join(', ')}; DRB help create shows how each is written`,
+        ),
+      )
+    const resolved = await asking.resolve(ref)
     if (resolved.state === 'basis-unavailable')
       return unavailable(`${what} cannot be checked now: ${resolved.reason}`)
     if (resolved.state === 'not-found')
@@ -73,7 +83,9 @@ async function unseen(asking: Asking, members: readonly NewMember[]): Promise<Ou
         refusal(
           'member-not-found',
           `${what} is not there, or you may not see it`,
-          'name a resource you can see',
+          written === undefined
+            ? 'name a resource you can see'
+            : `name a resource you can see, written as ${written.reference}`,
         ),
       )
   }
@@ -163,6 +175,14 @@ export function createManage(deps: DrbDependencies) {
   const { store, clock } = deps
 
   return {
+    async kinds(asker: Asker): Promise<Outcome<readonly KindView[]>> {
+      const live = await liveOf(deps, asker)
+      if (live.kind !== 'done') return live
+      const kinds = live.value.asking.kinds()
+      return kinds === undefined
+        ? unavailable('the kinds of resource cannot be read now')
+        : done(kinds)
+    },
     async show(asker: Asker, id: DrbId): Promise<Outcome<DrbView>> {
       const read = await store.get(asker.tenant, id)
       if (read.kind === 'unavailable') return unread(read)

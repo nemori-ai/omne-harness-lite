@@ -53,6 +53,7 @@ export declare abstract class DrbResourcesService extends Service implements Res
     constructor(ctx: Context);
     register(name: string, kind: ResourceKind): void;
     abstract lookup(name: string, tenant: TenantId): KindLookup;
+    abstract list(tenant: TenantId): ReturnType<ResourceKinds['list']>;
 }
 export declare const drbResourcesKey = "drbResources";
 export declare abstract class DrbPortsService extends Service {

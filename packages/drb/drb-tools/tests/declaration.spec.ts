@@ -88,7 +88,17 @@ describe('the DRB declaration', () => {
   it('answers help with the menu, and help of one command with its usage and schema', async () => {
     const definition = commandsOf(author().definition)
     const a = caller(domain())
-    expect(await a.run('help', {})).toEqual({ ok: `done DRB help\n${commandGuide(definition)}` })
+    const KINDS = [
+      'A member ref is {kind, identity, scope?}. Kinds here now:',
+      '- drb (DRB): another DRB by its id, no scope: {"kind":"drb","identity":"drb_…"}',
+      '- workspace (Directory): a directory by its path: {"kind":"workspace","identity":"/drafts","scope":{"path":"sub"}}',
+    ].join('\n')
+    expect(await a.run('help', {})).toEqual({
+      ok: `done DRB help\n${commandGuide(definition)}\n${KINDS}`,
+    })
+    expect(await a.run('help', { name: 'create' })).toEqual({
+      ok: `done DRB help create\n${commandGuide(definition, 'create')}\n${KINDS}`,
+    })
     expect(await a.run('help', { name: 'do' })).toEqual({
       ok: `done DRB help do\n${commandGuide(definition, 'do')}`,
     })

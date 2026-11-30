@@ -43,6 +43,7 @@ export const RESOURCE_KIND_EXAMPLE = [
   'export function kind() {',
   '  return {',
   '    title: "Notes board",',
+  '    reference: \'a board by its id: {"kind":"notes.board","identity":"board-1"}\',',
   '    resolve: async (ref, asker) => ({ state: "found", title: ref.identity, describe: "a board of notes" }),',
   '    availability: async () => ({ state: "ready" }),',
   '    operations: async () => ({ state: "unsupported", reason: "a board is read in its page" }),',
@@ -66,6 +67,7 @@ const resourcesContract: Contract = Object.freeze({
     kind: 'effect',
     fields: Object.freeze({
       title: 'string',
+      reference: 'string',
       resolve: 'function',
       availability: 'function',
       operations: 'function',
@@ -79,7 +81,7 @@ const resourcesContract: Contract = Object.freeze({
   onError:
     'a kind that throws, runs out of time or gives no answer leaves only its member with a basis that is unavailable; a name with two kinds is absent, and so is a kind that does not hold',
   version: 1,
-  revision: 1,
+  revision: 2,
   keys: 'public',
   conformance: null,
   summary:
@@ -93,6 +95,8 @@ export function resourceKindProblem(item: unknown): string | null {
   if (typeof item !== 'object' || item === null) return 'not a resource kind: no object'
   const kind = item as Record<string, unknown>
   if (typeof kind['title'] !== 'string') return 'not a resource kind: title is no text'
+  if (typeof kind['reference'] !== 'string' || kind['reference'] === '')
+    return 'not a resource kind: reference is no text'
   const missing = FUNCTIONS.find(name => typeof kind[name] !== 'function')
   return missing === undefined ? null : `not a resource kind: ${missing} is no function`
 }
@@ -122,6 +126,18 @@ export function resourcesOn(
       if (listing.kind !== 'read' || listing.conflicts.length > 0) return { kind: 'absent' }
       const item = listing.items[0]?.entry.item
       return holds(item) ? { kind: 'registered', resource: item } : { kind: 'absent' }
+    },
+    list(tenant: TenantId) {
+      const listing = list<ResourceKind>(
+        tree.registry(),
+        DRB_RESOURCES_POINT,
+        null,
+        scopeOf(tenant),
+      )
+      if (listing.kind !== 'read') return undefined
+      return listing.items.flatMap(({ entry }) =>
+        holds(entry.item) ? [{ name: entry.key, resource: entry.item }] : [],
+      )
     },
   }
 }
@@ -162,6 +178,7 @@ export abstract class DrbResourcesService extends Service implements ResourceKin
   }
 
   abstract lookup(name: string, tenant: TenantId): KindLookup
+  abstract list(tenant: TenantId): ReturnType<ResourceKinds['list']>
 }
 export const drbResourcesKey = DrbResourcesService.provide
 

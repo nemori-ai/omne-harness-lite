@@ -4,6 +4,7 @@ it('the public entry exports the values, the resource protocol and the pure deci
   const root = (await import('@omne-harness/drb-contract')) as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'DRB_KIND',
+    'DRB_KIND_VIEW',
     'DRB_RESOURCES_POINT',
     'MEMBER_LIMIT',
     'NO_CONTRIBUTION',

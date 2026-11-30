@@ -83,6 +83,8 @@ function available(look: Look): Availability {
 export function createCanvasPileKind(ports: CanvasPilePorts): ResourceKind {
   return {
     title: 'Canvas pile',
+    reference:
+      'one pile on the canvas by its id, no scope: {"kind":"canvas.pile","identity":"<pile id>"}',
     resolve: async (ref, asker) => resolved(await lookAt(ports, ref, asker)),
     availability: async (ref, asker) => available(await lookAt(ports, ref, asker)),
     async operations(ref, _role, asker) {

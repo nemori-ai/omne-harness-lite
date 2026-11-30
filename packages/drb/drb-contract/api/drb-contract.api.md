@@ -28,6 +28,7 @@
 - `CreateInput` · `services.d.ts`
 - `Created` · `services.d.ts`
 - `DRB_KIND` · `values.d.ts`
+- `DRB_KIND_VIEW` · `resource.d.ts`
 - `DRB_RESOURCES_POINT` · `resource.d.ts`
 - `Definition` · `values.d.ts`
 - `DeriveInput` · `services.d.ts`
@@ -52,6 +53,7 @@
 - `Instant` · `values.d.ts`
 - `Json` · `values.d.ts`
 - `KindLookup` · `ports.d.ts`
+- `KindView` · `resource.d.ts`
 - `LayerSource` · `resource.d.ts`
 - `Leaf` · `derive.d.ts`
 - `Life` · `values.d.ts`
@@ -346,6 +348,10 @@ export type KindLookup = Readonly<{
 }>;
 export interface ResourceKinds {
     lookup(name: string, tenant: TenantId): KindLookup;
+    list(tenant: TenantId): readonly Readonly<{
+        name: string;
+        resource: ResourceKind;
+    }>[] | undefined;
 }
 export type DrbPorts = Readonly<{
     consumers: Consumers | undefined;
@@ -489,6 +495,7 @@ export type Settled = Readonly<{
 }>;
 export interface ResourceKind {
     readonly title: string;
+    readonly reference: string;
     resolve(ref: ResourceRef, asker: Asker): Promise<Resolved>;
     availability(ref: ResourceRef, asker: Asker): Promise<Availability>;
     operations(ref: ResourceRef, role: Role, asker: Asker): Promise<Supported<readonly OperationSpec[]>>;
@@ -497,6 +504,12 @@ export interface ResourceKind {
     settle(ref: ResourceRef, event: SettleEvent, drb: DrbId, asker: Asker): Promise<Settled>;
 }
 export declare const DRB_RESOURCES_POINT = "drb.resources";
+export type KindView = Readonly<{
+    kind: string;
+    title: string;
+    reference: string;
+}>;
+export declare const DRB_KIND_VIEW: KindView;
 ```
 
 ## 声明文件 `services.d.ts`
@@ -508,7 +521,7 @@ import type { Derived } from './derive.ts';
 import type { Standing } from './lifecycle.ts';
 import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts';
 import type { Impact } from './release.ts';
-import type { Asker, Availability, ChangesAnswer, Resolved, SettleEvent } from './resource.ts';
+import type { Asker, Availability, ChangesAnswer, KindView, Resolved, SettleEvent } from './resource.ts';
 import type { Actor, Drb, DrbId, Instant, Json, Member, MemberId, MemberPath, RecordEntry, Refusal, ResourceRef, Role, SleepPolicy, TenantId } from './values.ts';
 export type Outcome<T> = Readonly<{
     kind: 'done';
@@ -633,6 +646,7 @@ export type Selection = (Derived & Readonly<{
     reason: string;
 }>;
 export interface DrbManage {
+    kinds(asker: Asker): Promise<Outcome<readonly KindView[]>>;
     show(asker: Asker, id: DrbId): Promise<Outcome<DrbView>>;
     list(asker: Asker, query: ListQuery): Promise<Outcome<readonly Drb[]>>;
     create(asker: Asker, by: Actor, input: CreateInput): Promise<Outcome<Created>>;

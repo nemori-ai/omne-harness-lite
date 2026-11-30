@@ -57,6 +57,7 @@ export type Settled =
 /** One kind of resource on the point `drb.resources`: it answers the six questions of one member. */
 export interface ResourceKind {
   readonly title: string
+  readonly reference: string
   resolve(ref: ResourceRef, asker: Asker): Promise<Resolved>
   availability(ref: ResourceRef, asker: Asker): Promise<Availability>
   operations(
@@ -70,3 +71,10 @@ export interface ResourceKind {
 }
 
 export const DRB_RESOURCES_POINT = 'drb.resources'
+
+export type KindView = Readonly<{ kind: string; title: string; reference: string }>
+export const DRB_KIND_VIEW: KindView = Object.freeze({
+  kind: 'drb',
+  title: 'DRB',
+  reference: 'another DRB by its id, no scope: {"kind":"drb","identity":"drb_…"}',
+})

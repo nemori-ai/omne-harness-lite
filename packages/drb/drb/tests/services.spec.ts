@@ -40,7 +40,7 @@ describe('building and reading a DRB', () => {
     expect(codeOf(await w.services.manage.create(ASKER, AGENT, input))).toBe('request-conflict')
   })
 
-  it('refuses a member the asker cannot see by its place and role, and one whose kind is not there as not checkable', async () => {
+  it('refuses a member the asker cannot see by its place and role and says how one of its kind is written, and names the kinds when the kind is none of them', async () => {
     const w = world()
     const create = (ref: Parameters<typeof dir>[0] | { kind: string; identity: string }) =>
       w.services.manage.create(ASKER, AGENT, {
@@ -58,14 +58,31 @@ describe('building and reading a DRB', () => {
       refusal: {
         code: 'member-not-found',
         reason: 'member 2 "second" (workspace) is not there, or you may not see it',
-        next: 'name a resource you can see',
+        next: 'name a resource you can see, written as a directory by its path: {"kind":"workspace","identity":"/drafts","scope":{"path":"sub"}}',
       },
     })
     expect(await create({ kind: 'mail', identity: 'x' })).toEqual({
-      kind: 'basis-unavailable',
-      reason:
-        'member 2 "second" (mail) cannot be checked now: no resource kind "mail" is there now',
+      kind: 'refused',
+      refusal: {
+        code: 'unknown-kind',
+        reason: 'member 2 "second" (mail): no kind of resource is called "mail" here',
+        next: 'use one of: drb, workspace, broken; DRB help create shows how each is written',
+      },
     })
+    expect(valueOf(await w.services.manage.kinds(ASKER))).toEqual([
+      {
+        kind: 'drb',
+        title: 'DRB',
+        reference: 'another DRB by its id, no scope: {"kind":"drb","identity":"drb_…"}',
+      },
+      {
+        kind: 'workspace',
+        title: 'Directory',
+        reference:
+          'a directory by its path: {"kind":"workspace","identity":"/drafts","scope":{"path":"sub"}}',
+      },
+      { kind: 'broken', title: 'Broken', reference: 'anything: {"kind":"broken","identity":"x"}' },
+    ])
     expect(w.store.commits()).toBe(0)
   })
 

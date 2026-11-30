@@ -1,6 +1,7 @@
 import type { ResourceKinds } from '@omne-harness/drb-contract'
 import {
   DRB_KIND,
+  DRB_KIND_VIEW,
   innerAvailability,
   NO_CONTRIBUTION,
   standingOf,
@@ -10,6 +11,7 @@ import {
   type Contribution,
   type Drb,
   type DrbId,
+  type KindView,
   type Member,
   type OperationSpec,
   type Resolved,
@@ -25,6 +27,8 @@ export type Asking = Readonly<{
   changes(ref: ResourceRef): Promise<ChangesAnswer>
   contributes(ref: ResourceRef): Promise<Contribution | null>
   kind(ref: ResourceRef): ResourceKind | null
+  /** The kinds a member can be now, DRB itself first. Undefined: the point cannot be read. */
+  kinds(): readonly KindView[] | undefined
 }>
 
 const absent = (name: string) => `no resource kind "${name}" is there now`
@@ -89,8 +93,19 @@ export function askingOf(
     return within(timeoutMs, ref.kind, () => run(found), failing)
   }
   const basis = (reason: string) => ({ state: 'basis-unavailable', reason }) as const
+  const kindViews = () => {
+    const listed = kinds.list(asker.tenant)
+    if (listed === undefined) return undefined
+    const views = listed.map(({ name, resource }) => ({
+      kind: name,
+      title: resource.title,
+      reference: resource.reference,
+    }))
+    return [DRB_KIND_VIEW, ...views.filter(each => each.kind !== DRB_KIND)]
+  }
   return {
     kind,
+    kinds: kindViews,
     resolve: ref =>
       ref.kind === DRB_KIND
         ? inner.resolve(ref)

@@ -44,6 +44,8 @@ type Look =
   | Readonly<{ state: 'basis-unavailable'; reason: string }>
 
 const NOT_FOUND = 'no such workspace instance, or you may not see it'
+const WRITTEN =
+  'a workspace instance, or one directory under it: identity is the workspace id, scope names the instance and may name a directory relative to its root: {"kind":"workspace","identity":"wsp_…","scope":{"instance":"wsi_…","directory":"drafts"}}'
 
 /** The scope is `{ instance, directory? }`: anything else names no member. */
 function targetOf(ref: ResourceRef): Target | null {
@@ -137,6 +139,7 @@ function usable(look: Look): Extract<Look, { state: 'ready' }> | string {
 export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
   return {
     title: 'Workspace',
+    reference: WRITTEN,
     resolve: async (ref, asker) => resolved(await lookAt(ports, ref, asker)),
     availability: async (ref, asker) => available(await lookAt(ports, ref, asker)),
     async operations(ref, _role, asker) {

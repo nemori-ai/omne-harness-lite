@@ -52,6 +52,8 @@ export function directoryKind(hidden: ReadonlySet<string> = new Set()): Resource
   })
   return {
     title: 'Directory',
+    reference:
+      'a directory by its path: {"kind":"workspace","identity":"/drafts","scope":{"path":"sub"}}',
     resolve: async ref =>
       hidden.has(ref.identity)
         ? { state: 'not-found' }
@@ -83,6 +85,7 @@ export function directoryKind(hidden: ReadonlySet<string> = new Set()): Resource
 /** A kind that throws on every question. */
 export const brokenKind: ResourceKind = {
   title: 'Broken',
+  reference: 'anything: {"kind":"broken","identity":"x"}',
   resolve: async () => ({ state: 'found', title: 'broken', describe: '' }),
   availability: () => Promise.reject(new Error('boom')),
   operations: () => Promise.reject(new Error('boom')),
@@ -97,6 +100,7 @@ export function kindsOf(kinds: Readonly<Record<string, ResourceKind>>): Resource
       kinds[name] === undefined
         ? { kind: 'absent' }
         : { kind: 'registered', resource: kinds[name] },
+    list: () => Object.entries(kinds).map(([name, resource]) => ({ name, resource })),
   }
 }
 

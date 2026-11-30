@@ -127,15 +127,35 @@ async function readyOf(
   return { services, source, asker, by, session: caller.session }
 }
 
+const TAKES_MEMBERS: ReadonlySet<string | undefined> = new Set([
+  undefined,
+  'create',
+  'adjust',
+  'derive',
+])
+
+/** How a member of each kind is written here now: read at the call, since a Plugin can bring a kind. */
+async function memberKinds(execution: Pick<ToolExecutionContext, 'signal'>): Promise<string> {
+  const source = drbSourceOf(execution)
+  const services = source?.services()
+  if (source === undefined || services === undefined) return ''
+  const asker: Asker = { tenant: source.tenant, principal: source.principal }
+  const kinds = await services.manage.kinds(asker).catch(() => undefined)
+  if (kinds?.kind !== 'done') return '\nMember kinds: cannot be read now.'
+  const lines = kinds.value.map(each => `- ${each.kind} (${each.title}): ${each.reference}`)
+  return `\nA member ref is {kind, identity, scope?}. Kinds here now:\n${lines.join('\n')}`
+}
+
 /** One call is one request to the DRB services: what they answer is the answer. */
 export async function answerDrb(
   args: DrbArguments,
   execution: Pick<ToolExecutionContext, 'signal'>,
 ): Promise<Answer> {
-  if (args.command === 'help')
-    return succeed(
-      `done DRB help${args.params.name === undefined ? '' : ` ${args.params.name}`}\n${commandGuide(menu, args.params.name)}`,
-    )
+  if (args.command === 'help') {
+    const { name } = args.params
+    const head = `done DRB help${name === undefined ? '' : ` ${name}`}\n${commandGuide(menu, name)}`
+    return succeed(TAKES_MEMBERS.has(name) ? `${head}${await memberKinds(execution)}` : head)
+  }
   const ready = await readyOf(args.command, execution)
   if (!('services' in ready)) return ready
   const handler = HANDLERS[args.command] as Handler<Reaching>

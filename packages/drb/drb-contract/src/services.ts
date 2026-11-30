@@ -4,7 +4,14 @@ import type { Derived } from './derive.ts'
 import type { Standing } from './lifecycle.ts'
 import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts'
 import type { Impact } from './release.ts'
-import type { Asker, Availability, ChangesAnswer, Resolved, SettleEvent } from './resource.ts'
+import type {
+  Asker,
+  Availability,
+  ChangesAnswer,
+  KindView,
+  Resolved,
+  SettleEvent,
+} from './resource.ts'
 import type {
   Actor,
   Drb,
@@ -125,6 +132,7 @@ export type Selection =
   | Readonly<{ state: 'unusable'; reason: string }>
 
 export interface DrbManage {
+  kinds(asker: Asker): Promise<Outcome<readonly KindView[]>>
   show(asker: Asker, id: DrbId): Promise<Outcome<DrbView>>
   list(asker: Asker, query: ListQuery): Promise<Outcome<readonly Drb[]>>
   create(asker: Asker, by: Actor, input: CreateInput): Promise<Outcome<Created>>

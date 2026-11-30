@@ -70,6 +70,7 @@ export type KindLookup =
 /** The point `drb.resources` as a tenant reads it now. */
 export interface ResourceKinds {
   lookup(name: string, tenant: TenantId): KindLookup
+  list(tenant: TenantId): readonly Readonly<{ name: string; resource: ResourceKind }>[] | undefined
 }
 
 export type DrbPorts = Readonly<{

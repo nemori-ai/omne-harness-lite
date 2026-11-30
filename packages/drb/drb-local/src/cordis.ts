@@ -33,6 +33,9 @@ class LocalResources extends DrbResourcesService {
   lookup(name: string, tenant: TenantId): KindLookup {
     return this.kinds.lookup(name, tenant)
   }
+  list(tenant: TenantId): ReturnType<ResourceKinds['list']> {
+    return this.kinds.list(tenant)
+  }
 }
 
 const NO_PORTS: DrbPorts = {
