@@ -195,6 +195,7 @@ describe('serve: the release tree of doubles', () => {
         'goal:real',
         'goal-session:real',
         'schedule-session:real',
+        'notification-session:real',
         'goal-command:real',
         'goal-decisions:real',
         'system-extensions:real',
