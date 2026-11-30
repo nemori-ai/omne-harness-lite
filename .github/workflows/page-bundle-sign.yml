@@ -37,6 +37,8 @@ jobs:
         with:
           node-version: 26.13.1
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      # 桌面的发行构建从工作区成员的 dist 取它们；先把桌面依赖的成员都构建好。
+      - run: pnpm --filter '@omne-harness/desktop^...' run build
       - run: pnpm --filter @omne-harness/desktop exec node scripts/build.ts release
       # 输入经环境变量进命令，不直接拼进脚本。
       - name: Sign the page bundle
