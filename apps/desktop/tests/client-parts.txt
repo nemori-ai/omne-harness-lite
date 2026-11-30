@@ -101,8 +101,9 @@ notification.preferences.subscriptions.type | 订阅里的一类 | 一类事件�
 notification.preferences.tabs | 订阅与提醒的三格 | 订阅、提醒、去处 | notification.preferences | tokens style | 打开订阅与提醒之后 | notification-ui
 notification.preferences.tabs.tab | 三格里的一格的名字 | 点一下看这一格 | notification.preferences.tabs | tokens style | 打开订阅与提醒之后 | notification-ui
 notification.row | 一条通知 | 列表里的一条 | notification.page.group | tokens style | 有通知时 | notification-ui
-notification.row.actions | 通知的动作 | 办完、划掉、恢复 | notification.row | tokens style | 有通知时 | notification-ui
+notification.row.actions | 通知的动作 | 办完、划掉、稍后再提醒、恢复 | notification.row | tokens style | 有通知时 | notification-ui
 notification.row.detail | 通知的正文 | 点开之后的内容 | notification.row | tokens style | 点开一条之后 | notification-ui
+notification.row.snooze | 稍后再提醒的时刻 | 按下时钟钮给的几个时刻 | notification.row.actions | tokens style | 没了结的通知按下稍后再提醒时 | notification-ui
 notification.row.title | 通知的标题 | 点一下展开正文 | notification.row | tokens style | 有通知时 | notification-ui
 schedule.activation | 要启用的日程 | 放行卡里写明将启用什么 | human-intervention.paper.card.detail | tokens style | 放行卡是启用日程的调用时 | schedule-ui
 schedule.filter | 日程的筛选 | 只看当前的，或看全部 | schedule.list | tokens style | 一直在 | schedule-ui

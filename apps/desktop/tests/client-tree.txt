@@ -552,6 +552,8 @@ system
           notification-ui#1  [effective]
         notification.row.detail
           notification-ui#1  [effective]
+        notification.row.snooze
+          notification-ui#1  [effective]
         notification.row.title
           notification-ui#1  [effective]
         schedule.activation

@@ -1002,5 +1002,4 @@ describe('list-standing', () => {
     w.authority.answer(() => 'denied')
     expect(await w.call('list-standing', SAMPLES['list-standing'])).toEqual({ outcome: 'denied' })
   })
-  })
 })
