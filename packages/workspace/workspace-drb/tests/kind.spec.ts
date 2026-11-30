@@ -203,6 +203,7 @@ describe('what a workspace member brings, its changes and its settling', () => {
       ],
     })
     expect(world.reached).toEqual([`${ROOT}/docs/drafts`])
+    expect(world.instances).toEqual([ROOT])
   })
 
   it('gives two members of one instance the same source key, and another instance another', async () => {

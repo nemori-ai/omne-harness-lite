@@ -1239,6 +1239,11 @@
       "config": {}
     },
     {
+      "id": "drb-resources",
+      "plugin": "drbResourcesRow",
+      "config": {}
+    },
+    {
       "id": "server-entry",
       "plugin": "serverEntryRow",
       "config": {}
@@ -1334,6 +1339,11 @@
     {
       "id": "canvas-access",
       "plugin": "canvasAccessRow",
+      "config": {}
+    },
+    {
+      "id": "drb-access",
+      "plugin": "drbAccessRow",
       "config": {}
     },
     {

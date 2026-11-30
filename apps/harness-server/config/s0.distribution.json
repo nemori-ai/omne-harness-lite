@@ -546,6 +546,11 @@
       "config": {}
     },
     {
+      "id": "drb-resources",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "server-entry",
       "plugin": "stubPlugin",
       "config": {}
@@ -632,6 +637,11 @@
     },
     {
       "id": "canvas-access",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "drb-access",
       "plugin": "stubPlugin",
       "config": {}
     },

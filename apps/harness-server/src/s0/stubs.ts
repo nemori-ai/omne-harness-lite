@@ -139,11 +139,13 @@ const TABLE: Readonly<Record<string, Entry>> = {
     phase: 'composition',
   },
   'drb-session': { provides: [], injects: ['drbPrincipal'], phase: 'composition' },
+  'drb-resources': { provides: [], injects: [], phase: 'composition' },
   usage: { provides: ['usage', 'usageSources'], injects: ['dynamis'] },
   'usage-adapters': { provides: ['usageSessionScope'], injects: ['usageSources'] },
   'usage-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'page-bundle-access': { injects: ['accessRegistry'] },
   'canvas-access': { injects: ['accessRegistry', 'principalIssuer'] },
+  'drb-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'interface-access': {
     provides: ['interfaceInspections'],
     injects: ['accessRegistry', 'principalIssuer'],
