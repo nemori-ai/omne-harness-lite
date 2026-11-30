@@ -236,6 +236,11 @@ describe('giving a key to an action', () => {
     }),
   )
 
+  it('names a reserved key the way the caller writes keys', () =>
+    expect(
+      judgeBinding(MAP, stop, 'Mod+R', undefined, chord => chordLabel(chord, true)),
+    ).toMatchObject({ ok: false, why: '⌘R 是系统或编辑的键，不能绑' }))
+
   it('gives a key only to a control or an action of the interface, and a typing key only where nobody types', () => {
     const command = { id: 'slash-command.x', kind: 'command', keys: [] } as const
     expect(judgeBinding(MAP, command, 'Mod+J')).toEqual({

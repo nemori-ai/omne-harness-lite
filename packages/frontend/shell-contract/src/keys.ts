@@ -181,18 +181,19 @@ export type BindingJudgment =
   | Readonly<{ ok: true; chord: string }>
   | Readonly<{ ok: false; why: string; clash?: string }>
 
-/** Whether a chord can be given to an action: not a reserved key, not a key that types, not one taken where it is seen; a clash is named by the title `titleOf` gives. */
+/** Whether a chord can be given to an action: not a reserved key, not a key that types, not one taken where it is seen; a clash is named by the title `titleOf` gives, a reserved key as `keyOf` writes it. */
 export function judgeBinding(
   keymap: readonly KeymapRow[],
   action: Pick<ActionItem, 'id' | 'kind' | 'keys'>,
   written: string,
   titleOf: (id: string) => string | undefined = () => undefined,
+  keyOf: (chord: string) => string = chord => chord,
 ): BindingJudgment {
   const chord = normalChord(written)
   if (action.kind !== 'control' && action.kind !== 'ui')
     return { ok: false, why: '键只能绑到控制与界面动作上' }
   if (RESERVED_CHORDS.includes(chord))
-    return { ok: false, why: `${chord} 是系统或编辑的键，不能绑` }
+    return { ok: false, why: `${keyOf(chord)} 是系统或编辑的键，不能绑` }
   const layer = action.keys?.[0]?.layer ?? 'global'
   if (layer === 'system' && bareChord(chord))
     return { ok: false, why: '在任何应用里都按得到的键要带修饰键' }

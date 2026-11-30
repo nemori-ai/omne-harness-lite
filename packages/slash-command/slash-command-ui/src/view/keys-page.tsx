@@ -217,6 +217,7 @@ function useKeyAnswers(
       action,
       chord,
       id => all.find(each => each.id === id)?.title,
+      key => chordLabel(key, mac),
     )
     if (judged.ok) return void bindings.change({ ...changes, [action.id]: judged.chord })
     const { clash } = judged
