@@ -395,6 +395,43 @@ it('DropdownMenuRadioItem marks the chosen one with the kit check and only that 
   expect(other.querySelector('svg[data-icon="done"]')).toBeNull()
 })
 
+function chooser() {
+  render(
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button">外观</button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuRadioGroup value="system">
+          <DropdownMenuRadioItem value="light">浅色</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="system">跟随系统</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="dark">深色</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>,
+  )
+  return screen.getByRole('button', { name: '外观' })
+}
+
+it('DropdownMenu opened by Enter, Space or ↓ puts the focus on the checked item', async () => {
+  for (const key of ['Enter', ' ', 'ArrowDown']) {
+    const trigger = chooser()
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key })
+    const chosen = await screen.findByRole('menuitemradio', { name: '跟随系统' })
+    await vi.waitFor(() => expect(document.activeElement).toBe(chosen))
+    cleanup()
+  }
+})
+
+it('DropdownMenu opened by ↑ puts the focus on the last item', async () => {
+  const trigger = chooser()
+  trigger.focus()
+  fireEvent.keyDown(trigger, { key: 'ArrowUp' })
+  const last = await screen.findByRole('menuitemradio', { name: '深色' })
+  await vi.waitFor(() => expect(document.activeElement).toBe(last))
+})
+
 it('Sheet opens as a dialog with a named close control', async () => {
   const onOpenChange = vi.fn()
   render(

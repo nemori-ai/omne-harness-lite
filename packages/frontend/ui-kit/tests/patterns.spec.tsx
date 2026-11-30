@@ -65,6 +65,31 @@ it('IconButton is named by its label and reports a click', () => {
   expect(onClick).toHaveBeenCalledTimes(1)
 })
 
+it('IconButton reads its key each time its tooltip opens and draws it in a key cap after the name', async () => {
+  let keys: string | undefined = '⌘B'
+  fireEvent.keyDown(window, { key: 'Tab' })
+  render(
+    <IconButton label="收起侧栏" shortcut={() => keys}>
+      <DoneIcon aria-hidden="true" />
+    </IconButton>,
+  )
+  const button = screen.getByRole('button', { name: '收起侧栏' })
+  const shown = async () => {
+    await act(async () => button.focus())
+    await screen.findByRole('tooltip')
+    const tip = document.querySelector('[data-slot="tooltip-content"]')
+    const cap = tip?.querySelector('kbd.omne-keycap')?.textContent
+    await act(async () => button.blur())
+    await vi.waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+    return [tip?.firstChild?.textContent, cap]
+  }
+  expect(await shown()).toEqual(['收起侧栏', '⌘B'])
+  keys = '⌘⇧B'
+  expect(await shown()).toEqual(['收起侧栏', '⌘⇧B'])
+  keys = undefined
+  expect(await shown()).toEqual(['收起侧栏', undefined])
+})
+
 it('ActionTooltip wraps an existing control without renaming it', () => {
   render(
     <ActionTooltip label="去哪里">
@@ -153,6 +178,14 @@ it('InlineNotice carries its tone, title and body, and an alert role for a failu
   expect(screen.getByText('保存失败').className).toBe('')
 })
 
+it('InlineNotice draws a result not known in the neutral tone, as a status', () => {
+  render(<InlineNotice tone="unknown">结果不明</InlineNotice>)
+  render(<InlineNotice tone="neutral">中性</InlineNotice>)
+  const [unknown, neutral] = screen.getAllByRole('status')
+  expect(unknown?.getAttribute('data-tone')).toBe('neutral')
+  expect(unknown?.className).toBe(neutral?.className)
+})
+
 it('InlineNotice runs its action, dismisses, and shows its detail behind a disclosure', () => {
   const onClick = vi.fn()
   const onDismiss = vi.fn()
@@ -220,6 +253,15 @@ it('SaveReceipt says saved once there is a time, and nothing before it', () => {
   expect(screen.queryByTestId('save-receipt')).toBeNull()
   rerender(<SaveReceipt at={1} />)
   expect(screen.getByTestId('save-receipt').textContent).toContain('已保存')
+})
+
+it('SaveReceipt is the lightest receipt: the receipt class, no tone of its own, one check', () => {
+  render(<SaveReceipt at={1} />)
+  const receipt = screen.getByTestId('save-receipt')
+  expect(receipt.classList.contains('omne-save-receipt')).toBe(true)
+  expect(receipt.querySelector('[data-tone]')).toBeNull()
+  expect(receipt.querySelectorAll('svg')).toHaveLength(1)
+  expect(receipt.textContent).toBe('已保存')
 })
 
 it('FactList renders its terms and values as a definition list', () => {

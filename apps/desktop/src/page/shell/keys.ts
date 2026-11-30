@@ -1,4 +1,4 @@
-import type { ActionItem } from '@omne-harness/shell-contract'
+import { chordLabel, keymapOf, type ActionItem } from '@omne-harness/shell-contract'
 import { rememberFocus } from '@omne-harness/ui-kit'
 import { bindActionKeys, type ActionKeys } from './dispatch.ts'
 import { faceActions, frameActions, regionActions, sizeActions } from './layout-actions.ts'
@@ -21,6 +21,13 @@ export function ownActions(state: ShellState): readonly ActionItem[] {
 
 export const turnActions = (state: ShellState): readonly ActionItem[] =>
   faceActions(state.face, state.login.state() === 'signed-in')
+
+/** The key an action has now, as the palette writes it, read each time it is asked: a tooltip shows what was just bound. */
+export const keyOfAction = (state: ShellState, action: string) => (): string | undefined => {
+  const keymap = keymapOf(state.slots.items('actions'), state.keys.changes(), MAC)
+  const row = keymap.find(binding => binding.action === action)
+  return row === undefined ? undefined : chordLabel(row.chord, MAC)
+}
 
 /** The actions on shell.actions, the shell's own among them; a failure is told, a key that cannot run now does nothing
  *  (the palette says why). */

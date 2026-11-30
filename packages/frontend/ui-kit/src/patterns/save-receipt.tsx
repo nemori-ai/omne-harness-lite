@@ -1,7 +1,8 @@
 import { useRef } from 'react'
 
 import { useArrival, useSettleCue } from '../motion/motion.ts'
-import { StateWord } from './ai/state-word.tsx'
+import { STATE_LABELS } from './ai/state-labels.ts'
+import { cn } from '../lib/utils.ts'
 import { DoneIcon } from '../icons/index.ts'
 
 export function SaveReceipt({
@@ -25,8 +26,14 @@ function SavedWord({
   useArrival(node)
   useSettleCue(node, at)
   return (
-    <span ref={node} role="status" className={className} data-testid="save-receipt">
-      <StateWord state="saved" icon={DoneIcon} />
+    <span
+      ref={node}
+      role="status"
+      className={cn('omne-save-receipt', className)}
+      data-testid="save-receipt"
+    >
+      <DoneIcon aria-hidden="true" />
+      {STATE_LABELS.saved}
     </span>
   )
 }

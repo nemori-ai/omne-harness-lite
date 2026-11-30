@@ -1,16 +1,9 @@
 import { Dialog as PalettePrimitive } from 'radix-ui'
-import {
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Input } from '../controls/input.tsx'
 import { cn } from '../lib/utils.ts'
 import { EmptyState } from './empty-state.tsx'
+import { KeyCap } from './key-cap.tsx'
 
 export type PaletteItem = Readonly<{
   id: string
@@ -20,10 +13,6 @@ export type PaletteItem = Readonly<{
   words?: string
   unavailable?: string
 }>
-
-function KeyCap({ children }: { readonly children: ReactNode }) {
-  return <kbd className="omne-keycap">{children}</kbd>
-}
 
 const rankOf = (item: PaletteItem, needle: string): number => {
   if (needle === '') return 0

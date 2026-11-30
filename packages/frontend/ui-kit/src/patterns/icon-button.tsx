@@ -2,6 +2,7 @@ import { createContext, Fragment, useContext } from 'react'
 
 import { Button } from '../controls/button.tsx'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../controls/tooltip.tsx'
+import { KeyCap } from './key-cap.tsx'
 
 const TOOLTIP_DELAY_MS = 500
 const TOOLTIP_SKIP_DELAY_MS = 300
@@ -51,15 +52,23 @@ type IconButtonProps = Omit<React.ComponentProps<typeof Button>, 'aria-label' | 
   readonly label: string
 
   readonly tooltipSide?: 'top' | 'right' | 'bottom' | 'left'
+  readonly shortcut?: () => string | undefined
+}
+
+function Shortcut({ read }: { readonly read: () => string | undefined }): React.JSX.Element | null {
+  const keys = read()
+  return keys === undefined ? null : <KeyCap>{keys}</KeyCap>
 }
 
 export function ActionTooltip({
   label,
   side = 'top',
+  shortcut,
   children,
 }: {
   readonly label: string
   readonly side?: IconButtonProps['tooltipSide']
+  readonly shortcut?: IconButtonProps['shortcut']
   readonly children: React.ReactElement
 }): React.JSX.Element {
   const Scope = useContext(TooltipScope) ? Fragment : LocalTooltipScope
@@ -68,7 +77,8 @@ export function ActionTooltip({
       <Tooltip>
         <TooltipTrigger asChild>{children}</TooltipTrigger>
         <TooltipContent side={side} sideOffset={4} className="omne-action-tooltip">
-          {label}
+          <span>{label}</span>
+          {shortcut === undefined ? null : <Shortcut read={shortcut} />}
         </TooltipContent>
       </Tooltip>
     </Scope>
@@ -78,13 +88,18 @@ export function ActionTooltip({
 export function IconButton({
   label,
   tooltipSide = 'top',
+  shortcut,
   variant = 'ghost',
   size = 'icon',
   children,
   ...props
 }: IconButtonProps): React.JSX.Element {
   return (
-    <ActionTooltip label={label} side={tooltipSide}>
+    <ActionTooltip
+      label={label}
+      side={tooltipSide}
+      {...(shortcut === undefined ? {} : { shortcut })}
+    >
       <Button
         variant={variant}
         size={size}

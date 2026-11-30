@@ -7,7 +7,7 @@ const TONE = {
   done: 'neutral',
   refused: 'danger',
   unavailable: 'caution',
-  unknown: 'neutral',
+  unknown: 'unknown',
 } as const
 
 export function NoticeLine({

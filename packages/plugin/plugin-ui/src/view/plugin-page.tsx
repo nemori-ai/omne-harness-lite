@@ -260,7 +260,7 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
           <p className="plugin-view-description">{publishedBy(publisher)}</p>
         )}
         {(action.kind === 'refused' || action.kind === 'unknown') && (
-          <InlineNotice tone="caution" role="alert">
+          <InlineNotice tone={action.kind === 'unknown' ? 'unknown' : 'caution'} role="alert">
             <p>{action.notice.text}</p>
           </InlineNotice>
         )}

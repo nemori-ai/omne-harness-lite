@@ -229,6 +229,9 @@ describe('导航上的张数', () => {
     await answer(fake, 'list-cards', page([questionItem(), extensionItem()]))
     expect(view.container.textContent).toBe('2')
     expect(view.container.querySelector('[data-count-pill]')?.textContent).toBe('2')
+    expect(view.container.querySelector('[data-count-pill]')?.getAttribute('aria-label')).toBe(
+      '2 张待你决定',
+    )
     fake.observations[0]!.frame()
     await answer(fake, 'list-cards', page([]))
     expect(view.container.innerHTML).toBe('')

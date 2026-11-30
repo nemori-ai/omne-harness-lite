@@ -480,6 +480,25 @@ html[data-face='back'] .booting {
     calc((var(--omne-sidebar-rail-width) - var(--omne-nav-row-height)) / 2) var(--omne-space-block);
 }
 
+/* In the drawer one part scrolls, the pages and the slot's items; the entries at its foot stay in sight (M9). */
+.shell-sheet .shell-navigation-content {
+  overflow: visible;
+}
+
+.shell-sheet .shell-navigation-main {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: calc(-1 * var(--omne-ring-room));
+  padding: var(--omne-ring-room);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.shell-sheet .shell-sidebar-primary {
+  flex: none;
+  overflow: visible;
+}
+
 .shell-workspace {
   position: relative;
   display: flex;

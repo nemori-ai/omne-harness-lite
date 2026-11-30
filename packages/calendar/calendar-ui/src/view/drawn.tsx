@@ -1,13 +1,13 @@
-import { InlineNotice, LoadingState, RetryIcon, type Tone } from '@omne-harness/ui-kit'
+import { InlineNotice, LoadingState, RetryIcon, type NoticeTone } from '@omne-harness/ui-kit'
 import type { ReactNode } from 'react'
 import { UNREADABLE_TEXT, type Reading, type Unreadable } from '../model/reading.ts'
 
 /** The tone of the notice for each read that gave no answer, from the calendar SPEC's table of notices. */
-const UNREADABLE_TONE: Readonly<Record<Unreadable, Tone>> = {
+const UNREADABLE_TONE: Readonly<Record<Unreadable, NoticeTone>> = {
   denied: 'neutral',
   'basis-unavailable': 'caution',
   unavailable: 'caution',
-  uncertain: 'neutral',
+  uncertain: 'unknown',
   'protocol-rejected': 'danger',
   'not-sent': 'danger',
 }

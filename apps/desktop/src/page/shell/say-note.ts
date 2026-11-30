@@ -121,6 +121,9 @@ function fateOf(outcome: SayOutcome | undefined, to: NoteTo): NoteFate {
   return to.kind === 'target' ? { kind: 'unknown', openable: true } : { kind: 'unknown' }
 }
 
+const sameTo = (a: NoteTo | undefined, b: NoteTo | undefined): boolean =>
+  a?.kind === b?.kind && (a?.kind !== 'target' || b?.kind !== 'target' || a.key === b.key)
+
 function defaultTo({ chosen, read }: Draft): NoteTo {
   const known = (to: NoteTo) => to.kind === 'new' || read?.targets?.some(t => t.key === to.key)
   if (chosen !== undefined && known(chosen)) return chosen
@@ -206,9 +209,15 @@ class Note implements ShellNote {
 
   public write(words: string, chosen: NoteTo | undefined): void {
     const { draft } = this
+    const next = words !== draft.words || !sameTo(chosen, draft.chosen)
     draft.words = words
     draft.chosen = chosen
     if (draft.fate?.kind === 'failed' || draft.fate?.kind === 'unknown') draft.fate = null
+    if (draft.fate?.kind === 'accepted' && next) {
+      draft.fate = null
+      this.stopReply()
+      draft.reply = undefined
+    }
     this.changed()
   }
 
