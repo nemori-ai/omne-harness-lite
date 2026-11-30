@@ -79,6 +79,6 @@ export interface NotificationTxn {
 
 /** The unit a channel sees: what was fixed when it was formed, without the record of its deliveries. */
 export function unitOf(stored: StoredUnit): DeliveryUnit {
-  const { id, destination, kind, members, body, formedAt } = stored
-  return { id, destination, kind, members, body, formedAt }
+  const { id, destination, kind, members, body, formedAt, depth } = stored
+  return { id, destination, kind, members, body, formedAt, depth }
 }

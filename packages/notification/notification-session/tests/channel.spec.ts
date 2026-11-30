@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest'
+import { sourceRequestIdentities, type SessionFailure } from '@omne-harness/session-contract'
+import {
+  NOTIFICATION_INPUT_SOURCE,
+  notificationInputSource,
+  SESSION_INPUT,
+  sessionInputChannel,
+  UNIT_ORIGIN_OWNER,
+  unitOfRecord,
+  unitText,
+  type Accepted,
+  type SessionIntake,
+} from '../src/index.ts'
+import { LEGAL_TENANT, SESSION, single, TENANT, unit } from './world.ts'
+
+type Asked = Parameters<SessionIntake['accept']>[0]
+
+function world(answer: Accepted | Error = { ok: null }) {
+  const asked: Asked[] = []
+  const channel = sessionInputChannel({
+    minIntervalMs: 600_000,
+    intake: {
+      async accept(input) {
+        asked.push(input)
+        if (answer instanceof Error) throw answer
+        return answer
+      },
+    },
+  })
+  const deliver = (id = 'u1', depth = 1) =>
+    channel.deliver({
+      tenant: TENANT as Parameters<typeof channel.deliver>[0]['tenant'],
+      recipient: { kind: 'agent', ref: SESSION },
+      address: SESSION,
+      unit: unit(id, single('e1'), depth),
+    })
+  return { asked, channel, deliver }
+}
+
+const failure = (kind: SessionFailure['kind']): Accepted => ({
+  failure: { kind, owner: 'session', diagnostic: kind } as SessionFailure,
+})
+
+describe('the session input channel', () => {
+  it('is the channel session-input, stays in this system and takes a session as its address', async () => {
+    const { channel } = world()
+    expect([channel.name, channel.leavesSystem, channel.defaultMinIntervalMs]).toEqual([
+      SESSION_INPUT,
+      false,
+      600_000,
+    ])
+    expect([await channel.address.accepts(SESSION), await channel.address.accepts('')]).toEqual([
+      true,
+      false,
+    ])
+  })
+
+  it('sends a unit as one system reminder of the notification source to the session of the address', async () => {
+    const { asked, deliver } = world()
+    expect(await deliver('u1', 3)).toEqual({ kind: 'delivered' })
+    const ids = sourceRequestIdentities({
+      tenant: LEGAL_TENANT,
+      source: NOTIFICATION_INPUT_SOURCE,
+      request: 'u1',
+      session: SESSION as Asked['session'],
+    })
+    expect(asked).toHaveLength(1)
+    const [{ tenant, session, operation, value }] = asked as [Asked]
+    expect([tenant, session, operation, value.input, value.source]).toEqual([
+      LEGAL_TENANT,
+      SESSION,
+      ids.accept,
+      ids.input,
+      NOTIFICATION_INPUT_SOURCE,
+    ])
+    expect(value.message.role).toBe('system_reminder')
+    expect(value.message.blocks).toEqual([
+      {
+        kind: 'text',
+        id: value.message.blocks[0]?.id,
+        visibility: { toHuman: true, toModel: true },
+        text: unitText(unit('u1', single('e1'))),
+      },
+    ])
+    expect(value.origin.owner).toBe(UNIT_ORIGIN_OWNER)
+    expect(unitOfRecord(value.origin.record)).toEqual({ unit: 'u1', depth: 3 })
+  })
+
+  it('sends the same unit again as the same input, and another unit as another', async () => {
+    const { asked, deliver } = world()
+    await deliver('u1')
+    await deliver('u1')
+    await deliver('u2')
+    expect(asked[1]).toEqual(asked[0])
+    expect(asked[2]?.operation).not.toBe(asked[0]?.operation)
+    expect(asked[2]?.value.input).not.toBe(asked[0]?.value.input)
+  })
+
+  it.each([
+    ['archived', { kind: 'failed', reason: 'session-archived', retryable: false }],
+    ['frozen', { kind: 'failed', reason: 'session-frozen', retryable: false }],
+    ['denied', { kind: 'failed', reason: 'session-denied', retryable: false }],
+    ['not-found', { kind: 'failed', reason: 'session-not-found', retryable: false }],
+    ['invalid', { kind: 'failed', reason: 'session-invalid', retryable: false }],
+    ['conflict', { kind: 'failed', reason: 'session-conflict', retryable: false }],
+    ['unavailable', { kind: 'unknown' }],
+    ['quarantined', { kind: 'unknown' }],
+    ['commit-unknown', { kind: 'unknown' }],
+  ] as const)('answers a session that says %s with %o', async (kind, result) => {
+    expect(await world(failure(kind)).deliver()).toEqual(result)
+  })
+
+  it('answers unknown when it is not known whether the input was committed', async () => {
+    expect(await world('unknown').deliver()).toEqual({ kind: 'unknown' })
+  })
+
+  it('refuses a recipient that is no agent and a tenant that is no tenant before Session is asked', async () => {
+    const { asked, channel } = world()
+    const delivery = {
+      tenant: TENANT as Parameters<typeof channel.deliver>[0]['tenant'],
+      recipient: { kind: 'agent', ref: SESSION },
+      address: SESSION,
+      unit: unit('u1', single('e1')),
+    } as const
+    expect(await channel.deliver({ ...delivery, recipient: { kind: 'person' } })).toEqual({
+      kind: 'failed',
+      reason: 'not-an-agent',
+      retryable: false,
+    })
+    expect(
+      await channel.deliver({ ...delivery, tenant: 'nobody' as typeof delivery.tenant }),
+    ).toEqual({ kind: 'failed', reason: 'invalid-tenant', retryable: false })
+    expect(asked).toEqual([])
+  })
+})
+
+describe('the input source of deliveries', () => {
+  it('accepts the system component it is given and always wakes', () => {
+    expect(notificationInputSource('notification')).toEqual({
+      name: 'notification.delivery',
+      label: 'Notification',
+      accepts: { subject: 'system', component: 'notification', screened: false },
+      wake: 'always',
+    })
+  })
+})

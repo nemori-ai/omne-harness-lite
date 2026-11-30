@@ -97,6 +97,7 @@ const unitEntrySchema = z.strictObject({
   source: sourceNameSchema,
   type: eventTypeNameSchema,
   title: z.string(),
+  emitter: recipientRefSchema.nullable().default(null),
 })
 
 const standingItemSchema = z.strictObject({
@@ -141,6 +142,7 @@ export const storedUnitSchema = z.strictObject({
   members: z.array(sendIdentitySchema),
   body: unitBodySchema,
   formedAt: instantSchema,
+  depth: z.number().int().positive().default(1),
   attempts: z.number().int().nonnegative(),
   state: z.enum(['pending', 'delivered', 'stopped']),
   dueAt: instantSchema,
