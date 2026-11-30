@@ -1,3 +1,4 @@
+import type { Outcome } from '@omne-harness/drb-contract'
 import { describe, expect, it } from 'vitest'
 import type { DrbId, MemberId } from '@omne-harness/drb-contract'
 import { AGENT, ASKER, codeOf, dir, inner, OTHER, PERSON, role, valueOf, world } from './world.ts'
@@ -395,6 +396,25 @@ describe('using, handing over and ending a DRB', () => {
       expect(await w.services.close.release(ASKER, PERSON, id, 'any'), name).toEqual(down)
       expect(valueOf(await w.services.manage.show(ASKER, id)).drb.life.state, name).toBe('open')
     }
+  })
+
+  it('refuses an actor that is no person and no agent of a session, at every entry that records one, and stores nothing', async () => {
+    const w = world()
+    const id = await w.make('book', [['drafts', dir('/drafts')]])
+    const bad = { kind: 'person', principal: { id: 'p1' } } as never
+    const refusedAs = async (outcome: Promise<Outcome<unknown>>) => codeOf(await outcome)
+    const { manage, use, operate, close } = w.services
+    const input = { title: 'x', purpose: '', scope: '', members: [], request: 'r-bad' }
+    expect(await refusedAs(manage.create(ASKER, bad, input))).toBe('invalid-actor')
+    expect(await refusedAs(use.use(ASKER, bad, 'session-1', id))).toBe('invalid-actor')
+    expect(await refusedAs(use.leave(ASKER, bad, 'session-1'))).toBe('invalid-actor')
+    const doing = { drb: id, operation: 'drafts.write', input: { path: 'a' }, request: null }
+    expect(await refusedAs(operate.do(ASKER, bad, doing))).toBe('invalid-actor')
+    expect(await refusedAs(close.release(ASKER, bad, id, 'any'))).toBe('invalid-actor')
+    expect(await refusedAs(close.sleep(ASKER, bad, id))).toBe('invalid-actor')
+    const listed = valueOf(await manage.list(ASKER, { state: 'open', text: '', limit: 10 }))
+    expect(listed.map(each => each.id)).toEqual([id])
+    expect(w.ports.calls).toEqual([])
   })
 
   it('counts a session that selected an outer DRB among the users of the inner ones it reaches, and not past one that is released', async () => {

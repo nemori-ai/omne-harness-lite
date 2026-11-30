@@ -36,7 +36,8 @@ export {
 } from './transactions/operate.ts'
 export type { DrbTxn, OperationEntry, RequestRecord } from './txn.ts'
 
-import type { DrbServices, PortAnswer } from '@omne-harness/drb-contract'
+import { actorSchema, refusal, type DrbServices, type PortAnswer } from '@omne-harness/drb-contract'
+import { refused } from './outcome.ts'
 import { createClose } from './services/close.ts'
 import type { DrbDependencies } from './services/context.ts'
 import { createManage } from './services/manage.ts'
@@ -44,14 +45,37 @@ import { createOperate } from './services/operate.ts'
 import { createSelection } from './services/selection.ts'
 import { createUse } from './services/use.ts'
 
+const INVALID_ACTOR = refused(
+  refusal(
+    'invalid-actor',
+    'who acts is no person and no agent of a session',
+    'name who acts: a person, or an agent with the session it works in',
+  ),
+)
+
+type Entry = (...args: never[]) => Promise<unknown>
+
+/** The entries that record who acted take the actor second: one that is no actor is refused before anything is read or written. */
+function actorChecked<S extends object>(service: S, names: readonly (keyof S)[]): S {
+  const checked = names.map(name => {
+    const entry = service[name] as Entry
+    const guarded = (...args: unknown[]) =>
+      actorSchema.safeParse(args[1]).success
+        ? entry.apply(service, args as never[])
+        : Promise.resolve(INVALID_ACTOR)
+    return [name, guarded] as const
+  })
+  return { ...service, ...Object.fromEntries(checked) }
+}
+
 /** The application services of DRB over a repository, the resource kinds and the ports as they are adapted now. */
 export function createDrbServices(deps: DrbDependencies): DrbServices {
   const { store } = deps
   return {
-    manage: createManage(deps),
-    use: createUse(deps),
-    operate: createOperate(deps),
-    close: createClose(deps),
+    manage: actorChecked(createManage(deps), ['create', 'derive', 'adjust']),
+    use: actorChecked(createUse(deps), ['use', 'leave', 'handoff']),
+    operate: actorChecked(createOperate(deps), ['do']),
+    close: actorChecked(createClose(deps), ['release', 'delete', 'sleep', 'wake']),
     selection: createSelection(deps),
     outbox: {
       async pending(tenant) {
