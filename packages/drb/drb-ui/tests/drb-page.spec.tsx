@@ -181,14 +181,18 @@ it('gives an operation with an effect outside one request key, so sending it aga
 })
 
 it('hands it to a session picked from those that can take it, none chosen by default', async () => {
+  const askedOf: string[] = []
   const picker: DrbSessionPicker = {
-    list: async () => ({
-      kind: 'listed',
-      sessions: [
-        { session: 'session-7', label: '写海报' },
-        { session: 'session-8', label: '回信' },
-      ],
-    }),
+    list: async tenant => {
+      askedOf.push(tenant)
+      return {
+        kind: 'listed',
+        sessions: [
+          { session: 'session-7', label: '写海报' },
+          { session: 'session-8', label: '回信' },
+        ],
+      }
+    },
   }
   const { fake, page } = await opened(
     'Spring',
@@ -197,6 +201,8 @@ it('hands it to a session picked from those that can take it, none chosen by def
   )
   fireEvent.click(page.getByRole('button', { name: '交给某个会话' }))
   await settle()
+  // The picker is another module's: it is asked with the tenant as the shell writes it, which it reads itself.
+  expect(askedOf).toEqual([TENANT])
   const give = screen.getByRole('button', { name: '交给它' }) as HTMLButtonElement
   expect(give.disabled).toBe(true)
   fireEvent.click(screen.getByRole('radio', { name: /回信/ }))

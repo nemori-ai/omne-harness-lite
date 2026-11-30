@@ -1,5 +1,5 @@
 import type { DrbProtocol } from '@omne-harness/drb-protocol'
-import type { TenantId } from '@omne-harness/public-contract'
+import { encodeTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { Reader } from '@omne-harness/shell-contract'
 import {
@@ -68,7 +68,7 @@ function Choosing({
   const [told, setTold] = useState<Readonly<{ text: string; done: boolean }> | null>(null)
   useEffect(() => {
     let live = true
-    picker.list(String(tenant)).then(
+    picker.list(encodeTenantText(tenant)).then(
       value => live && setListing(value),
       () => live && setListing({ kind: 'unavailable', reason: '会话的清单读不出来。' }),
     )
