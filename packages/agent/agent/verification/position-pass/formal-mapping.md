@@ -31,7 +31,7 @@ TLC 在下面的上限内穷举了全部可达状态。结论只对这个模型�
 | `ended` | 执行记录已收尾 | 耐久（执行记录） |
 | `snap0`、`runs`、`freshStarts`、`runsAfterConcl`、`startsAfterCancel`、`leftUnread` 与四个计数 | 只用于陈述性质与限定状态空间 | 幽灵变量 |
 
-引擎里一次经过的机制只在一处：`packages/agent/agent/src/engine/pass-run.ts` 的 `PassRun`；Agent 的点（`drive.pass`，链由 `passes.ts` 的 `openChain` 读）与环的点（`point-steps.ts`）各给一个适配，只答怎样问成员、结论写成哪几条、怎样归约。
+引擎里一次经过的机制只在一处：`packages/agent/agent/src/engine/pass-run.ts` 的 `PassRun`；Agent 的点（`LoopDrive.pass`，链由 `passes.ts` 的 `chainMembers` 经 `openChain` 读）与环的点（`point-steps.ts`）各给一个适配，只答怎样问成员、结论写成哪几条、怎样归约。
 
 | 动作 | 对应的实现步骤 |
 | --- | --- |
@@ -113,7 +113,7 @@ TLC 在下面的上限内穷举了全部可达状态。结论只对这个模型�
 
 ## 转契约测试的清单
 
-每条性质一个测试，都在 `packages/agent/agent-host-local/tests/line-through/position-pass.spec.ts`，跑的是真实的引擎、Session 与存储，用例名以性质名开头。现行环上的旧用例 `packages/agent/agent/tests/position-pass-contract.spec.ts` 随现行的环一起删除。「去掉什么会变红」由 `tmp` 里的变异脚本逐条验过。
+每条性质一个测试，都在 `packages/agent/agent-host-local/tests/line-through/position-pass.spec.ts`，跑的是真实的引擎、Session 与存储，用例名以性质名开头（`NeverLeftUnread` 两条，`CancelEnds` 与 `NoStartAfterCancel` 同用一条）。「去掉什么会变红」由 `tmp` 里的变异脚本逐条验过。
 
 | 性质 | 测试断言 | 去掉什么会变红 |
 | --- | --- | --- |

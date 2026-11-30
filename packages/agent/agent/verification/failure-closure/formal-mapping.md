@@ -12,11 +12,11 @@ Agent 可以提出候选和等待。只有 Finish 在 Journal 的完整条件成
 
 | 不变量 | 初态与转移的归纳依据 | 实现接缝 |
 | --- | --- | --- |
-| UnknownOriginal | 初态没有 pending。ThrowAfterWrite 同时固定原身份，Recognize 只清 pending，不重编号 | `engine/writes.ts`：结果不知道的提交记下原写，下一步先以原样认回，不换操作 |
+| UnknownOriginal | 初态没有 pending。ThrowAfterWrite 同时固定原身份，Recognize 只清 pending，不重编号 | `engine/writes.ts` 的 `Writes`：`write` 在结果不知道时记下原写（`pending`），下一步 `recognise` 先以原样认回，不换操作 |
 | NoPrematureEnd | 初态未结束。唯一 Finish 要求原写已确定、输入有处置、调用 received 或真实 held、完成判断有效 | `EndSteps.close`：义务没结清就等，控制欠着就等，`before_terminal` 通过才写；脚本完成时 Session 拿着没取的输入就否决；写入者的折叠对义务未清的收尾答 `obligations-open` |
-| NoBusinessAfterFault | NodeFailure 进入 F1，故障后的 F1/F2/F3/wait/Wake 没有 business 后继 | `drive.closing` 一处算出收口处境；`CallLife` 收口时不重交；嵌套请求答正在收口；`EndSteps.close` 的故障候选 |
+| NoBusinessAfterFault | NodeFailure 进入 F1，故障后的 F1/F2/F3/wait/Wake 没有 business 后继 | `LoopDrive.closing` 一处算出收口处境；`CallLife` 收口时不重交；嵌套请求答正在收口；`EndSteps.close` 的故障候选 |
 | OldExecutionIsolation | ReceiveOriginal 只写 receivedA，StartNext 只改 current | 结果接收按原消费者与生产方引用认，不随执行换代 |
-| EffectiveCancelFirst | Cancel 不在 ended 后发生，Finish 要求有效取消对应 cancelled 候选 | `drive.step` 里取消先于故障收尾与脚本收尾；`EndSteps.close` 的取消候选 |
+| EffectiveCancelFirst | Cancel 不在 ended 后发生，Finish 要求有效取消对应 cancelled 候选 | `LoopDrive.step` 里取消先于故障收尾与脚本收尾；`EndSteps.close` 的取消候选 |
 
 输入耐久保管只采用现行 node-failed 规则，精确输入处置证明归 agent-contract。此模型把输入处置抽象为一个布尔值，不能替代 taken、watermark、共同提交和参加者检查。故障对象的来源隔离及相同 complete 拒绝后的等待分别由 来源模型 和 等待模型 检查。
 
@@ -35,7 +35,7 @@ LiveSpec 对实际存在的认回、取得依据、固定候选、完成判断�
 | 不变量 | 用例 | 去掉什么会变红 |
 | --- | --- | --- |
 | UnknownOriginal | `w2-answers`「a commit whose outcome is unknown is submitted again as it was and recognised」 | 结果不知道的提交换操作重写 |
-| NoPrematureEnd | `loop-cancel`「does not end while a model call it waits for was taken or not is unknown」；`w2-finish-refusal` | 说不清的调用照写收尾；Session 拿着没取的输入时照写完成 |
+| NoPrematureEnd | `loop-cancel`「does not end while a model call it waits for was taken or not is unknown, though the Run is cancelled」；`w2-finish-refusal`「waits on Session pending input without replacing the completion candidate」 | 说不清的调用照写收尾；Session 拿着没取的输入时照写完成 |
 | NoBusinessAfterFault | `w2-node-failure`「after a node fault only closes」；`loop-nested`「is refused with no record once a node fault ended the business」 | 故障之后照推进处境重交；嵌套请求不认故障 |
 | OldExecutionIsolation | `w2-node-failure`「keeps a cancelled producer callback away from the next Run」与「answers saved to a duplicate Model result of settled Run A and keeps it out of Run B」 | 结果按新执行认 |
 | EffectiveCancelFirst | `loop-cancel`「leaves one end when a cancel stands while the end is being written」 | 取消不先于其余收尾 |

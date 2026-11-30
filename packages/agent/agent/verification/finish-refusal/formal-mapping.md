@@ -4,11 +4,11 @@ Session 可以拒绝 Agent 的条件终结。Agent 重读自己的事实后，�
 
 ## 状态与归纳
 
-模型只覆盖没有新输入、新失败或取消改变结论的局部路径。finishing 对应 F3，reconsidering 对应 R0 后的 I8，waiting 对应既有 F3 内存等待，ended 仅由 Journal 接受终结得到。released 表示原拒绝条件已解除，但本身不授予 Agent 结束权。
+模型只覆盖没有新输入、新失败或取消改变结论的局部路径。finishing 对应 `EndSteps.close` 的脚本候选经 `EndSteps.written` 写收尾，reconsidering 对应 Session 答 `changed` 之后的 `EndSteps.refused`（重读记录，比修订），waiting 对应驱动答 `idle` 之后 `LoopDrive.run` 在 `ChangeWait.until` 里等，ended 仅由 Journal 接受收尾得到。released 表示原拒绝条件已解除，但本身不授予 Agent 结束权。
 
 初始周期有一次尝试资格。Journal 修订不变时，拒绝后 Reconsider 必须进入 waiting，Wake 才能允许下一次尝试。Release 模拟外部责任完成并增加 externalRevision；若它发生在拒绝后的重读之前，可以立即重建候选并重试。因此对任意前缀，attempts 不超过 wakeEpoch + externalRevision + 1，候选数不超过 externalRevision + 1。只有成功 Attempt 写 ended，成功要求 Journal 允许。
 
-本地比较只消费 Agent 的已保存状态、刚才 tryFinish 的 expected 修订和纯求值结果。该修订只在当前驱动保存；恢复后先尝试并取得当时的拒绝再判断。它不读取 Session pending，不决定何时重交输入，也不绕过 Journal。检查时刻及通知仍使用现有 waitForWake 的先观察后重读协议。它们只允许重新核对，不证明终结成立。
+本地比较只消费执行记录、刚才写收尾时带的修订（`LoopRecordRead.revision`）和重读到的修订。该修订只在当前驱动手里；恢复后先尝试并取得当时的拒绝再判断。它不读取 Session pending，不决定何时重交输入，也不绕过 Journal。检查时刻及通知由 `ChangeWait` 给出：事件流或检查时刻叫醒之后，`LoopDrive.step` 从记录重读。它们只允许重新核对，不证明收尾成立。
 
 ## 有限探索与负控
 
@@ -19,6 +19,14 @@ Session 可以拒绝 Agent 的条件终结。Agent 重读自己的事实后，�
 ## 实现守护
 
 引擎里收尾的写下只在 `packages/agent/agent/src/engine/end-steps.ts` 的 `EndSteps.close`：脚本收尾被 Session 拒（答 `changed`）时重读记录，修订没变就等，不另写候选；修订变了才再走一遍。`packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts` 经真实的引擎与 Session，让 Session 在收尾时拿着一份还没交进来的输入：收尾过了 `before_terminal` 之后等着，发出的收尾只有一份完成候选，不再调模型；输入交进来之后收尾被否决，脚本取了它、再调一次模型，以完成收尾。
+
+「去掉什么会变红」是读码推出的，没有逐条跑过变异。测试路径相对 `packages/`。
+
+| 性质 | 用例 | 去掉什么会变红 |
+| --- | --- | --- |
+| `NoUnpromptedRetries` | `agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts`「waits on Session pending input without replacing the completion candidate」 | `EndSteps.refused` 修订没变也答 `progress`（被拒之后不等就重写收尾） |
+| `PreserveCandidate` | 同上 | `EndSteps.close` 被拒之后另写收尾候选，或回到决定者再调模型 |
+| `OnlyJournalEnds` | 同上；`session/session-adapters/tests/journal-loop.spec.ts`「Session refuses a complete end while it holds an input the loop has not taken」 | 写入者在 Session 拿着没取的输入时照收完成的收尾 |
 
 从仓库根运行以下命令，输出目录须不存在。
 

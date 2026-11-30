@@ -2,50 +2,53 @@
 
 [RunLifecycle.tla](RunLifecycle.tla) 检查一个 Run 的驱动在一步里怎样发起 Model 调用和 Tool 动作、怎样等待结果、怎样在上限处停下，以及节点提交被确定拒绝时怎样停下。它与崩溃、答复丢失、准入不可用和接收方缺席交错。
 
-模型检查只说明有限范围内的设计性质。它不证明产品实现符合模型。无界推广见[手写证明](proofs/run-lifecycle.md)，机读守卫在 [guards/](guards/run-lifecycle.spec.ts)。
+模型检查只说明有限范围内的设计性质。它不证明产品实现符合模型。无界推广见[手写证明](proofs/run-lifecycle.md)。机读守卫 [guards/](guards/run-lifecycle.spec.ts) 经 `tests/loop-support.ts` 的 `createAgentRuntime` 驱动 `src/provider.ts`，不经引擎，以 `maxRunSteps` 为参数；引擎上没有对应的机读守卫，引擎上的契约测试见本页末尾。
+
+下文的路径：`engine/` 指 `packages/agent/agent/src/engine/`；`loop-record.ts` 指 `packages/agent/agent-contract/src/loop-record.ts`（执行记录的折叠规则）；`journal-loop.ts` 指 `packages/session/session-adapters/src/testing/journal-loop.ts`（执行记录的写入者）；测试路径相对 `packages/`。
 
 ## 契约依据与性质
 
-出处里引号中的名字是这些规则原来所在的小节，规则现在在[包组规格](../../../SPEC.md#应然设计)。
+出处是[包组规格](../../../SPEC.md#应然设计)的小节。
 
-| 编号 | 性质（模型名）                                                                                                                                                                                                                            | 出处                                                        | 违背后果                                    | 原来靠什么守                                                 | 现在怎么守                                                                                                |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| P1   | 对外发起至多一次：一步至多一个逻辑主 Model 调用，一个动作至多一次逻辑 Tool 发起；崩溃、答复丢失之后沿已保存身份认回（`P1_AtMostOnce`）                                                                                                    | Loop 页 I1、M6、A2；SPEC「并发与提交」「作为 Model 调用方」 | 重复副作用：模型重复计费，工具重复执行      | `loop-recovery.spec.ts`、`loop-main-call.spec.ts` 的手写用例 | 模型；负控 `bad-dispatch-before-intent-p1`、`bad-retry-redispatch-p1`                                     |
-| P2   | 步数上限：步数与逻辑主请求数不超过 `maxRunSteps`；拒收后的重试计入；guard 终结时步数恰为上限；complete 只在无动作且已准入的回复之后（`P2_StepBound`、`P2_GuardAtLimit`、`P2_CompleteIsFinal`）                                            | SPEC「循环守卫」；Loop 页 I8                                | 无界循环，费用无界                          | `loop-run-steps.spec.ts`                                     | 模型；负控 `bad-reject-not-counted-p2`；守卫 P2                                                           |
-| P3   | 失败不静默、也不占位：驱动停下时恰好报告一次，并让出槽位（`P3_StopVisible`、`P3_ReportedOnce`）。应然（`FailTerminates = TRUE`）：节点失败最终结束 Run（`L3_FailedRunEnds`）。实然：收尾节点上停下时 Run 不结束，execution 留给之后的挂接 | `provider.ts` 的 `failRun`；                                | 卡死且无人知道                              | `provider-run-failure.spec.ts`（只覆盖 I0）                  | 模型；负控 `bad-driver-swallows-p3`；守卫 P3（I0、M0、I4、F1）。`bad-is-no-terminate-l3` 是已知偏离的演示 |
-| P4   | 结果保存后等待中的驱动被唤醒（`P4_WakeOnReceive`）；接收方没有登记时结果不丢（`P4_NoResultLost`）                                                                                                                                         | Loop 页 W0；SPEC「结果接收」；                              | 结果已到却停到检查时刻，或结果丢失          | `loop-model-wait.spec.ts`；宿主的接收与退避用例              | 模型；负控 `bad-no-wake-p4`、`bad-drop-on-absent-p4`                                                      |
-| P5   | 准入暂时不可用时整批等待，不放行任何动作：没有动作保存意图或发起；不可用的次数有界时 A0 最终离开（`P5_UnavailableReleasesNothing`、`L2_AdmissionResolves`）                                                                               | SPEC「整批判断屏障与动作准入」；                            | 不再去问、停死在 A0；或先允许的动作越过屏障 | `loop-tools.spec.ts`                                         | 模型；负控 `bad-release-on-unavailable-p5`、`bad-stall-on-unavailable-l2`                                 |
-| P6   | 每步提交次数有界：不超过 `CBase + CAct × 动作数 + 崩溃数 + 被拒提交数`，这一步在准入上等过时再加一；等待无进展不提交（`P6_CommitsBounded`）                                                                                               | Loop 页「复杂度、上界与进展」                               | 空转唤醒反复提交，Journal 随等待时长增长    | `loop-model-wait.spec.ts`                                    | 模型；负控 `bad-commit-on-idle-wake-p6`；[证明](proofs/run-lifecycle.md#p6-每步提交次数)                  |
+| 编号 | 性质（模型名） | 出处 | 违背后果 |
+| ---- | -------------- | ---- | -------- |
+| P1   | 对外发起至多一次：一步至多一个逻辑主 Model 调用，一个动作至多一次逻辑 Tool 发起；崩溃、答复丢失之后沿已保存身份认回（`P1_AtMostOnce`） | 「可替换的环」的调用与执行记录；「一次调用的一生」；「提交、认回与未知」 | 重复副作用：模型重复计费，工具重复执行 |
+| P2   | 步数上限：步数与逻辑主请求数不超过 `maxRunSteps`；拒收后的重试计入；guard 终结时步数恰为上限；complete 只在无动作且已准入的回复之后（`P2_StepBound`、`P2_GuardAtLimit`、`P2_CompleteIsFinal`） | 「步数与守卫」；「可替换的环」的预算（引擎以调用数为上限，没有步数上限） | 无界循环，费用无界 |
+| P3   | 失败不静默、也不占位：驱动停下时恰好报告一次，并让出槽位（`P3_StopVisible`、`P3_ReportedOnce`）。应然（`FailTerminates = TRUE`）：节点失败最终结束 Run（`L3_FailedRunEnds`） | 「终结」；「宿主」的停下计数 | 卡死且无人知道 |
+| P4   | 结果保存后等待中的驱动被唤醒（`P4_WakeOnReceive`）；接收方没有登记时结果不丢（`P4_NoResultLost`） | 「等着的时候」；「结果接收」 | 结果已到却停到检查时刻，或结果丢失 |
+| P5   | 准入暂时不可用时整批等待，不放行任何动作：没有动作保存意图或发起；不可用的次数有界时准入最终离开等待（`P5_UnavailableReleasesNothing`、`L2_AdmissionResolves`） | 「动作与工具」的整批判断屏障与动作准入；「可替换的环」的一批动作 | 不再去问、停死在准入上；或先允许的动作越过屏障 |
+| P6   | 每步提交次数有界：不超过 `CBase + CAct × 动作数 + 崩溃数 + 被拒提交数`，这一步在准入上等过时再加一；等待无进展不提交（`P6_CommitsBounded`） | 「等着的时候」；[证明](proofs/run-lifecycle.md#p6-每步提交次数) | 空转唤醒反复提交，Journal 随等待时长增长 |
 
 ## 状态与有限范围
 
 六组记录变量：`d`（驱动位置、checkpoint、步、请求数、回复、动作数、屏障、提交数）、`m`（主 Model 调用）、`acts`（每个动作）、`w`（等待）、`env`（接收方、崩溃、被拒提交、拒收、未知答复）、`run`（运行时槽位与报告）。
 
-正控 `run-is` 与 `run-ought`：MaxSteps 3、MaxRunSteps 2、MaxActions 1、MaxCrashes 1、MaxRefuse 1、MaxRejects 1、MaxTicks 2、MaxUnknown 1、MaxAdmUnavailable 1、CBase 10、CAct 5。前者取实然 `FailTerminates = FALSE`，后者取应然 TRUE。`run-wide` 放大为 MaxActions 2、MaxRejects 2、MaxUnknown 2、MaxAdmUnavailable 2、MaxTicks 3。`MaxAdmUnavailable` 是准入答不可用的次数上界：环境假定准入在有限次不可用之后给出答复。负控 `bad-commit-on-idle-wake-p6` 取 2，让准入上的空转也能越界。活性正控 `live-ought` 用 `Live`（驱动与环境弱公平），MaxSteps 与 MaxRunSteps 都为 2。
+正控 `run-is` 与 `run-ought`：MaxSteps 3、MaxRunSteps 2、MaxActions 1、MaxCrashes 1、MaxRefuse 1、MaxRejects 1、MaxTicks 2、MaxUnknown 1、MaxAdmUnavailable 1、CBase 10、CAct 5。前者取 `FailTerminates = FALSE`，后者取应然 TRUE。`run-wide` 放大为 MaxActions 2、MaxRejects 2、MaxUnknown 2、MaxAdmUnavailable 2、MaxTicks 3。`MaxAdmUnavailable` 是准入答不可用的次数上界：环境假定准入在有限次不可用之后给出答复。负控 `bad-commit-on-idle-wake-p6` 取 2，让准入上的空转也能越界。活性正控 `live-ought` 用 `Live`（驱动与环境弱公平），MaxSteps 与 MaxRunSteps 都为 2。
 
 ## 模型与代码的对应
 
-| 模型                                  | 代码与契约                                                                                                                            |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `d.node`、`d.ckpt`                    | 协调者当前节点与 `checkpoint.position`（`src/loop/coordinator.ts`）。M6、M1、M4、M5 不写 checkpoint                                   |
-| `m.intent`（`SaveModelIntent`）       | M0 的提交：首次 admit 前保存 `PendingCall.model.reference`                                                                            |
-| `m.sent`、`AdmitModel`                | M6 的 `models.calls.admit`；unavailable 按依赖等待，unknown 按原 reference `inspect`                                                  |
-| `acts[i].intent`、`sent`、`assoc`     | A2 的 `sendAction`：先提交意图，再 `tools.invoke`，再保存关联；关联未知时沿原 invoke 重入                                             |
-| `Admission`                           | `src/loop/tools.ts` 的准入结果：暂时不可用（`unavailable`）时 A0 按依赖等待，被端口拒绝（`refused`）时整批判拒；A1 的 all-denied 提交 |
-| `Sleep`、`Wake`                       | `src/loop/wait.ts` 的 `waitForExecutionChange`；`src/provider.ts` 驱动闭包的等待循环                                                  |
-| `PushModel`、`PushTool`、`ReceiverUp` | agent-host-local 的接收与接收驱动（退避 1 秒起，到 60 秒）；Tool 宿主侧退避在 tool-host-local                                         |
-| `Refuse`、`run.slot`、`run.reported`  | `src/provider.ts` 的 `failRun`：报告一次并把槽位交回；`FailTerminates = TRUE` 是应然                                                  |
-| `Decide` 的上限分支                   | `coordinator.ts` 的 `stepLimit`：步序号达到 `maxRunSteps` 时给出 guard 三级失败候选                                                   |
-| `Crash`、`Recover`                    | 进程崩溃与后继 `attach` 接管                                                                                                          |
+| 模型 | 引擎 |
+| ---- | ---- |
+| `d.node`、`d.ckpt` | 引擎没有对应：引擎没有节点与检查点。每次叫醒 `LoopDrive.step` 经 `loadLoop` 重读记录、`loop-record.ts` 的 `foldLoopRecord` 折叠，`replay.ts` 的 `wake` 重算下一个调用 |
+| `d.step`、`d.requests`、`Decide` 的上限分支 | 引擎没有步数上限，只有调用数上限：`LoopDrive.perform` 在 `call > callLimit` 且请求不是 `finish`、`fail` 时以 `guard`（`limit: 'calls'`）停下；上限取 `src/configuration.ts` 的 `maxLoopCallsOf`。收尾候选只有脚本、故障、取消三种，没有 guard 的三级候选 |
+| `m.intent`（`SaveModelIntent`） | `ModelSteps.send`：先 `materials.preserve` 固定请求，再把 `issued` 与效果（引用由 `model-call.ts` 的 `modelPending` 定）同一次提交 |
+| `m.sent`、`AdmitModel` | `ModelSteps.stand` 在推进处境下经 `ModelSteps.admit` 调 `models.calls.admit`，用效果里的原调用与原操作：暂时不可用按依赖等待、到检查时刻以同一身份再问；确定拒绝以「模型拒绝」喂回。受理不明时经 `contactMainCall` 问 `models.calls.contact`：拿着或已收场就等；权威地答没受理过，就记一条作废（`voided`，带下一次尝试的 action），调用退回已问，重新准备、以新的尝试号与新身份发出；失联时作废与喂回在同一次提交 |
+| `acts[i].intent`、`sent`、`assoc` | `BatchSteps.send` → `CallLife.intend`：`sent` 与只有意图的效果同一次提交；之后 `CallLife.stand` → `handOver` → `invoke` 从固定的请求调 `tools.invoke`，`associate` 写下关联。交出抛出或关联不明时，以同一请求再交 |
+| `Admission` | `BatchJudging.judge`：`ask` 遇到准入答不可用就整遍返回等待（`halt` 答 `idle`），这一遍什么也不存；端口答不可用经 `admission-steps.ts` 的 `sourceHalt` 也是等待，答 `denied` 是判不了，`refuse` 整批拒。被拒的动作由 `BatchSteps.next` 填拒绝槽位 |
+| `Sleep`、`Wake` | `LoopDrive.run` 在一步答 `idle` 时进 `ChangeWait.until`：听日志的事件流、有呈现中的卡时听卡片变化、到检查时刻问 `CallLife.quiet`，或被 `ChangeWait.poke` 叫醒 |
+| `PushModel`、`PushTool`、`ReceiverUp` | 不在引擎：宿主的接收方（`packages/agent/agent-host-local/src/` 的 `reception.ts`、`reception-driver.ts`、`tool-reception.ts`），退避 1 秒起，到 60 秒。结果落盘的那次提交带事件，引擎的 `ChangeWait.until` 由此醒来；引擎按消费身份读结果（`CallLife.stand` 经 `entries.receivedOf`，`model-call.ts` 的 `modelReceived`） |
+| `Refuse`、`run.slot`、`run.reported` | 确定拒绝（`invalid`、`conflict`、`unsupported`）：`LoopDrive.unless` → `halt('rejected')`，下一步 `EndSteps.close` 的故障候选写失败收尾。收尾本身也被拒、或答 `denied`、`reclaimed`、时钟失败时答 `lost`，`LoopDrive.run` 结束；`slot.ts` 的 `RuntimeSlot.start` 的出口先空出槽，再报告一次 `LoopRuntimeReports.stopped`；宿主 `loop-routing.ts` 的 `engineReports.stopped` 记一次停下并写警告 |
+| `FailTerminates = TRUE` | 节点故障经 `EndSteps.close` 以失败收尾。只有收尾写入本身被确定拒绝时，驱动停下、记录不收尾；同一步停满 `haltLimit` 次之后，宿主对接续答 `invalid`，Session 以有界收束把 Run 记成失败 |
+| `Crash`、`Recover` | 活体丢掉；`runtime.ts` 的 `takeUp` 先挂接、再读并折叠记录，按记录里的采用解析环，起新的驱动。结果不知道的提交由 `Writes.recognise` 原样再交 |
 
-`Readable` 表示驱动不等新事实也能前进：有已提交未取的结果、有已取未写消息的结果，或本批已完成。只有不可前进时才进入 W0。模型里「不可读」与保存等待是一步；实现里这一步落在同一个修订上：T3 还有已发出的槽位时，先按调用读已收到的交付（窄读，不再读一次整个日志），有就转 T1，没有才进 W0；W0 的提交带 `exactCursor`，只在那次读取的修订上成立，修订变了（期间收到交付）就对账再判，不在新修订上重放（`tests/loop-wait-receipt.spec.ts`）；对账读取不可用时等待不保存、让出，不拿已知变了的修订再提交，否则每次提交都答修订变了，提交数不再有界（P6，`tests/loop-port-failures.spec.ts` 的 M1）。
+`Readable` 表示驱动不等新事实也能前进。引擎里每次叫醒都重读记录：在等的调用由 `CallLife.stand`、`ModelSteps.stand` 按消费身份读已收到的交付（不读整个日志），有就处理，没有就答 `idle`。引擎不写等待提交，W0 与 `exactCursor` 引擎没有对应：等待的说明随发出或关联的那次提交的 `waiting` 事件写下。每次提交带它读到的修订（`Writes.write`），修订变了写入者 `journal-loop.ts` 的 `standing` 答 `changed`，引擎重读再判，不在新修订上重放。读答不可用时 `LoopDrive.unless` 记依赖等待、不写。
 
 ## 假设与遗漏
 
 - `Refuse` 只指存储的确定拒绝（例如 `command_limit`），Journal 答确定失败。提交答暂时不可用（`unavailable`）是依赖等待，不经 `Refuse`，驱动不停止。这一路径由[有上限资源下 Run 的活性](../capacity-liveness/formal-mapping.md)检查。
-- 不建模：Journal 提交回执丢失（收尾模型与 Journal 车道覆盖）；W0 等待提交本身被拒；参加者协议；M6 的确定拒绝；压缩子图；扩展位置；卡片等待；多个 execution 与租户。
+- 不建模：Journal 提交回执丢失（收尾模型与 Journal 车道覆盖）；等待本身的提交被拒（引擎不写等待提交）；参加者协议；模型受理的确定拒绝；压缩；扩展位置；卡片等待；多个 execution 与租户。
 - 假定 Model 与 Tool 侧按身份认回同一调用。
-- `bad-is-no-terminate-l3` 取实然 `FailTerminates = FALSE`，演示节点失败不结束 Run 时 `L3_FailedRunEnds` 不成立。
+- `bad-is-no-terminate-l3` 取 `FailTerminates = FALSE`，演示节点失败不结束 Run 时 `L3_FailedRunEnds` 不成立。
 
 ## 配置的预期
 
@@ -53,7 +56,7 @@
 
 | 配置                            | 种类           | 预期                                 |
 | ------------------------------- | -------------- | ------------------------------------ |
-| `run-is`                        | 正控（实然）   | 无反例                               |
+| `run-is`                        | 正控           | 无反例                               |
 | `run-ought`                     | 正控（应然）   | 无反例                               |
 | `run-wide`                      | 正控，放大范围 | 无反例                               |
 | `live-ought`                    | 活性正控       | 无反例：L1、L2、L3                   |
@@ -67,3 +70,20 @@
 | `bad-commit-on-idle-wake-p6`    | 负控           | `P6_CommitsBounded` 违反             |
 | `bad-stall-on-unavailable-l2`   | 活性负控       | `L2_AdmissionResolves` 违反          |
 | `bad-is-no-terminate-l3`        | 活性负控       | `L3_FailedRunEnds` 违反              |
+
+## 转契约测试的清单
+
+用例跑真实的引擎、Session 与存储。「去掉什么会变红」是读码推出的，没有逐条跑过变异。
+
+| 性质 | 用例 | 断言 | 去掉什么会变红 |
+| --- | --- | --- | --- |
+| `P1_AtMostOnce` | `agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts`「goes on from its record each time: the same record, each call asked once, the execution settles」；`agent/agent-host-local/tests/line-through/loop-engine.spec.ts`「a model call whose acceptance is not known is recognized by the original call, not asked again」；`agent/agent-host-local/tests/line-through/w2-tool-refused.spec.ts`「takes a hand-over that throws as an unknown association, recognised by the same request: no node fault」「recovers a call Tool refuses after a hand-over whose answer was lost: no refusal, the same request again」；`session/session-adapters/tests/journal-loop.spec.ts`「issues a call to the outside only with its effect, and finishes only once every such call is answered or handed over」 | 每次提交之后丢活体，模型与工具各只调一次；受理答复丢了只问联络口、不再受理；交出抛出或答复丢了，以同一请求再交 | `ModelSteps.stand` 去掉 `known === undefined`（受理不明时再受理）；`CallLife.invoke` 不从固定的请求读；`ModelSteps.send`、`CallLife.intend` 不把发出与效果同一次提交。先存意图后发由构造保证：`ModelSteps.send`、`CallLife.intend` 先把意图与效果同一次提交，再交出；在意图提交之后、受理之前丢活体由崩溃矩阵逐个提交点盖住（重启后按原引用查询得没受理，作废并以下一次尝试重发，Model 仍只被问一次） |
+| `P2_StepBound`、`P2_GuardAtLimit` | `agent/agent-host-local/tests/line-through/official-loop.spec.ts`「fails as over its budget, saying which, when its calls reach the limit」「finishes past its call limit: the end itself is not a call the limit counts」 | 调用数到上限：以 `guard`（调用数）失败，超出的调用没有发出；收尾不计数 | `LoopDrive.perform` 的上限判断去掉或改成 `>=`；去掉 `finish` 的豁免。拒收后的重试计入上限、`fail` 不计数：`agent/agent-host-local/tests/line-through/loop-run-lifecycle.spec.ts`「counts each model call a rejected reply is sent again by: rejected every time, the execution fails over its call limit after three model calls」「does not count the fail that ends the execution: a script past its limit fails with its own reason, not over the limit」（跑过：被拒之后重发的调用不计数，30 秒内不结束；`fail` 也计数，变成超限，各红） |
+| `P2_CompleteIsFinal` | `agent/agent-host-local/tests/line-through/loop-run-lifecycle.spec.ts`「P2_CompleteIsFinal: completes only after a reply admission let in that proposes no action, not after one with actions or one it rejected」（跑过：官方环在回复被拒后直接收尾，红）；`agent/agent-contract/tests/loop-record.spec.ts`「finishes only with every responsibility handed over, and only as its state allows」；`session/session-adapters/tests/journal-loop.spec.ts`「Session refuses a complete end while it holds an input the loop has not taken」 | 还有义务时完成的收尾答 `obligations-open`；Session 拿着没取的输入时不收完成 | 折叠规则 `finished` 不判 `loopObligations` 与 `finishCalled`。「无动作且回复已准入」归官方环的脚本，与完成的收尾连起来由本格第一条用例守 |
+| `P3_StopVisible`、`P3_ReportedOnce` | `agent/agent-host-local/tests/line-through/w2-host-failures.spec.ts`「writes one named warn record through the host log」「settles the ordered stop: the stopped execution is no longer held by the runtime」；`agent/agent-host-local/tests/loop-routing.spec.ts`「warns once per stop and counts the stops at one step against haltLimit; a failed end forgets them」；`agent/agent-host-local/tests/line-through/w2-answers.spec.ts`「a check the clock cannot time stops the drive with the clock failure」 | 收尾写不进：恰好一条停下警告，记录没有收尾；有序停止答已排空，执行不再占槽；时钟失败也停下并警告 | `LoopDrive.unless` 在已停下时不答 `lost`（驱动空转、不报告）；`RuntimeSlot.start` 的出口不空出槽或不报告；`engineReports.stopped` 不警告 |
+| `L3_FailedRunEnds` | `agent/agent-host-local/tests/line-through/w2-answers.spec.ts`「a definite refusal of a commit ends the execution failed as a node failure, with no stop」；`agent/agent-host-local/tests/line-through/loop-engine.spec.ts`「stops at the call where a replay asks otherwise than the record holds」；`agent/agent-host-local/tests/loop-routing.spec.ts`「refuses the resume of a loop execution that stopped the limit of times, with a warn, and asks no runtime」 | 确定拒绝与重放分叉都以节点故障收尾，没有停下；停满次数之后接续答 `invalid` | `LoopDrive.step` 去掉已停下时交 `EndSteps.close` 故障候选那一步；`withLoops` 不问停下计数。收尾本身被拒、停满之后 Run 最终结束的整条链缺端到端测试。端到端（同一步停满上限→接续被拒→Run 失败）在线测世界走不通：接续靠 Session 的恢复扫描，只在启动与维护时跑，停下计数只在进程内，记为圈外发现；链上各段由这一格的用例分别守 |
+| `P4_WakeOnReceive` | `agent/agent-host-local/tests/line-through/loop-run-lifecycle.spec.ts`「P4_WakeOnReceive: wakes as the result is saved, long before its check is due」 | 检查间隔设成一小时，结果一保存驱动就醒 | `ChangeWait.until` 不听事件流（跑过，红） |
+| `P4_NoResultLost` | `agent/agent-host-local/tests/line-through/w2-received-rollback.spec.ts`「keeps its cost when its first received commit is rolled back: the Model pushes it again」 | 接收的提交回滚之后 Model 重推，费用保留 | 守的是接收方与 Model。经引擎、接收方缺席时结果不丢：`agent/agent-host-local/tests/line-through/loop-run-lifecycle.spec.ts`「P4_NoResultLost: a reply pushed while no receiver takes it is pushed again and read, the Model asked once」（跑过：Model 已收场而结果还没到时当失联放弃，模型被问了三次，红） |
+| `P5_UnavailableReleasesNothing` | `agent/agent-host-local/tests/line-through/loop-batch.spec.ts`「saves nothing from that pass: no verdict and no card, and the whole batch is asked again」；`agent/agent-contract/tests/loop-record.spec.ts`「tells the engine which allowed actions the barrier and the order let out now, by the same rule」 | 准入答不可用：这一遍不存结论也不存卡，整批再问（准入被问 0、1、0、1），每个动作只判一次 | `BatchJudging.ask` 遇不可用不返回等待、留空接着问：先问到的放行落盘 |
+| `L2_AdmissionResolves` | `agent/agent-host-local/tests/line-through/w2-rounds.spec.ts`「J2 a Tool action whose admission is unavailable waits, and runs once the admission answers」；`agent/agent-host-local/tests/line-through/loop-engine.spec.ts`「asks admission only for the request its record holds, and asks again by the record when admission could not answer」 | 准入答不可用之后再问，动作照样运行，Run 完成 | 等待之后没有检查时刻叫醒（`CallLife.quiet` 在没有被拿着的调用时答真）；`LoopDrive.admit` 把不可用当被拦下 |
+| `P6_CommitsBounded` | `agent/agent-host-local/tests/line-through/loop-run-lifecycle.spec.ts`「P6_CommitsBounded: a step commits at most CBase + CAct × its actions」（常数取引擎逐条数出的每步 12、每动作 7：一步自己的 take、ask、模型的两个点、issue、准备与喂回回复、processed、问一批、判它、喂回它、batch ready；一个动作的两个点、sent、accepted、processed、准备与写下它的消息；模型的 10、5 数的是现行环的节点，界是紧的，多一次提交就红）「P6_CommitsBounded: waiting on a call Tool holds commits nothing, however many checks pass」；`agent/agent-host-local/tests/line-through/w2-quiet-wait.spec.ts`「asks Tool again at each check while it waits for a call of a batch, without reading or writing its record」；`agent/agent-host-local/tests/line-through/w2-answers.spec.ts`「a read that answers unavailable once waits on the dependency and goes on, with no stop」；`session/session-adapters/tests/journal-loop.spec.ts`「commits on the revision it expects, recognizes the same write and refuses another under its operation」 | 等工具时每个检查时刻只问 Tool，记录的读写次数不变；读不可用时不提交；修订变了答 `changed` | `ChangeWait.until` 在 `CallLife.quiet` 答真时仍结束等待；`CallLife.quiet` 对拿着的调用答假。每步提交数的量化上界由本格第一条用例守 |

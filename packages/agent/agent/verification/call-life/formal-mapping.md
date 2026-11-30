@@ -20,12 +20,12 @@
 | `known` | 执行记录里这个调用的效果：意图或已关联（`association`） |
 | `arrived` | 结果接收里有这次调用的结果（`entries.receivedOf`） |
 | `duty` | 记录里的结局：喂回、交保管（`custody`）、答复（`fed` 内联、拒收槽位） |
-| `stance` | `drive.closing` 算出的处境 |
+| `stance` | `LoopDrive.closing` 算出的处境（`call-life.ts` 的 `Stance`） |
 | `HandOver` | `CallLife.handOver`：原请求交 Tool，受理写关联，拒收即 `unanswered` |
 | `Contact` | `CallLife.contact`（工具）与 `ModelSteps.stand`（模型） |
 | `Custody`、`Feed`、`Finish` | `EndSteps.close` 取消候选的交保管、各处 `settle` 的喂回、`EndSteps.close` 的收尾 |
-| `Writes` | 写入者 `closesCancel` 与 `effectsOf` |
-| `Settled` | Session 的落定谓词 |
+| `Writes` | 写入者 `packages/session/session-adapters/src/testing/journal-loop.ts` 的 `closesCancel` 与 `effectsOf` |
+| `Settled` | Session 的落定谓词 `loopCustodyKept`（`packages/session/session-adapters/src/journal/view.ts`） |
 
 ## 性质、配置与结果
 
@@ -34,8 +34,8 @@
 | 配置 | 打开的错误 | 应当的结果 |
 | --- | --- | --- |
 | `valid` | 无 | 通过 |
-| `bad-custody-intent` | 只有意图的调用直接交保管（W-4 的旧样子） | 违反 `NoCustodyWithoutProducer` |
-| `bad-writer` | 写入者在收口时不收认回的关联（引擎曾因此空转 101 次） | 违反 `ClosingSettles` |
+| `bad-custody-intent` | 只有意图的调用直接交保管 | 违反 `NoCustodyWithoutProducer` |
+| `bad-writer` | 写入者在收口时不收认回的关联 | 违反 `ClosingSettles` |
 | `bad-rehand` | 收口时被调用方答没受理过仍重交 | 违反 `NoHandOverWhileClosing` |
 
 ## 转契约测试的清单

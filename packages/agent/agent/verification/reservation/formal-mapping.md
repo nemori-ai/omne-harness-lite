@@ -11,7 +11,7 @@
 | `commit`、`ending` | 驱动当前这次提交落定、在途或结果未知；正在写收尾 | `Writes.pending`；`detach` 遇到已发出的收尾答 `terminal` |
 | `asked` | 一个交接请求在驱动那里等着 | `Handover` |
 | `drain` | 停用：无、资格检查中、停用中、已排空 | `RuntimeSlot.checking`、`draining` |
-| `registered` | 本实例的登记 | 宿主组合里排空之后由现行 provider 撤销 |
+| `registered` | 本实例的登记 | 引擎没有对应：`RuntimeSlot` 排空之后不撤登记。撤登记在 `packages/agent/agent/src/provider.ts` 的 `withdrawRegistration`，宿主 `packages/agent/agent-host-local/src/loop-routing.ts` 的 `withLoops` 在引擎答已排空之后才调 provider 的 `quiesce` |
 | `unknownOpen`、`admittedDraining`、`startedDrained`、`events` | 只用于陈述性质与限定状态空间 | 幽灵变量 |
 
 ## 动作与实现
@@ -19,7 +19,7 @@
 | 动作 | 对应的实现步骤 |
 | --- | --- |
 | `Admit` | `RuntimeSlot.row` 判出 `admit`，`RuntimeSlot.admit` 在第一个 await 之前把槽置为受理中 |
-| `AdmitLands` | `runtime.ts` 的 `open` 交回日志的答复：开启成功起驱动；确定没提交空出槽；结果未知置预约，留着开启记录 |
+| `AdmitLands` | `runtime.ts` 的 `attemptOpen` 交回日志 `openLoop` 的答复：开启成功起驱动；确定没提交空出槽；结果未知置预约，留着开启记录 |
 | `Recognise` | 同一操作同一请求再来：`row` 判出 `retry`，以留着的开启记录重交；停用中也先认回 |
 | `Resume` | `RuntimeSlot.resume`：停用中答不可用；槽里是同一执行的旧驱动就先停它；别的答忙 |
 | `BeginCommit`、`CommitLands`、`CommitRecognised` | 驱动的一次提交与认回（`writes.ts`）；交接在等时驱动在两步之间停下，不开新的 |
@@ -63,7 +63,7 @@
 | `OneDrive` | `tests/runtime-slot.spec.ts`「OneDrive」 | 槽不空时照样受理 |
 | `UnknownKeepsSlot` | 同文件「UnknownKeepsSlot」 | 受理未知空出槽 |
 | `NoAdmissionWhileDraining` | 同文件「NoAdmissionWhileDraining」 | 资格检查期间不计入停用中 |
-| `NoRetiredWork` | 同文件「NoRetiredWork」 | 排空不等受理中 |
+| `NoRetiredWork` | 同文件「NoRetiredWork」；登记已撤的一半：`packages/agent/agent-host-local/tests/loop-routing.spec.ts`「quiesces the loop engine, then the current provider; a loop invoke after it meets a draining runtime」守先排空引擎、再交 provider 撤登记的次序 | 排空不等受理中；`withLoops` 的 `quiesce` 不等引擎答已排空就交给 provider |
 | `ReportTruthful` | 同文件「ReportTruthful」 | 受理中报空闲 |
 | `HandoverAnswered` | `packages/agent/agent-host-local/tests/line-through/loop-handover.spec.ts`「still answers the handover waiting on it」 | `LoopDrive.run` 抛出时不答交接 |
 
