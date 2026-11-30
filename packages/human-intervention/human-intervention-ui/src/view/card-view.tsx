@@ -20,7 +20,7 @@ import {
 } from '@omne-harness/ui-kit'
 import { useId, useState, type JSX, type ReactNode } from 'react'
 import type { CardsDriver } from '../model/cards-driver.ts'
-import type { Choice, Closed, Draft, Entry } from '../model/cards-machine.ts'
+import type { Choice, Closed, Draft, Entry, Recorded } from '../model/cards-machine.ts'
 import { exposedOf, type Exposed } from '../model/verdict.ts'
 import { NoticeLine } from './notice.tsx'
 import { ReleaseDetailView } from './release-detail.tsx'
@@ -33,12 +33,16 @@ import {
 export type Shown =
   | Readonly<{ kind: 'pending'; key: string; entry: Entry; draft: Draft }>
   | Readonly<{ kind: 'closed'; key: string; closed: Closed }>
+  | Readonly<{ kind: 'recorded'; key: string; recorded: Recorded }>
 
-export const itemOf = (card: Shown): HumanInterventionCardItem =>
-  card.kind === 'pending' ? card.entry.item : card.closed.item
+const heldOf = (card: Shown): Readonly<{ item: HumanInterventionCardItem; draft: Draft }> => {
+  if (card.kind === 'pending') return { item: card.entry.item, draft: card.draft }
+  return card.kind === 'closed' ? card.closed : card.recorded
+}
 
-export const draftOfShown = (card: Shown): Draft =>
-  card.kind === 'pending' ? card.draft : card.closed.draft
+export const itemOf = (card: Shown): HumanInterventionCardItem => heldOf(card).item
+
+export const draftOfShown = (card: Shown): Draft => heldOf(card).draft
 
 type Question = HumanInterventionCardItem['card']['question']
 type ReleaseQuestion = Extract<Question, { kind: 'release' }>
@@ -50,8 +54,6 @@ const WHO: Readonly<Record<string, string>> = {
 }
 
 const OPTION = 'option:'
-const WORDS = 'words'
-const DECLINE = 'decline'
 
 /** Whose move it is and when it was asked, once at the head of the section: amber while the card waits on the person. */
 function KindLine({ card }: Readonly<{ card: Shown }>) {
@@ -65,6 +67,8 @@ function KindLine({ card }: Readonly<{ card: Shown }>) {
       <StateWord state="closed" />
     ) : submit?.kind === 'unknown' ? (
       <StateWord state="unknown" />
+    ) : card.kind === 'recorded' ? (
+      <span>已记下</span>
     ) : (
       <span>{release ? '需要你授权' : '需要你回答'}</span>
     )
@@ -84,10 +88,8 @@ function KindLine({ card }: Readonly<{ card: Shown }>) {
   )
 }
 
-function whoOf(item: HumanInterventionCardItem): string {
-  const who = WHO[item.card.question.kind] ?? item.card.question.kind
-  return item.displayContext === '' ? who : `${who} · ${item.displayContext}`
-}
+const whoOf = (item: HumanInterventionCardItem): string =>
+  WHO[item.card.question.kind] ?? item.card.question.kind
 
 type Props = Readonly<{
   card: Shown
@@ -115,7 +117,7 @@ export function CardView({
   const question = item.card.question
   const release = question.kind === 'release'
   const title = useId()
-  const state = card.kind === 'closed' ? 'closed' : card.entry.submit.kind
+  const state = card.kind === 'pending' ? card.entry.submit.kind : card.kind
   return (
     <article
       id={id}
@@ -158,19 +160,68 @@ export function CardView({
 
 const optionValue = (id: string) => `${OPTION}${id}`
 
-function valueOf(choice: Choice): string | undefined {
-  if (choice.kind === 'option') return optionValue(choice.optionId)
-  if (choice.kind === 'none') return undefined
-  return choice.kind === 'words' ? WORDS : DECLINE
+const valueOf = (choice: Choice): string | undefined =>
+  choice.kind === 'option' ? optionValue(choice.optionId) : undefined
+
+const choiceOf = (value: string): Choice => ({
+  kind: 'option',
+  optionId: value.slice(OPTION.length),
+})
+
+/** The line for one's own words, always there under the options, and 不回答这一题 beside it: typing in it chooses the words. */
+function OwnWords({
+  question,
+  draft,
+  disabled,
+  onDraft,
+}: Readonly<{
+  question: Question
+  draft: Draft
+  disabled: boolean
+  onDraft: (draft: Draft) => void
+}>): JSX.Element {
+  const words = draft.choice.kind === 'words'
+  const declined = draft.choice.kind === 'decline'
+  const written = draft.text.trim() !== ''
+  const unchosen: Choice = written ? { kind: 'words' } : { kind: 'none' }
+  return (
+    <div className="hitl-own">
+      <div className="hitl-own-line">
+        <div className="hitl-field" data-chosen={words}>
+          <Textarea
+            aria-label="用自己的话回答"
+            placeholder="用自己的话回答……"
+            rows={1}
+            value={draft.text}
+            disabled={disabled}
+            onPointerDown={() => {
+              if (written && !words) onDraft({ choice: { kind: 'words' }, text: draft.text })
+            }}
+            onChange={event => onDraft({ choice: { kind: 'words' }, text: event.target.value })}
+          />
+        </div>
+        <Button
+          variant="link"
+          className="hitl-decline-link"
+          aria-pressed={declined}
+          disabled={disabled}
+          onClick={() =>
+            onDraft({ choice: declined ? unchosen : { kind: 'decline' }, text: draft.text })
+          }
+        >
+          不回答这一题
+        </Button>
+      </div>
+      {question.declineConsequence === '' ? null : (
+        <DisclosureContent open={declined}>
+          <p className="hitl-decline-text">{question.declineConsequence}</p>
+        </DisclosureContent>
+      )}
+    </div>
+  )
 }
 
-function choiceOf(value: string): Choice {
-  if (value === WORDS) return { kind: 'words' }
-  if (value === DECLINE) return { kind: 'decline' }
-  return { kind: 'option', optionId: value.slice(OPTION.length) }
-}
-
-// Choosing a row keeps the words and sends only that row; 取消 on the paper remounts this, folding the folds.
+// Choosing a row keeps the words and sends only that row; 取消 on the paper remounts this, folding the fold.
 function Answer({
   item,
   draft,
@@ -185,78 +236,47 @@ function Answer({
   onDraft: (draft: Draft) => void
 }>): JSX.Element {
   const question = item.card.question
-  const choose = (choice: Choice) => onDraft({ choice, text: draft.text })
-  const field = (
-    <div className="hitl-field">
-      <Textarea
-        aria-label="用自己的话回答"
-        value={draft.text}
-        disabled={disabled}
-        onChange={event => onDraft({ choice: { kind: 'words' }, text: event.target.value })}
-      />
-    </div>
-  )
-  const consequence =
-    question.declineConsequence === '' ? null : (
-      <p className="hitl-decline-text">{question.declineConsequence}</p>
-    )
-  if (question.options.length === 0) {
-    const declined = draft.choice.kind === 'decline'
+  const own = <OwnWords question={question} draft={draft} disabled={disabled} onDraft={onDraft} />
+  if (question.options.length === 0)
     return (
       <div className="hitl-answer" {...humanInterventionPaperCardAnswer.props}>
-        {field}
-        <div className="hitl-decline">
-          <Button
-            variant="link"
-            className="hitl-decline-link"
-            aria-pressed={declined}
-            disabled={disabled}
-            onClick={() => choose(declined ? { kind: 'words' } : { kind: 'decline' })}
-          >
-            不回答这一题
-          </Button>
-          {consequence === null ? null : (
-            <DisclosureContent open={declined}>{consequence}</DisclosureContent>
-          )}
-        </div>
+        {own}
       </div>
     )
-  }
   const chosen = valueOf(draft.choice)
   const lasting =
     question.kind === 'release' ? question.options.filter(option => option.lasting) : []
+  const rows = buttons ? [] : exposedOf(question)
   return (
     <div
       className="hitl-answer"
       {...humanInterventionPaperCardAnswer.props}
       data-verdict={buttons ? 'buttons' : 'rows'}
     >
-      <ChoiceList
-        label="作答"
-        value={chosen}
-        onValueChange={value => choose(choiceOf(value))}
-        disabled={disabled}
-        className="hitl-options"
-      >
-        {buttons
-          ? null
-          : exposedOf(question).map(option => <Row key={option.id} option={option} />)}
-        {lasting.length === 0 ? null : (
-          <Fold label="这一类动作" held={lasting.some(option => optionValue(option.id) === chosen)}>
-            {lasting.map(option => (
-              <Row key={option.id} option={option} />
-            ))}
-          </Fold>
-        )}
-        <Fold label="自己写，或不回答" held={chosen === WORDS || chosen === DECLINE}>
-          <ChoiceRow value={WORDS} label="用自己的话回答">
-            {field}
-          </ChoiceRow>
-          <ChoiceRow value={DECLINE} label="不回答这一题">
-            {consequence}
-          </ChoiceRow>
-        </Fold>
-      </ChoiceList>
+      {rows.length === 0 && lasting.length === 0 ? null : (
+        <ChoiceList
+          label="作答"
+          value={chosen}
+          onValueChange={value => onDraft({ choice: choiceOf(value), text: draft.text })}
+          disabled={disabled}
+          className="hitl-options"
+        >
+          {rows.map(option => (
+            <Row key={option.id} option={option} />
+          ))}
+          {lasting.length === 0 ? null : (
+            <Fold
+              label="这一类动作"
+              held={lasting.some(option => optionValue(option.id) === chosen)}
+            >
+              {lasting.map(option => (
+                <Row key={option.id} option={option} />
+              ))}
+            </Fold>
+          )}
+        </ChoiceList>
+      )}
+      {own}
     </div>
   )
 }
@@ -331,6 +351,7 @@ function ReleaseCall({ question }: Readonly<{ question: ReleaseQuestion }>): JSX
 }
 
 function Outcome({ card, driver }: Readonly<{ card: Shown; driver: CardsDriver }>) {
+  if (card.kind === 'recorded') return null
   if (card.kind === 'closed')
     return (
       <div className="hitl-outcome hitl-closed">

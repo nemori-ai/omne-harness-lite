@@ -26,6 +26,8 @@ system
           served-protocols#1  [effective]
         connection.server-points
           served:connection.server-points#1  [effective]
+        desktop.session-titles
+          desktop-session-titles#1  [effective]
         human-intervention.release-detail
           human-intervention-ui#1  [effective]
         identity.account-preferences
@@ -183,6 +185,9 @@ system
           served:workspace/v1#1  [effective]
       connection.server-points  [one, closed: grants-itself]
         served:connection.server-points#1  [effective]
+    desktop
+      desktop.session-titles  [one, closed: grants-itself]
+        desktop-session-titles#1  [effective]
     human-intervention
       human-intervention.release-detail  [keyed-one, closed: speaks-as-system]
         schedule.activation@1
