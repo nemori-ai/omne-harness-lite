@@ -151,11 +151,11 @@ describe('输入框的附件区', () => {
     await settle()
     const input = screen.getByLabelText('选择附件') as HTMLInputElement
     expect(input.accept).toBe(
-      'image/png,image/jpeg,image/webp,image/gif,audio/wav,audio/x-wav,audio/mpeg,audio/mp4,audio/ogg,audio/webm,audio/flac,audio/aac,application/pdf',
+      'image/png,image/jpeg,image/webp,image/gif,audio/wav,audio/x-wav,audio/mpeg,audio/mp4,audio/ogg,audio/webm,audio/flac,audio/aac,text/plain,text/markdown,text/html,text/csv,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation',
     )
     const on = (name: string) => document.querySelectorAll(`[data-omne-part="${name}"]`)
     expect(on('media.tray')[0]?.classList.contains('omne-media-tray')).toBe(true)
-    expect(on('media.tray.attach')[0]?.getAttribute('aria-label')).toBe('附加图片、语音或 PDF')
+    expect(on('media.tray.attach')[0]?.getAttribute('aria-label')).toBe('选择会话附件')
     expect(on('media.tray.record')[0]?.getAttribute('aria-label')).toBe('按住录音')
     expect(on('media.tray.chip')).toHaveLength(0)
     fireEvent.change(input, { target: { files: [png('a.png', [1, 2, 3, 4, 5])] } })
@@ -187,7 +187,7 @@ describe('输入框的附件区', () => {
     input.click = () => {
       opened += 1
     }
-    fireEvent.click(screen.getByRole('button', { name: '附加图片、语音或 PDF' }))
+    fireEvent.click(screen.getByRole('button', { name: '选择会话附件' }))
     expect(opened).toBe(1)
     fireEvent.change(input, { target: { files: [png('a.png', [1, 2, 3])] } })
     await settle()

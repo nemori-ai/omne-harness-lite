@@ -12,6 +12,7 @@ import type { FilesAuthorEnvironment } from './environment.ts'
 import { editFiles } from './files-edits.ts'
 import { openLimitFields, openLimits, openPicture, type OpenLimits } from './files-open.ts'
 import { explainedRefusal } from './files-refusal.ts'
+import { publishFile } from './files-publish.ts'
 import { pictureResult } from './pictures.ts'
 import {
   placedFiles,
@@ -49,11 +50,15 @@ export function createFilesAuthor(
       filesCommands,
       ['files'],
       maximum,
-      'Paths are absolute or relative to the working directory of the session, the same directory where Shell starts. A call with no working directory takes absolute paths only. Resolution grants no access: a path outside the authorized files is still refused. open reads one static PNG, JPEG or WebP picture within the configured limits and returns it for the model to see; an animated, damaged or oversized picture is refused. Text is UTF-8 with original line endings. Patch preflight changes nothing. Unknown batches must be recovered by their original identity, never resubmitted. A version is an observation, not authorization. Every final text has resultMaxBytes as its byte bound. Truncation preserves head and tail when the bound can hold its marker.',
+      'Paths are absolute or relative to the working directory of the session, the same directory where Shell starts. A call with no working directory takes absolute paths only. Resolution grants no access: a path outside the authorized files is still refused. open reads one static PNG, JPEG or WebP picture within the configured limits and returns it for the model to see; an animated, damaged or oversized picture is refused. publish stores the current complete file as an immutable downloadable version. Use publish for deliverables, then copy the returned link into the final response. A path in prose does not publish a file. Text is UTF-8 with original line endings. Patch preflight changes nothing. Unknown batches must be recovered by their original identity, never resubmitted. A version is an observation, not authorization. Every final text has resultMaxBytes as its byte bound. Truncation preserves head and tail when the bound can hold its marker.',
       (command, args, environment) => executeFiles(command, args, environment, maximum),
       {
         gates: FILES_GATES,
         structured: {
+          publish: {
+            modalities: [],
+            execute: (args, environment) => publish(args, environment, limits.maxBytes),
+          },
           open: {
             modalities: ['image'],
             execute: (args, environment) => openFile(args, environment, limits),
@@ -73,6 +78,7 @@ const FILES_GATES: CommandGates = {
     help: 'read',
     read: 'read',
     open: 'read',
+    publish: 'read',
     list: 'read',
     find: 'read',
     info: 'read',
@@ -92,10 +98,10 @@ export const filesToolModule: ToolImplementationModule<
   executor: describedAdoption({
     owner: '@omne-harness/tool-definitions',
     name: 'Files',
-    revision: '4',
+    revision: '5',
     returns: 'Published raw value, model body and system offloading policy.',
     changes:
-      'Relative paths resolve against the working directory of the call, taken from its environment; the construction names no directory.',
+      'Publish stores the authorized file version and returns a named human-visible reference with a stable document link.',
     commands: filesCommands,
   }),
   createAuthor: createFilesAuthor,
@@ -152,6 +158,39 @@ async function openFile(args: Arguments, environment: FilesAuthorEnvironment, li
     return { ...done, text: explainedRefusal(done.text, said) }
   })
   return pictureResult('Files.open', { ...opened, text: `${opened.text}${note}` }, 'text')
+}
+async function publish(args: Arguments, environment: FilesAuthorEnvironment, maxBytes: number) {
+  const path = args.text('path')
+  const { value, note } = await placed(environment, async (files, directory) => {
+    const result = await publishFile(
+      path,
+      headerOf(path, directory),
+      { files, media: environment.media },
+      maxBytes,
+    )
+    return {
+      ...result,
+      content: result.content.map(block =>
+        block.kind === 'text'
+          ? {
+              ...block,
+              text: explainedRefusal(block.text, {
+                command: 'publish',
+                args,
+                scope: environment.scope,
+                directory,
+              }),
+            }
+          : block,
+      ),
+    }
+  })
+  return {
+    ...value,
+    content: value.content.map(block =>
+      block.kind === 'text' ? { ...block, text: `${block.text}${note}` } : block,
+    ),
+  }
 }
 /** The answer of one facility request: the confirmation as text and, when it was done, a value. */
 function answered<T>(

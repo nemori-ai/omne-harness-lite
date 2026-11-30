@@ -152,3 +152,34 @@ it('names its Markdown controls in Chinese unless the caller gives its own words
   await settle()
   expect(labels()).toContain('Copy code')
 })
+
+it('lets the owning view handle a link, while unlinked content remains inert', async () => {
+  const calls: string[] = []
+  const { container, rerender } = render(
+    <Prose
+      text="[report](https://example.org/report)"
+      onLink={href => {
+        calls.push(href)
+        return true
+      }}
+    />,
+  )
+  await settle()
+  const event = new MouseEvent('click', { bubbles: true, cancelable: true })
+  container.querySelector('a')?.dispatchEvent(event)
+  expect(calls).toEqual(['https://example.org/report'])
+  expect(event.defaultPrevented).toBe(true)
+  rerender(
+    <Prose
+      text="[report](https://example.org/report)"
+      unlinked
+      onLink={href => {
+        calls.push(href)
+        return true
+      }}
+    />,
+  )
+  await settle()
+  expect(container.querySelector('a')).toBeNull()
+  expect(calls).toHaveLength(1)
+})

@@ -15,6 +15,7 @@ import {
   type UiModuleDefinition,
 } from '@omne-harness/shell-contract/cordis'
 import { Fragment, type ReactNode } from 'react'
+import type { WebPreviewProps } from './view/preview.tsx'
 import { ArchiveStore } from './model/archive.ts'
 import { BlockReads, type BlockReadsSource } from './model/block-reads.ts'
 import { writeConversationSubject } from './model/conversation-subject.ts'
@@ -53,6 +54,7 @@ import {
   sessionStatus,
   sessionToolCall,
   type SessionRunFailureSubject,
+  type SessionBlockSubject,
 } from './points.ts'
 import { ArchiveAction, ArchivedSessions } from './view/archive.tsx'
 import { BackgroundHint, SideWithBackground } from './view/background-pane.tsx'
@@ -91,6 +93,7 @@ export type SessionUiOptions = Readonly<{
   canvasPicker?: RenderPointSink<PaperPickerSubject>
   composerAssistant?: ServiceKey<ComposerAssistant>
   pictureIntake?: ServiceKey<PictureIntake>
+  webPreview?: (props: WebPreviewProps) => ReactNode
 }>
 
 /** Where a jump to a session goes: the shell's navigate takes these two, and the conversation page opens it. */
@@ -128,6 +131,7 @@ function blockDrawer(shell: ShellService, reads: BlockReads, scope: string | und
     source: BlockSource,
     fallback: ReactNode,
     revision: string | null,
+    preview?: Pick<SessionBlockSubject, 'preview' | 'openPreview' | 'openWeb'>,
   ) => (
     <ReadBlock
       reads={reads}
@@ -140,7 +144,7 @@ function blockDrawer(shell: ShellService, reads: BlockReads, scope: string | und
         sessionBlockRender.draw(
           shell,
           kind,
-          { session, ...source, ...(read === undefined ? {} : { read }) },
+          { session, ...source, ...preview, ...(read === undefined ? {} : { read }) },
           () => fallback,
         )
       }
@@ -436,15 +440,18 @@ const apply = (
                   sessionComposerAttachments.slot(shell, { session, draft }, fragments)
                 }
                 block={blockDrawer(shell, reads, scope)}
+                {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
                 reply={replyDrawer(reads, scope)}
                 toolCall={toolCallDrawer(shell)}
-                side={session =>
+                side={(session, preview) =>
                   sessionSide.slot(shell, { session }, entries =>
                     scope === undefined ? (
-                      <SidePanel entries={entries} />
+                      <SidePanel
+                        entries={preview === undefined ? entries : [...entries, preview]}
+                      />
                     ) : (
                       <SideWithBackground
-                        entries={entries}
+                        entries={preview === undefined ? entries : [...entries, preview]}
                         store={background}
                         tenant={scope}
                         session={session}

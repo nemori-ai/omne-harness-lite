@@ -124,6 +124,13 @@ export const filesCommands: readonly Command[] = withHelp([
     fields: [path],
   },
   {
+    name: 'publish',
+    readOnly: true,
+    summary: 'Publish this file version for the person to preview and download.',
+    program: CLOSED,
+    fields: [path],
+  },
+  {
     name: 'write',
     summary: 'Create or replace complete UTF-8 file bytes.',
     program: WRITTEN,

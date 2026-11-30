@@ -5,12 +5,15 @@ import {
   IconButton,
   LoadingState,
   PlayIcon,
+  ViewIcon,
   Sheet,
   SheetContent,
   SheetTitle,
 } from '@omne-harness/ui-kit'
 import type { ContentBlockKind } from '@omne-harness/content-block'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { PrintDocument } from '../model/preview-document.ts'
+import { FilePreview } from './file-preview.tsx'
 import { IMAGE_TYPES } from '../model/attachment-tray.ts'
 import { mediaFile, mediaPicture, mediaRead } from '../parts.ts'
 import { UNREADABLE, unreadableOf, type Unreadable } from '../model/prepare.ts'
@@ -25,6 +28,10 @@ export type MediaBlockProps = Readonly<{
   tenant: TenantId
   content: unknown
   modelRead?: string | undefined
+  preview?: true | undefined
+  openPreview?: (() => void) | undefined
+  openWeb?: ((url: string) => void) | undefined
+  printDocument?: PrintDocument | undefined
   /** Where the original opens: in place of the thumbnail, as in a message; or over the paper, as on a canvas. */
   opens?: 'in-place' | 'over'
 }>
@@ -297,15 +304,36 @@ function FileLine(
   props: MediaBlockProps & { readonly read: Read; readonly described: Described | null },
 ) {
   const { ref } = props.read
-  const name = props.described?.name
+  const name =
+    isRecord(props.content) && typeof props.content['name'] === 'string'
+      ? props.content['name']
+      : props.described?.name
   return (
-    <div className="omne-media-row">
-      <p className="omne-media-line" {...mediaFile.props}>
-        〔{props.read.kind}〕{name === undefined ? '' : `${name} · `}
-        {ref.mediaType} · {sizeText(ref.bytes)}
-      </p>
-      <Retrieve client={props.client} tenant={props.tenant} medium={ref} name={name} />
-    </div>
+    <>
+      <div className="omne-media-row">
+        <p className="omne-media-line" {...mediaFile.props}>
+          〔{props.read.kind}〕{name === undefined ? '' : `${name} · `}
+          {ref.mediaType} · {sizeText(ref.bytes)}
+        </p>
+        {props.openPreview && (
+          <IconButton label="预览文件" size="icon-compact" onClick={props.openPreview}>
+            <ViewIcon />
+          </IconButton>
+        )}
+        <Retrieve client={props.client} tenant={props.tenant} medium={ref} name={name} />
+      </div>
+      {props.preview && (
+        <FilePreview
+          key={JSON.stringify([props.tenant, ref.storage, ref.key, ref.digest])}
+          client={props.client}
+          tenant={props.tenant}
+          medium={ref}
+          name={saveName(name, ref.mediaType)}
+          openWeb={props.openWeb}
+          print={props.printDocument}
+        />
+      )}
+    </>
   )
 }
 

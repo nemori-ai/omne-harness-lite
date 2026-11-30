@@ -1,0 +1,107 @@
+import type { HistoryEntry } from './content.ts'
+import type { BlockSource } from './conversation.ts'
+import { isRecord, listOf, textOf } from './plain.ts'
+
+export type DeliveredFile = Readonly<{ name: string; digest: string; source: BlockSource }>
+export type PreviewTarget =
+  | Readonly<{ kind: 'file'; file: DeliveredFile }>
+  | Readonly<{ kind: 'web'; url: string }>
+  | Readonly<{ kind: 'missing'; label: string }>
+
+function filesFromEntries(
+  entries: readonly HistoryEntry[],
+  includeUser: boolean,
+): readonly DeliveredFile[] {
+  return entries.flatMap(entry => {
+    if (
+      entry.kind !== 'message.assistant' &&
+      entry.kind !== 'message.tool' &&
+      !(includeUser && entry.kind === 'message.user')
+    )
+      return []
+    const payload = entry.payload
+    const message = isRecord(payload) ? payload['message'] : undefined
+    if (!isRecord(message)) return []
+    const messageId = textOf(message['id'])
+    if (messageId === undefined) return []
+    return listOf(message['blocks']).flatMap(content => {
+      if (
+        !isRecord(content) ||
+        content['kind'] !== 'file' ||
+        !isRecord(content['ref']) ||
+        !isRecord(content['visibility']) ||
+        content['visibility']['toHuman'] !== true
+      )
+        return []
+      const name = textOf(content['name'])
+      const block = textOf(content['id'])
+      const ref = content['ref']
+      const digest = textOf(ref['digest'])
+      if (
+        (!name && !includeUser) ||
+        !block ||
+        !digest ||
+        !textOf(ref['key']) ||
+        !textOf(ref['storage'])
+      )
+        return []
+      return [{ name: name || '文件', digest, source: { message: messageId, block, content } }]
+    })
+  })
+}
+
+export const deliveredFiles = (entries: readonly HistoryEntry[]): readonly DeliveredFile[] =>
+  filesFromEntries(entries, false)
+
+export function visibleFile(
+  entries: readonly HistoryEntry[],
+  source: BlockSource,
+): DeliveredFile | undefined {
+  return filesFromEntries(entries, true).find(
+    file => file.source.message === source.message && file.source.block === source.block,
+  )
+}
+
+function oneFile(files: readonly DeliveredFile[], predicate: (file: DeliveredFile) => boolean) {
+  const matches = files.filter(predicate)
+  const digests = new Set(matches.map(file => file.digest))
+  return digests.size === 1 ? matches.at(-1) : undefined
+}
+
+export function previewLink(href: string, files: readonly DeliveredFile[]): PreviewTarget | null {
+  if (/^https?:\/\//i.test(href)) {
+    try {
+      const url = new URL(href)
+      return url.username || url.password ? null : { kind: 'web', url: url.href }
+    } catch {
+      return null
+    }
+  }
+  if (href.startsWith('#omne-file/')) {
+    const pieces = href.slice('#omne-file/'.length).split('/')
+    try {
+      const digest = decodeURIComponent(pieces[0] ?? '')
+      const name = decodeURIComponent(pieces[1] ?? '')
+      const file =
+        pieces.length === 2
+          ? oneFile(files, file => file.digest === digest && file.name === name)
+          : undefined
+      return file === undefined
+        ? { kind: 'missing', label: name || '文件' }
+        : { kind: 'file', file }
+    } catch {
+      return { kind: 'missing', label: '文件' }
+    }
+  }
+  if (href.startsWith('#') || (/^[a-z][\w+.-]*:/i.test(href) && !href.startsWith('file:')))
+    return null
+  try {
+    const path = decodeURIComponent(href.replace(/^file:\/\//, '').split(/[?#]/)[0] ?? '')
+    const name = path.split(/[\\/]/).at(-1)
+    if (!name) return null
+    const file = oneFile(files, file => file.name === path || file.name === name)
+    return file === undefined ? { kind: 'missing', label: name } : { kind: 'file', file }
+  } catch {
+    return { kind: 'missing', label: '文件' }
+  }
+}

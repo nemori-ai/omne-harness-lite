@@ -241,9 +241,12 @@ describe('拖到纸上的文件', () => {
     const media = fakeMedia(2)
     const shell = await mounted(media)
     const { placed, done, subject } = ports()
-    const files = [png('a.png', [1, 2, 3]), new File(['hi'], 'note.txt', { type: 'text/plain' })]
+    const files = [
+      png('a.png', [1, 2, 3]),
+      new File(['hi'], 'archive.zip', { type: 'application/zip' }),
+    ]
     render(<>{handed(shell, subject(files))}</>)
-    expect(screen.getByText('只能附加图片、语音或 PDF')).not.toBeNull()
+    expect(screen.getByText('此格式不能作为会话附件')).not.toBeNull()
     expect(done()).toBe(0)
     await settle()
     const committed = media.calls.find(call => call.operation === 'commit-upload')
@@ -264,7 +267,7 @@ describe('拖到纸上的文件', () => {
     const rows = [...document.querySelectorAll('[data-omne-part="media.intake"] li')]
     expect(rows.map(row => [row.getAttribute('data-state'), row.textContent])).toEqual([
       ['ready', 'a.png已备好'],
-      ['failed', 'note.txt只能附加图片、语音或 PDF'],
+      ['failed', 'archive.zip此格式不能作为会话附件'],
     ])
   })
 

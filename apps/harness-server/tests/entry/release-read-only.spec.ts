@@ -10,7 +10,7 @@ if (release.kind !== 'trusted') throw new Error('Production release unavailable'
 // Every other command has effects. A new command is not read-only until it is named here.
 const READ_ONLY: Readonly<Record<string, readonly string[]>> = {
   Shell: ['info', 'help'],
-  Files: ['read', 'open', 'list', 'find', 'info', 'help'],
+  Files: ['read', 'open', 'publish', 'list', 'find', 'info', 'help'],
   Tools: ['help', 'search', 'inspect', 'read_result'],
   TodoItems: ['help', 'list'],
   BkgToolCalls: ['help', 'list', 'output'],

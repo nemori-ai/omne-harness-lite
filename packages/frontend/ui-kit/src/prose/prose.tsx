@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { type Components, Streamdown, type StreamdownTranslations } from 'streamdown'
 
 import { MARKDOWN_PLUGINS } from './code-highlight.ts'
@@ -38,6 +38,7 @@ export interface ProseProps {
   readonly ownWords?: boolean
   readonly unlinked?: boolean
   readonly translations?: StreamdownTranslations
+  readonly onLink?: (href: string) => boolean
 }
 
 export function Prose({
@@ -46,7 +47,31 @@ export function Prose({
   ownWords = false,
   unlinked = false,
   translations = PROSE_TRANSLATIONS,
+  onLink,
 }: ProseProps): React.JSX.Element {
+  const components = useMemo<Components>(
+    () =>
+      onLink === undefined
+        ? LINKED_COMPONENTS
+        : {
+            a: function PreviewLink({ href, children }) {
+              const destination = typeof href === 'string' ? href : undefined
+              return (
+                <a
+                  href={destination}
+                  target="_blank"
+                  rel={EXTERNAL_REL}
+                  onClick={event => {
+                    if (destination !== undefined && onLink(destination)) event.preventDefault()
+                  }}
+                >
+                  {children as ReactNode}
+                </a>
+              )
+            },
+          },
+    [onLink],
+  )
   const hasDiagrams = DIAGRAM_FENCE.test(text)
   const diagrams = useDiagramOptions(hasDiagrams)
   if (ownWords && !isMarkdownShaped(text)) {
@@ -64,7 +89,7 @@ export function Prose({
       mode={isAnimating ? 'streaming' : 'static'}
       animated={isAnimating}
       isAnimating={isAnimating}
-      components={unlinked ? UNLINKED_COMPONENTS : LINKED_COMPONENTS}
+      components={unlinked ? UNLINKED_COMPONENTS : components}
     >
       {text}
     </Streamdown>

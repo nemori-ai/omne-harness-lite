@@ -1,3 +1,4 @@
+import { installPreviewHost } from './preview-host.ts'
 import { writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -263,6 +264,7 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     preload: fileURLToPath(new URL('../preload/preload.cjs', import.meta.url)),
     background: pageBackground(visual.theme(), nativeTheme.shouldUseDarkColors),
   })
+  const stopPreview = installPreviewHost(ipcMain, () => window)
   updates.resume()
   const install = (argv: readonly string[]): void => {
     const directory = installRequest(argv)
@@ -288,6 +290,7 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     event.preventDefault()
     visual.retryPending()
     stopLook()
+    stopPreview()
     void Promise.allSettled([forwarding.shutdown(), flushForQuit(appSession.cookies, log)]).finally(
       () => app.quit(),
     )

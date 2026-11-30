@@ -10,7 +10,7 @@ import {
   RetryIcon,
   ValuePill,
 } from '@omne-harness/ui-kit'
-import type { Reader } from '@omne-harness/shell-contract'
+import type { AttachedEntry, Reader } from '@omne-harness/shell-contract'
 import {
   Fragment,
   useCallback,
@@ -23,6 +23,8 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
+import type { SessionBlockSubject } from '../points.ts'
+import { PreviewBoundary, PreviewContext, type WebPreviewProps } from './preview.tsx'
 import type { ComposerAssistant } from '../model/composer-assistant.ts'
 import {
   EMPTY_CONTENT,
@@ -87,7 +89,7 @@ export type ConversationPageProps = Readonly<{
   workspaces: SessionWorkspaces
   scope: string | undefined
   dock: (session: string) => ReactNode
-  side: (session: string) => ReactNode
+  side: (session: string, preview?: AttachedEntry) => ReactNode
   status?: (session: string) => ReactNode
   /** What the domain that knows how to set a failed run right puts under its reason. */
   failure?: (subject: SessionRunFailureSubject) => ReactNode
@@ -105,6 +107,7 @@ export type ConversationPageProps = Readonly<{
   queue?: (session: string, revision: string | null) => ReactNode
   /** While calls wait for a person, the composer says that what is sent now waits in line. */
   waitingCalls?: WaitingCalls
+  webPreview?: (props: WebPreviewProps) => ReactNode
 }>
 
 export function ConversationPage({
@@ -125,6 +128,7 @@ export function ConversationPage({
   work = () => null,
   queue = () => null,
   waitingCalls,
+  webPreview,
 }: ConversationPageProps) {
   const handle = useSession(workspaces, scope)
   // Without a session there is no header and no seat: the figure stays at home (OD-42).
@@ -159,6 +163,7 @@ export function ConversationPage({
           work={work}
           queue={queue}
           waitingCalls={waitingCalls}
+          webPreview={webPreview}
         />
       )
   }
@@ -178,12 +183,14 @@ type Parts = Readonly<{
     source: BlockSource,
     fallback: ReactNode,
     revision: string | null,
+    preview?: Pick<SessionBlockSubject, 'preview' | 'openPreview' | 'openWeb'>,
   ) => ReactNode
   toolCall: (session: string, part: ToolCallPart, generic: () => ReactNode) => ReactNode
   reply: (session: string, run: string, revision: string | null) => ReactNode
   work: (session: string, revision: string | null) => ReactNode
   queue: (session: string, revision: string | null) => ReactNode
   waitingCalls: WaitingCalls | undefined
+  webPreview: ((props: WebPreviewProps) => ReactNode) | undefined
 }>
 
 const NO_ENTRIES: readonly HistoryEntry[] = []
@@ -196,7 +203,7 @@ function Page({
   ...parts
 }: Parts & {
   readonly driver: SessionDriver
-  readonly side: (session: string) => ReactNode
+  readonly side: (session: string, preview?: AttachedEntry) => ReactNode
   readonly heading: (session: string) => ReactNode
   readonly more: (session: string, say: (text: string) => void) => ReactNode
 }) {
@@ -245,17 +252,41 @@ function Page({
   )
   return (
     <SideFrameContext.Provider value={frame}>
-      <div className="omne-session-page" ref={setPage}>
-        <Backdrop empty={false} />
-        {drawer === null ? header() : sessionHeader.draw(drawer, header, { title })}
-        <div className="omne-session-body">
-          <div className="omne-session-main">
-            <ConnectionLine state={state} />
-            <Body state={state} driver={driver} {...parts} />
+      <PreviewBoundary
+        key={JSON.stringify([parts.scope, known])}
+        scope={parts.scope}
+        session={known}
+        entries={
+          state.kind === 'open' || state.kind === 'unavailable' ? state.content.entries : NO_ENTRIES
+        }
+        renderFile={(source, openWeb) =>
+          known === null
+            ? null
+            : parts.block(
+                known,
+                'file',
+                source,
+                <p>此文件没有可用的预览。</p>,
+                state.kind === 'open' ? state.revision : null,
+                { preview: true, openWeb },
+              )
+        }
+        {...(parts.webPreview === undefined ? {} : { webPreview: parts.webPreview })}
+      >
+        {preview => (
+          <div className="omne-session-page" ref={setPage}>
+            <Backdrop empty={false} />
+            {drawer === null ? header() : sessionHeader.draw(drawer, header, { title })}
+            <div className="omne-session-body">
+              <div className="omne-session-main">
+                <ConnectionLine state={state} />
+                <Body state={state} driver={driver} {...parts} />
+              </div>
+              {state.kind === 'open' ? side(state.session, preview) : null}
+            </div>
           </div>
-          {state.kind === 'open' ? side(state.session) : null}
-        </div>
-      </div>
+        )}
+      </PreviewBoundary>
     </SideFrameContext.Provider>
   )
 }
@@ -470,12 +501,27 @@ function OpenSession({
   waitingCalls,
 }: Parts & { readonly state: Open; readonly driver: SessionDriver }) {
   const waiting = useWaitingCalls(waitingCalls, scope, state.session)
+  const preview = useContext(PreviewContext)
   const { session } = state
   const { revision } = state
   const drawn = useMemo(
     () => (kind: string, source: BlockSource, fallback: ReactNode) =>
-      block(session, kind, source, fallback, revision),
-    [block, session, revision],
+      block(
+        session,
+        kind,
+        source,
+        fallback,
+        revision,
+        kind === 'file' && preview !== null
+          ? {
+              openPreview: () => preview.openFile(source),
+              openWeb: url => {
+                preview.openLink(url)
+              },
+            }
+          : undefined,
+      ),
+    [block, session, revision, preview],
   )
   const called = useMemo(
     () => (part: ToolCallPart, generic: () => ReactNode) => toolCall(session, part, generic),

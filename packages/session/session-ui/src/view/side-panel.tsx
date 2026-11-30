@@ -158,7 +158,7 @@ function useSeatBox(frame: SideFrame, on: boolean): SeatBox | null {
     look()
     window.addEventListener('resize', look)
     return () => window.removeEventListener('resize', look)
-  }, [control, header, on])
+  }, [control, header, on, frame.present])
   return box
 }
 

@@ -1,0 +1,118 @@
+import { BackIcon, Button, IconButton, RetryIcon } from '@omne-harness/ui-kit'
+import './web-preview.css'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { WebPreviewCommand, WebPreviewState } from '../shared/preview-bridge.ts'
+
+export function DesktopWebPreview({ url, scope }: Readonly<{ url: string; scope: string }>) {
+  const id = useMemo(() => crypto.randomUUID(), [scope, url])
+  const viewport = useRef<HTMLDivElement>(null)
+  const [state, setState] = useState<WebPreviewState>({ kind: 'unavailable' })
+  const bridge = window.omneDesktop?.webPreview
+  useEffect(() => {
+    const element = viewport.current
+    if (!bridge || !element) return
+    let live = true
+    let opened = false
+    let lastLayout = ''
+    const send = async (command: WebPreviewCommand) => {
+      const result = await bridge(command)
+      if (live) setState(result)
+    }
+    const update = () => {
+      const rect = element.getBoundingClientRect()
+      const bounds = { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+      const modal = [
+        ...document.querySelectorAll(
+          '[role=dialog],dialog[open],[data-keyboard-modal][data-state=open],.omne-ink-bubble,.omne-say-bubble',
+        ),
+      ].some(
+        node =>
+          node.getClientRects().length > 0 &&
+          getComputedStyle(node).visibility !== 'hidden' &&
+          !node.closest('[aria-hidden=true]'),
+      )
+      const visible =
+        !modal &&
+        document.visibilityState === 'visible' &&
+        rect.width > 0 &&
+        rect.height > 0 &&
+        rect.bottom > 0 &&
+        rect.right > 0 &&
+        rect.left < innerWidth &&
+        rect.top < innerHeight
+      if (!opened) {
+        opened = true
+        void send({ action: 'open', id, scope, url, bounds })
+      }
+      const layout = JSON.stringify({ bounds, visible })
+      if (layout !== lastLayout) {
+        lastLayout = layout
+        void send({ action: 'layout', id, bounds, visible })
+      } else void send({ action: 'read', id })
+    }
+    const resize = new ResizeObserver(update)
+    resize.observe(element)
+    const mutations = new MutationObserver(update)
+    mutations.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['style', 'class', 'open', 'aria-hidden'],
+    })
+    const timer = setInterval(update, 500)
+    window.addEventListener('resize', update)
+    document.addEventListener('visibilitychange', update)
+    update()
+    return () => {
+      live = false
+      resize.disconnect()
+      mutations.disconnect()
+      clearInterval(timer)
+      window.removeEventListener('resize', update)
+      document.removeEventListener('visibilitychange', update)
+      void bridge({ action: 'close', id })
+    }
+  }, [bridge, id, scope, url])
+  const act = (action: 'back' | 'forward' | 'reload' | 'external') => {
+    void bridge?.({ action, id }).then(setState)
+  }
+  return (
+    <section aria-label="网页预览" className="desktop-web-preview">
+      <div className="desktop-web-preview-toolbar">
+        <IconButton
+          label="后退"
+          disabled={state.kind !== 'ready' || !state.canGoBack}
+          onClick={() => act('back')}
+        >
+          <BackIcon aria-hidden="true" />
+        </IconButton>
+        <IconButton
+          label="前进"
+          disabled={state.kind !== 'ready' || !state.canGoForward}
+          onClick={() => act('forward')}
+        >
+          <BackIcon aria-hidden="true" className="desktop-web-preview-forward" />
+        </IconButton>
+        <IconButton label="刷新" disabled={!bridge} onClick={() => act('reload')}>
+          <RetryIcon aria-hidden="true" />
+        </IconButton>
+        <span className="desktop-web-preview-address">
+          {state.kind === 'ready' ? state.url || url : url}
+        </span>
+      </div>
+      <div role="status" className="desktop-web-preview-status">
+        {!bridge
+          ? '网页预览需要桌面应用。'
+          : state.kind === 'ready'
+            ? (state.failure ?? state.notice ?? (state.loading ? '正在载入…' : ''))
+            : '正在打开网页…'}
+      </div>
+      {state.kind === 'ready' && state.notice && (
+        <Button variant="ghost" onClick={() => act('external')}>
+          在系统浏览器打开
+        </Button>
+      )}
+      <div ref={viewport} className="desktop-web-preview-viewport" />
+    </section>
+  )
+}

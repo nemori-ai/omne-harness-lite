@@ -528,3 +528,12 @@ it.each([
 ])('refuses a snapshot that is not the snapshot of a representation: %j', snapshot => {
   expect(judgeContentBlock(withFacts({ snapshot }))).toEqual({ rejected: 'snapshot' })
 })
+
+it('keeps a file basename on reference blocks and rejects it on other modalities', () => {
+  const file = { kind: 'file', id: 'named', visibility, ref, transcript: null, name: 'report.md' }
+  expect(judgeContentBlock(file)).toEqual({ ok: file })
+  for (const name of ['', '../report.md', 'a\\b', 'a\n'])
+    expect(judgeContentBlock({ ...file, name })).toEqual({ rejected: 'name' })
+  for (const kind of ['image', 'voice'])
+    expect(judgeContentBlock({ ...file, kind })).toEqual({ rejected: 'extra' })
+})
