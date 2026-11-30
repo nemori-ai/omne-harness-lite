@@ -400,8 +400,8 @@ export async function currentScope(
 // A call that waits here would wait for ever: a session without the block never gets a value.
 export const NO_WORKING_DIRECTORY =
   'unavailable: this session has no working directory to use, so file and command tools cannot run in it. Nothing ran. Tell the user: a session created now has one.'
-export const unusableDirectory = (reason: string): string =>
-  `unavailable: the workspace selected for this session cannot be used now (reason: ${reason}). Nothing ran, and no other directory was used in its place. Tell the user. The call works again when the workspace can be used or when the session selects another one.`
+export const unusableDirectory = (reason: string, selected = 'workspace'): string =>
+  `unavailable: the ${selected} selected for this session cannot be used now (reason: ${reason}). Nothing ran, and no other directory was used in its place. Tell the user. The call works again when the ${selected} can be used or when the session selects another one.`
 
 type Pinned = Readonly<{ directory?: ToolCallDirectory }>
 const pinned = (directory: ToolCallDirectory | undefined): Pinned =>
@@ -413,9 +413,12 @@ export function pinnedDirectory(
   value: WorkingDirectory | null,
 ): Outcome<Placed | ToolCallAnswer, Failure> {
   if (value === null) return succeed({ kind: 'answered', text: NO_WORKING_DIRECTORY })
-  if (value.state === 'unusable')
-    return succeed({ kind: 'answered', text: unusableDirectory(value.reason) })
-  if (value.state === 'default')
+  if (value.state === 'unusable') {
+    const selected = 'drb' in value ? 'DRB' : 'workspace'
+    return succeed({ kind: 'answered', text: unusableDirectory(value.reason, selected) })
+  }
+  // The roots of a DRB are fenced by their files reach; none of them is the instance of a workspace.
+  if (value.state === 'default' || value.state === 'drb')
     return succeed(pinnedTo({ path: value.directory, workspace: null, files: value.files }))
   const id = workspaceCodec.parse(value.workspace)
   if (!id.ok) return unavailable('the working directory names a workspace that is not one')
