@@ -188,3 +188,63 @@
   min-width: 0;
 }
 }
+
+.notification-subscriptions,
+.notification-destinations {
+  display: grid;
+  gap: var(--omne-space-block);
+  min-width: 0;
+}
+
+.notification-subscriptions-types,
+.notification-subscriptions-subjects,
+.notification-subscriptions-list,
+.notification-destinations-list {
+  display: grid;
+  gap: var(--omne-space-inline);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-subscriptions-subjects {
+  padding-inline-start: var(--omne-space-block);
+}
+
+.notification-subscriptions-type,
+.notification-subscriptions-subject,
+.notification-subscriptions-mine,
+.notification-destinations-row {
+  display: grid;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.notification-subscriptions-line,
+.notification-destinations-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.notification-subscriptions-name,
+.notification-destinations-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.notification-subscriptions-quiet,
+.notification-destinations-quiet {
+  margin: 0;
+  color: var(--omne-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.notification-destinations-add {
+  display: grid;
+  gap: var(--omne-space-inline);
+  justify-items: start;
+}

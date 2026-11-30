@@ -105,6 +105,51 @@ export const notificationPreferencesPane = definePart({
   when: '打开订阅与提醒之后',
 })
 
+export const notificationPreferencesType = definePart({
+  name: 'notification.preferences.subscriptions.type',
+  label: '订阅里的一类',
+  summary: '一类事件来得多强，以及只对一个对象的订阅',
+  within: 'notification.preferences.pane',
+  depths: ['tokens', 'style'],
+  when: '看订阅这一格时',
+})
+
+export const notificationPreferencesSubject = definePart({
+  name: 'notification.preferences.subscriptions.subject',
+  label: '只对一个对象的订阅',
+  summary: '一个对象与它的强度',
+  within: 'notification.preferences.subscriptions.type',
+  depths: ['tokens', 'style'],
+  when: '一类有只对一个对象的订阅时',
+})
+
+export const notificationPreferencesMine = definePart({
+  name: 'notification.preferences.subscriptions.mine',
+  label: '你的一条订阅',
+  summary: '范围、强度、期限与谁建的',
+  within: 'notification.preferences.pane',
+  depths: ['tokens', 'style'],
+  when: '有订阅时',
+})
+
+export const notificationPreferencesDestination = definePart({
+  name: 'notification.preferences.destinations.row',
+  label: '一个去处',
+  summary: '渠道、地址、最低强度与是否启用',
+  within: 'notification.preferences.pane',
+  depths: ['tokens', 'style'],
+  when: '看去处这一格时',
+})
+
+export const notificationPreferencesAddDestination = definePart({
+  name: 'notification.preferences.destinations.add',
+  label: '加一个去处',
+  summary: '挑渠道、写地址、定最低强度',
+  within: 'notification.preferences.pane',
+  depths: ['tokens', 'style'],
+  when: '有可加的渠道时',
+})
+
 export const notificationParts = [
   notificationPage,
   notificationPageFilter,
@@ -118,4 +163,9 @@ export const notificationParts = [
   notificationPreferencesTabs,
   notificationPreferencesTab,
   notificationPreferencesPane,
+  notificationPreferencesType,
+  notificationPreferencesSubject,
+  notificationPreferencesMine,
+  notificationPreferencesDestination,
+  notificationPreferencesAddDestination,
 ] as const
