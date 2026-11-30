@@ -70,7 +70,28 @@ export type WrittenAnswer = Readonly<{
   close: boolean
 }>
 
-export function writeAnswer(res: ServerResponse, answer: WrittenAnswer): void {
+/** Resolves once what the process is about to tell the outside may be told; rejects when it may not. */
+export type OutboundGate = () => Promise<void>
+
+export const OPEN_GATE: OutboundGate = () => Promise.resolve()
+
+/** The answer is fixed before the gate; when the gate refuses, the caller is told the outcome is unknown. */
+export async function writeAnswer(
+  res: ServerResponse,
+  answer: WrittenAnswer,
+  pass: OutboundGate,
+): Promise<void> {
+  try {
+    await pass()
+  } catch {
+    send(res, { ...answer, outcome: 'unknown', body: EMPTY_BODY, close: true })
+    return
+  }
+  send(res, answer)
+}
+
+function send(res: ServerResponse, answer: WrittenAnswer): void {
+  if (res.headersSent || res.destroyed) return
   const bytes = Buffer.from(
     writeJsonText({
       kind: 'object',

@@ -23,6 +23,7 @@ export type Span = Readonly<{
   requestBytes: number
   homeBytes: number
   wallMs?: number
+  syncs?: number
   byHandler?: Readonly<Record<string, number>>
   byParticipant?: Readonly<Record<string, number>>
 }>
@@ -81,6 +82,13 @@ export const WALL: Quantity = {
   unit: 'ms',
   allowance: 0,
   of: span => span.wallMs ?? Number.NaN,
+}
+export const SYNCS: Quantity = {
+  what: 'syncs',
+  kind: 'clocked',
+  unit: 'syncs',
+  allowance: 0,
+  of: span => span.syncs ?? Number.NaN,
 }
 export const QUANTITIES = [COMMITS, COMMIT_BYTES, OWN_BYTES, READS] as const
 const GATED = [COMMITS, OWN_BYTES, READS] as const

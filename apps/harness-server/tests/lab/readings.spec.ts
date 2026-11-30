@@ -13,6 +13,7 @@ const COUNTED: StorageReadings = {
   commits: [],
   participants: [],
   queries: [],
+  syncs: [],
 }
 const up: ReadingsSource = { read: () => COUNTED }
 const down: ReadingsSource = { read: null }
