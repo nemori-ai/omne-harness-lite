@@ -270,46 +270,50 @@ function putDestination(list: readonly Destination[], item: Destination): readon
   return at === -1 ? [...list, item] : list.map(known => (known.id === item.id ? item : known))
 }
 
-function apply(state: State, event: Written, written: Write): State {
-  if (event.answer.outcome !== 'succeeded' && event.answer.outcome !== 'no-change') return state
-  switch (event.write) {
-    case 'subscription': {
-      const body = (event.answer as Extract<WriteAnswers['subscription'], { body: Subscription }>)
-        .body
-      return withCatalogue(state, value => ({
-        ...value,
-        subscriptions: putSubscription(value.subscriptions, body),
-      }))
-    }
-    case 'unsubscribe': {
-      if (written.kind !== 'unsubscribe') return state
-      return withCatalogue(state, value => ({
-        ...value,
-        subscriptions: value.subscriptions.filter(known => !sameKey(known, written)),
-      }))
-    }
-    case 'strategy':
-    case 'focus': {
-      const { body } = event.answer as { body: NotificationStrategyBody }
-      return { ...state, strategy: { ...state.strategy, value: strategyOf(body) } }
-    }
-    case 'add-destination':
-    case 'change-destination': {
-      const { body } = event.answer as { body: Destination }
-      return withPlaces(state, value => ({
-        ...value,
-        destinations: putDestination(value.destinations, body),
-      }))
-    }
-    case 'remove-destination': {
-      if (written.kind !== 'remove-destination') return state
-      return withPlaces(state, value => ({
-        ...value,
-        destinations: value.destinations.filter(known => known.id !== written.id),
-      }))
-    }
-  }
+type Applied = (state: State, answer: unknown, written: Write) => State
+
+const strategyApplied: Applied = (state, answer) => {
+  const { body } = answer as { body: NotificationStrategyBody }
+  return { ...state, strategy: { ...state.strategy, value: strategyOf(body) } }
 }
+const destinationApplied: Applied = (state, answer) => {
+  const { body } = answer as { body: Destination }
+  return withPlaces(state, value => ({
+    ...value,
+    destinations: putDestination(value.destinations, body),
+  }))
+}
+
+const APPLIED: Readonly<Record<WriteKind, Applied>> = {
+  subscription: (state, answer) => {
+    const { body } = answer as { body: Subscription }
+    return withCatalogue(state, value => ({
+      ...value,
+      subscriptions: putSubscription(value.subscriptions, body),
+    }))
+  },
+  unsubscribe: (state, _answer, written) =>
+    written.kind !== 'unsubscribe'
+      ? state
+      : withCatalogue(state, value => ({
+          ...value,
+          subscriptions: value.subscriptions.filter(known => !sameKey(known, written)),
+        })),
+  strategy: strategyApplied,
+  focus: strategyApplied,
+  'add-destination': destinationApplied,
+  'change-destination': destinationApplied,
+  'remove-destination': (state, _answer, written) =>
+    written.kind !== 'remove-destination'
+      ? state
+      : withPlaces(state, value => ({
+          ...value,
+          destinations: value.destinations.filter(known => known.id !== written.id),
+        })),
+}
+
+const apply = (state: State, event: Written, written: Write): State =>
+  APPLIED[event.write](state, event.answer, written)
 
 export const TEXTS = {
   denied: '你现在不能改这一项',
@@ -495,40 +499,35 @@ export function shownStrategyOf(state: State): Strategy | null {
   return shown
 }
 
+type Change<K extends WriteKind> = Extract<Write, { kind: K }>
+
+const changed = (known: Destination, change: Change<'change-destination'>): Destination =>
+  known.id !== change.id
+    ? known
+    : {
+        ...known,
+        minLevel: change.minLevel ?? known.minLevel,
+        state: change.enabled === undefined ? known.state : change.enabled ? 'enabled' : 'disabled',
+      }
+
+const adding = (landing: string, change: Change<'add-destination'>): Destination => ({
+  recipient: { kind: 'person' },
+  id: landing,
+  channel: change.channel,
+  address: change.address,
+  minLevel: change.minLevel,
+  builtin: false,
+  blockedSince: null,
+  state: 'enabled',
+})
+
 /** The destinations as the pane shows them. One being added stands under its landing until the server names it. */
 export function destinationsOf(state: State): readonly Destination[] {
   let list = state.destinations.value?.destinations ?? []
   for (const [landing, change] of pendingWrites(state)) {
     if (change.kind === 'remove-destination') list = list.filter(known => known.id !== change.id)
-    if (change.kind === 'change-destination')
-      list = list.map(known =>
-        known.id !== change.id
-          ? known
-          : {
-              ...known,
-              minLevel: change.minLevel ?? known.minLevel,
-              state:
-                change.enabled === undefined
-                  ? known.state
-                  : change.enabled
-                    ? 'enabled'
-                    : 'disabled',
-            },
-      )
-    if (change.kind === 'add-destination')
-      list = [
-        ...list,
-        {
-          recipient: { kind: 'person' },
-          id: landing,
-          channel: change.channel,
-          address: change.address,
-          minLevel: change.minLevel,
-          builtin: false,
-          blockedSince: null,
-          state: 'enabled',
-        },
-      ]
+    if (change.kind === 'change-destination') list = list.map(known => changed(known, change))
+    if (change.kind === 'add-destination') list = [...list, adding(landing, change)]
   }
   return list
 }
