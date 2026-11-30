@@ -141,6 +141,9 @@ async function jumped(job: object, handed: 'both' | 'neither' = 'both') {
 it('S1 a jump that names a Job opens the page on that Job, and 回到日程 goes back to the list', async () => {
   const { fake } = await jumped(JOB)
   expect(screen.getByLabelText('作业详情').textContent).toContain('承接会话 s-9；定义 coding（v7）')
+  expect(document.querySelector('.list-reading-toolbar-name')?.textContent).toBe(
+    '2026-11-30 17:00的作业',
+  )
   expect(scheduleJobTarget('job_1')).toEqual({ page: 'schedules', subject: 'job_1' })
   fireEvent.click(screen.getByRole('button', { name: '回到日程' }))
   expect(screen.queryByLabelText('作业详情')).toBeNull()

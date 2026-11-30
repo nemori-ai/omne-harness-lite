@@ -17,6 +17,8 @@ type Box = Readonly<{ x: number; y: number; width: number; height: number }>
 
 const NOWHERE: Box = { x: 0, y: 0, width: 0, height: 0 }
 const POPUP = '[data-slot="select-content"]'
+const CONTROL =
+  'a[href],button,input,textarea,select,[contenteditable="true"],[tabindex]:not([tabindex="-1"])'
 const NO_NOTE: FloatNote = {
   there: false,
   open: false,
@@ -93,7 +95,22 @@ function onOpener(spot: NoteSpot, target: Node): boolean {
   return target.closest('[data-float]')?.getAttribute('data-float') === spot.id
 }
 
-/** A press outside the note and the element it was opened from closes it; one on the element is that element's to toggle, so the note's own closing on blur during that press waits for it. */
+function keepFocusThisPress(): void {
+  const stay = (event: MouseEvent): void => {
+    event.preventDefault()
+    done()
+  }
+  const done = (): void => {
+    document.removeEventListener('mousedown', stay, true)
+    document.removeEventListener('pointerup', done, true)
+    document.removeEventListener('pointercancel', done, true)
+  }
+  document.addEventListener('mousedown', stay, true)
+  document.addEventListener('pointerup', done, true)
+  document.addEventListener('pointercancel', done, true)
+}
+
+/** A press outside the note and the element it was opened from closes it; one on the element is that element's to toggle, so the note's own closing on blur during that press waits for it. A press on no control gives the focus that was in the note back to the opener. */
 function useOutside(note: ShellNote, spot: NoteSpot | null, own: RefObject<HTMLElement | null>) {
   const opener = useRef(false)
   useEffect(() => {
@@ -105,7 +122,12 @@ function useOutside(note: ShellNote, spot: NoteSpot | null, own: RefObject<HTMLE
       opener.current = onOpener(spot, target)
       if (opener.current || own.current?.contains(target) === true) return
       if (target instanceof Element && target.closest(POPUP) !== null) return
+      const inside = own.current?.contains(document.activeElement) === true
       note.close(spot.id)
+      if (!inside || !(spot.element instanceof HTMLElement)) return
+      if (target instanceof Element && target.closest(CONTROL) !== null) return
+      spot.element.focus()
+      keepFocusThisPress()
     }
     const released = (): void => {
       opener.current = false

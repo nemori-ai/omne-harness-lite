@@ -19,9 +19,13 @@ export const FOUND_MS = 1500
 /** Opened from the keyboard, the finder is written this far below the middle of the view, clear of the seat there. */
 export const BELOW_MIDDLE = 64
 
-export type Place = (reference: CanvasReference, near: Spot, size?: Size) => Promise<Placed>
+export type Place = (
+  reference: CanvasReference,
+  near: Spot | undefined,
+  size?: Size,
+) => Promise<Placed>
 
-/** Puts one reference near a spot fixed beforehand, with the size its picker or intake gave, when it gave one. */
+/** Puts one reference near a spot fixed beforehand (none: a taken one goes back where it was), with any size given. */
 export type PlaceNear = (reference: CanvasReference, placing?: CanvasPlacing) => Promise<Placed>
 
 type Looking = Readonly<{ view: PaperView; look: (next: PaperView) => void }>
@@ -57,7 +61,7 @@ export function useLayers(
     return () => clearTimeout(timer)
   }, [found])
   const placeNear = useCallback(
-    (near: Spot): PlaceNear =>
+    (near: Spot | undefined): PlaceNear =>
       async (reference, placing) => {
         const given = placing?.size
         const size = given === undefined ? undefined : fitSize(given, latest.current.canvas)

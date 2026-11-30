@@ -452,6 +452,41 @@ it('D2b an agent’s session is named by its title, its whole reference in the t
   expect(opened).toEqual([['ses_1']])
 })
 
+it('D2c 刷新 keeps the title last read on the line until it is read again', async () => {
+  const fake = createFakeClient<Client>(OPERATIONS)
+  let reads = 0
+  const source = {
+    read: (tenant: unknown, sessions: readonly string[]) => {
+      reads += 1
+      return reads === 1
+        ? Promise.resolve(new Map([[sessions[0]!, '帮我建一个月报日程']]))
+        : new Promise<ReadonlyMap<string, string | null>>(() => undefined)
+    },
+  }
+  render(
+    <SchedulePage
+      client={fake.client}
+      tenant={TENANT}
+      titles={{ get: () => source, subscribe: () => () => undefined }}
+    />,
+  )
+  await answer(await fake.next('list-schedules'), {
+    outcome: 'succeeded',
+    body: { items: [MONTHLY], next: null },
+  })
+  const { read } = await picked(fake)
+  await answer(read, { outcome: 'succeeded', body: DETAIL })
+  fireEvent.click(screen.getByRole('button', { name: '刷新' }))
+  await answer(await fake.next('list-schedules'), {
+    outcome: 'succeeded',
+    body: { items: [MONTHLY], next: null },
+  })
+  await answer(await fake.next('read-schedule'), { outcome: 'succeeded', body: DETAIL })
+  expect(reads).toBe(2)
+  const byline = screen.getByRole('heading', { level: 2 }).nextElementSibling!
+  expect(byline.textContent).toMatch(/^agent 在会话「帮我建一个月报日程」里建的 · \S/)
+})
+
 it('D1d a blocked schedule writes no next time that has gone by', async () => {
   const fake = await listed([{ ...MONTHLY, standing: 'blocked' }])
   const { read } = await picked(fake)

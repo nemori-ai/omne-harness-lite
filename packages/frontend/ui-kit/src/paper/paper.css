@@ -64,6 +64,8 @@
   font-size: var(--omne-text-caption);
   line-height: var(--omne-leading-ui);
   color: var(--omne-ink-faint);
+  background-color: var(--omne-surface-page);
+  box-shadow: 0 calc(var(--spacing) * -1) var(--omne-surface-page);
 }
 .omne-paper-page:hover > .omne-paper-name,
 .omne-paper-page:focus-within > .omne-paper-name,
@@ -249,6 +251,8 @@
   font-size: var(--omne-text-caption);
   line-height: var(--omne-leading-ui);
   color: var(--omne-ink-faint);
+  background-color: var(--omne-surface-page);
+  box-shadow: 0 calc(var(--spacing) * -1) var(--omne-surface-page);
 }
 
 .omne-paper-status {

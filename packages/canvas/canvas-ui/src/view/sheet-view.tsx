@@ -260,6 +260,7 @@ export function SheetView(props: SheetViewProps): JSX.Element {
         round={round}
         at={layers.finder.at}
         place={layers.placeNear(layers.finder.at)}
+        putBack={layers.placeNear(undefined)}
         docked={layers.finder.docked}
         onSheet={reference => onSheet(canvas, reference)}
         placed={item => aim(aimOf(item))}

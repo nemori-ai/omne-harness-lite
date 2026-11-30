@@ -25,7 +25,7 @@ export type Command =
   | Readonly<{ op: 'lock'; body: Readonly<{ items: readonly string[]; locked: boolean }> }>
   | Readonly<{
       op: 'place'
-      body: Readonly<{ reference: CanvasItemBody['reference']; near: Spot; size?: Size }>
+      body: Readonly<{ reference: CanvasItemBody['reference']; near?: Spot; size?: Size }>
     }>
 
 export const itemKey = (item: string): string => `item:${item}`

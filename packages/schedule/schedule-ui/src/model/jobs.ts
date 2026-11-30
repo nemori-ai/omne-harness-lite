@@ -1,6 +1,6 @@
 import type { StateLabel, Tone } from '@omne-harness/ui-kit'
 import { encodeInstant, type Instant } from '@omne-harness/utc-instant'
-import type { Succeeded } from './words.ts'
+import { sessionText, type Succeeded } from './words.ts'
 
 export type HistoryRow = Succeeded<'list-jobs'>['items'][number]
 export type SlotRow = Extract<HistoryRow, { kind: 'slot' }>
@@ -193,15 +193,17 @@ const ENDED: Readonly<Record<string, string>> = {
 const endedText = (outcome: string) =>
   outcome.startsWith('exit:') ? `照退出 ${outcome.slice(5)} 收场` : (ENDED[outcome] ?? outcome)
 
-/** Where a Job is carried out, in one line: the run of a program, or the session with the definition it adopted and how its goal ended. */
-export function carriedText(where: JobDetail['where']): string {
+/** Where a Job is carried out, in one line: the run of a program, or the named session with its definition and goal. */
+export function carriedText(where: JobDetail['where'], title?: string | null): string {
   if (where === null) return '还没有承接'
   if (where.kind === 'program') return `程序 ${where.program}（执行 ${where.execution}）`
+  const named = sessionText(where.session, title)
+  const session = named.startsWith('「') ? `会话${named}` : `会话 ${named}`
   const { account } = where
-  if (account === null) return `会话 ${where.session}`
+  if (account === null) return session
   const { definition, outcome } = account
   return [
-    `会话 ${where.session}`,
+    session,
     ...(definition === null ? [] : [`定义 ${definition.name}（${definition.version}）`]),
     ...(outcome === null ? [] : [`目标${endedText(outcome)}`]),
   ].join('；')

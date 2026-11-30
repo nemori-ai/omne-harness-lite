@@ -113,6 +113,7 @@ function closers(
     },
     onBlur: event => {
       const next = event.relatedTarget
+      if (!event.currentTarget.contains(event.target)) return
       if (next instanceof Node && event.currentTarget.contains(next)) return
       if (!keep()) onClose()
     },

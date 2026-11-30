@@ -242,10 +242,7 @@ describe('what was taken is in the finder too, and a row puts it back', () => {
         outcome: 'succeeded',
         body: { revision: 3, item: taken('t2', 'map') },
       }),
-    ).toEqual({
-      reference: { kind: NOTE, ref: 'map' },
-      near: MIDDLE,
-    })
+    ).toEqual({ reference: { kind: NOTE, ref: 'map' } })
     expect(finder()).toBeNull()
   })
 

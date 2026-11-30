@@ -54,6 +54,7 @@ export type TrayDeps = Readonly<{
   newId: () => string
   preview: (file: PickedFile) => string | null
   release: (preview: string) => void
+  notTaken?: string
 }> &
   DraftOf
 
@@ -102,7 +103,9 @@ export class AttachmentTray {
         name: file.name,
         bytes: file.size,
         preview: IMAGE_TYPES.includes(file.type) ? this.#deps.preview(file) : null,
-        state: accepted ? { kind: 'uploading', sent: 0 } : { kind: 'failed', reason: NOT_ACCEPTED },
+        state: accepted
+          ? { kind: 'uploading', sent: 0 }
+          : { kind: 'failed', reason: this.#deps.notTaken ?? NOT_ACCEPTED },
       }
     })
     this.#changed([...this.#items, ...added])

@@ -1,4 +1,4 @@
-import type { TenantId } from '@omne-harness/public-contract'
+import { encodeTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { Reader } from '@omne-harness/shell-contract'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
@@ -14,7 +14,12 @@ export type SessionTitlesReader = Reader<SessionTitles>
 
 const NONE: SessionTitlesReader = { get: () => undefined, subscribe: () => () => {} }
 
-/** The title of one session: undefined while it is not known, and for good when nothing lends titles or none is read. */
+const lastRead = new WeakMap<SessionTitles, Map<string, string | null>>()
+const keyOf = (tenant: TenantId, session: string): string =>
+  `${encodeTenantText(tenant)} ${session}`
+
+/** The title of one session: the one last read while it is read again, undefined while none is known, and for good
+ * when nothing lends titles or none is read. */
 export function useSessionTitle(
   titles: SessionTitlesReader | undefined,
   tenant: TenantId,
@@ -28,7 +33,11 @@ export function useSessionTitle(
     let gone = false
     source.read(tenant, [session]).then(
       read => {
-        if (!gone && read.has(session)) setKnown({ session, title: read.get(session) ?? null })
+        if (!read.has(session)) return
+        const title = read.get(session) ?? null
+        const seen = lastRead.get(source) ?? new Map<string, string | null>()
+        lastRead.set(source, seen.set(keyOf(tenant, session), title))
+        if (!gone) setKnown({ session, title })
       },
       () => undefined,
     )
@@ -36,5 +45,7 @@ export function useSessionTitle(
       gone = true
     }
   }, [source, tenant, session])
-  return known !== undefined && known.session === session ? known.title : undefined
+  if (known !== undefined && known.session === session) return known.title
+  if (source === undefined || session === undefined) return undefined
+  return lastRead.get(source)?.get(keyOf(tenant, session))
 }

@@ -178,7 +178,9 @@ function unknownMarks(
         className="omne-chart-unknown"
         stroke={INK}
         strokeDasharray="3 3"
-        {...(named && { label: { value: text, position: 'insideTop', fill: INK } })}
+        {...(named && {
+          label: { value: text, position: at === 0 ? 'insideTopLeft' : 'insideTop', fill: INK },
+        })}
       />,
     ]
   })
