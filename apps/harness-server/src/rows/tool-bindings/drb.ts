@@ -13,6 +13,7 @@ import type { ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import { drbTenantOf } from '../drb-session/targets.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { verifySessionWork } from '../tool-runtime/session-work.ts'
+import { toolRuntimeKey, type ToolRuntimeService } from '@omne-harness/tool-cordis-contract/cordis'
 import { drbCallingOf } from './drb-calling.ts'
 import { holdLiveCall } from './live-calls.ts'
 
@@ -69,7 +70,12 @@ export function bindReleaseDrb(
   parent: Parameters<typeof holdLiveCall>[1],
   scope: ToolExecutionScope,
 ): ToolExecutionScope {
-  const { calling, settle } = drbCallingOf(scope, parent.tenant)
+  const { calling, settle } = drbCallingOf(
+    scope,
+    { principal: parent.principal, tenant: parent.tenant },
+    () =>
+      (ctx.get(toolRuntimeKey, false) as ToolRuntimeService<unknown, never> | undefined)?.queries,
+  )
   const source = { ...drbCallSourceOf(readsOf(ctx), parent), ...(calling ? { calling } : {}) }
   const settling: ToolExecutionScope = {
     context: scope.context,
