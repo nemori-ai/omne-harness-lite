@@ -10,7 +10,7 @@ import {
   type StrategyView,
 } from './attention.ts'
 import { beatSlot } from './delivery.ts'
-import type { Instant } from './values.ts'
+import { scopeSchema, type Instant, type Scope } from './values.ts'
 import { dayAround, instantAt, instantOf, minuteOf } from './zoned.ts'
 
 export const TIERED_KIND = 'notification.tiered'
@@ -43,7 +43,14 @@ export const tieredParamsSchema = z
       .max(16)
       .readonly(),
     assign: z
-      .array(z.strictObject({ by: z.enum(['source', 'type']), equals: name, batch: name }))
+      .array(
+        z.strictObject({
+          source: name,
+          type: name.nullable(),
+          scope: scopeSchema.nullable(),
+          batch: name,
+        }),
+      )
       .max(64)
       .readonly(),
     quiet: z
@@ -54,7 +61,10 @@ export const tieredParamsSchema = z
           to: time,
           breakthrough: z.strictObject({
             named: z.boolean(),
-            types: z.array(name).max(64).readonly(),
+            types: z
+              .array(z.strictObject({ source: name, type: name }))
+              .max(64)
+              .readonly(),
           }),
         }),
       )
@@ -112,10 +122,20 @@ const parsed = (params: unknown): TieredParams | null => {
 const batchesOf = (params: TieredParams): readonly Batch[] =>
   params.batches.map(({ name: batch, boundMs }) => ({ name: batch, boundMs }))
 
-type Assignable = Pick<PendingNotification, 'level' | 'source' | 'type'>
+type Assignable = Pick<PendingNotification, 'level' | 'source' | 'type' | 'subscribed'>
+const sameScope = (a: Scope, b: Scope | null) =>
+  b !== null &&
+  a.kind === b.kind &&
+  (a.kind === 'all' ||
+    (a.kind === 'subject' && b.kind === 'subject' && a.equals === b.equals) ||
+    (a.kind === 'subject-prefix' && b.kind === 'subject-prefix' && a.prefix === b.prefix))
 const assigned = (params: TieredParams, entry: Assignable) =>
-  params.assign.find(rule => (rule.by === 'source' ? entry.source : entry.type) === rule.equals)
-    ?.batch ?? null
+  params.assign.find(
+    rule =>
+      rule.source === entry.source &&
+      (rule.type === null || rule.type === entry.type) &&
+      (rule.scope === null || sameScope(rule.scope, entry.subscribed)),
+  )?.batch ?? null
 
 function batchOf(params: TieredParams, entry: Assignable) {
   const named = assigned(params, entry)
@@ -184,7 +204,8 @@ function factsOf(params: TieredParams, view: StrategyView): Facts {
 }
 
 const breaks = (quiet: Quiet, entry: PendingNotification) =>
-  (entry.named && quiet.breakthrough.named) || quiet.breakthrough.types.includes(entry.type)
+  (entry.named && quiet.breakthrough.named) ||
+  quiet.breakthrough.types.some(each => each.source === entry.source && each.type === entry.type)
 const around = (facts: Facts, quiet: Quiet) =>
   facts.zone === null
     ? undefined

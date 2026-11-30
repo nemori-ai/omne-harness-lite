@@ -140,7 +140,7 @@ describe('the zone of the tenant', () => {
     hold({
       holdWhenBusy: false,
       batches: [{ name: 'beat', schedule: { kind: 'none' }, boundMs: DAY }, batch],
-      assign: [{ by: 'type', equals: 'noted', batch: 'weekly' }],
+      assign: [{ source: 'demo.things', type: 'noted', scope: null, batch: 'weekly' }],
     })
 
   it('not known now: a weekly batch is not formed at its time but at its deadline; a strong one goes at once', async () => {

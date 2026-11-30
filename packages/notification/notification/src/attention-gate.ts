@@ -104,6 +104,7 @@ function pendingOf(
     source: entry.source,
     type: entry.type,
     attributes: {},
+    subscribed: entry.cause.kind === 'subscription' ? entry.cause.scope : null,
     acceptedAt: entry.acceptedAt,
     replaceKey: entry.replaceKey,
     named: entry.cause.kind === 'named',

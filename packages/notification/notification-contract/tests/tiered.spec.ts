@@ -89,6 +89,7 @@ const pendingOf = (entry: BoxEntry, remindedAt: Instant | null = null): PendingN
   batch: 'beat',
   replaceKey: entry.replaceKey,
   named: false,
+  subscribed: null,
   remindedAt,
 })
 

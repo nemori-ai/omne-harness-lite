@@ -33,6 +33,7 @@ function entry(id: string, over: Partial<PendingNotification> = {}): PendingNoti
     batch: 'beat',
     replaceKey: null,
     named: false,
+    subscribed: null,
     remindedAt: null,
     ...over,
   }
@@ -68,7 +69,7 @@ const nightly = (types: readonly string[]): TieredParams['quiet'] => [
     weekdays: [0, 1, 2, 3, 4, 5, 6],
     from: '22:00',
     to: '08:00',
-    breakthrough: { named: false, types },
+    breakthrough: { named: false, types: types.map(type => ({ source: 'demo.things', type })) },
   },
 ]
 
@@ -198,7 +199,7 @@ describe('the product scenes, as the kind answers them', () => {
   } as const
   const digest = params({
     batches: [none, weekly],
-    assign: [{ by: 'source', equals: '行业动态', batch: 'weekly' }],
+    assign: [{ source: '行业动态', type: null, scope: null, batch: 'weekly' }],
   })
   const news = entry('news', { source: '行业动态', acceptedAt: t('2026-12-02T10:00:00.000Z') })
 
@@ -233,6 +234,41 @@ describe('the product scenes, as the kind answers them', () => {
     const strongToBeat = { ...digest, strong: { kind: 'batch', batch: 'beat' } } as const
     expect(tieredKind.batchOf(strongToBeat, urgent)).toBe('weekly')
     expect(tieredKind.batchOf(strongToBeat, other)).toBe('beat')
+  })
+
+  it('an event type is its source and its name: the same name under another source neither breaks through nor is assigned', () => {
+    const given = params({ quiet: nightly(['job-failed']) })
+    const at = t('2026-11-30T23:20:00.000Z')
+    const ours = strong('ours', { type: 'job-failed', acceptedAt: at })
+    const theirs = strong('theirs', { source: 'other.jobs', type: 'job-failed', acceptedAt: at })
+    expect(plan('2026-11-30T23:30:00.000Z', [ours, theirs], given).remind).toEqual(['ours'])
+    const byType = params({
+      batches: [none, weekly],
+      assign: [{ source: 'demo.things', type: 'job-failed', scope: null, batch: 'weekly' }],
+    })
+    expect(
+      [ours, theirs, entry('same-source')].map(each => tieredKind.batchOf(byType, each)),
+    ).toEqual(['weekly', 'beat', 'beat'])
+  })
+
+  it('a rule with a scope takes only what the subscription of that scope brought', () => {
+    const acme = { kind: 'subject', equals: 'acme' } as const
+    const bySubscription = params({
+      batches: [none, weekly],
+      assign: [{ source: 'demo.things', type: 'changed', scope: acme, batch: 'weekly' }],
+    })
+    const brought = [
+      entry('acme', { subscribed: acme }),
+      entry('other', { subscribed: { kind: 'subject', equals: 'other' } }),
+      entry('all', { subscribed: { kind: 'all' } }),
+      entry('by-default'),
+    ]
+    expect(brought.map(each => tieredKind.batchOf(bySubscription, each))).toEqual([
+      'weekly',
+      'beat',
+      'beat',
+      'beat',
+    ])
   })
 
   it('scene 10: at night a failed job breaks through at once, and the weak one waits for 08:00', () => {
@@ -331,7 +367,10 @@ describe('validating the params of notification.tiered', () => {
       reason: 'no batch named later',
     })
     expect(
-      tieredKind.validate(params({ assign: [{ by: 'type', equals: 'x', batch: 'gone' }] }), null),
+      tieredKind.validate(
+        params({ assign: [{ source: 's', type: 'x', scope: null, batch: 'gone' }] }),
+        null,
+      ),
     ).toEqual({ kind: 'refused', reason: 'no batch named gone' })
     expect(tieredKind.validate(params({ batches: [none, none] }), null)).toEqual({
       kind: 'refused',

@@ -1,4 +1,4 @@
-import type { Instant } from './values.ts'
+import type { Instant, Scope } from './values.ts'
 
 export type AttentionStrategy = Readonly<{
   kind: string
@@ -26,6 +26,7 @@ export type PendingNotification = Readonly<{
   batch: string
   replaceKey: string | null
   named: boolean
+  subscribed: Scope | null
   remindedAt: Instant | null
 }>
 

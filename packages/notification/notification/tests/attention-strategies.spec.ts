@@ -143,7 +143,7 @@ describe('the official kind with params of its own, through the delivery', () =>
         weekdays: [0, 1, 2, 3, 4, 5, 6],
         from: '06:00',
         to: '07:00',
-        breakthrough: { named: false, types: ['changed'] },
+        breakthrough: { named: false, types: [{ source: 'demo.things', type: 'changed' }] },
       },
     ]
     const w = strategyWorld('test.kind', tieredKind, tiered({ quiet }))
@@ -171,7 +171,7 @@ describe('the official kind with params of its own, through the delivery', () =>
   it('leaves a weak one of a weekly batch out of the beat and forms it at the time of its batch, under a key of its own', async () => {
     const params = tiered({
       batches: [...tieredDefaults(30).batches, weekly('07:00')],
-      assign: [{ by: 'type', equals: 'noted', batch: 'weekly' }],
+      assign: [{ source: 'demo.things', type: 'noted', scope: null, batch: 'weekly' }],
     })
     const w = strategyWorld('test.kind', tieredKind, params)
     await w.sending.send(w.ctx, request('w1', { type: weakType }))
@@ -182,6 +182,36 @@ describe('the official kind with params of its own, through the delivery', () =>
     await w.advance()
     expect(units(w)).toEqual([['beat', ['w1']]])
     expect(w.inApp.deliveries[0]?.unit.id).toContain('weekly@2026-11-18T07:00:00.000Z')
+  })
+
+  it('puts into a batch only what the subscription a rule names brought', async () => {
+    const scope = { kind: 'subject', equals: 'repo/a' } as const
+    const params = tiered({
+      batches: [...tieredDefaults(30).batches, weekly('07:00')],
+      assign: [{ source: 'demo.things', type: 'noted', scope, batch: 'weekly' }],
+    })
+    const w = strategyWorld('test.kind', tieredKind, params)
+    const subscription = { recipient: PERSON, source: 'demo.things', type: 'noted' } as const
+    const kept = { level: 'weak', note: null, term: { kind: 'standing' } } as const
+    await w.subscriptions.set(w.ctx, { ...subscription, ...kept, scope })
+    await w.sending.send(w.ctx, request('mine', { type: weakType }))
+    await w.sending.send(w.ctx, request('other', { type: weakType, subject: 'repo/b' }))
+    w.clock.set('2026-11-18T06:30:00.000Z')
+    await w.advance()
+    expect(units(w)).toEqual([['beat', ['other']]])
+    w.clock.set('2026-11-18T07:00:00.000Z')
+    await w.advance()
+    const formed = w.inApp.deliveries.map(delivery => [
+      delivery.unit.id.includes('weekly@'),
+      ids(delivery),
+    ])
+    expect(formed.slice(1)).toEqual(
+      expect.arrayContaining([
+        [false, ['other']],
+        [true, ['mine']],
+      ]),
+    )
+    expect(formed).toHaveLength(3)
   })
 
   it('does not take again in the next beat what the last one took, when it reminds no more', async () => {
@@ -215,7 +245,7 @@ describe('the strategy record of a recipient, read and set by the owner', () => 
     w.subscriptions.setStrategy(w.ctx, PERSON, null)
   const weeklyParams = tiered({
     batches: [...tieredDefaults(30).batches, weekly('07:00')],
-    assign: [{ by: 'type', equals: 'noted', batch: 'weekly' }],
+    assign: [{ source: 'demo.things', type: 'noted', scope: null, batch: 'weekly' }],
   })
 
   it('reads the default with revision 0 for a recipient that never chose one', async () => {
