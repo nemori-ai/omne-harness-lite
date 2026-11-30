@@ -154,6 +154,33 @@ describe('PositionPass on the engine', () => {
     expect(invoked.map(call => call.name)).toEqual(['a'])
   })
 
+  it('NeverLeftUnread after the terminal: a chain that cannot be read is recorded as not observed, and the end is written', async () => {
+    const w = await openLoop(worlds, reader, {
+      model: silent,
+      tool: () => ({ content: [replyText('read', 'read')] }),
+      enabledExtensions: {
+        async read(input) {
+          if (input.position === 'after_terminal')
+            return {
+              failure: { kind: 'unavailable', owner: 'test-view', diagnostic: 'not readable' },
+            }
+          return succeed({ members: [], basis: BASIS })
+        },
+      },
+    })
+    const landed = appendedTo(w)
+    await w.createSession('position-pass-unread-end')
+    await w.accept('in-1', 'read it')
+    const observedAt = () =>
+      landed.findIndex(entry => entry.kind === 'agent-passed' && entry.point === 'after_terminal')
+    await w.until(() => observedAt() >= 0, 15_000)
+    expect(landed.findIndex(entry => entry.kind === 'finished')).toBeLessThan(observedAt())
+    expect(landed[observedAt()]).toMatchObject({
+      outcome: 'go',
+      effect: { unread: expect.anything() },
+    })
+  })
+
   it('InOrder: the members run in chain order, and after a veto no later member is requested', async () => {
     const w = await openLoop(worlds, reader, {
       model: silent,

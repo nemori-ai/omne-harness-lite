@@ -42,6 +42,9 @@ const conclusionOf = (outcome: Ending, cause: DurableEvidence) =>
 
 const owes = (view: LoopRecordView) => loopObligations(view).length > 0
 
+const unread = (call: number) =>
+  ({ kind: 'agent-pass', call, point: 'after_terminal', action: null, chain: [] }) as const
+
 // How a loop execution ends (Agent SPEC「收尾」), whatever the candidate; a cancel closes its duties, not waits.
 export class EndSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
@@ -122,6 +125,7 @@ export class EndSteps<P, B extends ContentBlock> {
   async observe(read: LoopRecordRead, view: LoopRecordView): Promise<Step> {
     const open = view.passes.find(pass => pass.point === 'after_terminal' && pass.outcome === null)
     if (open === undefined || view.state.kind !== 'finished') return 'ended'
+    if (open.chain.length === 0) return this.unobserved(read, open.call)
     const { outcome } = view.state
     const record = `${this.host.execution}/loop/call-${open.call}/finished`
     const disposition = agentEvidence(record, outcome)
@@ -169,7 +173,6 @@ export class EndSteps<P, B extends ContentBlock> {
     return step === 'changed' ? 'idle' : step
   }
 
-  // A call whose result is there or held goes to the custodian; no result coming is its answer; unknown holds the end.
   private async fateOf(
     read: LoopRecordRead,
     view: LoopRecordView,
@@ -214,7 +217,8 @@ export class EndSteps<P, B extends ContentBlock> {
       read.definition,
       endAt(call, 'after_terminal'),
     )
-    if ('failure' in chain) return chain
+    if ('failure' in chain)
+      return chain.failure.kind === 'unavailable' ? succeed([unread(call)]) : chain
     const { members } = chain.ok
     if (members.length === 0) return succeed([])
     this.host.passes.opened(passKey(call, null, 'after_terminal'))
@@ -222,6 +226,22 @@ export class EndSteps<P, B extends ContentBlock> {
     return succeed([
       { kind: 'agent-pass', call, point: 'after_terminal', action: null, chain: pinned },
     ])
+  }
+
+  // The terminal owed an observation whose chain could not be read: it is recorded as not observed (Agent SPEC 295).
+  private unobserved(read: LoopRecordRead, call: number): Promise<Step> {
+    const record = `${this.host.execution}/loop/call-${call}/after_terminal/unread`
+    const effect = { unread: agentEvidence(record) }
+    const point = 'after_terminal'
+    const passed: LoopRecordEntry = {
+      kind: 'agent-passed',
+      call,
+      point,
+      action: null,
+      outcome: 'go',
+      effect,
+    }
+    return this.host.commit(read, call, 'after_terminal-unread', { append: [passed] })
   }
 
   // Session keeps an end while an input is on its way in: the end waits, and is vetoed once the input can be taken.
