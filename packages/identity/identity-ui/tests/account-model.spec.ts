@@ -6,7 +6,15 @@ import {
   type AccountState,
   type TenantQuery,
 } from '../src/model/account.ts'
-import { ORGANIZATION, TENANT_TEXT, deferred, loginSource, settle, tenantId, type Deferred } from './support.ts'
+import {
+  ORGANIZATION,
+  TENANT_TEXT,
+  deferred,
+  loginSource,
+  settle,
+  tenantId,
+  type Deferred,
+} from './support.ts'
 
 type Answer = Awaited<ReturnType<TenantQuery['query-current-tenant']>>
 
