@@ -246,6 +246,7 @@ export type SessionEntry =
       kind: 'session.workspace-changed'
       workspace: WorkspaceId | null
       workspaceAttachment: SessionCreation['workspaceAttachment']
+      drb?: SessionCreation['drb']
       basis: DurableEvidence
     }>
   | Readonly<{ kind: 'session.declaration-adopted'; policy: AutoArchivePolicy }>

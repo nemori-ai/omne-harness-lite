@@ -32,6 +32,7 @@ import type {
   RoutedInput,
   RunTerminal,
   WorkSnapshot,
+  SelectedDrb,
   WorkspaceAttachment,
 } from './values.ts'
 import type { HistoryEntry, ProducerFact } from './faces.ts'
@@ -123,6 +124,21 @@ function judgeWorkspace(
   return null
 }
 
+function judgeDrb(
+  selected: Readonly<{ workspace: WorkspaceId | null; drb?: SelectedDrb | undefined }>,
+  path: string,
+): Decision | null {
+  const { drb } = selected
+  if (drb === undefined) return null
+  if (selected.workspace !== null) return invalid(path, 'a DRB selected with a workspace')
+  if (drb === null || typeof drb !== 'object') return invalid(path, 'not a selected DRB')
+  for (const field of ['drb', 'basis'] as const) {
+    const reason = textRefusal(drb[field])
+    if (reason !== null) return invalid(`${path}.${field}`, reason)
+  }
+  return null
+}
+
 export function runIdOf(session: SessionId, first: InputId, predecessor: RunId | null): RunId {
   return `run_${digestOf({ session, first, predecessor })}` as RunId
 }
@@ -173,6 +189,8 @@ function decideCreate(
     attachment: 'creation.workspaceAttachment',
   })
   if (workspace !== null) return workspace
+  const drb = judgeDrb(creation, 'creation.drb')
+  if (drb !== null) return drb
   if (creation.modes.kind === 'explicit' && emptyAdoption(creation.modes.value.environment))
     return invalid('creation.modes.value.environment', 'incomplete adoption')
   if (creation.modes.kind === 'tenant-default' && emptyAdoption(creation.modes.source))
@@ -596,6 +614,8 @@ function decideChange(
       attachment: 'declaration.workspaceAttachment',
     })
     if (refused !== null) return refused
+    const drb = judgeDrb({ workspace: declaration.value, drb: declaration.drb }, 'declaration.drb')
+    if (drb !== null) return drb
   }
   const source = commandEvidence(command.input.operation, 'change')
   if (declaration.kind === 'workspace')
@@ -605,6 +625,7 @@ function decideChange(
           kind: 'session.workspace-changed',
           workspace: declaration.value,
           workspaceAttachment: declaration.workspaceAttachment,
+          ...(declaration.drb === undefined ? {} : { drb: declaration.drb }),
           basis: declaration.basis,
         },
         sessionOrigin(source),
