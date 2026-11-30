@@ -14,12 +14,14 @@ import {
   ListReadingRow,
   LoadingState,
   MoreIcon,
+  NoticeLine,
   OpenIcon,
   ReadingDocument,
   ReadingToolbar,
   StatusPill,
   Switch,
   ResourceIcon,
+  useSettleCue,
 } from '@omne-harness/ui-kit'
 import { BACK_IN_EFFECT, memberName, rivalIn } from '@omne-harness/plugin-protocol'
 import {
@@ -280,12 +282,16 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
   const takenBack = asking === null || asking === 'enable' ? null : (effect?.[asking] ?? null)
   const brings = effect?.places.filter(place => place.code === true) ?? []
   const Row = view.Row
-  const busy = action.kind === 'submitting' || action.kind === 'unknown'
+  const pressed = action.kind === 'submitting' || action.kind === 'unknown' ? action.sent : null
+  const busy = pressed !== null
   const heading = useRef<HTMLHeadingElement>(null)
+  const standing = useRef<HTMLSpanElement>(null)
+  useSettleCue(standing, row.enabled)
   const toggle = useRef<HTMLButtonElement>(null)
   const more = useRef<HTMLButtonElement>(null)
   const askedFrom = useRef<HTMLElement | null>(null)
   const ask = (kind: Exclude<Asking, null>): void => {
+    if (busy) return
     askedFrom.current = kind === 'remove' ? more.current : toggle.current
     setAsking(kind)
   }
@@ -311,12 +317,14 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
           </IconButton>
         }
       >
-        <span className="plugin-view-standing">{row.enabled ? '启用着' : '已禁用'}</span>
+        <span ref={standing} className="plugin-view-standing">
+          {row.enabled ? '启用着' : '已禁用'}
+        </span>
         <Switch
           ref={toggle}
           checked={row.enabled}
           aria-label={`启用「${title}」`}
-          aria-busy={busy}
+          aria-busy={pressed !== null && pressed.request.kind !== 'remove'}
           onCheckedChange={on => {
             if (busy) return
             if (!on) ask('disable')
@@ -326,7 +334,7 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
         />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <IconButton ref={more} label="更多">
+            <IconButton ref={more} label="更多" aria-busy={pressed?.request.kind === 'remove'}>
               <MoreIcon aria-hidden="true" />
             </IconButton>
           </DropdownMenuTrigger>
@@ -346,11 +354,7 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
         {publisher !== undefined && (
           <p className="plugin-view-description">{publishedBy(publisher)}</p>
         )}
-        {(action.kind === 'refused' || action.kind === 'unknown') && (
-          <InlineNotice tone={action.kind === 'unknown' ? 'unknown' : 'caution'} role="alert">
-            <p>{action.notice.text}</p>
-          </InlineNotice>
-        )}
+        <ActionLine action={action} confirm={() => view.confirmAsset(row.name)} />
         {troubled === true && (
           <InlineNotice tone="caution" role="status">
             <p>有一处没有生效，原因写在那一样下面。别的照常。</p>
@@ -404,6 +408,16 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
       />
     </section>
   )
+}
+
+function ActionLine({
+  action,
+  confirm,
+}: Readonly<{ action: PluginEntry['action']; confirm: () => void }>): JSX.Element | null {
+  if (action.kind === 'refused') return <NoticeLine notice={action.notice} />
+  if (action.kind !== 'unknown') return null
+  const again = action.confirming ? undefined : { label: '再确认一次', onClick: confirm }
+  return <NoticeLine notice={action.notice} action={again} />
 }
 
 function Brought({

@@ -109,6 +109,7 @@ function viewOf(
     closeAsset: () => undefined,
     setEnabled,
     remove: () => undefined,
+    confirmAsset: () => undefined,
     close: () => undefined,
     Row: ({ rowKey }) => <p>asset {rowKey}</p>,
   }
@@ -465,21 +466,35 @@ describe('enabling a plugin from its page (C307)', () => {
 /** The page over a fixed snapshot of the plugins, with what was asked of it. */
 function pageOver(snapshot: PluginSnapshot, pointAt?: string) {
   const setEnabled = vi.fn()
+  const remove = vi.fn()
+  const confirmAsset = vi.fn()
   const read = vi.fn()
+  const listeners = new Set<() => void>()
+  let now = snapshot
   const view: PluginView = {
-    subscribe: () => () => undefined,
-    getSnapshot: () => snapshot,
+    subscribe: listener => {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
+    getSnapshot: () => now,
     read,
     openAsset: () => undefined,
     closeAsset: () => undefined,
     setEnabled,
-    remove: () => undefined,
+    remove,
+    confirmAsset,
     close: () => undefined,
     Row: ({ rowKey }) => <p>asset {rowKey}</p>,
   }
   const governance = { open: () => view, openIndependent: declaredOf({}).openIndependent }
   render(<PluginPage governance={governance} tenant="t" pointAt={pointAt} go={() => undefined} />)
-  return { setEnabled, read }
+  const move = (next: PluginSnapshot): void => {
+    now = next
+    act(() => {
+      for (const listener of listeners) listener()
+    })
+  }
+  return { setEnabled, remove, confirmAsset, read, move }
 }
 
 const listOf = (...entries: PluginEntry[]): PluginSnapshot => ({
@@ -541,17 +556,77 @@ describe('the switch and the panels of one plugin', () => {
     await waitFor(() => expect(document.activeElement).toBe(toggle))
   })
 
-  it('while a change is on its way or not known, the switch is busy and a turn of it does nothing', () => {
-    const notice = { kind: 'unknown', text: '还不知道成没成。' }
-    for (const action of [{ kind: 'submitting' }, { kind: 'unknown', notice }] as const) {
-      const { setEnabled } = pageOver(listOf(named('tool-kit', action)), 'tool-kit')
-      const toggle = screen.getByRole('switch', { name: '启用「tool-kit」' })
-      expect(toggle.getAttribute('aria-busy')).toBe('true')
-      fireEvent.click(toggle)
-      expect(screen.queryByRole('dialog')).toBeNull()
-      expect(setEnabled).not.toHaveBeenCalled()
-      cleanup()
+  it('while a change is on its way or not known, only the control pressed waits, and a turn of the switch does nothing (UR-0322)', () => {
+    const notice = { kind: 'unknown', text: '还不知道成没成。' } as const
+    const sent = (kind: 'disable' | 'remove') => ({ request: { kind } })
+    const waits = (kind: 'disable' | 'remove') =>
+      [
+        { kind: 'submitting', sent: sent(kind) },
+        { kind: 'unknown', sent: sent(kind), confirming: false, notice },
+      ] as const
+    for (const pressed of ['disable', 'remove'] as const)
+      for (const action of waits(pressed)) {
+        const { setEnabled } = pageOver(listOf(named('tool-kit', action)), 'tool-kit')
+        const toggle = screen.getByRole('switch', { name: '启用「tool-kit」' })
+        const more = screen.getByRole('button', { name: '更多' })
+        expect([toggle.getAttribute('aria-busy'), more.getAttribute('aria-busy')]).toEqual(
+          pressed === 'remove' ? ['false', 'true'] : ['true', 'false'],
+        )
+        fireEvent.click(toggle)
+        expect(screen.queryByRole('dialog')).toBeNull()
+        expect(setEnabled).not.toHaveBeenCalled()
+        cleanup()
+      }
+  })
+
+  it('a refusal says its one sentence in the danger tone; a result not known is neutral and asks after the same change (UR-0322)', () => {
+    const refused = { kind: 'refused', notice: { kind: 'refused', text: '你不能改它。' } } as const
+    pageOver(listOf(named('tool-kit', refused)), 'tool-kit')
+    const said = screen.getByRole('alert')
+    expect([said.getAttribute('data-tone'), said.textContent]).toEqual(['danger', '你不能改它。'])
+    expect(screen.queryByRole('button', { name: '再确认一次' })).toBeNull()
+    cleanup()
+    const notice = { kind: 'unknown', text: '结果不明：可能已经改了，也可能没有。' } as const
+    const unknown = (confirming: boolean) =>
+      ({ kind: 'unknown', sent: { request: { kind: 'disable' } }, confirming, notice }) as const
+    const { confirmAsset, setEnabled, move } = pageOver(
+      listOf(named('tool-kit', unknown(false))),
+      'tool-kit',
+    )
+    const line = screen.getByText(notice.text).closest('[data-inline-notice]')
+    expect(line?.getAttribute('data-tone')).toBe('neutral')
+    fireEvent.click(screen.getByRole('button', { name: '再确认一次' }))
+    expect(confirmAsset.mock.calls).toEqual([['tool-kit']])
+    expect(setEnabled).not.toHaveBeenCalled()
+    move(listOf(named('tool-kit', unknown(true))))
+    expect(screen.queryByRole('button', { name: '再确认一次' })).toBeNull()
+  })
+
+  it('a change done settles the word of the standing once, and says nothing more (UR-0322)', () => {
+    const on = named('tool-kit', { kind: 'submitting', sent: { request: { kind: 'disable' } } })
+    const { move } = pageOver(listOf(on), 'tool-kit')
+    const word = screen.getByText('启用着')
+    const played: Element[] = []
+    const prototype = Element.prototype as unknown as Record<string, unknown>
+    const [animate, rects] = [prototype['animate'], prototype['getClientRects']]
+    Object.assign(Element.prototype, {
+      getClientRects: () => [{}],
+      animate(this: Element) {
+        played.push(this)
+        return { cancel: () => undefined, finished: Promise.resolve() }
+      },
+    })
+    try {
+      const off = { ...on, row: { ...on.row, enabled: false } }
+      move(listOf({ ...off, action: { kind: 'done', text: '已禁用。' } }))
+      move(listOf({ ...off, action: { kind: 'none' } }))
+    } finally {
+      Object.assign(Element.prototype, { animate, getClientRects: rects })
     }
+    expect(word.textContent).toBe('已禁用')
+    expect(played.filter(each => each === word)).toHaveLength(1)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText('已禁用。')).toBeNull()
   })
 
   it('removing says what does not stay and that it cannot be undone; let go, the focus is back on ⋯', async () => {
@@ -689,6 +764,7 @@ describe('two plugins on one key, and one that did not load (UR-0607, UR-0608, U
       closeAsset: () => undefined,
       setEnabled: () => undefined,
       remove: () => undefined,
+      confirmAsset: () => undefined,
       close: () => undefined,
       Row: () => null,
     }

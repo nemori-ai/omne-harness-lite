@@ -21,9 +21,11 @@ export type ToldByClient = Readonly<{
       binding: string
       scopes?: Readonly<{ why: string; note: string }>
       title?: string
+      keyFrom?: string | null
     }>
     dataKeys?: readonly Readonly<{ name: string }>[]
   }>[]
+  parts?: readonly Readonly<{ name: string; label: string }>[]
   plugins: readonly Readonly<{
     name: string
     version: string
@@ -117,6 +119,8 @@ async function manifestIn(content: PublishContent): Promise<Written | string> {
 /** The points of the clients, each as the first client that tells of it tells it; one told by name alone takes anything. */
 function clientPoints(clients: readonly ToldByClient[]): readonly KnownPoint[] {
   const known = new Map<string, KnownPoint>()
+  const labels: Record<string, string> = {}
+  for (const { parts = [] } of clients) for (const { name, label } of parts) labels[name] ??= label
   for (const { points } of clients)
     for (const { name, contract, dataKeys } of points) {
       if (known.has(name)) continue
@@ -126,7 +130,17 @@ function clientPoints(clients: readonly ToldByClient[]): readonly KnownPoint[] {
       const scopes = contract?.scopes
       const closed = scopes === undefined ? {} : { closed: { why: scopes.why, note: scopes.note } }
       const title = contract?.title === undefined ? {} : { title: contract.title }
-      known.set(name, { name, side: 'client', takes, when, ...names, ...closed, ...title })
+      const keyed = typeof contract?.keyFrom === 'string' ? { keyTitles: labels } : {}
+      known.set(name, {
+        name,
+        side: 'client',
+        takes,
+        when,
+        ...names,
+        ...closed,
+        ...title,
+        ...keyed,
+      })
     }
   return [...known.values()]
 }
