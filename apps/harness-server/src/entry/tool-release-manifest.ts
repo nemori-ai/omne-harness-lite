@@ -40,6 +40,7 @@ export const WORKSPACE_TOOLS_PACKAGE = '@omne-harness/workspace-tools' as const
 export const PLUGIN_TOOLS_PACKAGE = '@omne-harness/plugin-tools' as const
 export const ASSETS_TOOLS_PACKAGE = '@omne-harness/assets-tools' as const
 export const AGENT_TOOLS_PACKAGE = '@omne-harness/agent-tools' as const
+export const DRB_TOOLS_PACKAGE = '@omne-harness/drb-tools' as const
 /** The packages a release tool may come from; each is checked by the digest of its own artifacts. */
 export const RELEASE_PACKAGES = Object.freeze([
   TOOL_DEFINITIONS_PACKAGE,
@@ -55,6 +56,7 @@ export const RELEASE_PACKAGES = Object.freeze([
   PLUGIN_TOOLS_PACKAGE,
   ASSETS_TOOLS_PACKAGE,
   AGENT_TOOLS_PACKAGE,
+  DRB_TOOLS_PACKAGE,
 ] as const)
 export type ReleasePackage = (typeof RELEASE_PACKAGES)[number]
 
@@ -218,6 +220,13 @@ export const RELEASE_TOOLS = Object.freeze([
     package: AGENT_TOOLS_PACKAGE,
     capabilities: Object.freeze(['session.loop']),
     export: 'loopsToolModule',
+    construction: Object.freeze(['resultMaxBytes']),
+  }),
+  Object.freeze({
+    name: 'DRB',
+    package: DRB_TOOLS_PACKAGE,
+    capabilities: Object.freeze(['drb.services']),
+    export: 'drbToolModule',
     construction: Object.freeze(['resultMaxBytes']),
   }),
   Object.freeze({

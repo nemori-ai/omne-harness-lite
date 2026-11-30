@@ -27,6 +27,7 @@ const PROBES = [
     Schedules: { resultMaxBytes: 64 },
     Jobs: { resultMaxBytes: 64 },
     Notifications: { resultMaxBytes: 64 },
+    DRB: { resultMaxBytes: 64 },
     Canvas: { resultMaxBytes: 64 },
     AppView: {
       resultMaxBytes: 64,
@@ -85,6 +86,7 @@ const PROBES = [
     Schedules: { resultMaxBytes: 1048576 },
     Jobs: { resultMaxBytes: 1048576 },
     Notifications: { resultMaxBytes: 1048576 },
+    DRB: { resultMaxBytes: 1048576 },
     Canvas: { resultMaxBytes: 1048576 },
     AppView: {
       resultMaxBytes: 65536,

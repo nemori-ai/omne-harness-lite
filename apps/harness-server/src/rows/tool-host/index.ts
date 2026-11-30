@@ -38,6 +38,7 @@ export const toolHostConfig = z
         Schedules: z.strictObject({ resultMaxBytes: positive }).optional(),
         Jobs: z.strictObject({ resultMaxBytes: positive }).optional(),
         Notifications: z.strictObject({ resultMaxBytes: positive }).optional(),
+        DRB: z.strictObject({ resultMaxBytes: positive }).optional(),
         Canvas: z.strictObject({ resultMaxBytes: positive }).optional(),
         AppView: z
           .strictObject({

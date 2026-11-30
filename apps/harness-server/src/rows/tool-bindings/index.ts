@@ -56,6 +56,7 @@ import { bindReleaseSwitchWorkspace } from './switch-workspace.ts'
 import { bindReleaseLoops } from './loops.ts'
 import { bindReleaseExtensionPoints } from './extension-points.ts'
 import { attachReleaseExtensions, bindReleaseExtensions } from './extensions.ts'
+import { attachReleaseDrb, bindReleaseDrb } from './drb.ts'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { ToolBindingKey } from '@omne-harness/tool-contract/provider'
 import { attachScriptHost } from '@omne-harness/tool-definitions'
@@ -87,6 +88,7 @@ const DOMAIN_TOOLS = [
   ['Loops', bindReleaseLoops],
   ['OmneExtensionPoints', bindReleaseExtensionPoints],
   ['OmneExtensions', bindReleaseExtensions],
+  ['DRB', bindReleaseDrb],
 ] as const
 type Attachments = Readonly<{
   tools: ReturnType<typeof createReleaseToolsCapability> | null
@@ -252,6 +254,7 @@ const bindingsPlugin: Plugin.Object = {
           const detached = [
             attachReleaseScheduleReads(ctx, input),
             attachReleaseExtensions(ctx, input),
+            attachReleaseDrb(ctx, input),
           ]
           return () => detached.forEach(detach => detach())
         },

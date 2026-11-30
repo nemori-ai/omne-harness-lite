@@ -850,6 +850,9 @@ importers:
       '@omne-harness/drb-local':
         specifier: workspace:*
         version: link:../../packages/drb/drb-local
+      '@omne-harness/drb-tools':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb-tools
       '@omne-harness/dynamis':
         specifier: workspace:*
         version: link:../../packages/dynamis/dynamis

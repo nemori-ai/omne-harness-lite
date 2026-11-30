@@ -1,5 +1,6 @@
 import {
   instantSchema,
+  type PortAnswer,
   type Consumer,
   type Consumers,
   type DrbId,
@@ -9,12 +10,18 @@ import {
 } from '@omne-harness/drb-contract'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { Outcome } from '@omne-harness/operation-result'
+import type { Principal } from '@omne-harness/access-cordis-contract'
+import type { DrbTargets } from '@omne-harness/session-access'
 import {
+  deriveSessionOperation,
   selectedResource,
+  type DeclarationChange,
+  type DurableEvidence,
   type SessionDirectory,
   type SessionFailure,
   type SessionId,
   type SessionListItem,
+  type SessionManagement,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 
@@ -36,6 +43,9 @@ export type ConsumerReads = Readonly<{
     tenant: TenantId,
     session: SessionId,
   ): Promise<Outcome<WorkFacts, Pick<SessionFailure, 'kind'>> | undefined>
+  /** What DRB says of a DRB before a session selects it, and Session's own management that commits the change. */
+  targets: DrbTargets
+  management(): Pick<SessionManagement<unknown>, 'change'> | undefined
 }>
 
 const PAGE = 200
@@ -116,8 +126,68 @@ export function sessionConsumers(reads: ConsumerReads): Consumers {
       const { selection } = work
       return read(selection?.kind === 'drb' ? (selection.drb as DrbId) : null)
     },
-    async select() {
-      return unread('this release selects a DRB for a session through the session only')
-    },
+    select: (asker, consumer, drb, request) =>
+      selectFor(reads, asker, consumer as SessionId, drb, request),
   }
+}
+
+/** Leaving a DRB declares no resource: nothing of DRB stands behind it. */
+const NO_DRB: DurableEvidence = Object.freeze({
+  owner: '@omne-harness/drb',
+  record: 'select/none',
+  revision: '1',
+  digest: '0'.repeat(64),
+})
+const SESSION_REFUSALS: ReadonlySet<SessionFailure['kind']> = new Set([
+  'denied',
+  'invalid',
+  'archived',
+  'frozen',
+  'conflict',
+])
+type Declaration = Extract<DeclarationChange, { kind: 'workspace' }>
+
+async function declarationOf(
+  reads: ConsumerReads,
+  asker: Readonly<{ principal: unknown }>,
+  tenant: TenantId,
+  drb: DrbId | null,
+): Promise<Declaration | PortAnswer> {
+  const none = { kind: 'workspace', value: null, workspaceAttachment: null } as const
+  if (drb === null) return { ...none, basis: NO_DRB }
+  const check = await reads.targets
+    .check({ principal: asker.principal as Principal, tenant, drb })
+    .catch(() => ({ kind: 'unavailable' }) as const)
+  if (check.kind === 'refused') return { kind: 'refused', reason: check.reason }
+  if (check.kind !== 'selectable')
+    return { kind: 'unavailable', reason: 'DRB cannot tell now whether it can be selected' }
+  return { ...none, drb: check.selected, basis: check.basis }
+}
+
+/** Asks the session to select a DRB, or none, in the name of who asks; the request key makes it one operation of the session. */
+async function selectFor(
+  reads: ConsumerReads,
+  asker: Readonly<{ tenant: DrbTenantId; principal: unknown }>,
+  session: SessionId,
+  drb: DrbId | null,
+  request: string,
+): Promise<PortAnswer> {
+  const tenant = legalTenant(asker.tenant)
+  if (tenant === null) return { kind: 'unavailable', reason: 'the tenant is no tenant of Session' }
+  const declaration = await declarationOf(reads, asker, tenant, drb)
+  if (!('value' in declaration)) return declaration
+  const management = reads.management()
+  if (management === undefined)
+    return { kind: 'unavailable', reason: 'the Session service is not there' }
+  const elements = { kind: 'selection-request', tenant: asker.tenant, session, request } as const
+  const operation = deriveSessionOperation({ ...elements, owner: '@omne-harness/drb' })
+  const change = { principal: asker.principal, tenant, session, operation, declaration }
+  const result = await management.change(change).catch(() => undefined)
+  if (result === undefined) return { kind: 'unknown' }
+  if ('ok' in result) return { kind: 'done' }
+  const { kind } = result.failure
+  if (kind === 'commit-unknown') return { kind: 'unknown' }
+  return SESSION_REFUSALS.has(kind)
+    ? { kind: 'refused', reason: `the session answered ${kind}` }
+    : { kind: 'unavailable', reason: `the session answered ${kind}` }
 }
