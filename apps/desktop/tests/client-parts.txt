@@ -16,8 +16,8 @@ assets.setting | 一条设置 | 一项设置的说明、值与控件 | – | tok
 assets.setting.control | 设置的控件 | 改这一项的地方 | assets.setting | tokens style | 这一项可以改时 | assets-ui
 assets.settings-page | 设置页 | 这个租户的全部设置 | shell.workspace.page | tokens style | 一直在 | assets-ui
 assets.settings-page.group | 设置的分组 | 带标题的一组设置 | assets.settings-page | tokens style | 有设置时 | assets-ui
-assets.tabs | 类别页签 | 一排资产的类别 | assets.page | tokens style | 有类别时 | assets-ui
-assets.tabs.tab | 一个页签 | 一类资产的页签 | assets.tabs | tokens style | 有类别时 | assets-ui
+assets.tabs | 类别栏 | 一列资产的类别，窄时是一条横条 | assets.page | tokens style | 有类别时 | assets-ui
+assets.tabs.tab | 栏里的一行 | 一类资产在栏里的一行 | assets.tabs | tokens style | 有类别时 | assets-ui
 calendar.environment | 生效的日历 | 现在用哪份日历与时区 | calendar.page | tokens style | 一直在 | calendar-ui
 calendar.lookup | 查一天 | 问某一天算不算工作日 | calendar.page | tokens style | 一直在 | calendar-ui
 calendar.lookup.ask | 查的按钮 | 按填的日期去查 | calendar.lookup | tokens style | 一直在 | calendar-ui

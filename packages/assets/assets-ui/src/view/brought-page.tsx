@@ -42,13 +42,7 @@ export function BroughtPage({ entry, from, label, open, onBack }: BroughtPagePro
     <section className="assets-asset" aria-label={title} onKeyDown={leave} {...assetsAsset.props}>
       <div {...assetsAssetToolbar.props}>
         <ReadingToolbar
-          name={
-            <>
-              {label}
-              <span aria-hidden="true"> › </span>
-              {title}
-            </>
-          }
+          name={label}
           back={
             <IconButton ref={back} label="回到列表" onClick={onBack}>
               <BackIcon aria-hidden="true" />

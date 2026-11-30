@@ -368,3 +368,20 @@ it('R-number a number item with no value has a number field and 设置, says 没
     value: { kind: 'ordinary', value: { kind: 'number', lexeme: '30000' } },
   })
 })
+
+it('R14 while a write is out only 设置 waits: nothing in the row greys out, and a second press sends nothing', async () => {
+  const fake = await opened([ordinary('timezone', '时区', 'string')])
+  const zone = within(row('时区'))
+  fireEvent.change(zone.getByRole('textbox', { name: '时区：填一个值' }), {
+    target: { value: 'Asia/Tokyo' },
+  })
+  fireEvent.click(zone.getByRole('button', { name: '设置' }))
+  const sent = await fake.next('set-setting')
+  await settle()
+  const press = zone.getByRole('button', { name: '设置' }) as HTMLButtonElement
+  expect(press.getAttribute('aria-busy')).toBe('true')
+  expect(row('时区').querySelectorAll(':disabled')).toHaveLength(0)
+  fireEvent.click(press)
+  await settle()
+  expect(writes(fake)).toEqual([sent])
+})
