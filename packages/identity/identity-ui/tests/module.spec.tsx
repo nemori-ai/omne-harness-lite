@@ -13,7 +13,11 @@ import { ShellService } from '@omne-harness/shell-contract/cordis'
 import { serveProtocol, startShellOf } from '@omne-harness/shell-contract/testing'
 import { identityProtocol } from '@omne-harness/identity-protocol'
 import { ACCOUNT_ID, GATE_ID, identityUiModule } from '../src/module.tsx'
-import { TENANT_TEXT, deferred, loginSource, settle, tenantId } from './support.ts'
+import { ORGANIZATION, TENANT_TEXT, deferred, loginSource, settle, tenantId } from './support.ts'
+
+/** Until the protocol gives a readable name, the block says the neutral word; the tenant is one step in. */
+const SURFACE = '账号'
+const HINT = `当前租户：${ORGANIZATION}`
 
 afterEach(() => cleanup())
 
@@ -37,6 +41,15 @@ async function hint(control: HTMLElement): Promise<string | null> {
 async function openMenu(trigger: HTMLElement): Promise<HTMLElement> {
   fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false })
   return screen.findByRole('menu')
+}
+
+/** The menu's first line: a label, not an item, above every item of the menu. */
+function tenantLine(menu: HTMLElement): HTMLElement {
+  const line = menu.querySelector<HTMLElement>('[data-slot="dropdown-menu-label"]')!
+  expect(line.getAttribute('role')).toBeNull()
+  const firstItem = within(menu).getAllByRole('menuitem')[0]!
+  expect(line.compareDocumentPosition(firstItem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  return line
 }
 
 type Calls = { logins: unknown[]; logouts: number; scopes: (string | undefined)[] }
@@ -149,7 +162,7 @@ describe('身份的界面模块', () => {
     expect(t.calls.logins).toEqual([{ loginIdentifier: 'alice', credential: 'pw' }])
   })
 
-  it('账号块查到当前租户就设给外壳；控件是账号的字形加组织的短写，提示写租户的全文', async () => {
+  it('账号块查到当前租户就设给外壳；控件是账号的字形加「账号」，提示写当前租户的组织标识', async () => {
     const t = await setup()
     await serveProtocol(t.root, identityProtocol, t.client)
     await settle()
@@ -157,26 +170,32 @@ describe('身份的界面模块', () => {
       render(<>{t.shell.items('sidebar')[0]!.render({ scope: undefined })}</>)
     })
     expect(t.calls.scopes).toEqual([TENANT_TEXT])
-    const control = screen.getByRole('button', { name: TENANT_TEXT })
+    const control = screen.getByRole('button', { name: HINT })
     expect(control.querySelector(GLYPH)).toBeTruthy()
-    expect(control.textContent).toBe('org_0000…0000')
+    expect(control.textContent).toBe(SURFACE)
     expect(control.querySelector('[data-loading-indicator]')).toBeNull()
-    expect(await hint(control)).toBe(TENANT_TEXT)
+    expect(await hint(control)).toBe(HINT)
   })
 
-  it('账号块按下是平样式的菜单，里面的「退出登录」经外壳退出；按控件本身不退出', async () => {
+  it('账号块按下是平样式的菜单：第一行写当前租户、不能选，「退出登录」经外壳退出；按控件本身不退出', async () => {
     const t = await setup()
     await serveProtocol(t.root, identityProtocol, t.client)
     await settle()
     await act(async () => {
       render(<>{t.shell.items('sidebar')[0]!.render({ scope: undefined })}</>)
     })
-    const control = screen.getByRole('button', { name: TENANT_TEXT })
+    const control = screen.getByRole('button', { name: HINT })
     fireEvent.click(control)
     expect(t.calls.logouts).toBe(0)
     const menu = await openMenu(control)
     expect(menu.getAttribute('data-slot')).toBe('dropdown-menu-content')
     expect(menu.closest('.omne-ink-bubble')).toBeNull()
+    const first = tenantLine(menu)
+    expect([...first.querySelectorAll('dt, dd')].map(cell => cell.textContent)).toEqual([
+      '当前租户',
+      ORGANIZATION,
+    ])
+    expect(first.querySelector('dd [data-value-pill]')?.classList.contains('font-mono')).toBe(true)
     expect(
       within(menu)
         .getAllByRole('menuitem')
@@ -188,7 +207,7 @@ describe('身份的界面模块', () => {
     expect(t.calls.logouts).toBe(1)
   })
 
-  it('账号块查着时字形在，短写的位置上是活动标记，提示写正在读取；查到就换成短写', async () => {
+  it('账号块查着时字形在，字的位置上是活动标记，提示写正在读取；查到就换成「账号」', async () => {
     const t = await setup()
     const answer = deferred<unknown>()
     await serveProtocol(t.root, identityProtocol, { 'query-current-tenant': () => answer.promise })
@@ -212,7 +231,7 @@ describe('身份的界面模块', () => {
       await settle()
     })
     expect(control.querySelector('[data-loading-indicator]')).toBeNull()
-    expect(control.textContent).toBe('org_0000…0000')
+    expect(control.textContent).toBe(SURFACE)
   })
 
   it('账号块查不到时控件里只有字形，控件上面一行通知写原因带重试，菜单照样能退出；重试查到就显示', async () => {
@@ -243,10 +262,10 @@ describe('身份的界面模块', () => {
       fireEvent.click(screen.getByRole('button', { name: '重试' }))
     })
     expect(screen.queryByText(reason)).toBeNull()
-    expect(screen.getByRole('button', { name: TENANT_TEXT }).textContent).toBe('org_0000…0000')
+    expect(screen.getByRole('button', { name: HINT }).textContent).toBe(SURFACE)
   })
 
-  it('账号块在侧栏底部的 utility 段；窄条里是一个圆：只有字形，提示写租户的全文，按下是同一个菜单；只画窄条时照样设租户', async () => {
+  it('账号块在侧栏底部的 utility 段；窄条里是一个圆：只有字形，提示写当前租户的组织标识，按下是同一个菜单；只画窄条时照样设租户', async () => {
     const t = await setup()
     await serveProtocol(t.root, identityProtocol, t.client)
     await settle()
@@ -257,15 +276,16 @@ describe('身份的界面模块', () => {
       render(<>{item!.rail!({ scope: undefined })}</>)
     })
     expect(t.calls.scopes).toEqual([TENANT_TEXT])
-    const circle = screen.getByRole('button', { name: TENANT_TEXT })
+    const circle = screen.getByRole('button', { name: HINT })
     expect(circle.classList.contains('identity-account-rail')).toBe(true)
     expect(circle.getAttribute('data-omne-part')).toBe('identity.account.rail')
     expect(circle.querySelector(GLYPH)).toBeTruthy()
     expect(circle.textContent).toBe('')
-    expect(await hint(circle)).toBe(TENANT_TEXT)
+    expect(await hint(circle)).toBe(HINT)
     fireEvent.click(circle)
     expect(t.calls.logouts).toBe(0)
     const menu = await openMenu(circle)
+    expect(tenantLine(menu).querySelector('dd')?.textContent).toBe(ORGANIZATION)
     await act(async () => {
       fireEvent.click(within(menu).getByRole('menuitem', { name: '退出登录' }))
     })
