@@ -711,7 +711,7 @@
 > attempt, a rebuilt instance or a recovery does not change it.
 
 - **形态**：属性
-- **出处**：[会话与工作：会话治理工作，三个 runtime 分别承担实际运行](../../product/sessions-and-work/design.md#会话治理工作三个-runtime-分别承担实际运行) · [一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 13）；[工具执行：定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 15）；[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 8）
+- **出处**：[会话与工作：会话治理工作，三个 runtime 分别承担实际运行](../../product/sessions-and-work/design.md#会话治理工作三个-runtime-分别承担实际运行) · [一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 14）；[工具执行：定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 15）；[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 8）
 - **别混**：不是 [Loop 拓展点](agent-runtime-loop.md#ul-loop-extension-point--loop-拓展点--loop-extension-point)。拓展点是设计时穷举的固定位点；消费位置随每次调用产生，指那次调用的接收处
 - **注意**：[交付责任解除](#ul-delivery-release--交付责任解除--delivery-release)要求消费侧保存原身份与处理位置，那个处理位置就是消费位置
 
@@ -783,7 +783,7 @@
 > outcome is unknown still counts as open.
 
 - **形态**：视图
-- **出处**：[会话与工作：一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 13）；[运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作)（rev 12）
+- **出处**：[会话与工作：一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 14）；[运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作)（rev 12）
 - **别混**：不是[运行等待态](interaction-and-dispatch.md#ul-run-wait-state--运行等待态--run-wait-state)。运行等待态说一次运行此刻停在哪里；未结工作说整个会话还欠着什么，运行终结后仍在执行的后台工具也算
 - **注意**：同一份未结工作供三处判断：运行能否完成、会话是否连续空闲、压缩时哪些历史条目必须留在[保留名单](record-and-context.md#ul-retained-set--保留名单--retained-set)里或覆盖范围之后
 
@@ -1049,5 +1049,17 @@
 - **别混 ②**：**不是[环境提供者](grounding-and-isolation.md#ul-environment-provider--环境提供者--environment-provider)的「代」或[生产者句柄](scope-and-resolution.md#ul-producer-handle--生产者句柄--producer-handle)的代际。**那些代属于别的对象，与工程遥测的输出无关
 - **注意**：已经开始的[遥测段](record-and-context.md#ul-telemetry-segment--遥测段--telemetry-segment)留在原代，到结束或截止；新记录进入新代。旧代排空有期限，超期截断并计数
 - **待裁决**：它是不是领域对象还没有人裁过，见 [C-74](../conflicts.md#c-74输出代是不是对象)
+
+### UL-drb-release · DRB 的释放 · DRB Release
+
+> **中**：结束一份 [DRB](capabilities-and-composition.md#ul-drb--drb--drb) 的在用。生效之后，谁都不能再经它做操作，也不再经它收到变化、进展或结果；生效那一刻订了它的会话各收到一次释放通知，然后这些订阅全部结束。它保留为已释放：说明、配置与经手记录照样能看，能用来参考新建，但不回到在用。它不删除任何东西，不改变成员的生命周期，不撤销已经发生的外部效果。agent 发起时必须先取得人对这一个动作及其影响的确认，确认之后影响变了就不生效。
+>
+> **EN**: Ending the open life of a DRB. After it takes effect, nobody can run an operation through the DRB, and nothing more arrives through it: no changes, no progress, no results. Each session subscribed at that moment gets one release notice, and then all those subscriptions end. The DRB stays as released: its description, configuration and record can still be read and used for derivation, but it never becomes open again. Release deletes nothing, does not change the life of any member, and does not undo external effects that already happened. When an agent starts it, a person must first confirm this one action and its impact; if the impact changes after the confirmation, the release does not take effect.
+
+- **形态**：过程
+- **出处**：[DRB：收场](../../product/drb/design.md#收场不用睡眠释放参考新建与删除)（rev 1）
+- **别混 ①**：不是[放行](interaction-and-dispatch.md#ul-release-detail--放行详情--release-detail)，也不是[交付责任解除](#ul-delivery-release--交付责任解除--delivery-release)。英文都带 release，含义各不相同。
+- **别混 ②**：不是不用，也不是睡眠或删除。一个会话不用它只结束这个会话的订阅；睡眠保留在用；删除去掉它自己的说明、配置与记录，删除在用的一份时带上释放的后果。
+
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

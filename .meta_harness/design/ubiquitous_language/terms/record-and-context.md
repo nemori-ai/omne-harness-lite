@@ -1184,4 +1184,17 @@
   诊断投影回答一次工作在哪里失败、用了多少；会话观察回答现在正在发生什么。
 - **注意**：历史是权威。观察断了重新建立，观察者按修订号判断要不要重新读历史。
 
+### UL-drb-record · DRB 经手记录 · DRB Record
+
+> **中**：一份 [DRB](capabilities-and-composition.md#ul-drb--drb--drb) 留下的一条只追加的记录：谁（人，或 agent 与它所在的会话）、什么时候、做了什么。做了什么是这几类之一：建立、调整、参考新建、经它的一次操作、一次接手、一个会话开始用或不再用它、睡与醒、释放与删除。身份是这份 DRB 加上一个递增的序号；写下就不改。经它的操作只记指向哪一次调用，结局以那次调用为准。
+>
+> **EN**: One append-only entry that a DRB keeps: who (a person, or an agent and its session), when, and what was done. What was done is one of: creation, adjustment, derivation, one operation through the DRB, one handoff, a session starting or stopping its use of the DRB, sleeping and waking, release and deletion. Its identity is the DRB plus an increasing sequence number. Once written, it never changes. An operation entry records only which call it points to; the outcome is whatever that call says.
+
+- **形态**：对象
+- **出处**：[DRB：经手记录](../../product/drb/design.md#经手记录)（rev 1）
+- **别混 ①**：不是[会话日志](#ul-session-log--会话日志--session-log)。会话日志是一个会话的唯一事实源；DRB 经手记录只说这份 DRB 经手过什么，不复制会话里的内容。
+- **别混 ②**：不是当前谁在用它的权威。当前谁在用以会话的所选资源为准；经手记录只答历史。
+- **注意**：释放时还没收场的操作各记一条「释放时结局不知道」，之后这份 DRB 的记录不再读进新的结局。
+
+
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

@@ -64,10 +64,12 @@
 
 | ID | 中文 | English | 一句话 |
 |---|---|---|---|
-| [UL-scope-layer](terms/scope-and-resolution.md#ul-scope-layer--作用域层--scope-layer) | 作用域层 | Scope Layer | 身份带来的出厂默认 / 组织级 / 租户级 / 会话级这四层；**设置这一维还多一格工作区**；资产归属层序上的一格另叫来源层 |
-| [UL-scope-layer-identity](terms/scope-and-resolution.md#ul-scope-layer-identity--作用域层身份--scope-layer-identity) | 作用域层身份 | Scope Layer Identity | 一格由哪重身份充当：组织 / 租户 / 会话；**出厂默认那一格没有身份**，**工作区不在其列** |
+| [UL-scope-layer](terms/scope-and-resolution.md#ul-scope-layer--作用域层--scope-layer) | 作用域层 | Scope Layer | 身份带来的出厂默认 / 组织级 / 租户级 / 会话级这四层；**设置这一维还多一格所选资源**；资产归属层序上的一格另叫来源层 |
+| [UL-scope-layer-identity](terms/scope-and-resolution.md#ul-scope-layer-identity--作用域层身份--scope-layer-identity) | 作用域层身份 | Scope Layer Identity | 一格由哪重身份充当：组织 / 租户 / 会话；**出厂默认那一格没有身份**，**所选资源与工作区都不在其列** |
 | [UL-source-layer](terms/scope-and-resolution.md#ul-source-layer--来源层--source-layer) | 来源层 | Source Layer | 资产归属层序上的一格：官方、组织、租户或工作区；**不是作用域层**，Tool 登记键的一个分量 |
 | [UL-workspace](terms/scope-and-resolution.md#ul-workspace--工作区--workspace) | 工作区 | Workspace | 带身份、跨会话持续的完整资源聚合包；Host 有治理所有者，登记外部仓库均为参与者，可有多个地址与实例 |
+| [UL-selected-resource](terms/scope-and-resolution.md#ul-selected-resource--所选资源--selected-resource) | 所选资源 | Selected Resource | 会话此刻选用的那一样资源：一个工作区或一份 DRB，至多一样；工作目录、所选资源层与设置那一格都从它来；**不是订阅** |
+| [UL-selected-resource-layer](terms/scope-and-resolution.md#ul-selected-resource-layer--所选资源层--selected-resource-layer) | 所选资源层 | Selected Resource Layer | 资产与设置求值里最具体的那一格，由所选资源填；是 DRB 时按成员次序给候选，同一能力取靠前的；**不是来源层** |
 | [UL-workspace-instance](terms/scope-and-resolution.md#ul-workspace-instance--工作区实例--workspace-instance) | 工作区实例 | Workspace Instance | 工作区在部署节点上的装载结果，供会话和 agent 工作；同一工作区可有多个 |
 | [UL-workspace-attachment](terms/scope-and-resolution.md#ul-workspace-attachment--工作区附着--workspace-attachment) | 工作区附着 | Workspace Attachment | 工作区在某部署节点上一次装载的引用：实例标识与装载依据；**不是附件，不许简称 attachment** |
 | [UL-workspace-address](terms/scope-and-resolution.md#ul-workspace-address--工作区地址--workspace-address) | 工作区地址 | Workspace Address | 找到或访问工作区/实例的本地或远端地址；有提供者类型，不是工作区身份或访问凭据 |
@@ -188,6 +190,10 @@
 | [UL-scheduling-capability](terms/capabilities-and-composition.md#ul-scheduling-capability--日程能力--scheduling-capability) | 日程能力 | Scheduling Capability | 创建和管理跨时间工作安排、调度到期工作并触发对应执行或通知动作的可插拔能力，供系统安排自身机械工作，也供 harness agent 与用户推进短、中、长期事务与目标。 |
 | [UL-routine](terms/capabilities-and-composition.md#ul-routine--工作例程--routine) | 工作例程 | Routine | Schedule 内的工作描述数据，无独立身份或生命周期；各次 Job 共用其工作定义，执行状态与成果分别记录。 |
 | [UL-system-schedule-definition](terms/capabilities-and-composition.md#ul-system-schedule-definition--系统日程定义--system-schedule-definition) | 系统日程定义 | System Schedule Definition | 系统提供的一项定期产品功能的版本化定义，说明工作模板、时间规则、可控性、参数默认值及适用人群。用户通过日程订阅采用它，各次工作按订阅独立展开。 |
+| [UL-drb](terms/capabilities-and-composition.md#ul-drb--drb--drb) | DRB | DRB | 用户为一件事放在一起的几样资源，连同各自的用途与范围，有自己的身份，属于一个租户；会话可以选它；**不是工作区，不保存内容** |
+| [UL-drb-member](terms/capabilities-and-composition.md#ul-drb-member--drb-成员--drb-member) | DRB 成员 | DRB Member | 一份 DRB 里的一样资源加它在这件事里的角色；身份是 (DRB, 成员标识)；有次序；**不转移所有权，不复制** |
+| [UL-drb-resource-kind](terms/capabilities-and-composition.md#ul-drb-resource-kind--drb-资源种类--drb-resource-kind) | DRB 资源种类 | DRB Resource Kind | 能放进 DRB 当成员的一类资源，由拥有它的领域往 `drb.resources` 放一项而成；答不了的照实答不支持；**不是受管资源** |
+| [UL-drb-derivation](terms/capabilities-and-composition.md#ul-drb-derivation--drb-的参考新建--drb-derivation) | DRB 的参考新建 | DRB Derivation | 参考一份已有的 DRB 建一份新身份的；不继承在途调用、订阅、确认与使用它的会话；**不是选用** |
 | [UL-notification-capability](terms/capabilities-and-composition.md#ul-notification-capability--通知能力--notification-capability) | 通知能力 | Notification Capability | 系统和 agent 发送通知并送达到明确目标租户；不要求先有 Schedule 或 Job。 |
 | [UL-calendar-service](terms/capabilities-and-composition.md#ul-calendar-service--日历服务--calendar-service) | 日历服务 | Calendar Service | 供应业务日历及不可变版本、维护数据并提供日期知识与计算的独立能力统称。消费者选择由设置拥有者保存，日历按获授权的选择解析依据。 |
 
@@ -418,6 +424,7 @@
 | [UL-schedule-overlap-policy](terms/execution-and-outcome.md#ul-schedule-overlap-policy--日程重叠策略--schedule-overlap-policy) | 日程重叠策略 | Schedule Overlap Policy | 同一日程的新工作遇到先前未结束动作时，选择跳过、停止先前后执行、独立并行或等待执行。 |
 | [UL-job-notification-policy](terms/execution-and-outcome.md#ul-job-notification-policy--作业通知策略--job-notification-policy) | 作业通知策略 | Job Notification Policy | 工作意图声明执行事件与通知内容要求，各 Job 持有自身采用的声明。 |
 | [UL-output-generation](terms/execution-and-outcome.md#ul-output-generation--输出代--output-generation) | 输出代 | Output Generation | 工程遥测提供者里整体准备、启用、排空、关闭的一组输出实现；**不是 Cordis 插件换代**；形态未定 |
+| [UL-drb-release](terms/execution-and-outcome.md#ul-drb-release--drb-的释放--drb-release) | DRB 的释放 | DRB Release | 结束一份 DRB 的在用：之后不能经它做事、收东西，订了的会话各收一次释放通知；保留为已释放；**不删除，不连带成员，不是放行** |
 
 
 ## [交互与派发](terms/interaction-and-dispatch.md)
@@ -573,6 +580,7 @@
 | [UL-telemetry-segment](terms/record-and-context.md#ul-telemetry-segment--遥测段--telemetry-segment) | 遥测段 | Telemetry Segment | 工程遥测里一段有起止的工作记录，可被因果链接引用；**结局不是业务终态**；形态未定 |
 | [UL-session-diagnostics-projection](terms/record-and-context.md#ul-session-diagnostics-projection--会话诊断投影--session-diagnostics-projection) | 会话诊断投影 | Session Diagnostics Projection | 一个会话的只读组合视图：以会话日志为骨架，读各拥有者的只读记录，读不到写缺口；**不是会话日志投影**，不是工程遥测 |
 | [UL-session-observation](terms/record-and-context.md#ul-session-observation--会话观察--session-observation) | 会话观察 | Session Observation | 一个会话的进行中视图，以公开观察送出：当前一轮、日志修订、模型调用阶段、模型输出的快照与增量；**历史是权威**，它不另存 |
+| [UL-drb-record](terms/record-and-context.md#ul-drb-record--drb-经手记录--drb-record) | DRB 经手记录 | DRB Record | 一份 DRB 只追加的一条记录：谁、何时、做了什么；操作只指向调用，结局以调用为准；**不是会话日志** |
 
 | [UL-model-adaptation-binding](terms/capabilities-and-composition.md#ul-model-adaptation-binding--模型适配绑定--model-adaptation-binding) | 模型适配绑定 | Model Adaptation Binding | 调用所持有的精确适配版本与配置属性，更新不改变旧绑定 |
 | [UL-model-prefix-cache-policy](terms/capabilities-and-composition.md#ul-model-prefix-cache-policy--模型前缀缓存策略--model-prefix-cache-policy) | 模型前缀缓存策略 | Model Prefix Cache Policy | 绑定内的缓存配置属性，不代表真实缓存命中 |
