@@ -784,6 +784,31 @@ describe('what it does stays long enough to be seen (doing.ts)', () => {
   })
 })
 
+describe('a seat drawn anew in another place (UR-0057)', () => {
+  it('is walked to from where the figure sat, not jumped to, though it keeps its name', () => {
+    const time = frameClock()
+    placeSeats()
+    const store = new FigureStore()
+    const wide = seatElement(HOME)
+    const leave = store.seatAt(HOME.name, { element: wide, priority: 1, beside: () => undefined })
+    time.wait(800)
+    expect(store.getSnapshot()).toMatchObject({ seat: HOME.name, phase: 'seated' })
+    wide.remove()
+    leave()
+    moved.set(HOME.name, [636, 28])
+    store.seatAt(HOME.name, { element: seatElement(HOME), priority: 1, beside: () => undefined })
+    expect(store.getSnapshot().phase).toBe('flying')
+    expect(store.journeys.travelling).toBe(true)
+    time.wait(3000)
+    expect(store.getSnapshot()).toMatchObject({
+      seat: HOME.name,
+      phase: 'seated',
+      point: { x: 636, y: 28 },
+    })
+    store.dispose()
+  })
+})
+
 describe('a seat that only moves (R4 slice 06)', () => {
   it('has the figure back on it by the next frame, the seat and the page keeping their size, with no frame asked for', () => {
     const time = frameClock()

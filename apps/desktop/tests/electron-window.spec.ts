@@ -120,6 +120,8 @@ const PROBE = `(async () => {
   const microphone = (await navigator.permissions.query({ name: 'microphone' })).state
   const camera = (await navigator.permissions.query({ name: 'camera' })).state
   const notifications = (await navigator.permissions.query({ name: 'notifications' })).state
+  const clipboardWrite = (await navigator.permissions.query({ name: 'clipboard-write' })).state
+  const clipboardRead = (await navigator.permissions.query({ name: 'clipboard-read' })).state
   const mail = window.open('mailto:someone@example.invalid')
   const local = window.open('file:///etc/hosts')
   const foreign = await fetch('/bridge/logout', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{}' })
@@ -131,7 +133,7 @@ const PROBE = `(async () => {
   const observation = await ${openObservation}
   window.__abortObservation()
   const cookie = document.cookie
-  return { sawGate, environment, violations, visual, theme, searchWorks, opened, mail, local, notJson: foreign.status, stayed, geolocation, microphone, camera, notifications, origin, login, cookie, observation, proofInPage: holds() }
+  return { sawGate, environment, violations, visual, theme, searchWorks, opened, mail, local, notJson: foreign.status, stayed, geolocation, microphone, camera, notifications, clipboardWrite, clipboardRead, origin, login, cookie, observation, proofInPage: holds() }
 })()`
 
 it(
@@ -246,6 +248,8 @@ it(
           microphone: 'granted',
           camera: 'denied',
           notifications: 'denied',
+          clipboardWrite: 'granted',
+          clipboardRead: 'denied',
           origin: 'omne-app://app',
           login: '{"result":"signed-in"}',
           cookie: '',

@@ -1,6 +1,7 @@
 import { createContext, Fragment, useContext } from 'react'
 
 import { Button } from '../controls/button.tsx'
+import { cn } from '../lib/utils.ts'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../controls/tooltip.tsx'
 import { KeyCap } from './key-cap.tsx'
 
@@ -8,6 +9,8 @@ const TOOLTIP_DELAY_MS = 500
 const TOOLTIP_SKIP_DELAY_MS = 300
 
 const TooltipScope = createContext(false)
+const QUIET_INK =
+  'text-ink-muted hover:text-ink-primary focus-visible:text-ink-primary aria-expanded:text-ink-primary aria-pressed:text-ink-primary'
 
 let keyboardUsed = false
 if (typeof window !== 'undefined')
@@ -92,6 +95,7 @@ export function IconButton({
   variant = 'ghost',
   size = 'icon',
   children,
+  className,
   ...props
 }: IconButtonProps): React.JSX.Element {
   return (
@@ -104,6 +108,7 @@ export function IconButton({
         variant={variant}
         size={size}
         aria-label={label}
+        className={variant === 'ghost' ? cn(QUIET_INK, className) : className}
         {...props}
         onFocus={event => {
           props.onFocus?.(event)

@@ -58,6 +58,7 @@ import {
 } from './parts.ts'
 import { pressSeat, useSeatedHome } from './seats.ts'
 import {
+  CONNECTING_TEXT,
   NarrowNavigation,
   RECONNECTING_TEXT,
   Sidebar,
@@ -70,6 +71,7 @@ import type { Face, PageFocus, ShellState } from './state.ts'
 import { ToldAtHome } from './told.tsx'
 
 export type { SizeSwitch, ThemeSwitch } from './sidebar.tsx'
+export { CONNECTING_TEXT }
 
 export type ConnectivitySource = {
   current(): Connectivity
@@ -267,8 +269,6 @@ function Outside(props: {
     </main>
   )
 }
-
-export const CONNECTING_TEXT = '正在连接服务……'
 
 /** A page or gate whose module lacks something it needs: one sentence for each, or the wait for the connection. */
 export function Lacks(props: { lacks: readonly Lack[]; slot: LackSlot }) {
@@ -498,6 +498,7 @@ function Workspace(
         ref={front}
         className="shell-face shell-front"
         data-face="front"
+        data-layout={wide ? 'wide' : 'narrow'}
         data-side={side}
         data-flip-leaving={leaving === 'front' ? '' : undefined}
         inert={onBack}

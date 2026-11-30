@@ -67,6 +67,22 @@ it('IconButton is named by its label and reports a click', () => {
   expect(onClick).toHaveBeenCalledTimes(1)
 })
 
+it('IconButton rests in muted ink and takes the primary ink under the pointer, on focus and while open (I4)', () => {
+  render(
+    <TooltipProvider>
+      <IconButton label="更多" className="host">
+        <DoneIcon />
+      </IconButton>
+    </TooltipProvider>,
+  )
+  const classes = screen.getByRole('button', { name: '更多' }).className.split(' ')
+  expect(classes).toContain('text-ink-muted')
+  expect(classes).not.toContain('text-ink-primary')
+  for (const state of ['hover', 'focus-visible', 'aria-expanded', 'aria-pressed'])
+    expect(classes).toContain(`${state}:text-ink-primary`)
+  expect(classes).toContain('host')
+})
+
 it('IconButton reads its key each time its tooltip opens and draws it in a key cap after the name', async () => {
   let keys: string | undefined = '⌘B'
   fireEvent.keyDown(window, { key: 'Tab' })
@@ -104,7 +120,7 @@ it('ActionTooltip wraps an existing control without renaming it', () => {
 it('CopyButton writes the value to the clipboard and says it was copied', async () => {
   const writeText = vi.fn(async () => undefined)
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-  render(<CopyButton value="abc" label="复制" copiedLabel="已复制" />)
+  render(<CopyButton value="abc" label="复制" copiedLabel="已复制" failedLabel="没有复制成" />)
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: '复制' }))
   })

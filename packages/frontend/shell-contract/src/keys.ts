@@ -101,6 +101,7 @@ export function normalChord(chord: string): string {
 }
 
 export const bareChord = (chord: string): boolean => !/(^|\+)(Ctrl|Mod|Alt)\+/u.test(chord)
+const typesNothing = (chord: string): boolean => /(?:^|\+)F\d{1,2}$/u.test(chord)
 const printable = (chord: string): boolean =>
   bareChord(chord) && chord.replace('Shift+', '').length === 1
 
@@ -164,11 +165,12 @@ export type KeyAnswer =
   | Readonly<{ kind: 'action'; action: string; layer: ActionLayer }>
   | Readonly<{ kind: 'ignored' | 'swallowed' | 'typed' | 'leave' | 'nothing' | 'unbound' }>
 
-/** Where one key goes: innermost layer first; an overlay keeps every key; in a field a bare key types, bound or not. */
+/** Where one key goes: innermost layer first; an overlay keeps every key; in a field a bare key but F1–F12 types. */
 export function resolveKey(keymap: readonly KeymapRow[], chord: string, view: KeyView): KeyAnswer {
   if (view.composing) return { kind: 'ignored' }
   for (const layer of layersOf(view)) {
-    if (layer === 'composer' && bareChord(chord) && chord !== 'Escape') return { kind: 'typed' }
+    if (layer === 'composer' && bareChord(chord) && chord !== 'Escape' && !typesNothing(chord))
+      return { kind: 'typed' }
     const hit = actionAt(keymap, layer, chord)
     if (hit !== undefined) return { kind: 'action', action: hit, layer }
     if (layer === 'overlay') return { kind: 'swallowed' }

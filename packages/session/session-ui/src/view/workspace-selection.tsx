@@ -17,7 +17,13 @@ import {
   SelectValue,
 } from '@omne-harness/ui-kit'
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { FOLD_RANK, FoldedChoice, HeadingChoice, useHeadingRead } from './heading-fold.tsx'
+import {
+  FOLD_RANK,
+  FoldedChoice,
+  HeadingChoice,
+  useHeadingRead,
+  useSaidOnce,
+} from './heading-fold.tsx'
 import { useOffered } from './use-offered.ts'
 import {
   reasonText,
@@ -222,10 +228,16 @@ export function WorkspaceAction({ store, tenant, session }: Props) {
   const drbs = useOffered(store.drbs, tenant, inBar)
   const drbLabel = useDrbLabel(store, tenant, view.kind === 'read' ? drbOf(view) : null)
   const [said, say] = useState<string | null>(null)
+  useSaidOnce(said, say)
   useEffect(() => {
     if (inBar) say(null)
   }, [store, tenant, session, inBar])
-  const told = said === null ? null : <span role="status">{said}</span>
+  const told =
+    said === null ? null : (
+      <span className="omne-session-receipt" role="status">
+        {said}
+      </span>
+    )
   if (view.kind === 'unread') return null
   if (view.kind === 'unreadable') {
     const reason = `工作目录读不到：${view.reason}`

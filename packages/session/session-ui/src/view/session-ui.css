@@ -143,6 +143,9 @@
   .omne-archived {
     min-width: 0;
   }
+  .omne-archived > .omne-disclosure > .omne-disclosure-trigger {
+    margin-inline-start: 0;
+  }
   .omne-archived-find {
     margin-bottom: var(--omne-space-inline);
   }
@@ -276,6 +279,7 @@
   }
   .omne-session-choice[data-folded] {
     position: absolute;
+    width: max-content;
     inset-block-start: 0;
     inset-inline-end: 0;
     visibility: hidden;
@@ -334,7 +338,11 @@
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
   }
+  /* A receipt is said once under the end's controls, out of their row: it never decides what folds. */
   .omne-session-receipt {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-end: 0;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
     white-space: nowrap;
