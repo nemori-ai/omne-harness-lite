@@ -336,6 +336,30 @@ describe('the view actions press what a person would press', () => {
     expect(menus().every(state => state !== 'true')).toBe(true)
   })
 
+  it('with no composer and no process line, the composer and details give their reasons like / does (UR-0450)', async () => {
+    const fake = createFakeClient()
+    const mounted = await mountModule(fake.client, TENANT)
+    ;(await fake.next('list-sessions')).answer(listPage([listed('ses_a', '甲')]))
+    await settle()
+    const available = (id: string) =>
+      mounted.shell
+        .items('actions')
+        .find(item => item.id === id)
+        ?.available?.()
+    expect(available('session.focus-composer')).toBe('没有打开的输入框')
+    expect(available('session.start-command')).toBe('没有打开的输入框')
+    expect(available('session.details')).toBe('对话页上现在没有这个控件')
+  })
+
+  it('details is not offered while its process lines are under a folded face', async () => {
+    const calls = messageEntry('2', '1', 'assistant', [toolCallBlock('call_1', 'shell', {})])
+    const { action } = await opened('run_1', [calls])
+    expect(action('session.details').available()).toBe(true)
+    expect(action('session.focus-composer').available()).toBe(true)
+    document.body.firstElementChild?.setAttribute('inert', '')
+    expect(action('session.details').available()).toBe('对话页上现在没有这个控件')
+  })
+
   it('a control that is not on the page says so instead of doing something else', async () => {
     const { action } = await opened(null)
     for (const part of document.querySelectorAll('button.omne-session-figure[aria-controls]'))

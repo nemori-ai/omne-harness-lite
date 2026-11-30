@@ -675,6 +675,17 @@ html[data-face='back'] .booting {
     right: auto;
     left: var(--omne-space-inline);
   }
+  .shell-sidebar > .shell-reconnecting {
+    position: absolute;
+    right: 100%;
+    margin-inline: var(--omne-space-inline);
+    padding: 0;
+    white-space: nowrap;
+  }
+  .shell-front[data-side='end'] > .shell-sidebar > .shell-reconnecting {
+    right: auto;
+    left: 100%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

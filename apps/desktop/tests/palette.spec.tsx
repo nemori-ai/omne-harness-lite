@@ -143,8 +143,8 @@ describe('the keys of this moment (C15)', () => {
     await setup({ login: 'signed-in', modules: [acting] })
     act(() => screen.getByRole('button', { name: '正文里的键' }).focus())
     press('?', 'Slash', { shiftKey: true })
-    const list = screen.getByRole('listbox', { name: '此刻能按的键' })
-    const groups = [...list.querySelectorAll('[role="group"]')].map(g =>
+    const list = screen.getByRole('region', { name: '此刻能按的键' })
+    const groups = [...list.querySelectorAll('[role="list"]')].map(g =>
       g.getAttribute('aria-label'),
     )
     expect(groups).toContain('任何地方')
@@ -152,6 +152,22 @@ describe('the keys of this moment (C15)', () => {
     expect(list.textContent).toContain('停止这一轮')
     expect(list.textContent).not.toContain('重试失败的那一轮')
     expect(list.textContent).toContain('输入框里换行')
+  })
+
+  it('is a table to read: no row is chosen, ↓ and Enter choose nothing, and Mod+/ again shuts it (UR-0452)', async () => {
+    await setup({ login: 'signed-in', modules: [acting] })
+    act(() => screen.getByRole('button', { name: '正文里的键' }).focus())
+    press('/', 'Slash', mod)
+    const list = screen.getByRole('region', { name: '此刻能按的键' })
+    const chosen = () => list.querySelectorAll('[aria-selected="true"], .is-selected').length
+    expect(chosen()).toBe(0)
+    expect(screen.queryAllByRole('option')).toEqual([])
+    press('ArrowDown', 'ArrowDown')
+    press('Enter', 'Enter')
+    expect(chosen()).toBe(0)
+    expect(screen.getByRole('region', { name: '此刻能按的键' })).toBe(list)
+    press('/', 'Slash', mod)
+    expect(screen.queryByRole('region', { name: '此刻能按的键' })).toBeNull()
   })
 })
 

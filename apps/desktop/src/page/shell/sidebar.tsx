@@ -574,6 +574,7 @@ export function NarrowNavigation(
             />
           </SheetContent>
         </Sheet>
+        {open ? null : <Reconnecting connectivity={navigation.connectivity} />}
       </aside>
     </Toward.Provider>
   )
