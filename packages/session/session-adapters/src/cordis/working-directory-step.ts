@@ -2,12 +2,12 @@ import { isDeepStrictEqual } from 'node:util'
 import { workspaceCodec, type TenantId, type WorkspaceId } from '@omne-harness/legal-identity'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import {
-  workspaceSelection,
+  selectedResource,
   workspaceGeneration,
   type SessionId,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
-import type { FilesReach, WorkingDirectory } from '../working-directory-schema.ts'
+import type { DrbRoot, FilesReach, WorkingDirectory } from '../working-directory-schema.ts'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   workspaceGuidanceDescriptor,
@@ -23,6 +23,17 @@ export type WorkingDirectoryTargets<P> = Readonly<{
     input: Readonly<{ principal: P; tenant: TenantId; workspace: WorkspaceId; instance: string }>,
   ): Promise<
     | Readonly<{ kind: 'attachable'; directory: string; files: FilesReach; rootIdentity?: string }>
+    | Readonly<{ kind: 'refused'; reason: string }>
+    | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+  >
+}>
+
+/** Whether the selected DRB is in use now, and the roots its members give in their order with what they reach together. */
+export type DrbDirectoryTargets<P> = Readonly<{
+  roots(
+    input: Readonly<{ principal: P; tenant: TenantId; drb: string }>,
+  ): Promise<
+    | Readonly<{ kind: 'usable'; roots: readonly DrbRoot[]; files: FilesReach }>
     | Readonly<{ kind: 'refused'; reason: string }>
     | Readonly<{ kind: 'unavailable'; diagnostic: string }>
   >
@@ -72,6 +83,7 @@ export type StepDirectoryPorts<P> = Readonly<{
   ): Promise<WorkspaceGuidance>
   defaultDirectory: string
   targets(): WorkingDirectoryTargets<P> | undefined
+  drbTargets?(): DrbDirectoryTargets<P> | undefined
   recover(
     input: Readonly<{ tenant: TenantId; session: SessionId; scope: ScopeRef }>,
   ): Promise<Readonly<{ kind: 'ready' | 'absent' | 'unavailable' }>>
@@ -86,19 +98,45 @@ const down = (diagnostic: string): StepDirectoryResult => ({ kind: 'unavailable'
 
 /** The directory of the step that begins on this snapshot: the selection, verified now. */
 export async function directoryInForce<P>(
-  ports: Pick<StepDirectoryPorts<P>, 'defaultDirectory' | 'targets'>,
+  ports: Verifying<P>,
   input: Pick<StepDirectoryInput<P>, 'principal' | 'tenant' | 'snapshot'>,
 ): Promise<InForce> {
   return (await verifiedDirectory(ports, input)).value
 }
 
+type Verifying<P> = Pick<StepDirectoryPorts<P>, 'defaultDirectory' | 'targets' | 'drbTargets'>
+
+// A DRB whose members give no directory still has a place for commands to start: the deployment's.
+async function drbDirectory<P>(
+  ports: Verifying<P>,
+  input: Pick<StepDirectoryInput<P>, 'principal' | 'tenant'>,
+  drb: string,
+): Promise<InForce> {
+  const targets = ports.drbTargets?.()
+  if (targets === undefined) return { unavailable: 'the DRB owner is not installed' }
+  const { principal, tenant } = input
+  const answered = await targets.roots({ principal, tenant, drb })
+  switch (answered.kind) {
+    case 'usable': {
+      const { roots, files } = answered
+      const directory = roots[0]?.directory ?? ports.defaultDirectory
+      return { state: 'drb', drb, roots, directory, files }
+    }
+    case 'refused':
+      return { state: 'unusable', drb, reason: answered.reason }
+    case 'unavailable':
+      return { unavailable: answered.diagnostic }
+  }
+}
+
 async function verifiedDirectory<P>(
-  ports: Pick<StepDirectoryPorts<P>, 'defaultDirectory' | 'targets'>,
+  ports: Verifying<P>,
   input: Pick<StepDirectoryInput<P>, 'principal' | 'tenant' | 'snapshot'>,
 ): Promise<{ value: InForce; rootIdentity?: string | undefined }> {
-  const selection = workspaceSelection(input.snapshot)
+  const selection = selectedResource(input.snapshot)
   if (selection === null)
     return { value: { state: 'default', directory: ports.defaultDirectory, files: UNLIMITED } }
+  if (selection.kind === 'drb') return { value: await drbDirectory(ports, input, selection.drb) }
   const workspace = workspaceCodec.encode(selection.workspace)
   if (!workspace.ok)
     return { value: { unavailable: 'the selected workspace is not minted by its codec' } }
