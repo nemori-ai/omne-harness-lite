@@ -4,6 +4,7 @@ import {
   edgeNear,
   placeAt,
   placeOf,
+  FOLD_MS,
   POLL_MS,
   TAB_PX,
   type Display,
@@ -27,7 +28,7 @@ function world(displays: Display[] = [LEFT_SCREEN, RIGHT_SCREEN]) {
   let now = 0
   let cursor: Point = { x: 700, y: 400 }
   let screens = displays
-  const due: { at: number; run: () => void; live: boolean }[] = []
+  const due: { at: number; ms: number; run: () => void; live: boolean }[] = []
   const kept = new Map<string, Place>()
   const nearest = (point: Point) =>
     screens.find(
@@ -43,7 +44,7 @@ function world(displays: Display[] = [LEFT_SCREEN, RIGHT_SCREEN]) {
     {
       now: () => now,
       after: (ms, run) => {
-        const one = { at: now + ms, run, live: true }
+        const one = { at: now + ms, ms, run, live: true }
         due.push(one)
         return () => void (one.live = false)
       },
@@ -65,19 +66,16 @@ function world(displays: Display[] = [LEFT_SCREEN, RIGHT_SCREEN]) {
   const window = () => {
     const one = {
       placed: [] as Rect[],
-      animated: [] as boolean[],
       shown: 0,
-      place: (bounds: Rect, animate = false) => {
-        one.placed.push(bounds)
-        one.animated.push(animate)
-      },
+      place: (bounds: Rect) => void one.placed.push(bounds),
       show: () => void (one.shown += 1),
       close: () => undefined,
       gone: () => false,
     }
     return one
   }
-  const nextPoll = () => due.filter(one => one.live).map(one => one.at - now)
+  /** How long the next poll waits: the interval it was asked for, not what is left of it. */
+  const nextPoll = () => due.filter(one => one.live).map(one => one.ms)
   return {
     motion,
     pass,
@@ -152,8 +150,10 @@ describe('a docked widget under the cursor', () => {
     t.pass(300)
     expect(window.placed).toHaveLength(1)
     t.pass(100)
+    t.pass(FOLD_MS)
     expect(window.placed.at(-1)).toEqual({ x: 1440 - TAB_PX, y: 37, width: TAB_PX, height: 150 })
-    expect(window.animated).toEqual([false, true])
+    expect(window.placed.length).toBeGreaterThan(2)
+    expect(window.placed.slice(1).every(one => one.x + one.width === 1440)).toBe(true)
     t.moveTo({ x: 1435, y: 100 })
     let rested = 0
     while (window.placed.at(-1)?.width === TAB_PX && rested < 1_000) {
@@ -162,7 +162,9 @@ describe('a docked widget under the cursor', () => {
     }
     expect(rested).toBeGreaterThanOrEqual(140)
     expect(rested).toBeLessThanOrEqual(POLL_MS.idle + 140 + POLL_MS.near)
+    t.pass(FOLD_MS)
     expect(window.placed.at(-1)).toEqual({ x: 1220, y: 37, width: 220, height: 150 })
+    expect(window.placed.every(one => one.x + one.width === 1440)).toBe(true)
   })
 
   it('reads the cursor every 90 ms far from a tab, every 40 ms near it, and not at all with nothing docked', () => {
@@ -179,7 +181,7 @@ describe('a docked widget under the cursor', () => {
     t.moveTo({ x: 1300, y: 100 })
     t.pass(POLL_MS.near)
     t.moveTo({ x: 100, y: 800 })
-    t.pass(400)
+    t.pass(400 + 2 * FOLD_MS)
     expect(t.nextPoll()).toEqual([POLL_MS.idle])
     t.moveTo({ x: 1410, y: 100 })
     t.pass(POLL_MS.idle)
@@ -199,7 +201,6 @@ describe('lifting a widget by its title bar', () => {
     t.moveTo({ x: 30, y: 300 })
     t.pass(POLL_MS.drag)
     expect(window.placed.at(-1)).toMatchObject({ x: 20, y: 290 })
-    expect(window.animated.at(-1)).toBe(false)
     t.pass(100)
     t.motion.drop('clock.face')
     expect(window.placed.at(-1)).toMatchObject({ x: 0, y: 290 })
@@ -264,13 +265,15 @@ describe('the shortcut', () => {
     t.moveTo({ x: 1300, y: 100 })
     t.pass(POLL_MS.near)
     t.moveTo({ x: 100, y: 800 })
-    t.pass(400)
+    t.pass(400 + 2 * FOLD_MS)
     expect(window.placed.at(-1)?.width).toBe(TAB_PX)
     t.motion.summonOrRelease()
+    t.pass(FOLD_MS)
     expect(window.placed.at(-1)?.width).toBe(220)
     t.pass(1_000)
     expect(window.placed.at(-1)?.width).toBe(220)
     t.motion.summonOrRelease()
+    t.pass(FOLD_MS)
     expect(window.placed.at(-1)?.width).toBe(TAB_PX)
   })
 })
@@ -290,7 +293,7 @@ describe('the edges and the tab', () => {
     t.moveTo({ x: 1300, y: start.y + 10 })
     t.pass(POLL_MS.near)
     t.moveTo({ x: 100, y: 800 })
-    t.pass(400)
+    t.pass(400 + 2 * FOLD_MS)
     expect(window.placed.at(-1)?.width).toBe(TAB_PX)
     const placed = window.placed.length
     t.motion.grip('clock.face')

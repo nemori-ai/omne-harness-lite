@@ -32,6 +32,7 @@ function world(saved: Saved = {}, taken: readonly string[] = []) {
       cursor: () => ({ x: 700, y: 400 }),
     },
     timer: { now: () => clock.now, after: () => () => undefined },
+    reducedMotion: () => true,
     shortcuts: {
       register: (accelerator, pressed) => {
         if (taken.includes(accelerator)) return false

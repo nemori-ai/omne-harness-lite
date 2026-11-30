@@ -51,11 +51,7 @@ export function widgetWindowOptions(): BrowserWindowConstructorOptions {
 
 function adapted(window: BrowserWindow): WidgetWindow {
   return {
-    place: (bounds, animate = false) =>
-      window.setBounds(
-        bounds,
-        animate && !systemPreferences.getAnimationSettings().prefersReducedMotion,
-      ),
+    place: bounds => window.setBounds(bounds),
     show: () => window.showInactive(),
     close: () => window.destroy(),
     gone: () => window.isDestroyed(),
@@ -176,6 +172,7 @@ export function openWidgetHost(
     token,
     screens: electronScreens,
     timer: nodeTimer,
+    reducedMotion: () => systemPreferences.getAnimationSettings().prefersReducedMotion,
     shortcuts: {
       register: (accelerator, pressed) => globalShortcut.register(accelerator, pressed),
       unregister: accelerator => globalShortcut.unregister(accelerator),

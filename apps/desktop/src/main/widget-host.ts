@@ -25,6 +25,7 @@ export type DeskHostDeps = Readonly<{
   screens: Screens
   timer: Timer
   shortcuts: Shortcuts
+  reducedMotion(): boolean
   warn(fields: Record<string, unknown>, text: string): void
   /** The menu bar item shows this now. */
   tray(state: TrayState): void
@@ -76,7 +77,12 @@ export function deskHost(deps: DeskHostDeps): DeskHost {
       [owner]: { ...saved[owner], [key]: { ...saved[owner]?.[key], ...change } },
     })
   }
-  const motion = deskMotion(deps.screens, deps.timer, (key, place) => keep(key, place))
+  const motion = deskMotion(
+    deps.screens,
+    deps.timer,
+    (key, place) => keep(key, place),
+    () => !deps.reducedMotion(),
+  )
   const keys = deskKeys(deps.shortcuts, deps.warn, line => lease?.(line))
   let reported: Omit<TrayState, 'refused'> = EMPTY_TRAY
   const showTray = (): void => deps.tray({ ...reported, refused: keys.refused() })
