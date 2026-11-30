@@ -76,6 +76,8 @@ export type SettingView = Readonly<{
         }>
         lockedBy: 'organization' | null
         editable: Editable
+        enumLabels?: readonly Readonly<{ value: SettingJson; title: string; description: string }>[]
+        unit?: string
       }>
     | (Readonly<{ kind: 'permission' }> & Omit<PermissionItemView, 'appliesAt'>)
     | Readonly<{ kind: 'secret'; own: SecretState; official: SecretState; editable: Editable }>
@@ -338,6 +340,14 @@ function ordinaryViewOf(entry: Entry, head: ViewHead, declaration: ViewDeclarati
     },
     lockedBy: lockedBy === 'organization' ? 'organization' : null,
     editable: editableOf(view, resolution),
+    ...presentationOf(item.presentation),
+  }
+}
+
+function presentationOf({ enumLabels, unit }: SettingItem['presentation']) {
+  return {
+    ...(enumLabels === undefined ? {} : { enumLabels: enumLabels.map(label => ({ ...label })) }),
+    ...(unit === undefined ? {} : { unit }),
   }
 }
 

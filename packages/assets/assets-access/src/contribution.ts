@@ -126,6 +126,16 @@ function viewOf(view: SettingView): WireView {
         effective: { value: presenceOf(view.effective.value), source: view.effective.source },
         lockedBy: view.lockedBy,
         editable: view.editable,
+        ...(view.enumLabels === undefined
+          ? {}
+          : {
+              enumLabels: view.enumLabels.map(label => ({
+                value: treeOf(label.value),
+                title: label.title,
+                description: label.description,
+              })),
+            }),
+        ...(view.unit === undefined ? {} : { unit: view.unit }),
       }
     case 'permission':
       return {

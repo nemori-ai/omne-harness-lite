@@ -107,6 +107,32 @@ function definitionOf(withNote = false): SettingDefinitions {
               sensitivity: 'ordinary' as const,
             },
             {
+              id: 'level',
+              groupId: 'g',
+              category: 'preference' as const,
+              presentation: {
+                ...presentation,
+                enumLabels: [
+                  { value: 'low', title: '低', description: '少做一点。' },
+                  { value: 'high', title: '高', description: '多做一点。' },
+                ],
+              },
+              valueSchema: { type: 'string', enum: ['low', 'high'] },
+              default: { kind: 'value' as const, value: 'low' },
+              merge: 'override' as const,
+              sensitivity: 'ordinary' as const,
+            },
+            {
+              id: 'wait',
+              groupId: 'g',
+              category: 'preference' as const,
+              presentation: { ...presentation, unit: '分钟' },
+              valueSchema: { type: 'integer', minimum: 1 },
+              default: { kind: 'value' as const, value: 5 },
+              merge: 'override' as const,
+              sensitivity: 'ordinary' as const,
+            },
+            {
               id: 'free',
               groupId: 'h',
               category: 'preference' as const,
@@ -1305,6 +1331,25 @@ describe('which layer an ordinary item reports', () => {
       lockedBy: null,
       editable: { kind: 'yes' },
     })
+  })
+
+  it('an ordinary item carries the names its declaration gives its enum values, and its unit; one without them carries neither', async () => {
+    const w = world({ withNote: true })
+    const described = async (itemId: string) => {
+      const read = await w.face.describe(item(undefined, undefined, itemId))
+      if (read.kind !== 'described') throw new Error(JSON.stringify(read))
+      return read.item
+    }
+    expect(await described('level')).toMatchObject({
+      kind: 'ordinary',
+      enumLabels: [
+        { value: 'low', title: '低', description: '少做一点。' },
+        { value: 'high', title: '高', description: '多做一点。' },
+      ],
+    })
+    expect(await described('wait')).toMatchObject({ kind: 'ordinary', unit: '分钟' })
+    const note = await described('note')
+    expect('enumLabels' in note || 'unit' in note).toBe(false)
   })
 
   it('a value of the tenant layer for an item with no default: the tenant supplies it', async () => {
