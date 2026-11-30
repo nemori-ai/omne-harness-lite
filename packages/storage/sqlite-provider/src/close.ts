@@ -88,10 +88,7 @@ export function createControl(deps: CloseDeps): StorageControl {
       deps.lifecycle.closing = true
       deps.admission.close()
       drain = Promise.all([deps.domains.closeAll(), deps.readers.closeAll()])
-        .then(
-          () => deps.durability.sync(),
-          () => deps.durability.sync(),
-        )
+        .then(() => deps.durability.sync())
         .then(synced => {
           if (synced.kind === 'unknown') unsynced = synced.diagnostic
           drained = true

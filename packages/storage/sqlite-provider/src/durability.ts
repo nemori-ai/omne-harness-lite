@@ -3,20 +3,26 @@ import type { StorageScope, StorageSyncCount, StorageSyncResult } from '@omne-ha
 
 export type SyncLog = (databaseFile: string) => Promise<void>
 
-export const syncLog: SyncLog = async databaseFile => {
-  let log
-  try {
-    log = await open(`${databaseFile}-wal`, 'r+')
-  } catch (error) {
-    if ((error as { code?: unknown } | null)?.code === 'ENOENT') return
-    throw error
+type OpenedLog = Readonly<{ datasync(): Promise<void>; close(): Promise<void> }>
+
+export const syncLogWith =
+  (openLog: (path: string) => Promise<OpenedLog>): SyncLog =>
+  async databaseFile => {
+    let log
+    try {
+      log = await openLog(`${databaseFile}-wal`)
+    } catch (error) {
+      if ((error as { code?: unknown } | null)?.code === 'ENOENT') return
+      throw error
+    }
+    try {
+      await log.datasync()
+    } finally {
+      await log.close()
+    }
   }
-  try {
-    await log.datasync()
-  } finally {
-    await log.close()
-  }
-}
+
+export const syncLog: SyncLog = syncLogWith(path => open(path, 'r+'))
 
 type Ledger = {
   readonly domain: string
@@ -92,7 +98,6 @@ export class Durability {
   /** A request that may write went to the writer of the domain; it counts from now, whatever its answer. */
   sent(domain: string, answered: Promise<unknown>): void {
     const ledger = this.#ledgerOf(domain)
-    if (ledger.scope?.kind === 'system') return
     ledger.sent += 1
     const order = ledger.sent
     const forget = (): void => void ledger.unanswered.delete(order)
@@ -110,16 +115,13 @@ export class Durability {
   async #cover(ledger: Ledger, tenant: string | undefined): Promise<string | null> {
     if (outside(ledger, tenant)) return null
     const upTo = ledger.sent
-    if (ledger.broken === null && ledger.synced >= upTo) return null
-    if (!(await this.#answered(ledger, upTo))) return ANSWER_WAIT_EXPIRED
+    if (ledger.synced >= upTo) return null
+    if (!(await this.#answered(ledger))) return ANSWER_WAIT_EXPIRED
     return outside(ledger, tenant) ? null : this.#syncedTo(ledger, upTo)
   }
 
-  #answered(ledger: Ledger, upTo: number): Promise<boolean> {
-    const before = [...ledger.unanswered].filter(([order]) => order <= upTo).map(([, wait]) => wait)
-    return before.length === 0
-      ? Promise.resolve(true)
-      : within(Promise.all(before), this.#deps.answerWaitMs)
+  #answered(ledger: Ledger): Promise<boolean> {
+    return within(Promise.all(ledger.unanswered.values()), this.#deps.answerWaitMs)
   }
 
   async #syncedTo(ledger: Ledger, upTo: number): Promise<string | null> {

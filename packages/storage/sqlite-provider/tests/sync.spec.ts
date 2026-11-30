@@ -133,7 +133,10 @@ describe('a tenant domain', () => {
   it('answers unknown for a registration that could not be synced', async () => {
     const provider = await start()
     failing = true
-    expect(await register(provider)).toBe('unknown')
+    expect(await provider.storage.registerCombination(registration(built))).toMatchObject({
+      kind: 'unknown',
+      diagnostic: 'sync_failed',
+    })
   })
 
   it('takes a commit without a sync of its log, and sync syncs the log once', async () => {
