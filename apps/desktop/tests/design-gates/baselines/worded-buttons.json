@@ -91,6 +91,9 @@
     "packages/session/session-ui/src/view/preview-tab-strip.tsx | {previewTitle(tab)}": {
       "name": 1
     },
+    "packages/session/session-ui/src/view/preview.tsx | 回到 {previewTitle(lastFile)}": {
+      "name": 1
+    },
     "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话 {place.place}": {
       "primary": 1
     },

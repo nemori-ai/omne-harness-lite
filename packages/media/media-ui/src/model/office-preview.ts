@@ -109,7 +109,7 @@ export async function readOffice(bytes: Uint8Array, mediaType: string): Promise<
       if (!sheet) throw new Error('工作表不存在。')
       const range = utils.decode_range(sheet['!ref'] || 'A1')
       if (range.e.r > 9999 || range.e.c > 255 || (range.e.r + 1) * (range.e.c + 1) > 1_000_000)
-        throw new Error('工作表范围超出安全预览预算，请下载原件。')
+        throw new Error('工作表范围超出安全预览预算，请用「取回」保存原件。')
       const rows = utils.sheet_to_json<unknown[]>(sheet, {
         header: 1,
         raw: false,
@@ -143,7 +143,7 @@ export async function readOffice(bytes: Uint8Array, mediaType: string): Promise<
   ])
   const presentation = await loadPresentation(checked)
   const slides = getSlides(presentation)
-  if (slides.length > 500) throw new Error('幻灯片数超出安全预览预算，请下载原件。')
+  if (slides.length > 500) throw new Error('幻灯片数超出安全预览预算，请用「取回」保存原件。')
   return {
     kind: 'slides',
     slides: slides.map(slide =>

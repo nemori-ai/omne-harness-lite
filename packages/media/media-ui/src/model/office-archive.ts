@@ -40,7 +40,7 @@ export function officeArchive(bytes: Uint8Array, mainPart: string): Uint8Array {
         return bad('Office 包展开量超过安全读取预算。')
       if (compression !== 0 && compression !== 8) return bad('Office 包使用不支持的压缩方法。')
       if (/(?:^|\/)(?:vbaproject|activex|embeddings)(?:[/.]|$)/i.test(name) || /\.svg$/i.test(name))
-        return bad('此预览不运行宏、嵌入对象或 SVG；请下载原件。')
+        return bad('此预览不运行宏、嵌入对象或 SVG；请用「取回」保存原件。')
       return true
     },
   })

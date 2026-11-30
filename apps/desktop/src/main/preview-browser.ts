@@ -143,7 +143,7 @@ export class WebPreviewWindow {
     })
     view.webContents.on('did-fail-load', (_event, code, _description, _url, mainFrame) => {
       if (mainFrame && code !== -3 && this.active === opened)
-        opened.failure = `网页载入失败（${code}）`
+        opened.failure = `这个网页没有打开（错误 ${code}）。可以刷新，或在系统浏览器打开。`
     })
     view.webContents.on('did-start-navigation', () => {
       opened.failure = null
@@ -214,7 +214,7 @@ export class WebPreviewWindow {
             !selected.failure &&
             !contents.isLoading()
           )
-            selected.failure = '网页载入失败'
+            selected.failure = '这个网页没有打开。可以刷新，或在系统浏览器打开。'
         })
         break
       }

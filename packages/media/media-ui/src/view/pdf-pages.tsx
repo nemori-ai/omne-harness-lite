@@ -1,6 +1,7 @@
 import { BackIcon, IconButton, LoadingState } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy, PDFDocumentLoadingTask } from 'unpdf/pdfjs'
+import { PAGING_KEYS, pageStep } from '../model/page-step.ts'
 
 /** PDF originals stay in memory. Render one bounded page at a time; never execute PDF actions. */
 export function PdfPages({ bytes }: Readonly<{ bytes: Uint8Array }>) {
@@ -58,26 +59,34 @@ export function PdfPages({ bytes }: Readonly<{ bytes: Uint8Array }>) {
       cancel?.()
     }
   }, [pdf, page])
-  if (error) return <p role="status">无法显示这份 PDF。可以下载原件。</p>
+  if (error) return <p role="status">无法显示这份 PDF，可以用「取回」保存原件。</p>
   if (!pdf) return <LoadingState label="正在打开 PDF…" />
+  const turn = (key: string) => setPage(pageStep(page - 1, pdf.numPages, key) + 1)
   return (
     <div className="omne-media-pages">
       <nav aria-label="PDF 分页">
-        <IconButton label="上一页" disabled={page === 1} onClick={() => setPage(page - 1)}>
+        <IconButton label="上一页" disabled={page === 1} onClick={() => turn('PageUp')}>
           <BackIcon aria-hidden="true" />
         </IconButton>
         <span aria-live="polite">
-          {page} / {pdf.numPages}
+          第 {page} / {pdf.numPages} 页
         </span>
-        <IconButton
-          label="下一页"
-          disabled={page >= pdf.numPages}
-          onClick={() => setPage(page + 1)}
-        >
-          <BackIcon aria-hidden="true" data-icon-reversed="" />
+        <IconButton label="下一页" disabled={page >= pdf.numPages} onClick={() => turn('PageDown')}>
+          <BackIcon aria-hidden="true" className="omne-media-forward" />
         </IconButton>
       </nav>
-      <canvas ref={canvas} aria-label={`PDF 第 ${page} 页`} role="img" />
+      <canvas
+        ref={canvas}
+        aria-label={`PDF 第 ${page} 页`}
+        role="img"
+        tabIndex={0}
+        aria-keyshortcuts="ArrowLeft ArrowRight PageUp PageDown Home End"
+        onKeyDown={event => {
+          if (!PAGING_KEYS.includes(event.key)) return
+          event.preventDefault()
+          turn(event.key)
+        }}
+      />
     </div>
   )
 }

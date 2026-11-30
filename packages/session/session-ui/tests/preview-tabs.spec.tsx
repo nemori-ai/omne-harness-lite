@@ -11,6 +11,7 @@ import {
 } from '../src/model/preview-tabs.ts'
 import type { PreviewTarget } from '../src/model/file-preview.ts'
 import { OpenPreview } from '../src/view/open-preview.tsx'
+import { fileNote } from '../src/model/file-preview.ts'
 import { PreviewBoundary, PreviewContext } from '../src/view/preview.tsx'
 import { toPlain } from '../src/model/plain.ts'
 import { messageEntry } from './fixtures/frames.ts'
@@ -187,4 +188,43 @@ it('seed 104729: 1000 navigation updates keep tab identity and ignore unsafe des
     expect(navigatePreview(state, key, 'javascript:alert(1)')).toBe(state)
     expect(openPreview(state, { kind: 'web', url }).tabs).toHaveLength(1)
   }
+})
+
+it('names each delivered version by its size, and numbers the versions of one name', () => {
+  const file = (digest: string, bytes: string) => ({
+    name: 'report.pdf',
+    digest,
+    source: { message: digest, block: 'file', content: { ref: { bytes, digest } } },
+  })
+  const one = file('sha256:one', '512')
+  const two = file('sha256:two', '37173')
+  expect(fileNote(one, [one])).toBe('512 B')
+  expect(fileNote(two, [one, two])).toBe('36.3 KB · 第 2 版')
+  render(<Harness session="sizes" />)
+  fireEvent.click(screen.getByRole('button', { name: '打开文件或网页' }))
+  expect(screen.getByRole('radio', { name: 'A.pdf' }).textContent).not.toContain('sha256')
+  expect(screen.getByRole('radio', { name: 'A.pdf' }).textContent).toContain('1 B')
+})
+
+it('closes the focused tab with Delete, hands the focus to its neighbour, then back to the opener', () => {
+  render(<Harness session="keys" />)
+  fireEvent.click(screen.getByText('打开 A'))
+  fireEvent.click(screen.getByText('打开 B'))
+  expect(screen.getByRole('button', { name: '关闭 A.pdf' }).getAttribute('tabindex')).toBe('-1')
+  const b = screen.getByRole('tab', { name: 'B.pdf' })
+  b.focus()
+  fireEvent.keyDown(b, { key: 'Delete' })
+  expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'A.pdf' }))
+  fireEvent.keyDown(screen.getByRole('tab', { name: 'A.pdf' }), { key: 'Backspace' })
+  expect(screen.queryByRole('tablist')).toBeNull()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: '打开文件或网页' }))
+})
+
+it('keeps a web tab without a way back unless a file preview opened it', () => {
+  let state = openPreview(EMPTY_PREVIEWS, target(0))
+  const file = state.active
+  state = openPreview(state, target(1))
+  expect(state.tabs[1]?.from).toBeNull()
+  state = openPreview(state, target(2), file)
+  expect(state.tabs[2]?.from).toBe(file)
 })

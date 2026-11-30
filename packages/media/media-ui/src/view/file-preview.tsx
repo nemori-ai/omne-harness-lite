@@ -81,7 +81,7 @@ export function FilePreview({
       setSaving(false)
     }
   }
-  if (!supported) return <p role="status">此格式可下载原件。</p>
+  if (!supported) return <p role="status">这种格式不能预览，可以用「取回」保存原件。</p>
   if (view.kind === 'reading') return <LoadingState label="正在读文件…" />
   if (view.kind === 'failed') return <p role="status">{view.reason}</p>
   if (view.kind === 'office')
@@ -100,9 +100,11 @@ export function FilePreview({
   return (
     <>
       {print && (
-        <Button variant="ghost" disabled={saving} onClick={() => void exportPdf()}>
-          导出 PDF
-        </Button>
+        <div className="omne-office-toolbar">
+          <Button variant="ghost" disabled={saving} onClick={() => void exportPdf()}>
+            导出 PDF
+          </Button>
+        </div>
       )}
       {status && <p role="status">{status}</p>}
       <SaveReceipt at={saved} />

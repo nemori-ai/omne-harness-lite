@@ -1,4 +1,4 @@
-import { BackIcon, IconButton } from '@omne-harness/ui-kit'
+import { BackIcon, Button } from '@omne-harness/ui-kit'
 import type { AttachedEntry } from '@omne-harness/shell-contract'
 import {
   createContext,
@@ -9,6 +9,7 @@ import {
   useRef,
   useId,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import type { HistoryEntry } from '../model/content.ts'
 import type { BlockSource } from '../model/conversation.ts'
@@ -25,6 +26,7 @@ import {
   closePreview,
   navigatePreview,
   openPreview,
+  previewTitle,
   type PreviewTab,
 } from '../model/preview-tabs.ts'
 import { PreviewTabStrip } from './preview-tab-strip.tsx'
@@ -41,6 +43,7 @@ export type PreviewActions = Readonly<{
   openWeb: (url: string) => boolean
   openFile: (source: BlockSource) => void
   openLink: (href: string) => boolean
+  opener: RefObject<HTMLButtonElement | null>
 }>
 export const PreviewContext = createContext<PreviewActions | null>(null)
 
@@ -67,8 +70,9 @@ export function PreviewBoundary({
   const frame = useContext(SideFrameContext)
   const [previews, setPreviews] = useState(EMPTY_PREVIEWS)
   const files = useMemo(() => deliveredFiles(entries), [entries])
-  const select = (target: PreviewTarget): void => {
-    setPreviews(state => openPreview(state, target))
+  const opener = useRef<HTMLButtonElement>(null)
+  const select = (target: PreviewTarget, from: string | null = null): void => {
+    setPreviews(state => openPreview(state, target, from))
     frame?.reveal(PREVIEW_TAB, false)
   }
   const consumed = useRef<string | null>(null)
@@ -99,25 +103,30 @@ export function PreviewBoundary({
       select(next)
       return true
     },
+    opener,
+  }
+  const openFrom = (from: string, href: string): void => {
+    const next = previewLink(href, files)
+    if (next !== null && scope !== undefined && session !== null) select(next, from)
   }
   const render = (tab: PreviewTab): ReactNode => {
     const target = tab.target
     const lastFile = previews.tabs.find(item => item.key === tab.from)
     switch (target.kind) {
       case 'file':
-        return renderFile(target.file.source, url => {
-          actions.openLink(url)
-        })
+        return renderFile(target.file.source, url => openFrom(tab.key, url))
       case 'web':
         return (
           <>
             {lastFile === undefined ? null : (
-              <IconButton
-                label="返回报告"
+              <Button
+                variant="ghost"
+                className="omne-preview-back"
                 onClick={() => setPreviews(state => ({ ...state, active: lastFile.key }))}
               >
                 <BackIcon aria-hidden="true" />
-              </IconButton>
+                回到 {previewTitle(lastFile)}
+              </Button>
             )}
             {webPreview === undefined || scope === undefined || session === null ? (
               <p role="status">当前客户端没有网页预览入口。</p>
@@ -149,6 +158,7 @@ export function PreviewBoundary({
                 state={previews}
                 choose={key => setPreviews(state => ({ ...state, active: key }))}
                 close={key => setPreviews(state => closePreview(state, key))}
+                opener={opener}
               />
               {previews.tabs.map((tab, index) => (
                 <div
