@@ -108,6 +108,29 @@ describe('the recorder of the attachment tray', () => {
     expect([...delivered, ...silent.delivered]).toEqual([])
   })
 
+  it('Escape while held gives the recording up: the microphone is let go, nothing reaches the tray', async () => {
+    const { microphone, opened, gate } = microphoneOf(async () => SPEECH)
+    const { recorder, delivered } = recorderOver(microphone)
+    await recorder.press()
+    recorder.discard()
+    expect(opened[0]?.cancelled()).toBe(true)
+    expect(recorder.read()).toEqual({ kind: 'idle', problem: null })
+    await recorder.release()
+    gate.held = Promise.withResolvers<void>()
+    const pressing = recorder.press()
+    recorder.discard()
+    gate.held.resolve()
+    await pressing
+    expect(opened[1]?.cancelled()).toBe(true)
+    expect(recorder.read()).toEqual({ kind: 'idle', problem: null })
+    await recorder.release()
+    recorder.discard()
+    expect(delivered).toEqual([])
+    await recorder.press()
+    await recorder.release()
+    expect(delivered.map(each => each.name)).toEqual(['录音 1.wav'])
+  })
+
   it('a press while recording opens nothing more; a listener taken off hears nothing', async () => {
     const { microphone, opened } = microphoneOf(async () => SPEECH)
     const { recorder, delivered } = recorderOver(microphone)

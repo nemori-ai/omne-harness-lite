@@ -79,3 +79,5 @@ export type {
   BlockReadsSource,
   ReadsOfBlocks,
 } from './model/block-reads.ts'
+
+export type { WebPreviewProps } from './view/preview.tsx'

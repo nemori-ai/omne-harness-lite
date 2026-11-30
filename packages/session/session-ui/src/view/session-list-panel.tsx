@@ -1,4 +1,5 @@
 import {
+  ActionTooltip,
   AddIcon,
   Ago,
   Button,
@@ -12,7 +13,7 @@ import {
   RetryIcon,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
-import { useCallback, useContext, useState, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import type { SessionDriver } from '../model/session-driver.ts'
 import {
   arrange,
@@ -33,6 +34,7 @@ import { useNewSessionWorkspace } from './workspace-selection.tsx'
 import { useSession } from './use-session.ts'
 import { sessionList, sessionListItem, sessionListNew } from '../parts.ts'
 import { PartDrawContext } from './part-draw.ts'
+import { ComposerKeysContext } from './composer.tsx'
 
 export type SessionListPanelProps = Readonly<{
   workspaces: SessionWorkspaces
@@ -65,6 +67,34 @@ export function SessionListPanel({
       onShow={onShow}
       shown={conversationShown}
     />
+  )
+}
+
+export function SessionListRail({
+  workspaces,
+  scope,
+  onShow,
+}: Pick<SessionListPanelProps, 'workspaces' | 'scope'> & { readonly onShow: () => void }) {
+  const handle = useSession(workspaces, scope)
+  const key = useContext(ComposerKeysContext)?.keyOf('session.new') ?? null
+  const driver = handle.kind === 'ready' ? handle.driver : null
+  return (
+    <ActionTooltip label={key === null ? '新建会话' : `新建会话（${key}）`} side="right">
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="新建会话"
+        className="omne-sessions-new-rail"
+        {...sessionListNew.props}
+        disabled={driver === null}
+        onClick={() => {
+          driver?.createSession()
+          onShow()
+        }}
+      >
+        <AddIcon aria-hidden="true" />
+      </Button>
+    </ActionTooltip>
   )
 }
 
@@ -136,6 +166,12 @@ const RELATIONS: readonly { value: RelationFilter; label: string }[] = [
   { value: 'child', label: '子会话' },
   { value: 'handoff', label: '交接而来' },
 ]
+const RELATION_NAME: Readonly<Record<RelationFilter, string>> = {
+  all: '会话',
+  main: '主会话',
+  child: '子会话',
+  handoff: '交接而来的会话',
+}
 
 function SessionRow({
   item,
@@ -195,8 +231,24 @@ function SessionRow({
   )
 }
 
+function enterMs(): number {
+  const value = getComputedStyle(document.documentElement).getPropertyValue('--omne-motion-enter')
+  const parsed = Number.parseFloat(value)
+  if (!Number.isFinite(parsed)) return 0
+  return value.trim().endsWith('ms') ? parsed : parsed * 1000
+}
+
+function Reading() {
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(true), enterMs())
+    return () => clearTimeout(timer)
+  }, [])
+  return late ? <LoadingState label="正在读会话列表……" /> : null
+}
+
 // With rows on screen, reading the first page again after an activity draws nothing: only the first read and a read
-// the person asked for are loading states.
+// the person asked for are loading states, and only once the read has taken longer than an entrance.
 function ListState({
   list,
   driver,
@@ -208,9 +260,7 @@ function ListState({
     case 'unread':
       return null
     case 'reading':
-      return list.shown === null || list.cursor !== null ? (
-        <LoadingState label="正在读会话列表……" />
-      ) : null
+      return list.shown === null || list.cursor !== null ? <Reading /> : null
     case 'failed':
       return (
         <InlineNotice
@@ -265,20 +315,26 @@ export function SessionListView({
 }) {
   const shown = shownBy(list)
   const sessions = shown?.sessions ?? []
-  const [relation, setRelation] = useState<RelationFilter>('all')
+  const [chosen, setRelation] = useState<RelationFilter>('all')
+  const related = sessions.some(item => relationOf(item) !== 'main')
+  const relation = related ? chosen : 'all'
   const rows = arrange(sessions, relation)
+  const more = list.kind === 'read' && list.page.next !== null ? list.page : null
+  useEffect(() => {
+    if (relation !== 'all' && rows.length === 0 && more !== null) driver.loadMoreSessions()
+  }, [driver, relation, rows.length, more])
   // One clock for the list, so every row's age is read against the same instant.
   const now = useAgeClock(rows.length > 0)
   return (
     <nav className="omne-sessions" aria-label="会话列表">
-      {sessions.length === 0 ? null : (
+      {related ? (
         <Segmented
           value={relation}
           onValueChange={setRelation}
           options={RELATIONS}
           label="按关系看"
         />
-      )}
+      ) : null}
       {rows.length === 0 ? null : (
         <GlideMenu>
           <ul className="omne-session-items">
@@ -296,8 +352,10 @@ export function SessionListView({
           </ul>
         </GlideMenu>
       )}
-      {sessions.length > 0 && rows.length === 0 ? (
-        <p className="omne-sessions-note">已载入的会话里没有这一类。</p>
+      {sessions.length > 0 && rows.length === 0 && list.kind === 'read' && more === null ? (
+        <p className="omne-sessions-note">
+          读完了 {sessions.length} 个会话，没有{RELATION_NAME[relation]}。
+        </p>
       ) : null}
       <ListState list={list} driver={driver} />
       <ListEnd list={list} shown={shown} driver={driver} />

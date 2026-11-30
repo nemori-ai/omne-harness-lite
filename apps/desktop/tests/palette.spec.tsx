@@ -2,7 +2,9 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { afterOthersShut } from '../src/page/shell/palette.tsx'
+import { RESERVED_CHORDS, chordLabel } from '@omne-harness/shell-contract'
+import { sizeActions } from '../src/page/shell/layout-actions.ts'
+import { afterOthersShut, keyItems } from '../src/page/shell/palette.tsx'
 import { setup } from './support/shell-setup.tsx'
 
 beforeAll(() => {
@@ -150,6 +152,28 @@ describe('the keys of this moment (C15)', () => {
     expect(list.textContent).toContain('停止这一轮')
     expect(list.textContent).not.toContain('重试失败的那一轮')
     expect(list.textContent).toContain('输入框里换行')
+  })
+})
+
+describe('速查里一件事一行（UR-0092）', () => {
+  const sizes = sizeActions({ current: () => 'medium', set: () => undefined })
+  const items = keyItems(sizes, true)
+
+  it('同一层里一个动作的等价键并在一行，键名都是符号；外层已有的不在浮层一节再列', () => {
+    const bigger = items.filter(item => item.title === '字号大一档')
+    expect(bigger.map(item => [item.group, item.hint])).toEqual([['任何地方', '⌘= ⌘⇧= ⌘+']])
+  })
+
+  it('任何地方在前，不是命令的键在后', () => {
+    const groups = [...new Set(items.map(item => item.group))]
+    expect(groups).toEqual(['任何地方', '不是命令的键'])
+  })
+
+  it('不是命令的键逐项列出保留键表', () => {
+    const listed = items
+      .filter(item => item.group === '不是命令的键')
+      .flatMap(item => item.hint?.split(' ') ?? [])
+    for (const chord of RESERVED_CHORDS) expect(listed).toContain(chordLabel(chord, true))
   })
 })
 

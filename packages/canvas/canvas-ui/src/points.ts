@@ -15,6 +15,8 @@ export type CanvasElementSubject = Readonly<{ reference: CanvasReference; frame:
 export type CanvasPickerSubject = Readonly<{
   query: string
   pick: (reference: CanvasReference, placing?: CanvasPlacing) => void
+  /** Whether the thing with this reference lies on the canvas now: picking it points it out. */
+  onSheet: (reference: CanvasReference) => boolean
 }>
 
 export type CanvasIntakeSubject = Readonly<{
@@ -59,7 +61,7 @@ export const canvasPicker: RenderPoint<CanvasPickerSubject> = defineRenderPoint(
   summary: 'How a person picks one thing of a kind from the search, to put it on the canvas.',
   keysFrom: CANVAS_KINDS,
   subject:
-    'query, the text of the search; and pick(reference, { size }), which puts the thing with that reference on the canvas, size being the width and height it would take, which may be left out',
+    'query, the text of the search; pick(reference, { size }), which puts the thing with that reference on the canvas, size being the width and height it would take, which may be left out; and onSheet(reference), whether the thing with that reference lies on the canvas now, where picking it points it out',
   example: [
     '{"point":"canvas.picker","key":"notes.note","module":"pick-note.js","export":"pick"}',
     'pick-note.js:',

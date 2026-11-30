@@ -1,3 +1,4 @@
+import { DesktopWebPreview } from './web-preview.tsx'
 import type { Plugin } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
 import '@omne-harness/assets-ui/assets-ui.css'
@@ -161,6 +162,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
     modules: [
       identityUiModule,
       createSessionUiModule({
+        webPreview: props => <DesktopWebPreview {...props} />,
         modelChoices: modelChoicesKey,
         workspaceChoices: workspaceChoicesKey,
         drbChoices: drbChoicesKey,
@@ -210,6 +212,9 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
       }),
       createMediaUiModule({
         screen: hostScreen(),
+        ...(typeof window === 'undefined' || !window.omneDesktop?.printPreview
+          ? {}
+          : { printDocument: window.omneDesktop.printPreview }),
         composerAttachments: sessionComposerAttachments,
         block: sessionBlockRender,
         drafts: sessionComposerIntakeKey,

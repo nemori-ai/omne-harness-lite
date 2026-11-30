@@ -3,7 +3,6 @@ import type { JsonValue } from '@omne-harness/json-text'
 import {
   Button,
   Field,
-  InlineNotice,
   Input,
   LoadingState,
   RadioGroup,
@@ -11,7 +10,7 @@ import {
   Switch,
   Textarea,
 } from '@omne-harness/ui-kit'
-import { useId, useMemo, useState, type ChangeEvent, type JSX } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type JSX } from 'react'
 import type { LocalFile } from '../model/assets-driver.ts'
 import { bodyOfFields, bodyOfText, type Entered } from '../model/create-body.ts'
 import type { Creating } from '../model/creation.ts'
@@ -37,9 +36,21 @@ const busy = (creating: Creating): boolean =>
 /** The form a category's creation asks for; the server's answer is the only judgment. */
 export function CreateForm({ view, creation, hint, creating, listed }: CreateFormProps) {
   const [name, setName] = useState('')
+  const [round, setRound] = useState(0)
+  const nameBox = useRef<HTMLInputElement>(null)
   const id = useId()
   const trimmed = name.trim()
   const blocked = busy(creating) || trimmed === ''
+  // A creation that went through empties the form; focus that was in it, or lost, waits in the name.
+  useEffect(() => {
+    if (creating.kind !== 'done') return
+    setName('')
+    setRound(count => count + 1)
+    const active = document.activeElement
+    const box = nameBox.current
+    const lost = active === null || active === document.body || box?.form?.contains(active)
+    if (lost === true) box?.focus({ preventScroll: true })
+  }, [creating])
   return (
     <form
       className="assets-create"
@@ -48,20 +59,29 @@ export function CreateForm({ view, creation, hint, creating, listed }: CreateFor
       onSubmit={event => event.preventDefault()}
     >
       {hint !== null && <p className="assets-create-hint">{hint}</p>}
-      <Field id={`${id}-name`} label="名字（必填）">
-        <Input id={`${id}-name`} value={name} onChange={event => setName(event.target.value)} />
+      <Field
+        id={`${id}-name`}
+        label="名字（必填）"
+        {...(trimmed !== '' &&
+          listed(trimmed) && { hint: `已有同名的 ${trimmed}：提交后会成为它的新版本。` })}
+      >
+        <Input
+          ref={nameBox}
+          id={`${id}-name`}
+          value={name}
+          onChange={event => setName(event.target.value)}
+        />
       </Field>
-      {trimmed !== '' && listed(trimmed) && (
-        <p className="assets-create-note">{`已有同名的 ${trimmed}：提交后会成为它的新版本。`}</p>
-      )}
       {creation.kind === 'data' ? (
         <DataBody
+          key={round}
           schema={creation.schema}
           blocked={blocked}
           submit={body => view.createFromData(trimmed, body)}
         />
       ) : (
         <DirectoryBody
+          key={round}
           limits={creation.limits}
           blocked={blocked}
           submit={files => view.createFromDirectory(trimmed, files)}
@@ -153,13 +173,15 @@ function DataBody({
         />
       )}
       {read.kind === 'invalid' && <p className="assets-create-note">{read.reason}</p>}
-      <Button
-        {...assetsCreateSubmit.props}
-        disabled={blocked || read.kind === 'invalid'}
-        onClick={() => read.kind === 'body' && submit(read.body)}
-      >
-        提交
-      </Button>
+      <div className="assets-create-actions">
+        <Button
+          {...assetsCreateSubmit.props}
+          disabled={blocked || read.kind === 'invalid'}
+          onClick={() => read.kind === 'body' && submit(read.body)}
+        >
+          提交
+        </Button>
+      </div>
     </>
   )
 }
@@ -213,6 +235,7 @@ function DirectoryBody({
   readonly submit: (files: readonly LocalFile[]) => void
 }) {
   const [picked, setPicked] = useState<Picked>({ kind: 'none' })
+  const box = useRef<HTMLInputElement>(null)
   const choose = (event: ChangeEvent<HTMLInputElement>) => {
     const list = [...(event.target.files ?? [])]
     setPicked({ kind: 'reading' })
@@ -223,15 +246,28 @@ function DirectoryBody({
   const over = overLimits(files, limits)
   return (
     <>
-      <Input type="file" multiple aria-label="选择目录" onChange={choose} {...DIRECTORY} />
-      {picked.kind === 'reading' && <LoadingState label="正在读取目录……" />}
+      <div className="assets-create-directory">
+        <Input
+          ref={box}
+          type="file"
+          multiple
+          hidden
+          tabIndex={-1}
+          onChange={choose}
+          {...DIRECTORY}
+        />
+        <Button variant="outline" onClick={() => box.current?.click()}>
+          选择目录
+        </Button>
+        {picked.kind === 'reading' && <LoadingState label="正在读取目录……" />}
+        {picked.kind === 'read' && (
+          <span className="assets-create-note">{`${files.length} 个文件，共 ${total} 字节`}</span>
+        )}
+      </div>
       {picked.kind === 'unreadable' && (
         <NoticeLine
           notice={{ kind: 'refused', text: `这些条目读不了，没有提交：${picked.paths.join('、')}` }}
         />
-      )}
-      {picked.kind === 'read' && (
-        <p className="assets-create-note">{`${files.length} 个文件，共 ${total} 字节`}</p>
       )}
       {over.length > 0 && (
         <NoticeLine
@@ -241,13 +277,15 @@ function DirectoryBody({
           }}
         />
       )}
-      <Button
-        {...assetsCreateSubmit.props}
-        disabled={blocked || picked.kind !== 'read'}
-        onClick={() => submit(files)}
-      >
-        提交
-      </Button>
+      <div className="assets-create-actions">
+        <Button
+          {...assetsCreateSubmit.props}
+          disabled={blocked || picked.kind !== 'read'}
+          onClick={() => submit(files)}
+        >
+          提交
+        </Button>
+      </div>
     </>
   )
 }
@@ -270,9 +308,9 @@ function CreatingLine({
     }
     case 'done':
       return (
-        <InlineNotice tone="good">
-          <p>{creating.text}</p>
-        </InlineNotice>
+        <p className="assets-create-receipt" role="status">
+          {creating.text}
+        </p>
       )
     case 'refused':
       return <NoticeLine notice={creating.notice} />

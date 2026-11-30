@@ -111,6 +111,7 @@ export function chordLabel(chord: string, mac: boolean): string {
     .replace('Shift+', '⇧')
     .replace('Enter', '↩')
     .replace('Escape', 'Esc')
+    .replace(/(^|[⌘⌃⌥⇧])Plus$/u, '$1+')
 }
 
 export type KeymapRow = Readonly<{ layer: ActionLayer; chord: string; action: string }>

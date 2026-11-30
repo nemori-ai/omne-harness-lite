@@ -34,7 +34,7 @@ import { createWear, memoryLookStore, type LookStore, type Wear } from './looks.
 import { createRefusals, systemClock, troublesOf, type Clock } from './refusals.ts'
 import { createReporter, describedOf, reportsOf, type Reported, ladderOf } from './report.ts'
 import { SkinChoice } from './view/skin-choice.tsx'
-import { PLUGIN_CATEGORY, PluginPage } from './view/plugin-page.tsx'
+import { PLUGIN_CATEGORY, PLUGIN_TITLE, PluginPage } from './view/plugin-page.tsx'
 import type { PluginGovernance } from './view/plugin-port.ts'
 
 export type PluginUiOptions = Readonly<{
@@ -282,7 +282,7 @@ export function createPluginViewModule({ page, governance, target }: PluginViewO
       page.contribute(shell, {
         id: PLUGIN_CATEGORY,
         order: 0,
-        label: 'Plugin',
+        label: PLUGIN_TITLE,
         render: ({ scope, subject }) =>
           scope === undefined
             ? null

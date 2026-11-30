@@ -20,6 +20,8 @@ type Hold = Readonly<{
   at: PaperBox
 }>
 
+type Sent = Readonly<{ from: PaperBox; at: PaperBox; waited: boolean }>
+
 const KEY_DIRECTIONS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
@@ -75,12 +77,14 @@ export function useCarry({
   onPlace,
   onPress,
   resizable,
+  pending,
 }: {
   readonly box: PaperBox
   readonly frame: PaperFrame
   readonly onPlace: PlaceBox
   readonly onPress: (() => void) | undefined
   readonly resizable: boolean
+  readonly pending: boolean | undefined
 }): {
   readonly shown: PaperBox
   readonly gesture: PaperGesture | undefined
@@ -88,7 +92,17 @@ export function useCarry({
   readonly onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void
 } {
   const [hold, setHold] = useState<Hold | null>(null)
+  const [sent, setSent] = useState<Sent | null>(null)
   const lifted = hold?.lifted === true
+  const settled =
+    sent !== null &&
+    (same(box, sent.at) || !same(box, sent.from) || (sent.waited && pending !== true))
+  if (settled) setSent(null)
+  else if (sent !== null && pending === true && !sent.waited) setSent({ ...sent, waited: true })
+  const place = (from: PaperBox, at: PaperBox, gesture: PaperGesture): void => {
+    if (pending !== undefined) setSent({ from, at, waited: false })
+    onPlace(at, gesture)
+  }
 
   useEffect(() => {
     if (!lifted) return undefined
@@ -126,7 +140,7 @@ export function useCarry({
     onPointerUp: event => {
       if (hold === null || event.pointerId !== hold.pointer) return
       setHold(null)
-      if (hold.lifted) onPlace(hold.at, hold.grip.gesture)
+      if (hold.lifted) place(hold.from, hold.at, hold.grip.gesture)
       else if (hold.grip.gesture === 'move') onPress?.()
     },
     onPointerCancel: event => {
@@ -147,11 +161,12 @@ export function useCarry({
     if (event.shiftKey && !resizable) return
     const { grip: which, by } = arrowed(event, direction, frame.sheet.step)
     const next = landing(frame, box, which, by)
-    if (!same(next, box)) onPlace(next, which.gesture)
+    if (!same(next, box)) place(box, next, which.gesture)
   }
 
+  const rest = sent !== null && !settled ? sent.at : box
   return {
-    shown: hold !== null && hold.lifted ? hold.at : box,
+    shown: hold !== null && hold.lifted ? hold.at : rest,
     gesture: hold !== null && hold.lifted ? hold.grip.gesture : undefined,
     grip,
     onKeyDown,

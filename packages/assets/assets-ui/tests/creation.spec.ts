@@ -221,4 +221,17 @@ describe('the creation slot', () => {
     }).creating
     expect(run(done, { kind: 'create', operation: 'op-2', request: DATA }).effects).toHaveLength(1)
   })
+
+  it('settled: leaving the form drops its line; a creation still going is not dropped', () => {
+    const done = run(sending(), {
+      kind: 'create-answered',
+      operation: 'op-1',
+      answer: { outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: true } },
+    }).creating
+    expect(done.kind).toBe('done')
+    expect(run(done, { kind: 'dismiss-create' }).creating).toBe(NOT_CREATING)
+    const going = sending()
+    expect(run(going, { kind: 'dismiss-create' }).creating).toBe(going)
+    expect(run(unknown(), { kind: 'dismiss-create' }).creating.kind).toBe('unknown')
+  })
 })

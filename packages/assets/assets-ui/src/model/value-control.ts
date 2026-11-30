@@ -4,6 +4,7 @@ export type ValueControl =
   | Readonly<{ kind: 'pick'; values: readonly string[] }>
   | Readonly<{ kind: 'text' }>
   | Readonly<{ kind: 'switch' }>
+  | Readonly<{ kind: 'number' }>
   | Readonly<{ kind: 'none' }>
 
 const NONE: ValueControl = { kind: 'none' }
@@ -16,6 +17,7 @@ export function controlOf(schema: JsonValue): ValueControl {
   const type = field('type')
   if (type?.kind !== 'string') return NONE
   if (type.value === 'string') return { kind: 'text' }
+  if (type.value === 'number' || type.value === 'integer') return { kind: 'number' }
   return type.value === 'boolean' ? { kind: 'switch' } : NONE
 }
 
@@ -25,7 +27,7 @@ function pickOf(choices: JsonValue): ValueControl {
   return values.length === choices.items.length ? { kind: 'pick', values } : NONE
 }
 
-export type FieldControl = Exclude<ValueControl, { kind: 'none' }> | Readonly<{ kind: 'number' }>
+export type FieldControl = Exclude<ValueControl, { kind: 'none' }>
 
 export type FormField = Readonly<{
   key: string
@@ -46,11 +48,7 @@ const member = (value: JsonValue, key: string): JsonValue | undefined =>
 
 function fieldControl(schema: JsonValue): FieldControl | undefined {
   const control = controlOf(schema)
-  if (control.kind !== 'none') return control
-  const type = member(schema, 'type')
-  if (type?.kind !== 'string') return undefined
-  if (type.value === 'number' || type.value === 'integer') return { kind: 'number' }
-  return undefined
+  return control.kind === 'none' ? undefined : control
 }
 
 function requiredKeys(schema: JsonValue): ReadonlySet<string> {

@@ -396,8 +396,8 @@ export function Composer({
         />
       </div>
       <Blocked assist={assist} onLiteral={() => send(helper?.literal(text) ?? text, null)} />
-      <div>{attachments(session, draft.draft)}</div>
       <div className="omne-composer-actions">
+        <div className="omne-composer-attachments">{attachments(session, draft.draft)}</div>
         <div className="omne-session-status">{status}</div>
         {underWay(state.run) ? (
           <SendWays

@@ -24,6 +24,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import {
   createSessionUiModule,
   type DrbChoiceSource,
+  type SessionUiOptions,
   type ModelChoiceSource,
   type WorkspaceChoiceSource,
 } from '../../src/cordis.ts'
@@ -220,11 +221,16 @@ export const startShell = (): Promise<Started<TestShell>> => startShellOf(TestSh
 export async function mountModule(
   client: ClientOf<SessionProtocol>,
   scope: string | undefined,
-  options: { readonly strict?: boolean } = {},
+  options: { readonly strict?: boolean; readonly webPreview?: SessionUiOptions['webPreview'] } = {},
 ) {
   const { root, shell } = await startShell()
   const served = await serveProtocol(root, sessionProtocol, client)
-  await root.plugin(createSessionUiModule(TAKEN))
+  await root.plugin(
+    createSessionUiModule({
+      ...TAKEN,
+      ...(options.webPreview === undefined ? {} : { webPreview: options.webPreview }),
+    }),
+  )
   shell.tenant = scope
   const note = noteDouble()
   const tree = (next: string | undefined, floating?: Floating) => {

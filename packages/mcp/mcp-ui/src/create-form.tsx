@@ -1,6 +1,14 @@
 import { Button, Disclosure, Field, InlineNotice, Input, Segmented } from '@omne-harness/ui-kit'
 import { readTenantText } from '@omne-harness/public-contract'
-import { useCallback, useEffect, useId, useState, useSyncExternalStore, type JSX } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type JSX,
+} from 'react'
 import {
   advance,
   bodyOf,
@@ -10,6 +18,7 @@ import {
   type Auth,
   type Entered,
   type Phase,
+  type Problems,
 } from './create-steps.ts'
 import { MCP_CATEGORY } from './mcp-page.tsx'
 import { mcpCreate } from './parts.ts'
@@ -90,59 +99,51 @@ function CreateBody({
       connect(next.phase.name)
     }
   }, [phase, snapshot, view, connect])
+  const form = useRef<HTMLFormElement>(null)
   const busy = phase.kind === 'creating' || phase.kind === 'placing'
   const problems = problemsOf(entered, listedIn(snapshot))
+  // Only what is being entered is judged: once sent, its own name is in the list.
+  const shown: Problems = checked && phase.kind === 'editing' ? problems : {}
   const set = (field: keyof Entered) => (value: string) =>
     setEntered(before => ({ ...before, [field]: value }))
   const submit = (): void => {
     if (busy || snapshot.kind !== 'read') return
     setChecked(true)
-    if (problems.name !== undefined || problems.target !== undefined) return
+    if (problems.name !== undefined || problems.target !== undefined) {
+      if (phase.kind !== 'editing') setPhase(EDITING)
+      const first = problems.name === undefined ? 'target' : 'name'
+      form.current?.querySelector<HTMLInputElement>(`#${CSS.escape(`${id}-${first}`)}`)?.focus()
+      return
+    }
     const name = entered.name.trim()
     view.createFromData(name, bodyOf(entered))
     setPhase({ kind: 'creating', name, placings: placingsOf(entered), before: snapshot.creating })
   }
   return (
     <form
+      ref={form}
       className="mcp-create"
       aria-label="新建 MCP 接入点"
       {...mcpCreate.props}
-      onSubmit={event => {
-        event.preventDefault()
-        submit()
-      }}
+      onSubmit={event => event.preventDefault()}
     >
-      <Field
+      <CheckedField
         id={`${id}-name`}
         label="名字（必填）"
-        hint={
-          (checked ? problems.name : undefined) ?? '小写字母、数字和短横。agent 用这个名字叫它。'
-        }
-      >
-        <Input
-          id={`${id}-name`}
-          className="mcp-create-mono"
-          value={entered.name}
-          autoComplete="off"
-          aria-invalid={checked && problems.name !== undefined}
-          onChange={event => set('name')(event.target.value)}
-        />
-      </Field>
-      <Field
+        hint="小写字母、数字和短横。agent 用这个名字叫它。"
+        problem={shown.name}
+        value={entered.name}
+        onChange={set('name')}
+      />
+      <CheckedField
         id={`${id}-target`}
         label="地址（必填）"
-        hint={(checked ? problems.target : undefined) ?? '服务的 MCP 地址，一般以 /mcp 结尾。'}
-      >
-        <Input
-          id={`${id}-target`}
-          className="mcp-create-mono"
-          value={entered.target}
-          autoComplete="off"
-          placeholder="https://"
-          aria-invalid={checked && problems.target !== undefined}
-          onChange={event => set('target')(event.target.value)}
-        />
-      </Field>
+        hint="服务的 MCP 地址，一般以 /mcp 结尾。"
+        problem={shown.target}
+        value={entered.target}
+        placeholder="https://"
+        onChange={set('target')}
+      />
       <div className="mcp-create-auth">
         <span className="mcp-create-label">认证</span>
         <Segmented
@@ -154,12 +155,51 @@ function CreateBody({
       </div>
       <AuthFields id={id} entered={entered} set={set} />
       <div className="mcp-create-actions">
-        <Button type="submit" disabled={busy}>
-          添加
+        <Button type="button" disabled={busy} onClick={submit}>
+          新建
         </Button>
       </div>
       <PhaseLine phase={phase} snapshot={snapshot} confirm={view.confirmCreate} />
     </form>
+  )
+}
+
+/** A required field: its hint, or in the same place, what is wrong with it. */
+function CheckedField({
+  id,
+  label,
+  hint,
+  problem,
+  value,
+  placeholder,
+  onChange,
+}: {
+  readonly id: string
+  readonly label: string
+  readonly hint: string
+  readonly problem: string | undefined
+  readonly value: string
+  readonly placeholder?: string
+  readonly onChange: (value: string) => void
+}): JSX.Element {
+  return (
+    <Field id={id} label={label} {...(problem === undefined ? { hint } : {})}>
+      <Input
+        id={id}
+        className="mcp-create-mono"
+        value={value}
+        autoComplete="off"
+        {...(placeholder === undefined ? {} : { placeholder })}
+        aria-invalid={problem !== undefined}
+        {...(problem === undefined ? {} : { 'aria-describedby': `${id}-problem` })}
+        onChange={event => onChange(event.target.value)}
+      />
+      {problem === undefined ? null : (
+        <p id={`${id}-problem`} className="mcp-create-problem">
+          {problem}
+        </p>
+      )}
+    </Field>
   )
 }
 
@@ -221,6 +261,8 @@ function AuthFields({
   )
 }
 
+const itemOf = (item: string): string => ITEM_LABEL[item] ?? item
+
 function PhaseLine({
   phase,
   snapshot,
@@ -241,7 +283,7 @@ function PhaseLine({
     case 'creating':
       return creating?.kind === 'unknown' && creating !== phase.before ? (
         <InlineNotice
-          tone="neutral"
+          tone="unknown"
           role="status"
           {...(creating.confirming ? {} : { action: { label: '再确认一次', onClick: confirm } })}
         >
@@ -251,7 +293,11 @@ function PhaseLine({
         <p className="mcp-create-progress" role="status">{`正在加 ${phase.name}……`}</p>
       )
     case 'placing':
-      return <p className="mcp-create-progress" role="status">{`正在设 ${phase.name} 的地址……`}</p>
+      return (
+        <p className="mcp-create-progress" role="status">
+          {`正在设 ${phase.name} 的${itemOf(phase.placings[0]?.item ?? 'target')}……`}
+        </p>
+      )
     case 'placed':
       return (
         <p
@@ -262,7 +308,7 @@ function PhaseLine({
     case 'stopped':
       return (
         <InlineNotice tone="danger" role="alert">
-          <p>{`${phase.name} 已经加上，${ITEM_LABEL[phase.item] ?? phase.item}没设上：${phase.notice.text} 在下面 ${phase.name} 那一段里改。`}</p>
+          <p>{`${phase.name} 已经加上，${itemOf(phase.item)}没设上：${phase.notice.text} 在下面 ${phase.name} 那一段里改。`}</p>
         </InlineNotice>
       )
   }

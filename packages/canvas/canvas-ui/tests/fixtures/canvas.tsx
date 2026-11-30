@@ -126,7 +126,7 @@ export const page = (id: string): HTMLElement => {
 }
 
 export const handle = (id: string): HTMLElement =>
-  within(page(id)).getByRole('button', { name: new RegExp(`ref-${id}$`, 'u') })
+  within(page(id)).getByRole('button', { name: new RegExp(`^挪动.* ref-${id}( |$)`, 'u') })
 
 export const placedAt = (element: HTMLElement) => ({
   x: Number(element.style.getPropertyValue('--omne-paper-x')),

@@ -229,6 +229,9 @@ describe('导航上的张数', () => {
     await answer(fake, 'list-cards', page([questionItem(), extensionItem()]))
     expect(view.container.textContent).toBe('2')
     expect(view.container.querySelector('[data-count-pill]')?.textContent).toBe('2')
+    expect(view.container.querySelector('[data-count-pill]')?.getAttribute('aria-label')).toBe(
+      '2 张待你决定',
+    )
     fake.observations[0]!.frame()
     await answer(fake, 'list-cards', page([]))
     expect(view.container.innerHTML).toBe('')
@@ -296,4 +299,44 @@ it('C9 卡离开时焦点交给这一处的输入框，不落回页面', async (
   await answer(fake, 'submit-reply', DECIDED_ONE)
   expect(region()).toBeNull()
   expect(document.activeElement).toBe(composer)
+})
+
+it('C10 纸比它所在的滚动区高、又被跟到纸底时，滚到纸顶：先看见题目；人自己滚到纸中间时不动', async () => {
+  const observed: ResizeObserverCallback[] = []
+  const was = globalThis.ResizeObserver
+  globalThis.ResizeObserver = class {
+    constructor(callback: ResizeObserverCallback) {
+      observed.push(callback)
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+  try {
+    const { fake, hub } = setup()
+    render(
+      <div data-testid="view" style={{ overflowY: 'auto' }}>
+        <SessionCards hub={hub} tenant={TENANT} session={SESSION} />
+      </div>,
+    )
+    await answer(fake, 'list-cards', page([questionItem()]))
+    const view = screen.getByTestId('view')
+    const paper = view.querySelector<HTMLElement>('.hitl-paper')!
+    Object.defineProperty(view, 'clientHeight', { value: 178 })
+    view.getBoundingClientRect = () => new DOMRect(0, 100, 720, 178)
+    const at = (top: number) => {
+      paper.getBoundingClientRect = () => new DOMRect(0, top, 640, 354)
+      view.scrollTop = 500
+      for (const callback of observed) callback([], {} as ResizeObserver)
+    }
+    at(100 + 178 - 354)
+    await settle()
+    await act(() => new Promise(resolve => requestAnimationFrame(() => resolve(undefined))))
+    expect(view.scrollTop).toBe(500 - 176)
+    at(100 - 80)
+    await act(() => new Promise(resolve => requestAnimationFrame(() => resolve(undefined))))
+    expect(view.scrollTop).toBe(500)
+  } finally {
+    globalThis.ResizeObserver = was
+  }
 })

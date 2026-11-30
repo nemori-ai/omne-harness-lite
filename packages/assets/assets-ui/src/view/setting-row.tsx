@@ -21,6 +21,7 @@ import {
 import type { JsonValue } from '@omne-harness/json-text'
 import type { RenderDrawer } from '@omne-harness/shell-contract'
 import {
+  createContext,
   useContext,
   useEffect,
   useRef,
@@ -33,6 +34,7 @@ import {
 import type { CategoryGovernance } from '../model/governance.ts'
 import type { SettingsDriver } from '../model/settings-driver.ts'
 import type { Row, Sent } from '../model/settings-machine.ts'
+import { NUMBER } from '../model/create-body.ts'
 import { assetsControl } from '../model/points.ts'
 import {
   effectiveSwitch,
@@ -76,6 +78,8 @@ export function boundRow(drawer: RenderDrawer) {
 }
 type Choice = Readonly<{ value: string; label: string; description?: string }>
 
+const SetPresent = createContext<(present: boolean) => void>(() => undefined)
+
 const NO_CONTROL: ValueControl = { kind: 'none' }
 
 function controlFor(view: SettingView): ValueControl {
@@ -106,6 +110,7 @@ export function RowView({ row, driver }: Props): JSX.Element {
   const control = useRef<HTMLDivElement>(null)
   const cleared = useRef(false)
   const own = hasOwn(view)
+  const [pressable, setPressable] = useState(false)
   useEffect(() => {
     if (own || !cleared.current) return
     cleared.current = false
@@ -127,8 +132,11 @@ export function RowView({ row, driver }: Props): JSX.Element {
           aria-busy={busyOf(row)}
           {...assetsSettingControl.props}
         >
-          <Controls row={row} driver={driver} />
+          <SetPresent.Provider value={setPressable}>
+            <Controls row={row} driver={driver} />
+          </SetPresent.Provider>
           <div className="assets-setting-foot">
+            {pressable ? <WriteReceipt write={row.write} /> : null}
             <Source row={row} />
             <ClearMenu
               row={row}
@@ -251,7 +259,7 @@ function Choices({
   const busy = busyOf(row)
   return (
     <fieldset className="assets-setting-choices" aria-busy={pending}>
-      <legend>{title}：挑一档</legend>
+      <legend className="sr-only">{title}：挑一档</legend>
       <RadioGroup
         value={shown ?? ''}
         onValueChange={value => {
@@ -275,7 +283,7 @@ function Choices({
   )
 }
 
-/** The press that writes, with its wait inside it and the receipt beside it. */
+/** The press that writes, with its wait inside it; its receipt is on the line under it. */
 function SetButton({
   row,
   disabled,
@@ -286,18 +294,20 @@ function SetButton({
   readonly onPress?: () => void
 }): JSX.Element {
   const pending = sentKind(row) !== 'clear' && sentKind(row) !== null && waiting(row)
+  const present = useContext(SetPresent)
+  useEffect(() => {
+    present(true)
+    return () => present(false)
+  }, [present])
   return (
-    <span className="assets-setting-set">
-      <Button
-        type={onPress === undefined ? 'submit' : 'button'}
-        disabled={disabled || busyOf(row)}
-        onClick={onPress}
-      >
-        {pending ? <LoadingIndicator size="sm" /> : null}
-        设置
-      </Button>
-      <WriteReceipt write={row.write} />
-    </span>
+    <Button
+      type={onPress === undefined ? 'submit' : 'button'}
+      disabled={disabled || busyOf(row)}
+      onClick={onPress}
+    >
+      {pending ? <LoadingIndicator size="sm" /> : null}
+      设置
+    </Button>
   )
 }
 
@@ -348,6 +358,34 @@ function TextValue({ row, driver }: Props): JSX.Element {
         onChange={event => type(event.target.value)}
       />
       <SetButton row={row} disabled={text === '' || text === shown} />
+    </form>
+  )
+}
+
+function NumberValue({ row, driver }: Props): JSX.Element {
+  const view = row.view
+  const [typed, type] = useDraft<string>(view.revision)
+  const set = view.kind === 'ordinary' && view.effective.value.kind === 'set'
+  const value = set ? view.effective.value.value : null
+  const shown = value?.kind === 'number' ? value.lexeme : ''
+  const lexeme = (typed ?? shown).trim()
+  const ready = NUMBER.test(lexeme) && lexeme !== shown
+  return (
+    <form
+      className="assets-setting-value"
+      onSubmit={event => {
+        event.preventDefault()
+        if (!busyOf(row) && ready) driver.setValue(row.key, { kind: 'number', lexeme })
+      }}
+    >
+      <Input
+        aria-label={`${view.declaration.title}：填一个数`}
+        inputMode="decimal"
+        value={typed ?? shown}
+        readOnly={busyOf(row)}
+        onChange={event => type(event.target.value)}
+      />
+      <SetButton row={row} disabled={!ready} />
     </form>
   )
 }
@@ -450,6 +488,7 @@ function OwnControls({ row, driver }: Props): ReactNode {
   if (view.kind === 'secret') return <SecretInput row={row} driver={driver} />
   if (control.kind === 'text') return <TextValue row={row} driver={driver} />
   if (control.kind === 'switch') return <SwitchPick row={row} driver={driver} />
+  if (control.kind === 'number') return <NumberValue row={row} driver={driver} />
   return <p className="assets-setting-locked-value">{shownValue(view)}</p>
 }
 

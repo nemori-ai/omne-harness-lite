@@ -49,6 +49,7 @@ export type CreationEvent =
   | Readonly<{ kind: 'create-answered'; operation: string; answer: CreateAnswer }>
   | Readonly<{ kind: 'confirm-create' }>
   | Readonly<{ kind: 'confirm-create-answered'; operation: string; answer: CreateRecallAnswer }>
+  | Readonly<{ kind: 'dismiss-create' }>
 
 export type CreationEffect =
   | Readonly<{ kind: 'create'; operation: string; request: CreateRequest }>
@@ -84,10 +85,39 @@ const same = (creating: Creating): CreationStep => ({ creating, effects: [], rer
 
 type Settled = Readonly<{ outcome: string; body?: unknown }>
 
+const FILE_NAME = /[\w.-]+\.(?:md|json)\b/u
+
+const REASONS: ReadonlyMap<string, (detail: string) => string> = new Map(
+  Object.entries({
+    'manifest-missing': detail => {
+      const file = FILE_NAME.exec(detail)?.[0]
+      return file === undefined
+        ? '目录根下缺这一类要的清单文件，见上面的提示。'
+        : `目录根下没有 ${file}。`
+    },
+    'name-mismatch': () => '清单里写的名字和填的名字不一样，改成一样再提交。',
+    malformed: detail =>
+      detail === '' ? '清单不合这一类的写法。' : `清单不合这一类的写法：${detail}。`,
+    'declaration-format-unsupported': () => '清单的格式版本不认得。',
+    'outside-package': () => '有路径指到了目录外面。',
+    'bad-path': () => '有文件名不能用作路径，改个名字。',
+    'irreplaceable-official': () => '部署自带一份同名的，不能替换；换一个名字。',
+    'capability-name': () => '这个名字不能用作资产的名字。',
+    incomplete: () => '上传没有传全，没有新建。',
+  }),
+)
+
+function reasonText(reason: string | undefined): string {
+  if (reason === undefined) return '服务端没有收下：不合这一类的规定。'
+  const [code = '', ...rest] = reason.split(':')
+  const said = REASONS.get(code)
+  return said === undefined ? `服务端没有收下：${reason}。` : said(rest.join(':').trim())
+}
+
 function invalidText(body: unknown): string {
   const { reason, missing } = (body ?? {}) as { reason?: string; missing?: readonly string[] }
   const lacking = missing === undefined || missing.length === 0 ? '' : `缺：${missing.join('、')}。`
-  return `服务端没有收下：${reason ?? '不合这一类的规定'}。${lacking}`
+  return `${reasonText(reason)}${lacking}`
 }
 
 /** One answer of a creation or of its recall, as the slot records it. */
@@ -189,5 +219,9 @@ export function stepCreation(
       if (creating.kind !== 'unknown' || !creating.confirming) return same(creating)
       if (creating.operation !== event.operation) return same(creating)
       return recalled(creating, event.answer)
+    case 'dismiss-create':
+      return creating.kind === 'done' || creating.kind === 'refused'
+        ? same(NOT_CREATING)
+        : same(creating)
   }
 }

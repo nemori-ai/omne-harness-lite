@@ -16,6 +16,10 @@ function Table({ className, ...props }: React.ComponentProps<'table'>) {
   )
 }
 
+function TableHeader({ className, ...props }: React.ComponentProps<'thead'>) {
+  return <thead data-slot="table-header" className={cn(className)} {...props} />
+}
+
 function TableBody({ className, ...props }: React.ComponentProps<'tbody'>) {
   return (
     <tbody
@@ -32,6 +36,20 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
   )
 }
 
+function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
+  return (
+    <th
+      data-slot="table-head"
+      scope="col"
+      className={cn(
+        'p-2 text-left align-middle text-xs font-normal whitespace-nowrap text-ink-muted',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
 function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
   return (
     <td
@@ -42,4 +60,4 @@ function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
   )
 }
 
-export { Table, TableBody, TableRow, TableCell }
+export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell }

@@ -15,6 +15,7 @@ import {
   type UiModuleDefinition,
 } from '@omne-harness/shell-contract/cordis'
 import { Fragment, type ReactNode } from 'react'
+import type { WebPreviewProps } from './view/preview.tsx'
 import { ArchiveStore } from './model/archive.ts'
 import { BlockReads, type BlockReadsSource } from './model/block-reads.ts'
 import { writeConversationSubject } from './model/conversation-subject.ts'
@@ -58,6 +59,7 @@ import {
   sessionStatus,
   sessionToolCall,
   type SessionRunFailureSubject,
+  type SessionBlockSubject,
 } from './points.ts'
 import { ArchiveAction, ArchivedSessions } from './view/archive.tsx'
 import { BackgroundHint, SideWithBackground } from './view/background-pane.tsx'
@@ -76,7 +78,7 @@ import { sessionPaperItem, sessionPaperPick, sessionParts } from './parts.ts'
 import { sessionSayItem } from './say-item.ts'
 import { sessionKeys } from './session-keys.tsx'
 import { PaperPicker, PaperSession } from './view/paper.tsx'
-import { SessionListPanel } from './view/session-list-panel.tsx'
+import { SessionListPanel, SessionListRail } from './view/session-list-panel.tsx'
 import { SidePanel } from './view/side-panel.tsx'
 import { SubjectOpener } from './view/subject-opener.tsx'
 import { WorkspaceAction } from './view/workspace-selection.tsx'
@@ -97,6 +99,7 @@ export type SessionUiOptions = Readonly<{
   canvasPicker?: RenderPointSink<PaperPickerSubject>
   composerAssistant?: ServiceKey<ComposerAssistant>
   pictureIntake?: ServiceKey<PictureIntake>
+  webPreview?: (props: WebPreviewProps) => ReactNode
 }>
 
 /** Where a jump to a session goes: the shell's navigate takes these two, and the conversation page opens it. */
@@ -135,6 +138,7 @@ function blockDrawer(shell: ShellService, reads: BlockReads, scope: string | und
     source: BlockSource,
     fallback: ReactNode,
     revision: string | null,
+    preview?: Pick<SessionBlockSubject, 'preview' | 'openPreview' | 'openWeb'>,
   ) => (
     <ReadBlock
       reads={reads}
@@ -147,7 +151,7 @@ function blockDrawer(shell: ShellService, reads: BlockReads, scope: string | und
         sessionBlockRender.draw(
           shell,
           kind,
-          { session, ...source, ...(read === undefined ? {} : { read }) },
+          { session, ...source, ...preview, ...(read === undefined ? {} : { read }) },
           () => fallback,
         )
       }
@@ -229,8 +233,8 @@ function waitingCallsOf(held: SessionWorkStore) {
   }
 }
 
-const shownOn = (shell: ShellService) => ({
-  get: () => shell.page.get() === CONVERSATION_PAGE,
+const shownOn = (shell: ShellService, page = CONVERSATION_PAGE) => ({
+  get: () => shell.page.get() === page,
   subscribe: (listener: () => void) => shell.page.subscribe(listener),
 })
 
@@ -260,7 +264,9 @@ function searchPage(
   search: HistorySearchStore,
   workspaces: SessionWorkspaces,
   focus: EntryFocus,
+  archived: ArchivedDirectory,
 ): void {
+  const shown = shownOn(shell, HISTORY_SEARCH_PAGE)
   shell.contribute('pages', {
     id: HISTORY_SEARCH_PAGE,
     title: '搜索',
@@ -271,6 +277,8 @@ function searchPage(
       <HistorySearch
         store={search}
         workspaces={workspaces}
+        archived={archived}
+        shown={shown}
         scope={scope}
         onShow={(session, entry) => {
           focus.set({ session, entry })
@@ -283,7 +291,11 @@ function searchPage(
 
 type ListGiven = Omit<Parameters<typeof SessionListPanel>[0], 'scope' | 'onShow'>
 
-function listItem(shell: ShellService, given: ListGiven): ItemOf<'sidebar'> {
+function listItem(
+  shell: ShellService,
+  given: ListGiven,
+  around: (node: ReactNode) => ReactNode,
+): ItemOf<'sidebar'> {
   const show = (): void => shell.navigate(CONVERSATION_PAGE)
   return {
     id: SESSION_LIST,
@@ -293,6 +305,8 @@ function listItem(shell: ShellService, given: ListGiven): ItemOf<'sidebar'> {
         <SessionListPanel {...given} scope={scope} onShow={show} />
       </PartDrawContext.Provider>
     ),
+    rail: ({ scope }) =>
+      around(<SessionListRail workspaces={given.workspaces} scope={scope} onShow={show} />),
   }
 }
 
@@ -382,7 +396,8 @@ const apply = (
   const focus = new EntryFocus()
   const figure = new SessionFigure(report => shell.figure(report))
   const conversationShown = shownOn(shell)
-  putOnCanvas(shell, options, workspaces, new ArchivedDirectory(client))
+  const archived = new ArchivedDirectory(client)
+  putOnCanvas(shell, options, workspaces, archived)
   const keys = sessionKeys(shell, workspaces, client, PAGES)
   provide(sessionComposerKey, keys.composer)
   const modelAsk = providedModelChoiceAsk(provide)
@@ -397,7 +412,10 @@ const apply = (
   shell.contribute('float', companionItem(shell, workspaces, background))
   const spoken = sessionSayItem(shell, workspaces, CONVERSATION_PAGE, pictureIntake)
   shell.contribute('say', spoken.item)
-  shell.contribute('sidebar', listItem(shell, { workspaces, places, conversationShown }))
+  shell.contribute(
+    'sidebar',
+    listItem(shell, { workspaces, places, conversationShown }, keys.around),
+  )
   shell.contribute('sidebar', {
     id: ARCHIVED_SESSIONS,
     order: 1,
@@ -460,15 +478,18 @@ const apply = (
                   sessionComposerAttachments.slot(shell, { session, draft }, fragments)
                 }
                 block={blockDrawer(shell, reads, scope)}
+                {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
                 reply={replyDrawer(reads, scope)}
                 toolCall={toolCallDrawer(shell)}
-                side={session =>
+                side={(session, preview) =>
                   sessionSide.slot(shell, { session }, entries =>
                     scope === undefined ? (
-                      <SidePanel entries={entries} />
+                      <SidePanel
+                        entries={preview === undefined ? entries : [...entries, preview]}
+                      />
                     ) : (
                       <SideWithBackground
-                        entries={entries}
+                        entries={preview === undefined ? entries : [...entries, preview]}
                         store={background}
                         tenant={scope}
                         session={session}
@@ -483,7 +504,7 @@ const apply = (
         </EntryFocusContext.Provider>,
       ),
   })
-  searchPage(shell, new HistorySearchStore(client), workspaces, focus)
+  searchPage(shell, new HistorySearchStore(client), workspaces, focus, archived)
   return () => {
     for (const stop of taken) stop()
     spoken.close()

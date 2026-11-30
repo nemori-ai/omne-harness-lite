@@ -402,6 +402,7 @@ export function stepAssets(state: AssetsState, event: AssetsEvent): AssetsStep {
     case 'create-answered':
     case 'confirm-create':
     case 'confirm-create-answered':
+    case 'dismiss-create':
       return creation(state, event)
   }
 }

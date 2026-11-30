@@ -13,6 +13,7 @@ import {
   NOTE,
   NOTE_KIND,
   opened,
+  page,
   reread,
   screen,
   settle,
@@ -114,6 +115,19 @@ describe('the finder lists what each kind lets a person pick, a group a kind', (
       near: MIDDLE,
     })
     expect(finder()).toBeNull()
+    expect(document.activeElement).toBe(page('n').querySelector('[data-slot="paper-handle"]'))
+  })
+
+  it('tells each picker which references lie on the sheet now', async () => {
+    const lying = item('n', { reference: { kind: NOTE, ref: 'note-tea' } })
+    const world = await opened(canvas([lying]), KINDS)
+    await put(world.root, 'notes-ui', NOTE, ({ subject }) => (
+      <output>
+        {['note-tea', 'note-cake'].map(ref => subject.onSheet({ kind: NOTE, ref })).join()}
+      </output>
+    ))
+    await find(world)
+    expect(group('便签')!.querySelector('output')?.textContent).toBe('true,false')
   })
 
   it('a pick may give a size: it goes with the place, on the grid', async () => {
@@ -283,6 +297,8 @@ describe('the finder with the keyboard only', () => {
       body: { items: [], next: null },
     })
     await settle()
+    expect(finder()!.closest('.omne-paper-surface')).toBeNull()
+    expect(finder()!.parentElement?.className).toBe('canvas-finder-dock')
     fireEvent.keyDown(line(), { key: 'Escape' })
     expect(document.activeElement).toBe(button)
     const field = document.body.appendChild(document.createElement('input'))

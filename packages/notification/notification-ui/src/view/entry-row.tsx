@@ -231,7 +231,10 @@ function RowBody({ entry, source, state, driver }: EntryRowProps): JSX.Element {
       {notice === undefined && opened === null ? null : (
         <div className="notification-more">
           {notice === undefined ? null : (
-            <InlineNotice tone={notice === 'denied' ? 'danger' : 'caution'} role="status">
+            <InlineNotice
+              tone={notice === 'denied' ? 'danger' : notice === 'unknown' ? 'unknown' : 'caution'}
+              role="status"
+            >
               <p>{NOTICE[notice]}</p>
             </InlineNotice>
           )}

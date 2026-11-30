@@ -300,7 +300,6 @@ system
         session.side-panel  [effective, session-ui#1]
         shell.palette  [effective, DesktopShell#1]
         shell.shortcuts  [effective, DesktopShell#1]
-        shell.help  [effective, DesktopShell#1]
       shell.back  [one, v1.2]
         canvas-ui#1  [effective]
       shell.float  [list, v1.2]

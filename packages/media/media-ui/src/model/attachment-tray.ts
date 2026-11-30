@@ -1,4 +1,5 @@
 import type { TenantId } from '@omne-harness/public-contract'
+import { DOCUMENT_TYPES } from './document-types.ts'
 import { prepareMedium, type Failed, type Ready } from './prepare.ts'
 import { uploadMedium, type Committed, type MediaClient, type Reference } from './upload.ts'
 
@@ -67,10 +68,10 @@ export const ACCEPTED_TYPES: readonly string[] = [
   'audio/webm',
   'audio/flac',
   'audio/aac',
-  'application/pdf',
+  ...DOCUMENT_TYPES,
 ]
 const SOURCE = 'media'
-const NOT_ACCEPTED = '只能附加图片、语音或 PDF'
+const NOT_ACCEPTED = '此格式不能作为会话附件'
 const kindOf = (mediaType: string): AttachmentKind =>
   mediaType.startsWith('image/') ? 'image' : mediaType.startsWith('audio/') ? 'voice' : 'file'
 

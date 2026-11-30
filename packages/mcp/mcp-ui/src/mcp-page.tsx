@@ -5,16 +5,14 @@ import {
   DropdownMenuTrigger,
   EmptyState,
   IconButton,
+  InlineConfirm,
   InlineNotice,
-  LoadingIndicator,
   LoadingState,
-  LockIcon,
   MoreIcon,
-  Segmented,
-  SettingRow,
+  StatusPill,
   type NoticeAction,
 } from '@omne-harness/ui-kit'
-import { useEffect, useState, useSyncExternalStore, type JSX } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
 import { EndpointConnect } from './endpoint-connect.tsx'
 import {
   EndpointActions,
@@ -24,10 +22,12 @@ import {
 } from './endpoint-state.tsx'
 import { mcpEndpoint, mcpEndpointPermission, mcpPage } from './parts.ts'
 import type {
+  McpAsset,
+  McpAssetAction,
+  McpAssets,
   McpEndpoint,
   McpGovernance,
   McpNotice,
-  McpPermission,
   McpRow,
   McpStatus,
   McpView,
@@ -36,8 +36,8 @@ import type {
 export const MCP_CATEGORY = 'mcp'
 
 const NO_ENDPOINT = '接进来的 MCP 接入点会列在这里。'
-const NO_ENDPOINT_HINT = '点上面的「新建」填它的地址，或者在会话里让 agent 帮你接。'
-const TONE = { refused: 'danger', unavailable: 'caution', unknown: 'neutral' } as const
+const NO_ENDPOINT_HINT = '用「新建」填它的地址，或者在会话里让 agent 帮你接。'
+const TONE = { refused: 'danger', unavailable: 'caution', unknown: 'unknown' } as const
 
 export type McpPageProps = Readonly<{
   governance: McpGovernance
@@ -81,6 +81,9 @@ function NoticeLine({
   )
 }
 
+const assetOf = (assets: McpAssets, name: string): McpAsset | undefined =>
+  assets.kind === 'read' ? assets.entries.find(entry => entry.row.name === name) : undefined
+
 function McpBody({ reach }: { readonly reach: Reach }): JSX.Element {
   const { view } = reach
   const snapshot = useSyncExternalStore(view.subscribe, view.getSnapshot)
@@ -103,23 +106,27 @@ function McpBody({ reach }: { readonly reach: Reach }): JSX.Element {
             <EmptyState title={NO_ENDPOINT} hint={NO_ENDPOINT_HINT} />
           ) : null}
           {snapshot.holdings.map(endpoint => (
-            <Endpoint key={endpoint.name} endpoint={endpoint} reach={reach} />
+            <Endpoint
+              key={endpoint.name}
+              endpoint={endpoint}
+              asset={assetOf(snapshot.assets, endpoint.name)}
+              reach={reach}
+            />
           ))}
         </div>
       )
   }
 }
 
-type DrawnRow = McpRow & Readonly<{ view: McpPermission }>
-
-const drawnHere = (row: McpRow): row is DrawnRow =>
-  row.view.kind === 'permission' && row.read.kind !== 'failed'
+const isPermission = (row: McpRow): boolean => row.view.kind === 'permission'
 
 function Endpoint({
   endpoint,
+  asset,
   reach,
 }: {
   readonly endpoint: McpEndpoint
+  readonly asset: McpAsset | undefined
   readonly reach: Reach
 }): JSX.Element {
   const { view } = reach
@@ -129,10 +136,21 @@ function Endpoint({
     reach.tenant,
     endpoint.name,
     reach.changes,
+    endpoint.rows.map(row => row.view.revision).join(' '),
   )
+  const permission = endpoint.rows.filter(isPermission)
   return (
     <section className="mcp-endpoint" aria-label={endpoint.name} {...mcpEndpoint.props}>
-      <h3 className="mcp-endpoint-title">{endpoint.name}</h3>
+      <div className="mcp-endpoint-head">
+        <h3 className="mcp-endpoint-title">{endpoint.name}</h3>
+        {asset === undefined || asset.row.origin === 'official' ? null : (
+          <AssetMenu name={endpoint.name} asset={asset} view={view} />
+        )}
+      </div>
+      {asset?.row.enabled === false ? <StatusPill tone="neutral">已禁用</StatusPill> : null}
+      {asset === undefined ? null : (
+        <AssetLine action={asset.action} confirm={() => view.confirmAsset(endpoint.name)} />
+      )}
       <EndpointStatus state={state} />
       <EndpointConnect
         status={reach.status}
@@ -141,12 +159,16 @@ function Endpoint({
         state={state}
         reread={reread}
       />
-      {endpoint.rows.filter(drawnHere).map(row => (
-        <CallPermission key={row.key} row={row} view={view} />
-      ))}
+      {permission.length === 0 ? null : (
+        <ul className="mcp-endpoint-settings" {...mcpEndpointPermission.props}>
+          {permission.map(row => (
+            <DefaultRow key={row.key} rowKey={row.key} />
+          ))}
+        </ul>
+      )}
       <ul className="mcp-endpoint-settings">
         {endpoint.rows
-          .filter(row => !drawnHere(row))
+          .filter(row => !isPermission(row))
           .map(row => (
             <DefaultRow key={row.key} rowKey={row.key} />
           ))}
@@ -156,120 +178,92 @@ function Endpoint({
   )
 }
 
-const labelOf = (setting: McpPermission, value: string) =>
-  setting.choices.find(choice => choice.value === value)?.label ?? value
+const REMOVED = '移除不能撤销：这个接入点和它的设置都去掉，agent 不能再调它的动作。'
 
-// What stands where the control would be when nothing can be picked here.
-function readOnlyValue(setting: McpPermission): string | null {
-  const { effective } = setting
-  switch (effective.kind) {
-    case 'prohibited':
-      return '被禁止'
-    case 'empty-bound':
-      return '没有可选的一档'
-    case 'value':
-      return setting.editable.kind === 'yes' ? null : labelOf(setting, effective.value)
-  }
-}
+const inFlight = (action: McpAssetAction): boolean =>
+  action.kind === 'submitting' || action.kind === 'unknown'
 
-function CallPermission({
-  row,
+/** Disable or enable at once, since it is undone the same way; removing asks once, with what goes. */
+function AssetMenu({
+  name,
+  asset,
   view,
 }: {
-  readonly row: DrawnRow
+  readonly name: string
+  readonly asset: McpAsset
   readonly view: McpView
 }): JSX.Element {
-  const setting = row.view
-  const [sent, setSent] = useState<string | null>(null)
-  const busy =
-    row.read.kind !== 'read' || row.write.kind === 'submitting' || row.write.kind === 'unknown'
-  const fixed = readOnlyValue(setting)
-  const effective = setting.effective.kind === 'value' ? setting.effective.value : ''
-  const shownValue = busy && sent !== null ? sent : effective
-  const clearable = setting.own !== null && setting.editable.kind === 'yes'
+  const more = useRef<HTMLButtonElement>(null)
+  const arming = useRef(false)
+  const busy = inFlight(asset.action)
+  const { enabled } = asset.row
   return (
-    <div className="mcp-permission" {...mcpEndpointPermission.props}>
-      <SettingRow
-        label={setting.declaration.title}
-        hint={setting.own === null ? '这一层没有挑选' : '这一层设的'}
-        notice={<WriteLine row={row} view={view} />}
-      >
-        {fixed === null ? (
-          <div className="mcp-permission-control" aria-busy={busy}>
-            <Segmented
-              label={setting.declaration.title}
-              value={shownValue}
-              options={setting.choices}
-              onValueChange={value => {
-                if (busy) return
-                setSent(value)
-                view.set(row.key, value)
+    <InlineConfirm
+      tone="danger"
+      size="compact"
+      confirmLabel="确认移除"
+      consequence={REMOVED}
+      pending={asset.action.kind === 'submitting'}
+      disabled={busy}
+      onConfirm={() => view.remove(name)}
+      restFocus={more}
+      rest={arm => (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <IconButton ref={more} label="更多" size="icon-compact" disabled={busy}>
+              <MoreIcon aria-hidden="true" />
+            </IconButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={event => {
+              if (arming.current) event.preventDefault()
+              arming.current = false
+            }}
+          >
+            <DropdownMenuItem onSelect={() => view.setEnabled(name, !enabled)}>
+              {enabled ? '禁用' : '启用'}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                arming.current = true
+                arm()
               }}
-            />
-            {busy ? <LoadingIndicator size="sm" /> : null}
-          </div>
-        ) : (
-          <p className="mcp-permission-value">{fixed}</p>
-        )}
-        {setting.editable.kind === 'yes' ? null : (
-          <p className="mcp-permission-closed">
-            <LockIcon aria-hidden="true" />
-            这一层不能改这一项。
-          </p>
-        )}
-        {clearable ? <ClearMenu busy={busy} onClear={() => view.clear(row.key)} /> : null}
-      </SettingRow>
-    </div>
+            >
+              移除
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    />
   )
 }
 
-function ClearMenu({
-  busy,
-  onClear,
+function AssetLine({
+  action,
+  confirm,
 }: {
-  readonly busy: boolean
-  readonly onClear: () => void
-}): JSX.Element {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton label="更多" size="icon-compact" disabled={busy}>
-          <MoreIcon aria-hidden="true" />
-        </IconButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={onClear}>清除这一层的挑选</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-function WriteLine({
-  row,
-  view,
-}: {
-  readonly row: McpRow
-  readonly view: McpView
+  readonly action: McpAssetAction
+  readonly confirm: () => void
 }): JSX.Element | null {
-  const write = row.write
-  switch (write.kind) {
+  switch (action.kind) {
+    case 'none':
+    case 'submitting':
+      return null
+    case 'done':
+      return (
+        <InlineNotice tone="good">
+          <p>{action.text}</p>
+        </InlineNotice>
+      )
+    case 'refused':
+      return <NoticeLine notice={action.notice} />
     case 'unknown':
       return (
         <NoticeLine
-          notice={write.notice}
-          action={
-            write.confirming
-              ? undefined
-              : { label: '再确认一次', onClick: () => view.confirm(row.key) }
-          }
+          notice={action.notice}
+          action={action.confirming ? undefined : { label: '认回', onClick: confirm }}
         />
       )
-    case 'unconfirmed':
-    case 'refused':
-      return <NoticeLine notice={write.notice} />
-    case 'none':
-    case 'submitting':
-    case 'succeeded':
-      return null
   }
 }

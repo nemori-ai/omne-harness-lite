@@ -19,8 +19,9 @@ import {
   useAgeClock,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
+  contentOf,
   incompleteText,
   indexText,
   type HistorySearchStore,
@@ -28,6 +29,7 @@ import {
   type SearchHit,
   type SearchView,
 } from '../model/history-search.ts'
+import type { ArchivedDirectory } from '../model/paper.ts'
 import { sessionName, shownBy } from '../model/session-list.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import { ReadOnEnd } from './read-on-end.tsx'
@@ -38,12 +40,15 @@ import { sessionSearch, sessionSearchHit } from '../parts.ts'
 
 type Listed = Extract<SearchView, { kind: 'listed' }>
 
+export type Named = Readonly<{ name: string; archived: boolean }>
+
 type Props = Readonly<{
   store: HistorySearchStore
   tenant: string
-  /** The name a session goes by in the list, when the list knows it. */
-  nameOf: (session: string) => string | null
+  /** The name of a session the open or the archived list knows. */
+  nameOf: (session: string) => Named | null
   onOpen: (hit: SearchHit) => void
+  shown?: boolean
 }>
 
 const KIND: Readonly<Record<SearchHit['kind'], string>> = {
@@ -59,6 +64,7 @@ const MODES = [
   { value: 'regex', label: '正则' },
 ] as const
 const CLEAR = '清除搜索'
+const NOTHING_ASKED: SearchAsk = { text: '', mode: 'words', caseSensitive: false, onlyMine: false }
 
 function HitRow({
   hit,
@@ -67,7 +73,7 @@ function HitRow({
   onOpen,
 }: {
   hit: SearchHit
-  name: string | null
+  name: Named | null
   now: number
   onOpen: () => void
 }) {
@@ -77,7 +83,7 @@ function HitRow({
       <ListReadingRow
         {...sessionSearchHit.props}
         mark={<ConversationIcon aria-hidden="true" />}
-        title={name ?? hit.session.slice(0, 8)}
+        title={name?.name ?? hit.session.slice(0, 8)}
         facts={
           <span className="omne-search-snippet">
             {before}
@@ -94,6 +100,7 @@ function HitRow({
                 <Ago at={encodeInstant(hit.at)} now={now} />
               </>
             )}
+            {name?.archived === true ? ' · 已归档' : null}
           </>
         }
         onSelect={onOpen}
@@ -149,24 +156,33 @@ function ListedEnd({
 }
 
 /** The search over the history of every session, newest first: a list column on the reading measure. */
-export function HistorySearchPage({ store, tenant, nameOf, onOpen }: Props) {
+export function HistorySearchPage({ store, tenant, nameOf, onOpen, shown = false }: Props) {
   const subscribe = useCallback(
     (listener: () => void) => store.subscribe(tenant, listener),
     [store, tenant],
   )
   const view = useSyncExternalStore(subscribe, () => store.read(tenant))
-  const [ask, setAsk] = useState<SearchAsk>({
-    text: '',
-    mode: 'words',
-    caseSensitive: false,
-    onlyMine: false,
-  })
-  const form = useRef<HTMLFormElement>(null)
+  const [ask, setAsk] = useState<SearchAsk>(() => (view.kind === 'idle' ? NOTHING_ASKED : view.ask))
   // Each change builds on the form as it is now: two of them may come before the next render.
-  const change = (part: Partial<SearchAsk>) => setAsk(current => ({ ...current, ...part }))
+  const latest = useRef(ask)
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    const field = shown ? form.current?.querySelector('input') : null
+    field?.focus()
+    field?.select()
+  }, [shown])
+  const change = (part: Partial<SearchAsk>): SearchAsk => {
+    latest.current = { ...latest.current, ...part }
+    setAsk(latest.current)
+    return latest.current
+  }
   const write = (text: string) => {
-    change({ text })
-    if (text === '') void store.search(tenant, { ...ask, text })
+    const now = change({ text })
+    if (text === '') void store.search(tenant, now)
+  }
+  const choose = (part: Partial<SearchAsk>) => {
+    const now = change(part)
+    if (contentOf(now) !== null) void store.search(tenant, now)
   }
   const clear = () => {
     write('')
@@ -184,7 +200,7 @@ export function HistorySearchPage({ store, tenant, nameOf, onOpen }: Props) {
           className="omne-search-form"
           onSubmit={event => {
             event.preventDefault()
-            void store.search(tenant, ask)
+            void store.search(tenant, latest.current)
           }}
         >
           <DirectorySearch
@@ -199,19 +215,19 @@ export function HistorySearchPage({ store, tenant, nameOf, onOpen }: Props) {
               label="按词还是按正则"
               options={MODES}
               value={ask.mode}
-              onValueChange={mode => change({ mode })}
+              onValueChange={mode => choose({ mode })}
             />
             <label className="omne-search-option">
               <Checkbox
                 checked={ask.onlyMine}
-                onCheckedChange={checked => change({ onlyMine: checked === true })}
+                onCheckedChange={checked => choose({ onlyMine: checked === true })}
               />
               只看我说的
             </label>
             <label className="omne-search-option">
               <Checkbox
                 checked={ask.caseSensitive}
-                onCheckedChange={checked => change({ caseSensitive: checked === true })}
+                onCheckedChange={checked => choose({ caseSensitive: checked === true })}
               />
               区分大小写
             </label>
@@ -242,31 +258,68 @@ export function HistorySearchPage({ store, tenant, nameOf, onOpen }: Props) {
   )
 }
 
+type Shown = Readonly<{ get(): boolean; subscribe(listener: () => void): () => void }>
+
 type HostProps = Readonly<{
   store: HistorySearchStore
   workspaces: SessionWorkspaces
+  archived: ArchivedDirectory
+  shown: Shown
   scope: string | undefined
   /** Called after the session of a hit was opened, with the entry to show in it. */
   onShow: (session: string, entry: string) => void
 }>
 
+function useNames(
+  driver: SessionDriver,
+  store: HistorySearchStore,
+  archived: ArchivedDirectory,
+  tenant: string,
+): (session: string) => Named | null {
+  const { list } = useSyncExternalStore(driver.subscribe, driver.getState)
+  const scan = useSyncExternalStore(
+    useCallback((listener: () => void) => archived.subscribe(tenant, listener), [archived, tenant]),
+    () => archived.read(tenant),
+  )
+  const view = useSyncExternalStore(
+    useCallback((listener: () => void) => store.subscribe(tenant, listener), [store, tenant]),
+    () => store.read(tenant),
+  )
+  const open = shownBy(list)?.sessions ?? []
+  const openOne = (session: string) => open.find(known => known.session === session)
+  const hits = view.kind === 'idle' ? [] : view.hits
+  const unknown = hits.some(hit => openOne(hit.session) === undefined)
+  useEffect(() => {
+    if (unknown && list.kind === 'read' && scan?.after !== list.page)
+      archived.scan(tenant, list.page)
+  }, [unknown, list, scan, archived, tenant])
+  return session => {
+    const item = openOne(session)
+    if (item !== undefined) return { name: sessionName(item), archived: false }
+    const gone = scan?.kind === 'read' ? scan.rows.get(session) : undefined
+    return gone === undefined ? null : { name: sessionName(gone), archived: true }
+  }
+}
+
 function Hosted({
   driver,
   store,
+  archived,
+  shown,
   tenant,
   onShow,
 }: HostProps & { driver: SessionDriver; tenant: string }) {
-  const { list } = useSyncExternalStore(driver.subscribe, driver.getState)
-  const listed = shownBy(list)?.sessions ?? []
-  const nameOf = (session: string) => {
-    const item = listed.find(known => known.session === session)
-    return item === undefined ? null : sessionName(item)
-  }
+  const nameOf = useNames(driver, store, archived, tenant)
+  const onScreen = useSyncExternalStore(
+    useCallback((listener: () => void) => shown.subscribe(listener), [shown]),
+    () => shown.get(),
+  )
   return (
     <HistorySearchPage
       store={store}
       tenant={tenant}
       nameOf={nameOf}
+      shown={onScreen}
       onOpen={hit => {
         driver.openSession(hit.session)
         onShow(hit.session, hit.position)

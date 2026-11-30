@@ -289,6 +289,10 @@ export class SessionDriver {
     this.dispatch({ kind: 'retry', controlId: this.#deps.newId() })
   }
 
+  backInTouch(): void {
+    this.dispatch({ kind: 'back-in-touch' })
+  }
+
   dispose(): void {
     this.#disposed = true
     for (const look of Array.from(this.#saying)) look()

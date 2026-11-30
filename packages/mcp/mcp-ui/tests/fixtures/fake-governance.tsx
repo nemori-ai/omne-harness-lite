@@ -3,30 +3,13 @@ import type { McpGovernance, McpRow, McpSnapshot, McpView } from '../../src/inde
 export const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
 
-type Permission = Extract<McpRow['view'], { kind: 'permission' }>
-
-export function permissionRow(
-  overrides: Partial<Omit<McpRow, 'view'>> & { view?: Partial<Permission> } = {},
-): McpRow {
-  const { view, ...rest } = overrides
+export function permissionRow(overrides: Partial<McpRow> = {}): McpRow {
   return {
     key: 'permission',
     read: { kind: 'read' },
     write: { kind: 'none' },
-    ...rest,
-    view: {
-      kind: 'permission',
-      declaration: { title: '调用这个接入点的动作' },
-      choices: [
-        { value: 'deny', label: '禁止' },
-        { value: 'ask', label: '询问' },
-        { value: 'auto', label: '自动' },
-      ],
-      own: null,
-      effective: { kind: 'value', value: 'ask' },
-      editable: { kind: 'yes' },
-      ...view,
-    },
+    view: { kind: 'permission', item: 'permission', revision: 'r1' },
+    ...overrides,
   }
 }
 
@@ -35,11 +18,13 @@ export const otherRow = (
   kind: 'ordinary' | 'secret',
   item = key,
   write: McpRow['write'] = { kind: 'none' },
+  revision = 'r1',
+  read: McpRow['read'] = { kind: 'read' },
 ): McpRow => ({
   key,
-  read: { kind: 'read' },
+  read,
   write,
-  view: { kind, item },
+  view: { kind, item, revision },
 })
 
 export const endpoint = (name: string, rows: readonly McpRow[]) => ({ name, rows })
@@ -47,7 +32,19 @@ export const endpoint = (name: string, rows: readonly McpRow[]) => ({ name, rows
 export function readOf(
   ...holdings: ReturnType<typeof endpoint>[]
 ): Extract<McpSnapshot, { kind: 'read' }> {
-  return { kind: 'read', holdings, partial: false, creating: { kind: 'none' } }
+  return {
+    kind: 'read',
+    holdings,
+    partial: false,
+    assets: {
+      kind: 'read',
+      entries: holdings.map(({ name }) => ({
+        row: { name, enabled: true, origin: 'customized' as const },
+        action: { kind: 'none' as const },
+      })),
+    },
+    creating: { kind: 'none' },
+  }
 }
 
 export type FakeGovernance = Readonly<{
@@ -69,7 +66,6 @@ export function fakeGovernance(initial: McpSnapshot): FakeGovernance {
     },
     getSnapshot: () => snapshot,
     read: () => void calls.push('read'),
-    set: (key, pick) => void calls.push(`set ${key} ${pick}`),
     setValue: (key, value) => void calls.push(`setValue ${key} ${value.kind}:${value.value}`),
     setSecret: key => void calls.push(`setSecret ${key}`),
     createFromData: (name, body) =>
@@ -77,7 +73,9 @@ export function fakeGovernance(initial: McpSnapshot): FakeGovernance {
         `create ${name} ${body.entries.map(entry => `${entry.key}=${entry.value.value}`).join(',')}`,
       ),
     confirmCreate: () => void calls.push('confirmCreate'),
-    clear: key => void calls.push(`clear ${key}`),
+    setEnabled: (name, enabled) => void calls.push(`setEnabled ${name} ${String(enabled)}`),
+    remove: name => void calls.push(`remove ${name}`),
+    confirmAsset: name => void calls.push(`confirmAsset ${name}`),
     confirm: key => void calls.push(`confirm ${key}`),
     close: () => void calls.push('close'),
     Row: ({ rowKey }) => <li data-default-row={rowKey}>{`默认部件：${rowKey}`}</li>,

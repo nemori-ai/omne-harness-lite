@@ -116,6 +116,7 @@ it('R2 a pick writes at once, shows the new pick with its wait on that choice on
     ['自动'],
   )
   expect(row('调用权限').querySelector('fieldset')?.disabled).toBe(false)
+  expect(row('调用权限').querySelector('legend')?.className).toBe('sr-only')
   fireEvent.click(within(row('调用权限')).getByRole('radio', { name: '拒绝' }))
   await settle()
   expect(writes(fake)).toHaveLength(1)
@@ -216,7 +217,7 @@ it('R6 Escape backs out of the 清除 asked in place, focus goes back to the ⋯
   expect(fake.calls.some(call => call.operation === 'clear-setting')).toBe(false)
 })
 
-it('R7 a text written says 已保存 beside 设置, which is quiet again; a write the server finds unchanged says 没有变化 in that place; no notice box', async () => {
+it('R7 a text written says 已保存 on the line under 设置, which is quiet again, and the box keeps its place; a write the server finds unchanged says 没有变化 in that place; no notice box', async () => {
   const fake = await opened([ordinary('timezone', '时区', 'string')])
   const zone = within(row('时区'))
   const press = () => zone.getByRole('button', { name: '设置' }) as HTMLButtonElement
@@ -225,8 +226,10 @@ it('R7 a text written says 已保存 beside 设置, which is quiet again; a writ
   })
   fireEvent.click(zone.getByRole('button', { name: '设置' }))
   await answer(fake, 'set-setting', { outcome: 'succeeded', body: { revision: '4' } })
-  const beside = () => zone.getByRole('button', { name: '设置' }).parentElement!
+  const beside = () => row('时区').querySelector<HTMLElement>('.assets-setting-foot')!
   expect(within(beside()).getByRole('status').textContent).toBe('已保存')
+  const value = zone.getByRole('button', { name: '设置' }).parentElement!
+  expect(value.querySelector('[role="status"]')).toBeNull()
   await answer(fake, 'describe-setting', {
     outcome: 'succeeded',
     body: {
@@ -346,4 +349,22 @@ it("R13 once a confirmed clear lands and the ⋯ goes, focus is on the row's con
   })
   expect(within(row('调用权限')).queryByRole('button', { name: '更多' })).toBeNull()
   expect(document.activeElement).toBe(within(row('调用权限')).getByRole('radio', { name: '询问' }))
+})
+
+it('R-number a number item with no value has a number field and 设置, says 没有值 once, and writes what was typed as a number', async () => {
+  const fake = await opened([ordinary('connect-timeout', '连接超时', 'integer')])
+  const timeout = within(row('连接超时'))
+  const field = timeout.getByRole('textbox', { name: '连接超时：填一个数' }) as HTMLInputElement
+  expect(field.inputMode).toBe('decimal')
+  const control = row('连接超时').querySelector<HTMLElement>('.assets-setting-control')!
+  expect(within(control).getAllByText('没有值')).toHaveLength(1)
+  const press = () => timeout.getByRole('button', { name: '设置' }) as HTMLButtonElement
+  fireEvent.change(field, { target: { value: 'abc' } })
+  expect(press().disabled).toBe(true)
+  fireEvent.change(field, { target: { value: '30000' } })
+  fireEvent.click(press())
+  const call = await answer(fake, 'set-setting', { outcome: 'succeeded', body: { revision: '4' } })
+  expect(call.body).toMatchObject({
+    value: { kind: 'ordinary', value: { kind: 'number', lexeme: '30000' } },
+  })
 })

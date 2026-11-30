@@ -26,6 +26,7 @@ it('exports the pure functions of the contract', async () => {
     'isEngineName',
     'isInconvertibleReason',
     'isMediaKey',
+    'matchesMediaType',
     'modalityOf',
     'representationHolder',
     'sniffMediaType',

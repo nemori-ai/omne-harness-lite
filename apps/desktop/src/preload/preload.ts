@@ -1,3 +1,4 @@
+import { PREVIEW_IPC } from '../shared/preview-bridge.ts'
 import { contextBridge, ipcRenderer } from 'electron'
 import {
   VISUAL_IPC,
@@ -16,6 +17,20 @@ function installDesktopBridge(): void {
     // A live read can recover after document start.
   }
   const bridge: OmneDesktopBridge = {
+    async webPreview(command) {
+      try {
+        return await ipcRenderer.invoke(PREVIEW_IPC.web, command)
+      } catch {
+        return { kind: 'unavailable' }
+      }
+    },
+    async printPreview(input) {
+      try {
+        return await ipcRenderer.invoke(PREVIEW_IPC.print, input)
+      } catch {
+        return { kind: 'failed', reason: 'Printing is unavailable' }
+      }
+    },
     visual: {
       seed,
       read: readVisual,

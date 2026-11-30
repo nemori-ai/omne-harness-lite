@@ -27,6 +27,7 @@ import {
   ToolCallSlotContext,
   type ToolCallPart,
 } from './block-slot.ts'
+import { PreviewContext } from './preview.tsx'
 import { PartDrawContext } from './part-draw.ts'
 import {
   sessionTranscriptAgentMessage,
@@ -296,14 +297,30 @@ function MediaPart({ part }: { readonly part: Extract<Part, { kind: 'media' }> }
     : slot(part.media, part.source, placeholder)
 }
 
-function BubblePart({ part, live }: { readonly part: Part; readonly live: boolean }) {
+function BubblePart({
+  part,
+  live,
+  linked,
+}: {
+  readonly part: Part
+  readonly live: boolean
+  readonly linked: boolean
+}) {
+  const preview = useContext(PreviewContext)
+  const onLink = linked ? preview?.openLink : undefined
   switch (part.kind) {
     case 'text':
-      return <Prose text={part.text} isAnimating={live} />
+      return (
+        <Prose text={part.text} isAnimating={live} {...(onLink === undefined ? {} : { onLink })} />
+      )
     case 'named':
       return (
         <Disclosure label={`引用了 ${part.name}`}>
-          <Prose text={part.text} isAnimating={false} />
+          <Prose
+            text={part.text}
+            isAnimating={false}
+            {...(onLink === undefined ? {} : { onLink })}
+          />
         </Disclosure>
       )
     case 'media':
@@ -386,7 +403,14 @@ function Parts({
       {runsOf(parts).map(run => {
         if ('line' in run)
           return <LinePart key={run.key} part={run.line} live={live && run.key === last} />
-        const words = run.words.map(part => <BubblePart key={part.key} part={part} live={live} />)
+        const words = run.words.map(part => (
+          <BubblePart
+            key={part.key}
+            part={part}
+            live={live}
+            linked={role === 'assistant' || role === 'tool'}
+          />
+        ))
         return role === undefined ? (
           <div key={run.key} className="omne-process-reading">
             {words}

@@ -46,6 +46,7 @@ import type { Connectivity } from '../connectivity.ts'
 import { goHome } from './home.ts'
 import { useSlot, useWatched } from './hooks.ts'
 import { Item } from './item.tsx'
+import { keyOfAction } from './keys.ts'
 import { useSidebarFoldMotion, type SidebarWidth } from './sidebar-motion.ts'
 import {
   shellSidebar,
@@ -339,6 +340,7 @@ function TurnMark(props: { state: ShellState; expanded: boolean }) {
     <IconButton
       label={TURN_LABEL}
       tooltipSide={props.expanded ? 'top' : toward}
+      shortcut={keyOfAction(props.state, 'shell.turn-face')}
       className="shell-turn"
       data-turn=""
       {...shellSidebarTurn.props}
@@ -436,6 +438,7 @@ export function Sidebar(
           <IconButton
             label={expanded ? '收起侧栏' : '展开侧栏'}
             tooltipSide={towardOf(props.side)}
+            shortcut={keyOfAction(props.state, 'shell.sidebar')}
             className="shell-fold"
             {...shellSidebarFold.props}
             onClick={() => {

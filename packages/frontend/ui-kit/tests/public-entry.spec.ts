@@ -212,6 +212,8 @@ const REST = [
   'Table',
   'TableBody',
   'TableCell',
+  'TableHead',
+  'TableHeader',
   'TableRow',
   'Textarea',
   'ToldNote',

@@ -32,6 +32,7 @@ function open(content: Content, run: Run = RUNNING, session = 'ses_a'): Open {
     observation: { kind: 'live', generation: 1 },
     history: { reading: null, issued: 1, again: false, failure: null },
     revision: '1',
+    openedThrough: '1',
     content,
     inputs: [],
     notice: null,

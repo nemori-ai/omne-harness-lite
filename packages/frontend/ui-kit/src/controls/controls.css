@@ -7,6 +7,12 @@
   animation: none;
 }
 
+.omne-action-tooltip .omne-keycap {
+  margin-inline-start: var(--omne-space-inline);
+  border-color: currentColor;
+  color: inherit;
+}
+
 .omne-segmented {
   position: relative;
   display: inline-flex;

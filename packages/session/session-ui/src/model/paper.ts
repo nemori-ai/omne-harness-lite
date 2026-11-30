@@ -23,6 +23,7 @@ export type PaperElementSubject = Readonly<{ reference: PaperReference; frame: P
 export type PaperPickerSubject = Readonly<{
   query: string
   pick: (reference: PaperReference) => void
+  onSheet: (reference: PaperReference) => boolean
 }>
 
 export type ArchivedScan =

@@ -87,6 +87,9 @@ export type SessionBlockSubject = Readonly<{
   content: unknown
   /** Which representation the model read of this block in its latest request, when known. */
   read?: 'original' | 'fitted' | 'derived' | 'transcript'
+  preview?: true
+  openPreview?: () => void
+  openWeb?: (url: string) => void
 }>
 
 const BLOCK_EXAMPLE = [

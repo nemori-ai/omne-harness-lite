@@ -25,7 +25,6 @@ import type { ChoicesView } from '../model/offered-choices.ts'
 import { sessionHeaderWorkspace } from '../parts.ts'
 
 const NONE = '::none'
-const OPTION = 'omne-session-workspace-option'
 
 type Choices = Readonly<{ workspaces: readonly WorkspaceChoice[]; drbs: readonly DrbChoice[] }>
 type Option = Readonly<{
@@ -76,7 +75,7 @@ const resourceOf = (choices: Choices, picked: string): SelectedResource | null =
 
 function OptionItem({ option }: { readonly option: Option }) {
   return (
-    <SelectItem className={OPTION} value={option.value} disabled={option.disabled}>
+    <SelectItem value={option.value} disabled={option.disabled}>
       {option.label}
       {option.note === null ? null : (
         <span className="omne-session-workspace-note">（{option.note}）</span>
@@ -107,7 +106,7 @@ function ResourceSelect({
         <SelectValue>{shown}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        <SelectItem className={OPTION} value={NONE}>
+        <SelectItem value={NONE}>
           不选工作区
         </SelectItem>
         {choices.workspaces.map(choice => (

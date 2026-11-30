@@ -54,7 +54,7 @@ export {
   SheetTrigger,
 } from './controls/sheet.tsx'
 export { Switch } from './controls/switch.tsx'
-export { Table, TableBody, TableCell, TableRow } from './controls/table.tsx'
+export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './controls/table.tsx'
 export { Textarea } from './controls/textarea.tsx'
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './controls/tooltip.tsx'
 
@@ -85,6 +85,7 @@ export { ActionTooltip, AppTooltipProvider, IconButton } from './patterns/icon-b
 export {
   InlineNotice,
   type InlineNoticeProps,
+  type NoticeTone,
   type NoticeAction,
 } from './patterns/inline-notice.tsx'
 export { LoadingIndicator, LoadingState, useLoopPause } from './patterns/loading-state.tsx'

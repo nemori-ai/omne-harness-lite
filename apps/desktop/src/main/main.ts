@@ -1,3 +1,4 @@
+import { installPreviewHost } from './preview-host.ts'
 import { writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -277,6 +278,8 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
       preload: fileURLToPath(new URL('../preload/preload.cjs', import.meta.url)),
       background: pageBackground(visual.theme(), nativeTheme.shouldUseDarkColors),
     })
+    const stopPreview = installPreviewHost(ipcMain, () => window)
+    opened.once('closed', stopPreview)
     watchMainWindow(opened, figure)
     opened.on('closed', () => {
       if (window === opened) window = undefined

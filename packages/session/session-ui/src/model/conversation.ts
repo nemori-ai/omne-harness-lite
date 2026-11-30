@@ -379,15 +379,16 @@ const markerItem =
   (label: string): ItemFrom =>
   (_walk, entry) => ({ kind: 'marker', key: entry.entryId, label, failedRun: null })
 
-/** A system command a member gave: written as the person typed it, its result in what follows. */
+/** A system command a member gave: on the person's side, as they typed it; its result in what follows. */
 const commandItem: ItemFrom = (walk, entry) => {
   const { payload } = entry
   const name = isRecord(payload) ? textOf(payload['name']) : undefined
   const args = isRecord(payload) ? (textOf(payload['args']) ?? '') : ''
   if (name === undefined) return unknownItem(walk, entry)
   const short = name.slice(name.lastIndexOf(':') + 1)
-  const label = `执行了 /${short}${args === '' ? '' : ` ${args}`}`
-  return { kind: 'marker', key: entry.entryId, label, failedRun: null }
+  const text = `/${short}${args === '' ? '' : ` ${args}`}`
+  const key = entry.entryId
+  return { kind: 'message', key, role: 'user', parts: [{ kind: 'text', key, text }], live: false }
 }
 
 /** The session froze: which resident tool lost the shape it was adopted with; the session takes no new turn after it. */

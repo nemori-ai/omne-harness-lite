@@ -387,3 +387,45 @@ describe('a crash of the process (C8)', () => {
     expect(await w.liveKeys()).toEqual([])
   })
 })
+
+it('holds published UTF-8 files and opaque bytes without changing their content', async () => {
+  for (const [mediaType, bytes] of [
+    ['text/markdown', new TextEncoder().encode('# Report')],
+    ['text/html', new TextEncoder().encode('<h1>Report</h1>')],
+    ['application/octet-stream', new Uint8Array([0, 255, 1])],
+  ] as const) {
+    const w = world()
+    const put = ok(
+      await w.media.custody.put({
+        tenant: T1,
+        mediaType,
+        bytes: chunks(bytes),
+        holder: holder('published'),
+      }),
+    )
+    expect(put.facts).toEqual({ kind: 'file' })
+    expect(
+      ok(await w.media.variants.open({ tenant: T1, ref: put.ref, target: null })).bytes,
+    ).toEqual(bytes)
+    expect(ok(await w.media.custody.describe({ tenant: T1, ref: put.ref })).state).toBe('held')
+  }
+})
+
+it('refuses malformed UTF-8 and invalid JSON before publishing', async () => {
+  const w = world()
+  for (const [mediaType, bytes] of [
+    ['text/markdown', new Uint8Array([255])],
+    ['application/json', new TextEncoder().encode('{broken')],
+  ] as const)
+    expect(
+      failureOf(
+        await w.media.custody.put({
+          tenant: T1,
+          mediaType,
+          bytes: chunks(bytes),
+          holder: holder('published'),
+        }),
+      ),
+    ).toBe('type-mismatch')
+  expect(await w.liveKeys()).toEqual([])
+})
