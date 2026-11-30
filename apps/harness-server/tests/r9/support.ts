@@ -527,6 +527,7 @@ export function operatorLayer(options: {
       { kind: 'replace', id: 'goal', config: { policy: GOAL_POLICY } },
       { kind: 'replace', id: 'goal-decisions', config: { pollMs: 20, deadlineMs: 30_000 } },
       { kind: 'replace', id: 'canvas', config: { policy: CANVAS_POLICY } },
+      { kind: 'replace', id: 'drb', config: { kindTimeoutMs: 10_000 } },
       { kind: 'replace', id: 'workspace', config: { node: 'local' } },
       {
         kind: 'replace',

@@ -5,6 +5,7 @@ import { agentClock } from './agent-clock.ts'
 import { agentHostPrincipal } from './agent-host-principal.ts'
 import { cursorSigning } from './cursor-signing.ts'
 import { dispatchPrincipal } from './dispatch-principal.ts'
+import { drbPrincipal } from './drb-principal.ts'
 import { goalPrincipal } from './goal-principal.ts'
 import { notificationPrincipal } from './notification-principal.ts'
 import { schedulePrincipal } from './schedule-principal.ts'
@@ -39,6 +40,7 @@ export const entryObjects: readonly EntryObjectModule[] = [
   goalPrincipal,
   schedulePrincipal,
   notificationPrincipal,
+  drbPrincipal,
   toolReleaseRegistrant,
   toolContributionAuthority,
   toolClock,

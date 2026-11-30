@@ -536,6 +536,16 @@
       "config": {}
     },
     {
+      "id": "drb",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "drb-session",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "server-entry",
       "plugin": "stubPlugin",
       "config": {}

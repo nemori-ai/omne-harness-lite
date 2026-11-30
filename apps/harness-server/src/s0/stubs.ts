@@ -123,6 +123,12 @@ const TABLE: Readonly<Record<string, Entry>> = {
   },
   'session-canvas': { provides: [], injects: ['dynamis', 'canvas'] },
   'media-canvas': { provides: [], injects: ['dynamis', 'canvas'] },
+  drb: {
+    provides: ['drb', 'drbResources', 'drbPorts', 'drbChanges'],
+    injects: ['storage', 'dynamis', 'tenantDomainLookup'],
+    phase: 'composition',
+  },
+  'drb-session': { provides: [], injects: ['drbPrincipal'], phase: 'composition' },
   usage: { provides: ['usage', 'usageSources'], injects: ['dynamis'] },
   'usage-adapters': { provides: ['usageSessionScope'], injects: ['usageSources'] },
   'usage-access': { injects: ['accessRegistry', 'principalIssuer'] },

@@ -841,6 +841,9 @@ importers:
       '@omne-harness/drb-cordis-contract':
         specifier: workspace:*
         version: link:../../packages/drb/drb-cordis-contract
+      '@omne-harness/drb-local':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb-local
       '@omne-harness/dynamis':
         specifier: workspace:*
         version: link:../../packages/dynamis/dynamis
@@ -1346,6 +1349,9 @@ importers:
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../packages/common/content-block
+      '@omne-harness/drb':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb
       '@omne-harness/goal-protocol':
         specifier: workspace:*
         version: link:../../packages/goal/goal-protocol

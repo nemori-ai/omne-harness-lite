@@ -169,7 +169,7 @@ describe('the coding entry of the release mapping', () => {
   it('tells the model to read how far its files reach from the working directory block, holds no value of the rule, and does not call the directory an authorized workspace', () => {
     const environment = instructions.find(section => section.id === 'environment')?.text ?? ''
     expect(environment).toContain('session.working-directory')
-    for (const field of ['"files.read"', '"files.write"', '"unusable"'])
+    for (const field of ['"files.read"', '"files.write"', '"unusable"', '"drb"', '"roots"'])
       expect(environment).toContain(field)
     expect(environment).toContain('A side that is not there has no limit')
     // The rule's values live in the block, not in the prompt.
