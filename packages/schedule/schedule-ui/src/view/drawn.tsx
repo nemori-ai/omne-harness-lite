@@ -26,11 +26,7 @@ export function Drawn<T>({
 }>): ReactNode {
   switch (reading.kind) {
     case 'reading':
-      return (
-        <p>
-          <LoadingState label="读取中" />
-        </p>
-      )
+      return <LoadingState label="读取中" />
     case 'read':
       return children(reading.value)
     case 'refused':

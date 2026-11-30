@@ -147,6 +147,34 @@ it('S1 a jump that names a Job opens the page on that Job, and 回到日程 goes
   expect(fake.calls.map(call => call.operation)).toContain('list-schedules')
 })
 
+it('S1b a jump to a Job of a schedule that has ended opens the whole span, so 回到日程 shows that schedule', async () => {
+  const { fake } = await jumped(JOB)
+  const mine = await fake.next('read-job')
+  await answer(mine, { outcome: 'succeeded', body: JOB })
+  const record = await fake.next('read-schedule')
+  expect(record.body).toMatchObject({ schedule: 'sch_monthly' })
+  await answer(record, { outcome: 'succeeded', body: { ...DETAIL, control: 'exhausted' } })
+  const lists = fake.calls.filter(call => call.operation === 'list-schedules')
+  expect(lists.at(-1)?.body).toMatchObject({ terminal: true })
+  await answer(lists.at(-1)!, {
+    outcome: 'succeeded',
+    body: { items: [{ ...DETAIL, control: 'exhausted' }], next: null },
+  })
+  fireEvent.click(screen.getByRole('button', { name: '回到日程' }))
+  expect(screen.getByRole('button', { name: /^月报提醒/ })).toBeTruthy()
+  expect(
+    screen.getByRole('button', { name: '全部，含已结束的' }).getAttribute('aria-pressed'),
+  ).toBe('true')
+})
+
+it('S1c a jump to a Job of a schedule still current keeps the current span', async () => {
+  const { fake } = await jumped(JOB)
+  await answer(await fake.next('read-job'), { outcome: 'succeeded', body: JOB })
+  await answer(await fake.next('read-schedule'), { outcome: 'succeeded', body: DETAIL })
+  const lists = fake.calls.filter(call => call.operation === 'list-schedules')
+  expect(lists.map(call => (call.body as { terminal: boolean }).terminal)).toEqual([false])
+})
+
 it('S2 打开会话 jumps to the session, at the run the work began in', async () => {
   const { navigate } = await jumped(JOB)
   const offered = screen.getAllByRole('button', { name: '打开会话' })

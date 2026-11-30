@@ -5,6 +5,7 @@ import {
   Button,
   FactList,
   FactRow,
+  Field,
   InlineNotice,
   Input,
   LoadingIndicator,
@@ -17,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@omne-harness/ui-kit'
-import { useState, type JSX } from 'react'
+import { useEffect, useId, useRef, useState, type JSX } from 'react'
 import { READING, readOnce, useReading, type Reading } from '../model/reading.ts'
 import {
   calendarEnvironment,
@@ -121,81 +122,141 @@ function CalendarFacts({
 }
 
 const EFFECTIVE = '::effective'
+const DATE_PROBLEM = '日期要写成「年-月-日」，而且这一天要存在。'
+
+/** Whether a date as typed names a day that exists: four-digit year, month and day, each in range. */
+export function isDay(text: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
+  if (match === null) return false
+  const [year, month, day] = match.slice(1).map(Number) as [number, number, number]
+  const at = new Date(Date.UTC(year, month - 1, day))
+  return at.getUTCFullYear() === year && at.getUTCMonth() === month - 1 && at.getUTCDate() === day
+}
 
 function DayLookup({
   client,
   tenant,
   calendars,
 }: Readonly<{ client: Client; tenant: TenantId; calendars: readonly string[] }>): JSX.Element {
+  const id = useId()
   const [date, setDate] = useState('')
   const [calendar, setCalendar] = useState(EFFECTIVE)
   const [version, setVersion] = useState('')
   const [answer, setAnswer] = useState<Reading<DayAnswer> | undefined>(undefined)
+  const [problem, setProblem] = useState<string | undefined>(undefined)
+  const field = useRef<HTMLInputElement>(null)
+  const result = useRef<HTMLDivElement>(null)
   const asking = answer?.kind === 'reading'
+  const arrived = answer !== undefined && answer.kind !== 'reading'
+  useEffect(() => {
+    if (arrived) result.current?.scrollIntoView({ block: 'nearest' })
+  }, [answer, arrived])
   const named =
     calendar === EFFECTIVE
       ? {}
       : { calendar, ...(version.trim() === '' ? {} : { version: version.trim() }) }
   const ask = async () => {
+    const day = date.trim()
+    if (!isDay(day)) {
+      setAnswer(undefined)
+      setProblem(DATE_PROBLEM)
+      field.current?.focus()
+      return
+    }
+    setProblem(undefined)
     setAnswer(READING)
-    setAnswer(
-      await readOnce<DayAnswer>(() =>
-        client.answer({ tenant, question: { kind: 'day', date }, ...named }),
-      ),
+    const reading = await readOnce<DayAnswer>(() =>
+      client.answer({ tenant, question: { kind: 'day', date: day }, ...named }),
     )
+    if (reading.kind === 'refused' && fieldProblem(reading.outcome, reading.body)) {
+      setAnswer(undefined)
+      setProblem(DATE_PROBLEM)
+      field.current?.focus()
+      return
+    }
+    setAnswer(reading)
   }
+  const specific = calendar !== EFFECTIVE
   return (
     <div className="calendar-lookup" {...calendarLookup.props}>
       <form
         className="calendar-lookup-form"
+        noValidate
         onSubmit={event => {
           event.preventDefault()
           void ask()
         }}
       >
-        <Input
-          aria-label="日期"
-          placeholder="年-月-日，例如 2026-10-10"
-          value={date}
-          onChange={event => setDate(event.target.value)}
-        />
-        <Select value={calendar} onValueChange={setCalendar}>
-          <SelectTrigger aria-label="按哪份日历" size="sm">
-            <SelectValue>{calendar === EFFECTIVE ? '生效的日历' : titleOf(calendar)}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={EFFECTIVE}>生效的日历</SelectItem>
-            {calendars.map(item => (
-              <SelectItem key={item} value={item}>
-                {titleOf(item)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {calendar !== EFFECTIVE && (
+        <Field id={`${id}-date`} label="日期">
           <Input
-            aria-label="版本"
-            placeholder="版本，不填用当前版本"
-            value={version}
-            onChange={event => setVersion(event.target.value)}
+            ref={field}
+            id={`${id}-date`}
+            placeholder="年-月-日，例如 2026-10-10"
+            value={date}
+            aria-invalid={problem !== undefined}
+            {...(problem === undefined ? {} : { 'aria-describedby': `${id}-problem` })}
+            onChange={event => {
+              setDate(event.target.value)
+              setProblem(undefined)
+            }}
           />
-        )}
+        </Field>
+        <Field id={`${id}-calendar`} label="按哪份日历">
+          <Select value={calendar} onValueChange={setCalendar}>
+            <SelectTrigger id={`${id}-calendar`} size="sm">
+              <SelectValue>{specific ? titleOf(calendar) : '生效的日历'}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={EFFECTIVE}>生效的日历</SelectItem>
+              {calendars.map(item => (
+                <SelectItem key={item} value={item}>
+                  {titleOf(item)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <div
+          className="calendar-lookup-version"
+          data-away={specific ? undefined : ''}
+          inert={!specific}
+        >
+          <Field id={`${id}-version`} label="版本">
+            <Input
+              id={`${id}-version`}
+              placeholder="不填用当前版本"
+              value={version}
+              onChange={event => setVersion(event.target.value)}
+            />
+          </Field>
+        </div>
         <Button type="submit" disabled={date.trim() === '' || asking} {...calendarLookupAsk.props}>
           {asking && <LoadingIndicator size="sm" />}查
         </Button>
       </form>
-      {answer?.kind === 'read' && <DayResult answer={answer.value} />}
-      {(answer?.kind === 'refused' || answer?.kind === 'unreadable') && (
-        <ReadNotice reading={answer} reread={() => void ask()} refused={dayRefusal} />
+      {problem === undefined ? null : (
+        <p id={`${id}-problem`} className="calendar-lookup-problem">
+          {problem}
+        </p>
       )}
+      <div ref={result} className="calendar-lookup-result">
+        {answer?.kind === 'read' && <DayResult answer={answer.value} />}
+        {(answer?.kind === 'refused' || answer?.kind === 'unreadable') && (
+          <ReadNotice reading={answer} reread={() => void ask()} refused={dayRefusal} />
+        )}
+      </div>
     </div>
   )
 }
 
+/** A refusal that is about the date as typed, said on the field rather than under the form. */
+function fieldProblem(outcome: string, body: unknown): boolean {
+  return outcome === 'invalid' && (body as { reason?: string } | undefined)?.reason !== 'timezone'
+}
+
 function dayRefusal(outcome: string, body: unknown): string {
   const reason = (body as { reason?: string } | undefined)?.reason
-  if (outcome === 'invalid')
-    return reason === 'timezone' ? '当前时区不合法。' : '日期要写成「年-月-日」，而且这一天要存在。'
+  if (outcome === 'invalid') return reason === 'timezone' ? '当前时区不合法。' : DATE_PROBLEM
   if (reason === 'coverage')
     return '这一天不在所选日历与版本的覆盖范围里（版本不存在也是这样），不猜。'
   if (reason === 'environment') return '当前设置选的日历不在供应里。'
