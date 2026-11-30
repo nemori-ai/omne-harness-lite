@@ -45,6 +45,7 @@ import { deviceViewRoute } from './device-view.ts'
 import { openLookWindow } from './look-window.ts'
 import { developmentHost } from './dev-host.ts'
 import { deviceFigure } from './device-figure.ts'
+import { keptFile, openWidgetHost, type WidgetHostWindow } from './widget-window.ts'
 import { deviceScreenRoute } from './device-screen.ts'
 import { createLogger, type Logger } from './log.ts'
 import { tryCandidate } from './page-candidate.ts'
@@ -147,6 +148,15 @@ function setAppMenu(): void {
   )
 }
 
+function deskWidgets(cookies: Electron.Cookies, log: Logger): WidgetHostWindow | undefined {
+  if (process.platform !== 'darwin') return undefined
+  return openWidgetHost(
+    keptFile(join(app.getPath('userData'), 'desk-widgets.json'), log),
+    cookies,
+    log,
+  )
+}
+
 async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
   await app.whenReady()
   setAppMenu()
@@ -224,6 +234,7 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     started,
   )
   const figure = deviceFigure(deviceFigureDeps(() => window))
+  let widgets: WidgetHostWindow | undefined
   serveAppProtocol(appSession, {
     upstream: forwarding.fetch,
     cookies,
@@ -231,6 +242,7 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     local: firstRoute([
       updates.route,
       figure.route,
+      request => widgets?.desk.route(request),
       deviceViewRoute({ open: openLookWindow, deadlineMs: settings.mountMs }),
       deviceShotRoute(() => {
         const shown = window
@@ -270,6 +282,7 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
   }
   install(process.argv)
   watchMainWindow(window, figure)
+  widgets = deskWidgets(appSession.cookies, log)
   checkCookieKey(log, cookieKey)
   window.on('closed', () => {
     window = undefined
@@ -287,6 +300,7 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     quitting = true
     event.preventDefault()
     visual.retryPending()
+    widgets?.close()
     stopLook()
     void Promise.allSettled([forwarding.shutdown(), flushForQuit(appSession.cookies, log)]).finally(
       () => app.quit(),

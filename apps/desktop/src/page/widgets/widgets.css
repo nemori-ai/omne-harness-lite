@@ -1,0 +1,55 @@
+@import '@omne-harness/ui-kit/styles.css';
+
+@layer omne-builtin {
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    background: var(--omne-surface, Canvas);
+    color: var(--omne-ink-primary, CanvasText);
+    font-family: var(--omne-font-ui, system-ui);
+  }
+
+  .widget-frame {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    height: 100vh;
+  }
+
+  .widget-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--omne-space-inline);
+    min-height: var(--omne-control-height);
+    padding-inline: var(--omne-space-inline);
+    border-bottom: 1px solid var(--omne-line-subtle, GrayText);
+    user-select: none;
+  }
+
+  .widget-title {
+    font-weight: var(--omne-weight-strong, 600);
+    white-space: nowrap;
+  }
+
+  .widget-source {
+    overflow: clip;
+    overflow-clip-margin: var(--omne-ring-room);
+    color: var(--omne-ink-faint, GrayText);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .widget-close {
+    margin-inline-start: auto;
+  }
+
+  .widget-face {
+    overflow: clip;
+    overflow-clip-margin: var(--omne-ring-room);
+    padding: var(--omne-space-inline);
+  }
+
+  .widget-unreadable {
+    color: var(--omne-ink-muted, GrayText);
+  }
+}

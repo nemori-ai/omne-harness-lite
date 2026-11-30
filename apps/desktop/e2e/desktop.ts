@@ -3,6 +3,7 @@ import { cpSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   _electron as electron,
+  expect,
   type ElectronApplication,
   type Page,
   test as base,
@@ -66,6 +67,14 @@ export function targetProcesses(target: Target): number[] {
   return appProcesses(command, processDir)
 }
 
+/** The main window: the first window that is not the widget host page, the desk layer or a widget. */
+async function mainWindowOf(app: ElectronApplication): Promise<Page> {
+  const other = /\/(widget|desk|shot)\.html|^about:blank$/u
+  const find = () => app.windows().find(page => page.url() !== '' && !other.test(page.url()))
+  await expect.poll(() => find() !== undefined, { timeout: 60_000 }).toBe(true)
+  return find() as Page
+}
+
 export type Launched = Readonly<{
   app: ElectronApplication
   page: Page
@@ -121,7 +130,7 @@ async function launch(
     })
     if (main.pid !== launcher.pid && (process.platform !== 'win32' || main.startedAt === undefined))
       throw new Error('cannot verify the identity of the launched Electron main process')
-    const page = await app.firstWindow()
+    const page = await mainWindowOf(app)
     const reported = await app.evaluate(() => globalThis.desktopBuildProfile)
     if (reported !== 'test')
       throw new Error(`the app reports build profile ${reported}, expected test`)
