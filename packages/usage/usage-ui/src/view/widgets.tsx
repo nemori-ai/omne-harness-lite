@@ -117,13 +117,11 @@ function Waiting<T>({
   )
 }
 
-const costOf = (result: QueryResult): string | null => {
+/** Nothing was spent only where the usage it is reckoned on is known: with the tokens unknown, so is the cost. */
+const costOf = (result: QueryResult, reckoned: boolean): string | null => {
   const sums = result.total.cost.sums.filter(sum => sum.known !== '0')
-  return sums.length === 0
-    ? result.total.cost.unknown > 0
-      ? null
-      : formatAmount('0', 'USD')
-    : sums.map(sum => formatAmount(sum.known, sum.unit)).join(' + ')
+  if (sums.length > 0) return sums.map(sum => formatAmount(sum.known, sum.unit)).join(' + ')
+  return reckoned && result.total.cost.unknown === 0 ? formatAmount('0', 'USD') : null
 }
 
 type Figure = Readonly<{ label: string; value: string | null; detail?: string }>
@@ -132,15 +130,16 @@ function figuresOf(result: QueryResult): readonly Figure[] {
   const model = result.groups.find(cell => cell.key[0] === 'model')?.measures
   const { tokens, rates, duration, cost } = result.total
   const total = [tokens.input, tokens.output].map(valueOf)
+  const reckoned = total.some(part => part !== null)
   return [
     {
       label: '费用',
-      value: costOf(result),
+      value: costOf(result, reckoned),
       ...(cost.unknown > 0 ? { detail: `${cost.unknown} 笔未知` } : {}),
     },
     {
       label: 'Token（输入与输出）',
-      value: total.every(part => part === null)
+      value: !reckoned
         ? null
         : formatNumber(
             total.reduce<number>((sum, part) => sum + (part ?? 0), 0),

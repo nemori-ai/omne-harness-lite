@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   pluginImpact,
   pluginPlacement,
+  type ClientTold,
   type KnownPoint,
   type PluginHeld,
 } from '@omne-harness/plugin-host-local'
@@ -106,7 +107,7 @@ describe('what publishing a plugin would change', () => {
       points: POINTS,
     })
     expect(lines(answer)).toEqual([
-      '! shell.part-style / session.composer.send   → conflict with plugin round (same tenant). Neither would be in effect; the built-in would show.',
+      '! shell.part-style / session.composer.send   → conflict with plugin round (same tenant). Neither would be in effect.',
       '~ round: shell.part-style / session.composer.send   in effect → conflict',
     ])
     expect(answer.advice).toBe('Disable round first, or leave this member out.')
@@ -391,7 +392,7 @@ describe('what disabling, removing or enabling a held plugin would change', () =
       points: POINTS,
     })
     expect(lines(answer)[0]).toBe(
-      '! shell.part-style / session.composer.send   → conflict with plugin round (same tenant). Neither would be in effect; the built-in would show.',
+      '! shell.part-style / session.composer.send   → conflict with plugin round (same tenant). Neither would be in effect.',
     )
   })
 })
@@ -465,13 +466,60 @@ describe('where a held plugin is placed now', () => {
       server: null,
     })
     expect(answer.places.map(place => [place.standing, place.says])).toEqual([
-      ['not in effect', 'the client could not load it'],
-      ['not in effect', 'the client could not load it'],
+      ['not in effect', 'the client could not load it: card.js threw: TypeError'],
+      ['not in effect', 'the client could not load it: card.js threw: TypeError'],
     ])
     expect(answer.clients).toEqual([
       { label: 'desktop-1, connected', says: 'failed: card.js threw: TypeError' },
     ])
     expect(answer.advice).toBe('Fix the file and publish again, or disable it.')
+  })
+
+  it('is told by the clients whose shell carries the member: one that does not carry it has no say (UR-0597, UR-0651)', () => {
+    const page = { point: 'shell.pages', key: '', id: 'notes', module: 'page.js', export: 'page' }
+    const timer = { point: 'desk.widget', key: 'pomodoro.timer', module: 't.js', export: 't' }
+    const notes = manifest('notes', [page, timer])
+    const main = { client: 'main-1', state: 'loaded', reason: null, notCarried: [timer] } as const
+    const widgets = {
+      client: 'widgets-1',
+      state: 'loaded',
+      reason: null,
+      notCarried: [page],
+    } as const
+    const told = (clients: readonly ClientTold[]) =>
+      pluginPlacement({
+        name: 'notes',
+        manifest: notes,
+        enabled: true,
+        held: [],
+        clients,
+        server: null,
+      }).places.map(place => [place.point, place.standing, place.says])
+    expect(told([main, widgets])).toEqual([
+      ['shell.pages', 'in effect', ''],
+      ['desk.widget', 'in effect', ''],
+    ])
+    expect(told([main, { client: 'widgets-1', state: null, reason: null }])).toEqual([
+      ['shell.pages', 'in effect', ''],
+      ['desk.widget', 'not known', 'a client has not loaded it yet'],
+    ])
+    const broken = {
+      ...widgets,
+      state: 'failed',
+      reason: 't.js exports no function named t',
+    } as const
+    expect(told([main, broken])).toEqual([
+      ['shell.pages', 'in effect', ''],
+      [
+        'desk.widget',
+        'not in effect',
+        'the client could not load it: t.js exports no function named t',
+      ],
+    ])
+    expect(told([main])).toEqual([
+      ['shell.pages', 'in effect', ''],
+      ['desk.widget', 'not known', 'no connected client carries this point'],
+    ])
   })
 
   it('is stopped where the app did not come up with it', () => {
@@ -508,7 +556,7 @@ describe('where a held plugin is placed now', () => {
       code: false,
       key: 'session.composer.send',
       standing: 'conflict',
-      says: 'with plugin round; neither is in effect, the built-in shows',
+      says: 'with plugin round; neither is in effect',
     })
     expect(answer.places[1]?.standing).toBe('in effect')
   })

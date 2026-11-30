@@ -410,7 +410,7 @@ const HELPERS = `
     [...document.querySelectorAll('section[data-page=conversation]:not([hidden]) header button[aria-controls]')]
       .find(button => button.textContent.trim() === 'Agent')
   const bubble = () => document.querySelector('.omne-session-side[data-presentation=bubble]')
-  /** Where the page is wide enough at this size (1160 × the size factor), the side content docks instead. */
+  /** Where the page is wide enough at this size (832 × the size factor), the side content docks instead. */
   const docked = () => document.querySelector(
     'section[data-page=conversation]:not([hidden]) .omne-session-side[data-presentation=docked][data-open=true]')
   const openSide = async () => {

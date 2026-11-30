@@ -3,29 +3,33 @@ import { InlineNotice } from '@omne-harness/ui-kit'
 
 export const ITEM_FAILED_TEXT = '这一块读不出'
 
-type BoundaryProps = Readonly<{ resetKey: string; fallback: ReactNode; children: ReactNode }>
+type Failed = (error: unknown) => ReactNode
 
-type BoundaryState = Readonly<{ failed: boolean; resetKey: string }>
+type BoundaryProps = Readonly<{ resetKey: string; fallback: Failed; children: ReactNode }>
+
+type BoundaryState = Readonly<{ failed: boolean; error: unknown; resetKey: string }>
 
 class ItemBoundary extends Component<BoundaryProps, BoundaryState> {
   constructor(props: BoundaryProps) {
     super(props)
-    this.state = { failed: false, resetKey: props.resetKey }
+    this.state = { failed: false, error: undefined, resetKey: props.resetKey }
   }
 
-  static getDerivedStateFromError(): Partial<BoundaryState> {
-    return { failed: true }
+  static getDerivedStateFromError(error: unknown): Partial<BoundaryState> {
+    return { failed: true, error }
   }
 
   static getDerivedStateFromProps(
     props: BoundaryProps,
     state: BoundaryState,
   ): BoundaryState | null {
-    return props.resetKey === state.resetKey ? null : { failed: false, resetKey: props.resetKey }
+    return props.resetKey === state.resetKey
+      ? null
+      : { failed: false, error: undefined, resetKey: props.resetKey }
   }
 
   override render(): ReactNode {
-    return this.state.failed ? this.props.fallback : this.props.children
+    return this.state.failed ? this.props.fallback(this.state.error) : this.props.children
   }
 }
 
@@ -43,16 +47,41 @@ export type ItemProps = Readonly<{
   scope?: string | undefined
   subject?: string
   quiet?: boolean
+  failed?: Failed
   render: () => ReactNode
 }>
 
 export function Item(props: ItemProps) {
+  const fallback: Failed = props.failed ?? (() => (props.quiet === true ? null : failedNotice))
   return (
-    <ItemBoundary
-      resetKey={JSON.stringify([props.scope, props.subject])}
-      fallback={props.quiet === true ? null : failedNotice}
-    >
+    <ItemBoundary resetKey={JSON.stringify([props.scope, props.subject])} fallback={fallback}>
       <Rendered render={props.render} />
     </ItemBoundary>
+  )
+}
+
+export const pageFailedText = (title: string): string => `「${title}」这一页读不出。`
+
+const errorText = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
+
+/** A page that broke says which page, keeps what was thrown under 详情, and gives the way to the home. */
+export function PageFailed(props: {
+  title: string
+  error: unknown
+  home: Readonly<{ title: string; go: () => void }> | undefined
+}): ReactNode {
+  const { title, error, home } = props
+  return (
+    <InlineNotice
+      tone="danger"
+      role="status"
+      className="shell-page-failed"
+      still
+      detail={errorText(error)}
+      {...(home !== undefined && { action: { label: `去${home.title}`, onClick: home.go } })}
+    >
+      {pageFailedText(title)}
+    </InlineNotice>
   )
 }

@@ -38,6 +38,7 @@ import {
   ValuePill,
   formatInstant,
   formatRelative,
+  ConversationIcon,
 } from '../src/index.ts'
 import { CopyButton } from '../src/patterns/ai/copy-button.tsx'
 import { Shimmer } from '../src/patterns/ai/shimmer.tsx'
@@ -170,14 +171,18 @@ it('Disclosure folds and unfolds its content and keeps aria-expanded true to it'
   expect(trigger.getAttribute('aria-expanded')).toBe('false')
 })
 
-it('EmptyState shows one sentence, a hint and an action', () => {
-  render(
+it('EmptyState shows the icon of the thing on the paper, one sentence, a hint and an action', () => {
+  const { container } = render(
     <EmptyState
+      icon={ConversationIcon}
       title="还没有会话"
       hint="新建一个开始"
       action={<button type="button">新建</button>}
     />,
   )
+  expect(
+    container.querySelector('.empty-state > .empty-state-mark:first-child > svg'),
+  ).not.toBeNull()
   expect(screen.getByText('还没有会话').className).toContain('empty-state-title')
   expect(screen.getByText('新建一个开始')).toBeTruthy()
   expect(screen.getByRole('button', { name: '新建' })).toBeTruthy()

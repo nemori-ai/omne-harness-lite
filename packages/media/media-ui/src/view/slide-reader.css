@@ -2,17 +2,22 @@
 @layer omne-builtin {
   .omne-slide-reader {
     container-type: inline-size;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
     min-width: 0;
+    min-height: 0;
     background: var(--omne-surface-panel-soft);
     border: 1px solid var(--omne-line-subtle);
   }
   .omne-slide-layout {
     display: flex;
+    flex: 1 1 0;
     min-width: 0;
+    min-height: 0;
   }
   .omne-slide-thumbnails {
     flex: 0 0 calc(var(--omne-control-height) * 4);
-    max-height: 65vh;
     overflow: auto;
     padding: var(--omne-space-inline);
     border-right: 1px solid var(--omne-line-subtle);
@@ -42,8 +47,11 @@
     background: var(--omne-surface-page);
   }
   .omne-slide-workspace {
+    display: flex;
     flex: 1;
+    flex-direction: column;
     min-width: 0;
+    min-height: 0;
     padding: var(--omne-space-block);
   }
   .omne-slide-position {
@@ -58,8 +66,8 @@
     transform: rotate(180deg);
   }
   .omne-slide-stage {
-    height: 60vh;
-    min-height: calc(var(--omne-control-height) * 6);
+    flex: 1 1 0;
+    min-height: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -82,22 +90,10 @@
     max-height: 100%;
     object-fit: contain;
   }
+  /* A narrow reader gives its width to the slide: the thumbnails go, the page buttons and the wheel still turn. */
   @container (max-width: 32rem) {
-    .omne-slide-layout {
-      flex-direction: column;
-    }
     .omne-slide-thumbnails {
-      display: flex;
-      flex-basis: auto;
-      overflow-x: auto;
-      border-right: 0;
-      border-bottom: 1px solid var(--omne-line-subtle);
-    }
-    .omne-slide-thumbnail {
-      flex: 0 0 calc(var(--omne-control-height) * 3);
-    }
-    .omne-slide-stage {
-      height: 45vh;
+      display: none;
     }
     .omne-slide-workspace {
       padding: var(--omne-space-inline);

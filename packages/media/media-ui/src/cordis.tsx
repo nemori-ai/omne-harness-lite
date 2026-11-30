@@ -12,6 +12,7 @@ import {
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { useMemo, type ReactNode } from 'react'
 import type { PrintDocument } from './model/preview-document.ts'
+import type { PdfData } from './view/pdf-pages.tsx'
 import type { Drafts } from './model/attachment-tray.ts'
 import { MEDIA_OBJECT, type PlacedReference, type Placing } from './model/files-intake.ts'
 import { createPictureIntake, type PictureIntake } from './model/picture-intake.ts'
@@ -62,6 +63,7 @@ export type MediaCanvasIntakeSubject = Readonly<{
 
 export type MediaUiOptions = Readonly<{
   printDocument?: PrintDocument
+  pdfData?: PdfData
   composerAttachments?: PointSink<MediaDraftSubject>
   block?: RenderPointSink<MediaBlockSubject>
   fileName?: RenderPointSink<Pick<MediaBlockSubject, 'session' | 'message' | 'block' | 'content'>>
@@ -143,6 +145,7 @@ export function createMediaUiModule(options: MediaUiOptions = {}) {
                 openPreview={subject.openPreview}
                 openWeb={subject.openWeb}
                 printDocument={options.printDocument}
+                pdfData={options.pdfData}
               />
             )}
           </Scoped>

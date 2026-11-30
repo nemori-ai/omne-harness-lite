@@ -11,7 +11,7 @@ import { ITEM_FAILED_TEXT } from '../src/page/shell/item.tsx'
 import { activeSeat } from '../src/page/shell/seats.ts'
 import { bindActionKeys } from '../src/page/shell/dispatch.ts'
 import { faceActions } from '../src/page/shell/layout-actions.ts'
-import { FACE_TEXT } from '../src/page/shell/shell.tsx'
+import { FACE_TEXT, TO_FRONT_LABEL } from '../src/page/shell/shell.tsx'
 import { TURN_LABEL } from '../src/page/shell/sidebar.tsx'
 import { fakeGate, placeholder } from './support/fake-modules.tsx'
 import {
@@ -461,6 +461,17 @@ describe('外壳：两面', () => {
     expect(onShow()).toBe('back')
   })
 
+  it('两份反面冲突时外壳照画自己的反面座位与「翻到正面」：按它回到正面', async () => {
+    await signedIn([
+      backModule(() => placeholder('甲的反面'), 'back-a'),
+      backModule(() => placeholder('乙的反面'), 'back-b'),
+    ])
+    press()
+    expect(face('back')?.querySelector('[data-figure-seat="back"]')).not.toBeNull()
+    act(() => screen.getByRole('button', { name: TO_FRONT_LABEL }).click())
+    expect(onShow()).toBe('front')
+  })
+
   it('浮层在两面之上：翻到哪一面，浮层的项都在原处，不在收起的一面里', async () => {
     await signedIn([backModule(), floater('pet')])
     const pet = () => document.querySelector('[data-floating="pet"]')
@@ -572,6 +583,30 @@ describe('外壳：翻面的入口', () => {
     expect(activeSeat()?.dataset['figureSeat']).toBe('canvas')
     press()
     expect(activeSeat()?.dataset['figureSeat']).toBe('home')
+  })
+
+  it('反面那一项不放座位时形坐外壳自己的反面座位；对形按右键翻回正面', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const side = this.dataset['figureSeat'] === undefined ? 0 : 32
+      return {
+        left: 10,
+        top: 10,
+        width: side,
+        height: side,
+        right: 10 + side,
+        bottom: 10 + side,
+        x: 10,
+        y: 10,
+        toJSON: () => ({}),
+      } as DOMRect
+    })
+    await signedIn([backModule(() => placeholder('plugin 的反面'))])
+    press()
+    expect(activeSeat()?.dataset['figureSeat']).toBe('back')
+    expect(rightPressFigure()).toBe(true)
+    expect(onShow()).toBe('front')
   })
 
   it('翻完在隐藏的状态文字里说现在露着哪一面；没翻过时不说', async () => {

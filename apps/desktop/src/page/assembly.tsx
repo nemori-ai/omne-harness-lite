@@ -46,6 +46,7 @@ import '@omne-harness/notification-ui/notification-ui.css'
 import type { InspectionResult } from '@omne-harness/interface-protocol'
 import { measure, waitFor } from '@omne-harness/interface-ui'
 import { createInterfaceUiModule } from '@omne-harness/interface-ui/cordis'
+import { pluginOfFiber } from '@omne-harness/plugin-protocol'
 import { createPluginUiModule, createPluginViewModule } from '@omne-harness/plugin-ui/cordis'
 import '@omne-harness/plugin-ui/plugin-ui.css'
 import type { ProtocolContract } from '@omne-harness/public-contract'
@@ -88,6 +89,7 @@ import { createUsageUiModule } from '@omne-harness/usage-ui/cordis'
 import '@omne-harness/usage-ui/usage-ui.css'
 import { workspaceChoicesKey, workspaceUiModule } from '@omne-harness/workspace-ui/cordis'
 import '@omne-harness/workspace-ui/workspace-ui.css'
+import { PDF_DATA } from '../shared/pdf-data.ts'
 import { pluginFilePath } from '../shared/plugin-path.ts'
 import { storedCanvasPreferences } from './canvas-preferences.ts'
 import { storedFloor, whenDrawn, type PageFloor } from './shell/floor.ts'
@@ -224,6 +226,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
       }),
       createMediaUiModule({
         screen: hostScreen(),
+        pdfData: PDF_DATA,
         ...(typeof window === 'undefined' || !window.omneDesktop?.printPreview
           ? {}
           : { printDocument: window.omneDesktop.printPreview }),
@@ -282,3 +285,8 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
 
 /** The page a person uses: it remembers on this device and takes requests to draw. */
 export const assembly = pageAssembly({ store: () => window.localStorage, viewing: false })
+
+export const ownerName = (by: string): string => {
+  const plugin = pluginOfFiber(by)
+  return plugin === undefined ? `「${by}」` : `插件「${plugin}」`
+}

@@ -166,7 +166,10 @@ function Schedules({
             )}
           </ReadBlock>
         </ListReadingDirectory>
-        <ListReadingMain {...scheduleReading.props}>
+        <ListReadingMain
+          {...scheduleReading.props}
+          reading={jumped !== undefined ? `job ${jumped}` : (picked?.schedule ?? null)}
+        >
           {jumped !== undefined ? (
             <JobDetailView
               key={`${jumped} ${round}`}

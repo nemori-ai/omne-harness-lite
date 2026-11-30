@@ -31,8 +31,12 @@ export type ToldByClient = Readonly<{
     reason: string | null
     waiting?: readonly string[]
     refused?: readonly RefusedLine[]
+    notCarried?: readonly Spot[]
+    elsewhere?: readonly Spot[]
   }>[]
 }>
+
+type Spot = Readonly<{ point: string; key: string; id?: string }>
 
 export type PluginEffectPorts = Readonly<{
   listed(tenant: string): Promise<ListedPlugins>
@@ -133,9 +137,17 @@ function toldOf(clients: readonly ToldByClient[], name: string, version: string)
   return clients.map(({ client, plugins }) => {
     const one = plugins.find(each => each.name === name && `sha256:${each.version}` === version)
     const refused = one?.refused === undefined ? {} : { refused: one.refused }
+    const notCarried = one?.notCarried ?? one?.elsewhere
+    const apart = notCarried === undefined ? {} : { notCarried }
     if (one?.waiting !== undefined)
-      return { client, state: 'waiting' as const, reason: one.waiting.join(', '), ...refused }
-    return { client, state: one?.state ?? null, reason: one?.reason ?? null, ...refused }
+      return {
+        client,
+        state: 'waiting' as const,
+        reason: one.waiting.join(', '),
+        ...refused,
+        ...apart,
+      }
+    return { client, state: one?.state ?? null, reason: one?.reason ?? null, ...refused, ...apart }
   })
 }
 

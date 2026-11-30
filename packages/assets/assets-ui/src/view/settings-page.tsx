@@ -8,6 +8,7 @@ import {
   PageHeader,
   Section,
   NoticeLine,
+  SettingsIcon,
 } from '@omne-harness/ui-kit'
 import { useEffect, useMemo, useState, useSyncExternalStore, type JSX } from 'react'
 import { groupsOf } from '../model/setting-groups.ts'
@@ -79,7 +80,9 @@ function Groups({ driver }: { readonly driver: SettingsDriver }): JSX.Element {
               notice={{ kind: 'unavailable', text: '列表不全：有的来源暂时读不出，这里没有列全。' }}
             />
           ) : null}
-          {groups.length === 0 ? <EmptyState title="不属于资产的设置会按组列在这里。" /> : null}
+          {groups.length === 0 ? (
+            <EmptyState icon={SettingsIcon} title="不属于资产的设置会按组列在这里。" />
+          ) : null}
           {groups.map((group, index) => (
             <Section
               key={group.key}

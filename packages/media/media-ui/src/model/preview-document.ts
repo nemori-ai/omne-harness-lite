@@ -64,6 +64,10 @@ const TAGS = [
 ]
 const EMBEDDED_IMAGE = /^data:image\/(?:png|jpeg|webp);base64,[a-z\d+/=\s]+$/i
 
+/** A link to another file by its path: no scheme, not to a host. The host resolves it among the files it delivered. */
+export const isFileLink = (href: string): boolean =>
+  href !== '' && !/^(?:#|[\\/]{2}|[a-z][\w+.-]*:)/i.test(href)
+
 /** Keep reading order, tables, embedded figures and citations in an inert fragment. */
 export function readingCopy(bytes: Uint8Array, type: string): DocumentFragment {
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
@@ -112,7 +116,7 @@ function inertMarkup(source: string, word: boolean): DocumentFragment {
   }
   for (const link of copy.querySelectorAll('a[href]')) {
     const href = link.getAttribute('href') ?? ''
-    if (href.startsWith('#')) continue
+    if (href.startsWith('#') || isFileLink(href)) continue
     let url: URL
     try {
       url = new URL(href)

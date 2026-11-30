@@ -216,6 +216,23 @@ describe('the archived list (C29)', () => {
     expect(rowOf('c').previousElementSibling?.textContent).toBe('已撤销归档')
   })
 
+  it('after an unarchive the focus goes to the row now in its place, else back to the heading', async () => {
+    const { store } = clientWith([page([item('a'), item('b')]), page([item('a')]), page([])])
+    const { workspaces } = workspacesWith()
+    render(<ArchivedSessions store={store} workspaces={workspaces} tenant={TENANT} />)
+    const heading = screen.getByRole('button', { name: '已归档' })
+    await act(async () => fireEvent.click(heading))
+    const undoOf = (session: string) =>
+      within(screen.getByText(`title ${session}`).closest('li')!).getByRole('button', {
+        name: '撤销归档',
+      })
+    undoOf('b').focus()
+    await act(async () => fireEvent.click(undoOf('b')))
+    expect(document.activeElement).toBe(undoOf('a'))
+    await act(async () => fireEvent.click(undoOf('a')))
+    expect(document.activeElement).toBe(heading)
+  })
+
   it('says a list it cannot read and an empty list, both in a neutral voice', async () => {
     const { store } = clientWith([{ outcome: 'basis-unavailable' }, page([])])
     const { workspaces } = workspacesWith()

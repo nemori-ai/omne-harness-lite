@@ -2,7 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { sessionBlockRender } from '../src/cordis.ts'
+import { sessionBlockRender, sessionSide } from '../src/cordis.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import {
   assistantEntry,
@@ -253,3 +253,91 @@ it('opens new preview receipts, skips publish and history, and does not replay o
   expect(screen.getByTestId('auto-preview').textContent).toBe('file-2')
   await mounted.withdraw()
 })
+
+it.each([
+  ['folded', false],
+  ['open on another page', true],
+])(
+  'closing the last preview puts the side area back as it was before the first one opened: %s',
+  async (_, shown) => {
+    stubRoom(1440)
+    const fake = createFakeClient()
+    const mounted = await mountModule(fake.client, TENANT)
+    await act(async () => {
+      await mounted.root.plugin({
+        name: 'file-and-status',
+        inject: ['shell'],
+        apply(ctx: Context) {
+          sessionBlockRender.put(ctx.shell, 'file', ({ subject }) =>
+            subject.preview ? (
+              <p data-testid="file-preview">{subject.block}</p>
+            ) : (
+              <button onClick={subject.openPreview}>预览已交付文件</button>
+            ),
+          )
+          for (const [order, id] of ['status', 'notes'].entries())
+            sessionSide.contribute(ctx.shell, {
+              id,
+              order,
+              label: id,
+              render: () => <p data-testid={id}>{id}</p>,
+            })
+        },
+      })
+    })
+    ;(await fake.next('list-sessions')).answer(listPage([listed('session-a', '甲')]))
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: '甲' }))
+    await settle()
+    ;(await fake.next('read-history')).answer({
+      outcome: 'succeeded',
+      body: page(
+        [
+          messageEntry(
+            '1',
+            '1',
+            'tool',
+            [
+              {
+                kind: 'file',
+                id: 'file-1',
+                name: 'report.pdf',
+                visibility: { toHuman: true, toModel: true },
+                ref: {
+                  storage: 'media',
+                  key: 'one',
+                  digest: 'sha256:one',
+                  bytes: '42',
+                  mediaType: 'application/pdf',
+                },
+              },
+            ],
+            'message-file',
+          ),
+        ],
+        '1',
+      ),
+    })
+    await settle()
+    const side = () => document.querySelector<HTMLElement>('.omne-session-side')
+    if (shown) {
+      fireEvent.click(screen.getByRole('button', { name: 'Agent' }))
+      await settle()
+      fireEvent.click(screen.getByText('notes', { selector: '.omne-session-side-label' }))
+    }
+    await settle()
+    expect(side()?.dataset['open']).toBe(String(shown))
+    fireEvent.click(screen.getByRole('button', { name: '预览已交付文件' }))
+    await settle()
+    expect(side()?.dataset['open']).toBe('true')
+    expect(screen.getByTestId('file-preview').textContent).toBe('file-1')
+    fireEvent.click(screen.getByRole('button', { name: '关闭 report.pdf' }))
+    await settle()
+    expect(screen.queryByTestId('file-preview')).toBeNull()
+    expect(side()?.dataset['open']).toBe(String(shown))
+    if (shown)
+      expect(screen.getByTestId('notes').closest('[data-side-pane]')?.hasAttribute('hidden')).toBe(
+        false,
+      )
+  },
+)

@@ -658,6 +658,23 @@ describe('its frame loop rests when nothing happens', () => {
     body.dispose()
   })
 
+  it('hands what the figure left on its seat to the journey in the same turn it leaves, so no frame is drawn without it', () => {
+    const time = frameClock()
+    const body = new FigureBody()
+    const journeys = new Journeys(FIGURE_SIZE)
+    body.writeAnew()
+    time.wait(WRITE.circle + 50)
+    const bodyMarks: number[] = []
+    body.subscribe(frame => bodyMarks.push(frame.marks.length))
+    const left: number[] = []
+    journeys.subscribe(remnants => left.push(remnants.length))
+    journeys.travel(body, { x: 33, y: 80 }, { x: 840, y: 68 }, () => undefined)
+    expect(bodyMarks.at(-1)).toBe(0)
+    expect(left.at(-1)).toBeGreaterThan(0)
+    journeys.dispose()
+    body.dispose()
+  })
+
   it('asks for no frame once a journey has come down and what it left has dried', () => {
     const time = frameClock()
     const body = new FigureBody()

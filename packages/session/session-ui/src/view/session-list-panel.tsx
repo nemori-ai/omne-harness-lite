@@ -11,9 +11,19 @@ import {
   useAgeClock,
   type StateLabel,
   RetryIcon,
+  useMotionCue,
+  useReducedMotion,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
-import { useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react'
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import type { SessionDriver } from '../model/session-driver.ts'
 import {
   arrange,
@@ -26,7 +36,6 @@ import {
   type RelationFilter,
   type SessionList,
 } from '../model/session-list.ts'
-import { createInFlight } from '../model/session-machine.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import type { WorkspaceSelectionStore } from '../model/workspace-selection.ts'
 import { ReadOnEnd } from './read-on-end.tsx'
@@ -120,6 +129,7 @@ function Panel({
   const open = state.kind === 'open' || state.kind === 'unavailable' ? state.session : null
   const current = conversation ? open : null
   const place = useNewSessionWorkspace(places, tenant)
+  useReadOnReturn(driver)
   return (
     <div className="omne-session-sidebar" {...sessionList.props}>
       <div className="omne-sessions-new-row">
@@ -146,7 +156,6 @@ function Panel({
       <SessionListView
         list={list}
         current={current}
-        locked={createInFlight(state)}
         onOpen={session => {
           driver.openSession(session)
           onShow()
@@ -155,6 +164,20 @@ function Panel({
       />
     </div>
   )
+}
+
+function useReadOnReturn(driver: SessionDriver): void {
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState === 'visible') driver.cameBack()
+    }
+    window.addEventListener('focus', back)
+    document.addEventListener('visibilitychange', back)
+    return () => {
+      window.removeEventListener('focus', back)
+      document.removeEventListener('visibilitychange', back)
+    }
+  }, [driver])
 }
 
 // A normal session says nothing: only these two ask for a word, and replying is the figure's to show.
@@ -185,16 +208,21 @@ function SessionRow({
   level,
   now,
   current,
-  locked,
+  arriving,
+  onNode,
   onOpen,
 }: {
   readonly item: ListedSession
   readonly level: number
   readonly now: number
   readonly current: boolean
-  readonly locked: boolean
+  readonly arriving: boolean
+  readonly onNode: (node: HTMLLIElement | null) => void
   readonly onOpen: () => void
 }) {
+  const node = useRef<HTMLLIElement | null>(null)
+  const reduced = useReducedMotion()
+  useMotionCue(node, item.session, { kind: 'content', initial: arriving, disabled: !reduced })
   const lifecycle = LIFECYCLE[item.lifecycle]
   const at = item.lastActivityAt
   const marks = [
@@ -211,7 +239,6 @@ function SessionRow({
       data-control="row"
       data-selected={current}
       aria-current={current ? 'true' : undefined}
-      disabled={locked}
       onClick={onOpen}
     >
       <span className="omne-session-item-title">{sessionName(item)}</span>
@@ -228,7 +255,12 @@ function SessionRow({
   )
   return (
     <li
+      ref={element => {
+        node.current = element
+        onNode(element)
+      }}
       data-level={level}
+      data-arriving={arriving || undefined}
       style={{ paddingInlineStart: `calc(${String(level)} * var(--omne-space-block))` }}
     >
       {drawer === null
@@ -236,22 +268,6 @@ function SessionRow({
         : sessionListItem.draw(drawer, row, { title: sessionName(item), selected: current })}
     </li>
   )
-}
-
-function enterMs(): number {
-  const value = getComputedStyle(document.documentElement).getPropertyValue('--omne-motion-enter')
-  const parsed = Number.parseFloat(value)
-  if (!Number.isFinite(parsed)) return 0
-  return value.trim().endsWith('ms') ? parsed : parsed * 1000
-}
-
-function Reading() {
-  const [late, setLate] = useState(false)
-  useEffect(() => {
-    const timer = setTimeout(() => setLate(true), enterMs())
-    return () => clearTimeout(timer)
-  }, [])
-  return late ? <LoadingState label="正在读会话列表……" /> : null
 }
 
 // With rows on screen, reading the first page again after an activity draws nothing: only the first read and a read
@@ -267,7 +283,9 @@ function ListState({
     case 'unread':
       return null
     case 'reading':
-      return list.shown === null || list.cursor !== null ? <Reading /> : null
+      return list.shown === null || list.cursor !== null ? (
+        <LoadingState label="正在读会话列表……" />
+      ) : null
     case 'failed':
       return (
         <InlineNotice
@@ -307,16 +325,82 @@ function ListEnd({
   )
 }
 
+function useArriving(sessions: readonly string[]): ReadonlySet<string> {
+  const key = sessions.join('\n')
+  const [seen, setSeen] = useState<{ key: string; arriving: ReadonlySet<string> }>(() => ({
+    key,
+    arriving: new Set(),
+  }))
+  if (seen.key !== key) {
+    const before = new Set(seen.key === '' ? [] : seen.key.split('\n'))
+    const last = sessions.findLastIndex(session => before.has(session))
+    const fresh = sessions.filter((session, at) => at < last && !before.has(session))
+    setSeen({
+      key,
+      arriving: fresh.length === 0 ? seen.arriving : new Set([...seen.arriving, ...fresh]),
+    })
+  }
+  return seen.arriving
+}
+
+function useMakeRoom(
+  nodes: ReadonlyMap<string, HTMLElement>,
+  arriving: ReadonlySet<string>,
+  reduced: boolean,
+): void {
+  const made = useRef(arriving)
+  useLayoutEffect(() => {
+    const before = made.current
+    made.current = arriving
+    if (arriving === before || reduced) return
+    for (const session of arriving) {
+      if (before.has(session)) continue
+      const row = nodes.get(session)
+      const body = row?.querySelector<HTMLElement>('[data-glide-row]') ?? row
+      if (body === undefined || typeof body.animate !== 'function') continue
+      const style = getComputedStyle(body)
+      const room = milliseconds(style.getPropertyValue('--omne-motion-layout'))
+      const rise = milliseconds(style.getPropertyValue('--omne-motion-enter'))
+      const easing = style.getPropertyValue('--omne-motion-ease-enter').trim()
+      if (!(room > 0) || !(rise > 0) || easing === '') continue
+      const open = { height: `${String(body.offsetHeight)}px`, paddingBlock: style.paddingBlock }
+      body.animate(
+        [
+          {
+            height: '0px',
+            paddingBlock: '0px',
+            opacity: 0,
+            translate: '0 var(--omne-motion-travel)',
+            easing,
+          },
+          {
+            ...open,
+            opacity: 0,
+            translate: '0 var(--omne-motion-travel)',
+            offset: room / (room + rise),
+            easing,
+          },
+          { ...open, opacity: 1, translate: '0 0' },
+        ],
+        { duration: room + rise },
+      )
+    }
+  }, [nodes, arriving, reduced])
+}
+
+function milliseconds(token: string): number {
+  const value = token.trim()
+  return Number.parseFloat(value) * (value.endsWith('ms') ? 1 : 1000)
+}
+
 export function SessionListView({
   list,
   current,
-  locked,
   onOpen,
   driver,
 }: {
   readonly list: SessionList
   readonly current: string | null
-  readonly locked: boolean
   readonly onOpen: (session: string) => void
   readonly driver: SessionDriver
 }) {
@@ -332,6 +416,10 @@ export function SessionListView({
   }, [driver, relation, rows.length, more])
   // One clock for the list, so every row's age is read against the same instant.
   const now = useAgeClock(rows.length > 0)
+  const arriving = useArriving(sessions.map(item => item.session))
+  const [nodes] = useState(() => new Map<string, HTMLElement>())
+  const reduced = useReducedMotion()
+  useMakeRoom(nodes, arriving, reduced)
   return (
     <nav className="omne-sessions" aria-label="会话列表">
       {related ? (
@@ -352,7 +440,11 @@ export function SessionListView({
                 level={level}
                 now={now}
                 current={item.session === current}
-                locked={locked}
+                arriving={arriving.has(item.session)}
+                onNode={element => {
+                  if (element === null) nodes.delete(item.session)
+                  else nodes.set(item.session, element)
+                }}
                 onOpen={() => onOpen(item.session)}
               />
             ))}

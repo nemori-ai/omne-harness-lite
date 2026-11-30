@@ -92,6 +92,8 @@ const same = (creating: Creating): CreationStep => ({ creating, effects: [], rer
 type Settled = Readonly<{ outcome: string; body?: unknown }>
 
 const FILE_NAME = /[\w.-]+\.(?:md|json)\b/u
+const LINE = /\bline (\d+)\b/u
+const NAMES = /names (\S+); it is published as (\S+)$/u
 
 const REASONS: ReadonlyMap<string, (detail: string) => string> = new Map(
   Object.entries({
@@ -101,7 +103,19 @@ const REASONS: ReadonlyMap<string, (detail: string) => string> = new Map(
         ? '目录根下缺这一类要的清单文件，见上面的提示。'
         : `目录根下没有 ${file}。`
     },
-    'name-mismatch': () => '清单里写的名字和填的名字不一样，改成一样再提交。',
+    'name-mismatch': detail => {
+      const [, written, filled] = NAMES.exec(detail) ?? []
+      return written === undefined || filled === undefined
+        ? '清单里写的名字和填的名字不一样，改成一样再提交。'
+        : `清单里写的名字是 ${written}，填的是 ${filled}；改成一样再提交。`
+    },
+    'not-json': detail => {
+      const file = FILE_NAME.exec(detail)?.[0] ?? '清单'
+      const line = LINE.exec(detail)?.[1]
+      return line === undefined
+        ? `${file} 不是合法的 JSON。`
+        : `${file} 不是合法的 JSON，错在第 ${line} 行。`
+    },
     malformed: detail =>
       detail === '' ? '清单不合这一类的写法。' : `清单不合这一类的写法：${detail}。`,
     'declaration-format-unsupported': () => '清单的格式版本不认得。',

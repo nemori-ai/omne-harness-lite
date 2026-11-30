@@ -54,6 +54,7 @@ export type ClientTree = Readonly<{
     reason: string | null
     waiting?: readonly string[]
     elsewhere?: readonly Readonly<{ point: string; key: string; id?: string }>[]
+    notCarried?: readonly Readonly<{ point: string; key: string; id?: string }>[]
   }>[]
   handed?: readonly string[]
   form?: string

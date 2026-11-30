@@ -108,6 +108,7 @@
     "electron": "catalog:",
     "electron-builder": "catalog:",
     "happy-dom": "catalog:",
+    "pdfjs-dist": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

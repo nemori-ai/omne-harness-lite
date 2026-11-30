@@ -423,7 +423,7 @@ describe('pressing the hint opens the side area on 后台 (C26)', () => {
   })
 
   it('narrow: the light ink bubble opens on 后台, and the tab stays chosen when it docks again', async () => {
-    const room = stubRoom(1100, BOXES)
+    const room = stubRoom(800, BOXES)
     await openedWithCalls()
     expect(side()).toBeNull()
     fireEvent.click(hint(), { detail: 1 })
@@ -435,7 +435,7 @@ describe('pressing the hint opens the side area on 后台 (C26)', () => {
   })
 
   it('pressed from the keyboard, the bubble takes the focus; from the pointer, it does not', async () => {
-    stubRoom(1100, BOXES)
+    stubRoom(800, BOXES)
     await openedWithCalls()
     const frame = async () =>
       act(async () => {

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FilePreview } from '../src/view/file-preview.tsx'
 import { readingCopy } from '../src/model/preview-document.ts'
+import { mountReadingCopy } from '../src/view/reading-copy.ts'
 import { fakeMedia, TENANT } from './fixtures/fake-media.ts'
 
 afterEach(cleanup)
@@ -21,6 +22,31 @@ describe('会话文件阅读副本', () => {
     expect(copy.querySelector('a')?.getAttribute('href')).toBe('https://example.org/paper')
     expect(copy.textContent).toContain('图 1')
     expect(copy.querySelector('img, form, input, script')).toBeNull()
+  })
+  it('Markdown 里到别的文件的相对链接留着，点了交给会话按名字找；外链只许 http 与 https', () => {
+    const copy = readingCopy(
+      encode(
+        '[报告](季度复盘.docx) [子目录](out/图.png) [本机](file:///etc/passwd) [他站](//evil.example/x) [脚本](javascript:alert(1)) [原文](https://example.org/a)',
+      ),
+      'text/markdown',
+    )
+    expect([...copy.querySelectorAll('a')].map(link => link.getAttribute('href'))).toEqual([
+      encodeURI('季度复盘.docx'),
+      encodeURI('out/图.png'),
+      null,
+      null,
+      null,
+      'https://example.org/a',
+    ])
+    const article = document.createElement('article')
+    const openWeb = vi.fn()
+    mountReadingCopy(article, copy, openWeb)
+    for (const link of article.querySelectorAll('a')) fireEvent.click(link)
+    expect(openWeb.mock.calls).toEqual([
+      [encodeURI('季度复盘.docx')],
+      [encodeURI('out/图.png')],
+      ['https://example.org/a'],
+    ])
   })
   it('HTML 的 <title> 不进正文', () => {
     const copy = readingCopy(

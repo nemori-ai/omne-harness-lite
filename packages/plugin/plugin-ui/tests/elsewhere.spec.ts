@@ -17,6 +17,8 @@ const tab = definePart({
 })
 const style = { point: STYLE_POINT, key: 'tab.part', data: { base: { color: 'red' } } }
 const widget = { point: 'desk.widget', key: 'clock.face', module: 'face.js', export: 'face' }
+const trayTitle = { point: 'desk.tray-title', key: '', module: 'face.js', export: 'title' }
+const page = { point: 'shell.pages', key: '', id: 'clock', module: 'page.js', export: 'page' }
 
 /** The shell of the main window: it never carries the points of the desk widgets. */
 class Main extends ReferenceShell {
@@ -59,7 +61,7 @@ type Told = Readonly<{
   state: string
   reason: string | null
   waiting?: readonly string[]
-  elsewhere?: readonly Readonly<{ point: string; key: string }>[]
+  notCarried?: readonly Readonly<{ point: string; key: string; id?: string }>[]
 }>
 
 async function world(shell: typeof ReferenceShell) {
@@ -92,7 +94,7 @@ describe('a member on a point that this shell never carries', () => {
         version: 'v1',
         state: 'loaded',
         reason: null,
-        elsewhere: [{ point: 'desk.widget', key: 'clock.face' }],
+        notCarried: [{ point: 'desk.widget', key: 'clock.face' }],
       }),
     )
     expect(t.styles()).toEqual(['tab.part by plugin:clock'])
@@ -106,7 +108,7 @@ describe('a member on a point that this shell never carries', () => {
       expect(t.told('clock')).toMatchObject({
         state: 'failed',
         waiting: ['desk.widget'],
-        elsewhere: [{ point: STYLE_POINT, key: 'tab.part' }],
+        notCarried: [{ point: STYLE_POINT, key: 'tab.part' }],
       }),
     )
     expect(t.styles()).toEqual([])
@@ -122,10 +124,37 @@ describe('a member on a point that this shell never carries', () => {
         version: 'v1',
         state: 'loaded',
         reason: null,
-        elsewhere: [{ point: 'desk.widget', key: 'clock.face' }],
+        notCarried: [{ point: 'desk.widget', key: 'clock.face' }],
       }),
     )
     expect(t.styles()).toEqual([])
+  })
+
+  it('tells of a member on a point without keys that it does not carry, as the manifest writes it, and goes on telling after', async () => {
+    const main = await world(Main)
+    main.source.set(ALICE, [given('clock', 'v1', style, trayTitle)])
+    await vi.waitFor(() =>
+      expect(main.told('clock')).toEqual({
+        name: 'clock',
+        version: 'v1',
+        state: 'loaded',
+        reason: null,
+        notCarried: [{ point: 'desk.tray-title', key: '' }],
+      }),
+    )
+    main.source.set(ALICE, [given('clock', 'v1', style, trayTitle), given('dial', 'v1', style)])
+    await vi.waitFor(() => expect(main.told('dial')).toMatchObject({ state: 'loaded' }))
+    const widgets = await world(Widgets)
+    widgets.source.set(ALICE, [given('notes', 'v1', page)])
+    await vi.waitFor(() =>
+      expect(widgets.told('notes')).toEqual({
+        name: 'notes',
+        version: 'v1',
+        state: 'loaded',
+        reason: null,
+        notCarried: [{ point: 'shell.pages', key: '', id: 'clock' }],
+      }),
+    )
   })
 
   it('waits as before when the shell does not say what it carries', async () => {
@@ -134,7 +163,7 @@ describe('a member on a point that this shell never carries', () => {
     await vi.waitFor(() =>
       expect(t.told('clock')).toMatchObject({ state: 'failed', waiting: ['desk.widget'] }),
     )
-    expect(t.told('clock')?.elsewhere).toBeUndefined()
+    expect(t.told('clock')?.notCarried).toBeUndefined()
     expect(t.last()?.['form']).toBeUndefined()
   })
 })

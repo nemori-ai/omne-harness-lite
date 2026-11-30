@@ -30,7 +30,7 @@ import {
   type PreviewTab,
 } from '../model/preview-tabs.ts'
 import { PreviewTabStrip } from './preview-tab-strip.tsx'
-import { SideFrameContext } from './side-frame.tsx'
+import { SideFrameContext, type SideFrame } from './side-frame.tsx'
 
 export const PREVIEW_TAB = 'session.preview'
 export type WebPreviewProps = Readonly<{
@@ -73,9 +73,21 @@ export function PreviewBoundary({
   const [previews, setPreviews] = useState(EMPTY_PREVIEWS)
   const files = useMemo(() => deliveredFiles(entries), [entries])
   const opener = useRef<HTMLButtonElement>(null)
+  const before = useRef<Parameters<SideFrame['restore']>[0] | null>(null)
+  const show = (): void => {
+    if (frame === null) return
+    before.current ??= { shown: frame.shown, chosen: frame.chosen }
+    frame.reveal(PREVIEW_TAB, false)
+  }
+  const shut = (key: string): void => {
+    const next = closePreview(previews, key)
+    setPreviews(next)
+    if (next.active === null && before.current !== null) frame?.restore(before.current)
+    if (next.active === null) before.current = null
+  }
   const select = (target: PreviewTarget, from: string | null = null): void => {
     setPreviews(state => openPreview(state, target, from))
-    frame?.reveal(PREVIEW_TAB, false)
+    show()
   }
   const consumed = useRef<string | null>(null)
   useEffect(() => {
@@ -84,7 +96,7 @@ export function PreviewBoundary({
     consumed.current = readThrough
     if (next !== undefined) {
       setPreviews(state => openPreview(state, { kind: 'file', file: next }))
-      frame?.reveal(PREVIEW_TAB, false)
+      show()
     }
   }, [entries, openedThrough, readThrough, frame])
   const actions: PreviewActions = {
@@ -164,7 +176,7 @@ export function PreviewBoundary({
                 state={previews}
                 title={titleOf}
                 choose={key => setPreviews(state => ({ ...state, active: key }))}
-                close={key => setPreviews(state => closePreview(state, key))}
+                close={shut}
                 opener={opener}
               />
               {previews.tabs.map((tab, index) => (

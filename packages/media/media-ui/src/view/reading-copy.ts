@@ -1,3 +1,5 @@
+import { isFileLink } from '../model/preview-document.ts'
+
 export function mountReadingCopy(
   article: HTMLElement,
   copy: DocumentFragment,
@@ -13,7 +15,7 @@ export function mountReadingCopy(
         if (!href) return
         event.preventDefault()
         if (!href.startsWith('#')) {
-          if (/^https?:\/\//i.test(href)) openWeb?.(href)
+          if (/^https?:\/\//i.test(href) || isFileLink(href)) openWeb?.(href)
           return
         }
         let id: string

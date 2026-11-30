@@ -33,6 +33,8 @@ export type SessionDriverDeps = Readonly<{
 }>
 
 const HISTORY_PAGE_BYTES = '65536'
+/** How long a return to the window settles before the list is read again: focus and visibility arrive together. */
+export const BACK_SETTLE_MS = 250
 
 // The client throws only before anything is sent, so such a call provably did not leave: local unavailable.
 export function notSent<T>(
@@ -156,6 +158,7 @@ export class SessionDriver {
   readonly #timers = new Set<() => void>()
   readonly #deps: Required<SessionDriverDeps>
   readonly #saying = new Set<() => void>()
+  #back: (() => void) | null = null
   #disposed = false
 
   constructor(deps: SessionDriverDeps) {
@@ -178,6 +181,18 @@ export class SessionDriver {
 
   loadList(): void {
     this.dispatch({ kind: 'list-load' })
+  }
+
+  /** The person came back to the window: the first page is read once the burst of focus and visibility settles. */
+  cameBack(): void {
+    if (this.#disposed || this.#back !== null) return
+    const cancel = this.#deps.schedule(() => {
+      this.#timers.delete(cancel)
+      this.#back = null
+      this.dispatch({ kind: 'list-back' })
+    }, BACK_SETTLE_MS)
+    this.#back = cancel
+    this.#timers.add(cancel)
   }
 
   loadMoreSessions(): void {

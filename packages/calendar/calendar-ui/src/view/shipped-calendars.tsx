@@ -11,6 +11,7 @@ import {
   StatusPill,
   type StateLabel,
   ReadBlock,
+  AppointmentIcon,
 } from '@omne-harness/ui-kit'
 import type { JSX } from 'react'
 import type { Reading } from '../model/reading.ts'
@@ -142,7 +143,8 @@ export function ShippedCalendars({
   effective: string | undefined
   titleOf: (calendar: string) => string
 }>): JSX.Element {
-  if (calendars.length === 0) return <EmptyState title="部署供应的日历会列在这里。" />
+  if (calendars.length === 0)
+    return <EmptyState icon={AppointmentIcon} title="部署供应的日历会列在这里。" />
   const standing = new Map(
     health.kind === 'read' ? health.value.calendars.map(item => [item.calendar, item]) : [],
   )

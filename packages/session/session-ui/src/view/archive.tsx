@@ -9,9 +9,18 @@ import {
   UndoIcon,
   useAgeClock,
   useArrival,
+  ConversationIcon,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
-import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import {
   archivedByText,
   type ArchiveStore,
@@ -106,6 +115,19 @@ function ArchivedRows({
   readonly onUnarchive: (item: ArchivedItem, at: number) => void
 }) {
   const now = useAgeClock(rows.length > 0)
+  const list = useRef<HTMLUListElement>(null)
+  const placed = useRef<Said | null>(null)
+  useLayoutEffect(() => {
+    if (said === null || placed.current === said) return
+    if (rows.some(item => item.session === said.session)) return
+    placed.current = said
+    const lost = document.activeElement === null || document.activeElement === document.body
+    if (!lost) return
+    const left = list.current?.querySelectorAll<HTMLElement>('.omne-archived-row button') ?? []
+    const next = left[Math.min(said.at, left.length - 1)]
+    const heading = list.current?.closest('.omne-archived')?.querySelector<HTMLElement>('button')
+    ;(next ?? heading)?.focus({ preventScroll: true })
+  }, [rows, said])
   const shown = rows.map((item, at) => (
     <Fragment key={item.session}>
       <ArchivedRow item={item} now={now} onUnarchive={() => onUnarchive(item, at)} />
@@ -114,7 +136,11 @@ function ArchivedRows({
   ))
   if (said !== null && !rows.some(item => item.session === said.session))
     shown.splice(Math.min(said.at, shown.length), 0, <Receipt key="receipt" text={said.text} />)
-  return <ul className="omne-archived-rows">{shown}</ul>
+  return (
+    <ul ref={list} className="omne-archived-rows">
+      {shown}
+    </ul>
+  )
 }
 
 function ArchivedList({
@@ -137,7 +163,9 @@ function ArchivedList({
       {sessions.length > 0 || said !== null ? (
         <ArchivedRows rows={sessions} said={said} onUnarchive={onUnarchive} />
       ) : null}
-      {sessions.length === 0 ? <EmptyState title="没有已归档的会话。" /> : null}
+      {sessions.length === 0 ? (
+        <EmptyState icon={ConversationIcon} title="没有已归档的会话。" />
+      ) : null}
       {completeness === 'partial' ? (
         <div className="omne-archived-end">
           <p className="omne-archived-note">列表可能不全</p>
