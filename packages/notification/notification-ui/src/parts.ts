@@ -105,6 +105,33 @@ export const notificationPreferencesPane = definePart({
   when: '打开订阅与提醒之后',
 })
 
+export const notificationStrategy = definePart({
+  name: 'notification.preferences.strategy',
+  label: '提醒',
+  summary: '自己的注意力策略：批、安静时段、专注、频率上限、再提醒、防抖',
+  within: 'notification.preferences.pane',
+  depths: ['tokens', 'style'],
+  when: '打开提醒这一格之后',
+})
+
+export const notificationStrategyBatch = definePart({
+  name: 'notification.preferences.strategy.batch',
+  label: '一批',
+  summary: '一批的时刻表与提醒上界',
+  within: 'notification.preferences.strategy',
+  depths: ['tokens', 'style'],
+  when: '策略里有批时',
+})
+
+export const notificationStrategyQuiet = definePart({
+  name: 'notification.preferences.strategy.quiet',
+  label: '一个安静时段',
+  summary: '周几、从几点到几点、谁能突破',
+  within: 'notification.preferences.strategy',
+  depths: ['tokens', 'style'],
+  when: '策略里有安静时段时',
+})
+
 export const notificationParts = [
   notificationPage,
   notificationPageFilter,
@@ -118,4 +145,7 @@ export const notificationParts = [
   notificationPreferencesTabs,
   notificationPreferencesTab,
   notificationPreferencesPane,
+  notificationStrategy,
+  notificationStrategyBatch,
+  notificationStrategyQuiet,
 ] as const
