@@ -94,6 +94,7 @@ export type Open = Readonly<{
   history: History
   revision: string | null
   content: Content
+  openedThrough: string | null
   inputs: readonly PendingInput[]
   notice: Notice | null
   waiting: Waiting
@@ -241,6 +242,7 @@ function opened(session: string, first: Words | null = null): Step {
     history: { reading: 1, issued: 1, again: false, failure: null },
     revision: null,
     content: EMPTY_CONTENT,
+    openedThrough: null,
     inputs,
     notice: null,
     waiting: waiting.waiting,
@@ -786,6 +788,7 @@ function historyDone(merged: Open, upper: string): Open {
   return {
     ...merged,
     history: { ...merged.history, reading: null, again: false, failure: null },
+    openedThrough: merged.openedThrough ?? upper,
     content:
       merged.run.kind === 'idle' && merged.revision !== null
         ? settleLive(read, merged.revision)

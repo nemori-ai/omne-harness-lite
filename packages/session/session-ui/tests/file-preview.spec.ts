@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import { deliveredFiles, previewLink } from '../src/model/file-preview.ts'
+import { deliveredFiles, previewLink, requestedPreviews } from '../src/model/file-preview.ts'
 import { toPlain } from '../src/model/plain.ts'
-import { messageEntry } from './fixtures/frames.ts'
+import { messageEntry, toolCallBlock } from './fixtures/frames.ts'
 
 const visible = { toHuman: true, toModel: true }
 const file = (digest = 'sha256:one', name = 'report.pdf') => ({
@@ -56,4 +56,32 @@ it('rejects ambiguous names and does not turn web links or arbitrary schemes int
   })
   expect(previewLink('javascript:alert(1)', files)).toBeNull()
   expect(previewLink('#other-anchor', files)).toBeNull()
+})
+
+it('requires a matching tool result and only previews named human-visible new files within the completed read', () => {
+  const wire = [
+    messageEntry('1', '1', 'assistant', [toolCallBlock('call', 'Files', {})]),
+    messageEntry('2', '2', 'tool', [
+      { kind: 'tool_result', callId: 'call' },
+      { ...file(), presentation: 'preview' },
+    ]),
+  ]
+  const history = wire.map(entry => ({ ...entry, payload: toPlain(entry.payload) }))
+  expect(requestedPreviews(history, '1', '2')).toHaveLength(1)
+  expect(requestedPreviews(history, '2', '2')).toEqual([])
+  expect(requestedPreviews(history, '0', '1')).toEqual([])
+  expect(requestedPreviews(history.slice(1), '1', '2')).toEqual([])
+  for (const change of [
+    { presentation: 'publish' },
+    { name: '' },
+    { visibility: { toHuman: false, toModel: true } },
+  ]) {
+    const changed = messageEntry('2', '2', 'tool', [
+      { kind: 'tool_result', callId: 'call' },
+      { ...file(), presentation: 'preview', ...change },
+    ])
+    expect(
+      requestedPreviews([history[0]!, { ...changed, payload: toPlain(changed.payload) }], '1', '2'),
+    ).toEqual([])
+  }
 })

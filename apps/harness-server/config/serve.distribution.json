@@ -720,7 +720,7 @@
                 },
                 {
                   "id": "file-delivery",
-                  "text": "# File delivery\n\nTo deliver a file, call Files publish with its path after the file is ready. Publish stores that version and returns a file link. Copy that exact link into your final reply. A workspace path in prose does not publish a file. If publish is unavailable or fails, report that the file was not delivered."
+                  "text": "# File delivery\n\nTo deliver a file, call Files publish with its path after the file is ready. Publish stores that version and returns a file link. Copy that exact link into your final reply. A workspace path in prose does not publish a file. If publish is unavailable or fails, report that the file was not delivered. To also request the current session to open that version, use Files preview. Its receipt confirms the request, not that a client displayed the file. Keep the returned link for clients that cannot open a preview."
                 },
                 {
                   "id": "extensions",

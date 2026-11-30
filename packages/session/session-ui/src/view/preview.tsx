@@ -1,10 +1,19 @@
 import { Button } from '@omne-harness/ui-kit'
 import type { AttachedEntry } from '@omne-harness/shell-contract'
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  useEffect,
+  useRef,
+  type ReactNode,
+} from 'react'
 import type { HistoryEntry } from '../model/content.ts'
 import type { BlockSource } from '../model/conversation.ts'
 import {
   deliveredFiles,
+  requestedPreviews,
   visibleFile,
   previewLink,
   type DeliveredFile,
@@ -24,6 +33,8 @@ export function PreviewBoundary({
   scope,
   session,
   entries,
+  openedThrough,
+  readThrough,
   renderFile,
   webPreview,
   children,
@@ -31,6 +42,8 @@ export function PreviewBoundary({
   scope: string | undefined
   session: string | null
   entries: readonly HistoryEntry[]
+  openedThrough: string | null
+  readThrough: string | null
   renderFile: (source: BlockSource, openWeb: (url: string) => void) => ReactNode
   webPreview?: (props: WebPreviewProps) => ReactNode
   children: (entry: AttachedEntry | undefined) => ReactNode
@@ -44,6 +57,17 @@ export function PreviewBoundary({
     if (target.kind === 'file') setLastFile(target.file)
     frame?.reveal(PREVIEW_TAB, false)
   }
+  const consumed = useRef<string | null>(null)
+  useEffect(() => {
+    if (openedThrough == null || readThrough == null) return
+    const next = requestedPreviews(entries, consumed.current ?? openedThrough, readThrough).at(-1)
+    consumed.current = readThrough
+    if (next !== undefined) {
+      setTarget({ kind: 'file', file: next })
+      setLastFile(next)
+      frame?.reveal(PREVIEW_TAB, false)
+    }
+  }, [entries, openedThrough, readThrough, frame])
   const actions: PreviewActions = {
     openFile: source => {
       const file = visibleFile(entries, source)

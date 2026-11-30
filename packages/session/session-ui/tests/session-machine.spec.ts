@@ -830,6 +830,46 @@ describe('观察结束与重连', () => {
 })
 
 describe('读历史', () => {
+  it('keeps the initial complete snapshot watermark when a newer read completes before rendering', () => {
+    const first = step(open(), {
+      kind: 'history-read',
+      session: S,
+      token: 1,
+      answer: {
+        outcome: 'succeeded',
+        body: page([userEntry('1', '1', 'old')], '1', 'older'),
+      },
+    }).state
+    expect(asOpen(first).openedThrough).toBeNull()
+    const initial = step(first, {
+      kind: 'history-read',
+      session: S,
+      token: 1,
+      answer: {
+        outcome: 'succeeded',
+        body: page([], '1'),
+      },
+    }).state
+    expect(asOpen(initial).openedThrough).toBe('1')
+    const requested = step(initial, {
+      kind: 'frame',
+      session: S,
+      generation: 1,
+      frame: stateFrame(null, '2'),
+    }).state
+    const newer = step(requested, {
+      kind: 'history-read',
+      session: S,
+      token: 2,
+      answer: {
+        outcome: 'succeeded',
+        body: page([userEntry('2', '2', 'new')], '2'),
+      },
+    }).state
+    expect(asOpen(newer).openedThrough).toBe('1')
+    expect(asOpen(newer).content.readThrough).toBe('2')
+  })
+
   it('一页没读到已知条目且没读完：接着读下一页', () => {
     const next = step(open(), {
       kind: 'history-read',

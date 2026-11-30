@@ -311,10 +311,16 @@ function FileLine(
   return (
     <>
       <div className="omne-media-row">
-        <p className="omne-media-line" {...mediaFile.props}>
-          〔{props.read.kind}〕{name === undefined ? '' : `${name} · `}
-          {ref.mediaType} · {sizeText(ref.bytes)}
-        </p>
+        {props.preview ? (
+          <h3 className="omne-media-filename" title={name}>
+            {saveName(name, ref.mediaType)}
+          </h3>
+        ) : (
+          <p className="omne-media-line" {...mediaFile.props}>
+            〔{props.read.kind}〕{name === undefined ? '' : `${name} · `}
+            {ref.mediaType} · {sizeText(ref.bytes)}
+          </p>
+        )}
         {props.openPreview && (
           <IconButton label="预览文件" size="icon-compact" onClick={props.openPreview}>
             <ViewIcon />

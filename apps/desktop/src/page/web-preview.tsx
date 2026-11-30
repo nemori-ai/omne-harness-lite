@@ -16,7 +16,8 @@ export function DesktopWebPreview({ url, scope }: Readonly<{ url: string; scope:
     let lastLayout = ''
     const send = async (command: WebPreviewCommand) => {
       const result = await bridge(command)
-      if (live) setState(result)
+      if (live)
+        setState(current => (JSON.stringify(current) === JSON.stringify(result) ? current : result))
     }
     const update = () => {
       const rect = element.getBoundingClientRect()

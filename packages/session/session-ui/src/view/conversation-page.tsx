@@ -256,6 +256,8 @@ function Page({
         key={JSON.stringify([parts.scope, known])}
         scope={parts.scope}
         session={known}
+        openedThrough={state.kind === 'open' ? state.openedThrough : null}
+        readThrough={state.kind === 'open' ? state.content.readThrough : null}
         entries={
           state.kind === 'open' || state.kind === 'unavailable' ? state.content.entries : NO_ENTRIES
         }

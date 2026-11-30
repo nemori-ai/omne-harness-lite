@@ -43,11 +43,12 @@ export async function publishFile(
   header: string,
   environment: Pick<FilesAuthorEnvironment, 'files' | 'media'>,
   maxBytes: number,
+  command: 'publish' | 'preview' = 'publish',
 ): Promise<ToolResult<ToolMessageContentBlock>> {
   const content: ToolMessageContentBlock[] = []
   const result = (text: string) => ({
     content: [
-      block({ kind: 'text', id: 'Files.publish.text', visibility: VISIBLE, text }),
+      block({ kind: 'text', id: `Files.${command}.text`, visibility: VISIBLE, text }),
       ...content,
     ],
     data: { kind: 'none' } as const,
@@ -78,17 +79,19 @@ export async function publishFile(
   content.push(
     block({
       kind: 'file',
-      id: 'Files.publish.file',
+      id: `Files.${command}.file`,
       visibility: { toHuman: true, toModel: false },
       ref,
       name,
+      ...(command === 'preview' ? { presentation: 'preview' } : {}),
       transcript: null,
       facts,
     }),
   )
   const href = `#omne-file/${linkSegment(ref.digest)}/${linkSegment(name)}`
   const label = name.replace(/[\\[\]]/gu, '\\$&')
+  const requested = command === 'preview' ? '\nRequested preview in the current session.' : ''
   return result(
-    `done Files publish ${header} version=${JSON.stringify(read.value.version)} bytes=${ref.bytes}\n[${label}](${href})`,
+    `done Files ${command} ${header} version=${JSON.stringify(read.value.version)} bytes=${ref.bytes}${requested}\n[${label}](${href})`,
   )
 }

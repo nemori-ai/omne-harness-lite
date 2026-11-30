@@ -537,3 +537,26 @@ it('keeps a file basename on reference blocks and rejects it on other modalities
   for (const kind of ['image', 'voice'])
     expect(judgeContentBlock({ ...file, kind })).toEqual({ rejected: 'extra' })
 })
+
+it('accepts preview presentation only for a named human-visible file', () => {
+  const file = {
+    kind: 'file',
+    id: 'preview',
+    visibility: { toHuman: true, toModel: false },
+    ref,
+    transcript: null,
+    name: 'report.md',
+    presentation: 'preview',
+  }
+  expect(judgeContentBlock(file)).toEqual({ ok: file })
+  expect(judgeContentBlock({ ...file, presentation: 'download' })).toEqual({
+    rejected: 'presentation',
+  })
+  expect(judgeContentBlock({ ...file, name: undefined })).toEqual({ rejected: 'name' })
+  const { name: _name, ...unnamed } = file
+  expect(judgeContentBlock(unnamed)).toEqual({ rejected: 'presentation' })
+  expect(judgeContentBlock({ ...file, visibility: { toHuman: false, toModel: true } })).toEqual({
+    rejected: 'presentation',
+  })
+  expect(judgeContentBlock({ ...file, kind: 'image' })).toEqual({ rejected: 'extra' })
+})

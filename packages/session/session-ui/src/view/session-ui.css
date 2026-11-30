@@ -378,10 +378,33 @@
       column-gap var(--omne-motion-layout) var(--omne-motion-ease-enter);
   }
   .omne-session-body:has(> .omne-session-side[data-presentation='docked'][data-open='true']) {
-    grid-template-columns: minmax(0, 1fr) calc(var(--spacing) * 80);
+    grid-template-columns: minmax(0, 1fr) var(--omne-session-side-width, calc(var(--spacing) * 80));
     column-gap: var(--omne-space-page);
   }
+  .omne-session-body[data-side-drag] {
+    transition: none;
+    user-select: none;
+  }
+  .omne-session-divider {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2;
+    width: var(--omne-space-inline);
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .omne-session-divider:is(:hover, :focus-visible)::after,
+  .omne-session-body[data-side-drag] .omne-session-divider::after {
+    content: '';
+    display: block;
+    height: 100%;
+    width: 2px;
+    background-color: var(--omne-accent);
+  }
   .omne-session-side[data-presentation='docked'] {
+    position: relative;
     min-width: 0;
     min-height: 0;
     overflow: clip;
@@ -391,7 +414,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--omne-space-inline);
-    width: calc(var(--spacing) * 80);
+    width: 100%;
     height: 100%;
     padding: var(--omne-space-inline) 0 0 var(--omne-space-block);
     border-left: 1px solid var(--omne-line-subtle);

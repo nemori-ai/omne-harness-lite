@@ -1,6 +1,6 @@
 import type { HistoryEntry } from './content.ts'
 import type { BlockSource } from './conversation.ts'
-import { isRecord, listOf, textOf } from './plain.ts'
+import { compareDecimal, isRecord, listOf, textOf } from './plain.ts'
 
 export type DeliveredFile = Readonly<{ name: string; digest: string; source: BlockSource }>
 export type PreviewTarget =
@@ -104,4 +104,37 @@ export function previewLink(href: string, files: readonly DeliveredFile[]): Prev
   } catch {
     return { kind: 'missing', label: '文件' }
   }
+}
+
+export function requestedPreviews(
+  entries: readonly HistoryEntry[],
+  after: string,
+  through: string,
+): readonly DeliveredFile[] {
+  const calls = new Set<string>()
+  const result: DeliveredFile[] = []
+  for (const entry of entries) {
+    const message = isRecord(entry.payload) ? entry.payload['message'] : undefined
+    if (!isRecord(message)) continue
+    let matched = false
+    for (const block of listOf(message['blocks'])) {
+      if (!isRecord(block)) continue
+      const call = textOf(block['callId'])
+      if (entry.kind === 'message.assistant' && block['kind'] === 'tool_call' && call)
+        calls.add(call)
+      if (entry.kind !== 'message.tool') continue
+      if (block['kind'] === 'tool_result') matched = call !== undefined && calls.has(call)
+      if (
+        matched &&
+        block['kind'] === 'file' &&
+        block['presentation'] === 'preview' &&
+        compareDecimal(entry.revision, after) > 0 &&
+        compareDecimal(entry.revision, through) <= 0
+      ) {
+        const file = deliveredFiles([entry]).find(item => item.source.block === block['id'])
+        if (file !== undefined) result.push(file)
+      }
+    }
+  }
+  return result
 }

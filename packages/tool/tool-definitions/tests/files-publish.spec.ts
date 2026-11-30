@@ -120,3 +120,32 @@ describe('Files publish', () => {
     ])
   })
 })
+
+it('preview uses publication custody and requests presentation without claiming the client displayed it', async () => {
+  const fixture = filesFixture({ '/report.md': '# Preview' })
+  fixture.stored.answer = put => succeed({ ...productOf(put), facts: { kind: 'file' } })
+  const author = value(createFilesAuthor(filesConstruction()))
+  const shown = (await runRaw(
+    author,
+    'preview',
+    { path: '/report.md' },
+    fixture.environment,
+  )) as ToolResult<ToolMessageContentBlock>
+  expect(fixture.puts).toHaveLength(1)
+  expect(shown.content[1]).toMatchObject({
+    kind: 'file',
+    name: 'report.md',
+    presentation: 'preview',
+    visibility: { toHuman: true, toModel: false },
+  })
+  expect(shown.content[0]).toMatchObject({
+    text: expect.stringContaining('Requested preview in the current session.'),
+  })
+  const published = (await runRaw(
+    author,
+    'publish',
+    { path: '/report.md' },
+    fixture.environment,
+  )) as ToolResult<ToolMessageContentBlock>
+  expect(published.content[1]).not.toHaveProperty('presentation')
+})

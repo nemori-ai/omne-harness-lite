@@ -1,3 +1,4 @@
+import { printDocument } from '../src/main/preview-print.ts'
 import { describe, expect, it, vi } from 'vitest'
 import type { Session, WebContents } from 'electron'
 vi.mock('electron', () => ({
@@ -8,10 +9,9 @@ vi.mock('electron', () => ({
 }))
 import {
   clippedBounds,
-  printDocument,
   restrictPreviewContents,
   restrictPreviewSession,
-} from '../src/main/preview-host.ts'
+} from '../src/main/preview-policy.ts'
 import { previewCommand, printInput, webUrl } from '../src/shared/preview-bridge.ts'
 
 describe('untrusted web preview inputs', () => {

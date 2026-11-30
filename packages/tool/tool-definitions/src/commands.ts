@@ -124,6 +124,13 @@ export const filesCommands: readonly Command[] = withHelp([
     fields: [path],
   },
   {
+    name: 'preview',
+    readOnly: true,
+    summary: 'Publish this file version and request its preview in the current session.',
+    program: CLOSED,
+    fields: [path],
+  },
+  {
     name: 'publish',
     readOnly: true,
     summary: 'Publish this file version for the person to preview and download.',
