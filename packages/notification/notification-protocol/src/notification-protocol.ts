@@ -11,6 +11,7 @@ const positive = { kind: 'positive-integer' } as const
 const pageLimit = { kind: 'page-limit' } as const
 const boolean = { kind: 'boolean' } as const
 const nothing = { kind: 'null' } as const
+const json = { kind: 'json' } as const
 
 const object = <const F extends Fields>(fields: F) => ({ kind: 'object', fields }) as const
 const literal = <const V extends readonly string[]>(...values: V) =>
@@ -102,6 +103,18 @@ const beat = oneOf(
   object({ kind: kind('off') }),
   object({ kind: kind('every'), minutes: { rule: positive } }),
 )
+const choice = object({ kind: { rule: text }, params: { rule: json } })
+const strategy = object({
+  chosen: { rule: nullable(choice) },
+  effective: {
+    rule: object({
+      kind: { rule: text },
+      params: { rule: json },
+      revision: { rule: count },
+      since: { rule: instant },
+    }),
+  },
+})
 const minLevel = literal('strong', 'weak')
 const destination = object({
   recipient: { rule: recipient },
@@ -289,6 +302,27 @@ export const notificationProtocol = defineProtocol({
         invalid: invalid('out-of-range'),
       },
     },
+    'read-strategy': {
+      ...read,
+      since: 2,
+      body: ruleCodec(object(ofRecipient)),
+      outcomes: { succeeded: ruleCodec(strategy), invalid: invalid() },
+    },
+    'set-strategy': {
+      ...commit,
+      since: 2,
+      body: ruleCodec(object({ ...ofRecipient, chosen: { rule: nullable(choice) } })),
+      outcomes: {
+        succeeded: ruleCodec(strategy),
+        'no-change': ruleCodec(strategy),
+        invalid: ruleCodec(
+          object({
+            reason: { rule: literal('request', 'unknown-kind', 'not-usable') },
+            why: { rule: string },
+          }),
+        ),
+      },
+    },
     'list-destinations': {
       ...read,
       body: ruleCodec(object(ofRecipient)),
@@ -365,3 +399,4 @@ export type NotificationSubscriptionBody = RuleValue<typeof subscription>
 export type NotificationDestinationBody = RuleValue<typeof destination>
 export type NotificationSourceBody = RuleValue<typeof source>
 export type NotificationChannelBody = RuleValue<typeof channel>
+export type NotificationStrategyBody = RuleValue<typeof strategy>

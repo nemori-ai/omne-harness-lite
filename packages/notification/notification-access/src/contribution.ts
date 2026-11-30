@@ -9,6 +9,7 @@ import type {
   ParseRefusal,
   RecipientRefusal,
   SendRefusal,
+  StrategyRefusal,
   SubscriptionRefusal,
   SubscriptionRemovalRefusal,
 } from '@omne-harness/notification-contract'
@@ -20,7 +21,9 @@ import {
   destinationOf,
   instantText,
   marksOf,
+  plainOf,
   sourceOf,
+  strategyOf,
   subscriptionOf,
   summaryOf,
   tenantTextOf,
@@ -101,6 +104,14 @@ const removalRefusal = (reason: SubscriptionRemovalRefusal) =>
 
 const beatRefusal = (reason: BeatRefusal) =>
   reason === 'out-of-range' ? invalid(reason) : recipientRefusal(reason)
+
+function strategyRefusal(reason: StrategyRefusal) {
+  if (reason === 'not-permitted') return DENIED
+  if (typeof reason === 'object')
+    return { outcome: 'invalid', body: { reason: 'not-usable', why: reason.why } } as const
+  const known = reason === 'unknown-kind' ? reason : 'request'
+  return { outcome: 'invalid', body: { reason: known, why: '' } } as const
+}
 
 /** Step four for reads: a throw, like a read the domain could not make, is an unavailable basis. */
 async function reading<T, R, D, F>(
@@ -319,12 +330,36 @@ function subscriptionHandlers(input: NotificationContributionInput) {
     )
   }
 
+  const readStrategy: Handlers['read-strategy'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    return reading(
+      () => ready.faces.subscriptions.strategy(ready.ctx, body.recipient),
+      found => succeeded(strategyOf(found)),
+      recipientRefusal,
+    )
+  }
+
+  const setStrategy: Handlers['set-strategy'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    const { chosen } = body
+    const choice = chosen === null ? null : { kind: chosen.kind, params: plainOf(chosen.params) }
+    return committing(
+      () => ready.faces.subscriptions.setStrategy(ready.ctx, body.recipient, choice),
+      (found, recalled) => committed(recalled, strategyOf(found)),
+      strategyRefusal,
+    )
+  }
+
   return {
     'list-subscriptions': listSubscriptions,
     'set-subscription': setSubscription,
     'remove-subscription': removeSubscription,
     'read-beat': readBeat,
     'set-beat': setBeat,
+    'read-strategy': readStrategy,
+    'set-strategy': setStrategy,
   }
 }
 

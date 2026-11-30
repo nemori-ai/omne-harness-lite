@@ -1,4 +1,4 @@
-import { tenantIdSchema } from '@omne-harness/notification-contract'
+import { tenantIdSchema, tieredDefaults, TIERED_KIND } from '@omne-harness/notification-contract'
 import { describe, expect, it } from 'vitest'
 import {
   NAMES,
@@ -50,6 +50,8 @@ const SAMPLES: Record<Name, Record<string, unknown>> = {
   'remove-subscription': key,
   'read-beat': { recipient: person },
   'set-beat': { recipient: person, beat: { kind: 'off' } },
+  'read-strategy': { recipient: person },
+  'set-strategy': { recipient: person, chosen: { kind: TIERED_KIND, params: tieredDefaults(30) } },
   'list-destinations': { recipient: person },
   'add-destination': mail,
   'change-destination': { recipient: person, id: 'default', minLevel: 'strong' },
@@ -127,6 +129,8 @@ describe('step four', () => {
     'remove-subscription',
     'read-beat',
     'set-beat',
+    'read-strategy',
+    'set-strategy',
     'list-destinations',
   ] as const)('%s: facts that cannot be read are an unavailable basis', async name => {
     const w = world()
@@ -147,6 +151,7 @@ describe('step four', () => {
     ['set-subscription', null, change],
     ['remove-subscription', ['set-subscription', change], key],
     ['set-beat', null, SAMPLES['set-beat']],
+    ['set-strategy', null, SAMPLES['set-strategy']],
     ['add-destination', null, mail],
     ['change-destination', null, SAMPLES['change-destination']],
     ['remove-destination', ['add-destination', mail], SAMPLES['remove-destination']],
@@ -837,5 +842,42 @@ describe('the catalogue', () => {
     w.authority.answer(() => 'denied')
     expect(await w.call('list-sources', {})).toEqual({ outcome: 'denied' })
     expect(await w.call('list-channels', {})).toEqual({ outcome: 'denied' })
+  })
+})
+
+describe('the strategy of a recipient', () => {
+  const tiered = { kind: TIERED_KIND, params: tieredDefaults(30) }
+
+  it('reads the default, switches to a chosen one with its params as they were given, and recalls it', async () => {
+    const w = world()
+    const before = await w.call('read-strategy', { recipient: person })
+    expect(before).toEqual({
+      outcome: 'succeeded',
+      body: {
+        chosen: null,
+        effective: { ...tiered, revision: 0, since: '1970-01-01T00:00:00.000Z' },
+      },
+    })
+    const set = { recipient: person, chosen: tiered }
+    const switched = await w.call('set-strategy', set)
+    expect(switched).toMatchObject({
+      outcome: 'succeeded',
+      body: { chosen: tiered, effective: { ...tiered, revision: 1 } },
+    })
+    expect(await w.call('set-strategy', set)).toEqual({ ...switched, outcome: 'no-change' })
+    expect(await w.call('read-strategy', { recipient: person })).toEqual(switched)
+  })
+
+  it('says which reason refused a choice, with the words of the kind for params it cannot use', async () => {
+    const w = world()
+    const set = (chosen: unknown) => w.call('set-strategy', { recipient: person, chosen })
+    expect(await set({ kind: 'nope', params: {} })).toEqual({
+      outcome: 'invalid',
+      body: { reason: 'unknown-kind', why: '' },
+    })
+    const bad = await set({ kind: TIERED_KIND, params: { batches: 'weekly' } })
+    expect(bad).toMatchObject({ outcome: 'invalid', body: { reason: 'not-usable' } })
+    expect((bad as { body: { why: string } }).body.why).not.toBe('')
+    expect(w.store.commits()).toBe(0)
   })
 })

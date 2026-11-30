@@ -10,6 +10,7 @@
 - `NotificationDestinationBody` · `notification-protocol.d.ts`
 - `NotificationProtocol` · `notification-protocol.d.ts`
 - `NotificationSourceBody` · `notification-protocol.d.ts`
+- `NotificationStrategyBody` · `notification-protocol.d.ts`
 - `NotificationSubscriptionBody` · `notification-protocol.d.ts`
 - `NotificationSummaryBody` · `notification-protocol.d.ts`
 - `NotificationViewBody` · `notification-protocol.d.ts`
@@ -18,7 +19,7 @@
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { notificationProtocol, type NotificationDestinationBody, type NotificationProtocol, type NotificationChannelBody, type NotificationSourceBody, type NotificationSubscriptionBody, type NotificationSummaryBody, type NotificationViewBody, } from './notification-protocol.ts';
+export { notificationProtocol, type NotificationDestinationBody, type NotificationProtocol, type NotificationChannelBody, type NotificationSourceBody, type NotificationStrategyBody, type NotificationSubscriptionBody, type NotificationSummaryBody, type NotificationViewBody, } from './notification-protocol.ts';
 ```
 
 ## 声明文件 `notification-protocol.d.ts`
@@ -850,6 +851,63 @@ declare const subscription: {
         readonly expired: {
             rule: {
                 readonly kind: 'boolean';
+            };
+        };
+    };
+};
+declare const strategy: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly chosen: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                            readonly params: {
+                                rule: {
+                                    readonly kind: 'json';
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly effective: {
+            rule: {
+                readonly kind: 'object';
+                readonly fields: {
+                    readonly kind: {
+                        rule: {
+                            readonly kind: 'text';
+                        };
+                    };
+                    readonly params: {
+                        rule: {
+                            readonly kind: 'json';
+                        };
+                    };
+                    readonly revision: {
+                        rule: {
+                            readonly kind: 'count';
+                        };
+                    };
+                    readonly since: {
+                        rule: {
+                            readonly kind: 'instant';
+                        };
+                    };
+                };
             };
         };
     };
@@ -1703,6 +1761,96 @@ export declare const notificationProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
+        readonly 'read-strategy': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly chosen: {
+                        readonly kind: string;
+                        readonly params: import("@omne-harness/json-text").JsonValue;
+                    } | null;
+                    readonly effective: {
+                        readonly kind: string;
+                        readonly params: import("@omne-harness/json-text").JsonValue;
+                        readonly revision: number;
+                        readonly since: import("@omne-harness/utc-instant").Instant;
+                    };
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "request";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 2;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly recipient: {
+                    readonly kind: "person";
+                } | {
+                    readonly kind: "agent";
+                    readonly ref: string;
+                };
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'set-strategy': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly chosen: {
+                        readonly kind: string;
+                        readonly params: import("@omne-harness/json-text").JsonValue;
+                    } | null;
+                    readonly effective: {
+                        readonly kind: string;
+                        readonly params: import("@omne-harness/json-text").JsonValue;
+                        readonly revision: number;
+                        readonly since: import("@omne-harness/utc-instant").Instant;
+                    };
+                }>;
+                readonly 'no-change': import("@omne-harness/public-contract").Codec<{
+                    readonly chosen: {
+                        readonly kind: string;
+                        readonly params: import("@omne-harness/json-text").JsonValue;
+                    } | null;
+                    readonly effective: {
+                        readonly kind: string;
+                        readonly params: import("@omne-harness/json-text").JsonValue;
+                        readonly revision: number;
+                        readonly since: import("@omne-harness/utc-instant").Instant;
+                    };
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "not-usable" | "request" | "unknown-kind";
+                    readonly why: string;
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'commit';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 2;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly chosen: {
+                    readonly kind: string;
+                    readonly params: import("@omne-harness/json-text").JsonValue;
+                } | null;
+                readonly recipient: {
+                    readonly kind: "person";
+                } | {
+                    readonly kind: "agent";
+                    readonly ref: string;
+                };
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
         readonly 'list-destinations': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
@@ -1970,5 +2118,6 @@ export type NotificationSubscriptionBody = RuleValue<typeof subscription>;
 export type NotificationDestinationBody = RuleValue<typeof destination>;
 export type NotificationSourceBody = RuleValue<typeof source>;
 export type NotificationChannelBody = RuleValue<typeof channel>;
+export type NotificationStrategyBody = RuleValue<typeof strategy>;
 export {};
 ```

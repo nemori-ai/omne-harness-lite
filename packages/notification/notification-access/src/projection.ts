@@ -1,3 +1,9 @@
+import {
+  readJsonText,
+  writeJsonText,
+  type JsonLimits,
+  type JsonValue,
+} from '@omne-harness/json-text'
 import { tenantCodec, type TenantId as LegalTenantId } from '@omne-harness/legal-identity'
 import { encodeInstant, parseInstant, type Instant } from '@omne-harness/utc-instant'
 import type {
@@ -7,12 +13,14 @@ import type {
   Marks,
   NotificationSummary,
   NotificationView,
+  StrategyReading,
   Subscription,
 } from '@omne-harness/notification-contract'
 import type {
   NotificationChannelBody,
   NotificationDestinationBody,
   NotificationSourceBody,
+  NotificationStrategyBody,
   NotificationSubscriptionBody,
   NotificationSummaryBody,
   NotificationViewBody,
@@ -113,4 +121,29 @@ export function sourceOf(source: CatalogSource): NotificationSourceBody {
 export function channelOf(channel: CatalogChannel): NotificationChannelBody {
   const { name, label, leavesSystem, addressHint } = channel
   return { name, label, leavesSystem, addressHint }
+}
+
+const WIDE: JsonLimits = {
+  maxBytes: 16_777_216,
+  maxDepth: 256,
+  maxItems: 1_000_000,
+  maxMembers: 100_000,
+  maxStringLength: 16_777_216,
+  maxNumberLength: 1_000,
+}
+
+function treeOf(value: unknown): JsonValue {
+  const read = readJsonText(JSON.stringify(value), WIDE)
+  if (read.kind !== 'ok') throw new TypeError('notification-access: params are not JSON')
+  return read.value
+}
+
+export const plainOf = (value: JsonValue): unknown => JSON.parse(writeJsonText(value))
+
+export function strategyOf({ chosen, effective }: StrategyReading): NotificationStrategyBody {
+  const { kind, params, revision, since } = effective
+  return {
+    chosen: chosen === null ? null : { kind: chosen.kind, params: treeOf(chosen.params) },
+    effective: { kind, params: treeOf(params), revision, since: instantOf(since) },
+  }
 }

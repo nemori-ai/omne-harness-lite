@@ -51,6 +51,7 @@ const READS = [
   'query-send',
   'list-subscriptions',
   'read-beat',
+  'read-strategy',
   'list-destinations',
   'list-sources',
   'list-channels',
@@ -61,13 +62,14 @@ const COMMITS = [
   'set-subscription',
   'remove-subscription',
   'set-beat',
+  'set-strategy',
   'add-destination',
   'change-destination',
   'remove-destination',
 ]
 
 describe('notification/v2', () => {
-  it('is notification major 2 with eight reads, eight commits and one observation', () => {
+  it('is notification major 2 with nine reads, nine commits and one observation', () => {
     expect([notificationProtocol.name, notificationProtocol.major]).toEqual(['notification', 2])
     expect(Object.keys(operations).sort()).toEqual([...READS, ...COMMITS].sort())
     expect(Object.keys(observations)).toEqual(['observe-changes'])
@@ -307,6 +309,34 @@ describe('subscriptions and the beat', () => {
     const zero = { tenant, recipient: person, beat: { kind: 'every', minutes: 0 } }
     expect(readSample(operations['set-beat'].body, zero).ok).toBe(false)
   })
+
+  it('reads and sets a strategy, its params any JSON, and says why a kind refused them', () => {
+    const params = { batches: [{ name: 'weekly', boundMs: 1.5e9 }], quiet: [], on: true, x: null }
+    const chosen = { kind: 'notification.tiered', params }
+    const effective = { ...chosen, revision: 2, since: instant }
+    expect(operations['read-strategy'].since).toBe(2)
+    expect(operations['set-strategy'].since).toBe(2)
+    expectRoundTrip(operations['read-strategy'].body, { tenant, recipient: agent })
+    for (const reading of [
+      { chosen, effective },
+      { chosen: null, effective: { ...effective, params: [1, 'a'], revision: 0 } },
+    ]) {
+      expectRoundTrip(operations['read-strategy'].outcomes.succeeded, reading)
+      expectRoundTrip(operations['set-strategy'].outcomes.succeeded, reading)
+      expectRoundTrip(operations['set-strategy'].outcomes['no-change'], reading)
+    }
+    for (const value of [chosen, null, { kind: 'k', params: 'text' }])
+      expectRoundTrip(operations['set-strategy'].body, { tenant, recipient: person, chosen: value })
+    expect(
+      readSample(operations['set-strategy'].body, { tenant, recipient: person, chosen: {} }).ok,
+    ).toBe(false)
+    for (const reason of ['request', 'unknown-kind'])
+      expectRoundTrip(operations['set-strategy'].outcomes.invalid, { reason, why: '' })
+    const refused = { reason: 'not-usable', why: 'a batch bound is below the wake window' }
+    expectRoundTrip(operations['set-strategy'].outcomes.invalid, refused)
+    const other = { reason: 'out-of-range', why: '' }
+    expect(readSample(operations['set-strategy'].outcomes.invalid, other).ok).toBe(false)
+  })
 })
 
 describe('destinations and the catalogue', () => {
@@ -406,6 +436,7 @@ describe('the invalid outcome', () => {
     'remove-subscription': [],
     'read-beat': [],
     'set-beat': ['out-of-range'],
+    'read-strategy': [],
     'list-destinations': [],
     'add-destination': ['address'],
     'change-destination': [],
@@ -415,7 +446,8 @@ describe('the invalid outcome', () => {
   it('names the value rules of the domain and, where there are any, what else it refuses', () => {
     const all = operations as Record<string, { outcomes: Record<string, unknown> }>
     const declared = Object.keys(all).filter(name => 'invalid' in all[name]!.outcomes)
-    expect(declared.sort()).toEqual(Object.keys(INVALID).sort())
+    const withWhy = ['set-strategy']
+    expect(declared.sort()).toEqual([...Object.keys(INVALID), ...withWhy].sort())
     for (const [name, more] of Object.entries(INVALID)) {
       const codec = all[name]!.outcomes.invalid as never
       for (const reason of ['request', ...more]) expectRoundTrip(codec, { reason })
