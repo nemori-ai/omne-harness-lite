@@ -48,7 +48,7 @@ function Choosing({
     return <InlineNotice tone="caution">{listing.reason}</InlineNotice>
   if (listing.sessions.length === 0) return <InlineNotice tone="neutral">还没有会话。</InlineNotice>
   return (
-    <ChoiceList label="只订哪个会话写的" value={undefined} onValueChange={subject.pick}>
+    <ChoiceList label="哪个会话" value={undefined} onValueChange={subject.pick}>
       {listing.sessions.map(each => (
         <ChoiceRow key={each.session} value={each.session} label={each.label} />
       ))}
@@ -56,7 +56,7 @@ function Choosing({
   )
 }
 
-/** For the posts of agents: names the session picked, or lets the person pick the one session whose posts they subscribe to. */
+/** Names the session picked, or lets the person pick one session: the agent whose posts they subscribe to, or that they set a ceiling for. */
 export function SessionObjectPicker({
   sessions,
   subject,
@@ -78,7 +78,7 @@ export function SessionObjectPicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <IconButton label="只订一个会话写的" size="icon-compact">
+        <IconButton label="挑一个会话" size="icon-compact">
           <AddIcon aria-hidden="true" />
         </IconButton>
       </PopoverTrigger>

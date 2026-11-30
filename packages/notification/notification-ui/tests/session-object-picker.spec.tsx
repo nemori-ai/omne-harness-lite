@@ -53,7 +53,7 @@ describe('the picker of the session whose posts a person subscribes to', () => {
     await settle()
     expect(asked).toEqual([])
 
-    fireEvent.click(screen.getByRole('button', { name: '只订一个会话写的' }))
+    fireEvent.click(screen.getByRole('button', { name: '挑一个会话' }))
     await settle()
 
     expect(asked).toEqual(['tenant-text'])
@@ -81,7 +81,7 @@ describe('the picker of the session whose posts a person subscribes to', () => {
 
   it('says why when the list cannot be read', async () => {
     drawn({ kind: 'unavailable', reason: '连不上服务端，读不到会话。' }, null)
-    fireEvent.click(screen.getByRole('button', { name: '只订一个会话写的' }))
+    fireEvent.click(screen.getByRole('button', { name: '挑一个会话' }))
     await settle()
     expect(screen.getByText('连不上服务端，读不到会话。')).toBeTruthy()
   })
