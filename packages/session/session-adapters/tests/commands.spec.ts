@@ -32,7 +32,7 @@ function source(
 }
 
 describe('the commands the session brings', () => {
-  it('are six in the reserved space, each saying its arguments, what it does while a run goes on and when it takes effect', async () => {
+  it('are six in the reserved space, the most used first and archive last, each saying its arguments in words, what it does while a run goes on and when it takes effect', async () => {
     const { commands } = source()
     expect(commands.space).toBe('omne-official')
     expect(commands.name).toBe('session-commands')
@@ -48,12 +48,15 @@ describe('the commands the session brings', () => {
         ]),
     ).toEqual([
       ['model', 'system', [{ name: '模型名', candidates: true }], 'now', 'next-request'],
-      ['permission', 'system', [{ name: '模式', candidates: true }], 'now', 'now'],
-      ['archive', 'system', undefined, 'now', 'now'],
-      ['reload', 'system', undefined, 'now', 'next-request'],
-      ['loop', 'system', [{ name: '名字', candidates: true }], 'now', 'next-run'],
       ['effort', 'system', [{ name: '档位', candidates: true }], 'now', 'next-request'],
+      ['permission', 'system', [{ name: '模式', candidates: true }], 'now', 'now'],
+      ['loop', 'system', [{ name: '名字', candidates: true }], 'now', 'next-run'],
+      ['reload', 'system', undefined, 'now', 'next-request'],
+      ['archive', 'system', undefined, 'now', 'now'],
     ])
+    expect('ok' in listed && listed.ok.find(entry => entry.name === 'permission')?.hint).toBe(
+      '<模式>',
+    )
   })
 
   it('/loop names one loop for the next runs, or default to go back to the current loop', async () => {

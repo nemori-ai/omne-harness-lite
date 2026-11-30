@@ -1,17 +1,25 @@
-import { useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import { type DataAttributes } from '../patterns/ai/data-attributes.ts'
 import { dataApart } from './data-apart.ts'
 import { InkBubble, useUnfold } from './ink-bubble.tsx'
 import { composing, SayInsideOf, type PhraseSide } from './say-inside.tsx'
 import {
-  besideSpot,
+  besideSide,
   canSay,
   hasPictures,
   hasWords,
   isSending,
   NOTE_WIDTH,
   SAY_WORDS,
+  spotOn,
   type SayAct,
   type SayNote,
   type SayWords,
@@ -46,18 +54,34 @@ export interface SayBubbleProps extends DataAttributes {
   readonly control?: React.Ref<SayControl> | undefined
 }
 
+type Opened = Spot & { readonly open: number; readonly side: number; readonly room: string }
+
+const roomOf = (height: number, figure: Box, bounds: Box): string =>
+  [height, figure.x, figure.y, bounds.x, bounds.y, bounds.width, bounds.height].join(' ')
+
 function useSpot(
   element: React.RefObject<HTMLElement | null>,
   open: number | null,
   figure: Box,
   bounds: Box,
 ): Spot | null {
-  const [spot, setSpot] = useState<(Spot & { readonly open: number }) | null>(null)
+  const [spot, setSpot] = useState<Opened | null>(null)
+  const [, setGrown] = useState(0)
+  useEffect(() => {
+    const own = element.current
+    if (open === null || own === null || typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(() => setGrown(n => n + 1))
+    observer.observe(own)
+    return () => observer.disconnect()
+  }, [element, open])
   useLayoutEffect(() => {
     const own = element.current
-    if (open === null || own === null || spot?.open === open) return
+    if (open === null || own === null) return
     const size = { width: NOTE_WIDTH, height: own.offsetHeight }
-    setSpot({ open, ...besideSpot(figure, size, bounds) })
+    const room = roomOf(size.height, figure, bounds)
+    if (spot?.open === open && spot.room === room) return
+    const side = spot?.open === open ? spot.side : besideSide(figure, size, bounds)
+    setSpot({ open, side, room, ...spotOn(side, figure, size, bounds) })
   })
   return spot !== null && spot.open === open ? spot : null
 }
@@ -95,10 +119,10 @@ function closers(
   }
 }
 
-const placed = (spot: Spot | null): React.CSSProperties =>
+const placed = (spot: Spot | null, bounds: Box): React.CSSProperties =>
   spot === null
-    ? { width: NOTE_WIDTH, visibility: 'hidden' }
-    : { width: NOTE_WIDTH, left: spot.left, top: spot.top }
+    ? { width: NOTE_WIDTH, maxHeight: bounds.height, visibility: 'hidden' }
+    : { width: NOTE_WIDTH, maxHeight: bounds.height, left: spot.left, top: spot.top }
 
 const FRAME_PARTS = ['omne-ink-bubble-paper', 'omne-ink-bubble-edge', 'omne-ink-bubble-wet']
 
@@ -147,9 +171,10 @@ export function SayBubble({
   const spot = useSpot(own, shown === null ? null : unfold.serial, figure, bounds)
   const attach = useAttach(own, ref)
   useImperativeHandle(control, () => ({ reach: () => reachOf(own.current) }), [])
+  const settled = spot === null ? null : unfold.serial
   useLayoutEffect(() => {
-    if (spot !== null) own.current?.querySelector<HTMLElement>('textarea, input')?.focus()
-  }, [spot])
+    if (settled !== null) own.current?.querySelector<HTMLElement>('textarea, input')?.focus()
+  }, [settled])
 
   if (shown === null) return null
   const sayable = canSay(shown)
@@ -185,7 +210,7 @@ export function SayBubble({
       onGone={unfold.gone}
       inert={unfold.closing}
       {...(reduced !== undefined && { reduced })}
-      style={placed(spot)}
+      style={placed(spot, bounds)}
       {...closers(keep, onClose)}
     >
       <SayInsideOf

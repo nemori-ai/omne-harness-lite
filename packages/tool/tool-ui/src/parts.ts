@@ -27,4 +27,13 @@ export const toolCodeCard = definePart({
   when: '对话里有 Code 的调用时',
 })
 
-export const toolParts = [toolCallOutput, toolCallChildren, toolCodeCard] as const
+export const toolShellCall = definePart({
+  name: 'tool.shell-call',
+  label: 'Shell 的调用',
+  summary: '对话里一次跑完的 Shell 调用：过程行、命令、怎样结束与输出',
+  within: 'session.transcript',
+  depths: ['tokens', 'style'],
+  when: '对话里有跑完的 Shell 调用时',
+})
+
+export const toolParts = [toolCallOutput, toolCallChildren, toolCodeCard, toolShellCall] as const

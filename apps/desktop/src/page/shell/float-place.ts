@@ -45,6 +45,43 @@ export function placeAt(
   }
 }
 
+export type Box = Readonly<{ left: number; top: number; width: number; height: number }>
+
+const overlaps = (a: Box, b: Box): boolean =>
+  a.left < b.left + b.width &&
+  b.left < a.left + a.width &&
+  a.top < b.top + b.height &&
+  b.top < a.top + a.height
+
+export function boxOf(place: FloatPlace, window: Extent, item: Extent): Box {
+  const { x, y } = kept(place, window, item)
+  return {
+    left: x.from === 'start' ? x.gap : window.width - x.gap - item.width,
+    top: y.from === 'start' ? y.gap : window.height - y.gap - item.height,
+    ...item,
+  }
+}
+
+/** A place on the bottom edge raised past the controls it would cover, each time by its own gap; unchanged when nothing clears. */
+export function clearOf(
+  place: FloatPlace,
+  window: Extent,
+  item: Extent,
+  controls: readonly Box[],
+): FloatPlace {
+  if (place.y.from !== 'end') return place
+  let box = boxOf(place, window, item)
+  for (;;) {
+    const under = controls.filter(control => overlaps(control, box))
+    if (under.length === 0) break
+    const top = Math.min(...under.map(control => control.top)) - place.y.gap - item.height
+    if (top < 0) return place
+    box = { ...box, top }
+  }
+  const gap = window.height - box.top - item.height
+  return gap === place.y.gap ? place : { x: place.x, y: { from: 'end', gap } }
+}
+
 export const cornerOf = (place: FloatPlace): FloatCorner => ({ x: place.x.from, y: place.y.from })
 
 export function styleOf(place: FloatPlace): Readonly<Record<string, number>> {

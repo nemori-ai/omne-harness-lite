@@ -42,17 +42,17 @@ export function GlideMenu({
   highlightClassName = 'rounded-control bg-hover',
   selectedClassName = 'rounded-control bg-selected',
   activeId,
+  follows = 'pointer-and-focus',
 }: {
   readonly children: React.ReactNode
   readonly className?: string
-
   readonly highlightClassName?: string
-
   readonly selectedClassName?: string
-
   readonly activeId?: string | undefined
+  readonly follows?: 'pointer' | 'pointer-and-focus'
 }): React.JSX.Element {
   const container = useRef<HTMLDivElement>(null)
+  const focusing = follows === 'pointer-and-focus'
   const standingOn = useRef<HTMLElement | null>(null)
   const [box, setBox] = useState<Box | null>(null)
 
@@ -137,18 +137,15 @@ export function GlideMenu({
       className={cn('relative', className)}
       onPointerOver={event => moveTo(event.target)}
       onPointerLeave={() => {
-        if (container.current?.contains(document.activeElement) === true)
+        if (focusing && container.current?.contains(document.activeElement) === true)
           moveTo(document.activeElement)
         else if (activeId === undefined) hide()
       }}
-      onFocusCapture={event => moveTo(event.target)}
+      onFocusCapture={focusing ? event => moveTo(event.target) : undefined}
       onBlurCapture={event => {
-        if (
-          event.relatedTarget instanceof Node &&
-          container.current?.contains(event.relatedTarget) === true
-        )
-          return
-        hide()
+        const within =
+          event.relatedTarget instanceof Node && container.current?.contains(event.relatedTarget)
+        if (focusing && within !== true) hide()
       }}
     >
       <span

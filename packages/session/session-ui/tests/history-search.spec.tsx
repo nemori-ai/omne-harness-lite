@@ -290,7 +290,7 @@ describe('the search page', () => {
       rows.map(row => row.querySelector(`.list-reading-row-${name}`)?.textContent)
     expect(part('title')).toEqual(['甲', 'ses_unkn'])
     expect(part('facts')).toEqual(['关于受理的设计', '关于受理的设计'])
-    expect(part('time')).toEqual(['我 · 3 分钟前', '工具结果'])
+    expect(part('time')).toEqual(['你 · 3 分钟前', '工具结果'])
     const snippet = rows[0]!.querySelector('.list-reading-row-facts .omne-search-snippet')
     expect(snippet?.querySelector('mark')?.textContent).toBe('受理')
     expect(

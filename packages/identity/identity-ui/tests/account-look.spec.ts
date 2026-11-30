@@ -26,6 +26,7 @@ function declarations(selector: string): Record<string, string> {
 describe('账号块的版式', () => {
   it('窄条里的圆和窄条里别的圆一样大：宽与高都是导航一行的高，整圆', () => {
     expect(declarations('.identity-account-rail')).toEqual({
+      position: 'relative',
       width: 'var(--omne-nav-row-height)',
       height: 'var(--omne-nav-row-height)',
       'border-radius': 'var(--omne-radius-pill)',

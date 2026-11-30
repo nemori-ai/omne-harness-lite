@@ -30,7 +30,7 @@ import {
   principalVerifier,
   sessionWorkIssuerOf,
 } from '../../../src/entry/principals.ts'
-import { storageHost } from '../../../src/entry/storage-host.ts'
+import { storageHost, storageSync } from '../../../src/entry/storage-host.ts'
 import { LOCAL_TOKENIZERS } from '../../../src/local/operator-defaults.ts'
 import { defineRow } from '../../../src/row.ts'
 import { COMBINATION_VERSION } from '../../../src/rows/agent-journal/config.ts'
@@ -148,6 +148,7 @@ const entryObjects = [
   principalIssuer,
   workPrincipal,
   storageHost,
+  storageSync,
   cursorSigning,
   modelClock,
   modelHostAuthority,

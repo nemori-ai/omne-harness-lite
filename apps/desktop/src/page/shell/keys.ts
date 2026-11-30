@@ -22,7 +22,8 @@ export function ownActions(state: ShellState): readonly ActionItem[] {
 export const turnActions = (state: ShellState): readonly ActionItem[] =>
   faceActions(state.face, state.login.state() === 'signed-in')
 
-/** The actions on shell.actions, the shell's own among them; a refusal or a failure is told. */
+/** The actions on shell.actions, the shell's own among them; a failure is told, a key that cannot run now does nothing
+ *  (the palette says why). */
 export function shellKeys(state: ShellState) {
   const tell = (id: string, title: string): void =>
     state.told.show(KEYS, { id, tone: 'attention', title })
@@ -30,7 +31,6 @@ export function shellKeys(state: ShellState) {
     mac: MAC,
     changes: () => state.keys.changes(),
     actions: (): readonly ActionItem[] => state.slots.items('actions'),
-    refused: (action: ActionItem, reason: string) => tell(action.id, reason),
     failed: (action: ActionItem, error: unknown) => {
       console.error(error)
       tell(action.id, `${action.title}没有做成`)

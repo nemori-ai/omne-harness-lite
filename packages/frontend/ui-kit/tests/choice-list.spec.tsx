@@ -161,3 +161,17 @@ it('leaves the mark column empty on a row that is not chosen; the chosen row has
   expect(markOf('主干').innerHTML).toBe('')
   expect(markOf('不回答这一题').querySelector('svg')?.dataset['icon']).toBe('done')
 })
+
+it('draws the hover block only under the pointer: a row the focus reaches gets no block, so focus never looks chosen', () => {
+  render(<Rows />)
+  const hover = () => document.querySelector<HTMLElement>('[data-glide-highlight=""]')
+  row('主干').focus()
+  fireEvent.focus(row('主干'))
+  expect(document.activeElement).toBe(row('主干'))
+  expect(hover()?.style.opacity).toBe('0')
+  fireEvent.pointerOver(row('不回答这一题'))
+  expect(hover()?.style.opacity).toBe('1')
+  fireEvent.pointerLeave(document.querySelector('[data-glide-menu]')!)
+  expect(hover()?.style.opacity).toBe('0')
+  expect(row('主干').getAttribute('aria-checked')).toBe('false')
+})

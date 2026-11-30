@@ -9,6 +9,7 @@ import { createCommit } from './commit.ts'
 import { validateConfig } from './config.ts'
 import { createCore, type Core } from './core.ts'
 import { Domains } from './domains.ts'
+import { syncLog, type SyncLog } from './durability.ts'
 import { checkMaterials } from './materials.ts'
 import { createQuery } from './query.ts'
 import { createRead } from './read.ts'
@@ -18,6 +19,7 @@ export type SqliteStorageInput = Readonly<{
   config: unknown
   materials: SqlMaterialCatalog
   closeLeases: CloseLeasePort
+  syncLog?: SyncLog
 }>
 
 export type CreateSqliteStorageResult =
@@ -63,9 +65,10 @@ export async function createSqliteStorage(
   const core: Core = createCore(
     judged.config,
     input.materials,
-    lifecycle =>
+    (lifecycle, durability) =>
       new Domains(judged.config, input.materials, input.closeLeases, lifecycle, {
         latch,
+        durability,
         readGate: {
           pause: domain => core.readers.pauseDispatch(domain),
           resume: domain => core.readers.resumeDispatch(domain),
@@ -76,6 +79,7 @@ export async function createSqliteStorage(
           slotFreed: () => core.readers.slotFreed(),
         },
       }),
+    input.syncLog ?? syncLog,
   )
   const storage: SqlStorage = {
     database: Object.freeze({}),
@@ -92,6 +96,7 @@ export async function createSqliteStorage(
       lifecycle: core.lifecycle,
       admission: core.admission,
       domains: core.domains,
+      durability: core.durability,
       inFlight: core.inFlight,
       readers: core.readers,
       latch,

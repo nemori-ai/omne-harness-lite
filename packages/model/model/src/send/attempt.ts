@@ -162,6 +162,16 @@ function operation(): ModelOperationId {
   throw new Error('invalid generated Model operation')
 }
 
+async function confirmedForStart<P>(
+  options: ModelSendBoundaryOptions<P>,
+  entry: Materialization,
+  written: ReturnType<Commands['recordMaterialization']>,
+): ReturnType<Commands['recordMaterialization']> {
+  const result = await written
+  if (!('failure' in result)) await options.beforeStart?.({ tenant: entry.tenant })
+  return result
+}
+
 export function createAttemptRunner<P>(
   options: ModelSendBoundaryOptions<P>,
   attempts: Map<string, SendAttempt<P>>,
@@ -350,7 +360,7 @@ export function createAttemptRunner<P>(
           window: attempt.window,
         },
         confirmation: 'new',
-        run: entry => commands.recordMaterialization(entry),
+        run: entry => confirmedForStart(options, entry, commands.recordMaterialization(entry)),
       },
     }
     return { kind: 'continue' }

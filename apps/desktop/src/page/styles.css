@@ -151,21 +151,48 @@ html[data-face='back'] .booting {
   -webkit-app-region: drag;
 }
 
+/* The line under the home takes the room the home row keeps there, so nothing under it moves when it comes and goes;
+   on the rail its mark stands between the home and the fold button. */
+.shell-brand-row > .shell-reconnecting {
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--omne-space-inline);
+  padding-block: 0;
+}
+
+.shell-sidebar[data-labels='hidden'] .shell-brand-row > .shell-reconnecting {
+  top: calc(var(--omne-space-inline) * 2 + var(--omne-control-height));
+  bottom: auto;
+  display: flex;
+  justify-content: center;
+  height: var(--omne-space-block);
+  padding: 0;
+}
+
+/* The home stands at one place on the rail and when labelled, so the figure and the rows under it stay still as the
+   sidebar folds: one height for both, the home at its top; the fold button beside it, or under it on the rail. */
 .shell-brand-row {
+  position: relative;
   display: flex;
   flex: none;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--omne-space-inline);
-  min-height: calc(var(--omne-space-page) * 3);
-  padding: var(--omne-space-block) 0 var(--omne-space-inline);
+  min-height: calc(
+    var(--omne-control-height) * 2 + var(--omne-space-inline) * 3 + var(--omne-space-block)
+  );
+  padding: var(--omne-space-inline) 0;
+}
+
+.shell-sidebar[data-labels='shown'] .shell-brand-row > .shell-fold {
+  margin-top: calc(var(--omne-space-inline) / 2);
 }
 
 .shell-sidebar[data-labels='hidden'] .shell-brand-row {
   flex-direction: column;
-  justify-content: center;
-  gap: var(--omne-space-inline);
-  padding: var(--omne-space-inline) 0 0;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--omne-space-block);
 }
 
 .shell-home {
@@ -229,7 +256,7 @@ html[data-face='back'] .booting {
 }
 
 .shell-navigation-content[data-expanded='false'] .shell-link-label,
-.shell-navigation-content[data-expanded='false'] .shell-reconnecting > span:last-child {
+.shell-sidebar[data-labels='hidden'] .shell-brand-row > .shell-reconnecting > span:last-child {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -356,30 +383,29 @@ html[data-face='back'] .booting {
   min-width: 0;
 }
 
-/* The foot (SPEC 页面, OD-22, OD-43) has one arrangement, two rows. First the utility pages as one row of quiet items,
-   the source's `.shell-utility-nav`: a row that wraps only when it cannot hold them, each item growing to share it,
-   1 apart like the nav rows. An item is the source's `.shell-utility-button`, icon and name 8 apart at the control
-   height; the row's first item starts on the nav's icon column and the others keep 8 at either side, so three fit
-   one row at every size, where the sidebar grows less than the type. An item is a quiet row of its own, so its
-   selected ground is drawn here, the same ground the gliding rows have. The last row holds the sidebar slot's
-   utility items on the left, free to grow upward, and the appearance button on the right. On the rail every one of
-   them is a circle in one column. */
+/* The foot (SPEC 页面, OD-22, OD-43) has one arrangement, two rows. First the utility pages as quiet items in two
+   columns, each as wide as its widest name, so every item of a column starts on the same line and the first column
+   starts on the nav's icon column; 1 apart like the nav rows. An item is the source's `.shell-utility-button`, icon
+   and name 8 apart at the control height. An item is a quiet row of its own, so its selected ground is drawn here,
+   the same ground the gliding rows have. The last row holds the sidebar slot's utility items on the left, free to
+   grow upward, and the appearance button on the right. On the rail every one of them is a circle in one column. */
 .shell-utility-nav {
   display: flex;
   flex-wrap: wrap;
   gap: 1px;
 }
 
+.shell-navigation-content[data-expanded='true'] .shell-utility-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(max-content, 1fr));
+}
+
 .shell-navigation-content[data-expanded='true'] .shell-utility-nav > .shell-nav-link {
-  flex: 1 0 auto;
   width: auto;
   gap: calc(var(--spacing) * 2);
   min-height: var(--omne-control-height);
-  padding-inline: calc(var(--spacing) * 2);
-}
-
-.shell-navigation-content[data-expanded='true'] .shell-utility-nav > .shell-nav-link:first-child {
-  padding-inline-start: calc((var(--omne-nav-row-height) - var(--omne-icon-label)) / 2);
+  padding-inline: calc((var(--omne-nav-row-height) - var(--omne-icon-label)) / 2)
+    calc(var(--spacing) * 2);
 }
 
 .shell-utility-nav > .shell-nav-link[data-selected='true'] {
@@ -563,11 +589,6 @@ html[data-face='back'] .booting {
 .shell-gate-card h1 {
   font-family: var(--omne-font-reading);
   letter-spacing: var(--omne-reading-tracking);
-}
-
-.shell-gate-closed {
-  margin: 0;
-  color: var(--omne-ink-muted);
 }
 
 .shell-connecting {

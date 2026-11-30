@@ -167,7 +167,7 @@ describe('reads from the session diagnostics', () => {
     expect(got?.blocks.get('msg_1\nblk_1')).toBe('transcript')
   })
 
-  it('gives each run the model and reasoning effort of its last dispatch; none where the model is not known', async () => {
+  it('says the model and effort of a run once: under the first, then where they changed; an effort left to the provider is not said', async () => {
     const profile = (name: string) => ({ owner: 'model', name, revision: '1', digest: 'd' })
     const sent = (name: string | null, effort?: object) => ({
       ...(name === null
@@ -209,8 +209,7 @@ describe('reads from the session diagnostics', () => {
       new Map([
         ['r1', 'a/model · high（会话选择）'],
         ['r2', 'a/model · medium（缺省推理强度）'],
-        ['r3', 'a/model · 供应商默认'],
-        ['r4', 'a/model'],
+        ['r3', 'a/model'],
         ['r8', 'a/older'],
       ]),
     )

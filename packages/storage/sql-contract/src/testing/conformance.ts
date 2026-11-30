@@ -608,6 +608,21 @@ const SCENARIOS: readonly Scenario[] = [
       )
     },
   },
+  {
+    id: 'C17',
+    title: 'sync: what took effect is on disk before the answer',
+    async run({ storage, control, materials }) {
+      same(await control.sync(), { kind: 'synced' }, 'sync with nothing written')
+      await registerSmall(storage, materials)
+      const receipt = committed(await storage.commit(commitRequest(materials)))
+      await registerSmall(storage, materials, TENANT_B, 'domain-b')
+      same(await control.sync({ tenant: 'tenant-a' }), { kind: 'synced' }, 'sync of one tenant')
+      same(await control.sync(), { kind: 'synced' }, 'sync of every domain')
+      same(await storage.query(identity()), stored(receipt), 'sync leaves the receipt as it was')
+      await control.close({ initiator: 'disposal' })
+      same(await control.sync(), { kind: 'synced' }, 'sync after a close that ended closed')
+    },
+  },
 ]
 
 export const CONFORMANCE_SCENARIO_IDS: readonly string[] = SCENARIOS.map(scenario => scenario.id)

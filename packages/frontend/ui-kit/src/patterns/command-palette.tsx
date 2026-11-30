@@ -37,9 +37,11 @@ const rankOf = (item: PaletteItem, needle: string): number => {
 function ranked(items: readonly PaletteItem[], query: string): readonly PaletteItem[] {
   const needle = query.trim().toLowerCase()
   const scored = items
-    .map((item, at) => ({ item, at, rank: rankOf(item, needle) }))
+    .map((item, at) => ({ item, at, rank: rankOf(item, needle), off: item.unavailable ? 1 : 0 }))
     .filter(each => each.rank >= 0)
-  return scored.sort((a, b) => a.rank - b.rank || a.at - b.at).map(each => each.item)
+  return scored
+    .sort((a, b) => a.rank - b.rank || a.off - b.off || a.at - b.at)
+    .map(each => each.item)
 }
 
 function groupsOf(items: readonly PaletteItem[]): readonly (readonly [string, PaletteItem[]])[] {
@@ -83,7 +85,10 @@ export function CommandPalette({
   }, [label])
   const [at, setAt] = useState(0)
   const listId = useId()
-  const shown = useMemo(() => ranked(items, query), [items, query])
+  const shown = useMemo(
+    () => groupsOf(ranked(items, query)).flatMap(([, members]) => members),
+    [items, query],
+  )
   const selected = shown[Math.min(at, shown.length - 1)]
   const pick = (item: PaletteItem | undefined): void => {
     if (item === undefined || item.unavailable !== undefined || onPick === undefined) return

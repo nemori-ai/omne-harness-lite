@@ -4,6 +4,7 @@ import type { CloseLeasePort, SqlMaterialCatalog, StorageScope } from '@omne-har
 import { canonicalFile, claimWriter, releaseWriter } from './claims.ts'
 import type { ReportLatch } from './close.ts'
 import type { SqliteStorageConfig } from './config.ts'
+import type { Durability } from './durability.ts'
 import type { OpenReply, RegistrationSpec, WalState } from './worker/protocol.ts'
 import { WriterClient } from './writer-client.ts'
 
@@ -17,6 +18,7 @@ export type CloseHooks = Readonly<{
     retireIdle(): Promise<void> | null
     slotFreed(): void
   }>
+  durability: Pick<Durability, 'sent' | 'scoped' | 'brokenOf'>
 }>
 
 type LiveWorker = {
@@ -211,6 +213,14 @@ export class Domains {
     void entry.client.close()
   }
 
+  quarantineDomain(domain: string, diagnostic: string): void {
+    const entry = this.entries.get(domain)
+    if (entry?.state === 'ready') this.quarantine(entry, diagnostic)
+    else if (entry?.state !== 'opening')
+      this.entries.set(domain, { state: 'quarantined', diagnostic })
+    this.verified.delete(domain)
+  }
+
   private startOpening(domain: string, create: RegistrationSpec | null): OpeningDomain {
     const opening = this.open(domain, create)
     const entry: OpeningDomain = { state: 'opening', opening }
@@ -302,6 +312,7 @@ export class Domains {
           if (was === 'normal') this.hooks.readGate.pause(domain)
           else if (state === 'normal') this.hooks.readGate.resume(domain)
         },
+        answered => this.hooks.durability.sent(domain, answered),
       )
       client = started
       claim.client = started
@@ -326,7 +337,15 @@ export class Domains {
       if (seenMissing(before)) await this.removeCreated(before)
       return { kind: 'failed', diagnostic: 'worker_unavailable' }
     }
+    const broken = this.hooks.durability.brokenOf(domain)
+    if (broken !== null) {
+      await client?.close()
+      this.verified.delete(domain)
+      this.entries.set(domain, { state: 'quarantined', diagnostic: broken })
+      return { kind: 'quarantined', diagnostic: broken }
+    }
     if (reply.kind === 'ready' && client !== null) {
+      this.hooks.durability.scoped(domain, reply.scope)
       const entry: ReadyDomain = {
         state: 'ready',
         domain,

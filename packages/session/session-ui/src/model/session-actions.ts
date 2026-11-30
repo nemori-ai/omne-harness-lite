@@ -4,12 +4,11 @@ import {
   sessionHeaderModel,
   sessionHeaderPermission,
   sessionListNew,
-  sessionTranscriptReasoning,
-  sessionTranscriptToolCall,
+  sessionTranscript,
 } from '../parts.ts'
 import type { CallControls } from './call-controls.ts'
 import type { ComposerHandles, SendWay } from './composer-handles.ts'
-import { conversationItems, toolCallState } from './conversation.ts'
+import { callStanding, conversationItems } from './conversation.ts'
 import type { SessionDriver } from './session-driver.ts'
 import { underWay, type Open, type Run } from './session-machine.ts'
 
@@ -44,7 +43,7 @@ export function workingCall(open: Open): string | undefined {
   const calls = items.flatMap(item =>
     item.kind === 'message' || item.kind === 'note'
       ? item.parts.flatMap(part =>
-          part.kind === 'tool-call' && part.callId !== null && toolCallState(part) === 'working'
+          part.kind === 'tool-call' && part.callId !== null && callStanding(part) === 'working'
             ? [part.callId]
             : [],
         )
@@ -99,8 +98,8 @@ function runControls(deps: SessionActionDeps): readonly ActionItem[] {
     const scope = deps.scope()
     const target = state === undefined ? undefined : workingCall(state)
     if (state === undefined || scope === undefined || target === undefined) return
-    const why = await deps.calls[act](scope, state.session, target)
-    if (why !== null) throw new Error(why)
+    const said = await deps.calls[act](scope, state.session, target)
+    if (said?.failed === true) throw new Error(said.text)
   }
   const calling = (): true | string => {
     const state = open()
@@ -247,9 +246,8 @@ function moves(deps: SessionActionDeps): readonly ActionItem[] {
   ]
 }
 
-const PROCESS = [sessionTranscriptToolCall, sessionTranscriptReasoning]
-  .map(part => `${partAt(part)} [aria-expanded]:not([aria-haspopup])`)
-  .join(',')
+/** Every process line in the transcript, whichever domain draws it: their unfolding controls. */
+const PROCESS = `${partAt(sessionTranscript)} .omne-process-head > [aria-expanded]`
 
 /** Opens every process line when one is shut, and shuts them all when all are open; a folded line is left alone. */
 function toggleDetails(): void {

@@ -1,5 +1,6 @@
 import {
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSub,
@@ -8,6 +9,7 @@ import {
 } from '@omne-harness/ui-kit'
 import {
   createContext,
+  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -105,9 +107,22 @@ export function HeadingChoice({
 export type FoldedOption = Readonly<{
   value: string
   label: string
+  group?: string | undefined
   note?: string | null
   disabled?: boolean
 }>
+
+export type OptionGroup = Readonly<{ name: string | undefined; options: readonly FoldedOption[] }>
+
+export function groupsOf(options: readonly FoldedOption[]): readonly OptionGroup[] {
+  const groups: { name: string | undefined; options: FoldedOption[] }[] = []
+  for (const option of options) {
+    const last = groups.at(-1)
+    if (last !== undefined && last.name === option.group) last.options.push(option)
+    else groups.push({ name: option.group, options: [option] })
+  }
+  return groups
+}
 
 /** In the `⋯`: the name and the value in force, opening on the values when there are any. */
 export function FoldedChoice({
@@ -155,17 +170,24 @@ export function FoldedChoice({
       <DropdownMenuSubTrigger ref={trigger}>{face}</DropdownMenuSubTrigger>
       <DropdownMenuSubContent>
         <DropdownMenuRadioGroup value={value} onValueChange={onPick}>
-          {options.map(option => (
-            <DropdownMenuRadioItem
-              key={option.value}
-              value={option.value}
-              disabled={option.disabled ?? false}
-            >
-              {option.label}
-              {option.note === undefined || option.note === null ? null : (
-                <span className="omne-session-model-note">（{option.note}）</span>
+          {groupsOf(options).map(group => (
+            <Fragment key={group.name ?? ''}>
+              {group.name === undefined ? null : (
+                <DropdownMenuLabel>{group.name}</DropdownMenuLabel>
               )}
-            </DropdownMenuRadioItem>
+              {group.options.map(option => (
+                <DropdownMenuRadioItem
+                  key={option.value}
+                  value={option.value}
+                  disabled={option.disabled ?? false}
+                >
+                  {option.label}
+                  {option.note === undefined || option.note === null ? null : (
+                    <span className="omne-session-model-note">（{option.note}）</span>
+                  )}
+                </DropdownMenuRadioItem>
+              ))}
+            </Fragment>
           ))}
         </DropdownMenuRadioGroup>
       </DropdownMenuSubContent>
@@ -227,21 +249,36 @@ export function useHeadingFold(bar: RefObject<HTMLElement | null>, words: string
     },
     [measure],
   )
+  const watched = useRef<readonly Element[]>([])
   useLayoutEffect(() => {
     const fonts = typeof document === 'undefined' ? undefined : document.fonts
     fonts?.addEventListener('loadingdone', measure)
     if (typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver(measure)
       watch.current = observer
-      for (const element of [bar.current, title.current, end.current, ...choices.current.values()])
-        if (element !== null) observer.observe(element)
+      for (const element of choices.current.values()) observer.observe(element)
     }
     return () => {
       fonts?.removeEventListener('loadingdone', measure)
       watch.current?.disconnect()
       watch.current = null
+      watched.current = []
     }
-  }, [bar, measure])
+  }, [measure])
+  useLayoutEffect(() => {
+    const now: readonly Element[] = [bar.current, title.current, end.current].filter(
+      (element): element is HTMLElement => element !== null,
+    )
+    if (
+      now.length === watched.current.length &&
+      now.every((one, at) => one === watched.current[at])
+    )
+      return
+    for (const old of watched.current) if (!now.includes(old)) watch.current?.unobserve(old)
+    for (const element of now) watch.current?.observe(element)
+    watched.current = now
+    measure()
+  })
   useLayoutEffect(measure, [measure, words])
   const inBar = useMemo<HeadingFold>(() => ({ place: 'bar', folded, register }), [folded, register])
   return { folded, title, end, bar: inBar }

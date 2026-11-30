@@ -1,0 +1,103 @@
+import type { Rule, Violation } from '@omne-harness/repo-toolchain/core/rule'
+import {
+  codeMatches,
+  importsOf,
+  lineAt,
+  viewsOf,
+} from '@omne-harness/repo-toolchain/core/source-text'
+
+const OUTBOUND_MODULES =
+  /^(?:node:)?(?:child_process|http|https|http2|net|tls|dgram)$|^undici$|^ws$/
+const GLOBAL_FETCH = /(?:\bawait|\breturn|=|\?\?|\()\s*fetch\b(?!\s*\??:)/
+const NEW_SOCKET = /\bnew\s+WebSocket\s*\(/
+const SERVER_SOURCE = /^(?:[^/]+\/[^/]+|harness-server)\/src\//
+const NOT_SERVER = /^harness-server\/src\/lab\//
+
+/** Each site with what stands before its effects: the gate, or why none is needed. A key ending in `/` is a directory. */
+export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
+  'access/server-entry/src/http.ts':
+    'gated: answers leave through writeAnswer and frames through SseStream; both pass beforeOutbound first',
+  'access/sdk/src/core/http.ts': 'not the server: the client side of the protocols',
+  'goal/goal-bench/src/': 'not the server: the bench drives a server from outside',
+  'harness-server/src/local/supervise-command.ts':
+    'not the server: the supervisor process that starts it',
+  'model/pi-ai-transport/src/http.ts':
+    'gated: a request starts after beforeStart of the send boundary (row model-records)',
+  'model/pi-ai-transport/src/pool-agent.ts': 'no effect: the connection pool of the requests',
+  'model/pi-ai-transport/src/cost-lookup.ts':
+    'not gated: it carries only the request identifier the provider itself gave',
+  'tool/tool-host-local/src/web/':
+    'gated: used by a tool call after its start authority answered started (row tool-bindings), or by the web port of plugins, which passes the gate itself',
+  'execution/execution-environment-host-local/src/':
+    'gated: processes start on a lease, taken by a tool call after its start authority answered started or by a loop extension after its run location was given; what the host starts for itself tells nothing of storage',
+  'execution/screen/src/platforms.ts':
+    'gated: the screen facility is used by a tool call after its start authority answered started',
+  'mcp/mcp-host-local/src/':
+    'gated for tool calls by the start authority; discovery and token traffic carry what the vault holds, and the vault is written before the facts',
+  'media/media-engine-transcribe/src/index.ts':
+    'not gated: it sends bytes of the byte store, which are written before the facts that name them',
+  'calendar/calendar-local/src/sources/http.ts':
+    'not gated: it reads fixed public addresses and tells nothing of storage',
+  'harness-server/src/rows/mcp/callback-receiver.ts':
+    'gated: the page says connected only after the gate (rows/mcp/oauth.ts)',
+  'harness-server/src/rows/goal-session/rerun.ts': 'gated: the runner is wrapped by afterGate',
+  'harness-server/src/control-port.ts':
+    'not gated: it tells the operator the outcome of a row swap, nothing of a tenant',
+}
+
+const typeOnly = (text: string, index: number): boolean =>
+  /^\s*import\s+type\b/.test(text.slice(text.lastIndexOf('\n', index) + 1, index + 12))
+
+const siteOf = (path: string): string | undefined =>
+  Object.keys(OUTBOUND_SITES).find(key => (key.endsWith('/') ? path.startsWith(key) : path === key))
+
+export const outboundEffectsRegistered: Rule = {
+  id: 'outbound-effects-registered',
+  source: 'packages/storage/SPEC.md「落盘与过闸」：效果离开进程之前，已生效的写先落盘',
+  description:
+    '服务端源码里用到能对外的运行时原语（进程、网络）的文件要登记在 OUTBOUND_SITES，写明由哪道闸守着或为什么不用；登记了而不再用的要删',
+  check(files) {
+    const out: Violation[] = []
+    const used = new Set<string>()
+    for (const file of files) {
+      if (!SERVER_SOURCE.test(file.path) || NOT_SERVER.test(file.path)) continue
+      const found: number[] = []
+      for (const ref of importsOf(file)) {
+        if (ref.specifier === undefined || !OUTBOUND_MODULES.test(ref.specifier)) continue
+        if (typeOnly(file.text, ref.index)) continue
+        found.push(ref.index)
+      }
+      const views = viewsOf(file)
+      for (const m of codeMatches(views, GLOBAL_FETCH)) found.push(m.index)
+      for (const m of codeMatches(views, NEW_SOCKET)) found.push(m.index)
+      if (found.length === 0) continue
+      const key = siteOf(file.path)
+      if (key !== undefined) {
+        used.add(key)
+        continue
+      }
+      out.push({
+        rule: this.id,
+        path: file.path,
+        line: lineAt(file.text, Math.min(...found)),
+        message:
+          '用到了能对外的运行时原语而没有登记；在 OUTBOUND_SITES 写明它的效果由哪道闸守着，或为什么不用过闸',
+      })
+    }
+    const scanned = new Set(files.map(file => file.path))
+    for (const key of Object.keys(OUTBOUND_SITES)) {
+      if (used.has(key)) continue
+      const present = key.endsWith('/')
+        ? [...scanned].some(path => path.startsWith(key))
+        : scanned.has(key)
+      if (!present) continue
+      out.push({
+        rule: this.id,
+        path: key,
+        line: 1,
+        message: '登记在 OUTBOUND_SITES，但已经不用任何能对外的运行时原语；删掉这一条',
+      })
+    }
+    return out
+  },
+}

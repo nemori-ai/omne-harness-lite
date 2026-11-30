@@ -63,7 +63,7 @@ describe('会话里的卡', () => {
     expect(shown.className).toBe('hitl-session-cards')
     expect(within(shown).getAllByRole('article')).toHaveLength(1)
     expect(within(shown).queryByRole('tablist')).toBeNull()
-    expect(within(shown).getByText('Agent 在问你 · Ask')).toBeTruthy()
+    expect(within(shown).getByText('Agent 在问你')).toBeTruthy()
     expect(shown.querySelectorAll('.hitl-paper')).toHaveLength(1)
   })
 
@@ -141,8 +141,8 @@ describe('会话里的卡', () => {
     fireEvent.click(inSessionView.getByRole('button', { name: '提交' }))
     const submit = await fake.next('submit-reply')
     await settle()
-    expect(inSessionView.getByText('正在提交……')).toBeTruthy()
-    expect(mineInPage.getByText('正在提交……')).toBeTruthy()
+    expect(inSessionView.getByRole('status', { name: '正在提交' })).toBeTruthy()
+    expect(mineInPage.getByRole('status', { name: '正在提交' })).toBeTruthy()
     submit.answer({
       outcome: 'succeeded',
       body: {
@@ -263,4 +263,37 @@ describe('导航上的张数', () => {
     view.unmount()
     expect(fake.observations[0]!.signal.aborted).toBe(true)
   })
+})
+
+const DECIDED_ONE = {
+  outcome: 'succeeded',
+  body: {
+    kind: 'decided',
+    decisionRef: {
+      card: questionItem().card.ref,
+      decisionId: 'd',
+      submission: { tenantRef: 't', actorRef: 'a', operationId: 'o' },
+    },
+    revision: '2',
+    delivery: 'pending',
+  },
+}
+
+it('C9 卡离开时焦点交给这一处的输入框，不落回页面', async () => {
+  const { fake, hub } = setup()
+  render(
+    <div data-keyboard-region="main">
+      <SessionCards hub={hub} tenant={TENANT} session={SESSION} />
+      <textarea aria-label="输入消息" />
+    </div>,
+  )
+  await answer(fake, 'list-cards', page([questionItem()]))
+  const composer = screen.getByRole('textbox', { name: '输入消息' })
+  composer.getClientRects = () => [new DOMRect(0, 0, 10, 10)] as unknown as DOMRectList
+  const main = screen.getByRole('button', { name: '主干' })
+  act(() => main.focus())
+  fireEvent.click(main)
+  await answer(fake, 'submit-reply', DECIDED_ONE)
+  expect(region()).toBeNull()
+  expect(document.activeElement).toBe(composer)
 })

@@ -97,16 +97,15 @@ const BASIS: Readonly<Record<string, string>> = {
 
 function replyText({ profile, effort }: Dispatch): string | null {
   if (profile === undefined || 'kind' in profile) return null
-  if (effort === undefined || 'kind' in effort) return profile.name
-  const said =
-    effort.basis === 'provider' ? '供应商默认' : `${String(effort.value)}（${BASIS[effort.basis]}）`
-  return `${profile.name} · ${said}`
+  if (effort === undefined || 'kind' in effort || effort.basis === 'provider') return profile.name
+  return `${profile.name} · ${String(effort.value)}（${BASIS[effort.basis]}）`
 }
 
 function apply(
   reads: Map<string, BlockRead>,
   replies: Map<string, string>,
   page: Page['body'],
+  before: { said: string | null },
 ): void {
   const runs = [...page.runs].sort((left, right) =>
     Number(BigInt(left.started.position) - BigInt(right.started.position)),
@@ -116,7 +115,9 @@ function apply(
       for (const each of call.reads) reads.set(blockKey(each.message, each.block), each.read)
     const last = run.modelCalls.flatMap(call => call.dispatches).at(-1)
     const said = last === undefined ? null : replyText(last)
-    if (said !== null) replies.set(run.run, said)
+    // Said once: under the first reply, and again only where the model or the effort changed.
+    if (said !== null && said !== before.said) replies.set(run.run, said)
+    if (said !== null) before.said = said
   }
 }
 
@@ -128,6 +129,7 @@ export function diagnosticsReads(client: Client): BlockReadsSource {
       if (owner === undefined) return null
       const reads = new Map<string, BlockRead>()
       const replies = new Map<string, string>()
+      const before: { said: string | null } = { said: null }
       let cursor: string | null = null
       for (let page = 0; page < PAGES; page += 1) {
         const body: Body =
@@ -138,7 +140,7 @@ export function diagnosticsReads(client: Client): BlockReadsSource {
           () => null,
         )
         if (answer?.outcome !== 'succeeded') return null
-        apply(reads, replies, answer.body)
+        apply(reads, replies, answer.body, before)
         if (answer.body.next === null) return { blocks: reads, replies }
         cursor = answer.body.next
       }

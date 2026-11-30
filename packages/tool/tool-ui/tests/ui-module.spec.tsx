@@ -72,6 +72,7 @@ describe('the tool-ui module (C26)', () => {
       ['tool.call-children', 'session.side.background-call'],
       ['tool.call-output', 'session.side.background-call'],
       ['tool.code-card', 'session.transcript'],
+      ['tool.shell-call', 'session.transcript'],
     ])
   })
 
@@ -117,7 +118,7 @@ describe('the output of a call as the view keeps it (C26, C24)', () => {
     const reading = screen.getByRole('status', { name: '正在读输出…' })
     expect(reading.querySelector('[data-loading-indicator]')).not.toBeNull()
     // The empty line is weak ink, said at caption size (SPEC 界面模块).
-    expect((await screen.findByText('还没有可读的输出')).className).toContain('text-ink-muted')
+    expect((await screen.findByText('还没有可读的输出')).className).toBe('omne-process-note')
   })
 
   it('an output it cannot read is said in words, its outcome kept in 详情; a refusal or an unknown is neutral', async () => {

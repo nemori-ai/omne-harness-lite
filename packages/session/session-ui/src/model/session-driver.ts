@@ -264,6 +264,19 @@ export class SessionDriver {
     return notSent(() => client['read-input-fate']({ tenant, session, inputId }))
   }
 
+  /** Sends again, as a new input, words that were not sent. */
+  async resend(acceptId: string): Promise<void> {
+    const inputId = this.#deps.newId()
+    const messageId = await userMessageId(inputId)
+    this.dispatch({
+      kind: 'resend',
+      from: acceptId,
+      acceptId: this.#deps.newId(),
+      inputId,
+      messageId,
+    })
+  }
+
   confirmSend(acceptId: string): void {
     this.dispatch({ kind: 'send-confirm', acceptId })
   }

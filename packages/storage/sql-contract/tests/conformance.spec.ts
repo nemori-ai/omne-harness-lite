@@ -14,7 +14,10 @@ import {
 
 type Wrap = (inner: SqlStorage, close: () => Promise<unknown>) => Partial<SqlStorage>
 
-function subjectWith(wrap?: Wrap, controlOverride?: 'noop-close'): SqlConformanceSubject {
+function subjectWith(
+  wrap?: Wrap,
+  controlOverride?: 'noop-close' | 'sync-unknown',
+): SqlConformanceSubject {
   return {
     durability: 'none',
     async create({ materials }) {
@@ -33,7 +36,9 @@ function subjectWith(wrap?: Wrap, controlOverride?: 'noop-close'): SqlConformanc
         control:
           controlOverride === 'noop-close'
             ? { ...control, close: () => Promise.resolve({ kind: 'closed' }) }
-            : control,
+            : controlOverride === 'sync-unknown'
+              ? { ...control, sync: () => Promise.resolve({ kind: 'unknown', diagnostic: null }) }
+              : control,
       }
     },
   }
@@ -276,5 +281,10 @@ describe('violating providers are caught', () => {
       })),
     )
     expect(ids).toContain('C16')
+  })
+
+  it('C17: a provider whose sync never answers synced', async () => {
+    const ids = await failedIds(subjectWith(() => ({}), 'sync-unknown'))
+    expect(ids).toEqual(['C17'])
   })
 })

@@ -163,7 +163,9 @@ export function EntryRow(props: EntryRowProps): JSX.Element {
   const [found, setFound] = useState(false)
   useEffect(() => setFound(focused), [focused])
   useEffect(() => {
-    if (found) row.current?.scrollIntoView({ block: 'nearest' })
+    if (!found) return
+    row.current?.scrollIntoView({ block: 'nearest' })
+    row.current?.querySelector<HTMLElement>('.notification-title')?.focus({ preventScroll: true })
   }, [found])
   useSettleCue(row, found, { disabled: !found })
   return (

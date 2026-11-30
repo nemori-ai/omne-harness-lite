@@ -91,13 +91,39 @@ export const NONE_CONNECTED =
   'client   none connected. The client tree exists only while a client is connected; the server tree is under side=server.'
 
 /** One client's tree: a head line, the hosts with their parts and points, and the plugins it reported. */
+const spotText = ({ point, key, id }: Readonly<{ point: string; key: string; id?: string }>) =>
+  [point, key, id].filter(each => each !== undefined).join(' ')
+
+const elsewhereText = (
+  spots: readonly Readonly<{ point: string; key: string; id?: string }>[] = [],
+) => (spots.length === 0 ? '' : `; not carried here: ${spots.map(spotText).join(', ')}`)
+
+export function uncarriedLines(clients: readonly ClientTree[]): string[] {
+  const telling = clients.filter(client => client.form !== undefined)
+  if (telling.length === 0 || telling.length < clients.length) return []
+  const counts = new Map<string, number>()
+  for (const client of telling)
+    for (const plugin of client.plugins)
+      for (const at of new Set(
+        (plugin.elsewhere ?? []).map(each => `${plugin.name}\n${each.point}\n${each.key}`),
+      ))
+        counts.set(at, (counts.get(at) ?? 0) + 1)
+  return [...counts]
+    .filter(([, count]) => count === telling.length)
+    .map(([spot]) => {
+      const [plugin, point, key] = spot.split('\n')
+      return `  no connected client carries ${point} (plugin ${plugin}, key ${key})`
+    })
+    .sort()
+}
+
 export function clientTreeLines(
   client: ClientTree,
   under: string | undefined,
   depth: number | undefined,
 ): string[] | undefined {
   const top: Row = {
-    name: `client   ${client.client}, connected`,
+    name: `client   ${client.client}${client.form === undefined ? '' : ` (${client.form})`}, connected`,
     cells: [],
     children: hostRows(client),
   }
@@ -114,7 +140,7 @@ export function clientTreeLines(
   const plugins = client.plugins.map(plugin => [
     `  plugin ${plugin.name}`,
     plugin.version,
-    `${plugin.state}${plugin.reason === null ? '' : `: ${plugin.reason}`}`,
+    `${plugin.state}${plugin.reason === null ? '' : `: ${plugin.reason}`}${elsewhereText(plugin.elsewhere)}`,
   ])
   return [...lines, ...columns(plugins)]
 }

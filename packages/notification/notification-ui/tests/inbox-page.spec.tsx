@@ -195,7 +195,7 @@ describe('the inbox page', () => {
     expect(column.firstElementChild?.contains(scope)).toBe(true)
   })
 
-  it('settles the row it was brought to once, scrolls it near, and draws no standing mark on it', async () => {
+  it('settles the row it was brought to once, scrolls it near, puts the focus on its title, and draws no standing mark on it', async () => {
     const frames: unknown[] = []
     const animate = vi.spyOn(Element.prototype, 'animate').mockImplementation(function (
       this: Element,
@@ -214,6 +214,7 @@ describe('the inbox page', () => {
       const row = screen.getByRole('button', { name: 'Title e1' }).closest('li')!
       expect(frames).toEqual([[row, [{ opacity: 0.6 }, { opacity: 1 }]]])
       expect(scrolled.mock.contexts).toEqual([row])
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Title e1' }))
       expect(row.hasAttribute('data-focused')).toBe(false)
       expect(row.getAttribute('style')).toBeNull()
     } finally {

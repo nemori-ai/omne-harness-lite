@@ -51,6 +51,26 @@ describe('reading the list', () => {
     expect((await catalog.read(asker)).catalog.entries.map(one => one.name)).toEqual(['model'])
   })
 
+  it('keeps the order each source gives, sources by space and name, so a source puts what is used most first', async () => {
+    const catalog = catalogOf([
+      slot(source('skill', 'skill', listing(entry('skill', 'zeta'), entry('skill', 'alpha')))),
+      slot(
+        source(
+          'system',
+          'omne-official',
+          listing(entry('omne-official', 'model'), entry('omne-official', 'archive')),
+        ),
+        true,
+      ),
+    ])
+    expect((await catalog.read(asker)).catalog.entries.map(one => one.name)).toEqual([
+      'model',
+      'archive',
+      'zeta',
+      'alpha',
+    ])
+  })
+
   it('marks only the source that failed as missing, whatever way it failed', async () => {
     const read = await catalogOf(
       [

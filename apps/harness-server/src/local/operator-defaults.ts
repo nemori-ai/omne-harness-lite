@@ -16,6 +16,7 @@ export const LOCAL_HISTORY_KINDS = [
   'message.assistant',
   'message.tool',
   'message.system_reminder',
+  'message.delivered',
   'run.started',
   'run.terminal',
   'session.command-recorded',

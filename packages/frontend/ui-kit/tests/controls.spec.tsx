@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import {
   Button,
@@ -211,6 +212,38 @@ it('Segmented marks the chosen segment and reports another choice', () => {
   expect(onValueChange).toHaveBeenCalledWith('grid')
 })
 
+it('Segmented is one Tab stop, on the chosen segment; the arrows, Home and End choose and move the focus with the choice', () => {
+  function Held() {
+    const [value, setValue] = useState('list')
+    return (
+      <Segmented
+        label="视图"
+        value={value}
+        onValueChange={setValue}
+        options={[
+          { value: 'list', label: '列表' },
+          { value: 'grid', label: '网格' },
+          { value: 'board', label: '看板' },
+        ]}
+      />
+    )
+  }
+  render(<Held />)
+  const segment = (name: string) => screen.getByRole('button', { name })
+  expect(['列表', '网格', '看板'].map(name => segment(name).tabIndex)).toEqual([0, -1, -1])
+  act(() => segment('列表').focus())
+  fireEvent.keyDown(segment('列表'), { key: 'ArrowRight' })
+  expect(segment('网格').getAttribute('aria-pressed')).toBe('true')
+  expect(document.activeElement).toBe(segment('网格'))
+  expect(['列表', '网格', '看板'].map(name => segment(name).tabIndex)).toEqual([-1, 0, -1])
+  fireEvent.keyDown(segment('网格'), { key: 'End' })
+  expect(document.activeElement).toBe(segment('看板'))
+  fireEvent.keyDown(segment('看板'), { key: 'ArrowRight' })
+  expect(segment('列表').getAttribute('aria-pressed')).toBe('true')
+  fireEvent.keyDown(segment('列表'), { key: 'ArrowLeft' })
+  expect(document.activeElement).toBe(segment('看板'))
+})
+
 it('Table renders rows and cells as table elements', () => {
   render(
     <Table>
@@ -243,6 +276,32 @@ it('Tooltip shows its text when its trigger takes focus and names it as a toolti
   })
   expect((await screen.findByRole('tooltip')).textContent).toContain('这是说明')
   expect(document.querySelector('[data-slot="tooltip-content"]')?.textContent).toContain('这是说明')
+})
+
+it('Tooltip stays shut when its trigger is given the focus back without a shown ring (a menu closed by the pointer)', async () => {
+  const matches = Element.prototype.matches
+  const spy = vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+    this: Element,
+    selector: string,
+  ) {
+    return selector === ':focus-visible' ? false : matches.call(this, selector)
+  })
+  render(
+    <TooltipProvider delayDuration={0}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button type="button">提示</button>
+        </TooltipTrigger>
+        <TooltipContent>这是说明</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>,
+  )
+  await act(async () => {
+    screen.getByRole('button', { name: '提示' }).focus()
+    await new Promise(resolve => setTimeout(resolve, 20))
+  })
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  spy.mockRestore()
 })
 
 it('Popover opens from its trigger and closes on a second press', async () => {

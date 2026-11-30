@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, expect, it } from 'vitest'
 import { EMPTY_CONTENT, mergeHistory, type Live, type WireEntry } from '../src/model/content.ts'
 import { conversationItems, type Item, type Part } from '../src/model/conversation.ts'
+import { CallsWaitContext } from '../src/view/block-slot.ts'
 import { ItemView } from '../src/view/parts.tsx'
 import {
   messageEntry,
@@ -213,20 +214,9 @@ const noteEntry = (entryId: string, kind: string, text: string): WireEntry =>
     },
   })
 
-it('系统提醒展开后是几行弱墨的「名：值」，不出给模型的原文；嵌套的值写一行摘要', () => {
-  const reminder = [
-    'Runtime context: the current values. They hold from here until a later runtime context reminder changes them.',
-    '<block key="session.model" revision="3">',
-    '"gpt-6"',
-    '</block>',
-    '<block key="workspace.root" revision="1">',
-    '{"files":3,"path":"/w"}',
-    '<previous>{"files":2,"path":"/w"}</previous>',
-    '</block>',
-  ].join('\n')
+it('内部工具消息展开后是几行弱墨的「名：值」，不出给模型的原文；嵌套的值写一行摘要', () => {
   const items = itemsOf([
-    noteEntry('1', 'message.system_reminder', reminder),
-    noteEntry('2', 'message.tool_internal', '{"limit":20,"range":{"from":1}}'),
+    noteEntry('2', 'message.tool_internal', '{"limit":20,"range":{"from":1,"to":3}}'),
   ])
   const notes = items.filter(item => item.kind === 'note')
   render(
@@ -236,23 +226,16 @@ it('系统提醒展开后是几行弱墨的「名：值」，不出给模型的�
       ))}
     </>,
   )
-  const unfold = (name: RegExp) => {
-    const button = line(name)
-    fireEvent.click(button)
-    return document.getElementById(button.getAttribute('aria-controls') ?? '')!
-  }
-  const rows = (region: HTMLElement) =>
-    [...region.querySelectorAll('.omne-process-fact')].map(row => row.textContent)
-  const told = unfold(/系统提醒/)
-  expect(told.textContent).not.toMatch(/<block|<previous|Runtime context|"gpt-6"/)
-  expect(rows(told)).toEqual(['session.model：gpt-6', 'workspace.root：{"files":3,"path":"/w"}'])
-  expect(told.querySelector('[data-nested]')?.getAttribute('title')).toBe('{"files":3,"path":"/w"}')
-  const internal = unfold(/内部工具消息/)
+  const button = line(/内部工具消息/)
+  fireEvent.click(button)
+  const internal = document.getElementById(button.getAttribute('aria-controls') ?? '')!
+  const rows = [...internal.querySelectorAll('.omne-process-fact')].map(row => row.textContent)
   expect(internal.textContent).not.toContain('{"limit":20')
-  expect(rows(internal)).toEqual(['limit：20', 'range：{"from":1}'])
+  expect(rows).toEqual(['limit：20', 'range：{"from":1,"to":3}'])
+  expect(internal.querySelector('[data-nested]')?.getAttribute('title')).toBe('{"from":1,"to":3}')
 })
 
-it('系统提醒与内部工具消息：最轻的过程行，缺省收着，没有图标也没有状态词', () => {
+it('系统不在流里说话：系统提醒不画进转写；内部工具消息是最轻的过程行，缺省收着，没有状态词', () => {
   const items = itemsOf([
     userEntry('1', '1', '在吗', 'msg_a'),
     plainEntry('2', '2', 'message.system_reminder', {
@@ -263,14 +246,95 @@ it('系统提醒与内部工具消息：最轻的过程行，缺省收着，没�
         blocks: [{ kind: 'text', id: 'b', visibility, text: '提醒的正文' }],
       },
     }),
+    noteEntry('3', 'message.tool_internal', '内部的正文'),
   ])
+  expect(items.map(item => item.kind)).toEqual(['message', 'note'])
   render(<ItemView item={first(items, 'note')} />)
-  const button = line(/系统提醒/)
+  const button = line(/内部工具消息/)
   expect(button.getAttribute('aria-expanded')).toBe('false')
-  expect(button.querySelectorAll('svg').length).toBe(1)
   expect(word(button)).toBeNull()
   expect(button.closest('.omne-process')?.getAttribute('data-weight')).toBe('light')
   const region = document.getElementById(button.getAttribute('aria-controls') ?? '')
   expect(region?.querySelector('[data-expand-content]')?.getAttribute('aria-hidden')).toBe('true')
-  expect(within(region!).getByText('提醒的正文', { exact: false })).toBeTruthy()
+  expect(within(region!).getByText('内部的正文', { exact: false })).toBeTruthy()
+})
+
+const shellCall = (callId: string) =>
+  messageEntry('1', '1', 'assistant', [
+    toolCallBlock(callId, 'Shell', {
+      command: 'execute',
+      intent: '跑一遍构建',
+      params: { script: 'pnpm build' },
+    }),
+  ])
+
+const closedWith = (entryId: string, callId: string, id: string, text: string) =>
+  messageEntry(entryId, entryId, 'tool', [
+    { kind: 'tool_result', id: `${callId}/result`, visibility, callId },
+    { kind: 'text', id, visibility, text },
+  ])
+
+it('调用的结局照它怎样回来说：没放行、这一轮取消了、转到后台各有中性的词，循环写的英文说明不出现', () => {
+  const said = (entries: readonly WireEntry[]) => {
+    cleanup()
+    render(<ItemView item={first(itemsOf(entries), 'message')} />)
+    const button = line(/Shell/)
+    fireEvent.click(button)
+    const region = document.getElementById(button.getAttribute('aria-controls') ?? '')!
+    return { word: word(button)?.textContent, body: region.textContent }
+  }
+  const denied = said([
+    shellCall('c1'),
+    closedWith('2', 'c1', 'a/denied', 'The tool call did not run: the person did not allow it.'),
+  ])
+  expect(denied.word).toBe('没有放行')
+  expect(denied.body).not.toContain('did not run')
+  const cancelled = said([
+    shellCall('c1'),
+    closedWith('3', 'c1', 'c1/run-ended', 'No result of this call is in the conversation.'),
+    plainEntry('4', '3', 'run.terminal', { terminal: { run: 'run_1', outcome: 'cancelled' } }),
+  ])
+  expect(cancelled.word).toBe('已取消')
+  expect(cancelled.body).not.toContain('No result')
+  const ended = said([
+    shellCall('c1'),
+    closedWith('3', 'c1', 'c1/run-ended', 'No result of this call is in the conversation.'),
+    plainEntry('4', '4', 'run.terminal', { terminal: { run: 'run_1', outcome: 'failed' } }),
+  ])
+  expect(ended.word).toBe('没有结果')
+  const background = said([
+    shellCall('c1'),
+    closedWith('2', 'c1', 'a/placeholder', 'The call c1 was moved to the background.'),
+  ])
+  expect(background.word).toBe('在后台')
+  expect(background.body).not.toContain('moved to the background')
+})
+
+it('收着的调用行说出它要做什么：工具名后接调用自带的意图，展开的事实表不再写一遍', () => {
+  render(<ItemView item={first(itemsOf([shellCall('c1')], true), 'message')} />)
+  const button = line(/Shell/)
+  expect(button.querySelector('.omne-process-intent')?.textContent).toBe('跑一遍构建')
+  fireEvent.click(button)
+  const region = document.getElementById(button.getAttribute('aria-controls') ?? '')!
+  expect(region.textContent).not.toContain('intent')
+  expect(region.textContent).toContain('command')
+})
+
+it('没配上调用的结果：名字是「工具结果」，调用编号不在行上', () => {
+  render(
+    <ItemView
+      item={first(itemsOf([toolResultEntry('1', '1', 'call_orphan', '结果的字')]), 'message')}
+    />,
+  )
+  const button = line(/工具结果/)
+  expect(button.textContent).not.toContain('call_orphan')
+})
+
+it('有调用在等人决定时，进行中的调用行不写「处理中」：卡来问', () => {
+  render(
+    <CallsWaitContext.Provider value>
+      <ItemView item={first(itemsOf([shellCall('c1')], true), 'message')} />
+    </CallsWaitContext.Provider>,
+  )
+  expect(word(line(/Shell/))).toBeNull()
 })

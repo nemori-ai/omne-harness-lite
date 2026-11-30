@@ -86,6 +86,7 @@ const CLOSED = {
   'human-intervention.release-detail': 'speaks-as-system',
   'connection.protocols': 'grants-itself',
   'connection.server-points': 'grants-itself',
+  'desktop.session-titles': 'grants-itself',
   'drb.choices': 'grants-itself',
   'plugin.ports': 'grants-itself',
   'plugin.guest-forms': 'grants-itself',

@@ -20,7 +20,8 @@
 .code-surface pre {
   max-height: var(--omne-code-height);
   margin: 0;
-  overflow: auto;
+  overflow: clip;
+  overflow-clip-margin: var(--omne-ring-room);
   padding: var(--omne-space-inline) calc(var(--spacing) * 2.5);
   font-family: var(--omne-font-mono);
   font-size: var(--omne-text-caption);
@@ -29,6 +30,28 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+
+.code-surface pre[data-capped='true'] {
+  mask-image: linear-gradient(to bottom, black calc(100% - var(--omne-space-section)), transparent);
+}
+
+.code-surface pre[data-capped='true'][data-tail='true'] {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  mask-image: linear-gradient(to top, black calc(100% - var(--omne-space-section)), transparent);
+}
+
+.code-surface pre[data-whole='true'] {
+  max-height: none;
+}
+
+.code-surface-more {
+  display: flex;
+  padding: 0 calc(var(--spacing) * 2.5) var(--omne-space-inline);
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
 }
 
 .code-surface pre:focus-visible {

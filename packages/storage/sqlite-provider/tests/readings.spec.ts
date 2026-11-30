@@ -24,7 +24,7 @@ afterEach(async () => {
   await workspace.remove()
 })
 
-const NONE = { reads: [], commits: [], participants: [], queries: [] }
+const NONE = { reads: [], commits: [], participants: [], queries: [], syncs: [] }
 
 const WAL_HEADER = 32
 const FRAME_HEADER = 24
@@ -133,9 +133,12 @@ describe('the readings a provider keeps of its own reads, commits and queries', 
     expect(queries.map(item => item.domain)).toEqual([''])
   })
 
-  it('starts with nothing counted', async () => {
+  it('starts with nothing counted but the sync of the registration', async () => {
     const { control } = await readyProvider(workspace, built)
-    expect(control.readings()).toEqual(NONE)
+    expect(control.readings()).toEqual({
+      ...NONE,
+      syncs: [{ domain: DOMAIN, synced: 1, failed: 0 }],
+    })
   })
 
   it('counts each read under its domain and handler, by how it was answered', async () => {

@@ -34,6 +34,7 @@ import {
   timesOf,
   VIEWED_BUDGET,
   WALL,
+  SYNCS,
   type Axis,
   type Budget,
   type UnitBudget,
@@ -46,7 +47,7 @@ const ASSEMBLY = {
   server: 'harness-server-lab',
   definition: 'coding',
   model: 'scripted gateway',
-  storage: { backend: 'sqlite', journalMode: 'wal', synchronous: 'full' },
+  storage: { backend: 'sqlite', journalMode: 'wal', synchronous: 'before-effects' },
 } as const
 
 const SETTINGS = { journalMode: 'wal', synchronous: 'full' } as const
@@ -164,7 +165,7 @@ export function measuredOf(
       : { gates: [], controls: [] }
   return {
     readings: [
-      ...readingsOf(steps, { ...axis, read: [...(axis.read ?? QUANTITIES), WALL] }),
+      ...readingsOf(steps, { ...axis, read: [...(axis.read ?? QUANTITIES), WALL, SYNCS] }),
       ...floorOf(steps),
       ...(series === undefined ? [] : seriesReadingsOf(trajectory.rounds)),
       ...timesOf(trajectory),
