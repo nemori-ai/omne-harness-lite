@@ -44,7 +44,7 @@ it('lists the sessions that can take work, latest first, every page, each by the
     sessions: [
       { session: 'ses_new', label: '新的' },
       { session: 'ses_old', label: '旧的' },
-      { session: 'ses_00000000abc', label: '未命名的会话 ses_0000' },
+      { session: 'ses_00000000abc', label: '新会话' },
     ],
   })
 })
