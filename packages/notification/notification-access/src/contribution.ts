@@ -107,8 +107,13 @@ const beatRefusal = (reason: BeatRefusal) =>
 
 function strategyRefusal(reason: StrategyRefusal) {
   if (reason === 'not-permitted') return DENIED
-  if (typeof reason === 'object')
-    return { outcome: 'invalid', body: { reason: 'not-usable', why: reason.why } } as const
+  if (typeof reason === 'object') {
+    const why =
+      reason.kind === 'not-usable'
+        ? reason.why
+        : `it can wake more often than the wake ceiling of ${String(reason.ceiling.max)} per ${String(reason.ceiling.windowMs / 60_000)} minutes`
+    return { outcome: 'invalid', body: { reason: 'not-usable', why } } as const
+  }
   const known = reason === 'unknown-kind' ? reason : 'request'
   return { outcome: 'invalid', body: { reason: known, why: '' } } as const
 }
