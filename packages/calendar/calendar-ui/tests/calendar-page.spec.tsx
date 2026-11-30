@@ -4,6 +4,7 @@ import { afterEach, beforeAll, expect, it } from 'vitest'
 import { calendarProtocol, type CalendarProtocol } from '@omne-harness/calendar-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { CalendarPage } from '../src/index.ts'
+import { sourceReason } from '../src/view/shipped-calendars.tsx'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient, type Call } from './fixtures/fake-client.ts'
 
@@ -209,7 +210,7 @@ it.each([
   [{ outcome: 'denied' }, '读不出：这次登录不能读这个租户的数据。'],
 ])('P5 a lookup the calendar cannot answer says why (%o)', async (reply, text) => {
   const { fake } = await opened()
-  fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-02-30' } })
+  fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-02-28' } })
   fireEvent.click(screen.getByRole('button', { name: '查' }))
   await answer(await fake.next('answer'), reply)
   expect(screen.getByText(text)).toBeTruthy()
@@ -348,7 +349,7 @@ it('H3 failed sources fold away under their row as facts: each source with its r
   const row = rowOf('日本法定节假日')
   const fold = row.querySelector<HTMLElement>('.setting-row-notice .omne-disclosure')
   expect(fold).not.toBeNull()
-  const trigger = within(fold!).getByRole('button', { name: '来源' })
+  const trigger = within(fold!).getByRole('button', { name: '为什么失败' })
   expect(trigger.getAttribute('aria-expanded')).toBe('false')
   fireEvent.click(trigger)
   expect(trigger.getAttribute('aria-expanded')).toBe('true')
@@ -358,7 +359,7 @@ it('H3 failed sources fold away under their row as facts: each source with its r
     item.querySelector('dd')?.textContent,
   ])
   expect(pairs).toEqual([
-    ['cao-syukujitsu-csv', 'fetch failed'],
+    ['cao-syukujitsu-csv', '连不上来源'],
     ['holiday-api', '没有给出原因'],
     ['连续失败', '2 次'],
     ['说明', 'Some source observations are unknown'],
@@ -404,11 +405,14 @@ it('H6 a health the domain refuses says so without a retry', async () => {
 it('P7 looks a day up on a named calendar and version; the version field appears only with a calendar', async () => {
   const { fake } = await opened()
   await answer(await fake.next('list-calendars'), { outcome: 'succeeded', body: CALENDARS })
-  expect(screen.queryByLabelText('版本')).toBeNull()
+  const room = () => screen.getByLabelText('版本').closest('.calendar-lookup-version')!
+  expect(room().hasAttribute('data-away')).toBe(true)
+  expect(room().hasAttribute('inert')).toBe(true)
   fireEvent.click(screen.getByLabelText('按哪份日历'))
   fireEvent.click(await screen.findByRole('option', { name: '日本法定节假日' }))
   const version = screen.getByLabelText('版本') as HTMLInputElement
-  expect(version.disabled).toBe(false)
+  expect(room().hasAttribute('data-away')).toBe(false)
+  expect(room().hasAttribute('inert')).toBe(false)
   fireEvent.change(version, { target: { value: 'v-0' } })
   fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-11-03' } })
   fireEvent.click(screen.getByRole('button', { name: '查' }))
@@ -437,10 +441,77 @@ it('L1 while a lookup is out only 查 waits: no loading state, the last result g
 
 it('L2 a lookup the calendar refuses is an inline notice under the row, and no facts', async () => {
   const { fake } = await opened()
-  fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-02-30' } })
+  fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-02-28' } })
+  fireEvent.click(screen.getByRole('button', { name: '查' }))
+  await answer(await fake.next('answer'), { outcome: 'unsupported', body: { reason: 'coverage' } })
+  const notice = document.querySelector('#calendar-lookup [data-inline-notice]')
+  expect(notice?.textContent).toBe(
+    '这一天不在所选日历与版本的覆盖范围里（版本不存在也是这样），不猜。',
+  )
+  expect(screen.queryByLabelText('这一天')).toBeNull()
+})
+
+it.each(['2026-13-40', '2026-02-30', '2026/10/10', '26-10-10'])(
+  'L3 a date that is no day (%s) is said on the field, the focus stays there, and nothing is asked',
+  async text => {
+    const { fake } = await opened()
+    const field = screen.getByLabelText('日期')
+    fireEvent.change(field, { target: { value: text } })
+    fireEvent.click(screen.getByRole('button', { name: '查' }))
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    const problem = document.getElementById(field.getAttribute('aria-describedby')!)
+    expect(problem?.textContent).toBe('日期要写成「年-月-日」，而且这一天要存在。')
+    expect(document.activeElement).toBe(field)
+    expect(fake.calls.filter(call => call.operation === 'answer')).toEqual([])
+    expect(document.querySelector('#calendar-lookup [data-inline-notice]')).toBeNull()
+    expect(screen.queryByRole('button', { name: '重试' })).toBeNull()
+    fireEvent.change(field, { target: { value: '2026-10-10' } })
+    expect(field.getAttribute('aria-invalid')).toBe('false')
+  },
+)
+
+it('L4 a date the calendar finds no day is said on the field too, with no retry', async () => {
+  const { fake } = await opened()
+  const field = screen.getByLabelText('日期')
+  fireEvent.change(field, { target: { value: '2026-10-10' } })
   fireEvent.click(screen.getByRole('button', { name: '查' }))
   await answer(await fake.next('answer'), { outcome: 'invalid', body: { reason: 'input' } })
-  const notice = document.querySelector('#calendar-lookup [data-inline-notice]')
-  expect(notice?.textContent).toBe('日期要写成「年-月-日」，而且这一天要存在。')
-  expect(screen.queryByLabelText('这一天')).toBeNull()
+  expect(field.getAttribute('aria-invalid')).toBe('true')
+  expect(document.querySelector('#calendar-lookup [data-inline-notice]')).toBeNull()
+})
+
+it('L5 an answer that arrives is brought into view once', async () => {
+  const seen: Element[] = []
+  const into = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = function (this: Element) {
+    seen.push(this)
+  }
+  try {
+    const { fake } = await opened()
+    fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-10-10' } })
+    fireEvent.click(screen.getByRole('button', { name: '查' }))
+    expect(seen).toEqual([])
+    await answer(await fake.next('answer'), { outcome: 'succeeded', body: DAY })
+    expect(seen).toHaveLength(1)
+    expect(seen[0]?.contains(screen.getByLabelText('这一天'))).toBe(true)
+  } finally {
+    Element.prototype.scrollIntoView = into
+  }
+})
+
+it('R1 a source reason is said in a person’s words, the source’s own kept for the tooltip', () => {
+  expect(sourceReason(null)).toEqual({ text: '没有给出原因' })
+  expect(sourceReason('fetch failed')).toEqual({ text: '连不上来源', original: 'fetch failed' })
+  expect(sourceReason('HTTP 503 Service Unavailable')).toEqual({
+    text: '来源答了 503',
+    original: 'HTTP 503 Service Unavailable',
+  })
+  expect(sourceReason('The operation was aborted due to timeout')).toEqual({
+    text: '来源没有及时答复',
+    original: 'The operation was aborted due to timeout',
+  })
+  expect(sourceReason('unexpected token < in JSON')).toEqual({
+    text: '取不到',
+    original: 'unexpected token < in JSON',
+  })
 })

@@ -85,6 +85,7 @@ import { storedLayouts } from '@omne-harness/usage-ui'
 import { createUsageUiModule } from '@omne-harness/usage-ui/cordis'
 import '@omne-harness/usage-ui/usage-ui.css'
 import { workspaceChoicesKey, workspaceUiModule } from '@omne-harness/workspace-ui/cordis'
+import '@omne-harness/workspace-ui/workspace-ui.css'
 import { pluginFilePath } from '../shared/plugin-path.ts'
 import { storedCanvasPreferences } from './canvas-preferences.ts'
 import { storedFloor, whenDrawn, type PageFloor } from './shell/floor.ts'
@@ -181,7 +182,12 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
       createHumanInterventionUiModule({ sessionDock, sessionTitles: sessionTitlesKey }),
       createGoalUiModule({ sessionSide, conversation: conversationTarget }),
       notificationUiModule,
-      createScheduleUiModule({ releaseDetail, conversation: conversationTarget, sessionStatus }),
+      createScheduleUiModule({
+        releaseDetail,
+        conversation: conversationTarget,
+        sessionStatus,
+        sessionTitles: sessionTitlesKey,
+      }),
       calendarUiModule,
       assetsUiModule,
       createMcpUiModule({

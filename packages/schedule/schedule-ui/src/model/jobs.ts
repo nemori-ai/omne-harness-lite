@@ -5,6 +5,7 @@ import type { Succeeded } from './words.ts'
 export type HistoryRow = Succeeded<'list-jobs'>['items'][number]
 export type SlotRow = Extract<HistoryRow, { kind: 'slot' }>
 export type LapseRow = Extract<HistoryRow, { kind: 'lapse' }>
+export type DirectRow = Extract<HistoryRow, { kind: 'direct' }>
 export type JobDetail = Succeeded<'read-job'>
 export type JobCard = NonNullable<SlotRow['job']>
 
@@ -59,8 +60,14 @@ const INTERRUPTED = 'interrupted'
 
 /** The one-sentence fact of a row that happened: how long it has run or took, caught up, or why it was not done. */
 export function slotFact(row: SlotRow, now: number): string {
-  const job = row.job
-  if (job === null) return SLOT_REASONS[row.reason] ?? `原因：${row.reason}`
+  return row.job === null
+    ? (SLOT_REASONS[row.reason] ?? `原因：${row.reason}`)
+    : jobFact(row.job, now)
+}
+
+export const directFact = (row: DirectRow, now: number): string => jobFact(row.job, now)
+
+function jobFact(job: JobCard, now: number): string {
   const caughtUp = job.origin === 'catchUp' ? '补跑' : undefined
   const ran =
     job.reason === INTERRUPTED

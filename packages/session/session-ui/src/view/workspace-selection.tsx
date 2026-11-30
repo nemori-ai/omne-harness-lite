@@ -1,5 +1,13 @@
 import {
+  DropdownMenu,
+  DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+  FolderIcon,
+  IconButton,
   Select,
   SelectContent,
   SelectGroup,
@@ -84,6 +92,17 @@ function OptionItem({ option }: { readonly option: Option }) {
   )
 }
 
+function PlaceItem({ option }: { readonly option: Option }) {
+  return (
+    <DropdownMenuRadioItem value={option.value} disabled={option.disabled}>
+      {option.label}
+      {option.note === null ? null : (
+        <span className="omne-session-workspace-note">（{option.note}）</span>
+      )}
+    </DropdownMenuRadioItem>
+  )
+}
+
 function ResourceSelect({
   label,
   value,
@@ -106,9 +125,7 @@ function ResourceSelect({
         <SelectValue>{shown}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={NONE}>
-          不选工作区
-        </SelectItem>
+        <SelectItem value={NONE}>不选工作区</SelectItem>
         {choices.workspaces.map(choice => (
           <OptionItem
             key={valueOf(workspaceOption(choice).resource)}
@@ -286,25 +303,43 @@ export function WorkspaceAction({ store, tenant, session }: Props) {
   )
 }
 
-/** What the next new session starts at: none until a person picks one on offer. */
+/** What the next new session starts at: none until a person picks one on offer. The choice is a menu on the row of
+ * 新建会话, so it shows up without moving the list; the picked place is said in that row. */
 export function useNewSessionWorkspace(
   store: WorkspaceSelectionStore,
   tenant: string,
-): Readonly<{ resource: SelectedResource | undefined; picker: ReactNode }> {
+): Readonly<{ resource: SelectedResource | undefined; picker: ReactNode; place: string | null }> {
   const choices = choicesOf(useOffered(store, tenant), useOffered(store.drbs, tenant))
   const [picked, pick] = useState<SelectedResource | null>(null)
   if (choices === null || choices.workspaces.length + choices.drbs.length === 0)
-    return { resource: undefined, picker: null }
-  const options = [...choices.workspaces.map(workspaceOption), ...choices.drbs.map(drbOption)]
-  const offered = options.find(option => !option.disabled && option.value === valueOf(picked))
-  const picker = (
-    <ResourceSelect
-      label="新会话的工作区"
-      value={offered?.resource ?? null}
-      shown={offered?.label ?? '不选工作区'}
-      choices={choices}
-      onValueChange={pick}
-    />
+    return { resource: undefined, picker: null, place: null }
+  const offered = [...choices.workspaces.map(workspaceOption), ...choices.drbs.map(drbOption)].find(
+    option => !option.disabled && option.value === valueOf(picked),
   )
-  return { resource: offered?.resource, picker }
+  const picker = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton label="新会话的工作区" className="omne-sessions-new-place-choice">
+          <FolderIcon aria-hidden="true" />
+        </IconButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>新会话的工作区</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={offered?.value ?? NONE}
+          onValueChange={value => pick(resourceOf(choices, value))}
+        >
+          <DropdownMenuRadioItem value={NONE}>不选工作区</DropdownMenuRadioItem>
+          {choices.workspaces.map(workspaceOption).map(option => (
+            <PlaceItem key={option.value} option={option} />
+          ))}
+          {choices.drbs.length === 0 ? null : <DropdownMenuLabel>DRB</DropdownMenuLabel>}
+          {choices.drbs.map(drbOption).map(option => (
+            <PlaceItem key={option.value} option={option} />
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+  return { resource: offered?.resource, picker, place: offered?.label ?? null }
 }

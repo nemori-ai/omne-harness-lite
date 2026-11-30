@@ -167,4 +167,4 @@ workspace.instance | 一个实例 | 工作区的一个实例与它能不能用 |
 workspace.item | 一个工作区 | 列表里的一行 | workspace.list | tokens style | 有工作区时 | workspace-ui
 workspace.list | 工作区列表 | 这个租户的工作区 | workspace.page | tokens style | 一直在 | workspace-ui
 workspace.page | 工作区页 | 登记与管理工作区 | shell.workspace.page | tokens style | 一直在 | workspace-ui
-workspace.register | 登记工作区 | 填一个目录，登记成工作区 | workspace.page | tokens style | 一直在 | workspace-ui
+workspace.register | 登记工作区 | 填一个目录，登记成工作区 | workspace.page | tokens style | 还没有工作区，或按「登记目录」之后 | workspace-ui

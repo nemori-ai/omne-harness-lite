@@ -1,21 +1,29 @@
 import { readTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import {
+  AddIcon,
+  BackIcon,
   Button,
   EmptyState,
   Field,
+  FolderIcon,
+  IconButton,
+  InlineConfirm,
   InlineNotice,
   Input,
+  ListReadingDirectory,
+  ListReadingMain,
+  ListReadingPage,
+  ListReadingRow,
+  ListReadingWorkspace,
+  LoadingIndicator,
   LoadingState,
-  PageColumn,
-  PageHeader,
+  ReadingDocument,
+  ReadingState,
+  ReadingToolbar,
   RetryIcon,
   Section,
   StateWord,
-  Table,
-  TableBody,
-  TableCell,
-  TableRow,
 } from '@omne-harness/ui-kit'
 import type {
   WorkspaceInstanceBody,
@@ -23,7 +31,7 @@ import type {
   WorkspaceSummaryBody,
   WorkspaceViewBody,
 } from '@omne-harness/workspace-protocol'
-import { useEffect, useState, type JSX } from 'react'
+import { useEffect, useRef, useState, type JSX } from 'react'
 import {
   workspaceDetail,
   workspaceInstance,
@@ -32,10 +40,11 @@ import {
   workspacePage,
   workspaceRegister,
 } from '../parts.ts'
-import { commit, recheck, type Pending, type Told } from '../model/commits.ts'
+import { commit, recheck, type CommitName, type Pending, type Told } from '../model/commits.ts'
 import { availabilityText, readRefusal, standingText } from '../model/words.ts'
 
 type Client = ClientOf<WorkspaceProtocol>
+type Answer = Readonly<{ outcome: string; body?: unknown }>
 type Read<T> =
   | Readonly<{ kind: 'unread' }>
   | Readonly<{ kind: 'read'; value: T }>
@@ -46,26 +55,22 @@ export const REGISTER_HINT =
   '登记一个目录，只是让它成为工作区：管谁能在这里工作、能不能读它的来源。' +
   '它不拦原本就能做的文件读写；命令在这个目录之外读写，也不归它管。'
 
+const TITLE = '工作区'
+const DESCRIPTION = '登记服务端机器上的目录，看你能在哪些工作区里工作，把别人加进来或移走。'
 const UNREAD = { kind: 'unread' } as const
 
-function useRead<T>(
-  read: () => Promise<Readonly<{ outcome: string; body?: unknown }>>,
-  pick: (body: unknown) => T,
-  key: string,
-): Read<T> {
+const answered = <T,>(answer: Answer, pick: (body: unknown) => T): Read<T> =>
+  answer.outcome === 'succeeded'
+    ? { kind: 'read', value: pick(answer.body) }
+    : { kind: 'unreadable', reason: readRefusal(answer.outcome) }
+
+/** Reads again whenever `key` changes; a value already read stays shown until the next one is in. */
+function useRead<T>(read: () => Promise<Read<T>>, key: string): Read<T> {
   const [state, set] = useState<Read<T>>(UNREAD)
   useEffect(() => {
     let live = true
-    set(UNREAD)
     read().then(
-      answer => {
-        if (!live) return
-        set(
-          answer.outcome === 'succeeded'
-            ? { kind: 'read', value: pick(answer.body) }
-            : { kind: 'unreadable', reason: readRefusal(answer.outcome) },
-        )
-      },
+      next => live && set(next),
       () => live && set({ kind: 'unreadable', reason: '没有送达' }),
     )
     return () => {
@@ -73,6 +78,30 @@ function useRead<T>(
     }
   }, [key])
   return state
+}
+
+/** One commit at a time: a press while one is on its way is not sent again, and only the one sent says it waits. */
+function useCommits(client: Client, changed: () => void) {
+  const [busy, setBusy] = useState<CommitName | null>(null)
+  const [told, setTold] = useState<Told | null>(null)
+  const sending = useRef(false)
+  const run = async (name: CommitName, next: () => Promise<Told>): Promise<Told | null> => {
+    if (sending.current) return null
+    sending.current = true
+    setBusy(name)
+    try {
+      const result = await next()
+      setTold(result)
+      if (result.changed) changed()
+      return result
+    } finally {
+      sending.current = false
+      setBusy(null)
+    }
+  }
+  const send = (pending: Pending) => run(pending.name, () => commit(client, pending))
+  const again = (pending: Pending) => run(pending.name, () => recheck(client, pending))
+  return { busy, told, send, again }
 }
 
 export type WorkspacesPageProps = Readonly<{
@@ -90,19 +119,51 @@ export function WorkspacesPage({
   onChange = () => {},
 }: WorkspacesPageProps): JSX.Element {
   const owner = readTenantText(tenant)
+  if (owner === undefined)
+    return (
+      <ListReadingPage
+        title={TITLE}
+        description={DESCRIPTION}
+        detail={false}
+        {...workspacePage.props}
+      >
+        <ReadingState>
+          <InlineNotice tone="danger">读不懂当前的租户。</InlineNotice>
+        </ReadingState>
+      </ListReadingPage>
+    )
   return (
-    <PageColumn {...workspacePage.props}>
-      <PageHeader
-        title="工作区"
-        description="登记服务端机器上的目录，看你能在哪些工作区里工作，把别人加进来或移走。"
-      />
-      {owner === undefined ? (
-        <EmptyState role="alert" title="读不懂当前的租户。" />
-      ) : (
-        <Workspaces client={client} tenant={owner} newId={newId} onChange={onChange} />
-      )}
-    </PageColumn>
+    <Workspaces key={tenant} client={client} tenant={owner} newId={newId} onChange={onChange} />
   )
+}
+
+type Row = Readonly<{ summary: WorkspaceSummaryBody; address: string | null }>
+
+const lastPart = (address: string): string =>
+  address
+    .split(/[\\/]/u)
+    .filter(part => part !== '')
+    .at(-1) ?? address
+
+const nameOf = (row: Row): string =>
+  row.address === null ? row.summary.workspace : lastPart(row.address)
+
+async function readRows(client: Client, tenant: TenantId): Promise<Read<readonly Row[]>> {
+  const listed = answered(
+    await client.list({ tenant }),
+    body => (body as { workspaces: readonly WorkspaceSummaryBody[] }).workspaces,
+  )
+  if (listed.kind !== 'read') return listed
+  const rows = await Promise.all(
+    listed.value.map(async (summary): Promise<Row> => {
+      const described = await client
+        .describe({ tenant, workspace: summary.workspace })
+        .catch(() => ({ outcome: 'unsent' }) as Answer)
+      const view = described.outcome === 'succeeded' ? (described.body as WorkspaceViewBody) : null
+      return { summary, address: view?.instances[0]?.address ?? null }
+    }),
+  )
+  return { kind: 'read', value: rows }
 }
 
 type Props = Readonly<{
@@ -112,126 +173,206 @@ type Props = Readonly<{
   onChange: () => void
 }>
 
-function useTold(client: Client) {
-  const [told, setTold] = useState<Told | null>(null)
-  const run = async (next: Promise<Told>, changed: () => void) => {
-    const result = await next
-    setTold(result)
-    if (result.changed) changed()
-  }
-  const again = (pending: Pending, changed: () => void) => run(recheck(client, pending), changed)
-  return { told, run, again }
-}
+type Opened =
+  | Readonly<{ kind: 'none' }>
+  | Readonly<{ kind: 'register' }>
+  | Readonly<{ kind: 'workspace'; row: Row }>
 
 function Workspaces({ client, tenant, newId, onChange }: Props): JSX.Element {
   const [round, reread] = useState(0)
-  const [selected, select] = useState<string | null>(null)
-  const [address, setAddress] = useState('')
-  const { told, run, again } = useTold(client)
+  const [opened, open] = useState<Opened>({ kind: 'none' })
   const changed = () => {
     reread(value => value + 1)
     onChange()
   }
-  const list = useRead(
-    () => client.list({ tenant }),
-    body => (body as { workspaces: readonly WorkspaceSummaryBody[] }).workspaces,
-    `${String(tenant)}:${String(round)}`,
-  )
-  const register = () =>
-    run(
-      commit(client, { name: 'register', body: { tenant, operation: newId(), address } }),
-      changed,
-    )
+  const list = useRead(() => readRows(client, tenant), String(round))
+  const empty = list.kind === 'read' && list.value.length === 0
+  const registering = opened.kind === 'register' || (opened.kind === 'none' && empty)
+  const showing = opened.kind === 'workspace' ? opened.row : null
+  const detail = showing !== null || opened.kind === 'register'
+  const back = () => open({ kind: 'none' })
   return (
-    <>
-      <Section id="workspace-register" title="登记" {...workspaceRegister.props}>
-        <Field id="workspace-register-address" label="要登记的目录" hint={REGISTER_HINT}>
-          <Input
-            id="workspace-register-address"
-            value={address}
-            onChange={event => setAddress(event.target.value)}
-          />
-        </Field>
-        <Button disabled={address.trim() === ''} onClick={() => void register()}>
-          登记
+    <ListReadingPage
+      title={TITLE}
+      description={DESCRIPTION}
+      detail={detail}
+      {...workspacePage.props}
+      actions={
+        <Button onClick={() => open({ kind: 'register' })}>
+          <AddIcon aria-hidden="true" />
+          登记目录
         </Button>
-      </Section>
-      {told === null ? null : <ToldLine told={told} onAgain={pending => again(pending, changed)} />}
-      <Section id="workspace-list" title="你的工作区" {...workspaceList.props}>
-        <WorkspaceList list={list} onShow={select} />
-      </Section>
-      {selected === null ? null : (
-        <WorkspaceDetail
-          key={`${selected}:${String(round)}`}
-          client={client}
-          tenant={tenant}
-          workspace={selected}
-          onCommit={(pending: Pending) => run(commit(client, pending), changed)}
-          newId={newId}
-        />
-      )}
-    </>
+      }
+    >
+      <ListReadingWorkspace detail={detail} empty={empty}>
+        <ListReadingDirectory {...workspaceList.props}>
+          <WorkspaceRows
+            list={list}
+            shown={showing?.summary.workspace ?? null}
+            onShow={row => open({ kind: 'workspace', row })}
+          />
+        </ListReadingDirectory>
+        <ListReadingMain>
+          {registering ? (
+            <Register
+              client={client}
+              tenant={tenant}
+              newId={newId}
+              changed={changed}
+              onRegistered={() => open({ kind: 'register' })}
+              onBack={empty ? undefined : back}
+            />
+          ) : showing === null ? (
+            <ReadingState>
+              <EmptyState icon={FolderIcon} title="选一个工作区，看它的目录与参与。" />
+            </ReadingState>
+          ) : (
+            <WorkspaceDetail
+              key={showing.summary.workspace}
+              client={client}
+              tenant={tenant}
+              row={showing}
+              round={round}
+              changed={changed}
+              newId={newId}
+              onBack={back}
+            />
+          )}
+        </ListReadingMain>
+      </ListReadingWorkspace>
+    </ListReadingPage>
   )
 }
 
 function ToldLine({
   told,
   onAgain,
-}: Readonly<{ told: Told; onAgain: (pending: Pending) => Promise<void> }>): JSX.Element {
+}: Readonly<{ told: Told; onAgain: (pending: Pending) => void }>): JSX.Element {
   const { pending } = told
   return (
     <InlineNotice
-      tone="neutral"
+      tone={told.tone}
+      role="status"
+      {...(told.detail === undefined ? {} : { detail: told.detail })}
       {...(pending === null
         ? {}
-        : { action: { label: '再查一次', onClick: () => void onAgain(pending), icon: RetryIcon } })}
+        : { action: { label: '再确认一次', onClick: () => onAgain(pending), icon: RetryIcon } })}
     >
       {told.text}
     </InlineNotice>
   )
 }
 
-function WorkspaceList({
+function WorkspaceRows({
   list,
+  shown,
   onShow,
 }: Readonly<{
-  list: Read<readonly WorkspaceSummaryBody[]>
-  onShow: (workspace: string) => void
+  list: Read<readonly Row[]>
+  shown: string | null
+  onShow: (row: Row) => void
 }>): JSX.Element {
   if (list.kind === 'unread') return <LoadingState label="正在读……" />
-  if (list.kind === 'unreadable') return <InlineNotice>列不出：{list.reason}</InlineNotice>
+  if (list.kind === 'unreadable')
+    return <InlineNotice tone="neutral">列不出：{list.reason}</InlineNotice>
   if (list.value.length === 0) return <EmptyState title="还没有工作区。登记一个目录开始。" />
   return (
-    <Table>
-      <TableBody>
-        {list.value.map(item => (
-          <TableRow key={item.workspace} {...workspaceItem.props}>
-            <TableCell>
-              <Button
-                variant="link"
-                aria-label={`查看 ${item.workspace}`}
-                onClick={() => onShow(item.workspace)}
-              >
-                {item.workspace}
-              </Button>
-            </TableCell>
-            <TableCell>{item.type}</TableCell>
-            <TableCell>{standingText(item.standing)}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <>
+      {list.value.map(row => (
+        <ListReadingRow
+          key={row.summary.workspace}
+          {...workspaceItem.props}
+          mark={<FolderIcon />}
+          title={nameOf(row)}
+          facts={row.address ?? undefined}
+          time={standingText(row.summary.standing)}
+          selected={row.summary.workspace === shown}
+          onSelect={() => onShow(row)}
+        />
+      ))}
+    </>
   )
 }
 
-/** Whether an instance can be worked in: 可用 is the state table's word, the others a sentence. */
-function Availability({
-  availability,
-}: Readonly<{ availability: WorkspaceInstanceBody['availability'] }>): JSX.Element {
+function BackToList({ onBack }: Readonly<{ onBack: () => void }>): JSX.Element {
+  return (
+    <IconButton label="回到列表" onClick={onBack}>
+      <BackIcon aria-hidden="true" />
+    </IconButton>
+  )
+}
+
+function Register({
+  client,
+  tenant,
+  newId,
+  changed,
+  onRegistered,
+  onBack,
+}: Readonly<{
+  client: Client
+  tenant: TenantId
+  newId: () => string
+  changed: () => void
+  onRegistered: () => void
+  onBack: (() => void) | undefined
+}>): JSX.Element {
+  const [address, setAddress] = useState('')
+  const { busy, told, send, again } = useCommits(client, changed)
+  const register = async () => {
+    if (address.trim() === '') return
+    const result = await send({ name: 'register', body: { tenant, operation: newId(), address } })
+    if (result?.changed !== true) return
+    setAddress('')
+    onRegistered()
+  }
+  return (
+    <>
+      <ReadingToolbar
+        name="登记目录"
+        {...(onBack === undefined ? {} : { back: <BackToList onBack={onBack} /> })}
+      />
+      <ReadingDocument>
+        <form
+          className="workspace-form"
+          {...workspaceRegister.props}
+          onSubmit={event => {
+            event.preventDefault()
+            void register()
+          }}
+        >
+          <Field id="workspace-register-address" label="要登记的目录" hint={REGISTER_HINT}>
+            <Input
+              id="workspace-register-address"
+              value={address}
+              onChange={event => setAddress(event.target.value)}
+            />
+          </Field>
+          <div className="workspace-actions">
+            <Button
+              type="submit"
+              disabled={address.trim() === ''}
+              aria-busy={busy === 'register' || undefined}
+            >
+              {busy === 'register' && <LoadingIndicator size="sm" />}
+              登记
+            </Button>
+          </div>
+          {told === null ? null : <ToldLine told={told} onAgain={pending => void again(pending)} />}
+        </form>
+      </ReadingDocument>
+    </>
+  )
+}
+
+/** Whether an instance can be worked in: 可用 is the state table's word; its directory only when it is not the address. */
+function Availability({ instance }: Readonly<{ instance: WorkspaceInstanceBody }>): JSX.Element {
+  const { availability } = instance
   if (availability.kind !== 'available') return <>{availabilityText(availability)}</>
   return (
     <>
-      <StateWord state="available" />：{availability.directory}
+      <StateWord state="available" />
+      {availability.directory === instance.address ? null : `：${availability.directory}`}
     </>
   )
 }
@@ -239,59 +380,112 @@ function Availability({
 function WorkspaceDetail({
   client,
   tenant,
-  workspace,
-  onCommit,
+  row,
+  round,
+  changed,
   newId,
+  onBack,
 }: Readonly<{
   client: Client
   tenant: TenantId
-  workspace: string
-  onCommit: (pending: Pending) => Promise<void>
+  row: Row
+  round: number
+  changed: () => void
   newId: () => string
+  onBack: () => void
 }>): JSX.Element {
+  const workspace = row.summary.workspace
   const [target, setTarget] = useState('')
   const [wrong, setWrong] = useState(false)
+  const [asked, ask] = useState(0)
+  const actions = useRef<HTMLDivElement>(null)
+  const { busy, told, send, again } = useCommits(client, changed)
+  // 移除 is asked afresh after each answer; the focus goes back to it rather than to the page.
+  useEffect(() => {
+    if (asked > 0)
+      actions.current?.querySelector<HTMLElement>('.omne-inline-confirm button')?.focus()
+  }, [asked])
   const view = useRead(
-    () => client.describe({ tenant, workspace }),
-    body => body as WorkspaceViewBody,
-    workspace,
+    async () =>
+      answered(await client.describe({ tenant, workspace }), body => body as WorkspaceViewBody),
+    `${workspace}:${String(round)}`,
   )
-  const change = (name: 'grant-participation' | 'remove') => {
+  const change = async (name: 'grant-participation' | 'remove') => {
+    if (busy !== null) return
     const other = readTenantText(target.trim())
     setWrong(other === undefined)
     if (other === undefined) return
-    void onCommit({ name, body: { tenant, operation: newId(), workspace, target: other } })
+    const result = await send({
+      name,
+      body: { tenant, operation: newId(), workspace, target: other },
+    })
+    if (name === 'remove') ask(value => value + 1)
+    if (result?.changed === true) setTarget('')
   }
   return (
-    <Section id="workspace-detail" title={`工作区 ${workspace}`} {...workspaceDetail.props}>
-      {view.kind === 'unread' ? <LoadingState label="正在读……" /> : null}
-      {view.kind === 'unreadable' ? <InlineNotice>看不了：{view.reason}</InlineNotice> : null}
-      {view.kind === 'read' ? (
-        <Table>
-          <TableBody>
-            {view.value.instances.map(instance => (
-              <TableRow key={instance.instance} {...workspaceInstance.props}>
-                <TableCell>{instance.address}</TableCell>
-                <TableCell>
-                  <Availability availability={instance.availability} />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      ) : null}
-      <Field id="workspace-target" label="对方的租户" hint="授予参与或移除的那个租户">
-        <Input
-          id="workspace-target"
-          value={target}
-          onChange={event => setTarget(event.target.value)}
-        />
-      </Field>
-      {wrong ? <InlineNotice>对方的租户读不懂</InlineNotice> : null}
-      <Button onClick={() => change('grant-participation')}>授予参与</Button>
-      <Button variant="outline" onClick={() => change('remove')}>
-        移除
-      </Button>
-    </Section>
+    <>
+      <ReadingToolbar
+        name={nameOf(row)}
+        {...(row.address === null ? {} : { origin: row.address })}
+        back={<BackToList onBack={onBack} />}
+      />
+      <ReadingDocument>
+        <div className="workspace-detail" {...workspaceDetail.props}>
+          <Section id="workspace-instances" title="目录">
+            {view.kind === 'unread' ? <LoadingState label="正在读……" /> : null}
+            {view.kind === 'unreadable' ? (
+              <InlineNotice tone="neutral">看不了：{view.reason}</InlineNotice>
+            ) : null}
+            {view.kind === 'read' ? (
+              <ul className="workspace-instances">
+                {view.value.instances.map(instance => (
+                  <li key={instance.instance} {...workspaceInstance.props}>
+                    <span className="workspace-instance-address">{instance.address}</span>
+                    <span className="workspace-instance-state">
+                      <Availability instance={instance} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </Section>
+          <Section id="workspace-participation" title="参与">
+            <div className="workspace-form">
+              <Field id="workspace-target" label="对方的租户" hint="授予参与或移除的那个租户">
+                <Input
+                  id="workspace-target"
+                  value={target}
+                  onChange={event => setTarget(event.target.value)}
+                />
+              </Field>
+              {wrong ? <InlineNotice tone="danger">对方的租户读不懂</InlineNotice> : null}
+              <div className="workspace-actions" ref={actions}>
+                <Button
+                  aria-busy={busy === 'grant-participation' || undefined}
+                  onClick={() => void change('grant-participation')}
+                >
+                  {busy === 'grant-participation' && <LoadingIndicator size="sm" />}
+                  授予参与
+                </Button>
+                <InlineConfirm
+                  key={asked}
+                  variant="outline"
+                  tone="default"
+                  confirmLabel="移除"
+                  consequence="移除后，对方不能再在这个工作区里工作。"
+                  pending={busy === 'remove'}
+                  onConfirm={() => void change('remove')}
+                >
+                  移除
+                </InlineConfirm>
+              </div>
+              {told === null ? null : (
+                <ToldLine told={told} onAgain={pending => void again(pending)} />
+              )}
+            </div>
+          </Section>
+        </div>
+      </ReadingDocument>
+    </>
   )
 }

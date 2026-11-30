@@ -25,7 +25,7 @@ import {
   type JobDetail,
 } from '../model/jobs.ts'
 import { beganAt, deliveredOf, sessionOf } from '../model/job-session.ts'
-import { readOnce, useReading } from '../model/reading.ts'
+import { readOnce, UNREADABLE_TEXT, useReading, type Reading } from '../model/reading.ts'
 import { localText } from '../model/words.ts'
 import { scheduleJob, scheduleJobCancel } from '../parts.ts'
 import { Drawn } from './drawn.tsx'
@@ -58,6 +58,7 @@ export function JobDetailView(props: JobDetailProps): JSX.Element {
     signal => client['read-job']({ tenant, job: opened.job }, { signal }),
     round,
   )
+  const [told, setTold] = useState<string | undefined>(undefined)
   const cancellable =
     detail.kind === 'read' && detail.value.state !== 'concluded' && detail.value.stop === 'none'
   return (
@@ -70,7 +71,20 @@ export function JobDetailView(props: JobDetailProps): JSX.Element {
           </IconButton>
         }
       >
-        {cancellable && <Cancel {...props} onDone={reread} />}
+        {told !== undefined ? (
+          <InlineNotice tone="neutral">{told}</InlineNotice>
+        ) : (
+          cancellable && (
+            <Cancel
+              {...props}
+              onDone={reread}
+              onTold={text => {
+                setTold(text)
+                reread()
+              }}
+            />
+          )
+        )}
       </ReadingToolbar>
       <ReadingDocument>
         <Drawn reading={detail} reread={reread} refused={() => '看不到这份作业。'}>
@@ -85,7 +99,31 @@ type Cancelling =
   | Readonly<{ kind: 'idle' }>
   | Readonly<{ kind: 'pending' }>
   | Readonly<{ kind: 'unknown'; actionId: string }>
-  | Readonly<{ kind: 'refused'; text: string }>
+
+type Told = Readonly<{ kind: 'refused'; text: string }>
+type CancelAnswer = Reading<Readonly<{ changed?: boolean; job?: JobDetail }> | JobDetail>
+
+/** What a cancel ends in. A cancel that changed nothing found the Job concluded or already asked to stop; a refusal is
+ * said by its reason; only an answer that may or may not have been carried out is unknown. */
+export function cancelling(reading: CancelAnswer, actionId: string): Cancelling | Told | 'done' {
+  if (reading.kind === 'read') {
+    const { value } = reading
+    if (!('changed' in value) || value.changed !== false) return 'done'
+    return value.job?.state === 'concluded'
+      ? { kind: 'refused', text: '这一次已经收场了，不用再取消。' }
+      : { kind: 'refused', text: '已经要求过它停下了。' }
+  }
+  if (reading.kind === 'refused') {
+    if (reading.outcome === 'not-committed') return { kind: 'idle' }
+    if (reading.outcome === 'not-visible') return { kind: 'refused', text: '看不到这份作业。' }
+    return { kind: 'unknown', actionId }
+  }
+  if (reading.kind === 'reading') return { kind: 'pending' }
+  if (reading.reason === 'denied') return { kind: 'refused', text: '这次登录不能取消这份作业。' }
+  if (reading.reason === 'not-sent' || reading.reason === 'protocol-rejected')
+    return { kind: 'refused', text: `取消没有发出：${UNREADABLE_TEXT[reading.reason]}` }
+  return { kind: 'unknown', actionId }
+}
 
 /** 取消这一次: asks once, then sends; an answer it cannot know is said, and 再确认一次 asks for the same cancel. */
 function Cancel({
@@ -93,19 +131,18 @@ function Cancel({
   tenant,
   opened,
   onDone,
-}: JobDetailProps & Readonly<{ onDone: () => void }>): JSX.Element {
+  onTold,
+}: JobDetailProps & Readonly<{ onDone: () => void; onTold: (text: string) => void }>): JSX.Element {
   const [state, setState] = useState<Cancelling>({ kind: 'idle' })
   const actionId = useRef(`cancel:${opened.job}:${Date.now().toString(36)}`)
   const send = async (operation: 'cancel-job' | 'query-cancel-job') => {
     setState({ kind: 'pending' })
     const body = { tenant, actionId: actionId.current, job: opened.job }
-    const reading = await readOnce(() => client[operation](body))
-    if (reading.kind === 'read') return onDone()
-    if (reading.kind === 'refused' && reading.outcome === 'not-committed')
-      return setState({ kind: 'idle' })
-    if (reading.kind === 'refused' && reading.outcome !== 'unknown')
-      return setState({ kind: 'refused', text: '看不到这份作业。' })
-    setState({ kind: 'unknown', actionId: actionId.current })
+    const next = cancelling(await readOnce(() => client[operation](body)), actionId.current)
+    if (next === 'done') return onDone()
+    if (next.kind !== 'refused') return setState(next)
+    setState({ kind: 'idle' })
+    onTold(next.text)
   }
   if (state.kind === 'unknown')
     return (
@@ -116,7 +153,6 @@ function Cancel({
         没有收到确定的答复
       </InlineNotice>
     )
-  if (state.kind === 'refused') return <InlineNotice tone="neutral">{state.text}</InlineNotice>
   return (
     <span {...scheduleJobCancel.props}>
       <InlineConfirm

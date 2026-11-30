@@ -89,16 +89,21 @@ describe('the reads of the usage protocol within one refresh', () => {
       '连不上服务，稍后再试。',
       '结果不确定，稍后刷新。',
     ])
-    expect(refusalOf('strange')).toBe('读取没有成功（strange）。')
+    expect(refusalOf('strange')).toBe('读取没有成功。')
     const fake = fakeUsage(call =>
       call.operation === 'query-usage' ? { outcome: 'limited' } : undefined,
     )
     const reads = createUsageReads(fake.client, () => 'UTC')
     expect(await reads.query(TENANT, shape([]))).toEqual({
       kind: 'refused',
+      outcome: 'limited',
       text: refusalOf('limited'),
     })
-    const unreadable = { kind: 'refused', text: '外壳给的租户读不懂。' }
+    const unreadable = {
+      kind: 'refused',
+      outcome: 'tenant-unreadable',
+      text: '外壳给的租户读不懂。',
+    }
     expect(await reads.query('not a tenant', shape([]))).toEqual(unreadable)
     expect(await reads.occupancy('not a tenant', 's1')).toEqual(unreadable)
     const throwing = createUsageReads(
@@ -110,6 +115,7 @@ describe('the reads of the usage protocol within one refresh', () => {
     )
     expect(await throwing.query(TENANT, shape([]))).toEqual({
       kind: 'refused',
+      outcome: 'unavailable',
       text: '连不上服务，稍后再试。',
     })
   })
