@@ -197,6 +197,24 @@ const channelsContract: Contract = Object.freeze({
 
 export const NOTIFICATION_STRATEGIES_POINT = 'notification.strategies'
 
+const STRATEGY_EXAMPLE = [
+  '{"point":"notification.strategies","key":"notes.hourly","module":"strategy.js","export":"strategy"}',
+  'strategy.js:',
+  'export function strategy() {',
+  '  const hour = 3600000',
+  '  return {',
+  '    title: "Everything once an hour",',
+  '    batches: params => [{ name: "all", boundMs: hour }],',
+  '    batchOf: (params, entry) => "all",',
+  '    validate: (params, ceiling) => ({ kind: "usable" }),',
+  '    plan: view => ({',
+  '      remind: Date.parse(view.now) % hour === 0 ? view.pending.map(entry => entry.id) : [],',
+  '      askAgainAt: new Date((Math.floor(Date.parse(view.now) / hour) + 1) * hour).toISOString(),',
+  '    }),',
+  '  }',
+  '}',
+].join('\n')
+
 const strategiesContract: Contract = Object.freeze({
   name: NOTIFICATION_STRATEGIES_POINT,
   title: '注意力策略种类',
@@ -223,6 +241,7 @@ const strategiesContract: Contract = Object.freeze({
   revision: 1,
   keys: 'public',
   conformance: null,
+  example: STRATEGY_EXAMPLE,
   summary:
     'The attention strategy kinds: each item answers which pending notifications of one recipient to remind now, by pure functions. Read in the scope of the tenant for each recipient it is asked about; the official notification.tiered is locked.',
 })
