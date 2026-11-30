@@ -36,6 +36,7 @@ const NO_WORKSPACE = {
   sources: () => undefined,
   contractOf: () => undefined,
   drb: () => undefined,
+  categories: () => undefined,
 }
 
 /** One tenant's Skills on real sqlite, called through the Skills author and its binding. */

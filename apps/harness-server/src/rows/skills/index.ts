@@ -86,6 +86,7 @@ export const skillsRow = defineRow({
       contractOf: (category: string, asker: CategoryAsker) =>
         ctx.assetCategories.view.lookup(category, asker),
       drb: () => ctx.get(drbKey) as DrbService | undefined,
+      categories: () => ctx.assetCategories.view,
     }
     const host = new TenantSkillsHost({
       async open(tenant, tenantRef) {

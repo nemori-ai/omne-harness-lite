@@ -28,6 +28,7 @@ export function askerLayersOf(
     sources: () => ctx.get(workspaceSourcesKey),
     contractOf: (name, asker) => ctx.get(assetCategoriesKey)?.view.lookup(name, asker),
     drb: () => ctx.get(drbKey) as DrbService | undefined,
+    categories: () => ctx.get(assetCategoriesKey)?.view,
   }
   return async ({ tenant, turn }) => {
     const encoded = tenantCodec.encode(tenant)
@@ -43,7 +44,7 @@ export function askerLayersOf(
       service.official,
     )
     if (turn === undefined || (await relationEnded(ctx, turn))) return held
-    return turnLayers(held, workspace, turn.access, turn.key, turn.drb === true)
+    return turnLayers(held, workspace, turn.access, turn.key, turn.drb)
   }
 }
 

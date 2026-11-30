@@ -77,6 +77,7 @@ const NO_WORKSPACE = {
   sources: () => undefined,
   contractOf: () => undefined,
   drb: () => undefined,
+  categories: () => undefined,
 }
 const signal = new AbortController().signal
 const cleanups: (() => Promise<void> | void)[] = []

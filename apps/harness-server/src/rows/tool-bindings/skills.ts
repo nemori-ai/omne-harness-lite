@@ -200,7 +200,7 @@ function sourcedText(read: SkillSourceText): SkillsText {
   return { text, start, end, total, source: { external: label } }
 }
 
-type TurnScope = Readonly<{ key: string; drb?: true }>
+type TurnScope = Readonly<{ key: string; drb?: string }>
 
 /** A call's scope: the key of the turn it is made in, once its session has had a selected resource. */
 export function turnScopeOf(snapshot: WorkSnapshot): TurnScope | null {

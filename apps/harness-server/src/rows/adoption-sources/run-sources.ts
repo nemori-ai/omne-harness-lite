@@ -11,10 +11,9 @@ import {
   type SessionFailure,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { layoutsOf } from '@omne-harness/workspace-asset-source'
-import type { InstanceId, SourceLayout, WorkspaceSources } from '@omne-harness/workspace-contract'
+import type { InstanceId, WorkspaceSources } from '@omne-harness/workspace-contract'
 import { tenantText } from '../../entry/tenant-scope.ts'
-import { memberKey, membersOf, type SelectedMember } from '../tenant-assets/selected-turns.ts'
+import { adoptMembers, layoutsNow, membersOf } from '../tenant-assets/selected-turns.ts'
 
 export type RunSourcesPorts = Readonly<{
   readWork(
@@ -36,37 +35,7 @@ function runKeyOf(snapshot: WorkSnapshot, command: StartRun): string | null {
   return runIdOf(snapshot.session, judged.initial[0], predecessor)
 }
 
-function layoutsNow(ports: RunSourcesPorts, asker: string): readonly SourceLayout[] | undefined {
-  const categories = ports.categories()
-  if (categories === undefined) return undefined
-  const contracts = categories
-    .list(asker)
-    .flatMap(item => categories.lookup(item.category, asker) ?? [])
-  return layoutsOf(contracts)
-}
-
 type SelectedDrb = Extract<SelectedResource, { kind: 'drb' }>
-
-async function adoptMembers(
-  ports: RunSourcesPorts,
-  access: SessionAccess<unknown>,
-  members: readonly SelectedMember[],
-  key: string,
-): Promise<string | null> {
-  const workspaces = members.flatMap(member => (member.kind === 'workspace' ? [member] : []))
-  if (workspaces.length === 0) return null
-  const sources = ports.sources()
-  const layouts = layoutsNow(ports, tenantText(access.tenant))
-  if (sources === undefined || layouts === undefined) return 'the workspace sources are absent'
-  for (const { workspace, instance, key: source } of workspaces) {
-    const input = { workspace, instance, key: memberKey(key, source), layouts }
-    const adopted = await sources.adopt(access, input)
-    // A tenant not let into one workspace reads nothing from it; that is known, not unknown.
-    if (adopted.kind === 'unavailable')
-      return `the workspace sources of ${source} answered unavailable`
-  }
-  return null
-}
 
 /** The DRB records what it gave under the key once; each workspace it gave is adopted under its own key, again harmlessly. */
 async function adoptDrb(

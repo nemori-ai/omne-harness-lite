@@ -166,7 +166,11 @@ describe('the DRB target of the session protocol: whether a session may select a
     w.store.unreadable(true)
     expect(await drbTargetsOf(() => w.services).check(asked(id))).toEqual({ kind: 'unavailable' })
     const unknown: Pick<DrbServices, 'selection'> = {
-      selection: { of: async () => ({ kind: 'unknown' }) },
+      selection: {
+        of: async () => ({ kind: 'unknown' }),
+        adopt: async () => ({ kind: 'unknown' }),
+        adopted: async () => ({ kind: 'unknown' }),
+      },
     }
     expect(await drbTargetsOf(() => unknown).check(asked(id))).toEqual({ kind: 'unavailable' })
   })
