@@ -57,6 +57,7 @@ export type CategoryGovernance = Readonly<{
   /** Sends the files in parts; the bytes received so far come from the server's answers. */
   createFromDirectory: (name: string, files: readonly LocalFile[]) => void
   confirmCreate: () => void
+  dismissCreate: () => void
 }>
 
 export type GovernanceModel = Readonly<{
@@ -177,6 +178,7 @@ export const NO_ASSET_ACTIONS = Object.freeze({
   createFromData: nothing,
   createFromDirectory: nothing,
   confirmCreate: nothing,
+  dismissCreate: nothing,
 })
 
 function assetActions(driver: AssetsDriver) {
@@ -198,6 +200,7 @@ function assetActions(driver: AssetsDriver) {
         files,
       ),
     confirmCreate: () => driver.dispatch({ kind: 'confirm-create' }),
+    dismissCreate: () => driver.dispatch({ kind: 'dismiss-create' }),
   }
 }
 

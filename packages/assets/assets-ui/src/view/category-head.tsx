@@ -32,7 +32,10 @@ export function CategoryHead({ view, category, label, createForm }: HeadProps): 
             variant={creating ? 'ghost' : 'outline'}
             aria-expanded={creating}
             {...assetsCategoryCreate.props}
-            onClick={() => setCreating(open => !open)}
+            onClick={() => {
+              if (creating) view.dismissCreate()
+              setCreating(!creating)
+            }}
           >
             {creating ? '收起' : '新建'}
           </Button>

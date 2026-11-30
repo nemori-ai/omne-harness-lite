@@ -96,7 +96,7 @@ export function AssetPage({
         <SettingsSection rows={entry.settings} claimed={claimed} view={view} />
         <div className="assets-holding-slot">{holding}</div>
         <div {...assetsAssetDetail.props}>
-          <Disclosure label="详情">
+          <Disclosure label="这一份的详情">
             <Detail entry={entry} view={view} />
           </Disclosure>
         </div>
@@ -218,14 +218,17 @@ function AssetFacts({ asset }: Readonly<{ asset: Described }>) {
           copy={{ label: '复制', copiedLabel: '已复制', failedLabel: '没有复制成' }}
         />
       ) : (
-        <ul className="assets-detail-files" aria-label="文件">
-          {content.entries.map(file => (
-            <li key={file.path}>
-              <span>{file.path}</span>
-              <span>{`${file.bytes} 字节`}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="assets-detail-content">
+          <h4 className="assets-detail-heading">文件</h4>
+          <ul className="assets-detail-files" aria-label="文件">
+            {content.entries.map(file => (
+              <li key={file.path}>
+                <span>{file.path}</span>
+                <span className="assets-detail-size">{`${file.bytes} 字节`}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </>
   )
@@ -254,6 +257,7 @@ function AssetActions({ entry, view }: Readonly<{ entry: AssetEntry; view: Categ
         confirmLabel="确认移除"
         consequence="移除不能撤销，这一份的设置也随之退出。"
         disabled={busy(action)}
+        pending={action.kind === 'submitting' && action.sent.request.kind === 'remove'}
         aria-label="移除"
         onConfirm={() => view.remove(row.name)}
       >
@@ -266,9 +270,8 @@ function AssetActions({ entry, view }: Readonly<{ entry: AssetEntry; view: Categ
 function ActionLine({ action, confirm }: Readonly<{ action: Action; confirm: () => void }>) {
   switch (action.kind) {
     case 'none':
-      return null
     case 'submitting':
-      return <LoadingState label="正在提交……" />
+      return null
     case 'done':
       return (
         <InlineNotice tone="good">
