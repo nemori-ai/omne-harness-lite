@@ -1,20 +1,34 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Access, TenantId } from '@omne-harness/legal-identity'
-import type { SessionCreation, SessionId, WorkSnapshot } from '@omne-harness/session-contract'
+import {
+  selectedResource,
+  type SessionCreation,
+  type SessionId,
+  type WorkSnapshot,
+} from '@omne-harness/session-contract'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 
-export type Turn = Readonly<{ access: Access<unknown>; key: string }>
+export type Turn = Readonly<{ access: Access<unknown>; key: string; drb?: true }>
 
 type Stood = Pick<WorkSnapshot, 'creation' | 'changes' | 'run'>
 
-/** The key of the turn a session is in, once it has stood at a workspace; with `last`, of the last turn it had. */
+/** Whether a session has had a selected resource: a turn of it may have adopted one. */
+export function hasSelected(snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>): boolean {
+  const { creation } = snapshot
+  if (creation.workspace !== null || creation.drb !== undefined) return true
+  return (snapshot.changes ?? []).some(
+    change => change.kind === 'workspace' && (change.value !== null || change.drb !== undefined),
+  )
+}
+
+export const drbMark = (snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>) =>
+  selectedResource(snapshot)?.kind === 'drb' ? ({ drb: true } as const) : {}
+
+/** The key of the turn a session is in, once it has had a selected resource; with `last`, of the last turn it had. */
 export function turnKeyOf(snapshot: Stood, last = false): string | null {
-  const stood =
-    snapshot.creation.workspace !== null ||
-    (snapshot.changes ?? []).some(change => change.kind === 'workspace' && change.value !== null)
-  if (!stood) return null
+  if (!hasSelected(snapshot)) return null
   const { run } = snapshot
   if (run.kind === 'active') return run.run
   return last && run.kind === 'terminal' ? run.terminal.run : null
@@ -35,7 +49,7 @@ export async function turnOfSession(
     if (read === undefined || 'failure' in read) return undefined
     const key = turnKeyOf(read.ok)
     const { principal, tenant } = access
-    return key === null ? null : { access: { principal, tenant }, key }
+    return key === null ? null : { access: { principal, tenant }, key, ...drbMark(read.ok) }
   } catch {
     return undefined
   }
@@ -68,7 +82,7 @@ export async function lastTurnOf(
     const read = await scope.get(sessionKey, false)?.work.readWork({ ...access, session })
     if (read === undefined || 'failure' in read) return undefined
     const key = turnKeyOf(read.ok, true)
-    return key === null ? null : { access, key }
+    return key === null ? null : { access, key, ...drbMark(read.ok) }
   } catch {
     return undefined
   }

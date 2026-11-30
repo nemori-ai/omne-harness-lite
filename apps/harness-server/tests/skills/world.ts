@@ -32,7 +32,11 @@ import { providerConfig } from '../rows/storage/fixtures/tree.ts'
 import { openSkillPublisher, readWorkNowhere, writeSampleSkill } from './support.ts'
 
 const NO_OFFICIAL: OfficialSkillPorts = { assets: () => [], directoryOf: () => undefined }
-const NO_WORKSPACE = { sources: () => undefined, contractOf: () => undefined }
+const NO_WORKSPACE = {
+  sources: () => undefined,
+  contractOf: () => undefined,
+  selected: () => undefined,
+}
 
 /** One tenant's Skills on real sqlite, called through the Skills author and its binding. */
 export type SkillsWorld = Readonly<{

@@ -27,6 +27,7 @@ import {
 import type { RankingParameters } from '@omne-harness/text-search'
 import {
   inWorkspace,
+  selectsDrb,
   tenantLayers,
   turnKeyOf,
   turnLayers,
@@ -87,7 +88,7 @@ export function tenantSkills(
   const contract = () => workspace.contractOf(SKILL, tenantText(tenant))
   const tenantLayer = tenantLayers(assets, sources, contract, official.assets)
   const layers = (access: Access<unknown>, scope: unknown) =>
-    turnLayers(tenantLayer, workspace, access, turnKeyOf(scope))
+    turnLayers(tenantLayer, workspace, access, turnKeyOf(scope), selectsDrb(scope))
   const kept = indexedInputs<unknown, unknown>(skillInputsFromAssets(tenantLayer), () =>
     held(SKILL),
   )
@@ -95,7 +96,12 @@ export function tenantSkills(
     const key = turnKeyOf(scope)
     return key === null
       ? kept
-      : stackedInputs(kept, skillInputsFromAssets(workspaceLayer(workspace, access, key)))
+      : stackedInputs(
+          kept,
+          skillInputsFromAssets(
+            workspaceLayer(workspace, access, key, tenantLayer, selectsDrb(scope)),
+          ),
+        )
   }
   const decisionsFor = (asWork: (principal: unknown) => boolean) =>
     createSkillDecisions<unknown, unknown>({
