@@ -2,13 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   DESK_TOKEN_HEADER,
   deskHost,
-  placeOf,
-  type Rect,
   type Saved,
   type WidgetWindow,
 } from '../src/main/widget-host.ts'
+import type { Display, Rect } from '../src/main/widget-motion.ts'
 
-const AREA: Rect = { x: 0, y: 25, width: 1440, height: 875 }
+const SCREEN: Display = { id: 1, workArea: { x: 0, y: 25, width: 1440, height: 875 } }
 const CLOCK = {
   key: 'clock.face',
   title: '番茄钟',
@@ -21,7 +20,13 @@ function world(saved: Saved = {}) {
   let kept = saved
   const host = deskHost({
     token: 'secret',
-    workArea: () => AREA,
+    screens: {
+      all: () => [SCREEN],
+      primary: () => SCREEN,
+      nearest: () => SCREEN,
+      cursor: () => ({ x: 700, y: 400 }),
+    },
+    timer: { now: () => 0, after: () => () => undefined },
     read: () => kept,
     write: next => {
       kept = next
@@ -49,7 +54,6 @@ function world(saved: Saved = {}) {
       placed: [] as Rect[],
       shown: 0,
       closed: false,
-      bounds: () => window.placed.at(-1) ?? { x: 0, y: 0, width: 0, height: 0 },
       place: (bounds: Rect) => void window.placed.push(bounds),
       show: () => void (window.shown += 1),
       close: () => void (window.closed = true),
@@ -76,7 +80,7 @@ describe('the desk routes', () => {
   })
 
   it('start a lease with the widgets this device keeps closed for that owner', async () => {
-    const t = world({ alice: { 'clock.face': { closed: true }, 'todo.list': { x: 3 } } })
+    const t = world({ alice: { 'clock.face': { closed: true }, 'todo.list': { rx: 0.3 } } })
     expect(await t.lines(await t.post('lease', { owner: 'alice' }))).toEqual([
       { kind: 'started', closed: ['clock.face'] },
     ])
@@ -129,7 +133,9 @@ describe('the desk routes', () => {
     t.host.created('clock.face', window)
     await t.post('close', { key: 'clock.face', by: 'person' })
     expect(window.closed).toBe(true)
-    expect(t.kept()).toEqual({ alice: { 'clock.face': { closed: true, x: 1220, y: 37 } } })
+    expect(t.kept()).toEqual({
+      alice: { 'clock.face': { closed: true, display: 1, rx: 1, ry: 12 / 725, edge: 'right' } },
+    })
     await t.post('open', CLOCK)
     expect(t.kept()['alice']?.['clock.face']?.closed).toBe(false)
   })
@@ -158,28 +164,5 @@ describe('the desk routes', () => {
     t.host.hostGone()
     expect(next.closed).toBe(true)
     expect(Object.keys(t.kept())).toEqual(['alice', 'bob'])
-  })
-})
-
-describe('where a widget goes', () => {
-  it('goes where it was kept, held inside the work area', () => {
-    expect(placeOf(CLOCK, { x: 5000, y: -40, edge: null }, AREA)).toEqual({
-      x: 1220,
-      y: 25,
-      width: 220,
-      height: 150,
-    })
-    expect(placeOf(CLOCK, { x: 300, y: 400, edge: null }, AREA)).toEqual({
-      x: 300,
-      y: 400,
-      width: 220,
-      height: 150,
-    })
-  })
-
-  it('goes flush to the kept edge, or to its own edge when nothing is kept', () => {
-    expect(placeOf(CLOCK, { y: 100, edge: 'left' }, AREA).x).toBe(0)
-    expect(placeOf({ ...CLOCK, edge: 'left' }, undefined, AREA).x).toBe(0)
-    expect(placeOf(CLOCK, undefined, AREA).x).toBe(1220)
   })
 })

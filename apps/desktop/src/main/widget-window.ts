@@ -11,6 +11,7 @@ import { APP_URL } from './app-url.ts'
 import { nodeFs, writeDurably } from './atomic-file.ts'
 import type { Logger } from './log.ts'
 import { deskHost, type DeskHost, type Saved, type WidgetWindow } from './widget-host.ts'
+import type { Screens, Timer } from './widget-motion.ts'
 import { harden, LOAD_ABORTED, windowOptions } from './window.ts'
 
 const RESTART_MS = 2_000
@@ -40,12 +41,29 @@ export function widgetWindowOptions(): BrowserWindowConstructorOptions {
 
 function adapted(window: BrowserWindow): WidgetWindow {
   return {
-    bounds: () => window.getBounds(),
     place: bounds => window.setBounds(bounds),
     show: () => window.showInactive(),
     close: () => window.destroy(),
     gone: () => window.isDestroyed(),
   }
+}
+
+const shown = (display: Electron.Display) => ({ id: display.id, workArea: display.workArea })
+
+const electronScreens: Screens = {
+  all: () => screen.getAllDisplays().map(shown),
+  primary: () => shown(screen.getPrimaryDisplay()),
+  nearest: point => shown(screen.getDisplayNearestPoint(point)),
+  cursor: () => screen.getCursorScreenPoint(),
+}
+
+const nodeTimer: Timer = {
+  now: () =>
+    /* wall-clock: operation-timing -- how long the cursor rested or a lift went quiet; compared only with itself */ performance.now(),
+  after: (ms, run) => {
+    const timeout = setTimeout(run, ms)
+    return () => clearTimeout(timeout)
+  },
 }
 
 export function keptFile(path: string, log: Pick<Logger, 'warn'>) {
@@ -79,7 +97,8 @@ export function openWidgetHost(
   const token = crypto.randomUUID()
   const desk = deskHost({
     token,
-    workArea: () => screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,
+    screens: electronScreens,
+    timer: nodeTimer,
     ...kept,
   })
   let host: BrowserWindow | undefined
@@ -139,6 +158,10 @@ export function openWidgetHost(
     }, LOGIN_SETTLE_MS)
   }
   cookies.on('changed', loginChanged)
+  const displaysChanged = (): void => desk.displaysChanged()
+  screen.on('display-added', displaysChanged)
+  screen.on('display-removed', displaysChanged)
+  screen.on('display-metrics-changed', displaysChanged)
   open()
   return {
     desk,
@@ -146,6 +169,9 @@ export function openWidgetHost(
       closing = true
       clearTimeout(settle)
       cookies.off('changed', loginChanged)
+      screen.off('display-added', displaysChanged)
+      screen.off('display-removed', displaysChanged)
+      screen.off('display-metrics-changed', displaysChanged)
       desk.hostGone()
       if (host !== undefined && !host.isDestroyed()) host.destroy()
       host = undefined

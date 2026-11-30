@@ -7,6 +7,8 @@ import { widgetsNow, type PluginOf, type Standing } from './model.ts'
 import { WIDGET_POINT, type WidgetSubject } from './points.ts'
 
 export const UNREADABLE = '这块小组件现在读不出'
+/** A window this narrow is tucked to a tab at its edge; the main process makes it 10 px wide. */
+const TAB_WIDTH = 12
 
 class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
   override state = { failed: false }
@@ -46,6 +48,7 @@ function Frame({
   onClose: (key: string) => void
 }>): ReactNode {
   const [body, setBody] = useState<HTMLElement | undefined>()
+  const [tucked, setTucked] = useState(false)
   const { key, title, plugin } = widget
   useEffect(() => {
     let child: Window | null = null
@@ -56,9 +59,13 @@ function Frame({
         if (!taken || gone) return
         child = opener(key)
         if (child === null) return
-        child.document.title = title
-        adoptStyles(document, child.document)
-        setBody(child.document.body)
+        const opened = child
+        opened.document.title = title
+        adoptStyles(document, opened.document)
+        setBody(opened.document.body)
+        const measure = (): void => setTucked(opened.innerWidth <= TAB_WIDTH)
+        opened.addEventListener('resize', measure)
+        measure()
       })
     return () => {
       gone = true
@@ -67,10 +74,22 @@ function Frame({
     }
   }, [key, title, widget.width, widget.height, widget.edge, desk, opener])
   if (body === undefined) return null
-  const subject: WidgetSubject = { name: key, tucked: false }
+  const subject: WidgetSubject = { name: key, tucked }
+  const drop = (): void => void desk.grip(key, 'drop')
   return createPortal(
-    <div className="widget-frame">
-      <header className="widget-bar">
+    <div className="widget-frame" data-tucked={tucked ? '' : undefined}>
+      <div className="widget-tab" aria-hidden="true" />
+      <header
+        className="widget-bar"
+        data-control="widget-grip"
+        onPointerDown={event => {
+          if (event.button !== 0 || (event.target as HTMLElement).closest('button') !== null) return
+          event.currentTarget.setPointerCapture(event.pointerId)
+          void desk.grip(key, 'grip')
+        }}
+        onPointerUp={drop}
+        onLostPointerCapture={drop}
+      >
         <span className="widget-title">{title}</span>
         <span className="widget-source">来自 {plugin}</span>
         <IconButton label={`关掉 ${title}`} className="widget-close" onClick={() => onClose(key)}>

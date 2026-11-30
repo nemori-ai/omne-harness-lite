@@ -66,6 +66,22 @@ test('a widget from a tenant plugin opens on the desktop, takes a new version in
     await expect(page.locator('[data-desk-clock="chip"]')).toHaveText('时钟', { timeout: 30_000 })
   })
 
+  await test.step('a window as narrow as a tab draws only the tab and keeps the drawing mounted', async () => {
+    const resize = (width: number) =>
+      app.evaluate(({ BrowserWindow }, wide) => {
+        const widget = BrowserWindow.getAllWindows().find(each => each.getTitle() === '番茄钟')
+        const bounds = widget?.getBounds()
+        if (widget !== undefined && bounds !== undefined)
+          widget.setBounds({ ...bounds, width: wide })
+      }, width)
+    await resize(10)
+    await expect(clock.locator('.widget-frame[data-tucked] > .widget-tab')).toBeVisible()
+    await expect(clock.locator('.widget-bar')).toBeHidden()
+    await expect(clock.locator('[data-desk-clock="face"]')).toHaveCount(1)
+    await resize(220)
+    await expect(clock.locator('.widget-frame:not([data-tucked]) .widget-bar')).toBeVisible()
+  })
+
   await test.step('a new version of the plugin is drawn in the same window', async () => {
     const next = testInfo.outputPath('desk-clock-next')
     cpSync(join(FIXTURES, 'desk-clock'), next, { recursive: true })

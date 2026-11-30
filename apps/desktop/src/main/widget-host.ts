@@ -1,30 +1,30 @@
+import type { Edge } from './widget-dock.ts'
+import {
+  deskMotion,
+  type Asked,
+  type Place,
+  type Screens,
+  type Timer,
+  type WidgetWindow,
+} from './widget-motion.ts'
+
+export type { WidgetWindow }
+
 export const DESK_ROUTE = '/device/desk'
 export const DESK_TOKEN_HEADER = 'x-omne-desk'
 
-export type Rect = Readonly<{ x: number; y: number; width: number; height: number }>
-export type Edge = 'left' | 'right'
-
-export type WidgetWindow = Readonly<{
-  bounds(): Rect
-  place(bounds: Rect): void
-  show(): void
-  close(): void
-  gone(): boolean
-}>
-
 /** Where one widget was on this device, and whether a person closed it. */
-export type Kept = Readonly<{ x?: number; y?: number; edge?: Edge | null; closed?: boolean }>
+export type Kept = Place & Readonly<{ closed?: boolean }>
 /** What this device keeps of the widgets of one owner (one tenant), by widget name. */
 export type Saved = Readonly<Record<string, Readonly<Record<string, Kept>>>>
 
 export type DeskHostDeps = Readonly<{
   token: string
-  workArea(): Rect
+  screens: Screens
+  timer: Timer
   read(): Saved
   write(saved: Saved): void
 }>
-
-type Asked = Readonly<{ key: string; title: string; width: number; height: number; edge: Edge }>
 
 export type DeskHost = Readonly<{
   route(request: Request): Promise<Response> | undefined
@@ -33,11 +33,9 @@ export type DeskHost = Readonly<{
   /** Whether the host page may open this window: only a blank one it asked for. */
   mayOpen(url: string, frameName: string): boolean
   created(key: string, window: WidgetWindow): void
-  /** The host page went away: every widget window closes; what is kept stays. */
+  displaysChanged(): void
   hostGone(): void
 }>
-
-const MARGIN = 12
 
 const isEdge = (value: unknown): value is Edge => value === 'left' || value === 'right'
 
@@ -47,20 +45,6 @@ function askedOf(body: unknown): Asked | undefined {
   if (typeof key !== 'string' || key === '' || typeof title !== 'string') return undefined
   if (typeof width !== 'number' || typeof height !== 'number' || !isEdge(edge)) return undefined
   return { key, title, width, height, edge }
-}
-
-/** Where a widget goes: where this device kept it, held to the screen; otherwise flush to its edge. */
-export function placeOf(asked: Asked, kept: Kept | undefined, area: Rect): Rect {
-  const edge = kept === undefined ? asked.edge : kept.edge
-  const width = Math.min(asked.width, area.width)
-  const height = Math.min(asked.height, area.height)
-  const fit = (value: number, low: number, span: number) =>
-    Math.min(Math.max(value, low), low + span)
-  const y = fit(kept?.y ?? area.y + MARGIN, area.y, area.height - height)
-  if (edge === 'left') return { x: area.x, y, width, height }
-  if (edge === 'right' || kept?.x === undefined)
-    return { x: area.x + area.width - width, y, width, height }
-  return { x: fit(kept.x, area.x, area.width - width), y, width, height }
 }
 
 const json = (status: number, body?: object): Response =>
@@ -84,7 +68,9 @@ export function deskHost(deps: DeskHostDeps): DeskHost {
       [owner]: { ...saved[owner], [key]: { ...saved[owner]?.[key], ...change } },
     })
   }
+  const motion = deskMotion(deps.screens, deps.timer, (key, place) => keep(key, place))
   const closeAll = (): void => {
+    motion.clear()
     for (const window of windows.values()) if (!window.gone()) window.close()
     windows.clear()
     asked.clear()
@@ -133,14 +119,19 @@ export function deskHost(deps: DeskHostDeps): DeskHost {
       const { key, by } = (body ?? {}) as { key?: unknown; by?: unknown }
       if (typeof key !== 'string') return json(400)
       const window = windows.get(key)
-      if (window !== undefined && !window.gone()) {
-        const { x, y } = window.bounds()
-        keep(key, { x, y })
-        window.close()
-      }
+      const place = motion.remove(key)
+      if (place !== undefined) keep(key, place)
+      if (window !== undefined && !window.gone()) window.close()
       windows.delete(key)
       asked.delete(key)
       if (by === 'person') keep(key, { closed: true })
+      return json(200)
+    }
+    if (path === 'grip') {
+      const { key, phase } = (body ?? {}) as { key?: unknown; phase?: unknown }
+      if (typeof key !== 'string' || (phase !== 'grip' && phase !== 'drop')) return json(400)
+      if (phase === 'grip') motion.grip(key)
+      else motion.drop(key)
       return json(200)
     }
     return json(404)
@@ -152,6 +143,7 @@ export function deskHost(deps: DeskHostDeps): DeskHost {
       if (pathname !== DESK_ROUTE && !pathname.startsWith(`${DESK_ROUTE}/`)) return undefined
       if (request.method !== 'POST' || request.headers.get(DESK_TOKEN_HEADER) !== deps.token)
         return Promise.resolve(json(404))
+      motion.heard()
       return handle(pathname.slice(DESK_ROUTE.length + 1), request)
     },
     admit(key) {
@@ -166,8 +158,10 @@ export function deskHost(deps: DeskHostDeps): DeskHost {
       const one = asked.get(key)
       if (one === undefined) return window.close()
       windows.set(key, window)
-      window.place(placeOf(one, keptOf()[key], deps.workArea()))
-      window.show()
+      motion.add(key, one, keptOf()[key], window)
+    },
+    displaysChanged() {
+      motion.displaysChanged()
     },
     hostGone() {
       lease = undefined

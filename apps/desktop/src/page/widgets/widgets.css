@@ -5,9 +5,8 @@
   body {
     height: 100%;
     margin: 0;
-    background: var(--omne-surface, Canvas);
-    color: var(--omne-ink-primary, CanvasText);
-    font-family: var(--omne-font-ui, system-ui);
+    background: var(--omne-surface-panel);
+    color: var(--omne-ink-primary);
   }
 
   .widget-frame {
@@ -22,19 +21,20 @@
     gap: var(--omne-space-inline);
     min-height: var(--omne-control-height);
     padding-inline: var(--omne-space-inline);
-    border-bottom: 1px solid var(--omne-line-subtle, GrayText);
+    border-bottom: 1px solid var(--omne-line-subtle);
+    cursor: grab;
     user-select: none;
   }
 
   .widget-title {
-    font-weight: var(--omne-weight-strong, 600);
+    font-weight: var(--omne-weight-strong);
     white-space: nowrap;
   }
 
   .widget-source {
     overflow: clip;
     overflow-clip-margin: var(--omne-ring-room);
-    color: var(--omne-ink-faint, GrayText);
+    color: var(--omne-ink-faint);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -49,7 +49,25 @@
     padding: var(--omne-space-inline);
   }
 
+  .widget-tab {
+    display: none;
+  }
+
+  .widget-frame[data-tucked] {
+    display: block;
+  }
+
+  .widget-frame[data-tucked] > .widget-tab {
+    display: block;
+    height: 100vh;
+    background: var(--omne-line);
+  }
+
+  .widget-frame[data-tucked] > :not(.widget-tab) {
+    display: none;
+  }
+
   .widget-unreadable {
-    color: var(--omne-ink-muted, GrayText);
+    color: var(--omne-ink-muted);
   }
 }
