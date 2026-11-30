@@ -11,8 +11,10 @@ export type Fault = Readonly<{ cause: string; upstreamStatus: string | null; thr
 
 export type Cause = Readonly<{ kind: string; detail: string | null; fault: Fault | null }>
 
+/** `unread` is before any answer; `unreadable` is an answer that did not say (not available, refused, not there). */
 export type WaitingFact =
   | Readonly<{ kind: 'unread' }>
+  | Readonly<{ kind: 'unreadable' }>
   | Readonly<{ kind: 'not-waiting' }>
   | Readonly<{ kind: 'waiting'; run: string; pending: number; cause: Cause | null }>
 
@@ -63,7 +65,7 @@ const causeOf = (cause: Found['cause']): Cause | null =>
   cause === null ? null : { kind: cause.kind, detail: cause.detail, fault: cause.fault ?? null }
 
 function factOf(answer: WaitingAnswer): WaitingFact {
-  if (answer.outcome !== 'succeeded') return { kind: 'unread' }
+  if (answer.outcome !== 'succeeded') return { kind: 'unreadable' }
   const found = answer.body.waiting
   return found === null
     ? { kind: 'not-waiting' }
@@ -147,9 +149,9 @@ const CAUSES: Readonly<Record<string, string>> = {
 
 const CALL_FAILED = '模型调用没有成功，这一轮没有得到回复。'
 
-/** The reason in words a person reads; the diagnosis is not in it, it goes under 详情. */
+/** The reason in words a person reads, not repeating that it failed; the diagnosis goes under 详情. */
 export function causeSentence(cause: Cause | null): string {
-  if (cause === null) return '这一轮失败了。'
+  if (cause === null) return '没有记下失败的原因。'
   if (cause.kind === 'no-reply' && cause.fault !== null) return CALL_FAILED
-  return CAUSES[cause.kind] ?? `这一轮失败了，原因是「${cause.kind}」。`
+  return CAUSES[cause.kind] ?? `失败的原因是「${cause.kind}」。`
 }

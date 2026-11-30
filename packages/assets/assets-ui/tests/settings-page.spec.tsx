@@ -121,17 +121,15 @@ it('只要独立设置，按归属与分组分块：块的标题与说明取分�
   ).toEqual(['管理方式'])
 })
 
-it('枚举的挑一个再点「设置」：写的是独立归属的这一项，值是挑的那个字符串', async () => {
+it('枚举的点一档就写：写的是独立归属的这一项，值是挑的那个字符串', async () => {
   const fake = await opened()
   const which = within(row('生效的日历'))
   expect(which.getAllByRole('radio').map(radio => (radio as HTMLInputElement).value)).toEqual([
     'cn',
     'iso',
   ])
-  const set = which.getByRole('button', { name: '设置' }) as HTMLButtonElement
-  expect(set.disabled).toBe(true)
+  expect(which.queryByRole('button', { name: '设置' })).toBeNull()
   fireEvent.click(which.getByRole('radio', { name: 'iso' }))
-  fireEvent.click(set)
   const write = await fake.next('set-setting')
   expect(write.body).toEqual({
     tenant: TENANT,
@@ -160,8 +158,19 @@ it('文本的填好再点「设置」：值是填的文本；没填时不能交'
   })
 })
 
-const flag = (own: unknown) =>
-  ordinary(CALENDAR, CALENDAR_GROUP, 'strict', '严格模式', schema({ type: text('boolean') }), own)
+const flag = (own: { kind: 'unset' } | { kind: 'set'; value: unknown }) => {
+  const view = ordinary(
+    CALENDAR,
+    CALENDAR_GROUP,
+    'strict',
+    '严格模式',
+    schema({ type: text('boolean') }),
+    own,
+  )
+  return own.kind === 'set'
+    ? ({ ...view, effective: { value: own, source: 'tenant' } } as SettingView)
+    : view
+}
 
 it('布尔的拨开关再点「设置」：值是拨到的那一边；没拨时不能交', async () => {
   const fake = await opened([flag({ kind: 'unset' })])
@@ -262,7 +271,10 @@ async function openedWith(
   return fake
 }
 
-const controlsOf = (title: string) => row(title).querySelector('.assets-setting-control')!.innerHTML
+const controlsOf = (title: string) =>
+  row(title)
+    .querySelector('.assets-setting-control')!
+    .innerHTML.replace(/ (id|aria-controls)="[^"]*"/g, '')
 
 it('放了一个新种类的控件：带这个种类的设置项用它，收到标题、声明、这一层的值；别的设置项照旧', async () => {
   await openedWith({}, [TIMEZONE, WHICH, MODE])
@@ -290,7 +302,7 @@ it('放了一个新种类的控件：带这个种类的设置项用它，收到�
   ])
 })
 
-it('新种类的控件改了值再点「设置」：写的是它给的值；没改时不能交；「清除」还在', async () => {
+it('新种类的控件改了值再点「设置」：写的是它给的值；没改时不能交；⋯ 还在', async () => {
   const fake = await openedWith(
     {
       color: ({ subject }) => (
@@ -304,7 +316,7 @@ it('新种类的控件改了值再点「设置」：写的是它给的值；没�
   const tint = within(row('主色'))
   const set = tint.getByRole('button', { name: '设置' }) as HTMLButtonElement
   expect(set.disabled).toBe(true)
-  expect((tint.getByRole('button', { name: '清除' }) as HTMLButtonElement).disabled).toBe(false)
+  expect((tint.getByRole('button', { name: '更多' }) as HTMLButtonElement).disabled).toBe(false)
   fireEvent.click(tint.getByRole('button', { name: '取色' }))
   expect(set.disabled).toBe(false)
   fireEvent.click(set)

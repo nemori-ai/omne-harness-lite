@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
-import { listed, listPage, page, stateFrame } from './fixtures/frames.ts'
+import { listed, listPage, page, plainEntry, stateFrame, userEntry } from './fixtures/frames.ts'
 import { mountModule } from './fixtures/shell.tsx'
 
 const TENANT =
@@ -146,4 +146,43 @@ it('会话的日志往前走了就重读，旧的答复不盖新的', async () =
   firstCalls.answer(calls([{ card, action: null, passage: 'p', position: '5', run: null }]))
   await settle()
   expect(work()).toBeNull()
+})
+
+it('一轮失败、在等人：排着的话不另起一行，提示里「还有 n 条消息没有处理」原地展开成这些话', async () => {
+  const fake = createFakeClient()
+  await mountModule(fake.client, TENANT)
+  ;(await fake.next('list-sessions')).answer(listPage([listed(SESSION, '会话')]))
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: '会话' }))
+  await settle()
+  ;(await fake.next('read-history')).answer({
+    outcome: 'succeeded',
+    body: page(
+      [
+        userEntry('1', '1', '这一轮请失败', 'msg_a'),
+        plainEntry('2', '2', 'run.terminal', { terminal: { run: 'run_1', outcome: 'failed' } }),
+      ],
+      '2',
+    ),
+  })
+  await settle()
+  ;(await fake.next('read-waiting')).answer({
+    outcome: 'succeeded',
+    body: { waiting: { run: 'run_1', pending: 1, cause: null } },
+  })
+  await settle()
+  for (let read = 0; read < 2; read += 1) {
+    ;(await fake.next('read-pending')).answer(pending([input('in_1', '这一轮请失败')]))
+    ;(await fake.next('read-waiting-calls')).answer(calls([]))
+    await settle()
+  }
+  expect(work()).toBeNull()
+  expect(document.body.textContent).not.toContain('句话排着没处理')
+  const notice = screen.getByRole('status', { name: '这一轮失败了' })
+  const count = within(notice).getByRole('button', { name: '还有 1 条消息没有处理' })
+  fireEvent.click(count)
+  expect(count.getAttribute('aria-expanded')).toBe('true')
+  expect([...notice.querySelectorAll('li')].map(item => item.textContent)).toEqual([
+    '成员：这一轮请失败',
+  ])
 })

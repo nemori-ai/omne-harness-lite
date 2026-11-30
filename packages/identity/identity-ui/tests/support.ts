@@ -1,8 +1,10 @@
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { ShellLoginState } from '@omne-harness/shell-contract'
 
+export const ORGANIZATION = 'org_00000000000000000000000000'
+
 export const TENANT_TEXT = JSON.stringify({
-  organization: 'org_00000000000000000000000000',
+  organization: ORGANIZATION,
   account: 'acc_00000000000000000000000000',
 })
 

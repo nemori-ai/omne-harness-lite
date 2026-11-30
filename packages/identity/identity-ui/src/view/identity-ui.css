@@ -42,13 +42,32 @@
   height: var(--omne-icon-label);
 }
 
-.identity-account-short {
+.identity-account-name {
   min-width: 0;
   overflow: hidden;
-  font-family: var(--omne-font-mono, ui-monospace, monospace);
-  font-size: var(--omne-text-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The tenant at the head of the menu reads as the session menu's facts do (session-ui.css `.omne-session-facts`). */
+.identity-account-facts dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--omne-space-inline) var(--omne-space-block);
+  margin: 0;
+  font-size: var(--omne-text-caption);
+  font-weight: var(--omne-weight-regular);
+  line-height: var(--omne-leading-ui);
+}
+
+.identity-account-facts dt {
+  color: var(--omne-ink-muted);
+}
+
+.identity-account-facts dd {
+  min-width: 0;
+  margin: 0;
 }
 
 /* On the rail the account is a circle as wide as the column, like every other circle there. */

@@ -354,7 +354,7 @@ describe('一项', () => {
       answer: { outcome: 'succeeded', body: { revision: '2' } },
     })
     const row = rowIn(state)
-    expect(row.write).toEqual({ kind: 'succeeded', change: 'written' })
+    expect(row.write).toEqual({ kind: 'succeeded', change: 'written', sent: SENT_SET })
     expect(row.read).toEqual({ kind: 'reading', token: 2 })
     expect(effects).toEqual([{ kind: 'describe', key: KEY, token: 2, target: TARGET }])
   })
@@ -366,7 +366,7 @@ describe('一项', () => {
       operation: 'op-1',
       answer: { outcome: 'succeeded', body: { revision: '2' } },
     })
-    expect(rowIn(state).write).toEqual({ kind: 'succeeded', change: 'written' })
+    expect(rowIn(state).write).toEqual({ kind: 'succeeded', change: 'written', sent: SENT_SET })
     expect(rowIn(state).read.kind).toBe('reading')
   })
 
@@ -390,7 +390,7 @@ describe('一项', () => {
     })
     expect(rowIn(state)).toMatchObject({
       read: { kind: 'read' },
-      write: { kind: 'succeeded', change: 'no-change' },
+      write: { kind: 'succeeded', change: 'no-change', sent: SENT_SET },
     })
     expect(effects).toEqual([])
   })
@@ -550,7 +550,7 @@ describe('一项', () => {
     const row = rowIn(state)
     expect(row.read).toEqual({ kind: 'read' })
     expect(row.view).toBe(cleared)
-    expect(row.write).toEqual({ kind: 'succeeded', change: 'written' })
+    expect(row.write).toMatchObject({ kind: 'succeeded', change: 'written' })
   })
 
   it('旧读取编号的答复作废', () => {

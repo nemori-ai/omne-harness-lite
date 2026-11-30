@@ -16,12 +16,8 @@
     "packages/assets/assets-ui/src/view/create-form.tsx | 提交": {
       "commit": 2
     },
-    "packages/assets/assets-ui/src/view/setting-row.tsx | 清除": {
-      "R9": 1
-    },
     "packages/assets/assets-ui/src/view/setting-row.tsx | 设置": {
-      "commit": 3,
-      "R9": 1
+      "commit": 1
     },
     "packages/calendar/calendar-ui/src/view/calendar-page.tsx | 查": {
       "commit": 1

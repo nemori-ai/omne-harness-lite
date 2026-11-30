@@ -65,6 +65,16 @@ async function listed(
 }
 
 const row = (title: string) => screen.getByRole('heading', { name: title }).closest('li')!
+
+/** Clears through the row's ⋯: 清除 there, then the inline confirm. */
+async function clearRow(title: string): Promise<void> {
+  const more = within(row(title)).getByRole('button', { name: '更多' })
+  fireEvent.pointerDown(more, { button: 0, ctrlKey: false })
+  const menu = await screen.findByRole('menu')
+  fireEvent.click(within(menu).getByRole('menuitem', { name: '清除' }))
+  await settle()
+  fireEvent.click(within(row(title)).getByRole('button', { name: '清除' }))
+}
 async function showTab(label: string, into = true): Promise<void> {
   fireEvent.click(screen.getByRole('tab', { name: label }))
   if (into) await openListed()
@@ -104,10 +114,9 @@ it('P1 列出后每项显示说明、生效的值、来源、能不能改；不�
   expect(secret.getByText('部署层的秘密').nextElementSibling?.textContent).toBe('可用')
 })
 
-it('P2 改一项：带修订号提交，成功后按服务端读到的视图重画', async () => {
+it('P2 改一项：点一档就带修订号提交，成功后按服务端读到的视图重画', async () => {
   const fake = await listed()
   fireEvent.click(screen.getByRole('radio', { name: /自动/ }))
-  fireEvent.click(screen.getByRole('button', { name: '设置' }))
   const set = await fake.next('set-setting')
   expect(set.body).toMatchObject({
     owner: { kind: 'asset', category: 'tool', name: 'shell' },
@@ -131,14 +140,14 @@ it('P2 改一项：带修订号提交，成功后按服务端读到的视图重�
   const permission = within(row('调用权限'))
   expect(permission.getByText('生效的值').nextElementSibling?.textContent).toBe('自动')
   expect(permission.getByText('这一层的挑选').nextElementSibling?.textContent).toBe('自动')
-  expect(permission.getByText('已写入。')).toBeTruthy()
+  expect(permission.queryByRole('status')).toBeNull()
 })
 
 it('P3 清除：这一层不再有挑选，显示外层来的值', async () => {
   const fake = await listed([
     permissionView({ own: 'auto', effective: { kind: 'value', value: 'auto', source: 'tenant' } }),
   ])
-  fireEvent.click(screen.getByRole('button', { name: '清除' }))
+  await clearRow('调用权限')
   const clear = await answer(fake, 'clear-setting', {
     outcome: 'succeeded',
     body: { revision: '2' },
@@ -157,7 +166,6 @@ it('P3 清除：这一层不再有挑选，显示外层来的值', async () => {
 it('P4 修订号不符：显示原因并重读这一项', async () => {
   const fake = await listed()
   fireEvent.click(screen.getByRole('radio', { name: /拒绝/ }))
-  fireEvent.click(screen.getByRole('button', { name: '设置' }))
   await answer(fake, 'set-setting', { outcome: 'conflict', body: {} })
   expect(screen.getByRole('alert').textContent).toContain('在别处改过了')
   const describe = await answer(fake, 'describe-setting', {
@@ -170,14 +178,13 @@ it('P4 修订号不符：显示原因并重读这一项', async () => {
   )
 })
 
-it('P5 结果未知：不发新的一次，原样再送同一次认回；认回之前控件不可用', async () => {
+it('P5 结果未知：不发新的一次，原样再送同一次认回；认回之前点别的档不发', async () => {
   const fake = await listed()
   fireEvent.click(screen.getByRole('radio', { name: /自动/ }))
-  fireEvent.click(screen.getByRole('button', { name: '设置' }))
   const first = await answer(fake, 'set-setting', { outcome: 'unknown' })
   expect(screen.getByRole('status').textContent).toContain('结果未知，正在确认')
-  expect((screen.getByRole('button', { name: '设置' }) as HTMLButtonElement).disabled).toBe(true)
-  expect(screen.getByRole('radio', { name: /拒绝/ }).closest('fieldset')?.disabled).toBe(true)
+  fireEvent.click(screen.getByRole('radio', { name: /拒绝/ }))
+  expect(screen.getByRole('radio', { name: /自动/ }).getAttribute('aria-checked')).toBe('true')
   const again = await fake.next('set-setting')
   expect(again.body).toEqual(first.body)
   expect(again.options).toEqual(first.options)
@@ -294,10 +301,10 @@ it('P14 名字相同而类别不同的两份资产在各自的页签里，各带
   expect(listedNames()).toEqual(['shell'])
 })
 
-it('P11 没有本层的值时清除不可用；秘密项不显示值', async () => {
+it('P11 没有本层的值时没有 ⋯ 与清除；秘密项不显示值', async () => {
   await listed([secretView({ editable: { kind: 'yes' } })])
   expect(screen.getByText('这一层的秘密').nextElementSibling?.textContent).toBe('未配置')
-  expect((screen.getByRole('button', { name: '清除' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(within(row('模型供应商的密钥')).queryByRole('button', { name: '更多' })).toBeNull()
 })
 
 const SENTINEL = 'sentinel-secret-7f3a91c2'
@@ -356,7 +363,7 @@ it('S4 设置：带修订号送出原文；提交时口令框立刻清空，页�
   expect(pageText()).not.toContain(SENTINEL)
   set.answer({ outcome: 'succeeded', body: { revision: '3' } })
   await settle()
-  expect(screen.getByText('已写入。')).toBeTruthy()
+  expect(screen.queryByTestId('save-receipt')).toBeNull()
   await answer(fake, 'describe-setting', {
     outcome: 'succeeded',
     body: { item: editableSecret({ own: 'available', revision: '3' }) },
@@ -384,9 +391,9 @@ it('S5 结果未知：原文不留，不重发；点「再确认一次」只重�
   expect(screen.getByRole('status').textContent).toContain('结果未知')
 })
 
-it('S6 清除：带修订号；有这一层的秘密才可点', async () => {
+it('S6 清除：带修订号；有这一层的秘密才在 ⋯ 里', async () => {
   const fake = await listed([editableSecret({ own: 'available' })])
-  fireEvent.click(screen.getByRole('button', { name: '清除' }))
+  await clearRow('模型供应商的密钥')
   const clear = await fake.next('clear-setting')
   expect(clear.body).toMatchObject({ item: 'api-key', expectedRevision: '2' })
   expect(JSON.stringify(clear.body)).not.toContain('secret')
@@ -411,4 +418,17 @@ it('P0 each part of the category page is on its own element', async () => {
   expect(on('assets.asset.detail')[0]?.querySelector('.omne-disclosure')).toBeTruthy()
   expect(on('assets.setting')[0]?.classList.contains('assets-setting')).toBe(true)
   expect(on('assets.setting.control')[0]?.classList.contains('assets-setting-control')).toBe(true)
+})
+
+it("P15 Escape in a row's ⋯ menu closes only the menu: the asset page stays open", async () => {
+  await listed([
+    permissionView({ own: 'auto', effective: { kind: 'value', value: 'auto', source: 'tenant' } }),
+  ])
+  const more = within(row('调用权限')).getByRole('button', { name: '更多' })
+  fireEvent.pointerDown(more, { button: 0, ctrlKey: false })
+  const menu = await screen.findByRole('menu')
+  fireEvent.keyDown(within(menu).getByRole('menuitem', { name: '清除' }), { key: 'Escape' })
+  await settle()
+  expect(assetPage()).toBeTruthy()
+  expect(screen.getByRole('heading', { name: '调用权限' })).toBeTruthy()
 })

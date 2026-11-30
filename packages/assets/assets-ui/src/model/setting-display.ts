@@ -1,0 +1,131 @@
+import type { SettingView } from '@omne-harness/assets-protocol'
+import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { STATE_LABELS } from '@omne-harness/ui-kit'
+import type { Row, Sent } from './settings-machine.ts'
+
+type Layer = 'default' | 'organization' | 'tenant'
+type Permission = Extract<SettingView, { kind: 'permission' }>
+type Secret = Extract<SettingView, { kind: 'secret' }>
+
+const SOURCE: Readonly<Record<Layer, string>> = {
+  tenant: '这一层设的',
+  organization: '来自组织层',
+  default: '来自默认',
+}
+
+export const LOCK_REASON: Readonly<
+  Record<Extract<SettingView['editable'], { kind: 'no' }>['reason'], string>
+> = {
+  locked: '被上层锁定',
+  'not-a-source': '这一层不能配这一项',
+  'prohibited-above': '上层已经主动禁止',
+}
+
+export const SECRET_WORD: Readonly<Record<Secret['own'], string>> = {
+  unset: '未配置',
+  available: STATE_LABELS.available,
+  revoked: '已吊销',
+  unreadable: '读不出',
+}
+
+/** A value as people read it: a text without quotes, a switch as 开 or 关, a number as written. */
+export function plainValue(value: JsonValue): string {
+  switch (value.kind) {
+    case 'string':
+      return value.value
+    case 'boolean':
+      return value.value ? '开' : '关'
+    case 'number':
+      return value.lexeme
+    default:
+      return writeJsonText(value)
+  }
+}
+
+export const choiceLabel = (view: Permission, value: string): string =>
+  view.choices.find(choice => choice.value === value)?.label ?? value
+
+function permissionBlocked(view: Permission): string | null {
+  const effective = view.effective
+  if (effective.kind === 'value') return null
+  if (effective.kind === 'prohibited')
+    return `被${effective.by === 'organization' ? '组织' : '租户'}主动禁止`
+  return '上层允许的档位是空的，什么都不允许'
+}
+
+/** The line under the control: where the value in effect comes from. */
+export function sourceLine(view: SettingView): string {
+  switch (view.kind) {
+    case 'permission':
+      return view.effective.kind === 'value'
+        ? SOURCE[view.effective.source]
+        : (permissionBlocked(view) ?? '')
+    case 'ordinary':
+      return view.effective.source === null ? '没有值' : SOURCE[view.effective.source]
+    case 'secret':
+      return `部署层：${SECRET_WORD[view.official]}`
+  }
+}
+
+/** The value in effect as a read-only control shows it. */
+export function shownValue(view: SettingView): string {
+  switch (view.kind) {
+    case 'permission':
+      return view.effective.kind === 'value'
+        ? choiceLabel(view, view.effective.value)
+        : (permissionBlocked(view) ?? '')
+    case 'ordinary':
+      return view.effective.value.kind === 'set' ? plainValue(view.effective.value.value) : '没有值'
+    case 'secret':
+      return SECRET_WORD[view.own]
+  }
+}
+
+function effectivePick(view: SettingView): string | null {
+  if (view.kind === 'permission')
+    return view.effective.kind === 'value' ? view.effective.value : null
+  if (view.kind !== 'ordinary' || view.effective.value.kind !== 'set') return null
+  const value = view.effective.value.value
+  return value.kind === 'string' ? value.value : null
+}
+
+/** The write this row still answers for: in flight, unknown, or written and being read again. */
+export function heldSent(row: Row): Sent | null {
+  const write = row.write
+  if (write.kind === 'submitting' || write.kind === 'unknown') return write.sent
+  return write.kind === 'succeeded' && row.read.kind === 'reading' ? write.sent : null
+}
+
+function pickOf(sent: Sent): string | null {
+  const request = sent.request
+  if (request.kind === 'set') return request.pick
+  return request.kind === 'set-value' && request.value.kind === 'string'
+    ? request.value.value
+    : null
+}
+
+/** The pick a choice control shows: the one sent while the row answers for it, else the one in effect. */
+export function shownPick(row: Row): string | null {
+  const sent = heldSent(row)
+  const pick = sent === null ? null : pickOf(sent)
+  return pick ?? effectivePick(row.view)
+}
+
+/** A write is waiting on this row: sent and not answered, being recognized, or written and read again. */
+export function waiting(row: Row): boolean {
+  const write = row.write
+  if (write.kind === 'unknown') return write.confirming
+  return heldSent(row) !== null
+}
+
+export function effectiveSwitch(view: SettingView): boolean | null {
+  if (view.kind !== 'ordinary' || view.effective.value.kind !== 'set') return null
+  const value = view.effective.value.value
+  return value.kind === 'boolean' ? value.value : null
+}
+
+export function effectiveText(view: SettingView): string | null {
+  if (view.kind !== 'ordinary' || view.effective.value.kind !== 'set') return null
+  const value = view.effective.value.value
+  return value.kind === 'string' ? value.value : null
+}

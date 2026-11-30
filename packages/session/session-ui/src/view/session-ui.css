@@ -640,6 +640,11 @@
     flex-shrink: 0;
     min-width: 0;
   }
+  /* A code block in a reply lays out at its own height from the first frame: skipped while off screen, it would stand
+   at a guessed height and change size as the transcript is scrolled to its end (3.3). */
+  .omne-conversation [data-streamdown='code-block'] {
+    content-visibility: visible !important;
+  }
   .omne-conversation > * + * {
     margin-top: var(--omne-space-block);
   }

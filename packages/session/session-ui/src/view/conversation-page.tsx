@@ -16,6 +16,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -23,9 +24,20 @@ import {
   type ReactNode,
 } from 'react'
 import type { ComposerAssistant } from '../model/composer-assistant.ts'
-import { EMPTY_CONTENT, runStartOf, terminalOf, type HistoryEntry } from '../model/content.ts'
+import {
+  EMPTY_CONTENT,
+  lastTerminalFailed,
+  runStartOf,
+  terminalOf,
+  type HistoryEntry,
+} from '../model/content.ts'
 import type { ComposerDraftStore } from '../model/composer-drafts.ts'
-import { conversationItems, type BlockSource, type Item } from '../model/conversation.ts'
+import {
+  conversationItems,
+  joinFailures,
+  type BlockSource,
+  type Item,
+} from '../model/conversation.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
 import { sessionName, shownBy, type SessionList } from '../model/session-list.ts'
 import { underWay, type Open, type PendingInput, type State } from '../model/session-machine.ts'
@@ -90,6 +102,7 @@ export type ConversationPageProps = Readonly<{
   more?: (session: string, say: (text: string) => void) => ReactNode
   /** What the open session still holds, read again at each log position. */
   work?: (session: string, revision: string | null) => ReactNode
+  queue?: (session: string, revision: string | null) => ReactNode
   /** While calls wait for a person, the composer says that what is sent now waits in line. */
   waitingCalls?: WaitingCalls
 }>
@@ -110,6 +123,7 @@ export function ConversationPage({
   heading = () => null,
   more = () => null,
   work = () => null,
+  queue = () => null,
   waitingCalls,
 }: ConversationPageProps) {
   const handle = useSession(workspaces, scope)
@@ -143,6 +157,7 @@ export function ConversationPage({
           heading={heading}
           more={more}
           work={work}
+          queue={queue}
           waitingCalls={waitingCalls}
         />
       )
@@ -167,6 +182,7 @@ type Parts = Readonly<{
   toolCall: (session: string, part: ToolCallPart, generic: () => ReactNode) => ReactNode
   reply: (session: string, run: string, revision: string | null) => ReactNode
   work: (session: string, revision: string | null) => ReactNode
+  queue: (session: string, revision: string | null) => ReactNode
   waitingCalls: WaitingCalls | undefined
 }>
 
@@ -450,6 +466,7 @@ function OpenSession({
   toolCall,
   reply,
   work,
+  queue,
   waitingCalls,
 }: Parts & { readonly state: Open; readonly driver: SessionDriver }) {
   const waiting = useWaitingCalls(waitingCalls, scope, state.session)
@@ -482,6 +499,7 @@ function OpenSession({
             waiting={state.waiting}
             driver={driver}
             dock={dock(state.session)}
+            queue={queue(state.session, state.revision)}
             failure={cause =>
               failure({
                 session: state.session,
@@ -491,7 +509,7 @@ function OpenSession({
               })
             }
           />
-          {work(state.session, state.revision)}
+          {state.waiting.fact.kind === 'waiting' ? null : work(state.session, state.revision)}
           <Composer
             state={state}
             driver={driver}
@@ -527,6 +545,33 @@ function useWaitingCalls(
   )
 }
 
+const WAITING_HOLD_MS = 1000
+
+const waitsUnread = (waiting: Waiting | null): boolean =>
+  waiting?.fact.kind === 'unread' && waiting.reading !== null
+
+// On first showing, a failed run's transcript waits (bounded) for its notice, so the notice does not push it away.
+function useHeldForWaiting(loaded: boolean, held: boolean): boolean {
+  const [shown, setShown] = useState(false)
+  const [expired, setExpired] = useState(false)
+  const holding = !shown && held && !expired
+  if (!shown && loaded && !holding) setShown(true)
+  useEffect(() => {
+    if (!holding) return
+    const timer = setTimeout(() => setExpired(true), WAITING_HOLD_MS)
+    return () => clearTimeout(timer)
+  }, [holding])
+  return holding
+}
+
+function useShownOnce(now: boolean): boolean {
+  const [shown, setShown] = useState(false)
+  useLayoutEffect(() => {
+    if (now && !shown) setShown(true)
+  }, [now, shown])
+  return shown
+}
+
 type MarkerWeight = 'unspoken' | 'receipt' | 'failed'
 
 /** The normal start and completion of a run are not drawn; a failed run's line is in the failure colour. */
@@ -554,6 +599,7 @@ function Conversation({
   driver,
   dock,
   failure,
+  queue,
 }: {
   readonly epoch: string
   readonly content: Open['content']
@@ -563,12 +609,15 @@ function Conversation({
   readonly driver: SessionDriver
   readonly dock?: ReactNode
   readonly failure?: (cause: Cause) => ReactNode
+  readonly queue?: ReactNode
 }) {
   const weights = useMemo(() => markerWeights(content.entries), [content.entries])
   const committed = useMemo(
     () =>
-      conversationItems({ ...EMPTY_CONTENT, entries: content.entries }, runActive).filter(
-        item => weights.get(item.key) !== 'unspoken',
+      joinFailures(
+        conversationItems({ ...EMPTY_CONTENT, entries: content.entries }, runActive).filter(
+          item => weights.get(item.key) !== 'unspoken',
+        ),
       ),
     [content.entries, runActive, weights],
   )
@@ -581,22 +630,33 @@ function Conversation({
           ),
     [content.live, runActive],
   )
-  const { scroller, onScroll, end } = useFollowBottom(committed, live, inputs, waiting)
+  const holding = useHeldForWaiting(
+    content.readThrough !== null,
+    lastTerminalFailed(content) && waitsUnread(waiting),
+  )
+  const loaded = content.readThrough !== null && !holding
+  const { scroller, onScroll } = useFollowBottom(committed, live, inputs, waiting, holding)
   const keys = [
     ...committed.map(item => item.key),
     ...inputs.map(input => `input:${input.acceptId}`),
     ...live.map(item => item.key),
   ]
-  const publication = usePublication(epoch, keys, content.readThrough !== null)
+  const publication = usePublication(epoch, keys, loaded)
   const arriving = (key: string) => publication.arrivals.has(key)
   const anchor = waitingAnchor(committed, waiting)
+  const anchored = committed.find(item => item.key === anchor)
+  const retried = anchored?.kind === 'marker' && (anchored.failures ?? 1) > 1
   const rows = useMemo(() => committed.map(item => item.key), [committed])
   const startOf = useCallback((run: string) => runStartOf(content.entries, run), [content.entries])
-  const found = useShownEntry(epoch, scroller, rows, content.readThrough !== null, startOf)
+  const found = useShownEntry(epoch, scroller, rows, loaded, startOf)
+  const shown = useShownOnce(loaded)
   const notice = (
     <WaitingNotice
       waiting={waiting}
       driver={driver}
+      still={!shown}
+      retried={retried}
+      queue={queue}
       {...(failure === undefined ? {} : { failure })}
     />
   )
@@ -607,48 +667,48 @@ function Conversation({
       onScroll={onScroll}
       {...sessionTranscript.props}
     >
-      {committed.map(item => (
-        <Fragment key={item.key}>
-          <TranscriptRow
-            arriving={arriving(item.key)}
-            speaker={speakerOf(item)}
-            entry={item.key}
-            found={item.key === found}
-          >
-            <ItemView
-              item={item}
-              failed={weights.get(item.key) === 'failed'}
-              receipt={weights.get(item.key) === 'receipt'}
-            />
-          </TranscriptRow>
-          {item.key === anchor ? notice : null}
-        </Fragment>
-      ))}
-      {anchor === null ? notice : null}
-      {inputs.map(input => (
-        <TranscriptRow
-          key={input.acceptId}
-          arriving={arriving(`input:${input.acceptId}`)}
-          speaker="user"
-        >
-          <PendingInputView input={input} driver={driver} />
-        </TranscriptRow>
-      ))}
-      {live.map(item => (
-        <TranscriptRow key={item.key} arriving={arriving(item.key)} speaker={speakerOf(item)}>
-          <ItemView item={item} />
-        </TranscriptRow>
-      ))}
-      {content.liveStatus?.kind === 'gap' ? (
-        <p className="omne-live-status">
-          {`回复的内容丢了一段（${content.liveStatus.reason === 'buffer' ? '缓冲放不下' : '来源的历史不够'}），正在重新取……`}
-        </p>
-      ) : null}
-      {dock === undefined ? null : (
-        <div className="omne-session-dock" ref={end}>
-          {dock}
-        </div>
+      {holding ? null : (
+        <>
+          {committed.map(item => (
+            <Fragment key={item.key}>
+              <TranscriptRow
+                arriving={arriving(item.key)}
+                speaker={speakerOf(item)}
+                entry={item.key}
+                found={item.key === found}
+              >
+                <ItemView
+                  item={item}
+                  failed={weights.get(item.key) === 'failed'}
+                  receipt={weights.get(item.key) === 'receipt'}
+                />
+              </TranscriptRow>
+              {item.key === anchor ? notice : null}
+            </Fragment>
+          ))}
+          {anchor === null ? notice : null}
+          {inputs.map(input => (
+            <TranscriptRow
+              key={input.acceptId}
+              arriving={arriving(`input:${input.acceptId}`)}
+              speaker="user"
+            >
+              <PendingInputView input={input} driver={driver} />
+            </TranscriptRow>
+          ))}
+          {live.map(item => (
+            <TranscriptRow key={item.key} arriving={arriving(item.key)} speaker={speakerOf(item)}>
+              <ItemView item={item} />
+            </TranscriptRow>
+          ))}
+          {content.liveStatus?.kind === 'gap' ? (
+            <p className="omne-live-status">
+              {`回复的内容丢了一段（${content.liveStatus.reason === 'buffer' ? '缓冲放不下' : '来源的历史不够'}），正在重新取……`}
+            </p>
+          ) : null}
+        </>
       )}
+      {dock === undefined ? null : <div className="omne-session-dock">{dock}</div>}
     </div>
   )
 }
