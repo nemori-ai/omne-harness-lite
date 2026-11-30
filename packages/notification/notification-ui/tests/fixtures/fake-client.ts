@@ -54,6 +54,20 @@ function observation(open: unknown, options: ObserveOptions) {
   return { handle, frames: frames() }
 }
 
+const PREFERENCES = [
+  'list-subscriptions',
+  'set-subscription',
+  'remove-subscription',
+  'read-strategy',
+  'set-strategy',
+  'set-focus',
+  'list-destinations',
+  'add-destination',
+  'change-destination',
+  'remove-destination',
+  'list-channels',
+] as const satisfies readonly Operation[]
+
 /** A protocol client whose calls wait to be answered by the test. */
 export function createFakeClient() {
   const calls: Call[] = []
@@ -79,6 +93,7 @@ export function createFakeClient() {
     'read-notification': operation('read-notification'),
     mark: operation('mark'),
     'list-sources': operation('list-sources'),
+    ...Object.fromEntries(PREFERENCES.map(name => [name, operation(name)])),
     observe: {
       'observe-changes': (open: unknown, options: ObserveOptions) => {
         const made = observation(open, options)
