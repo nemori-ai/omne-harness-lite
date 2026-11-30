@@ -330,3 +330,100 @@ describe('what admission answered goes with the action', () => {
     expect((await endings(w))['call-b']).toContain(WORDS)
   })
 })
+
+describe('a batch admission cannot decide after a pass allowed an action', () => {
+  const closing = (w: W2World) =>
+    w.cards.invalidate.always(async input =>
+      succeed(
+        input.cards.map(card => ({
+          card,
+          reply: { kind: 'invalidated' as const, evidence: input.reason },
+        })),
+      ),
+    )
+  const reads = (w: W2World, answeredAt: (record: string) => boolean) =>
+    w.cards.read.always(async input =>
+      succeed(answeredAt(String(input.card.record)) ? answered('allow-once') : PENDING),
+    )
+
+  it('sends nothing: the action allowed while another waited on a person is refused with the batch', async () => {
+    const { w, landed } = await openBatch({ presented: new Map(), reply: PENDING }, input =>
+      !second(input)
+        ? allow
+        : input.decision === null
+          ? ask
+          : { kind: 'undecidable', diagnostic: 'no rule matches this deployment' },
+    )
+    closing(w)
+    let spoke = false
+    reads(w, () => spoke)
+    await w.createSession('loop-batch-late-undecidable')
+    const round = w.runRound(1, 'read twice', 30_000)
+    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    spoke = true
+    w.cards.changes.emit()
+    await round
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(w.tools.invoke.calls).toHaveLength(0)
+    expect(judged(landed)).toEqual(['0:denied', '1:denied'])
+  })
+
+  it('keeps the reason of a denial the same pass reached; only the rest is undecided', async () => {
+    const { w, landed } = await openBatch({ presented: new Map(), reply: PENDING }, input =>
+      second(input)
+        ? { kind: 'undecidable', diagnostic: 'no rule matches this deployment' }
+        : { kind: 'deny', category: 'rule', reason: 'not here', evidence: testEvidence('d') },
+    )
+    await w.createSession('loop-batch-pass-denial')
+    await w.runRound(1, 'read twice', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    const verdicts = landed.flatMap(entry => (entry.kind === 'judged' ? [entry.verdict] : []))
+    expect(verdicts).toMatchObject([
+      { kind: 'denied', category: 'rule', reason: 'not here' },
+      { kind: 'denied', category: null, reason: 'no rule matches this deployment' },
+    ])
+  })
+
+  it('asks again an action whose card a re-ask superseded while the pass left another undecided', async () => {
+    const third = (input: Admit) => String(input.action).endsWith('/2')
+    let firstAnswered = false
+    const threeCalls: ModelScript = (() => {
+      let asked = 0
+      return () =>
+        ++asked === 1
+          ? {
+              parts: [toolCallBlock('call-a'), toolCallBlock('call-b'), toolCallBlock('call-c')],
+              reason: 'tool-suggestions',
+            }
+          : { parts: [replyText('said', 'done')], reason: 'stop' }
+    })()
+    const w = await openLoop(worlds, worker, {
+      model: threeCalls,
+      tool: () => ({ content: [replyText('readme', README)] }) as never,
+    })
+    seatPerson(w, { presented: new Map(), reply: PENDING })
+    w.admission.always(async input => {
+      if (input.decision !== null) {
+        if (!second(input) && !third(input)) firstAnswered = true
+        return succeed(allow)
+      }
+      return succeed(second(input) && firstAnswered ? allow : ask)
+    })
+    closing(w)
+    let lastAnswered = false
+    reads(w, record => record.includes('/tool/0/') || (lastAnswered && record.includes('/tool/2/')))
+    const landed = appendedTo(w)
+    await w.createSession('loop-batch-superseded-undecided')
+    const round = w.runRound(1, 'read three', 30_000)
+    await w.until(
+      async () => landed.some(entry => entry.kind === 'card-closed' && entry.why === 'superseded'),
+      15_000,
+    )
+    lastAnswered = true
+    w.cards.changes.emit()
+    await round
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(judged(landed).sort()).toEqual(['0:allowed', '1:allowed', '2:allowed'])
+    expect(w.tools.invoke.calls).toHaveLength(3)
+  })
+})

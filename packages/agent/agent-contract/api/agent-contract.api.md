@@ -3722,6 +3722,7 @@ export type LoopCard = Readonly<{
     passage: PassageId;
     round: CardRoundId;
     state: LoopCardState;
+    closing: LoopCardClosing | null;
     cards: readonly DurableEvidence[];
 }>;
 export type LoopRecordState = Readonly<{

@@ -259,6 +259,7 @@ export type LoopCard = Readonly<{
   passage: PassageId
   round: CardRoundId
   state: LoopCardState
+  closing: LoopCardClosing | null
   cards: readonly DurableEvidence[]
 }>
 
@@ -883,7 +884,16 @@ function cardOpened(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'card-
   const same = (card: LoopCard) =>
     card.call === call && card.action === action && card.point === point
   if (draft.cards.some(card => same(card) && isOpen(card))) return 'card-open'
-  draft.cards.push({ call, action, point, passage, round, state: 'opened', cards: [] })
+  draft.cards.push({
+    call,
+    action,
+    point,
+    passage,
+    round,
+    state: 'opened',
+    closing: null,
+    cards: [],
+  })
   return null
 }
 
@@ -909,7 +919,7 @@ function cardSettled(
       return null
     case 'card-closed':
       if ((entry.why === 'cancelled') !== cancelled) return 'closing-reason'
-      draft.cards[at] = { ...found, state: 'closed' }
+      draft.cards[at] = { ...found, state: 'closed', closing: entry.why }
       return null
   }
 }

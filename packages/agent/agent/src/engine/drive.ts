@@ -650,7 +650,10 @@ export class LoopDrive<P, B extends ContentBlock> {
     const { decision, effectiveArguments } = judged
     if (decision.kind === 'deny') return blocked('admission', decision.reason)
     if (decision.kind === 'undecidable') return blocked('admission', decision.diagnostic)
-    if (decision.kind !== 'allow') return 'idle'
+    if (decision.kind === 'unavailable') {
+      const owner = 'agentActionAdmission'
+      return this.unless({ kind: 'unavailable', owner, diagnostic: decision.diagnostic })
+    }
     const allowed = { action, original: tool.original, effectiveArguments, definition }
     const prepared = await allowedRequest(this, requests, allowed)
     if ('unprepared' in prepared) return unjudged(prepared.unprepared)

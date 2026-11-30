@@ -109,10 +109,16 @@ export async function admitAsking<P, B extends ContentBlock>(
     return { kind: 'refused', reason: CLOSED_UNANSWERED, category: 'card-closed' }
   const asked = await askAdmission(host, read, last, ask, null)
   if ('failure' in asked) {
-    const halt = sourceHalt(asked.failure)
-    if (halt?.kind !== 'undecidable')
-      return { kind: 'step', step: await host.unless(asked.failure) }
-    const decision = { kind: 'undecidable', diagnostic: halt.reason } as const
+    const { failure } = asked
+    const halt = sourceHalt(failure)
+    if (halt === null) return { kind: 'step', step: await host.unless(failure) }
+    const decision =
+      halt.kind === 'undecidable'
+        ? ({ kind: 'undecidable', diagnostic: halt.reason } as const)
+        : ({
+            kind: 'unavailable',
+            diagnostic: 'diagnostic' in failure ? failure.diagnostic : '',
+          } as const)
     return { kind: 'decided', decision, effectiveArguments: ask.effectiveArguments }
   }
   const { decision, effectiveArguments, passage } = asked.ok

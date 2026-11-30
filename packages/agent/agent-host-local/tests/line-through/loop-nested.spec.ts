@@ -144,6 +144,25 @@ describe('a program that asks for an action under a waiting call of the batch', 
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
   })
 
+  it('hears at once that admission cannot answer now when its port is away, and is concluded only later', async () => {
+    const { w, landed, execution, parent, release } = await codeWorld()
+    const ask = asker(w, execution, parent)
+    w.admission.always(async () => ({
+      failure: { kind: 'unavailable', owner: 'admission', diagnostic: 'away' },
+    }))
+    const away = new AbortController()
+    const hung = new Promise(resolve => setTimeout(() => resolve('hung'), 3_000))
+    expect(await Promise.race([ask(1, away.signal), hung])).toMatchObject({ kind: 'unanswerable' })
+    away.abort()
+    expect(nestedOf(landed).filter(entry => entry.kind === 'nested-judged')).toEqual([])
+    w.admission.always(async () =>
+      succeed({ kind: 'allow', evidence: testEvidence('admission/allow') }),
+    )
+    expect(await ask(1)).toEqual({ kind: 'allowed' })
+    release()
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+  })
+
   it("is qualified as the Agent's own action while admission judges it; other arguments and a concluded position are not", async () => {
     const { w, execution, parent, release } = await codeWorld()
     const port = <T>(value: T | undefined): T => {

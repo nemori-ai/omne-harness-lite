@@ -881,8 +881,12 @@ describe('cards on a loop execution record', () => {
         passage: 'passage-r1',
         round: 'r1',
         state: 'answered',
+        closing: null,
         cards: [CARD],
       },
+    ])
+    expect(view([...open, closed('r1', 'superseded')]).cards).toMatchObject([
+      { state: 'closed', closing: 'superseded' },
     ])
     for (const again of [presented('r1'), answeredCard('r1'), closed('r1', 'invalidated')])
       expect(breaks([...answered, again])).toEqual({ at: 5, rule: 'settled' })

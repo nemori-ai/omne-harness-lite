@@ -24,6 +24,7 @@
 ## 性质
 
 - `BarrierBeforeDispatch`：一批里任何动作发出之前，每个动作都有结论、没有开着的卡、至少一个获准。
+- `RefusedSendsNothing`：一批里有动作判不了，这一批一个动作也不发，之前得到的允许也不算。为此放行只在本批再没有待判动作的那一遍落盘（`AllowNow`、`JudgeAll`）：实现里 `BatchJudging.judge` 一遍判完还有动作在等人时，这一遍的放行不写。
 - `OrderRule`：`b` 发出之前，`a` 被拒或已有槽位。
 - `NoDup`：工具执行、卡片呈现、插队的控制，每个动作至多一次，丢活体也一样。
 - `CompactOnce`：压缩任务至多一个；压缩之后的准备不再要压缩。
@@ -47,13 +48,14 @@
 
 | 配置                      | 改坏了什么               | 违反                    |
 | ------------------------- | ------------------------ | ----------------------- |
-| `bad-no-barrier.cfg`      | 有一个获准就发           | `BarrierBeforeDispatch` |
+| `bad-no-barrier.cfg`      | 有一个获准就发（与 `BadEarlyAllow` 合开：放行只在判完时落盘就已蕴含屏障，单开抓不到） | `BarrierBeforeDispatch` |
 | `bad-eager.cfg`           | 不看先后                 | `OrderRule`             |
 | `bad-present-in-mem.cfg`  | 「已呈现」只在内存       | `NoDup`                 |
 | `bad-reask-overrides.cfg` | 重问覆盖人的答复         | `AnswerWins`            |
 | `bad-compact-again.cfg`   | 压缩之后的准备还能要压缩 | `CompactOnce`           |
 | `bad-release-in-mem.cfg`  | 插队的控制只在内存       | `NoDup`                 |
 | `bad-finish-open.cfg`     | 收尾不看义务             | `ObligationsClosed`     |
+| `bad-early-allow.cfg`     | 一个动作获准就存         | `RefusedSendsNothing`   |
 
 `witness-*.cfg` 各打破一条「永远不会」：人答了卡、压缩之后跑完一批、占位填了槽位、两个动作都发出、重问后关卡、带着一批的结果收尾。
 
