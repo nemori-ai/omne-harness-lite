@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type { Instant, Scope } from './values.ts'
 
 export type AttentionStrategy = Readonly<{
@@ -14,6 +15,7 @@ export type StrategyReading = Readonly<{
   chosen: StrategyChoice
   effective: AttentionStrategy
   focus: boolean
+  ceiling: WakeCeiling | null
 }>
 
 export type StrategyFailure = Readonly<{ kind: string; reason: string; at: Instant }>
@@ -51,6 +53,10 @@ export type StrategyAnswer = Readonly<{ remind: readonly string[]; askAgainAt: I
 
 export type Batch = Readonly<{ name: string; boundMs: number }>
 export type WakeCeiling = Readonly<{ windowMs: number; max: number }>
+export const wakeCeilingSchema = z.strictObject({
+  windowMs: z.number().int().min(60_000),
+  max: z.number().int().min(1).max(64),
+}) satisfies z.ZodType<WakeCeiling>
 export type StrategyValidation =
   | Readonly<{ kind: 'usable' }>
   | Readonly<{ kind: 'refused'; reason: string }>

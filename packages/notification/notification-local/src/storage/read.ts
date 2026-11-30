@@ -19,6 +19,7 @@ import {
   lastUnitAt,
   recentUnits,
   strategyOf,
+  ceilingOf,
   focusOf,
   notificationOf,
   recipientsOf,
@@ -149,6 +150,7 @@ const READS = {
       recentUnits: recentUnits(port, recipient, limit),
       strategy: strategyOf(port, recipient),
       focus: focusOf(port, recipient),
+      ceiling: ceilingOf(port, recipient),
     }
   },
   unresolved: (port: SqlPort, recipient: RecipientRef) => sqlTxn(port).unresolved(recipient),

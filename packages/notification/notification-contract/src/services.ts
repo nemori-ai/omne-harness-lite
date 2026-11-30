@@ -167,6 +167,11 @@ export interface NotificationSubscriptions {
     recipient: RecipientRef,
     on: boolean,
   ): Promise<Outcome<StrategyReading, RecipientRefusal>>
+  setCeiling(
+    ctx: CallContext,
+    recipient: RecipientRef,
+    ceiling: WakeCeiling | null,
+  ): Promise<Outcome<StrategyReading, CeilingRefusal>>
 }
 
 export type DestinationState = 'enabled' | 'disabled' | 'channel-absent'

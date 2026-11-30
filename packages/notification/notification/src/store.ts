@@ -15,6 +15,7 @@ import type {
   SendIdentity,
   SourceName,
   StrategyRecord,
+  WakeCeiling,
   Subscription,
   SubscriptionKey,
   TenantId,
@@ -33,6 +34,7 @@ import type { MarkCommand, MarkResult } from './transactions/mark.ts'
 import type {
   BeatCommand,
   FocusCommand,
+  CeilingCommand,
   StrategyCommand,
   SubscribeCommand,
   SubscribeResult,
@@ -67,6 +69,7 @@ export interface NotificationStore {
   setBeat(tenant: TenantId, command: BeatCommand): Promise<StoreAnswer<null>>
   setStrategy(tenant: TenantId, command: StrategyCommand): Promise<StoreAnswer<StrategyRecord>>
   setFocus(tenant: TenantId, command: FocusCommand): Promise<StoreAnswer<null>>
+  setCeiling(tenant: TenantId, command: CeilingCommand): Promise<StoreAnswer<null>>
   destination<C extends DestinationCommand>(
     tenant: TenantId,
     command: C,
@@ -116,4 +119,5 @@ export type AttentionFacts = Readonly<{
   recentUnits: readonly Instant[]
   strategy: StrategyRecord | null
   focus: boolean
+  ceiling: WakeCeiling | null
 }>

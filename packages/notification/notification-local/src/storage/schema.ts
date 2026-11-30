@@ -43,7 +43,8 @@ export const MEMBERS_TABLE = 'nt_unit_members'
 export const STRATEGY_MIGRATION = { owner: PARTICIPANT, id: 'notification-3' }
 export const STRATEGIES_TABLE = 'nt_strategies'
 export const FOCUS_TABLE = 'nt_focus'
-export const ALL_TABLES = [...TABLES, MEMBERS_TABLE, STRATEGIES_TABLE, FOCUS_TABLE]
+export const CEILINGS_TABLE = 'nt_ceilings'
+export const ALL_TABLES = [...TABLES, MEMBERS_TABLE, STRATEGIES_TABLE, FOCUS_TABLE, CEILINGS_TABLE]
 
 export const sendRecordSchema = z.strictObject({
   identity: sendIdentitySchema,
@@ -173,6 +174,7 @@ export const SCRIPTS = [
   'setBeat',
   'setStrategy',
   'setFocus',
+  'setCeiling',
   'destination',
   'formStrong',
   'formBeat',

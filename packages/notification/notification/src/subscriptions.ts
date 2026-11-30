@@ -7,6 +7,7 @@ import {
   sameRecipient,
   subscriptionChangeSchema,
   subscriptionKeySchema,
+  wakeCeilingSchema,
   type Beat,
   type BeatRefusal,
   type CallContext,
@@ -23,6 +24,7 @@ import {
   type SubscriptionDecision,
   type SubscriptionKey,
   type TenantId,
+  type WakeCeiling,
 } from '@omne-harness/notification-contract'
 import { ask, type Clock, type NotificationAuthority, type SubscriptionCreators } from './ports.ts'
 import { minutesOf } from './delivery.ts'
@@ -74,7 +76,7 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
 
   async function gate(
     ctx: CallContext,
-    kind: 'subscribe-for' | 'read-inbox',
+    kind: 'subscribe-for' | 'read-inbox' | 'configure-attention',
     recipient: RecipientRef,
   ): Promise<Blocked | null> {
     const answer = await ask(deps.authority, ctx, { kind, recipient })
@@ -206,19 +208,18 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
 
 type Gate = (
   ctx: CallContext,
-  kind: 'subscribe-for' | 'read-inbox',
+  kind: 'subscribe-for' | 'read-inbox' | 'configure-attention',
   recipient: RecipientRef,
 ) => Promise<Blocked | null>
 
 /** The record and what it comes to under the recipient's beat now. Null: either cannot be read. */
 async function reading(deps: SubscriptionsDependencies, ctx: CallContext, recipient: RecipientRef) {
-  const record = await deps.store.strategy(ctx.tenant, recipient)
+  const facts = await deps.store.attention(ctx.tenant, recipient, [], 0)
   const beat = await deps.store.beat(ctx.tenant, recipient)
-  const focus = await deps.store.focus(ctx.tenant, recipient)
-  if (record.kind === 'unavailable' || beat.kind === 'unavailable') return null
-  if (focus.kind === 'unavailable') return null
+  if (facts.kind === 'unavailable' || beat.kind === 'unavailable') return null
   const minutes = minutesOf(beat.value, deps.defaultBeatMinutes ?? null)
-  return { record: record.value, minutes, focus: focus.value }
+  const { strategy: record, focus, ceiling } = facts.value
+  return { record, minutes, focus, ceiling }
 }
 
 type Read = NonNullable<Awaited<ReturnType<typeof reading>>>
@@ -227,22 +228,39 @@ function choiceRefusal(
   deps: SubscriptionsDependencies,
   ctx: CallContext,
   chosen: StrategyChoice,
+  ceiling: WakeCeiling | null,
 ): StrategyRefusal | null {
   if (chosen === null) return null
   const found = deps.strategies?.lookup(chosen.kind, ctx.tenant)
   if (found?.kind !== 'registered') return 'unknown-kind'
-  const checked = found.strategy.validate(chosen.params, null)
-  return checked.kind === 'usable' ? null : { kind: 'not-usable', why: checked.reason }
+  const checked = found.strategy.validate(chosen.params, ceiling)
+  if (checked.kind === 'refused') return { kind: 'not-usable', why: checked.reason }
+  if (ctx.actor.kind !== 'agent' || ceiling === null) return null
+  const wakes = found.strategy.wakesWithin?.(chosen.params, ceiling.windowMs) ?? Infinity
+  return wakes > ceiling.max ? { kind: 'over-ceiling', ceiling } : null
+}
+
+function shorterBatch(
+  deps: SubscriptionsDependencies,
+  ctx: CallContext,
+  chosen: StrategyChoice,
+  ceiling: WakeCeiling | null,
+): string | null {
+  if (chosen === null || ceiling === null) return null
+  const found = deps.strategies?.lookup(chosen.kind, ctx.tenant)
+  if (found?.kind !== 'registered') return null
+  const batches = found.strategy.batches(chosen.params) ?? []
+  return batches.find(batch => batch.boundMs < ceiling.windowMs)?.name ?? null
 }
 
 function strategyMethods(
   deps: SubscriptionsDependencies,
   gate: Gate,
-): Pick<NotificationSubscriptions, 'strategy' | 'setStrategy' | 'setFocus'> {
+): Pick<NotificationSubscriptions, 'strategy' | 'setStrategy' | 'setFocus' | 'setCeiling'> {
   async function settable(ctx: CallContext, input: RecipientRef) {
     const recipient = parseWith(recipientRefSchema, input)
     if ('refused' in recipient) return { stop: refuse('invalid-request') } as const
-    const blocked = await gate(ctx, 'subscribe-for', recipient.ok)
+    const blocked = await gate(ctx, 'configure-attention', recipient.ok)
     return blocked === null ? ({ recipient: recipient.ok } as const) : ({ stop: blocked } as const)
   }
 
@@ -250,7 +268,7 @@ function strategyMethods(
     async strategy(ctx, input) {
       const recipient = parseWith(recipientRefSchema, input)
       if ('refused' in recipient) return refuse('invalid-request')
-      const blocked = await gate(ctx, 'read-inbox', recipient.ok)
+      const blocked = await gate(ctx, 'configure-attention', recipient.ok)
       if (blocked !== null) return blocked
       const read = await reading(deps, ctx, recipient.ok)
       if (read === null) return UNAVAILABLE
@@ -261,10 +279,10 @@ function strategyMethods(
       const settled = await settable(ctx, input)
       if ('stop' in settled) return settled.stop
       const { recipient } = settled
-      const refusal = choiceRefusal(deps, ctx, chosen)
-      if (refusal !== null) return refuse(refusal)
       const current = await reading(deps, ctx, recipient)
       if (current === null) return UNAVAILABLE
+      const refusal = choiceRefusal(deps, ctx, chosen, current.ceiling)
+      if (refusal !== null) return refuse(refusal)
       if (sameChoice(current.record?.chosen ?? null, chosen))
         return { kind: 'done', recalled: true, value: readingOf(current) }
       const command = { recipient, chosen, at: deps.clock.now() }
@@ -293,13 +311,38 @@ function strategyMethods(
       deps.changed?.(ctx.tenant)
       return { kind: 'done', recalled: false, value: readingOf({ ...current, focus: on }) }
     },
+
+    async setCeiling(ctx, input, ceiling) {
+      const recipient = parseWith(recipientRefSchema, input)
+      if ('refused' in recipient || recipient.ok.kind !== 'agent') return refuse('invalid-request')
+      if (ceiling !== null && !wakeCeilingSchema.safeParse(ceiling).success)
+        return refuse('invalid-request')
+      if (ctx.actor.kind !== 'owner') return refuse('not-permitted')
+      const blocked = await gate(ctx, 'configure-attention', recipient.ok)
+      if (blocked !== null) return blocked
+      const current = await reading(deps, ctx, recipient.ok)
+      if (current === null) return UNAVAILABLE
+      const batch = shorterBatch(deps, ctx, current.record?.chosen ?? null, ceiling)
+      if (batch !== null) return refuse({ kind: 'bound-shorter', batch })
+      if (sameCeiling(current.ceiling, ceiling))
+        return { kind: 'done', recalled: true, value: readingOf(current) }
+      const answer = await deps.store.setCeiling(ctx.tenant, { recipient: recipient.ok, ceiling })
+      if (answer.kind === 'unknown') return { kind: 'unknown' }
+      if (answer.kind === 'rolled-back') return UNAVAILABLE
+      deps.changed?.(ctx.tenant)
+      return { kind: 'done', recalled: false, value: readingOf({ ...current, ceiling }) }
+    },
   }
 }
 
-const readingOf = ({ record, minutes, focus }: Read): StrategyReading => ({
+const sameCeiling = (a: WakeCeiling | null, b: WakeCeiling | null) =>
+  a === null || b === null ? a === b : a.windowMs === b.windowMs && a.max === b.max
+
+const readingOf = ({ record, minutes, focus, ceiling }: Read): StrategyReading => ({
   chosen: record?.chosen ?? null,
-  effective: effectiveStrategy(record, minutes),
+  effective: effectiveStrategy(record, minutes, ceiling),
   focus,
+  ceiling,
 })
 
 function canonical(value: unknown): string {

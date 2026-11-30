@@ -72,6 +72,7 @@ class LocalSubscriptions extends NotificationSubscriptionsService {
   readonly strategy: NotificationSubscriptions['strategy']
   readonly setStrategy: NotificationSubscriptions['setStrategy']
   readonly setFocus: NotificationSubscriptions['setFocus']
+  readonly setCeiling: NotificationSubscriptions['setCeiling']
   constructor(ctx: Context, face: NotificationSubscriptions) {
     super(ctx)
     this.set = face.set
@@ -82,6 +83,7 @@ class LocalSubscriptions extends NotificationSubscriptionsService {
     this.strategy = face.strategy
     this.setStrategy = face.setStrategy
     this.setFocus = face.setFocus
+    this.setCeiling = face.setCeiling
   }
 }
 

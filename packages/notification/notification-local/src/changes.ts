@@ -63,6 +63,7 @@ const WRITES = [
   'setBeat',
   'setStrategy',
   'setFocus',
+  'setCeiling',
   'destination',
 ] as const
 

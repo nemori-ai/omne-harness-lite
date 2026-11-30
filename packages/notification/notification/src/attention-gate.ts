@@ -18,6 +18,7 @@ import {
   type StrategyKind,
   type StrategyRecord,
   type TenantId,
+  type WakeCeiling,
 } from '@omne-harness/notification-contract'
 import type { NotificationChannels, NotificationStrategies } from './registries.ts'
 import type { NotificationStore } from './store.ts'
@@ -50,13 +51,14 @@ const earlier = (instant: Instant): Instant =>
 function kindFor(
   input: GateInput,
   record: StrategyRecord | null,
+  ceiling: WakeCeiling | null,
 ): Readonly<{
   strategy: AttentionStrategy
   kind: StrategyKind
   params: unknown
 }> {
   const defaults = tieredDefaults(input.beatMinutes)
-  const strategy = effectiveStrategy(record, input.beatMinutes)
+  const strategy = effectiveStrategy(record, input.beatMinutes, ceiling)
   const found = input.strategies?.lookup(strategy.kind, input.tenant)
   return found?.kind === 'registered'
     ? { strategy, kind: found.strategy, params: strategy.params }
@@ -114,23 +116,26 @@ function pendingOf(
 }
 
 export type Batched = Readonly<{ key: string | null; members: readonly SendIdentity[] }>
-const RECENT = 16
+const RECENT = 64
 
-/** When each of the rest was last in a unit; one older than every cursor and not in the index was, just before it arrived. */
-async function lastUnits(input: GateInput, rest: readonly BoxEntry[]) {
-  const identities = rest.map(entry => entry.identity)
+/** When each was last in a unit; one of the rest older than every cursor and not in the index was, just before it arrived. Under a ceiling a pending strong one may have been carried in a batch. */
+async function lastUnits(input: GateInput, first: readonly BoxEntry[], rest: readonly BoxEntry[]) {
+  const identities = [...first, ...rest].map(entry => entry.identity)
   const read = await input.store.attention(input.tenant, input.recipient, identities, RECENT)
   if (read.kind === 'unavailable') return null
+  const ceiling = input.recipient.kind === 'agent' ? read.value.ceiling : null
+  const unitAt = (at: number) => read.value.lastUnitAt[at] ?? null
+  const firstAt = first.map((_, at) => (ceiling === null ? null : unitAt(at)))
   const floor = Math.min(...input.destinations.map(destination => destination.strongCursor))
   const remindedAt = rest.map((entry, at) => {
-    const known = read.value.lastUnitAt[at] ?? null
+    const known = unitAt(first.length + at)
     if (known !== null) return known
     // A strong one that is not pending strong was quiet or in a strong unit: never a first time.
     const old = entry.level === 'strong' || entry.sequence <= floor
     return old ? earlier(entry.acceptedAt) : null
   })
   const { recentUnits, strategy, focus } = read.value
-  return { remindedAt, recentUnits, strategy, focus }
+  return { firstAt, remindedAt, recentUnits, strategy, focus, ceiling }
 }
 
 type Known = NonNullable<Awaited<ReturnType<typeof lastUnits>>>
@@ -153,7 +158,7 @@ async function factsOf(input: GateInput, box: readonly BoxEntry[]): Promise<Fact
     for (const entry of read.value) first.set(idOf(entry.identity), entry)
   }
   const rest = box.filter(entry => remindable(entry) && !first.has(idOf(entry.identity)))
-  const known = await lastUnits(input, rest)
+  const known = await lastUnits(input, [...first.values()], rest)
   return known === null ? null : { strongOf, first: [...first.values()], rest, known }
 }
 
@@ -171,7 +176,7 @@ async function viewOf(input: GateInput, facts: Facts, pending: readonly Pending[
   return { now: input.now, pending, situation, lastUnitAt, zone, recentUnits }
 }
 
-/** The members the host forms now, destination by destination: the strong of a destination in its strong unit, the rest by batch. */
+/** The members the host forms now, destination by destination: the strong of a destination in its strong unit, the rest by batch. Under a ceiling a destination forms one unit: its strong unit when that is all, else one batch of everything. */
 function unitsOf(
   facts: Facts,
   pending: readonly Pending[],
@@ -179,31 +184,55 @@ function unitsOf(
   defaultBatch: string | null,
   now: Instant,
 ): Pick<NonNullable<Gate>, 'strong' | 'beats'> {
+  const ceiled = facts.known.ceiling !== null
   const byId = new Map([...facts.first, ...facts.rest].map(entry => [idOf(entry.identity), entry]))
   const strongFor = (destination: Destination) =>
     (facts.strongOf.get(destination.id) ?? []).filter(entry => members.has(idOf(entry.identity)))
-  function beats(destination: Destination): readonly Batched[] {
-    if (destination.minLevel !== 'weak') return []
+  function grouped(destination: Destination) {
     const own = new Set(strongFor(destination).map(entry => idOf(entry.identity)))
-    const grouped = new Map<string, SendIdentity[]>()
+    const groups = new Map<string, SendIdentity[]>()
     for (const entry of pending) {
       if (!members.has(entry.id) || own.has(entry.id)) continue
-      grouped.set(entry.batch, [...(grouped.get(entry.batch) ?? []), byId.get(entry.id)!.identity])
+      groups.set(entry.batch, [...(groups.get(entry.batch) ?? []), byId.get(entry.id)!.identity])
     }
-    return [...grouped].map(([batch, identities]) => ({
+    return groups
+  }
+  const merged = (destination: Destination) => {
+    if (!ceiled || destination.minLevel !== 'weak') return false
+    const groups = grouped(destination).size
+    return groups > 1 || (groups === 1 && strongFor(destination).length > 0)
+  }
+  function beats(destination: Destination): readonly Batched[] {
+    if (destination.minLevel !== 'weak') return []
+    if (merged(destination)) {
+      const own = strongFor(destination).map(entry => entry.identity)
+      return [
+        { key: `wake@${now}`, members: [...own, ...[...grouped(destination).values()].flat()] },
+      ]
+    }
+    return [...grouped(destination)].map(([batch, identities]) => ({
       key: batch === defaultBatch ? null : `${batch}@${now}`,
       members: identities,
     }))
   }
-  return { strong: destination => strongFor(destination).map(entry => entry.identity), beats }
+  const strong = (destination: Destination) =>
+    merged(destination) ? [] : strongFor(destination).map(entry => entry.identity)
+  return { strong, beats }
+}
+
+function inWindow(recent: readonly Instant[], now: Instant, ceiling: WakeCeiling | null) {
+  if (ceiling === null) return []
+  const from = Date.parse(now) - ceiling.windowMs
+  return [...new Set(recent)].filter(at => Date.parse(at) > from && at <= now)
 }
 
 export async function gateOf(input: GateInput): Promise<Gate> {
   const facts = input.box === null ? null : await factsOf(input, input.box)
   if (facts === null) return null
-  const { strategy, kind, params } = kindFor(input, facts.known.strategy)
+  const { ceiling, recentUnits } = facts.known
+  const { strategy, kind, params } = kindFor(input, facts.known.strategy, ceiling)
   const pending: Pending[] = [
-    ...facts.first.map(entry => pendingOf(entry, null)),
+    ...facts.first.map((entry, at) => pendingOf(entry, facts.known.firstAt[at] ?? null)),
     ...facts.rest.map((entry, at) => pendingOf(entry, facts.known.remindedAt[at] ?? null)),
   ].map(entry => ({ ...entry, batch: kind.batchOf(params, entry) }))
   if (pending.length === 0) return null
@@ -220,7 +249,8 @@ export async function gateOf(input: GateInput): Promise<Gate> {
     answer = tieredKind.plan({ ...view, params: tieredDefaults(input.beatMinutes) })
   }
   const { now } = input
-  const decision = hostDecision({ now, due, ceiling: null, unitsInWindow: [], answer })
+  const unitsInWindow = inWindow(recentUnits, now, ceiling)
+  const decision = hostDecision({ now, due, ceiling, unitsInWindow, answer })
   const formed = unitsOf(
     facts,
     pending,

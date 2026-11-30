@@ -17,6 +17,7 @@ import type {
   Subscription,
   SubscriptionKey,
   UnitKind,
+  WakeCeiling,
 } from '@omne-harness/notification-contract'
 
 export type SendRecord = Readonly<{
@@ -64,6 +65,8 @@ export interface NotificationTxn {
   putStrategy(recipient: RecipientRef, record: StrategyRecord): void
   focus(recipient: RecipientRef): boolean
   putFocus(recipient: RecipientRef, on: boolean): void
+  ceiling(recipient: RecipientRef): WakeCeiling | null
+  putCeiling(recipient: RecipientRef, ceiling: WakeCeiling | null): void
 
   nextSequence(): number
   notification(recipient: RecipientRef, identity: SendIdentity): NotificationRecord | null

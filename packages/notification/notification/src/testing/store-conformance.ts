@@ -629,6 +629,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         recentUnits: [],
         strategy: null,
         focus: false,
+        ceiling: null,
       })
       committed(await store.formStrong(T1, { ...FORM, now: at(2) }))
       assert.deepEqual(
@@ -653,12 +654,14 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         recentUnits: [at(2), at(6)],
         strategy: null,
         focus: false,
+        ceiling: null,
       })
       assert.deepEqual(await facts(1), {
         lastUnitAt: [at(6), null],
         recentUnits: [at(6)],
         strategy: null,
         focus: false,
+        ceiling: null,
       })
       assert.deepEqual(
         value(await store.attention(T1, { kind: 'agent', ref: 'a1' }, [id('s1')], 5)),
@@ -667,6 +670,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
           recentUnits: [],
           strategy: null,
           focus: false,
+          ceiling: null,
         },
       )
       assert.deepEqual(value(await store.attention(T2, PERSON, [id('s1')], 5)), {
@@ -674,6 +678,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         recentUnits: [],
         strategy: null,
         focus: false,
+        ceiling: null,
       })
     },
   },
@@ -697,6 +702,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         recentUnits: [at(1)],
         strategy: null,
         focus: false,
+        ceiling: null,
       })
       assert.deepEqual(
         value(await store.attention(T1, PERSON, [{ ...identity, eventId: '' }], 5)).lastUnitAt,
@@ -920,6 +926,33 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       committed(await store.setFocus(T1, { recipient: PERSON, on: false }))
       assert.equal(value(await store.focus(T1, PERSON)), false)
       assert.deepEqual(value(await store.strategy(T1, PERSON)), record)
+    },
+  },
+  {
+    name: 'a wake ceiling is one per recipient: none until set, read back, taken away, and it leaves strategy and focus alone',
+    async run(create) {
+      const store = await create()
+      const agent: RecipientRef = { kind: 'agent', ref: 'a1' }
+      const other: RecipientRef = { kind: 'agent', ref: 'a2' }
+      const ceilingOf = async (recipient: RecipientRef, tenant = T1) =>
+        value(await store.attention(tenant, recipient, [], 5)).ceiling
+      assert.equal(await ceilingOf(agent), null)
+      const chosen = { kind: 'demo', params: {} }
+      const record = committed(await store.setStrategy(T1, { recipient: agent, chosen, at: at(1) }))
+      const ceiling = { windowMs: 60 * MINUTE, max: 2 }
+      committed(await store.setCeiling(T1, { recipient: agent, ceiling }))
+      assert.deepEqual(await ceilingOf(agent), ceiling)
+      assert.deepEqual(value(await store.strategy(T1, agent)), record)
+      assert.equal(value(await store.focus(T1, agent)), false)
+      assert.equal(await ceilingOf(other), null)
+      assert.equal(await ceilingOf(agent, T2), null)
+      const wider = { windowMs: 120 * MINUTE, max: 1 }
+      committed(await store.setCeiling(T1, { recipient: other, ceiling: wider }))
+      assert.deepEqual(await ceilingOf(agent), ceiling)
+      committed(await store.setCeiling(T1, { recipient: agent, ceiling: null }))
+      assert.equal(await ceilingOf(agent), null)
+      assert.deepEqual(await ceilingOf(other), wider)
+      assert.deepEqual(value(await store.strategy(T1, agent)), record)
     },
   },
 ]

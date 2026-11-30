@@ -79,6 +79,7 @@ export abstract class NotificationSubscriptionsService
   abstract readonly strategy: NotificationSubscriptions['strategy']
   abstract readonly setStrategy: NotificationSubscriptions['setStrategy']
   abstract readonly setFocus: NotificationSubscriptions['setFocus']
+  abstract readonly setCeiling: NotificationSubscriptions['setCeiling']
 }
 export const notificationSubscriptionsKey = NotificationSubscriptionsService.provide
 

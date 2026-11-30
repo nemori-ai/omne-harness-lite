@@ -1,7 +1,7 @@
 import type { MigrationModule } from '@omne-harness/sql-contract/worker'
-import { FOCUS_TABLE, STRATEGIES_TABLE, STRATEGY_MIGRATION } from './schema.ts'
+import { CEILINGS_TABLE, FOCUS_TABLE, STRATEGIES_TABLE, STRATEGY_MIGRATION } from './schema.ts'
 
-/** Each recipient's attention strategy record, at most one, and whether its focus is on. A migration that ran is never edited: this is a third one. */
+/** Each recipient's attention strategy record, at most one, and whether its focus is on, and an agent's wake ceiling. A migration that ran is never edited: this is a third one. */
 export default {
   ...STRATEGY_MIGRATION,
   up(port) {
@@ -10,10 +10,15 @@ export default {
       [],
     )
     port.execute(`CREATE TABLE ${FOCUS_TABLE} (recipient TEXT PRIMARY KEY)`, [])
+    port.execute(
+      `CREATE TABLE ${CEILINGS_TABLE} (recipient TEXT PRIMARY KEY, ceiling TEXT NOT NULL)`,
+      [],
+    )
   },
   verify(port) {
     port.execute(`SELECT * FROM ${STRATEGIES_TABLE} LIMIT 0`, [])
     port.execute(`SELECT * FROM ${FOCUS_TABLE} LIMIT 0`, [])
+    port.execute(`SELECT * FROM ${CEILINGS_TABLE} LIMIT 0`, [])
     return { kind: 'verified' }
   },
 } satisfies MigrationModule

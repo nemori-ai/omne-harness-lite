@@ -257,6 +257,7 @@ describe('the strategy record of a recipient, read and set by the owner', () => 
         chosen: null,
         effective: { kind: TIERED_KIND, params: tieredDefaults(30), revision: 0, since: ZERO },
         focus: false,
+        ceiling: null,
       },
     })
   })
@@ -266,7 +267,7 @@ describe('the strategy record of a recipient, read and set by the owner', () => 
     const chosen = { kind: TIERED_KIND, params: weeklyParams }
     w.clock.set('2026-11-18T06:05:00.000Z')
     const effective = { ...chosen, revision: 1, since: w.clock.now() }
-    const switched = { chosen, effective, focus: false }
+    const switched = { chosen, effective, focus: false, ceiling: null }
     expect(await w.subscriptions.setStrategy(w.ctx, PERSON, chosen)).toEqual({
       kind: 'done',
       recalled: false,
@@ -303,7 +304,12 @@ describe('the strategy record of a recipient, read and set by the owner', () => 
       params: { batches: 'weekly' },
     })
     expect(bad).toMatchObject({ kind: 'refused', reason: { kind: 'not-usable' } })
-    expect(bad.kind === 'refused' && typeof bad.reason === 'object' && bad.reason.why).toBeTruthy()
+    expect(
+      bad.kind === 'refused' &&
+        typeof bad.reason === 'object' &&
+        'why' in bad.reason &&
+        bad.reason.why,
+    ).toBeTruthy()
     expect(w.store.commits()).toBe(before)
     expect(await w.subscriptions.strategy(w.ctx, PERSON)).toMatchObject({
       value: { chosen: null, effective: { revision: 0 } },

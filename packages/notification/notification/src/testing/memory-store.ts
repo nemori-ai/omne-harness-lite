@@ -15,6 +15,7 @@ import {
   type RecipientRef,
   type SendIdentity,
   type StrategyRecord,
+  type WakeCeiling,
   type Subscription,
   type SubscriptionKey,
   type TenantId,
@@ -31,6 +32,7 @@ import { writeDestination } from '../transactions/destinations.ts'
 import { markNotification } from '../transactions/mark.ts'
 import {
   writeBeat,
+  writeCeiling,
   writeFocus,
   writeStrategy,
   writeSubscription,
@@ -46,6 +48,7 @@ export type TenantFacts = {
   beats: Map<string, Beat>
   strategies: Map<string, StrategyRecord>
   focus: Set<string>
+  ceilings: Map<string, WakeCeiling>
   destinations: Map<string, Destination>
   units: Map<string, StoredUnit>
   reminders: Set<string>
@@ -71,6 +74,7 @@ const emptyFacts = (): TenantFacts => ({
   beats: new Map(),
   strategies: new Map(),
   focus: new Set(),
+  ceilings: new Map(),
   destinations: new Map(),
   units: new Map(),
   reminders: new Set(),
@@ -181,6 +185,11 @@ export function memoryTxn(facts: TenantFacts): NotificationTxn {
     putFocus(recipient, on) {
       if (on) facts.focus.add(recipientKey(recipient))
       else facts.focus.delete(recipientKey(recipient))
+    },
+    ceiling: recipient => facts.ceilings.get(recipientKey(recipient)) ?? null,
+    putCeiling(recipient, ceiling) {
+      if (ceiling === null) facts.ceilings.delete(recipientKey(recipient))
+      else facts.ceilings.set(recipientKey(recipient), ceiling)
     },
     nextSequence: () => ++facts.sequence,
     notification: (recipient, identity) =>
@@ -338,6 +347,7 @@ export function createMemoryStore(): MemoryStore {
       }),
     setStrategy: (tenant, command) => commit(tenant, txn => writeStrategy(txn, command)),
     setFocus: (tenant, command) => commit(tenant, txn => writeFocus(txn, command)),
+    setCeiling: (tenant, command) => commit(tenant, txn => writeCeiling(txn, command)),
     subscription: async (tenant, key) =>
       read(tenant, facts => facts.subscriptions.get(subscriptionKey(key)) ?? null),
     subscriptions: async (tenant, recipient) =>
@@ -376,6 +386,7 @@ export function createMemoryStore(): MemoryStore {
         recentUnits: recentUnits(facts, recipient, limit),
         strategy: strategyOf(facts, recipient),
         focus: facts.focus.has(recipientKey(recipient)),
+        ceiling: facts.ceilings.get(recipientKey(recipient)) ?? null,
       })),
     unresolved: async (tenant, recipient) =>
       read(tenant, facts => memoryTxn(facts).unresolved(recipient)),

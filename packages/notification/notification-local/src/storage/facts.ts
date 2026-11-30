@@ -3,6 +3,7 @@ import {
   instantSchema,
   recipientKey,
   recipientRefSchema,
+  wakeCeilingSchema,
   type Beat,
   type BoxEntry,
   type Marks,
@@ -11,6 +12,7 @@ import {
   type SendIdentity,
   type StrategyRecord,
   type SubscriptionKey,
+  type WakeCeiling,
 } from '@omne-harness/notification-contract'
 import type { NotificationTxn, SendRecord, UnitMembership } from '@omne-harness/notification'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
@@ -22,6 +24,7 @@ import {
   MEMBERS_TABLE,
   ROW_LIMIT,
   STRATEGIES_TABLE,
+  CEILINGS_TABLE,
   FOCUS_TABLE,
   strategyRecordSchema,
   sendRecordSchema,
@@ -154,7 +157,12 @@ export function focusOf(port: SqlPort, recipient: RecipientRef): boolean {
   return select(port, sql, [recipientKey(recipient)]).length > 0
 }
 
-type StrategyPart = 'strategy' | 'putStrategy' | 'focus' | 'putFocus'
+export function ceilingOf(port: SqlPort, recipient: RecipientRef): WakeCeiling | null {
+  const sql = `SELECT ceiling FROM ${CEILINGS_TABLE} WHERE recipient = ?`
+  return one(rows(port, wakeCeilingSchema, sql, [recipientKey(recipient)]))
+}
+
+type StrategyPart = 'strategy' | 'putStrategy' | 'focus' | 'putFocus' | 'ceiling' | 'putCeiling'
 
 function strategyTxn(port: SqlPort): Pick<NotificationTxn, StrategyPart> {
   return {
@@ -164,6 +172,17 @@ function strategyTxn(port: SqlPort): Pick<NotificationTxn, StrategyPart> {
         ? `INSERT INTO ${FOCUS_TABLE} (recipient) VALUES (?) ON CONFLICT(recipient) DO NOTHING`
         : `DELETE FROM ${FOCUS_TABLE} WHERE recipient = ?`
       port.execute(sql, [recipientKey(recipient)])
+    },
+    ceiling: recipient => ceilingOf(port, recipient),
+    putCeiling(recipient, ceiling) {
+      if (ceiling === null) {
+        port.execute(`DELETE FROM ${CEILINGS_TABLE} WHERE recipient = ?`, [recipientKey(recipient)])
+        return
+      }
+      port.execute(
+        `INSERT INTO ${CEILINGS_TABLE} (recipient, ceiling) VALUES (?, ?) ON CONFLICT(recipient) DO UPDATE SET ceiling = excluded.ceiling`,
+        [recipientKey(recipient), JSON.stringify(ceiling)],
+      )
     },
     strategy: recipient => strategyOf(port, recipient),
     putStrategy(recipient, record) {

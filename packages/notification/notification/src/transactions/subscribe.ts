@@ -7,6 +7,7 @@ import {
   type StrategyRecord,
   type Subscription,
   type SubscriptionKey,
+  type WakeCeiling,
 } from '@omne-harness/notification-contract'
 import type { NotificationTxn } from '../txn.ts'
 import { ensureRecipient, type RecipientDefaults } from './destinations.ts'
@@ -44,6 +45,13 @@ export type FocusCommand = Readonly<{ recipient: RecipientRef; on: boolean }>
 
 export function writeFocus(txn: NotificationTxn, command: FocusCommand): null {
   txn.putFocus(command.recipient, command.on)
+  return null
+}
+
+export type CeilingCommand = Readonly<{ recipient: RecipientRef; ceiling: WakeCeiling | null }>
+
+export function writeCeiling(txn: NotificationTxn, command: CeilingCommand): null {
+  txn.putCeiling(command.recipient, command.ceiling)
   return null
 }
 
