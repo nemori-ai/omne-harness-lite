@@ -96,13 +96,14 @@ export function AssetsPage(props: AssetsPageProps): JSX.Element {
     open: props.open ?? nowhere,
     createForm: props.createFormSlot ?? genericForm,
   }
-  const generic = (category: string) => (
+  const generic = (category: string, asset: string | undefined) => (
     <CategoryPage
       key={category}
       governance={props.governance}
       tenant={tenant}
       category={category}
       extras={extras}
+      pointAt={asset}
     />
   )
   const head = (category: string, label: string) => (
@@ -141,7 +142,7 @@ type OverviewProps = Readonly<{
   categories: Categories
   extras: Extras
   pages: (layout: AttachedLayout, asset?: string) => ReactNode
-  generic: (category: string) => ReactNode
+  generic: (category: string, asset: string | undefined) => ReactNode
   head: (category: string, label: string) => ReactNode
   pointAt: string | undefined
 }>
@@ -164,7 +165,7 @@ function Overview({ categories, extras, pages, generic, head, pointAt }: Overvie
         chosen={chosen}
         choose={setChosen}
         extras={extras}
-        generic={generic}
+        generic={category => generic(category, category === pointed ? asset : undefined)}
         head={head}
       />
     ),

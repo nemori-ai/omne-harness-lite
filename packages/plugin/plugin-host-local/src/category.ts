@@ -32,7 +32,7 @@ export const PLUGIN_CATEGORY = 'plugin'
 type Fault = (manifest: PluginManifest) => string | null
 
 export const pluginCategoryDisplay: CategoryDisplay = Object.freeze({
-  title: 'Plugin',
+  title: '插件',
   summary: '一份清单列出若干成员，每个成员是某个拓展点上的一项；装上就一起生效，卸下就一起回来。',
   creation: '一个目录，根下有 plugin.json；清单里写到的文件与目录放在它旁边。',
   authoring: [

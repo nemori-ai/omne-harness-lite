@@ -50,7 +50,7 @@ export function KeptSection({ amount }: Readonly<{ amount: Amount }>): JSX.Eleme
         </p>
       )}
       <p className="plugin-view-hint">
-        禁用或移除这份 Plugin 都不删这些；再装上同名的一份还读得到。要删，在「更多」里删。
+        禁用或移除这份插件都不删这些；再装上同名的一份还读得到。要删，在「更多」里删。
       </p>
     </>
   )
@@ -94,7 +94,7 @@ export function ClearPanel(props: ClearPanelProps): JSX.Element {
           <p>它存的全部东西，删了找不回来。</p>
         )
       }
-      kept="这份 Plugin 本身、它的设置与权限。之后它还能再存。"
+      kept="这份插件本身、它的设置与权限。之后它还能再存。"
       confirmLabel="删掉"
       cancelLabel="不删"
       tone="danger"
