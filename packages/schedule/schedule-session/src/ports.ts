@@ -26,9 +26,9 @@ export type SessionStanding = Readonly<{
   adopted: Readonly<{ name: string; version: string }>
 }>
 
-/** The calls of Session a Job makes, as the system principal of schedule and only on the sessions it created. */
 /** Where work began: the position to read after, null at the start of the history; and the first run begun after it. */
 export type RoundOfWork = Readonly<{ after: string | null; run: string | null }>
+/** The calls of Session and Goal a Job makes as the system principal of schedule: only on the sessions it created, and it owns the goal it sets. */
 export type SessionCalls = Readonly<{
   definition(input: Readonly<{ tenant: string; agent: string }>): Promise<Read<boolean>>
   /** Whether a new session of the tenant can select this DRB now: null when it can, else why not. */
@@ -44,7 +44,6 @@ export type SessionCalls = Readonly<{
 }>
 
 type Goal<T> = Promise<Outcome<T, GoalRefusal>>
-/** The calls of Goal a Job makes on the session it runs in: the Job is the owner of the goal it sets. */
 export type GoalCalls = Readonly<{
   read(at: At): Goal<GoalRecord | null>
   set(at: At & Readonly<{ operation: string; by: string; draft: unknown }>): Goal<GoalRecord>
