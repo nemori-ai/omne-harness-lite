@@ -271,6 +271,14 @@ describe('Catalog: inspect and usage', () => {
     })
   })
 
+  it('T-CAT usage of a command table without a command is invalid: a command is required', async () => {
+    const files = official('files')
+    const { catalog } = world([{ authority: files, by: asA, commands: ['read', 'open'] }])
+    expect(
+      await catalog.usage({ ...inspectOf('files', asA), adoption: files.asset.adoption }),
+    ).toMatchObject({ failure: { kind: 'invalid', field: 'command', reason: 'command-required' } })
+  })
+
   it('T-CAT usage for an adoption that is not the chosen definition is unknown', async () => {
     const { catalog } = world([{ authority: official('alpha'), by: asA }])
     const stale = official('alpha', '9').asset.adoption

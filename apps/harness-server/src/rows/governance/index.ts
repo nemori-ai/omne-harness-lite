@@ -31,6 +31,7 @@ import { createSettingsRegistry } from '@omne-harness/settings'
 import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
 import { toolToolsPoint } from '@omne-harness/tool-cordis-contract/cordis'
 import { toolEffectOf } from '../tool-host/tool-effect.ts'
+import { toolPortraitOf } from '../tool-host/tool-portrait.ts'
 import { toolContributionAuthorityKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { defineRow } from '../../row.ts'
 import { classify } from '../authorization/principals.ts'
@@ -212,6 +213,7 @@ export const governanceRow = defineRow({
         contract: createToolAssetCategory(release),
         display: toolCategoryDisplay,
         effect: toolEffectOf(ctx, releasedNames(release)),
+        portrait: toolPortraitOf(ctx),
       },
       toolToolsPoint,
     )

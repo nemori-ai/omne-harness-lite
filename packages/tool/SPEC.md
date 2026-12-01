@@ -334,8 +334,8 @@ Tool 为别人实现的端口（它提供的）：
 ### 资产全貌
 
 - 工具这一类给[资产全貌](../../.meta_harness/design/ubiquitous_language/terms/capabilities-and-composition.md#ul-asset-portrait--资产全貌--asset-portrait)，由 `tool-definitions` 的全貌函数算，挂在应用贡献的 `tool` 类别上。定义与这一类的影响（`effect`）取定义的同一条路：这个租户此刻胜出的那一份，发行的与租户发布的都在内。别的领域的事实由装配作为端口交来：哪些智能体引用了它、常驻与否；每道关口在设置里是哪一项。
-- 全貌说这几样：引言是给模型的说明（定义的 `description`）；状态行写常驻在哪些智能体、几个命令、其中几个会改动东西。概览写谁带着它（指向那些智能体的引用）、程序能不能调它、常驻时每一轮的声明有多大。命令一节一个命令一行：做什么、改不改东西（`readOnly`）、归哪道关口（指向那一项设置的链接）、能不能转后台；展开是调用的样子、参数与 help 的正文。函数形态的工具只有一行。
-- [上下文足迹](../../.meta_harness/design/ubiquitous_language/terms/capabilities-and-composition.md#ul-context-footprint--上下文足迹--context-footprint)分四个时机，原文都由模型路径上的同一个函数算：每一轮都带的是 `toolDeclarationOf` 的声明；发现时是 `Tools` 的 `search` 与 `inspect` 写这一个工具的那一段；用到时是 help 的正文，可编程的另有程序里的函数签名；出错时是调用写错收到的回执，每种一段，需要示例理由的一种标「示例」。全貌只给与提供方无关的声明，不给模型适配按提供方封装的形态。
+- 全貌说这几样：引言是给模型的说明（定义的 `description`）；状态行写常驻在哪些智能体、几个命令、其中几个会改动东西。概览写谁带着它（指向那些智能体的引用）、程序能不能调它、常驻时每一轮的声明有多大。命令一节一个命令一行：做什么、改不改东西（`readOnly`）、归哪道关口（指向那一项设置的链接）、能不能转后台；展开是调用的样子、参数、这个命令的 help 用法与 `Tools inspect` 对它的答复。函数形态的工具只有一行。
+- [上下文足迹](../../.meta_harness/design/ubiquitous_language/terms/capabilities-and-composition.md#ul-context-footprint--上下文足迹--context-footprint)分四个时机，原文都由模型路径上的同一个函数算：每一轮都带的是 `toolDeclarationOf` 的声明；发现时是 `Tools` 的 `search` 与 `inspect` 写这一个工具的那一段；用到时是 help 给出的用法（`commandGuide`；各工具的 help 在它前面另有一行自己的回执头，不在全貌里），可编程的另有程序里的函数签名；出错时是命令写错时收到的回执（`describeCommandCallRejection`，用到的命令名是示例），函数形态的工具没有固定的回执。全貌只给与提供方无关的声明，不给模型适配按提供方封装的形态。
 - 全貌不带定义的装配参数（构造参数里的路径、环境变量）与任何秘密。
 
 ### 对客户端开放

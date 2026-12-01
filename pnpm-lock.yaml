@@ -8883,6 +8883,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
         version: 4.1.0
+      '@omne-harness/assets':
+        specifier: workspace:*
+        version: link:../../assets/assets
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../common/content-block

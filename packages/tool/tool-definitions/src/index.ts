@@ -72,3 +72,10 @@ export {
   createAskAuthor,
 } from './ask.ts'
 export type { AskArguments, AskCommand, AskCommandEntry } from './ask-protocol.ts'
+export {
+  drawToolPortrait,
+  toolPortrait,
+  type ToolCarrier,
+  type ToolPortraitFacts,
+  type ToolPortraitPorts,
+} from './tool-portrait.ts'
