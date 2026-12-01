@@ -11,7 +11,13 @@ import { COUNT_PY, inWorkspace, WORDCOUNT, workspaceExit } from './support.ts'
 const count = (text: string) =>
   tools('execute', { name: 'wordcount', command: null, arguments: { text } })
 const publishAs = (id: string) =>
-  extensions('publish', { id, category: 'tool', name: 'wordcount', dir: 'work/wordcount' })
+  extensions('publish', {
+    id,
+    category: 'tool',
+    name: 'wordcount',
+    dir: 'work/wordcount',
+    brings: 'data',
+  })
 const publish = publishAs('op-1')
 
 describe('the gate of a tool a tenant published, where gates ask, on the release tree', () => {

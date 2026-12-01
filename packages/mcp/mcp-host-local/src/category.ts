@@ -7,6 +7,7 @@ export const mcpCategoryPlugin = categoryContributionPlugin(
   {
     contract: mcpEndpointBodyContract(),
     display: mcpCategoryDisplay,
+    brings: 'source',
   },
   mcpEndpointsPoint,
 )

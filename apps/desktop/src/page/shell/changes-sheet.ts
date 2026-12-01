@@ -1,13 +1,14 @@
-import { inkLookChanged } from '@omne-harness/ui-kit'
+import { freezeTransitions, inkLookChanged } from '@omne-harness/ui-kit'
 import type { ShellState } from './state.ts'
 
-/** The sheet of the changes, adopted by the page after its own sheets: its text is what the shell reads. Each text it takes is a new look for the ink. */
+/** The sheet of the changes, adopted by the page after its own sheets: its text is what the shell reads. Each text it takes is a new look for the ink, taken on at once as a new theme is. */
 export function adoptChanges(page: Document, text: ShellState['sheet']): () => void {
   const adopted = new CSSStyleSheet()
   adopted.replaceSync(text.get())
   page.adoptedStyleSheets = [...page.adoptedStyleSheets, adopted]
   inkLookChanged()
   const stop = text.subscribe(css => {
+    freezeTransitions(page.documentElement)
     adopted.replaceSync(css)
     inkLookChanged()
   })

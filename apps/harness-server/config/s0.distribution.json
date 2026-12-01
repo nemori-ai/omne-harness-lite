@@ -86,6 +86,31 @@
       "config": {}
     },
     {
+      "id": "schedule-notification",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "goal-notification",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "dispatch-notification",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "canvas-notification",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "mcp-notification",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "media-storage-sql",
       "plugin": "stubPlugin",
       "config": {}
@@ -496,6 +521,11 @@
       "config": {}
     },
     {
+      "id": "notification-session",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "goal-command",
       "plugin": "stubPlugin",
       "config": {}
@@ -527,6 +557,21 @@
     },
     {
       "id": "media-canvas",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "drb",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "drb-session",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "drb-resources",
       "plugin": "stubPlugin",
       "config": {}
     },
@@ -591,6 +636,11 @@
       "config": {}
     },
     {
+      "id": "drb-access",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "media-access",
       "plugin": "stubPlugin",
       "config": {}
@@ -637,6 +687,11 @@
     },
     {
       "id": "plugin-notification",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "plugin-outbound",
       "plugin": "stubPlugin",
       "config": {}
     },

@@ -6,12 +6,15 @@ import {
   createSending,
   createSourceRegistry,
   createSubscriptions,
+  createStrategyRegistry,
 } from '@omne-harness/notification'
 import {
+  TIERED_KIND,
   channelNameSchema,
   eventTypeNameSchema,
   sourceNameSchema,
   tenantIdSchema,
+  tieredKind,
   type Actor,
   type CallContext,
   type EventTypeDeclaration,
@@ -34,6 +37,7 @@ import {
   fakeChannel,
   fakeClock,
   fakeCreators,
+  fakeStanding,
 } from '@omne-harness/notification/testing'
 import { createIndependentToolScope } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
@@ -93,9 +97,15 @@ export function domain() {
   sources.register({
     name: sourceNameSchema.parse('demo.things'),
     label: 'Demo',
-    types: [event('for-people', { subscribable: ['person'] }), event('changed')],
+    types: [
+      event('for-people', { subscribable: ['person'] }),
+      event('changed'),
+      event('by-service', { attributes: [{ name: 'service', label: 'Service', atSource: true }] }),
+    ],
   })
   const channels = createChannelRegistry()
+  const strategies = createStrategyRegistry()
+  strategies.register(TIERED_KIND, tieredKind)
   channels.register(fakeChannel('in-app'))
   channels.register(fakeChannel('session'))
   const limits = { bodyLength: 1000, causalDepth: 3 }
@@ -108,18 +118,22 @@ export function domain() {
     defaults,
     accepted: () => {},
   })
+  const subscriptions = createSubscriptions({
+    authority,
+    store,
+    sources,
+    creators,
+    clock,
+    defaults,
+    beatRange: { min: 5, max: 1440 },
+    strategies,
+    defaultBeatMinutes: 60,
+  })
+  const standing = fakeStanding()
   const faces: NotificationToolFaces = {
     sending,
-    inbox: createInbox({ authority, store, clock, pageLimit: 50 }),
-    subscriptions: createSubscriptions({
-      authority,
-      store,
-      sources,
-      creators,
-      clock,
-      defaults,
-      beatRange: { min: 5, max: 1440 },
-    }),
+    inbox: createInbox({ authority, store, standing, sources, clock, pageLimit: 50 }),
+    subscriptions,
     catalog: createCatalog({ authority, sources, channels }),
   }
   const contextOf = (actor: Actor, tenant = TENANT): CallContext => ({
@@ -151,7 +165,19 @@ export function domain() {
     if (page.kind !== 'done') throw new Error(`list answered ${page.kind}`)
     return page.value.entries
   }
-  return { store, authority, clock, creators, sources, faces, contextOf, owner, emit, boxOf }
+  return {
+    store,
+    authority,
+    clock,
+    creators,
+    sources,
+    faces,
+    subscriptions,
+    contextOf,
+    owner,
+    emit,
+    boxOf,
+  }
 }
 
 function scope() {
@@ -214,7 +240,7 @@ export function caller(
     posts: POSTS,
     faces: () => d.faces,
     context: async () => d.contextOf({ kind: 'agent', recipient: self }),
-    causalDepth: () => 0,
+    causalDepth: async () => 0,
     now: () => NOW,
     ...overrides,
   })

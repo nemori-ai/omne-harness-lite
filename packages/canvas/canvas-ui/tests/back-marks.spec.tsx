@@ -13,6 +13,8 @@ import {
   SHEET,
   settle,
 } from './fixtures/canvas.tsx'
+import { AppTooltipProvider } from '@omne-harness/ui-kit'
+import { BARE_TEXT } from '../src/view/sheet-view.tsx'
 
 beforeAll(stubAnimation)
 afterEach(cleanup)
@@ -64,6 +66,32 @@ describe('the seat of the figure', () => {
   })
 })
 
+describe('the bare sheet', () => {
+  it('says beside the seat what goes here and how, until the first thing lies on it', async () => {
+    await opened(canvas([item('gone', { state: 'off' })]))
+    const said = screen.getByText(BARE_TEXT)
+    expect(
+      said.closest('[data-slot="paper-spot"]')?.querySelector('[data-figure-seat]'),
+    ).not.toBeNull()
+    cleanup()
+    await opened(canvas([item('a')]))
+    expect(screen.queryByText(BARE_TEXT)).toBeNull()
+  })
+})
+
+describe('the name of the seat says where it goes', () => {
+  it('to the front, and to the page waiting for an answer while something waits there', async () => {
+    const world = await opened(canvas([]))
+    expect(screen.getByRole('button', { name: '回到正面' })).toBeTruthy()
+    world.shell.waitingTitle = '待你决定'
+    world.view.rerender(<AppTooltipProvider>{world.shell.back()}</AppTooltipProvider>)
+    const seat = screen.getByRole('button', { name: '去待你决定' })
+    expect(seat.querySelector('[data-figure-seat="canvas"]')).not.toBeNull()
+    fireEvent.click(seat)
+    expect(world.shell.asked).toEqual(['home'])
+  })
+})
+
 describe('Escape lets go of what is selected', () => {
   it('two selected with the keyboard, Escape on the paper selects none', async () => {
     await opened(canvas([item('a'), item('b', { at: { x: 400, y: 80 } })]))
@@ -76,5 +104,16 @@ describe('Escape lets go of what is selected', () => {
     fireEvent.keyDown(handle('b'), { key: 'Escape' })
     expect(page('a').dataset['selected']).toBeUndefined()
     expect(page('b').dataset['selected']).toBeUndefined()
+  })
+})
+
+describe('a tenant the shell gives that cannot be read', () => {
+  it('says the account cannot be read and how to go on, and reads no canvas', async () => {
+    const world = await opening(undefined, 'not a tenant')
+    await settle()
+    const notice = screen.getByRole('alert')
+    expect(notice.textContent).toBe('读不出当前账户，这一页打不开。重新登录再试。')
+    expect(notice.dataset['tone']).toBe('danger')
+    expect(world.fake.calls).toEqual([])
   })
 })

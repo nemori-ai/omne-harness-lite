@@ -7,7 +7,13 @@ import {
   type TenantId,
 } from '@omne-harness/dispatch-contract'
 import { isUnfinished, type DispatchStore, type StoreAnswer, type StoreRead } from '../store.ts'
-import { acceptDispatch, applyEvent, confirmStop, recordDelivery } from '../transactions.ts'
+import {
+  acceptDispatch,
+  applyEvent,
+  confirmStop,
+  recordDelivery,
+  recordNotice,
+} from '../transactions.ts'
 import type { DispatchTxn } from '../txn.ts'
 
 /** One tenant's dispatches. Plain data, so a transaction is a copy that replaces the original. */
@@ -85,6 +91,7 @@ export function createMemoryDispatchStore(): MemoryDispatchStore {
     accept: (tenant, command) => commit(tenant, txn => acceptDispatch(txn, command)),
     apply: (tenant, command) => commit(tenant, txn => applyEvent(txn, command)),
     recordDelivery: (tenant, command) => commit(tenant, txn => recordDelivery(txn, command)),
+    recordNotice: (tenant, command) => commit(tenant, txn => recordNotice(txn, command)),
     confirmStop: (tenant, command) => commit(tenant, txn => confirmStop(txn, command)),
     dispatch: (tenant, id: DispatchId) => read(tenant, txn => txn.dispatch(id)),
     ofSession: (tenant, session: SessionRef) => read(tenant, txn => txn.ofSession(session)),

@@ -49,7 +49,6 @@ export function everyMinute(change: Partial<ScheduleDefinition> = {}): ScheduleD
       catchUp: { kind: 'none' },
       overlap: 'parallel',
       misfire: null,
-      notifications: [],
     },
     ...change,
   })

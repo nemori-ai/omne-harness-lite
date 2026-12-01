@@ -12,8 +12,16 @@ import {
   type PermissionMode,
   type PermissionModeStore,
 } from '../model/permission-mode.ts'
-import { FOLD_RANK, FoldedChoice, HeadingChoice, useHeadingRead } from './heading-fold.tsx'
+import {
+  FOLD_RANK,
+  FoldedChoice,
+  HeadingChoice,
+  useHeadingOpening,
+  useHeadingRead,
+  useSaidOnce,
+} from './heading-fold.tsx'
 import { sessionHeaderPermission } from '../parts.ts'
+import { outcomeSentence } from '../model/notices.ts'
 
 type Props = Readonly<{ store: PermissionModeStore; tenant: string; session: string }>
 
@@ -21,7 +29,18 @@ const MODES = Object.keys(MODE_LABELS) as PermissionMode[]
 
 const modeOf = (value: string): PermissionMode | undefined => MODES.find(mode => mode === value)
 
-const OPTIONS = MODES.map(mode => ({ value: mode, label: MODE_LABELS[mode] }))
+/** What each mode does to the agent's actions, read before choosing: a choice that takes asks nothing more. */
+const CONSEQUENCE: Readonly<Record<PermissionMode, string>> = {
+  never: 'agent 要你许可的动作直接不做',
+  auto_permission: 'agent 要你许可的动作先停下来问你',
+  'bypass-permissions': 'agent 的动作不再问你，直接做',
+}
+
+const OPTIONS = MODES.map(mode => ({
+  value: mode,
+  label: MODE_LABELS[mode],
+  detail: CONSEQUENCE[mode],
+}))
 
 /** How the session handles permissions: a quiet dropdown in the heading whose face is the mode in force. */
 export function PermissionModeAction({ store, tenant, session }: Props) {
@@ -32,9 +51,11 @@ export function PermissionModeAction({ store, tenant, session }: Props) {
   )
   const view = useSyncExternalStore(subscribe, () => store.read(tenant, session))
   const [said, say] = useState<string | null>(null)
+  useSaidOnce(said, say)
+  const opening = useHeadingOpening(FOLD_RANK.mode)
   if (view.kind === 'unread') return null
   if (view.kind === 'unreadable') {
-    const reason = `权限处理读不到：${view.reason}`
+    const reason = `权限处理读不到：${outcomeSentence(view.reason)}`
     return (
       <HeadingChoice
         rank={FOLD_RANK.mode}
@@ -68,12 +89,19 @@ export function PermissionModeAction({ store, tenant, session }: Props) {
             <SelectContent>
               {MODES.map(mode => (
                 <SelectItem key={mode} value={mode}>
-                  {MODE_LABELS[mode]}
+                  <span className="omne-session-option-text">
+                    {MODE_LABELS[mode]}
+                    <span className="omne-session-option-detail">{CONSEQUENCE[mode]}</span>
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          {said === null ? null : <span role="status">{said}</span>}
+          {said === null ? null : (
+            <span className="omne-session-receipt" role="status">
+              {said}
+            </span>
+          )}
         </span>
       }
       menu={tell => (
@@ -83,6 +111,7 @@ export function PermissionModeAction({ store, tenant, session }: Props) {
           shown={MODE_LABELS[view.mode]}
           options={OPTIONS}
           onPick={value => change(value, tell)}
+          opened={opening}
         />
       )}
     />

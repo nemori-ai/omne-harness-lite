@@ -50,7 +50,7 @@ const ACTIONS: readonly ActionItem[] = [
 
 const NO_KEYS = {}
 
-function page(given: Readonly<Record<string, string>> = NO_KEYS) {
+function page(given: Readonly<Record<string, string>> = NO_KEYS, actions = ACTIONS) {
   const written: string[] = []
   let revision = 0
   const port: PreferencePort = {
@@ -64,7 +64,7 @@ function page(given: Readonly<Record<string, string>> = NO_KEYS) {
   const bindings = new KeyBindings(port, { read: () => null, write: () => undefined }, 'keys.mac')
   render(
     <KeysPage
-      actions={{ items: () => ACTIONS, subscribe: () => () => undefined }}
+      actions={{ items: () => actions, subscribe: () => () => undefined }}
       bindings={bindings}
       keys={{ now: () => given, subscribe: () => () => undefined }}
       mac
@@ -73,7 +73,7 @@ function page(given: Readonly<Record<string, string>> = NO_KEYS) {
   return { written, bindings }
 }
 
-const row = (title: string) => screen.getByRole('row', { name: new RegExp(title, 'u') })
+const row = (title: string) => screen.getByRole('cell', { name: title }).closest('tr')!
 const press = async (key: string, code: string, held: KeyboardEventInit = {}) =>
   act(async () => {
     window.dispatchEvent(
@@ -83,22 +83,72 @@ const press = async (key: string, code: string, held: KeyboardEventInit = {}) =>
   })
 
 describe('the page of commands and keys (C16)', () => {
-  it('lists every command but the Skills by group: name, what it does, slash form, key and whether it can run now', () => {
+  it('says nothing under the title while the keys are kept on the account; says why when they are not', async () => {
+    const { bindings } = page()
+    const header = () => screen.getByRole('heading', { name: '命令与快捷键' }).parentElement!
+    expect(header().textContent).toBe('命令与快捷键')
+    await act(async () => void (await bindings.change({ 'session.stop': 'Mod+J' })))
+    expect(header().textContent).toBe('命令与快捷键')
+    cleanup()
+    const alone = new KeyBindings(
+      undefined,
+      { read: () => null, write: () => undefined },
+      'keys.mac',
+    )
+    render(
+      <KeysPage
+        actions={{ items: () => ACTIONS, subscribe: () => () => undefined }}
+        bindings={alone}
+        keys={{ now: () => NO_KEYS, subscribe: () => () => undefined }}
+        mac
+      />,
+    )
+    await act(async () => void (await alone.change({ 'session.stop': 'Mod+J' })))
+    expect(screen.getByText('读不到账号，改动只存在这台机器上')).toBeTruthy()
+  })
+
+  it('lists every command but the Skills by group: name, what it does, slash form and key; not whether it can run here', () => {
     page()
-    const groups = screen.getAllByRole('region').map(region => region.getAttribute('aria-label'))
-    expect(groups).toEqual(['系统命令', '控制', '界面动作'])
+    const groups = screen.getAllByRole('rowgroup').map(group => group.getAttribute('aria-label'))
+    expect(groups).toEqual(['系统命令', '提示词命令', '控制', '界面动作'])
+    expect(screen.getAllByRole('table')).toHaveLength(1)
     expect(screen.queryByText('评审')).toBeNull()
     expect(row('停止这一轮').textContent).toContain('/stop')
     expect(row('停止这一轮').textContent).toContain('⌘.')
-    expect(row('重试失败的那一轮').textContent).toContain('没有可以重试的一轮')
+    expect(row('重试失败的那一轮').textContent).not.toContain('没有可以重试的一轮')
+    expect(screen.queryByText('能用')).toBeNull()
     expect(row('换模型').textContent).toContain('/model')
     expect(within(row('换模型')).queryByRole('button', { name: '改键' })).toBeNull()
+    for (const group of screen.getAllByRole('rowgroup'))
+      expect(
+        within(group)
+          .getAllByRole('columnheader')
+          .map(head => head.textContent || head.getAttribute('aria-label')),
+      ).toEqual(['命令', '做什么', '键', '改键'])
+  })
+
+  it('with no session open the two groups of commands stay, each saying why it lists none', () => {
+    page(
+      NO_KEYS,
+      ACTIONS.filter(each => each.kind !== 'command'),
+    )
+    const groups = screen.getAllByRole('rowgroup').map(group => group.getAttribute('aria-label'))
+    expect(groups).toEqual(['系统命令', '提示词命令', '控制', '界面动作'])
+    for (const name of ['系统命令', '提示词命令'])
+      expect(screen.getByRole('rowgroup', { name }).textContent).toContain(
+        '打开一段会话才列得出：这一组的命令随会话而定',
+      )
   })
 
   it('a row takes the next key; the change is marked, saved to the account, and can be put back', async () => {
     const { written } = page()
     fireEvent.click(within(row('停止这一轮')).getByRole('button', { name: '改键' }))
-    expect(screen.getByText('请按「停止这一轮」的新键')).toBeTruthy()
+    const waiting = row('停止这一轮').querySelector<HTMLElement>('[data-waiting="true"]')
+    expect(waiting?.textContent).toBe('按新键…（Esc 放弃）')
+    expect(waiting?.style.visibility).toBe('visible')
+    expect(waiting?.previousElementSibling).toHaveProperty('style.visibility', 'hidden')
+    expect(row('停止这一轮').getAttribute('aria-busy')).toBe('true')
+    expect(document.querySelector('[data-inline-notice]')).toBeNull()
     await press('S', 'KeyS', { metaKey: true, shiftKey: true })
     expect(row('停止这一轮').textContent).toContain('⌘⇧S')
     expect(row('停止这一轮').textContent).toContain('改过')
@@ -113,28 +163,48 @@ describe('the page of commands and keys (C16)', () => {
     const { written } = page()
     fireEvent.click(within(row('停止这一轮')).getByRole('button', { name: '改键' }))
     await press('c', 'KeyC', { metaKey: true })
-    expect(screen.getByText('Mod+C 是系统或编辑的键，不能绑')).toBeTruthy()
+    expect(screen.getByText('⌘C 是系统或编辑的键，不能绑')).toBeTruthy()
     fireEvent.click(within(row('停止这一轮')).getByRole('button', { name: '改键' }))
     await press('s', 'KeyS')
     expect(screen.getByText(/不带修饰键的字符键会挡住打字/u)).toBeTruthy()
     fireEvent.click(within(row('停止这一轮')).getByRole('button', { name: '改键' }))
     await press('Escape', 'Escape')
-    expect(screen.queryByText('请按「停止这一轮」的新键')).toBeNull()
+    expect(document.querySelector('[data-waiting="true"]')).toBeNull()
     expect(written).toEqual([])
   })
 
-  it('a key another command holds says whom, and swapping gives that one the old key', async () => {
+  it('a key another command holds says whom by its title, and swapping gives that one the old key', async () => {
     const { written } = page()
     fireEvent.click(within(row('停止这一轮')).getByRole('button', { name: '改键' }))
     await press('b', 'KeyB', { metaKey: true })
-    expect(screen.getByText('和 shell.sidebar 撞了')).toBeTruthy()
+    const told = screen.getByText('和「展开或收起侧栏」撞了').closest('tr')!
+    expect(told.previousElementSibling).toBe(row('停止这一轮'))
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: '换过来' })))
     expect(written.at(-1)).toBe('{"session.stop":"Mod+B","shell.sidebar":"Mod+."}')
+    expect(document.activeElement).toBe(
+      within(row('停止这一轮')).getByRole('button', { name: '改键' }),
+    )
     expect(row('展开或收起侧栏').textContent).toContain('⌘.')
     await act(
       async () => void fireEvent.click(screen.getByRole('button', { name: '全部恢复缺省' })),
     )
+    expect(written.at(-1)).not.toBe('{}')
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: '取消' })))
+    expect(row('展开或收起侧栏').textContent).toContain('⌘.')
+    await act(
+      async () => void fireEvent.click(screen.getByRole('button', { name: '全部恢复缺省' })),
+    )
+    await act(
+      async () => void fireEvent.click(screen.getByRole('button', { name: '恢复 2 处改过的键' })),
+    )
     expect(written.at(-1)).toBe('{}')
+  })
+
+  it('全部恢复缺省 cannot be pressed while no key is changed', () => {
+    page()
+    expect(
+      (screen.getByRole('button', { name: '全部恢复缺省' }) as HTMLButtonElement).disabled,
+    ).toBe(true)
   })
 
   it('a key pressed to look it up names what holds it', async () => {
@@ -146,6 +216,13 @@ describe('the page of commands and keys (C16)', () => {
     await press('j', 'KeyJ', { metaKey: true })
     expect(screen.getByText('⌘J：没有绑到任何命令')).toBeTruthy()
   })
+
+  it('spells a key for a screen reader, not in glyphs', () => {
+    page()
+    const key = row('停止这一轮').cells[2]!
+    expect(key.querySelector('[aria-hidden="true"]')?.textContent).toBe('⌘.')
+    expect(key.querySelector('.sr-only')?.textContent).toBe('Command .')
+  })
 })
 
 describe('the page shows the keys a plugin gives (FE-I74)', () => {
@@ -155,7 +232,7 @@ describe('the page shows the keys a plugin gives (FE-I74)', () => {
     expect(row('展开或收起侧栏').textContent).not.toContain('改过')
     fireEvent.click(within(row('停止这一轮')).getByRole('button', { name: '改键' }))
     await press('J', 'KeyJ', { metaKey: true, shiftKey: true })
-    expect(screen.getByText('和 shell.sidebar 撞了')).toBeTruthy()
+    expect(screen.getByText('和「展开或收起侧栏」撞了')).toBeTruthy()
     expect(written).toEqual([])
     fireEvent.click(within(row('展开或收起侧栏')).getByRole('button', { name: '改键' }))
     await press('K', 'KeyK', { metaKey: true, shiftKey: true })

@@ -48,6 +48,7 @@ import {
   dispatchFactsMigration,
   modelMigration,
   pendingHandler,
+  requestChunkMigration,
   requestHandler,
   type SqlModelCommandsOptions,
 } from '@omne-harness/model-storage-sql'
@@ -197,6 +198,7 @@ function openDatabase(file: string): DatabaseSync {
   if (dispatchFactsMigration.verify(port).kind !== 'verified') dispatchFactsMigration.up(port)
   if (dispatchFactEffortMigration.verify(port).kind !== 'verified')
     dispatchFactEffortMigration.up(port)
+  if (requestChunkMigration.verify(port).kind !== 'verified') requestChunkMigration.up(port)
   db.exec('CREATE TABLE IF NOT EXISTS e2e_receipt (key TEXT PRIMARY KEY, receipt TEXT NOT NULL)')
   return db
 }

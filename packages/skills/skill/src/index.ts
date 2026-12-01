@@ -8,4 +8,13 @@ export {
   type SearchedSkill,
 } from './entry-sources.ts'
 export type { SkillPorts } from './ports.ts'
+export {
+  drawSkillPortrait,
+  skillPortrait,
+  type SkillCarrier,
+  type SkillPackage,
+  type SkillPortraitFacts,
+  type SkillPortraitPorts,
+  type SkillTexts,
+} from './portrait.ts'
 export { residentSkillLine, residentSkillsText } from './resident.ts'

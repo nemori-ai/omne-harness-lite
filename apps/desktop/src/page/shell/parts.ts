@@ -180,7 +180,7 @@ export const shellFigureNote = definePart({
 export const shellPageAsk = definePart({
   name: 'shell.figure.told.ask',
   label: '换界面的确认',
-  summary: '官方出了新的一版界面时问人换不换：说明、谁发布的、时间、提交，现在换或空闲时换',
+  summary: '官方出了新的一版界面时问人换不换：说明、谁发布的、时间，现在换或空闲时换',
   within: 'shell.figure.told',
   depths: ['tokens', 'style'],
   closed: FIGURE,
@@ -190,7 +190,7 @@ export const shellPageAsk = definePart({
 export const shellFigureTold = definePart({
   name: FIGURE_TOLD_PART,
   label: '告知笺',
-  summary: '形在家里说给人听的一句：一个模块的提示',
+  summary: '形在身边说给人听的一句：一个模块的提示，形在家或落定在桌面上时写',
   within: 'shell.sidebar',
   depths: ['tokens', 'style'],
   closed: FIGURE,

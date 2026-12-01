@@ -380,9 +380,26 @@ export type StorageParticipantCount = Readonly<{
   domain: string
   participant: string
   committed: number
+  bytes?: number
+}>
+
+/** Only a provider told to count statements gives these; `plan` is the plan SQLite chose the first time it saw the text. */
+export type StorageStatementCount = Readonly<{
+  domain: string
+  owner: string
+  sql: string
+  executed: number
+  micros: number
+  rows: number
+  changes: number
+  fullscanSteps: number
+  vmSteps: number
+  plan: readonly string[]
 }>
 
 export type StorageQueryCount = Readonly<{ domain: string; answered: number; unknown: number }>
+
+export type StorageSyncCount = Readonly<{ domain: string; synced: number; failed: number }>
 
 /** What a provider counted at its port since it was created. The counts only grow; a reader takes two and subtracts. */
 export type StorageReadings = Readonly<{
@@ -390,12 +407,21 @@ export type StorageReadings = Readonly<{
   commits: readonly StorageCommitCount[]
   participants: readonly StorageParticipantCount[]
   queries: readonly StorageQueryCount[]
+  syncs: readonly StorageSyncCount[]
+  statements?: readonly StorageStatementCount[]
 }>
+
+export type StorageSyncResult =
+  | Readonly<{ kind: 'synced' }>
+  | Readonly<{ kind: 'unknown'; diagnostic: StorageDiagnostic }>
 
 export interface StorageControl {
   close(input: Readonly<{ initiator: CloseInitiator }>): Promise<StorageCloseResult>
   assemblyReportSettled(): void
   readings(): StorageReadings
+  /** Answers `synced` once every write that had taken effect when it was called survives a power loss.
+   *  With a tenant, only the domains of that tenant and the system domains are covered. */
+  sync(input?: Readonly<{ tenant?: string }>): Promise<StorageSyncResult>
 }
 
 export interface StorageHost {

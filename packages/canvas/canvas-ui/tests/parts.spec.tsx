@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, within } from '@testing-library/react'
+import { cleanup, fireEvent } from '@testing-library/react'
 import { partsOn } from '@omne-harness/shell-contract'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
@@ -57,7 +57,7 @@ describe('what a person sees on the back is a declared part, opened to tokens an
       }),
     ).toEqual([
       ['canvas.item', '纸上的一页', 'canvas.paper', ['tokens', 'style']],
-      ['canvas.pile', '一摞', 'canvas.paper', ['tokens', 'style']],
+      ['canvas.pile', '一叠', 'canvas.paper', ['tokens', 'style']],
       ['canvas.finder', '查找', 'canvas.paper', ['tokens', 'style']],
       ['canvas.mark', '落点与找到的记号', 'canvas.paper', ['tokens', 'style']],
       ['canvas.home', '回正面的钮', 'canvas.paper', ['tokens', 'style']],
@@ -87,7 +87,7 @@ describe('what a person sees on the back is a declared part, opened to tokens an
     await find(world, item('t', { state: 'off' }))
     const finder = screen.getByRole('dialog', { name: '查找' })
     expect([nameOn(finder), drawnIn(finder)]).toEqual(['canvas.finder', 'canvas.paper'])
-    fireEvent.click(within(finder).getByRole('button', { name: /ref-t/u }))
+    fireEvent.click(finder.querySelector<HTMLElement>('[data-away="t"]')!)
     ;(await world.fake.next('place')).answer({ outcome: 'no-change', body: { item: lying } })
     await settle()
     await reread(world, canvas([lying]))

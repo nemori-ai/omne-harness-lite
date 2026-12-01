@@ -19,6 +19,7 @@ import { figureLink } from '../../src/page/shell/desk/link.ts'
 import { createShellNote, type PhraseFeed } from '../../src/page/shell/say-note.ts'
 import { createStay } from '../../src/page/shell/desk/stay.ts'
 import { createToldBoard, type Watched } from '../../src/page/shell/state.ts'
+import { deskTold } from '../../src/page/shell/told.tsx'
 
 const SCREEN = { x: 0, y: 0, width: 1440, height: 900 }
 const CONTENT = { x: 100, y: 50, width: 800, height: 600 }
@@ -312,7 +313,8 @@ export function harness(
   const warned: string[] = []
   const navigated: unknown[][] = []
   const told = createToldBoard()
-  told.room(true)
+  told.room('home')
+  const chosen: (readonly [string, string | undefined])[] = []
   const note = createShellNote({
     slots: (place ?? sayPlace()).slots,
     scope: () => scope,
@@ -333,6 +335,7 @@ export function harness(
     clock: time.clock,
     scope: () => scope,
     note,
+    told: deskTold(told, (page, subject) => void chosen.push([page, subject])),
     changes: {
       projection: projection.watched,
       outside: {
@@ -393,6 +396,7 @@ export function harness(
     warned,
     navigated,
     told,
+    chosen,
     looks: () => posted.flatMap(message => (message.kind === 'look' ? [message.look] : [])),
     kinds: () => posted.map(message => message.kind),
     close: (index: number) => streams[index]!.close(),

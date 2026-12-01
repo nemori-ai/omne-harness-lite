@@ -18,6 +18,7 @@ export { heldBlock, type HeldBlock } from './cordis/context-records.ts'
 export {
   createStepDirectory,
   directoryInForce,
+  type DrbDirectoryTargets,
   type StepDirectory,
   type StepDirectoryInput,
   type StepDirectoryPorts,

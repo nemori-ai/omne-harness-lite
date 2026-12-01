@@ -610,6 +610,7 @@ describe('临时目录里造出入口层包：collectSources + CLI 真的会红'
       'no-peer-address',
       'ops-event-whitelist',
       'ops-import-whitelist',
+      'outbound-effects-registered',
       'presentation-only-authn',
       'restricted-call-sites',
       'single-table-entry',
@@ -629,7 +630,7 @@ describe('临时目录里造出入口层包：collectSources + CLI 真的会红'
         'ctx.on(serving, () => {})',
         'ctx.emit(listening)',
       ].join('\n'),
-      [`${E}src/transport/tls.ts`]: "import { createServer } from 'node:tls'\nserver.listen(port)",
+      [`${E}src/transport/tls.ts`]: 'server.listen(port)',
       [`${E}src/center-id/read.ts`]: "db.selectFrom('governance_center').selectAll()",
     })
     const result = runCli(dir)

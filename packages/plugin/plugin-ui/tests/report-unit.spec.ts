@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  beforeRevisionEight,
   beforeRevisionFour,
+  beforeRevisionSeven,
   beforeRevisionSix,
   beforeRevisionThree,
   createReporter,
@@ -106,6 +108,39 @@ describe('the tree, as the protocol tells it', () => {
     expect(beforeRevisionFour(told).points[0]?.contract).toEqual(
       expect.objectContaining({ revision: 3, key: 'a part' }),
     )
+  })
+})
+
+describe('the members a shell does not carry, as they are told', () => {
+  const loaded = { name: 'clock', version: 'v1', state: 'loaded', reason: null } as const
+  const told = (...notCarried: { point: string; key: string; id?: string }[]): Reported => ({
+    ...tree,
+    form: 'main',
+    plugins: [{ ...loaded, notCarried }],
+  })
+
+  it('go to a server before revision 8 in elsewhere, which takes no empty key: one with an empty key says it waits for its point', () => {
+    const keyed = { point: 'desk.widget', key: 'clock.face' }
+    expect(beforeRevisionEight(told(keyed)).plugins).toEqual([{ ...loaded, elsewhere: [keyed] }])
+    expect(beforeRevisionEight(told(keyed, { point: 'desk.tray-title', key: '' })).plugins).toEqual(
+      [
+        {
+          ...loaded,
+          elsewhere: [keyed],
+          state: 'failed',
+          reason: 'waits for point desk.widget, point desk.tray-title',
+          waiting: ['desk.widget', 'desk.tray-title'],
+        },
+      ],
+    )
+    expect(beforeRevisionSeven(told(keyed)).plugins).toEqual([
+      {
+        ...loaded,
+        state: 'failed',
+        reason: 'waits for point desk.widget',
+        waiting: ['desk.widget'],
+      },
+    ])
   })
 })
 

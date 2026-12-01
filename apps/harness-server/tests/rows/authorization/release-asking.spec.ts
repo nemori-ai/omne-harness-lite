@@ -195,6 +195,7 @@ describe('the card for an action a person must release', () => {
     effectiveArguments: '{"command":"run","intent":"已获批准","params":{"cmd":"ls"}}',
     evidence,
     lasting: { allow: false, deny: false },
+    alwaysAsks: false,
   }
   const labeledWith = (detail: ReleaseDetailAnswer) => ({
     label: async () => ({ tool: 'Shell', command: 'run', preview: 'ls', detail }),
@@ -315,6 +316,22 @@ describe('the card for an action a person must release', () => {
       'allow-session': true,
       'allow-always': lasting.allow,
       'deny-always': lasting.deny,
+    })
+  })
+
+  it('offers no release for the session at a gate that always asks: each action is asked on its own', async () => {
+    const decision = await askedDecision(labeled, { ...asking, alwaysAsks: true })
+    if (decision.kind !== 'need-decision') throw new Error(decision.kind)
+    const detail = JSON.parse(writeJsonText(decision.card.detail!))
+    const offered = Object.fromEntries(
+      detail.options.map((option: { id: string; offered: boolean }) => [option.id, option.offered]),
+    )
+    expect(offered).toEqual({
+      'deny-once': true,
+      'allow-once': true,
+      'allow-session': false,
+      'allow-always': false,
+      'deny-always': false,
     })
   })
 

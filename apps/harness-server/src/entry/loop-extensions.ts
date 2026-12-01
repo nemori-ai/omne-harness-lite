@@ -102,6 +102,8 @@ export type RunLocationPorts = Readonly<{
     session: SessionId,
   ): Promise<Outcome<ScopeRef, Failure>>
   workspace(): string | undefined
+  /** Awaited before a command is given a place to run; a rejection means it gets none. */
+  beforeRun?(): Promise<void>
 }>
 
 /** Where a command implementation runs for one call: the scope is that of the session, the directory is the workspace. */
@@ -122,7 +124,12 @@ export class EntryRunLocations extends RunLocationsService<unknown> {
     super(ctx)
     this.ports = ports
   }
-  of(input: Parameters<RunLocationsService<unknown>['of']>[0]) {
+  async of(input: Parameters<RunLocationsService<unknown>['of']>[0]): Promise<RunLocation> {
+    try {
+      await this.ports.beforeRun?.()
+    } catch {
+      return { kind: 'unavailable' }
+    }
     return runLocationOf(this.ports, input)
   }
 }

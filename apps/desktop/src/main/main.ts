@@ -1,3 +1,4 @@
+import { installPreviewHost } from './preview-host.ts'
 import { writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -15,6 +16,7 @@ import {
   type BrowserWindow,
   type WebContents,
 } from 'electron'
+import { CONNECTION_IPC } from '../shared/desktop-bridge.ts'
 import { PAGE_VERSION_EVENT } from '../shared/page-version.ts'
 import { DEFAULT_SERVER } from '../shared/server.ts'
 import {
@@ -28,6 +30,7 @@ import {
   COOKIE_KEY_UNKNOWN_MESSAGE,
   COOKIE_KEY_WRITER_SWITCH,
 } from '../startup-signals.ts'
+import { appMenuTemplate, PAGE_BACK } from './app-menu.ts'
 import { firstRoute, serveAppProtocol } from './app-protocol.ts'
 import { APP_HOST, INTERNAL_ORIGIN } from './app-url.ts'
 import { COOKIE_JAR_ORIGIN, createCookieJar, flushForQuit } from './cookie-jar.ts'
@@ -45,6 +48,7 @@ import { deviceViewRoute } from './device-view.ts'
 import { openLookWindow } from './look-window.ts'
 import { developmentHost } from './dev-host.ts'
 import { deviceFigure } from './device-figure.ts'
+import { keptFile, openWidgetHost, type WidgetHostWindow } from './widget-window.ts'
 import { deviceScreenRoute } from './device-screen.ts'
 import { createLogger, type Logger } from './log.ts'
 import { tryCandidate } from './page-candidate.ts'
@@ -96,7 +100,6 @@ function utilityWatch(retry: () => void): UtilityWatch & { set(state: UtilitySta
   }
 }
 
-const PAGE_BACK = 'page-back'
 const PAGE_BUSY = 'globalThis.omnePageBusy?.() ?? true'
 const pageBack = { run: (): void => undefined, can: (): boolean => false }
 
@@ -127,24 +130,25 @@ function followPageUpdates(
 
 function setAppMenu(): void {
   Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
-      ...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
-      { role: 'fileMenu' },
-      { role: 'editMenu' },
-      {
-        role: 'viewMenu',
-        submenu: [
-          { role: 'reload' },
-          { role: 'forceReload' },
-          { id: PAGE_BACK, label: '回到上一版界面', enabled: false, click: () => pageBack.run() },
-          ...(OMNE_BUILD_PROFILE === 'release' ? [] : [{ role: 'toggleDevTools' as const }]),
-          { type: 'separator' },
-          { role: 'togglefullscreen' },
-        ],
-      },
-      { role: 'windowMenu' },
-    ]),
+    Menu.buildFromTemplate(
+      appMenuTemplate({
+        platform: process.platform,
+        release: OMNE_BUILD_PROFILE === 'release',
+        appName: app.name,
+        pageBack: () => pageBack.run(),
+      }),
+    ),
   )
+}
+
+function deskWidgets(
+  cookies: Electron.Cookies,
+  log: Logger,
+  showMain: () => void,
+): WidgetHostWindow | undefined {
+  if (process.platform !== 'darwin') return undefined
+  const kept = keptFile(join(app.getPath('userData'), 'desk-widgets.json'), log)
+  return openWidgetHost(kept, cookies, log, { showMain, quit: () => app.quit() })
 }
 
 async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
@@ -224,6 +228,7 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     started,
   )
   const figure = deviceFigure(deviceFigureDeps(() => window))
+  let widgets: WidgetHostWindow | undefined
   serveAppProtocol(appSession, {
     upstream: forwarding.fetch,
     cookies,
@@ -231,6 +236,7 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     local: firstRoute([
       updates.route,
       figure.route,
+      request => widgets?.desk.route(request),
       deviceViewRoute({ open: openLookWindow, deadlineMs: settings.mountMs }),
       deviceShotRoute(() => {
         const shown = window
@@ -258,39 +264,68 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
   const visual = createVisualMirror(app.getPath('userData'), { log })
   const stopLook = followVisualTheme(visual, nativeTheme, () => (window ? [window] : []))
   installVisualIpc(ipcMain, visual, event => isTrustedSender(event, window), log)
+  ipcMain.handle(
+    CONNECTION_IPC.read,
+    event => isTrustedSender(event, window) && utility.current() === 'held',
+  )
   const saved = windowStateFile(join(app.getPath('userData'), 'window-state.json'))
-  window = openAppWindow(saved, utility, log, updates.onTrial, {
-    preload: fileURLToPath(new URL('../preload/preload.cjs', import.meta.url)),
-    background: pageBackground(visual.theme(), nativeTheme.shouldUseDarkColors),
-  })
+  const openMain = (): BrowserWindow => {
+    const opened = openAppWindow(saved, utility, log, updates.onTrial, {
+      preload: fileURLToPath(new URL('../preload/preload.cjs', import.meta.url)),
+      background: pageBackground(visual.theme(), nativeTheme.shouldUseDarkColors),
+    })
+    const stopPreview = installPreviewHost(ipcMain, () => window)
+    opened.once('closed', stopPreview)
+    watchMainWindow(opened, figure)
+    opened.on('closed', () => {
+      if (window === opened) window = undefined
+    })
+    window = opened
+    return opened
+  }
+  openMain()
   updates.resume()
   const install = (argv: readonly string[]): void => {
     const directory = installRequest(argv)
     if (directory !== undefined) void updates.install(directory)
   }
   install(process.argv)
-  watchMainWindow(window, figure)
+  widgets = deskWidgets(appSession.cookies, log, () => focus(window ?? openMain()))
   checkCookieKey(log, cookieKey)
-  window.on('closed', () => {
-    window = undefined
-  })
   developmentHost?.watchPage(builtinRoot, () => window?.webContents.reloadIgnoringCache())
+  followAppEvents(() => window, openMain, install)
+  quitCleanly(() => {
+    visual.retryPending()
+    widgets?.close()
+    stopLook()
+    return Promise.allSettled([forwarding.shutdown(), flushForQuit(appSession.cookies, log)])
+  })
+}
+
+function followAppEvents(
+  current: () => BrowserWindow | undefined,
+  open: () => BrowserWindow,
+  install: (argv: readonly string[]) => void,
+): void {
   app.on('second-instance', (_event, argv) => {
     install(argv)
-    focus(window)
+    focus(current() ?? open())
   })
-  app.on('window-all-closed', () => app.quit())
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit()
+  })
+  app.on('activate', () => {
+    if (current() === undefined) open()
+  })
+}
 
+function quitCleanly(putAway: () => Promise<unknown>): void {
   let quitting = false
   app.on('before-quit', event => {
     if (quitting) return
     quitting = true
     event.preventDefault()
-    visual.retryPending()
-    stopLook()
-    void Promise.allSettled([forwarding.shutdown(), flushForQuit(appSession.cookies, log)]).finally(
-      () => app.quit(),
-    )
+    void putAway().finally(() => app.quit())
   })
 }
 

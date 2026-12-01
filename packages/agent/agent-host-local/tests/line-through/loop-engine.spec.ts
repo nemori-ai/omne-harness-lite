@@ -51,6 +51,7 @@ async function openLooped(
   wrapModels?: W2Options['wrapModels'],
   enabledExtensions?: W2Options['enabledExtensions'],
   systemExtensions?: W2Options['systemExtensions'],
+  tool: ToolScript = slowRead,
 ) {
   const loops = scriptedLoops<unknown>(scripts)
   const w = await openW2World({
@@ -58,7 +59,7 @@ async function openLooped(
     ...(wrapModels === undefined ? {} : { wrapModels }),
     ...(enabledExtensions === undefined ? {} : { enabledExtensions }),
     ...(systemExtensions === undefined ? {} : { systemExtensions }),
-    tool: slowRead,
+    tool,
     loops,
   })
   worlds.push(w)
@@ -352,6 +353,46 @@ describe('a session that chose a loop', () => {
     expect(results.map(block => (block as Readonly<{ callId: string }>).callId).sort()).toEqual([
       'call-a',
       'call-b',
+    ])
+  })
+
+  it('a tool call that failed is written failed: its reason, then the ending the model and the client read', async () => {
+    const worker: LoopScript = async call => {
+      await call('take')
+      const reply = (await call('model')) as Readonly<{
+        actions: readonly Readonly<{ id: string }>[]
+      }>
+      await call('act', { ids: reply.actions.map(action => action.id) })
+      await call('model')
+      return call('finish')
+    }
+    let asked = 0
+    const refused: ToolScript = () => ({
+      content: [replyText('refused', 'rejected reason=over-budget')],
+      terminal: { kind: 'failed', cause: 'executor', diagnostic: 'rejected reason=over-budget' },
+    })
+    const w = await openLooped(
+      { worker },
+      'worker',
+      () => {
+        asked += 1
+        return asked === 1
+          ? { parts: [toolCallBlock('call-read')], reason: 'tool-suggestions' }
+          : { parts: [replyText('said', 'it was too large')], reason: 'stop' }
+      },
+      undefined,
+      undefined,
+      undefined,
+      refused,
+    )
+    await w.createSession('loop-failed-tool')
+    await w.runRound(1, 'publish the report', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    const view = await w.modelView()
+    expect(view.at(-2)?.blocks).toEqual([
+      expect.objectContaining({ kind: 'tool_result', callId: 'call-read' }),
+      expect.objectContaining({ kind: 'text', text: 'rejected reason=over-budget' }),
+      expect.objectContaining({ kind: 'text', id: expect.stringMatching(/\/failed$/) }),
     ])
   })
 

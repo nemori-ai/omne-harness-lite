@@ -75,7 +75,12 @@ export type FloatItem = Readonly<{
   render: (props: FloatProps) => ReactNode
 }>
 
-export type BackProps = Readonly<{ scope: string | undefined; turn: () => void; home: () => void }>
+export type BackProps = Readonly<{
+  scope: string | undefined
+  turn: () => void
+  home: () => void
+  waitingTitle?: string | undefined
+}>
 
 export type BackItem = Readonly<{
   id: string
@@ -127,7 +132,7 @@ export type AttachedItem = Readonly<{
 
 export type AttachedEntry = Readonly<{ id: string; label: string | undefined; node: ReactNode }>
 
-export type ActionLayer = 'overlay' | 'composer' | 'page' | 'global'
+export type ActionLayer = 'overlay' | 'composer' | 'page' | 'global' | 'system'
 export type ActionKey = Readonly<{ chord: string; layer: ActionLayer }>
 
 /** One shell action: a key, the palette and a button all name it; the shell knows nothing of what it does. */

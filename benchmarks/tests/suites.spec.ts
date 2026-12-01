@@ -4,6 +4,7 @@ import { profilingOf, type StepLine } from '../src/driver/lab.ts'
 import { callId, LIST, requestsOf, roundMark, scriptOf, type RoundShape } from '../src/script.ts'
 import { SUITES } from '../src/suites.ts'
 import {
+  backgroundJudged,
   measuredOf,
   MULTI_ROUND,
   MULTI_STEP,
@@ -409,6 +410,8 @@ describe('what a trajectory comes to', () => {
     wallMs: 1234.5,
     processorMs: 2000,
     requests: 17,
+    session: 's',
+    others: 0,
   }
 
   it('gives every quantity at every rung, who committed and who read at the top rung, the floor and the times', () => {
@@ -568,7 +571,9 @@ const line = (
         bytes: committed * 100,
       },
     ],
-    participants: [{ domain: 'tenant/org_a/acc_b', participant: 'session', committed }],
+    participants: [
+      { domain: 'tenant/org_a/acc_b', participant: 'session', committed, bytes: committed * 90 },
+    ],
     queries: [],
   },
 })
@@ -633,6 +638,49 @@ describe('the steps of a trajectory', () => {
   it('leave out a step whose next request never came', () => {
     expect(stepsOf(lines.slice(0, 4), places)).toHaveLength(2)
   })
+
+  it('carry the bytes each participant wrote in the step', () => {
+    const [first, second] = stepsOf(lines, places)
+    expect(first?.byParticipantBytes).toEqual({ 'tenant-1/session': 180 })
+    expect(second?.byParticipantBytes).toEqual({ 'tenant-1/session': 270 })
+  })
+
+  it('carry the cost of each statement the step ran when the storage counted statements, and nothing when it did not', () => {
+    const sql = 'SELECT 1 FROM sl_entry WHERE tenant = ?'
+    const counted = (from: StepLine, executed: number): StepLine => ({
+      ...from,
+      storage: {
+        ...from.storage,
+        statements: [
+          {
+            domain: 'tenant/org_a/acc_b',
+            owner: 'session',
+            sql,
+            executed,
+            micros: executed * 40,
+            rows: executed,
+            changes: 0,
+            fullscanSteps: 0,
+            vmSteps: executed * 12,
+            plan: ['SEARCH sl_entry USING PRIMARY KEY (tenant=?)'],
+          },
+        ],
+      },
+    })
+    const withStatements = [counted(lines[0]!, 3), counted(lines[1]!, 3), counted(lines[2]!, 10)]
+    const [first, second] = stepsOf(withStatements, places)
+    expect(first?.byStatement).toEqual({})
+    expect(second?.byStatement).toEqual({
+      [`tenant-1/session/${sql}`]: {
+        executed: 7,
+        micros: 280,
+        rows: 7,
+        fullscanSteps: 0,
+        vmSteps: 84,
+      },
+    })
+    expect(stepsOf(lines, places)[0]).not.toHaveProperty('byStatement')
+  })
 })
 
 describe('what a run leaves at the edge of the measurement', () => {
@@ -692,6 +740,7 @@ describe('the suites', () => {
       'background-calls',
       'attachments',
       'two-tenants',
+      'long-session',
     ])
     for (const suite of SUITES) {
       expect(suite.tiers).toEqual(['short', 'full'])
@@ -702,6 +751,47 @@ describe('the suites', () => {
       expect(JSON.stringify(suite.plan('full').workload)).not.toBe(JSON.stringify(short.workload))
       expect(() => suite.plan('huge')).toThrow('has no tier huge')
     }
+  })
+
+  it('judge the open background calls by what really running calls cost: the reads that rise stand as known, the commits are read by the clock and hold no gate', () => {
+    const measured = [296, 326, 394, 1500]
+    const costs = (at: number): Partial<Step> => ({
+      reads: measured[Math.ceil(Math.log2(at)) - 1] ?? 296,
+      commits: at > 8 ? 61 : at > 4 ? 70 : 69,
+    })
+    const trajectory: Trajectory = {
+      steps: round(costs),
+      openings: [],
+      watchings: [],
+      rounds: [],
+      digests: [],
+      kinds: {},
+      entryKinds: [],
+      wallMs: 1,
+      processorMs: null,
+      requests: 17,
+      session: 's',
+      others: 0,
+    }
+    const judgedOf = backgroundJudged(trajectory, { rounds: [], scales: [2, 4, 8, 16] })
+    const verdicts = judged(judgedOf)
+    const reads = verdicts.find(item => item.gate.name === 'reads of a step')
+    expect([reads?.gate.state, reads?.outcome, reads?.gate.known?.card]).toEqual([
+      'fail',
+      'pass',
+      '#1823',
+    ])
+    expect(verdicts.find(item => item.gate.name === 'commits of a step')).toBeUndefined()
+    expect(
+      judgedOf.readings.find(
+        reading => reading.name === 'commits of a step at open background calls 16',
+      )?.kind,
+    ).toBe('clocked')
+    const level = backgroundJudged(
+      { ...trajectory, steps: round() },
+      { rounds: [], scales: [2, 4, 8, 16] },
+    )
+    expect(judged(level).find(item => item.gate.name === 'reads of a step')?.outcome).toBe('fail')
   })
 
   it('ask different questions: many steps of one round, many rounds of one step', () => {
@@ -757,6 +847,8 @@ describe('the budget of a unit of work in the suites of a step', () => {
     wallMs: 1,
     processorMs: null,
     requests: count,
+    session: 's',
+    others: 0,
   })
   const today = { commits: 81, reads: 284, byHandler: {} }
   const fitting = { commits: 8, reads: 20, byHandler: {} }
@@ -837,6 +929,8 @@ describe('what taking an input comes to', () => {
     wallMs: 1,
     processorMs: null,
     requests: 4,
+    session: 's',
+    others: 0,
   }
 
   it('reads the commits with the clock: the span starts at a moment of the client, and one more commit can fall in it', () => {

@@ -12,13 +12,16 @@ import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/co
 import {
   admitSource,
   channelProblem,
+  withPullStanding,
   holdChannel,
   sourceProblem,
+  strategyProblem,
   type ChannelContribution,
   type ChannelLookup,
   type ChannelName,
   type NotificationCatalog,
   type NotificationChangeFeed,
+  type NotificationDemand,
   type NotificationDestinations,
   type NotificationInbox,
   type NotificationSending,
@@ -27,6 +30,9 @@ import {
   type SourceLookup,
   type SourceName,
   type StandingRead,
+  type HostedStrategyKind,
+  type StrategyKind,
+  type StrategyLookup,
   type TenantId,
 } from '@omne-harness/notification-contract'
 
@@ -52,8 +58,10 @@ export abstract class NotificationInboxService extends Service implements Notifi
   }
 
   abstract readonly list: NotificationInbox['list']
+  abstract readonly standing: NotificationInbox['standing']
   abstract readonly read: NotificationInbox['read']
   abstract readonly mark: NotificationInbox['mark']
+  abstract readonly snooze: NotificationInbox['snooze']
 }
 export const notificationInboxKey = NotificationInboxService.provide
 
@@ -73,6 +81,10 @@ export abstract class NotificationSubscriptionsService
   abstract readonly list: NotificationSubscriptions['list']
   abstract readonly beat: NotificationSubscriptions['beat']
   abstract readonly setBeat: NotificationSubscriptions['setBeat']
+  abstract readonly strategy: NotificationSubscriptions['strategy']
+  abstract readonly setStrategy: NotificationSubscriptions['setStrategy']
+  abstract readonly setFocus: NotificationSubscriptions['setFocus']
+  abstract readonly setCeiling: NotificationSubscriptions['setCeiling']
 }
 export const notificationSubscriptionsKey = NotificationSubscriptionsService.provide
 
@@ -112,8 +124,33 @@ export const NOTIFICATION_SOURCES_POINT = 'notification.sources'
 
 export const NOTIFICATION_CHANNELS_POINT = 'notification.channels'
 
-const SOURCE_EXAMPLE =
-  '{"point":"notification.sources","key":"notes.reminders","data":{"name":"notes.reminders","label":"Notes","types":[{"name":"due","label":"A note is due","description":"A note the person asked to be reminded of is due.","kind":{"kind":"event"},"subject":{"presence":"optional","hint":"the title of the note"},"subscribable":["person"],"nameable":[],"defaults":{"person":"strong","agent":"off"},"external":false}]}}'
+export const SOURCE_EXAMPLE = [
+  '{"point":"notification.sources","key":"notes.reminders","module":"source.js","export":"source"}',
+  'source.js:',
+  'export function source() {',
+  '  return {',
+  '    name: "notes.reminders",',
+  '    label: "Notes",',
+  '    types: [{',
+  '      name: "due",',
+  '      label: "A note is due",',
+  '      description: "A note the person asked to be reminded of is due.",',
+  '      kind: { kind: "event" },',
+  '      subject: { presence: "optional", hint: "the title of the note" },',
+  '      subscribable: ["person"],',
+  '      nameable: [],',
+  '      defaults: { person: "strong", agent: "off" },',
+  '      external: false,',
+  '    }],',
+  '    pullEveryMs: 60000,',
+  '    pull: async ({ cursor }) => ({ events: [], cursor }),',
+  '  }',
+  '}',
+].join('\n')
+
+export const SOURCES_CALLER = Object.freeze({ argument: 0, field: 'principal' })
+
+export const CHANNELS_CALLER = Object.freeze({ argument: 0, field: 'principal' })
 
 export const CHANNEL_EXAMPLE = [
   '{"point":"notification.channels","key":"notes-log","module":"channel.js","export":"channel"}',
@@ -137,21 +174,23 @@ const sourcesContract: Contract = Object.freeze({
   arity: 'keyed-one',
   keyFrom: null,
   key: 'the name of the source',
-  gives: 'nothing: the item is the declaration of the source',
+  gives:
+    'when pull is called: the principal it acts as, the tenant and the cursor its last pull gave back (null the first time); it answers the events since then, oldest first, and the next cursor',
+  caller: SOURCES_CALLER,
   item: Object.freeze({
-    kind: 'data',
+    kind: 'effect',
     fields: Object.freeze({ name: 'string', label: 'string', types: 'array' }),
   }),
   resolve: 'conflict',
   binding: 'run',
   onError:
-    'a name with two declarations is no source the tenant can send as or subscribe to; nor is a declaration that does not hold or whose name is not its key',
+    'a name with two declarations is no source the tenant can send as or subscribe to; nor is a declaration that does not hold or whose name is not its key. A pull that throws or passes the time limit has pulled nothing this time and is tried again later; failing as many times in a row as it may, the source publishes 信源断了 until a pull lands',
   version: 1,
-  revision: 3,
+  revision: 4,
   keys: 'public',
   conformance: null,
   summary:
-    'The notification sources: each item is the declaration of one, its event types and who may be named. Read in the scope of the tenant who sends or subscribes; a source of the deployment is locked.',
+    'The notification sources: each item is the declaration of one, its event types and who may be named, and an optional pull the host calls every pullEveryMs while someone subscribes. Read in the scope of the tenant who sends or subscribes; a source of the deployment is locked.',
   example: SOURCE_EXAMPLE,
 })
 
@@ -162,7 +201,9 @@ const channelsContract: Contract = Object.freeze({
   arity: 'keyed-one',
   keyFrom: null,
   key: 'the name of the channel',
-  gives: 'when a delivery is due: the tenant, the recipient, the address and the unit',
+  gives:
+    'when a delivery is due: the principal it delivers as, the tenant, the recipient, the address and the unit; a channel of a plugin finds its ports on the same argument',
+  caller: CHANNELS_CALLER,
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({
@@ -179,12 +220,63 @@ const channelsContract: Contract = Object.freeze({
   onError:
     'a deliver that throws or fails is a failed delivery, retried by the rules of the tenant; a name with two channels is absent, and so is a channel that does not hold or whose name is not its key',
   version: 1,
-  revision: 1,
+  revision: 2,
   keys: 'private',
   conformance: null,
   summary:
     'The channels deliveries go through: each item is one channel. Read in the scope of the tenant whose delivery is due; a channel of the deployment is locked; withdrawing waits for the deliveries in flight.',
   example: CHANNEL_EXAMPLE,
+})
+
+export const NOTIFICATION_STRATEGIES_POINT = 'notification.strategies'
+
+const STRATEGY_EXAMPLE = [
+  '{"point":"notification.strategies","key":"notes.hourly","module":"strategy.js","export":"strategy"}',
+  'strategy.js:',
+  'export function strategy() {',
+  '  const hour = 3600000',
+  '  return {',
+  '    title: "Everything once an hour",',
+  '    batches: params => [{ name: "all", boundMs: hour }],',
+  '    batchOf: (params, entry) => "all",',
+  '    validate: (params, ceiling) => ({ kind: "usable" }),',
+  '    plan: view => ({',
+  '      remind: Date.parse(view.now) % hour === 0 ? view.pending.map(entry => entry.id) : [],',
+  '      askAgainAt: new Date((Math.floor(Date.parse(view.now) / hour) + 1) * hour).toISOString(),',
+  '    }),',
+  '  }',
+  '}',
+].join('\n')
+
+const strategiesContract: Contract = Object.freeze({
+  name: NOTIFICATION_STRATEGIES_POINT,
+  title: '注意力策略种类',
+  tree: 'server',
+  arity: 'keyed-one',
+  keyFrom: null,
+  key: 'the name of the kind, <domain>.<name>',
+  gives: 'validate: the params and the wake ceiling; plan: the view of one recipient',
+  item: Object.freeze({
+    kind: 'pure',
+    fields: Object.freeze({
+      title: 'string',
+      batches: 'function',
+      batchOf: 'function',
+      validate: 'function',
+      plan: 'function',
+    }),
+  }),
+  resolve: 'conflict',
+  binding: 'run',
+  onError:
+    'a kind that throws, times out or answers out of shape leaves the recipient on the default strategy this time; a name with two kinds is absent, and so is an item that is no kind',
+  version: 1,
+  revision: 1,
+  keys: 'public',
+  conformance: null,
+  example: STRATEGY_EXAMPLE,
+  summary:
+    'The attention strategy kinds: each item answers which pending notifications of one recipient to remind now, by pure functions. Read in the scope of the tenant for each recipient it is asked about; the official notification.tiered is locked.',
 })
 
 function entryOf(point: string, key: string, item: object, by: Instance): Entry {
@@ -246,12 +338,15 @@ export function sourcesOn(tree: Pick<DynamisService, 'registry'>, scopeOf: Scope
       if (one === 'none') return { kind: 'absent' }
       return one === 'two' || one === 'unread'
         ? { kind: 'unreadable' }
-        : { kind: 'registered', declaration: one }
+        : { kind: 'registered', declaration: withPullStanding(one) }
     },
     list(tenant: TenantId): readonly SourceLookup[] {
       const read = held<SourceDeclaration>(tree, SOURCES, scopeOf(tenant))
       if (read === undefined) return [{ kind: 'unreadable' }]
-      return read.map(declaration => ({ kind: 'registered', declaration }))
+      return read.map(declaration => ({
+        kind: 'registered',
+        declaration: withPullStanding(declaration),
+      }))
     },
   }
 }
@@ -266,6 +361,37 @@ export function channelsOn(tree: Pick<DynamisService, 'registry'>, scopeOf: Scop
       return held<ChannelContribution>(tree, CHANNELS, scopeOf(tenant)) ?? []
     },
   }
+}
+
+export function strategiesOn(tree: Pick<DynamisService, 'registry'>, scopeOf: ScopeOf) {
+  return {
+    lookup(name: string, tenant: TenantId): StrategyLookup {
+      const listing = list<HostedStrategyKind>(
+        tree.registry(),
+        NOTIFICATION_STRATEGIES_POINT,
+        name,
+        scopeOf(tenant),
+      )
+      if (listing.kind !== 'read' || listing.conflicts.length > 0) return { kind: 'absent' }
+      const [one] = listing.items
+      return one !== undefined && strategyProblem(one.entry.item) === null
+        ? { kind: 'registered', strategy: one.entry.item }
+        : { kind: 'absent' }
+    },
+  }
+}
+
+export function putStrategies(
+  ctx: Context,
+  kinds: readonly (readonly [string, StrategyKind])[],
+): void {
+  const tree = ctx.get(dynamisKey) as DynamisService
+  ctx.effect(() => tree.put([declare(strategiesContract)]), 'notificationStrategies.declare')
+  for (const [name, kind] of kinds)
+    ctx.effect(
+      () => tree.put(by => [entryOf(NOTIFICATION_STRATEGIES_POINT, name, kind, by)]),
+      'notificationStrategies.register',
+    )
 }
 
 /** Puts a source on the point for the whole deployment, locked, as an effect of the caller: it leaves with the caller's scope. */
@@ -291,7 +417,7 @@ export function putChannel(ctx: Context, channel: ChannelContribution): void {
   )
 }
 
-/** The extension point `notification.sources`. Registering is the effect of the caller (IC-13). */
+/** The extension point `notification.sources`. `register` is the effect of the caller (IC-13); `registerFor` puts one in the scope of a tenant, unlocked, replaces its last one of that name, and answers how to take it back. */
 export abstract class NotificationSourcesService extends Service {
   static readonly provide = 'notificationSources'
   protected readonly tree: DynamisService
@@ -306,6 +432,8 @@ export abstract class NotificationSourcesService extends Service {
   register(declaration: SourceDeclaration): void {
     putSource(this.ctx, declaration)
   }
+
+  abstract registerFor(tenant: TenantId, declaration: SourceDeclaration): () => void
 
   abstract lookup(name: SourceName, tenant: TenantId): SourceLookup
 }
@@ -328,10 +456,11 @@ export abstract class NotificationChannelsService extends Service {
   }
 
   abstract lookup(name: ChannelName, tenant: TenantId): ChannelLookup
+  abstract placeChanged(tenant: TenantId): void
 }
 export const notificationChannelsKey = NotificationChannelsService.provide
 
-/** What this group publishes about itself: the standing items of its blocked destinations. */
+/** What this group publishes about itself: the standing items of its blocked destinations, and of the sources whose pulls failed. */
 export abstract class NotificationStandingService extends Service {
   static readonly provide = 'notificationStanding'
 
@@ -340,6 +469,7 @@ export abstract class NotificationStandingService extends Service {
   }
 
   abstract readonly blocked: (tenant: TenantId) => Promise<StandingRead>
+  abstract readonly pullTroubles: (tenant: TenantId) => Promise<StandingRead>
 }
 export const notificationStandingKey = NotificationStandingService.provide
 
@@ -355,6 +485,18 @@ export abstract class NotificationChangesService extends Service implements Noti
 }
 export const notificationChangesKey = NotificationChangesService.provide
 
+/** @owner packages/notification/notification-cordis-contract */
+export abstract class NotificationDemandService extends Service implements NotificationDemand {
+  static readonly provide = 'notificationDemand'
+
+  constructor(ctx: Context) {
+    super(ctx, NotificationDemandService.provide)
+  }
+
+  abstract readonly wanted: NotificationDemand['wanted']
+}
+export const notificationDemandKey = NotificationDemandService.provide
+
 declare module '@deepseek-ai/cordis' {
   interface Context {
     notificationSending: NotificationSendingService
@@ -364,6 +506,7 @@ declare module '@deepseek-ai/cordis' {
     notificationCatalog: NotificationCatalogService
     notificationSources: NotificationSourcesService
     notificationChanges: NotificationChangesService
+    notificationDemand: NotificationDemandService
     notificationChannels: NotificationChannelsService
     notificationStanding: NotificationStandingService
   }

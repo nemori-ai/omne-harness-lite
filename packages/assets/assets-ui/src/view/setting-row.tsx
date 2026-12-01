@@ -1,19 +1,36 @@
 import type { SettingView } from '@omne-harness/assets-protocol'
 import {
   Button,
+  Disclosure,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   FactList,
-  InlineNotice,
+  IconButton,
+  InlineConfirm,
   Input,
+  LoadingIndicator,
   LoadingState,
-  RadioGroup,
-  RadioGroupItem,
+  LockIcon,
+  MoreIcon,
+  Segmented,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  StateWord,
   Switch,
+  NoticeLine,
 } from '@omne-harness/ui-kit'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { RenderDrawer } from '@omne-harness/shell-contract'
 import {
+  createContext,
   useContext,
-  useId,
+  useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type ComponentType,
@@ -22,12 +39,27 @@ import {
 } from 'react'
 import type { CategoryGovernance } from '../model/governance.ts'
 import type { SettingsDriver } from '../model/settings-driver.ts'
-import type { Row } from '../model/settings-machine.ts'
+import type { Row, Sent } from '../model/settings-machine.ts'
+import { NUMBER } from '../model/create-body.ts'
 import { assetsControl } from '../model/points.ts'
+import {
+  effectiveText,
+  enumLabelOf,
+  heldSent,
+  LOCK_REASON,
+  shownPick,
+  shownValue,
+  secretWordShown,
+  sentValue,
+  shownSwitch,
+  sourceLine,
+  waitsToReadAsPermission,
+  waiting,
+} from '../model/setting-display.ts'
 import { controlOf, valueKindOf, type ValueControl } from '../model/value-control.ts'
 import { assetsSetting, assetsSettingControl } from '../parts.ts'
 import { ControlDrawContext } from './control-draw.ts'
-import { NoticeLine } from './notice.tsx'
+import { WriteReceipt } from './write-receipt.tsx'
 import { Facts, hasOwn } from './setting-facts.tsx'
 
 type RowActions = Pick<
@@ -54,6 +86,8 @@ export function boundRow(drawer: RenderDrawer) {
 }
 type Choice = Readonly<{ value: string; label: string; description?: string }>
 
+const SetPresent = createContext<(present: boolean) => void>(() => undefined)
+
 const NO_CONTROL: ValueControl = { kind: 'none' }
 
 function controlFor(view: SettingView): ValueControl {
@@ -62,202 +96,406 @@ function controlFor(view: SettingView): ValueControl {
 
 function choicesOf(view: SettingView, control: ValueControl): readonly Choice[] | null {
   if (view.kind === 'permission') return view.choices
-  return control.kind === 'pick' ? control.values.map(value => ({ value, label: value })) : null
+  if (view.kind !== 'ordinary' || control.kind !== 'pick') return null
+  return control.values.map(value => {
+    const named = enumLabelOf(view, { kind: 'string', value })
+    return named === undefined
+      ? { value, label: value }
+      : { value, label: named.title, description: named.description }
+  })
 }
 
-function ownText(view: SettingView): string | null {
-  if (view.kind === 'permission') return view.own
-  if (view.kind !== 'ordinary' || view.own.kind !== 'set') return null
-  return view.own.value.kind === 'string' ? view.own.value.value : null
+const busyOf = (row: Row): boolean =>
+  row.read.kind !== 'read' || row.write.kind === 'submitting' || row.write.kind === 'unknown'
+
+const sentKind = (row: Row): Sent['request']['kind'] | null => heldSent(row)?.request.kind ?? null
+
+/** What the person typed or flipped, dropped once the item is read at another revision. */
+function useDraft<T>(revision: string): readonly [T | undefined, (value: T) => void] {
+  const [draft, setDraft] = useState<Readonly<{ revision: string; value: T }> | null>(null)
+  const value = draft !== null && draft.revision === revision ? draft.value : undefined
+  return [value, (next: T) => setDraft({ revision, value: next })]
 }
 
-function ownSwitch(view: SettingView): boolean | null {
-  if (view.kind !== 'ordinary' || view.own.kind !== 'set') return null
-  return view.own.value.kind === 'boolean' ? view.own.value.value : null
+export function RowView({ row, driver }: Props): JSX.Element | null {
+  return waitsToReadAsPermission(row.view) ? null : <ShownRow row={row} driver={driver} />
 }
 
-export function RowView({ row, driver }: Props): JSX.Element {
+function ShownRow({ row, driver }: Props): JSX.Element {
   const view = row.view
   const { title, purpose } = view.declaration
-  const reading = row.read.kind === 'reading'
+  const failed = row.read.kind === 'failed'
+  const control = useRef<HTMLDivElement>(null)
+  const cleared = useRef(false)
+  const own = hasOwn(view)
+  const [pressable, setPressable] = useState(false)
+  useEffect(() => {
+    if (own || !cleared.current) return
+    cleared.current = false
+    if (document.activeElement !== null && document.activeElement !== document.body) return
+    focusControl(control.current)
+  }, [own])
   return (
-    <li className="assets-setting" data-kind={view.kind} {...assetsSetting.props}>
-      <div className="assets-setting-main">
-        <div className="assets-setting-head">
-          <h4 className="assets-setting-title">{title}</h4>
+    <li
+      className="assets-setting"
+      data-kind={view.kind}
+      data-setting-item={view.item}
+      tabIndex={-1}
+      {...assetsSetting.props}
+    >
+      <div className="assets-setting-grid">
+        <div className="assets-setting-main">
+          <div className="assets-setting-head">
+            <h4 className="assets-setting-title">{title}</h4>
+          </div>
+          <p className="assets-setting-purpose">{purpose}</p>
         </div>
-        <p className="assets-setting-purpose">{purpose}</p>
-        {row.read.kind === 'failed' ? null : (
-          <FactList aria-busy={reading}>
-            <Facts view={view} />
-          </FactList>
+        {failed ? null : (
+          <div
+            ref={control}
+            className="assets-setting-control"
+            aria-busy={busyOf(row)}
+            {...assetsSettingControl.props}
+          >
+            <SetPresent.Provider value={setPressable}>
+              <Controls row={row} driver={driver} />
+            </SetPresent.Provider>
+            <div className="assets-setting-foot">
+              {pressable ? <WriteReceipt write={row.write} /> : null}
+              <Source row={row} />
+              <ClearMenu
+                row={row}
+                driver={driver}
+                onClear={() => {
+                  cleared.current = true
+                }}
+              />
+            </div>
+          </div>
         )}
-      </div>
-      {row.read.kind === 'failed' ? null : (
-        <div className="assets-setting-control" {...assetsSettingControl.props}>
-          <Controls key={view.revision} row={row} driver={driver} />
+        {failed ? null : (
+          <Disclosure label="详情" className="assets-setting-detail">
+            <FactList>
+              <Facts view={view} />
+            </FactList>
+          </Disclosure>
+        )}
+        <div className="assets-setting-notice">
+          {row.read.kind === 'failed' ? (
+            <NoticeLine
+              notice={row.read.notice}
+              action={{ label: '重试', onClick: () => driver.retryRow(row.key) }}
+            />
+          ) : null}
+          <WriteLine row={row} driver={driver} />
         </div>
-      )}
-      <div className="assets-setting-notice">
-        {row.read.kind === 'failed' ? (
-          <NoticeLine
-            notice={row.read.notice}
-            action={{ label: '重试', onClick: () => driver.retryRow(row.key) }}
-          />
-        ) : null}
-        {reading ? <LoadingState label="正在读取这一项……" /> : null}
-        <WriteLine row={row} driver={driver} />
       </div>
     </li>
+  )
+}
+
+/** Where the value comes from; while the item is read again apart from a write of its own, that wait. */
+function Source({ row }: { readonly row: Row }): JSX.Element {
+  const rereading = row.read.kind === 'reading' && heldSent(row) === null
+  return rereading ? (
+    <p className="assets-setting-source">
+      <LoadingState label="正在读取这一项……" />
+    </p>
+  ) : (
+    <p className="assets-setting-source">{sourceLine(row.view)}</p>
+  )
+}
+
+const FOCUS_ORDER = [
+  '[data-segment][aria-pressed="true"]',
+  '[data-segment]',
+  '[role="combobox"]',
+  'input',
+  'button',
+]
+const SEGMENTS_MOST = 4
+
+/** After the ⋯ goes with a clear, focus lands on what now shows the value. */
+function focusControl(control: HTMLElement | null): void {
+  for (const selector of FOCUS_ORDER) {
+    const target = control?.querySelector<HTMLElement>(`${selector}:not(:disabled)`)
+    if (target !== null && target !== undefined) return target.focus({ preventScroll: true })
+  }
+}
+
+function ClearMenu({
+  row,
+  driver,
+  onClear,
+}: Props & { readonly onClear: () => void }): JSX.Element | null {
+  const more = useRef<HTMLButtonElement>(null)
+  const arming = useRef(false)
+  const view = row.view
+  if (view.editable.kind !== 'yes' || !hasOwn(view)) return null
+  const busy = busyOf(row)
+  return (
+    <InlineConfirm
+      className="assets-setting-clear"
+      tone="default"
+      undoable
+      size="compact"
+      confirmLabel="清除"
+      consequence={`清除之后：${view.declaration.clearEffect}`}
+      pending={sentKind(row) === 'clear' && waiting(row)}
+      onConfirm={() => {
+        if (busy) return
+        onClear()
+        driver.clear(row.key)
+      }}
+      restFocus={more}
+      rest={arm => (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <IconButton ref={more} label="更多" size="icon-compact" aria-busy={busy}>
+              <MoreIcon aria-hidden="true" />
+            </IconButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={event => {
+              if (arming.current) event.preventDefault()
+              arming.current = false
+            }}
+          >
+            <DropdownMenuItem
+              onSelect={() => {
+                arming.current = true
+                arm()
+              }}
+            >
+              清除
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    />
   )
 }
 
 function Choices({
   title,
   choices,
-  pick,
+  row,
   onPick,
-  busy,
 }: {
   readonly title: string
   readonly choices: readonly Choice[]
-  readonly pick: string | null
+  readonly row: Row
   readonly onPick: (value: string) => void
-  readonly busy: boolean
 }): JSX.Element {
-  const group = useId()
+  const shown = shownPick(row)
+  const pending = waiting(row) && sentKind(row) !== 'clear'
+  const busy = busyOf(row)
+  const pick = (value: string): void => {
+    if (!busy && value !== shown) onPick(value)
+  }
+  const labelOf = (choice: Choice) => (
+    <span className="assets-setting-choice-label">
+      {choice.label}
+      {pending && choice.value === shown ? <LoadingIndicator size="sm" /> : null}
+    </span>
+  )
+  const current = choices.find(choice => choice.value === shown)
+  const label = `${title}：挑一档`
   return (
-    <fieldset className="assets-setting-choices" disabled={busy}>
-      <legend>{title}：挑一档</legend>
-      <RadioGroup name={group} value={pick ?? ''} onValueChange={onPick} disabled={busy}>
-        {choices.map(choice => (
-          <label key={choice.value} className="assets-setting-choice">
-            <RadioGroupItem value={choice.value} aria-label={choice.label} />
-            <span className="assets-setting-choice-label">{choice.label}</span>
-            {choice.description === undefined ? null : (
-              <span className="assets-setting-choice-text">{choice.description}</span>
-            )}
-          </label>
-        ))}
-      </RadioGroup>
-    </fieldset>
+    <div className="assets-setting-choices" aria-busy={pending}>
+      {choices.length <= SEGMENTS_MOST ? (
+        <Segmented
+          label={label}
+          value={shown ?? ''}
+          onValueChange={pick}
+          options={choices.map(choice => ({
+            value: choice.value,
+            label: labelOf(choice),
+            ...(choice.description === undefined ? {} : { hint: choice.description }),
+          }))}
+        />
+      ) : (
+        <Select value={shown ?? ''} onValueChange={pick}>
+          <SelectTrigger size="sm" aria-label={label}>
+            <SelectValue placeholder="挑一档">
+              {current === undefined ? null : labelOf(current)}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {choices.map(choice => (
+              <SelectItem key={choice.value} value={choice.value}>
+                <span className="assets-setting-option">
+                  {choice.label}
+                  {choice.description === undefined ? null : (
+                    <span className="assets-setting-option-text">{choice.description}</span>
+                  )}
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      {current?.description === undefined ? null : (
+        <p className="assets-setting-choice-text">{current.description}</p>
+      )}
+    </div>
   )
 }
 
-function SwitchPick({
-  title,
-  on,
-  busy,
-  onPick,
+/** The press that writes, with its wait inside it; its receipt is on the line under it. */
+function SetButton({
+  row,
+  disabled,
+  onPress,
 }: {
-  readonly title: string
-  readonly on: boolean | null
-  readonly busy: boolean
-  readonly onPick: (on: boolean) => void
+  readonly row: Row
+  readonly disabled: boolean
+  readonly onPress?: () => void
 }): JSX.Element {
+  const pending = sentKind(row) !== 'clear' && sentKind(row) !== null && waiting(row)
+  const present = useContext(SetPresent)
+  useEffect(() => {
+    present(true)
+    return () => present(false)
+  }, [present])
   return (
-    <label className="assets-setting-switch">
-      <Switch
-        checked={on === true}
-        disabled={busy}
-        onCheckedChange={onPick}
-        aria-label={`${title}：开或关`}
-      />
-      <span>{on === true ? '开' : '关'}</span>
-    </label>
+    <Button
+      type={onPress === undefined ? 'submit' : 'button'}
+      disabled={disabled}
+      aria-busy={busyOf(row)}
+      onClick={event => {
+        if (busyOf(row)) event.preventDefault()
+        else onPress?.()
+      }}
+    >
+      {pending ? <LoadingIndicator size="sm" /> : null}
+      设置
+    </Button>
   )
 }
 
-function TextValue({
-  title,
-  own,
-  busy,
-  onSubmit,
-}: {
-  readonly title: string
-  readonly own: string | null
-  readonly busy: boolean
-  readonly onSubmit: (text: string) => void
-}): JSX.Element {
-  const [typed, setTyped] = useState(own ?? '')
-  const unchanged = typed === '' || typed === own
+function SwitchPick({ row, driver }: Props): JSX.Element {
+  const view = row.view
+  const on = shownSwitch(row) ?? false
+  const pending = waiting(row) && sentKind(row) === 'set-value'
+  return (
+    <div className="assets-setting-value">
+      <label className="assets-setting-switch">
+        <Switch
+          checked={on}
+          aria-busy={busyOf(row)}
+          onCheckedChange={next => {
+            if (!busyOf(row) && next !== on)
+              driver.setValue(row.key, { kind: 'boolean', value: next })
+          }}
+          aria-label={`${view.declaration.title}：开或关`}
+        />
+        <span>{on ? '开' : '关'}</span>
+        {pending ? <LoadingIndicator size="sm" /> : null}
+      </label>
+    </div>
+  )
+}
+
+function TextValue({ row, driver }: Props): JSX.Element {
+  const view = row.view
+  const [typed, type] = useDraft<string>(view.revision)
+  const shown = effectiveText(view) ?? ''
+  const text = typed ?? shown
   return (
     <form
       className="assets-setting-value"
       onSubmit={event => {
         event.preventDefault()
-        if (!busy && !unchanged) onSubmit(typed)
+        if (!busyOf(row) && text !== '' && text !== shown)
+          driver.setValue(row.key, { kind: 'string', value: text })
       }}
     >
       <Input
-        aria-label={`${title}：填一个值`}
-        value={typed}
-        disabled={busy}
-        onChange={event => setTyped(event.target.value)}
+        aria-label={`${view.declaration.title}：填一个值`}
+        value={text}
+        readOnly={busyOf(row)}
+        onChange={event => type(event.target.value)}
       />
-      <Button type="submit" disabled={busy || unchanged}>
-        设置
-      </Button>
+      <SetButton row={row} disabled={text === '' || text === shown} />
     </form>
   )
 }
 
-function SecretInput({
-  title,
-  busy,
-  onSubmit,
-}: {
-  readonly title: string
-  readonly busy: boolean
-  readonly onSubmit: (secret: string) => void
-}): JSX.Element {
-  const [typed, setTyped] = useState('')
+function NumberValue({ row, driver }: Props): JSX.Element {
+  const view = row.view
+  const [typed, type] = useDraft<string>(view.revision)
+  const set = view.kind === 'ordinary' && view.effective.value.kind === 'set'
+  const value = set ? view.effective.value.value : null
+  const shown = value?.kind === 'number' ? value.lexeme : ''
+  const lexeme = (typed ?? shown).trim()
+  const ready = NUMBER.test(lexeme) && lexeme !== shown
   return (
     <form
-      className="assets-setting-secret"
+      className="assets-setting-value"
       onSubmit={event => {
         event.preventDefault()
-        if (busy || typed === '') return
-        const secret = typed
-        setTyped('')
-        onSubmit(secret)
+        if (!busyOf(row) && ready) driver.setValue(row.key, { kind: 'number', lexeme })
       }}
     >
       <Input
-        className="assets-setting-secret-input"
-        type="password"
-        autoComplete="off"
-        aria-label={`${title}：输入秘密`}
-        value={typed}
-        disabled={busy}
-        onChange={event => setTyped(event.target.value)}
+        aria-label={`${view.declaration.title}：填一个数`}
+        inputMode="decimal"
+        value={typed ?? shown}
+        readOnly={busyOf(row)}
+        onChange={event => type(event.target.value)}
       />
-      <Button type="submit" disabled={busy || typed === ''}>
-        设置
-      </Button>
+      {view.kind === 'ordinary' && view.unit !== undefined ? (
+        <span className="assets-setting-unit">{view.unit}</span>
+      ) : null}
+      <SetButton row={row} disabled={!ready} />
     </form>
   )
 }
 
-const busyOf = (row: Row): boolean =>
-  row.read.kind !== 'read' || row.write.kind === 'submitting' || row.write.kind === 'unknown'
-
-function Actions({ row, driver, children }: Props & { readonly children: ReactNode }) {
+function SecretInput({ row, driver }: Props): JSX.Element | null {
+  const [typed, setTyped] = useState('')
   const view = row.view
+  if (view.kind !== 'secret') return null
   return (
     <>
-      <div className="assets-setting-actions">
-        {children}
-        <Button
-          variant="outline"
-          disabled={busyOf(row) || !hasOwn(view)}
-          onClick={() => driver.clear(row.key)}
-        >
-          清除
-        </Button>
-      </div>
-      <p className="assets-setting-clear-effect">清除之后：{view.declaration.clearEffect}</p>
+      {secretWordShown(view) ? <StateWord state={view.own} /> : null}
+      <form
+        className="assets-setting-secret"
+        onSubmit={event => {
+          event.preventDefault()
+          if (busyOf(row) || typed === '') return
+          const secret = typed
+          setTyped('')
+          driver.setSecret(row.key, secret)
+        }}
+      >
+        <Input
+          className="assets-setting-secret-input"
+          type="password"
+          autoComplete="off"
+          aria-label={`${view.declaration.title}：输入秘密`}
+          value={typed}
+          readOnly={busyOf(row)}
+          onChange={event => setTyped(event.target.value)}
+        />
+        <SetButton row={row} disabled={typed === ''} />
+      </form>
     </>
+  )
+}
+
+function Locked({ view }: { readonly view: SettingView }): JSX.Element | null {
+  if (view.editable.kind === 'yes') return null
+  return (
+    <div className="assets-setting-locked">
+      <p className="assets-setting-locked-value">{shownValue(view)}</p>
+      <p className="assets-setting-lock">
+        <LockIcon aria-hidden="true" />
+        {LOCK_REASON[view.editable.reason]}
+      </p>
+    </div>
   )
 }
 
@@ -265,108 +503,74 @@ function Actions({ row, driver, children }: Props & { readonly children: ReactNo
 function Controls({ row, driver }: Props): ReactNode {
   const drawer = useContext(ControlDrawContext)
   const view = row.view
-  const [changed, setChanged] = useState<JsonValue | undefined>(undefined)
+  const [changed, change] = useDraft<JsonValue>(view.revision)
   const own = (): ReactNode => <OwnControls row={row} driver={driver} />
   if (drawer === null || view.kind !== 'ordinary' || view.editable.kind !== 'yes') return own()
   const kind = valueKindOf(view.valueSchema)
   if (kind === null) return own()
-  const busy = busyOf(row)
+  const ownValue = view.own.kind === 'set' ? view.own.value : undefined
+  const flips = kind === 'boolean'
   const subject = {
     title: view.declaration.title,
     schema: view.valueSchema,
-    value: changed ?? (view.own.kind === 'set' ? view.own.value : undefined),
-    disabled: busy,
-    change: setChanged,
+    value: flips ? (sentValue(row) ?? ownValue) : (changed ?? ownValue),
+    disabled: busyOf(row),
+    change: flips
+      ? (value: JsonValue) => {
+          if (!busyOf(row)) driver.setValue(row.key, value)
+        }
+      : change,
   }
-  return assetsControl.draw(drawer, kind, subject, own, drawn => (
-    <>
-      {drawn}
-      <Actions row={row} driver={driver}>
-        <Button
-          disabled={busy || changed === undefined}
-          onClick={() => {
+  return assetsControl.draw(drawer, kind, subject, own, drawn =>
+    flips ? (
+      drawn
+    ) : (
+      <>
+        {drawn}
+        <SetButton
+          row={row}
+          disabled={changed === undefined}
+          onPress={() => {
             if (changed !== undefined) driver.setValue(row.key, changed)
           }}
-        >
-          设置
-        </Button>
-      </Actions>
-    </>
-  ))
+        />
+      </>
+    ),
+  )
 }
 
-function OwnControls({ row, driver }: Props): JSX.Element | null {
+function OwnControls({ row, driver }: Props): ReactNode {
   const view = row.view
-  const own = ownText(view)
+  if (view.editable.kind !== 'yes') return <Locked view={view} />
   const control = controlFor(view)
   const choices = choicesOf(view, control)
-  const [pick, setPick] = useState<string | null>(choices === null ? null : own)
-  const ownOn = ownSwitch(view)
-  const [on, setOn] = useState(ownOn)
-  if (view.editable.kind !== 'yes') return null
-  const title = view.declaration.title
-  const busy = busyOf(row)
-  const submitPick = (value: string) =>
-    view.kind === 'permission'
-      ? driver.set(row.key, value)
-      : driver.setValue(row.key, { kind: 'string', value })
-  return (
-    <>
-      {choices === null ? null : (
-        <Choices title={title} choices={choices} pick={pick} onPick={setPick} busy={busy} />
-      )}
-      {control.kind === 'text' ? (
-        <TextValue
-          title={title}
-          own={own}
-          busy={busy}
-          onSubmit={text => driver.setValue(row.key, { kind: 'string', value: text })}
-        />
-      ) : null}
-      {control.kind === 'switch' ? (
-        <SwitchPick title={title} on={on} busy={busy} onPick={setOn} />
-      ) : null}
-      {view.kind === 'secret' ? (
-        <SecretInput
-          title={title}
-          busy={busy}
-          onSubmit={secret => driver.setSecret(row.key, secret)}
-        />
-      ) : null}
-      <Actions row={row} driver={driver}>
-        {choices === null && control.kind !== 'switch' ? null : (
-          <Button
-            disabled={
-              busy ||
-              (choices === null ? on === null || on === ownOn : pick === null || pick === own)
-            }
-            onClick={() => {
-              if (choices !== null && pick !== null) submitPick(pick)
-              if (choices === null && on !== null)
-                driver.setValue(row.key, { kind: 'boolean', value: on })
-            }}
-          >
-            设置
-          </Button>
-        )}
-      </Actions>
-    </>
-  )
+  if (choices !== null)
+    return (
+      <Choices
+        title={view.declaration.title}
+        choices={choices}
+        row={row}
+        onPick={value =>
+          view.kind === 'permission'
+            ? driver.set(row.key, value)
+            : driver.setValue(row.key, { kind: 'string', value })
+        }
+      />
+    )
+  if (view.kind === 'secret') return <SecretInput row={row} driver={driver} />
+  if (control.kind === 'text') return <TextValue row={row} driver={driver} />
+  if (control.kind === 'switch') return <SwitchPick row={row} driver={driver} />
+  if (control.kind === 'number') return <NumberValue row={row} driver={driver} />
+  return <p className="assets-setting-locked-value">{shownValue(view)}</p>
 }
 
 function WriteLine({ row, driver }: Props): JSX.Element | null {
   const write = row.write
   switch (write.kind) {
     case 'none':
-      return null
     case 'submitting':
-      return <LoadingState label="正在提交……" />
     case 'succeeded':
-      return (
-        <InlineNotice tone="good">
-          <p>{write.change === 'written' ? '已写入。' : '和这一层原有的一样，没有变化。'}</p>
-        </InlineNotice>
-      )
+      return null
     case 'refused':
     case 'unconfirmed':
       return <NoticeLine notice={write.notice} />

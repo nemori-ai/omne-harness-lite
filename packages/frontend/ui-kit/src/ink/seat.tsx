@@ -78,6 +78,8 @@ function watchBox(element: HTMLElement, changed: () => void): () => void {
     arm(1)
   })
   resized.observe(element)
+  const row = element.closest(SEAT_ROW)
+  if (row !== null) resized.observe(row)
   arm(1)
   return () => {
     resized.disconnect()

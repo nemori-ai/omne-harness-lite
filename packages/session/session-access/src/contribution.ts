@@ -22,7 +22,7 @@ import { retryRun } from './retry-run.ts'
 import { reloadSession } from './reload-session.ts'
 import { backgroundCall, listBackgroundCalls } from './background-calls.ts'
 import { readModelSelection, selectModel } from './select-model.ts'
-import { readWorkspaceSelection, selectWorkspace } from './select-workspace.ts'
+import { readResourceSelection, selectResource } from './select-resource.ts'
 import { readLoopSelection, selectLoop } from './select-loop.ts'
 import { stopCall } from './stop-call.ts'
 import { archiveSession, unarchiveSession } from './archive.ts'
@@ -31,7 +31,8 @@ import type {
   PrincipalFacts,
   ModelTargets,
   WorkspaceTargets,
-  WorkspaceSelections,
+  ResourceSelections,
+  DrbTargets,
   LoopSelections,
   LoopTargets,
   RunFailureCauses,
@@ -57,7 +58,8 @@ export type SessionContributionInput = Readonly<{
   causes: () => RunFailureCauses | undefined
   modelTargets: () => ModelTargets | undefined
   workspaceTargets: () => WorkspaceTargets | undefined
-  workspaceSelections: () => WorkspaceSelections | undefined
+  drbTargets: () => DrbTargets | undefined
+  resourceSelections: () => ResourceSelections | undefined
   loopTargets: () => LoopTargets | undefined
   loopSelections: () => LoopSelections | undefined
   permissionModes: () => SessionPermissionModes | undefined
@@ -171,7 +173,8 @@ export function createSessionContribution(
     modes: input.permissionModes,
     targets: input.modelTargets,
     workspaces: input.workspaceTargets,
-    selections: input.workspaceSelections,
+    drbs: input.drbTargets,
+    selections: input.resourceSelections,
     loops: input.loopTargets,
     loopSelections: input.loopSelections,
   }
@@ -193,9 +196,8 @@ export function createSessionContribution(
       'stop-call': (call, body) => stopCall(held, call.principal, body),
       'select-model': (call, body) => selectModel(held, call.principal, body),
       'read-model-selection': (call, body) => readModelSelection(held, call.principal, body),
-      'select-workspace': (call, body) => selectWorkspace(held, call.principal, body),
-      'read-workspace-selection': (call, body) =>
-        readWorkspaceSelection(held, call.principal, body),
+      'select-resource': (call, body) => selectResource(held, call.principal, body),
+      'read-resource-selection': (call, body) => readResourceSelection(held, call.principal, body),
       'select-loop': (call, body) => selectLoop(held, call.principal, body),
       'read-loop-selection': (call, body) => readLoopSelection(held, call.principal, body),
       'retry-run': (call, body) => retryRun(held, call.principal, body),

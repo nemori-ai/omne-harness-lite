@@ -1,4 +1,5 @@
 import {
+  ActionTooltip,
   AddIcon,
   Ago,
   Button,
@@ -10,9 +11,19 @@ import {
   useAgeClock,
   type StateLabel,
   RetryIcon,
+  useMotionCue,
+  useReducedMotion,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
-import { useCallback, useContext, useState, useSyncExternalStore } from 'react'
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import type { SessionDriver } from '../model/session-driver.ts'
 import {
   arrange,
@@ -25,7 +36,6 @@ import {
   type RelationFilter,
   type SessionList,
 } from '../model/session-list.ts'
-import { createInFlight } from '../model/session-machine.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import type { WorkspaceSelectionStore } from '../model/workspace-selection.ts'
 import { ReadOnEnd } from './read-on-end.tsx'
@@ -33,6 +43,7 @@ import { useNewSessionWorkspace } from './workspace-selection.tsx'
 import { useSession } from './use-session.ts'
 import { sessionList, sessionListItem, sessionListNew } from '../parts.ts'
 import { PartDrawContext } from './part-draw.ts'
+import { ComposerKeysContext } from './composer.tsx'
 
 export type SessionListPanelProps = Readonly<{
   workspaces: SessionWorkspaces
@@ -68,6 +79,34 @@ export function SessionListPanel({
   )
 }
 
+export function SessionListRail({
+  workspaces,
+  scope,
+  onShow,
+}: Pick<SessionListPanelProps, 'workspaces' | 'scope'> & { readonly onShow: () => void }) {
+  const handle = useSession(workspaces, scope)
+  const key = useContext(ComposerKeysContext)?.keyOf('session.new') ?? null
+  const driver = handle.kind === 'ready' ? handle.driver : null
+  return (
+    <ActionTooltip label={key === null ? '新建会话' : `新建会话（${key}）`} side="right">
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="新建会话"
+        className="omne-sessions-new-rail"
+        {...sessionListNew.props}
+        disabled={driver === null}
+        onClick={() => {
+          driver?.createSession()
+          onShow()
+        }}
+      >
+        <AddIcon aria-hidden="true" />
+      </Button>
+    </ActionTooltip>
+  )
+}
+
 function Panel({
   driver,
   places,
@@ -92,24 +131,30 @@ function Panel({
   const place = useNewSessionWorkspace(places, tenant)
   return (
     <div className="omne-session-sidebar" {...sessionList.props}>
-      <Button
-        variant="ghost"
-        className="omne-sessions-new"
-        {...sessionListNew.props}
-        disabled={state.kind === 'creating'}
-        onClick={() => {
-          driver.createSession(place.workspace === undefined ? {} : { workspace: place.workspace })
-          onShow()
-        }}
-      >
-        <AddIcon aria-hidden="true" />
-        <span>新建会话</span>
-      </Button>
-      {place.picker}
+      <div className="omne-sessions-new-row">
+        <Button
+          variant="ghost"
+          className="omne-sessions-new"
+          {...sessionListNew.props}
+          disabled={state.kind === 'creating'}
+          onClick={() => {
+            driver.createSession(place.resource === undefined ? {} : { resource: place.resource })
+            onShow()
+          }}
+        >
+          <AddIcon aria-hidden="true" />
+          <span>新建会话</span>
+          {place.place === null ? null : (
+            <span className="omne-sessions-new-place" aria-hidden="true">
+              {place.place}
+            </span>
+          )}
+        </Button>
+        {place.picker}
+      </div>
       <SessionListView
         list={list}
         current={current}
-        locked={createInFlight(state)}
         onOpen={session => {
           driver.openSession(session)
           onShow()
@@ -136,22 +181,33 @@ const RELATIONS: readonly { value: RelationFilter; label: string }[] = [
   { value: 'child', label: '子会话' },
   { value: 'handoff', label: '交接而来' },
 ]
+const RELATION_NAME: Readonly<Record<RelationFilter, string>> = {
+  all: '会话',
+  main: '主会话',
+  child: '子会话',
+  handoff: '交接而来的会话',
+}
 
 function SessionRow({
   item,
   level,
   now,
   current,
-  locked,
+  arriving,
+  onNode,
   onOpen,
 }: {
   readonly item: ListedSession
   readonly level: number
   readonly now: number
   readonly current: boolean
-  readonly locked: boolean
+  readonly arriving: boolean
+  readonly onNode: (node: HTMLLIElement | null) => void
   readonly onOpen: () => void
 }) {
+  const node = useRef<HTMLLIElement | null>(null)
+  const reduced = useReducedMotion()
+  useMotionCue(node, item.session, { kind: 'content', initial: arriving, disabled: !reduced })
   const lifecycle = LIFECYCLE[item.lifecycle]
   const at = item.lastActivityAt
   const marks = [
@@ -168,7 +224,6 @@ function SessionRow({
       data-control="row"
       data-selected={current}
       aria-current={current ? 'true' : undefined}
-      disabled={locked}
       onClick={onOpen}
     >
       <span className="omne-session-item-title">{sessionName(item)}</span>
@@ -185,7 +240,12 @@ function SessionRow({
   )
   return (
     <li
+      ref={element => {
+        node.current = element
+        onNode(element)
+      }}
       data-level={level}
+      data-arriving={arriving || undefined}
       style={{ paddingInlineStart: `calc(${String(level)} * var(--omne-space-block))` }}
     >
       {drawer === null
@@ -196,7 +256,7 @@ function SessionRow({
 }
 
 // With rows on screen, reading the first page again after an activity draws nothing: only the first read and a read
-// the person asked for are loading states.
+// the person asked for are loading states, and only once the read has taken longer than an entrance.
 function ListState({
   list,
   driver,
@@ -250,35 +310,111 @@ function ListEnd({
   )
 }
 
+function useArriving(sessions: readonly string[]): ReadonlySet<string> {
+  const key = sessions.join('\n')
+  const [seen, setSeen] = useState<{ key: string; arriving: ReadonlySet<string> }>(() => ({
+    key,
+    arriving: new Set(),
+  }))
+  if (seen.key !== key) {
+    const before = new Set(seen.key === '' ? [] : seen.key.split('\n'))
+    const last = sessions.findLastIndex(session => before.has(session))
+    const fresh = sessions.filter((session, at) => at < last && !before.has(session))
+    setSeen({
+      key,
+      arriving: fresh.length === 0 ? seen.arriving : new Set([...seen.arriving, ...fresh]),
+    })
+  }
+  return seen.arriving
+}
+
+function useMakeRoom(
+  nodes: ReadonlyMap<string, HTMLElement>,
+  arriving: ReadonlySet<string>,
+  reduced: boolean,
+): void {
+  const made = useRef(arriving)
+  useLayoutEffect(() => {
+    const before = made.current
+    made.current = arriving
+    if (arriving === before || reduced) return
+    for (const session of arriving) {
+      if (before.has(session)) continue
+      const row = nodes.get(session)
+      const body = row?.querySelector<HTMLElement>('[data-glide-row]') ?? row
+      if (body === undefined || typeof body.animate !== 'function') continue
+      const style = getComputedStyle(body)
+      const room = milliseconds(style.getPropertyValue('--omne-motion-layout'))
+      const rise = milliseconds(style.getPropertyValue('--omne-motion-enter'))
+      const easing = style.getPropertyValue('--omne-motion-ease-enter').trim()
+      if (!(room > 0) || !(rise > 0) || easing === '') continue
+      const open = { height: `${String(body.offsetHeight)}px`, paddingBlock: style.paddingBlock }
+      body.animate(
+        [
+          {
+            height: '0px',
+            paddingBlock: '0px',
+            opacity: 0,
+            translate: '0 var(--omne-motion-travel)',
+            easing,
+          },
+          {
+            ...open,
+            opacity: 0,
+            translate: '0 var(--omne-motion-travel)',
+            offset: room / (room + rise),
+            easing,
+          },
+          { ...open, opacity: 1, translate: '0 0' },
+        ],
+        { duration: room + rise },
+      )
+    }
+  }, [nodes, arriving, reduced])
+}
+
+function milliseconds(token: string): number {
+  const value = token.trim()
+  return Number.parseFloat(value) * (value.endsWith('ms') ? 1 : 1000)
+}
+
 export function SessionListView({
   list,
   current,
-  locked,
   onOpen,
   driver,
 }: {
   readonly list: SessionList
   readonly current: string | null
-  readonly locked: boolean
   readonly onOpen: (session: string) => void
   readonly driver: SessionDriver
 }) {
   const shown = shownBy(list)
   const sessions = shown?.sessions ?? []
-  const [relation, setRelation] = useState<RelationFilter>('all')
+  const [chosen, setRelation] = useState<RelationFilter>('all')
+  const related = sessions.some(item => relationOf(item) !== 'main')
+  const relation = related ? chosen : 'all'
   const rows = arrange(sessions, relation)
+  const more = list.kind === 'read' && list.page.next !== null ? list.page : null
+  useEffect(() => {
+    if (relation !== 'all' && rows.length === 0 && more !== null) driver.loadMoreSessions()
+  }, [driver, relation, rows.length, more])
   // One clock for the list, so every row's age is read against the same instant.
   const now = useAgeClock(rows.length > 0)
+  const arriving = useArriving(sessions.map(item => item.session))
+  const [nodes] = useState(() => new Map<string, HTMLElement>())
+  const reduced = useReducedMotion()
+  useMakeRoom(nodes, arriving, reduced)
   return (
     <nav className="omne-sessions" aria-label="会话列表">
-      {sessions.length === 0 ? null : (
+      {related ? (
         <Segmented
           value={relation}
           onValueChange={setRelation}
           options={RELATIONS}
           label="按关系看"
         />
-      )}
+      ) : null}
       {rows.length === 0 ? null : (
         <GlideMenu>
           <ul className="omne-session-items">
@@ -289,15 +425,21 @@ export function SessionListView({
                 level={level}
                 now={now}
                 current={item.session === current}
-                locked={locked}
+                arriving={arriving.has(item.session)}
+                onNode={element => {
+                  if (element === null) nodes.delete(item.session)
+                  else nodes.set(item.session, element)
+                }}
                 onOpen={() => onOpen(item.session)}
               />
             ))}
           </ul>
         </GlideMenu>
       )}
-      {sessions.length > 0 && rows.length === 0 ? (
-        <p className="omne-sessions-note">已载入的会话里没有这一类。</p>
+      {sessions.length > 0 && rows.length === 0 && list.kind === 'read' && more === null ? (
+        <p className="omne-sessions-note">
+          读完了 {sessions.length} 个会话，没有{RELATION_NAME[relation]}。
+        </p>
       ) : null}
       <ListState list={list} driver={driver} />
       <ListEnd list={list} shown={shown} driver={driver} />

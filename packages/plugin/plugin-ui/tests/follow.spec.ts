@@ -40,6 +40,7 @@ type Answer =
 
 function world(...answers: Answer[]) {
   const lists: (readonly Listed[])[] = []
+  const renewals: boolean[] = []
   const slept: number[] = []
   const asked: unknown[] = []
   const opens: unknown[] = []
@@ -88,7 +89,10 @@ function world(...answers: Answer[]) {
     client,
     tenant,
     id: 'desktop-1',
-    onList: list => lists.push(list),
+    onList: (list, renewed) => {
+      lists.push(list)
+      renewals.push(renewed)
+    },
     sleep: (ms, signal) =>
       new Promise(resolve => {
         slept.push(ms)
@@ -99,6 +103,7 @@ function world(...answers: Answer[]) {
   return {
     answers,
     lists,
+    renewals,
     slept,
     asked,
     stop,
@@ -217,6 +222,25 @@ describe('following what a tenant is to load', () => {
     await t.wake()
     expect(t.opened()).toBe(2)
     expect(t.lists).toHaveLength(2)
+    await t.stop()
+  })
+
+  it('says a list came again over a connection made anew only for the first list of a later observation', async () => {
+    const t = world([given('a', 'v1')], [given('a', 'v1')], [given('a', 'v2')])
+    await tick()
+    await t.frame('end')
+    await t.wake()
+    await t.frame('changed')
+    expect(t.lists).toHaveLength(3)
+    expect(t.renewals).toEqual([false, true, false])
+    await t.stop()
+  })
+
+  it('a list read only after observations that brought none is no renewal: nothing was loaded before', async () => {
+    const t = world('unavailable', [given('a', 'v1')])
+    await tick()
+    await t.wake()
+    expect(t.renewals).toEqual([false])
     await t.stop()
   })
 

@@ -15,6 +15,15 @@ import {
 } from './content.ts'
 import type { SenderSeen } from './composer-assistant.ts'
 import { NOT_SENT, refused, STILL_UNKNOWN, UNKNOWN } from './notices.ts'
+import {
+  askOlder,
+  NO_OLDER,
+  olderAfterOpening,
+  olderRead,
+  olderRestarted,
+  olderUnread,
+  type Older,
+} from './older-pages.ts'
 import { compareDecimal, isRecord, textOf, type Plain } from './plain.ts'
 import {
   NO_WAITING,
@@ -92,8 +101,10 @@ export type Open = Readonly<{
   run: Run
   observation: Observation
   history: History
+  older: Older
   revision: string | null
   content: Content
+  openedThrough: string | null
   inputs: readonly PendingInput[]
   notice: Notice | null
   waiting: Waiting
@@ -126,10 +137,12 @@ export type State =
   | Open
   | Readonly<{ kind: 'unavailable'; session: string; notice: Notice; content: Content }>
 
+type CreateBody = Parameters<ClientOf<SessionProtocol>['create-session']>[0]
+
 /** What a new session is created with; a part left out is the definition's own. */
 export type CreateChoice = Readonly<{
   model?: string
-  workspace?: Readonly<{ workspace: string; instance: string }>
+  resource?: NonNullable<CreateBody['resource']>
 }>
 
 export type Event =
@@ -150,6 +163,7 @@ export type Event =
   | Readonly<{ kind: 'say'; to: SayTo; words: Words }>
   | Readonly<{ kind: 'send-answered'; session: string; acceptId: string; answer: SendAnswer }>
   | Readonly<{ kind: 'send-confirm'; acceptId: string }>
+  | Readonly<{ kind: 'resend'; from: string; acceptId: string; inputId: string; messageId: string }>
   | Readonly<{ kind: 'send-confirmed'; session: string; acceptId: string; answer: SendQueryAnswer }>
   | Readonly<{ kind: 'cancel'; controlId: string; urgency?: Urgency }>
   | Readonly<{ kind: 'cancel-answered'; session: string; controlId: string; answer: CancelAnswer }>
@@ -161,7 +175,10 @@ export type Event =
       end: ObservationEnd
     }>
   | Readonly<{ kind: 'reconnect-due'; session: string; generation: number }>
+  | Readonly<{ kind: 'back-in-touch' }>
   | Readonly<{ kind: 'history-read'; session: string; token: number; answer: HistoryAnswer }>
+  | Readonly<{ kind: 'older-wanted'; session: string }>
+  | Readonly<{ kind: 'older-read'; session: string; token: number; answer: HistoryAnswer }>
   | Readonly<{ kind: 'open-session'; session: string }>
   | Readonly<{ kind: 'waiting-read'; session: string; token: number; answer: WaitingAnswer }>
   | Readonly<{ kind: 'retry'; controlId: string }>
@@ -194,6 +211,7 @@ export type Effect =
   | Readonly<{ kind: 'stop-observing'; generation: number }>
   | Readonly<{ kind: 'reconnect-later'; session: string; generation: number; delayMs: number }>
   | Readonly<{ kind: 'read-history'; session: string; token: number; request: HistoryRequest }>
+  | Readonly<{ kind: 'read-older'; session: string; token: number; request: HistoryRequest }>
   | WaitingEffect
 
 export type Step = Readonly<{ state: State; effects: readonly Effect[] }>
@@ -232,23 +250,27 @@ function sending(session: string, input: PendingInput, seen?: SenderSeen, how?: 
 
 function opened(session: string, first: Words | null = null): Step {
   const inputs = first === null ? [] : [pending(first)]
+  const waiting = readWaiting(NO_WAITING, session)
   const state: Open = {
     kind: 'open',
     session,
     run: { kind: 'unseen' },
     observation: { kind: 'connecting', generation: 1 },
     history: { reading: 1, issued: 1, again: false, failure: null },
+    older: NO_OLDER,
     revision: null,
     content: EMPTY_CONTENT,
+    openedThrough: null,
     inputs,
     notice: null,
-    waiting: NO_WAITING,
+    waiting: waiting.waiting,
   }
   return {
     state,
     effects: [
       { kind: 'observe', session, generation: 1 },
       { kind: 'read-history', session, token: 1, request: { cursor: null } },
+      ...waiting.effects,
       ...inputs.map(input => sending(session, input)),
     ],
   }
@@ -274,12 +296,16 @@ const HANDLERS: Handlers = {
   'send-answered': (state, event) => afterSend(state, onSendAnswered(state, event)),
   'send-confirmed': (state, event) => onSendConfirmed(state, event),
   'send-confirm': (state, event) => onSendConfirm(state, event.acceptId),
+  resend: (state, event) => onResend(state, event),
   cancel: (state, event) => onCancel(state, event.controlId, event.urgency ?? 'graceful'),
   'cancel-answered': (state, event) => onCancelAnswered(state, event),
   frame: (state, event) => afterFrame(state, event.frame, onFrame(state, event)),
   'observation-ended': (state, event) => onObservationEnded(state, event),
   'reconnect-due': (state, event) => onReconnectDue(state, event),
+  'back-in-touch': state => onBackInTouch(state),
   'history-read': (state, event) => afterHistory(state, event, onHistoryRead(state, event)),
+  'older-wanted': (state, event) => onOlderWanted(state, event.session),
+  'older-read': (state, event) => onOlderRead(state, event),
   'open-session': (state, event) => onOpenSession(state, event.session),
   'waiting-read': (state, event) =>
     onWaiting(state, event.session, waiting =>
@@ -518,13 +544,36 @@ function onSendConfirmed(state: State, event: Extract<Event, { kind: 'send-confi
       return same(
         updateInput(open, event.acceptId, {
           status: 'not-committed',
-          notice: { kind: 'refused', text: '已确认：这条消息没有被受理。可以重新发送。' },
+          notice: { kind: 'refused', text: '确认过了：这条消息没有发出。' },
         }),
       )
     default:
       return same(
         updateInput(open, event.acceptId, { status: 'unknown', notice: STILL_UNKNOWN('发送') }),
       )
+  }
+}
+
+const NOT_SENT_STATUS: ReadonlySet<InputStatus> = new Set(['refused', 'not-committed'])
+
+function onResend(state: State, event: Extract<Event, { kind: 'resend' }>): Step {
+  if (state.kind !== 'open') return same(state)
+  const failed = state.inputs.find(input => input.acceptId === event.from)
+  if (failed === undefined || !NOT_SENT_STATUS.has(failed.status)) return same(state)
+  const { acceptId, inputId, messageId } = event
+  const input = pending({
+    text: failed.text,
+    attachments: failed.attachments,
+    acceptId,
+    inputId,
+    messageId,
+  })
+  return {
+    state: {
+      ...state,
+      inputs: state.inputs.map(held => (held.acceptId === event.from ? input : held)),
+    },
+    effects: [sending(state.session, input)],
   }
 }
 
@@ -582,7 +631,7 @@ function cancelAnswered(state: Open, run: Cancelling, answer: CancelAnswer): Ope
         run: { ...run, unknown: true },
         notice: {
           kind: 'unknown',
-          text: '取消的结果未知。可以再点一次「停止」确认，用的是同一次取消。',
+          text: '不知道停没停下，可以按「再确认停止」再问一次。',
         },
       }
     case 'unavailable':
@@ -668,7 +717,7 @@ function onFrame(state: State, event: Extract<Event, { kind: 'frame' }>): Step {
   return handle(live, event.frame)
 }
 
-const UNREADABLE: Notice = { kind: 'refused', text: '正在生成的内容读不懂，已忽略这一帧。' }
+const UNREADABLE: Notice = { kind: 'refused', text: '回复有一段读不出来，跳过了。' }
 
 function runAfter(run: Run, current: string | null): Run {
   if (current === null) return { kind: 'idle' }
@@ -734,6 +783,12 @@ function onReconnectDue(state: State, event: Extract<Event, { kind: 'reconnect-d
   }
 }
 
+function onBackInTouch(state: State): Step {
+  return state.kind === 'open' && state.observation.kind === 'reconnecting'
+    ? reobserve(state, 0)
+    : same(state)
+}
+
 type HistoryPage = Extract<HistoryAnswer, { outcome: 'succeeded' }>['body']
 
 function onHistoryRead(state: State, event: Extract<Event, { kind: 'history-read' }>): Step {
@@ -762,11 +817,18 @@ function historyRefused(
   return { ...state, history: { ...state.history, reading: null, again: false, failure } }
 }
 
+// Opening stops at its first page (older pages come as the reader scrolls); a catch-up reads on to what is held.
 function historyPage(state: Open, token: number, page: HistoryPage): Step {
+  const opening = state.content.entries.length === 0
   const known = reachesKnown(state.content, page.entries)
   const content = mergeHistory(state.content, page.entries)
-  const merged: Open = { ...state, content, inputs: uncommittedInputs(content, state.inputs) }
-  if (!known && !page.exhausted && page.next !== null)
+  const merged: Open = {
+    ...state,
+    content,
+    inputs: uncommittedInputs(content, state.inputs),
+    older: opening ? olderAfterOpening(state.older, page) : state.older,
+  }
+  if (!opening && !known && page.next !== null)
     return {
       state: merged,
       effects: [
@@ -779,11 +841,44 @@ function historyPage(state: Open, token: number, page: HistoryPage): Step {
     : same(done)
 }
 
+function onOlderWanted(state: State, session: string): Step {
+  if (state.kind !== 'open' || state.session !== session || state.openedThrough === null)
+    return same(state)
+  const asked = askOlder(state.older)
+  if (asked === null) return same(state)
+  const token = asked.older.issued
+  return {
+    state: { ...state, older: asked.older },
+    effects: [{ kind: 'read-older', session, token, request: asked.request }],
+  }
+}
+
+function onOlderRead(state: State, event: Extract<Event, { kind: 'older-read' }>): Step {
+  if (state.kind !== 'open' || state.session !== event.session) return same(state)
+  if (state.older.reading !== event.token) return same(state)
+  const answer = event.answer
+  if (answer.outcome === 'denied') return same(historyRefused(state, answer))
+  if (answer.outcome === 'invalid' && state.older.asked !== null)
+    return onOlderWanted({ ...state, older: olderRestarted(state.older) }, state.session)
+  if (answer.outcome !== 'succeeded') return same({ ...state, older: olderUnread(state.older) })
+  const content = mergeHistory(state.content, answer.body.entries)
+  const next: Open = {
+    ...state,
+    content,
+    inputs: uncommittedInputs(content, state.inputs),
+    older: olderRead(state.older, answer.body),
+  }
+  return content.entries.length > state.content.entries.length
+    ? same(next)
+    : onOlderWanted(next, state.session)
+}
+
 function historyDone(merged: Open, upper: string): Open {
   const read = readThroughTo(merged.content, upper)
   return {
     ...merged,
     history: { ...merged.history, reading: null, again: false, failure: null },
+    openedThrough: merged.openedThrough ?? upper,
     content:
       merged.run.kind === 'idle' && merged.revision !== null
         ? settleLive(read, merged.revision)

@@ -5,12 +5,14 @@ it('exports the two factories, the ordering of documents and the resident segmen
   expect(Object.keys(skill).sort()).toStrictEqual([
     'createSkillAccess',
     'createSkillCatalog',
+    'drawSkillPortrait',
     'isSourcedSkillName',
     'listSourcedSkills',
     'mergeSearched',
     'orderDocuments',
     'residentSkillLine',
     'residentSkillsText',
+    'skillPortrait',
     'sourceOfSkill',
   ])
 })

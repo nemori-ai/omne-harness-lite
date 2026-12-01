@@ -150,41 +150,42 @@ async function openJob(fake: FakeClient<Client>) {
   await answer(read, { outcome: 'succeeded', body: JOB })
 }
 
-it('E1 the runs: planned times are not clickable, then each slot with its word and one fact, a skipped one, and a missed stretch', async () => {
+it('E1 the runs: each slot with its word only when it did not succeed and one fact, a skipped one, and a missed stretch', async () => {
   await withRuns([SLOT, SKIPPED, LAPSE])
-  expect(screen.getByText('到点时按当时的定义重新核')).toBeTruthy()
+  expect(screen.queryByText(/重新核|计划中|完成/)).toBeNull()
   const rows = [...happened().children].map(child => child.textContent)
   expect(rows).toEqual([
-    '2026-11-30 17:00完成补跑 · 用时 12 分钟',
-    '2026-11-29 17:00已跳过上一次还没收场，按重叠的策略跳过',
-    '这一段共 7 次没有补（停机，只补最近几次）',
+    '2026-11-30 17:00补跑 · 用时 12 分钟',
+    '2026-11-29 17:00已跳过上一次还没结束',
+    '服务停着时错过 7 次（只补最近的）',
   ])
   expect(happened().querySelectorAll('button')).toHaveLength(1)
 })
 
-it('E2 nothing has happened yet: one sentence; a stretch not counted one by one says so', async () => {
+it('E2 nothing planned and nothing happened yet: no runs section at all; a stretch not counted one by one says so', async () => {
   await withRuns([])
-  expect(screen.getByText('还没有到点。')).toBeTruthy()
+  expect(document.querySelector('#schedule-runs')).toBeNull()
+  expect(screen.queryByText(/还没有到点|没有接下来的时间/)).toBeNull()
   cleanup()
   await withRuns([{ ...LAPSE, count: null, reason: 'over-budget' }])
-  expect(happened().textContent).toBe('这一段没有逐个算，都没有补（停机，超出了计算的预算）')
+  expect(happened().textContent).toBe('服务停着时错过的都没有补（错过的太多）')
 })
 
 it('E2b a stretch whose every slot was caught up says so, not that none were missed', async () => {
   await withRuns([{ ...LAPSE, count: 0, selected: 1 }])
-  expect(happened().textContent).toBe('这一段的 1 次都补了（停机，只补最近几次）')
+  expect(happened().textContent).toBe('服务停着时错过的 1 次都补了')
 })
 
 it('E3 runs that cannot be read say why and read again on 重试', async () => {
   const fake = await opened()
   await answer(await fake.next('list-jobs'), { outcome: 'basis-unavailable' })
-  expect(screen.getByText('读不出：服务端暂时取不到依据。')).toBeTruthy()
+  expect(screen.getByText('读不出：服务暂时不可用，稍后再试。')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '重试' }))
   await answer(await fake.next('list-jobs'), {
     outcome: 'succeeded',
     body: { items: [], next: null },
   })
-  expect(screen.getByText('还没有到点。')).toBeTruthy()
+  expect(document.querySelector('#schedule-runs')).toBeNull()
 })
 
 it('E4 a blocked schedule says why at the top of the runs, and what lets it run again', async () => {
@@ -198,7 +199,7 @@ it('E4 a blocked schedule says why at the top of the runs, and what lets it run 
     body: { items: [], next: null },
   })
   expect(
-    screen.getByText('这份安排要发通知，通知还没有接上。接上之后，受阻的这一段按漏过处理。'),
+    screen.getByText('它要发通知，通知现在用不了。恢复之后，受阻期间的几次算作错过。'),
   ).toBeTruthy()
 })
 
@@ -216,17 +217,16 @@ it('E5 once the end of what happened is in view, the page after the cursor is re
   expect(inView.watched()).toEqual([])
 })
 
-it('J1 a run opens its Job: the time as its title, its state, cause, basis, requirement, carrier and steps', async () => {
+it('J1 a run opens its Job: the time as its title, how long it has run, its state, what it does and where; no basis, cause or steps', async () => {
   const fake = await withRuns([SLOT])
   await openJob(fake)
-  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('2026-11-30 17:00的作业')
-  const facts = screen.getByLabelText('作业详情').textContent
-  expect(facts).toContain('状态执行中')
-  expect(facts).toContain('成因补跑')
-  expect(facts).toContain('依据cn-legal-holidays，版本 2026.1 · 安排的修订 2')
-  expect(facts).toContain('要求程序 probe，输入 {}（受理时冻结）')
-  expect(facts).toContain('承接程序 probe（执行 program:g:job_1）')
-  expect(screen.getByLabelText('经过的每一步').children).toHaveLength(2)
+  const title = screen.getByRole('heading', { level: 2 })
+  expect(title.textContent).toBe('2026-11-30 17:00 的运行')
+  expect(title.nextElementSibling?.textContent).toMatch(/^补跑 · 已跑 \S/)
+  const facts = screen.getByLabelText('运行详情').textContent
+  expect(facts).toBe('状态执行中要做的事运行程序「probe」在哪里跑程序「probe」')
+  expect(screen.queryByText(/cn-legal-holidays|修订|受理时冻结|program:g:job_1/)).toBeNull()
+  expect(screen.queryByLabelText('经过的每一步')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: '回到月报提醒' }))
   await answer(await fake.next('read-schedule'), { outcome: 'succeeded', body: DETAIL })
   await answer(await fake.next('list-jobs'), {
@@ -236,7 +236,7 @@ it('J1 a run opens its Job: the time as its title, its state, cause, basis, requ
   expect(screen.getByLabelText('已发生')).toBeTruthy()
 })
 
-it('J2 取消这一次 asks once, sends once, and the Job is read again; a stop not yet confirmed reads as waiting for it to stop', async () => {
+it('J2 取消这一次 asks once, sends once, and the Job is read again; a stop not yet confirmed reads as stopping', async () => {
   const fake = await withRuns([SLOT])
   await openJob(fake)
   fireEvent.click(screen.getByRole('button', { name: '取消这一次' }))
@@ -252,7 +252,7 @@ it('J2 取消这一次 asks once, sends once, and the Job is read again; a stop 
     outcome: 'succeeded',
     body: { ...JOB, stop: 'requested' },
   })
-  expect(screen.getByLabelText('作业详情').textContent).toContain('状态在等它停下')
+  expect(screen.getByLabelText('运行详情').textContent).toContain('状态正在停下')
   expect(screen.queryByRole('button', { name: '取消这一次' })).toBeNull()
 })
 
@@ -263,7 +263,7 @@ it('J3 a cancel without a sure answer says so, and 再确认一次 asks for the 
   fireEvent.click(screen.getAllByRole('button', { name: '取消这一次' }).at(-1)!)
   const cancel = await fake.next('cancel-job')
   await answer(cancel, { outcome: 'unknown' })
-  expect(screen.getByText('没有收到确定的答复')).toBeTruthy()
+  expect(screen.getByText('不知道取消成没成。')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '再确认一次' }))
   const recall = await fake.next('query-cancel-job')
   expect((recall.body as { actionId: string }).actionId).toBe(
@@ -274,7 +274,7 @@ it('J3 a cancel without a sure answer says so, and 再确认一次 asks for the 
     outcome: 'succeeded',
     body: { ...JOB, stop: 'requested' },
   })
-  expect(screen.getByLabelText('作业详情').textContent).toContain('在等它停下')
+  expect(screen.getByLabelText('运行详情').textContent).toContain('正在停下')
 })
 
 it('J4 a concluded Job has no 取消这一次', async () => {
@@ -284,8 +284,132 @@ it('J4 a concluded Job has no 取消这一次', async () => {
     outcome: 'succeeded',
     body: { ...JOB, state: 'concluded', outcome: 'cancelled' },
   })
-  expect(screen.getByLabelText('作业详情').textContent).toContain('状态已取消')
+  expect(screen.getByLabelText('运行详情').textContent).toContain('状态已取消')
   expect(screen.queryByRole('button', { name: '取消这一次' })).toBeNull()
+})
+
+function observed(fake: FakeClient<Client>) {
+  const frames = { push: undefined as (() => void) | undefined }
+  ;(fake.client as unknown as { observe: object }).observe = {
+    'observe-jobs': () => ({
+      next: () =>
+        new Promise(resolve => {
+          frames.push = () => resolve({ done: false, value: { kind: 'changed' } })
+        }),
+    }),
+  }
+  return frames
+}
+
+const planned = (at: string, local: string) => ({
+  at: instant(at),
+  local,
+  calendar: 'cn-legal-holidays',
+  version: '2026.1',
+})
+
+it('E6b a frame of observe-jobs reads the list again too: a row does not keep a next time that has started', async () => {
+  const fake = createFakeClient<Client>(OPERATIONS)
+  const frames = observed(fake)
+  const due = planned('2026-11-30T09:00:00Z', '2026-11-30T17:00:00')
+  render(<SchedulePage client={fake.client} tenant={TENANT} />)
+  await answer(await fake.next('list-schedules'), {
+    outcome: 'succeeded',
+    body: { items: [{ ...MONTHLY, next: due }], next: null },
+  })
+  expect(screen.getByRole('button', { name: /^月报提醒/ }).textContent).toContain('11-30 17:00')
+  await act(async () => frames.push?.())
+  const again = await fake.next('list-schedules')
+  expect(screen.queryByRole('status', { name: '读取中' })).toBeNull()
+  const next = planned('2026-12-31T09:00:00Z', '2026-12-31T17:00:00')
+  await answer(again, {
+    outcome: 'succeeded',
+    body: { items: [{ ...MONTHLY, next }], next: null },
+  })
+  const row = screen.getByRole('button', { name: /^月报提醒/ }).textContent
+  expect(row).toContain('12-31 17:00')
+  expect(row).not.toContain('11-30 17:00')
+})
+
+it('E6c a time that has happened is not drawn as planned, whichever of the two reads answers first', async () => {
+  const fake = createFakeClient<Client>(OPERATIONS)
+  render(<SchedulePage client={fake.client} tenant={TENANT} />)
+  await answer(await fake.next('list-schedules'), {
+    outcome: 'succeeded',
+    body: { items: [MONTHLY], next: null },
+  })
+  fireEvent.click(screen.getByRole('button', { name: /^月报提醒/ }))
+  await answer(await fake.next('read-schedule'), { outcome: 'succeeded', body: DETAIL })
+  await answer(await fake.next('preview'), {
+    outcome: 'succeeded',
+    body: {
+      upcoming: [
+        planned('2026-11-30T09:00:00Z', '2026-11-30T17:00:00'),
+        planned('2026-12-31T09:00:00Z', '2026-12-31T17:00:00'),
+      ],
+      complete: true,
+    },
+  })
+  expect(screen.getByRole('list', { name: '时间表' }).children).toHaveLength(2)
+  await answer(await fake.next('list-jobs'), {
+    outcome: 'succeeded',
+    body: {
+      items: [{ ...SLOT, job: { ...CARD, state: 'running', outcome: null, endedAt: null } }],
+      next: null,
+    },
+  })
+  expect(happened().children).toHaveLength(1)
+  const times = screen.getByRole('list', { name: '时间表' })
+  expect(times.children).toHaveLength(1)
+  expect(times.textContent).toContain('12-31 17:00')
+})
+
+/** The times asked for and drawn as planned, with the given room left on the schedule. */
+async function plannedWith(remaining: object): Promise<(string | null)[]> {
+  const shown = createFakeClient<Client>(OPERATIONS)
+  render(<SchedulePage client={shown.client} tenant={TENANT} />)
+  await answer(await shown.next('list-schedules'), {
+    outcome: 'succeeded',
+    body: { items: [MONTHLY], next: null },
+  })
+  fireEvent.click(screen.getByRole('button', { name: /^月报提醒/ }))
+  await answer(await shown.next('read-schedule'), { outcome: 'succeeded', body: DETAIL })
+  const days = ['01', '02', '03', '04', '05']
+  await answer(await shown.next('preview'), {
+    outcome: 'succeeded',
+    body: {
+      upcoming: days.map(day => planned(`2026-12-${day}T09:00:00Z`, `2026-12-${day}T17:00:00`)),
+      complete: true,
+      ...remaining,
+    },
+  })
+  await answer(await shown.next('list-jobs'), {
+    outcome: 'succeeded',
+    body: { items: [], next: null },
+  })
+  const list = screen.queryByRole('list', { name: '时间表' })
+  return list === null ? [] : [...list.children].map(child => child.textContent)
+}
+
+it('E6d a schedule that takes 4 Jobs and has taken 2 draws only the 2 earliest of 5 times; with no limit all 5', async () => {
+  expect(await plannedWith({ remainingJobs: 2 })).toEqual(['2026-12-01 17:00', '2026-12-02 17:00'])
+  cleanup()
+  const all = [
+    '2026-12-01 17:00',
+    '2026-12-02 17:00',
+    '2026-12-03 17:00',
+    '2026-12-04 17:00',
+    '2026-12-05 17:00',
+  ]
+  expect(await plannedWith({ remainingJobs: null })).toEqual(all)
+  cleanup()
+  expect(await plannedWith({})).toEqual(all)
+})
+
+it('E6e a schedule that takes no more Jobs draws no planned time: with nothing happened either, the runs are not drawn', async () => {
+  expect(await plannedWith({ remainingJobs: 0 })).toEqual([])
+  expect(screen.queryByText('接下来')).toBeNull()
+  expect(document.querySelector('#schedule-runs')).toBeNull()
 })
 
 it('E6 a frame of observe-jobs reads the runs and the record again, behind what is shown', async () => {
@@ -321,9 +445,119 @@ it('E6 a frame of observe-jobs reads the runs and the record again, behind what 
   expect(opens).toHaveLength(1)
   await act(async () => push?.())
   const again = await fake.next('list-jobs')
-  expect(screen.getByText('还没有到点。')).toBeTruthy()
+  expect(document.querySelector('#schedule-runs')).toBeNull()
   expect(screen.queryByRole('status', { name: '读取中' })).toBeNull()
   await answer(again, { outcome: 'succeeded', body: { items: [SLOT], next: null } })
   expect(happened().children).toHaveLength(1)
   expect(fake.calls.filter(call => call.operation === 'read-schedule')).toHaveLength(2)
+})
+
+const DIRECT = {
+  kind: 'direct',
+  row: 'direct:1',
+  at: instant('2026-11-30T10:00:00Z'),
+  job: { ...CARD, job: 'job_2', origin: 'human', outcome: 'failed' },
+}
+
+it('E7 a Job started directly has its row: a word in place of the time, its state and one fact, and it opens', async () => {
+  const fake = await withRuns([DIRECT, SLOT])
+  const rows = [...happened().children].map(child => child.textContent)
+  expect(rows[0]).toBe('直接发起失败用时 12 分钟')
+  fireEvent.click(screen.getByRole('button', { name: /^直接发起/ }))
+  const read = await fake.next('read-job')
+  expect(read.body).toMatchObject({ job: 'job_2' })
+  await answer(read, { outcome: 'succeeded', body: { ...JOB, job: 'job_2', local: null } })
+  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('直接发起的运行')
+})
+
+it('E8 an earlier page in flight is reading under the rows; one that cannot be read says why and reads again on 重试', async () => {
+  const fake = await withRuns([SLOT], 'c2')
+  act(() => inView.enter())
+  const more = await fake.next('list-jobs')
+  expect(screen.getByRole('status', { name: '读取中' })).toBeTruthy()
+  await answer(more, { outcome: 'unavailable' })
+  expect(happened().children).toHaveLength(1)
+  const notice = screen.getByRole('alert')
+  expect(notice.textContent).toContain('读不出：连不上服务。')
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  const again = await fake.next('list-jobs')
+  expect(again.body).toMatchObject({ cursor: 'c2' })
+  await answer(again, { outcome: 'succeeded', body: { items: [SKIPPED], next: null } })
+  expect(happened().children).toHaveLength(2)
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('E9 a blocked schedule with nothing happened says only why it is blocked, with no empty parts', async () => {
+  const fake = await opened({
+    ...DETAIL,
+    standing: 'blocked',
+    reasons: ['carrier-missing:notification'],
+    next: {
+      at: instant('2026-11-30T12:40:00Z'),
+      local: '2026-11-30T20:40:00',
+      calendar: null,
+      version: null,
+    },
+  })
+  await answer(await fake.next('list-jobs'), {
+    outcome: 'succeeded',
+    body: { items: [], next: null },
+  })
+  expect(screen.queryByText('还没有到点。')).toBeNull()
+  expect(document.querySelector('#schedule-runs')?.textContent).toBe(
+    '执行它要发通知，通知现在用不了。恢复之后，受阻期间的几次算作错过。',
+  )
+  expect(screen.getByLabelText('日程详情').textContent).toBe('状态暂时受阻')
+})
+
+it('E10 the runs come with the record, and while the next times are read they keep the room of the times asked for', async () => {
+  const fake = createFakeClient<Client>(OPERATIONS)
+  render(<SchedulePage client={fake.client} tenant={TENANT} />)
+  await answer(await fake.next('list-schedules'), {
+    outcome: 'succeeded',
+    body: { items: [MONTHLY], next: null },
+  })
+  fireEvent.click(screen.getByRole('button', { name: /^月报提醒/ }))
+  expect(document.querySelector('#schedule-runs')).toBeNull()
+  expect(screen.getAllByRole('status', { name: '读取中' })).toHaveLength(1)
+  await answer(await fake.next('read-schedule'), { outcome: 'succeeded', body: DETAIL })
+  const room = document.querySelector<HTMLElement>('#schedule-runs h3 + div')!
+  expect(room.style.minBlockSize).toBe('calc(5 * (1lh + var(--spacing)) - var(--spacing))')
+  expect(room.isConnected).toBe(true)
+  await answer(await fake.next('preview'), {
+    outcome: 'succeeded',
+    body: { upcoming: [], complete: true },
+  })
+  expect(room.isConnected).toBe(false)
+  expect(screen.queryByText('接下来')).toBeNull()
+})
+
+it('J5 a cancel that finds the Job concluded says so, not that it cannot be seen, and the Job is read again, silent on success', async () => {
+  const fake = await withRuns([SLOT])
+  await openJob(fake)
+  fireEvent.click(screen.getByRole('button', { name: '取消这一次' }))
+  fireEvent.click(screen.getAllByRole('button', { name: '取消这一次' }).at(-1)!)
+  const done = { ...JOB, state: 'concluded', outcome: 'succeeded' }
+  await answer(await fake.next('cancel-job'), {
+    outcome: 'succeeded',
+    body: { changed: false, job: done },
+  })
+  await answer(await fake.next('read-job'), { outcome: 'succeeded', body: done })
+  expect(screen.getByText('这一次已经结束了，不用再取消。')).toBeTruthy()
+  expect(screen.queryByText('看不到这一次运行。')).toBeNull()
+  expect(screen.getByLabelText('运行详情').textContent).not.toContain('状态')
+})
+
+it.each([
+  [{ outcome: 'not-visible', body: {} }, '看不到这一次运行。'],
+  [{ outcome: 'denied' }, '你没有权限取消它。'],
+  [{ outcome: 'protocol-rejected' }, '取消没有发出：这一页与服务的版本对不上，更新之后再试。'],
+])('J6 a cancel answered %o says %s', async (reply, text) => {
+  const fake = await withRuns([SLOT])
+  await openJob(fake)
+  fireEvent.click(screen.getByRole('button', { name: '取消这一次' }))
+  fireEvent.click(screen.getAllByRole('button', { name: '取消这一次' }).at(-1)!)
+  await answer(await fake.next('cancel-job'), reply)
+  expect(screen.getByText(text)).toBeTruthy()
+  expect(screen.queryByText('不知道取消成没成。')).toBeNull()
 })

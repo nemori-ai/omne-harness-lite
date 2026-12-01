@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Action, AgentExecutionId, DenialCategory } from '@omne-harness/agent-contract'
 import type { BlockId, ContentBlock } from '@omne-harness/content-block'
-import type { BackgroundSource, ToolCallId } from '@omne-harness/tool-contract'
+import type { BackgroundSource, ToolCallId, ToolTerminal } from '@omne-harness/tool-contract'
 import type { Message } from './identities.ts'
 
 const PLACEHOLDER_REASONS: Readonly<Record<BackgroundSource['kind'], string>> = {
@@ -39,6 +39,7 @@ function toolMessage(
   execution: AgentExecutionId,
   action: Action,
   body: readonly MessageBlock[],
+  ending: readonly MessageBlock[] = [],
 ): Message {
   const marker = {
     kind: 'tool_result' as const,
@@ -49,20 +50,39 @@ function toolMessage(
   return {
     id: toolMessageId(execution, action),
     role: 'tool',
-    blocks: [marker, ...body, ...noticeOf(action)],
+    blocks: [marker, ...body, ...noticeOf(action), ...ending],
   }
+}
+
+const FAILED = [
+  'failed',
+  'The tool reported that this call failed; the text above says why.',
+] as const
+const ENDINGS: Readonly<
+  Record<Exclude<ToolTerminal['kind'], 'completed'>, readonly [string, string]>
+> = {
+  failed: FAILED,
+  unavailable: FAILED,
+  'no-response': FAILED,
+  interrupted: [
+    'stopped',
+    'The call was stopped before it finished; the text above is what it left.',
+  ],
+}
+
+function endingOf(action: Action, terminal: ToolTerminal): readonly MessageBlock[] {
+  if (terminal.kind === 'completed') return []
+  const [name, text] = ENDINGS[terminal.kind]
+  return [{ kind: 'text', id: `${action.id}/${name}` as BlockId, visibility: VISIBLE, text }]
 }
 
 export function toolResultCandidate(
   execution: AgentExecutionId,
   action: Action,
-  content: readonly ContentBlock[],
+  delivery: Readonly<{ content: readonly ContentBlock[]; terminal: ToolTerminal }>,
 ): Message {
-  return toolMessage(
-    execution,
-    action,
-    content.filter((block): block is MessageBlock => block.kind !== 'thinking'),
-  )
+  const body = delivery.content.filter((block): block is MessageBlock => block.kind !== 'thinking')
+  return toolMessage(execution, action, body, endingOf(action, delivery.terminal))
 }
 
 export function placeholderCandidate(

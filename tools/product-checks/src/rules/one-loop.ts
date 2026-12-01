@@ -42,7 +42,7 @@ function faultOf(node: ts.Node, path: string): string | undefined {
 
 export const oneLoop: Rule = {
   id: RULE_ID,
-  source: 'packages/agent/SPEC.md#不变式 · AG-46',
+  source: 'packages/agent/SPEC.md#不变式 · AG-47',
   description:
     '只剩一套环：packages/agent/agent/src/loop/ 下没有文件；现行的环、检查点与求值器的符号与旧的位置枚举 POSITIONS 不再出现',
   check(files) {

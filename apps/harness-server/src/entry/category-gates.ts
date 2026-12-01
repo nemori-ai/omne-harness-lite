@@ -3,7 +3,12 @@ import type { AssetPublicationRef } from '@omne-harness/assets-local'
 import { canonicalText } from '@omne-harness/authorization'
 import { GovernanceIdSchema } from '@omne-harness/governance-contract'
 import { projectPermissionSettings, type PermissionDefinition } from '@omne-harness/permissions'
-import { SettingsIdSchema, defineSettings, type SettingDefinitions } from '@omne-harness/settings'
+import {
+  SettingsIdSchema,
+  defineSettings,
+  settingsIdentity,
+  type SettingDefinitions,
+} from '@omne-harness/settings'
 import { canonicalDigest } from '@omne-harness/tool'
 import { z } from 'zod'
 import { PERMISSION_INTERPRETATION } from '../rows/governance/permission-interpretation.ts'
@@ -21,6 +26,8 @@ export const categoryGateTemplateSchema = z.strictObject({
       z.strictObject({
         id: SettingsIdSchema,
         title: z.string().min(1),
+        /** What picking a value decides, said to a person; `{name}` stands for the name of the capability. */
+        description: z.string().min(1),
         default: z.enum(['deny', 'ask', 'auto']),
       }),
     )
@@ -46,6 +53,22 @@ export function categoryCapabilityId(category: string, name: string): string {
   return `${category}.${name}`
 }
 
+/** What a template means: which gates, with which defaults, owned by whom. Titles are how it is presented. */
+export function categoryGateIdentity({ category, ownerId, gates }: CategoryGateTemplate) {
+  return { category, ownerId, gates: gates.map(gate => ({ id: gate.id, default: gate.default })) }
+}
+
+/** How a gate of a capability is presented; read from the template each time, never from a stored copy. */
+export function categoryGatePresentation(
+  name: string,
+  gate: CategoryGate,
+): Readonly<{ title: string; description: string }> {
+  return {
+    title: gate.title,
+    description: gate.description.replaceAll('{name}', name),
+  }
+}
+
 export function categoryEnforcementKey(category: string, gate: Pick<CategoryGate, 'id'>): string {
   return `${category}.${gate.id}`
 }
@@ -61,11 +84,7 @@ function gatePermission(
     effects,
     interpretationRef: _interpretation,
     ...rules
-  } = gateRules({
-    title: gate.title,
-    description: `控制 ${template.category} 类别里 ${name} 的「${gate.title}」。允许调用不代表对端可用或操作一定成功。`,
-    default: gate.default,
-  })
+  } = gateRules({ ...categoryGatePresentation(name, gate), default: gate.default })
   const group = `${categoryCapabilityId(template.category, name)}.permissions`
   return {
     ...rules,
@@ -116,7 +135,10 @@ export function gatedSettings(
   }
   const definition = defineSettings({
     ...body,
-    version: canonicalDigest({ own: own?.version ?? null, body }).slice(7),
+    version: canonicalDigest({
+      own: own === null ? null : settingsIdentity(own),
+      body: settingsIdentity(body),
+    }).slice(7),
   })
   if (definition.kind !== 'defined') throw new Error('Category gate settings are invalid')
   return definition.definition
@@ -149,6 +171,27 @@ export function gatedCategoryContract(
   }
 }
 
+type StoredItem = SettingDefinitions['items'][number]
+
+/** A gate's permission worded as the stored copy was, so the declaration matches what was stored at publication. */
+function asStored<P extends PermissionDefinition>(permission: P, item: StoredItem | undefined): P {
+  if (item === undefined) return permission
+  const { presentation } = item
+  const label = (id: string) => presentation.enumLabels?.find(found => found.value === id)
+  return {
+    ...permission,
+    title: presentation.title,
+    description: presentation.description,
+    approvalEffect: presentation.impact,
+    values: permission.values.map(value => {
+      const stored = label(value.id)
+      return stored === undefined
+        ? value
+        : { ...value, title: stored.title, description: stored.description }
+    }),
+  }
+}
+
 export function categoryGateRelease(input: {
   template: CategoryGateTemplate
   publication: AssetPublicationRef
@@ -170,11 +213,15 @@ export function categoryGateRelease(input: {
   }
   const implementationRef = `${category}/${canonicalDigest(publication).slice(7)}`
   const gates = template.gates.map(gate => {
-    const { effects, ...permission } = gatePermission(template, name, gate, settings.version, {
+    const { effects, ...made } = gatePermission(template, name, gate, settings.version, {
       origin,
       itemId: gate.id,
       revision: version,
     })
+    const permission = asStored(
+      made,
+      settings.items.find(item => item.id === gate.id),
+    )
     const binding = {
       capabilityId: permission.capabilityId,
       enforcementKey: permission.enforcementKey,
@@ -234,7 +281,12 @@ export function storedCategoryGateTemplate(
     if (item.category !== 'governance') continue
     const pick = item.default.kind === 'value' ? pickOf(item.default.value) : undefined
     if (pick === undefined) return undefined
-    gates.push({ id: item.id, title: item.presentation.title, default: pick })
+    gates.push({
+      id: item.id,
+      title: item.presentation.title,
+      description: item.presentation.description,
+      default: pick,
+    })
   }
   const template = categoryGateTemplateSchema.safeParse({
     category: publication.category,

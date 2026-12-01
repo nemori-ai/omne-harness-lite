@@ -7,6 +7,7 @@
 ## 入口 `.` · `index.d.ts`
 
 - `AssetContentView` · `assets-protocol.d.ts`
+- `AssetPortraitView` · `assets-protocol.d.ts`
 - `AssetRequest` · `assets-protocol.d.ts`
 - `AssetRowView` · `assets-protocol.d.ts`
 - `AssetStandingView` · `assets-protocol.d.ts`
@@ -117,6 +118,13 @@ declare const creationDetail: {
                             };
                         };
                     };
+                };
+                readonly nameAt: {
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                    readonly optional: true;
+                    readonly since: 8;
                 };
             };
         }
@@ -863,6 +871,40 @@ declare const settingView: {
                         ];
                     };
                 };
+                readonly enumLabels: {
+                    readonly rule: {
+                        readonly kind: 'array';
+                        readonly item: {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly value: {
+                                    rule: {
+                                        readonly kind: 'json';
+                                    };
+                                };
+                                readonly title: {
+                                    rule: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                                readonly description: {
+                                    rule: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 7;
+                };
+                readonly unit: {
+                    readonly rule: {
+                        readonly kind: 'string';
+                    };
+                    readonly optional: true;
+                    readonly since: 7;
+                };
             };
         },
         {
@@ -1418,6 +1460,2010 @@ declare const settingInput: {
         }
     ];
 };
+declare const assetPortrait: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly lead: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly caption: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                            readonly text: {
+                                rule: {
+                                    readonly kind: 'object';
+                                    readonly fields: {
+                                        readonly name: {
+                                            rule: {
+                                                readonly kind: 'string';
+                                            };
+                                        };
+                                        readonly text: {
+                                            rule: {
+                                                readonly kind: 'string';
+                                            };
+                                        };
+                                        readonly bytes: {
+                                            rule: {
+                                                readonly kind: 'count';
+                                            };
+                                        };
+                                        readonly shown: {
+                                            rule: {
+                                                readonly kind: 'count';
+                                            };
+                                        };
+                                    };
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly standing: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'one-of';
+                    readonly rules: readonly [
+                        {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly kind: {
+                                    rule: {
+                                        readonly kind: 'literal';
+                                        readonly values: readonly [
+                                            "text",
+                                            "code",
+                                            "caution"
+                                        ];
+                                    };
+                                };
+                                readonly text: {
+                                    rule: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                            };
+                        },
+                        {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly kind: {
+                                    rule: {
+                                        readonly kind: 'literal';
+                                        readonly values: readonly [
+                                            "asset"
+                                        ];
+                                    };
+                                };
+                                readonly category: {
+                                    rule: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                                readonly name: {
+                                    rule: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                                readonly state: {
+                                    rule: {
+                                        readonly kind: 'one-of';
+                                        readonly rules: readonly [
+                                            {
+                                                readonly kind: 'object';
+                                                readonly fields: {
+                                                    readonly kind: {
+                                                        rule: {
+                                                            readonly kind: 'literal';
+                                                            readonly values: readonly [
+                                                                "held",
+                                                                "disabled",
+                                                                "absent",
+                                                                "unknown"
+                                                            ];
+                                                        };
+                                                    };
+                                                };
+                                            },
+                                            {
+                                                readonly kind: 'object';
+                                                readonly fields: {
+                                                    readonly kind: {
+                                                        rule: {
+                                                            readonly kind: 'literal';
+                                                            readonly values: readonly [
+                                                                "not-in-effect"
+                                                            ];
+                                                        };
+                                                    };
+                                                    readonly says: {
+                                                        rule: {
+                                                            readonly kind: 'string';
+                                                        };
+                                                    };
+                                                };
+                                            }
+                                        ];
+                                    };
+                                };
+                            };
+                        },
+                        {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly kind: {
+                                    rule: {
+                                        readonly kind: 'literal';
+                                        readonly values: readonly [
+                                            "setting"
+                                        ];
+                                    };
+                                };
+                                readonly item: {
+                                    rule: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                                readonly text: {
+                                    rule: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                            };
+                        }
+                    ];
+                };
+            };
+        };
+        readonly sections: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly id: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly title: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly blocks: {
+                            rule: {
+                                readonly kind: 'array';
+                                readonly item: {
+                                    readonly kind: 'one-of';
+                                    readonly rules: readonly [
+                                        {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly kind: {
+                                                    rule: {
+                                                        readonly kind: 'literal';
+                                                        readonly values: readonly [
+                                                            "facts"
+                                                        ];
+                                                    };
+                                                };
+                                                readonly facts: {
+                                                    rule: {
+                                                        readonly kind: 'array';
+                                                        readonly item: {
+                                                            readonly kind: 'object';
+                                                            readonly fields: {
+                                                                readonly name: {
+                                                                    rule: {
+                                                                        readonly kind: 'string';
+                                                                    };
+                                                                };
+                                                                readonly value: {
+                                                                    rule: {
+                                                                        readonly kind: 'array';
+                                                                        readonly item: {
+                                                                            readonly kind: 'one-of';
+                                                                            readonly rules: readonly [
+                                                                                {
+                                                                                    readonly kind: 'object';
+                                                                                    readonly fields: {
+                                                                                        readonly kind: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'literal';
+                                                                                                readonly values: readonly [
+                                                                                                    "text",
+                                                                                                    "code",
+                                                                                                    "caution"
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                        readonly text: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'string';
+                                                                                            };
+                                                                                        };
+                                                                                    };
+                                                                                },
+                                                                                {
+                                                                                    readonly kind: 'object';
+                                                                                    readonly fields: {
+                                                                                        readonly kind: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'literal';
+                                                                                                readonly values: readonly [
+                                                                                                    "asset"
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                        readonly category: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'string';
+                                                                                            };
+                                                                                        };
+                                                                                        readonly name: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'string';
+                                                                                            };
+                                                                                        };
+                                                                                        readonly state: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'one-of';
+                                                                                                readonly rules: readonly [
+                                                                                                    {
+                                                                                                        readonly kind: 'object';
+                                                                                                        readonly fields: {
+                                                                                                            readonly kind: {
+                                                                                                                rule: {
+                                                                                                                    readonly kind: 'literal';
+                                                                                                                    readonly values: readonly [
+                                                                                                                        "held",
+                                                                                                                        "disabled",
+                                                                                                                        "absent",
+                                                                                                                        "unknown"
+                                                                                                                    ];
+                                                                                                                };
+                                                                                                            };
+                                                                                                        };
+                                                                                                    },
+                                                                                                    {
+                                                                                                        readonly kind: 'object';
+                                                                                                        readonly fields: {
+                                                                                                            readonly kind: {
+                                                                                                                rule: {
+                                                                                                                    readonly kind: 'literal';
+                                                                                                                    readonly values: readonly [
+                                                                                                                        "not-in-effect"
+                                                                                                                    ];
+                                                                                                                };
+                                                                                                            };
+                                                                                                            readonly says: {
+                                                                                                                rule: {
+                                                                                                                    readonly kind: 'string';
+                                                                                                                };
+                                                                                                            };
+                                                                                                        };
+                                                                                                    }
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                    };
+                                                                                },
+                                                                                {
+                                                                                    readonly kind: 'object';
+                                                                                    readonly fields: {
+                                                                                        readonly kind: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'literal';
+                                                                                                readonly values: readonly [
+                                                                                                    "setting"
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                        readonly item: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'string';
+                                                                                            };
+                                                                                        };
+                                                                                        readonly text: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'string';
+                                                                                            };
+                                                                                        };
+                                                                                    };
+                                                                                }
+                                                                            ];
+                                                                        };
+                                                                    };
+                                                                };
+                                                            };
+                                                        };
+                                                    };
+                                                };
+                                            };
+                                        },
+                                        {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly kind: {
+                                                    rule: {
+                                                        readonly kind: 'literal';
+                                                        readonly values: readonly [
+                                                            "share"
+                                                        ];
+                                                    };
+                                                };
+                                                readonly parts: {
+                                                    rule: {
+                                                        readonly kind: 'array';
+                                                        readonly item: {
+                                                            readonly kind: 'object';
+                                                            readonly fields: {
+                                                                readonly name: {
+                                                                    rule: {
+                                                                        readonly kind: 'string';
+                                                                    };
+                                                                };
+                                                                readonly bytes: {
+                                                                    rule: {
+                                                                        readonly kind: 'count';
+                                                                    };
+                                                                };
+                                                            };
+                                                        };
+                                                    };
+                                                };
+                                            };
+                                        },
+                                        {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly kind: {
+                                                    rule: {
+                                                        readonly kind: 'literal';
+                                                        readonly values: readonly [
+                                                            "bars"
+                                                        ];
+                                                    };
+                                                };
+                                                readonly bars: {
+                                                    rule: {
+                                                        readonly kind: 'array';
+                                                        readonly item: {
+                                                            readonly kind: 'object';
+                                                            readonly fields: {
+                                                                readonly label: {
+                                                                    rule: {
+                                                                        readonly kind: 'array';
+                                                                        readonly item: {
+                                                                            readonly kind: 'one-of';
+                                                                            readonly rules: readonly [
+                                                                                {
+                                                                                    readonly kind: 'object';
+                                                                                    readonly fields: {
+                                                                                        readonly kind: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'literal';
+                                                                                                readonly values: readonly [
+                                                                                                    "text",
+                                                                                                    "code",
+                                                                                                    "caution"
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                        readonly text: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'string';
+                                                                                            };
+                                                                                        };
+                                                                                    };
+                                                                                },
+                                                                                {
+                                                                                    readonly kind: 'object';
+                                                                                    readonly fields: {
+                                                                                        readonly kind: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'literal';
+                                                                                                readonly values: readonly [
+                                                                                                    "asset"
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                        readonly category: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'string';
+                                                                                            };
+                                                                                        };
+                                                                                        readonly name: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'string';
+                                                                                            };
+                                                                                        };
+                                                                                        readonly state: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'one-of';
+                                                                                                readonly rules: readonly [
+                                                                                                    {
+                                                                                                        readonly kind: 'object';
+                                                                                                        readonly fields: {
+                                                                                                            readonly kind: {
+                                                                                                                rule: {
+                                                                                                                    readonly kind: 'literal';
+                                                                                                                    readonly values: readonly [
+                                                                                                                        "held",
+                                                                                                                        "disabled",
+                                                                                                                        "absent",
+                                                                                                                        "unknown"
+                                                                                                                    ];
+                                                                                                                };
+                                                                                                            };
+                                                                                                        };
+                                                                                                    },
+                                                                                                    {
+                                                                                                        readonly kind: 'object';
+                                                                                                        readonly fields: {
+                                                                                                            readonly kind: {
+                                                                                                                rule: {
+                                                                                                                    readonly kind: 'literal';
+                                                                                                                    readonly values: readonly [
+                                                                                                                        "not-in-effect"
+                                                                                                                    ];
+                                                                                                                };
+                                                                                                            };
+                                                                                                            readonly says: {
+                                                                                                                rule: {
+                                                                                                                    readonly kind: 'string';
+                                                                                                                };
+                                                                                                            };
+                                                                                                        };
+                                                                                                    }
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                    };
+                                                                                },
+                                                                                {
+                                                                                    readonly kind: 'object';
+                                                                                    readonly fields: {
+                                                                                        readonly kind: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'literal';
+                                                                                                readonly values: readonly [
+                                                                                                    "setting"
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                        readonly item: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'string';
+                                                                                            };
+                                                                                        };
+                                                                                        readonly text: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'string';
+                                                                                            };
+                                                                                        };
+                                                                                    };
+                                                                                }
+                                                                            ];
+                                                                        };
+                                                                    };
+                                                                };
+                                                                readonly bytes: {
+                                                                    rule: {
+                                                                        readonly kind: 'count';
+                                                                    };
+                                                                };
+                                                            };
+                                                        };
+                                                    };
+                                                };
+                                            };
+                                        },
+                                        {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly kind: {
+                                                    rule: {
+                                                        readonly kind: 'literal';
+                                                        readonly values: readonly [
+                                                            "document",
+                                                            "code"
+                                                        ];
+                                                    };
+                                                };
+                                                readonly text: {
+                                                    rule: {
+                                                        readonly kind: 'object';
+                                                        readonly fields: {
+                                                            readonly name: {
+                                                                rule: {
+                                                                    readonly kind: 'string';
+                                                                };
+                                                            };
+                                                            readonly text: {
+                                                                rule: {
+                                                                    readonly kind: 'string';
+                                                                };
+                                                            };
+                                                            readonly bytes: {
+                                                                rule: {
+                                                                    readonly kind: 'count';
+                                                                };
+                                                            };
+                                                            readonly shown: {
+                                                                rule: {
+                                                                    readonly kind: 'count';
+                                                                };
+                                                            };
+                                                        };
+                                                    };
+                                                };
+                                            };
+                                        },
+                                        {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly kind: {
+                                                    rule: {
+                                                        readonly kind: 'literal';
+                                                        readonly values: readonly [
+                                                            "tree"
+                                                        ];
+                                                    };
+                                                };
+                                                readonly entries: {
+                                                    rule: {
+                                                        readonly kind: 'array';
+                                                        readonly item: {
+                                                            readonly kind: 'object';
+                                                            readonly fields: {
+                                                                readonly path: {
+                                                                    rule: {
+                                                                        readonly kind: 'string';
+                                                                    };
+                                                                };
+                                                                readonly bytes: {
+                                                                    rule: {
+                                                                        readonly kind: 'count';
+                                                                    };
+                                                                };
+                                                            };
+                                                        };
+                                                    };
+                                                };
+                                            };
+                                        },
+                                        {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly kind: {
+                                                    rule: {
+                                                        readonly kind: 'literal';
+                                                        readonly values: readonly [
+                                                            "footprint"
+                                                        ];
+                                                    };
+                                                };
+                                                readonly moment: {
+                                                    rule: {
+                                                        readonly kind: 'literal';
+                                                        readonly values: readonly [
+                                                            "every-round",
+                                                            "discovery",
+                                                            "read",
+                                                            "use",
+                                                            "error",
+                                                            "named"
+                                                        ];
+                                                    };
+                                                };
+                                                readonly what: {
+                                                    rule: {
+                                                        readonly kind: 'string';
+                                                    };
+                                                };
+                                                readonly texts: {
+                                                    rule: {
+                                                        readonly kind: 'array';
+                                                        readonly item: {
+                                                            readonly kind: 'object';
+                                                            readonly fields: {
+                                                                readonly name: {
+                                                                    rule: {
+                                                                        readonly kind: 'string';
+                                                                    };
+                                                                };
+                                                                readonly text: {
+                                                                    rule: {
+                                                                        readonly kind: 'string';
+                                                                    };
+                                                                };
+                                                                readonly bytes: {
+                                                                    rule: {
+                                                                        readonly kind: 'count';
+                                                                    };
+                                                                };
+                                                                readonly shown: {
+                                                                    rule: {
+                                                                        readonly kind: 'count';
+                                                                    };
+                                                                };
+                                                            };
+                                                        };
+                                                    };
+                                                };
+                                            };
+                                        },
+                                        {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly kind: {
+                                                    rule: {
+                                                        readonly kind: 'literal';
+                                                        readonly values: readonly [
+                                                            "note"
+                                                        ];
+                                                    };
+                                                };
+                                                readonly text: {
+                                                    rule: {
+                                                        readonly kind: 'string';
+                                                    };
+                                                };
+                                            };
+                                        },
+                                        {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly kind: {
+                                                    rule: {
+                                                        readonly kind: 'literal';
+                                                        readonly values: readonly [
+                                                            "gap"
+                                                        ];
+                                                    };
+                                                };
+                                                readonly says: {
+                                                    rule: {
+                                                        readonly kind: 'string';
+                                                    };
+                                                };
+                                            };
+                                        },
+                                        {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly kind: {
+                                                    rule: {
+                                                        readonly kind: 'literal';
+                                                        readonly values: readonly [
+                                                            "rows"
+                                                        ];
+                                                    };
+                                                };
+                                                readonly columns: {
+                                                    rule: {
+                                                        readonly kind: 'array';
+                                                        readonly item: {
+                                                            readonly kind: 'string';
+                                                        };
+                                                    };
+                                                };
+                                                readonly rows: {
+                                                    rule: {
+                                                        readonly kind: 'array';
+                                                        readonly item: {
+                                                            readonly kind: 'object';
+                                                            readonly fields: {
+                                                                readonly cells: {
+                                                                    readonly rule: {
+                                                                        readonly kind: 'array';
+                                                                        readonly item: {
+                                                                            readonly kind: 'array';
+                                                                            readonly item: {
+                                                                                readonly kind: 'one-of';
+                                                                                readonly rules: readonly [
+                                                                                    {
+                                                                                        readonly kind: 'object';
+                                                                                        readonly fields: {
+                                                                                            readonly kind: {
+                                                                                                rule: {
+                                                                                                    readonly kind: 'literal';
+                                                                                                    readonly values: readonly [
+                                                                                                        "text",
+                                                                                                        "code",
+                                                                                                        "caution"
+                                                                                                    ];
+                                                                                                };
+                                                                                            };
+                                                                                            readonly text: {
+                                                                                                rule: {
+                                                                                                    readonly kind: 'string';
+                                                                                                };
+                                                                                            };
+                                                                                        };
+                                                                                    },
+                                                                                    {
+                                                                                        readonly kind: 'object';
+                                                                                        readonly fields: {
+                                                                                            readonly kind: {
+                                                                                                rule: {
+                                                                                                    readonly kind: 'literal';
+                                                                                                    readonly values: readonly [
+                                                                                                        "asset"
+                                                                                                    ];
+                                                                                                };
+                                                                                            };
+                                                                                            readonly category: {
+                                                                                                rule: {
+                                                                                                    readonly kind: 'string';
+                                                                                                };
+                                                                                            };
+                                                                                            readonly name: {
+                                                                                                rule: {
+                                                                                                    readonly kind: 'string';
+                                                                                                };
+                                                                                            };
+                                                                                            readonly state: {
+                                                                                                rule: {
+                                                                                                    readonly kind: 'one-of';
+                                                                                                    readonly rules: readonly [
+                                                                                                        {
+                                                                                                            readonly kind: 'object';
+                                                                                                            readonly fields: {
+                                                                                                                readonly kind: {
+                                                                                                                    rule: {
+                                                                                                                        readonly kind: 'literal';
+                                                                                                                        readonly values: readonly [
+                                                                                                                            "held",
+                                                                                                                            "disabled",
+                                                                                                                            "absent",
+                                                                                                                            "unknown"
+                                                                                                                        ];
+                                                                                                                    };
+                                                                                                                };
+                                                                                                            };
+                                                                                                        },
+                                                                                                        {
+                                                                                                            readonly kind: 'object';
+                                                                                                            readonly fields: {
+                                                                                                                readonly kind: {
+                                                                                                                    rule: {
+                                                                                                                        readonly kind: 'literal';
+                                                                                                                        readonly values: readonly [
+                                                                                                                            "not-in-effect"
+                                                                                                                        ];
+                                                                                                                    };
+                                                                                                                };
+                                                                                                                readonly says: {
+                                                                                                                    rule: {
+                                                                                                                        readonly kind: 'string';
+                                                                                                                    };
+                                                                                                                };
+                                                                                                            };
+                                                                                                        }
+                                                                                                    ];
+                                                                                                };
+                                                                                            };
+                                                                                        };
+                                                                                    },
+                                                                                    {
+                                                                                        readonly kind: 'object';
+                                                                                        readonly fields: {
+                                                                                            readonly kind: {
+                                                                                                rule: {
+                                                                                                    readonly kind: 'literal';
+                                                                                                    readonly values: readonly [
+                                                                                                        "setting"
+                                                                                                    ];
+                                                                                                };
+                                                                                            };
+                                                                                            readonly item: {
+                                                                                                rule: {
+                                                                                                    readonly kind: 'string';
+                                                                                                };
+                                                                                            };
+                                                                                            readonly text: {
+                                                                                                rule: {
+                                                                                                    readonly kind: 'string';
+                                                                                                };
+                                                                                            };
+                                                                                        };
+                                                                                    }
+                                                                                ];
+                                                                            };
+                                                                        };
+                                                                    };
+                                                                };
+                                                                readonly detail: {
+                                                                    rule: {
+                                                                        readonly kind: 'array';
+                                                                        readonly item: {
+                                                                            readonly kind: 'one-of';
+                                                                            readonly rules: readonly [
+                                                                                {
+                                                                                    readonly kind: 'object';
+                                                                                    readonly fields: {
+                                                                                        readonly kind: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'literal';
+                                                                                                readonly values: readonly [
+                                                                                                    "facts"
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                        readonly facts: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'array';
+                                                                                                readonly item: {
+                                                                                                    readonly kind: 'object';
+                                                                                                    readonly fields: {
+                                                                                                        readonly name: {
+                                                                                                            rule: {
+                                                                                                                readonly kind: 'string';
+                                                                                                            };
+                                                                                                        };
+                                                                                                        readonly value: {
+                                                                                                            rule: {
+                                                                                                                readonly kind: 'array';
+                                                                                                                readonly item: {
+                                                                                                                    readonly kind: 'one-of';
+                                                                                                                    readonly rules: readonly [
+                                                                                                                        {
+                                                                                                                            readonly kind: 'object';
+                                                                                                                            readonly fields: {
+                                                                                                                                readonly kind: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'literal';
+                                                                                                                                        readonly values: readonly [
+                                                                                                                                            "text",
+                                                                                                                                            "code",
+                                                                                                                                            "caution"
+                                                                                                                                        ];
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly text: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'string';
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                            };
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            readonly kind: 'object';
+                                                                                                                            readonly fields: {
+                                                                                                                                readonly kind: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'literal';
+                                                                                                                                        readonly values: readonly [
+                                                                                                                                            "asset"
+                                                                                                                                        ];
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly category: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'string';
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly name: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'string';
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly state: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'one-of';
+                                                                                                                                        readonly rules: readonly [
+                                                                                                                                            {
+                                                                                                                                                readonly kind: 'object';
+                                                                                                                                                readonly fields: {
+                                                                                                                                                    readonly kind: {
+                                                                                                                                                        rule: {
+                                                                                                                                                            readonly kind: 'literal';
+                                                                                                                                                            readonly values: readonly [
+                                                                                                                                                                "held",
+                                                                                                                                                                "disabled",
+                                                                                                                                                                "absent",
+                                                                                                                                                                "unknown"
+                                                                                                                                                            ];
+                                                                                                                                                        };
+                                                                                                                                                    };
+                                                                                                                                                };
+                                                                                                                                            },
+                                                                                                                                            {
+                                                                                                                                                readonly kind: 'object';
+                                                                                                                                                readonly fields: {
+                                                                                                                                                    readonly kind: {
+                                                                                                                                                        rule: {
+                                                                                                                                                            readonly kind: 'literal';
+                                                                                                                                                            readonly values: readonly [
+                                                                                                                                                                "not-in-effect"
+                                                                                                                                                            ];
+                                                                                                                                                        };
+                                                                                                                                                    };
+                                                                                                                                                    readonly says: {
+                                                                                                                                                        rule: {
+                                                                                                                                                            readonly kind: 'string';
+                                                                                                                                                        };
+                                                                                                                                                    };
+                                                                                                                                                };
+                                                                                                                                            }
+                                                                                                                                        ];
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                            };
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            readonly kind: 'object';
+                                                                                                                            readonly fields: {
+                                                                                                                                readonly kind: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'literal';
+                                                                                                                                        readonly values: readonly [
+                                                                                                                                            "setting"
+                                                                                                                                        ];
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly item: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'string';
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly text: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'string';
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                            };
+                                                                                                                        }
+                                                                                                                    ];
+                                                                                                                };
+                                                                                                            };
+                                                                                                        };
+                                                                                                    };
+                                                                                                };
+                                                                                            };
+                                                                                        };
+                                                                                    };
+                                                                                },
+                                                                                {
+                                                                                    readonly kind: 'object';
+                                                                                    readonly fields: {
+                                                                                        readonly kind: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'literal';
+                                                                                                readonly values: readonly [
+                                                                                                    "share"
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                        readonly parts: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'array';
+                                                                                                readonly item: {
+                                                                                                    readonly kind: 'object';
+                                                                                                    readonly fields: {
+                                                                                                        readonly name: {
+                                                                                                            rule: {
+                                                                                                                readonly kind: 'string';
+                                                                                                            };
+                                                                                                        };
+                                                                                                        readonly bytes: {
+                                                                                                            rule: {
+                                                                                                                readonly kind: 'count';
+                                                                                                            };
+                                                                                                        };
+                                                                                                    };
+                                                                                                };
+                                                                                            };
+                                                                                        };
+                                                                                    };
+                                                                                },
+                                                                                {
+                                                                                    readonly kind: 'object';
+                                                                                    readonly fields: {
+                                                                                        readonly kind: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'literal';
+                                                                                                readonly values: readonly [
+                                                                                                    "bars"
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                        readonly bars: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'array';
+                                                                                                readonly item: {
+                                                                                                    readonly kind: 'object';
+                                                                                                    readonly fields: {
+                                                                                                        readonly label: {
+                                                                                                            rule: {
+                                                                                                                readonly kind: 'array';
+                                                                                                                readonly item: {
+                                                                                                                    readonly kind: 'one-of';
+                                                                                                                    readonly rules: readonly [
+                                                                                                                        {
+                                                                                                                            readonly kind: 'object';
+                                                                                                                            readonly fields: {
+                                                                                                                                readonly kind: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'literal';
+                                                                                                                                        readonly values: readonly [
+                                                                                                                                            "text",
+                                                                                                                                            "code",
+                                                                                                                                            "caution"
+                                                                                                                                        ];
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly text: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'string';
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                            };
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            readonly kind: 'object';
+                                                                                                                            readonly fields: {
+                                                                                                                                readonly kind: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'literal';
+                                                                                                                                        readonly values: readonly [
+                                                                                                                                            "asset"
+                                                                                                                                        ];
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly category: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'string';
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly name: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'string';
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly state: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'one-of';
+                                                                                                                                        readonly rules: readonly [
+                                                                                                                                            {
+                                                                                                                                                readonly kind: 'object';
+                                                                                                                                                readonly fields: {
+                                                                                                                                                    readonly kind: {
+                                                                                                                                                        rule: {
+                                                                                                                                                            readonly kind: 'literal';
+                                                                                                                                                            readonly values: readonly [
+                                                                                                                                                                "held",
+                                                                                                                                                                "disabled",
+                                                                                                                                                                "absent",
+                                                                                                                                                                "unknown"
+                                                                                                                                                            ];
+                                                                                                                                                        };
+                                                                                                                                                    };
+                                                                                                                                                };
+                                                                                                                                            },
+                                                                                                                                            {
+                                                                                                                                                readonly kind: 'object';
+                                                                                                                                                readonly fields: {
+                                                                                                                                                    readonly kind: {
+                                                                                                                                                        rule: {
+                                                                                                                                                            readonly kind: 'literal';
+                                                                                                                                                            readonly values: readonly [
+                                                                                                                                                                "not-in-effect"
+                                                                                                                                                            ];
+                                                                                                                                                        };
+                                                                                                                                                    };
+                                                                                                                                                    readonly says: {
+                                                                                                                                                        rule: {
+                                                                                                                                                            readonly kind: 'string';
+                                                                                                                                                        };
+                                                                                                                                                    };
+                                                                                                                                                };
+                                                                                                                                            }
+                                                                                                                                        ];
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                            };
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            readonly kind: 'object';
+                                                                                                                            readonly fields: {
+                                                                                                                                readonly kind: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'literal';
+                                                                                                                                        readonly values: readonly [
+                                                                                                                                            "setting"
+                                                                                                                                        ];
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly item: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'string';
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly text: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'string';
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                            };
+                                                                                                                        }
+                                                                                                                    ];
+                                                                                                                };
+                                                                                                            };
+                                                                                                        };
+                                                                                                        readonly bytes: {
+                                                                                                            rule: {
+                                                                                                                readonly kind: 'count';
+                                                                                                            };
+                                                                                                        };
+                                                                                                    };
+                                                                                                };
+                                                                                            };
+                                                                                        };
+                                                                                    };
+                                                                                },
+                                                                                {
+                                                                                    readonly kind: 'object';
+                                                                                    readonly fields: {
+                                                                                        readonly kind: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'literal';
+                                                                                                readonly values: readonly [
+                                                                                                    "document",
+                                                                                                    "code"
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                        readonly text: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'object';
+                                                                                                readonly fields: {
+                                                                                                    readonly name: {
+                                                                                                        rule: {
+                                                                                                            readonly kind: 'string';
+                                                                                                        };
+                                                                                                    };
+                                                                                                    readonly text: {
+                                                                                                        rule: {
+                                                                                                            readonly kind: 'string';
+                                                                                                        };
+                                                                                                    };
+                                                                                                    readonly bytes: {
+                                                                                                        rule: {
+                                                                                                            readonly kind: 'count';
+                                                                                                        };
+                                                                                                    };
+                                                                                                    readonly shown: {
+                                                                                                        rule: {
+                                                                                                            readonly kind: 'count';
+                                                                                                        };
+                                                                                                    };
+                                                                                                };
+                                                                                            };
+                                                                                        };
+                                                                                    };
+                                                                                },
+                                                                                {
+                                                                                    readonly kind: 'object';
+                                                                                    readonly fields: {
+                                                                                        readonly kind: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'literal';
+                                                                                                readonly values: readonly [
+                                                                                                    "tree"
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                        readonly entries: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'array';
+                                                                                                readonly item: {
+                                                                                                    readonly kind: 'object';
+                                                                                                    readonly fields: {
+                                                                                                        readonly path: {
+                                                                                                            rule: {
+                                                                                                                readonly kind: 'string';
+                                                                                                            };
+                                                                                                        };
+                                                                                                        readonly bytes: {
+                                                                                                            rule: {
+                                                                                                                readonly kind: 'count';
+                                                                                                            };
+                                                                                                        };
+                                                                                                    };
+                                                                                                };
+                                                                                            };
+                                                                                        };
+                                                                                    };
+                                                                                },
+                                                                                {
+                                                                                    readonly kind: 'object';
+                                                                                    readonly fields: {
+                                                                                        readonly kind: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'literal';
+                                                                                                readonly values: readonly [
+                                                                                                    "footprint"
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                        readonly moment: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'literal';
+                                                                                                readonly values: readonly [
+                                                                                                    "every-round",
+                                                                                                    "discovery",
+                                                                                                    "read",
+                                                                                                    "use",
+                                                                                                    "error",
+                                                                                                    "named"
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                        readonly what: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'string';
+                                                                                            };
+                                                                                        };
+                                                                                        readonly texts: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'array';
+                                                                                                readonly item: {
+                                                                                                    readonly kind: 'object';
+                                                                                                    readonly fields: {
+                                                                                                        readonly name: {
+                                                                                                            rule: {
+                                                                                                                readonly kind: 'string';
+                                                                                                            };
+                                                                                                        };
+                                                                                                        readonly text: {
+                                                                                                            rule: {
+                                                                                                                readonly kind: 'string';
+                                                                                                            };
+                                                                                                        };
+                                                                                                        readonly bytes: {
+                                                                                                            rule: {
+                                                                                                                readonly kind: 'count';
+                                                                                                            };
+                                                                                                        };
+                                                                                                        readonly shown: {
+                                                                                                            rule: {
+                                                                                                                readonly kind: 'count';
+                                                                                                            };
+                                                                                                        };
+                                                                                                    };
+                                                                                                };
+                                                                                            };
+                                                                                        };
+                                                                                    };
+                                                                                },
+                                                                                {
+                                                                                    readonly kind: 'object';
+                                                                                    readonly fields: {
+                                                                                        readonly kind: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'literal';
+                                                                                                readonly values: readonly [
+                                                                                                    "note"
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                        readonly text: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'string';
+                                                                                            };
+                                                                                        };
+                                                                                    };
+                                                                                },
+                                                                                {
+                                                                                    readonly kind: 'object';
+                                                                                    readonly fields: {
+                                                                                        readonly kind: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'literal';
+                                                                                                readonly values: readonly [
+                                                                                                    "gap"
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                        readonly says: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'string';
+                                                                                            };
+                                                                                        };
+                                                                                    };
+                                                                                },
+                                                                                {
+                                                                                    readonly kind: 'object';
+                                                                                    readonly fields: {
+                                                                                        readonly kind: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'literal';
+                                                                                                readonly values: readonly [
+                                                                                                    "rows"
+                                                                                                ];
+                                                                                            };
+                                                                                        };
+                                                                                        readonly columns: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'array';
+                                                                                                readonly item: {
+                                                                                                    readonly kind: 'string';
+                                                                                                };
+                                                                                            };
+                                                                                        };
+                                                                                        readonly rows: {
+                                                                                            rule: {
+                                                                                                readonly kind: 'array';
+                                                                                                readonly item: {
+                                                                                                    readonly kind: 'object';
+                                                                                                    readonly fields: {
+                                                                                                        readonly cells: {
+                                                                                                            readonly rule: {
+                                                                                                                readonly kind: 'array';
+                                                                                                                readonly item: {
+                                                                                                                    readonly kind: 'array';
+                                                                                                                    readonly item: {
+                                                                                                                        readonly kind: 'one-of';
+                                                                                                                        readonly rules: readonly [
+                                                                                                                            {
+                                                                                                                                readonly kind: 'object';
+                                                                                                                                readonly fields: {
+                                                                                                                                    readonly kind: {
+                                                                                                                                        rule: {
+                                                                                                                                            readonly kind: 'literal';
+                                                                                                                                            readonly values: readonly [
+                                                                                                                                                "text",
+                                                                                                                                                "code",
+                                                                                                                                                "caution"
+                                                                                                                                            ];
+                                                                                                                                        };
+                                                                                                                                    };
+                                                                                                                                    readonly text: {
+                                                                                                                                        rule: {
+                                                                                                                                            readonly kind: 'string';
+                                                                                                                                        };
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                            },
+                                                                                                                            {
+                                                                                                                                readonly kind: 'object';
+                                                                                                                                readonly fields: {
+                                                                                                                                    readonly kind: {
+                                                                                                                                        rule: {
+                                                                                                                                            readonly kind: 'literal';
+                                                                                                                                            readonly values: readonly [
+                                                                                                                                                "asset"
+                                                                                                                                            ];
+                                                                                                                                        };
+                                                                                                                                    };
+                                                                                                                                    readonly category: {
+                                                                                                                                        rule: {
+                                                                                                                                            readonly kind: 'string';
+                                                                                                                                        };
+                                                                                                                                    };
+                                                                                                                                    readonly name: {
+                                                                                                                                        rule: {
+                                                                                                                                            readonly kind: 'string';
+                                                                                                                                        };
+                                                                                                                                    };
+                                                                                                                                    readonly state: {
+                                                                                                                                        rule: {
+                                                                                                                                            readonly kind: 'one-of';
+                                                                                                                                            readonly rules: readonly [
+                                                                                                                                                {
+                                                                                                                                                    readonly kind: 'object';
+                                                                                                                                                    readonly fields: {
+                                                                                                                                                        readonly kind: {
+                                                                                                                                                            rule: {
+                                                                                                                                                                readonly kind: 'literal';
+                                                                                                                                                                readonly values: readonly [
+                                                                                                                                                                    "held",
+                                                                                                                                                                    "disabled",
+                                                                                                                                                                    "absent",
+                                                                                                                                                                    "unknown"
+                                                                                                                                                                ];
+                                                                                                                                                            };
+                                                                                                                                                        };
+                                                                                                                                                    };
+                                                                                                                                                },
+                                                                                                                                                {
+                                                                                                                                                    readonly kind: 'object';
+                                                                                                                                                    readonly fields: {
+                                                                                                                                                        readonly kind: {
+                                                                                                                                                            rule: {
+                                                                                                                                                                readonly kind: 'literal';
+                                                                                                                                                                readonly values: readonly [
+                                                                                                                                                                    "not-in-effect"
+                                                                                                                                                                ];
+                                                                                                                                                            };
+                                                                                                                                                        };
+                                                                                                                                                        readonly says: {
+                                                                                                                                                            rule: {
+                                                                                                                                                                readonly kind: 'string';
+                                                                                                                                                            };
+                                                                                                                                                        };
+                                                                                                                                                    };
+                                                                                                                                                }
+                                                                                                                                            ];
+                                                                                                                                        };
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                            },
+                                                                                                                            {
+                                                                                                                                readonly kind: 'object';
+                                                                                                                                readonly fields: {
+                                                                                                                                    readonly kind: {
+                                                                                                                                        rule: {
+                                                                                                                                            readonly kind: 'literal';
+                                                                                                                                            readonly values: readonly [
+                                                                                                                                                "setting"
+                                                                                                                                            ];
+                                                                                                                                        };
+                                                                                                                                    };
+                                                                                                                                    readonly item: {
+                                                                                                                                        rule: {
+                                                                                                                                            readonly kind: 'string';
+                                                                                                                                        };
+                                                                                                                                    };
+                                                                                                                                    readonly text: {
+                                                                                                                                        rule: {
+                                                                                                                                            readonly kind: 'string';
+                                                                                                                                        };
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                            }
+                                                                                                                        ];
+                                                                                                                    };
+                                                                                                                };
+                                                                                                            };
+                                                                                                        };
+                                                                                                        readonly detail: {
+                                                                                                            rule: {
+                                                                                                                readonly kind: 'array';
+                                                                                                                readonly item: {
+                                                                                                                    readonly kind: 'one-of';
+                                                                                                                    readonly rules: readonly [
+                                                                                                                        {
+                                                                                                                            readonly kind: 'object';
+                                                                                                                            readonly fields: {
+                                                                                                                                readonly kind: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'literal';
+                                                                                                                                        readonly values: readonly [
+                                                                                                                                            "facts"
+                                                                                                                                        ];
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly facts: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'array';
+                                                                                                                                        readonly item: {
+                                                                                                                                            readonly kind: 'object';
+                                                                                                                                            readonly fields: {
+                                                                                                                                                readonly name: {
+                                                                                                                                                    rule: {
+                                                                                                                                                        readonly kind: 'string';
+                                                                                                                                                    };
+                                                                                                                                                };
+                                                                                                                                                readonly value: {
+                                                                                                                                                    rule: {
+                                                                                                                                                        readonly kind: 'array';
+                                                                                                                                                        readonly item: {
+                                                                                                                                                            readonly kind: 'one-of';
+                                                                                                                                                            readonly rules: readonly [
+                                                                                                                                                                {
+                                                                                                                                                                    readonly kind: 'object';
+                                                                                                                                                                    readonly fields: {
+                                                                                                                                                                        readonly kind: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'literal';
+                                                                                                                                                                                readonly values: readonly [
+                                                                                                                                                                                    "text",
+                                                                                                                                                                                    "code",
+                                                                                                                                                                                    "caution"
+                                                                                                                                                                                ];
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                        readonly text: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'string';
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                    };
+                                                                                                                                                                },
+                                                                                                                                                                {
+                                                                                                                                                                    readonly kind: 'object';
+                                                                                                                                                                    readonly fields: {
+                                                                                                                                                                        readonly kind: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'literal';
+                                                                                                                                                                                readonly values: readonly [
+                                                                                                                                                                                    "asset"
+                                                                                                                                                                                ];
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                        readonly category: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'string';
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                        readonly name: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'string';
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                        readonly state: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'one-of';
+                                                                                                                                                                                readonly rules: readonly [
+                                                                                                                                                                                    {
+                                                                                                                                                                                        readonly kind: 'object';
+                                                                                                                                                                                        readonly fields: {
+                                                                                                                                                                                            readonly kind: {
+                                                                                                                                                                                                rule: {
+                                                                                                                                                                                                    readonly kind: 'literal';
+                                                                                                                                                                                                    readonly values: readonly [
+                                                                                                                                                                                                        "held",
+                                                                                                                                                                                                        "disabled",
+                                                                                                                                                                                                        "absent",
+                                                                                                                                                                                                        "unknown"
+                                                                                                                                                                                                    ];
+                                                                                                                                                                                                };
+                                                                                                                                                                                            };
+                                                                                                                                                                                        };
+                                                                                                                                                                                    },
+                                                                                                                                                                                    {
+                                                                                                                                                                                        readonly kind: 'object';
+                                                                                                                                                                                        readonly fields: {
+                                                                                                                                                                                            readonly kind: {
+                                                                                                                                                                                                rule: {
+                                                                                                                                                                                                    readonly kind: 'literal';
+                                                                                                                                                                                                    readonly values: readonly [
+                                                                                                                                                                                                        "not-in-effect"
+                                                                                                                                                                                                    ];
+                                                                                                                                                                                                };
+                                                                                                                                                                                            };
+                                                                                                                                                                                            readonly says: {
+                                                                                                                                                                                                rule: {
+                                                                                                                                                                                                    readonly kind: 'string';
+                                                                                                                                                                                                };
+                                                                                                                                                                                            };
+                                                                                                                                                                                        };
+                                                                                                                                                                                    }
+                                                                                                                                                                                ];
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                    };
+                                                                                                                                                                },
+                                                                                                                                                                {
+                                                                                                                                                                    readonly kind: 'object';
+                                                                                                                                                                    readonly fields: {
+                                                                                                                                                                        readonly kind: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'literal';
+                                                                                                                                                                                readonly values: readonly [
+                                                                                                                                                                                    "setting"
+                                                                                                                                                                                ];
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                        readonly item: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'string';
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                        readonly text: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'string';
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                    };
+                                                                                                                                                                }
+                                                                                                                                                            ];
+                                                                                                                                                        };
+                                                                                                                                                    };
+                                                                                                                                                };
+                                                                                                                                            };
+                                                                                                                                        };
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                            };
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            readonly kind: 'object';
+                                                                                                                            readonly fields: {
+                                                                                                                                readonly kind: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'literal';
+                                                                                                                                        readonly values: readonly [
+                                                                                                                                            "share"
+                                                                                                                                        ];
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly parts: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'array';
+                                                                                                                                        readonly item: {
+                                                                                                                                            readonly kind: 'object';
+                                                                                                                                            readonly fields: {
+                                                                                                                                                readonly name: {
+                                                                                                                                                    rule: {
+                                                                                                                                                        readonly kind: 'string';
+                                                                                                                                                    };
+                                                                                                                                                };
+                                                                                                                                                readonly bytes: {
+                                                                                                                                                    rule: {
+                                                                                                                                                        readonly kind: 'count';
+                                                                                                                                                    };
+                                                                                                                                                };
+                                                                                                                                            };
+                                                                                                                                        };
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                            };
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            readonly kind: 'object';
+                                                                                                                            readonly fields: {
+                                                                                                                                readonly kind: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'literal';
+                                                                                                                                        readonly values: readonly [
+                                                                                                                                            "bars"
+                                                                                                                                        ];
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly bars: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'array';
+                                                                                                                                        readonly item: {
+                                                                                                                                            readonly kind: 'object';
+                                                                                                                                            readonly fields: {
+                                                                                                                                                readonly label: {
+                                                                                                                                                    rule: {
+                                                                                                                                                        readonly kind: 'array';
+                                                                                                                                                        readonly item: {
+                                                                                                                                                            readonly kind: 'one-of';
+                                                                                                                                                            readonly rules: readonly [
+                                                                                                                                                                {
+                                                                                                                                                                    readonly kind: 'object';
+                                                                                                                                                                    readonly fields: {
+                                                                                                                                                                        readonly kind: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'literal';
+                                                                                                                                                                                readonly values: readonly [
+                                                                                                                                                                                    "text",
+                                                                                                                                                                                    "code",
+                                                                                                                                                                                    "caution"
+                                                                                                                                                                                ];
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                        readonly text: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'string';
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                    };
+                                                                                                                                                                },
+                                                                                                                                                                {
+                                                                                                                                                                    readonly kind: 'object';
+                                                                                                                                                                    readonly fields: {
+                                                                                                                                                                        readonly kind: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'literal';
+                                                                                                                                                                                readonly values: readonly [
+                                                                                                                                                                                    "asset"
+                                                                                                                                                                                ];
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                        readonly category: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'string';
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                        readonly name: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'string';
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                        readonly state: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'one-of';
+                                                                                                                                                                                readonly rules: readonly [
+                                                                                                                                                                                    {
+                                                                                                                                                                                        readonly kind: 'object';
+                                                                                                                                                                                        readonly fields: {
+                                                                                                                                                                                            readonly kind: {
+                                                                                                                                                                                                rule: {
+                                                                                                                                                                                                    readonly kind: 'literal';
+                                                                                                                                                                                                    readonly values: readonly [
+                                                                                                                                                                                                        "held",
+                                                                                                                                                                                                        "disabled",
+                                                                                                                                                                                                        "absent",
+                                                                                                                                                                                                        "unknown"
+                                                                                                                                                                                                    ];
+                                                                                                                                                                                                };
+                                                                                                                                                                                            };
+                                                                                                                                                                                        };
+                                                                                                                                                                                    },
+                                                                                                                                                                                    {
+                                                                                                                                                                                        readonly kind: 'object';
+                                                                                                                                                                                        readonly fields: {
+                                                                                                                                                                                            readonly kind: {
+                                                                                                                                                                                                rule: {
+                                                                                                                                                                                                    readonly kind: 'literal';
+                                                                                                                                                                                                    readonly values: readonly [
+                                                                                                                                                                                                        "not-in-effect"
+                                                                                                                                                                                                    ];
+                                                                                                                                                                                                };
+                                                                                                                                                                                            };
+                                                                                                                                                                                            readonly says: {
+                                                                                                                                                                                                rule: {
+                                                                                                                                                                                                    readonly kind: 'string';
+                                                                                                                                                                                                };
+                                                                                                                                                                                            };
+                                                                                                                                                                                        };
+                                                                                                                                                                                    }
+                                                                                                                                                                                ];
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                    };
+                                                                                                                                                                },
+                                                                                                                                                                {
+                                                                                                                                                                    readonly kind: 'object';
+                                                                                                                                                                    readonly fields: {
+                                                                                                                                                                        readonly kind: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'literal';
+                                                                                                                                                                                readonly values: readonly [
+                                                                                                                                                                                    "setting"
+                                                                                                                                                                                ];
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                        readonly item: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'string';
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                        readonly text: {
+                                                                                                                                                                            rule: {
+                                                                                                                                                                                readonly kind: 'string';
+                                                                                                                                                                            };
+                                                                                                                                                                        };
+                                                                                                                                                                    };
+                                                                                                                                                                }
+                                                                                                                                                            ];
+                                                                                                                                                        };
+                                                                                                                                                    };
+                                                                                                                                                };
+                                                                                                                                                readonly bytes: {
+                                                                                                                                                    rule: {
+                                                                                                                                                        readonly kind: 'count';
+                                                                                                                                                    };
+                                                                                                                                                };
+                                                                                                                                            };
+                                                                                                                                        };
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                            };
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            readonly kind: 'object';
+                                                                                                                            readonly fields: {
+                                                                                                                                readonly kind: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'literal';
+                                                                                                                                        readonly values: readonly [
+                                                                                                                                            "document",
+                                                                                                                                            "code"
+                                                                                                                                        ];
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly text: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'object';
+                                                                                                                                        readonly fields: {
+                                                                                                                                            readonly name: {
+                                                                                                                                                rule: {
+                                                                                                                                                    readonly kind: 'string';
+                                                                                                                                                };
+                                                                                                                                            };
+                                                                                                                                            readonly text: {
+                                                                                                                                                rule: {
+                                                                                                                                                    readonly kind: 'string';
+                                                                                                                                                };
+                                                                                                                                            };
+                                                                                                                                            readonly bytes: {
+                                                                                                                                                rule: {
+                                                                                                                                                    readonly kind: 'count';
+                                                                                                                                                };
+                                                                                                                                            };
+                                                                                                                                            readonly shown: {
+                                                                                                                                                rule: {
+                                                                                                                                                    readonly kind: 'count';
+                                                                                                                                                };
+                                                                                                                                            };
+                                                                                                                                        };
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                            };
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            readonly kind: 'object';
+                                                                                                                            readonly fields: {
+                                                                                                                                readonly kind: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'literal';
+                                                                                                                                        readonly values: readonly [
+                                                                                                                                            "tree"
+                                                                                                                                        ];
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly entries: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'array';
+                                                                                                                                        readonly item: {
+                                                                                                                                            readonly kind: 'object';
+                                                                                                                                            readonly fields: {
+                                                                                                                                                readonly path: {
+                                                                                                                                                    rule: {
+                                                                                                                                                        readonly kind: 'string';
+                                                                                                                                                    };
+                                                                                                                                                };
+                                                                                                                                                readonly bytes: {
+                                                                                                                                                    rule: {
+                                                                                                                                                        readonly kind: 'count';
+                                                                                                                                                    };
+                                                                                                                                                };
+                                                                                                                                            };
+                                                                                                                                        };
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                            };
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            readonly kind: 'object';
+                                                                                                                            readonly fields: {
+                                                                                                                                readonly kind: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'literal';
+                                                                                                                                        readonly values: readonly [
+                                                                                                                                            "footprint"
+                                                                                                                                        ];
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly moment: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'literal';
+                                                                                                                                        readonly values: readonly [
+                                                                                                                                            "every-round",
+                                                                                                                                            "discovery",
+                                                                                                                                            "read",
+                                                                                                                                            "use",
+                                                                                                                                            "error",
+                                                                                                                                            "named"
+                                                                                                                                        ];
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly what: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'string';
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly texts: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'array';
+                                                                                                                                        readonly item: {
+                                                                                                                                            readonly kind: 'object';
+                                                                                                                                            readonly fields: {
+                                                                                                                                                readonly name: {
+                                                                                                                                                    rule: {
+                                                                                                                                                        readonly kind: 'string';
+                                                                                                                                                    };
+                                                                                                                                                };
+                                                                                                                                                readonly text: {
+                                                                                                                                                    rule: {
+                                                                                                                                                        readonly kind: 'string';
+                                                                                                                                                    };
+                                                                                                                                                };
+                                                                                                                                                readonly bytes: {
+                                                                                                                                                    rule: {
+                                                                                                                                                        readonly kind: 'count';
+                                                                                                                                                    };
+                                                                                                                                                };
+                                                                                                                                                readonly shown: {
+                                                                                                                                                    rule: {
+                                                                                                                                                        readonly kind: 'count';
+                                                                                                                                                    };
+                                                                                                                                                };
+                                                                                                                                            };
+                                                                                                                                        };
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                            };
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            readonly kind: 'object';
+                                                                                                                            readonly fields: {
+                                                                                                                                readonly kind: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'literal';
+                                                                                                                                        readonly values: readonly [
+                                                                                                                                            "note"
+                                                                                                                                        ];
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly text: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'string';
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                            };
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            readonly kind: 'object';
+                                                                                                                            readonly fields: {
+                                                                                                                                readonly kind: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'literal';
+                                                                                                                                        readonly values: readonly [
+                                                                                                                                            "gap"
+                                                                                                                                        ];
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                                readonly says: {
+                                                                                                                                    rule: {
+                                                                                                                                        readonly kind: 'string';
+                                                                                                                                    };
+                                                                                                                                };
+                                                                                                                            };
+                                                                                                                        }
+                                                                                                                    ];
+                                                                                                                };
+                                                                                                                readonly max: 0;
+                                                                                                            };
+                                                                                                        };
+                                                                                                    };
+                                                                                                };
+                                                                                            };
+                                                                                        };
+                                                                                    };
+                                                                                }
+                                                                            ];
+                                                                        };
+                                                                    };
+                                                                };
+                                                            };
+                                                        };
+                                                    };
+                                                };
+                                            };
+                                        }
+                                    ];
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+};
 export type SettingView = RuleValue<typeof settingView>;
 export type SettingInput = RuleValue<typeof settingInput>;
 export type CategoryView = RuleValue<typeof categoryView>;
@@ -1426,6 +3472,7 @@ export type AssetRowView = RuleValue<typeof assetRow>;
 export type AssetContentView = RuleValue<typeof assetContent>;
 export type AssetStandingView = RuleValue<typeof standing>;
 export type AssetRequest = RuleValue<typeof assetRequest>;
+export type AssetPortraitView = RuleValue<typeof assetPortrait>;
 export declare const assetsProtocol: {
     readonly operations: {
         readonly 'list-settings': {
@@ -1465,6 +3512,11 @@ export declare const assetsProtocol: {
                                 readonly value: import("@omne-harness/json-text").JsonValue;
                             };
                         };
+                        readonly enumLabels?: readonly {
+                            readonly description: string;
+                            readonly title: string;
+                            readonly value: import("@omne-harness/json-text").JsonValue;
+                        }[];
                         readonly item: string;
                         readonly kind: "ordinary";
                         readonly lockedBy: "organization" | null;
@@ -1484,6 +3536,7 @@ export declare const assetsProtocol: {
                             readonly name: string;
                         };
                         readonly revision: string;
+                        readonly unit?: string;
                         readonly valueSchema: import("@omne-harness/json-text").JsonValue;
                     } | {
                         readonly bound: readonly string[] | null;
@@ -1629,6 +3682,11 @@ export declare const assetsProtocol: {
                                 readonly value: import("@omne-harness/json-text").JsonValue;
                             };
                         };
+                        readonly enumLabels?: readonly {
+                            readonly description: string;
+                            readonly title: string;
+                            readonly value: import("@omne-harness/json-text").JsonValue;
+                        }[];
                         readonly item: string;
                         readonly kind: "ordinary";
                         readonly lockedBy: "organization" | null;
@@ -1648,6 +3706,7 @@ export declare const assetsProtocol: {
                             readonly name: string;
                         };
                         readonly revision: string;
+                        readonly unit?: string;
                         readonly valueSchema: import("@omne-harness/json-text").JsonValue;
                     } | {
                         readonly bound: readonly string[] | null;
@@ -1877,6 +3936,7 @@ export declare const assetsProtocol: {
                             readonly files: number;
                             readonly totalBytes: number;
                         };
+                        readonly nameAt?: string;
                     };
                     readonly hint: string | null;
                     readonly summary: string;
@@ -1985,6 +4045,7 @@ export declare const assetsProtocol: {
                             readonly standing: string;
                             readonly title?: string;
                         }[];
+                        readonly reaches?: readonly string[];
                         readonly remove: readonly {
                             readonly id: string | null;
                             readonly key: string;
@@ -2043,6 +4104,353 @@ export declare const assetsProtocol: {
             readonly identity: 'login';
             readonly effect: 'read';
             readonly limit: 'small';
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly category: string;
+                readonly name: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'describe-asset-portrait': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly portrait: {
+                        readonly lead: {
+                            readonly caption: string;
+                            readonly text: {
+                                readonly bytes: number;
+                                readonly name: string;
+                                readonly shown: number;
+                                readonly text: string;
+                            };
+                        } | null;
+                        readonly sections: readonly {
+                            readonly blocks: readonly ({
+                                readonly facts: readonly {
+                                    readonly name: string;
+                                    readonly value: readonly ({
+                                        readonly kind: "caution" | "code" | "text";
+                                        readonly text: string;
+                                    } | {
+                                        readonly category: string;
+                                        readonly kind: "asset";
+                                        readonly name: string;
+                                        readonly state: {
+                                            readonly kind: "absent" | "disabled" | "held" | "unknown";
+                                        } | {
+                                            readonly kind: "not-in-effect";
+                                            readonly says: string;
+                                        };
+                                    } | {
+                                        readonly item: string;
+                                        readonly kind: "setting";
+                                        readonly text: string;
+                                    })[];
+                                }[];
+                                readonly kind: "facts";
+                            } | {
+                                readonly kind: "share";
+                                readonly parts: readonly {
+                                    readonly bytes: number;
+                                    readonly name: string;
+                                }[];
+                            } | {
+                                readonly bars: readonly {
+                                    readonly bytes: number;
+                                    readonly label: readonly ({
+                                        readonly kind: "caution" | "code" | "text";
+                                        readonly text: string;
+                                    } | {
+                                        readonly category: string;
+                                        readonly kind: "asset";
+                                        readonly name: string;
+                                        readonly state: {
+                                            readonly kind: "absent" | "disabled" | "held" | "unknown";
+                                        } | {
+                                            readonly kind: "not-in-effect";
+                                            readonly says: string;
+                                        };
+                                    } | {
+                                        readonly item: string;
+                                        readonly kind: "setting";
+                                        readonly text: string;
+                                    })[];
+                                }[];
+                                readonly kind: "bars";
+                            } | {
+                                readonly kind: "code" | "document";
+                                readonly text: {
+                                    readonly bytes: number;
+                                    readonly name: string;
+                                    readonly shown: number;
+                                    readonly text: string;
+                                };
+                            } | {
+                                readonly entries: readonly {
+                                    readonly bytes: number;
+                                    readonly path: string;
+                                }[];
+                                readonly kind: "tree";
+                            } | {
+                                readonly kind: "footprint";
+                                readonly moment: "discovery" | "error" | "every-round" | "named" | "read" | "use";
+                                readonly texts: readonly {
+                                    readonly bytes: number;
+                                    readonly name: string;
+                                    readonly shown: number;
+                                    readonly text: string;
+                                }[];
+                                readonly what: string;
+                            } | {
+                                readonly kind: "note";
+                                readonly text: string;
+                            } | {
+                                readonly kind: "gap";
+                                readonly says: string;
+                            } | {
+                                readonly columns: readonly string[];
+                                readonly kind: "rows";
+                                readonly rows: readonly {
+                                    readonly cells: readonly (readonly ({
+                                        readonly kind: "caution" | "code" | "text";
+                                        readonly text: string;
+                                    } | {
+                                        readonly category: string;
+                                        readonly kind: "asset";
+                                        readonly name: string;
+                                        readonly state: {
+                                            readonly kind: "absent" | "disabled" | "held" | "unknown";
+                                        } | {
+                                            readonly kind: "not-in-effect";
+                                            readonly says: string;
+                                        };
+                                    } | {
+                                        readonly item: string;
+                                        readonly kind: "setting";
+                                        readonly text: string;
+                                    })[])[];
+                                    readonly detail: readonly ({
+                                        readonly facts: readonly {
+                                            readonly name: string;
+                                            readonly value: readonly ({
+                                                readonly kind: "caution" | "code" | "text";
+                                                readonly text: string;
+                                            } | {
+                                                readonly category: string;
+                                                readonly kind: "asset";
+                                                readonly name: string;
+                                                readonly state: {
+                                                    readonly kind: "absent" | "disabled" | "held" | "unknown";
+                                                } | {
+                                                    readonly kind: "not-in-effect";
+                                                    readonly says: string;
+                                                };
+                                            } | {
+                                                readonly item: string;
+                                                readonly kind: "setting";
+                                                readonly text: string;
+                                            })[];
+                                        }[];
+                                        readonly kind: "facts";
+                                    } | {
+                                        readonly kind: "share";
+                                        readonly parts: readonly {
+                                            readonly bytes: number;
+                                            readonly name: string;
+                                        }[];
+                                    } | {
+                                        readonly bars: readonly {
+                                            readonly bytes: number;
+                                            readonly label: readonly ({
+                                                readonly kind: "caution" | "code" | "text";
+                                                readonly text: string;
+                                            } | {
+                                                readonly category: string;
+                                                readonly kind: "asset";
+                                                readonly name: string;
+                                                readonly state: {
+                                                    readonly kind: "absent" | "disabled" | "held" | "unknown";
+                                                } | {
+                                                    readonly kind: "not-in-effect";
+                                                    readonly says: string;
+                                                };
+                                            } | {
+                                                readonly item: string;
+                                                readonly kind: "setting";
+                                                readonly text: string;
+                                            })[];
+                                        }[];
+                                        readonly kind: "bars";
+                                    } | {
+                                        readonly kind: "code" | "document";
+                                        readonly text: {
+                                            readonly bytes: number;
+                                            readonly name: string;
+                                            readonly shown: number;
+                                            readonly text: string;
+                                        };
+                                    } | {
+                                        readonly entries: readonly {
+                                            readonly bytes: number;
+                                            readonly path: string;
+                                        }[];
+                                        readonly kind: "tree";
+                                    } | {
+                                        readonly kind: "footprint";
+                                        readonly moment: "discovery" | "error" | "every-round" | "named" | "read" | "use";
+                                        readonly texts: readonly {
+                                            readonly bytes: number;
+                                            readonly name: string;
+                                            readonly shown: number;
+                                            readonly text: string;
+                                        }[];
+                                        readonly what: string;
+                                    } | {
+                                        readonly kind: "note";
+                                        readonly text: string;
+                                    } | {
+                                        readonly kind: "gap";
+                                        readonly says: string;
+                                    } | {
+                                        readonly columns: readonly string[];
+                                        readonly kind: "rows";
+                                        readonly rows: readonly {
+                                            readonly cells: readonly (readonly ({
+                                                readonly kind: "caution" | "code" | "text";
+                                                readonly text: string;
+                                            } | {
+                                                readonly category: string;
+                                                readonly kind: "asset";
+                                                readonly name: string;
+                                                readonly state: {
+                                                    readonly kind: "absent" | "disabled" | "held" | "unknown";
+                                                } | {
+                                                    readonly kind: "not-in-effect";
+                                                    readonly says: string;
+                                                };
+                                            } | {
+                                                readonly item: string;
+                                                readonly kind: "setting";
+                                                readonly text: string;
+                                            })[])[];
+                                            readonly detail: readonly ({
+                                                readonly facts: readonly {
+                                                    readonly name: string;
+                                                    readonly value: readonly ({
+                                                        readonly kind: "caution" | "code" | "text";
+                                                        readonly text: string;
+                                                    } | {
+                                                        readonly category: string;
+                                                        readonly kind: "asset";
+                                                        readonly name: string;
+                                                        readonly state: {
+                                                            readonly kind: "absent" | "disabled" | "held" | "unknown";
+                                                        } | {
+                                                            readonly kind: "not-in-effect";
+                                                            readonly says: string;
+                                                        };
+                                                    } | {
+                                                        readonly item: string;
+                                                        readonly kind: "setting";
+                                                        readonly text: string;
+                                                    })[];
+                                                }[];
+                                                readonly kind: "facts";
+                                            } | {
+                                                readonly kind: "share";
+                                                readonly parts: readonly {
+                                                    readonly bytes: number;
+                                                    readonly name: string;
+                                                }[];
+                                            } | {
+                                                readonly bars: readonly {
+                                                    readonly bytes: number;
+                                                    readonly label: readonly ({
+                                                        readonly kind: "caution" | "code" | "text";
+                                                        readonly text: string;
+                                                    } | {
+                                                        readonly category: string;
+                                                        readonly kind: "asset";
+                                                        readonly name: string;
+                                                        readonly state: {
+                                                            readonly kind: "absent" | "disabled" | "held" | "unknown";
+                                                        } | {
+                                                            readonly kind: "not-in-effect";
+                                                            readonly says: string;
+                                                        };
+                                                    } | {
+                                                        readonly item: string;
+                                                        readonly kind: "setting";
+                                                        readonly text: string;
+                                                    })[];
+                                                }[];
+                                                readonly kind: "bars";
+                                            } | {
+                                                readonly kind: "code" | "document";
+                                                readonly text: {
+                                                    readonly bytes: number;
+                                                    readonly name: string;
+                                                    readonly shown: number;
+                                                    readonly text: string;
+                                                };
+                                            } | {
+                                                readonly entries: readonly {
+                                                    readonly bytes: number;
+                                                    readonly path: string;
+                                                }[];
+                                                readonly kind: "tree";
+                                            } | {
+                                                readonly kind: "footprint";
+                                                readonly moment: "discovery" | "error" | "every-round" | "named" | "read" | "use";
+                                                readonly texts: readonly {
+                                                    readonly bytes: number;
+                                                    readonly name: string;
+                                                    readonly shown: number;
+                                                    readonly text: string;
+                                                }[];
+                                                readonly what: string;
+                                            } | {
+                                                readonly kind: "note";
+                                                readonly text: string;
+                                            } | {
+                                                readonly kind: "gap";
+                                                readonly says: string;
+                                            })[];
+                                        }[];
+                                    })[];
+                                }[];
+                            })[];
+                            readonly id: string;
+                            readonly title: string;
+                        }[];
+                        readonly standing: readonly ({
+                            readonly kind: "caution" | "code" | "text";
+                            readonly text: string;
+                        } | {
+                            readonly category: string;
+                            readonly kind: "asset";
+                            readonly name: string;
+                            readonly state: {
+                                readonly kind: "absent" | "disabled" | "held" | "unknown";
+                            } | {
+                                readonly kind: "not-in-effect";
+                                readonly says: string;
+                            };
+                        } | {
+                            readonly item: string;
+                            readonly kind: "setting";
+                            readonly text: string;
+                        })[];
+                    } | null;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly since: 10;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly category: string;
                 readonly name: string;
@@ -2300,5 +4708,5 @@ export {};
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { assetsProtocol, type AssetContentView, type AssetRequest, type AssetRowView, type AssetStandingView, type AssetsProtocol, type CategoryView, type CreationDetail, type SettingInput, type SettingView, } from './assets-protocol.ts';
+export { assetsProtocol, type AssetContentView, type AssetPortraitView, type AssetRequest, type AssetRowView, type AssetStandingView, type AssetsProtocol, type CategoryView, type CreationDetail, type SettingInput, type SettingView, } from './assets-protocol.ts';
 ```

@@ -569,6 +569,10 @@ PF-007 §9.2 旧推导把父停止、报告到达均解释成子协程停止；P
 
 [UL-connector](terms/capabilities-and-composition.md#ul-connector--连接件--connector) 的条件性定义说外部事件有两种投递方式：已有的会话开口接收（配置是投递目标），或事件开一个新会话。通知产品正文说外面的事经[通知来源](terms/interaction-and-dispatch.md#ul-notification-source--通知来源--notification-source)进来，给谁由通知订阅定，推到哪由[投递去处](terms/interaction-and-dispatch.md#ul-delivery-destination--投递去处--delivery-destination)定。连接件的产品状态是搁置，两处现在不同时生效。连接件恢复时由产品负责人裁：它的两种投递方式是不是改用通知订阅与投递去处来表达。
 
+2026-11-30 闭合：负责人定信源的拓展口子经 MCP 接入点与 Plugin 带来的通知来源，出厂不带自有信源（[通知：接一个外面的信源](../product/notifications/design.md#j-no12)，rev 8）。连接件不恢复：外面的事只经 MCP 接入点与通知来源进来，给谁由通知订阅定，推到哪由投递去处定。
+
+- **状态**：已闭合。
+
 ### C-88：「通知」与「收件箱」在别处的用法
 
 同名不同义，两处都是本系统自己的设计。会话的包组规格用「通知」「通知者」指提交之后的唤醒；人工介入的包组规格用「原等待的收件箱」指决定交到原等待的交接位置。它们不是[通知](terms/interaction-and-dispatch.md#ul-notification--通知--notification)与[收件箱](terms/interaction-and-dispatch.md#ul-notification-inbox--收件箱--notification-inbox)。处置：这两个词裸用时指通知领域的对象；会话与人工介入的规格各自改用「叫醒」与别的名字，由它们的维护者在下一次修订时改，改完本项闭合。改名会牵到源码里的名字，不在通知的落盘里做。
@@ -652,5 +656,5 @@ PF-007 §9.2 旧推导把父停止、报告到达均解释成子协程停止；P
 - **类型**：范围重叠，两处都是本系统自己的设计。
 - **两处原文**：[UL-connector](terms/capabilities-and-composition.md#ul-connector--连接件--connector) 写连接件「声明事件目录、持有上配事件订阅」，外面的事由连接件送进来。[MCP 产品页 J-MC09](../product/mcp/design.md#j-mc09-订阅并接收对端的事件)（rev 8）写对端在连接上声明 [MCP 事件类型](terms/reach-and-availability.md#ul-mcp-event-type--mcp-事件类型--mcp-event-type)，本系统建立 [MCP 事件订阅](terms/reach-and-availability.md#ul-mcp-event-subscription--mcp-事件订阅--mcp-event-subscription)去收。
 - **差别**：两处都让外面的事进到本系统。连接件的目录由连接件的作者写，订阅是持有上的一项设置。MCP 的目录由对端声明，订阅是一条有位置的耐久记录。连接件的产品状态是搁置，MCP 这一面已采用，两处现在不同时生效。
-- **处置**：四个词各带限定，不合并。连接件恢复时由产品负责人裁：外面的事是否只经 MCP 与通知来源进来，连接件的事件目录与事件订阅是否退出。与 [C-87](#c-87连接件的投递方式与投递去处) 一起裁。
-- **状态**：待裁决。连接件恢复之前不影响 MCP 这一面。
+- **处置**：四个词各带限定，不合并。2026-11-30 与 [C-87](#c-87连接件的投递方式与投递去处) 一起闭合：连接件不恢复，外面的事只经 MCP 与通知来源进来；连接件的事件目录与事件订阅随连接件一起搁置，不再有恢复的路。
+- **状态**：已闭合。

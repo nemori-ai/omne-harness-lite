@@ -1,4 +1,7 @@
 @import '@omne-harness/ui-kit/layers.css';
+@import './word-reader.css';
+@import './worksheet-reader.css';
+@import './slide-reader.css';
 
 @layer omne-builtin {
   .omne-media-tray {
@@ -9,6 +12,7 @@
   }
   .omne-media-chips {
     display: flex;
+    flex-basis: 100%;
     flex-wrap: wrap;
     gap: var(--omne-space-inline);
     margin: 0;
@@ -16,13 +20,14 @@
     list-style: none;
   }
   .omne-media-chip {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--omne-space-inline);
     max-width: 100%;
     padding: var(--spacing) var(--spacing) var(--spacing) calc(var(--spacing) * 2);
     border-radius: var(--omne-radius-control);
-    box-shadow: 0 0 0 1px var(--omne-line);
+    box-shadow: 0 0 0 1px var(--omne-line-subtle);
     font-size: var(--omne-text-caption);
   }
   .omne-media-chip img {
@@ -43,10 +48,31 @@
   .omne-media-chip[data-state='failed'] .omne-media-chip-status {
     color: var(--omne-danger-ink);
   }
+  .omne-media-chip-progress {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: 0;
+    block-size: calc(var(--spacing) / 2);
+    border-radius: var(--omne-radius-control);
+    background: var(--omne-ink-muted);
+    transition: inline-size var(--omne-motion-feedback) var(--omne-motion-ease);
+  }
+  .omne-media-chip-busy {
+    display: inline-flex;
+    color: var(--omne-ink-muted);
+  }
   .omne-media-line {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing);
     margin: 0;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
+  }
+  .omne-media-kind {
+    width: var(--omne-icon-label);
+    height: var(--omne-icon-label);
+    flex-shrink: 0;
   }
   .omne-media-block {
     display: grid;
@@ -139,7 +165,115 @@
     max-height: 100%;
     object-fit: contain;
   }
+  form[data-media-drop] {
+    box-shadow: 0 0 0 1px var(--omne-line);
+  }
   .omne-media-intake {
     flex-direction: column;
+  }
+}
+
+@layer omne-builtin {
+  .omne-media-document {
+    overflow-wrap: anywhere;
+    padding-block: var(--omne-space-block);
+    color: var(--omne-ink-primary);
+    line-height: var(--omne-leading-reading);
+  }
+  .omne-media-document :is(p, ul, ol, dl, figure, blockquote, table, pre) {
+    margin-block: var(--omne-space-block);
+  }
+  .omne-media-document :is(h1, h2, h3, h4) {
+    margin-block-start: var(--omne-space-section);
+    font-weight: 600;
+  }
+  .omne-media-document h1 {
+    font-size: var(--omne-text-title);
+  }
+  .omne-media-document h2 {
+    font-size: var(--omne-text-lead);
+  }
+  .omne-media-document ul {
+    list-style: disc;
+    padding-inline-start: var(--omne-space-section);
+  }
+  .omne-media-document ol {
+    list-style: decimal;
+    padding-inline-start: var(--omne-space-section);
+  }
+  .omne-media-document a[href] {
+    color: var(--omne-accent);
+    text-decoration: underline;
+  }
+  .omne-media-document pre {
+    white-space: pre-wrap;
+  }
+  .omne-media-document table {
+    border-collapse: collapse;
+  }
+  .omne-media-document :is(td, th) {
+    padding: var(--spacing);
+    border-bottom: 1px solid var(--omne-line-subtle);
+    text-align: start;
+  }
+  .omne-media-document img,
+  .omne-media-pages canvas {
+    max-width: 100%;
+    height: auto;
+  }
+  /* A reader fills the column its host gives it: the tool rows stay, and only its stage scrolls. */
+  .omne-media-pages,
+  .omne-word-reader,
+  .omne-office-reader {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+    min-height: 0;
+  }
+  .omne-media-stage {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+  }
+  .omne-media-pages nav {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--omne-space-inline);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-media-forward {
+    transform: rotate(180deg);
+  }
+}
+
+@layer omne-builtin {
+  .omne-media-filename {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--omne-text-lead);
+    color: var(--omne-ink-primary);
+  }
+  .omne-office-toolbar {
+    display: flex;
+    gap: var(--omne-space-inline);
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .omne-office-toolbar > :last-child {
+    margin-inline-start: auto;
+  }
+}
+
+@layer omne-builtin {
+  .omne-office-reader {
+    container-type: size;
   }
 }

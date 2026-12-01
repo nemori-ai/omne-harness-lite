@@ -7,6 +7,7 @@ import {
   clientTreeLines,
   hostOf,
   partLines,
+  uncarriedLines,
 } from './client.ts'
 import type { ClientTree, ExtensionSight } from './port.ts'
 import type { ArgumentsOf, ExtensionPointsCommandName } from './protocol.ts'
@@ -87,6 +88,7 @@ const tree: Handler<'tree'> = (sight, { side, under, depth }) => {
         lines.push(...(shown ?? []))
         names.push(...clientNames(client))
       }
+      if (under === undefined) lines.push(...uncarriedLines(read.clients))
     }
   }
   if (readable === 0) return unavailable('tree', NEITHER)

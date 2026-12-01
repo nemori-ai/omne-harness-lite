@@ -1,0 +1,80 @@
+import type { DrbId, Json, ResourceRef, Role, TenantId } from './values.ts'
+
+/** Who asks. Every answer is given by what this asker may see and do. */
+export type Asker = Readonly<{ tenant: TenantId; principal: unknown }>
+
+/** Unseen and absent are the same answer. */
+export type Resolved =
+  | Readonly<{ state: 'found'; title: string; describe: string }>
+  | Readonly<{ state: 'not-found' }>
+  | Readonly<{ state: 'basis-unavailable'; reason: string }>
+
+export type Availability =
+  | Readonly<{ state: 'ready' }>
+  | Readonly<{ state: 'missing'; condition: string; next: string }>
+  | Readonly<{ state: 'unavailable'; reason: string }>
+  | Readonly<{ state: 'basis-unavailable'; reason: string }>
+
+export type Supported<T> =
+  | Readonly<{ state: 'supported'; value: T }>
+  | Readonly<{ state: 'unsupported'; reason: string }>
+
+export type Bound =
+  | Readonly<{ ok: true; arguments: Json }>
+  | Readonly<{ ok: false; reason: string }>
+
+export type OperationSpec = Readonly<{
+  name: string
+  summary: string
+  parameters: Json
+  target: Readonly<{ tool: string; command: string }>
+  /** Reads the caller's input with the member's scope as the arguments of the target; leaving the scope is refused. */
+  bind(input: Json, scope: Json | undefined): Bound
+  conditions?: readonly string[]
+  effect: 'internal' | 'external'
+}>
+
+export type ChangesAnswer =
+  | Readonly<{ state: 'observable'; source: string; filter: Json }>
+  | Readonly<{ state: 'query-only'; how: string }>
+  | Readonly<{ state: 'unsupported'; reason: string }>
+
+/** A root the session's working directory takes: the directory and what a file request may read and write under it. */
+export type DirectoryRoot = Readonly<{ directory: string; scope: Json }>
+/** A candidate source of the selected resource's layer. Two with the same key are one source. */
+export type LayerSource = Readonly<{ key: string; source: Json }>
+export type Contribution = Readonly<{
+  roots: readonly DirectoryRoot[]
+  layer: readonly LayerSource[]
+}>
+export const NO_CONTRIBUTION: Contribution = Object.freeze({ roots: [], layer: [] })
+
+export type SettleEvent = 'sleep' | 'wake' | 'release' | 'delete'
+export type Settled =
+  | Readonly<{ state: 'done' }>
+  | Readonly<{ state: 'basis-unavailable'; reason: string }>
+
+/** One kind of resource on the point `drb.resources`: it answers the six questions of one member. */
+export interface ResourceKind {
+  readonly title: string
+  readonly reference: string
+  resolve(ref: ResourceRef, asker: Asker): Promise<Resolved>
+  availability(ref: ResourceRef, asker: Asker): Promise<Availability>
+  operations(
+    ref: ResourceRef,
+    role: Role,
+    asker: Asker,
+  ): Promise<Supported<readonly OperationSpec[]>>
+  changes(ref: ResourceRef, asker: Asker): Promise<ChangesAnswer>
+  contributes(ref: ResourceRef, asker: Asker): Promise<Contribution>
+  settle(ref: ResourceRef, event: SettleEvent, drb: DrbId, asker: Asker): Promise<Settled>
+}
+
+export const DRB_RESOURCES_POINT = 'drb.resources'
+
+export type KindView = Readonly<{ kind: string; title: string; reference: string }>
+export const DRB_KIND_VIEW: KindView = Object.freeze({
+  kind: 'drb',
+  title: 'DRB',
+  reference: 'another DRB by its id, no scope: {"kind":"drb","identity":"drb_…"}',
+})

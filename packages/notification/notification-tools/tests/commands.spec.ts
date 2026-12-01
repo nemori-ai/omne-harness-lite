@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { tieredDefaults } from '@omne-harness/notification-contract'
 import { answerNotifications, type NotificationCallSource } from '@omne-harness/notification-tools'
 import { NOW, POSTS, TENANT, agent, author, caller, domain, person, unattached } from './world.ts'
 
@@ -8,7 +9,7 @@ const changed = { source: 'demo.things', type: 'changed' }
 describe('send', () => {
   it('posts to the owner as the calling agent, from the source and at the depth of the call', async () => {
     const d = domain()
-    const a = caller(d, 'a1', { causalDepth: () => 2 })
+    const a = caller(d, 'a1', { causalDepth: async () => 2 })
     const sent = await a.ok(
       'send',
       post('p1', { body: 'B', locator: { kind: 'session', ref: 's-1' } }),
@@ -83,7 +84,25 @@ describe('send', () => {
   })
 
   it.each([
-    [{ causalDepth: () => 4 }, post('p1'), 'unsupported', /^causal-depth-exceeded: /],
+    ['cannot be told', async (): Promise<undefined> => undefined],
+    ['throws', (): Promise<undefined> => Promise.reject(new Error('history is away'))],
+  ] as const)(
+    'a post from a turn whose depth %s is unavailable and sends nothing',
+    async (_label, causalDepth) => {
+      const d = domain()
+      const failure = await caller(d, 'a1', { causalDepth }).failure('send', post('p1'))
+      expect(failure).toEqual({
+        kind: 'unavailable',
+        operation: 'Notifications.send',
+        reason:
+          'how deep this turn stands in a chain of notifications cannot be read now; send again later',
+      })
+      expect(d.store.commits()).toBe(0)
+    },
+  )
+
+  it.each([
+    [{ causalDepth: async () => 4 }, post('p1'), 'unsupported', /^causal-depth-exceeded: /],
     [{}, post('p1', { body: 'x'.repeat(1001) }), 'too-large', /^too-large: /],
     [
       { posts: { source: 'agent.posts', type: 'nope' } },
@@ -188,6 +207,37 @@ describe('the inbox of the calling agent', () => {
     })
   })
 
+  it('snoozes one for some minutes, shows the time in the inbox, and takes it back', async () => {
+    const { a } = await withTwo()
+    const later = new Date(Date.parse(NOW) + 90 * 60_000).toISOString()
+    expect(await a.ok('snooze', { ...ref('e1'), minutes: 90 })).toEqual({
+      head: 'done Notifications snooze',
+      value: { snoozedUntil: later, recalled: false },
+    })
+    expect(await a.ok('snooze', { ...ref('e1'), minutes: 90 })).toMatchObject({
+      value: { recalled: true },
+    })
+    expect(await a.ok('inbox')).toMatchObject({
+      value: { notifications: [{ event: 'e1', snoozedUntil: later }, { event: 'e2' }] },
+    })
+    expect(await a.ok('read', ref('e1'))).toMatchObject({ value: { snoozedUntil: later } })
+    expect(await a.ok('snooze', { ...ref('e1'), clear: true })).toMatchObject({
+      value: { snoozedUntil: null, recalled: false },
+    })
+    expect(await a.ok('read', ref('e1'))).not.toHaveProperty('value.snoozedUntil')
+    const misfit = { kind: 'invalid', reason: 'invalid-request: give minutes, or clear: true' }
+    for (const params of [{}, { minutes: 5, clear: true }, { clear: false }])
+      expect(await a.failure('snooze', { ...ref('e1'), ...params })).toEqual(misfit)
+    expect(await a.failure('snooze', { ...ref('e1'), minutes: 43_201 })).toMatchObject({
+      kind: 'invalid',
+    })
+    await a.ok('done', ref('e1'))
+    expect(await a.failure('snooze', { ...ref('e1'), minutes: 5 })).toEqual({
+      kind: 'conflict',
+      reason: expect.stringMatching(/^restore-first: /),
+    })
+  })
+
   it('reads one in full, resolves it, and takes that back', async () => {
     const { a } = await withTwo()
     expect(await a.ok('read', ref('e1'))).toMatchObject({
@@ -262,8 +312,52 @@ describe('sources and subscriptions', () => {
           agentsMaySubscribe: true,
           agentDefault: 'off',
         },
+        {
+          type: 'by-service',
+          label: 'Label of by-service',
+          description: 'A thing by-service.',
+          kind: 'event',
+          subject: { presence: 'optional', hint: 'a repository path' },
+          agentsMaySubscribe: true,
+          agentDefault: 'off',
+          attributes: [{ name: 'service', label: 'Service', atSource: true }],
+        },
       ],
     })
+  })
+
+  it('subscribes with a filter beside a subscription without one, is reached only when it holds, and removes it by the same filter', async () => {
+    const d = domain()
+    const a = caller(d)
+    const kind = { source: 'demo.things', type: 'by-service' }
+    const filter = { service: { equals: 'billing' } }
+    await a.ok('subscribe', { ...kind, level: 'strong', filter })
+    await a.ok('subscribe', { ...kind, level: 'off' })
+    const listed = await a.ok('subscriptions')
+    expect(
+      listed.value.subscriptions.map((each: { level: string; filter?: unknown }) => [
+        each.level,
+        each.filter,
+      ]),
+    ).toEqual([
+      ['strong', filter],
+      ['off', undefined],
+    ])
+    await d.emit('e-auth', { type: 'by-service' as never, attributes: { service: 'auth' } })
+    await d.emit('e-bill', { type: 'by-service' as never, attributes: { service: 'billing' } })
+    const inbox = await a.ok('inbox')
+    expect(
+      inbox.value.notifications.map((each: { event: string; why: unknown }) => [
+        each.event,
+        each.why,
+      ]),
+    ).toEqual([['e-bill', { kind: 'subscription', scope: { kind: 'all' }, filter, note: null }]])
+    expect(await a.ok('unsubscribe', { ...kind, filter })).toEqual({
+      head: 'done Notifications unsubscribe',
+      value: { recalled: false },
+    })
+    const left = await a.ok('subscriptions')
+    expect(left.value.subscriptions.map((each: { level: string }) => each.level)).toEqual(['off'])
   })
 
   it('sets a subscription with its call as the creator, lists it, and returns it to the default', async () => {
@@ -350,6 +444,11 @@ describe('sources and subscriptions', () => {
       /^term-in-past: /,
     ],
     [{ source: 'Not A Source', type: 'changed', level: 'weak' }, 'invalid', /^invalid-request: /],
+    [
+      { ...changed, level: 'weak', filter: { service: { equals: 'billing' } } },
+      'invalid',
+      /^filter-does-not-fit: /,
+    ],
   ])(
     'a subscription the domain refuses is a failure with its reason',
     async (params, kind, reason) => {
@@ -365,7 +464,16 @@ describe('sources and subscriptions', () => {
 
 describe('a call that cannot reach the notification services', () => {
   const READS = ['sent', 'inbox', 'read', 'sources', 'subscriptions'] as const
-  const WRITES = ['send', 'done', 'dismiss', 'restore', 'subscribe', 'unsubscribe'] as const
+  const WRITES = [
+    'send',
+    'done',
+    'dismiss',
+    'restore',
+    'snooze',
+    'subscribe',
+    'unsubscribe',
+    'strategy',
+  ] as const
   const PARAMS: Record<(typeof READS)[number] | (typeof WRITES)[number], object> = {
     send: post('p1'),
     sent: { id: 'p1' },
@@ -374,10 +482,12 @@ describe('a call that cannot reach the notification services', () => {
     done: { source: 'demo.things', event: 'e1' },
     dismiss: { source: 'demo.things', event: 'e1' },
     restore: { source: 'demo.things', event: 'e1' },
+    snooze: { source: 'demo.things', event: 'e1', minutes: 60 },
     sources: {},
     subscriptions: {},
     subscribe: { ...changed, level: 'weak' },
     unsubscribe: changed,
+    strategy: { action: 'default' },
   }
   const ALL = [...READS, ...WRITES]
 
@@ -498,5 +608,91 @@ describe('a call that cannot reach the notification services', () => {
         operation: `Notifications.${command}`,
         reason: expect.stringContaining('not known whether this took effect'),
       })
+  })
+})
+
+describe('strategy', () => {
+  const held = { ...tieredDefaults(60), holdWhenBusy: true }
+
+  it('shows the default, sets one of the same shape, recalls the same one, and returns to the default', async () => {
+    const a = caller(domain())
+    expect(await a.ok('strategy', { action: 'show' })).toEqual({
+      head: 'done Notifications strategy',
+      value: {
+        chosen: false,
+        kind: 'notification.tiered',
+        params: tieredDefaults(60),
+        revision: 0,
+      },
+    })
+    const set = await a.ok('strategy', { action: 'set', params: held })
+    expect(set.value).toEqual({
+      chosen: true,
+      kind: 'notification.tiered',
+      params: held,
+      revision: 1,
+      recalled: false,
+    })
+    expect((await a.ok('strategy', { action: 'set', params: held })).value).toMatchObject({
+      revision: 1,
+      recalled: true,
+    })
+    expect((await a.ok('strategy', { action: 'show' })).value).toMatchObject({ chosen: true })
+    expect((await a.ok('strategy', { action: 'default' })).value).toEqual({
+      chosen: false,
+      kind: 'notification.tiered',
+      params: tieredDefaults(60),
+      revision: 2,
+      recalled: false,
+    })
+  })
+
+  it('is about the calling agent only: another agent still has the default', async () => {
+    const d = domain()
+    await caller(d, 'a1').ok('strategy', { action: 'set', params: held })
+    expect((await caller(d, 'a2').ok('strategy', { action: 'show' })).value).toMatchObject({
+      chosen: false,
+      revision: 0,
+    })
+  })
+
+  it('refuses params the kind cannot use with its words, a kind that is not there, and fields that do not fit the action', async () => {
+    const a = caller(domain())
+    expect(await a.failure('strategy', { action: 'set', params: { ...held, strong: 1 } })).toEqual({
+      kind: 'invalid',
+      reason: expect.stringMatching(/^not-usable: strong/),
+    })
+    expect(await a.failure('strategy', { action: 'set', kind: 'nope.kind', params: held })).toEqual(
+      { kind: 'invalid', reason: expect.stringMatching(/^unknown-kind: /) },
+    )
+    for (const params of [
+      { action: 'set' },
+      { action: 'show', params: held },
+      { action: 'default', kind: 'notification.tiered' },
+    ])
+      expect(await a.failure('strategy', params)).toEqual({
+        kind: 'invalid',
+        reason: expect.stringMatching(/^invalid-request: /),
+      })
+    expect((await a.ok('strategy', { action: 'show' })).value).toMatchObject({ revision: 0 })
+  })
+
+  it('shows the wake ceiling the owner set, and is refused a strategy that can wake more often, with the ceiling in the words', async () => {
+    const d = domain()
+    const a = caller(d)
+    const ceiling = { windowMs: 3_600_000, max: 1 }
+    expect(await d.subscriptions.setCeiling(d.owner, a.self, ceiling)).toMatchObject({
+      kind: 'done',
+    })
+    expect((await a.ok('strategy', { action: 'show' })).value).toMatchObject({ ceiling })
+    expect(await a.failure('strategy', { action: 'set', params: tieredDefaults(60) })).toEqual({
+      kind: 'unsupported',
+      reason: expect.stringMatching(/^over-ceiling: .*1 per 60 minutes/),
+    })
+    const batched = { ...tieredDefaults(60), strong: { kind: 'batch', batch: 'beat' } }
+    expect((await a.ok('strategy', { action: 'set', params: batched })).value).toMatchObject({
+      chosen: true,
+      ceiling,
+    })
   })
 })

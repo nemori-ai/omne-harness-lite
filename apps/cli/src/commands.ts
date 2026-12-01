@@ -31,6 +31,12 @@ import { runSearch } from './search-command.ts'
 import { writeLoginState } from './login-state.ts'
 import { openLink, type CallResult, type Link } from './link.ts'
 import { readOptions } from './options.ts'
+import {
+  resourceOption,
+  workspaceOption,
+  type Resource,
+  type WorkspaceTarget,
+} from './resource-option.ts'
 import { report, type RequestEcho } from './report.ts'
 import { readSessionOwners, writeSessionOwners } from './session-owners.ts'
 import { seenOf } from './sender-view.ts'
@@ -242,15 +248,6 @@ async function runSession<Parsed>(
   return recordCreated(name, session, owners, loaded, output) ?? code
 }
 
-type WorkspaceTarget = Readonly<{ workspace: string; instance: string }>
-
-function workspaceOption(values: Option): WorkspaceTarget | null | undefined {
-  const workspace = values.get('--workspace')
-  const instance = values.get('--instance')
-  if (workspace === undefined && instance === undefined) return null
-  return workspace && instance ? { workspace, instance } : undefined
-}
-
 const createSession: CreatingCommand<{
   definition: string
   purpose: string
@@ -295,7 +292,7 @@ const createSession: CreatingCommand<{
             definition: parsed.definition,
             purpose: parsed.purpose,
             ...(parsed.model === undefined ? {} : { model: parsed.model }),
-            ...(parsed.workspace === null ? {} : { workspace: parsed.workspace }),
+            ...(parsed.workspace === null ? {} : { resource: parsed.workspace }),
           },
           messageId,
         ),
@@ -501,7 +498,7 @@ type SessionRead =
   | 'read-permission-mode'
   | 'read-waiting-calls'
   | 'read-model-selection'
-  | 'read-workspace-selection'
+  | 'read-resource-selection'
 
 const sessionRead = (name: SessionRead): ExistingCommand<ModeTarget> => ({
   kind: 'existing',
@@ -771,30 +768,37 @@ const selectModel: ExistingCommand<Targeted & { model: string }> = {
   },
 }
 
-const selectWorkspace: ExistingCommand<Targeted & { workspace: WorkspaceTarget | null }> = {
+const selectResource: ExistingCommand<Targeted & { resource: Resource | null }> = {
   kind: 'existing',
-  name: 'select-workspace',
-  accepted: ['--session', '--workspace', '--instance', '--tenant', '--control-id', serverOption],
+  name: 'select-resource',
+  accepted: [
+    '--session',
+    '--workspace',
+    '--instance',
+    '--drb',
+    '--tenant',
+    '--control-id',
+    serverOption,
+  ],
   required: ['--session'],
   switches: ['--none'],
   parse: values => {
     const target = targeted(values)
-    const workspace = workspaceOption(values)
-    if (target === undefined || workspace === undefined) return undefined
-    if (values.has('--none') === (workspace !== null)) return undefined
-    return { ...target, workspace }
+    const resource = resourceOption(values)
+    if (target === undefined || resource === undefined) return undefined
+    return { ...target, resource }
   },
   target: ({ session, tenant }) => ({ session, tenant }),
   build: (parsed, { owner: tenant, newId }) => {
     const messageId = newId()
     const controlId = parsed.controlId ?? newId()
-    const { session, workspace } = parsed
+    const { session, resource } = parsed
     return {
       send: link =>
         link.call(
           sessionProtocol,
-          'select-workspace',
-          { tenant, session, controlId, workspace },
+          'select-resource',
+          { tenant, session, controlId, resource },
           messageId,
         ),
       echo: { messageId, controlId, tenant: encodeTenantText(tenant) },
@@ -804,7 +808,7 @@ const selectWorkspace: ExistingCommand<Targeted & { workspace: WorkspaceTarget |
 
 const readModelSelection = sessionRead('read-model-selection')
 
-const readWorkspaceSelection = sessionRead('read-workspace-selection')
+const readResourceSelection = sessionRead('read-resource-selection')
 
 const listModels: TenantCommand<{ given: TenantId | undefined }> = {
   kind: 'tenant',
@@ -920,18 +924,19 @@ export const productionCommands: readonly CommandSpec[] = [
     run: (args, output, environment) => runSession(selectModel, args, output, environment),
   },
   {
-    name: 'select-workspace',
-    usage: '--session <id> (--workspace <id> --instance <id> | --none)',
-    summary: 'Select the workspace a session works in, or none: it is in force from the next step.',
-    run: (args, output, environment) => runSession(selectWorkspace, args, output, environment),
+    name: 'select-resource',
+    usage: '--session <id> (--workspace <id> --instance <id> | --drb <id> | --none)',
+    summary:
+      'Select the workspace or the DRB a session works in, or none: it is in force from the next step.',
+    run: (args, output, environment) => runSession(selectResource, args, output, environment),
   },
   {
-    name: 'read-workspace-selection',
+    name: 'read-resource-selection',
     usage: '--session <id>',
     summary:
-      'Read the workspace a session stands at, and the directory and state its step works in.',
+      'Read the workspace or the DRB a session stands at, and the directory and state its step works in.',
     run: (args, output, environment) =>
-      runSession(readWorkspaceSelection, args, output, environment),
+      runSession(readResourceSelection, args, output, environment),
   },
   {
     name: 'read-model-selection',

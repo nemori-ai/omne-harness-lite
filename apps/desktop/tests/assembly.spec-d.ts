@@ -1,12 +1,14 @@
 import { expectTypeOf, it } from 'vitest'
 import { assetGovernanceKey, assetsCategoryPage } from '@omne-harness/assets-ui/cordis'
 import { canvasElement, canvasIntake, canvasPicker } from '@omne-harness/canvas-ui/cordis'
+import { createDrbUiModule, drbChoicesKey } from '@omne-harness/drb-ui/cordis'
 import { createMcpUiModule } from '@omne-harness/mcp-ui/cordis'
 import { modelChoicesKey } from '@omne-harness/model-ui/cordis'
 import { createMediaUiModule, mediaPictureIntakeKey } from '@omne-harness/media-ui/cordis'
 import {
   createSessionUiModule,
   sessionComposerIntakeKey,
+  sessionPickerKey,
   sessionReadsSourceKey,
 } from '@omne-harness/session-ui/cordis'
 import { serviceKey } from '@omne-harness/shell-contract'
@@ -81,4 +83,16 @@ it('the picture intake media provides fits what the session interface takes for 
   }>('by.blob')
   // @ts-expect-error the session hands pictures as bytes, not as blobs
   createSessionUiModule({ pictureIntake: byBlob })
+})
+
+it('the DRBs the DRB interface lists fit what the session interface takes beside the workspaces', () => {
+  expectTypeOf(createSessionUiModule).toBeCallableWith({ drbChoices: drbChoicesKey })
+  // @ts-expect-error a list of workspaces does not name the title of one DRB
+  createSessionUiModule({ drbChoices: workspaceChoicesKey })
+})
+
+it('the sessions the session interface lists fit what the DRB page picks one from', () => {
+  expectTypeOf(createDrbUiModule).toBeCallableWith({ sessions: sessionPickerKey })
+  // @ts-expect-error a list of DRBs is not a list of sessions
+  createDrbUiModule({ sessions: drbChoicesKey })
 })

@@ -1,4 +1,5 @@
 export { agentsExecutor, agentsToolModule, answerAgents, createAgentsAuthor } from './author.ts'
+export { targetOf } from './commands.ts'
 export { DISPATCH_CLOSED_RESULT, dispatchExecutor } from './dispatching.ts'
 export {
   agentsOf,

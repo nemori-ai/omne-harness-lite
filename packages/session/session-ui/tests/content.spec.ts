@@ -8,7 +8,7 @@ import {
   settleLive,
   type Content,
 } from '../src/model/content.ts'
-import { conversationItems, type Part } from '../src/model/conversation.ts'
+import { conversationItems, joinFailures, type Item, type Part } from '../src/model/conversation.ts'
 import { toTree } from '../src/model/plain.ts'
 import {
   assistantEntry,
@@ -205,10 +205,10 @@ describe('对话的条目', () => {
     expect(items.map(item => (item.kind === 'marker' ? item.label : item.kind))).toEqual([
       '新的一轮开始',
       '前面的对话已压缩',
-      '这一轮已完成',
+      '',
     ])
   })
-  it('V6b 冻结与采用的说明画成给人看的标记；缺了要写的字画成占位', () => {
+  it('V6b 冻结与在等定义画成给人看的标记；照原来的定义开始不说；缺了要写的字画成占位', () => {
     const content = mergeHistory(EMPTY_CONTENT, [
       plainEntry('1', '1', 'session.frozen', { capability: 'wordcount' }),
       plainEntry('2', '2', 'session.adoption-noted', {
@@ -224,7 +224,6 @@ describe('对话的条目', () => {
     const items = conversationItems(content, false)
     expect(items.map(item => (item.kind === 'marker' ? item.label : item.kind))).toEqual([
       '会话已冻结：常驻工具 wordcount 的新版与原来的参数不同，原来那一版已用不了。之后不再开始新的一轮',
-      '这一轮照原来的定义开始，新版没用上：新版引用了不存在的工具',
       '还没开始这一轮，在等能用的定义：定义还没有能用的版本',
       'unknown',
       'unknown',
@@ -254,5 +253,36 @@ describe('对话的条目', () => {
     expect(
       sealed.kind === 'applied' && conversationItems(sealed.content, true).at(-1),
     ).toMatchObject({ parts: [] })
+  })
+})
+
+describe('相邻的失败合成一行', () => {
+  const failure = (key: string, run: string): Item => ({
+    kind: 'marker',
+    key,
+    label: '这一轮失败了',
+    failedRun: run,
+    run,
+  })
+  const cancelled: Item = { kind: 'marker', key: 'c', label: '这一轮已取消', failedRun: null }
+
+  it('中间没有别的条目：一行，写次数，位置与键取第一条，代表最后那一轮', () => {
+    expect(
+      joinFailures([failure('a', 'run_1'), failure('b', 'run_2'), failure('d', 'run_3')]),
+    ).toEqual([
+      {
+        kind: 'marker',
+        key: 'a',
+        label: '失败了 3 次',
+        failedRun: 'run_3',
+        run: 'run_3',
+        failures: 3,
+      },
+    ])
+  })
+
+  it('中间隔着别的条目：各是一行，不改', () => {
+    const items = [failure('a', 'run_1'), cancelled, failure('b', 'run_2')]
+    expect(joinFailures(items)).toEqual(items)
   })
 })

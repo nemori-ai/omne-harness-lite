@@ -18,6 +18,7 @@ import type {
 import type { ModelModality, ParameterAdoption, ReplayDeclaration } from './profile.ts'
 import type { ModelInputRejection } from './judge-request.ts'
 import { rejected } from './input-tree.ts'
+import { isJudgedMessage } from './judged-messages.ts'
 import { judgeReplayDeclaration } from './replay-values.ts'
 import { judgeDecisionAsk } from './decision-call.ts'
 
@@ -311,6 +312,7 @@ function requestContent(input: Record<string, unknown>, field: string): Checked<
   })
   if ('failure' in system) return system
   const messages = sequence(input.messages, `${field}/messages`, (item, at) => {
+    if (isJudgedMessage(item)) return succeed(item)
     const parsed = judgeMessage(item)
     return 'rejected' in parsed ? rejected(at, 'message') : succeed(parsed.ok)
   })

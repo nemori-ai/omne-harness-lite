@@ -1,0 +1,176 @@
+// @module-tag slow
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { expect, it } from 'vitest'
+import { judgeContentBlock, type ReferenceContentBlock } from '@omne-harness/content-block'
+import type { GatewayScript } from '../../fixtures/model-gateway.ts'
+import { bodyOf, runOmne } from '../../r9/support.ts'
+import {
+  historyOf,
+  onReleaseTree,
+  pollUntil,
+  sse,
+  textsOf,
+  toolCallsByRequest,
+  type ReleaseTree,
+} from '../../support/release-tree.ts'
+import { digestOf, mediaClientOf } from '../media-access/support.ts'
+
+const stringsOf = (value: unknown): string[] =>
+  typeof value === 'string'
+    ? [value]
+    : Array.isArray(value)
+      ? value.flatMap(stringsOf)
+      : typeof value === 'object' && value !== null
+        ? Object.values(value).flatMap(stringsOf)
+        : []
+function publishedBlocks(value: unknown): ReferenceContentBlock[] {
+  if (Array.isArray(value)) return value.flatMap(publishedBlocks)
+  if (typeof value !== 'object' || value === null) return []
+  const judged = judgeContentBlock(value)
+  const own = 'ok' in judged && judged.ok.kind === 'file' && 'ref' in judged.ok ? [judged.ok] : []
+  return [...own, ...Object.values(value).flatMap(publishedBlocks)]
+}
+function model(): GatewayScript {
+  const tools = toolCallsByRequest(body => {
+    const request = JSON.parse(body) as { messages: { role: string; content: unknown }[] }
+    const lastUser = request.messages.findLastIndex(message => message.role === 'user')
+    if (request.messages.slice(lastUser + 1).some(message => message.role === 'tool')) return []
+    const path = /PUBLISH (report\.(?:md|html))/u.exec(
+      stringsOf(request.messages[lastUser]?.content).join(' '),
+    )?.[1]
+    return path === undefined
+      ? []
+      : [
+          {
+            id: `publish_${lastUser}`,
+            tool: 'Files',
+            arguments: JSON.stringify({
+              command: 'publish',
+              intent: 'Deliver the requested report',
+              params: { path },
+            }),
+          },
+        ]
+  })
+  return request => {
+    const body = JSON.parse(request.body) as {
+      model: string
+      messages: { role: string; content: unknown }[]
+    }
+    const lastUser = body.messages.findLastIndex(message => message.role === 'user')
+    const result = body.messages.slice(lastUser + 1).findLast(message => message.role === 'tool')
+    if (result === undefined) return tools(request)
+    const text = stringsOf(result.content).join('\n')
+    const link = /\[[^\]]+\]\(#omne-file\/[^)]+\)/u.exec(text)?.[0]
+    return {
+      status: 200,
+      contentType: 'text/event-stream',
+      body: sse([
+        {
+          model: body.model,
+          provider: 'OpenAI',
+          choices: [{ delta: { content: link ?? `Publication failed: ${text}` } }],
+        },
+        { choices: [{ delta: {}, finish_reason: 'stop' }] },
+      ]),
+    }
+  }
+}
+async function otherTenant(tree: ReleaseTree) {
+  const home = join(dirname(tree.home), 'other-publisher-reader')
+  for (const command of ['register', 'login']) {
+    const result = await runOmne({
+      args: [command, '--login-identifier', 'other-publisher-reader'],
+      home,
+      server: `http://127.0.0.1:${tree.port}`,
+      cwd: dirname(tree.home),
+      credential: 'local-publish-test-only',
+    })
+    expect(result.status, result.stderr).toBe(0)
+  }
+  return mediaClientOf(tree.port, home)
+}
+it(
+  'publishes MD and HTML through a production Session and retains only tenant-readable immutable versions',
+  { tags: ['slow'], timeout: 480_000 },
+  async () => {
+    const exit = await onReleaseTree(
+      { script: model(), permission: 'bypass-permissions' },
+      async tree => {
+        const { client, tenant } = mediaClientOf(tree.port, tree.home)
+        const other = await otherTenant(tree)
+        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        expect(created.status, created.stderr).toBe(0)
+        const session = String(bodyOf(created)['session'])
+        const directory = join(dirname(tree.storageRoot), 'workspace')
+        mkdirSync(directory, { recursive: true })
+        const reports = [
+          ['report.md', '# Immutable report\nVersion one.\n'],
+          ['report.html', '<!doctype html><h1>Immutable report</h1><p>Version one.</p>'],
+        ] as const
+        for (const [index, [name, body]] of reports.entries()) {
+          const bytes = new TextEncoder().encode(body)
+          writeFileSync(join(directory, name), bytes)
+          const sent = await tree.cli([
+            'send-input',
+            '--session',
+            session,
+            '--text',
+            `PUBLISH ${name}`,
+          ])
+          expect(sent.status, sent.stderr).toBe(0)
+          const entries = await pollUntil(
+            `published ${name}`,
+            () => historyOf(tree, session),
+            history => history.filter(entry => entry.kind === 'run.terminal').length >= index + 1,
+          )
+          const blocks = entries
+            .filter(entry => entry.kind === 'message.tool')
+            .flatMap(entry => publishedBlocks(entry.payload))
+          const file = blocks.find(block => block.name === name)
+          expect(file, JSON.stringify(entries)).toBeDefined()
+          if (file === undefined) throw new Error('missing published file')
+          expect(file.visibility).toEqual({ toHuman: true, toModel: false })
+          expect(file.ref.digest).toBe(digestOf(bytes))
+          const href = `#omne-file/${encodeURIComponent(file.ref.digest)}/${name}`
+          const assistant = entries
+            .filter(entry => entry.kind === 'message.assistant')
+            .flatMap(entry => textsOf(entry.payload))
+            .join('\n')
+          expect(assistant).toContain(`[${name}](${href})`)
+          const description = await client['describe-media']({ tenant, ref: file.ref })
+          expect(description).toMatchObject({ outcome: 'succeeded', body: { state: 'held' } })
+          writeFileSync(join(directory, name), 'Changed after publication')
+          const fetched = await client['read-media-page']({
+            tenant,
+            ref: file.ref,
+            offset: 0,
+            limit: 65536,
+          })
+          expect(fetched.outcome).toBe('succeeded')
+          if (fetched.outcome !== 'succeeded') throw new Error(JSON.stringify(fetched))
+          expect(fetched.body.part).toEqual(bytes)
+          const foreign = await other.client['read-media-page']({
+            tenant: other.tenant,
+            ref: file.ref,
+            offset: 0,
+            limit: 65536,
+          })
+          expect(foreign).toEqual({ outcome: 'not-found', body: { reason: 'reference' } })
+          expect((await other.client['describe-media']({ tenant, ref: file.ref })).outcome).toBe(
+            'denied',
+          )
+          const forged = await client['read-media-page']({
+            tenant,
+            ref: { ...file.ref, digest: `sha256:${'0'.repeat(64)}` },
+            offset: 0,
+            limit: 65536,
+          })
+          expect(forged).toEqual({ outcome: 'not-found', body: { reason: 'reference' } })
+        }
+      },
+    )
+    expect(exit).toBe(0)
+  },
+)

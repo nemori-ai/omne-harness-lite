@@ -149,6 +149,13 @@ export class CardsDriver {
         )
         return
       }
+      case 'read-card': {
+        const { key, card } = effect
+        void notSent(() => client['read-card']({ tenant, card })).then(answer =>
+          this.dispatch({ kind: 'card-read', key, answer }),
+        )
+        return
+      }
       case 'observe':
         void this.#observe(effect.generation)
         return

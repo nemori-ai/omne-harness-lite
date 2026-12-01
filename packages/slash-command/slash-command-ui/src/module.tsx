@@ -4,7 +4,7 @@ import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/
 import { CLEARED, entryActions, typedAction, type ComposerWriter } from './model/entries.ts'
 import { type Helper, openHelper, type SlashCommandClient } from './model/helper.ts'
 import { KeyBindings, type BindingCache, type PreferencePort } from './model/bindings.ts'
-import type { ComposerMachine } from './model/ports.ts'
+import type { Assist, ComposerMachine } from './model/ports.ts'
 import { KeysPage } from './view/keys-page.tsx'
 
 const KEYS_PAGE = 'commands-and-keys'
@@ -95,9 +95,33 @@ function listedActions(shell: ShellService, writer: () => ComposerWriter | undef
 
 function helping(shell: ShellService, helper: Helper): Helper {
   let text = ''
+  let refused: string | null = null
+  const listeners = new Set<() => void>()
+  const refuse = (why: string | null): void => {
+    if (why === refused) return
+    refused = why
+    for (const listener of listeners) listener()
+  }
+  let held: Readonly<{ from: Assist; why: string; read: Assist }> | null = null
   return {
     ...helper,
+    subscribe(listener) {
+      listeners.add(listener)
+      const stop = helper.subscribe(listener)
+      return () => {
+        listeners.delete(listener)
+        stop()
+      }
+    },
+    read() {
+      const now = helper.read()
+      if (refused === null) return now
+      if (held?.from !== now || held.why !== refused)
+        held = { from: now, why: refused, read: { ...now, blocked: refused } }
+      return held.read
+    },
     input(next, caret) {
+      if (next !== text) refuse(null)
       text = next
       helper.input(next, caret)
     },
@@ -106,7 +130,7 @@ function helping(shell: ShellService, helper: Helper): Helper {
       if (action === undefined) return helper.key(key)
       const can = action.available()
       if (can !== true) {
-        shell.toast({ id: 'slash-command.typed', tone: 'attention', title: can })
+        refuse(can)
         return { kind: 'held' }
       }
       void Promise.resolve().then(action.run)

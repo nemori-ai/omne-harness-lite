@@ -10,7 +10,7 @@ export type Prepared = Readonly<{
   reason?: Unreadable
 }>
 export type Ready = Readonly<{ kind: 'ready'; ref: Reference }> & Prepared
-export type Failed = Readonly<{ kind: 'failed'; reason: string; ref?: Reference }>
+export type Failed = Readonly<{ kind: 'failed'; reason: string; ref?: Reference; again?: true }>
 export type PrepareOutcome = Ready | Failed
 
 const RECOVERIES = 2
@@ -31,12 +31,13 @@ type Inconvertible = Extract<
 >
 export type Unreadable = NonNullable<Inconvertible['reason']>
 
-/** Why nothing could be taken out of a file, in words. */
+/** Why no words could be taken out of a file: the agent then reads none of what is in it. */
 export const UNREADABLE: Readonly<Record<Unreadable, string>> = {
-  encrypted: '读不出：文件加密了',
-  damaged: '读不出：文件损坏了',
-  'no-text': '里面没有能提取的文字（例如扫描件）',
+  encrypted: '读不出文字：文件加密了',
+  damaged: '读不出文字：文件损坏了',
+  'no-text': '读不出文字：里面没有能提取的文字（例如扫描件）',
 }
+export const NO_WORDS = '读不出文字'
 
 /** Why nothing could be taken out, when the medium cannot be converted and the server said why. */
 export function unreadableOf(preprocess: Preprocess): Unreadable | null {

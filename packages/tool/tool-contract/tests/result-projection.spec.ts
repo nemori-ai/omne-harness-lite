@@ -77,3 +77,14 @@ describe('projectToolResult', () => {
     expect(Object.isFrozen(projected.ok)).toBe(true)
   })
 })
+
+it('preserves the published filename for people while projecting only its receipt to the model', () => {
+  const file = {
+    ...image('published'),
+    kind: 'file' as const,
+    name: 'report.md',
+    visibility: { toHuman: true, toModel: false },
+  }
+  const receipt = text('receipt', '[report.md](#omne-file/digest/report.md)')
+  expect(projectToolResult(result([receipt, file]), [])).toEqual({ ok: [receipt] })
+})

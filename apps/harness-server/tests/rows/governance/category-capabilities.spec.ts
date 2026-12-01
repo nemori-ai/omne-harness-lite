@@ -21,7 +21,14 @@ import { fixtureTenant } from '../../entry/support.ts'
 const TEMPLATE: CategoryGateTemplate = {
   category: 'probe',
   ownerId: 'test.probe-gates',
-  gates: [{ id: 'invoke', title: '调用', default: 'ask' }],
+  gates: [
+    {
+      id: 'invoke',
+      title: '调用',
+      description: '{name} 的每个动作都按这一项放行。',
+      default: 'ask',
+    },
+  ],
 }
 const tenant = fixtureTenant('a')
 const encoded = tenantCodec.encode(tenant)
@@ -262,12 +269,46 @@ describe('from no declaration', () => {
     expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta'])
   })
 
+  it('a holding published with older wording of the same gates is registered and adopted', async () => {
+    const w = world()
+    await w.opened()
+    w.take()
+    w.hold([
+      held('alpha', {
+        template: {
+          ...TEMPLATE,
+          gates: [
+            {
+              id: 'invoke',
+              title: '旧的说法',
+              description: '{name} 的每个动作都按这一项放行。',
+              default: 'ask',
+            },
+          ],
+        },
+      }),
+    ])
+    await w.changed()
+    expect(w.take()).toEqual(['contribute', 'adopt:1'])
+    expect(w.declaredNames()).toEqual(['probe.alpha'])
+  })
+
   it.each([
     ['a disabled holding', held('alpha', { enabled: false })],
     [
       'a holding whose template the assembly did not name',
       held('alpha', {
-        template: { ...TEMPLATE, gates: [{ id: 'invoke', title: '调用', default: 'auto' }] },
+        template: {
+          ...TEMPLATE,
+          gates: [
+            {
+              id: 'invoke',
+              title: '调用',
+              description: '{name} 的每个动作都按这一项放行。',
+              default: 'auto',
+            },
+          ],
+        },
       }),
     ],
   ])('%s is not registered', async (_name, holding) => {

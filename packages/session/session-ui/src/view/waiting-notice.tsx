@@ -1,11 +1,12 @@
-import { InlineNotice, RetryIcon } from '@omne-harness/ui-kit'
+import { Disclosure, InlineNotice, RetryIcon } from '@omne-harness/ui-kit'
 import type { ReactNode } from 'react'
 import type { Item } from '../model/conversation.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
 import { causeSentence, type Cause, type Retry, type Waiting } from '../model/waiting.ts'
 import { sessionTranscriptFailure } from '../parts.ts'
 
-export const NOTHING_PENDING = '没有没处理的消息，发一条新消息让它接着做。'
+export const NOTHING_PENDING = '发一条新消息让它接着做。'
+export const RETRY_FAILED = '重试也没有成功。'
 
 export function waitingAnchor(items: readonly Item[], waiting: Waiting | null): string | null {
   const fact = waiting?.fact
@@ -18,11 +19,17 @@ export function WaitingNotice({
   waiting,
   driver,
   failure,
+  still = false,
+  retried = false,
+  queue = null,
 }: {
   readonly waiting: Waiting | null
   readonly driver: SessionDriver
   /** What the domain that knows this reason puts under it: how to set it right. */
   readonly failure?: (cause: Cause) => ReactNode
+  readonly still?: boolean
+  readonly retried?: boolean
+  readonly queue?: ReactNode
 }) {
   const fact = waiting?.fact
   if (waiting === null || fact?.kind !== 'waiting') return null
@@ -39,6 +46,7 @@ export function WaitingNotice({
       <InlineNotice
         tone="danger"
         role="status"
+        still={still}
         title={causeSentence(fact.cause)}
         {...(detail === null ? {} : { detail })}
         {...(left
@@ -51,8 +59,9 @@ export function WaitingNotice({
             }
           : {})}
       >
+        {retried ? <p className="omne-waiting-body">{RETRY_FAILED}</p> : null}
         {left ? (
-          <Left pending={fact.pending} retry={retry} />
+          <Left pending={fact.pending} retry={retry} queue={queue} />
         ) : (
           <p className="omne-waiting-body">{NOTHING_PENDING}</p>
         )}
@@ -64,15 +73,25 @@ export function WaitingNotice({
   )
 }
 
-function Left({ pending, retry }: { readonly pending: number; readonly retry: Retry }) {
+function Left({
+  pending,
+  retry,
+  queue,
+}: {
+  readonly pending: number
+  readonly retry: Retry
+  readonly queue: ReactNode
+}) {
   return (
     <>
+      <Disclosure label={`还有 ${pending} 条消息没有处理`} className="omne-waiting-body">
+        {queue}
+      </Disclosure>
       <p className="omne-waiting-body">
-        还有 {pending}{' '}
-        条消息没有处理，它们没有丢。按「重试」让它带着这些消息接着做，也可以发一条新消息。
+        它们没有丢。按「重试」让它带着这些消息接着做，也可以发一条新消息。
       </p>
       {retry.kind === 'unknown' ? (
-        <p className="omne-waiting-note">重试的结果不知道。可以再问一次，用的是同一次重试。</p>
+        <p className="omne-waiting-note">不知道重试成没成，可以再问一次。</p>
       ) : null}
       {retry.kind === 'idle' && retry.notice !== null ? (
         <p className="omne-waiting-note">{retry.notice.text}</p>

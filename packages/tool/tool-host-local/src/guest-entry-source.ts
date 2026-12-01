@@ -22,7 +22,7 @@ const COMMAND = 'run'
 export const GUEST_TOOL_CATEGORY = 'plugin'
 export const GUEST_TOOL_GATE = Object.freeze({
   id: 'invoke',
-  title: '调用这份 Plugin 的工具',
+  title: '调用这份插件的工具',
   default: 'ask' as const,
 })
 
@@ -30,7 +30,12 @@ export const GUEST_TOOL_GATE = Object.freeze({
 export const GUEST_TOOL_GATES = Object.freeze({
   category: GUEST_TOOL_CATEGORY,
   ownerId: 'plugin.tool-gates',
-  gates: Object.freeze([GUEST_TOOL_GATE]),
+  gates: Object.freeze([
+    Object.freeze({
+      ...GUEST_TOOL_GATE,
+      description: '{name} 带来的每个工具都按这一项放行。',
+    }),
+  ]),
 })
 
 const vocabulary = describedAdoption({

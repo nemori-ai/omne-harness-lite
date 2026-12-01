@@ -1,6 +1,8 @@
 assets.asset | 一份资产的页 | 点进一份之后的整页 | assets.category | tokens style | 点进一份之后 | assets-ui
 assets.asset.actions | 资产的动作 | 禁用、启用、移除 | assets.asset.toolbar | tokens style | 点进一份本租户的资产之后 | assets-ui
 assets.asset.detail | 资产的详情 | 版本、来源、原始定义 | assets.asset | tokens style | 点进一份之后 | assets-ui
+assets.asset.portrait | 资产全貌 | 这一类给这一份算的全貌：事实、结构、关联的资产与 agent 收到的原文 | assets.asset | tokens style | 点进一份、这一类给全貌时 | assets-ui
+assets.asset.portrait.section | 全貌的一节 | 全貌里的一节，标题取全貌给的节名 | assets.asset.portrait | tokens style | 点进一份、这一类给全貌时 | assets-ui
 assets.asset.settings | 资产的设置 | 这一份能改的设置 | assets.asset | tokens style | 点进一份之后 | assets-ui
 assets.asset.toolbar | 资产页头 | 回到列表、它在哪一类、它的动作 | assets.asset | tokens style | 点进一份之后 | assets-ui
 assets.category | 类别页 | 一类资产的通用页面 | assets.panel | tokens style | 这一类没有自己的页面时 | assets-ui
@@ -16,8 +18,8 @@ assets.setting | 一条设置 | 一项设置的说明、值与控件 | – | tok
 assets.setting.control | 设置的控件 | 改这一项的地方 | assets.setting | tokens style | 这一项可以改时 | assets-ui
 assets.settings-page | 设置页 | 这个租户的全部设置 | shell.workspace.page | tokens style | 一直在 | assets-ui
 assets.settings-page.group | 设置的分组 | 带标题的一组设置 | assets.settings-page | tokens style | 有设置时 | assets-ui
-assets.tabs | 类别页签 | 一排资产的类别 | assets.page | tokens style | 有类别时 | assets-ui
-assets.tabs.tab | 一个页签 | 一类资产的页签 | assets.tabs | tokens style | 有类别时 | assets-ui
+assets.tabs | 类别栏 | 一列资产的类别，窄时是一条横条 | assets.page | tokens style | 有类别时 | assets-ui
+assets.tabs.tab | 栏里的一行 | 一类资产在栏里的一行 | assets.tabs | tokens style | 有类别时 | assets-ui
 calendar.environment | 生效的日历 | 现在用哪份日历与时区 | calendar.page | tokens style | 一直在 | calendar-ui
 calendar.lookup | 查一天 | 问某一天算不算工作日 | calendar.page | tokens style | 一直在 | calendar-ui
 calendar.lookup.ask | 查的按钮 | 按填的日期去查 | calendar.lookup | tokens style | 一直在 | calendar-ui
@@ -29,11 +31,21 @@ canvas.home | 回正面的钮 | 纸正中的钮，里面坐着 Agent 形；按�
 canvas.item | 纸上的一页 | 纸上摆着的一样东西：能挪、改大小、选中、锁上；里面画的归那一类东西的领域 | canvas.paper | tokens style | 纸上摆着东西时 | canvas-ui
 canvas.mark | 落点与找到的记号 | 纸上暂时的记号：拖文件进来时的落点，与圈出被找到的、已经摆着的那一样 | canvas.paper | tokens style | 拖文件进来之后，或找到一样已经摆着的东西之后 | canvas-ui
 canvas.paper | 纸 | 画布上有边的一张纸，大小与网格由服务端给；能平移、缩放，纸上摆着东西 | canvas.view | tokens style | 读到画布之后 | canvas-ui
-canvas.pile | 一摞 | 叠成一叠的几页：能挪、打开、改名、散开 | canvas.paper | tokens style | 纸上有一叠时 | canvas-ui
+canvas.pile | 一叠 | 叠成一叠的几页：能挪、打开、改名、散开 | canvas.paper | tokens style | 纸上有一叠时 | canvas-ui
 canvas.status | 状态栏 | 纸下沿的一条窄栏：查找、磁吸开关、远近的读数，与看着的那一样是什么、谁摆的、什么时候 | canvas.view | tokens style | 读到画布之后 | canvas-ui
 canvas.turn | 「翻到正面」的记号 | 反面一角的记号，按它翻到正面 | canvas.view | tokens style | 登录之后 | canvas-ui
 canvas.view | 画布 | 反面上的画布：纸面、它上面的提示，与下沿的状态栏 | shell.app | tokens style | 登录之后 | canvas-ui
+drb.hand | 交给会话 | 选一个会话，让它用这份 DRB | drb.reading | tokens style | 打开一份在用的之后 | drb-ui
+drb.list | DRB 列表 | 在用的或已释放的 DRB，按词找 | drb.page | tokens style | 一直在 | drb-ui
+drb.list.row | 一份 DRB | 列表里的一行 | drb.list | tokens style | 有 DRB 时 | drb-ui
+drb.member | 一样成员 | 它是什么、此刻能不能用、能做的操作 | drb.reading | tokens style | 打开一份之后 | drb-ui
+drb.operation | 做一个操作 | 填参数、发出、看结局 | drb.member | tokens style | 点了一样成员的一个操作之后 | drb-ui
+drb.page | DRB 页 | 这个租户的 DRB：找、打开、经它做事、交给会话、收场 | shell.workspace.page | tokens style | 一直在 | drb-ui
+drb.reading | DRB 的详情 | 一份 DRB 的说明、成员、谁在用与经手记录 | drb.page | tokens style | 打开一份之后 | drb-ui
+drb.record | 经手记录 | 谁在什么时候经它做了什么 | drb.reading | tokens style | 打开一份之后 | drb-ui
+drb.refresh | 刷新 | 重读列表与打开的那一份 | drb.page | tokens style | 一直在 | drb-ui
 goal.panel | 目标面板 | 这段会话的目标：差多少、正文、进展与来历 | session.side | tokens style | 打开一段会话时 | goal-ui
+human-intervention.inbox | 通知页里等你决定的一栏 | 通知页里这个租户还开着的卡，按会话分组 | notification.page | tokens style | 有卡或读不出时 | human-intervention-ui
 human-intervention.page | 待你决定页 | 等你回答或放行的卡 | shell.workspace.page | tokens style | 一直在 | human-intervention-ui
 human-intervention.page.group | 一段会话的卡 | 同一段会话的卡放在一组 | human-intervention.page | tokens style | 有卡时 | human-intervention-ui
 human-intervention.paper | 一张纸 | 一组卡的一张纸，一次摆一张 | – | tokens style | 有卡时 | human-intervention-ui
@@ -65,7 +77,7 @@ media.object | 纸上的媒体 | 纸上的一张图、一个文件或一段语�
 media.picture | 消息里的图 | 消息里的一张缩略图 | session.transcript | tokens style | 消息里有图时 | media-ui
 media.read | 模型读的 | 模型读的是原件还是转写 | session.transcript | tokens style | 知道模型读的是哪一份时 | media-ui
 media.tray | 附件区 | 输入区里放附件的地方 | session.composer | tokens style | 打开一段会话时 | media-ui
-media.tray.attach | 加附件 | 选图片、语音或 PDF | media.tray | tokens style | 打开一段会话时 | media-ui
+media.tray.attach | 加附件 | 选择会话附件 | media.tray | tokens style | 打开一段会话时 | media-ui
 media.tray.chip | 一个附件 | 选好要发的一个附件 | media.tray | tokens style | 有附件时 | media-ui
 media.tray.record | 录音 | 按住说话 | media.tray | tokens style | 打开一段会话时 | media-ui
 media.tray.screenshot | 截图 | 截一张屏幕，作为图片附件 | media.tray | tokens style | 宿主截得了这台机器的屏幕时 | media-ui
@@ -74,9 +86,26 @@ model.provider.models.row | 一个模型 | 一个型号的事实、开关与缺�
 notification.page | 通知页 | 各处发来的通知 | shell.workspace.page | tokens style | 一直在 | notification-ui
 notification.page.filter | 通知的筛选 | 只看没了结的，或看全部 | notification.page | tokens style | 一直在 | notification-ui
 notification.page.group | 通知的分组 | 没了结的一组，或已了结的一组 | notification.page | tokens style | 这一组有通知时 | notification-ui
+notification.page.preferences-toggle | 订阅与提醒的开关 | 打开或收起订阅与提醒 | notification.page | tokens style | 一直在 | notification-ui
+notification.page.standing | 要你处理 | 来源说现在还开着、要你去办的事 | notification.page | tokens style | 有还开着的事，或这些事读不出时 | notification-ui
+notification.page.standing.row | 一件还开着的事 | 事项、来源与它在哪里办 | notification.page.standing | tokens style | 有还开着的事时 | notification-ui
+notification.preferences | 订阅与提醒 | 订什么、怎样提醒、送到哪 | notification.page | tokens style | 打开订阅与提醒之后 | notification-ui
+notification.preferences.ceiling | 给 agent 的叫醒上界 | 挑一个受托 agent，看与改它在一个窗口里至多被叫醒几次 | notification.preferences.pane | tokens style | 有会话界面时 | notification-ui
+notification.preferences.destinations.add | 加一个去处 | 挑渠道、写地址、定最低强度 | notification.preferences.pane | tokens style | 有可加的渠道时 | notification-ui
+notification.preferences.destinations.row | 一个去处 | 渠道、地址、最低强度与是否启用 | notification.preferences.pane | tokens style | 看去处这一格时 | notification-ui
+notification.preferences.pane | 三格里的一格 | 这一格的内容 | notification.preferences | tokens style | 打开订阅与提醒之后 | notification-ui
+notification.preferences.strategy | 提醒 | 自己的注意力策略：批、安静时段、专注、频率上限、再提醒、防抖 | notification.preferences.pane | tokens style | 打开提醒这一格之后 | notification-ui
+notification.preferences.strategy.batch | 一批 | 一批的时刻表与提醒上界 | notification.preferences.strategy | tokens style | 策略里有批时 | notification-ui
+notification.preferences.strategy.quiet | 一个安静时段 | 周几、从几点到几点、谁能突破 | notification.preferences.strategy | tokens style | 策略里有安静时段时 | notification-ui
+notification.preferences.subscriptions.mine | 你的一条订阅 | 范围、强度、期限与谁建的 | notification.preferences.pane | tokens style | 有订阅时 | notification-ui
+notification.preferences.subscriptions.subject | 只对一个对象的订阅 | 一个对象与它的强度 | notification.preferences.subscriptions.type | tokens style | 一类有只对一个对象的订阅时 | notification-ui
+notification.preferences.subscriptions.type | 订阅里的一类 | 一类事件来得多强，以及只对一个对象的订阅 | notification.preferences.pane | tokens style | 看订阅这一格时 | notification-ui
+notification.preferences.tabs | 订阅与提醒的三格 | 订阅、提醒、去处 | notification.preferences | tokens style | 打开订阅与提醒之后 | notification-ui
+notification.preferences.tabs.tab | 三格里的一格的名字 | 点一下看这一格 | notification.preferences.tabs | tokens style | 打开订阅与提醒之后 | notification-ui
 notification.row | 一条通知 | 列表里的一条 | notification.page.group | tokens style | 有通知时 | notification-ui
-notification.row.actions | 通知的动作 | 办完、划掉、恢复 | notification.row | tokens style | 有通知时 | notification-ui
+notification.row.actions | 通知的动作 | 办完、划掉、稍后再提醒、恢复 | notification.row | tokens style | 有通知时 | notification-ui
 notification.row.detail | 通知的正文 | 点开之后的内容 | notification.row | tokens style | 点开一条之后 | notification-ui
+notification.row.snooze | 稍后再提醒的时刻 | 按下时钟钮给的几个时刻 | notification.row.actions | tokens style | 没了结的通知按下稍后再提醒时 | notification-ui
 notification.row.title | 通知的标题 | 点一下展开正文 | notification.row | tokens style | 有通知时 | notification-ui
 schedule.activation | 要启用的日程 | 放行卡里写明将启用什么 | human-intervention.paper.card.detail | tokens style | 放行卡是启用日程的调用时 | schedule-ui
 schedule.filter | 日程的筛选 | 只看当前的，或看全部 | schedule.list | tokens style | 一直在 | schedule-ui
@@ -95,7 +124,7 @@ session.archived | 已归档 | 收起来的归档会话 | shell.sidebar | tokens
 session.archived.item | 归档的一行 | 一段已归档的会话 | session.archived | tokens style | 展开已归档且有归档时 | session-ui
 session.backdrop | 对话页的背景 | 垫在对话页一切之下的一层，自带的什么都不画 | – | render | 有画法放在它上面时 | session-ui
 session.companion | 随身入口 | 浮在整个应用之上、能拖到任何地方的一处，在哪一页都能对 Agent 说一句话 | – | tokens style render | 登录之后 | session-ui
-session.companion.figure | 随身入口的形象 | 随身入口长什么样，按它开说话笺，按住它拖；自带的是几粒墨点 | session.companion | tokens style render | 登录之后 | session-ui
+session.companion.figure | 随身入口的形象 | 随身入口长什么样，按它开说话笺，按住它拖；自带的是几粒墨点，换上的画法不画成形 | session.companion | tokens style render | 登录之后 | session-ui
 session.composer | 输入区 | 底部写消息的地方 | – | tokens style render | 打开一段会话时 | session-ui
 session.composer.input | 输入框 | 写消息的框 | session.composer | tokens style | 打开一段会话时 | session-ui
 session.composer.send | 发送按钮 | 发出这条消息；一轮在跑时是停止 | session.composer | tokens style | 打开一段会话时 | session-ui
@@ -128,8 +157,8 @@ shell.figure | 形 | Agent 的形：在窗口里，也在拿出窗口之后的�
 shell.figure.frame | 观测框 | 按着 ⌘ 拿着形时，圈住手下那个窗口的框 | shell.app | tokens style (others closed: speaks-as-system) | 按着 ⌘ 拿着形经过一个窗口时 | DesktopShell
 shell.figure.label | 签 | 拿着形时写在旁边的一两行：松手会去哪，按着 ⌘ 看的是哪个窗口 | shell.app | tokens style (others closed: speaks-as-system) | 形在桌面上被拿着时 | DesktopShell
 shell.figure.note | 说话笺 | 对 Agent 说一句话的笺，只有一块：桌面上单击形、窗口里按随身入口，开的都是它 | shell.app | tokens style (others closed: speaks-as-system) | 说话笺开着时 | DesktopShell
-shell.figure.told | 告知笺 | 形在家里说给人听的一句：一个模块的提示 | shell.sidebar | tokens style (others closed: speaks-as-system) | 有提示时 | DesktopShell
-shell.figure.told.ask | 换界面的确认 | 官方出了新的一版界面时问人换不换：说明、谁发布的、时间、提交，现在换或空闲时换 | shell.figure.told | tokens style (others closed: speaks-as-system) | 人点开问换界面的那张告知笺时 | DesktopShell
+shell.figure.told | 告知笺 | 形在身边说给人听的一句：一个模块的提示，形在家或落定在桌面上时写 | shell.sidebar | tokens style (others closed: speaks-as-system) | 有提示时 | DesktopShell
+shell.figure.told.ask | 换界面的确认 | 官方出了新的一版界面时问人换不换：说明、谁发布的、时间，现在换或空闲时换 | shell.figure.told | tokens style (others closed: speaks-as-system) | 人点开问换界面的那张告知笺时 | DesktopShell
 shell.gate | 登录门 | 没登录时屏幕中间的一块 | shell.app | tokens style (others closed: no-tenant) | 没登录时 | DesktopShell
 shell.sidebar | 侧栏 | 窗口一边放家、导航与账号的一列，缺省在左边 | shell.app | tokens style (others closed: locked) | 登录之后 | DesktopShell
 shell.sidebar.appearance | 外观钮 | 换主题与字号 | shell.sidebar.footer | tokens style (others closed: locked) | 登录之后 | DesktopShell
@@ -146,6 +175,7 @@ shell.workspace.page | 一页 | 主区里一个页面的容器 | shell.workspace
 tool.call-children | 子调用 | 一次调用之下每个子调用的一行 | session.side.background-call | tokens style | 调用发起过子调用时 | tool-ui
 tool.call-output | 调用的输出 | 一项后台调用写出的文字 | session.side.background-call | tokens style | 调用有文字输出时 | tool-ui
 tool.code-card | Code 的调用 | 对话里一次 Code 调用：过程行、程序与子调用 | session.transcript | tokens style | 对话里有 Code 的调用时 | tool-ui
+tool.shell-call | Shell 的调用 | 对话里一次跑完的 Shell 调用：过程行、命令、怎样结束与输出 | session.transcript | tokens style | 对话里有跑完的 Shell 调用时 | tool-ui
 usage.card | 用量的卡 | 面板里的一张图或一组数 | usage.panel | tokens style | 面板里有卡时 | usage-ui
 usage.occupancy | 上下文占用 | 这段会话的上下文用了百分之几 | – | tokens style | 读到占用时 | usage-ui
 usage.page | 用量页 | 这个租户用了多少 | shell.workspace.page | tokens style | 一直在 | usage-ui
@@ -157,4 +187,4 @@ workspace.instance | 一个实例 | 工作区的一个实例与它能不能用 |
 workspace.item | 一个工作区 | 列表里的一行 | workspace.list | tokens style | 有工作区时 | workspace-ui
 workspace.list | 工作区列表 | 这个租户的工作区 | workspace.page | tokens style | 一直在 | workspace-ui
 workspace.page | 工作区页 | 登记与管理工作区 | shell.workspace.page | tokens style | 一直在 | workspace-ui
-workspace.register | 登记工作区 | 填一个目录，登记成工作区 | workspace.page | tokens style | 一直在 | workspace-ui
+workspace.register | 登记工作区 | 填一个目录，登记成工作区 | workspace.page | tokens style | 还没有工作区，或按「登记目录」之后 | workspace-ui

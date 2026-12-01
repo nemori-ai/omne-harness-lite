@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { calendarCalculatorKey } from '@omne-harness/calendar-cordis-contract/cordis'
 import { canvasKey } from '@omne-harness/canvas-cordis-contract/cordis'
+import { drbKey } from '@omne-harness/drb-cordis-contract/cordis'
 import { interfaceInspectionsKey } from '@omne-harness/interface-access/cordis'
 import {
   scheduleCommandsKey,
@@ -220,6 +221,7 @@ const CAPABILITY_SERVICES: Readonly<Record<string, string | ((ctx: Context) => b
   'session.search': sessionSearchKey,
   'session.loop': sessionKey,
   'workspace.switch': workspaceInstancesKey,
+  'drb.services': drbKey,
 }
 
 function capabilityFacts(ctx: Context, definition: ToolDefinition) {

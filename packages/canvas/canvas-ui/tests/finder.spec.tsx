@@ -13,6 +13,7 @@ import {
   NOTE,
   NOTE_KIND,
   opened,
+  page,
   reread,
   screen,
   settle,
@@ -114,6 +115,19 @@ describe('the finder lists what each kind lets a person pick, a group a kind', (
       near: MIDDLE,
     })
     expect(finder()).toBeNull()
+    expect(document.activeElement).toBe(page('n').querySelector('[data-slot="paper-handle"]'))
+  })
+
+  it('tells each picker which references lie on the sheet now', async () => {
+    const lying = item('n', { reference: { kind: NOTE, ref: 'note-tea' } })
+    const world = await opened(canvas([lying]), KINDS)
+    await put(world.root, 'notes-ui', NOTE, ({ subject }) => (
+      <output>
+        {['note-tea', 'note-cake'].map(ref => subject.onSheet({ kind: NOTE, ref })).join()}
+      </output>
+    ))
+    await find(world)
+    expect(group('便签')!.querySelector('output')?.textContent).toBe('true,false')
   })
 
   it('a pick may give a size: it goes with the place, on the grid', async () => {
@@ -170,7 +184,7 @@ describe('the finder lists what each kind lets a person pick, a group a kind', (
     expect(within(finder()!).getByRole('status').textContent).toContain('纸上摆满了，先拿走几样。')
     fireEvent.click(within(group('便签')!).getByRole('button'))
     await placing(world, { outcome: 'conflict', body: { reason: 'kind-undeclared' } })
-    expect(within(finder()!).getByRole('status').textContent).toContain('这一类现在没有声明。')
+    expect(within(finder()!).getByRole('status').textContent).toContain('这类东西现在动不了。')
   })
 
   it('a kind whose picker throws has no group; the others are drawn', async () => {
@@ -228,10 +242,7 @@ describe('what was taken is in the finder too, and a row puts it back', () => {
         outcome: 'succeeded',
         body: { revision: 3, item: taken('t2', 'map') },
       }),
-    ).toEqual({
-      reference: { kind: NOTE, ref: 'map' },
-      near: MIDDLE,
-    })
+    ).toEqual({ reference: { kind: NOTE, ref: 'map' } })
     expect(finder()).toBeNull()
   })
 
@@ -267,7 +278,7 @@ describe('the finder with the keyboard only', () => {
     expect(document.activeElement).toBe(line())
     fireEvent.keyDown(line(), { key: 'Enter' })
     await placing(world, { outcome: 'conflict', body: { reason: 'not-admitted' } })
-    expect(within(finder()!).getByRole('status').textContent).toContain('它的拥有者没有接受它。')
+    expect(within(finder()!).getByRole('status').textContent).toContain('这样东西不让摆到纸上。')
     fireEvent.keyDown(line(), { key: 'Escape' })
     expect(finder()).toBeNull()
     expect(document.activeElement).toBe(surface())
@@ -283,6 +294,8 @@ describe('the finder with the keyboard only', () => {
       body: { items: [], next: null },
     })
     await settle()
+    expect(finder()!.closest('.omne-paper-surface')).toBeNull()
+    expect(finder()!.parentElement?.className).toBe('canvas-finder-dock')
     fireEvent.keyDown(line(), { key: 'Escape' })
     expect(document.activeElement).toBe(button)
     const field = document.body.appendChild(document.createElement('input'))

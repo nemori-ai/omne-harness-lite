@@ -1,5 +1,6 @@
 import {
   inputDigestV2,
+  inputDigestV2Written,
   type CommitOptions,
   type CommitRejectReason,
   type CommitRequestV2,
@@ -27,6 +28,7 @@ type Judged =
       identity: SqlIdentity
       share: string
       requestBytes: number
+      commandBytes: readonly number[]
       inputDigest: string
     }>
 
@@ -57,10 +59,13 @@ function commandsValid(commands: unknown): commands is CommitRequestV2['commands
 }
 
 // The facts are already judged strict JSON: what stands beside them is judged here, and the text is written once.
-function commandBytes(command: CommitRequestV2['commands'][number]): number {
+function commandText(command: CommitRequestV2['commands'][number]): string {
   canonicalJson({ ...command, facts: null })
-  return utf8Length(writeJson(command as unknown as JsonValue))
+  return writeJson(command as unknown as JsonValue)
 }
+
+// The text of a command with no member beside participant and facts is the one its input digest takes.
+const onlyParticipantAndFacts = (command: object): boolean => Object.keys(command).length === 2
 
 // The bytes of the canonical text of the whole request, from those of its commands.
 function wholeBytes(input: CommitRequestV2, commands: readonly number[]): number {
@@ -112,13 +117,16 @@ function judge(
           measured: `${limit} ${String(measured)} > ${String(config[limit])}${participant === undefined ? '' : ` (participant ${participant})`}`,
         }
   const bytes: number[] = []
+  const texts: string[] = []
   const limited =
     firstOf(commands, item =>
       over('maxJsonDepth', jsonShape(item.facts).depth, item.participant),
     ) ??
     over('maxCommandsPerCommit', commands.length) ??
     firstOf(commands, item => {
-      const measured = commandBytes(item)
+      const text = commandText(item)
+      const measured = utf8Length(text)
+      texts.push(text)
       bytes.push(measured)
       return over('maxCommandBytes', measured, item.participant)
     })
@@ -131,17 +139,25 @@ function judge(
     identity,
     share,
     requestBytes,
-    inputDigest: inputDigestV2(input),
+    commandBytes: bytes,
+    inputDigest: commands.every(onlyParticipantAndFacts)
+      ? inputDigestV2Written(input, texts)
+      : inputDigestV2(input),
   }
 }
 
 const tally =
   (core: Core, input: CommitRequestV2, identity: SqlIdentity | null) =>
-  (result: CommitResultV2, bytes: number): CommitResultV2 => {
+  (result: CommitResultV2, bytes: number, commandBytes: readonly number[] = []): CommitResultV2 => {
     const commands = (input as Partial<CommitRequestV2> | null)?.commands
     core.readings.commit(
       identity?.transactionDomain ?? '',
-      Array.isArray(commands) ? commands.map(command => String(command.participant)) : [],
+      Array.isArray(commands)
+        ? commands.map((command, at) => ({
+            participant: String(command.participant),
+            bytes: commandBytes[at] ?? 0,
+          }))
+        : [],
       bytes,
       result,
     )
@@ -169,7 +185,7 @@ export function createCommit(core: Core): SqlStorage['commit'] {
       return Promise.resolve(
         counted(rejection(judged.reason, decoded.identity, judged.measured), 0),
       )
-    const { identity, requestBytes, inputDigest } = judged
+    const { identity, requestBytes, commandBytes, inputDigest } = judged
     const key = identityKey(identity)
     core.pending.add(key)
     const answer = (acquired: Acquired): Promise<CommitResultV2> => {
@@ -181,7 +197,7 @@ export function createCommit(core: Core): SqlStorage['commit'] {
     const flow = { domain: identity.transactionDomain, share: judged.share }
     const acquired = core.admission.reserveWrite(flow, requestBytes, signal)
     const settled = acquired instanceof Promise ? acquired.then(answer) : answer(acquired)
-    return settled.then(result => counted(result, requestBytes))
+    return settled.then(result => counted(result, requestBytes, commandBytes))
   }
 
   function admitted(grant: Granted, sent: Sent): Promise<CommitResultV2> {
@@ -232,6 +248,8 @@ export function createCommit(core: Core): SqlStorage['commit'] {
         }
         if (!sameScope(ready.scope, identity.scope)) return reject('combination_unregistered')
         if (ready.wal.state === 'write-stopped') return reject('domain_unavailable')
+        if (ready.scope.kind === 'system' && (await core.durability.sync()).kind !== 'synced')
+          return reject('domain_unavailable')
         let reply: CommitReply
         const admission = await core.barrier.enterWrite(identity.transactionDomain, {
           signal: withdraw.signal,

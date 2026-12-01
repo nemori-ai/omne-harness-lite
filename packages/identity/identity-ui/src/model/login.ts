@@ -4,10 +4,12 @@ import type { LoginCredentials, LoginResult } from '@omne-harness/shell-contract
 
 export type LoginMode = 'sign-in' | 'register'
 
+export type LoginNotice = Readonly<{ text: string; tone: 'danger' | 'neutral' }>
+
 export type LoginForm = Readonly<{
   mode: LoginMode
   pending: boolean
-  error: string | undefined
+  error: LoginNotice | undefined
 }>
 
 export type Register = Pick<ClientOf<IdentityProtocol>, 'register-and-activate'>
@@ -23,6 +25,14 @@ export const LOGIN_TEXT: Readonly<Record<Exclude<LoginResult, 'signed-in'>, stri
   unknown: '不知道登录有没有成功：没有收到可信的答复。请再试一次。',
   unavailable: '现在登录不了：服务暂时不可用。请稍后再试。',
 }
+
+const NEUTRAL_LOGIN: readonly LoginResult[] = ['unknown']
+const NEUTRAL_REGISTER: readonly string[] = [
+  'not-loginable',
+  'stage-not-provided',
+  'unknown',
+  'uncertain',
+]
 
 export function registerText(outcome: string): string | undefined {
   switch (outcome) {
@@ -66,15 +76,22 @@ export function createLoginModel(ports: LoginPorts): LoginModel {
     for (const listener of Array.from(listeners)) listener()
   }
 
-  async function signIn(credentials: LoginCredentials): Promise<string | undefined> {
+  async function signIn(credentials: LoginCredentials): Promise<LoginNotice | undefined> {
     const result = await ports.login(credentials)
-    return result === 'signed-in' ? undefined : LOGIN_TEXT[result]
+    if (result === 'signed-in') return undefined
+    return { text: LOGIN_TEXT[result], tone: NEUTRAL_LOGIN.includes(result) ? 'neutral' : 'danger' }
   }
 
   async function attempt(mode: LoginMode, credentials: LoginCredentials) {
     if (mode === 'sign-in') return signIn(credentials)
-    const text = registerText(await registerOutcome(ports.register, credentials))
-    return text ?? signIn(credentials)
+    const outcome = await registerOutcome(ports.register, credentials)
+    const text = registerText(outcome)
+    if (text === undefined) return signIn(credentials)
+    const notice: LoginNotice = {
+      text,
+      tone: NEUTRAL_REGISTER.includes(outcome) ? 'neutral' : 'danger',
+    }
+    return notice
   }
 
   return {

@@ -11,6 +11,8 @@ export {
   type Member,
   type MemberPlace,
   type ModuleMember,
+  type Outbound,
+  type OutboundCredential,
   type PluginKind,
   type PluginManifest,
   type Side,
@@ -34,6 +36,7 @@ export {
   type PluginProtocol,
   type ReportedPoint,
   type PluginRefusal,
+  type PluginSpot,
   type ReportedPointContract,
 } from './plugin-protocol.ts'
 export {
@@ -72,6 +75,7 @@ export {
   type Strikes,
 } from './strikes.ts'
 export { memberName, type Named } from './member-name.ts'
+export { BACK_IN_EFFECT, conflictSays, rivalIn } from './says.ts'
 export { wantedOf, type Offered, type Wanted } from './wanted.ts'
 export {
   callerBound,

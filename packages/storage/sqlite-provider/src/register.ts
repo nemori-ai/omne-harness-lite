@@ -79,6 +79,11 @@ export function createRegister(core: Core): SqlStorage['registerCombination'] {
       key: { scope: spec.scope, transactionDomain, combinationVersion: spec.combinationVersion },
       diagnostic: core.diagnostic(text),
     })
+    const onDisk = async (scope: StorageScope): Promise<RegisterResultV2> => {
+      if (scope.kind === 'system') return registered(scope)
+      const synced = await core.durability.sync(scope.tenant)
+      return synced.kind === 'synced' ? registered(scope) : unknown('sync_failed')
+    }
     let expire: (diagnostic: string) => void = () => undefined
     const expired = new Promise<RegisterResultV2>(resolve => {
       expire = diagnostic => resolve(unknown(diagnostic))
@@ -91,11 +96,13 @@ export function createRegister(core: Core): SqlStorage['registerCombination'] {
     })
     const work = async (): Promise<RegisterResultV2> => {
       try {
+        if (spec.scope.kind === 'system' && (await core.durability.sync()).kind !== 'synced')
+          return rejection('domain_unavailable')
         const outcome = await core.domains.ensure(transactionDomain, spec)
         if (outcome.kind === 'closing') return unknown('withdrawn_before_start')
         if (outcome.kind === 'unknown') return unknown(outcome.diagnostic)
         if (outcome.kind !== 'ready') return rejection('domain_unavailable')
-        if (outcome.created === spec) return registered(spec.scope)
+        if (outcome.created === spec) return await onDisk(spec.scope)
         const { entry } = outcome
         if (!sameScope(entry.scope, spec.scope)) return rejection('domain_occupied')
         if (core.lifecycle.closing) return unknown('withdrawn_before_start')
@@ -128,7 +135,7 @@ export function createRegister(core: Core): SqlStorage['registerCombination'] {
         }
         switch (reply.kind) {
           case 'registered':
-            return registered(spec.scope)
+            return await onDisk(spec.scope)
           case 'migration_pending':
             return unknown('provider_error')
           case 'conflict':

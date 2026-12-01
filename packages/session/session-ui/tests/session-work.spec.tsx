@@ -2,7 +2,15 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
-import { listed, listPage, page, stateFrame } from './fixtures/frames.ts'
+import {
+  deliveredEntry,
+  listed,
+  listPage,
+  page,
+  plainEntry,
+  stateFrame,
+  userEntry,
+} from './fixtures/frames.ts'
 import { mountModule } from './fixtures/shell.tsx'
 
 const TENANT =
@@ -18,13 +26,21 @@ async function settle(): Promise<void> {
   })
 }
 
+// A run is underway: the words that started it were taken (routed at 2); words sent since (6, routed at 7) wait.
+const UNDERWAY = [
+  userEntry('1', '1', '先看第一个文件', 'msg_a'),
+  plainEntry('3', '2', 'run.started', { run: 'run_1' }),
+  deliveredEntry('4', '2', '先看第一个文件', 'msg_a'),
+  userEntry('6', '3', '再帮我看一下第二个文件', 'msg_b'),
+]
+
 async function opened(fake: FakeClient): Promise<void> {
   await mountModule(fake.client, TENANT)
   ;(await fake.next('list-sessions')).answer(listPage([listed(SESSION, '会话')]))
   await settle()
   fireEvent.click(screen.getByRole('button', { name: '会话' }))
   await settle()
-  ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page([], '0') })
+  ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page(UNDERWAY, '3') })
   await settle()
 }
 
@@ -46,13 +62,14 @@ const calls = (items: readonly unknown[]) => ({ outcome: 'succeeded', body: { ca
 const work = () => document.querySelector<HTMLElement>('section.omne-session-work')
 const fold = () => within(work()!).getByRole('button')
 
-it('排着的话：一行回执重量的字「还有 n 句话排着没处理」，原地展开成这些话；在等人答的调用不另写一行', async () => {
+it('排着的话：一行回执重量的字「还有 n 句话排着没处理」，原地展开成这些话本身；系统排的、这一轮已取走的不算；在等人答的调用不另写一行', async () => {
   const fake = createFakeClient()
   await opened(fake)
   const asked = await fake.next('read-pending')
   expect(asked.body).toMatchObject({ session: SESSION, after: null })
   asked.answer(
     pending([
+      input('in_0', '先看第一个文件', { position: '2' }),
       input('in_1', '再帮我看一下第二个文件'),
       input('in_2', '定时检查提醒', {
         source: { name: 'schedule.fire', label: '定时' },
@@ -70,7 +87,7 @@ it('排着的话：一行回执重量的字「还有 n 句话排着没处理」�
   const region = work()!
   expect(region.getAttribute('data-omne-part')).toBe('session.queue')
   expect(screen.getByRole('region', { name: '排着的话' })).toBe(region)
-  expect(fold().textContent).toBe('还有 2 句话排着没处理')
+  expect(fold().textContent).toBe('还有 1 句话排着没处理')
   expect(fold().getAttribute('aria-expanded')).toBe('false')
   expect(fold().className).toContain('text-xs')
   const list = region.querySelector('ul')!
@@ -78,8 +95,7 @@ it('排着的话：一行回执重量的字「还有 n 句话排着没处理」�
   fireEvent.click(fold())
   expect(fold().getAttribute('aria-expanded')).toBe('true')
   expect([...list.querySelectorAll('li')].map(item => item.textContent)).toEqual([
-    '成员：再帮我看一下第二个文件',
-    '定时：定时检查提醒',
+    '再帮我看一下第二个文件',
   ])
   expect(region.textContent).not.toContain('在等人答')
   expect(region.textContent).not.toContain('deploy')
@@ -127,9 +143,7 @@ it('到了上界：写「至少还有 n 句话排着没处理」，展开后只�
   await settle()
   expect(fold().textContent).toBe('至少还有 1 句话排着没处理')
   fireEvent.click(fold())
-  expect([...work()!.querySelectorAll('li')].map(item => item.textContent)).toEqual([
-    '成员：第一句',
-  ])
+  expect([...work()!.querySelectorAll('li')].map(item => item.textContent)).toEqual(['第一句'])
 })
 
 it('会话的日志往前走了就重读，旧的答复不盖新的', async () => {
@@ -146,4 +160,41 @@ it('会话的日志往前走了就重读，旧的答复不盖新的', async () =
   firstCalls.answer(calls([{ card, action: null, passage: 'p', position: '5', run: null }]))
   await settle()
   expect(work()).toBeNull()
+})
+
+it('一轮失败、在等人：排着的话不另起一行，提示里「还有 n 条消息没有处理」原地展开成这些话', async () => {
+  const fake = createFakeClient()
+  await mountModule(fake.client, TENANT)
+  ;(await fake.next('list-sessions')).answer(listPage([listed(SESSION, '会话')]))
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: '会话' }))
+  await settle()
+  ;(await fake.next('read-history')).answer({
+    outcome: 'succeeded',
+    body: page(
+      [
+        userEntry('1', '1', '这一轮请失败', 'msg_a'),
+        plainEntry('2', '2', 'run.terminal', { terminal: { run: 'run_1', outcome: 'failed' } }),
+      ],
+      '2',
+    ),
+  })
+  await settle()
+  ;(await fake.next('read-waiting')).answer({
+    outcome: 'succeeded',
+    body: { waiting: { run: 'run_1', pending: 1, cause: null } },
+  })
+  await settle()
+  for (let read = 0; read < 2; read += 1) {
+    ;(await fake.next('read-pending')).answer(pending([input('in_1', '这一轮请失败')]))
+    ;(await fake.next('read-waiting-calls')).answer(calls([]))
+    await settle()
+  }
+  expect(work()).toBeNull()
+  expect(document.body.textContent).not.toContain('句话排着没处理')
+  const notice = screen.getByRole('status', { name: '这一轮失败了' })
+  const count = within(notice).getByRole('button', { name: '还有 1 条消息没有处理' })
+  fireEvent.click(count)
+  expect(count.getAttribute('aria-expanded')).toBe('true')
+  expect([...notice.querySelectorAll('li')].map(item => item.textContent)).toEqual(['这一轮请失败'])
 })

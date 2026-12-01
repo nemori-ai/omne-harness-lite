@@ -50,13 +50,22 @@ const told = (options: readonly (readonly [string, string])[]): string =>
   options.map(([value, description]) => ` ${value}：${description}`).join('')
 const MINUTES = ['5', '10', '20', '30'] as const
 const DEFAULT_MINUTES = '10'
-const JOB_LABELS: Readonly<Record<JobAwaited, string>> = {
-  none: '都不许。作业的目标只能用当场读得了的判据。',
-  rerun: '默认。只许复跑：系统在副本里再跑一遍命令，不花模型的钱。',
-  all: '复跑与查验都许。查验要花模型的钱，没有人看着的作业也会花。',
+const JOB_LABELS: Readonly<Record<JobAwaited, Readonly<{ title: string; description: string }>>> = {
+  none: { title: '都不许', description: '作业的目标只能用当场读得了的判据。' },
+  rerun: {
+    title: '只许复跑',
+    description: '默认。系统在副本里再跑一遍命令，不花模型的钱。',
+  },
+  all: {
+    title: '复跑与查验都许',
+    description: '查验要花模型的钱，没有人看着的作业也会花。',
+  },
 }
-const labelled = (values: readonly string[], describe: (value: string) => string) =>
-  values.map(value => ({ value, title: value, description: describe(value) }))
+const labelled = (
+  values: readonly string[],
+  title: (value: string) => string,
+  describe: (value: string) => string,
+) => values.map(value => ({ value, title: title(value), description: describe(value) }))
 
 export const goalJudgeSettings: SettingDefinitions = SettingDefinitionsSchema.parse({
   providerId: 'goal',
@@ -133,7 +142,11 @@ export const goalJudgeSettings: SettingDefinitions = SettingDefinitionsSchema.pa
         impact: '之后设或修订的目标照新值校验；已经成立的目标不变。',
         clear: '回到 3 次。',
         adoption: 'next-read',
-        enumLabels: labelled(COUNTS, value => `至多 ${value} 次。`),
+        enumLabels: labelled(
+          COUNTS,
+          value => `${value} 次`,
+          value => `一个目标至多查验 ${value} 次。`,
+        ),
       },
       valueSchema: { type: 'string', enum: COUNTS },
       default: { kind: 'value', value: String(DEFAULT_BUDGET_EXAMINATIONS) },
@@ -150,7 +163,11 @@ export const goalJudgeSettings: SettingDefinitions = SettingDefinitionsSchema.pa
         impact: '下一次看查验的那一轮时起用新值。',
         clear: '回到 10 分钟。',
         adoption: 'next-read',
-        enumLabels: labelled(MINUTES, value => `${value} 分钟。`),
+        enumLabels: labelled(
+          MINUTES,
+          value => `${value} 分钟`,
+          value => `一批查验到 ${value} 分钟还没交读数就停下。`,
+        ),
       },
       valueSchema: { type: 'string', enum: MINUTES },
       default: { kind: 'value', value: DEFAULT_MINUTES },
@@ -167,11 +184,7 @@ export const goalJudgeSettings: SettingDefinitions = SettingDefinitionsSchema.pa
         impact: '之后建的安排照新值校验：写了不许的判据，建安排时就被拒绝，并写明是哪一条。',
         clear: '回到只许复跑。',
         adoption: 'next-read',
-        enumLabels: JOB_AWAITED.map(value => ({
-          value,
-          title: value,
-          description: JOB_LABELS[value],
-        })),
+        enumLabels: JOB_AWAITED.map(value => ({ value, ...JOB_LABELS[value] })),
       },
       valueSchema: { type: 'string', enum: JOB_AWAITED },
       default: { kind: 'value', value: 'rerun' },

@@ -21,6 +21,14 @@ export type SessionOperationElements =
       session: SessionId
       call: string
     }>
+  /** A change of what the session selected, asked by another domain: the same owner and request are one operation. */
+  | Readonly<{
+      kind: 'selection-request'
+      tenant: string
+      session: SessionId
+      owner: string
+      request: string
+    }>
   | Readonly<{ kind: 'startRun'; session: SessionId; first: InputId; predecessor: RunId | null }>
   /** A run that waits for an adoption: the same reason for the same first input is one note. */
   | Readonly<{ kind: 'adoption-note'; session: SessionId; first: InputId; reason: string }>

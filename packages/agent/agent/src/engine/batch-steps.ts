@@ -190,7 +190,10 @@ export class BatchSteps<P, B extends ContentBlock> {
     const result = toolResultOf(host.access.tenant, pending.reference, delivery)
     const proposed = await this.proposed(batch, index, act.verdict)
     if ('failure' in proposed) return this.host.unless(proposed.failure)
-    const candidate = toolResultCandidate(host.execution, proposed.ok.act, delivery.value.content)
+    const candidate = toolResultCandidate(host.execution, proposed.ok.act, {
+      content: delivery.value.content,
+      terminal: delivery.terminal,
+    })
     const id = act.action
     const place = { id: `${id}/after_action`, action: id, position: 'after_action' } as const
     const executed = { kind: 'executed' as const, result, terminal: delivery.terminal }
@@ -297,7 +300,10 @@ export class BatchSteps<P, B extends ContentBlock> {
       throw new TypeError(`the result of ${act.action} is not readable`)
     const result = toolResultOf(host.access.tenant, received.key.reference, delivery)
     if (result.producer.kind !== 'tool') throw new TypeError(`${act.action} has no tool call`)
-    const message = toolResultCandidate(host.execution, action, delivery.value.content)
+    const message = toolResultCandidate(host.execution, action, {
+      content: delivery.value.content,
+      terminal: delivery.terminal,
+    })
     const outcome = { kind: 'executed', result, terminal: delivery.terminal } as const
     const told = { kind: 'tool-result', action: act.action, call: result.producer.call, result }
     return succeed({ message, source: told as Told['source'], outcome })

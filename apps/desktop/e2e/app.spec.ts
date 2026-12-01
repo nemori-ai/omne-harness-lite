@@ -102,7 +102,9 @@ test('输入框的截图钮：每块屏上铺一层遮罩，框一块画上标�
   })
   await closed()
   await expect(previews).toHaveCount(2)
-  await expect(page.getByText('已备好')).toHaveCount(2)
+  // Both pictures are ready: no upload line is left on them and the send button takes them.
+  await expect(page.getByRole('progressbar')).toHaveCount(0, { timeout: 30_000 })
+  await expect(page.getByRole('button', { name: '发送', exact: true })).toBeEnabled()
   expect(overlayErrors).toEqual([])
 })
 

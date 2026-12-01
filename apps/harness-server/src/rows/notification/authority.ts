@@ -26,12 +26,13 @@ type Rules = {
   ) => boolean
 }
 
-/** An actor handles only what is its own: the owner the person's inbox, an agent its session's, a source of the system nothing. Each sends as its one source. */
+/** An actor handles only what is its own: the owner the person's inbox, an agent its session's, a source of the system nothing. The owner also configures how any recipient of the tenant is reminded. Each sends as its one source. */
 const RULES: Rules = {
   'send-as': (actor, { source }) => source === sourceOf(actor),
   'read-inbox': own,
   dispose: own,
   'subscribe-for': own,
+  'configure-attention': (actor, action) => actor.kind === 'owner' || own(actor, action),
   'manage-destinations': (actor, action) => actor.kind === 'owner' && own(actor, action),
   'be-recipient': (actor, action) => action.recipient.kind === 'person' || own(actor, action),
   'list-catalog': () => true,

@@ -121,13 +121,13 @@ describe('what the composer shows and sends', () => {
     expect(head.menu?.items.map(i => i.label)).toEqual([
       '/archive',
       '/commit',
-      '/release',
       '/review',
+      '/release',
       '/old',
     ])
     expect(head.menu?.note).toBe('开头：命令与 Skill，共 5 项')
     const mid = assistOf(at('看 /'))
-    expect(mid.menu?.items.map(i => i.label)).toEqual(['/release', '/review', '/old'])
+    expect(mid.menu?.items.map(i => i.label)).toEqual(['/review', '/release', '/old'])
     const old = at('看 /ol')
     expect(assistOf(old).menu?.items[0]).toMatchObject({ unavailable: '停用了', kind: 'Skill' })
     expect(pressed(old, 'tab').answer).toEqual({ kind: 'held' })

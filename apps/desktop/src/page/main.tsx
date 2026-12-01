@@ -6,9 +6,9 @@ import type { ForwardingBridge } from '../shared/channel.ts'
 import { PAGE_VERSION_EVENT } from '../shared/page-version.ts'
 import { VIEW_MARK, viewOfQuery, type ViewAsked } from '../shared/view.ts'
 import { missingAtForwarding } from '../shared/wire.ts'
-import { assembly, pageAssembly } from './assembly.tsx'
+import { assembly, ownerName, pageAssembly } from './assembly.tsx'
 import { connectPageBridge, httpChannel } from './bridge.ts'
-import { watchConnectivity } from './connectivity.ts'
+import { givenUpOver, watchConnectivity } from './connectivity.ts'
 import { keepBootTokens } from './shell/boot-tokens.ts'
 import { storedFacePreference } from './shell/face.ts'
 import { adoptChanges, tokenOf, tokensOf } from './shell/changes-sheet.ts'
@@ -44,12 +44,18 @@ async function viewMain(element: HTMLElement, view: ViewAsked): Promise<void> {
   }).start()
   const size = createSizeController({ read: () => view.size, write: () => undefined })
   const bridge = await connectPageBridge(httpChannel(window.location.origin))
+  const stopPreviewLogout = bridge.loginState.subscribe(() => {
+    if (['signed-out', 'signing-out'].includes(bridge.loginState.state()))
+      void window.omneDesktop?.webPreview?.({ action: 'reset', id: 'logout' })
+  })
+  window.addEventListener('pagehide', stopPreviewLogout, { once: true })
   const watched = watchConnectivity(bridge.transport)
   const state = createShellState(shellLogin(bridge), {
     notices: () => () => undefined,
     knowsToken: tokenOf(document),
     tokens: tokensOf(document),
     faces: storedFacePreference(local),
+    ownerName,
   })
   state.scope.set(view.tenant)
   let fellBack = false
@@ -116,6 +122,11 @@ async function main(): Promise<void> {
     write: tier => visual.actions.setSize(tier),
   })
   const bridge = await connectPageBridge(httpChannel(window.location.origin))
+  const stopPreviewLogout = bridge.loginState.subscribe(() => {
+    if (['signed-out', 'signing-out'].includes(bridge.loginState.state()))
+      void window.omneDesktop?.webPreview?.({ action: 'reset', id: 'logout' })
+  })
+  window.addEventListener('pagehide', stopPreviewLogout, { once: true })
   const watched = watchConnectivity(bridge.transport)
   let gate: (text: string) => void = () => undefined
   const state = createShellState(shellLogin(bridge), {
@@ -126,6 +137,7 @@ async function main(): Promise<void> {
     knowsToken: tokenOf(document),
     tokens: tokensOf(document),
     faces: storedFacePreference(() => window.localStorage),
+    ownerName,
   })
   const tree = await startClientTree({
     transport: watched.transport,
@@ -163,7 +175,7 @@ async function main(): Promise<void> {
       <Shell
         appName="omne"
         state={state}
-        connectivity={watched}
+        connectivity={givenUpOver(watched, window.omneDesktop?.connection)}
         theme={{
           current: () => visual.getSnapshot().effective.theme,
           select: choice => theme.select(choice),
@@ -180,7 +192,12 @@ async function main(): Promise<void> {
     void tellPageVersion({
       signedIn: () => bridge.loginState.state() === 'signed-in',
       gate: text => gate(text),
-      told: state.told,
+      told: {
+        show: (owner, toast) => {
+          if (state.told.place() === 'home') state.told.show(owner, toast)
+        },
+        said: state.told.said,
+      },
       asking: state.pageAsk,
     })
   // The main process asks before it switches at idle: a turn running or words unsent keep the page as it is.

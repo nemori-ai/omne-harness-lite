@@ -4,6 +4,8 @@ import {
   ScheduleIdSchema,
   ScheduleInstantSchema,
   ScheduleJobIdSchema,
+  ScheduleNoticeEventSchema,
+  ScheduleNoticeStateSchema,
   ScheduleOwnerSchema,
   ScheduleReceiptIdSchema,
   ScheduleRefSchema,
@@ -12,6 +14,8 @@ import {
 import { PARTICIPANT, quotaEffectSchema, quotaHoldingSchema, storageScopeSchema } from './schema.ts'
 
 export const DISPATCH_MIGRATION = { owner: PARTICIPANT, id: 'schedule-dispatch-1' }
+export const NOTICES_MIGRATION = { owner: PARTICIPANT, id: 'schedule-notices-1' }
+export const NOTICES_TABLES = ['sc_job_notices']
 export const DISPATCH_TABLES = [
   'sc_watch',
   'sc_dispatch',
@@ -102,6 +106,11 @@ const jobEventSchema = z.discriminatedUnion('kind', [
     reason: z.string(),
   }),
 ])
+const noticeFactsSchema = z.strictObject({
+  state: ScheduleNoticeStateSchema,
+  ref: z.string().min(1).nullable(),
+  refusal: z.string().min(1).nullable(),
+})
 export const dispatchCommandSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('beat'), ...target, gapMs: z.int().positive() }),
   z.strictObject({
@@ -126,6 +135,14 @@ export const dispatchCommandSchema = z.discriminatedUnion('kind', [
     event: jobEventSchema,
     next: jobFactsSchema,
     operation: z.string().min(1).optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('notice'),
+    ...target,
+    jobId: ScheduleJobIdSchema,
+    event: ScheduleNoticeEventSchema,
+    from: noticeFactsSchema,
+    next: noticeFactsSchema,
   }),
   z.strictObject({
     kind: z.literal('classify'),

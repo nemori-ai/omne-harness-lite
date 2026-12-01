@@ -1,0 +1,10 @@
+@import '@omne-harness/ui-kit/layers.css';
+@layer omne-builtin {
+  .omne-word-reader iframe {
+    flex: 1 1 0;
+    width: 100%;
+    min-height: 0;
+    border: 1px solid var(--omne-line-subtle);
+    background: var(--omne-surface-panel-soft);
+  }
+}

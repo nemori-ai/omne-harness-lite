@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { RESERVED_CHORDS, chordLabel } from '@omne-harness/shell-contract'
+import { sizeActions } from '../src/page/shell/layout-actions.ts'
+import { afterOthersShut, keyItems } from '../src/page/shell/palette.tsx'
 import { setup } from './support/shell-setup.tsx'
 
 beforeAll(() => {
@@ -140,8 +143,8 @@ describe('the keys of this moment (C15)', () => {
     await setup({ login: 'signed-in', modules: [acting] })
     act(() => screen.getByRole('button', { name: '正文里的键' }).focus())
     press('?', 'Slash', { shiftKey: true })
-    const list = screen.getByRole('listbox', { name: '此刻能按的键' })
-    const groups = [...list.querySelectorAll('[role="group"]')].map(g =>
+    const list = screen.getByRole('region', { name: '此刻能按的键' })
+    const groups = [...list.querySelectorAll('[role="list"]')].map(g =>
       g.getAttribute('aria-label'),
     )
     expect(groups).toContain('任何地方')
@@ -149,5 +152,75 @@ describe('the keys of this moment (C15)', () => {
     expect(list.textContent).toContain('停止这一轮')
     expect(list.textContent).not.toContain('重试失败的那一轮')
     expect(list.textContent).toContain('输入框里换行')
+  })
+
+  it('is a table to read: no row is chosen, ↓ and Enter choose nothing, and Mod+/ again shuts it (UR-0452)', async () => {
+    await setup({ login: 'signed-in', modules: [acting] })
+    act(() => screen.getByRole('button', { name: '正文里的键' }).focus())
+    press('/', 'Slash', mod)
+    const list = screen.getByRole('region', { name: '此刻能按的键' })
+    const chosen = () => list.querySelectorAll('[aria-selected="true"], .is-selected').length
+    expect(chosen()).toBe(0)
+    expect(screen.queryAllByRole('option')).toEqual([])
+    press('ArrowDown', 'ArrowDown')
+    press('Enter', 'Enter')
+    expect(chosen()).toBe(0)
+    expect(screen.getByRole('region', { name: '此刻能按的键' })).toBe(list)
+    press('/', 'Slash', mod)
+    expect(screen.queryByRole('region', { name: '此刻能按的键' })).toBeNull()
+  })
+})
+
+describe('速查里一件事一行（UR-0092）', () => {
+  const sizes = sizeActions({ current: () => 'medium', set: () => undefined })
+  const items = keyItems(sizes, true)
+
+  it('同一层里一个动作的等价键并在一行，键名都是符号；外层已有的不在浮层一节再列', () => {
+    const bigger = items.filter(item => item.title === '字号大一档')
+    expect(bigger.map(item => [item.group, item.hint])).toEqual([['任何地方', '⌘= ⌘⇧= ⌘+']])
+  })
+
+  it('任何地方在前，不是命令的键在后', () => {
+    const groups = [...new Set(items.map(item => item.group))]
+    expect(groups).toEqual(['任何地方', '不是命令的键'])
+  })
+
+  it('不是命令的键逐项列出保留键表', () => {
+    const listed = items
+      .filter(item => item.group === '不是命令的键')
+      .flatMap(item => item.hint?.split(' ') ?? [])
+    for (const chord of RESERVED_CHORDS) expect(listed).toContain(chordLabel(chord, true))
+  })
+})
+
+describe('命令面板一次只有一层（UR-0090）', () => {
+  it('别处开着菜单时，先像在它外面按一下那样把它关上，它走了面板才开；没有别的层时立刻开', () => {
+    const frames: FrameRequestCallback[] = []
+    const asked = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
+      frames.push(callback)
+      return frames.length
+    })
+    const menu = document.createElement('div')
+    menu.setAttribute('role', 'menu')
+    document.body.append(menu)
+    const pressed: EventTarget[] = []
+    const outside = (event: Event): void => {
+      pressed.push(event.target!)
+      menu.remove()
+    }
+    document.addEventListener('pointerdown', outside)
+    let opened = 0
+    afterOthersShut(() => (opened += 1))
+    expect(pressed).toEqual([document.body])
+    expect(opened).toBe(0)
+    frames.shift()?.(0)
+    expect(opened).toBe(0)
+    frames.shift()?.(0)
+    expect(opened).toBe(1)
+    afterOthersShut(() => (opened += 1))
+    expect(opened).toBe(2)
+    expect(pressed).toHaveLength(1)
+    document.removeEventListener('pointerdown', outside)
+    asked.mockRestore()
   })
 })

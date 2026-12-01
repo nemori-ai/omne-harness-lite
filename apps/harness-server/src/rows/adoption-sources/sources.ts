@@ -7,6 +7,7 @@ import {
   sessionKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { workspaceSourcesKey } from '@omne-harness/workspace-cordis-contract/cordis'
+import { drbKey, type DrbService } from '@omne-harness/drb-cordis-contract/cordis'
 import {
   canonicalText,
   contentDigest,
@@ -304,6 +305,7 @@ function runSourcesOf(ctx: Context, leftOut: ResidentReport | undefined): Adopti
     readWork: access => coordinator.get(sessionKey)?.work.readWork(access),
     sources: () => ctx.get(workspaceSourcesKey),
     categories: () => ctx.get(assetCategoriesKey)?.view,
+    drb: () => ctx.get(drbKey) as DrbService | undefined,
     report: reason => logger.warn('the run starts without a workspace layer: %s', reason),
     leftOut:
       leftOut ?? (reason => logger.warn('a resident is left out of the session: %s', reason)),

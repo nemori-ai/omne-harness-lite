@@ -9,6 +9,7 @@ import {
   type BrowserWindowConstructorOptions,
   type WebContents,
 } from 'electron'
+import { CONNECTION_IPC } from '../shared/desktop-bridge.ts'
 import { APP_SCHEME, APP_URL } from './app-url.ts'
 import type { DeviceScreenDeps } from './device-screen.ts'
 import { externalTarget } from './external-links.ts'
@@ -25,7 +26,7 @@ import {
   type WindowState,
   type WindowStateFile,
 } from './window-state.ts'
-import { onlyMicrophone } from './permissions.ts'
+import { granted } from './permissions.ts'
 
 export function registerAppScheme(): void {
   protocol.registerSchemesAsPrivileged([
@@ -87,10 +88,20 @@ export function harden(contents: WebContents): void {
   })
   contents.on('will-attach-webview', event => event.preventDefault())
   contents.session.setPermissionRequestHandler((_contents, permission, callback, details) =>
-    callback(onlyMicrophone(permission, 'mediaTypes' in details ? (details.mediaTypes ?? []) : [])),
+    callback(
+      granted(
+        permission,
+        'mediaTypes' in details ? (details.mediaTypes ?? []) : [],
+        details.requestingUrl,
+      ),
+    ),
   )
   contents.session.setPermissionCheckHandler((_contents, permission, _origin, details) =>
-    onlyMicrophone(permission, details.mediaType === undefined ? [] : [details.mediaType]),
+    granted(
+      permission,
+      details.mediaType === undefined ? [] : [details.mediaType],
+      details.requestingUrl ?? '',
+    ),
   )
 }
 
@@ -145,8 +156,8 @@ function recover(
         ),
       askUtilityHeld: signal =>
         ask(
-          '连接服务的部件停了',
-          `它连着 ${String(FALL_LIMIT)} 次没有起来，应用不再自动重试。页面里的操作现在都会失败。`,
+          '连不上服务了',
+          `自动试了 ${String(FALL_LIMIT)} 次都没有接上，不再自己重试。接上之前，页面里的操作都会失败。`,
           [
             ['retry', '再试一次'],
             ['close', '关闭窗口'],
@@ -172,7 +183,10 @@ function recover(
   )
   window.once(
     'closed',
-    utility.subscribe(state => recovery.utility(state)),
+    utility.subscribe(state => {
+      recovery.utility(state)
+      if (!window.isDestroyed()) window.webContents.send(CONNECTION_IPC.changed, state === 'held')
+    }),
   )
   const contents = window.webContents
   contents.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => {

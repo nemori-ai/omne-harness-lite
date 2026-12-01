@@ -14,7 +14,6 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 
-const REASON = 'its calls failed 10 times in a row (each threw or ran past its time limit)'
 const MANIFEST = JSON.stringify({
   schema: 1,
   name: 'tidy',
@@ -88,9 +87,7 @@ async function until<T>(what: string, read: () => Promise<T>, done: (value: T) =
 }
 
 const stopped = (items: readonly any[]) =>
-  items.some(
-    item => item.subject === 'plugin:tidy' && item.title === `plugin tidy 被停掉了：${REASON}`,
-  )
+  items.some(item => item.subject === 'plugin:tidy' && item.title === '插件「tidy」被停掉了')
 
 describe('a tenant plugin whose calls fail in a row (C302, PL-I36)', () => {
   it(

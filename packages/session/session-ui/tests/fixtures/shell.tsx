@@ -23,6 +23,8 @@ import { Fragment, StrictMode, useEffect, useState, type ReactNode } from 'react
 import type { Context } from '@deepseek-ai/cordis'
 import {
   createSessionUiModule,
+  type DrbChoiceSource,
+  type SessionUiOptions,
   type ModelChoiceSource,
   type WorkspaceChoiceSource,
 } from '../../src/cordis.ts'
@@ -33,6 +35,7 @@ import type { PictureIntake } from '../../src/model/pictures.ts'
 export const TAKEN = {
   modelChoices: serviceKey<ModelChoiceSource>('test.model-choices'),
   workspaceChoices: serviceKey<WorkspaceChoiceSource>('test.workspace-choices'),
+  drbChoices: serviceKey<DrbChoiceSource>('test.drb-choices'),
   blockReads: serviceKey<BlockReadsSource>('test.block-reads'),
   composerAssistant: serviceKey<ComposerAssistant>('test.composer-assistant'),
   pictureIntake: serviceKey<PictureIntake>('test.picture-intake'),
@@ -179,11 +182,14 @@ export function ShellView({
   scope,
   note = NO_NOTE,
   floating = RESTING,
+  sidebarDrawn = true,
 }: {
   readonly shell: TestShell
   readonly scope: string | undefined
   readonly note?: FloatNote
   readonly floating?: Floating
+  /** False as in a narrow window with its drawer shut: the sidebar's items are not drawn. */
+  readonly sidebarDrawn?: boolean
 }) {
   const sidebar = useSlot(shell, 'sidebar')
   const pages = useSlot(shell, 'pages')
@@ -198,7 +204,7 @@ export function ShellView({
         ))}
       </div>
       <aside>
-        {sidebar.map(item => (
+        {(sidebarDrawn ? sidebar : []).map(item => (
           <div key={item.id}>{item.render({ scope })}</div>
         ))}
       </aside>
@@ -218,16 +224,31 @@ export const startShell = (): Promise<Started<TestShell>> => startShellOf(TestSh
 export async function mountModule(
   client: ClientOf<SessionProtocol>,
   scope: string | undefined,
-  options: { readonly strict?: boolean } = {},
+  options: {
+    readonly strict?: boolean
+    readonly webPreview?: SessionUiOptions['webPreview']
+    readonly sidebarDrawn?: boolean
+  } = {},
 ) {
   const { root, shell } = await startShell()
   const served = await serveProtocol(root, sessionProtocol, client)
-  await root.plugin(createSessionUiModule(TAKEN))
+  await root.plugin(
+    createSessionUiModule({
+      ...TAKEN,
+      ...(options.webPreview === undefined ? {} : { webPreview: options.webPreview }),
+    }),
+  )
   shell.tenant = scope
   const note = noteDouble()
   const tree = (next: string | undefined, floating?: Floating) => {
     const view = (
-      <ShellView shell={shell} scope={next} note={note} {...(floating ? { floating } : {})} />
+      <ShellView
+        shell={shell}
+        scope={next}
+        note={note}
+        sidebarDrawn={options.sidebarDrawn !== false}
+        {...(floating ? { floating } : {})}
+      />
     )
     return options.strict === true ? <StrictMode>{view}</StrictMode> : view
   }

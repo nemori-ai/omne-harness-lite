@@ -26,7 +26,7 @@ export function createSqlGoalStore(options: GoalSqlOptions): GoalStore {
   async function commit<T>(
     tenant: string,
     command: unknown,
-    script: 'commit' | 'choose' = 'commit',
+    script: 'commit' | 'choose' | 'closure-told' = 'commit',
   ): Promise<StoreAnswer<T>> {
     try {
       const binding = await options.bind(tenant)
@@ -78,6 +78,8 @@ export function createSqlGoalStore(options: GoalSqlOptions): GoalStore {
 
   return {
     commit: (tenant, command) => commit(tenant, command),
+    closureTold: (tenant, session, generation) =>
+      commit(tenant, { session, generation }, 'closure-told'),
     latest: (tenant, session) => read(tenant, 'latest', session),
     owing: tenant => read(tenant, 'owing'),
     examinedBy: (tenant, examiner) => read(tenant, 'examinedBy', examiner),

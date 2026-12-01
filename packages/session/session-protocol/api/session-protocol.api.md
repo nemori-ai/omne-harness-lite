@@ -294,9 +294,13 @@ export declare const sessionProtocol: {
                 readonly definition?: string;
                 readonly model?: string;
                 readonly purpose: string;
-                readonly workspace?: {
+                readonly resource?: {
                     readonly instance: string;
+                    readonly kind: "workspace";
                     readonly workspace: string;
+                } | {
+                    readonly drb: string;
+                    readonly kind: "drb";
                 };
             }>;
             readonly countsAsAccess: true;
@@ -1065,14 +1069,14 @@ export declare const sessionProtocol: {
             }>;
             readonly countsAsAccess: true;
         };
-        readonly 'select-workspace': {
+        readonly 'select-resource': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly controlId: string;
                     readonly directory: string | null;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
-                    readonly reason: "instance-unavailable" | "not-permitted";
+                    readonly reason: "instance-unavailable" | "not-in-use" | "not-permitted";
                 }>;
                 readonly archived: import("@omne-harness/public-contract").Codec<{}>;
                 readonly frozen: import("@omne-harness/public-contract").Codec<{}>;
@@ -1088,26 +1092,38 @@ export declare const sessionProtocol: {
             readonly limit: "small";
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly controlId: string;
+                readonly resource: {
+                    readonly instance: string;
+                    readonly kind: "workspace";
+                    readonly workspace: string;
+                } | {
+                    readonly drb: string;
+                    readonly kind: "drb";
+                } | null;
                 readonly session: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
-                readonly workspace: {
-                    readonly instance: string;
-                    readonly workspace: string;
-                } | null;
             }>;
             readonly countsAsAccess: true;
         };
-        readonly 'read-workspace-selection': {
+        readonly 'read-resource-selection': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly directory: string | null;
                     readonly reason: string | null;
-                    readonly revision: string;
-                    readonly state: "attached" | "default" | "unusable";
-                    readonly workspace: {
+                    readonly resource: {
                         readonly instance: string;
+                        readonly kind: "workspace";
                         readonly workspace: string;
+                    } | {
+                        readonly drb: string;
+                        readonly kind: "drb";
                     } | null;
+                    readonly revision: string;
+                    readonly roots: readonly {
+                        readonly directory: string;
+                        readonly member: string;
+                    }[];
+                    readonly state: "attached" | "default" | "drb" | "unusable";
                 }>;
                 readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
                 readonly "basis-unavailable": true;

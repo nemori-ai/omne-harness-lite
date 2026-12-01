@@ -397,6 +397,7 @@ describe('the startup snapshot', () => {
       '@omne-harness/plugin-tools',
       '@omne-harness/assets-tools',
       '@omne-harness/agent-tools',
+      '@omne-harness/drb-tools',
     ])
   })
 

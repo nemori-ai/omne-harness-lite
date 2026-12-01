@@ -20,6 +20,8 @@ it('publishes declared commands and the same complete help table', async () => {
   const commands = [
     'read',
     'open',
+    'publish',
+    'preview',
     'write',
     'edit',
     'patch',
@@ -48,6 +50,9 @@ it('publishes declared commands and the same complete help table', async () => {
   expect(author.facts.implements.commands.find(item => item.name === 'open')?.modalities).toEqual([
     'image',
   ])
+  expect(author.facts.implements.commands.find(item => item.name === 'publish')).not.toHaveProperty(
+    'modalities',
+  )
   expect(author.facts.implements.commands.filter(item => 'modalities' in item)).toHaveLength(1)
   expect(author.facts.declarations.outputModalities).toEqual(['text'])
   const write = await run(author, 'help', { name: 'write' }, filesFixture().environment)

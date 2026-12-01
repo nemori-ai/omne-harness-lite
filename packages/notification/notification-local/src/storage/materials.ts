@@ -5,7 +5,18 @@ import type {
   ParticipantDescriptor,
   ReadHandlerDescriptor,
 } from '@omne-harness/sql-contract'
-import { HANDLER, MIGRATION, PARTICIPANT, PROTOCOL, ROW_LIMIT, TABLES } from './schema.ts'
+import {
+  ALL_TABLES,
+  FILTER_MIGRATION,
+  HANDLER,
+  MEMBERS_MIGRATION,
+  MIGRATION,
+  PARTICIPANT,
+  PROTOCOL,
+  PULL_MIGRATION,
+  ROW_LIMIT,
+  STRATEGY_MIGRATION,
+} from './schema.ts'
 
 export type NotificationSqlMaterials = Readonly<{
   participants: readonly ParticipantDescriptor[]
@@ -24,6 +35,10 @@ function file(name: string) {
 export function notificationSqlMaterials(): NotificationSqlMaterials {
   const participant = file('participant')
   const migration = file('migration')
+  const members = file('migration-members')
+  const strategies = file('migration-strategies')
+  const pulls = file('migration-pulls')
+  const filters = file('migration-filters')
   const reader = file('read')
   return {
     participants: [
@@ -32,7 +47,7 @@ export function notificationSqlMaterials(): NotificationSqlMaterials {
         protocol: PROTOCOL,
         moduleUrl: participant.moduleUrl,
         codeDigest: participant.digest,
-        ownedTables: TABLES,
+        ownedTables: ALL_TABLES,
         readTables: [],
         requiresFacts: [],
         providesFacts: [],
@@ -42,6 +57,30 @@ export function notificationSqlMaterials(): NotificationSqlMaterials {
     ],
     migrations: [
       { ...MIGRATION, moduleUrl: migration.moduleUrl, checksum: migration.digest, requires: [] },
+      {
+        ...MEMBERS_MIGRATION,
+        moduleUrl: members.moduleUrl,
+        checksum: members.digest,
+        requires: [MIGRATION],
+      },
+      {
+        ...STRATEGY_MIGRATION,
+        moduleUrl: strategies.moduleUrl,
+        checksum: strategies.digest,
+        requires: [MIGRATION],
+      },
+      {
+        ...PULL_MIGRATION,
+        moduleUrl: pulls.moduleUrl,
+        checksum: pulls.digest,
+        requires: [MIGRATION],
+      },
+      {
+        ...FILTER_MIGRATION,
+        moduleUrl: filters.moduleUrl,
+        checksum: filters.digest,
+        requires: [MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -50,8 +89,14 @@ export function notificationSqlMaterials(): NotificationSqlMaterials {
         moduleUrl: reader.moduleUrl,
         codeDigest: reader.digest,
         ordering: 'snapshot',
-        readTables: TABLES,
-        requiresMigrations: [MIGRATION],
+        readTables: ALL_TABLES,
+        requiresMigrations: [
+          MIGRATION,
+          MEMBERS_MIGRATION,
+          STRATEGY_MIGRATION,
+          PULL_MIGRATION,
+          FILTER_MIGRATION,
+        ],
         maxRowsRead: 4 * ROW_LIMIT,
         maxOutputBytes: 8 * 1024 * 1024,
       },

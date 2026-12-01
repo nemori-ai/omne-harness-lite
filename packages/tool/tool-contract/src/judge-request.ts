@@ -151,10 +151,13 @@ function requestRule(
   return commandRule(definition, request.command, at) ?? labelRule(definition, request, at)
 }
 
+const fileRoots: Check<string | readonly string[]> = (value, at) =>
+  Array.isArray(value) ? list(filled)(value, at) : filled(value, at)
+
 const pinnedFields = {
   directory: record(
     { path: filled, workspace: nullable(record({ id: workspaceId, instance: filled })) },
-    { generation: filled, files: record({}, { read: filled, write: filled }) },
+    { generation: filled, files: record({}, { read: fileRoots, write: fileRoots }) },
   ),
 } as const
 

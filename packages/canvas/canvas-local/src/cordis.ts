@@ -3,12 +3,15 @@ import { createCanvas, createCanvasChanges, observed } from '@omne-harness/canva
 import {
   instantSchema,
   type CanvasAuthority,
+  type CanvasPileChanges,
+  type TenantId,
   type CanvasChangeFeed,
   type CanvasMovers,
   type CanvasOperations,
 } from '@omne-harness/canvas-contract'
 import {
   CanvasChangesService,
+  CanvasPileEventsService,
   CanvasService,
   kindsOn,
 } from '@omne-harness/canvas-cordis-contract/cordis'
@@ -28,6 +31,8 @@ export type CanvasLocalConfiguration = Readonly<{
     authority: CanvasAuthority
     movers: CanvasMovers
     scopeOf: Parameters<typeof kindsOn>[1]
+    /** Absent: the pile events stay kept, to be told by a later load that has it. */
+    pileChanges?: CanvasPileChanges | undefined
   }>
 }>
 
@@ -63,6 +68,14 @@ class LocalCanvasChanges extends CanvasChangesService {
   }
 }
 
+class LocalCanvasPileEvents extends CanvasPileEventsService {
+  readonly drain: (tenant: TenantId) => Promise<void>
+  constructor(ctx: Context, drain: (tenant: TenantId) => Promise<void>) {
+    super(ctx)
+    this.drain = drain
+  }
+}
+
 const clock = {
   now: () =>
     instantSchema.parse(
@@ -93,10 +106,12 @@ export function createCanvasLocalPlugin() {
         kinds: kindsOn(ctx.get(dynamisKey) as DynamisService, config.ports.scopeOf),
         clock,
         config: policy,
+        pileChanges: config.ports.pileChanges,
       })
       await Promise.all([
         ctx.plugin(LocalCanvas, face).await(),
         ctx.plugin(LocalCanvasChanges, changes).await(),
+        ctx.plugin(LocalCanvasPileEvents, face.drain).await(),
       ])
     },
   }

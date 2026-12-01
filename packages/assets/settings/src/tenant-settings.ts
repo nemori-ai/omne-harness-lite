@@ -44,6 +44,9 @@ export type PermissionEffective =
   | Readonly<{ kind: 'prohibited'; by: 'organization' | 'tenant' }>
   | Readonly<{ kind: 'empty-bound' }>
 export type PermissionItemView = Readonly<{
+  /** A permission row is presented by its permission, not by the stored setting item. */
+  title: string
+  purpose: string
   appliesAt: string
   choices: readonly PermissionChoice[]
   default: string
@@ -76,8 +79,11 @@ export type SettingView = Readonly<{
         }>
         lockedBy: 'organization' | null
         editable: Editable
+        enumLabels?: readonly Readonly<{ value: SettingJson; title: string; description: string }>[]
+        unit?: string
       }>
-    | (Readonly<{ kind: 'permission' }> & Omit<PermissionItemView, 'appliesAt'>)
+    | (Readonly<{ kind: 'permission' }> &
+        Omit<PermissionItemView, 'title' | 'purpose' | 'appliesAt'>)
     | Readonly<{ kind: 'secret'; own: SecretState; official: SecretState; editable: Editable }>
   )
 
@@ -338,6 +344,14 @@ function ordinaryViewOf(entry: Entry, head: ViewHead, declaration: ViewDeclarati
     },
     lockedBy: lockedBy === 'organization' ? 'organization' : null,
     editable: editableOf(view, resolution),
+    ...presentationOf(item.presentation),
+  }
+}
+
+function presentationOf({ enumLabels, unit }: SettingItem['presentation']) {
+  return {
+    ...(enumLabels === undefined ? {} : { enumLabels: enumLabels.map(label => ({ ...label })) }),
+    ...(unit === undefined ? {} : { unit }),
   }
 }
 
@@ -418,6 +432,21 @@ function entriesOf(
     const right = JSON.stringify([...ownerKey(b.owner), b.item.id])
     return left < right ? -1 : left > right ? 1 : 0
   })
+}
+
+/** A permission row is presented by its permission: the title and purpose are the permission's. */
+function permissionRow(
+  head: ViewHead,
+  declaration: ViewDeclaration,
+  permission: PermissionItemView,
+): SettingView {
+  const { title, purpose, appliesAt, ...rest } = permission
+  return {
+    ...head,
+    declaration: { ...declaration, title, purpose, appliesAt },
+    kind: 'permission',
+    ...rest,
+  }
 }
 
 export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSettings<P> {
@@ -503,9 +532,7 @@ export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSe
   ): Promise<SettingView | undefined> {
     const { view, item } = entry
     const permission = await permissions.view({ tenant, view, itemId: item.id })
-    if (permission === 'unavailable') return undefined
-    const { appliesAt, ...rest } = permission
-    return { ...head, declaration: { ...declaration, appliesAt }, kind: 'permission', ...rest }
+    return permission === 'unavailable' ? undefined : permissionRow(head, declaration, permission)
   }
 
   type Prepared =

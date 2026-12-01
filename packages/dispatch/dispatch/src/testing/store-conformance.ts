@@ -37,6 +37,7 @@ export function acceptedDispatch(number: number, change: Partial<Dispatch> = {})
     failure: null,
     stop: null,
     delivery: null,
+    notice: null,
     acceptedAt: at(number),
     changedAt: at(number),
     ...change,
@@ -278,6 +279,31 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
     },
   },
   {
+    name: 'owes the event of a report in the commit that records the report, and settles it once',
+    async run(open) {
+      const store = await open()
+      const before = await reported(store, 1)
+      same(before.notice, 'pending', 'owed by the report')
+      same(read(await store.dispatch(T1, before.id), 'read'), before, 'stored with the report')
+      const settle = async (notice: 'taken' | 'refused', second: number) =>
+        committed(
+          await store.recordNotice(T1, { id: before.id, notice, at: at(second) }),
+          'recordNotice',
+        )
+      const after = { ...before, notice: 'taken', changedAt: at(41) }
+      same(await settle('taken', 41), { kind: 'recorded', dispatch: after }, 'the first end')
+      same(await settle('taken', 42), { kind: 'recalled', dispatch: after }, 'the same end again')
+      same(await settle('refused', 43), { kind: 'conflict', dispatch: after }, 'another end')
+      same(read(await store.dispatch(T1, before.id), 'read'), after, 'the stored end')
+      const absent = await store.recordNotice(T1, {
+        id: acceptedDispatch(9).id,
+        notice: 'taken',
+        at: at(44),
+      })
+      same(committed(absent, 'recordNotice'), { kind: 'absent' }, 'no row')
+    },
+  },
+  {
     name: 'gives the dispatches that still have a step to take, and no others',
     async run(open) {
       const store = await open()
@@ -290,6 +316,10 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         delivery: { kind: 'delivered', to: 'result' },
         at: at(41),
       })
+      await store.recordNotice(T1, { id: delivered.id, notice: 'refused', at: at(41) })
+      const owing = await reported(store, 6)
+      const result = { kind: 'delivered', to: 'result' } as const
+      await store.recordDelivery(T1, { id: owing.id, delivery: result, at: at(41) })
       const stopping = acceptedDispatch(4)
       await accept(store, stopping)
       await apply(store, stopping.id, { kind: 'session-created' })
@@ -300,9 +330,11 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         at: at(42),
       })
       const unfinished = async () => ids(read(await store.unfinished(T1), 'unfinished'))
-      same(await unfinished(), [accepted.id, pending.id, stopping.id], 'three unfinished')
+      same(await unfinished(), [accepted.id, pending.id, stopping.id, owing.id], 'four unfinished')
       await store.confirmStop(T1, { id: stopping.id, at: at(43) })
-      same(await unfinished(), [accepted.id, pending.id], 'the confirmed stop is finished')
+      same(await unfinished(), [accepted.id, pending.id, owing.id], 'the stop is finished')
+      await store.recordNotice(T1, { id: owing.id, notice: 'taken', at: at(44) })
+      same(await unfinished(), [accepted.id, pending.id], 'the told event is finished')
     },
   },
   {

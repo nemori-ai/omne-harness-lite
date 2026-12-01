@@ -99,6 +99,12 @@ export {
   dispatchFactEffortMigration,
 } from './fact-effort-schema.ts'
 export {
+  CHUNK_MIGRATION,
+  REQUEST_CHUNK,
+  REQUEST_MANIFEST,
+  requestChunkMigration,
+} from './chunk-schema.ts'
+export {
   DEFAULT_MAX_CLAIMS,
   createSendMirror,
   type SendMirror,

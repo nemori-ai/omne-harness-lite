@@ -51,6 +51,7 @@ class BubbleInk {
   private washEnd = 1
   private fold = { paper: 1, left: 1 }
   private onGone: (() => void) | null = null
+  private stopCatching: (() => void) | null = null
 
   constructor(reduced: boolean) {
     this.phase = reduced ? 'open' : 'writing'
@@ -135,7 +136,20 @@ class BubbleInk {
     this.wake()
   }
 
-  public finish = (): void => {
+  public catchWhileWriting(target: EventTarget): () => void {
+    if (this.phase !== 'writing') return () => undefined
+    const finish = (): void => this.finish()
+    target.addEventListener('keydown', finish, true)
+    target.addEventListener('pointerdown', finish, true)
+    this.stopCatching = () => {
+      target.removeEventListener('keydown', finish, true)
+      target.removeEventListener('pointerdown', finish, true)
+      this.stopCatching = null
+    }
+    return () => this.stopCatching?.()
+  }
+
+  private finish(): void {
     if (this.phase !== 'writing' || this.begun === null) return
     const clock = inkNow() - this.begun
     for (const mark of this.live) {
@@ -163,6 +177,7 @@ class BubbleInk {
     const fromRest = this.canvas === null
     this.phase = 'folding'
     element.dataset['ink'] = 'folding'
+    this.stopCatching?.()
     list.forEach((_, i) => this.setRest(i, 0))
     this.foldFrom(fromRest)
     this.timeFold(list, clock)
@@ -316,6 +331,7 @@ class BubbleInk {
       if (this.phase === 'writing' && outline.every(i => state[i]!.written >= 1)) {
         this.phase = 'open'
         element.dataset['ink'] = 'open'
+        this.stopCatching?.()
       }
       if (wet)
         this.draw(
@@ -444,12 +460,10 @@ export function NoteInk({
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     if (reduced) return () => observer.disconnect()
-    element.addEventListener('keydown', ink.finish, true)
-    element.addEventListener('pointerdown', ink.finish, true)
+    const stopCatching = ink.catchWhileWriting(window)
     return () => {
       observer.disconnect()
-      element.removeEventListener('keydown', ink.finish, true)
-      element.removeEventListener('pointerdown', ink.finish, true)
+      stopCatching()
     }
   }, [ink, reduced])
 

@@ -19,6 +19,8 @@ import {
   judgeRunStart,
   openWork,
   reduce,
+  selectedResource,
+  workspaceGeneration,
   workspaceSelection,
   loopSelection,
   resolveCascade,
@@ -241,7 +243,7 @@ function createdRows(edit: (payload: JsonValue) => JsonValue): CommittedBatch {
   return { revision: '1' as never, entries }
 }
 
-const changeWorkspace = (value: unknown, attached: unknown): SessionCommand =>
+const changeWorkspace = (value: unknown, attached: unknown, drb?: unknown): SessionCommand =>
   ({
     kind: 'change',
     input: {
@@ -251,6 +253,7 @@ const changeWorkspace = (value: unknown, attached: unknown): SessionCommand =>
         kind: 'workspace',
         value,
         workspaceAttachment: attached,
+        ...(drb === undefined ? {} : { drb }),
         basis: evidence('select'),
       },
     },
@@ -575,6 +578,130 @@ describe('the workspace a session stands at', () => {
     const cleared = commit(moved, changeWorkspace(null, null))
     expect(workspaceSelection(cleared)).toBeNull()
     expect(cleared.revisions.workspace).toBe('2')
+  })
+
+  it('stands at a DRB in place of a workspace: created with it, changed to it, and away from it', () => {
+    const drb = { drb: 'drb_1', basis: 'in-use@3' }
+    const created = commit(null, createCommand({ drb }))
+    expect(selectedResource(created)).toEqual({ kind: 'drb', ...drb })
+    expect(workspaceSelection(created)).toBeNull()
+    const attached = commit(created, changeWorkspace(workspace(), workspaceAttachment))
+    expect(selectedResource(attached)).toEqual({
+      kind: 'workspace',
+      workspace: workspace(),
+      attachment: workspaceAttachment,
+    })
+    const other = { drb: 'drb_2', basis: 'in-use@1' }
+    const reselected = commit(attached, changeWorkspace(null, null, other))
+    expect(selectedResource(reselected)).toEqual({ kind: 'drb', ...other })
+    expect(reselected.revisions.workspace).toBe('2')
+    expect(workspaceGeneration(reselected)).toBe('2')
+    expect(selectedResource(commit(reselected, changeWorkspace(null, null)))).toBeNull()
+  })
+
+  it('refuses a DRB selected with a workspace, and one without its identity or its basis', () => {
+    const none = commit(null, createCommand())
+    const both = changeWorkspace(workspace(), workspaceAttachment, { drb: 'drb_1', basis: 'b' })
+    expect(decisionOf(both, none)).toMatchObject({
+      kind: 'rejected',
+      failure: {
+        kind: 'invalid',
+        field: 'declaration.drb',
+        reason: 'a DRB selected with a workspace',
+      },
+    })
+    for (const [drb, field] of [
+      [{ drb: '', basis: 'b' }, 'declaration.drb.drb'],
+      [{ drb: 'drb_1', basis: '' }, 'declaration.drb.basis'],
+      [{ drb: 'drb_1' }, 'declaration.drb.basis'],
+      ['drb_1', 'declaration.drb'],
+    ] as const)
+      expect(decisionOf(changeWorkspace(null, null, drb), none), field).toMatchObject({
+        kind: 'rejected',
+        failure: { kind: 'invalid', field },
+      })
+    expect(decisionOf(createCommand({ drb: { drb: 'drb_1', basis: '' } }))).toMatchObject({
+      kind: 'rejected',
+      failure: { kind: 'invalid', field: 'creation.drb.basis' },
+    })
+    expect(
+      decisionOf(
+        createCommand({
+          workspace: workspace(),
+          workspaceAttachment,
+          drb: { drb: 'd', basis: 'b' },
+        }),
+      ),
+    ).toMatchObject({ kind: 'rejected', failure: { kind: 'invalid', field: 'creation.drb' } })
+    expect(selectedResource(none)).toBeNull()
+  })
+
+  it('says field and reason of each refusal of a selection, in a creation and in a change', () => {
+    const none = commit(null, createCommand())
+    const badWorkspace = { name: 'WorkspaceId', text: WORKSPACE_TEXT }
+    const table: readonly (readonly [unknown, unknown, unknown, string, string])[] = [
+      [workspace(), undefined, undefined, 'workspaceAttachment', 'the field is missing'],
+      [null, undefined, undefined, 'workspaceAttachment', 'the field is missing'],
+      [
+        null,
+        workspaceAttachment,
+        undefined,
+        'workspaceAttachment',
+        'an attachment without a workspace',
+      ],
+      [badWorkspace, workspaceAttachment, undefined, 'workspace', 'not a legal WorkspaceId'],
+      [
+        workspace(),
+        null,
+        undefined,
+        'workspaceAttachment',
+        'a workspace without an attachment object',
+      ],
+      [
+        workspace(),
+        'host-1',
+        undefined,
+        'workspaceAttachment',
+        'a workspace without an attachment object',
+      ],
+      [
+        workspace(),
+        { ...workspaceAttachment, instance: 7 },
+        undefined,
+        'workspaceAttachment.instance',
+        'type',
+      ],
+      [
+        workspace(),
+        { ...workspaceAttachment, basis: '' },
+        undefined,
+        'workspaceAttachment.basis',
+        'empty',
+      ],
+      [null, null, null, 'drb', 'not a selected DRB'],
+      [null, null, 'drb_1', 'drb', 'not a selected DRB'],
+      [null, null, { drb: 7, basis: 'b' }, 'drb.drb', 'type'],
+      [null, null, { drb: 'drb_1', basis: '' }, 'drb.basis', 'empty'],
+    ]
+    for (const [value, attached, drb, field, reason] of table) {
+      const failure = (prefix: string, suffix = field) => ({
+        kind: 'rejected',
+        failure: { kind: 'invalid', field: `${prefix}.${suffix}`, reason },
+      })
+      expect(decisionOf(changeWorkspace(value, attached, drb), none)).toEqual(
+        failure('declaration', field === 'workspace' ? 'value' : field),
+      )
+      if (value === badWorkspace) continue
+      expect(
+        decisionOf(
+          createCommand({
+            workspace: value as never,
+            workspaceAttachment: attached as never,
+            drb: drb as never,
+          }),
+        ),
+      ).toEqual(failure('creation'))
+    }
   })
 
   it('every legal change is one entry, a change to the selection it already stands at too', () => {

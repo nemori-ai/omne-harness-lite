@@ -1,6 +1,9 @@
+import { PREVIEW_IPC } from '../shared/preview-bridge.ts'
 import { contextBridge, ipcRenderer } from 'electron'
 import {
+  CONNECTION_IPC,
   VISUAL_IPC,
+  type ConnectionGivenUp,
   type OmneDesktopBridge,
   type VisualMirrorSnapshot,
 } from '../shared/desktop-bridge.ts'
@@ -16,6 +19,21 @@ function installDesktopBridge(): void {
     // A live read can recover after document start.
   }
   const bridge: OmneDesktopBridge = {
+    async webPreview(command) {
+      try {
+        return await ipcRenderer.invoke(PREVIEW_IPC.web, command)
+      } catch {
+        return { kind: 'unavailable' }
+      }
+    },
+    async printPreview(input) {
+      try {
+        return await ipcRenderer.invoke(PREVIEW_IPC.print, input)
+      } catch {
+        return { kind: 'failed', reason: 'Printing is unavailable' }
+      }
+    },
+    connection: givenUp(),
     visual: {
       seed,
       read: readVisual,
@@ -30,6 +48,29 @@ function installDesktopBridge(): void {
     },
   }
   contextBridge.exposeInMainWorld('omneDesktop', bridge)
+}
+
+function givenUp(): ConnectionGivenUp {
+  let held = false
+  let asked = false
+  const listeners = new Set<() => void>()
+  const tell = (value: unknown): void => {
+    if ((value === true) === held) return
+    held = value === true
+    for (const listener of Array.from(listeners)) listener()
+  }
+  ipcRenderer.on(CONNECTION_IPC.changed, (_event, value: unknown) => tell(value))
+  return {
+    current: () => held,
+    subscribe(listener) {
+      listeners.add(listener)
+      if (!asked) {
+        asked = true
+        void ipcRenderer.invoke(CONNECTION_IPC.read).then(tell, () => undefined)
+      }
+      return () => void listeners.delete(listener)
+    },
+  }
 }
 
 function readVisual(): VisualMirrorSnapshot {

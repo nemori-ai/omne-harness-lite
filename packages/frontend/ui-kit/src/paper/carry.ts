@@ -20,6 +20,8 @@ type Hold = Readonly<{
   at: PaperBox
 }>
 
+type Sent = Readonly<{ from: PaperBox; at: PaperBox; waited: boolean }>
+
 const KEY_DIRECTIONS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
@@ -34,10 +36,17 @@ export const KEY_SHORTCUTS = [
   'Alt+Shift+ArrowUp Alt+Shift+ArrowDown Alt+Shift+ArrowLeft Alt+Shift+ArrowRight',
 ].join(' ')
 
-function landing(frame: PaperFrame, from: PaperBox, grip: Grip, by: PaperPoint): PaperBox {
+function landing(
+  frame: PaperFrame,
+  from: PaperBox,
+  grip: Grip,
+  by: PaperPoint,
+  loose: boolean,
+): PaperBox {
+  const magnet = loose ? { ...frame.magnet, on: false } : frame.magnet
   return grip.gesture === 'move'
-    ? moveBox(from, by, frame.sheet, frame.magnet)
-    : resizeBox(from, grip.corner, by, frame.sheet, frame.limits, frame.magnet)
+    ? moveBox(from, by, frame.sheet, magnet)
+    : resizeBox(from, grip.corner, by, frame.sheet, frame.limits, magnet)
 }
 
 const pressed = (event: React.KeyboardEvent<HTMLElement>): boolean =>
@@ -75,12 +84,14 @@ export function useCarry({
   onPlace,
   onPress,
   resizable,
+  pending,
 }: {
   readonly box: PaperBox
   readonly frame: PaperFrame
   readonly onPlace: PlaceBox
   readonly onPress: (() => void) | undefined
   readonly resizable: boolean
+  readonly pending: boolean | undefined
 }): {
   readonly shown: PaperBox
   readonly gesture: PaperGesture | undefined
@@ -88,7 +99,17 @@ export function useCarry({
   readonly onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void
 } {
   const [hold, setHold] = useState<Hold | null>(null)
+  const [sent, setSent] = useState<Sent | null>(null)
   const lifted = hold?.lifted === true
+  const settled =
+    sent !== null &&
+    (same(box, sent.at) || !same(box, sent.from) || (sent.waited && pending !== true))
+  if (settled) setSent(null)
+  else if (sent !== null && pending === true && !sent.waited) setSent({ ...sent, waited: true })
+  const place = (from: PaperBox, at: PaperBox, gesture: PaperGesture): void => {
+    if (pending !== undefined) setSent({ from, at, waited: false })
+    onPlace(at, gesture)
+  }
 
   useEffect(() => {
     if (!lifted) return undefined
@@ -121,12 +142,16 @@ export function useCarry({
       if (!hold.lifted && !pastSlop(by.x, by.y)) return
       if (!hold.lifted) capture(event.currentTarget, event.pointerId)
       const distance = { x: by.x / frame.scale, y: by.y / frame.scale }
-      setHold({ ...hold, lifted: true, at: landing(frame, hold.from, hold.grip, distance) })
+      setHold({
+        ...hold,
+        lifted: true,
+        at: landing(frame, hold.from, hold.grip, distance, event.altKey),
+      })
     },
     onPointerUp: event => {
       if (hold === null || event.pointerId !== hold.pointer) return
       setHold(null)
-      if (hold.lifted) onPlace(hold.at, hold.grip.gesture)
+      if (hold.lifted) place(hold.from, hold.at, hold.grip.gesture)
       else if (hold.grip.gesture === 'move') onPress?.()
     },
     onPointerCancel: event => {
@@ -146,12 +171,13 @@ export function useCarry({
     event.preventDefault()
     if (event.shiftKey && !resizable) return
     const { grip: which, by } = arrowed(event, direction, frame.sheet.step)
-    const next = landing(frame, box, which, by)
-    if (!same(next, box)) onPlace(next, which.gesture)
+    const next = landing(frame, box, which, by, event.altKey)
+    if (!same(next, box)) place(box, next, which.gesture)
   }
 
+  const rest = sent !== null && !settled ? sent.at : box
   return {
-    shown: hold !== null && hold.lifted ? hold.at : box,
+    shown: hold !== null && hold.lifted ? hold.at : rest,
     gesture: hold !== null && hold.lifted ? hold.grip.gesture : undefined,
     grip,
     onKeyDown,

@@ -39,15 +39,26 @@ afterEach(() => {
 })
 
 function Transcript({ rows = 0 }: { readonly rows?: number }) {
-  const { scroller, onScroll } = useFollowBottom(rows)
+  const { scroller, onScroll } = useFollowBottom(null, rows)
   return <div data-testid="transcript" ref={scroller} onScroll={onScroll} />
 }
 
 function WithEnd({ rows = 0 }: { readonly rows?: number }) {
-  const { scroller, onScroll, end } = useFollowBottom(rows)
+  const { scroller, onScroll } = useFollowBottom(null, rows)
   return (
     <div data-testid="transcript" ref={scroller} onScroll={onScroll}>
-      <div data-testid="end" ref={end} />
+      <div data-testid="row" />
+      <div data-testid="end" />
+    </div>
+  )
+}
+
+function Growing({ extra }: { readonly extra: boolean }) {
+  const { scroller, onScroll } = useFollowBottom(null)
+  return (
+    <div data-testid="transcript" ref={scroller} onScroll={onScroll}>
+      <div data-testid="row" />
+      {extra ? <div data-testid="later" /> : null}
     </div>
   )
 }
@@ -76,11 +87,11 @@ it('keeps the end of the transcript in view when its own box gets smaller', () =
   expect(element.scrollTop).toBe(900)
 })
 
-it('watches what stands at the end of the transcript, so the end stays in view when it grows', () => {
+it('watches everything in the transcript, so the end stays in view when it grows', () => {
   const view = render(<WithEnd />)
   const element = view.getByTestId('transcript')
   expect(observed).toHaveLength(1)
-  expect(observed[0]!.targets).toEqual([element, view.getByTestId('end')])
+  expect(observed[0]!.targets).toEqual([element, view.getByTestId('row'), view.getByTestId('end')])
   followedAt(element, 900, 300)
 
   sized(element, 1300, 300)
@@ -195,4 +206,67 @@ it('stops watching the box when the transcript is taken down', () => {
   expect(observed[0]!.disconnected).toBe(false)
   view.unmount()
   expect(observed[0]!.disconnected).toBe(true)
+})
+
+it('follows a row that grows by itself after it was drawn, nothing named having changed', () => {
+  const view = render(<WithEnd />)
+  const element = view.getByTestId('transcript')
+  followedAt(element, 900, 300)
+
+  sized(element, 1150, 300)
+  observed[0]!.callback()
+
+  expect(element.scrollTop).toBe(1150)
+})
+
+it('watches rows that come later too', async () => {
+  const view = render(<Growing extra={false} />)
+  view.rerender(<Growing extra />)
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(observed[0]!.targets).toContain(view.getByTestId('later'))
+})
+
+function Unfolding({ sent }: { readonly sent: string | null }) {
+  const { scroller, onScroll, onClickCapture } = useFollowBottom(sent)
+  return (
+    <div
+      data-testid="transcript"
+      ref={scroller}
+      onScroll={onScroll}
+      onClickCapture={onClickCapture}
+    >
+      <button type="button" aria-expanded="false">
+        展开
+      </button>
+      <button type="button" aria-expanded="false" aria-haspopup="menu">
+        菜单
+      </button>
+    </div>
+  )
+}
+
+it('leaves the transcript where it is when the reader unfolds a row, and follows again once he sends', () => {
+  const view = render(<Unfolding sent={null} />)
+  const element = view.getByTestId('transcript')
+  followedAt(element, 900, 300)
+  element.scrollTop = 600
+
+  fireEvent.click(view.getByText('展开'))
+  sized(element, 1400, 300)
+  observed[0]!.callback()
+  expect(element.scrollTop).toBe(600)
+
+  view.rerender(<Unfolding sent="accept_1" />)
+  expect(element.scrollTop).toBe(1400)
+})
+
+it('keeps following when the reader opens a menu in the transcript', () => {
+  const view = render(<Unfolding sent={null} />)
+  const element = view.getByTestId('transcript')
+  followedAt(element, 900, 300)
+
+  fireEvent.click(view.getByText('菜单'))
+  sized(element, 1400, 300)
+  observed[0]!.callback()
+  expect(element.scrollTop).toBe(1400)
 })

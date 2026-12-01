@@ -112,15 +112,88 @@ export function rootProperties(css: string): Map<string, string> {
   )
 }
 
-/** A role's light and dark sRGB value, following `var()` to a `light-dark()` pair. */
+const channels = (hex: string): number[] =>
+  [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16))
+const hexOf = (values: readonly number[]): string =>
+  `#${values.map(value => Math.round(value).toString(16).padStart(2, '0')).join('')}`
+
+const TERM = String.raw`(\d+|\([\d.]+ \* r \+ [\d.]+ \* g \+ [\d.]+ \* b\))`
+const CHANNEL = new RegExp(String.raw`^clamp\((\d+), \(${TERM} - ${TERM}\) \* (\d+), (\d+)\)$`)
+
+/** The top-level pieces of `text` between `separator`s, outside any parentheses. */
+function pieces(text: string, separator: string): string[] {
+  const found: string[] = []
+  let depth = 0
+  let from = 0
+  for (let at = 0; at < text.length; at += 1) {
+    if (text[at] === '(') depth += 1
+    if (text[at] === ')') depth -= 1
+    if (depth === 0 && text[at] === separator) {
+      found.push(text.slice(from, at).trim())
+      from = at + 1
+    }
+  }
+  return [...found, text.slice(from).trim()].filter(piece => piece !== '')
+}
+
+/** One term of a picked channel: a number, or the weighted sum of the origin's channels. */
+function termOf(term: string, [r, g, b]: readonly number[]): number {
+  const sum = /^\(([\d.]+) \* r \+ ([\d.]+) \* g \+ ([\d.]+) \* b\)$/.exec(term)
+  return sum === null
+    ? Number(term)
+    : Number(sum[1]) * r! + Number(sum[2]) * g! + Number(sum[3]) * b!
+}
+
+/** A channel picked by how light the origin is: `clamp(low, (a - b) * gain, high)`. */
+function pickedChannel(written: string, origin: readonly number[]): number {
+  const match = CHANNEL.exec(written)
+  if (match === null) throw new Error(`'${written}' is not a picked channel.`)
+  const [, low, a, b, gain, high] = match
+  const value = (termOf(a!, origin) - termOf(b!, origin)) * Number(gain)
+  return Math.min(Number(high), Math.max(Number(low), value))
+}
+
+const bothThemes = (each: (theme: 0 | 1) => string): Pair => [each(0), each(1)]
+
+/** A colour as tokens.css writes it, in both themes: a hex, a `light-dark()` pair, a `var()`, an sRGB
+ `color-mix()`, or `rgb(from …)` whose channels are picked by how light the origin is. */
+function colorOf(properties: ReadonlyMap<string, string>, written: string): Pair {
+  const text = written.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')').trim()
+  if (/^#[0-9a-f]{6}$/i.test(text)) return [text.toLowerCase(), text.toLowerCase()]
+  const pair = /^light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)$/i.exec(text.replace(/ ?, ?/g, ', '))
+  if (pair !== null) return [pair[1]!.toLowerCase(), pair[2]!.toLowerCase()]
+  const alias = /^var\((--[\w-]+)\)$/.exec(text)
+  if (alias !== null) return resolve(properties, alias[1]!)
+  if (text.startsWith('color-mix(') && text.endsWith(')')) {
+    const [space, first, second] = pieces(text.slice('color-mix('.length, -1), ',')
+    const share = /^(.*) (\d+(?:\.\d+)?)%$/.exec(first ?? '')
+    if (space === 'in srgb' && share !== null && second !== undefined) {
+      const [a, b] = [colorOf(properties, share[1]!), colorOf(properties, second)]
+      const part = Number(share[2]) / 100
+      return bothThemes(theme =>
+        hexOf(channels(a[theme]).map((c, i) => c * part + channels(b[theme])[i]! * (1 - part))),
+      )
+    }
+  }
+  if (text.startsWith('rgb(from ') && text.endsWith(')')) {
+    const [origin, ...picks] = pieces(text.slice('rgb(from '.length, -1), ' ')
+    if (origin !== undefined && picks.length === 3) {
+      const from = colorOf(properties, origin)
+      return bothThemes(theme =>
+        hexOf(picks.map(written => pickedChannel(written, channels(from[theme])))),
+      )
+    }
+  }
+  throw new Error(
+    `'${written}' is neither a light-dark() pair, a var() alias, an sRGB color-mix() nor a pick.`,
+  )
+}
+
+/** A role's light and dark sRGB value, read through whatever tokens.css writes for it. */
 export function resolve(properties: ReadonlyMap<string, string>, role: string): Pair {
   const value = properties.get(role)
   if (value === undefined) throw new Error(`tokens.css does not define ${role}.`)
-  const pair = /^light-dark\(\s*(#[0-9a-f]{6})\s*,\s*(#[0-9a-f]{6})\s*\)$/i.exec(value)
-  if (pair !== null) return [pair[1]!.toLowerCase(), pair[2]!.toLowerCase()]
-  const alias = /^var\((--[\w-]+)\)$/.exec(value)
-  if (alias !== null) return resolve(properties, alias[1]!)
-  throw new Error(`${role} is '${value}', which is neither a light-dark() pair nor a var() alias.`)
+  return colorOf(properties, value)
 }
 
 function luminance(hex: string): number {
@@ -188,6 +261,21 @@ describe('contrast gate', () => {
     ).toEqual([])
   })
 
+  it('a plugin that sets only the accent moves its hover, press, focus ring and ink with it, readable in both themes (UR-0641, UR-0642)', () => {
+    const tokens = FILES.find(file => isTokens(file.path))!
+    const builtIn = rootProperties(tokens.text)
+    const tinted = new Map(builtIn).set('--omne-accent', '#0a7a4a')
+    for (const role of ['--omne-accent-hover', '--omne-accent-press', '--omne-line-focus'])
+      expect(resolve(tinted, role), role).not.toEqual(resolve(builtIn, role))
+    expect(resolve(tinted, '--omne-line-focus')).toEqual(['#0a7a4a', '#0a7a4a'])
+    const ink = resolve(tinted, '--omne-accent-ink')
+    for (const ground of ['--omne-accent', '--omne-accent-hover', '--omne-accent-press']) {
+      const under = resolve(tinted, ground)
+      for (const theme of [0, 1] as const)
+        expect(contrast(ink[theme], under[theme]), `${ground} ${theme}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
   it('measures WCAG ratios, follows aliases and refuses a value it cannot read', () => {
     expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 5)
     expect(contrast('#767676', '#ffffff')).toBeCloseTo(4.54, 2)
@@ -197,8 +285,24 @@ describe('contrast gate', () => {
     expect(resolve(aliased, '--omne-c')).toEqual(['#141413', '#eceadf'])
     expect(() => resolve(aliased, '--omne-missing')).toThrow('does not define --omne-missing')
     expect(() => resolve(aliased, '--omne-d')).toThrow(
-      'neither a light-dark() pair nor a var() alias',
+      'neither a light-dark() pair, a var() alias, an sRGB color-mix() nor a pick',
     )
+  })
+
+  it('mixes two roles in sRGB and picks the ink by how light the origin is, per theme', () => {
+    const pick = (low: number, high: number) =>
+      `clamp(${low}, (128 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 999, ${high})`
+    const derived = rootProperties(
+      `:root {\n  --a: light-dark(#000000, #ffffff);\n  --b: light-dark(#ffffff, #000000);\n  --m: color-mix(in srgb, var(--a) 25%, var(--b));\n  --i: rgb(\n    from var(--a) ${pick(23, 250)}\n      ${pick(35, 249)} ${pick(50, 245)}\n  );\n}\n`,
+    )
+    expect(resolve(derived, '--m')).toEqual(['#bfbfbf', '#404040'])
+    expect(resolve(derived, '--i')).toEqual(['#faf9f5', '#172332'])
+    const away = (low: number, high: number) =>
+      `clamp(${low}, ((0.2126 * r + 0.7152 * g + 0.0722 * b) - 128) * 999, ${high})`
+    const shaded = rootProperties(
+      `:root {\n  --a: light-dark(#808080, #c0c0c0);\n  --h: color-mix(\n    in srgb,\n    var(--a) 50%,\n    rgb(from var(--a) ${away(20, 236)} ${away(20, 234)} ${away(19, 223)})\n  );\n}\n`,
+    )
+    expect(resolve(shaded, '--h')).toEqual(['#4a4a4a', '#d6d5d0'])
   })
 
   it('recognises a pair below its target, a step too small and two states that look the same', () => {

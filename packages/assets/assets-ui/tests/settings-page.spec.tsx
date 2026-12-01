@@ -107,6 +107,8 @@ async function opened(
 
 const block = (title: string) => screen.getByRole('region', { name: title })
 const row = (title: string) => screen.getByRole('heading', { name: title }).closest('li')!
+const labels = (title: string) =>
+  [...row(title).querySelectorAll('[data-segment]')].map(button => button.textContent)
 
 it('只要独立设置，按归属与分组分块：块的标题与说明取分组的', async () => {
   await opened()
@@ -121,17 +123,12 @@ it('只要独立设置，按归属与分组分块：块的标题与说明取分�
   ).toEqual(['管理方式'])
 })
 
-it('枚举的挑一个再点「设置」：写的是独立归属的这一项，值是挑的那个字符串', async () => {
+it('枚举的点一档就写：写的是独立归属的这一项，值是挑的那个字符串', async () => {
   const fake = await opened()
   const which = within(row('生效的日历'))
-  expect(which.getAllByRole('radio').map(radio => (radio as HTMLInputElement).value)).toEqual([
-    'cn',
-    'iso',
-  ])
-  const set = which.getByRole('button', { name: '设置' }) as HTMLButtonElement
-  expect(set.disabled).toBe(true)
-  fireEvent.click(which.getByRole('radio', { name: 'iso' }))
-  fireEvent.click(set)
+  expect(labels('生效的日历')).toEqual(['cn', 'iso'])
+  expect(which.queryByRole('button', { name: '设置' })).toBeNull()
+  fireEvent.click(which.getByRole('button', { name: 'iso' }))
   const write = await fake.next('set-setting')
   expect(write.body).toEqual({
     tenant: TENANT,
@@ -141,6 +138,30 @@ it('枚举的挑一个再点「设置」：写的是独立归属的这一项，�
     expectedRevision: '3',
     value: { kind: 'ordinary', value: text('iso') },
   })
+})
+
+it('枚举的选项写声明给的名字与一句说明，值仍是原值；数写声明给的单位', async () => {
+  const labelled = {
+    ...WHICH,
+    enumLabels: [
+      { value: text('cn'), title: '中国法定节假日', description: '按国务院发布的放假安排。' },
+      { value: text('iso'), title: '只看周末', description: '周六周日休息。' },
+    ],
+  } as SettingView
+  const wait = {
+    ...ordinary(CALENDAR, CALENDAR_GROUP, 'wait', '等多久', schema({ type: text('integer') })),
+    unit: '分钟',
+  } as SettingView
+  await opened([TIMEZONE, labelled, wait])
+  const which = within(row('生效的日历'))
+  expect(labels('生效的日历')).toEqual(['中国法定节假日', '只看周末'])
+  expect(which.queryByText('按国务院发布的放假安排。')).toBeNull()
+  fireEvent.click(which.getByRole('button', { name: '只看周末' }))
+  await settle()
+  expect(which.getByText('周六周日休息。')).toBeTruthy()
+  expect(which.queryByText('按国务院发布的放假安排。')).toBeNull()
+  expect(which.queryByText('cn')).toBeNull()
+  expect(within(row('等多久')).getByText('分钟')).toBeTruthy()
 })
 
 it('文本的填好再点「设置」：值是填的文本；没填时不能交', async () => {
@@ -160,19 +181,27 @@ it('文本的填好再点「设置」：值是填的文本；没填时不能交'
   })
 })
 
-const flag = (own: unknown) =>
-  ordinary(CALENDAR, CALENDAR_GROUP, 'strict', '严格模式', schema({ type: text('boolean') }), own)
+const flag = (own: { kind: 'unset' } | { kind: 'set'; value: unknown }) => {
+  const view = ordinary(
+    CALENDAR,
+    CALENDAR_GROUP,
+    'strict',
+    '严格模式',
+    schema({ type: text('boolean') }),
+    own,
+  )
+  return own.kind === 'set'
+    ? ({ ...view, effective: { value: own, source: 'tenant' } } as SettingView)
+    : view
+}
 
-it('布尔的拨开关再点「设置」：值是拨到的那一边；没拨时不能交', async () => {
+it('布尔的拨一下就写：值是拨到的那一边，没有「设置」', async () => {
   const fake = await opened([flag({ kind: 'unset' })])
   const strict = within(row('严格模式'))
-  const set = strict.getByRole('button', { name: '设置' }) as HTMLButtonElement
   const toggle = strict.getByRole('switch', { name: '严格模式：开或关' })
-  expect(set.disabled).toBe(true)
+  expect(strict.queryByRole('button', { name: '设置' })).toBeNull()
   expect(toggle.getAttribute('aria-checked')).toBe('false')
   fireEvent.click(toggle)
-  expect(strict.getByText('开')).toBeTruthy()
-  fireEvent.click(set)
   const write = await fake.next('set-setting')
   expect(write.body).toMatchObject({
     owner: CALENDAR,
@@ -181,15 +210,12 @@ it('布尔的拨开关再点「设置」：值是拨到的那一边；没拨时�
   })
 })
 
-it('布尔的这一层已经设成开：开关是开的，拨回关才能交，写的是关', async () => {
+it('布尔的这一层已经设成开：开关是开的，拨回关就写关', async () => {
   const fake = await opened([flag({ kind: 'set', value: { kind: 'boolean', value: true } })])
   const strict = within(row('严格模式'))
-  const set = strict.getByRole('button', { name: '设置' }) as HTMLButtonElement
   const toggle = strict.getByRole('switch', { name: '严格模式：开或关' })
   expect(toggle.getAttribute('aria-checked')).toBe('true')
-  expect(set.disabled).toBe(true)
   fireEvent.click(toggle)
-  fireEvent.click(set)
   const write = await fake.next('set-setting')
   expect(write.body).toMatchObject({
     value: { kind: 'ordinary', value: { kind: 'boolean', value: false } },
@@ -206,7 +232,7 @@ it('读不了时一句话与「重试」，重试从头再读；没有一项时�
   expect(again.body).toMatchObject({ scope: INDEPENDENT, after: null })
   again.answer({ outcome: 'succeeded', body: { items: [], next: null, completeness: 'complete' } })
   await settle()
-  expect(screen.getByText('这一层还没有不属于资产的设置。')).toBeTruthy()
+  expect(screen.getByText('不属于资产的设置会按组列在这里。')).toBeTruthy()
 })
 
 it('P0 the settings page, its groups and its rows carry their parts', async () => {
@@ -214,6 +240,10 @@ it('P0 the settings page, its groups and its rows carry their parts', async () =
   const on = (name: string) => document.querySelectorAll(`[data-omne-part="${name}"]`)
   expect(on('assets.settings-page')[0]?.classList.contains('assets-settings')).toBe(true)
   expect(on('assets.settings-page.group')).toHaveLength(2)
+  expect([...on('assets.settings-page.group')].map(group => group.className)).toEqual([
+    'omne-section',
+    'omne-section',
+  ])
   expect(on('assets.setting')[0]?.tagName).toBe('LI')
   expect(on('assets.setting.control')[0]?.classList.contains('assets-setting-control')).toBe(true)
 })
@@ -262,7 +292,10 @@ async function openedWith(
   return fake
 }
 
-const controlsOf = (title: string) => row(title).querySelector('.assets-setting-control')!.innerHTML
+const controlsOf = (title: string) =>
+  row(title)
+    .querySelector('.assets-setting-control')!
+    .innerHTML.replace(/ (id|aria-controls)="[^"]*"/g, '')
 
 it('放了一个新种类的控件：带这个种类的设置项用它，收到标题、声明、这一层的值；别的设置项照旧', async () => {
   await openedWith({}, [TIMEZONE, WHICH, MODE])
@@ -290,7 +323,7 @@ it('放了一个新种类的控件：带这个种类的设置项用它，收到�
   ])
 })
 
-it('新种类的控件改了值再点「设置」：写的是它给的值；没改时不能交；「清除」还在', async () => {
+it('新种类的控件改了值再点「设置」：写的是它给的值；没改时不能交；⋯ 还在', async () => {
   const fake = await openedWith(
     {
       color: ({ subject }) => (
@@ -304,7 +337,7 @@ it('新种类的控件改了值再点「设置」：写的是它给的值；没�
   const tint = within(row('主色'))
   const set = tint.getByRole('button', { name: '设置' }) as HTMLButtonElement
   expect(set.disabled).toBe(true)
-  expect((tint.getByRole('button', { name: '清除' }) as HTMLButtonElement).disabled).toBe(false)
+  expect((tint.getByRole('button', { name: '更多' }) as HTMLButtonElement).disabled).toBe(false)
   fireEvent.click(tint.getByRole('button', { name: '取色' }))
   expect(set.disabled).toBe(false)
   fireEvent.click(set)
@@ -314,6 +347,32 @@ it('新种类的控件改了值再点「设置」：写的是它给的值；没�
     item: 'tint',
     value: { kind: 'ordinary', value: text('#0a7a4a') },
   })
+})
+
+it('放给布尔的控件拨了就写，旁边没有「设置」；在途时它收到的是拨到的那一边', async () => {
+  const seen: unknown[] = []
+  const fake = await openedWith(
+    {
+      boolean: ({ subject }) => {
+        seen.push([subject.value, subject.disabled])
+        return (
+          <button type="button" onClick={() => subject.change({ kind: 'boolean', value: true })}>
+            拨
+          </button>
+        )
+      },
+    },
+    [flag({ kind: 'unset' })],
+  )
+  const strict = within(row('严格模式'))
+  expect(strict.queryByRole('button', { name: '设置' })).toBeNull()
+  fireEvent.click(strict.getByRole('button', { name: '拨' }))
+  const write = await fake.next('set-setting')
+  expect(write.body).toMatchObject({
+    item: 'strict',
+    value: { kind: 'ordinary', value: { kind: 'boolean', value: true } },
+  })
+  expect(seen.at(-1)).toEqual([{ kind: 'boolean', value: true }, true])
 })
 
 it('没有放控件的种类、放的控件抛出，都画自带的：有格式的文本仍是输入框', async () => {
@@ -333,7 +392,7 @@ it('没有放控件的种类、放的控件抛出，都画自带的：有格式�
 
 it('给已有的种类放控件，这个种类的设置项都换成它', async () => {
   await openedWith({ enum: () => <span>自己的单选</span> }, [WHICH, MODE, TIMEZONE])
-  expect(within(row('生效的日历')).queryAllByRole('radio')).toEqual([])
+  expect(labels('生效的日历')).toEqual([])
   expect(within(row('管理方式')).getByText('自己的单选')).toBeTruthy()
   expect(within(row('时区')).getByRole('textbox')).toBeTruthy()
 })

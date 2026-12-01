@@ -1,0 +1,173 @@
+import {
+  bindDirectoryPath,
+  NO_CONTRIBUTION,
+  type Asker,
+  type Availability,
+  type Contribution,
+  type Json,
+  type Resolved,
+  type ResourceKind,
+  type ResourceRef,
+} from '@omne-harness/drb-contract'
+import {
+  instanceId,
+  type InstanceId,
+  type Read,
+  type Verification,
+} from '@omne-harness/workspace-contract'
+import { fileOperations } from './operations.ts'
+
+export const WORKSPACE_KIND = 'workspace'
+
+export type FileReach = Readonly<{
+  read?: string | readonly string[]
+  write?: string | readonly string[]
+}>
+
+/** What the workspace kind asks of the workspace domain. Each is asked in the asker's name, now. */
+export type WorkspaceMemberPorts = Readonly<{
+  /** The attachment verification of one instance for this asker. It writes nothing. */
+  verify(
+    asker: Asker,
+    at: Readonly<{ workspace: string; instance: InstanceId }>,
+  ): Promise<Verification>
+  /** How far the asker's file requests reach when a session works at `root`, a directory under the instance's `instance`. */
+  reach(asker: Asker, root: string, instance: string): Promise<Read<FileReach>>
+}>
+
+type Target = Readonly<{ workspace: string; instance: InstanceId; directory: string | null }>
+
+type Look =
+  | Readonly<{ state: 'ready'; target: Target; root: string; instance: string }>
+  | Readonly<{ state: 'missing'; target: Target; reason: string }>
+  | Readonly<{ state: 'not-found' }>
+  | Readonly<{ state: 'basis-unavailable'; reason: string }>
+
+const NOT_FOUND = 'no such workspace instance, or you may not see it'
+const WRITTEN =
+  'a workspace instance, or one directory under it: identity is the workspace id, scope names the instance and may name a directory relative to its root: {"kind":"workspace","identity":"wsp_…","scope":{"instance":"wsi_…","directory":"drafts"}}'
+
+/** The scope is `{ instance, directory? }`: anything else names no member. */
+function targetOf(ref: ResourceRef): Target | null {
+  const scope = ref.scope
+  if (typeof scope !== 'object' || scope === null || Array.isArray(scope)) return null
+  const { instance, directory, ...rest } = scope as Readonly<Record<string, Json>>
+  if (Object.keys(rest).length > 0) return null
+  const id = instanceId(instance)
+  if (id === null) return null
+  if (directory === undefined) return { workspace: ref.identity, instance: id, directory: null }
+  if (typeof directory !== 'string' || !bindDirectoryPath('.', directory).ok) return null
+  return { workspace: ref.identity, instance: id, directory }
+}
+
+function rootOf(verified: string, directory: string | null): string {
+  if (directory === null) return verified
+  const bound = bindDirectoryPath(verified, directory)
+  if (!bound.ok) throw new TypeError('a directory that bound once binds again')
+  return bound.path
+}
+
+function scopeOf(reach: FileReach): Json {
+  const sides = (['read', 'write'] as const).flatMap(side =>
+    reach[side] === undefined ? [] : [[side, reach[side]] as const],
+  )
+  return Object.fromEntries(sides)
+}
+
+const failed = (error: unknown) =>
+  `the workspace could not be asked: ${error instanceof Error ? error.message : 'it threw'}`
+
+async function lookAt(ports: WorkspaceMemberPorts, ref: ResourceRef, asker: Asker): Promise<Look> {
+  const target = targetOf(ref)
+  if (target === null) return { state: 'not-found' }
+  const verified = await ports
+    .verify(asker, { workspace: target.workspace, instance: target.instance })
+    .catch((error: unknown) => ({ kind: 'thrown', reason: failed(error) }) as const)
+  switch (verified.kind) {
+    case 'attachable':
+      return {
+        state: 'ready',
+        target,
+        root: rootOf(verified.directory, target.directory),
+        instance: verified.directory,
+      }
+    case 'instance-unavailable':
+      return { state: 'missing', target, reason: verified.reason }
+    case 'not-permitted':
+      return { state: 'not-found' }
+    case 'unavailable':
+      return { state: 'basis-unavailable', reason: verified.diagnostic }
+    case 'thrown':
+      return { state: 'basis-unavailable', reason: verified.reason }
+  }
+}
+
+function resolved(look: Look): Resolved {
+  if (look.state === 'not-found' || look.state === 'basis-unavailable') return look
+  return {
+    state: 'found',
+    title: `${look.target.workspace} (${look.target.instance})`,
+    describe: look.state === 'ready' ? `目录 ${look.root}` : '这个实例现在不在',
+  }
+}
+
+function available(look: Look): Availability {
+  switch (look.state) {
+    case 'ready':
+      return { state: 'ready' }
+    case 'missing':
+      return {
+        state: 'missing',
+        condition: `the instance is not available: ${look.reason}`,
+        next: 'make the instance available again, or name another instance of the workspace',
+      }
+    case 'not-found':
+      return { state: 'unavailable', reason: NOT_FOUND }
+    case 'basis-unavailable':
+      return look
+  }
+}
+
+/** A throw is how the protocol hears that a question whose answer has no such state could not be answered. */
+function usable(look: Look): Extract<Look, { state: 'ready' }> | string {
+  if (look.state === 'basis-unavailable') throw new Error(look.reason)
+  if (look.state === 'ready') return look
+  return look.state === 'missing' ? `the instance is not available: ${look.reason}` : NOT_FOUND
+}
+
+/** The DRB resource kind `workspace`: an instance of a workspace, or a directory under it. */
+export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
+  return {
+    title: '工作区的目录',
+    reference: WRITTEN,
+    resolve: async (ref, asker) => resolved(await lookAt(ports, ref, asker)),
+    availability: async (ref, asker) => available(await lookAt(ports, ref, asker)),
+    async operations(ref, _role, asker) {
+      const look = usable(await lookAt(ports, ref, asker))
+      return typeof look === 'string'
+        ? { state: 'unsupported', reason: look }
+        : { state: 'supported', value: fileOperations(look.root) }
+    },
+    changes: async () => ({
+      state: 'query-only',
+      how: 'list and read read it again; the workspace does not watch its directories',
+    }),
+    async contributes(ref, asker): Promise<Contribution> {
+      const look = usable(await lookAt(ports, ref, asker))
+      if (typeof look === 'string') return NO_CONTRIBUTION
+      const reach = await ports.reach(asker, look.root, look.instance)
+      if (reach.kind !== 'read') throw new Error(reach.diagnostic)
+      const { workspace, instance } = look.target
+      return {
+        roots: [{ directory: look.root, scope: scopeOf(reach.value) }],
+        layer: [
+          {
+            key: `workspace:${workspace}:${instance}`,
+            source: { kind: 'workspace', workspace, instance },
+          },
+        ],
+      }
+    },
+    settle: async () => ({ state: 'done' }),
+  }
+}

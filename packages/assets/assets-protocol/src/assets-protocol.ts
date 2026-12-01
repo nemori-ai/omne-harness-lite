@@ -70,6 +70,7 @@ const creationDetail = oneOf(
         totalBytes: { rule: count },
       }),
     },
+    nameAt: { rule: text, optional: true, since: 8 },
   }),
 )
 
@@ -119,7 +120,7 @@ const impactLine = object({
   says: { rule: said },
   ...titles,
 })
-/** Where a held one is placed and whether each place is in effect, and what disabling or removing it takes back. */
+/** Where a held one is placed and whether each place is in effect, what disabling or removing it takes back, and from revision 9 the hosts it reaches. */
 const assetEffect = object({
   places: {
     rule: array(
@@ -141,6 +142,7 @@ const assetEffect = object({
   advice: { rule: nullable(text) },
   disable: { rule: nullable(array(impactLine)) },
   remove: { rule: nullable(array(impactLine)) },
+  reaches: { rule: array(text), optional: true, since: 9 },
 })
 const assetContent = oneOf(
   object({ kind: { rule: literal('data') }, body: { rule: json } }),
@@ -243,6 +245,18 @@ const settingView = {
       effective: { rule: object({ value: { rule: presence }, source: { rule: nullable(layer) } }) },
       lockedBy: { rule: nullable(literal('organization')) },
       editable: { rule: editable },
+      enumLabels: {
+        rule: array(
+          object({
+            value: { rule: json },
+            title: { rule: anyText },
+            description: { rule: anyText },
+          }),
+        ),
+        optional: true,
+        since: 7,
+      },
+      unit: { rule: anyText, optional: true, since: 7 },
     }),
     object({
       ...head,
@@ -328,6 +342,83 @@ const publishOutcomes = {
 } as const
 
 const assetRead = { identity: 'login', effect: 'read', limit: 'small' } as const
+
+const referenceState = oneOf(
+  object({ kind: { rule: literal('held', 'disabled', 'absent', 'unknown') } }),
+  object({ kind: { rule: literal('not-in-effect') }, says: { rule: anyText } }),
+)
+const portraitInline = oneOf(
+  object({ kind: { rule: literal('text', 'code', 'caution') }, text: { rule: anyText } }),
+  object({
+    kind: { rule: literal('asset') },
+    category: { rule: anyText },
+    name: { rule: anyText },
+    state: { rule: referenceState },
+  }),
+  object({ kind: { rule: literal('setting') }, item: { rule: anyText }, text: { rule: anyText } }),
+)
+const inlines = array(portraitInline)
+const measuredText = object({
+  name: { rule: anyText },
+  text: { rule: anyText },
+  bytes: { rule: count },
+  shown: { rule: count },
+})
+const parts = array(object({ name: { rule: anyText }, bytes: { rule: count } }))
+const entries = array(object({ path: { rule: anyText }, bytes: { rule: count } }))
+/** The blocks a row's detail holds; their own rows open no further. */
+const leafBlocks = [
+  object({
+    kind: { rule: literal('facts') },
+    facts: { rule: array(object({ name: { rule: anyText }, value: { rule: inlines } })) },
+  }),
+  object({ kind: { rule: literal('share') }, parts: { rule: parts } }),
+  object({
+    kind: { rule: literal('bars') },
+    bars: { rule: array(object({ label: { rule: inlines }, bytes: { rule: count } })) },
+  }),
+  object({ kind: { rule: literal('document', 'code') }, text: { rule: measuredText } }),
+  object({ kind: { rule: literal('tree') }, entries: { rule: entries } }),
+  object({
+    kind: { rule: literal('footprint') },
+    moment: { rule: literal('every-round', 'discovery', 'read', 'use', 'error', 'named') },
+    what: { rule: anyText },
+    texts: { rule: array(measuredText) },
+  }),
+  object({ kind: { rule: literal('note') }, text: { rule: anyText } }),
+  object({ kind: { rule: literal('gap') }, says: { rule: anyText } }),
+] as const
+const cells = { cells: { rule: array(inlines) } } as const
+const closed = { kind: 'array', item: oneOf(...leafBlocks), max: 0 } as const
+const innerBlock = oneOf(
+  ...leafBlocks,
+  object({
+    kind: { rule: literal('rows') },
+    columns: { rule: array(anyText) },
+    rows: { rule: array(object({ ...cells, detail: { rule: closed } })) },
+  }),
+)
+const portraitBlock = oneOf(
+  ...leafBlocks,
+  object({
+    kind: { rule: literal('rows') },
+    columns: { rule: array(anyText) },
+    rows: { rule: array(object({ ...cells, detail: { rule: array(innerBlock) } })) },
+  }),
+)
+const assetPortrait = object({
+  lead: { rule: nullable(object({ caption: { rule: anyText }, text: { rule: measuredText } })) },
+  standing: { rule: inlines },
+  sections: {
+    rule: array(
+      object({
+        id: { rule: anyText },
+        title: { rule: anyText },
+        blocks: { rule: array(portraitBlock) },
+      }),
+    ),
+  },
+})
 const assetWrite = { identity: 'login', effect: 'commit', limit: 'small' } as const
 
 export type SettingView = RuleValue<typeof settingView>
@@ -338,6 +429,7 @@ export type AssetRowView = RuleValue<typeof assetRow>
 export type AssetContentView = RuleValue<typeof assetContent>
 export type AssetStandingView = RuleValue<typeof standing>
 export type AssetRequest = RuleValue<typeof assetRequest>
+export type AssetPortraitView = RuleValue<typeof assetPortrait>
 
 export const assetsProtocol = defineProtocol({
   name: 'assets',
@@ -483,6 +575,15 @@ export const assetsProtocol = defineProtocol({
             effect: { rule: assetEffect, optional: true, since: 2 },
           }),
         ),
+        'not-found': empty,
+      },
+    },
+    'describe-asset-portrait': {
+      ...assetRead,
+      since: 10,
+      body: ruleCodec(object({ ...ofTenant, ...capability })),
+      outcomes: {
+        succeeded: ruleCodec(object({ portrait: { rule: nullable(assetPortrait) } })),
         'not-found': empty,
       },
     },

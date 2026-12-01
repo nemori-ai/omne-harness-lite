@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads'
+import type { StatementDelta } from './worker/statements.ts'
 import type {
   WalState,
   WorkerEnv,
@@ -29,6 +30,8 @@ const WRITER_URL = new URL(`./worker/writer.${WRITER_EXTENSION}`, import.meta.ur
 
 type Waiter = Readonly<{ resolve(reply: unknown): void; reject(error: Error): void }>
 
+const MAY_WRITE: ReadonlySet<WorkerRequest['kind']> = new Set(['open', 'register', 'commit'])
+
 export class WriterClient {
   readonly exited: Promise<void>
   private readonly worker: Worker
@@ -38,12 +41,16 @@ export class WriterClient {
   private nextId = 1
   private ended = false
   private closeRequested = false
+  private readonly onWrite: (answered: Promise<unknown>) => void
 
   constructor(
     env: Omit<WorkerEnv, 'closingFlag'>,
     onUnexpectedExit: () => void,
     onWalState: (state: WalState) => void = () => undefined,
+    onWrite: (answered: Promise<unknown>) => void = () => undefined,
+    onStatements: (deltas: readonly StatementDelta[]) => void = () => undefined,
   ) {
+    this.onWrite = onWrite
     this.generation = env.generation
     const workerData: WorkerEnv = {
       ...env,
@@ -56,6 +63,7 @@ export class WriterClient {
         onWalState(envelope.state)
         return
       }
+      if (envelope.statements !== undefined) onStatements(envelope.statements)
       const waiter = this.waiting.get(envelope.id)
       this.waiting.delete(envelope.id)
       waiter?.resolve(envelope.reply)
@@ -78,10 +86,12 @@ export class WriterClient {
     if (this.ended) return Promise.reject(new WorkerExited('worker exited'))
     const id = this.nextId
     this.nextId += 1
-    return new Promise<T>((resolve, reject) => {
+    const answered = new Promise<T>((resolve, reject) => {
       this.waiting.set(id, { resolve: reply => resolve(reply as T), reject })
       this.worker.postMessage({ id, request })
     })
+    if (MAY_WRITE.has(request.kind)) this.onWrite(answered)
+    return answered
   }
 
   markClosing(): void {

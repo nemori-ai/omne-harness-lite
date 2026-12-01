@@ -2,6 +2,10 @@ import type { Violation } from '@omne-harness/repo-toolchain/core/rule'
 
 export const SPEC_PATH = /^(?:packages|apps|tools)\/[^/]+\/SPEC\.md$/u
 
+/** A part of a spec: one category of the design moved out of the spec when the spec does not fit, linked from it. */
+export const SPEC_PART_PATH =
+  /^((?:packages|apps|tools)\/[^/]+)\/docs\/specs\/([a-z0-9][a-z0-9-]*\.md)$/u
+
 export const SPEC_SECTIONS = [
   '总体架构',
   '领域边界',
@@ -64,9 +68,40 @@ function heading(row: Line): { level: number; title: string } | undefined {
   return match === null ? undefined : { level: match[1]?.length ?? 0, title: match[2] ?? '' }
 }
 
+function partViolations(
+  part: SpecFile,
+  owner: string,
+  name: string,
+  specs: ReadonlyMap<string, string>,
+  specLines: number,
+): Violation[] {
+  const out: Violation[] = []
+  const report = (line: number, message: string) =>
+    out.push({ rule: SHAPE_RULE, path: part.path, line, message })
+  const rows = lines(part.text)
+  const ones = rows.flatMap(row => (heading(row)?.level === 1 ? [row.number] : []))
+  if (ones.length !== 1) report(ones[1] ?? 1, `一级标题须正好一个，实际 ${ones.length} 个`)
+  if (rows.length > specLines) report(1, `规格 ${rows.length} 行，超过上限 ${specLines} 行`)
+  const spec = `${owner}/SPEC.md`
+  const text = specs.get(spec)
+  const link = new RegExp(
+    `\\]\\((?:\\./)?docs/specs/${name.replace('.', '\\.')}(?:#[^)]*)?\\)`,
+    'u',
+  )
+  if (text === undefined || !link.test(text))
+    report(1, `规格的这一部分没有被 ${spec} 链接：拆出去的部分由它所属的规格链接`)
+  return out
+}
+
 export function specShapeViolations(files: readonly SpecFile[], specLines: number): Violation[] {
   const out: Violation[] = []
+  const specs = new Map(files.filter(file => SPEC_PATH.test(file.path)).map(f => [f.path, f.text]))
   for (const file of files) {
+    const part = SPEC_PART_PATH.exec(file.path)
+    if (part !== null) {
+      out.push(...partViolations(file, part[1] ?? '', part[2] ?? '', specs, specLines))
+      continue
+    }
     const rows = lines(file.text)
     const report = (line: number, message: string) =>
       out.push({ rule: SHAPE_RULE, path: file.path, line, message })

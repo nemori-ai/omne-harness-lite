@@ -1,5 +1,6 @@
 import type { CategoryEffect } from './effect.ts'
 import type { BodyContract } from './identity.ts'
+import type { CategoryPortrait } from './portrait.ts'
 import { copyTree } from './read-body.ts'
 
 export type CategoryDisplay = Readonly<{
@@ -20,13 +21,18 @@ export type CategoryContribution = Readonly<{
   point: string
   /** What a change of one of this category does, told by its owner; without it the assets tell from the holding. */
   effect?: CategoryEffect
+  portrait?: CategoryPortrait
+  brings?: CategoryBrings
 }>
+
+export type CategoryBrings = 'source' | 'code' | 'data'
 
 export type CategoryListing = Readonly<{
   category: string
   display: CategoryDisplay
   creation: CreationMode
   point: string
+  brings?: CategoryBrings
 }>
 
 export type CategoryUnusable = Readonly<{
@@ -43,6 +49,7 @@ export type CategoryView = Readonly<{
   describe(category: string, asker: CategoryAsker): CategoryListing | CategoryUnusable | undefined
   atPoint(point: string, asker: CategoryAsker): CategoryListing | CategoryUnusable | undefined
   effectOf(category: string, asker: CategoryAsker): CategoryEffect | undefined
+  portraitOf(category: string, asker: CategoryAsker): CategoryPortrait | undefined
   list(asker: CategoryAsker): readonly CategoryListing[]
 }>
 
@@ -51,6 +58,7 @@ export type AskedCategories = Readonly<{
   describe(category: string): CategoryListing | CategoryUnusable | undefined
   atPoint(point: string): CategoryListing | CategoryUnusable | undefined
   effectOf(category: string): CategoryEffect | undefined
+  portraitOf(category: string): CategoryPortrait | undefined
   list(): readonly CategoryListing[]
 }>
 
@@ -67,6 +75,7 @@ export const askedBy = (view: CategoryView, asker: CategoryAsker): AskedCategori
     describe: category => view.describe(category, asker),
     atPoint: point => view.atPoint(point, asker),
     effectOf: category => view.effectOf(category, asker),
+    portraitOf: category => view.portraitOf(category, asker),
     list: () => view.list(asker),
   })
 
@@ -81,6 +90,7 @@ type Registered = Readonly<{
   contract: BodyContract
   listing: CategoryListing
   effect: CategoryEffect | undefined
+  portrait: CategoryPortrait | undefined
 }>
 type Standings = ReadonlyMap<string, Registered | CategoryUnusable>
 type Read = Readonly<{ standings: Standings; points: ReadonlyMap<string, string> }>
@@ -98,10 +108,16 @@ const listings = new WeakMap<CategoryContribution, Registered>()
 function registered(contribution: CategoryContribution): Registered {
   const known = listings.get(contribution)
   if (known !== undefined) return known
-  const { contract, display, generalCreation, point, effect } = contribution
+  const { contract, display, generalCreation, point, effect, portrait, brings } = contribution
   const creation = creationOf(contract, generalCreation)
-  const listing = Object.freeze({ category: contract.category, display, creation, point })
-  const made = Object.freeze({ contract, listing, effect })
+  const listing = Object.freeze({
+    category: contract.category,
+    display,
+    creation,
+    point,
+    ...(brings === undefined ? {} : { brings }),
+  })
+  const made = Object.freeze({ contract, listing, effect, portrait })
   listings.set(contribution, made)
   return made
 }
@@ -157,11 +173,14 @@ export function categoryViewOf(read: (asker: CategoryAsker) => CategoryReading):
     const now = readNow(asker)
     return typeof now === 'string' ? now : now.standings
   }
+  const registeredOf = (category: string, asker: CategoryAsker): Registered | undefined => {
+    const now = standings(asker)
+    const held = typeof now === 'string' ? undefined : now.get(category)
+    return held !== undefined && 'contract' in held ? held : undefined
+  }
   return Object.freeze({
     lookup(category: string, asker: CategoryAsker): BodyContract | undefined {
-      const now = standings(asker)
-      const held = typeof now === 'string' ? undefined : now.get(category)
-      return held !== undefined && 'contract' in held ? held.contract : undefined
+      return registeredOf(category, asker)?.contract
     },
     describe(
       category: string,
@@ -179,9 +198,10 @@ export function categoryViewOf(read: (asker: CategoryAsker) => CategoryReading):
       return held === undefined ? undefined : standingOf(held)
     },
     effectOf(category: string, asker: CategoryAsker): CategoryEffect | undefined {
-      const now = standings(asker)
-      const held = typeof now === 'string' ? undefined : now.get(category)
-      return held !== undefined && 'contract' in held ? held.effect : undefined
+      return registeredOf(category, asker)?.effect
+    },
+    portraitOf(category: string, asker: CategoryAsker): CategoryPortrait | undefined {
+      return registeredOf(category, asker)?.portrait
     },
     list(asker: CategoryAsker): readonly CategoryListing[] {
       const now = standings(asker)
@@ -194,8 +214,10 @@ export function categoryViewOf(read: (asker: CategoryAsker) => CategoryReading):
 
 /** Checks a contribution and freezes what a reader is given. It throws on a contribution that names nothing. */
 export function admitCategory(contribution: CategoryContribution): CategoryContribution {
-  const { contract, display, generalCreation, point, effect } = contribution
+  const { contract, display, generalCreation, point, effect, portrait, brings } = contribution
   if (contract.category === '') throw new TypeError('category name is empty')
+  if (brings !== undefined && !['source', 'code', 'data'].includes(brings))
+    throw new TypeError('category brings is not source, code or data')
   if (point === '') throw new TypeError('category point is empty')
   if ([display.title, display.summary, display.creation, display.authoring].includes(''))
     throw new TypeError('category display is incomplete')
@@ -213,6 +235,8 @@ export function admitCategory(contribution: CategoryContribution): CategoryContr
     ...(generalCreation === undefined ? {} : { generalCreation }),
     point,
     ...(effect === undefined ? {} : { effect }),
+    ...(portrait === undefined ? {} : { portrait }),
+    ...(brings === undefined ? {} : { brings }),
   })
 }
 

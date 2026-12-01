@@ -121,13 +121,21 @@ describe('a control or an action typed whole (C15)', () => {
     await vi.waitFor(() => expect(ran).toEqual(['session.stop']))
   })
 
-  it('one that cannot run now stays, and an action on the composer words or a word that is no action goes on as typed', async () => {
+  it('one that cannot run now stays with why under the words, no toast, until they change; an action on the composer words or a word that is no action goes on as typed', async () => {
     const ran: string[] = []
     const { helper, shell } = await opened(ran)
     const toast = vi.spyOn(shell, 'toast')
+    let told = 0
+    helper.subscribe(() => (told += 1))
     helper.input('/retry', 6)
+    told = 0
     expect(helper.key('enter')).toEqual({ kind: 'held' })
-    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: '没有可以重试的一轮' }))
+    expect(helper.read().blocked).toBe('没有可以重试的一轮')
+    expect(helper.read()).toBe(helper.read())
+    expect(told).toBeGreaterThan(0)
+    expect(toast).not.toHaveBeenCalled()
+    helper.input('/retr', 5)
+    expect(helper.read().blocked).not.toBe('没有可以重试的一轮')
     helper.input('/send', 5)
     expect(helper.key('enter')).not.toEqual({ kind: 'edit', text: '', caret: 0 })
     helper.input('/stop now', 9)

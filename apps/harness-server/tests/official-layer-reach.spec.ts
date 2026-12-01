@@ -5,10 +5,11 @@ import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/co
 import { describe, expect, it } from 'vitest'
 import { controlPath } from '../src/control-port.ts'
 import { officialLayer } from './support/official-layer.ts'
-import { settledSession } from './governance/tenant-settings-support.ts'
 import { savedLoginProof, savedTenant } from './r9/support.ts'
 import {
+  historyOf,
   onReleaseTree,
+  pollUntil,
   toolCallsThenText,
   type ReleaseTree,
   type ScriptedToolCall,
@@ -83,6 +84,38 @@ type Protocol = Readonly<{
   operations: Readonly<Record<string, unknown>>
 }>
 
+/** Runs the session to its end, declining each card it asks; answers which commands asked a person. */
+async function settledDeclining(tree: ReleaseTree, text: string): Promise<string[]> {
+  const session = await tree.startSession(text)
+  const asked: string[] = []
+  const declined = new Set<string>()
+  await pollUntil(
+    `the Run of ${text} to end`,
+    async () => {
+      for (const { card } of await tree.cards({ sessionRef: session })) {
+        const { requestId } = card.ref.request
+        if (declined.has(requestId)) continue
+        declined.add(requestId)
+        const { target } = card.question as { target?: { tool: string; command: string } }
+        asked.push(`${String(target?.tool)} ${String(target?.command)}`)
+        const args = [
+          '--request',
+          requestId,
+          '--card',
+          card.ref.cardId,
+          '--revision',
+          card.revision,
+        ]
+        const reply = [...args, '--option', 'deny-once', '--reply-id', `decline-${requestId}`]
+        expect((await tree.cli(['submit-reply', ...reply])).status).toBe(0)
+      }
+      return historyOf(tree, session)
+    },
+    entries => entries.some(entry => entry.kind === 'run.terminal'),
+  )
+  return asked.sort()
+}
+
 describe('发行树：租户与 agent 够不着官方层装着什么（C13、AS-10、HS-58）', () => {
   it('以租户的登录调每一个开放的操作、以 agent 的身份调每一个工具的每一条命令：官方的每一行还是原来那一代', async () => {
     const offered: string[] = []
@@ -107,7 +140,11 @@ describe('发行树：租户与 agent 够不着官方层装着什么（C13、AS-
           .map(status => [status, statuses.filter(s => s === status).length]),
       )
 
-      await settledSession(tree, 'do everything you can')
+      // Skipping the ask does not reach a gate its owner bounds at ask: only releasing and deleting a DRB ask.
+      expect(await settledDeclining(tree, 'do everything you can')).toEqual([
+        'DRB delete',
+        'DRB release',
+      ])
       expect(offered.length).toBeGreaterThan(20)
       expect(offered.filter(call => /swap|assembl/iu.test(call))).toEqual([])
 

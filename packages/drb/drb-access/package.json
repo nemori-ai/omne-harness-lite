@@ -1,0 +1,49 @@
+{
+  "name": "@omne-harness/drb-access",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Access plugin of drbs/v1: a person lists, reads, builds, adjusts, uses, works through and closes the DRBs of a tenant, on the same services as the tool",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./cordis": {
+      "source": "./src/cordis.ts",
+      "types": "./dist/cordis.d.ts",
+      "import": "./dist/cordis.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@omne-harness/access-cordis-contract": "workspace:*",
+    "@omne-harness/drb-contract": "workspace:*",
+    "@omne-harness/drb-cordis-contract": "workspace:*",
+    "@omne-harness/drb-protocol": "workspace:*",
+    "@omne-harness/json-text": "workspace:*",
+    "@omne-harness/legal-identity": "workspace:*",
+    "@omne-harness/utc-instant": "workspace:*"
+  },
+  "devDependencies": {
+    "@omne-harness/drb": "workspace:*",
+    "@omne-harness/public-contract": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

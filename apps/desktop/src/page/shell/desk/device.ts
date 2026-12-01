@@ -62,7 +62,7 @@ function factsOf(value: unknown): FigureFacts | undefined {
 }
 
 const NONE: WindowAt = { kind: 'none' }
-const FAILED = '读窗口的请求没有成功'
+const FAILED = '没有截到图'
 
 const isText = (value: unknown): boolean => typeof value === 'string'
 const isRects = (value: unknown): boolean => Array.isArray(value) && value.every(isRect)

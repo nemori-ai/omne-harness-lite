@@ -54,6 +54,13 @@ export const SYSTEM_ACTION_MATRIX: readonly SystemActionRow[] = Object.freeze([
     'none',
   ),
   row(
+    'session-directory',
+    { owner: 'session', name: 'directory.list' },
+    'tenant',
+    { owner: 'session', kind: 'tenant' },
+    'none',
+  ),
+  row(
     'scope-release-receive',
     { owner: 'session', name: 'receive' },
     'tenant',

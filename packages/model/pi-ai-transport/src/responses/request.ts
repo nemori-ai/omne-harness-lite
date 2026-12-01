@@ -155,22 +155,25 @@ function shown(
   return { ok: { body: body.ok, view, representation, media } }
 }
 
-export function planResponses(
+type PlanInput = Readonly<{
+  profile: ModelProfile<'llm'>
+  supplier: Supplier
+  assembled: AssembledModelInput
+}>
+
+export function responsesParameters(
   context: ResponsesContext,
-  input: Readonly<{
-    profile: ModelProfile<'llm'>
-    supplier: Supplier
-    assembled: AssembledModelInput
-  }>,
-): Outcome<
-  Readonly<{ parameters: readonly ParameterAdoption[]; representation: MeterRepresentation }>,
-  TransportFailure
-> {
+  input: PlanInput,
+): Outcome<readonly ParameterAdoption[], TransportFailure> {
+  const planned = declaredParameters(context, input)
+  return 'ok' in planned ? { ok: planned.ok.parameters } : planned
+}
+
+function declaredParameters(context: ResponsesContext, input: PlanInput) {
   const { profile, supplier, assembled } = input
   const declaration = profileDeclaration(context, profile, supplier)
   if (!('ok' in declaration)) return declaration
-  const media = mediaPending()
-  const planned = planParameters({
+  const parameters = planParameters({
     record: context.record,
     adapter: context.adapter,
     bindingEfforts: context.bindingEfforts,
@@ -180,11 +183,27 @@ export function planResponses(
     supplier: context.adapter,
     source: assembled.source,
   })
-  if (!('ok' in planned)) return planned
+  return 'ok' in parameters
+    ? { ok: { declaration: declaration.ok, parameters: parameters.ok } }
+    : parameters
+}
+
+export function planResponses(
+  context: ResponsesContext,
+  input: PlanInput,
+): Outcome<
+  Readonly<{ parameters: readonly ParameterAdoption[]; representation: MeterRepresentation }>,
+  TransportFailure
+> {
+  const { assembled } = input
+  const declared = declaredParameters(context, input)
+  if (!('ok' in declared)) return declared
+  const { declaration, parameters } = declared.ok
+  const media = mediaPending()
   const projection = projectResponses({
     record: context.record,
     adapter: context.adapter,
-    declaration: declaration.ok,
+    declaration,
     system: assembled.system,
     messages: assembled.messages,
     tools: assembled.tools,
@@ -194,7 +213,6 @@ export function planResponses(
     media,
   })
   if (!('ok' in projection)) return projection
-  const parameters = planned.ok
   const request = shown(context, {
     projection: projection.ok,
     applied: parameters.map(adoption => adoption.applied),

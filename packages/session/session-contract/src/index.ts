@@ -67,6 +67,7 @@ export type {
   SessionWaiting,
   Waiting,
   WorkSnapshot,
+  SelectedDrb,
   WorkspaceAttachment,
 } from './values.ts'
 export type {
@@ -226,7 +227,9 @@ export {
 } from './standing.ts'
 export {
   workspaceGeneration,
+  selectedResource,
   workspaceSelection,
+  type SelectedResource,
   type WorkspaceSelection,
 } from './workspace-selection.ts'
 export { loopSelection } from './loop-selection.ts'

@@ -38,7 +38,7 @@ export const canvasItem = definePart({
 
 export const canvasPile = definePart({
   name: 'canvas.pile',
-  label: '一摞',
+  label: '一叠',
   summary: '叠成一叠的几页：能挪、打开、改名、散开',
   within: 'canvas.paper',
   depths: ['tokens', 'style'],

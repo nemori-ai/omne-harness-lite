@@ -16,6 +16,7 @@ export const LOCAL_HISTORY_KINDS = [
   'message.assistant',
   'message.tool',
   'message.system_reminder',
+  'message.delivered',
   'run.started',
   'run.terminal',
   'session.command-recorded',
@@ -461,7 +462,7 @@ const CANVAS_POLICY = {
 
 export const LOCAL_GOVERNANCE_OPENING = { installationConcurrency: 8 } as const
 
-/** A person gets every notification on the application's own surfaces. An agent has no destination until sessions take input from notifications. */
+/** A person gets every notification on the application's own surfaces, an entrusted agent as an input of its session. */
 const NOTIFICATION_POLICY = {
   bodyLength: 16_384,
   causalDepth: 3,
@@ -471,8 +472,16 @@ const NOTIFICATION_POLICY = {
   deliverTimeoutMs: 10_000,
   beat: { defaultMinutes: 60, minMinutes: 5, maxMinutes: 1_440 },
   scanIntervalMs: 60_000,
-  recipients: { person: { channel: 'in-app', minLevel: 'weak' }, agent: null },
+  recipients: {
+    person: { channel: 'in-app', minLevel: 'weak' },
+    agent: { channel: 'session-input', minLevel: 'weak' },
+  },
 }
+
+const DRB = { kindTimeoutMs: 10_000 }
+
+/** Two strong units into one session lie at least this far apart; what comes in between goes in one unit. */
+const NOTIFICATION_SESSION = { minIntervalMs: 600_000 }
 
 const TELEMETRY_BUDGETS = {
   maxRecordBytes: 16_384,
@@ -545,6 +554,7 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   Schedules: { resultMaxBytes: 65_536 },
   Jobs: { resultMaxBytes: 65_536 },
   Notifications: { resultMaxBytes: 65_536 },
+  DRB: { resultMaxBytes: 65_536 },
   Canvas: { resultMaxBytes: 65_536 },
   AppView: { resultMaxBytes: 65_536, ...LOCAL_IMAGE_BUDGET },
   Sessions: { resultMaxBytes: 131_072 },
@@ -646,10 +656,14 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ...(rows.has('notification')
       ? ([['notification', { policy: NOTIFICATION_POLICY }]] as const)
       : []),
+    ...(rows.has('notification-session')
+      ? ([['notification-session', NOTIFICATION_SESSION]] as const)
+      : []),
     ...(rows.has('dispatch') ? ([['dispatch', { policy: DISPATCH_POLICY }]] as const) : []),
     ...(rows.has('goal') ? ([['goal', { policy: GOAL_POLICY }]] as const) : []),
     ...(rows.has('goal-decisions') ? ([['goal-decisions', GOAL_DECISIONS_POLICY]] as const) : []),
     ...(rows.has('canvas') ? ([['canvas', { policy: CANVAS_POLICY }]] as const) : []),
+    ...(rows.has('drb') ? ([['drb', DRB]] as const) : []),
     ...(rows.has('workspace') ? ([['workspace', { node: LOCAL_NODE }]] as const) : []),
     ['execution-host', { stateDirectory: locations.hostFilesDir }],
     [

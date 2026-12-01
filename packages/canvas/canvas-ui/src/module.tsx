@@ -46,7 +46,7 @@ export function createCanvasUiModule(options: CanvasUiOptions) {
       const followKinds = following(server)
       shell.contribute('back', {
         id: CANVAS_BACK_ID,
-        render: ({ scope, turn, home }) =>
+        render: ({ scope, turn, home, waitingTitle }) =>
           scope === undefined ? null : (
             <CanvasBack
               client={client}
@@ -56,6 +56,7 @@ export function createCanvasUiModule(options: CanvasUiOptions) {
               followKinds={followKinds}
               turn={turn}
               home={home}
+              waitingTitle={waitingTitle}
             />
           ),
       })

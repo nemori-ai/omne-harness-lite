@@ -5,6 +5,7 @@ import { contentSize, holds, pileBox, type Sheet } from '../model/sheet.ts'
 import type { ItemActs, PressHow } from './item-page.tsx'
 import type { KeyAct } from './keys.ts'
 import type { PileActs } from './pile-view.tsx'
+import type { Aim } from './sheet-layers.tsx'
 
 export type Selection = ReadonlySet<string>
 
@@ -15,6 +16,8 @@ export type SheetDeps = Readonly<{
   select: (next: Selection) => void
   send: (command: Command) => void
   newPile: () => string
+  /** Where the focus goes if the act takes away what has it. */
+  aim: (aim: Aim) => void
 }>
 
 const spot = (box: PaperBox): PaperPoint => ({ x: box.x, y: box.y })
@@ -50,22 +53,39 @@ function pileUnder(
   )
 }
 
+/** The loose page after the ones taken, in the order of the sheet; else the one before; else the paper. */
+function after(deps: SheetDeps, item: CanvasItemBody, gone: readonly string[]): Aim {
+  const loose = deps.canvas.items
+    .filter(one => one.state === 'on' && one.pile === null)
+    .sort((one, other) => one.rank - other.rank)
+  const at = loose.findIndex(one => one.id === item.id)
+  const left = loose.filter(one => !gone.includes(one.id))
+  const next = left.find(one => loose.indexOf(one) > at) ?? left.at(-1)
+  return next === undefined ? { kind: 'paper' } : { kind: 'item', id: next.id }
+}
+
 function keyed(deps: SheetDeps, item: CanvasItemBody, act: KeyAct): void {
   switch (act) {
     case 'pile': {
       const items = group(deps, item)
       if (items.length < 2) return
+      const pile = deps.newPile()
       deps.select(new Set())
-      deps.send({ op: 'pile', body: { pile: deps.newPile(), items } })
+      deps.aim({ kind: 'pile', id: pile })
+      deps.send({ op: 'pile', body: { pile, items } })
       return
     }
     case 'lock':
+      deps.aim({ kind: 'item', id: item.id })
       deps.send({ op: 'lock', body: { items: targets(deps, item), locked: !item.locked } })
       return
-    case 'take':
+    case 'take': {
+      const items = targets(deps, item)
       deps.select(new Set())
-      deps.send({ op: 'take', body: { items: targets(deps, item) } })
+      deps.aim(after(deps, item, items))
+      deps.send({ op: 'take', body: { items } })
       return
+    }
     default:
       return
   }
@@ -115,9 +135,11 @@ export function pileActs(deps: SheetDeps): PileActs {
       deps.send({ op: 'scatter', body: { pile: pile.id } })
     },
     out(item) {
+      deps.aim({ kind: 'item', id: item.id })
       deps.send({ op: 'arrange', body: { items: [{ item: item.id, pile: null }] } })
     },
     take(item) {
+      if (item.pile !== null) deps.aim({ kind: 'pile', id: item.pile })
       deps.send({ op: 'take', body: { items: [item.id] } })
     },
   }

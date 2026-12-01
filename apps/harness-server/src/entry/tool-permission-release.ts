@@ -31,6 +31,7 @@ export const releasedGateSchema = z.strictObject({
   id: z.string().min(1),
   title: z.string().min(1),
   default: z.enum(['deny', 'ask', 'auto']),
+  ceiling: z.enum(['ask', 'deny']).optional(),
   commands: z.array(z.string().min(1)),
 })
 export type ReleasedGate = z.infer<typeof releasedGateSchema>
@@ -57,15 +58,31 @@ export function releasedGatesOf(
 }
 
 function gatePolicy(name: string, gate: ReleasedGate) {
-  const commands = gate.commands.length === 0 ? '' : `（${gate.commands.join('、')}）`
+  const { commands } = gate
+  const covers =
+    commands.length === 0
+      ? '全部调用'
+      : ` ${commands.join('、')} ${commands.length === 1 ? '这条命令' : '这几条命令'}`
   return gateRules({
     title: `${name}：${gate.title}`,
-    description: `控制 ${name} 工具里归「${gate.title}」的命令${commands}。允许调用不代表执行环境可用或操作一定成功。`,
+    description: `管 ${name} 的${covers}。`,
     default: gate.default,
+    ...(gate.ceiling === undefined ? {} : { ceiling: gate.ceiling }),
   })
 }
 
-export function gateRules(gate: Pick<ReleasedGate, 'title' | 'default'> & { description: string }) {
+const UNDER_CEILING = { ask: ['deny', 'ask'], deny: ['deny'] } as const
+
+/** The three values of every gate, as a person reads them now. */
+export const GATE_VALUES = [
+  { id: 'deny', title: '不允许', description: 'agent 不能用。', permitsOperation: false },
+  { id: 'ask', title: '询问', description: '每次先问你。', permitsOperation: true },
+  { id: 'auto', title: '自动', description: '直接用，不问你。', permitsOperation: true },
+] as const
+
+export function gateRules(
+  gate: Pick<ReleasedGate, 'title' | 'default' | 'ceiling'> & { description: string },
+) {
   return {
     title: gate.title,
     description: gate.description,
@@ -76,11 +93,7 @@ export function gateRules(gate: Pick<ReleasedGate, 'title' | 'default'> & { desc
       { kind: 'tenant', description: '允许本租户中的适用调用，仍受组织上界限制。' },
     ],
     assignmentLayers: ['organization', 'tenant', 'session'],
-    values: [
-      { id: 'deny', title: '不允许', description: '不启动此工具调用。', permitsOperation: false },
-      { id: 'ask', title: '询问', description: '需要取得适用的人工许可。', permitsOperation: true },
-      { id: 'auto', title: '自动', description: '本项不要求另行询问。', permitsOperation: true },
-    ],
+    values: GATE_VALUES.map(value => ({ ...value })),
     comparison: {
       strictOrder: ['deny', 'ask', 'auto'],
       distances: [
@@ -89,7 +102,10 @@ export function gateRules(gate: Pick<ReleasedGate, 'title' | 'default'> & { desc
         [2, 1, 0],
       ],
     },
-    defaultRule: { pick: gate.default, allowedSet: null },
+    defaultRule: {
+      pick: gate.default,
+      allowedSet: gate.ceiling === undefined ? null : [...UNDER_CEILING[gate.ceiling]],
+    },
     effects: [
       { value: 'deny', effect: 'deny' },
       { value: 'ask', effect: 'need-decision' },

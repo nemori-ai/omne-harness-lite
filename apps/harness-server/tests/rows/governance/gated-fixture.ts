@@ -14,8 +14,18 @@ export const PROBE = 'probe'
 export const PROBE_TEMPLATE: CategoryGateTemplate = {
   category: PROBE,
   ownerId: 'test.probe-gates',
-  gates: [{ id: 'invoke', title: '调用', default: 'ask' }],
+  gates: [
+    {
+      id: 'invoke',
+      title: '调用',
+      description: '{name} 的每个动作都按这一项放行。',
+      default: 'ask',
+    },
+  ],
 }
+
+/** The template the probe row publishes with when it is applied; a test may reword it between runs. */
+export const probeWording = { template: PROBE_TEMPLATE }
 
 const text = (value: string): JsonValue => ({ kind: 'string', value })
 export const probeBody = (endpoint: string): JsonValue => ({
@@ -66,7 +76,7 @@ const probeRow = defineRow({
     apply(ctx: Context) {
       ctx.assetCategories.contribute(
         {
-          contract: gatedCategoryContract(contract, PROBE_TEMPLATE),
+          contract: gatedCategoryContract(contract, probeWording.template),
           display: {
             title: '探针',
             summary: '只在测试里、带一道关口的类别。',

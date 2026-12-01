@@ -17,7 +17,7 @@ test('a plugin has its own page in the assets: what it brought, its permission, 
 
   await test.step('the plugin tab lists it; its page tells what it brought by where it works', async () => {
     await page.getByRole('link', { name: '资产' }).click()
-    await page.getByRole('tab', { name: 'Plugin' }).click()
+    await page.getByRole('tab', { name: '插件' }).click()
     await page
       .getByRole('button', { name: /tool-kit/u })
       .first()
@@ -33,7 +33,7 @@ test('a plugin has its own page in the assets: what it brought, its permission, 
 
   await test.step('its permission is set here', async () => {
     await expect(view.getByRole('heading', { name: '设置与权限' })).toBeVisible()
-    await expect(view.getByText('调用这份 Plugin 的工具').first()).toBeVisible({ timeout: 30_000 })
+    await expect(view.getByText('调用这份插件的工具').first()).toBeVisible({ timeout: 30_000 })
   })
 
   await test.step('the tool it brought is in the tools only to see, and the way back opens this page', async () => {
@@ -41,13 +41,11 @@ test('a plugin has its own page in the assets: what it brought, its permission, 
       .getByRole('button', { name: /里看/u })
       .first()
       .click()
-    const row = page.getByRole('listitem', { name: 'wordcount' })
-    await expect(row).toContainText('来自 Plugin「tool-kit」', { timeout: 30_000 })
-    await row.getByRole('button').first().click()
     const card = page.getByRole('region', { name: 'wordcount' })
+    await expect(card).toContainText('来自 插件「tool-kit」', { timeout: 30_000 })
     await expect(card).toContainText('启用、禁用、移除与设置都在那一份里')
     await expect(card.getByRole('switch')).toHaveCount(0)
-    await card.getByRole('button', { name: '去 Plugin「tool-kit」' }).click()
+    await card.getByRole('button', { name: '去 插件「tool-kit」' }).click()
     await expect(view.getByRole('heading', { name: '它带来了什么' })).toBeVisible({
       timeout: 30_000,
     })
@@ -60,7 +58,8 @@ test('a plugin has its own page in the assets: what it brought, its permission, 
     await expect(panel).toContainText('wordcount')
     await expect(panel).toContainText('kit__')
     await panel.getByRole('button', { name: '禁用整份' }).click()
-    await expect(view).toContainText('已禁用', { timeout: 30_000 })
+    await expect(view.getByRole('switch')).not.toBeChecked({ timeout: 30_000 })
+    await expect(view.getByText('已禁用')).toHaveCount(0)
     await expect(view.getByText(/「wordcount」/u).first()).toBeVisible()
     await expect(view.getByText('没有生效')).toHaveCount(0)
   })
@@ -71,6 +70,6 @@ test('a plugin has its own page in the assets: what it brought, its permission, 
     await expect(panel).toContainText('启用「tool-kit」会装上会运行的代码')
     await expect(panel).toContainText('「kit__」：在服务端跑')
     await panel.getByRole('button', { name: '启用整份' }).click()
-    await expect(view).toContainText('启用着', { timeout: 30_000 })
+    await expect(view.getByRole('switch')).toBeChecked({ timeout: 30_000 })
   })
 })

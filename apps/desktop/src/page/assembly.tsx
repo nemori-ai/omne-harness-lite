@@ -1,9 +1,10 @@
+import { DesktopWebPreview } from './web-preview.tsx'
 import type { Plugin } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
 import '@omne-harness/assets-ui/assets-ui.css'
 import {
   assetGovernanceKey,
-  assetsCategory,
+  ASSETS_PAGE,
   assetsCategoryPage,
   assetsCreateForm,
   assetsHolding,
@@ -11,7 +12,7 @@ import {
   assetsUiModule,
 } from '@omne-harness/assets-ui/cordis'
 import '@omne-harness/calendar-ui/calendar-ui.css'
-import { calendarUiModule } from '@omne-harness/calendar-ui/cordis'
+import { CALENDAR_PAGE_ID, calendarUiModule } from '@omne-harness/calendar-ui/cordis'
 import '@omne-harness/canvas-ui/canvas-ui.css'
 import {
   canvasElement,
@@ -19,12 +20,14 @@ import {
   canvasPicker,
   createCanvasUiModule,
 } from '@omne-harness/canvas-ui/cordis'
+import { createDrbUiModule, drbChoicesKey } from '@omne-harness/drb-ui/cordis'
 import { createGoalUiModule } from '@omne-harness/goal-ui/cordis'
 import '@omne-harness/goal-ui/goal-ui.css'
 import '@omne-harness/human-intervention-ui/human-intervention-ui.css'
 import {
   createHumanInterventionUiModule,
   releaseDetail,
+  type SessionTitles,
 } from '@omne-harness/human-intervention-ui/cordis'
 import { accountPreferencesKey, identityUiModule } from '@omne-harness/identity-ui/cordis'
 import '@omne-harness/identity-ui/identity-ui.css'
@@ -38,21 +41,27 @@ import {
   createModelUiModule,
   modelChoicesKey,
 } from '@omne-harness/model-ui/cordis'
-import { notificationUiModule } from '@omne-harness/notification-ui/cordis'
+import {
+  createNotificationUiModule,
+  inboxSections,
+  notificationObjectPicker,
+} from '@omne-harness/notification-ui/cordis'
 import '@omne-harness/notification-ui/notification-ui.css'
 import type { InspectionResult } from '@omne-harness/interface-protocol'
 import { measure, waitFor } from '@omne-harness/interface-ui'
 import { createInterfaceUiModule } from '@omne-harness/interface-ui/cordis'
+import { pluginOfFiber } from '@omne-harness/plugin-protocol'
 import { createPluginUiModule, createPluginViewModule } from '@omne-harness/plugin-ui/cordis'
 import '@omne-harness/plugin-ui/plugin-ui.css'
 import type { ProtocolContract } from '@omne-harness/public-contract'
 import * as React from 'react'
 import '@omne-harness/schedule-ui/schedule-ui.css'
-import { createScheduleUiModule } from '@omne-harness/schedule-ui/cordis'
+import { createScheduleUiModule, scheduleJobTarget } from '@omne-harness/schedule-ui/cordis'
 import {
   conversationTarget,
   createSessionUiModule,
   sessionBlockRender,
+  sessionFileName,
   sessionCallDetail,
   sessionToolCall,
   sessionComposerAttachments,
@@ -62,11 +71,17 @@ import {
   sessionReadsSourceKey,
   sessionReadsUiModule,
   sessionModelChoiceKey,
+  sessionPickerKey,
+  sessionRunsEndedKey,
   sessionRunFailure,
   sessionSide,
   sessionStatus,
 } from '@omne-harness/session-ui/cordis'
 import '@omne-harness/session-ui/session-ui.css'
+import { sessionProtocol, type SessionProtocol } from '@omne-harness/session-protocol'
+import type { ClientOf } from '@omne-harness/sdk/core'
+import { needProtocol, serviceKey } from '@omne-harness/shell-contract'
+import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { createComposer } from '@omne-harness/slash-command-contract'
 import {
   createSlashCommandUiModule,
@@ -77,6 +92,8 @@ import { storedLayouts } from '@omne-harness/usage-ui'
 import { createUsageUiModule } from '@omne-harness/usage-ui/cordis'
 import '@omne-harness/usage-ui/usage-ui.css'
 import { workspaceChoicesKey, workspaceUiModule } from '@omne-harness/workspace-ui/cordis'
+import '@omne-harness/workspace-ui/workspace-ui.css'
+import { PDF_DATA } from '../shared/pdf-data.ts'
 import { pluginFilePath } from '../shared/plugin-path.ts'
 import { storedCanvasPreferences } from './canvas-preferences.ts'
 import { storedFloor, whenDrawn, type PageFloor } from './shell/floor.ts'
@@ -87,6 +104,36 @@ import { hostScreen } from './screen-source.ts'
 import { hostShot, hostView } from './view-source.ts'
 
 export const USAGE_REFRESH_MS = 60_000
+
+type SessionLister = Pick<ClientOf<SessionProtocol>, 'list-sessions'>
+
+export function sessionTitlesOf(client: SessionLister): SessionTitles {
+  return {
+    read: async (tenant, sessions) => {
+      const wanted = new Set(sessions)
+      const found = new Map<string, string | null>()
+      let cursor: string | null = null
+      do {
+        const answer = await client['list-sessions']({ tenant, cursor })
+        if (answer.outcome !== 'succeeded') break
+        for (const item of answer.body.sessions)
+          if (wanted.has(item.session)) found.set(item.session, item.title)
+        cursor = answer.body.next
+      } while (cursor !== null && found.size < wanted.size)
+      return found
+    },
+  }
+}
+
+const sessionTitlesKey = serviceKey<SessionTitles>('desktop.session-titles')
+
+const sessionTitlesModule = defineUiModule({
+  name: 'desktop-session-titles',
+  needs: { session: needProtocol<ClientOf<SessionProtocol>>(sessionProtocol) },
+  apply(_shell, { session }, provide) {
+    provide(sessionTitlesKey, sessionTitlesOf(session))
+  },
+})
 
 export type Assembly = Readonly<{
   protocols: readonly ProtocolContract[]
@@ -106,6 +153,13 @@ export type PageOptions = Readonly<{
 }>
 
 /** Whether the page has put its own interface where the line it boots with stood. */
+const STANDING_TARGETS = {
+  calendar: () => ({ page: CALENDAR_PAGE_ID }),
+  extension: (ref: string) => ({ page: ASSETS_PAGE, subject: ref }),
+  job: scheduleJobTarget,
+  session: (ref: string) => conversationTarget(ref),
+} as const
+
 function pageDrawn(): boolean {
   const root = document.getElementById('root')
   return root !== null && root.childElementCount > 0 && root.querySelector('.booting') === null
@@ -124,8 +178,10 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
     modules: [
       identityUiModule,
       createSessionUiModule({
+        webPreview: props => <DesktopWebPreview {...props} />,
         modelChoices: modelChoicesKey,
         workspaceChoices: workspaceChoicesKey,
+        drbChoices: drbChoicesKey,
         blockReads: sessionReadsSourceKey,
         canvasElement,
         canvasPicker,
@@ -137,10 +193,22 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         writer: sessionComposerKey,
         preferences: accountPreferencesKey,
       }),
-      createHumanInterventionUiModule({ sessionDock }),
+      sessionTitlesModule,
+      createHumanInterventionUiModule({
+        sessionDock,
+        sessionTitles: sessionTitlesKey,
+        runsEnded: sessionRunsEndedKey,
+        inboxSections,
+      }),
       createGoalUiModule({ sessionSide, conversation: conversationTarget }),
-      notificationUiModule,
-      createScheduleUiModule({ releaseDetail, conversation: conversationTarget, sessionStatus }),
+      createNotificationUiModule({ sessions: sessionPickerKey, targets: STANDING_TARGETS }),
+      createScheduleUiModule({
+        releaseDetail,
+        conversation: conversationTarget,
+        sessionStatus,
+        sessionTitles: sessionTitlesKey,
+        objectPickers: notificationObjectPicker,
+      }),
       calendarUiModule,
       assetsUiModule,
       createMcpUiModule({
@@ -162,6 +230,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         modelChoice: sessionModelChoiceKey,
       }),
       workspaceUiModule,
+      createDrbUiModule({ sessions: sessionPickerKey }),
       createUsageUiModule({
         sessionSide,
         sessionStatus,
@@ -170,8 +239,13 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
       }),
       createMediaUiModule({
         screen: hostScreen(),
+        pdfData: PDF_DATA,
+        ...(typeof window === 'undefined' || !window.omneDesktop?.printPreview
+          ? {}
+          : { printDocument: window.omneDesktop.printPreview }),
         composerAttachments: sessionComposerAttachments,
         block: sessionBlockRender,
+        fileName: sessionFileName,
         drafts: sessionComposerIntakeKey,
         holding: assetsHolding,
         assets: assetGovernanceKey,
@@ -182,7 +256,6 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
       createCanvasUiModule({ preferences: storedCanvasPreferences(store) }),
       createPluginUiModule({
         floor,
-        skinsAbove: assetsCategory,
         looks: looks ?? storedTenantTexts(store, LOOK_KEY),
         reports: !viewing,
         code: {
@@ -224,3 +297,8 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
 
 /** The page a person uses: it remembers on this device and takes requests to draw. */
 export const assembly = pageAssembly({ store: () => window.localStorage, viewing: false })
+
+export const ownerName = (by: string): string => {
+  const plugin = pluginOfFiber(by)
+  return plugin === undefined ? `「${by}」` : `插件「${plugin}」`
+}

@@ -65,13 +65,13 @@ describe('the creation slot', () => {
     [
       'succeeded, new',
       { outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: true } },
-      { kind: 'done', text: '已新建 notes。' },
+      { kind: 'done', name: 'notes' },
       true,
     ],
     [
       'succeeded, the same content',
       { outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: false } },
-      { kind: 'done', text: 'notes 的内容和现在的这一版相同，没有变化。' },
+      { kind: 'done', name: 'notes' },
       true,
     ],
     [
@@ -79,7 +79,26 @@ describe('the creation slot', () => {
       { outcome: 'invalid', body: { reason: 'body-invalid', missing: ['url', 'name'] } },
       {
         kind: 'refused',
-        notice: { kind: 'refused', text: '服务端没有收下：body-invalid。缺：url、name。' },
+        notice: {
+          kind: 'refused',
+          text: '服务端没有收下这一份，也没有说是哪一处不合。缺：url、name。',
+          detail: 'body-invalid',
+        },
+      },
+      false,
+    ],
+    [
+      'invalid, a code it knows',
+      { outcome: 'invalid', body: { reason: 'invalid-input' } },
+      { kind: 'refused', notice: { kind: 'refused', text: '正文不合这一类的规定，没有新建。' } },
+      false,
+    ],
+    [
+      'an outcome it does not know',
+      { outcome: 'surprised', body: {} },
+      {
+        kind: 'refused',
+        notice: { kind: 'refused', text: '服务端没有收下这一份。', detail: 'surprised' },
       },
       false,
     ],
@@ -110,7 +129,7 @@ describe('the creation slot', () => {
     [
       'an upload that does not move',
       { outcome: 'stalled' },
-      { kind: 'refused', notice: { kind: 'refused', text: '上传没有往前走，没有新建。' } },
+      { kind: 'refused', notice: { kind: 'refused', text: '上传停住了，没有新建。请重新提交。' } },
       false,
     ],
     [
@@ -136,7 +155,7 @@ describe('the creation slot', () => {
   } as const
   const listedNotes = (name: string) => name === 'notes'
 
-  it('a creation whose name was listed when it was sent becomes its new version', () => {
+  it('a creation whose name was listed when it was sent is done, with nothing to say', () => {
     const sent = stepCreation(
       NOT_CREATING,
       { kind: 'create', operation: 'op-1', request: DATA },
@@ -144,14 +163,14 @@ describe('the creation slot', () => {
     ).creating
     expect(stepCreation(sent, succeeded, nothingListed).creating).toEqual({
       kind: 'done',
-      text: '已成为 notes 的新版本。',
+      name: 'notes',
     })
   })
 
-  it('a name that is listed only by the time the answer comes, because the list was read meanwhile, was made new', () => {
+  it('a name that is listed only by the time the answer comes is done the same way', () => {
     expect(stepCreation(sending(), succeeded, listedNotes).creating).toEqual({
       kind: 'done',
-      text: '已新建 notes。',
+      name: 'notes',
     })
   })
 
@@ -183,7 +202,7 @@ describe('the creation slot', () => {
     [
       'the original outcome',
       { outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: true } },
-      { kind: 'done', text: '已新建 notes。' },
+      { kind: 'done', name: 'notes' },
     ],
     [
       'not committed',
@@ -220,5 +239,18 @@ describe('the creation slot', () => {
       answer: { outcome: 'conflict', body: {} },
     }).creating
     expect(run(done, { kind: 'create', operation: 'op-2', request: DATA }).effects).toHaveLength(1)
+  })
+
+  it('settled: leaving the form drops its line; a creation still going is not dropped', () => {
+    const done = run(sending(), {
+      kind: 'create-answered',
+      operation: 'op-1',
+      answer: { outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: true } },
+    }).creating
+    expect(done.kind).toBe('done')
+    expect(run(done, { kind: 'dismiss-create' }).creating).toBe(NOT_CREATING)
+    const going = sending()
+    expect(run(going, { kind: 'dismiss-create' }).creating).toBe(going)
+    expect(run(unknown(), { kind: 'dismiss-create' }).creating.kind).toBe('unknown')
   })
 })

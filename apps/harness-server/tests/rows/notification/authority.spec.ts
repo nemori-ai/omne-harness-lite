@@ -57,6 +57,12 @@ describe('who may do what with notifications', () => {
         expect(mayDo(actor, { kind, recipient })).toBe(expected)
       })
 
+      it('configures attention: the owner for any recipient of the tenant, an agent for itself', () => {
+        expect(mayDo(actor, { kind: 'configure-attention', recipient })).toBe(
+          actor.kind === 'owner' || isOwn(actor, recipient),
+        )
+      })
+
       it('admits the person and the actor itself as a recipient, and no other agent', () => {
         expect(mayDo(actor, { kind: 'be-recipient', recipient })).toBe(
           recipient.kind === 'person' || isOwn(actor, recipient),

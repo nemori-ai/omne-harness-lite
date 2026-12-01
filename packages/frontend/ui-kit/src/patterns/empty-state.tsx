@@ -15,7 +15,7 @@ export function EmptyState({
   still = false,
   ...rest
 }: {
-  readonly icon?: SetIcon
+  readonly icon: SetIcon
   readonly title: React.ReactNode
   readonly hint?: React.ReactNode
   readonly action?: React.ReactNode
@@ -34,11 +34,9 @@ export function EmptyState({
       {...(role !== undefined && { role })}
       {...rest}
     >
-      {Icon !== undefined && (
-        <span className="empty-state-mark" aria-hidden="true">
-          <Icon />
-        </span>
-      )}
+      <span className="empty-state-mark" aria-hidden="true">
+        <Icon />
+      </span>
       <p className="empty-state-title">{title}</p>
       {hint !== undefined && <p className="empty-state-hint">{hint}</p>}
       {action !== undefined && <div className="empty-state-action">{action}</div>}

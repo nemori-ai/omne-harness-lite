@@ -1,7 +1,9 @@
 import { useLayoutEffect, useState } from 'react'
 
-/** The seats the shell puts down itself, at priority 1; a module's seat is put down later and wins over them. */
-const SHELL_SEATS: ReadonlySet<string> = new Set(['gate', 'home'])
+export const BACK_SEAT = 'back'
+
+/** The seats the shell puts down itself (the back's at priority 0); a module's seat is put down later and wins. */
+const SHELL_SEATS: ReadonlySet<string> = new Set(['gate', 'home', BACK_SEAT])
 
 /** A seat the figure can sit on: on the page, outside `[inert]`, with a box. */
 function counts(seat: HTMLElement): boolean {
@@ -16,9 +18,11 @@ export function activeSeat(root: ParentNode = document): HTMLElement | undefined
   return seats.findLast(seat => !SHELL_SEATS.has(seat.dataset['figureSeat'] ?? '')) ?? seats.at(-1)
 }
 
-/** A press on the figure is a press on the control its seat stands in: the home, a header's disclosure. */
-export function pressSeat(): void {
-  activeSeat()?.closest<HTMLElement>('button, a[href], [role="button"]')?.click()
+/** A press on the figure is a press on the control its seat stands in, or home from the shell's seat on the back. */
+export function pressSeat(home: () => void): void {
+  const seat = activeSeat()
+  if (seat?.dataset['figureSeat'] === BACK_SEAT) home()
+  else seat?.closest<HTMLElement>('button, a[href], [role="button"]')?.click()
 }
 
 const seatedHome = (): boolean => activeSeat()?.dataset['figureSeat'] === 'home'

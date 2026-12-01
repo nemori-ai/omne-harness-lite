@@ -1,0 +1,236 @@
+import {
+  readJsonText,
+  writeJsonText,
+  type JsonLimits,
+  type JsonValue,
+} from '@omne-harness/json-text'
+import { tenantCodec, type TenantId as LegalTenantId } from '@omne-harness/legal-identity'
+import { encodeInstant, parseInstant, type Instant } from '@omne-harness/utc-instant'
+import type {
+  Actor,
+  Change,
+  Drb,
+  DrbView,
+  ImpactView,
+  Instant as DrbInstant,
+  Json,
+  MemberId,
+  MemberView,
+  NewMember,
+  RecordEntry,
+  Refusal,
+  ResourceRef,
+  SleepPolicy,
+} from '@omne-harness/drb-contract'
+import type {
+  DrbBody,
+  DrbEntryBody,
+  DrbImpactBody,
+  DrbMemberViewBody,
+  DrbRefusalBody,
+  DrbViewBody,
+} from '@omne-harness/drb-protocol'
+
+type JsonObject = Extract<JsonValue, { readonly kind: 'object' }>
+type WireRef = DrbBody['definition']['members'][number]['ref']
+type WireRole = DrbBody['definition']['members'][number]['role']
+
+const SECONDS = '0000-00-00T00:00:00'
+
+export function tenantTextOf(tenant: LegalTenantId): string {
+  const encoded = tenantCodec.encode(tenant)
+  if (!encoded.ok) throw new TypeError('drb-access: tenant is not a minted TenantId')
+  return encoded.value
+}
+
+/** DRB keeps instants as text with milliseconds; the protocol carries them as instants. */
+export function instantOf(text: string): Instant {
+  const parsed = parseInstant(text)
+  if (!parsed.ok) throw new TypeError('drb-access: the domain kept an invalid instant')
+  return parsed.value
+}
+
+export function instantText(instant: Instant): DrbInstant {
+  const text = encodeInstant(instant)
+  const fraction = text.slice(SECONDS.length + 1, -1)
+  return `${text.slice(0, SECONDS.length)}.${fraction.replace(/0+$/u, '').padEnd(3, '0')}Z` as DrbInstant
+}
+
+/** A value DRB gives back is within what it took in; the entry's own limits still bound the answer. */
+const WIDE: JsonLimits = {
+  maxBytes: 16_777_216,
+  maxDepth: 256,
+  maxItems: 1_000_000,
+  maxMembers: 100_000,
+  maxStringLength: 16_777_216,
+  maxNumberLength: 1_000,
+}
+
+export function treeOf(value: Json): JsonValue {
+  const read = readJsonText(JSON.stringify(value), WIDE)
+  if (read.kind !== 'ok')
+    throw new TypeError('drb-access: the domain gave a value that is not JSON')
+  return read.value
+}
+
+export const plainOf = (value: JsonValue): Json => JSON.parse(writeJsonText(value)) as Json
+
+export function refusalOf(refusal: Refusal): DrbRefusalBody {
+  const { code, reason, next, detail } = refusal
+  return detail === undefined
+    ? { code, reason, next }
+    : { code, reason, next, detail: treeOf(detail) as JsonObject }
+}
+
+const refOf = ({ kind, identity, scope }: ResourceRef): WireRef =>
+  scope === undefined ? { kind, identity } : { kind, identity, scope: treeOf(scope) }
+
+export const refIn = ({ kind, identity, scope }: WireRef): ResourceRef =>
+  scope === undefined ? { kind, identity } : { kind, identity, scope: plainOf(scope) }
+
+const roleIn = ({ name, purpose }: WireRole) => ({ name, purpose })
+
+export const newMembersIn = (members: readonly Readonly<{ ref: WireRef; role: WireRole }>[]) =>
+  members.map((each): NewMember => ({ ref: refIn(each.ref), role: roleIn(each.role) }))
+
+export const sleepIn = (sleep: SleepPolicy | undefined) => (sleep === undefined ? {} : { sleep })
+
+export function actorOf(actor: Actor): DrbBody['createdBy'] {
+  return actor.kind === 'person'
+    ? { kind: 'person', principal: actor.principal }
+    : { kind: 'agent', principal: actor.principal, consumer: actor.consumer }
+}
+
+export function drbOf(drb: Drb): DrbBody {
+  const { definition, life } = drb
+  return {
+    id: drb.id,
+    definition: {
+      revision: definition.revision,
+      title: definition.title,
+      purpose: definition.purpose,
+      scope: definition.scope,
+      members: definition.members.map(member => ({
+        id: member.id,
+        ref: refOf(member.ref),
+        role: roleIn(member.role),
+      })),
+      sleep: definition.sleep,
+    },
+    minted: drb.minted,
+    createdBy: actorOf(drb.createdBy),
+    derivedFrom: drb.derivedFrom,
+    life:
+      life.state === 'open'
+        ? { state: 'open', sleep: life.sleep }
+        : { state: life.state, at: instantOf(life.at), by: actorOf(life.by) },
+    createdAt: instantOf(drb.createdAt),
+    updatedAt: instantOf(drb.updatedAt),
+  }
+}
+
+export function memberViewOf(view: MemberView): DrbMemberViewBody {
+  const { member, resolved, availability, operations, changes } = view
+  return {
+    member: { id: member.id, ref: refOf(member.ref), role: roleIn(member.role) },
+    resolved,
+    availability,
+    operations:
+      'unsupported' in operations
+        ? { state: 'unsupported', reason: operations.unsupported }
+        : {
+            state: 'supported',
+            list: operations.map(each => ({
+              name: each.name,
+              summary: each.summary,
+              parameters: treeOf(each.parameters),
+              effect: each.effect,
+              conditions: each.conditions,
+            })),
+          },
+    changes:
+      changes.state === 'observable'
+        ? { state: 'observable', source: changes.source, filter: treeOf(changes.filter) }
+        : changes,
+  }
+}
+
+export function entryOf(entry: RecordEntry): DrbEntryBody {
+  return { seq: entry.seq, at: instantOf(entry.at), by: actorOf(entry.by), what: entry.what }
+}
+
+export function viewOf(view: DrbView): DrbViewBody {
+  const { aggregate, users } = view
+  if (view.standing === 'deleted' || view.standing === 'absent')
+    throw new TypeError('drb-access: a view of a DRB that is not there')
+  return {
+    drb: drbOf(view.drb),
+    standing: view.standing,
+    members: view.members === null ? null : view.members.map(memberViewOf),
+    aggregate:
+      aggregate === null
+        ? null
+        : { ready: aggregate.ready, notReady: aggregate.notReady, unknown: aggregate.unknown },
+    users:
+      users.kind === 'read'
+        ? {
+            kind: 'read',
+            value: users.value.map(({ ref, idleSince }) => ({
+              ref,
+              idleSince: idleSince === null ? null : instantOf(idleSince),
+            })),
+          }
+        : users,
+    subscribers: view.subscribers,
+    recent: view.recent.map(entryOf),
+    pending: view.pending.map(({ member, event, since, reason }) => ({
+      member,
+      event,
+      since: instantOf(since),
+      reason,
+    })),
+  }
+}
+
+export function impactOf(view: ImpactView): DrbImpactBody {
+  return {
+    action: view.action,
+    impact: view.impact,
+    basis: view.basis,
+    stays: view.stays,
+    seenSeq: view.seenSeq,
+    calls: view.calls,
+  }
+}
+
+type WireChange = Readonly<{
+  title?: string
+  purpose?: string
+  scope?: string
+  sleep?: SleepPolicy
+  remove?: readonly string[]
+  add?: readonly Readonly<{ ref: WireRef; role: WireRole; at?: number }>[]
+  move?: readonly Readonly<{ id: string; to: number }>[]
+  roles?: readonly Readonly<{ id: string; role: WireRole }>[]
+}>
+
+export function changeIn(change: WireChange): Change {
+  const { add, move, roles, remove, ...words } = change
+  return {
+    ...words,
+    ...(remove === undefined ? {} : { remove: remove as readonly MemberId[] }),
+    ...(add === undefined
+      ? {}
+      : {
+          add: add.map(({ ref, role, at }) => ({
+            ref: refIn(ref),
+            role: roleIn(role),
+            ...(at === undefined ? {} : { at }),
+          })),
+        }),
+    ...(move === undefined ? {} : { move: move.map(({ id, to }) => ({ id: id as MemberId, to })) }),
+    ...(roles === undefined
+      ? {}
+      : { roles: roles.map(({ id, role }) => ({ id: id as MemberId, role: roleIn(role) })) }),
+  }
+}

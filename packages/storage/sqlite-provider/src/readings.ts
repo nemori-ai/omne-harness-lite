@@ -5,11 +5,16 @@ import type {
   StorageCommitCount,
   StorageReadCount,
   StorageReadings,
+  StorageStatementCount,
 } from '@omne-harness/sql-contract'
+import type { StatementDelta } from './worker/statements.ts'
 
 type ReadTally = { read: number; unavailable: number; cancelled: number }
 type CommitTally = { -readonly [K in Exclude<keyof StorageCommitCount, 'domain'>]: number }
 type QueryTally = { answered: number; unknown: number }
+type ParticipantTally = { committed: number; bytes: number }
+type StatementTally = { -readonly [K in keyof StorageStatementCount]: StorageStatementCount[K] }
+export type CommandBytes = Readonly<{ participant: string; bytes: number }>
 
 const SEPARATOR = '\u0000'
 
@@ -43,8 +48,9 @@ const byKey = ([a]: readonly [string, unknown], [b]: readonly [string, unknown])
 export class Readings {
   readonly #reads = new Map<string, ReadTally>()
   readonly #commits = new Map<string, CommitTally>()
-  readonly #participants = new Map<string, number>()
+  readonly #participants = new Map<string, ParticipantTally>()
   readonly #queries = new Map<string, QueryTally>()
+  readonly #statements = new Map<string, StatementTally>()
 
   read(domain: string, handler: string, kind: ReadResult['kind']): void {
     const tally = slotOf(this.#reads, `${domain}${SEPARATOR}${handler}`, () => ({
@@ -57,7 +63,7 @@ export class Readings {
 
   commit(
     domain: string,
-    participants: readonly string[],
+    commands: readonly CommandBytes[],
     bytes: number,
     result: CommitResultV2,
   ): void {
@@ -74,9 +80,45 @@ export class Readings {
     tally[slot] += 1
     if (slot !== 'committed') return
     tally.bytes += bytes
-    for (const participant of participants) {
-      const key = `${domain}${SEPARATOR}${participant}`
-      this.#participants.set(key, (this.#participants.get(key) ?? 0) + 1)
+    for (const command of commands) {
+      const each = slotOf(
+        this.#participants,
+        `${domain}${SEPARATOR}${command.participant}`,
+        () => ({
+          committed: 0,
+          bytes: 0,
+        }),
+      )
+      each.committed += 1
+      each.bytes += command.bytes
+    }
+  }
+
+  statements(domain: string, deltas: readonly StatementDelta[]): void {
+    for (const { owner, sql, plan, ...delta } of deltas) {
+      const tally = slotOf(
+        this.#statements,
+        `${domain}${SEPARATOR}${owner}${SEPARATOR}${sql}`,
+        (): StatementTally => ({
+          domain,
+          owner,
+          sql,
+          executed: 0,
+          micros: 0,
+          rows: 0,
+          changes: 0,
+          fullscanSteps: 0,
+          vmSteps: 0,
+          plan: [],
+        }),
+      )
+      tally.executed += delta.executed
+      tally.micros += delta.micros
+      tally.rows += delta.rows
+      tally.changes += delta.changes
+      tally.fullscanSteps += delta.fullscanSteps
+      tally.vmSteps += delta.vmSteps
+      if (plan !== null && tally.plan.length === 0) tally.plan = plan
     }
   }
 
@@ -85,7 +127,7 @@ export class Readings {
     tally[kind === 'unknown' ? 'unknown' : 'answered'] += 1
   }
 
-  snapshot(): StorageReadings {
+  snapshot(): Omit<StorageReadings, 'syncs'> {
     const pair = (key: string): readonly [string, string] => {
       const at = key.indexOf(SEPARATOR)
       return [key.slice(0, at), key.slice(at + 1)]
@@ -96,11 +138,14 @@ export class Readings {
         return { domain, handler, ...tally }
       }),
       commits: [...this.#commits].sort(byKey).map(([domain, tally]) => ({ domain, ...tally })),
-      participants: [...this.#participants].sort(byKey).map(([key, committed]) => {
+      participants: [...this.#participants].sort(byKey).map(([key, tally]) => {
         const [domain, participant] = pair(key)
-        return { domain, participant, committed }
+        return { domain, participant, ...tally }
       }),
       queries: [...this.#queries].sort(byKey).map(([domain, tally]) => ({ domain, ...tally })),
+      ...(this.#statements.size === 0
+        ? {}
+        : { statements: [...this.#statements].sort(byKey).map(([, tally]) => ({ ...tally })) }),
     }
   }
 }

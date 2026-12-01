@@ -1,4 +1,4 @@
-import type { ActionItem } from '@omne-harness/shell-contract'
+import { chordLabel, keymapOf, type ActionItem } from '@omne-harness/shell-contract'
 import { rememberFocus } from '@omne-harness/ui-kit'
 import { bindActionKeys, type ActionKeys } from './dispatch.ts'
 import { faceActions, frameActions, regionActions, sizeActions } from './layout-actions.ts'
@@ -22,7 +22,15 @@ export function ownActions(state: ShellState): readonly ActionItem[] {
 export const turnActions = (state: ShellState): readonly ActionItem[] =>
   faceActions(state.face, state.login.state() === 'signed-in')
 
-/** The actions on shell.actions, the shell's own among them; a refusal or a failure is told. */
+/** The key an action has now, as the palette writes it, read each time it is asked: a tooltip shows what was just bound. */
+export const keyOfAction = (state: ShellState, action: string) => (): string | undefined => {
+  const keymap = keymapOf(state.slots.items('actions'), state.keys.changes(), MAC)
+  const row = keymap.find(binding => binding.action === action)
+  return row === undefined ? undefined : chordLabel(row.chord, MAC)
+}
+
+/** The actions on shell.actions, the shell's own among them; a failure is told, a key that cannot run now does nothing
+ *  (the palette says why). */
 export function shellKeys(state: ShellState) {
   const tell = (id: string, title: string): void =>
     state.told.show(KEYS, { id, tone: 'attention', title })
@@ -30,7 +38,6 @@ export function shellKeys(state: ShellState) {
     mac: MAC,
     changes: () => state.keys.changes(),
     actions: (): readonly ActionItem[] => state.slots.items('actions'),
-    refused: (action: ActionItem, reason: string) => tell(action.id, reason),
     failed: (action: ActionItem, error: unknown) => {
       console.error(error)
       tell(action.id, `${action.title}没有做成`)

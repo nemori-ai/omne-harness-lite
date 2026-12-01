@@ -91,6 +91,22 @@ describe('rules.plan', () => {
       plan(record, { parameters: [{ kind: 'reasoning-effort', value: 'none' }] }),
     ).toMatchObject({ failure: { kind: 'unsupported' } })
   })
+
+  it('answers the parameters alone as plan does, refusals included, without the messages', () => {
+    const record = messagesRecord()
+    const cases: readonly [RequestParts, ReturnType<typeof profileOf>][] = [
+      [{ parameters: [{ kind: 'reasoning-effort', value: 'high' }] }, profileOf(record)],
+      [{ parameters: [{ kind: 'reasoning-effort', value: 'none' }] }, profileOf(record)],
+      [{}, profileOf(messagesRecord({ name: 'model-x' }))],
+    ]
+    for (const [parts, profile] of cases) {
+      const request = fixedRequest(record, parts)
+      const input = { profile, supplier: request.suppliers[0], assembled: assembledOf(request) }
+      const planned = bind(record).rules.plan(input)
+      const alone = bind(record).rules.parameters?.(input)
+      expect(alone).toEqual('ok' in planned ? { ok: planned.ok.parameters } : planned)
+    }
+  })
 })
 
 describe('tools.convertToModelPayload', () => {

@@ -17,12 +17,14 @@ export function boxStyle(box: PaperBox): React.CSSProperties {
 
 export function PaperHandle({
   label,
+  labelledBy,
   roleDescription,
   onKeyDown,
   children,
   ...pointer
 }: {
   readonly label: string
+  readonly labelledBy?: string
   readonly roleDescription: string
   readonly onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void
   readonly children: React.ReactNode
@@ -35,7 +37,8 @@ export function PaperHandle({
     <span
       role="button"
       tabIndex={0}
-      aria-label={label}
+      aria-label={labelledBy === undefined ? label : undefined}
+      aria-labelledby={labelledBy}
       aria-roledescription={roleDescription}
       aria-keyshortcuts={KEY_SHORTCUTS}
       data-control="paper-handle"
@@ -56,10 +59,11 @@ export function PaperPage({
   onPlace,
   onPress,
   locked = false,
-  pending = false,
+  pending,
   selected = false,
   roleDescription = '页',
   handleLabel,
+  handleLabelledBy,
   handleDescription = '把手',
   edgeKey,
   className,
@@ -76,12 +80,13 @@ export function PaperPage({
   readonly selected?: boolean
   readonly roleDescription?: string
   readonly handleLabel?: string
+  readonly handleLabelledBy?: string
   readonly handleDescription?: string
   readonly className?: string
   readonly children?: React.ReactNode
 }): React.JSX.Element {
   const frame = usePaperFrame()
-  const carry = useCarry({ box, frame, onPlace, onPress, resizable: true })
+  const carry = useCarry({ box, frame, onPlace, onPress, resizable: true, pending })
   return (
     <div
       role="group"
@@ -102,6 +107,7 @@ export function PaperPage({
         ) : (
           <PaperHandle
             label={handleLabel ?? `挪动${name}`}
+            {...(handleLabelledBy === undefined ? {} : { labelledBy: handleLabelledBy })}
             roleDescription={handleDescription}
             onKeyDown={carry.onKeyDown}
             {...carry.grip({ gesture: 'move' })}

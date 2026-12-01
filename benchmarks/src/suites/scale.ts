@@ -23,6 +23,8 @@ export type Span = Readonly<{
   requestBytes: number
   homeBytes: number
   wallMs?: number
+  gatewayMs?: number
+  syncs?: number
   byHandler?: Readonly<Record<string, number>>
   byParticipant?: Readonly<Record<string, number>>
 }>
@@ -39,7 +41,7 @@ export const rungsOf = <T extends Span>(
     steps: spans.filter(span => placeOf(span) > scale / 2 && placeOf(span) <= scale),
   }))
 
-type Quantity = Readonly<{
+export type Quantity = Readonly<{
   what: string
   kind: Reading['kind']
   unit: string
@@ -81,6 +83,27 @@ export const WALL: Quantity = {
   unit: 'ms',
   allowance: 0,
   of: span => span.wallMs ?? Number.NaN,
+}
+export const GATEWAY: Quantity = {
+  what: 'time of the scripted gateway',
+  kind: 'time',
+  unit: 'ms',
+  allowance: 0,
+  of: span => span.gatewayMs ?? Number.NaN,
+}
+export const OWN_TIME: Quantity = {
+  what: 'wall time beyond the scripted gateway',
+  kind: 'time',
+  unit: 'ms',
+  allowance: 0,
+  of: span => (span.wallMs ?? Number.NaN) - (span.gatewayMs ?? Number.NaN),
+}
+export const SYNCS: Quantity = {
+  what: 'syncs',
+  kind: 'clocked',
+  unit: 'syncs',
+  allowance: 0,
+  of: span => span.syncs ?? Number.NaN,
 }
 export const QUANTITIES = [COMMITS, COMMIT_BYTES, OWN_BYTES, READS] as const
 const GATED = [COMMITS, OWN_BYTES, READS] as const
@@ -157,6 +180,7 @@ export type Axis<T extends Span = Step> = Readonly<{
   mustFail?: Readonly<{ what: string; of: (span: T) => number }>
   budget?: Budget
   unit?: UnitBudget
+  byTheClock?: boolean
 }>
 
 export type Budget = Readonly<{ reads: number; viewed: number; from: string }>
@@ -326,6 +350,7 @@ export function readingsOf<T extends Span>(spans: readonly T[], axis: Axis<T>): 
   const rungs = rungsOf(spans, axis.scales, axis.placeOf)
   const at = (rung: Rung<T>): string => `at ${axis.name} ${String(rung.scale)}`
   const readings: Reading[] = []
+  const counted = axis.byTheClock === true ? 'clocked' : 'count'
   for (const quantity of axis.read ?? QUANTITIES)
     for (const rung of rungs)
       readings.push({
@@ -337,7 +362,7 @@ export function readingsOf<T extends Span>(spans: readonly T[], axis: Axis<T>): 
   for (const rung of rungs)
     readings.push({
       name: `request bytes after ${spanOf(axis)} ${at(rung)}`,
-      kind: 'count',
+      kind: counted,
       unit: 'bytes',
       value: valueOf(rung, REQUEST_BYTES.of),
     })
@@ -351,7 +376,7 @@ export function readingsOf<T extends Span>(spans: readonly T[], axis: Axis<T>): 
   for (const share of shares(span => span.byParticipant))
     readings.push({
       name: `commits of ${spanOf(axis)} by ${share.name} ${at(top)}`,
-      kind: 'count',
+      kind: counted,
       unit: 'commits',
       value: share.value,
     })

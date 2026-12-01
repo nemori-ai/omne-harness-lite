@@ -80,7 +80,7 @@ afterEach(() => {
 })
 
 describe('serve: the release tree of doubles', () => {
-  it('the release tree of 129 real and 2 s0-double rows loads, accepts, stops on request and exits 0', async () => {
+  it('the release tree of 139 real and 2 s0-double rows loads, accepts, stops on request and exits 0', async () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'serve-release-')))
     try {
       const port = await freePort()
@@ -115,6 +115,11 @@ describe('serve: the release tree of doubles', () => {
         'schedule:real',
         'notification:real',
         'calendar-notification:real',
+        'schedule-notification:real',
+        'goal-notification:real',
+        'dispatch-notification:real',
+        'canvas-notification:real',
+        'mcp-notification:real',
         'media-storage-sql:real',
         'media-image:real',
         'media:real',
@@ -195,6 +200,7 @@ describe('serve: the release tree of doubles', () => {
         'goal:real',
         'goal-session:real',
         'schedule-session:real',
+        'notification-session:real',
         'goal-command:real',
         'goal-decisions:real',
         'system-extensions:real',
@@ -202,6 +208,9 @@ describe('serve: the release tree of doubles', () => {
         'canvas:real',
         'session-canvas:real',
         'media-canvas:real',
+        'drb:real',
+        'drb-session:real',
+        'drb-resources:real',
         'server-entry:real',
         'identity-access:real',
         'session-access:real',
@@ -214,6 +223,7 @@ describe('serve: the release tree of doubles', () => {
         'calendar-access:real',
         'schedule-access:real',
         'notification-access:real',
+        'drb-access:real',
         'media-access:real',
         'workspace-access:real',
         'tool-access:real',
@@ -224,6 +234,7 @@ describe('serve: the release tree of doubles', () => {
         'plugin-access:real',
         'plugin-host:real',
         'plugin-notification:real',
+        'plugin-outbound:real',
         'plugin-server:real',
         'plugin-storage:real',
         'page-bundle-access:real',
@@ -234,9 +245,9 @@ describe('serve: the release tree of doubles', () => {
         scope: 'serving',
         accepting: true,
         outcome: 'ready',
-        enabledRows: 131,
+        enabledRows: 142,
         barrierCalls: 1,
-        implementations: { real: 129, 'contract-double': 0, 's0-double': 2 },
+        implementations: { real: 140, 'contract-double': 0, 's0-double': 2 },
       })
       expect(run.of('shutdown-result')[0]).toMatchObject({ overall: 'settled' })
       expect(run.stderr).toEqual(['serve: stop requested: test: startup seen'])

@@ -13,6 +13,7 @@ import type {
   ScheduleCommands,
   ScheduleJobExecutor,
   ScheduleJobs,
+  ScheduleNoticeSink,
   ScheduleProgram,
   ScheduleQueries,
   ScheduleResultCarrier,
@@ -152,8 +153,10 @@ const carriersContract: Contract = Object.freeze({
   name: SCHEDULE_CARRIERS_POINT,
   title: '日程的成果与通知承接者',
   key: 'the carrier: its kind, then :ref when it names one',
-  gives: 'nothing: the item says that the carrier is here',
-  item: Object.freeze({ kind: 'data', fields: Object.freeze({ kind: 'string' }) }),
+  revision: 2,
+  gives:
+    'one event of a Job, to the carrier that tells people; nothing to the others: their item says that the carrier is here',
+  item: Object.freeze({ kind: 'effect', fields: Object.freeze({ kind: 'string' }) }),
   onError: 'a carrier put twice is not here: work that selects it is blocked as missing it',
   scopes: Object.freeze({
     only: 'deployment',
@@ -254,6 +257,18 @@ export class ScheduleCarriersService extends DeploymentPoint {
   register(carrier: ScheduleResultCarrier): void {
     const { kind, ref } = carrier
     this.putItem(SCHEDULE_CARRIERS_POINT, carrierKey(carrier), { kind, ref })
+  }
+
+  /** Puts the carrier that tells people: reminders are accepted while it is here, and the events of Jobs go to it. */
+  registerNotices(sink: ScheduleNoticeSink): void {
+    const item = { kind: 'notification', ref: null, hand: sink.hand, query: sink.query }
+    this.putItem(SCHEDULE_CARRIERS_POINT, 'notification', item)
+  }
+
+  notices(): ScheduleNoticeSink | undefined {
+    const item = this.one<Partial<ScheduleNoticeSink>>(SCHEDULE_CARRIERS_POINT, 'notification')
+    const { hand, query } = item ?? {}
+    return hand === undefined || query === undefined ? undefined : { hand, query }
   }
 
   has(carrier: ScheduleResultCarrier): boolean {

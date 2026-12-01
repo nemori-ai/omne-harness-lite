@@ -13,6 +13,11 @@ const TITLE: Readonly<Record<LoginMode, string>> = {
   register: '注册并登录',
 }
 
+const PENDING: Readonly<Record<LoginMode, string>> = {
+  'sign-in': '正在登录……',
+  register: '正在注册……',
+}
+
 export function LoginCard(props: { model: LoginModel }) {
   const { model } = props
   const form = useSyncExternalStore(model.subscribe, model.current)
@@ -21,6 +26,7 @@ export function LoginCard(props: { model: LoginModel }) {
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
+    if (form.pending) return
     const credentials = { loginIdentifier: loginIdentifier.trim(), credential }
     setLoginIdentifier('')
     setCredential('')
@@ -54,7 +60,6 @@ export function LoginCard(props: { model: LoginModel }) {
             value={loginIdentifier}
             onChange={event => setLoginIdentifier(event.target.value)}
             autoComplete="username"
-            disabled={form.pending}
           />
         </Field>
         <Field id="identity-login-credential" label="密码">
@@ -65,16 +70,21 @@ export function LoginCard(props: { model: LoginModel }) {
             value={credential}
             onChange={event => setCredential(event.target.value)}
             autoComplete={form.mode === 'register' ? 'new-password' : 'current-password'}
-            disabled={form.pending}
           />
         </Field>
         {form.error !== undefined ? (
-          <InlineNotice tone="danger" role="alert" still>
-            {form.error}
+          <InlineNotice tone={form.error.tone} role="alert" still>
+            {form.error.text}
           </InlineNotice>
         ) : null}
-        <Button type="submit" size="large" {...identityLoginSubmit.props} disabled={!ready}>
-          {form.pending ? '请稍候……' : TITLE[form.mode]}
+        <Button
+          type="submit"
+          size="large"
+          {...identityLoginSubmit.props}
+          disabled={!ready && !form.pending}
+          aria-busy={form.pending || undefined}
+        >
+          {form.pending ? PENDING[form.mode] : TITLE[form.mode]}
         </Button>
       </form>
     </section>

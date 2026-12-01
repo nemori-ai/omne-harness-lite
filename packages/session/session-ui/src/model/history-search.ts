@@ -139,7 +139,8 @@ export class HistorySearchStore {
     entry.asked += 1
     const turn = entry.asked
     if (content === null) return show(IDLE)
-    show({ kind: 'searching', ask, hits })
+    const shown = cursor === null && entry.view.kind !== 'idle' ? entry.view.hits : hits
+    show({ kind: 'searching', ask, hits: shown })
     const body = {
       tenant: owner,
       content,

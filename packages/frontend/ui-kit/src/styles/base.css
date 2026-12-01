@@ -155,7 +155,8 @@
     --tw-ring-offset-shadow: 0 0 #0000;
   }
 
-  [data-slot='input'][data-variant='line']:focus-visible {
+  [data-slot='input']:focus-visible,
+  [data-slot='textarea']:focus-visible {
     outline: none;
   }
 

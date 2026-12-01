@@ -48,7 +48,8 @@
 .goal-gap tr[data-open='no'] {
   color: var(--omne-ink-muted);
 }
-.goal-gap td.goal-gap-id {
+.goal-gap td.goal-gap-id,
+.goal-gap td.goal-gap-source {
   white-space: nowrap;
 }
 .goal-gap td.goal-gap-reading {

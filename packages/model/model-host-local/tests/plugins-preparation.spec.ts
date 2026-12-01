@@ -159,15 +159,22 @@ function stubFamily() {
       return { ok: budget }
     },
   }
+  const counts = { plan: 0 }
   return {
     released,
     faults,
+    counts,
     bindings: {
       async acquire(supplier: PreparationBinding['supplier']) {
         const binding: PreparationBinding = {
           supplier,
           rules: {
+            parameters: () => {
+              if (faults.planThrows) throw new Error('rule defect')
+              return { ok: [] }
+            },
             plan: ({ assembled }) => {
+              counts.plan += 1
               if (faults.planThrows) throw new Error('rule defect')
               return {
                 ok: {
@@ -424,6 +431,19 @@ it('serves modelRequestPreparation with no runtime and no network, and forms the
     assembled: assembledOf(fixed),
   })
   expect(prepared).toEqual({ ok: fixed })
+})
+
+it('forms the request from the parameters of the rules, without projecting the messages', async () => {
+  const { ctx, family } = await loaded()
+  const fixed = requestWith(THREE)
+  const prepared = await ctx.modelRequestPreparation.prepare({
+    ...access,
+    profile: PROFILE,
+    required: REQUIRED,
+    assembled: assembledOf(fixed),
+  })
+  expect(prepared).toEqual({ ok: fixed })
+  expect(family.counts.plan).toBe(0)
 })
 
 it('refuses a profile that cannot serve the input before it takes a lease', async () => {

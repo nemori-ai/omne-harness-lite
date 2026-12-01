@@ -221,6 +221,27 @@ describe('窗口里的笺：什么时候收，收了字还在', () => {
     stillThere()
   })
 
+  it('焦点在笺里时按在笺外不是控件的地方：收起，焦点回到开它的元素并留在那里', async () => {
+    await written()
+    act(() => field().focus())
+    act(() => void fireEvent.pointerDown(document.body))
+    expect(open()).toBe(false)
+    expect(document.activeElement).toBe(opener())
+    expect(fireEvent.mouseDown(document.body)).toBe(false)
+    expect(fireEvent.mouseDown(document.body)).toBe(true)
+  })
+
+  it('焦点在笺里时按在笺外的控件上：收起，焦点交给那个控件，不拉回开它的元素', async () => {
+    await written()
+    const other = document.body.appendChild(document.createElement('button'))
+    act(() => field().focus())
+    act(() => void fireEvent.pointerDown(other))
+    expect(open()).toBe(false)
+    expect(document.activeElement).not.toBe(opener())
+    expect(fireEvent.mouseDown(other)).toBe(true)
+    other.remove()
+  })
+
   it('按在笺里、开它的元素上、「说给谁」的弹层上：不算之外', async () => {
     await written()
     act(() => void fireEvent.pointerDown(field()))

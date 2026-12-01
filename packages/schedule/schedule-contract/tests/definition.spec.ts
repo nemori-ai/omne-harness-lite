@@ -28,7 +28,6 @@ const purpose = {
   catchUp: { kind: 'none' },
   overlap: 'skip',
   misfire: { kind: 'lapse' },
-  notifications: [],
 }
 const definition = {
   label: '测试',
@@ -129,7 +128,7 @@ describe('complete schedule definitions', () => {
     expect(ScheduleDefinitionSchema.safeParse({ ...definition, purpose: reminder }).success).toBe(
       true,
     )
-    for (const field of ['work', 'scope', 'catchUp', 'notifications'])
+    for (const field of ['work', 'scope', 'catchUp'])
       expect(
         ScheduleDefinitionSchema.safeParse({
           ...definition,
@@ -180,15 +179,6 @@ describe('reminder content boundaries', () => {
           content,
           admissionPolicy: 'reminder-window-v1',
           overlap: 'parallel',
-        },
-      }).success,
-    ).toBe(valid)
-    expect(
-      ScheduleDefinitionSchema.safeParse({
-        ...definition,
-        purpose: {
-          ...purpose,
-          notifications: [{ event: 'started', content, target: { kind: 'owner' } }],
         },
       }).success,
     ).toBe(valid)

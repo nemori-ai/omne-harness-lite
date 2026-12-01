@@ -6,19 +6,25 @@ import {
   PageColumn,
   PageHeader,
   RetryIcon,
+  NoticeLine,
 } from '@omne-harness/ui-kit'
-import type { JSX } from 'react'
+import type { Reader } from '@omne-harness/shell-contract'
+import { useId, useRef, type JSX } from 'react'
 import type { CardsDriver } from '../model/cards-driver.ts'
 import type { CardsHub } from '../model/cards-hub.ts'
-import { groupOf, type Live, type State } from '../model/cards-machine.ts'
+import type { SessionTitles } from '../model/session-titles.ts'
+import { groupOf, sheetOf, type Live, type Recorded, type State } from '../model/cards-machine.ts'
 import { CardArea } from './card-area.tsx'
-import { NoticeLine } from './notice.tsx'
+import { useFocusHandoff } from './handoff.ts'
+import { groupTitle, NO_TITLES, useSessionTitles } from './session-names.ts'
+import { ReceiptLines, useReceipts } from './receipts.tsx'
 import { useCards, useTenant } from './use-cards.ts'
 import { humanInterventionPage, humanInterventionPageGroup } from '../parts.ts'
 
 export type DecisionsPageProps = Readonly<{
   hub: CardsHub
   tenant: string
+  titles?: Reader<SessionTitles>
 }>
 
 export function DecisionsPage(props: DecisionsPageProps): JSX.Element {
@@ -26,19 +32,30 @@ export function DecisionsPage(props: DecisionsPageProps): JSX.Element {
   if (tenant === undefined)
     return (
       <PageColumn className="hitl-decisions" {...humanInterventionPage.props}>
-        <NoticeLine notice={{ kind: 'refused', text: '外壳给的租户读不懂，这一页不能工作。' }} />
+        <NoticeLine
+          notice={{ kind: 'refused', text: '读不出当前账户，这一页打不开。重新登录再试。' }}
+        />
       </PageColumn>
     )
-  return <Decisions hub={props.hub} tenant={tenant} />
+  return <Decisions hub={props.hub} tenant={tenant} titles={props.titles} />
 }
 
-function Decisions({ hub, tenant }: { readonly hub: CardsHub; readonly tenant: TenantId }) {
+function Decisions({
+  hub,
+  tenant,
+  titles,
+}: {
+  readonly hub: CardsHub
+  readonly tenant: TenantId
+  readonly titles: Reader<SessionTitles> | undefined
+}) {
   const { driver, state } = useCards(hub, tenant)
+  const heading = useId()
   return (
     <PageColumn className="hitl-decisions" {...humanInterventionPage.props}>
-      <PageHeader title="待你决定" description="Agent 提的问题、要你批准的动作" />
+      <PageHeader title="待你决定" titleId={heading} description="Agent 提的问题、要你批准的动作" />
       <LiveLine live={state.live} />
-      <Body state={state} driver={driver} />
+      <Body state={state} driver={driver} heading={heading} tenant={tenant} titles={titles} />
     </PageColumn>
   )
 }
@@ -58,21 +75,54 @@ function LiveLine({ live }: { readonly live: Live }) {
   return null
 }
 
-const SHOWN_SESSION = 12
-
-function groupTitle(group: string): string {
-  if (group === '') return '不属于会话的问题'
-  return `会话 ${group.length > SHOWN_SESSION ? `${group.slice(0, SHOWN_SESSION)}…` : group}`
-}
-
-function groupsOf(state: State): string[] {
-  const order = [...state.entries.map(entry => entry.item), ...state.closed.map(c => c.item)]
+function groupsOf(state: State, receipts: readonly Recorded[]): string[] {
+  const order = [
+    ...state.entries.map(entry => entry.item),
+    ...state.closed.map(c => c.item),
+    ...state.recorded.map(held => held.item),
+    ...receipts.map(held => held.item),
+  ]
   return [...new Set(order.map(groupOf))]
 }
 
-function Body({ state, driver }: { readonly state: State; readonly driver: CardsDriver }) {
+/** A group keeps the place it had on the page while its paper turns into receipts; new groups come last. */
+function inPlace(groups: readonly string[], before: readonly string[]): string[] {
+  const at = new Map(before.map((group, index) => [group, index]))
+  return groups
+    .map((group, index) => ({ group, rank: at.get(group) ?? before.length + index }))
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ group }) => group)
+}
+
+/** The page heading takes the focus when no paper is left to take it. */
+function focusHeading(heading: string): void {
+  const title = document.getElementById(heading)
+  if (title === null) return
+  title.tabIndex = -1
+  title.focus({ preventScroll: true })
+}
+
+function Body({
+  state,
+  driver,
+  heading,
+  tenant,
+  titles,
+}: {
+  readonly state: State
+  readonly driver: CardsDriver
+  readonly heading: string
+  readonly tenant: TenantId
+  readonly titles: Reader<SessionTitles> | undefined
+}) {
   const read = state.read
-  const groups = groupsOf(state)
+  const receipts = useReceipts(state)
+  const order = useRef<readonly string[]>([])
+  const groups = inPlace(groupsOf(state, receipts), order.current)
+  order.current = [...order.current, ...groups.filter(group => !order.current.includes(group))]
+  const named = useSessionTitles(titles ?? NO_TITLES, tenant, groups)
+  const host = useRef<HTMLDivElement>(null)
+  useFocusHandoff(host, () => focusHeading(heading))
   return (
     <>
       {read.kind === 'failed' ? (
@@ -87,19 +137,30 @@ function Body({ state, driver }: { readonly state: State; readonly driver: Cards
         />
       ) : null}
       {groups.length > 0 ? (
-        <div className="hitl-groups">
-          {groups.map(group => (
-            <section
-              key={group}
-              className="hitl-group"
-              {...humanInterventionPageGroup.props}
-              role="region"
-              aria-label={groupTitle(group)}
-            >
-              <h3 className="hitl-group-title">{groupTitle(group)}</h3>
-              <CardArea driver={driver} state={state} group={group} />
-            </section>
-          ))}
+        <div className="hitl-groups" ref={host}>
+          {groups.map(group => {
+            const sheet = sheetOf(state, group)
+            const left =
+              sheet.entries.length + sheet.closed.length + sheet.recorded.length === 0
+                ? receipts.filter(held => groupOf(held.item) === group)
+                : []
+            return (
+              <section
+                key={group}
+                className="hitl-group"
+                {...humanInterventionPageGroup.props}
+                role="region"
+                aria-label={groupTitle(group, named)}
+              >
+                <h3 className="hitl-group-title">{groupTitle(group, named)}</h3>
+                {left.length > 0 ? (
+                  <ReceiptLines receipts={left} />
+                ) : (
+                  <CardArea driver={driver} state={state} group={group} />
+                )}
+              </section>
+            )
+          })}
         </div>
       ) : read.kind === 'read' ? (
         <EmptyState icon={AwaitingIcon} title="待答的问题会在这里等你。" />

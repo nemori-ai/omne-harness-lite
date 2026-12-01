@@ -23,11 +23,24 @@ export function createModelChoiceAsk(): ModelChoiceAsk {
 }
 
 export const ModelChoiceAskContext = createContext<ModelChoiceAsk | null>(null)
+export const PermissionChoiceAskContext = createContext<ModelChoiceAsk | null>(null)
 
 const NEVER = () => () => undefined
 
 export function useModelChoiceAsked(session: string, act: () => void): void {
-  const ask = useContext(ModelChoiceAskContext)
+  useChoiceAsked(ModelChoiceAskContext, session, act)
+}
+
+export function usePermissionChoiceAsked(session: string, act: () => void): void {
+  useChoiceAsked(PermissionChoiceAskContext, session, act)
+}
+
+function useChoiceAsked(
+  context: typeof ModelChoiceAskContext,
+  session: string,
+  act: () => void,
+): void {
+  const ask = useContext(context)
   const count = useSyncExternalStore(ask?.subscribe ?? NEVER, () => ask?.count(session) ?? 0)
   const seen = useRef(count)
   useEffect(() => {

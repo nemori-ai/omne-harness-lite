@@ -61,7 +61,9 @@ describe('the release grant table', () => {
     expect(Object.keys(MAINTENANCE_GRANTS).sort()).toEqual([
       'agent-host',
       'dispatch',
+      'drb',
       'goal',
+      'notification',
       'schedule',
       'sessionPrincipals.maintainer',
       'tenant-domain-scanner',
@@ -90,6 +92,10 @@ describe('the release grant table', () => {
       'session-input',
       'input-fate',
     ])
+  })
+
+  it('gives DRB the one purpose of listing the sessions of a tenant, and nothing else', () => {
+    expect(MAINTENANCE_GRANTS.drb.purposes).toEqual(['session-directory'])
   })
 
   it('gives the tool residency principal resident-references only', () => {
@@ -256,6 +262,9 @@ describe('the holder projection', () => {
     ])
     expect(projection[SESSION_MAINTAINER_COMPONENT]).toEqual([
       { table: 'session', operation: 'pending', purpose: 'pending-sessions' },
+    ])
+    expect(projection.drb).toEqual([
+      { table: 'session', operation: 'directory.list', purpose: 'session-directory' },
     ])
   })
 })

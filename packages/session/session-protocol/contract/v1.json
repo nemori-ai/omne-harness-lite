@@ -1,11 +1,11 @@
 {
   "digests": {
-    "1": "sha256:e7a3729c5efd373af845eabe7f0e7cba8997d81afdecbc3d79b37ddb8d813417",
-    "2": "sha256:46c6ac16c84ea1202c0a6c70b43a9ec65d6811c9aa553e456d8f502779da8eaa",
-    "3": "sha256:b51f99c77214ad84d43653673cc3a107eb5ad7bd39982e78dbd84c2779123f76",
-    "4": "sha256:50b9c0c46734022478ad91cdbff98ad5440ec49c318fde0e22f4d2a65c5d6c64",
-    "5": "sha256:57e5960bdcdc38fa54a24baf03e0b825d86bfc41f85159481166119de8639055",
-    "6": "sha256:2eaea3378e782152e94fd28f8540acb094ee5dc5bf8288ffae3476c21b72a817"
+    "1": "sha256:331c802527e372038a5c009e7ff2d26b06d995490d7af32a2d9c71fc6c4a1695",
+    "2": "sha256:728257bcea09bea1597f7501e1738495abb4fa3deff4b0e84ec7bbe8ff70df87",
+    "3": "sha256:98eed5eb7f6b2d57026643083ad51dec7311968faceea71ab03e8b4de143905a",
+    "4": "sha256:a1923f6d738f19e27907812fcedd073c25428d0d845080c7cfacbe03b4288ff2",
+    "5": "sha256:8f606953f7a02be45c5a9e0bc9ac1363f51b34914fd13b4dcb45c1dba8e68892",
+    "6": "sha256:616e693488003b8309c23634229dab5bb6b94efe8420fa4a54d5e8a24ed6f455"
   },
   "major": 1,
   "name": "session",
@@ -717,22 +717,53 @@
                 "kind": "string"
               }
             },
-            "workspace": {
+            "resource": {
               "optional": true,
               "rule": {
-                "fields": {
-                  "instance": {
-                    "rule": {
-                      "kind": "text"
-                    }
+                "kind": "one-of",
+                "rules": [
+                  {
+                    "fields": {
+                      "instance": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "kind": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "workspace"
+                          ]
+                        }
+                      },
+                      "workspace": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
                   },
-                  "workspace": {
-                    "rule": {
-                      "kind": "text"
-                    }
+                  {
+                    "fields": {
+                      "drb": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "kind": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "drb"
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
                   }
-                },
-                "kind": "object"
+                ]
               }
             }
           },
@@ -2476,6 +2507,159 @@
           }
         }
       },
+      "read-resource-selection": {
+        "body": {
+          "fields": {
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "directory": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "text"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "reason": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "text"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "resource": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "one-of",
+                      "rules": [
+                        {
+                          "fields": {
+                            "instance": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "kind": {
+                              "rule": {
+                                "kind": "literal",
+                                "values": [
+                                  "workspace"
+                                ]
+                              }
+                            },
+                            "workspace": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        },
+                        {
+                          "fields": {
+                            "drb": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "kind": {
+                              "rule": {
+                                "kind": "literal",
+                                "values": [
+                                  "drb"
+                                ]
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
+              "revision": {
+                "rule": {
+                  "kind": "string"
+                }
+              },
+              "roots": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "directory": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "member": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              },
+              "state": {
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "default",
+                    "attached",
+                    "drb",
+                    "unusable"
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          }
+        }
+      },
       "read-waiting": {
         "body": {
           "fields": {
@@ -2710,107 +2894,6 @@
                     "kind": "object"
                   },
                   "kind": "array"
-                }
-              }
-            },
-            "kind": "object"
-          }
-        }
-      },
-      "read-workspace-selection": {
-        "body": {
-          "fields": {
-            "session": {
-              "rule": {
-                "kind": "session"
-              }
-            },
-            "tenant": {
-              "rule": {
-                "kind": "tenant"
-              }
-            }
-          },
-          "kind": "object"
-        },
-        "countsAsAccess": true,
-        "effect": "read",
-        "identity": "login",
-        "limit": "small",
-        "outcomes": {
-          "basis-unavailable": true,
-          "denied": true,
-          "not-found": {
-            "fields": {},
-            "kind": "object"
-          },
-          "protocol-rejected": true,
-          "succeeded": {
-            "fields": {
-              "directory": {
-                "rule": {
-                  "kind": "one-of",
-                  "rules": [
-                    {
-                      "kind": "text"
-                    },
-                    {
-                      "kind": "null"
-                    }
-                  ]
-                }
-              },
-              "reason": {
-                "rule": {
-                  "kind": "one-of",
-                  "rules": [
-                    {
-                      "kind": "text"
-                    },
-                    {
-                      "kind": "null"
-                    }
-                  ]
-                }
-              },
-              "revision": {
-                "rule": {
-                  "kind": "string"
-                }
-              },
-              "state": {
-                "rule": {
-                  "kind": "literal",
-                  "values": [
-                    "default",
-                    "attached",
-                    "unusable"
-                  ]
-                }
-              },
-              "workspace": {
-                "rule": {
-                  "kind": "one-of",
-                  "rules": [
-                    {
-                      "fields": {
-                        "instance": {
-                          "rule": {
-                            "kind": "text"
-                          }
-                        },
-                        "workspace": {
-                          "rule": {
-                            "kind": "text"
-                          }
-                        }
-                      },
-                      "kind": "object"
-                    },
-                    {
-                      "kind": "null"
-                    }
-                  ]
                 }
               }
             },
@@ -3621,12 +3704,68 @@
           "unknown": true
         }
       },
-      "select-workspace": {
+      "select-resource": {
         "body": {
           "fields": {
             "controlId": {
               "rule": {
                 "kind": "text"
+              }
+            },
+            "resource": {
+              "rule": {
+                "kind": "one-of",
+                "rules": [
+                  {
+                    "kind": "one-of",
+                    "rules": [
+                      {
+                        "fields": {
+                          "instance": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "kind": {
+                            "rule": {
+                              "kind": "literal",
+                              "values": [
+                                "workspace"
+                              ]
+                            }
+                          },
+                          "workspace": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      },
+                      {
+                        "fields": {
+                          "drb": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "kind": {
+                            "rule": {
+                              "kind": "literal",
+                              "values": [
+                                "drb"
+                              ]
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "null"
+                  }
+                ]
               }
             },
             "session": {
@@ -3637,31 +3776,6 @@
             "tenant": {
               "rule": {
                 "kind": "tenant"
-              }
-            },
-            "workspace": {
-              "rule": {
-                "kind": "one-of",
-                "rules": [
-                  {
-                    "fields": {
-                      "instance": {
-                        "rule": {
-                          "kind": "text"
-                        }
-                      },
-                      "workspace": {
-                        "rule": {
-                          "kind": "text"
-                        }
-                      }
-                    },
-                    "kind": "object"
-                  },
-                  {
-                    "kind": "null"
-                  }
-                ]
               }
             }
           },
@@ -3693,7 +3807,8 @@
                   "kind": "literal",
                   "values": [
                     "not-permitted",
-                    "instance-unavailable"
+                    "instance-unavailable",
+                    "not-in-use"
                   ]
                 }
               }

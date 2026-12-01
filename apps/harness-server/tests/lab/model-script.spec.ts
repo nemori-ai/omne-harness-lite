@@ -156,16 +156,18 @@ describe('the text a script generates', () => {
     expect(fittingStep(SCRIPT, asked(JSON.stringify({ questions: {} })))).toBeNull()
   })
 
-  it('refuses a step that both says and generates, or names text of no size', () => {
+  it('refuses a step that both says and generates, that only reasons, or names text of no size', () => {
     const step = (given: object) => JSON.stringify({ steps: [{ when: {}, ...given }] })
     expect(() => parseModelScript(step({ say: 'a', text: { seed: 1, bytes: 10 } }))).toThrow(
-      /one of the three/u,
+      /does not both say and generate/u,
     )
     expect(() => parseModelScript(step({ text: { seed: 1, bytes: 0 } }))).toThrow(/model script/u)
     expect(() => parseModelScript(step({ call: [] }))).toThrow(/model script/u)
     expect(() => parseModelScript(step({ reasoning: { seed: 1, bytes: 10 } }))).toThrow(
-      /one of the three/u,
+      /does not both say and generate/u,
     )
+    const both = { say: 'a', call: [{ id: 'call_a', tool: 'Files', arguments: {} }] }
+    expect(parseModelScript(step(both)).steps).toHaveLength(1)
   })
 })
 
@@ -281,8 +283,174 @@ describe('a model script of the lab assembly', () => {
 
   it('says where a script is wrong and what a step may be', () => {
     expect(() => parseModelScript('{"steps":[{"when":{},"say":"a"},{"when":{}}]}')).toThrow(
-      /a step says a sentence \(say\), says generated text \(text\) or calls tools \(call\), one of the three[\s\S]*steps\[1\]/u,
+      /a step says a sentence \(say\) or generated text \(text\), calls tools \(call\), or says and then calls[\s\S]*steps\[1\]/u,
     )
+  })
+})
+
+const pad = (value: number): string => String(value).padStart(4, '0')
+const roundMark = (round: number): string => `lm_r${pad(round)}`
+const callMark = (round: number, step: number, call: number): string =>
+  `${roundMark(round)}_s${pad(step)}_c${pad(call)}`
+const callsOf = (round: number, step: number, count: number) =>
+  Array.from({ length: count }, (_, at) => ({
+    id: callMark(round, step, at + 1),
+    tool: 'Files',
+    arguments: { command: 'list', params: {} },
+  }))
+type Shape = readonly (readonly number[])[]
+const closing = (round: number) => ({ say: `finished round ${String(round)}` })
+
+function byRules(shape: Shape): ModelScript {
+  const steps: object[] = []
+  shape.forEach((counts, at) => {
+    const round = at + 1
+    counts.forEach((count, index) => {
+      const step = index + 1
+      const before = step === 1 ? roundMark(round) : callMark(round, step - 1, 1)
+      steps.push({
+        when: { has: [before], lacks: [callMark(round, step, 1)] },
+        call: callsOf(round, step, count),
+      })
+    })
+    const last = counts.length === 0 ? roundMark(round) : callMark(round, counts.length, 1)
+    steps.push({ when: { has: [last], lacks: [roundMark(round + 1)] }, ...closing(round) })
+  })
+  return parseModelScript(JSON.stringify({ steps: steps.reverse() }))
+}
+
+function byFollow(shape: Shape): ModelScript {
+  const after: Record<string, object> = {}
+  shape.forEach((counts, at) => {
+    const round = at + 1
+    const answerOf = (step: number) =>
+      step > counts.length ? closing(round) : { call: callsOf(round, step, counts[step - 1] ?? 1) }
+    after[roundMark(round)] = answerOf(1)
+    counts.forEach((count, index) => {
+      for (let call = 1; call <= count; call += 1)
+        after[callMark(round, index + 1, call)] = answerOf(index + 2)
+    })
+  })
+  return parseModelScript(JSON.stringify({ steps: [], follow: { prefix: 'lm_', after } }))
+}
+
+function seeded(seed: number): (below: number) => number {
+  let state = (seed * 2654435761 + 1) >>> 0
+  return below => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state % below
+  }
+}
+
+describe('a script that answers by the last mark of a request (follow)', () => {
+  const FOLLOW = parseModelScript(
+    JSON.stringify({
+      steps: [{ when: { has: ['Summarize'] }, text: { seed: 9, bytes: 40 } }],
+      follow: {
+        prefix: 'lm_',
+        after: {
+          lm_r0001: { call: callsOf(1, 1, 2) },
+          lm_r0001_s0001_c0001: { say: 'done' },
+          lm_r0001_s0001_c0002: { say: 'done' },
+        },
+      },
+    }),
+  )
+  const contentOf = (script: ModelScript, body: string): unknown =>
+    (
+      frames(scriptedAnswer(script, asked(body)).body) as {
+        choices: { delta: Record<string, unknown> }[]
+      }[]
+    )[0]?.choices[0]?.delta
+
+  it('answers with the entry of the mark that comes last in the request, whichever call of the step it is', () => {
+    expect(Object.keys(contentOf(FOLLOW, chat('please work lm_r0001')) ?? {})).toEqual([
+      'tool_calls',
+    ])
+    for (const last of ['lm_r0001_s0001_c0001', 'lm_r0001_s0001_c0002'])
+      expect(contentOf(FOLLOW, chat('please work lm_r0001', 'lm_r0001_s0001_c0002', last))).toEqual(
+        { content: 'done' },
+      )
+  })
+
+  it('passes over a word that begins like a mark and is not in the table', () => {
+    expect(contentOf(FOLLOW, chat('lm_r0001_s0001_c0001', 'see lm_other and lm_r0001x'))).toEqual({
+      content: 'done',
+    })
+    expect(contentOf(FOLLOW, chat('lm_other only'))).toEqual({
+      content: 'model script: no step fits this request',
+    })
+  })
+
+  it('lets a rule of steps answer first, and numbers its own entries after the rules', () => {
+    const summary = chat('lm_r0001', 'Summarize the conversation')
+    expect(contentOf(FOLLOW, summary)).toEqual({ content: generatedText(9, 40) })
+    expect(fittingStep(FOLLOW, asked(summary))).toBe(0)
+    expect(fittingStep(FOLLOW, asked(chat('lm_r0001')))).toBe(1)
+    expect(fittingStep(FOLLOW, asked(chat('lm_r0001', 'lm_r0001_s0001_c0002')))).toBe(3)
+    expect(fittingStep(FOLLOW, asked(chat('nothing')))).toBeNull()
+  })
+
+  it('refuses a table with a mark that does not begin with the prefix or holds a character a mark cannot', () => {
+    const table = (after: object) => JSON.stringify({ steps: [], follow: { prefix: 'lm_', after } })
+    expect(() => parseModelScript(table({ mk_1: { say: 'a' } }))).toThrow(
+      /every mark of follow begins with its prefix/u,
+    )
+    expect(() => parseModelScript(table({ 'lm_a-b': { say: 'a' } }))).toThrow(
+      /every mark of follow begins with its prefix/u,
+    )
+    expect(() => parseModelScript(table({ lm_1: { when: {}, say: 'a' } }))).toThrow(/model script/u)
+  })
+
+  it('answers every request of a random session as the rules of the same session do, also when only the tail of the history is left', () => {
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const next = seeded(seed)
+      const shape = Array.from({ length: 1 + next(4) }, () =>
+        Array.from({ length: next(6) }, () => 1 + next(3)),
+      )
+      const rules = byRules(shape)
+      const follow = byFollow(shape)
+      let history: string[] = []
+      const same = (): void => {
+        const kept = next(3) === 0 ? history.slice(-1) : history
+        const body = chat(...kept)
+        expect(scriptedAnswer(follow, asked(body)).body, `seed ${String(seed)}`).toBe(
+          scriptedAnswer(rules, asked(body)).body,
+        )
+      }
+      shape.forEach((counts, at) => {
+        const round = at + 1
+        history = [...history, `please work ${roundMark(round)}`]
+        counts.forEach((count, index) => {
+          same()
+          const marks = callsOf(round, index + 1, count).map(call => call.id)
+          const turned = next(2) === 0 ? marks : [...marks].reverse()
+          history = [...history, turned.map(mark => `result of ${mark}`).join('\n')]
+        })
+        same()
+        history = [...history, closing(round).say]
+      })
+    }
+  })
+
+  it('says text and calls tools in one step: the text first, then the calls, and counts both', () => {
+    const steps = [
+      {
+        when: { has: ['both'] },
+        text: { seed: 2, bytes: 400 },
+        call: [{ id: 'call_b', tool: 'Files', arguments: { command: 'list' } }],
+      },
+    ]
+    const script = parseModelScript(JSON.stringify({ steps, usage: true }))
+    const sent = frames(scriptedAnswer(script, asked(chat('both'))).body) as {
+      choices: { delta: Record<string, unknown>; finish_reason?: string }[]
+      usage?: { completion_tokens: number }
+    }[]
+    expect(sent[0]?.choices[0]?.delta).toEqual({ content: generatedText(2, 400) })
+    expect(Object.keys(sent[1]?.choices[0]?.delta ?? {})).toEqual(['tool_calls'])
+    expect(sent[2]?.choices[0]?.finish_reason).toBe('tool_calls')
+    const called = JSON.stringify(steps[0]?.call[0]?.arguments)
+    expect(sent.at(-1)?.usage?.completion_tokens).toBe(100 + Math.ceil(called.length / 4))
   })
 })
 

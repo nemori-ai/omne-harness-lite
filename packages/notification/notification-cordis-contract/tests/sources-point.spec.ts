@@ -2,6 +2,8 @@ import { Context, type Fiber } from '@deepseek-ai/cordis'
 import { CATALOG, list, lockOver, standingOf, type Contract } from '@omne-harness/dynamis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import {
+  PULL_TROUBLES_KEY,
+  SOURCE_DOWN_TYPE,
   tenantIdSchema,
   type ChannelContribution,
   type SourceDeclaration,
@@ -25,11 +27,27 @@ const scopeOf = (tenant: string) => ['tenant', tenant]
 class Sources extends NotificationSourcesService {
   readonly lookup = (name: SourceDeclaration['name'], tenant: typeof T1) =>
     sourcesOn(this.tree, scopeOf).lookup(name, tenant)
+  registerFor(): () => void {
+    throw new Error('this point is put on for the deployment only here')
+  }
 }
 
 class Channels extends NotificationChannelsService {
   readonly lookup = (name: ChannelContribution['name'], tenant: typeof T1) =>
     channelsOn(this.tree, scopeOf).lookup(name, tenant)
+  readonly placeChanged = () => {}
+}
+
+const SOURCE_DOWN = {
+  name: SOURCE_DOWN_TYPE,
+  label: '信源断了',
+  description: '这个来源的拉取连续失败到了上限，它的新事件进不来。再拉到一次，这一条就没了。',
+  kind: { kind: 'standing', binding: PULL_TROUBLES_KEY },
+  subject: { presence: 'none', hint: '' },
+  subscribable: ['person', 'agent'],
+  nameable: [],
+  defaults: { person: 'strong', agent: 'off' },
+  external: false,
 }
 
 const source = (name: string, label = name): SourceDeclaration =>
@@ -92,12 +110,13 @@ describe('the point notification.sources', () => {
     const declared = list<Contract>(root.dynamis.registry(), CATALOG, null, [])
     if (declared.kind !== 'read') throw new Error('the catalog is not read')
     const point = declared.items.find(({ entry }) => entry.key === NOTIFICATION_SOURCES_POINT)
-    expect(point?.entry.item).toMatchObject({ tree: 'server', keys: 'public', revision: 3 })
+    expect(point?.entry.item).toMatchObject({ tree: 'server', keys: 'public', revision: 4 })
     expect(point?.entry.item).not.toHaveProperty('scopes')
     expect(point?.entry.item.item).toEqual({
-      kind: 'data',
+      kind: 'effect',
       fields: { name: 'string', label: 'string', types: 'array' },
     })
+    expect(point?.entry.item.caller).toEqual({ argument: 0, field: 'principal' })
     expect(keysOn(root)).toEqual([])
   })
 
@@ -195,6 +214,34 @@ describe('the point notification.sources', () => {
     expect(
       sources.list(T1).map(each => each.kind === 'registered' && each.declaration.name),
     ).toEqual(['notes.fine', 'owner.posts'])
+  })
+})
+
+const pull = async () => ({ events: [], cursor: null })
+
+describe('a source that pulls, as the point reads it', () => {
+  it("a tenant's source with a pull is read, and listed, with the standing type 信源断了 of the host", async () => {
+    const { tenantPuts, sources } = await world()
+    const due = {
+      name: 'due',
+      label: 'Due',
+      description: 'A note is due.',
+      kind: { kind: 'event' },
+      subject: { presence: 'none', hint: '' },
+      subscribable: ['person'],
+      nameable: [],
+      defaults: { person: 'strong', agent: 'off' },
+      external: false,
+    }
+    const pulling = { name: 'notes.feed', label: 'Feed', types: [due], pull, pullEveryMs: 60_000 }
+    await tenantPuts('feed', NOTIFICATION_SOURCES_POINT, 'notes.feed', pulling, T1).await()
+    const read = {
+      kind: 'registered',
+      declaration: { ...pulling, types: [due, SOURCE_DOWN] },
+    }
+    expect(sources.lookup(source('notes.feed').name, T1)).toEqual(read)
+    expect(sources.list(T1)).toEqual([read])
+    expect(sources.lookup(source('notes.feed').name, T2)).toEqual({ kind: 'absent' })
   })
 })
 

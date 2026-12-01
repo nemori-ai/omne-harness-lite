@@ -209,7 +209,7 @@ it(
         [second, 2],
         [first, 3],
       ] as const) {
-        await command(tree, ['select-workspace', '--session', session, ...target])
+        await command(tree, ['select-resource', '--session', session, ...target])
         await run(tree, session, ordinal)
       }
       expect(requests).toHaveLength(5)
@@ -281,8 +281,8 @@ it(
             () => existsSync(join(leaf, 'started')),
             Boolean,
           )
-          await command(tree, ['select-workspace', '--session', session, ...second])
-          await command(tree, ['select-workspace', '--session', session, ...first])
+          await command(tree, ['select-resource', '--session', session, ...second])
+          await command(tree, ['select-resource', '--session', session, ...first])
         } finally {
           writeFileSync(join(leaf, 'go'), '')
         }

@@ -5,7 +5,16 @@ import {
   PaperSpot,
   type PaperPoint,
 } from '@omne-harness/ui-kit'
-import { useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type JSX,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { canvasMark } from '../parts.ts'
 import { CANVAS_INTAKE, canvasIntake, type CanvasPlacing, type CanvasReference } from '../points.ts'
 import { inConflict, OneThing, type CanvasHost } from './element.tsx'
@@ -31,9 +40,46 @@ export type IntakeProps = Readonly<{
   close: () => void
 }>
 
+/** How far the spot moves to lie whole in the paper in view, kept off its edges as the status bar keeps off its start,
+ * and out of the room the status bar leaves the companion at its end (taken up from the bottom), the shorter way. */
+function useClearOfCorner(inner: RefObject<HTMLDivElement | null>): PaperPoint {
+  const [nudge, setNudge] = useState<PaperPoint>({ x: 0, y: 0 })
+  useLayoutEffect(() => {
+    const element = inner.current
+    const surface = element?.closest<HTMLElement>('.omne-paper-surface')
+    const status = surface?.parentElement?.querySelector<HTMLElement>('.omne-paper-status')
+    if (element == null || surface == null || status == null) return
+    const style = getComputedStyle(status)
+    const room = Number.parseFloat(style.paddingRight) || 0
+    const edge = Number.parseFloat(style.paddingLeft) || 0
+    const box = element.getBoundingClientRect()
+    const scale = box.width / element.offsetWidth
+    const view = surface.getBoundingClientRect()
+    const paper = {
+      left: view.left + edge,
+      top: view.top + edge,
+      right: view.right - edge,
+      bottom: view.bottom - edge,
+    }
+    let x = Math.max(paper.left - box.left, Math.min(0, paper.right - box.right))
+    let y = Math.max(paper.top - box.top, Math.min(0, paper.bottom - box.bottom))
+    const left = box.right + x - (paper.right - room)
+    const up = box.bottom + y - (paper.bottom - room)
+    if (room > 0 && left > 0 && up > 0) {
+      if (left <= up) x -= left
+      else y -= up
+    }
+    if (!Number.isFinite(scale) || !(scale > 0) || (Math.abs(x) < 0.5 && Math.abs(y) < 0.5)) return
+    setNudge(was => ({ x: was.x + x / scale, y: was.y + y / scale }))
+  })
+  return nudge
+}
+
 /** Where files were dropped: the intake put on `files` draws them; it stays while one did not go on the sheet. */
 export function IntakeSpot(props: IntakeProps): JSX.Element {
   const { host, scope, round, dropped, placeNear, close } = props
+  const inner = useRef<HTMLDivElement>(null)
+  const nudge = useClearOfCorner(inner)
   const [tally, setTally] = useState<Tally>({ asked: 0, answered: 0, why: undefined, done: false })
   const subject = useMemo(
     () => ({
@@ -73,20 +119,26 @@ export function IntakeSpot(props: IntakeProps): JSX.Element {
     )
   }
   return (
-    <PaperSpot at={dropped.at} className="canvas-intake" {...canvasMark.props}>
-      <OneThing again={round} fallback={fallback}>
-        {canvasIntake.draw(host, FILES, subject, fallback)}
-      </OneThing>
-      {tally.why === undefined ? null : (
-        <InlineNotice tone="caution" role="status">
-          {tally.why}
-        </InlineNotice>
-      )}
-      {tally.done ? (
-        <IconButton label="收起" size="icon-compact" onClick={close}>
-          <CloseIcon aria-hidden="true" />
-        </IconButton>
-      ) : null}
+    <PaperSpot
+      at={{ x: dropped.at.x + nudge.x, y: dropped.at.y + nudge.y }}
+      className="canvas-intake"
+      {...canvasMark.props}
+    >
+      <div ref={inner} className="canvas-intake-body">
+        <OneThing again={round} fallback={fallback}>
+          {canvasIntake.draw(host, FILES, subject, fallback)}
+        </OneThing>
+        {tally.why === undefined ? null : (
+          <InlineNotice tone="caution" role="status">
+            {tally.why}
+          </InlineNotice>
+        )}
+        {tally.done ? (
+          <IconButton label="收起" size="icon-compact" onClick={close}>
+            <CloseIcon aria-hidden="true" />
+          </IconButton>
+        ) : null}
+      </div>
     </PaperSpot>
   )
 }

@@ -7,7 +7,9 @@ import type {
   SqlMaterialCatalog,
   StorageCloseResult,
   StorageControl,
+  StorageSyncResult,
   StorageReadings,
+  StorageStatementCount,
 } from '@omne-harness/sql-contract'
 import { IDENTITY_PARTICIPANT } from '@omne-harness/identity-sql'
 import { StorageHostService } from '@omne-harness/sql-contract/cordis'
@@ -35,11 +37,31 @@ type FakeControl = StorageControl & {
   settled: number
 }
 
-const NOTHING: StorageReadings = { reads: [], commits: [], participants: [], queries: [] }
+const NOTHING: StorageReadings = {
+  reads: [],
+  commits: [],
+  participants: [],
+  queries: [],
+  syncs: [],
+}
+
+const STATEMENT: StorageStatementCount = {
+  domain: 'session',
+  owner: 'session',
+  sql: 'SELECT 1',
+  executed: 2,
+  micros: 90,
+  rows: 4,
+  changes: 0,
+  fullscanSteps: 0,
+  vmSteps: 21,
+  plan: ['SEARCH t USING INDEX t_idx (k=?)'],
+}
 
 function fakeControl(
   answer: () => Promise<StorageCloseResult>,
   counted: StorageReadings = NOTHING,
+  synced: StorageSyncResult = { kind: 'synced' },
 ): FakeControl {
   const control: FakeControl = {
     closes: [],
@@ -52,6 +74,7 @@ function fakeControl(
       control.settled += 1
     },
     readings: () => counted,
+    sync: () => Promise.resolve(synced),
   }
   return control
 }
@@ -231,8 +254,10 @@ describe('the readings of the host', () => {
           bytes: 900,
         },
       ],
-      participants: [{ domain: 'session', participant: 'session', committed: 2 }],
+      participants: [{ domain: 'session', participant: 'session', committed: 2, bytes: 800 }],
       queries: [{ domain: 'session', answered: 1, unknown: 0 }],
+      syncs: [{ domain: 'session', synced: 4, failed: 0 }],
+      statements: [STATEMENT],
     }
     host.attachControl(fakeControl(closed, counted))
     expect(host.readings()).toEqual(counted)
@@ -259,6 +284,34 @@ describe('the readings of the host', () => {
       host.attachControl(fakeControl(closed, { ...NOTHING, reads: [{ ...one, read: 4 }, other] })),
     ).toThrow(SupervisionRefused)
     expect(host.readings().reads).toEqual([{ ...one, read: 7 }, other])
+    expect(host.readings()).not.toHaveProperty('statements')
+  })
+
+  test('add up the statements of each domain, owner and text, keeping the plan seen first', async () => {
+    const { host } = await hostOn(expectedStorage)
+    const other = { ...STATEMENT, sql: 'SELECT 2', plan: ['SCAN t'] }
+    const elsewhere = [
+      { ...STATEMENT, owner: 'tool' },
+      { ...STATEMENT, domain: 'tool' },
+    ]
+    host.attachControl(fakeControl(closed, { ...NOTHING, statements: [STATEMENT] }))
+    expect(() =>
+      host.attachControl(
+        fakeControl(closed, {
+          ...NOTHING,
+          statements: [
+            { ...STATEMENT, executed: 1, micros: 45, rows: 2, vmSteps: 5, plan: ['later'] },
+            other,
+            ...elsewhere,
+          ],
+        }),
+      ),
+    ).toThrow(SupervisionRefused)
+    expect(host.readings().statements).toEqual([
+      { ...STATEMENT, executed: 3, micros: 90 + 45, rows: 4 + 2, vmSteps: 21 + 5 },
+      other,
+      ...elsewhere,
+    ])
   })
 })
 
@@ -364,5 +417,31 @@ describe('the close adapter (acceptance 5)', () => {
     host.closeLeases.release(lease)
     await runShutdown(registry, expectedStorage, 2000, monotonicClock)
     expect(() => host.closeLeases.admit('storage/1/writer/x/2')).toThrow()
+  })
+})
+
+describe('the sync of the host', () => {
+  test('is synced with no provider, and synced when every provider answers synced', async () => {
+    const { host } = await hostOn(expectedStorage)
+    expect(await host.sync()).toEqual({ kind: 'synced' })
+    host.attachControl(fakeControl(closed))
+    expect(await host.sync({ tenant: 't' })).toEqual({ kind: 'synced' })
+  })
+
+  test('is unknown when a provider answers unknown, and hands the tenant asked for to the provider', async () => {
+    const { host } = await hostOn(expectedStorage)
+    const asked: unknown[] = []
+    host.attachControl({
+      ...fakeControl(closed),
+      sync: input => {
+        asked.push(input)
+        return Promise.resolve({ kind: 'unknown', diagnostic: 'sync_failed' })
+      },
+    })
+    expect(await host.sync({ tenant: 'tenant-a' })).toEqual({
+      kind: 'unknown',
+      diagnostic: 'sync_failed',
+    })
+    expect(asked).toEqual([{ tenant: 'tenant-a' }])
   })
 })

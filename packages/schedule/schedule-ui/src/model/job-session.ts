@@ -24,11 +24,7 @@ export function deliveredOf(where: JobDetail['where']): readonly string[] | 'unr
   return where.account === null ? 'unread' : where.account.deliverables
 }
 
-export const DIRECT_PROVENANCE = '由一份直接发起的作业开启'
+export const DIRECT_PROVENANCE = '由一次直接发起的运行开启'
 /** The one line a session says of the Job of a schedule that opened it. */
 export const provenanceText = (label: string | null): string =>
-  `由日程「${label ?? '未命名'}」的作业开启`
-
-/** The step the work began at: the first one the executor took the Job at; undefined while none has. */
-export const beganAt = (events: JobDetail['events']): number | undefined =>
-  events.find(event => event.kind === 'taken')?.seq
+  label === null ? '由一份日程开启' : `由日程「${label}」开启`

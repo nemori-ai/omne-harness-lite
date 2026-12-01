@@ -4,6 +4,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { digestBytes, type PackageReader } from '@omne-harness/assets'
 import type { Placed } from '@omne-harness/assets-tools'
 import {
+  scopeRoots,
   withinScope,
   type FileEffect,
   type FilesScope,
@@ -65,10 +66,11 @@ export type Working = Readonly<{ path: string; files: FilesScope }>
 const named = (path: string): boolean => path !== '' && !path.includes('\0')
 
 async function allowed(scope: FilesScope, effect: FileEffect, real: string): Promise<boolean> {
-  const root = scope[effect]
-  if (root === undefined) return true
-  const inside = await realpath(root).catch(() => undefined)
-  return inside !== undefined && withinScope({ [effect]: inside }, effect, real)
+  const roots = scopeRoots(scope, effect)
+  if (roots === undefined) return true
+  const resolved = await Promise.all(roots.map(root => realpath(root).catch(() => undefined)))
+  const inside = resolved.filter(root => root !== undefined)
+  return withinScope({ [effect]: inside }, effect, real)
 }
 
 export async function directoryIn(

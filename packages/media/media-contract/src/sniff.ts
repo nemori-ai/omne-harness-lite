@@ -1,3 +1,4 @@
+import { OFFICE_MEDIA_TYPES, officePackageMatches } from './office.ts'
 import type { Modality } from './values.ts'
 
 type Signature = Readonly<{
@@ -32,7 +33,26 @@ function at(head: Uint8Array, offset: number, bytes: readonly number[]): boolean
 }
 
 /** The media types this group takes in. A type outside it is refused before any byte. */
-export const KNOWN_MEDIA_TYPES: readonly string[] = SIGNATURES.map(item => item.mediaType)
+const TEXT_TYPES = ['text/plain', 'text/markdown', 'text/html', 'text/csv', 'application/json']
+export const KNOWN_MEDIA_TYPES: readonly string[] = [
+  ...SIGNATURES.map(item => item.mediaType),
+  ...TEXT_TYPES,
+  ...OFFICE_MEDIA_TYPES,
+  'application/octet-stream',
+]
+
+export function matchesMediaType(mediaType: string, bytes: Uint8Array): boolean {
+  if (OFFICE_MEDIA_TYPES.includes(mediaType)) return officePackageMatches(mediaType, bytes)
+  if (mediaType === 'application/octet-stream') return true
+  if (!TEXT_TYPES.includes(mediaType)) return sniffMediaType(bytes) === mediaType
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    if (mediaType === 'application/json') JSON.parse(text)
+    return true
+  } catch {
+    return false
+  }
+}
 
 /** The media type the first bytes show, or null when they show none of the known types. */
 export function sniffMediaType(head: Uint8Array): string | null {

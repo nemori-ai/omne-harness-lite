@@ -17,9 +17,18 @@ export type {
   FacilityResult,
 } from './facility.ts'
 
-export { fileEffects, segmentsBelow, windowsPathSegments, withinScope } from './files-scope.ts'
+export {
+  fileEffects,
+  filesScopeKey,
+  scopeRootOf,
+  scopeRoots,
+  segmentsBelow,
+  windowsPathSegments,
+  withinScope,
+} from './files-scope.ts'
 export type {
   FileEffect,
+  FileRoots,
   FilesScope,
   ScopedFileOperation,
   WindowsPathRefusal,

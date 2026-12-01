@@ -20,7 +20,12 @@ import { recordDeclaration } from '../chat-completions/projection.ts'
 import type { FamilyMeter, GatewayField, ParameterTable } from '../chat-completions/vocabulary.ts'
 import { createResponsesDecoder } from './decoder.ts'
 import { toolJson } from './projection.ts'
-import { encodeResponses, planResponses, type ResponsesContext } from './request.ts'
+import {
+  encodeResponses,
+  planResponses,
+  responsesParameters,
+  type ResponsesContext,
+} from './request.ts'
 import type { ResponsesLimits, ResponsesRecord } from './vocabulary.ts'
 
 export type ResponsesBindingInput = Readonly<{
@@ -125,6 +130,8 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
     counting: meter.instance.basis,
     rules: Object.freeze({
       plan: (planInput: Parameters<typeof planResponses>[1]) => planResponses(context, planInput),
+      parameters: (planInput: Parameters<typeof planResponses>[1]) =>
+        responsesParameters(context, planInput),
     }),
     meter: meter.instance,
     endpoint: 'responses',

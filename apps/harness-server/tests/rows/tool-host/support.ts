@@ -27,6 +27,7 @@ import {
   type ToolContributionAuthority,
 } from '@omne-harness/tool-cordis-contract/cordis'
 import { principalIssuer, principalVerifier } from '../../../src/entry/principals.ts'
+import { storageSync } from '../../../src/entry/storage-host.ts'
 import {
   TOOL_RELEASE_REGISTRANT_KEY,
   createToolReleaseEntries,
@@ -94,6 +95,7 @@ export const TEST_CONSTRUCTION = Object.freeze({
   Schedules: { resultMaxBytes: 4096 },
   Jobs: { resultMaxBytes: 4096 },
   Notifications: { resultMaxBytes: 4096 },
+  DRB: { resultMaxBytes: 4096 },
   Canvas: { resultMaxBytes: 4096 },
   AppView: {
     resultMaxBytes: 4096,
@@ -215,6 +217,7 @@ export async function releaseFixture(
   await fixture.install(toolResidencyPrincipal)
   await fixture.install(entries.registrant)
   await fixture.install(entries.authority)
+  await fixture.install(storageSync)
   await fixture.root.plugin(DynamisService)
   await fixture.root.plugin({
     name: 'fixture-residency',

@@ -175,7 +175,7 @@ describe('assets-access row', () => {
           ['loop-extension', '拓展件'],
           ['mcp', 'MCP'],
           ['model-provider', '模型供应商'],
-          ['plugin', 'Plugin'],
+          ['plugin', '插件'],
           ['prompt', '提示词命令'],
           ['skill', '技能'],
           ['skin', '皮肤'],

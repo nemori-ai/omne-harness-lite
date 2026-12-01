@@ -22,7 +22,10 @@
   },
   "files": [
     "dist",
-    "src/view/media-ui.css"
+    "src/view/media-ui.css",
+    "src/view/worksheet-reader.css",
+    "src/view/word-reader.css",
+    "src/view/slide-reader.css"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
@@ -40,6 +43,16 @@
     "@omne-harness/sdk": "workspace:*",
     "@omne-harness/shell-contract": "workspace:*",
     "@omne-harness/ui-kit": "workspace:*",
+    "@office-kit/pptx": "catalog:",
+    "@office-kit/pptx-preview": "catalog:",
+    "docx-preview": "catalog:",
+    "fflate": "catalog:",
+    "xlsx": "catalog:",
+    "hast-util-from-html": "catalog:",
+    "hast-util-sanitize": "catalog:",
+    "hast-util-to-html": "catalog:",
+    "marked": "catalog:",
+    "unpdf": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },

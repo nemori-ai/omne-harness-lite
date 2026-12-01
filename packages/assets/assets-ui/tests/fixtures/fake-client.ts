@@ -37,6 +37,7 @@ const OPERATIONS: readonly Operation[] = [
   'describe-category',
   'list-assets',
   'describe-asset',
+  'describe-asset-portrait',
   'create-asset',
   'begin-asset-upload',
   'append-asset-upload',

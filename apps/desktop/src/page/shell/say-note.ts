@@ -115,11 +115,14 @@ function phrased(phrases: readonly SayPhrase[]) {
   return shown.length > 0 ? { phrases: shown } : {}
 }
 
-function fateOf(outcome: SayOutcome | undefined): NoteFate {
+function fateOf(outcome: SayOutcome | undefined, to: NoteTo): NoteFate {
   if (outcome?.kind === 'sent') return { kind: 'accepted' }
   if (outcome?.kind === 'failed') return { kind: 'failed', reason: String(outcome.reason) }
-  return { kind: 'unknown' }
+  return to.kind === 'target' ? { kind: 'unknown', openable: true } : { kind: 'unknown' }
 }
+
+const sameTo = (a: NoteTo | undefined, b: NoteTo | undefined): boolean =>
+  a?.kind === b?.kind && (a?.kind !== 'target' || b?.kind !== 'target' || a.key === b.key)
 
 function defaultTo({ chosen, read }: Draft): NoteTo {
   const known = (to: NoteTo) => to.kind === 'new' || read?.targets?.some(t => t.key === to.key)
@@ -206,9 +209,15 @@ class Note implements ShellNote {
 
   public write(words: string, chosen: NoteTo | undefined): void {
     const { draft } = this
+    const next = words !== draft.words || !sameTo(chosen, draft.chosen)
     draft.words = words
     draft.chosen = chosen
     if (draft.fate?.kind === 'failed' || draft.fate?.kind === 'unknown') draft.fate = null
+    if (draft.fate?.kind === 'accepted' && next) {
+      draft.fate = null
+      this.stopReply()
+      draft.reply = undefined
+    }
     this.changed()
   }
 
@@ -313,17 +322,19 @@ class Note implements ShellNote {
     const said = sayOnce(item, this.tenant, to, words, handed)
     const there = draft.pictures.map(picture => picture.id)
     const settle = (outcome: SayOutcome | undefined) =>
-      this.settled(draft, outcome, { saying, there, item })
+      this.settled(draft, outcome, { saying, there, item, to })
     void said.catch(() => undefined).then(settle)
   }
 
   private settled(
     draft: Draft,
     outcome: SayOutcome | undefined,
-    sent: Readonly<{ saying: Saying; there: readonly string[]; item: SayItem }>,
+    sent: Readonly<{ saying: Saying; there: readonly string[]; item: SayItem; to: NoteTo }>,
   ): void {
     if (this.draft !== draft) return
-    draft.fate = fateOf(outcome)
+    draft.fate = fateOf(outcome, sent.to)
+    if (outcome === undefined || outcome.kind === 'unknown')
+      draft.sent = sent.to.kind === 'target' ? sent.to.key : undefined
     if (outcome?.kind !== 'failed')
       draft.pictures = draft.pictures.filter(picture => !sent.there.includes(picture.id))
     if (outcome?.kind === 'sent') this.accepted(draft, outcome, sent.saying, sent.item)

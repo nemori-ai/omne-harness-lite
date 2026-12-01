@@ -318,6 +318,7 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
       Schedules: { resultMaxBytes: 65_536 },
       Jobs: { resultMaxBytes: 65_536 },
       Notifications: { resultMaxBytes: 65_536 },
+      DRB: { resultMaxBytes: 65_536 },
       Canvas: { resultMaxBytes: 65_536 },
       AppView: { resultMaxBytes: 65_536, ...LOCAL_IMAGE_BUDGET },
       Sessions: { resultMaxBytes: 131_072 },
@@ -406,7 +407,10 @@ export const NOTIFICATION_POLICY = {
   deliverTimeoutMs: 5000,
   beat: { defaultMinutes: 60, minMinutes: 5, maxMinutes: 1440 },
   scanIntervalMs: 60_000,
-  recipients: { person: { channel: 'in-app', minLevel: 'weak' }, agent: null },
+  recipients: {
+    person: { channel: 'in-app', minLevel: 'weak' },
+    agent: { channel: 'session-input', minLevel: 'weak' },
+  },
 }
 
 export const CANVAS_POLICY = {
@@ -518,10 +522,13 @@ export function operatorLayer(options: {
       },
       { kind: 'replace', id: 'skills', config: { ranking: SEARCH_RANKING } },
       { kind: 'replace', id: 'notification', config: { policy: NOTIFICATION_POLICY } },
+      // No least time between two strong units into a session, so no test waits on the clock.
+      { kind: 'replace', id: 'notification-session', config: { minIntervalMs: 0 } },
       { kind: 'replace', id: 'dispatch', config: { policy: DISPATCH_POLICY } },
       { kind: 'replace', id: 'goal', config: { policy: GOAL_POLICY } },
       { kind: 'replace', id: 'goal-decisions', config: { pollMs: 20, deadlineMs: 30_000 } },
       { kind: 'replace', id: 'canvas', config: { policy: CANVAS_POLICY } },
+      { kind: 'replace', id: 'drb', config: { kindTimeoutMs: 10_000 } },
       { kind: 'replace', id: 'workspace', config: { node: 'local' } },
       {
         kind: 'replace',

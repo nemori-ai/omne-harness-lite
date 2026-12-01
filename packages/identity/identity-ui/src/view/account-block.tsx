@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,63 +9,44 @@ import {
   InlineNotice,
   LoadingIndicator,
 } from '@omne-harness/ui-kit'
-import {
-  createAccountModel,
-  type AccountModel,
-  type AccountPorts,
-  type AccountState,
-} from '../model/account.ts'
+import type { AccountModel, AccountState } from '../model/account.ts'
 import { identityAccount, identityAccountControl, identityAccountRail } from '../parts.ts'
 
-const READING_TEXT = '正在读取当前租户……'
+const SURFACE_TEXT = '账号'
 
 /** The same glyph the shell draws for an account by name: a person. */
 const AccountGlyph = ICONS['contact']
 
 const glyph = AccountGlyph === undefined ? null : <AccountGlyph aria-hidden="true" />
 
-const READING: AccountState = { kind: 'reading' }
-
-/** Before the model is made, the block looks as it does while it reads. */
-const NOT_YET: Pick<AccountModel, 'current' | 'subscribe'> = {
-  current: () => READING,
-  subscribe: () => () => undefined,
+function useAccountState(model: AccountModel): AccountState {
+  return useSyncExternalStore(model.subscribe, model.current)
 }
 
-/** The account block's model lives while one of its two looks is drawn: each finds the tenant on sign-in. */
-function useAccountModel(ports: AccountPorts): AccountModel | undefined {
-  const [model, setModel] = useState<AccountModel | undefined>(undefined)
-  useEffect(() => {
-    const live = createAccountModel(ports)
-    setModel(live)
-    return () => live.dispose()
-  }, [ports])
-  return model
-}
-
-function useAccountState(model: AccountModel | undefined): AccountState {
-  const source = model ?? NOT_YET
-  return useSyncExternalStore(source.subscribe, source.current)
-}
-
-/** The control's hint: the tenant in full once read, the reason when it could not be read, else that it is reading. */
+/** The control's hint: the reason when the tenant could not be read, else the word for the account. */
 function hintOf(state: AccountState): string {
-  if (state.kind === 'read') return state.tenant
-  if (state.kind === 'failed') return state.text
-  return READING_TEXT
+  return state.kind === 'failed' ? state.text : SURFACE_TEXT
 }
 
-function AccountMenu(props: { side: 'top' | 'right'; logout: () => void }) {
+function AccountMenu(props: {
+  side: 'top' | 'right'
+  state: AccountState
+  logout: () => void
+  retry?: (() => void) | undefined
+}) {
   return (
     <DropdownMenuContent side={props.side} align={props.side === 'top' ? 'start' : 'end'}>
+      {props.state.kind === 'failed' && props.retry !== undefined ? (
+        <DropdownMenuItem onSelect={props.retry}>重试</DropdownMenuItem>
+      ) : null}
       <DropdownMenuItem onSelect={props.logout}>退出登录</DropdownMenuItem>
     </DropdownMenuContent>
   )
 }
 
-/** The left of the sidebar foot's last row: the glyph and the organisation's short name; a notice above it grows up. */
-export function AccountBlock(props: { ports: AccountPorts; logout: () => void }) {
-  const model = useAccountModel(props.ports)
+/** The sidebar foot's last row, left: the glyph and a neutral word until the protocol names the tenant (Q-DA02). */
+export function AccountBlock(props: { model: AccountModel; logout: () => void }) {
+  const { model } = props
   const state = useAccountState(model)
   return (
     <div className="identity-account" {...identityAccount.props}>
@@ -73,7 +54,7 @@ export function AccountBlock(props: { ports: AccountPorts; logout: () => void })
         <InlineNotice
           tone={state.tone}
           role="status"
-          action={{ label: '重试', onClick: () => model?.retry() }}
+          action={{ label: '重试', onClick: () => model.retry() }}
           still
         >
           {state.text}
@@ -90,21 +71,22 @@ export function AccountBlock(props: { ports: AccountPorts; logout: () => void })
           >
             {glyph}
             {state.kind === 'read' ? (
-              <span className="identity-account-short">{state.short}</span>
+              <span className="identity-account-name">{SURFACE_TEXT}</span>
             ) : state.kind === 'failed' ? null : (
               <LoadingIndicator size="sm" />
             )}
           </IconButton>
         </DropdownMenuTrigger>
-        <AccountMenu side="top" logout={props.logout} />
+        <AccountMenu side="top" state={state} logout={props.logout} />
       </DropdownMenu>
     </div>
   )
 }
 
-/** The account block on the rail: one circle with the glyph and the same menu; drawn alone, it still sets the tenant. */
-export function AccountRail(props: { ports: AccountPorts; logout: () => void }) {
-  const state = useAccountState(useAccountModel(props.ports))
+/** The account block on the rail: one circle with the glyph and the same menu. */
+export function AccountRail(props: { model: AccountModel; logout: () => void }) {
+  const { model } = props
+  const state = useAccountState(model)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -112,12 +94,13 @@ export function AccountRail(props: { ports: AccountPorts; logout: () => void }) 
           label={hintOf(state)}
           tooltipSide="right"
           className="identity-account-rail"
+          data-tone={state.kind === 'failed' ? state.tone : undefined}
           {...identityAccountRail.props}
         >
           {glyph}
         </IconButton>
       </DropdownMenuTrigger>
-      <AccountMenu side="right" logout={props.logout} />
+      <AccountMenu side="right" state={state} logout={props.logout} retry={() => model.retry()} />
     </DropdownMenu>
   )
 }

@@ -1,6 +1,6 @@
-# 认回与准入等待：性质、模型与实现的对应
+# 认回、准入等待与过闸：性质、模型与实现的对应
 
-三个模型各检查[包组规格](../../SPEC.md)的一条规则：[RecallAtCommit.tla](models/recall-at-commit/RecallAtCommit.tla) 检查「认回在提交时做」（规格「身份与认回」），[RecallOwnRecord.tla](models/recall-own-record/RecallOwnRecord.tla) 检查 `recall: 'never'` 的身份由调用方自己的记录认回（同一节），[AdmissionWait.tla](models/admission-wait/AdmissionWait.tla) 检查准入点的有界等待（规格「准入等待」）。每个目录的 `check.py` 要求正控以 0 退出并完成搜索，每份负控以 12 退出并且只违反点名的那一条。模型只证明列出的有限状态，不证明实现。
+四个模型各检查[包组规格](../../SPEC.md)的一条规则：[RecallAtCommit.tla](models/recall-at-commit/RecallAtCommit.tla) 检查「认回在提交时做」（规格「身份与认回」），[RecallOwnRecord.tla](models/recall-own-record/RecallOwnRecord.tla) 检查 `recall: 'never'` 的身份由调用方自己的记录认回（同一节），[AdmissionWait.tla](models/admission-wait/AdmissionWait.tla) 检查准入点的有界等待（规格「准入等待」），[SettleGate.tla](models/settle-gate/SettleGate.tla) 检查「提交不逐次同步、对外之前过闸」（规格「落盘与过闸」）。每个目录的 `check.py` 要求正控以 0 退出并完成搜索，每份负控以 12 退出并且只违反点名的那一条。模型只证明列出的有限状态，不证明实现。
 
 ## RecallAtCommit
 
@@ -91,3 +91,36 @@
 `shares` 一份要跑约五分钟（十四万个状态），`check.py` 每份配置的时限缺省 600 秒。
 
 不覆盖：关闭时全部等待者答 `closing`；读的期限计入 `readQueueTimeoutMs` 的全程，模型只当成一个期限；份额的上限在模型里按份额给，代码里没给份额的请求用每域的上限、给了的用配置里的一个数；更大的规模与真实时长。
+
+## SettleGate
+
+两个租户域加一个系统域。租户域的提交生效时不落盘；一次同步盖住开始时已生效的提交。系统域每次提交都落盘。一个效果先进闸、再离开：进闸时定下它带的内容，离开要等一次同步盖住进闸那一刻已生效的全部提交。系统域的提交先被受理、再执行：执行要等每个租户域都同步到受理那一刻。盘上每个域留着一个前缀：至少是同步答过的，至多是已生效的，因为内核会自己写回。断电之后什么都不再动。
+
+| 性质 | 含义 | 规格不变式 |
+| --- | --- | --- |
+| `EffectAfterSync` | 每个已离开进程的效果，它可能依据的提交都在盘上 | ST-26 |
+| `DurablePrefix` | 盘上留下的提交对「可能依据」封闭：一条提交在盘上，它可能依据的提交也在 | ST-27 |
+| `NoFalseSync` | 同步答过「已落盘」的提交，盘上确实有 | ST-26 |
+
+「可能依据」的定义是前提，不是结论：一条提交可能依据本域与系统域更早的提交；系统域的提交还可能依据它被受理时已生效的任何提交；一个租户的效果可能依据这个租户的域与系统域，不依据别的租户（规格「资格与作用域」：另一作用域看到的和什么都没有完全一样）。
+
+| 配置 | 去掉的规则 | 预期 |
+| --- | --- | --- |
+| `SettleGate-positive` | 无 | 三条不变式都成立 |
+| `SettleGate-no-gate` | 效果不等同步就离开 | 违反 `EffectAfterSync` |
+| `SettleGate-late-content` | 效果带上进闸之后才看到的内容 | 违反 `EffectAfterSync` |
+| `SettleGate-no-pre-sync` | 系统域的提交不等租户域同步 | 违反 `DurablePrefix` |
+| `SettleGate-retry-after-failure` | 同步失败之后重试并答成功 | 违反 `NoFalseSync` |
+
+取值：两个租户域、至多四次提交、一个效果。
+
+| 模型 | 代码 |
+| --- | --- |
+| `CommitTenant` | `sqlite-provider/src/worker/open.ts` 的 `applySyncMode`：租户域用 `synchronous=NORMAL`；`writer-client.ts` 把每个可能写的请求报给 `durability.ts` 的 `sent` |
+| `SyncStart`、`SyncDone` | `durability.ts` 的 `#cover` 与 `#fly`：先等此前发出的写请求有答复，再同步 WAL；一次同步盖住「最小的没答序号减一」 |
+| `SyncFail` | `#fly` 的失败分支：账本标坏，域隔离，此后 `sync` 答 `unknown` |
+| `AskSystem`、`CommitSystem` | `commit.ts` 与 `register.ts`：系统域的请求发往写 Worker 之前先 `durability.sync()` |
+| `EnterGate`、`Leave` | 各出口：`server-entry` 的 `writeAnswer` 与 `SseStream`（内容入队之后才等闸）；Model 发送边界的 `beforeStart`；应用装配的各行（`apps/harness-server/SPEC.md`「对外之前过闸」） |
+| `KernelWritesBack`、`PowerLoss` | 环境，不是代码 |
+
+不覆盖：模型里一次同步盖住开始时的全部提交，实现里盖住的是已有答复的那一段（更少，所以更保守）；同步的等待上限；检查点与 WAL 重写（依据 SQLite 的语义）；出口有没有列全（靠仓库规则 `outbound-effects-registered` 的登记）；存储之外自己落盘的文件（各行在写之前过闸，同 `EnterGate`）。

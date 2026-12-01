@@ -321,7 +321,7 @@ const HELPERS = `
     return await wait('the page of ' + name, () => assetPageOpen())
   }
   const openDetails = async page => {
-    const toggle = [...page.querySelectorAll('button')].find(button => button.textContent.trim() === '详情')
+    const toggle = [...page.querySelectorAll('button')].find(button => button.textContent.trim() === '这一份的详情')
     if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click()
     await wait('the details', () => page.innerText.includes('现在能不能用'))
   }
@@ -556,6 +556,43 @@ async function walk(browser, origin, proofs, elsewhere) {
     await backToList()
     return { asset: where, standing }`,
   )
+  await step(
+    '工具的页：大标题下是给模型的说明，信息区画出全貌的各节',
+    `
+    const tab = await wait('the tool tab', () => assetTabs().find(item => item.textContent === '工具'))
+    await openTab(tab)
+    const page = await enterAsset('Shell')
+    const portrait = await wait('the portrait', () => page.querySelector('.assets-portrait'))
+    const titles = [...portrait.querySelectorAll('.assets-portrait-title')].map(title => title.textContent)
+    const caption = page.querySelector('.assets-portrait-caption')?.textContent
+    if (caption !== '给模型的说明') throw new Error('the lead is not the words to the model: ' + caption)
+    await backToList()
+    return { caption, titles }`,
+  )
+  await step(
+    '智能体的页：点全貌里常驻的 Shell，换到工具的页，工具条写来路；返回回到 coding',
+    `
+    const tab = await wait('the agent tab', () => assetTabs().find(item => item.textContent === '智能体'))
+    await openTab(tab)
+    const page = await enterAsset('coding')
+    const portrait = await wait('the portrait', () => page.querySelector('.assets-portrait'))
+    const titles = [...portrait.querySelectorAll('.assets-portrait-title')].map(title => title.textContent)
+    const link = [...portrait.querySelectorAll('button')].find(button => button.textContent.trim().startsWith('Shell'))
+    if (!link) throw new Error('the portrait of coding has no link to Shell')
+    link.click()
+    const titled = name => () => {
+      const open = assetPageOpen()
+      return open?.querySelector('.assets-asset-title')?.textContent === name ? open : undefined
+    }
+    const tool = await wait('the page of Shell', titled('Shell'))
+    const selected = assetTabs().find(item => item.getAttribute('aria-selected') === 'true')?.textContent
+    const before = tool.querySelector('.list-reading-toolbar-name button')?.textContent
+    if (before !== 'coding') throw new Error('the toolbar does not name the one before: ' + before)
+    tool.querySelector('button[aria-label="回到 coding"]').click()
+    await wait('coding again', titled('coding'))
+    await backToList()
+    return { titles, selected, before }`,
+  )
   let madeElsewhere = Promise.resolve()
   const extensionDirectory = mkdtempSync(join(tmpdir(), 'page-walk-extension-'))
   writeFileSync(
@@ -750,10 +787,10 @@ async function walk(browser, origin, proofs, elsewhere) {
     const row = await inAssetPages('an editable permission with no pick on this layer', page =>
       [...page.querySelectorAll('li.assets-setting')].find(item =>
         item.innerText.includes('没有挑选') &&
-        item.querySelector('[role=radio][aria-checked=false]') &&
+        item.querySelector('[data-segment][aria-pressed=false]') &&
         [...item.querySelectorAll('button')].some(button => button.textContent.trim() === '设置')))
     const title = row.querySelector('.assets-setting-title').textContent
-    row.querySelector('[role=radio][aria-checked=false]').click()
+    row.querySelector('[data-segment][aria-pressed=false]').click()
     const set = await wait('an enabled set', () => [...row.querySelectorAll('button')].find(button => button.textContent.trim() === '设置' && !button.disabled))
     set.click()
     await wait('the write', () => row.innerText.includes('已写入。') && !row.innerText.includes('没有挑选'))
@@ -826,7 +863,7 @@ async function walk(browser, origin, proofs, elsewhere) {
     const row = [...page.querySelectorAll('li.assets-setting')].find(item =>
       item.querySelector('.assets-setting-title').textContent === '时区')
     if (!row) throw new Error('no timezone on the settings page')
-    const picks = [...page.querySelectorAll('li.assets-setting')].filter(item => item.querySelector('[role=radio]')).length
+    const picks = [...page.querySelectorAll('li.assets-setting')].filter(item => item.querySelector('[data-segment], [role=combobox]')).length
     if (picks < 1) throw new Error('the enum setting shows no choices: ' + picks)
     fill(row.querySelector('.assets-setting-value input'), 'Europe/Paris')
     const set = await wait('an enabled set', () => [...row.querySelectorAll('button')].find(button => button.textContent.trim() === '设置' && !button.disabled))
@@ -1176,7 +1213,7 @@ const CATEGORIES = [
   ['loop-extension', '拓展件'],
   ['mcp', 'MCP'],
   ['model-provider', '模型供应商'],
-  ['plugin', 'Plugin'],
+  ['plugin', '插件'],
   ['skill', '技能'],
   ['skin', '皮肤'],
   ['tool', '工具'],

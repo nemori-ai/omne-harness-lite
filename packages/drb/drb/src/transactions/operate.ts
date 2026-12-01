@@ -1,0 +1,86 @@
+import {
+  admit,
+  decideRequest,
+  refusal,
+  standingOf,
+  type Actor,
+  type DrbId,
+  type Instant,
+  type MemberPath,
+  type RecordWhat,
+  type Refusal,
+} from '@omne-harness/drb-contract'
+import type { DrbTxn } from '../txn.ts'
+
+export type OperationCommand = Readonly<{
+  drb: DrbId
+  member: MemberPath
+  operation: string
+  request: string | null
+  intent: string
+  by: Actor
+  at: Instant
+}>
+export type OperationRefusal = Refusal<'not-found' | 'released' | 'request-conflict'>
+export type OperationResult =
+  | Readonly<{ kind: 'recorded'; seq: number }>
+  | Readonly<{ kind: 'recalled'; seq: number; call: string | 'none' | null }>
+  | Readonly<{ kind: 'refused'; refusal: OperationRefusal }>
+
+const scopeOf = (drb: DrbId) => `drb:${drb}`
+
+/** Records an operation before its call is made, in the transaction that checks the DRB is in use: a release commits either before it (the operation is refused) or after it (the operation is in the impact). / */
+export function recordOperation(txn: DrbTxn, command: OperationCommand): OperationResult {
+  const { drb, member, operation, request, intent, by, at } = command
+  const admission = admit('work', standingOf(txn.drb(drb) ?? undefined))
+  if (admission.kind === 'refused') return { kind: 'refused', refusal: admission.refusal }
+  if (request !== null) {
+    const before = txn.request(scopeOf(drb), request)
+    const known = decideRequest(
+      before === null ? [] : [{ request, intent: before.intent, call: null }],
+      request,
+      intent,
+    )
+    if (known.kind === 'conflict')
+      return {
+        kind: 'refused',
+        refusal: refusal(
+          'request-conflict',
+          'this request key was used for another operation or another input',
+          'use a new request key for a new intent; history shows what the old one did',
+        ),
+      }
+    if (known.kind === 'same') {
+      const seq = before?.result as number
+      const call = txn.operations(drb).find(entry => entry.seq === seq)?.call ?? null
+      return { kind: 'recalled', seq, call }
+    }
+  }
+  const seq = txn.appendRecord(drb, at, by, {
+    kind: 'operation',
+    member,
+    operation,
+    request,
+    intent,
+  })
+  if (request !== null) txn.putRequest(scopeOf(drb), request, { intent, result: seq })
+  return { kind: 'recorded', seq }
+}
+
+export type NoteCommand = Readonly<{
+  drb: DrbId
+  by: Actor
+  at: Instant
+  what: Extract<RecordWhat, { kind: 'call' | 'no-call' | 'handoff' | 'used' | 'left' }>
+}>
+export type NoteResult =
+  | Readonly<{ kind: 'noted'; seq: number }>
+  | Readonly<{ kind: 'refused'; refusal: Refusal<'not-found' | 'released'> }>
+
+/** Appends what happened around a DRB. Starting to use it and handing over need it in use; the rest only that it is there. */
+export function noteRecord(txn: DrbTxn, { drb, by, at, what }: NoteCommand): NoteResult {
+  const needsUse = what.kind === 'used' || what.kind === 'handoff'
+  const admission = admit(needsUse ? 'work' : 'view', standingOf(txn.drb(drb) ?? undefined))
+  if (admission.kind === 'refused') return { kind: 'refused', refusal: admission.refusal }
+  return { kind: 'noted', seq: txn.appendRecord(drb, at, by, what) }
+}

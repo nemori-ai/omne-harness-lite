@@ -1,5 +1,13 @@
 // @vitest-environment happy-dom
-import { cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -140,6 +148,37 @@ describe('a page', () => {
     expect(placed('报告')).toEqual({ ...BOX, x: 145, y: 128 })
   })
 
+  it('stays faint where it was let go while the caller waits, and goes back when the caller settles elsewhere', () => {
+    let settle: (box: typeof BOX | undefined) => void = () => undefined
+    function Waiting(): React.JSX.Element {
+      const [state, setState] = useState({ box: BOX, pending: false })
+      settle = box => setState(was => ({ box: box ?? was.box, pending: false }))
+      return (
+        <Board>
+          <PaperPage
+            box={state.box}
+            name="报告"
+            pending={state.pending}
+            onPlace={() => setState(was => ({ ...was, pending: true }))}
+          />
+        </Board>
+      )
+    }
+    render(<Waiting />)
+    const handle = screen.getByRole('button', { name: '挪动报告' })
+    drag(handle, [100, 100], [157, 131])
+    release(handle, [157, 131])
+    const landing = { ...BOX, x: 153, y: 127 }
+    expect(placed('报告')).toEqual(landing)
+    expect(screen.getByRole('group', { name: '报告' }).getAttribute('aria-busy')).toBe('true')
+    act(() => settle(undefined))
+    expect(placed('报告')).toEqual(BOX)
+    drag(handle, [100, 100], [157, 131])
+    release(handle, [157, 131])
+    act(() => settle(landing))
+    expect(placed('报告')).toEqual(landing)
+  })
+
   it('converts the pointer by the zoom and the size step, and stops at the edge of the paper', () => {
     document.documentElement.style.setProperty('--omne-size', '1.5')
     const onPlace = vi.fn<PlaceBox>()
@@ -226,7 +265,7 @@ describe('a page', () => {
     expect(onPress).toHaveBeenCalledTimes(1)
   })
 
-  it('moves and resizes by one unit with Alt, off the grid only while the magnet is off', () => {
+  it('moves and resizes by one unit with Alt, and Alt lets go of the magnet while held', () => {
     const loose = vi.fn<PlaceBox>()
     const { unmount } = render(
       <Board>
@@ -248,11 +287,20 @@ describe('a page', () => {
         <PaperPage box={BOX} name="报告" onPlace={snapped} />
       </Board>,
     )
-    fireEvent.keyDown(screen.getByRole('button', { name: '挪动报告' }), {
-      key: 'ArrowRight',
-      altKey: true,
-    })
-    expect(snapped).not.toHaveBeenCalled()
+    const held = screen.getByRole('button', { name: '挪动报告' })
+    fireEvent.keyDown(held, { key: 'ArrowRight', altKey: true })
+    fireEvent.keyDown(held, { key: 'ArrowRight' })
+    drag(held, [100, 100], [157, 131])
+    release(held, [157, 131])
+    fireEvent.pointerDown(held, { pointerId: 1, button: 0, clientX: 100, clientY: 100 })
+    fireEvent.pointerMove(held, { pointerId: 1, clientX: 157, clientY: 131, altKey: true })
+    release(held, [157, 131])
+    expect(snapped.mock.calls).toEqual([
+      [{ ...BOX, x: 97 }, 'move'],
+      [{ ...BOX, x: 112 }, 'move'],
+      [{ ...BOX, x: 160, y: 128 }, 'move'],
+      [{ ...BOX, x: 153, y: 127 }, 'move'],
+    ])
   })
 
   it('hands nothing over from the keyboard at the edge of the paper', () => {

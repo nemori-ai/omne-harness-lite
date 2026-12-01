@@ -43,6 +43,13 @@ export interface ModelRequestRules {
     }>,
     TransportFailure
   >
+  parameters?(
+    input: Readonly<{
+      profile: ModelProfile<'llm'>
+      supplier: Supplier
+      assembled: AssembledModelInput
+    }>,
+  ): Outcome<readonly ParameterAdoption[], TransportFailure>
 }
 export type ModelPreparationLease = Readonly<{
   bindings: readonly [

@@ -91,7 +91,7 @@ describe('说给谁：候选与缺省', () => {
     await listedAs(fake, listed('ses_a', '甲'), listed('ses_b'))
     expect(item.targets(TENANT)).toEqual([
       { key: 'ses_a', label: '甲' },
-      { key: 'ses_b', label: '未命名的会话 ses_b' },
+      { key: 'ses_b', label: '新会话' },
     ])
   })
 

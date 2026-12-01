@@ -5,6 +5,14 @@
   color: var(--omne-ink-primary);
 }
 
+.omne-figure-count {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  overflow: visible;
+}
+
 .omne-figure-paper {
   position: absolute;
   display: block;
@@ -60,6 +68,7 @@
 }
 
 .omne-figure-carried .omne-figure-ink,
+.omne-figure-carried .omne-figure-count,
 .omne-figure-journeys .omne-figure-ink,
 .omne-motes {
   filter: drop-shadow(
@@ -68,6 +77,23 @@
     drop-shadow(
       0 0 var(--omne-ink-breath-far) color-mix(in oklab, var(--omne-surface-page) 60%, transparent)
     );
+}
+
+.omne-figure-loose .omne-figure-carried .omne-figure-ink {
+  filter: drop-shadow(
+      0 0 var(--omne-ink-breath-near) color-mix(in oklab, var(--omne-surface-page) 92%, transparent)
+    )
+    drop-shadow(
+      0 0 var(--omne-ink-breath-far) color-mix(in oklab, var(--omne-surface-page) 60%, transparent)
+    )
+    drop-shadow(
+      0 0 calc(var(--omne-ink-breath-far) * 3)
+        color-mix(in oklab, var(--omne-surface-page) 40%, transparent)
+    );
+}
+
+.omne-figure-loose .omne-figure-journeys .omne-figure-ink {
+  filter: none;
 }
 
 .omne-figure-journeys {
@@ -220,6 +246,18 @@
 
 .omne-say-to {
   align-self: flex-start;
+  max-inline-size: 100%;
+}
+
+.omne-say-to-list {
+  max-inline-size: var(--radix-select-content-available-width);
+}
+
+.omne-say-to-list [data-slot='select-item'] > span:last-child {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .omne-say-pictures {
@@ -254,12 +292,14 @@
 
 .omne-say-field {
   min-height: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
   resize: none;
   font-size: var(--omne-text-body);
   line-height: var(--omne-leading-wrapped);
+}
+
+.omne-say-field:focus-visible {
+  border-color: var(--omne-line-focus);
+  outline: none;
 }
 
 .omne-say-line {
@@ -286,7 +326,6 @@
   color: var(--omne-ink-primary);
   font-size: var(--omne-text-body);
   line-height: var(--omne-leading-wrapped);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 

@@ -175,6 +175,21 @@ describe('away from the page (FE-I64)', () => {
     expect(pressed).not.toHaveBeenCalled()
   })
 
+  it('hands the focus to the control of the seat the figure comes back to, once the empty seat is gone', () => {
+    const time = frameClock()
+    placeSeats()
+    seats.set('home', HOME)
+    const view = render(<Page away onRecall={() => undefined} />)
+    time.wait(20)
+    empty()?.focus()
+    act(() => empty()?.click())
+    time.wait(20)
+    expect(document.activeElement).toBe(empty())
+    view.rerender(<Page onRecall={() => undefined} />)
+    expect(empty()).toBeNull()
+    expect(document.activeElement).toBe(document.querySelector('[data-figure-seat]')?.parentElement)
+  })
+
   it('leaves no empty seat when no seat is to be seen, and one once a seat shows', () => {
     const time = frameClock()
     placeSeats()

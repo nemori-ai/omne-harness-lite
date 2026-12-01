@@ -14,7 +14,8 @@ const GROUPS: Readonly<Record<SlashCommandEntry['kind'], string>> = {
   reference: 'Skill',
 }
 
-/** A system command that takes nothing runs as it is; every other entry is written into the composer to go on. */
+/** A system command that takes nothing runs as it is; every other entry is written into the composer to go on.
+ *  A Skill is named by its name: its description is written for the agent, not for the palette. */
 export function entryActions(
   catalog: SlashCommandCatalog,
   writer: () => ComposerWriter | undefined,
@@ -24,7 +25,7 @@ export function entryActions(
     const runs = entry.kind === 'system' && entry.hint === undefined
     return {
       id: `slash-command.${entry.full}`,
-      title: entry.title,
+      title: entry.kind === 'reference' ? entry.name : entry.title,
       group: GROUPS[entry.kind],
       kind: 'command',
       order: 100 + order,

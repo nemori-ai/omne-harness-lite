@@ -86,12 +86,12 @@ it('the heading of a conversation shows the model Session answered, and a choice
   expect(read.body).toMatchObject({ session: 'ses_a' })
   read.answer({ outcome: 'succeeded', body: { model: 'openai/gpt-x', revision: '1' } })
   await settle()
-  expect(screen.getByText('模型：openai/gpt-x')).toBeTruthy()
+  expect(screen.getByText('模型：gpt-x')).toBeTruthy()
   await act(async () => {
     holderOf(root).attach(list)
   })
   await settle()
-  expect(screen.getByRole('combobox', { name: '模型' }).textContent).toContain('openai/gpt-x')
+  expect(screen.getByRole('combobox', { name: '模型' }).textContent).toBe('gpt-x')
 })
 
 it('while the session protocol is away the module is not adopted, whatever list is provided to it', async () => {

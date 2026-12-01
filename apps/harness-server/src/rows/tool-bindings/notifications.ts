@@ -13,9 +13,11 @@ import {
   bindNotifications,
   type NotificationToolFaces,
 } from '@omne-harness/notification-tools'
+import type { SessionId } from '@omne-harness/session-contract'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import { instantTextOf } from '../../entry/time.ts'
+import { turnDepthOf } from '../notification-session/depth.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { domainCallerOf } from './domain-caller.ts'
 import { holdLiveCall } from './live-calls.ts'
@@ -37,24 +39,25 @@ function facesOf(ctx: Context): NotificationToolFaces | undefined {
     : { sending, inbox, subscriptions, catalog }
 }
 
-/** The agent is the verified session of the call. No turn is woken by a notification yet, so the depth is 0. */
+/** The agent is the verified session of the call. How deep its turn stands is read from that session's history at each post. */
 export function bindReleaseNotifications(
   ctx: Context,
   parent: Parent,
   scope: ToolExecutionScope,
 ): ToolExecutionScope {
   const tenant = tenantCodec.encode(parent.tenant)
+  const callerOf = () =>
+    domainCallerOf(toolRuntimeHolder(ctx).verifier(), parent.principal, parent.tenant)
+  const depthOf = turnDepthOf(ctx, {
+    workPrincipals: () => toolRuntimeHolder(ctx).workPrincipals(),
+  })
   const notifications = bindNotifications({
     tenant: tenant.ok ? tenant.value : '',
     call: parent.call,
     posts: POSTS,
     faces: () => facesOf(ctx),
     async context() {
-      const caller = await domainCallerOf(
-        toolRuntimeHolder(ctx).verifier(),
-        parent.principal,
-        parent.tenant,
-      )
+      const caller = await callerOf()
       if (caller === undefined) return undefined
       return {
         tenant: tenantIdSchema.parse(caller.tenantId),
@@ -62,7 +65,10 @@ export function bindReleaseNotifications(
         actor: { kind: 'agent', recipient: { kind: 'agent', ref: caller.session } },
       }
     },
-    causalDepth: () => 0,
+    async causalDepth() {
+      const caller = await callerOf()
+      return caller && depthOf(parent.tenant, caller.session as SessionId)
+    },
     now: () => instantTextOf(ctx, 'Notifications'),
   })
   return holdLiveCall(ctx, parent, attachNotifications(scope, notifications))

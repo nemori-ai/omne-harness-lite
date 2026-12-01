@@ -1,0 +1,28 @@
+import type { Context } from '@deepseek-ai/cordis'
+import {
+  notificationSendingKey,
+  notificationSourcesKey,
+} from '@omne-harness/notification-cordis-contract/cordis'
+import { scheduleCarriersKey } from '@omne-harness/schedule-cordis-contract/cordis'
+import { defineRow } from '../../row.ts'
+import { createScheduleNoticeSink } from './sink.ts'
+import { SCHEDULE_SOURCES } from './sources.ts'
+
+/** The schedule as a source of notification, and the carrier its events are handed to.
+ * It requires nothing: it registers while both Notification and the schedule are there, and stays idle otherwise. */
+export const scheduleNotificationRow = defineRow({
+  row: 'schedule-notification',
+  implementation: 'real',
+  swap: 'implementation',
+  manifest: { provides: [], injects: [], sameProviderGroup: null },
+  lifecycle: { kind: 'body', phase: 'composition' },
+  async body(ctx: Context) {
+    ctx.inject([notificationSourcesKey, notificationSendingKey, scheduleCarriersKey], child => {
+      for (const source of SCHEDULE_SOURCES) child[notificationSourcesKey].register(source)
+      child[scheduleCarriersKey].registerNotices(
+        createScheduleNoticeSink(() => child[notificationSendingKey]),
+      )
+    })
+    return { stop: async () => ({ kind: 'settled' as const }) }
+  },
+})

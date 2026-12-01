@@ -13,28 +13,31 @@ import {
   ReadingDocument,
   ReadingToolbar,
   Section,
+  ReadBlock,
+  StateWord,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
-import { useRef, useState, type JSX } from 'react'
+import { useRef, useState, type JSX, type ReactNode } from 'react'
 import {
   carriedText,
+  jobFact,
   jobWord,
   ORIGIN_WORDS,
   requirementText,
-  stepText,
   type JobDetail,
 } from '../model/jobs.ts'
-import { beganAt, deliveredOf, sessionOf } from '../model/job-session.ts'
-import { readOnce, useReading } from '../model/reading.ts'
+import { deliveredOf, sessionOf } from '../model/job-session.ts'
+import { readOnce, UNREADABLE_TEXT, useReading, type Reading } from '../model/reading.ts'
+import { useSessionTitle, type SessionTitlesReader } from '../model/session-titles.ts'
 import { localText } from '../model/words.ts'
 import { scheduleJob, scheduleJobCancel } from '../parts.ts'
-import { Drawn } from './drawn.tsx'
+import { shown } from './shown.ts'
 import { JobWord } from './job-word.tsx'
 
 type Client = ClientOf<ScheduleProtocol>
 
-/** The Job a row opened, with the time the row showed, which the toolbar keeps while the Job is read. */
-export type OpenedJob = Readonly<{ job: string; local: string | null }>
+/** The Job opened, with the time its row showed (`undefined` when opened from elsewhere) until the Job is read. */
+export type OpenedJob = Readonly<{ job: string; local: string | null | undefined }>
 
 export type JobDetailProps = Readonly<{
   client: Client
@@ -45,10 +48,15 @@ export type JobDetailProps = Readonly<{
   round: number
   /** Opens the session a Job is carried out in, at the run its work began in; absent: sessions cannot be opened from here. */
   onOpenSession?: (session: string, run?: string) => void
+  titles?: SessionTitlesReader
 }>
 
-const titleOf = (local: string | null) =>
-  local === null ? '直接发起的作业' : `${localText(local)}的作业`
+const titleOf = (local: string | null | undefined) =>
+  local === undefined
+    ? '这一次运行'
+    : local === null
+      ? '直接发起的运行'
+      : `${localText(local)} 的运行`
 
 /** The second level of the reading pane: one Job, and 取消这一次 while it has not concluded. */
 export function JobDetailView(props: JobDetailProps): JSX.Element {
@@ -58,24 +66,45 @@ export function JobDetailView(props: JobDetailProps): JSX.Element {
     signal => client['read-job']({ tenant, job: opened.job }, { signal }),
     round,
   )
+  const [told, setTold] = useState<string | undefined>(undefined)
   const cancellable =
     detail.kind === 'read' && detail.value.state !== 'concluded' && detail.value.stop === 'none'
   return (
     <>
       <ReadingToolbar
-        name={titleOf(opened.local)}
+        name={titleOf(detail.kind === 'read' ? detail.value.local : opened.local)}
         back={
           <IconButton label={backLabel} onClick={onBack}>
             <BackIcon aria-hidden="true" />
           </IconButton>
         }
       >
-        {cancellable && <Cancel {...props} onDone={reread} />}
+        {told !== undefined ? (
+          <InlineNotice tone="neutral">{told}</InlineNotice>
+        ) : (
+          cancellable && (
+            <Cancel
+              {...props}
+              onDone={reread}
+              onTold={text => {
+                setTold(text)
+                reread()
+              }}
+            />
+          )
+        )}
       </ReadingToolbar>
       <ReadingDocument>
-        <Drawn reading={detail} reread={reread} refused={() => '看不到这份作业。'}>
-          {value => <Job detail={value} onOpenSession={props.onOpenSession} />}
-        </Drawn>
+        <ReadBlock read={shown(detail, () => '看不到这一次运行。')} onRetry={reread}>
+          {value => (
+            <Job
+              detail={value}
+              tenant={tenant}
+              titles={props.titles}
+              onOpenSession={props.onOpenSession}
+            />
+          )}
+        </ReadBlock>
       </ReadingDocument>
     </>
   )
@@ -85,7 +114,31 @@ type Cancelling =
   | Readonly<{ kind: 'idle' }>
   | Readonly<{ kind: 'pending' }>
   | Readonly<{ kind: 'unknown'; actionId: string }>
-  | Readonly<{ kind: 'refused'; text: string }>
+
+type Told = Readonly<{ kind: 'refused'; text: string }>
+type CancelAnswer = Reading<Readonly<{ changed?: boolean; job?: JobDetail }> | JobDetail>
+
+/** What a cancel ends in. A cancel that changed nothing found the Job concluded or already asked to stop; a refusal is
+ * said by its reason; only an answer that may or may not have been carried out is unknown. */
+export function cancelling(reading: CancelAnswer, actionId: string): Cancelling | Told | 'done' {
+  if (reading.kind === 'read') {
+    const { value } = reading
+    if (!('changed' in value) || value.changed !== false) return 'done'
+    return value.job?.state === 'concluded'
+      ? { kind: 'refused', text: '这一次已经结束了，不用再取消。' }
+      : { kind: 'refused', text: '已经要求过它停下了。' }
+  }
+  if (reading.kind === 'refused') {
+    if (reading.outcome === 'not-committed') return { kind: 'idle' }
+    if (reading.outcome === 'not-visible') return { kind: 'refused', text: '看不到这一次运行。' }
+    return { kind: 'unknown', actionId }
+  }
+  if (reading.kind === 'reading') return { kind: 'pending' }
+  if (reading.reason === 'denied') return { kind: 'refused', text: '你没有权限取消它。' }
+  if (reading.reason === 'not-sent' || reading.reason === 'protocol-rejected')
+    return { kind: 'refused', text: `取消没有发出：${UNREADABLE_TEXT[reading.reason]}` }
+  return { kind: 'unknown', actionId }
+}
 
 /** 取消这一次: asks once, then sends; an answer it cannot know is said, and 再确认一次 asks for the same cancel. */
 function Cancel({
@@ -93,19 +146,18 @@ function Cancel({
   tenant,
   opened,
   onDone,
-}: JobDetailProps & Readonly<{ onDone: () => void }>): JSX.Element {
+  onTold,
+}: JobDetailProps & Readonly<{ onDone: () => void; onTold: (text: string) => void }>): JSX.Element {
   const [state, setState] = useState<Cancelling>({ kind: 'idle' })
   const actionId = useRef(`cancel:${opened.job}:${Date.now().toString(36)}`)
   const send = async (operation: 'cancel-job' | 'query-cancel-job') => {
     setState({ kind: 'pending' })
     const body = { tenant, actionId: actionId.current, job: opened.job }
-    const reading = await readOnce(() => client[operation](body))
-    if (reading.kind === 'read') return onDone()
-    if (reading.kind === 'refused' && reading.outcome === 'not-committed')
-      return setState({ kind: 'idle' })
-    if (reading.kind === 'refused' && reading.outcome !== 'unknown')
-      return setState({ kind: 'refused', text: '看不到这份作业。' })
-    setState({ kind: 'unknown', actionId: actionId.current })
+    const next = cancelling(await readOnce(() => client[operation](body)), actionId.current)
+    if (next === 'done') return onDone()
+    if (next.kind !== 'refused') return setState(next)
+    setState({ kind: 'idle' })
+    onTold(next.text)
   }
   if (state.kind === 'unknown')
     return (
@@ -113,10 +165,9 @@ function Cancel({
         tone="neutral"
         action={{ label: '再确认一次', onClick: () => void send('query-cancel-job') }}
       >
-        没有收到确定的答复
+        不知道取消成没成。
       </InlineNotice>
     )
-  if (state.kind === 'refused') return <InlineNotice tone="neutral">{state.text}</InlineNotice>
   return (
     <span {...scheduleJobCancel.props}>
       <InlineConfirm
@@ -132,16 +183,65 @@ function Cancel({
   )
 }
 
+type Notice = NonNullable<JobDetail['notices']>[number]
+
+const EVENT_WORDS: Readonly<Record<Notice['event'], ReactNode>> = {
+  started: '开始',
+  succeeded: '成功',
+  failed: <StateWord state="failed" />,
+  cancelled: '取消',
+  blocked: '受阻',
+  due: '到点',
+}
+
+function handing(notice: Notice): string | null {
+  if (notice.state === 'handed') return null
+  if (notice.state === 'pending') return '还没交给通知'
+  if (notice.state === 'unknown') return '不知道通知收到没有'
+  return notice.refusal === null ? '通知没有接下' : `通知没有接下：${notice.refusal}`
+}
+
+function Notices({ notices }: Readonly<{ notices: JobDetail['notices'] }>): JSX.Element | null {
+  const unhanded = (notices ?? []).flatMap(notice => {
+    const said = handing(notice)
+    return said === null ? [] : [{ notice, said }]
+  })
+  if (unhanded.length === 0) return null
+  return (
+    <Section id="schedule-job-notices" title="交给通知的事件">
+      <ul className="schedule-steps" aria-label="交给通知的每个事件">
+        {unhanded.map(({ notice, said }, index) => (
+          <li key={`${notice.event} ${index}`}>
+            <Ago at={encodeInstant(notice.at)} /> {EVENT_WORDS[notice.event]} · {said}
+          </li>
+        ))}
+      </ul>
+    </Section>
+  )
+}
+
 type JobProps = Readonly<{
   detail: JobDetail
+  tenant: TenantId
+  titles: SessionTitlesReader | undefined
   onOpenSession: JobDetailProps['onOpenSession'] | undefined
 }>
 
-function Job({ detail, onOpenSession }: JobProps): JSX.Element {
+function Job({ detail, tenant, titles, onOpenSession }: JobProps): JSX.Element {
   const word = jobWord(detail)
   const place = sessionOf(detail.where)
-  const began = beganAt(detail.events)
+  const title = useSessionTitle(titles, tenant, place?.session)
   const delivered = deliveredOf(detail.where)
+  const asked = requirementText(detail.work)
+  const carried = carriedText(detail.where, title)
+  const byline = [
+    detail.origin === 'due' || detail.origin === 'catchUp'
+      ? undefined
+      : ORIGIN_WORDS[detail.origin],
+    jobFact(detail, Date.now()),
+  ]
+    .filter(part => part !== undefined && part !== '')
+    .join(' · ')
   const open = place !== null && onOpenSession !== undefined && (
     <IconButton
       label="打开会话"
@@ -151,55 +251,40 @@ function Job({ detail, onOpenSession }: JobProps): JSX.Element {
       <OpenIcon aria-hidden="true" />
     </IconButton>
   )
-  const basis =
-    detail.calendar === null
-      ? `安排的修订 ${detail.revision}`
-      : `${detail.calendar}，版本 ${detail.version ?? '未知'} · 安排的修订 ${detail.revision}`
   return (
     <>
       <h2 className="schedule-record-title" {...scheduleJob.props}>
         {titleOf(detail.local)}
       </h2>
-      <FactList className="schedule-record-facts" aria-label="作业详情">
-        <FactRow term="状态">
-          <JobWord word={word} />
-        </FactRow>
-        <FactRow term="成因">{ORIGIN_WORDS[detail.origin]}</FactRow>
-        <FactRow term="依据">{basis}</FactRow>
-        <FactRow term="要求">{`${requirementText(detail.work)}（受理时冻结）`}</FactRow>
-        <FactRow term="承接">
-          {carriedText(detail.where)}
-          {open}
-        </FactRow>
+      {byline === '' ? null : <p className="schedule-record-byline">{byline}</p>}
+      <FactList className="schedule-record-facts" aria-label="运行详情">
+        {word === undefined ? null : (
+          <FactRow term="状态">
+            <JobWord word={word} />
+          </FactRow>
+        )}
+        {asked === '' ? null : <FactRow term="要做的事">{asked}</FactRow>}
+        {carried === undefined ? null : (
+          <FactRow term="在哪里跑">
+            <span>{carried}</span>
+            {open}
+          </FactRow>
+        )}
       </FactList>
-      <Section id="schedule-job-steps" title="经过">
-        <ol className="schedule-steps" aria-label="经过的每一步">
-          {detail.events.map(event => (
-            <li key={event.seq}>
-              <Ago at={encodeInstant(event.at)} /> {stepText(event.kind)}
-              {event.seq === began && open}
-            </li>
-          ))}
-        </ol>
-      </Section>
-      <Section id="schedule-job-results" title="成果">
-        {delivered === null ? (
-          <p className="schedule-note">这份作业没有要交的成果。</p>
-        ) : delivered === 'unread' ? (
-          <p className="schedule-note">交付物此刻读不到。</p>
-        ) : delivered.length === 0 ? (
-          <p className="schedule-note">还没有交付物。</p>
-        ) : (
-          <>
-            <p className="schedule-note">交付物留在作业会话里：</p>
+      <Notices notices={detail.notices} />
+      {delivered === null || delivered.length === 0 ? null : (
+        <Section id="schedule-job-results" title="交付物">
+          {delivered === 'unread' ? (
+            <p className="schedule-note">交付物此刻读不到。</p>
+          ) : (
             <ul className="schedule-steps" aria-label="交付物">
               {delivered.map(name => (
                 <li key={name}>{name}</li>
               ))}
             </ul>
-          </>
-        )}
-      </Section>
+          )}
+        </Section>
+      )}
     </>
   )
 }

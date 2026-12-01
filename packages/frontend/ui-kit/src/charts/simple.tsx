@@ -3,6 +3,7 @@ import { formatNumber, formatPercent } from './format.ts'
 import {
   CHART_COPY,
   ChartFrame,
+  ChartLegend,
   markClass,
   Unknown,
   type ChartCopy,
@@ -80,18 +81,9 @@ export function ShareBar({
           />
         ))}
       </svg>
-      <ul className="omne-share-legend">
-        {segments.map(segment => (
-          <li key={segment.key}>
-            <span
-              className={cn('omne-chart-swatch', markClass(segment.index))}
-              aria-hidden="true"
-            />
-            {segment.label}
-          </li>
-        ))}
+      <ChartLegend series={segments}>
         {unknown > 0 && <li className="omne-share-unknown">{copy.unknownCount(unknown)}</li>}
-      </ul>
+      </ChartLegend>
     </ChartFrame>
   )
 }

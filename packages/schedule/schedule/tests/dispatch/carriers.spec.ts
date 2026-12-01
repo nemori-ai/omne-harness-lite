@@ -2,13 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { SchedulePurposeSchema, type SchedulePurpose } from '@omne-harness/schedule-contract'
 import { carriersOf, needText } from '../../src/dispatch/carriers.ts'
 
-const notice = {
-  event: 'failed',
-  content: { title: null, body: 'failed' },
-  target: { kind: 'owner' },
-} as const
-
-function program(notifications: readonly (typeof notice)[] = []): SchedulePurpose {
+function program(): SchedulePurpose {
   return SchedulePurposeSchema.parse({
     kind: 'execution',
     work: { kind: 'program', programRef: 'probe', input: {} },
@@ -16,7 +10,6 @@ function program(notifications: readonly (typeof notice)[] = []): SchedulePurpos
     catchUp: { kind: 'none' },
     overlap: 'parallel',
     misfire: null,
-    notifications: [...notifications],
   })
 }
 
@@ -42,12 +35,8 @@ function agent(policy: Record<string, unknown>, returnTo: string | null): Schedu
 const names = (purpose: SchedulePurpose) => carriersOf(purpose).map(needText)
 
 describe('the carriers a purpose selects', () => {
-  it('program work needs the program path and the named program', () => {
+  it('program work needs the program path and the named program, never the notifications', () => {
     expect(names(program())).toEqual(['executor:program', 'program:probe'])
-  })
-
-  it('a notification on any event needs the notifications as well', () => {
-    expect(names(program([notice]))).toEqual(['executor:program', 'program:probe', 'notification'])
   })
 
   it('a reminder needs only the notifications', () => {

@@ -7,6 +7,7 @@ import type {
 import { readJsonText, writeJsonText, type JsonLimits } from '@omne-harness/json-text'
 import {
   createCatalog,
+  createStrategyRegistry,
   createChannelRegistry,
   createDestinations,
   createInbox,
@@ -24,6 +25,8 @@ import {
   eventTypeNameSchema,
   sourceNameSchema,
   tenantIdSchema,
+  tieredKind,
+  TIERED_KIND,
   type Actor,
   type CallContext,
   type EventTypeDeclaration,
@@ -39,6 +42,7 @@ import {
   fakeChannel,
   fakeClock,
   fakeCreators,
+  fakeStanding,
 } from '@omne-harness/notification/testing'
 
 const limits: JsonLimits = {
@@ -154,12 +158,19 @@ export function world() {
       event('plain', { subject: { presence: 'none', hint: '' } }),
       event('for-the-owner', { nameable: ['person'] }),
       event('open', { kind: { kind: 'standing', binding: 'demo.open' } }),
+      event('from-outside', { external: true }),
+      event('by-service', {
+        attributes: [{ name: 'service', label: 'Service', atSource: false }],
+        defaults: { person: 'off', agent: 'off' },
+      }),
     ],
   })
   const channels = createChannelRegistry()
   channels.register(fakeChannel('in-app'))
   channels.register(fakeChannel('mail', { leavesSystem: true }))
   const limitsOf = { bodyLength: 1000, causalDepth: 3 }
+  const strategies = createStrategyRegistry()
+  strategies.register(TIERED_KIND, tieredKind)
   const sending = createSending({
     authority,
     store,
@@ -169,9 +180,10 @@ export function world() {
     defaults,
     accepted: () => {},
   })
+  const standing = fakeStanding()
   const real: NotificationFaces = {
     sending,
-    inbox: createInbox({ authority, store, clock, pageLimit: 50 }),
+    inbox: createInbox({ authority, store, standing, sources, clock, pageLimit: 50 }),
     subscriptions: createSubscriptions({
       authority,
       store,
@@ -180,6 +192,8 @@ export function world() {
       clock,
       defaults,
       beatRange: { min: 5, max: 1440 },
+      strategies,
+      defaultBeatMinutes: 30,
     }),
     destinations: createDestinations({ authority, store, channels, defaults }),
     catalog: createCatalog({ authority, sources, channels }),
@@ -250,6 +264,7 @@ export function world() {
 
   return {
     store,
+    standing,
     authority,
     clock,
     creators,

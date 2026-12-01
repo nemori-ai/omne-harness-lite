@@ -219,6 +219,29 @@ describe('request judgment', () => {
     expect(judgeFixedToolRequest(value)).toEqual({ ok: value })
   })
 
+  it('a pinned directory may reach one root or several on each side, each a non-empty path', () => {
+    const pinned = (files: unknown) =>
+      ({ ...request(), directory: { path: '/srv/notes', workspace: null, files } }) as never
+    for (const files of [
+      { read: '/srv/notes', write: '/srv/notes' },
+      { read: ['/srv/notes', '/srv/blog'], write: ['/srv/notes'] },
+      { read: [], write: [] },
+      {},
+    ])
+      expect(judgeFixedToolRequest(pinned(files)), JSON.stringify(files)).toEqual({
+        ok: pinned(files),
+      })
+    expect(rejection(pinned({ read: ['/srv/notes', ''] }))).toEqual({
+      field: 'directory.files.read[1]',
+      reason: 'empty',
+    })
+    expect(rejection(pinned({ write: [7] }))).toMatchObject({ reason: 'type' })
+    expect(rejection(pinned({ read: '' }))).toEqual({
+      field: 'directory.files.read',
+      reason: 'empty',
+    })
+  })
+
   it('request judgment: a command on a function tool is rejected', () => {
     expect(rejection({ ...request(), command: 'read' })).toEqual({
       field: 'command',

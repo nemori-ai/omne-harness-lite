@@ -5,11 +5,15 @@
     "3": "sha256:7be64b15dc032604b467c193e2552ecd24cad5bff312c8bdb22adafd819ac00f",
     "4": "sha256:1b45f07a5e1c2dd8e7467ccd415e2bdb837e856dfaa13132c430fa1d11742e23",
     "5": "sha256:95ec2fa76f35a8e9dacfcdf48d26b08fd2b82cd4ed879f64fe7f4d9d65fa5e6c",
-    "6": "sha256:a705b92f8320db8d8a12c71555111fb617fa41ea8762b408208f8d5f94d16e5f"
+    "6": "sha256:a705b92f8320db8d8a12c71555111fb617fa41ea8762b408208f8d5f94d16e5f",
+    "7": "sha256:63c71114b5ea5f425fdd319a2206fc9f23175738fcda5cb7be9b28cd8864c505",
+    "8": "sha256:d30a2a0095699fff0436985464e2986c6a91b82178a01f79ffcbfe9badcd640e",
+    "9": "sha256:114b6d63354b2d07630f86489d15a7b0f4e1a4ceb778e5aa71f0794a43303244",
+    "10": "sha256:8d32a439ebef10e2da82ad57b94fcbb0bcc37008a4522e238bbdc2ebc6960ab8"
   },
   "major": 1,
   "name": "assets",
-  "revision": 6,
+  "revision": 10,
   "rules": {
     "observations": {
       "observe-assets": {
@@ -853,6 +857,16 @@
                         "kind": "array"
                       }
                     },
+                    "reaches": {
+                      "optional": true,
+                      "rule": {
+                        "item": {
+                          "kind": "text"
+                        },
+                        "kind": "array"
+                      },
+                      "since": 9
+                    },
                     "remove": {
                       "rule": {
                         "kind": "one-of",
@@ -1187,6 +1201,2060 @@
           }
         }
       },
+      "describe-asset-portrait": {
+        "body": {
+          "fields": {
+            "category": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "name": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "portrait": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "lead": {
+                          "rule": {
+                            "kind": "one-of",
+                            "rules": [
+                              {
+                                "fields": {
+                                  "caption": {
+                                    "rule": {
+                                      "kind": "string"
+                                    }
+                                  },
+                                  "text": {
+                                    "rule": {
+                                      "fields": {
+                                        "bytes": {
+                                          "rule": {
+                                            "kind": "count"
+                                          }
+                                        },
+                                        "name": {
+                                          "rule": {
+                                            "kind": "string"
+                                          }
+                                        },
+                                        "shown": {
+                                          "rule": {
+                                            "kind": "count"
+                                          }
+                                        },
+                                        "text": {
+                                          "rule": {
+                                            "kind": "string"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              {
+                                "kind": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "sections": {
+                          "rule": {
+                            "item": {
+                              "fields": {
+                                "blocks": {
+                                  "rule": {
+                                    "item": {
+                                      "kind": "one-of",
+                                      "rules": [
+                                        {
+                                          "fields": {
+                                            "facts": {
+                                              "rule": {
+                                                "item": {
+                                                  "fields": {
+                                                    "name": {
+                                                      "rule": {
+                                                        "kind": "string"
+                                                      }
+                                                    },
+                                                    "value": {
+                                                      "rule": {
+                                                        "item": {
+                                                          "kind": "one-of",
+                                                          "rules": [
+                                                            {
+                                                              "fields": {
+                                                                "kind": {
+                                                                  "rule": {
+                                                                    "kind": "literal",
+                                                                    "values": [
+                                                                      "text",
+                                                                      "code",
+                                                                      "caution"
+                                                                    ]
+                                                                  }
+                                                                },
+                                                                "text": {
+                                                                  "rule": {
+                                                                    "kind": "string"
+                                                                  }
+                                                                }
+                                                              },
+                                                              "kind": "object"
+                                                            },
+                                                            {
+                                                              "fields": {
+                                                                "category": {
+                                                                  "rule": {
+                                                                    "kind": "string"
+                                                                  }
+                                                                },
+                                                                "kind": {
+                                                                  "rule": {
+                                                                    "kind": "literal",
+                                                                    "values": [
+                                                                      "asset"
+                                                                    ]
+                                                                  }
+                                                                },
+                                                                "name": {
+                                                                  "rule": {
+                                                                    "kind": "string"
+                                                                  }
+                                                                },
+                                                                "state": {
+                                                                  "rule": {
+                                                                    "kind": "one-of",
+                                                                    "rules": [
+                                                                      {
+                                                                        "fields": {
+                                                                          "kind": {
+                                                                            "rule": {
+                                                                              "kind": "literal",
+                                                                              "values": [
+                                                                                "held",
+                                                                                "disabled",
+                                                                                "absent",
+                                                                                "unknown"
+                                                                              ]
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "kind": "object"
+                                                                      },
+                                                                      {
+                                                                        "fields": {
+                                                                          "kind": {
+                                                                            "rule": {
+                                                                              "kind": "literal",
+                                                                              "values": [
+                                                                                "not-in-effect"
+                                                                              ]
+                                                                            }
+                                                                          },
+                                                                          "says": {
+                                                                            "rule": {
+                                                                              "kind": "string"
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "kind": "object"
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                }
+                                                              },
+                                                              "kind": "object"
+                                                            },
+                                                            {
+                                                              "fields": {
+                                                                "item": {
+                                                                  "rule": {
+                                                                    "kind": "string"
+                                                                  }
+                                                                },
+                                                                "kind": {
+                                                                  "rule": {
+                                                                    "kind": "literal",
+                                                                    "values": [
+                                                                      "setting"
+                                                                    ]
+                                                                  }
+                                                                },
+                                                                "text": {
+                                                                  "rule": {
+                                                                    "kind": "string"
+                                                                  }
+                                                                }
+                                                              },
+                                                              "kind": "object"
+                                                            }
+                                                          ]
+                                                        },
+                                                        "kind": "array"
+                                                      }
+                                                    }
+                                                  },
+                                                  "kind": "object"
+                                                },
+                                                "kind": "array"
+                                              }
+                                            },
+                                            "kind": {
+                                              "rule": {
+                                                "kind": "literal",
+                                                "values": [
+                                                  "facts"
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        },
+                                        {
+                                          "fields": {
+                                            "kind": {
+                                              "rule": {
+                                                "kind": "literal",
+                                                "values": [
+                                                  "share"
+                                                ]
+                                              }
+                                            },
+                                            "parts": {
+                                              "rule": {
+                                                "item": {
+                                                  "fields": {
+                                                    "bytes": {
+                                                      "rule": {
+                                                        "kind": "count"
+                                                      }
+                                                    },
+                                                    "name": {
+                                                      "rule": {
+                                                        "kind": "string"
+                                                      }
+                                                    }
+                                                  },
+                                                  "kind": "object"
+                                                },
+                                                "kind": "array"
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        },
+                                        {
+                                          "fields": {
+                                            "bars": {
+                                              "rule": {
+                                                "item": {
+                                                  "fields": {
+                                                    "bytes": {
+                                                      "rule": {
+                                                        "kind": "count"
+                                                      }
+                                                    },
+                                                    "label": {
+                                                      "rule": {
+                                                        "item": {
+                                                          "kind": "one-of",
+                                                          "rules": [
+                                                            {
+                                                              "fields": {
+                                                                "kind": {
+                                                                  "rule": {
+                                                                    "kind": "literal",
+                                                                    "values": [
+                                                                      "text",
+                                                                      "code",
+                                                                      "caution"
+                                                                    ]
+                                                                  }
+                                                                },
+                                                                "text": {
+                                                                  "rule": {
+                                                                    "kind": "string"
+                                                                  }
+                                                                }
+                                                              },
+                                                              "kind": "object"
+                                                            },
+                                                            {
+                                                              "fields": {
+                                                                "category": {
+                                                                  "rule": {
+                                                                    "kind": "string"
+                                                                  }
+                                                                },
+                                                                "kind": {
+                                                                  "rule": {
+                                                                    "kind": "literal",
+                                                                    "values": [
+                                                                      "asset"
+                                                                    ]
+                                                                  }
+                                                                },
+                                                                "name": {
+                                                                  "rule": {
+                                                                    "kind": "string"
+                                                                  }
+                                                                },
+                                                                "state": {
+                                                                  "rule": {
+                                                                    "kind": "one-of",
+                                                                    "rules": [
+                                                                      {
+                                                                        "fields": {
+                                                                          "kind": {
+                                                                            "rule": {
+                                                                              "kind": "literal",
+                                                                              "values": [
+                                                                                "held",
+                                                                                "disabled",
+                                                                                "absent",
+                                                                                "unknown"
+                                                                              ]
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "kind": "object"
+                                                                      },
+                                                                      {
+                                                                        "fields": {
+                                                                          "kind": {
+                                                                            "rule": {
+                                                                              "kind": "literal",
+                                                                              "values": [
+                                                                                "not-in-effect"
+                                                                              ]
+                                                                            }
+                                                                          },
+                                                                          "says": {
+                                                                            "rule": {
+                                                                              "kind": "string"
+                                                                            }
+                                                                          }
+                                                                        },
+                                                                        "kind": "object"
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                }
+                                                              },
+                                                              "kind": "object"
+                                                            },
+                                                            {
+                                                              "fields": {
+                                                                "item": {
+                                                                  "rule": {
+                                                                    "kind": "string"
+                                                                  }
+                                                                },
+                                                                "kind": {
+                                                                  "rule": {
+                                                                    "kind": "literal",
+                                                                    "values": [
+                                                                      "setting"
+                                                                    ]
+                                                                  }
+                                                                },
+                                                                "text": {
+                                                                  "rule": {
+                                                                    "kind": "string"
+                                                                  }
+                                                                }
+                                                              },
+                                                              "kind": "object"
+                                                            }
+                                                          ]
+                                                        },
+                                                        "kind": "array"
+                                                      }
+                                                    }
+                                                  },
+                                                  "kind": "object"
+                                                },
+                                                "kind": "array"
+                                              }
+                                            },
+                                            "kind": {
+                                              "rule": {
+                                                "kind": "literal",
+                                                "values": [
+                                                  "bars"
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        },
+                                        {
+                                          "fields": {
+                                            "kind": {
+                                              "rule": {
+                                                "kind": "literal",
+                                                "values": [
+                                                  "document",
+                                                  "code"
+                                                ]
+                                              }
+                                            },
+                                            "text": {
+                                              "rule": {
+                                                "fields": {
+                                                  "bytes": {
+                                                    "rule": {
+                                                      "kind": "count"
+                                                    }
+                                                  },
+                                                  "name": {
+                                                    "rule": {
+                                                      "kind": "string"
+                                                    }
+                                                  },
+                                                  "shown": {
+                                                    "rule": {
+                                                      "kind": "count"
+                                                    }
+                                                  },
+                                                  "text": {
+                                                    "rule": {
+                                                      "kind": "string"
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        },
+                                        {
+                                          "fields": {
+                                            "entries": {
+                                              "rule": {
+                                                "item": {
+                                                  "fields": {
+                                                    "bytes": {
+                                                      "rule": {
+                                                        "kind": "count"
+                                                      }
+                                                    },
+                                                    "path": {
+                                                      "rule": {
+                                                        "kind": "string"
+                                                      }
+                                                    }
+                                                  },
+                                                  "kind": "object"
+                                                },
+                                                "kind": "array"
+                                              }
+                                            },
+                                            "kind": {
+                                              "rule": {
+                                                "kind": "literal",
+                                                "values": [
+                                                  "tree"
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        },
+                                        {
+                                          "fields": {
+                                            "kind": {
+                                              "rule": {
+                                                "kind": "literal",
+                                                "values": [
+                                                  "footprint"
+                                                ]
+                                              }
+                                            },
+                                            "moment": {
+                                              "rule": {
+                                                "kind": "literal",
+                                                "values": [
+                                                  "every-round",
+                                                  "discovery",
+                                                  "read",
+                                                  "use",
+                                                  "error",
+                                                  "named"
+                                                ]
+                                              }
+                                            },
+                                            "texts": {
+                                              "rule": {
+                                                "item": {
+                                                  "fields": {
+                                                    "bytes": {
+                                                      "rule": {
+                                                        "kind": "count"
+                                                      }
+                                                    },
+                                                    "name": {
+                                                      "rule": {
+                                                        "kind": "string"
+                                                      }
+                                                    },
+                                                    "shown": {
+                                                      "rule": {
+                                                        "kind": "count"
+                                                      }
+                                                    },
+                                                    "text": {
+                                                      "rule": {
+                                                        "kind": "string"
+                                                      }
+                                                    }
+                                                  },
+                                                  "kind": "object"
+                                                },
+                                                "kind": "array"
+                                              }
+                                            },
+                                            "what": {
+                                              "rule": {
+                                                "kind": "string"
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        },
+                                        {
+                                          "fields": {
+                                            "kind": {
+                                              "rule": {
+                                                "kind": "literal",
+                                                "values": [
+                                                  "note"
+                                                ]
+                                              }
+                                            },
+                                            "text": {
+                                              "rule": {
+                                                "kind": "string"
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        },
+                                        {
+                                          "fields": {
+                                            "kind": {
+                                              "rule": {
+                                                "kind": "literal",
+                                                "values": [
+                                                  "gap"
+                                                ]
+                                              }
+                                            },
+                                            "says": {
+                                              "rule": {
+                                                "kind": "string"
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        },
+                                        {
+                                          "fields": {
+                                            "columns": {
+                                              "rule": {
+                                                "item": {
+                                                  "kind": "string"
+                                                },
+                                                "kind": "array"
+                                              }
+                                            },
+                                            "kind": {
+                                              "rule": {
+                                                "kind": "literal",
+                                                "values": [
+                                                  "rows"
+                                                ]
+                                              }
+                                            },
+                                            "rows": {
+                                              "rule": {
+                                                "item": {
+                                                  "fields": {
+                                                    "cells": {
+                                                      "rule": {
+                                                        "item": {
+                                                          "item": {
+                                                            "kind": "one-of",
+                                                            "rules": [
+                                                              {
+                                                                "fields": {
+                                                                  "kind": {
+                                                                    "rule": {
+                                                                      "kind": "literal",
+                                                                      "values": [
+                                                                        "text",
+                                                                        "code",
+                                                                        "caution"
+                                                                      ]
+                                                                    }
+                                                                  },
+                                                                  "text": {
+                                                                    "rule": {
+                                                                      "kind": "string"
+                                                                    }
+                                                                  }
+                                                                },
+                                                                "kind": "object"
+                                                              },
+                                                              {
+                                                                "fields": {
+                                                                  "category": {
+                                                                    "rule": {
+                                                                      "kind": "string"
+                                                                    }
+                                                                  },
+                                                                  "kind": {
+                                                                    "rule": {
+                                                                      "kind": "literal",
+                                                                      "values": [
+                                                                        "asset"
+                                                                      ]
+                                                                    }
+                                                                  },
+                                                                  "name": {
+                                                                    "rule": {
+                                                                      "kind": "string"
+                                                                    }
+                                                                  },
+                                                                  "state": {
+                                                                    "rule": {
+                                                                      "kind": "one-of",
+                                                                      "rules": [
+                                                                        {
+                                                                          "fields": {
+                                                                            "kind": {
+                                                                              "rule": {
+                                                                                "kind": "literal",
+                                                                                "values": [
+                                                                                  "held",
+                                                                                  "disabled",
+                                                                                  "absent",
+                                                                                  "unknown"
+                                                                                ]
+                                                                              }
+                                                                            }
+                                                                          },
+                                                                          "kind": "object"
+                                                                        },
+                                                                        {
+                                                                          "fields": {
+                                                                            "kind": {
+                                                                              "rule": {
+                                                                                "kind": "literal",
+                                                                                "values": [
+                                                                                  "not-in-effect"
+                                                                                ]
+                                                                              }
+                                                                            },
+                                                                            "says": {
+                                                                              "rule": {
+                                                                                "kind": "string"
+                                                                              }
+                                                                            }
+                                                                          },
+                                                                          "kind": "object"
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  }
+                                                                },
+                                                                "kind": "object"
+                                                              },
+                                                              {
+                                                                "fields": {
+                                                                  "item": {
+                                                                    "rule": {
+                                                                      "kind": "string"
+                                                                    }
+                                                                  },
+                                                                  "kind": {
+                                                                    "rule": {
+                                                                      "kind": "literal",
+                                                                      "values": [
+                                                                        "setting"
+                                                                      ]
+                                                                    }
+                                                                  },
+                                                                  "text": {
+                                                                    "rule": {
+                                                                      "kind": "string"
+                                                                    }
+                                                                  }
+                                                                },
+                                                                "kind": "object"
+                                                              }
+                                                            ]
+                                                          },
+                                                          "kind": "array"
+                                                        },
+                                                        "kind": "array"
+                                                      }
+                                                    },
+                                                    "detail": {
+                                                      "rule": {
+                                                        "item": {
+                                                          "kind": "one-of",
+                                                          "rules": [
+                                                            {
+                                                              "fields": {
+                                                                "facts": {
+                                                                  "rule": {
+                                                                    "item": {
+                                                                      "fields": {
+                                                                        "name": {
+                                                                          "rule": {
+                                                                            "kind": "string"
+                                                                          }
+                                                                        },
+                                                                        "value": {
+                                                                          "rule": {
+                                                                            "item": {
+                                                                              "kind": "one-of",
+                                                                              "rules": [
+                                                                                {
+                                                                                  "fields": {
+                                                                                    "kind": {
+                                                                                      "rule": {
+                                                                                        "kind": "literal",
+                                                                                        "values": [
+                                                                                          "text",
+                                                                                          "code",
+                                                                                          "caution"
+                                                                                        ]
+                                                                                      }
+                                                                                    },
+                                                                                    "text": {
+                                                                                      "rule": {
+                                                                                        "kind": "string"
+                                                                                      }
+                                                                                    }
+                                                                                  },
+                                                                                  "kind": "object"
+                                                                                },
+                                                                                {
+                                                                                  "fields": {
+                                                                                    "category": {
+                                                                                      "rule": {
+                                                                                        "kind": "string"
+                                                                                      }
+                                                                                    },
+                                                                                    "kind": {
+                                                                                      "rule": {
+                                                                                        "kind": "literal",
+                                                                                        "values": [
+                                                                                          "asset"
+                                                                                        ]
+                                                                                      }
+                                                                                    },
+                                                                                    "name": {
+                                                                                      "rule": {
+                                                                                        "kind": "string"
+                                                                                      }
+                                                                                    },
+                                                                                    "state": {
+                                                                                      "rule": {
+                                                                                        "kind": "one-of",
+                                                                                        "rules": [
+                                                                                          {
+                                                                                            "fields": {
+                                                                                              "kind": {
+                                                                                                "rule": {
+                                                                                                  "kind": "literal",
+                                                                                                  "values": [
+                                                                                                    "held",
+                                                                                                    "disabled",
+                                                                                                    "absent",
+                                                                                                    "unknown"
+                                                                                                  ]
+                                                                                                }
+                                                                                              }
+                                                                                            },
+                                                                                            "kind": "object"
+                                                                                          },
+                                                                                          {
+                                                                                            "fields": {
+                                                                                              "kind": {
+                                                                                                "rule": {
+                                                                                                  "kind": "literal",
+                                                                                                  "values": [
+                                                                                                    "not-in-effect"
+                                                                                                  ]
+                                                                                                }
+                                                                                              },
+                                                                                              "says": {
+                                                                                                "rule": {
+                                                                                                  "kind": "string"
+                                                                                                }
+                                                                                              }
+                                                                                            },
+                                                                                            "kind": "object"
+                                                                                          }
+                                                                                        ]
+                                                                                      }
+                                                                                    }
+                                                                                  },
+                                                                                  "kind": "object"
+                                                                                },
+                                                                                {
+                                                                                  "fields": {
+                                                                                    "item": {
+                                                                                      "rule": {
+                                                                                        "kind": "string"
+                                                                                      }
+                                                                                    },
+                                                                                    "kind": {
+                                                                                      "rule": {
+                                                                                        "kind": "literal",
+                                                                                        "values": [
+                                                                                          "setting"
+                                                                                        ]
+                                                                                      }
+                                                                                    },
+                                                                                    "text": {
+                                                                                      "rule": {
+                                                                                        "kind": "string"
+                                                                                      }
+                                                                                    }
+                                                                                  },
+                                                                                  "kind": "object"
+                                                                                }
+                                                                              ]
+                                                                            },
+                                                                            "kind": "array"
+                                                                          }
+                                                                        }
+                                                                      },
+                                                                      "kind": "object"
+                                                                    },
+                                                                    "kind": "array"
+                                                                  }
+                                                                },
+                                                                "kind": {
+                                                                  "rule": {
+                                                                    "kind": "literal",
+                                                                    "values": [
+                                                                      "facts"
+                                                                    ]
+                                                                  }
+                                                                }
+                                                              },
+                                                              "kind": "object"
+                                                            },
+                                                            {
+                                                              "fields": {
+                                                                "kind": {
+                                                                  "rule": {
+                                                                    "kind": "literal",
+                                                                    "values": [
+                                                                      "share"
+                                                                    ]
+                                                                  }
+                                                                },
+                                                                "parts": {
+                                                                  "rule": {
+                                                                    "item": {
+                                                                      "fields": {
+                                                                        "bytes": {
+                                                                          "rule": {
+                                                                            "kind": "count"
+                                                                          }
+                                                                        },
+                                                                        "name": {
+                                                                          "rule": {
+                                                                            "kind": "string"
+                                                                          }
+                                                                        }
+                                                                      },
+                                                                      "kind": "object"
+                                                                    },
+                                                                    "kind": "array"
+                                                                  }
+                                                                }
+                                                              },
+                                                              "kind": "object"
+                                                            },
+                                                            {
+                                                              "fields": {
+                                                                "bars": {
+                                                                  "rule": {
+                                                                    "item": {
+                                                                      "fields": {
+                                                                        "bytes": {
+                                                                          "rule": {
+                                                                            "kind": "count"
+                                                                          }
+                                                                        },
+                                                                        "label": {
+                                                                          "rule": {
+                                                                            "item": {
+                                                                              "kind": "one-of",
+                                                                              "rules": [
+                                                                                {
+                                                                                  "fields": {
+                                                                                    "kind": {
+                                                                                      "rule": {
+                                                                                        "kind": "literal",
+                                                                                        "values": [
+                                                                                          "text",
+                                                                                          "code",
+                                                                                          "caution"
+                                                                                        ]
+                                                                                      }
+                                                                                    },
+                                                                                    "text": {
+                                                                                      "rule": {
+                                                                                        "kind": "string"
+                                                                                      }
+                                                                                    }
+                                                                                  },
+                                                                                  "kind": "object"
+                                                                                },
+                                                                                {
+                                                                                  "fields": {
+                                                                                    "category": {
+                                                                                      "rule": {
+                                                                                        "kind": "string"
+                                                                                      }
+                                                                                    },
+                                                                                    "kind": {
+                                                                                      "rule": {
+                                                                                        "kind": "literal",
+                                                                                        "values": [
+                                                                                          "asset"
+                                                                                        ]
+                                                                                      }
+                                                                                    },
+                                                                                    "name": {
+                                                                                      "rule": {
+                                                                                        "kind": "string"
+                                                                                      }
+                                                                                    },
+                                                                                    "state": {
+                                                                                      "rule": {
+                                                                                        "kind": "one-of",
+                                                                                        "rules": [
+                                                                                          {
+                                                                                            "fields": {
+                                                                                              "kind": {
+                                                                                                "rule": {
+                                                                                                  "kind": "literal",
+                                                                                                  "values": [
+                                                                                                    "held",
+                                                                                                    "disabled",
+                                                                                                    "absent",
+                                                                                                    "unknown"
+                                                                                                  ]
+                                                                                                }
+                                                                                              }
+                                                                                            },
+                                                                                            "kind": "object"
+                                                                                          },
+                                                                                          {
+                                                                                            "fields": {
+                                                                                              "kind": {
+                                                                                                "rule": {
+                                                                                                  "kind": "literal",
+                                                                                                  "values": [
+                                                                                                    "not-in-effect"
+                                                                                                  ]
+                                                                                                }
+                                                                                              },
+                                                                                              "says": {
+                                                                                                "rule": {
+                                                                                                  "kind": "string"
+                                                                                                }
+                                                                                              }
+                                                                                            },
+                                                                                            "kind": "object"
+                                                                                          }
+                                                                                        ]
+                                                                                      }
+                                                                                    }
+                                                                                  },
+                                                                                  "kind": "object"
+                                                                                },
+                                                                                {
+                                                                                  "fields": {
+                                                                                    "item": {
+                                                                                      "rule": {
+                                                                                        "kind": "string"
+                                                                                      }
+                                                                                    },
+                                                                                    "kind": {
+                                                                                      "rule": {
+                                                                                        "kind": "literal",
+                                                                                        "values": [
+                                                                                          "setting"
+                                                                                        ]
+                                                                                      }
+                                                                                    },
+                                                                                    "text": {
+                                                                                      "rule": {
+                                                                                        "kind": "string"
+                                                                                      }
+                                                                                    }
+                                                                                  },
+                                                                                  "kind": "object"
+                                                                                }
+                                                                              ]
+                                                                            },
+                                                                            "kind": "array"
+                                                                          }
+                                                                        }
+                                                                      },
+                                                                      "kind": "object"
+                                                                    },
+                                                                    "kind": "array"
+                                                                  }
+                                                                },
+                                                                "kind": {
+                                                                  "rule": {
+                                                                    "kind": "literal",
+                                                                    "values": [
+                                                                      "bars"
+                                                                    ]
+                                                                  }
+                                                                }
+                                                              },
+                                                              "kind": "object"
+                                                            },
+                                                            {
+                                                              "fields": {
+                                                                "kind": {
+                                                                  "rule": {
+                                                                    "kind": "literal",
+                                                                    "values": [
+                                                                      "document",
+                                                                      "code"
+                                                                    ]
+                                                                  }
+                                                                },
+                                                                "text": {
+                                                                  "rule": {
+                                                                    "fields": {
+                                                                      "bytes": {
+                                                                        "rule": {
+                                                                          "kind": "count"
+                                                                        }
+                                                                      },
+                                                                      "name": {
+                                                                        "rule": {
+                                                                          "kind": "string"
+                                                                        }
+                                                                      },
+                                                                      "shown": {
+                                                                        "rule": {
+                                                                          "kind": "count"
+                                                                        }
+                                                                      },
+                                                                      "text": {
+                                                                        "rule": {
+                                                                          "kind": "string"
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "kind": "object"
+                                                                  }
+                                                                }
+                                                              },
+                                                              "kind": "object"
+                                                            },
+                                                            {
+                                                              "fields": {
+                                                                "entries": {
+                                                                  "rule": {
+                                                                    "item": {
+                                                                      "fields": {
+                                                                        "bytes": {
+                                                                          "rule": {
+                                                                            "kind": "count"
+                                                                          }
+                                                                        },
+                                                                        "path": {
+                                                                          "rule": {
+                                                                            "kind": "string"
+                                                                          }
+                                                                        }
+                                                                      },
+                                                                      "kind": "object"
+                                                                    },
+                                                                    "kind": "array"
+                                                                  }
+                                                                },
+                                                                "kind": {
+                                                                  "rule": {
+                                                                    "kind": "literal",
+                                                                    "values": [
+                                                                      "tree"
+                                                                    ]
+                                                                  }
+                                                                }
+                                                              },
+                                                              "kind": "object"
+                                                            },
+                                                            {
+                                                              "fields": {
+                                                                "kind": {
+                                                                  "rule": {
+                                                                    "kind": "literal",
+                                                                    "values": [
+                                                                      "footprint"
+                                                                    ]
+                                                                  }
+                                                                },
+                                                                "moment": {
+                                                                  "rule": {
+                                                                    "kind": "literal",
+                                                                    "values": [
+                                                                      "every-round",
+                                                                      "discovery",
+                                                                      "read",
+                                                                      "use",
+                                                                      "error",
+                                                                      "named"
+                                                                    ]
+                                                                  }
+                                                                },
+                                                                "texts": {
+                                                                  "rule": {
+                                                                    "item": {
+                                                                      "fields": {
+                                                                        "bytes": {
+                                                                          "rule": {
+                                                                            "kind": "count"
+                                                                          }
+                                                                        },
+                                                                        "name": {
+                                                                          "rule": {
+                                                                            "kind": "string"
+                                                                          }
+                                                                        },
+                                                                        "shown": {
+                                                                          "rule": {
+                                                                            "kind": "count"
+                                                                          }
+                                                                        },
+                                                                        "text": {
+                                                                          "rule": {
+                                                                            "kind": "string"
+                                                                          }
+                                                                        }
+                                                                      },
+                                                                      "kind": "object"
+                                                                    },
+                                                                    "kind": "array"
+                                                                  }
+                                                                },
+                                                                "what": {
+                                                                  "rule": {
+                                                                    "kind": "string"
+                                                                  }
+                                                                }
+                                                              },
+                                                              "kind": "object"
+                                                            },
+                                                            {
+                                                              "fields": {
+                                                                "kind": {
+                                                                  "rule": {
+                                                                    "kind": "literal",
+                                                                    "values": [
+                                                                      "note"
+                                                                    ]
+                                                                  }
+                                                                },
+                                                                "text": {
+                                                                  "rule": {
+                                                                    "kind": "string"
+                                                                  }
+                                                                }
+                                                              },
+                                                              "kind": "object"
+                                                            },
+                                                            {
+                                                              "fields": {
+                                                                "kind": {
+                                                                  "rule": {
+                                                                    "kind": "literal",
+                                                                    "values": [
+                                                                      "gap"
+                                                                    ]
+                                                                  }
+                                                                },
+                                                                "says": {
+                                                                  "rule": {
+                                                                    "kind": "string"
+                                                                  }
+                                                                }
+                                                              },
+                                                              "kind": "object"
+                                                            },
+                                                            {
+                                                              "fields": {
+                                                                "columns": {
+                                                                  "rule": {
+                                                                    "item": {
+                                                                      "kind": "string"
+                                                                    },
+                                                                    "kind": "array"
+                                                                  }
+                                                                },
+                                                                "kind": {
+                                                                  "rule": {
+                                                                    "kind": "literal",
+                                                                    "values": [
+                                                                      "rows"
+                                                                    ]
+                                                                  }
+                                                                },
+                                                                "rows": {
+                                                                  "rule": {
+                                                                    "item": {
+                                                                      "fields": {
+                                                                        "cells": {
+                                                                          "rule": {
+                                                                            "item": {
+                                                                              "item": {
+                                                                                "kind": "one-of",
+                                                                                "rules": [
+                                                                                  {
+                                                                                    "fields": {
+                                                                                      "kind": {
+                                                                                        "rule": {
+                                                                                          "kind": "literal",
+                                                                                          "values": [
+                                                                                            "text",
+                                                                                            "code",
+                                                                                            "caution"
+                                                                                          ]
+                                                                                        }
+                                                                                      },
+                                                                                      "text": {
+                                                                                        "rule": {
+                                                                                          "kind": "string"
+                                                                                        }
+                                                                                      }
+                                                                                    },
+                                                                                    "kind": "object"
+                                                                                  },
+                                                                                  {
+                                                                                    "fields": {
+                                                                                      "category": {
+                                                                                        "rule": {
+                                                                                          "kind": "string"
+                                                                                        }
+                                                                                      },
+                                                                                      "kind": {
+                                                                                        "rule": {
+                                                                                          "kind": "literal",
+                                                                                          "values": [
+                                                                                            "asset"
+                                                                                          ]
+                                                                                        }
+                                                                                      },
+                                                                                      "name": {
+                                                                                        "rule": {
+                                                                                          "kind": "string"
+                                                                                        }
+                                                                                      },
+                                                                                      "state": {
+                                                                                        "rule": {
+                                                                                          "kind": "one-of",
+                                                                                          "rules": [
+                                                                                            {
+                                                                                              "fields": {
+                                                                                                "kind": {
+                                                                                                  "rule": {
+                                                                                                    "kind": "literal",
+                                                                                                    "values": [
+                                                                                                      "held",
+                                                                                                      "disabled",
+                                                                                                      "absent",
+                                                                                                      "unknown"
+                                                                                                    ]
+                                                                                                  }
+                                                                                                }
+                                                                                              },
+                                                                                              "kind": "object"
+                                                                                            },
+                                                                                            {
+                                                                                              "fields": {
+                                                                                                "kind": {
+                                                                                                  "rule": {
+                                                                                                    "kind": "literal",
+                                                                                                    "values": [
+                                                                                                      "not-in-effect"
+                                                                                                    ]
+                                                                                                  }
+                                                                                                },
+                                                                                                "says": {
+                                                                                                  "rule": {
+                                                                                                    "kind": "string"
+                                                                                                  }
+                                                                                                }
+                                                                                              },
+                                                                                              "kind": "object"
+                                                                                            }
+                                                                                          ]
+                                                                                        }
+                                                                                      }
+                                                                                    },
+                                                                                    "kind": "object"
+                                                                                  },
+                                                                                  {
+                                                                                    "fields": {
+                                                                                      "item": {
+                                                                                        "rule": {
+                                                                                          "kind": "string"
+                                                                                        }
+                                                                                      },
+                                                                                      "kind": {
+                                                                                        "rule": {
+                                                                                          "kind": "literal",
+                                                                                          "values": [
+                                                                                            "setting"
+                                                                                          ]
+                                                                                        }
+                                                                                      },
+                                                                                      "text": {
+                                                                                        "rule": {
+                                                                                          "kind": "string"
+                                                                                        }
+                                                                                      }
+                                                                                    },
+                                                                                    "kind": "object"
+                                                                                  }
+                                                                                ]
+                                                                              },
+                                                                              "kind": "array"
+                                                                            },
+                                                                            "kind": "array"
+                                                                          }
+                                                                        },
+                                                                        "detail": {
+                                                                          "rule": {
+                                                                            "item": {
+                                                                              "kind": "one-of",
+                                                                              "rules": [
+                                                                                {
+                                                                                  "fields": {
+                                                                                    "facts": {
+                                                                                      "rule": {
+                                                                                        "item": {
+                                                                                          "fields": {
+                                                                                            "name": {
+                                                                                              "rule": {
+                                                                                                "kind": "string"
+                                                                                              }
+                                                                                            },
+                                                                                            "value": {
+                                                                                              "rule": {
+                                                                                                "item": {
+                                                                                                  "kind": "one-of",
+                                                                                                  "rules": [
+                                                                                                    {
+                                                                                                      "fields": {
+                                                                                                        "kind": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "literal",
+                                                                                                            "values": [
+                                                                                                              "text",
+                                                                                                              "code",
+                                                                                                              "caution"
+                                                                                                            ]
+                                                                                                          }
+                                                                                                        },
+                                                                                                        "text": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "string"
+                                                                                                          }
+                                                                                                        }
+                                                                                                      },
+                                                                                                      "kind": "object"
+                                                                                                    },
+                                                                                                    {
+                                                                                                      "fields": {
+                                                                                                        "category": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "string"
+                                                                                                          }
+                                                                                                        },
+                                                                                                        "kind": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "literal",
+                                                                                                            "values": [
+                                                                                                              "asset"
+                                                                                                            ]
+                                                                                                          }
+                                                                                                        },
+                                                                                                        "name": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "string"
+                                                                                                          }
+                                                                                                        },
+                                                                                                        "state": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "one-of",
+                                                                                                            "rules": [
+                                                                                                              {
+                                                                                                                "fields": {
+                                                                                                                  "kind": {
+                                                                                                                    "rule": {
+                                                                                                                      "kind": "literal",
+                                                                                                                      "values": [
+                                                                                                                        "held",
+                                                                                                                        "disabled",
+                                                                                                                        "absent",
+                                                                                                                        "unknown"
+                                                                                                                      ]
+                                                                                                                    }
+                                                                                                                  }
+                                                                                                                },
+                                                                                                                "kind": "object"
+                                                                                                              },
+                                                                                                              {
+                                                                                                                "fields": {
+                                                                                                                  "kind": {
+                                                                                                                    "rule": {
+                                                                                                                      "kind": "literal",
+                                                                                                                      "values": [
+                                                                                                                        "not-in-effect"
+                                                                                                                      ]
+                                                                                                                    }
+                                                                                                                  },
+                                                                                                                  "says": {
+                                                                                                                    "rule": {
+                                                                                                                      "kind": "string"
+                                                                                                                    }
+                                                                                                                  }
+                                                                                                                },
+                                                                                                                "kind": "object"
+                                                                                                              }
+                                                                                                            ]
+                                                                                                          }
+                                                                                                        }
+                                                                                                      },
+                                                                                                      "kind": "object"
+                                                                                                    },
+                                                                                                    {
+                                                                                                      "fields": {
+                                                                                                        "item": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "string"
+                                                                                                          }
+                                                                                                        },
+                                                                                                        "kind": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "literal",
+                                                                                                            "values": [
+                                                                                                              "setting"
+                                                                                                            ]
+                                                                                                          }
+                                                                                                        },
+                                                                                                        "text": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "string"
+                                                                                                          }
+                                                                                                        }
+                                                                                                      },
+                                                                                                      "kind": "object"
+                                                                                                    }
+                                                                                                  ]
+                                                                                                },
+                                                                                                "kind": "array"
+                                                                                              }
+                                                                                            }
+                                                                                          },
+                                                                                          "kind": "object"
+                                                                                        },
+                                                                                        "kind": "array"
+                                                                                      }
+                                                                                    },
+                                                                                    "kind": {
+                                                                                      "rule": {
+                                                                                        "kind": "literal",
+                                                                                        "values": [
+                                                                                          "facts"
+                                                                                        ]
+                                                                                      }
+                                                                                    }
+                                                                                  },
+                                                                                  "kind": "object"
+                                                                                },
+                                                                                {
+                                                                                  "fields": {
+                                                                                    "kind": {
+                                                                                      "rule": {
+                                                                                        "kind": "literal",
+                                                                                        "values": [
+                                                                                          "share"
+                                                                                        ]
+                                                                                      }
+                                                                                    },
+                                                                                    "parts": {
+                                                                                      "rule": {
+                                                                                        "item": {
+                                                                                          "fields": {
+                                                                                            "bytes": {
+                                                                                              "rule": {
+                                                                                                "kind": "count"
+                                                                                              }
+                                                                                            },
+                                                                                            "name": {
+                                                                                              "rule": {
+                                                                                                "kind": "string"
+                                                                                              }
+                                                                                            }
+                                                                                          },
+                                                                                          "kind": "object"
+                                                                                        },
+                                                                                        "kind": "array"
+                                                                                      }
+                                                                                    }
+                                                                                  },
+                                                                                  "kind": "object"
+                                                                                },
+                                                                                {
+                                                                                  "fields": {
+                                                                                    "bars": {
+                                                                                      "rule": {
+                                                                                        "item": {
+                                                                                          "fields": {
+                                                                                            "bytes": {
+                                                                                              "rule": {
+                                                                                                "kind": "count"
+                                                                                              }
+                                                                                            },
+                                                                                            "label": {
+                                                                                              "rule": {
+                                                                                                "item": {
+                                                                                                  "kind": "one-of",
+                                                                                                  "rules": [
+                                                                                                    {
+                                                                                                      "fields": {
+                                                                                                        "kind": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "literal",
+                                                                                                            "values": [
+                                                                                                              "text",
+                                                                                                              "code",
+                                                                                                              "caution"
+                                                                                                            ]
+                                                                                                          }
+                                                                                                        },
+                                                                                                        "text": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "string"
+                                                                                                          }
+                                                                                                        }
+                                                                                                      },
+                                                                                                      "kind": "object"
+                                                                                                    },
+                                                                                                    {
+                                                                                                      "fields": {
+                                                                                                        "category": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "string"
+                                                                                                          }
+                                                                                                        },
+                                                                                                        "kind": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "literal",
+                                                                                                            "values": [
+                                                                                                              "asset"
+                                                                                                            ]
+                                                                                                          }
+                                                                                                        },
+                                                                                                        "name": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "string"
+                                                                                                          }
+                                                                                                        },
+                                                                                                        "state": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "one-of",
+                                                                                                            "rules": [
+                                                                                                              {
+                                                                                                                "fields": {
+                                                                                                                  "kind": {
+                                                                                                                    "rule": {
+                                                                                                                      "kind": "literal",
+                                                                                                                      "values": [
+                                                                                                                        "held",
+                                                                                                                        "disabled",
+                                                                                                                        "absent",
+                                                                                                                        "unknown"
+                                                                                                                      ]
+                                                                                                                    }
+                                                                                                                  }
+                                                                                                                },
+                                                                                                                "kind": "object"
+                                                                                                              },
+                                                                                                              {
+                                                                                                                "fields": {
+                                                                                                                  "kind": {
+                                                                                                                    "rule": {
+                                                                                                                      "kind": "literal",
+                                                                                                                      "values": [
+                                                                                                                        "not-in-effect"
+                                                                                                                      ]
+                                                                                                                    }
+                                                                                                                  },
+                                                                                                                  "says": {
+                                                                                                                    "rule": {
+                                                                                                                      "kind": "string"
+                                                                                                                    }
+                                                                                                                  }
+                                                                                                                },
+                                                                                                                "kind": "object"
+                                                                                                              }
+                                                                                                            ]
+                                                                                                          }
+                                                                                                        }
+                                                                                                      },
+                                                                                                      "kind": "object"
+                                                                                                    },
+                                                                                                    {
+                                                                                                      "fields": {
+                                                                                                        "item": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "string"
+                                                                                                          }
+                                                                                                        },
+                                                                                                        "kind": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "literal",
+                                                                                                            "values": [
+                                                                                                              "setting"
+                                                                                                            ]
+                                                                                                          }
+                                                                                                        },
+                                                                                                        "text": {
+                                                                                                          "rule": {
+                                                                                                            "kind": "string"
+                                                                                                          }
+                                                                                                        }
+                                                                                                      },
+                                                                                                      "kind": "object"
+                                                                                                    }
+                                                                                                  ]
+                                                                                                },
+                                                                                                "kind": "array"
+                                                                                              }
+                                                                                            }
+                                                                                          },
+                                                                                          "kind": "object"
+                                                                                        },
+                                                                                        "kind": "array"
+                                                                                      }
+                                                                                    },
+                                                                                    "kind": {
+                                                                                      "rule": {
+                                                                                        "kind": "literal",
+                                                                                        "values": [
+                                                                                          "bars"
+                                                                                        ]
+                                                                                      }
+                                                                                    }
+                                                                                  },
+                                                                                  "kind": "object"
+                                                                                },
+                                                                                {
+                                                                                  "fields": {
+                                                                                    "kind": {
+                                                                                      "rule": {
+                                                                                        "kind": "literal",
+                                                                                        "values": [
+                                                                                          "document",
+                                                                                          "code"
+                                                                                        ]
+                                                                                      }
+                                                                                    },
+                                                                                    "text": {
+                                                                                      "rule": {
+                                                                                        "fields": {
+                                                                                          "bytes": {
+                                                                                            "rule": {
+                                                                                              "kind": "count"
+                                                                                            }
+                                                                                          },
+                                                                                          "name": {
+                                                                                            "rule": {
+                                                                                              "kind": "string"
+                                                                                            }
+                                                                                          },
+                                                                                          "shown": {
+                                                                                            "rule": {
+                                                                                              "kind": "count"
+                                                                                            }
+                                                                                          },
+                                                                                          "text": {
+                                                                                            "rule": {
+                                                                                              "kind": "string"
+                                                                                            }
+                                                                                          }
+                                                                                        },
+                                                                                        "kind": "object"
+                                                                                      }
+                                                                                    }
+                                                                                  },
+                                                                                  "kind": "object"
+                                                                                },
+                                                                                {
+                                                                                  "fields": {
+                                                                                    "entries": {
+                                                                                      "rule": {
+                                                                                        "item": {
+                                                                                          "fields": {
+                                                                                            "bytes": {
+                                                                                              "rule": {
+                                                                                                "kind": "count"
+                                                                                              }
+                                                                                            },
+                                                                                            "path": {
+                                                                                              "rule": {
+                                                                                                "kind": "string"
+                                                                                              }
+                                                                                            }
+                                                                                          },
+                                                                                          "kind": "object"
+                                                                                        },
+                                                                                        "kind": "array"
+                                                                                      }
+                                                                                    },
+                                                                                    "kind": {
+                                                                                      "rule": {
+                                                                                        "kind": "literal",
+                                                                                        "values": [
+                                                                                          "tree"
+                                                                                        ]
+                                                                                      }
+                                                                                    }
+                                                                                  },
+                                                                                  "kind": "object"
+                                                                                },
+                                                                                {
+                                                                                  "fields": {
+                                                                                    "kind": {
+                                                                                      "rule": {
+                                                                                        "kind": "literal",
+                                                                                        "values": [
+                                                                                          "footprint"
+                                                                                        ]
+                                                                                      }
+                                                                                    },
+                                                                                    "moment": {
+                                                                                      "rule": {
+                                                                                        "kind": "literal",
+                                                                                        "values": [
+                                                                                          "every-round",
+                                                                                          "discovery",
+                                                                                          "read",
+                                                                                          "use",
+                                                                                          "error",
+                                                                                          "named"
+                                                                                        ]
+                                                                                      }
+                                                                                    },
+                                                                                    "texts": {
+                                                                                      "rule": {
+                                                                                        "item": {
+                                                                                          "fields": {
+                                                                                            "bytes": {
+                                                                                              "rule": {
+                                                                                                "kind": "count"
+                                                                                              }
+                                                                                            },
+                                                                                            "name": {
+                                                                                              "rule": {
+                                                                                                "kind": "string"
+                                                                                              }
+                                                                                            },
+                                                                                            "shown": {
+                                                                                              "rule": {
+                                                                                                "kind": "count"
+                                                                                              }
+                                                                                            },
+                                                                                            "text": {
+                                                                                              "rule": {
+                                                                                                "kind": "string"
+                                                                                              }
+                                                                                            }
+                                                                                          },
+                                                                                          "kind": "object"
+                                                                                        },
+                                                                                        "kind": "array"
+                                                                                      }
+                                                                                    },
+                                                                                    "what": {
+                                                                                      "rule": {
+                                                                                        "kind": "string"
+                                                                                      }
+                                                                                    }
+                                                                                  },
+                                                                                  "kind": "object"
+                                                                                },
+                                                                                {
+                                                                                  "fields": {
+                                                                                    "kind": {
+                                                                                      "rule": {
+                                                                                        "kind": "literal",
+                                                                                        "values": [
+                                                                                          "note"
+                                                                                        ]
+                                                                                      }
+                                                                                    },
+                                                                                    "text": {
+                                                                                      "rule": {
+                                                                                        "kind": "string"
+                                                                                      }
+                                                                                    }
+                                                                                  },
+                                                                                  "kind": "object"
+                                                                                },
+                                                                                {
+                                                                                  "fields": {
+                                                                                    "kind": {
+                                                                                      "rule": {
+                                                                                        "kind": "literal",
+                                                                                        "values": [
+                                                                                          "gap"
+                                                                                        ]
+                                                                                      }
+                                                                                    },
+                                                                                    "says": {
+                                                                                      "rule": {
+                                                                                        "kind": "string"
+                                                                                      }
+                                                                                    }
+                                                                                  },
+                                                                                  "kind": "object"
+                                                                                }
+                                                                              ]
+                                                                            },
+                                                                            "kind": "array",
+                                                                            "max": 0
+                                                                          }
+                                                                        }
+                                                                      },
+                                                                      "kind": "object"
+                                                                    },
+                                                                    "kind": "array"
+                                                                  }
+                                                                }
+                                                              },
+                                                              "kind": "object"
+                                                            }
+                                                          ]
+                                                        },
+                                                        "kind": "array"
+                                                      }
+                                                    }
+                                                  },
+                                                  "kind": "object"
+                                                },
+                                                "kind": "array"
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        }
+                                      ]
+                                    },
+                                    "kind": "array"
+                                  }
+                                },
+                                "id": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "title": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "kind": "array"
+                          }
+                        },
+                        "standing": {
+                          "rule": {
+                            "item": {
+                              "kind": "one-of",
+                              "rules": [
+                                {
+                                  "fields": {
+                                    "kind": {
+                                      "rule": {
+                                        "kind": "literal",
+                                        "values": [
+                                          "text",
+                                          "code",
+                                          "caution"
+                                        ]
+                                      }
+                                    },
+                                    "text": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                {
+                                  "fields": {
+                                    "category": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "kind": {
+                                      "rule": {
+                                        "kind": "literal",
+                                        "values": [
+                                          "asset"
+                                        ]
+                                      }
+                                    },
+                                    "name": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "state": {
+                                      "rule": {
+                                        "kind": "one-of",
+                                        "rules": [
+                                          {
+                                            "fields": {
+                                              "kind": {
+                                                "rule": {
+                                                  "kind": "literal",
+                                                  "values": [
+                                                    "held",
+                                                    "disabled",
+                                                    "absent",
+                                                    "unknown"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "kind": "object"
+                                          },
+                                          {
+                                            "fields": {
+                                              "kind": {
+                                                "rule": {
+                                                  "kind": "literal",
+                                                  "values": [
+                                                    "not-in-effect"
+                                                  ]
+                                                }
+                                              },
+                                              "says": {
+                                                "rule": {
+                                                  "kind": "string"
+                                                }
+                                              }
+                                            },
+                                            "kind": "object"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                {
+                                  "fields": {
+                                    "item": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "kind": {
+                                      "rule": {
+                                        "kind": "literal",
+                                        "values": [
+                                          "setting"
+                                        ]
+                                      }
+                                    },
+                                    "text": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                }
+                              ]
+                            },
+                            "kind": "array"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 10
+      },
       "describe-category": {
         "body": {
           "fields": {
@@ -1289,6 +3357,13 @@
                             },
                             "kind": "object"
                           }
+                        },
+                        "nameAt": {
+                          "optional": true,
+                          "rule": {
+                            "kind": "text"
+                          },
+                          "since": 8
                         }
                       },
                       "kind": "object"
@@ -1610,6 +3685,33 @@
                             "kind": "object"
                           }
                         },
+                        "enumLabels": {
+                          "optional": true,
+                          "rule": {
+                            "item": {
+                              "fields": {
+                                "description": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "title": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "value": {
+                                  "rule": {
+                                    "kind": "json"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "kind": "array"
+                          },
+                          "since": 7
+                        },
                         "item": {
                           "rule": {
                             "kind": "text"
@@ -1734,6 +3836,13 @@
                           "rule": {
                             "kind": "revision"
                           }
+                        },
+                        "unit": {
+                          "optional": true,
+                          "rule": {
+                            "kind": "string"
+                          },
+                          "since": 7
                         },
                         "valueSchema": {
                           "rule": {
@@ -2880,6 +4989,33 @@
                               "kind": "object"
                             }
                           },
+                          "enumLabels": {
+                            "optional": true,
+                            "rule": {
+                              "item": {
+                                "fields": {
+                                  "description": {
+                                    "rule": {
+                                      "kind": "string"
+                                    }
+                                  },
+                                  "title": {
+                                    "rule": {
+                                      "kind": "string"
+                                    }
+                                  },
+                                  "value": {
+                                    "rule": {
+                                      "kind": "json"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              "kind": "array"
+                            },
+                            "since": 7
+                          },
                           "item": {
                             "rule": {
                               "kind": "text"
@@ -3004,6 +5140,13 @@
                             "rule": {
                               "kind": "revision"
                             }
+                          },
+                          "unit": {
+                            "optional": true,
+                            "rule": {
+                              "kind": "string"
+                            },
+                            "since": 7
                           },
                           "valueSchema": {
                             "rule": {

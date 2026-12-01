@@ -22,8 +22,19 @@
   font-size: var(--omne-text-ui);
 }
 
+.notification-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--omne-space-inline);
+}
+
 .notification-scope {
   display: flex;
+}
+
+.notification-preferences {
+  min-width: 0;
 }
 
 .notification-section {
@@ -119,8 +130,19 @@
 }
 
 /* The row's ground is the glide menu's; the title draws none of its own under the pointer. */
-.notification-list .notification-title[data-control]:is(:hover, :active) {
+.notification-list .notification-title[data-control]:is(:hover, :active, [aria-expanded='true']) {
   background-color: transparent;
+}
+
+.notification-standing-title {
+  margin: 0;
+  color: var(--omne-ink-primary);
+  font-family: var(--omne-font-reading);
+  font-size: var(--omne-text-body);
+  font-weight: var(--omne-weight-strong);
+  line-height: var(--omne-leading-reading);
+  letter-spacing: var(--omne-reading-tracking);
+  overflow-wrap: anywhere;
 }
 
 .notification-meta {
@@ -142,8 +164,11 @@
   gap: var(--omne-space-inline);
 }
 
-/* What opens under a row starts where its copy does: the row's inline padding, the mark and the gap. */
+/* What opens under a row starts where its copy does: the row's inline padding, the mark and the gap.
+   It sits above the title's press, so what is in it can be pressed and selected. */
 .notification-more {
+  position: relative;
+  z-index: 1;
   display: grid;
   gap: var(--omne-space-inline);
   min-width: 0;
@@ -157,18 +182,9 @@
   min-width: 0;
 }
 
-.notification-code {
-  font-family: var(--omne-font-mono);
-}
-
-.notification-quiet {
-  margin: 0;
-  color: var(--omne-ink-muted);
-}
 
 .notification-body {
-  margin: 0;
-  white-space: pre-wrap;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -176,5 +192,169 @@
   display: grid;
   gap: var(--omne-space-block);
   min-width: 0;
+}
+
+.notification-strategy {
+  display: grid;
+  gap: var(--omne-space-block);
+  min-width: 0;
+}
+
+.notification-strategy-form {
+  display: grid;
+  gap: var(--omne-space-block);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.notification-strategy-other {
+  margin: 0;
+  color: var(--omne-ink-muted);
+}
+
+.notification-strategy-row {
+  display: grid;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.notification-strategy-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--spacing) * 40), 1fr));
+  gap: var(--omne-space-inline);
+}
+
+.notification-strategy-weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--omne-space-inline);
+}
+
+.notification-strategy-weekday {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--omne-space-inline);
+}
+
+.notification-subscriptions,
+.notification-destinations {
+  display: grid;
+  gap: var(--omne-space-block);
+  min-width: 0;
+}
+
+.notification-subscriptions-types,
+.notification-subscriptions-subjects,
+.notification-subscriptions-list,
+.notification-destinations-list {
+  display: grid;
+  gap: var(--omne-space-inline);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-subscriptions-subjects {
+  padding-inline-start: var(--omne-space-block);
+}
+
+.notification-subscriptions-type,
+.notification-subscriptions-subject,
+.notification-subscriptions-mine,
+.notification-destinations-row {
+  display: grid;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.notification-subscriptions-line,
+.notification-destinations-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.notification-subscriptions-name,
+.notification-destinations-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.notification-subscriptions-quiet,
+.notification-destinations-quiet {
+  margin: 0;
+  color: var(--omne-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.notification-destinations-add,
+.notification-subscriptions-condition {
+  display: grid;
+  gap: var(--omne-space-inline);
+  justify-items: start;
+}
+
+.notification-subscriptions-condition {
+  padding-inline-start: var(--omne-space-block);
+}
+
+.notification-subscriptions-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.notification-subscriptions-level,
+.notification-destinations-level {
+  display: inline-flex;
+}
+
+.notification-subscriptions-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--omne-space-inline);
+}
+
+.notification-subscriptions-facts {
+  display: grid;
+  gap: calc(var(--spacing) * 0.5);
+  min-width: 0;
+}
+
+.notification-ceiling-agent {
+  display: grid;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.notification-ceiling-name {
+  margin: 0;
+}
+
+.notification-ceiling-form {
+  display: grid;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.notification-ceiling-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--spacing) * 40), 1fr));
+  gap: var(--omne-space-inline);
+}
+
+.notification-ceiling-pick {
+  display: flex;
 }
 }

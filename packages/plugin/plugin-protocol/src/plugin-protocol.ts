@@ -11,6 +11,7 @@ type Fields = Readonly<
 >
 
 const text = { kind: 'text' } as const
+const anyText = { kind: 'string' } as const
 const count = { kind: 'count' } as const
 const bytes = { kind: 'bytes' } as const
 const nothing = { kind: 'null' } as const
@@ -37,6 +38,16 @@ const refusal = object({
   target: { rule: text },
   rejection: { rule: REJECTION_RULE },
 })
+const spot = object({
+  point: { rule: text },
+  key: { rule: text },
+  id: { rule: text, optional: true },
+})
+const place = object({
+  point: { rule: text },
+  key: { rule: anyText },
+  id: { rule: text, optional: true },
+})
 const report = object({
   name: { rule: text },
   version: { rule: text },
@@ -44,6 +55,8 @@ const report = object({
   reason: { rule: oneOf(text, nothing) },
   waiting: { rule: array(text), optional: true, since: 3 },
   refused: { rule: array(refusal), optional: true, since: 4 },
+  elsewhere: { rule: array(spot), optional: true, since: 7 },
+  notCarried: { rule: array(place), optional: true, since: 8 },
 })
 
 /** The rules of a point as its owner declared them: what the key is, what an item gives and is given, and one to copy. */
@@ -99,6 +112,7 @@ const point = object({
 const reported = {
   plugins: { rule: array(report) },
   handed: { rule: array(text), optional: true, since: 3 },
+  form: { rule: text, optional: true, since: 7 },
   points: { rule: array(point) },
   parts: {
     rule: array(
@@ -213,3 +227,4 @@ export type PluginProtocol = typeof pluginProtocol
 export type ReportedPoint = RuleValue<typeof point>
 export type ReportedPointContract = NonNullable<ReportedPoint['contract']>
 export type PluginRefusal = RuleValue<typeof refusal>
+export type PluginSpot = RuleValue<typeof spot>

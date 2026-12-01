@@ -133,6 +133,7 @@ it('exports exactly the declared root runtime surface', () => {
     'runIdOf',
     'runStartInputs',
     'screenInput',
+    'selectedResource',
     'sessionInputBytes',
     'sessionIntakeLimits',
     'sessionModesBlock',

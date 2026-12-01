@@ -210,3 +210,64 @@ describe('the four steps in their order, needing a decision', () => {
     expect(decideRelease(facts(required, session))).toEqual(expected)
   })
 })
+
+describe('a gate whose ceiling is ask: skipping the ask is asking a person (关口的上界)', () => {
+  const basis = { verdict: '7', session: '3' }
+
+  it('bypass-permissions asks a person at a gate with ceiling ask, and skips at one without', () => {
+    expect(decideRelease({ ...facts(required, read('skip-ask')), ceiling: 'ask' })).toEqual({
+      kind: 'ask',
+      basis,
+    })
+    expect(decideRelease(facts(required, read('skip-ask')))).toEqual({
+      kind: 'release',
+      by: 'skip-ask',
+      basis,
+      grant: { via: 'skip-ask', holder: 'session-1', source: MODE },
+    })
+  })
+
+  it('a grant for the session does not release at a gate with ceiling ask: the person is asked for this very action', () => {
+    const granted = read('ask-human', { sessionGrant: { basis: '7', source: GRANT } })
+    expect(decideRelease({ ...facts(required, granted), ceiling: 'ask' })).toEqual({
+      kind: 'ask',
+      basis,
+    })
+    expect(decideRelease(facts(required, granted))).toMatchObject({
+      kind: 'release',
+      by: 'session',
+    })
+    const once = read('ask-human', { once: ONCE, sessionGrant: { basis: '7', source: GRANT } })
+    expect(decideRelease({ ...facts(required, once), ceiling: 'ask' })).toMatchObject({
+      kind: 'release',
+      by: 'once',
+    })
+  })
+
+  it('decides as if the session had no grant and its policy asked where it skips, over every combination of facts', () => {
+    for (const item of ALL) {
+      const { session } = item
+      const bare =
+        session.kind === 'read' ? { ...item, session: { ...session, sessionGrant: null } } : item
+      const plain = decideRelease(bare)
+      const bounded = decideRelease({ ...item, ceiling: 'ask' })
+      const skipped = plain.kind === 'release' && plain.by === 'skip-ask'
+      expect(bounded).toEqual(skipped ? { kind: 'ask', basis } : plain)
+      expect(decideRelease({ ...item, ceiling: 'deny' })).toEqual(decideRelease(item))
+    }
+  })
+
+  it('a prohibited or unavailable verdict stays as it was', () => {
+    const session = read('skip-ask')
+    const prohibited: GateVerdict = { kind: 'prohibited', revision: '7' }
+    expect(decideRelease({ ...facts(prohibited, session), ceiling: 'ask' })).toEqual({
+      kind: 'refuse',
+      reason: 'prohibited',
+      basis: { verdict: '7', session: null },
+    })
+    expect(decideRelease({ ...facts({ kind: 'unavailable' }, session), ceiling: 'ask' })).toEqual({
+      kind: 'unavailable',
+      missing: 'verdict',
+    })
+  })
+})

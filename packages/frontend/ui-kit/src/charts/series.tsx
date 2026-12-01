@@ -6,6 +6,7 @@ import {
   CartesianGrid,
   Line,
   LineChart as LineFrame,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -15,6 +16,7 @@ import { formatNumber } from './format.ts'
 import {
   CHART_COPY,
   ChartFrame,
+  ChartLegend,
   markClass,
   SeriesTable,
   seriesState,
@@ -95,14 +97,15 @@ const known = (data: readonly Datum[], key: string, at: number): boolean =>
 
 type PointProps = Readonly<{ cx?: number; cy?: number; index?: number }>
 
-const pointOf = (data: readonly Datum[], key: string) =>
+const pointOf = (data: readonly Datum[], series: number) =>
   function Point({ cx, cy, index = -1 }: PointProps): React.JSX.Element {
+    const key = keyOf(series)
     const lone =
       known(data, key, index) && !known(data, key, index - 1) && !known(data, key, index + 1)
     return lone && cx !== undefined && cy !== undefined ? (
       <circle
         key={index}
-        className="omne-chart-point"
+        className={`omne-chart-point ${markClass(series)}`}
         cx={cx}
         cy={cy}
         r={3}
@@ -134,7 +137,7 @@ function marks(
           {...shared}
           key={item.key}
           type="monotone"
-          dot={pointOf(data, keyOf(index))}
+          dot={pointOf(data, index)}
           activeDot={ACTIVE_DOT}
           stroke={INK}
         />
@@ -145,12 +148,41 @@ function marks(
         key={item.key}
         type="monotone"
         stackId="stack"
-        dot={pointOf(data, keyOf(index))}
+        dot={pointOf(data, index)}
         activeDot={ACTIVE_DOT}
         stroke={INK}
         fill={INK}
       />
     )
+  })
+}
+
+function unknownMarks(
+  series: readonly ChartSeries[],
+  rows: readonly ChartRow[],
+  copy: ChartCopy,
+): React.JSX.Element[] {
+  const texts = rows.map(row => {
+    const unknown = series.filter(item => typeof row.values[item.key] !== 'number').length
+    if (unknown === 0) return null
+    return unknown === series.length ? copy.unknownValue : copy.unknownCount(unknown)
+  })
+  return rows.flatMap((row, at) => {
+    const text = texts[at]
+    if (text === null || text === undefined) return []
+    const named = texts[at - 1] !== text
+    return [
+      <ReferenceLine
+        key={row.label}
+        x={row.label}
+        className="omne-chart-unknown"
+        stroke={INK}
+        strokeDasharray="3 3"
+        {...(named && {
+          label: { value: text, position: at === 0 ? 'insideTopLeft' : 'insideTop', fill: INK },
+        })}
+      />,
+    ]
   })
 }
 
@@ -198,8 +230,10 @@ function SeriesChart({
             )}
           />
           {marks(kind, series, data)}
+          {unknownMarks(series, rows, copy)}
         </Frame>
       </ResponsiveContainer>
+      {series.length > 1 && <ChartLegend series={series} />}
     </ChartFrame>
   )
 }

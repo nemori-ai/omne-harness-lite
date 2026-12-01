@@ -4,31 +4,31 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import {
   Ago,
   BackIcon,
+  Button,
   FactList,
   FactRow,
   IconButton,
   ReadingDocument,
   ReadingToolbar,
   StatusPill,
+  ReadBlock,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
-import { useCallback, useState, type JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { useReading } from '../model/reading.ts'
+import { useSessionTitle, type SessionTitlesReader } from '../model/session-titles.ts'
 import {
   authorText,
-  calendarText,
-  CONTROL_WORDS,
-  localText,
   nextText,
-  runnableText,
+  scheduleName,
+  sessionText,
   stateNote,
   type ScheduleDetail,
   type Succeeded,
-  type Upcoming,
 } from '../model/words.ts'
-import { Drawn } from './drawn.tsx'
+import { shown } from './shown.ts'
 import { JobDetailView, type JobDetailProps, type OpenedJob } from './job-detail.tsx'
-import { ScheduleRuns, useJobChanges } from './schedule-runs.tsx'
+import { ScheduleRuns } from './schedule-runs.tsx'
 import { scheduleTitle } from '../parts.ts'
 
 type Client = ClientOf<ScheduleProtocol>
@@ -37,7 +37,7 @@ type Preview = Succeeded<'preview'>
 const UPCOMING_COUNT = 5
 
 /** The schedule a row opened, with the name the row showed, which the toolbar keeps while the record is read. */
-export type Picked = Readonly<{ schedule: string; label: string | null }>
+export type Picked = Readonly<{ schedule: string; name: string }>
 
 export type ScheduleDetailProps = Readonly<{
   client: Client
@@ -45,34 +45,32 @@ export type ScheduleDetailProps = Readonly<{
   picked: Picked
   onBack: () => void
   onOpenSession?: JobDetailProps['onOpenSession']
+  titles?: SessionTitlesReader
+  shown?: number
 }>
 
-/** The reading pane on one schedule, or on one of its Jobs; a change the server tells of reads both again. */
+/** The reading pane on one schedule, or on one of its Jobs; each new `shown` of the page reads both again. */
 export function ScheduleDetailView(props: ScheduleDetailProps): JSX.Element {
-  const { client, tenant, picked } = props
+  const { client, tenant, picked, shown = 0 } = props
   const [job, setJob] = useState<OpenedJob | null>(null)
-  const [round, setRound] = useState(0)
-  useJobChanges(
-    client,
-    tenant,
-    useCallback(() => setRound(value => value + 1), []),
-  )
+  const round = shown
   if (job !== null)
     return (
       <JobDetailView
         client={client}
         tenant={tenant}
         opened={job}
-        backLabel={`回到${picked.label ?? '未命名'}`}
+        backLabel={`回到${picked.name}`}
         onBack={() => setJob(null)}
         round={round}
         {...(props.onOpenSession === undefined ? {} : { onOpenSession: props.onOpenSession })}
+        {...(props.titles === undefined ? {} : { titles: props.titles })}
       />
     )
   return <ScheduleReading {...props} round={round} onOpen={setJob} />
 }
 
-/** The record and its runs: each read on its own; the runs follow the changes of the tenant's Jobs. */
+/** The record and its runs, each read on its own; the runs come once the record has its answer, so nothing moves. */
 function ScheduleReading({
   client,
   tenant,
@@ -80,6 +78,8 @@ function ScheduleReading({
   onBack,
   round,
   onOpen,
+  onOpenSession,
+  titles,
 }: ScheduleDetailProps &
   Readonly<{ round: number; onOpen: (job: OpenedJob) => void }>): JSX.Element {
   const { schedule } = picked
@@ -88,18 +88,21 @@ function ScheduleReading({
     signal => client['read-schedule']({ tenant, schedule }, { signal }),
     round,
   )
-  const [preview, rereadPreview] = useReading<Preview>(schedule, signal =>
-    client.preview(
-      { tenant, source: { kind: 'schedule', schedule }, count: UPCOMING_COUNT },
-      { signal },
-    ),
+  const [preview, rereadPreview] = useReading<Preview>(
+    schedule,
+    signal =>
+      client.preview(
+        { tenant, source: { kind: 'schedule', schedule }, count: UPCOMING_COUNT },
+        { signal },
+      ),
+    round,
   )
   const reasons =
     detail.kind === 'read' && detail.value.standing !== 'ready' ? detail.value.reasons : undefined
   return (
     <>
       <ReadingToolbar
-        name={picked.label ?? '未命名'}
+        name={picked.name}
         back={
           <IconButton label="回到列表" onClick={onBack}>
             <BackIcon aria-hidden="true" />
@@ -107,63 +110,91 @@ function ScheduleReading({
         }
       />
       <ReadingDocument>
-        <Drawn reading={detail} reread={rereadDetail} refused={() => '看不到这条日程。'}>
-          {value => <Record detail={value} />}
-        </Drawn>
-        <ScheduleRuns
-          client={client}
-          tenant={tenant}
-          schedule={schedule}
-          preview={preview}
-          rereadPreview={rereadPreview}
-          reasons={reasons}
-          control={detail.kind === 'read' ? detail.value.control : undefined}
-          round={round}
-          onOpen={row => row.job !== null && onOpen({ job: row.job.job, local: row.local })}
-        />
+        <ReadBlock read={shown(detail, () => '看不到这条日程。')} onRetry={rereadDetail}>
+          {value => (
+            <Record detail={value} tenant={tenant} titles={titles} onOpenSession={onOpenSession} />
+          )}
+        </ReadBlock>
+        {detail.kind !== 'reading' && (
+          <ScheduleRuns
+            client={client}
+            tenant={tenant}
+            schedule={schedule}
+            preview={preview}
+            rereadPreview={rereadPreview}
+            reasons={reasons}
+            control={detail.kind === 'read' ? detail.value.control : undefined}
+            round={round}
+            count={UPCOMING_COUNT}
+            onOpen={onOpen}
+          />
+        )}
       </ReadingDocument>
     </>
   )
 }
 
-/** The record: the name as its title, who made it and how long ago, then its facts. */
-function Record({ detail }: Readonly<{ detail: ScheduleDetail }>): JSX.Element {
+/** The record: the name as its title, who made it and how long ago, then only the facts that are not the normal ones:
+ * its state when it is not in effect and able to run, its next time when it is. */
+function Record({
+  detail,
+  ...author
+}: Readonly<{ detail: ScheduleDetail }> & AuthorProps): JSX.Element {
   const note = stateNote(detail)
+  const next = nextText(detail)
   return (
     <>
       <h2 className="schedule-record-title" {...scheduleTitle.props}>
-        {detail.label ?? '未命名'}
+        {scheduleName(detail)}
       </h2>
       <p className="schedule-record-byline">
-        {authorText(detail.author)}建的 · <Ago at={encodeInstant(detail.createdAt)} />
+        <Author author={detail.author} {...author} /> · <Ago at={encodeInstant(detail.createdAt)} />
       </p>
       <FactList className="schedule-record-facts" aria-label="日程详情">
-        <FactRow term="状态">
-          <StatusPill tone={note?.tone ?? 'neutral'}>
-            {note?.word ?? CONTROL_WORDS.active}
-          </StatusPill>
-        </FactRow>
-        <FactRow term="能否运行">{runnableText(detail)}</FactRow>
-        <FactRow term="下一次">
-          {detail.control === 'active' && detail.next !== null ? (
-            <Time item={detail.next} />
-          ) : (
-            nextText(detail)
-          )}
-        </FactRow>
-        <FactRow term="修订">{detail.revision}</FactRow>
+        {note === undefined ? null : (
+          <FactRow term="状态">
+            <StatusPill tone={note.tone}>{note.word}</StatusPill>
+          </FactRow>
+        )}
+        {next === undefined ? null : <FactRow term="下一次">{next}</FactRow>}
       </FactList>
     </>
   )
 }
 
-/** One time in the tenant's zone, and in a muted aside the calendar and version its working days came from. */
-function Time({ item }: Readonly<{ item: Upcoming }>): JSX.Element {
-  const calendar = calendarText(item)
+type AuthorProps = Readonly<{
+  tenant: TenantId
+  titles: SessionTitlesReader | undefined
+  onOpenSession: JobDetailProps['onOpenSession'] | undefined
+}>
+
+function Author({
+  author,
+  tenant,
+  titles,
+  onOpenSession,
+}: Readonly<{ author: ScheduleDetail['author'] }> & AuthorProps): JSX.Element {
+  const session = author.kind === 'agent' ? author.session : undefined
+  const title = useSessionTitle(titles, tenant, session)
+  if (author.kind !== 'agent') return <>{authorText(author)}建的</>
+  const named = sessionText(title)
   return (
     <>
-      {localText(item.local)}
-      {calendar !== undefined && <span className="schedule-calendar">{calendar}</span>}
+      agent 在
+      {onOpenSession === undefined ? (
+        <span title={author.session}>{named}</span>
+      ) : (
+        <Button
+          variant="link"
+          size="compact"
+          className="schedule-record-session"
+          title={author.session}
+          onClick={() => onOpenSession(author.session)}
+        >
+          {named}
+        </Button>
+      )}
+      里建的
     </>
   )
 }

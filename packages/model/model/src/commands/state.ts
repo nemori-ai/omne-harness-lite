@@ -46,6 +46,7 @@ import {
   revision,
   tenantKey,
   unavailable,
+  writeFingerprint,
 } from './value.ts'
 import {
   completionOf,
@@ -714,7 +715,7 @@ export class ModelCommandCore<P> {
     const binding = root.operations.get(input.operation)
     const checked = args.check(original, root, binding !== undefined)
     if (checked) return { failure: checked }
-    const fingerprint = digest({ version: 1, fields: args.fields })
+    const fingerprint = writeFingerprint(args.fields)
     const replayed = this.replayWrite(args, original, binding, fingerprint)
     if (replayed) return replayed
     const pending = this.pendingWrite(root, input.call, args.method)

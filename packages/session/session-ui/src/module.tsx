@@ -15,8 +15,9 @@ import {
   type UiModuleDefinition,
 } from '@omne-harness/shell-contract/cordis'
 import { Fragment, type ReactNode } from 'react'
-import { ArchiveStore } from './model/archive.ts'
-import { BlockReads, type BlockReadsSource } from './model/block-reads.ts'
+import type { WebPreviewProps } from './view/preview.tsx'
+import { ArchiveStore, archivedStanding } from './model/archive.ts'
+import { BlockReads, type BlockReadsSource, type ReadsPoint } from './model/block-reads.ts'
 import { writeConversationSubject } from './model/conversation-subject.ts'
 import { toolCallState, toolResultText, type BlockSource } from './model/conversation.ts'
 import { EntryFocus } from './model/entry-focus.ts'
@@ -42,9 +43,15 @@ import {
 import { PermissionModeStore } from './model/permission-mode.ts'
 import { SessionWorkStore } from './model/session-work.ts'
 import { SessionWorkspaces } from './model/session-workspaces.ts'
-import { WorkspaceSelectionStore, type WorkspaceChoiceSource } from './model/workspace-selection.ts'
+import { createSessionPicker, type SessionPicker } from './model/session-picker.ts'
+import {
+  WorkspaceSelectionStore,
+  type DrbChoiceSource,
+  type WorkspaceChoiceSource,
+} from './model/workspace-selection.ts'
 import {
   sessionBlockRender,
+  sessionFileName,
   sessionCallDetail,
   sessionRunFailure,
   sessionComposerAttachments,
@@ -53,6 +60,7 @@ import {
   sessionStatus,
   sessionToolCall,
   type SessionRunFailureSubject,
+  type SessionBlockSubject,
 } from './points.ts'
 import { ArchiveAction, ArchivedSessions } from './view/archive.tsx'
 import { BackgroundHint, SideWithBackground } from './view/background-pane.tsx'
@@ -66,15 +74,16 @@ import type { ToolCallPart } from './view/block-slot.ts'
 import { PartDrawContext } from './view/part-draw.ts'
 import { EntryFocusContext } from './view/shown-entry.ts'
 import { PermissionModeAction } from './view/permission-mode.tsx'
-import { SessionWork } from './view/session-work.tsx'
+import { QueuedInputs, SessionWork } from './view/session-work.tsx'
 import { sessionPaperItem, sessionPaperPick, sessionParts } from './parts.ts'
 import { sessionSayItem } from './say-item.ts'
 import { sessionKeys } from './session-keys.tsx'
 import { PaperPicker, PaperSession } from './view/paper.tsx'
-import { SessionListPanel } from './view/session-list-panel.tsx'
+import { SessionListPanel, SessionListRail } from './view/session-list-panel.tsx'
 import { SidePanel } from './view/side-panel.tsx'
 import { SubjectOpener } from './view/subject-opener.tsx'
 import { WorkspaceAction } from './view/workspace-selection.tsx'
+import { runsEndedOf, type SessionRunsEnded } from './model/runs-ended.ts'
 
 export const CONVERSATION_PAGE = 'conversation'
 export const SESSION_LIST = 'session-list'
@@ -86,11 +95,13 @@ const PAGES = { conversation: CONVERSATION_PAGE, search: HISTORY_SEARCH_PAGE } a
 export type SessionUiOptions = Readonly<{
   modelChoices?: ServiceKey<ModelChoiceSource>
   workspaceChoices?: ServiceKey<WorkspaceChoiceSource>
+  drbChoices?: ServiceKey<DrbChoiceSource>
   blockReads?: ServiceKey<BlockReadsSource>
   canvasElement?: RenderPointSink<PaperElementSubject>
   canvasPicker?: RenderPointSink<PaperPickerSubject>
   composerAssistant?: ServiceKey<ComposerAssistant>
   pictureIntake?: ServiceKey<PictureIntake>
+  webPreview?: (props: WebPreviewProps) => ReactNode
 }>
 
 /** Where a jump to a session goes: the shell's navigate takes these two, and the conversation page opens it. */
@@ -109,6 +120,8 @@ export const sessionComposerIntakeKey = serviceKey<ComposerDrafts>('session.comp
 export const sessionComposerKey = serviceKey<SessionComposer>('session.composer')
 export const sessionModelChoiceKey =
   serviceKey<Pick<ModelChoiceAsk, 'open'>>('session.model-choice')
+export const sessionPickerKey = serviceKey<SessionPicker>('session.picker')
+export const sessionRunsEndedKey = serviceKey<SessionRunsEnded>('session.runs-ended')
 
 const SESSION_POINTS = [
   sessionDock,
@@ -117,6 +130,7 @@ const SESSION_POINTS = [
   sessionCallDetail,
   sessionComposerAttachments,
   sessionBlockRender,
+  sessionFileName,
   sessionToolCall,
   sessionRunFailure,
 ]
@@ -127,20 +141,21 @@ function blockDrawer(shell: ShellService, reads: BlockReads, scope: string | und
     kind: string,
     source: BlockSource,
     fallback: ReactNode,
-    revision: string | null,
+    point: ReadsPoint,
+    preview?: Pick<SessionBlockSubject, 'preview' | 'openPreview' | 'openWeb'>,
   ) => (
     <ReadBlock
       reads={reads}
       tenant={scope}
       session={session}
-      revision={revision}
+      point={point}
       message={source.message}
       block={source.block}
       draw={read =>
         sessionBlockRender.draw(
           shell,
           kind,
-          { session, ...source, ...(read === undefined ? {} : { read }) },
+          { session, ...source, ...preview, ...(read === undefined ? {} : { read }) },
           () => fallback,
         )
       }
@@ -148,13 +163,18 @@ function blockDrawer(shell: ShellService, reads: BlockReads, scope: string | und
   )
 }
 
+function fileNameDrawer(shell: ShellService) {
+  return (session: string, source: BlockSource, fallback: string): ReactNode =>
+    sessionFileName.draw(shell, 'file', { session, ...source }, () => fallback)
+}
+
 function replyDrawer(reads: BlockReads, scope: string | undefined) {
-  return (session: string, run: string, revision: string | null) => (
-    <ReplyReceipt reads={reads} tenant={scope} session={session} revision={revision} run={run} />
+  return (session: string, run: string, point: ReadsPoint) => (
+    <ReplyReceipt reads={reads} tenant={scope} session={session} point={point} run={run} />
   )
 }
 
-// A call whose name is not generated yet has no key to draw by: the transcript draws its own line.
+// A call whose name has not come yet has no key to draw by: the transcript's own line, which draws nothing yet.
 function toolCallDrawer(shell: ShellService) {
   return (session: string, part: ToolCallPart, generic: () => ReactNode): ReactNode =>
     part.name === null
@@ -187,6 +207,29 @@ function placesOf(shell: ShellService) {
   }
 }
 
+function workOf(held: SessionWorkStore, scope: string | undefined) {
+  return {
+    work: (
+      session: string,
+      revision: string | null,
+      inLine: (position: string) => boolean,
+    ): ReactNode =>
+      scope === undefined ? null : (
+        <SessionWork
+          store={held}
+          tenant={scope}
+          session={session}
+          revision={revision}
+          inLine={inLine}
+        />
+      ),
+    queue: (session: string, revision: string | null): ReactNode =>
+      scope === undefined ? null : (
+        <QueuedInputs store={held} tenant={scope} session={session} revision={revision} />
+      ),
+  }
+}
+
 // The composer reads how many calls wait for a person from what the session work last read; it asks nothing.
 function waitingCallsOf(held: SessionWorkStore) {
   return {
@@ -199,8 +242,8 @@ function waitingCallsOf(held: SessionWorkStore) {
   }
 }
 
-const shownOn = (shell: ShellService) => ({
-  get: () => shell.page.get() === CONVERSATION_PAGE,
+const shownOn = (shell: ShellService, page = CONVERSATION_PAGE) => ({
+  get: () => shell.page.get() === page,
   subscribe: (listener: () => void) => shell.page.subscribe(listener),
 })
 
@@ -230,7 +273,9 @@ function searchPage(
   search: HistorySearchStore,
   workspaces: SessionWorkspaces,
   focus: EntryFocus,
+  archived: ArchivedDirectory,
 ): void {
+  const shown = shownOn(shell, HISTORY_SEARCH_PAGE)
   shell.contribute('pages', {
     id: HISTORY_SEARCH_PAGE,
     title: '搜索',
@@ -241,6 +286,8 @@ function searchPage(
       <HistorySearch
         store={search}
         workspaces={workspaces}
+        archived={archived}
+        shown={shown}
         scope={scope}
         onShow={(session, entry) => {
           focus.set({ session, entry })
@@ -253,7 +300,11 @@ function searchPage(
 
 type ListGiven = Omit<Parameters<typeof SessionListPanel>[0], 'scope' | 'onShow'>
 
-function listItem(shell: ShellService, given: ListGiven): ItemOf<'sidebar'> {
+function listItem(
+  shell: ShellService,
+  given: ListGiven,
+  around: (node: ReactNode) => ReactNode,
+): ItemOf<'sidebar'> {
   const show = (): void => shell.navigate(CONVERSATION_PAGE)
   return {
     id: SESSION_LIST,
@@ -263,6 +314,8 @@ function listItem(shell: ShellService, given: ListGiven): ItemOf<'sidebar'> {
         <SessionListPanel {...given} scope={scope} onShow={show} />
       </PartDrawContext.Provider>
     ),
+    rail: ({ scope }) =>
+      around(<SessionListRail workspaces={given.workspaces} scope={scope} onShow={show} />),
   }
 }
 
@@ -300,6 +353,7 @@ const needsOf = (options: SessionUiOptions) => ({
   session: needProtocol<ClientOf<SessionProtocol>>(sessionProtocol),
   modelChoices: needPoint(options.modelChoices, { optional: true }),
   workspaceChoices: needPoint(options.workspaceChoices, { optional: true }),
+  drbChoices: needPoint(options.drbChoices, { optional: true }),
   blockReads: needPoint(options.blockReads, { optional: true }),
   assistant: needPoint(options.composerAssistant, { optional: true }),
   pictureIntake: needPoint(options.pictureIntake, { optional: true }),
@@ -314,6 +368,35 @@ function providedModelChoiceAsk(provide: Given[2]): ModelChoiceAsk {
   return ask
 }
 
+function archivesOf(client: Given[1]['session']) {
+  const archive = new ArchiveStore(client)
+  const archived = new ArchivedDirectory(client)
+  return { archive, archived, standing: archivedStanding(archive, archived) }
+}
+
+function readOnReturn(workspaces: SessionWorkspaces): () => void {
+  const back = (): void => {
+    if (document.visibilityState === 'visible') workspaces.cameBack()
+  }
+  window.addEventListener('focus', back)
+  document.addEventListener('visibilitychange', back)
+  return () => {
+    window.removeEventListener('focus', back)
+    document.removeEventListener('visibilitychange', back)
+  }
+}
+
+function providedWorkspaces(
+  client: Given[1]['session'],
+  provide: Given[2],
+  taken: (() => void)[],
+): SessionWorkspaces {
+  const workspaces = new SessionWorkspaces({ client })
+  provide(sessionRunsEndedKey, runsEndedOf(workspaces))
+  taken.push(readOnReturn(workspaces))
+  return workspaces
+}
+
 const apply = (
   options: SessionUiOptions,
   shell: Given[0],
@@ -321,6 +404,7 @@ const apply = (
     session: client,
     modelChoices,
     workspaceChoices,
+    drbChoices,
     blockReads,
     assistant,
     pictureIntake,
@@ -332,23 +416,25 @@ const apply = (
   const models = new ModelSelectionStore(client)
   const drafts = new ComposerDraftStore()
   provide(sessionComposerIntakeKey, drafts)
+  provide(sessionPickerKey, createSessionPicker(client))
   const reads = new BlockReads()
   const places = new WorkspaceSelectionStore(client)
   const taken = [
     attachWhile(modelChoices, source => models.attach(source)),
     attachWhile(workspaceChoices, source => places.attach(source)),
+    attachWhile(drbChoices, source => places.attachDrbs(source)),
     attachWhile(blockReads, source => reads.attach(source)),
   ]
-  const workspaces = new SessionWorkspaces({ client })
+  const workspaces = providedWorkspaces(client, provide, taken)
   const background = new BackgroundCallsStore(client)
-  const archive = new ArchiveStore(client)
   const modes = new PermissionModeStore(client)
   const held = new SessionWorkStore(client)
   const waitingCalls = waitingCallsOf(held)
   const focus = new EntryFocus()
   const figure = new SessionFigure(report => shell.figure(report))
   const conversationShown = shownOn(shell)
-  putOnCanvas(shell, options, workspaces, new ArchivedDirectory(client))
+  const { archive, archived, standing } = archivesOf(client)
+  putOnCanvas(shell, options, workspaces, archived)
   const keys = sessionKeys(shell, workspaces, client, PAGES)
   provide(sessionComposerKey, keys.composer)
   const modelAsk = providedModelChoiceAsk(provide)
@@ -363,7 +449,8 @@ const apply = (
   shell.contribute('float', companionItem(shell, workspaces, background))
   const spoken = sessionSayItem(shell, workspaces, CONVERSATION_PAGE, pictureIntake)
   shell.contribute('say', spoken.item)
-  shell.contribute('sidebar', listItem(shell, { workspaces, places, conversationShown }))
+  const list = listItem(shell, { workspaces, places, conversationShown }, keys.around)
+  shell.contribute('sidebar', list)
   shell.contribute('sidebar', {
     id: ARCHIVED_SESSIONS,
     order: 1,
@@ -397,16 +484,7 @@ const apply = (
               <ConversationPage
                 workspaces={workspaces}
                 scope={scope}
-                work={(session, revision) =>
-                  scope === undefined ? null : (
-                    <SessionWork
-                      store={held}
-                      tenant={scope}
-                      session={session}
-                      revision={revision}
-                    />
-                  )
-                }
+                {...workOf(held, scope)}
                 heading={session =>
                   scope === undefined ? null : (
                     <>
@@ -428,6 +506,7 @@ const apply = (
                   )
                 }
                 waitingCalls={waitingCalls}
+                archived={standing}
                 {...placesOf(shell)}
                 drafts={drafts}
                 assistant={assistant}
@@ -435,15 +514,19 @@ const apply = (
                   sessionComposerAttachments.slot(shell, { session, draft }, fragments)
                 }
                 block={blockDrawer(shell, reads, scope)}
+                fileName={fileNameDrawer(shell)}
+                {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
                 reply={replyDrawer(reads, scope)}
                 toolCall={toolCallDrawer(shell)}
-                side={session =>
+                side={(session, preview) =>
                   sessionSide.slot(shell, { session }, entries =>
                     scope === undefined ? (
-                      <SidePanel entries={entries} />
+                      <SidePanel
+                        entries={preview === undefined ? entries : [...entries, preview]}
+                      />
                     ) : (
                       <SideWithBackground
-                        entries={entries}
+                        entries={preview === undefined ? entries : [...entries, preview]}
                         store={background}
                         tenant={scope}
                         session={session}
@@ -458,7 +541,7 @@ const apply = (
         </EntryFocusContext.Provider>,
       ),
   })
-  searchPage(shell, new HistorySearchStore(client), workspaces, focus)
+  searchPage(shell, new HistorySearchStore(client), workspaces, focus, archived)
   return () => {
     for (const stop of taken) stop()
     spoken.close()

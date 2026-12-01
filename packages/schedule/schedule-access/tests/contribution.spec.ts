@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { BodyOf, LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
 import { readJsonText, writeJsonText } from '@omne-harness/json-text'
+import { parseInstant } from '@omne-harness/utc-instant'
 import { scheduleProtocol } from '@omne-harness/schedule-protocol'
 import { tenant, tenantCodec } from '@omne-harness/legal-identity'
 import {
   DEFAULT_AGENT_RESULT_POLICY,
+  SchedulePreviewViewSchema,
   type ScheduleCallContext,
   type ScheduleInstant,
 } from '@omne-harness/schedule-contract'
@@ -76,6 +78,7 @@ function world(
   faces: Partial<Record<string, unknown>> | null,
   refused?: 'denied' | 'basis-unavailable',
   newSessionDefaults: NewSessionDefaults = async () => FOR_NEW,
+  calendarTitleOf?: (calendar: string) => string | undefined,
 ) {
   const asked: [string, unknown][] = []
   const watchers: { tenantText: string; listener: { changed(): void; closed(): void } }[] = []
@@ -123,6 +126,7 @@ function world(
     requestId: () => 'r-1',
     clock: { now: () => at as ScheduleInstant },
     newSessionDefaults,
+    ...(calendarTitleOf === undefined ? {} : { calendarTitleOf }),
   })
   return {
     ops: contribution.operations,
@@ -337,24 +341,100 @@ const create = {
 }
 
 describe('preview', () => {
-  const candidate = {
-    scheduledAt: '2026-11-30T09:00:00.000Z',
-    displayLocal: '2026-11-30T17:00:00',
-    basis: { calendarId: 'cn-legal-holidays', calendarVersionId: 'v1' },
+  const basis = {
+    timezone: 'Asia/Shanghai',
+    tzdbVersion: '2026a',
+    calendarId: 'cn-legal-holidays',
+    calendarVersionId: 'v1',
+    publicationGeneration: 1,
+    environmentRevision: null,
+    ruleEngineVersion: 'r1',
+    definitionRevision: 0,
   }
+  const candidate = {
+    sourceKeys: ['daily'],
+    originalLocals: ['2026-11-30T17:00:00'],
+    adjustedLocal: '2026-11-30T17:00:00',
+    scheduledAt: '2026-11-30T09:00:00.000Z',
+    utcOffset: '+08:00',
+    dstDisposition: 'unique' as const,
+    dateExplanation: [],
+    basis,
+    eligibleOrdinal: 1,
+  }
+  const instant = (text: string) => {
+    const parsed = parseInstant(text)
+    if (!parsed.ok) throw new TypeError(text)
+    return parsed.value
+  }
+  const previewView = SchedulePreviewViewSchema.parse({
+    candidates: [candidate],
+    excluded: [],
+    basis,
+    complete: true,
+    observedThrough: '2026-11-30T09:00:00.000Z',
+    reason: null,
+    remainingEligible: 3,
+    remainingJobs: 2,
+  })
 
-  it('previews a definition, at most a hundred times, and names the calendar of each time', async () => {
+  it('previews a definition, at most a hundred times, names the calendar of each time and how many more Jobs it takes', async () => {
     const { ops, asked } = world({
-      preview: { kind: 'ok', value: { candidates: [candidate], complete: true } },
+      preview: { kind: 'ok', value: previewView },
     })
     const answer = await ops.preview(call, {
       tenant: tenantId,
       source: { kind: 'definition', definition: DEFINITION },
       count: 500,
     })
-    expect(answer).toMatchObject({ outcome: 'succeeded', body: { complete: true } })
+    expect(answer).toEqual({
+      outcome: 'succeeded',
+      body: {
+        upcoming: [
+          {
+            at: instant('2026-11-30T09:00:00.000Z'),
+            local: '2026-11-30T17:00:00',
+            calendar: 'cn-legal-holidays',
+            version: 'v1',
+          },
+        ],
+        complete: true,
+        remainingJobs: 2,
+      },
+    })
     expect(asked).toMatchObject([
       ['preview', { source: { kind: 'inline' }, count: 100, after: at }],
+    ])
+  })
+
+  it('gives each time the name of its calendar when the calendar has one', async () => {
+    const titles: Readonly<Record<string, string>> = { 'cn-legal-holidays': '中国法定节假日' }
+    const daily = {
+      ...candidate,
+      basis: { calendarId: null, calendarVersionId: null },
+    }
+    const unnamed = { ...candidate, basis: { calendarId: 'kr-holidays', calendarVersionId: 'v1' } }
+    const { ops } = world(
+      {
+        preview: { kind: 'ok', value: { candidates: [candidate, daily, unnamed], complete: true } },
+      },
+      undefined,
+      undefined,
+      calendar => titles[calendar],
+    )
+    const answer = await ops.preview(call, {
+      tenant: tenantId,
+      source: { kind: 'definition', definition: DEFINITION },
+      count: 3,
+    })
+    expect(
+      answer.outcome === 'succeeded'
+        ? answer.body.upcoming.map(item => [item.calendar, item.calendarTitle])
+        : answer,
+    ).toEqual([
+      ['cn-legal-holidays', '中国法定节假日'],
+      [null, undefined],
+      ['kr-holidays', undefined],
     ])
   })
 
@@ -593,12 +673,12 @@ const detail = {
     catchUp: { kind: 'none' },
     overlap: 'parallel',
     misfire: null,
-    notifications: [],
   },
   definitionRevision: 1,
   reason: null,
   executionWhere: { kind: 'program', programRef: 'probe', executionRef: 'program:g:j' },
   events: [{ seq: 1, kind: 'accepted', at }],
+  notices: [{ event: 'succeeded', state: 'handed', at, ref: 'notice-1', refusal: null }],
 }
 const shownJob = {
   job: JOB,
@@ -619,6 +699,7 @@ const shownJob = {
   reason: null,
   where: { kind: 'program', program: 'probe', execution: 'program:g:j' },
   events: [{ seq: 1, kind: 'accepted', at }],
+  notices: [{ event: 'succeeded', state: 'handed', at, ref: 'notice-1', refusal: null }],
 }
 const ok = (value: unknown) => ({ kind: 'ok', value })
 const failed = (code: string) => ({ kind: 'error', error: error(code) })
@@ -939,7 +1020,6 @@ describe('agent work a person writes is completed before it is read', () => {
         catchUp: { kind: 'none' },
         overlap: 'skip',
         misfire: null,
-        notifications: [],
       },
     })
   const committed = { kind: 'committed', operationRef: 'o', value: view('active'), replayed: false }

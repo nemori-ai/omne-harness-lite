@@ -22,6 +22,15 @@ describe('the key of the turn a session reads its workspace by', () => {
     expect(turnKeyOf(at('wsp_a', ended))).toBeNull()
   })
 
+  it('is the run it is in, once it has selected a DRB', () => {
+    const drb = { drb: 'drb_0123456789', basis: 'b' }
+    const created = { creation: { workspace: null, drb }, changes: [], run: active }
+    expect(turnKeyOf(created as unknown as Snapshot)).toBe('run_now')
+    const changed = [{ kind: 'workspace', value: null, drb }]
+    expect(turnKeyOf(at(null, active, changed))).toBe('run_now')
+    expect(turnKeyOf(at(null, ended, changed), true)).toBe('run_last')
+  })
+
   it('is the last run it had when what is asked is done on behalf of that turn', () => {
     expect(turnKeyOf(at('wsp_a', ended), true)).toBe('run_last')
     expect(turnKeyOf(at('wsp_a', active), true)).toBe('run_now')

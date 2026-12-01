@@ -507,6 +507,17 @@ function sessionMatrixRequest(
           resource: { owner: 'session', kind: 'tenant', key: tenantText(target.tenant) },
         },
       }
+    case 'session-directory':
+      if (target.kind !== 'tenant') return null
+      return {
+        ...base,
+        operation: { owner: 'session', name: 'directory.list' },
+        target: {
+          kind: 'tenant',
+          tenant: target.tenant,
+          resource: { owner: 'session', kind: 'tenant', key: tenantText(target.tenant) },
+        },
+      }
     case 'scope-release-receive':
       if (target.kind !== 'session' || tenant === null || facts.fact === null) return null
       return {

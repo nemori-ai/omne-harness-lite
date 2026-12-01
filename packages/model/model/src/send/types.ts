@@ -67,4 +67,6 @@ export type ModelSendBoundaryOptions<P> = Readonly<{
   credentials: CredentialPort<P>
   resources: SendResources<P>
   maxRetainedAttempts: number
+  /** Awaited after the materialization is confirmed and before the request starts; a rejection means the request must not start. */
+  beforeStart?: (input: Readonly<{ tenant: SendDemand<P>['tenant'] }>) => Promise<void>
 }>

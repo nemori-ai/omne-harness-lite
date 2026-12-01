@@ -18,13 +18,14 @@ import {
 import { createOperation, sessionIdentity, tenantTextOf } from './derivation.ts'
 import type {
   DefinitionResolver,
+  DrbTargets,
   ModelTargets,
   PrincipalFact,
   SessionAccessFaces,
   SessionAccessSettings,
   WorkspaceTargets,
 } from './ports.ts'
-import { checkedWorkspace } from './select-workspace.ts'
+import { checkedDrb, checkedWorkspace } from './select-resource.ts'
 
 export type CreateSessionPorts = Readonly<{
   admit(login: LoginIdentity, tenant: TenantId, session: string): Promise<Admitted | Refusal>
@@ -33,6 +34,7 @@ export type CreateSessionPorts = Readonly<{
   definitions: () => DefinitionResolver | undefined
   targets: () => ModelTargets | undefined
   workspaces: () => WorkspaceTargets | undefined
+  drbs: () => DrbTargets | undefined
   settings: SessionAccessSettings
 }>
 
@@ -54,16 +56,22 @@ async function initialSelection(
   return target.kind === 'refused' ? INVALID : { name: route, basis: target.basis }
 }
 
-type Attached = Pick<SessionCreation, 'workspace' | 'workspaceAttachment'>
+type Attached = Pick<SessionCreation, 'workspace' | 'workspaceAttachment' | 'drb'>
 
-// The workspace a session starts in is verified by Workspace before anything is committed. A
-// target it refuses fails the creation: the session is not created without the workspace instead.
-async function initialWorkspace(
+// The resource a session starts in is verified by its owner before anything is committed. A
+// target it refuses fails the creation: the session is not created without the resource instead.
+async function initialResource(
   ports: CreateSessionPorts,
   caller: Readonly<{ principal: Principal; tenant: TenantId }>,
-  asked: Body<'create-session'>['workspace'],
+  asked: Body<'create-session'>['resource'],
 ): Promise<Attached | typeof INVALID | typeof UNAVAILABLE> {
   if (asked === undefined) return { workspace: null, workspaceAttachment: null }
+  if (asked.kind === 'drb') {
+    const target = await checkedDrb(ports.drbs, caller, asked.drb)
+    if (target.kind === 'unavailable') return UNAVAILABLE
+    if (target.kind === 'refused') return INVALID
+    return { workspace: null, workspaceAttachment: null, drb: target.selected }
+  }
   const target = await checkedWorkspace(ports.workspaces, caller, asked)
   if (target.kind === 'unavailable') return UNAVAILABLE
   if (target.kind === 'refused') return INVALID
@@ -100,7 +108,7 @@ export async function createSession(
   const asked = { principal, tenant: fact.tenant, route: body.model }
   const initialModelSelection = await initialSelection(ports, asked, resolved.initialModelSelection)
   if ('outcome' in initialModelSelection) return initialModelSelection
-  const attached = await initialWorkspace(ports, { principal, tenant: fact.tenant }, body.workspace)
+  const attached = await initialResource(ports, { principal, tenant: fact.tenant }, body.resource)
   if ('outcome' in attached) return attached
   const faces = ports.faces()
   if (faces === undefined) return UNAVAILABLE

@@ -2,18 +2,17 @@
 
 @layer omne-builtin {
 .usage-page {
-  display: grid;
-  gap: var(--omne-space-section);
-  padding: var(--omne-space-page);
-}
-.usage-page-title {
-  margin: 0;
-  font-size: var(--omne-text-title);
+  min-width: 0;
 }
 .usage-panel {
   display: grid;
+  align-content: start;
   gap: var(--omne-space-block);
   min-width: 0;
+  container-type: inline-size;
+}
+.usage-panel[data-position='tenant'] {
+  gap: var(--omne-space-section);
 }
 .usage-panel[data-position='status'] {
   display: block;
@@ -28,6 +27,7 @@
 .usage-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
   gap: var(--omne-space-block);
 }
 .usage-panel[data-position='session'] .usage-grid {
@@ -37,6 +37,7 @@
   display: block;
 }
 .usage-card {
+  position: relative;
   display: grid;
   align-content: start;
   gap: var(--omne-space-inline);
@@ -70,15 +71,32 @@
 .usage-panel[data-position='session'] .usage-card {
   grid-column: 1 / -1;
 }
-.usage-card-note,
-.usage-card-wait {
-  margin: 0;
-  color: var(--omne-ink-muted);
-  font-size: var(--omne-text-caption);
+/* The grid folds by the panel's own width, so a narrow window and a large type size fold it the same way. */
+@container (max-width: 48rem) {
+  .usage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .usage-card[data-width='2'] {
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 30rem) {
+  .usage-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .usage-card {
+    grid-column: 1 / -1;
+  }
+}
+.usage-drawn {
+  display: grid;
+  gap: var(--omne-space-inline);
+  min-width: 0;
 }
 .usage-card-wait {
   display: grid;
-  gap: 0.2em;
+  gap: var(--omne-space-inline);
+  margin: 0;
 }
 .usage-card-title {
   color: var(--omne-ink-primary);
@@ -88,20 +106,11 @@
   flex-wrap: wrap;
   gap: var(--omne-space-section);
 }
-.usage-edit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--omne-space-inline);
-  padding-top: var(--omne-space-inline);
-  border-top: 1px dashed var(--omne-line);
-}
-.usage-edit-field {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4em;
-  color: var(--omne-ink-muted);
-  font-size: var(--omne-text-caption);
+/* While editing, a card's `⋯` sits by its title, at the top end of the card. */
+.usage-card-menu {
+  position: absolute;
+  top: var(--omne-space-inline);
+  right: var(--omne-space-inline);
 }
 .usage-share-list ul,
 .usage-example-sparklines ul {

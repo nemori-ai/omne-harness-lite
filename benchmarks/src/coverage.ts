@@ -17,6 +17,7 @@ export const COVERED: Readonly<Record<string, Covered>> = {
   'message.assistant': seen(ALL),
   'message.tool': seen(ALL),
   'message.system_reminder': seen(ALL),
+  'message.delivered': seen(ALL),
   'intake.routed': declared(ALL),
   'intake.handed-over': declared(ALL),
   'intake.released': declared(ALL),
@@ -67,8 +68,6 @@ export const NOT_COVERED: Readonly<Record<string, string>> = {
   'session.child-recorded': 'a child session; no workload hands work over or delegates',
   'message.tool_internal': 'a call that waits for a person; every workload runs without asking',
   'hitl.decision': 'a call that waits for a person; every workload runs without asking',
-  'message.delivered':
-    'an input that arrives while a round runs; every workload sends between rounds',
   'call.result-preserved':
     'a result the product keeps apart from the log; the tool-result suite stays under that size',
   'call.background-settled':

@@ -21,6 +21,13 @@ describe('config validation', () => {
     expect(judged.kind).toBe('valid')
   })
 
+  it('takes statementReadings only as a boolean, and leaves it out when not given', () => {
+    expect(validateConfig({ ...base(), statementReadings: true }).kind).toBe('valid')
+    expect(validateConfig({ ...base(), statementReadings: false }).kind).toBe('valid')
+    for (const value of ['yes', 1, null])
+      expect(fieldsOf({ ...base(), statementReadings: value })).toEqual(['statementReadings'])
+  })
+
   it('rejects a value that is not an object', () => {
     for (const value of [null, undefined, 3, 'x', []]) {
       expect(validateConfig(value).kind).toBe('invalid')

@@ -1,7 +1,7 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   modalityOf,
-  sniffMediaType,
+  matchesMediaType,
   wavFacts,
   type ByteStore,
   type Committed,
@@ -114,7 +114,7 @@ export function createObjects(deps: MediaDependencies) {
   }
 
   async function measure(mediaType: string, bytes: Uint8Array): Promise<Measured> {
-    if (sniffMediaType(bytes) !== mediaType) return fail({ kind: 'type-mismatch' })
+    if (!matchesMediaType(mediaType, bytes)) return fail({ kind: 'type-mismatch' })
     const modality = modalityOf(mediaType)
     if (modality === 'file') return succeed({ kind: 'file' })
     if (modality === 'voice') {

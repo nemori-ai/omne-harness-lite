@@ -162,7 +162,7 @@ Cordis 提供机制：一棵插件树；依赖齐了才启动，依赖没了就�
 
 ## 知识放哪
 
-约束后来的 agent 的只有四样：架构与领域的边界（[架构](docs/architecture/README.md)、[领域](docs/domains/README.md)），规格（每个包组一份 `packages/<组>/SPEC.md`，每个应用一份 `apps/<名>/SPEC.md`），静态检查，形式化证明。源码已经表达的不另写文档。一程自己用的材料留在本工作树的 `tmp/<任务>/`，不提交。信息的源头只有一处：改承诺先改它的拥有者，再改引用它的地方。
+约束后来的 agent 的只有四样：架构与领域的边界（[架构](docs/architecture/README.md)、[领域](docs/domains/README.md)），规格（每个包组一份 `packages/<组>/SPEC.md`，每个应用一份 `apps/<名>/SPEC.md`；一份放不下时按范畴拆进同目录的 `docs/specs/`，由 `SPEC.md` 链接），静态检查，形式化证明。源码已经表达的不另写文档。一程自己用的材料留在本工作树的 `tmp/<任务>/`，不提交。信息的源头只有一处：改承诺先改它的拥有者，再改引用它的地方。
 
 [`.meta_harness/`](.meta_harness/AGENTS.md)保持产品规则、独立目标、统一语言、持续研究和项目独有的技能；根 `.agents`、`.claude`、`.codex`、`.cursor` 只暴露[生成物](.meta_harness/tooling/README.md)，不直接修改。
 
@@ -187,7 +187,7 @@ pqw 技能里写「从项目接入点取」的地方都读这一节；没填的�
 | 项目合入检查已按整程改动跑结构读数与差分变异时的命令 | 无 |
 | 文档检查命令 | `pnpm run check:docs`；`pnpm run check:design`；`pnpm run check:agents` |
 | 文档写作规则 | 加载 pqw `clear-writing`，照它的规则写 |
-| 三层正式文档的位置 | 产品 `.meta_harness/design/product`；项目顶层 `docs/`（项目要求、架构、领域）；每个包组一份 `packages/<组>/SPEC.md`，每个应用一份 `apps/<名>/SPEC.md` |
+| 三层正式文档的位置 | 产品 `.meta_harness/design/product`；项目顶层 `docs/`（项目要求、架构、领域）；每个包组一份 `packages/<组>/SPEC.md`，每个应用一份 `apps/<名>/SPEC.md`，放不下时按范畴拆进同目录 `docs/specs/` |
 | 统一语言与领域对象的位置 | `.meta_harness/design/ubiquitous_language`。领域对象不另设清单，哪些词是对象看词条的「形态」字段 |
 | 形式化工具链与声明边界 | TLC，环境见 [CONTRIBUTING](CONTRIBUTING.md#形式工具链)；声明边界见[证据与有效范围](docs/architecture/assurance.md#证据与有效范围) |
 | spec 与 plan 的项目模板 | pqw 自带模板，加 [spec 附加节](.meta_harness/agents/pqw/spec-addendum.md)与 [plan 附加节](.meta_harness/agents/pqw/plan-addendum.md) |

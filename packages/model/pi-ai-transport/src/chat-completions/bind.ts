@@ -13,7 +13,7 @@ import { createChatCompletionsDecoder } from './decoder.ts'
 import { GATEWAY_FIELDS } from './gateway.ts'
 import { defaultParameter, judgeParameter, PARAMETER_KINDS } from './parameters.ts'
 import { convertTool, recordDeclaration } from './projection.ts'
-import { encodeRequest, planRequest, type RequestContext } from './request.ts'
+import { encodeRequest, planRequest, requestParameters, type RequestContext } from './request.ts'
 import { TOOL_NAME_RULES, toolNamesOf, type ToolNames } from './tool-names.ts'
 import type {
   ChatCompletionsLimits,
@@ -177,6 +177,8 @@ export function bindChatCompletions(input: ChatCompletionsBindingInput): PiChatB
     counting: meter.instance.basis,
     rules: Object.freeze({
       plan: (planInput: Parameters<typeof planRequest>[1]) => planRequest(context, planInput),
+      parameters: (planInput: Parameters<typeof planRequest>[1]) =>
+        requestParameters(context, planInput),
     }),
     meter: meter.instance,
     endpoint: 'chat-completions',

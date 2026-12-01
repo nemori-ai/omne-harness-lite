@@ -203,22 +203,15 @@ describe('work as its caller writes it', () => {
       catchUp: { kind: 'none' },
       overlap: 'skip',
       misfire: null,
-      notifications: [],
     }
     const written = { kind: 'execution', work: agent({ mode: 'new' }), ...rest }
     expect(SchedulePurposeAsWrittenSchema.safeParse(written).success).toBe(true)
     expect(SchedulePurposeSchema.safeParse(written).success).toBe(false)
     const whole = { ...written, work: completed(written.work, HERE) }
     expect(SchedulePurposeSchema.safeParse(whole).success).toBe(true)
-    const twice = {
-      ...written,
-      notifications: [1, 2].map(() => ({
-        event: 'failed',
-        content: { title: null, body: 'b' },
-        target: { kind: 'owner' },
-      })),
-    }
-    expect(SchedulePurposeAsWrittenSchema.safeParse(twice).success).toBe(false)
+    const notifying = { ...written, notifications: [] }
+    expect(SchedulePurposeAsWrittenSchema.safeParse(notifying).success).toBe(false)
+    expect(SchedulePurposeSchema.safeParse({ ...whole, notifications: [] }).success).toBe(false)
     const tea = {
       kind: 'reminder',
       content: { title: null, body: 'tea' },

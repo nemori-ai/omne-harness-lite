@@ -5,7 +5,7 @@ import { RULES, oneLoop } from '../src/rules/index.ts'
 const file = (path: string, text: string): SourceFile => ({ path, text })
 const check = (...files: SourceFile[]) => oneLoop.check(files).map(v => `${v.path}:${v.line}`)
 
-describe('one-loop (AG-46)', () => {
+describe('one-loop (AG-47)', () => {
   it('is in the standing rule set', () => {
     expect(RULES).toContain(oneLoop)
   })

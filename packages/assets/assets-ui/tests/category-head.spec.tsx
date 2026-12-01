@@ -2,7 +2,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import type { AttachedEntry, AttachedLayout } from '@omne-harness/shell-contract'
-import type { ReactNode } from 'react'
+import type { JSX, ReactNode } from 'react'
+import { readTenantText } from '@omne-harness/public-contract'
 import { createCategoryNames } from '../src/model/category-names.ts'
 import { AssetsPage, createGovernance } from '../src/index.ts'
 import { assetRow, serveAssetReads } from './fixtures/asset-reads.ts'
@@ -24,6 +25,7 @@ async function settle(): Promise<void> {
 
 const DATA = { detail: { kind: 'data', schema: { kind: 'null' } }, hint: null }
 const NONE = { detail: { kind: 'none' }, hint: null }
+const NULL = { kind: 'null' } as const
 
 /** The page with `own` bringing its own pane, `creations` saying how each category is made, and `forms` the categories that give a form. */
 async function page(
@@ -121,4 +123,63 @@ it("H5 the head's generic form says when the name typed is held already: it beco
   expect(panel('note').getByText('已有同名的 docs：提交后会成为它的新版本。')).toBeTruthy()
   fireEvent.change(panel('note').getByLabelText('名字（必填）'), { target: { value: 'other' } })
   expect(panel('note').queryByText('已有同名的', { exact: false })).toBeNull()
+})
+
+it('H6 a form that creates with steps left to do keeps 新建 open after the creation goes through, until it says it is finished', async () => {
+  const fake = createFakeClient()
+  void (async () => {
+    for (;;)
+      (await fake.next('list-settings')).answer({
+        outcome: 'succeeded',
+        body: { items: [], next: null, completeness: 'complete' },
+      })
+  })()
+  serveAssetReads(fake, [], undefined, () => DATA)
+  const governance = createGovernance({ client: fake.client })
+  const tenant = readTenantText(TENANT)!
+  function StepsForm(): JSX.Element {
+    const view = governance.open(tenant, 'mcp')
+    return (
+      <div>
+        <button type="button" onClick={() => view.createFromData('docs', NULL, { steps: true })}>
+          建
+        </button>
+        <button type="button" onClick={() => view.finishCreate()}>
+          做完
+        </button>
+      </div>
+    )
+  }
+  render(
+    <AssetsPage
+      governance={governance}
+      tenant={TENANT}
+      categoryNames={createCategoryNames(fake.client)}
+      createFormSlot={category => (category === 'mcp' ? <StepsForm /> : null)}
+    />,
+  )
+  ;(await fake.next('list-categories')).answer({
+    outcome: 'succeeded',
+    body: { items: [{ category: 'mcp', title: 'mcp', summary: '', creation: 'data' }], next: null },
+  })
+  await settle()
+  fireEvent.click(panel('mcp').getByRole('button', { name: '新建' }))
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: '建' }))
+  ;(await fake.next('create-asset')).answer({
+    outcome: 'succeeded',
+    body: { version: 'v', holding: 'h', changed: true },
+  })
+  await settle()
+  await settle()
+  expect(screen.getByRole('button', { name: '做完' })).toBeTruthy()
+  expect(panel('mcp').getByRole('button', { name: '收起' }).getAttribute('aria-expanded')).toBe(
+    'true',
+  )
+  fireEvent.click(screen.getByRole('button', { name: '做完' }))
+  await settle()
+  expect(screen.queryByRole('button', { name: '做完' })).toBeNull()
+  expect(panel('mcp').getByRole('button', { name: '新建' }).getAttribute('aria-expanded')).toBe(
+    'false',
+  )
 })

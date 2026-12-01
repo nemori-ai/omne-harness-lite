@@ -21,7 +21,7 @@ import { KEYS, shortcutOf, type KeyAct } from './keys.ts'
 type Placed = Readonly<Pick<CanvasItemBody, 'by' | 'when'>>
 
 const tipOf = (by: Placed['by']): string =>
-  by.kind === 'human' ? '最近由人摆放' : '最近由 agent 摆放'
+  by.kind === 'human' ? '最近由人摆放' : '最近由 Agent 摆放'
 
 /** Who last arranged a thing and when, for a screen reader on the thing itself; the eye reads it in the status bar. */
 export function WhoSaid({ by, when }: Placed): JSX.Element {

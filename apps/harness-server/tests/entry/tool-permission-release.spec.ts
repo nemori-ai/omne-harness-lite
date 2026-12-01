@@ -42,7 +42,11 @@ it('publishes complete permission and Settings declarations from the actual veri
       if (projected.kind !== 'projected') throw new Error('release did not project Settings')
       expect(settings!.groups).toEqual(projected.definition.groups)
       expect(settings!.items[index]).toEqual(projected.definition.items[0])
-      expect(permission.defaultRule).toEqual({ pick: gate.default, allowedSet: null })
+      const ceiling = { ask: ['deny', 'ask'], deny: ['deny'] } as const
+      expect(permission.defaultRule).toEqual({
+        pick: gate.default,
+        allowedSet: gate.ceiling === undefined ? null : ceiling[gate.ceiling],
+      })
       expect(permission.supportedScopes.map(scope => scope.kind)).toEqual([
         'one-time-call',
         'session',

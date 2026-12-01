@@ -303,6 +303,7 @@ export type Modes = Readonly<{
   collaboration: 'co-work' | 'auto-drive'
 }>
 export type WorkspaceAttachment = Readonly<{ instance: string; basis: string }>
+export type SelectedDrb = Readonly<{ drb: string; basis: string }>
 export type SessionCreation = Readonly<{
   definition: Readonly<{ name: string; candidate: Adoption }>
   execution: Adoption
@@ -310,6 +311,7 @@ export type SessionCreation = Readonly<{
   purpose: string
   workspace: WorkspaceId | null
   workspaceAttachment: WorkspaceAttachment | null
+  drb?: SelectedDrb
   modes:
     | Readonly<{ kind: 'explicit'; value: Modes }>
     | Readonly<{ kind: 'tenant-default'; source: Adoption }>
@@ -386,6 +388,7 @@ export type DeclarationChange =
       kind: 'workspace'
       value: WorkspaceId | null
       workspaceAttachment: WorkspaceAttachment | null
+      drb?: SelectedDrb
       basis: DurableEvidence
     }>
   | (Readonly<{ kind: 'model' }> & SavedModelSelection)

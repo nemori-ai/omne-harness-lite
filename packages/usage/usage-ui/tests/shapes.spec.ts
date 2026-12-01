@@ -129,7 +129,7 @@ describe('the data a native widget draws', () => {
     })
     expect(tokensByModel(answer).parts).toEqual([
       { key: 'm-a', label: 'm-a', value: 110 },
-      { key: '', label: '未知型号', value: null },
+      { key: '', label: '没记下型号的请求', value: null },
     ])
     const half = measures({ tokens: { ...measures().tokens, input: sum('0', 1) } })
     expect(

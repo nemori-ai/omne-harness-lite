@@ -2,20 +2,30 @@ import {
   recipientKey,
   type DestinationRef,
   type InboxPage,
+  type Instant,
   type InboxQuery,
   type NotificationRef,
   type NotificationSummary,
   type NotificationView,
   type RecipientRef,
+  type SendIdentity,
 } from '@omne-harness/notification-contract'
-import type { DeliveryState, SendView } from '@omne-harness/notification'
+import { strongPendingAt, type DeliveryState, type SendView } from '@omne-harness/notification'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { ReadHandlerModule } from '@omne-harness/sql-contract/worker'
 import { z } from 'zod'
 import {
   beatOf,
   BOX,
+  lastUnitAt,
+  recentUnits,
+  strategyOf,
+  ceilingOf,
+  failureOf,
+  failuresOf,
+  focusOf,
   notificationOf,
+  pullStatesOf,
   recipientsOf,
   select,
   sendOf,
@@ -65,6 +75,7 @@ function summaries(
       cause,
       acceptedAt,
       marks,
+      external: send.external,
     }
     return { summary, rest: { subject, at, body: content.body, locator: content.locator } }
   })
@@ -104,6 +115,7 @@ function delivery(port: SqlPort, now: string): DeliveryState {
     destinations: select(port, all, []).map(row => parsed(destinationSchema, row[0])),
     beats: recipientsOf(port).map(recipient => ({ recipient, beat: beatOf(port, recipient) })),
     due: select(port, due, [now]).map(row => parsed(storedUnitSchema, row[0])),
+    failures: failuresOf(port),
   }
 }
 
@@ -125,15 +137,31 @@ const READS = {
   subscriptionsFor: (port: SqlPort, source: never, type: never) =>
     sqlTxn(port).subscriptionsFor(source, type),
   beat: beatOf,
+  strategy: strategyOf,
+  focus: focusOf,
   destinations: (port: SqlPort, recipient: RecipientRef) => sqlTxn(port).destinations(recipient),
-  pendingStrong(port: SqlPort, ref: DestinationRef) {
+  pendingStrong(port: SqlPort, ref: DestinationRef, now: Instant) {
     const txn = sqlTxn(port)
     const destination = txn.destinations(ref.recipient).find(entry => entry.id === ref.id)
-    return destination === undefined
-      ? []
-      : txn.pendingStrong(ref.recipient, destination.strongCursor)
+    return destination === undefined ? [] : strongPendingAt(txn, destination, now)
+  },
+  attention(
+    port: SqlPort,
+    recipient: RecipientRef,
+    identities: readonly SendIdentity[],
+    limit: number,
+  ) {
+    return {
+      lastUnitAt: identities.map(identity => lastUnitAt(port, recipient, identity)),
+      recentUnits: recentUnits(port, recipient, limit),
+      strategy: strategyOf(port, recipient),
+      focus: focusOf(port, recipient),
+      ceiling: ceilingOf(port, recipient),
+      failure: failureOf(port, recipient),
+    }
   },
   unresolved: (port: SqlPort, recipient: RecipientRef) => sqlTxn(port).unresolved(recipient),
+  pullStates: pullStatesOf,
 } as const
 
 const requestSchema = z.strictObject({

@@ -1,16 +1,21 @@
 import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
-import { refused } from './notices.ts'
+import { refused, TENANT_UNREAD } from './notices.ts'
 import { notSent } from './session-driver.ts'
 
 type Client = Pick<ClientOf<SessionProtocol>, 'background-call' | 'stop-call'>
 
-const UNREAD = '租户读不懂'
-const said = (answer: Readonly<{ outcome: string }>, prefix: string): string | null =>
-  answer.outcome === 'succeeded' ? null : refused(answer.outcome, prefix).text
+/** What a control on a call came to: nothing to say (it took, and the call's line will show it), or why it did not. */
+export type CallSaid = Readonly<{ text: string; failed: boolean }> | null
 
-/** The two controls of one tool call the run is waiting on; each answers null, or why it did not happen. */
+const UNREAD: CallSaid = { text: `没有送达：${TENANT_UNREAD}`, failed: true }
+const refusal = (answer: Readonly<{ outcome: string }>, prefix: string): CallSaid =>
+  answer.outcome === 'succeeded'
+    ? null
+    : { text: refused(answer.outcome, prefix).text, failed: true }
+
+/** The two controls of one tool call the run is waiting on. */
 export class CallControls {
   readonly #client: Client
 
@@ -18,7 +23,7 @@ export class CallControls {
     this.#client = client
   }
 
-  async background(scope: string, session: string, call: string): Promise<string | null> {
+  async background(scope: string, session: string, call: string): Promise<CallSaid> {
     const tenant = readTenantText(scope)
     if (tenant === undefined) return UNREAD
     const producer = { kind: 'tool', call } as const
@@ -26,10 +31,10 @@ export class CallControls {
     const answer = await notSent(() =>
       this.#client['background-call']({ tenant, session, controlId, producer }),
     )
-    return said(answer, '没有转到后台：')
+    return refusal(answer, '没有转到后台：')
   }
 
-  async stop(scope: string, session: string, call: string): Promise<string | null> {
+  async stop(scope: string, session: string, call: string): Promise<CallSaid> {
     const tenant = readTenantText(scope)
     if (tenant === undefined) return UNREAD
     const producer = { kind: 'tool', call } as const
@@ -37,6 +42,6 @@ export class CallControls {
     const answer = await notSent(() =>
       this.#client['stop-call']({ tenant, session, controlId, producer }),
     )
-    return said(answer, '没有停掉这个调用：')
+    return refusal(answer, '没有停掉这个调用：')
   }
 }

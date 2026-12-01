@@ -21,9 +21,11 @@ export type ToldByClient = Readonly<{
       binding: string
       scopes?: Readonly<{ why: string; note: string }>
       title?: string
+      keyFrom?: string | null
     }>
     dataKeys?: readonly Readonly<{ name: string }>[]
   }>[]
+  parts?: readonly Readonly<{ name: string; label: string }>[]
   plugins: readonly Readonly<{
     name: string
     version: string
@@ -31,8 +33,12 @@ export type ToldByClient = Readonly<{
     reason: string | null
     waiting?: readonly string[]
     refused?: readonly RefusedLine[]
+    notCarried?: readonly Spot[]
+    elsewhere?: readonly Spot[]
   }>[]
 }>
+
+type Spot = Readonly<{ point: string; key: string; id?: string }>
 
 export type PluginEffectPorts = Readonly<{
   listed(tenant: string): Promise<ListedPlugins>
@@ -113,6 +119,8 @@ async function manifestIn(content: PublishContent): Promise<Written | string> {
 /** The points of the clients, each as the first client that tells of it tells it; one told by name alone takes anything. */
 function clientPoints(clients: readonly ToldByClient[]): readonly KnownPoint[] {
   const known = new Map<string, KnownPoint>()
+  const labels: Record<string, string> = {}
+  for (const { parts = [] } of clients) for (const { name, label } of parts) labels[name] ??= label
   for (const { points } of clients)
     for (const { name, contract, dataKeys } of points) {
       if (known.has(name)) continue
@@ -122,7 +130,17 @@ function clientPoints(clients: readonly ToldByClient[]): readonly KnownPoint[] {
       const scopes = contract?.scopes
       const closed = scopes === undefined ? {} : { closed: { why: scopes.why, note: scopes.note } }
       const title = contract?.title === undefined ? {} : { title: contract.title }
-      known.set(name, { name, side: 'client', takes, when, ...names, ...closed, ...title })
+      const keyed = typeof contract?.keyFrom === 'string' ? { keyTitles: labels } : {}
+      known.set(name, {
+        name,
+        side: 'client',
+        takes,
+        when,
+        ...names,
+        ...closed,
+        ...title,
+        ...keyed,
+      })
     }
   return [...known.values()]
 }
@@ -133,9 +151,17 @@ function toldOf(clients: readonly ToldByClient[], name: string, version: string)
   return clients.map(({ client, plugins }) => {
     const one = plugins.find(each => each.name === name && `sha256:${each.version}` === version)
     const refused = one?.refused === undefined ? {} : { refused: one.refused }
+    const notCarried = one?.notCarried ?? one?.elsewhere
+    const apart = notCarried === undefined ? {} : { notCarried }
     if (one?.waiting !== undefined)
-      return { client, state: 'waiting' as const, reason: one.waiting.join(', '), ...refused }
-    return { client, state: one?.state ?? null, reason: one?.reason ?? null, ...refused }
+      return {
+        client,
+        state: 'waiting' as const,
+        reason: one.waiting.join(', '),
+        ...refused,
+        ...apart,
+      }
+    return { client, state: one?.state ?? null, reason: one?.reason ?? null, ...refused, ...apart }
   })
 }
 
@@ -199,7 +225,9 @@ export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
             ...(clients === undefined ? [] : clientPoints(clients)),
           ],
         })
-        return { kind: 'placed', ...told, advice: joined([told.advice, wornAdvice(mine.manifest)]) }
+        const hosts = mine.manifest.server?.outbound?.hosts ?? []
+        const advice = joined([told.advice, wornAdvice(mine.manifest)])
+        return { kind: 'placed', ...told, advice, ...(hosts.length > 0 && { reaches: hosts }) }
       },
     },
   }

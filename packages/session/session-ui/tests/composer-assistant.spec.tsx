@@ -188,3 +188,41 @@ it('leaves the caret where the person put it when they type or clear before the 
   await act(() => new Promise(resolve => requestAnimationFrame(() => resolve(undefined))))
   expect([field.value, field.selectionStart]).toEqual(['', 0])
 })
+
+it('names each kind once above its rows, and the field points at the row it stands on', async () => {
+  const { show } = await opened()
+  fireEvent.change(box(), { target: { value: '/' } })
+  const item = (id: string, kind: string) =>
+    ({ id, label: `/${id}`, title: id, kind, unavailable: null }) as const
+  await show({
+    menu: {
+      items: [item('model', '系统命令'), item('archive', '系统命令'), item('goal', '提示词命令')],
+      selected: 1,
+      note: '开头：命令与 Skill，共 3 项',
+    },
+  })
+  const list = screen.getByRole('listbox')
+  expect([...list.children].map(row => [row.getAttribute('role'), row.textContent])).toEqual([
+    ['presentation', '系统命令'],
+    ['option', '/modelmodel'],
+    ['option', '/archivearchive'],
+    ['presentation', '提示词命令'],
+    ['option', '/goalgoal'],
+  ])
+  const pointed = document.getElementById(box().getAttribute('aria-activedescendant') ?? '')
+  expect(pointed?.textContent).toBe('/archivearchive')
+  await show({ menu: null })
+  expect(box().hasAttribute('aria-activedescendant')).toBe(false)
+})
+
+it('a press on the card outside its controls puts the caret in the field; a control keeps its own press', async () => {
+  await opened()
+  const form = box().closest('form')
+  if (form === null) throw new Error('no composer')
+  act(() => (document.activeElement as HTMLElement | null)?.blur())
+  expect(fireEvent.mouseDown(form)).toBe(false)
+  expect(document.activeElement).toBe(box())
+  act(() => box().blur())
+  expect(fireEvent.mouseDown(sendButton())).toBe(true)
+  expect(document.activeElement).not.toBe(box())
+})

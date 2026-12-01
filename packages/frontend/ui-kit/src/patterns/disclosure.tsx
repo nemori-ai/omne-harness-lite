@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 
 import { cn } from '../lib/utils.ts'
+import { useReducedMotion } from '../motion/motion.ts'
 import { type DataAttributes } from './ai/data-attributes.ts'
 import { DisclosureIcon } from '../icons/kit-only.ts'
 
@@ -109,6 +110,7 @@ export function DisclosureContent({
   readonly children: React.ReactNode
   readonly className?: string
 }): React.JSX.Element {
+  const reduced = useReducedMotion()
   return (
     <div
       data-expand=""
@@ -117,8 +119,9 @@ export function DisclosureContent({
       style={{
         gridTemplateRows: open ? '1fr' : '0fr',
         opacity: open ? 1 : 0,
-        transition:
-          'grid-template-rows var(--omne-motion-layout) var(--omne-motion-ease-enter), opacity var(--omne-motion-layout) var(--omne-motion-ease-enter)',
+        transition: reduced
+          ? 'opacity var(--omne-motion-feedback) var(--omne-motion-ease-enter)'
+          : 'grid-template-rows var(--omne-motion-layout) var(--omne-motion-ease-enter), opacity var(--omne-motion-layout) var(--omne-motion-ease-enter)',
       }}
     >
       <div

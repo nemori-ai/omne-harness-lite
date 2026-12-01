@@ -1,11 +1,26 @@
-import type { CanvasId, Item, ItemId, Pile, PileId, TenantId } from '@omne-harness/canvas-contract'
-import { arrangementOf, awayOf, placingOf, type CanvasFacts } from '../facts.ts'
+import type {
+  CanvasId,
+  Item,
+  ItemId,
+  Pile,
+  PileEvent,
+  PileId,
+  TenantId,
+} from '@omne-harness/canvas-contract'
+import {
+  arrangementOf,
+  awayOf,
+  pendingPileEventsOf,
+  placingOf,
+  type CanvasFacts,
+} from '../facts.ts'
 import {
   arrangeBatch,
   lockItems,
   pileItems,
   placeReference,
   scatterPile,
+  settlePileEvents,
   takeItems,
 } from '../scripts.ts'
 import type { CanvasStore, StoreAnswer, StoreRead } from '../store.ts'
@@ -22,6 +37,9 @@ type Held = {
   items: Map<ItemId, Item>
   piles: Map<PileId, Pile>
 }
+
+/** One tenant's canvases and its pile events not yet settled, in the order they were kept. */
+type Tenant = { canvases: Map<CanvasId, Held>; events: PileEvent[] }
 
 /** What every commit from now on does instead of its normal work; null: its normal work. */
 export type CommitFault = 'rolled-back' | 'unknown-lost' | 'unknown-applied'
@@ -40,7 +58,7 @@ export type MemoryStore = CanvasStore &
 const sameReference = (left: Item, right: Item) =>
   left.reference.kind === right.reference.kind && left.reference.ref === right.reference.ref
 
-function factsOver(canvases: Map<CanvasId, Held>): CanvasFacts {
+function factsOver({ canvases, events }: Tenant): CanvasFacts {
   const held = (canvas: CanvasId): Held => {
     let found = canvases.get(canvas)
     if (found === undefined) {
@@ -74,16 +92,27 @@ function factsOver(canvases: Map<CanvasId, Held>): CanvasFacts {
     dropItem: (canvas, id) => void held(canvas).items.delete(id),
     putPile: (canvas, pile) => void held(canvas).piles.set(pile.id, pile),
     dropPile: (canvas, id) => void held(canvas).piles.delete(id),
+    recordPileEvent: event => void events.push(event),
+    pileEvents: limit => events.slice(0, limit),
+    settlePileEvent(event) {
+      const at = events.findIndex(
+        kept =>
+          kept.canvas === event.canvas &&
+          kept.revision === event.revision &&
+          kept.pile === event.pile,
+      )
+      if (at >= 0) events.splice(at, 1)
+    },
   }
 }
 
 /** A commit runs the SQL store's script on a copy of the tenant's facts and keeps the copy. */
 export function createMemoryStore(): MemoryStore {
-  const tenants = new Map<TenantId, Map<CanvasId, Held>>()
+  const tenants = new Map<TenantId, Tenant>()
   let failingReads = false
   let fault: CommitFault | null = null
   const canvasesOf = (tenant: TenantId) => {
-    if (!tenants.has(tenant)) tenants.set(tenant, new Map())
+    if (!tenants.has(tenant)) tenants.set(tenant, { canvases: new Map(), events: [] })
     return tenants.get(tenant)!
   }
 
@@ -116,7 +145,7 @@ export function createMemoryStore(): MemoryStore {
   return {
     seed(tenant, canvas, records) {
       const ranks = records.items.map(item => item.rank)
-      canvasesOf(tenant).set(canvas, {
+      canvasesOf(tenant).canvases.set(canvas, {
         revision: records.revision,
         nextRank: Math.max(0, ...ranks) + 1,
         items: new Map(structuredClone(records.items).map(item => [item.id, item])),
@@ -140,5 +169,7 @@ export function createMemoryStore(): MemoryStore {
     pile: (tenant, command) => commit(tenant, pileItems, command),
     scatter: (tenant, command) => commit(tenant, scatterPile, command),
     lock: (tenant, command) => commit(tenant, lockItems, command),
+    pendingPileEvents: (tenant, limit) => read(tenant, facts => pendingPileEventsOf(facts, limit)),
+    settlePileEvents: (tenant, command) => commit(tenant, settlePileEvents, command),
   }
 }

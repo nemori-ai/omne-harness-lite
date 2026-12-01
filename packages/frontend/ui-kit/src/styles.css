@@ -11,6 +11,7 @@
 @import './controls/controls.css' layer(omne-builtin);
 @import './patterns/patterns.css' layer(omne-builtin);
 @import './patterns/ai/ai.css' layer(omne-builtin);
+@import './patterns/ai/process-line.css' layer(omne-builtin);
 @import './patterns/loading-state.css' layer(omne-builtin);
 @import './patterns/fact-list.css' layer(omne-builtin);
 @import './patterns/code-surface.css' layer(omne-builtin);

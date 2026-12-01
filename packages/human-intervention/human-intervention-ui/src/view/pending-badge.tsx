@@ -22,5 +22,5 @@ function Count({
 }): JSX.Element | null {
   const count = awaitingCount(useCards(hub, tenant).state)
   if (count === 0) return null
-  return <CountPill count={count} />
+  return <CountPill count={count} label={`${count} 张待你决定`} />
 }

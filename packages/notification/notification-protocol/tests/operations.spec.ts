@@ -1,3 +1,4 @@
+import { revisionOf } from '@omne-harness/public-contract'
 import { describe, expect, it } from 'vitest'
 import { notificationProtocol } from '@omne-harness/notification-protocol'
 import { expectRoundTrip, readSample, tenant } from './fixtures/samples.ts'
@@ -47,10 +48,12 @@ const destination = {
 }
 const READS = [
   'list-inbox',
+  'list-standing',
   'read-notification',
   'query-send',
   'list-subscriptions',
   'read-beat',
+  'read-strategy',
   'list-destinations',
   'list-sources',
   'list-channels',
@@ -58,16 +61,20 @@ const READS = [
 const COMMITS = [
   'send',
   'mark',
+  'snooze-notification',
   'set-subscription',
   'remove-subscription',
   'set-beat',
+  'set-strategy',
+  'set-focus',
+  'set-wake-ceiling',
   'add-destination',
   'change-destination',
   'remove-destination',
 ]
 
 describe('notification/v2', () => {
-  it('is notification major 2 with eight reads, eight commits and one observation', () => {
+  it('is notification major 2 with ten reads, twelve commits and one observation', () => {
     expect([notificationProtocol.name, notificationProtocol.major]).toEqual(['notification', 2])
     expect(Object.keys(operations).sort()).toEqual([...READS, ...COMMITS].sort())
     expect(Object.keys(observations)).toEqual(['observe-changes'])
@@ -118,6 +125,36 @@ describe('the inbox', () => {
       expect(readSample(operations['list-inbox'].body, bad).ok).toBe(false)
   })
 
+  it('lists the open standing items of one recipient, each with its level', () => {
+    const standing = operations['list-standing']
+    expect(standing.since).toBe(2)
+    expectRoundTrip(standing.body, { tenant, recipient: person })
+    const item = {
+      id: 'i1',
+      source: 'demo.calendar',
+      type: 'feed-broken',
+      subject: 'cal/a',
+      title: 'Calendar feed is broken',
+      locator: { kind: 'calendar', ref: 'a' },
+      since: instant,
+      level: 'strong',
+    }
+    expectRoundTrip(standing.outcomes.succeeded, { items: [item] })
+    expectRoundTrip(standing.outcomes.succeeded, {
+      items: [{ ...item, subject: null, locator: null, level: 'weak' }],
+    })
+    expectRoundTrip(standing.outcomes.succeeded, { items: [] })
+    expect(Object.keys(standing.outcomes).sort()).toEqual(
+      ['basis-unavailable', 'denied', 'invalid', 'protocol-rejected', 'succeeded'].sort(),
+    )
+    for (const bad of [
+      { ...item, level: 'off' },
+      { ...item, since: 'yesterday' },
+    ])
+      expect(readSample(standing.outcomes.succeeded, { items: [bad] }).ok).toBe(false)
+    expect(readSample(standing.body, { tenant, recipient: { kind: 'team' } }).ok).toBe(false)
+  })
+
   it('reads one notification in full, with every kind of cause and every mark', () => {
     expectRoundTrip(operations['read-notification'].body, {
       tenant,
@@ -166,6 +203,69 @@ describe('the inbox', () => {
     for (const reason of ['restore-first', 'superseded'])
       expectRoundTrip(operations.mark.outcomes.conflict, { reason })
     expect(readSample(operations.mark.outcomes.conflict, { reason: 'other' }).ok).toBe(false)
+  })
+
+  it('snoozes until a time or takes it back, and says marks carry the time from revision 2', () => {
+    const snooze = operations['snooze-notification']
+    expect(snooze.since).toBe(2)
+    const body = { tenant, recipient: person, source: 'demo.builds', event: 'b1' }
+    for (const until of [instant, null]) expectRoundTrip(snooze.body, { ...body, until })
+    expect(readSample(snooze.body, body).ok).toBe(false)
+    expect(readSample(snooze.body, { ...body, until: 'soon' }).ok).toBe(false)
+    const snoozed = { ...marks, snoozedUntil: instant }
+    expectRoundTrip(snooze.outcomes.succeeded, snoozed)
+    expectRoundTrip(snooze.outcomes['no-change'], { ...marks, snoozedUntil: null })
+    expectRoundTrip(snooze.outcomes.invalid, { reason: 'request' })
+    for (const reason of ['restore-first', 'superseded'])
+      expectRoundTrip(snooze.outcomes.conflict, { reason })
+    expectRoundTrip(operations['list-inbox'].outcomes.succeeded, {
+      entries: [{ ...summary, marks: snoozed }],
+      next: null,
+    })
+  })
+
+  it('says whether an entry came from outside, from revision 3, and reads one without it', () => {
+    const outside = { ...summary, external: true }
+    for (const entry of [outside, { ...summary, external: false }, summary])
+      expectRoundTrip(operations['list-inbox'].outcomes.succeeded, { entries: [entry], next: null })
+    const view = { ...outside, subject: null, at: instant, body: 'b', locator: null }
+    expectRoundTrip(operations['read-notification'].outcomes.succeeded, view)
+    expect(
+      readSample(operations['read-notification'].outcomes.succeeded, {
+        ...view,
+        external: 'yes',
+      }).ok,
+    ).toBe(false)
+  })
+
+  it('carries a filter on subscriptions and causes and the attributes of a type, from revision 4', () => {
+    const filter = [
+      { attribute: 'service', equals: 'billing' },
+      { attribute: 'state', in: ['open', 'stale'] },
+    ]
+    const { creator: _creator, expired: _expired, ...change } = { ...subscription, filter }
+    expectRoundTrip(operations['set-subscription'].body, { tenant, ...change })
+    expectRoundTrip(operations['set-subscription'].outcomes.succeeded, { ...subscription, filter })
+    const { level: _level, note: _note, term: _term, ...key } = change
+    expectRoundTrip(operations['remove-subscription'].body, { tenant, ...key })
+    const cause = { ...summary.cause, filter }
+    expectRoundTrip(operations['list-inbox'].outcomes.succeeded, {
+      entries: [{ ...summary, cause }],
+      next: null,
+    })
+    for (const bad of [
+      [{ attribute: 'service' }],
+      [{ attribute: 'service', equals: 'a', in: ['b'] }],
+      [{ attribute: 'service', in: 'billing' }],
+      { service: { equals: 'billing' } },
+    ])
+      expect(
+        readSample(operations['set-subscription'].body, { tenant, ...change, filter: bad }).ok,
+      ).toBe(false)
+    const refused = operations['set-subscription'].outcomes.invalid
+    expectRoundTrip(refused, { reason: 'request', why: 'filter-does-not-fit' })
+    expect(readSample(refused, { reason: 'request', why: 'other' }).ok).toBe(false)
+    expect(revisionOf(notificationProtocol)).toBe(4)
   })
 
   it('answers what became of a send', () => {
@@ -307,6 +407,65 @@ describe('subscriptions and the beat', () => {
     const zero = { tenant, recipient: person, beat: { kind: 'every', minutes: 0 } }
     expect(readSample(operations['set-beat'].body, zero).ok).toBe(false)
   })
+
+  it('reads and sets a strategy, its params any JSON, and says why a kind refused them', () => {
+    const params = { batches: [{ name: 'weekly', boundMs: 1.5e9 }], quiet: [], on: true, x: null }
+    const chosen = { kind: 'notification.tiered', params }
+    const effective = { ...chosen, revision: 2, since: instant }
+    const focus = false
+    const ceiling = null
+    expect(operations['read-strategy'].since).toBe(2)
+    expect(operations['set-strategy'].since).toBe(2)
+    expectRoundTrip(operations['read-strategy'].body, { tenant, recipient: agent })
+    for (const reading of [
+      { chosen, effective, focus, ceiling, failure: null },
+      {
+        chosen: null,
+        effective: { ...effective, params: [1, 'a'], revision: 0 },
+        focus: true,
+        ceiling: { windowMs: 3_600_000, max: 2 },
+        failure: { kind: 'demo.kind', reason: 'timed-out', at: instant },
+      },
+    ]) {
+      expectRoundTrip(operations['read-strategy'].outcomes.succeeded, reading)
+      expectRoundTrip(operations['set-strategy'].outcomes.succeeded, reading)
+      expectRoundTrip(operations['set-strategy'].outcomes['no-change'], reading)
+      expectRoundTrip(operations['set-focus'].outcomes.succeeded, reading)
+      expectRoundTrip(operations['set-focus'].outcomes['no-change'], reading)
+      expectRoundTrip(operations['set-wake-ceiling'].outcomes.succeeded, reading)
+      expectRoundTrip(operations['set-wake-ceiling'].outcomes['no-change'], reading)
+    }
+    expect(operations['set-wake-ceiling'].since).toBe(2)
+    for (const value of [null, { windowMs: 3_600_000, max: 2 }])
+      expectRoundTrip(operations['set-wake-ceiling'].body, {
+        tenant,
+        recipient: agent,
+        ceiling: value,
+      })
+    const noMax = { tenant, recipient: agent, ceiling: { windowMs: 60_000 } }
+    expect(readSample(operations['set-wake-ceiling'].body, noMax).ok).toBe(false)
+    expectRoundTrip(operations['set-wake-ceiling'].outcomes.invalid, { reason: 'request', why: '' })
+    const shorter = { reason: 'bound-shorter', why: 'daily' }
+    expectRoundTrip(operations['set-wake-ceiling'].outcomes.invalid, shorter)
+    expect(operations['set-focus'].since).toBe(2)
+    for (const on of [true, false])
+      expectRoundTrip(operations['set-focus'].body, { tenant, recipient: person, on })
+    const noOn = { tenant, recipient: person, on: 'yes' }
+    expect(readSample(operations['set-focus'].body, noOn).ok).toBe(false)
+    const withoutFocus = { chosen, effective, ceiling }
+    expect(readSample(operations['read-strategy'].outcomes.succeeded, withoutFocus).ok).toBe(false)
+    for (const value of [chosen, null, { kind: 'k', params: 'text' }])
+      expectRoundTrip(operations['set-strategy'].body, { tenant, recipient: person, chosen: value })
+    expect(
+      readSample(operations['set-strategy'].body, { tenant, recipient: person, chosen: {} }).ok,
+    ).toBe(false)
+    for (const reason of ['request', 'unknown-kind'])
+      expectRoundTrip(operations['set-strategy'].outcomes.invalid, { reason, why: '' })
+    const refused = { reason: 'not-usable', why: 'a batch bound is below the wake window' }
+    expectRoundTrip(operations['set-strategy'].outcomes.invalid, refused)
+    const other = { reason: 'out-of-range', why: '' }
+    expect(readSample(operations['set-strategy'].outcomes.invalid, other).ok).toBe(false)
+  })
 })
 
 describe('destinations and the catalogue', () => {
@@ -360,7 +519,12 @@ describe('destinations and the catalogue', () => {
     })
     for (const presence of ['none', 'optional', 'required'])
       expectRoundTrip(typed, withType({ subject: { presence, hint: 'h' } }))
+    expectRoundTrip(
+      typed,
+      withType({ attributes: [{ name: 'service', label: 'Service', atSource: true }] }),
+    )
     for (const more of [
+      { attributes: [{ name: 'service', label: 'Service' }] },
       { subject: { presence: 'sometimes', hint: '' } },
       { kind: 'other' },
       { defaults: { person: 'loud', agent: 'off' } },
@@ -390,8 +554,10 @@ describe('the observation', () => {
 describe('the invalid outcome', () => {
   const INVALID: Record<string, readonly string[]> = {
     'list-inbox': [],
+    'list-standing': [],
     'read-notification': [],
     mark: [],
+    'snooze-notification': [],
     'query-send': [],
     send: [
       'too-large',
@@ -406,6 +572,8 @@ describe('the invalid outcome', () => {
     'remove-subscription': [],
     'read-beat': [],
     'set-beat': ['out-of-range'],
+    'read-strategy': [],
+    'set-focus': [],
     'list-destinations': [],
     'add-destination': ['address'],
     'change-destination': [],
@@ -415,7 +583,8 @@ describe('the invalid outcome', () => {
   it('names the value rules of the domain and, where there are any, what else it refuses', () => {
     const all = operations as Record<string, { outcomes: Record<string, unknown> }>
     const declared = Object.keys(all).filter(name => 'invalid' in all[name]!.outcomes)
-    expect(declared.sort()).toEqual(Object.keys(INVALID).sort())
+    const withWhy = ['set-strategy', 'set-wake-ceiling']
+    expect(declared.sort()).toEqual([...Object.keys(INVALID), ...withWhy].sort())
     for (const [name, more] of Object.entries(INVALID)) {
       const codec = all[name]!.outcomes.invalid as never
       for (const reason of ['request', ...more]) expectRoundTrip(codec, { reason })

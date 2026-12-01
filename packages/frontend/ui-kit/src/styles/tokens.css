@@ -57,8 +57,6 @@
   --kami-stripe-bg: light-dark(#f0eee6, #252521);
   --kami-accent: light-dark(#1b365d, #9bb8d8);
   --kami-accent-ink: light-dark(#1b365d, #b1c8e2);
-  --kami-accent-hover: light-dark(#142b4b, #b1c8e2);
-  --kami-accent-press: light-dark(#0f2139, #c6d7ea);
   --kami-accent-tint: light-dark(#e4ecf5, #283442);
   --kami-green: light-dark(#3e6149, #a4c39f);
   --kami-green-tint: light-dark(#e5ebdf, #2b372b);
@@ -72,13 +70,11 @@
   --kami-tooltip-border: light-dark(#504e49, #b6b2a5);
   --kami-white: light-dark(#faf9f5, #faf9f5);
   --kami-shadow: light-dark(#141413, #141413);
-  --kami-on-accent: light-dark(#faf9f5, #172332);
   --kami-on-danger: light-dark(#faf9f5, #301b18);
   --kami-bubble-user: light-dark(#e4ecf5, #293645);
   --kami-bubble-assistant: light-dark(#faf9f5, #252521);
   --kami-bubble-ink: light-dark(#1b365d, #d1dfed);
   --kami-sidebar-selected: light-dark(#dedcd0, #33332c);
-  --kami-focus: light-dark(#1b365d, #9bb8d8);
   --kami-chart-1: light-dark(#1b365d, #9bb8d8);
   --kami-chart-2: light-dark(#3e6149, #a4c39f);
   --kami-chart-3: light-dark(#79562a, #dfbf87);
@@ -360,10 +356,33 @@
   --omne-selected: var(--kami-hover-2);
 
   --omne-accent: var(--kami-accent);
-  --omne-accent-hover: var(--kami-accent-hover);
-  --omne-accent-press: var(--kami-accent-press);
-  --omne-accent-tint: var(--kami-accent-tint);
-  --omne-accent-ink: var(--kami-on-accent);
+  --omne-accent-hover: color-mix(
+    in srgb,
+    var(--omne-accent) 73%,
+    rgb(
+      from var(--omne-accent) clamp(20, ((0.2126 * r + 0.7152 * g + 0.0722 * b) - 128) * 999, 236)
+        clamp(20, ((0.2126 * r + 0.7152 * g + 0.0722 * b) - 128) * 999, 234)
+        clamp(19, ((0.2126 * r + 0.7152 * g + 0.0722 * b) - 128) * 999, 223)
+    )
+  );
+  --omne-accent-press: color-mix(
+    in srgb,
+    var(--omne-accent) 47%,
+    rgb(
+      from var(--omne-accent) clamp(20, ((0.2126 * r + 0.7152 * g + 0.0722 * b) - 128) * 999, 236)
+        clamp(20, ((0.2126 * r + 0.7152 * g + 0.0722 * b) - 128) * 999, 234)
+        clamp(19, ((0.2126 * r + 0.7152 * g + 0.0722 * b) - 128) * 999, 223)
+    )
+  );
+  --omne-accent-tint: light-dark(
+    oklch(from var(--omne-accent) 0.94 0.015 h),
+    oklch(from var(--omne-accent) 0.32 0.03 h)
+  );
+  --omne-accent-ink: rgb(
+    from var(--omne-accent) clamp(23, (128 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 999, 250)
+      clamp(35, (128 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 999, 249)
+      clamp(50, (128 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 999, 245)
+  );
   --omne-accent-disabled: var(--kami-hover-2);
   --omne-accent-ink-disabled: var(--kami-ink-3);
 
@@ -373,7 +392,7 @@
 
   --omne-line-subtle: var(--kami-line);
   --omne-line: var(--kami-line-strong);
-  --omne-line-focus: var(--kami-focus);
+  --omne-line-focus: var(--omne-accent);
 
   --omne-caution-ink: var(--kami-orange);
   --omne-caution-fill: var(--kami-orange-tint);

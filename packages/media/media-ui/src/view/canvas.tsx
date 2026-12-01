@@ -6,7 +6,7 @@ import type { Attachment } from '../model/attachment-tray.ts'
 import { FilesIntake, type PlacedReference, type Placing } from '../model/files-intake.ts'
 import type { MediaClient, Reference } from '../model/upload.ts'
 import { mediaIntake, mediaObject } from '../parts.ts'
-import { pickedOf, statusOf } from './attachment-tray.tsx'
+import { ChipStatus, pickedOf } from './attachment-tray.tsx'
 import { MEDIA_BLOCKS } from './media-block.tsx'
 
 export type CanvasFrame = 'sheet' | 'pile' | 'search'
@@ -133,7 +133,7 @@ export function CanvasFiles({ client, tenant, files, place, done }: CanvasFilesP
       {items.map(item => (
         <li key={item.id} className="omne-media-chip" data-state={item.state.kind}>
           <span className="omne-media-chip-name">{item.name}</span>
-          <span className="omne-media-chip-status">{statusOf(item)}</span>
+          <ChipStatus item={item} />
         </li>
       ))}
     </ul>

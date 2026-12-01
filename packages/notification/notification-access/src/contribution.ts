@@ -1,16 +1,19 @@
 import type { AccessContribution } from '@omne-harness/access-cordis-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type {
-  BeatRefusal,
-  CallContext,
-  InboxReadRefusal,
-  InboxRefusal,
-  Outcome,
-  ParseRefusal,
-  RecipientRefusal,
-  SendRefusal,
-  SubscriptionRefusal,
-  SubscriptionRemovalRefusal,
+import {
+  instantSchema,
+  type BeatRefusal,
+  type CallContext,
+  type CeilingRefusal,
+  type InboxReadRefusal,
+  type InboxRefusal,
+  type Outcome,
+  type ParseRefusal,
+  type RecipientRefusal,
+  type SendRefusal,
+  type StrategyRefusal,
+  type SubscriptionRefusal,
+  type SubscriptionRemovalRefusal,
 } from '@omne-harness/notification-contract'
 import type { NotificationProtocol } from '@omne-harness/notification-protocol'
 import { createChangeObservation } from './observe-changes.ts'
@@ -18,9 +21,13 @@ import type { NotificationChangeFeed, NotificationFaces, NotificationPrincipals 
 import {
   channelOf,
   destinationOf,
+  filterOf,
   instantText,
   marksOf,
+  plainOf,
   sourceOf,
+  standingOf,
+  strategyOf,
   subscriptionOf,
   summaryOf,
   tenantTextOf,
@@ -65,6 +72,8 @@ function subscriptionRefusal(reason: SubscriptionRefusal) {
     case 'not-subscribable':
     case 'scope-does-not-fit':
       return invalid(reason)
+    case 'filter-does-not-fit':
+      return { outcome: 'invalid', body: { reason: 'request', why: reason } } as const
     case 'invalid-request':
     case 'invalid-scope':
     case 'invalid-term':
@@ -75,15 +84,23 @@ function subscriptionRefusal(reason: SubscriptionRefusal) {
   }
 }
 
+function ceilingRefusal(reason: CeilingRefusal) {
+  if (reason === 'not-permitted') return DENIED
+  if (typeof reason === 'object')
+    return { outcome: 'invalid', body: { reason: 'bound-shorter', why: reason.batch } } as const
+  return { outcome: 'invalid', body: { reason: 'request', why: '' } } as const
+}
+
 const CONTENT_CONFLICT = { outcome: 'conflict', body: { reason: 'different-content' } } as const
 
-/** What the protocol answers for each refusal of a send. A send through it has no origin, so its causal depth is never over the limit. */
+/** What the protocol answers for each refusal of a send. A send through it has no origin and no attributes, so neither can be refused. */
 const SEND_REFUSALS = {
   'too-large': invalid('too-large'),
   'content-too-large': invalid('too-large'),
   'unknown-event-type': invalid('unknown-event-type'),
   'standing-type': invalid('standing-type'),
   'invalid-subject': invalid('invalid-subject'),
+  'undeclared-attribute': REQUEST,
   'naming-not-allowed': invalid('naming-not-allowed'),
   'recipient-not-admissible': invalid('recipient-not-admissible'),
   conflict: CONTENT_CONFLICT,
@@ -101,6 +118,19 @@ const removalRefusal = (reason: SubscriptionRemovalRefusal) =>
 
 const beatRefusal = (reason: BeatRefusal) =>
   reason === 'out-of-range' ? invalid(reason) : recipientRefusal(reason)
+
+function strategyRefusal(reason: StrategyRefusal) {
+  if (reason === 'not-permitted') return DENIED
+  if (typeof reason === 'object') {
+    const why =
+      reason.kind === 'not-usable'
+        ? reason.why
+        : `it can wake more often than the wake ceiling of ${String(reason.ceiling.max)} per ${String(reason.ceiling.windowMs / 60_000)} minutes`
+    return { outcome: 'invalid', body: { reason: 'not-usable', why } } as const
+  }
+  const known = reason === 'unknown-kind' ? reason : 'request'
+  return { outcome: 'invalid', body: { reason: known, why: '' } } as const
+}
 
 /** Step four for reads: a throw, like a read the domain could not make, is an unavailable basis. */
 async function reading<T, R, D, F>(
@@ -182,6 +212,17 @@ function inboxHandlers(input: NotificationContributionInput) {
     )
   }
 
+  /** No authority to read the inbox answers `denied`: a recipient's standing items have no `not-found`. */
+  const listStanding: Handlers['list-standing'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    return reading(
+      () => ready.faces.inbox.standing(ready.ctx, body.recipient),
+      items => succeeded({ items: items.map(standingOf) }),
+      reason => (reason === 'not-found' ? DENIED : REQUEST),
+    )
+  }
+
   const readNotification: Handlers['read-notification'] = async (call, body) => {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
@@ -199,6 +240,19 @@ function inboxHandlers(input: NotificationContributionInput) {
     const ref = { recipient: body.recipient, identity: identityOf(ready.ctx, body) }
     return committing(
       () => ready.faces.inbox.mark(ready.ctx, ref, body.operation),
+      (marks, recalled) => committed(recalled, marksOf(marks)),
+      markRefusal,
+    )
+  }
+
+  const snooze: Handlers['snooze-notification'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    const ref = { recipient: body.recipient, identity: identityOf(ready.ctx, body) }
+    const until = body.until === null ? null : instantSchema.safeParse(instantText(body.until))
+    if (until?.success === false) return REQUEST
+    return committing(
+      () => ready.faces.inbox.snooze(ready.ctx, ref, until?.data ?? null),
       (marks, recalled) => committed(recalled, marksOf(marks)),
       markRefusal,
     )
@@ -227,8 +281,10 @@ function inboxHandlers(input: NotificationContributionInput) {
 
   return {
     'list-inbox': listInbox,
+    'list-standing': listStanding,
     'read-notification': readNotification,
     mark,
+    'snooze-notification': snooze,
     'query-send': querySend,
   }
 }
@@ -276,9 +332,12 @@ function subscriptionHandlers(input: NotificationContributionInput) {
   const setSubscription: Handlers['set-subscription'] = async (call, body) => {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
-    const { tenant: _, term, ...rest } = body
+    const { tenant: _, term, filter, ...rest } = body
+    const conditions = filter === undefined ? undefined : filterOf(filter)
+    if (conditions === null) return REQUEST
     const change = {
       ...rest,
+      ...(conditions === undefined ? {} : { filter: conditions }),
       term: term.kind === 'until' ? { kind: term.kind, at: instantText(term.at) } : term,
     }
     return committing(
@@ -291,7 +350,10 @@ function subscriptionHandlers(input: NotificationContributionInput) {
   const removeSubscription: Handlers['remove-subscription'] = async (call, body) => {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
-    const { tenant: _, ...key } = body
+    const { tenant: _, filter, ...rest } = body
+    const conditions = filter === undefined ? undefined : filterOf(filter)
+    if (conditions === null) return REQUEST
+    const key = { ...rest, ...(conditions === undefined ? {} : { filter: conditions }) }
     return committing(
       () => ready.faces.subscriptions.remove(ready.ctx, key),
       (_none, recalled) => committed(recalled, {}),
@@ -319,12 +381,58 @@ function subscriptionHandlers(input: NotificationContributionInput) {
     )
   }
 
+  const readStrategy: Handlers['read-strategy'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    return reading(
+      () => ready.faces.subscriptions.strategy(ready.ctx, body.recipient),
+      found => succeeded(strategyOf(found)),
+      recipientRefusal,
+    )
+  }
+
+  const setStrategy: Handlers['set-strategy'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    const { chosen } = body
+    const choice = chosen === null ? null : { kind: chosen.kind, params: plainOf(chosen.params) }
+    return committing(
+      () => ready.faces.subscriptions.setStrategy(ready.ctx, body.recipient, choice),
+      (found, recalled) => committed(recalled, strategyOf(found)),
+      strategyRefusal,
+    )
+  }
+
+  const setFocus: Handlers['set-focus'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    return committing(
+      () => ready.faces.subscriptions.setFocus(ready.ctx, body.recipient, body.on),
+      (found, recalled) => committed(recalled, strategyOf(found)),
+      recipientRefusal,
+    )
+  }
+
+  const setWakeCeiling: Handlers['set-wake-ceiling'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    return committing(
+      () => ready.faces.subscriptions.setCeiling(ready.ctx, body.recipient, body.ceiling),
+      (found, recalled) => committed(recalled, strategyOf(found)),
+      ceilingRefusal,
+    )
+  }
+
   return {
     'list-subscriptions': listSubscriptions,
     'set-subscription': setSubscription,
     'remove-subscription': removeSubscription,
     'read-beat': readBeat,
     'set-beat': setBeat,
+    'read-strategy': readStrategy,
+    'set-strategy': setStrategy,
+    'set-focus': setFocus,
+    'set-wake-ceiling': setWakeCeiling,
   }
 }
 

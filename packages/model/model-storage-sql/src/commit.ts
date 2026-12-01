@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import {
   decodeModelCallId,
-  type FixedModelRequest,
   type ModelCallId,
   type ModelFailure,
   type ModelOperationId,
@@ -62,18 +61,18 @@ import {
   type DomainOf,
   type PendingPage,
 } from './reads.ts'
+import { AdmittedBodies, refOf, type AdmittedBody } from './admitted-bodies.ts'
 import { callViewOf, type CallViewBounds } from './call-view.ts'
-import { requestChunks } from './request-body.ts'
+import { chunkDigest, discardBody, putChunk, writeBody } from './body-facts.ts'
+import { RequestBodies, type BodyLimits, type RequestPiece } from './request-body.ts'
 import { DISPATCH_FACT_KEPT_COLUMNS, dispatchFactRows } from './dispatch-facts.ts'
 import { DISPATCH_FACT_WRITTEN } from './fact-effort-schema.ts'
 import { insert, updateCells, upsertRows } from './rows.ts'
 import { MODEL_PARTICIPANT, PROTOCOL, TABLES } from './schema.ts'
 import { viewedCalls } from './viewed-calls.ts'
 import {
-  count,
   FactError,
   isFactRecord,
-  text,
   writeFacts,
   type BodyManifest,
   type WriteFacts,
@@ -88,7 +87,10 @@ const MAX_ATTEMPT_LIMIT = 64
 export type ModelStorageLimits = Readonly<{
   tenantResults: number
   requestChunkBytes: number
+  requestChunkGraceMs?: number
 }>
+
+export const DEFAULT_REQUEST_CHUNK_GRACE_MS = 10 * 60 * 1000
 
 export type SqlModelStorageOptions = Readonly<{
   storage: SqlStorage
@@ -98,6 +100,7 @@ export type SqlModelStorageOptions = Readonly<{
   attemptLimit?: number
   unresolvedLimit?: number
   callView?: CallViewBounds
+  clock?: () => number
 }>
 
 export type SqlModelStorage = ModelCommandStorage &
@@ -124,6 +127,8 @@ function checkOptions(options: SqlModelStorageOptions): Readonly<{
   const { limits, combination } = options
   positive(limits.tenantResults, 'tenantResults')
   positive(limits.requestChunkBytes, 'requestChunkBytes')
+  if (limits.requestChunkGraceMs !== undefined)
+    positive(limits.requestChunkGraceMs, 'requestChunkGraceMs')
   if (limits.requestChunkBytes + BODY_READ_RESERVE_BYTES > REQUEST_READ_MAX_OUTPUT_BYTES)
     throw new RangeError('requestChunkBytes exceeds what one model.request read can carry')
   if (typeof combination.combinationVersion !== 'string' || combination.combinationVersion === '')
@@ -153,25 +158,12 @@ const stagedCallId = (staged: Staged): ModelCallId =>
 
 const noDocuments = (): TenantDocuments => ({ calls: new Map(), operations: new Map() })
 
-type AdmittedBody = Readonly<{
-  tenant: string
-  call: ModelCallId
-  digest: string
-  request: FixedModelRequest
-}>
-
 function admittedBody(tenant: string, staged: Staged): AdmittedBody | null {
   if (staged.kind !== 'commit' || staged.write.body === undefined) return null
   const call = staged.write.call
   if (call === undefined) return null
   return { tenant, call: call.state.call, digest: call.requestDigest, request: staged.write.body }
 }
-
-const refOf = (body: AdmittedBody) => ({
-  tenant: body.tenant,
-  call: body.call,
-  digest: body.digest,
-})
 
 class Attempt {
   staged: Staged | null = null
@@ -467,7 +459,7 @@ function encodedFacts(
   }
 }
 
-const RETRIED: readonly string[] = ['version', 'operation-bound', 'call-exists']
+const RETRIED: readonly string[] = ['version', 'operation-bound', 'call-exists', 'chunks-missing']
 
 type Step = Readonly<{ kind: 'done'; failure: ModelFailure | null }> | Readonly<{ kind: 'again' }>
 
@@ -491,8 +483,6 @@ function afterRollback(receipt: ReceiptV2): Step {
   if (stop?.kind === 'conflict') {
     const reason = isFactRecord(stop.basis) ? stop.basis['reason'] : undefined
     if (typeof reason === 'string' && RETRIED.includes(reason)) return { kind: 'again' }
-    if (reason === 'body-incomplete')
-      return { kind: 'done', failure: unavailable('the request body was not whole at the commit') }
     if (reason === 'share-full')
       return {
         kind: 'done',
@@ -593,6 +583,22 @@ const withoutReceipt = (domain: DomainRef, operation: string, key: string): SqlI
 const generation = (domain: DomainRef, operation: ModelOperationId, at: number): SqlIdentity =>
   withoutReceipt(domain, operation, `${operation}#${at}`)
 
+const generationsKey = (domain: DomainRef, operation: ModelOperationId): string =>
+  JSON.stringify([
+    domain.scope.kind === 'tenant' ? domain.scope.tenant : null,
+    domain.transactionDomain,
+    operation,
+  ])
+
+const bodyLimits = (options: SqlModelStorageOptions): BodyLimits => ({
+  bytes: options.limits.requestChunkBytes,
+  graceMs: options.limits.requestChunkGraceMs ?? DEFAULT_REQUEST_CHUNK_GRACE_MS,
+  clock: options.clock ?? Date.now,
+})
+
+const releasedBy = (tenant: string, staged: Staged) =>
+  stagedCall(staged)?.request === null ? { tenant, call: stagedCallId(staged) } : null
+
 export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModelStorage {
   const { rounds, unresolved: unresolvedLimit } = checkOptions(options)
   const { storage, domains, combination, limits } = options
@@ -600,19 +606,14 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
   const unresolved = new Unresolved(unresolvedLimit)
   const generations = new Generations()
   const swept = new Set<string>()
+  const admittedBodies = new AdmittedBodies()
+  const bodies = new RequestBodies(bodyLimits(options), chunkDigest)
   let current: Attempt | null = null
 
   const active = (): Attempt => {
     if (current === null) throw new ScopeError('the storage is used outside a scoped run')
     return current
   }
-
-  const generationsKey = (domain: DomainRef, operation: ModelOperationId): string =>
-    JSON.stringify([
-      domain.scope.kind === 'tenant' ? domain.scope.tenant : null,
-      domain.transactionDomain,
-      operation,
-    ])
 
   async function settled(domain: DomainRef, operation: ModelOperationId): Promise<boolean> {
     const at = generations.first(generationsKey(domain, operation))
@@ -705,28 +706,21 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
   ): Promise<Step> {
     const admitted = admittedBody(tenant, staged)
     if (admitted === null) return commitFacts(domain, tenant, staged, read, null)
-    // Before a tenant's first admission in this process, delete the chunks no call owns: one
+    // Before a tenant's first admission in this process, delete the chunk lists no call owns: one
     // process writes the database, so none is in flight. A sweep that did not commit runs again.
     const sweep = !swept.has(tenant)
-    const chunks = requestChunks(admitted.request, limits.requestChunkBytes)
-    const [only] = chunks
-    if (chunks.length === 1 && only !== undefined) {
-      const body = { digest: admitted.digest, chunks: 1, inline: only, sweep }
-      const step = await commitFacts(domain, tenant, staged, read, body)
-      if (step.kind === 'done' && step.failure === null) swept.add(tenant)
-      return step
-    }
-    const written = await putBody(domain, admitted, chunks, sweep)
+    const { uploads, manifest } = bodies.plan(tenant, admitted, sweep)
+    const total = manifest.chunks.length
+    const written =
+      uploads.length === 0 ? null : await putBody(domain, admitted, total, uploads, sweep)
     const step: Step =
       written !== null
         ? { kind: 'done', failure: written }
-        : await commitFacts(domain, tenant, staged, read, {
-            digest: admitted.digest,
-            chunks: chunks.length,
-            inline: null,
-            sweep: false,
-          })
-    if (step.kind !== 'done' || step.failure !== null)
+        : await commitFacts(domain, tenant, staged, read, manifest)
+    const committed = step.kind === 'done' && step.failure === null
+    bodies.settled(tenant, manifest.chunks, committed)
+    if (committed) swept.add(tenant)
+    else if (uploads.length > 0)
       await bodyCommit(domain, tenant, admitted.call, {
         intent: 'body-discard',
         ...refOf(admitted),
@@ -775,20 +769,22 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
   async function putBody(
     domain: DomainRef,
     body: AdmittedBody,
-    chunks: readonly string[],
+    total: number,
+    missing: readonly RequestPiece[],
     sweep: boolean,
   ): Promise<ModelFailure | null> {
-    for (const [seq, text] of chunks.entries()) {
+    for (const [at, piece] of missing.entries()) {
       const result = await bodyCommit(domain, body.tenant, body.call, {
         intent: 'body-chunk',
         ...refOf(body),
-        seq,
-        total: chunks.length,
-        body: text,
-        sweep: sweep && seq === 0,
+        seq: piece.seq,
+        total,
+        chunk: piece.chunk,
+        body: piece.text,
+        sweep: sweep && at === 0,
       })
       if (result.kind === 'committed') {
-        if (seq === 0) swept.add(body.tenant)
+        if (at === 0) swept.add(body.tenant)
         continue
       }
       if (result.kind === 'rejected_before_accept' && result.reason !== 'writer_not_current')
@@ -814,7 +810,11 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     const staged = face.staged
     if (staged === null) return done(outcome)
     if (ready === null) return done(fail(unavailable('the tenant has no registered domain')))
-    const settled = await commitStaged(ready, scope.tenant, staged, read.ok)
+    const settled = await admittedBodies.around(
+      admittedBody(scope.tenant, staged),
+      releasedBy(scope.tenant, staged),
+      () => commitStaged(ready, scope.tenant, staged, read.ok),
+    )
     if (settled.kind === 'again') return settled
     return done(settled.failure === null ? outcome : fail(settled.failure))
   }
@@ -858,6 +858,8 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     documents: tenant => active().documents(tenant),
     held: () => active().held(),
     readBody: async (tenant, call) => {
+      const kept = admittedBodies.take({ tenant, call })
+      if (kept !== undefined) return succeed(kept)
       const domain = await domainOf(domains, tenant)
       return 'failure' in domain ? domain : readRequestBody(storage, domain.ok, { tenant, call })
     },
@@ -911,39 +913,6 @@ function writeChildren(port: ParticipantPort, facts: WriteFacts): string | null 
   return null
 }
 
-function bodyWhole(port: ParticipantPort, facts: WriteFacts, body: BodyManifest): boolean {
-  const found = port.execute(
-    'SELECT COUNT(*) FROM md_request WHERE tenant = ? AND call = ? AND digest = ? AND total = ?',
-    [facts.tenant, facts.call, body.digest, BigInt(body.chunks)],
-  ).rows[0]?.[0]
-  return (
-    found !== undefined &&
-    found !== null &&
-    BigInt(found as bigint | number) === BigInt(body.chunks)
-  )
-}
-
-function writeBody(port: ParticipantPort, facts: WriteFacts): string | null {
-  const { tenant, call, expected, row } = facts
-  if (row === null) return null
-  if (expected === null) {
-    if (facts.body === null) throw new FactError('body')
-    if (row['request_digest'] !== facts.body.digest) throw new FactError('body.digest')
-    if (facts.body.sweep) sweepBodies(port, tenant)
-    if (facts.body.inline !== null)
-      insert(
-        port,
-        TABLES.request,
-        { tenant, call, digest: facts.body.digest, seq: 0, total: 1, body: facts.body.inline },
-        'ON CONFLICT (tenant, call, digest, seq) DO NOTHING',
-      )
-    return bodyWhole(port, facts, facts.body) ? null : 'body-incomplete'
-  }
-  if (row['request'] === null)
-    port.execute('DELETE FROM md_request WHERE tenant = ? AND call = ?', [tenant, call])
-  return null
-}
-
 function write(port: ParticipantPort, facts: WriteFacts): ParticipantReply {
   const bound =
     facts.binding === null ||
@@ -958,49 +927,6 @@ function write(port: ParticipantPort, facts: WriteFacts): ParticipantReply {
   if (body !== null) return stop(body)
   if (facts.share !== null && overShare(port, facts.tenant, facts.share)) return stop('share-full')
   return { kind: 'participated', response: { version: nextVersion(facts.expected) } }
-}
-
-const stored: ParticipantReply = { kind: 'participated', response: {} }
-
-const OWNED_SQL = `SELECT 1 FROM md_call c
-  WHERE c.tenant = md_request.tenant AND c.call = md_request.call
-    AND c.request_digest = md_request.digest AND c.request IS NOT NULL`
-
-function putChunk(
-  port: ParticipantPort,
-  facts: Readonly<Record<string, JsonValue>>,
-): ParticipantReply {
-  const total = count(facts['total'], 'total', 1)
-  const seq = count(facts['seq'], 'seq', 0)
-  if (seq >= total) throw new FactError('seq')
-  const body = facts['body']
-  if (typeof body !== 'string') throw new FactError('body')
-  const row = {
-    tenant: text(facts['tenant'], 'tenant'),
-    call: text(facts['call'], 'call'),
-    digest: text(facts['digest'], 'digest'),
-    seq,
-    total,
-    body,
-  }
-  if (facts['sweep'] === true) sweepBodies(port, row.tenant)
-  insert(port, TABLES.request, row, 'ON CONFLICT (tenant, call, digest, seq) DO NOTHING')
-  return stored
-}
-
-function discardBody(
-  port: ParticipantPort,
-  facts: Readonly<Record<string, JsonValue>>,
-): ParticipantReply {
-  port.execute(
-    `DELETE FROM md_request WHERE tenant = ? AND call = ? AND digest = ? AND NOT EXISTS (${OWNED_SQL})`,
-    [text(facts['tenant'], 'tenant'), text(facts['call'], 'call'), text(facts['digest'], 'digest')],
-  )
-  return stored
-}
-
-function sweepBodies(port: ParticipantPort, tenant: string): void {
-  port.execute(`DELETE FROM md_request WHERE tenant = ? AND NOT EXISTS (${OWNED_SQL})`, [tenant])
 }
 
 const participant: ParticipantModule = {

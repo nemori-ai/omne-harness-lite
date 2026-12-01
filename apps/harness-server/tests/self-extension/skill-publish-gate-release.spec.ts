@@ -11,7 +11,7 @@ const EXTENSIONS = { kind: 'asset', category: 'tool', name: 'OmneExtensions' } a
 const skill = (name: string) =>
   `---\nname: ${name}\ndescription: Checks a step before it starts. MARK-${name}\n---\nRead the notes first.\n`
 const publish = (id: string, name: string) =>
-  extensions('publish', { id, category: 'skill', name, dir: `work/${name}` })
+  extensions('publish', { id, category: 'skill', name, dir: `work/${name}`, brings: 'data' })
 const search = direct('Skills', { command: 'search', params: { query: 'checks a step' } })
 
 describe('an agent publishing a Skill under the change gate of OmneExtensions, on the release tree', () => {

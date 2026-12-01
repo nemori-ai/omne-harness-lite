@@ -26,19 +26,20 @@
 > **它说的是「归属」，不是「有一堆自己的字段」**：一层的设置与权限，是它持有的资产
 > 各自属性的[投影](#ul-attribute-projection--属性投影--attribute-projection)。
 > **合成时用哪条层序，按维度分**：**权限**就是上面这四层；
-> **设置**在租户级与会话级之间**还多一格[工作区](#ul-workspace--工作区--workspace)**，共五级——
-> 工作区**不是一重身份**，所以不进上面这张表。
+> **设置**在租户级与会话级之间**还多一格[所选资源](#ul-selected-resource--所选资源--selected-resource)**，共五级；所选资源是工作区时，这一格就是那个工作区——
+> 所选资源**不是一重身份**，所以不进上面这张表。
 >
 > **EN**: The levels of **ownership brought by identity** inside the collaboration-scope
 > context, four in all, from lowest to highest: **Factory Default**, **Organization**,
 > **Tenant** and **Session**. A layer denotes **ownership, not a set of fields of its own**
 > — its settings and permissions are projections of the attributes of the assets it holds.
 > **Which chain applies depends on the dimension**: **permissions** resolve over exactly
-> these four; **settings** resolve over five, with the **workspace** sitting between tenant
-> and session. A workspace is **not an identity**, so it is not in the table above.
+> these four; **settings** resolve over five, with the **selected resource** sitting between
+> tenant and session; when the selected resource is a workspace, that cell is the workspace.
+> A selected resource is **not an identity**, so it is not in the table above.
 
 - **形态**：属性
-- **出处**：[PF-001 §6.1 层次](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#61-层次)（rev 26） · [PF-002 §5.8 三条层序](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#58-三条层序各答一个问题)（rev 32）
+- **出处**：[PF-001 §6.1 层次](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#61-层次)（rev 26） · [PF-002 §5.8 三条层序](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#58-三条层序各答一个问题)（rev 32） · [资产与规则：配置资产的行为](../../product/assets-and-rules/design.md#配置资产的行为同时守住权限上界)（rev 12）
 - **别混 ①**：**账号不在这四层里**——它的[求值是恒等的](#ul-scope-evaluation--作用域求值--scope-evaluation)，不占一格
 - **别混 ②**：[上级组织](subjects-and-ownership.md#ul-parent-organization--上级组织--parent-organization)**不进这四层**——否则层数会随隶属链变化，且把「隶属」悄悄变成「被管辖」
 - **别混 ③**：**裸写「层」不作数。**系统里到处是层
@@ -67,7 +68,7 @@
 - **形态**：属性
 - **出处**：[PF-001 §6.1 层次](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#61-层次)（rev 26） · [PF-002 §5.8 它不因此多一重身份](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#它不因此多一重身份)（rev 32）
 - **别混 ①**：**不是[作用域层](#ul-scope-layer--作用域层--scope-layer)本身**——层是那一格，层身份是**占着那一格的那个对象**
-- **别混 ②**：**[工作区](#ul-workspace--工作区--workspace)不在其列。**它[不是一重身份](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#它不因此多一重身份)，只在**设置**与**资产归属**两条层序上各占一格；它**挂在租户下**
+- **别混 ②**：**[所选资源](#ul-selected-resource--所选资源--selected-resource)不在其列，[工作区](#ul-workspace--工作区--workspace)也不在。**工作区[不是一重身份](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#它不因此多一重身份)，只在**设置**与**资产归属**两条层序上各占一格；它**挂在租户下**
 - **别混 ③**：**[账号](subjects-and-ownership.md#ul-account--账号--account)不充当任何一格**——它的[求值是恒等的](#ul-scope-evaluation--作用域求值--scope-evaluation)，早已完成，也不接受任何配置
 - **⚠️ 注意**：**出厂默认那一格没有身份对象。**读成「每一层都有一个身份主体」，就会给系统那一格**编一个出来**；它的内容是 official 资产与它们声明的默认值，[任何层不得清空](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#61-层次)
 
@@ -87,6 +88,7 @@
 - **出处**：[PF-002 §5.8 三条层序](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#58-三条层序各答一个问题)（rev 32）；层名与登记键见已采用的 [RFC-0012 绑定登记表](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#绑定登记表g7)
 - **别混 ①**：不是[作用域层](#ul-scope-layer--作用域层--scope-layer)。作用域层是身份带来的层级（出厂默认、组织、租户、会话），权限按它合成。来源层没有会话一格，多了工作区一格；官方一格装的是出厂内容，但它不是一重身份
 - **别混 ②**：不是[资产来源](circulation-and-entitlement.md#ul-asset-origin--资产来源--asset-origin)。资产来源只分 official 与 customized；来源层把 customized 再分成组织、租户与工作区三格
+- **别混 ③**：不是[所选资源层](#ul-selected-resource-layer--所选资源层--selected-resource-layer)。来源层说一份资产由哪一层持有；所选资源层是求值里最具体的那一格。[DRB](capabilities-and-composition.md#ul-drb--drb--drb) 不持有资产：它把一份资产当能力放进所选资源层时，这份资产的来源层不变
 - **注意 ①**：Tool 的登记键由来源层、能力身份与资产版本组成。按记下的形状解析同形贡献时，系统只核访问，不做层序选择：官方层对任何合法租户开放，组织层要求同一组织，租户层要求同一租户，工作区层要求当前获授该工作区
 - **注意 ②**：层序求值本身归资产与装配，不归 Tool
 
@@ -103,9 +105,34 @@
 
 - **形态**：对象
 - **出处**：[PF-020](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-020-workspace/design.md)（rev 22） · [PF-002 工作区资产层](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#工作区)（rev 32） · [工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 9）
-- **别混**：地址和实例是它的访问与装载关系，不是另一个工作区；目录只是一个可能的地址/本地承载。
+- **别混 ①**：地址和实例是它的访问与装载关系，不是另一个工作区；目录只是一个可能的地址/本地承载。
+- **别混 ②**：不是 [DRB](capabilities-and-composition.md#ul-drb--drb--drb)。为一件事把几样资源（其中可以有几个工作区）放在一起的是 DRB；工作区放进 DRB 当成员，不改变它的身份、参与关系与使用资格。
 - **资产层规则**：工作区提供的自定义资产仍遵循 PF-002 的设置覆盖、同标识替换、权限过滤和禁用规则。
 - **内容来源**：实例下的[共享目录](#ul-workspace-shared-directory--工作区共享目录--workspace-shared-directory)与[本地目录](#ul-workspace-local-directory--工作区本地目录--workspace-local-directory)是同一工作区层的两个来源，不是两份工作区。组织的[参与限制](#ul-workspace-participation-restriction--工作区参与限制--workspace-participation-restriction)与工作区访问授权分别成立。
+
+### UL-selected-resource · 所选资源 · Selected Resource
+
+> **中**：一个会话此刻选用的那一样资源：一个[工作区](#ul-workspace--工作区--workspace)，或一份 [DRB](capabilities-and-composition.md#ul-drb--drb--drb)，至多一样，可以没有。它由用户或 agent 显式选，会话记下这个选择。会话的工作目录、[所选资源层](#ul-selected-resource-layer--所选资源层--selected-resource-layer)与设置里的那一格都从它来。所选的 DRB 被释放或删除之后，选择不自动改变，只是从它那里得不到东西。
+>
+> **EN**: The one resource that a session uses at a time: a workspace or a DRB. A session has at most one, and may have none. A user or an agent chooses it explicitly, and the session records the choice. The session's working directory, its selected resource layer and the matching settings cell all come from it. When the chosen DRB is released or deleted, the choice does not change by itself; the session just gets nothing through it.
+
+- **形态**：属性
+- **出处**：[会话与工作：产品需求描述](../../product/sessions-and-work/design.md#产品需求描述)（rev 14） · [DRB：用户拥有，会话选用](../../product/drb/design.md#用户拥有会话选用)（rev 2）
+- **别混**：不是订阅。选用一份 DRB 不等于订了它的变化。
+- **注意**：要同时用几样资源，把它们放进一份 DRB，选那一份。
+
+
+### UL-selected-resource-layer · 所选资源层 · Selected Resource Layer
+
+> **中**：资产与设置求值里最具体的那一格，由会话的[所选资源](#ul-selected-resource--所选资源--selected-resource)填：所选资源是工作区时，就是那个工作区的共享与本地两个来源；是 [DRB](capabilities-and-composition.md#ul-drb--drb--drb) 时，是它的成员按成员次序给出的候选，同一能力标识取靠前的一份。没有所选资源时这一格不适用。它不放宽权限、使用资格与上层约束。
+>
+> **EN**: The most specific position in asset and settings evaluation. The session's selected resource fills it. When the selected resource is a workspace, it holds that workspace's shared and local sources. When it is a DRB, it holds the candidates that the DRB's members give in member order, and the earlier candidate wins for one capability identity. With no selected resource the position does not apply. It never widens permissions, use qualification or constraints from outer layers.
+
+- **形态**：位置
+- **出处**：[资产与规则：会话选了一份 DRB](../../product/assets-and-rules/design.md#会话选了一份-drb)（rev 12）
+- **别混**：不是[来源层](#ul-source-layer--来源层--source-layer)。来源层说一份资产由哪一层持有；DRB 不持有资产，它带进这一格的资产保留原来的来源层。
+- **注意**：所选资源是工作区时，说「工作区层」仍对；泛指求值里最具体的那一格时，用所选资源层。
+
 
 ### UL-workspace-instance · 工作区实例 · Workspace Instance
 
@@ -334,8 +361,8 @@ specific.
 > that evaluation have not changed.
 
 - **形态**：属性
-- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 13） ·
-  [资产与规则：变更后的生效范围](../../product/assets-and-rules/design.md#changes-and-failures)（rev 11） ·
+- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 14） ·
+  [资产与规则：变更后的生效范围](../../product/assets-and-rules/design.md#changes-and-failures)（rev 12） ·
   [工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 9）
 - **别混**：不是全局版本号。每类来源、每个作用域各有自己的计数，彼此不比较大小
 - **注意**：计数变化只说明来源变了，不构成采用。采用仍只在新 Run 开始或显式 reload 时发生
@@ -362,7 +389,7 @@ specific.
 > invalidates it.
 
 - **形态**：视图
-- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 13）
+- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 14）
 - **别混**：与「保存的选择」不是一回事。保存的选择是用户的意图；已校验装配候选是系统按当时来源算好的结果。两者都不是采用依据
 - **注意**：丢了可以按同样的计数重新求值，所以它不是一份另存的事实
 

@@ -5,6 +5,7 @@ import {
 } from './windows-execution/terminal-output.ts'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
+import { filesScopeKey } from '@omne-harness/execution-environment-contract'
 import type {
   EnvironmentLease,
   FacilityResult,
@@ -242,7 +243,7 @@ export function fingerprintOf(original: OriginalAcquisition): string {
     [...new Set(p.requirement.facilities)].sort(),
     [...new Set(p.requirement.isolation)].sort(),
     p.requirement.allowedBindings.map(binding),
-    p.filesScope === undefined ? null : [p.filesScope.read ?? null, p.filesScope.write ?? null],
+    filesScopeKey(p.filesScope),
   ])
 }
 
@@ -273,8 +274,7 @@ function createEngineRegistry(): DomainInternals['joinEngine'] {
   return (settings, diagnose) => {
     const limits = hostFilesLimits(settings.limits)
     const key = JSON.stringify([
-      settings.scope?.read ?? null,
-      settings.scope?.write ?? null,
+      filesScopeKey(settings.scope ?? {}),
       settings.stateDirectory ?? null,
       limits,
     ])

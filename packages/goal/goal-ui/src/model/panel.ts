@@ -179,7 +179,7 @@ export const REFUSAL_WORDS: Readonly<Record<string, string>> = {
   'nobody-attends': '这个会话无人值守，它的目标只能由建它的一方改。',
   attended: '有人值守的会话里目标不能被中止。',
   'not-its-cause': '目标不是因为这条退出停下的，不能照它收场。',
-  'another-goal': '会话已经换了一个目标，面板重读了。',
+  'another-goal': '会话已经换了一个目标，现在显示的是新的。',
 }
 export const SOURCE_WORDS: Readonly<Record<string, string>> = {
   system: '系统读的',

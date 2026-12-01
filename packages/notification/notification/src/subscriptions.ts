@@ -1,11 +1,13 @@
 import {
   decideSubscription,
+  effectiveStrategy,
   findEventType,
   parseWith,
   recipientRefSchema,
   sameRecipient,
   subscriptionChangeSchema,
   subscriptionKeySchema,
+  wakeCeilingSchema,
   type Beat,
   type BeatRefusal,
   type CallContext,
@@ -14,14 +16,19 @@ import {
   type NotificationSubscriptions,
   type ParseRefusal,
   type RecipientRef,
+  type StrategyChoice,
+  type StrategyReading,
+  type StrategyRefusal,
   type Subscription,
   type SubscriptionChange,
   type SubscriptionDecision,
   type SubscriptionKey,
   type TenantId,
+  type WakeCeiling,
 } from '@omne-harness/notification-contract'
 import { ask, type Clock, type NotificationAuthority, type SubscriptionCreators } from './ports.ts'
-import type { NotificationSources } from './registries.ts'
+import { minutesOf } from './delivery.ts'
+import type { NotificationSources, NotificationStrategies } from './registries.ts'
 import type { NotificationStore } from './store.ts'
 import type { RecipientDefaults } from './transactions/destinations.ts'
 
@@ -34,10 +41,13 @@ export type SubscriptionsDependencies = Readonly<{
   defaults: RecipientDefaults
   /** The interval a beat may take, in minutes. */
   beatRange: Readonly<{ min: number; max: number }>
+  strategies?: NotificationStrategies
+  defaultBeatMinutes?: number | null
+  changed?: (tenant: TenantId) => void
 }>
 
 const UNAVAILABLE = { kind: 'basis-unavailable' } as const
-const refuse = <R extends string>(reason: R) => ({ kind: 'refused', reason }) as const
+const refuse = <const R>(reason: R) => ({ kind: 'refused', reason }) as const
 type Blocked = typeof UNAVAILABLE | ReturnType<typeof refuse<'not-permitted'>>
 
 function declaredType(
@@ -66,7 +76,7 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
 
   async function gate(
     ctx: CallContext,
-    kind: 'subscribe-for' | 'read-inbox',
+    kind: 'subscribe-for' | 'read-inbox' | 'configure-attention',
     recipient: RecipientRef,
   ): Promise<Blocked | null> {
     const answer = await ask(deps.authority, ctx, { kind, recipient })
@@ -188,10 +198,178 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
       const answer = await deps.store.setBeat(ctx.tenant, { recipient: recipient.ok, beat })
       if (answer.kind === 'unknown') return { kind: 'unknown' }
       if (answer.kind === 'rolled-back') return UNAVAILABLE
+      deps.changed?.(ctx.tenant)
       return { kind: 'done', recalled: false, value: beat }
+    },
+
+    ...strategyMethods(deps, gate),
+  }
+}
+
+type Gate = (
+  ctx: CallContext,
+  kind: 'subscribe-for' | 'read-inbox' | 'configure-attention',
+  recipient: RecipientRef,
+) => Promise<Blocked | null>
+
+/** The record and what it comes to under the recipient's beat now. Null: either cannot be read. */
+async function reading(deps: SubscriptionsDependencies, ctx: CallContext, recipient: RecipientRef) {
+  const facts = await deps.store.attention(ctx.tenant, recipient, [], 0)
+  const beat = await deps.store.beat(ctx.tenant, recipient)
+  if (facts.kind === 'unavailable' || beat.kind === 'unavailable') return null
+  const minutes = minutesOf(beat.value, deps.defaultBeatMinutes ?? null)
+  const { strategy: record, focus, ceiling, failure } = facts.value
+  return { record, minutes, focus, ceiling, failure }
+}
+
+type Read = NonNullable<Awaited<ReturnType<typeof reading>>>
+
+async function choiceRefusal(
+  deps: SubscriptionsDependencies,
+  ctx: CallContext,
+  chosen: StrategyChoice,
+  ceiling: WakeCeiling | null,
+): Promise<StrategyRefusal | null> {
+  if (chosen === null) return null
+  const found = deps.strategies?.lookup(chosen.kind, ctx.tenant)
+  if (found?.kind !== 'registered') return 'unknown-kind'
+  try {
+    const checked = await found.strategy.validate(chosen.params, ceiling)
+    if (checked.kind === 'refused') return { kind: 'not-usable', why: checked.reason }
+    if (ctx.actor.kind !== 'agent' || ceiling === null) return null
+    const wakes = (await found.strategy.wakesWithin?.(chosen.params, ceiling.windowMs)) ?? Infinity
+    return wakes > ceiling.max ? { kind: 'over-ceiling', ceiling } : null
+  } catch (error) {
+    return { kind: 'not-usable', why: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+async function shorterBatch(
+  deps: SubscriptionsDependencies,
+  ctx: CallContext,
+  chosen: StrategyChoice,
+  ceiling: WakeCeiling | null,
+): Promise<string | null> {
+  if (chosen === null || ceiling === null) return null
+  const found = deps.strategies?.lookup(chosen.kind, ctx.tenant)
+  if (found?.kind !== 'registered') return null
+  try {
+    const batches = (await found.strategy.batches(chosen.params)) ?? []
+    return batches.find(batch => batch.boundMs < ceiling.windowMs)?.name ?? null
+  } catch {
+    return null
+  }
+}
+
+function strategyMethods(
+  deps: SubscriptionsDependencies,
+  gate: Gate,
+): Pick<NotificationSubscriptions, 'strategy' | 'setStrategy' | 'setFocus' | 'setCeiling'> {
+  async function settable(ctx: CallContext, input: RecipientRef) {
+    const recipient = parseWith(recipientRefSchema, input)
+    if ('refused' in recipient) return { stop: refuse('invalid-request') } as const
+    const blocked = await gate(ctx, 'configure-attention', recipient.ok)
+    return blocked === null ? ({ recipient: recipient.ok } as const) : ({ stop: blocked } as const)
+  }
+
+  return {
+    async strategy(ctx, input) {
+      const recipient = parseWith(recipientRefSchema, input)
+      if ('refused' in recipient) return refuse('invalid-request')
+      const blocked = await gate(ctx, 'configure-attention', recipient.ok)
+      if (blocked !== null) return blocked
+      const read = await reading(deps, ctx, recipient.ok)
+      if (read === null) return UNAVAILABLE
+      return { kind: 'done', recalled: false, value: readingOf(read) }
+    },
+
+    async setStrategy(ctx, input, chosen) {
+      const settled = await settable(ctx, input)
+      if ('stop' in settled) return settled.stop
+      const { recipient } = settled
+      const current = await reading(deps, ctx, recipient)
+      if (current === null) return UNAVAILABLE
+      const refusal = await choiceRefusal(deps, ctx, chosen, current.ceiling)
+      if (refusal !== null) return refuse(refusal)
+      if (sameChoice(current.record?.chosen ?? null, chosen))
+        return { kind: 'done', recalled: true, value: readingOf(current) }
+      const command = { recipient, chosen, at: deps.clock.now() }
+      const answer = await deps.store.setStrategy(ctx.tenant, command)
+      if (answer.kind === 'unknown') return { kind: 'unknown' }
+      if (answer.kind === 'rolled-back') return UNAVAILABLE
+      deps.changed?.(ctx.tenant)
+      return {
+        kind: 'done',
+        recalled: false,
+        value: readingOf({ ...current, record: answer.value, failure: null }),
+      }
+    },
+
+    async setFocus(ctx, input, on) {
+      const settled = await settable(ctx, input)
+      if ('stop' in settled) return settled.stop
+      const { recipient } = settled
+      if (recipient.kind !== 'person' || typeof on !== 'boolean') return refuse('invalid-request')
+      const current = await reading(deps, ctx, recipient)
+      if (current === null) return UNAVAILABLE
+      if (current.focus === on) return { kind: 'done', recalled: true, value: readingOf(current) }
+      const answer = await deps.store.setFocus(ctx.tenant, { recipient, on })
+      if (answer.kind === 'unknown') return { kind: 'unknown' }
+      if (answer.kind === 'rolled-back') return UNAVAILABLE
+      deps.changed?.(ctx.tenant)
+      return { kind: 'done', recalled: false, value: readingOf({ ...current, focus: on }) }
+    },
+
+    async setCeiling(ctx, input, ceiling) {
+      const recipient = ceiledRecipient(input, ceiling)
+      if (recipient === null) return refuse('invalid-request')
+      if (ctx.actor.kind !== 'owner') return refuse('not-permitted')
+      const blocked = await gate(ctx, 'configure-attention', recipient)
+      if (blocked !== null) return blocked
+      const current = await reading(deps, ctx, recipient)
+      if (current === null) return UNAVAILABLE
+      const batch = await shorterBatch(deps, ctx, current.record?.chosen ?? null, ceiling)
+      if (batch !== null) return refuse({ kind: 'bound-shorter', batch })
+      if (sameCeiling(current.ceiling, ceiling))
+        return { kind: 'done', recalled: true, value: readingOf(current) }
+      const answer = await deps.store.setCeiling(ctx.tenant, { recipient, ceiling })
+      if (answer.kind === 'unknown') return { kind: 'unknown' }
+      if (answer.kind === 'rolled-back') return UNAVAILABLE
+      deps.changed?.(ctx.tenant)
+      return { kind: 'done', recalled: false, value: readingOf({ ...current, ceiling }) }
     },
   }
 }
+
+function ceiledRecipient(input: RecipientRef, ceiling: WakeCeiling | null): RecipientRef | null {
+  const recipient = parseWith(recipientRefSchema, input)
+  if ('refused' in recipient || recipient.ok.kind !== 'agent') return null
+  return ceiling === null || wakeCeilingSchema.safeParse(ceiling).success ? recipient.ok : null
+}
+
+const sameCeiling = (a: WakeCeiling | null, b: WakeCeiling | null) =>
+  a === null || b === null ? a === b : a.windowMs === b.windowMs && a.max === b.max
+
+const readingOf = ({ record, minutes, focus, ceiling, failure }: Read): StrategyReading => ({
+  chosen: record?.chosen ?? null,
+  effective: effectiveStrategy(record, minutes, ceiling),
+  focus,
+  ceiling,
+  failure,
+})
+
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
+  const keys = Object.keys(value).sort()
+  const record = value as Record<string, unknown>
+  return `{${keys.map(key => `${JSON.stringify(key)}:${canonical(record[key])}`).join(',')}}`
+}
+
+const sameChoice = (a: StrategyChoice, b: StrategyChoice) =>
+  a === null || b === null
+    ? a === b
+    : a.kind === b.kind && canonical(a.params) === canonical(b.params)
 
 function validBeat(beat: Beat): boolean {
   if (beat?.kind === 'default' || beat?.kind === 'off') return true

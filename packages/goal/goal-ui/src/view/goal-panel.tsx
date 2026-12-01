@@ -4,6 +4,7 @@ import {
   Ago,
   Button,
   CloseIcon,
+  Disclosure,
   EditIcon,
   IconButton,
   InlineConfirm,
@@ -14,6 +15,7 @@ import {
   PauseIcon,
   PlayIcon,
   Prose,
+  RetryIcon,
   Select,
   SelectContent,
   SelectItem,
@@ -23,6 +25,8 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableHead,
+  TableHeader,
   TableRow,
   Textarea,
 } from '@omne-harness/ui-kit'
@@ -52,7 +56,7 @@ import { goalPanel } from '../parts.ts'
 const UNREAD: Readonly<Record<Exclude<PanelState['read'], 'read' | 'loading'>, string>> = {
   denied: '你不能看这个会话的目标。',
   'not-found': '找不到这个会话。',
-  unavailable: '服务端现在答不了，目标读不到。',
+  unavailable: '目标现在读不出，稍后再试。',
 }
 const STATUS_WORDS: Readonly<Record<string, string>> = {
   'not-started': '还没开始',
@@ -65,62 +69,82 @@ function Heading({ children }: { readonly children: ReactNode }) {
   return <h3 className="goal-heading">{children}</h3>
 }
 
-function GapTable({ goal }: { readonly goal: GoalView }) {
-  return (
-    <Table className="goal-gap">
-      <TableBody>
-        {goal.gap.map(row => (
-          <TableRow key={row.id} data-open={row.open ? 'yes' : 'no'} data-reading={row.value}>
-            <TableCell className="goal-gap-id">{row.id}</TableCell>
-            <TableCell>
-              {row.ought}
-              {howOf(row) === null ? null : <span className="goal-how">{howOf(row)}</span>}
-              {row.short === null || row.short === '' ? null : (
-                <span className="goal-how">{row.short}</span>
-              )}
-            </TableCell>
-            <TableCell className="goal-gap-reading">
-              {readingOf(row)}
-              {readerOf(row) === null ? null : (
-                <span className="goal-quiet">
-                  （{SOURCE_WORDS[readerOf(row) ?? ''] ?? readerOf(row)}）
-                </span>
-              )}
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  )
-}
-
+type Said = Readonly<{ status?: string; note?: string }>
 type Told = Readonly<{
-  criteria?: Readonly<Record<string, Readonly<{ status?: string; note?: string }>>>
+  criteria?: Readonly<Record<string, Said>>
   obstacle?: Readonly<{ what?: string }> | null
   deliverables?: readonly string[]
   notes?: readonly string[]
 }>
 
-function Progress({ goal }: { readonly goal: GoalView }) {
-  const told = useMemo(() => JSON.parse(writeJsonText(goal.progress)) as Told, [goal.progress])
-  const criteria = Object.entries(told.criteria ?? {})
-  const lines = [...(told.deliverables ?? []), ...(told.notes ?? [])]
-  if (criteria.length === 0 && lines.length === 0 && !told.obstacle)
-    return <p className="goal-quiet">agent 还没有记进展。</p>
+const toldOf = (goal: GoalView): Told => JSON.parse(writeJsonText(goal.progress)) as Told
+const saidText = (said: Said): string =>
+  [STATUS_WORDS[said.status ?? ''] ?? said.status, said.note].filter(Boolean).join(' · ')
+
+function GapTable({ goal, told }: { readonly goal: GoalView; readonly told: Told }) {
   return (
-    <ul className="goal-list">
-      {criteria.map(([id, entry]) => (
-        <li key={id}>
-          <span className="goal-gap-id">{id}</span>
-          {STATUS_WORDS[entry.status ?? ''] ?? entry.status}
-          {entry.note ? <span className="goal-quiet"> · {entry.note}</span> : null}
-        </li>
-      ))}
-      {told.obstacle?.what ? <li>阻碍：{told.obstacle.what}</li> : null}
-      {lines.map(line => (
-        <li key={line}>{line}</li>
-      ))}
-    </ul>
+    <Table className="goal-gap">
+      <TableHeader>
+        <TableRow>
+          <TableHead>编号</TableHead>
+          <TableHead>应当</TableHead>
+          <TableHead>怎样判</TableHead>
+          <TableHead>读数</TableHead>
+          <TableHead>来源</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {goal.gap.map(row => {
+          const said = told.criteria?.[row.id]
+          const reader = readerOf(row)
+          return (
+            <TableRow key={row.id} data-open={row.open ? 'yes' : 'no'} data-reading={row.value}>
+              <TableCell className="goal-gap-id">{row.id}</TableCell>
+              <TableCell>
+                {row.ought}
+                {row.short === null || row.short === '' ? null : (
+                  <span className="goal-how">{row.short}</span>
+                )}
+              </TableCell>
+              <TableCell className="goal-quiet">{howOf(row)}</TableCell>
+              <TableCell className="goal-gap-reading">
+                {readingOf(row)}
+                {said === undefined || saidText(said) === '' ? null : (
+                  <span className="goal-how">自述：{saidText(said)}</span>
+                )}
+              </TableCell>
+              <TableCell className="goal-quiet goal-gap-source">
+                {reader === null ? null : (SOURCE_WORDS[reader] ?? reader)}
+              </TableCell>
+            </TableRow>
+          )
+        })}
+      </TableBody>
+    </Table>
+  )
+}
+
+function Progress({ goal, told }: { readonly goal: GoalView; readonly told: Told }) {
+  const inTable = new Set(goal.gap.map(row => row.id))
+  const criteria = Object.entries(told.criteria ?? {}).filter(([id]) => !inTable.has(id))
+  const lines = [...(told.deliverables ?? []), ...(told.notes ?? [])]
+  if (criteria.length === 0 && lines.length === 0 && !told.obstacle) return null
+  return (
+    <>
+      <Heading>agent 记的进展</Heading>
+      <ul className="goal-list">
+        {criteria.map(([id, entry]) => (
+          <li key={id}>
+            <span className="goal-gap-id">{id}</span>
+            {saidText(entry)}
+          </li>
+        ))}
+        {told.obstacle?.what ? <li>阻碍：{told.obstacle.what}</li> : null}
+        {lines.map(line => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </>
   )
 }
 
@@ -129,8 +153,8 @@ function History({ goal }: { readonly goal: GoalView }) {
     <ol className="goal-list">
       {goal.history.map(entry => (
         <li key={entry.revision}>
-          修订 {entry.revision} · {VIA_WORDS[entry.via]} · {DRAFTER_WORDS[entry.draftedBy]}
-          <span className="goal-quiet" title={`确认者 ${entry.confirmedBy}`}>
+          {DRAFTER_WORDS[entry.draftedBy]} · {VIA_WORDS[entry.via]}
+          <span className="goal-quiet">
             {' · '}
             <Ago at={entry.at} />
           </span>
@@ -311,7 +335,7 @@ function JudgeChoiceRow({ state, driver }: Readonly<{ state: PanelState; driver:
   const { judge } = state
   if (judge === null) return null
   const chosen = judge.model ?? TENANT_SET
-  const wordOf = (value: string) => (value === TENANT_SET ? '照租户的设置' : value)
+  const wordOf = (value: string) => (value === TENANT_SET ? '跟随设置' : value)
   return (
     <div className="goal-judge">
       <span className="goal-quiet">判定用的型号</span>
@@ -347,13 +371,21 @@ export function GoalPanel({ driver, onOpenSession }: GoalPanelProps) {
   useEffect(() => driver.retain(), [driver])
   const goal = state.goal
   const body = useMemo(() => (goal === null ? null : bodyOf(goal)), [goal])
+  const told = useMemo(() => (goal === null ? {} : toldOf(goal)), [goal])
   if (state.read !== 'read')
     return (
       <section className="goal-panel" {...goalPanel.props} aria-label="目标">
         {state.read === 'loading' ? (
-          <LoadingState label="正在读这段会话的目标" />
+          <LoadingState label="正在读取目标" />
         ) : (
-          <InlineNotice tone="caution">{UNREAD[state.read]}</InlineNotice>
+          <InlineNotice
+            tone="caution"
+            {...(state.read === 'unavailable' && {
+              action: { label: '重试', icon: RetryIcon, onClick: () => void driver.read() },
+            })}
+          >
+            {UNREAD[state.read]}
+          </InlineNotice>
         )}
       </section>
     )
@@ -372,8 +404,7 @@ export function GoalPanel({ driver, onOpenSession }: GoalPanelProps) {
       <header className="goal-head">
         <StateWord state={standing.state} />
         <span className="goal-quiet">
-          {standing.detail === null ? '' : `${standing.detail} · `}修订 {goal.state.revision} · 用了{' '}
-          {goal.state.rounds} 轮
+          {standing.detail === null ? '' : `${standing.detail} · `}用了 {goal.state.rounds} 轮
         </span>
         <Actions goal={goal} state={state} driver={driver} onEdit={() => setEditing(true)} />
       </header>
@@ -405,14 +436,14 @@ export function GoalPanel({ driver, onOpenSession }: GoalPanelProps) {
           </IconButton>
         )}
       </div>
-      <GapTable goal={goal} />
+      <GapTable goal={goal} told={told} />
+      <Progress goal={goal} told={told} />
       <JudgeChoiceRow state={state} driver={driver} />
-      <Heading>正文</Heading>
-      <div className="goal-body">
-        <Prose text={goal.rendered} unlinked />
-      </div>
-      <Heading>agent 记的进展</Heading>
-      <Progress goal={goal} />
+      <Disclosure label="正文" triggerClassName="goal-heading">
+        <div className="goal-body">
+          <Prose text={goal.rendered} unlinked />
+        </div>
+      </Disclosure>
       <Heading>来历</Heading>
       <History goal={goal} />
     </section>

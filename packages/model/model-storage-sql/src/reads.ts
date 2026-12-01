@@ -159,8 +159,9 @@ function readRequestChunk(input: JsonValue, port: ReadPort): JsonValue {
   if (held === undefined) return { chunk: null }
   const chunk = rows(
     port,
-    `SELECT total, body FROM md_request
-      WHERE tenant = ? AND call = ? AND digest = ? AND seq = ? LIMIT 1`,
+    `SELECT r.total AS total, c.body AS body FROM md_request r
+      JOIN md_chunk c ON c.tenant = r.tenant AND c.chunk = r.chunk
+      WHERE r.tenant = ? AND r.call = ? AND r.digest = ? AND r.seq = ? LIMIT 1`,
     [tenant, call, String(held['request_digest']), BigInt(seq)],
   )[0]
   return {

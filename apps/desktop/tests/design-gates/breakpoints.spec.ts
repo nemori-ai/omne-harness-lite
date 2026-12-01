@@ -8,11 +8,11 @@ import { FILES, type ScannedFile } from './scope.ts'
 
 /**
  * FE-I23: the layout changes at three widths only: 768 (the sidebar becomes a drawer), 1100 (list and reading
- * fold into one column) and 1160 (the conversation docks its side content). A media query, a `matchMedia` string
+ * fold into one column) and 832 (the conversation docks its side content). A media query, a `matchMedia` string
  * and a comparison with the window or an element width use `min-width: N` or `max-width: N-1` and nothing else.
  */
 
-const BREAKPOINTS: readonly number[] = [768, 1100, 1160]
+const BREAKPOINTS: readonly number[] = [768, 832, 1100]
 const WIDTHS = new Set(['innerWidth', 'clientWidth', 'offsetWidth'])
 
 type Source = Pick<ScannedFile, 'path' | 'kind' | 'text'>
@@ -85,7 +85,7 @@ export const scanBreakpoints = (files: readonly ScannedFile[]): string[] =>
   files.flatMap(file => breakpointViolations(file).map(violation => `${file.path} | ${violation}`))
 
 describe('breakpoint gate', () => {
-  it('switches the layout only at 768, 1100 and 1160', () => {
+  it('switches the layout only at 768, 832 and 1100', () => {
     const report = ratchet('breakpoints', tally(scanBreakpoints(FILES)))
     expect(
       report.missing,
@@ -93,7 +93,7 @@ describe('breakpoint gate', () => {
     ).toBe(false)
     expect(
       report.added,
-      'new widths: use min-width: N or max-width: N-1 with N in 768, 1100, 1160',
+      'new widths: use min-width: N or max-width: N-1 with N in 768, 832, 1100',
     ).toEqual([])
     expect(
       report.stale,
@@ -122,7 +122,7 @@ describe('breakpoint gate', () => {
           "const NARROW = '(max-width: 767px)'",
           "const WIDE = window.matchMedia('(min-width: 1200px)')",
           '// matchMedia("(min-width: 1px)") in a comment',
-          'if (window.innerWidth >= 768 && 1160 <= node.clientWidth && node.offsetWidth > 1099) go()',
+          'if (window.innerWidth >= 768 && 832 <= node.clientWidth && node.offsetWidth > 1099) go()',
           'if (window.innerWidth < 900 || node.clientWidth === 768 || 640 > el.offsetWidth) stop()',
           'if (rect.width < 300) other()',
         ].join('\n'),

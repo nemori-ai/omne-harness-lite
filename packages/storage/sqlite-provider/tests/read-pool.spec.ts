@@ -212,7 +212,7 @@ describe('reply matching (SPEC 9.5)', () => {
       `${Buffer.from(DOMAIN).toString('hex')}.sqlite`,
     )
     const client = new ReaderClient(
-      { file, domain: DOMAIN, lockWaitMs: 1000, generation: 7 },
+      { file, domain: DOMAIN, lockWaitMs: 1000, generation: 7, statementReadings: false },
       () => undefined,
     )
     const pending = client.call({ kind: 'open' }, 'tok')

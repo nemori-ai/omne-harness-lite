@@ -1,4 +1,6 @@
 import type { DeliveryResult, DeliveryUnit } from './delivery-model.ts'
+import type { AttributeDeclaration } from './filter.ts'
+import type { SourcePull } from './pull.ts'
 import type {
   ChannelName,
   EventTypeName,
@@ -29,12 +31,15 @@ export type EventTypeDeclaration = Readonly<{
   nameable: readonly RecipientKind[]
   defaults: Readonly<Record<RecipientKind, Level>>
   external: boolean
+  attributes?: readonly AttributeDeclaration[]
 }>
 
 export type SourceDeclaration = Readonly<{
   name: SourceName
   label: string
   types: readonly EventTypeDeclaration[]
+  pull?: SourcePull
+  pullEveryMs?: number
 }>
 
 export type SourceLookup =
@@ -67,11 +72,14 @@ export type ChannelAddressRule = Readonly<{
 }>
 
 export type ChannelDelivery = Readonly<{
+  principal: unknown
   tenant: TenantId
   recipient: RecipientRef
   address: string
   unit: DeliveryUnit
 }>
+
+export type ChannelPlace = Pick<ChannelDelivery, 'tenant' | 'recipient' | 'address'>
 
 export type ChannelContribution = Readonly<{
   name: ChannelName
@@ -79,6 +87,7 @@ export type ChannelContribution = Readonly<{
   address: ChannelAddressRule
   leavesSystem: boolean
   defaultMinIntervalMs: number
+  busy?(place: ChannelPlace): Promise<boolean | 'unknown'>
   /** Calling it again with the same `unit.id` must not produce a second effect. */
   deliver(delivery: ChannelDelivery): Promise<DeliveryResult>
 }>

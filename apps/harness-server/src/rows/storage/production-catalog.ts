@@ -1,6 +1,7 @@
 import type { SqlMaterialCatalog } from '@omne-harness/sql-contract'
 import { canvasSqlMaterials } from '@omne-harness/canvas-local'
 import { dispatchSqlMaterials } from '@omne-harness/dispatch-local'
+import { drbSqlMaterials } from '@omne-harness/drb-local'
 import { goalSqlMaterials } from '@omne-harness/goal-local'
 import { mcpSqlMaterials } from '@omne-harness/mcp-storage-sql'
 import { mediaSqlMaterials } from '@omne-harness/media-storage-sql'
@@ -56,6 +57,7 @@ async function catalogOf(release: Promise<ToolRelease>): Promise<SqlMaterialCata
     mcpSqlMaterials(),
     workspaceSqlMaterials(),
     canvasSqlMaterials(),
+    drbSqlMaterials(),
     pluginSqlMaterials(),
   ]
   return {

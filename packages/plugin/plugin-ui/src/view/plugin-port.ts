@@ -34,6 +34,7 @@ export type PluginEffect = Readonly<{
   advice: string | null
   disable: readonly TakenBack[] | null
   remove: readonly TakenBack[] | null
+  reaches?: readonly string[]
 }>
 
 export type PublisherView =
@@ -47,6 +48,14 @@ type Described = Readonly<{
 
 export type PluginNotice = Readonly<{ kind: string; text: string }>
 
+export type ActionNotice = Readonly<{
+  kind: 'refused' | 'unavailable' | 'unknown'
+  text: string
+  detail?: string
+}>
+
+export type ActionSent = Readonly<{ request: Readonly<{ kind: 'enable' | 'disable' | 'remove' }> }>
+
 export type PluginDetail =
   | Readonly<{ kind: 'reading'; shown?: Described }>
   | Readonly<{ kind: 'read'; asset: Described }>
@@ -59,12 +68,14 @@ export type PluginEntry = Readonly<{
     enabled: boolean
     summary: Readonly<{ title: string; description: string }> | null
   }>
-  settings: readonly Readonly<{ key: string }>[]
+  settings: readonly Readonly<{ key: string; view: Readonly<{ kind: string }> }>[]
   detail: PluginDetail | null
   action:
-    | Readonly<{ kind: 'none' | 'submitting' }>
-    | Readonly<{ kind: 'done'; text: string }>
-    | Readonly<{ kind: 'unknown' | 'refused'; notice: PluginNotice }>
+    | Readonly<{ kind: 'none' }>
+    | Readonly<{ kind: 'submitting'; sent: ActionSent }>
+    | Readonly<{ kind: 'done' }>
+    | Readonly<{ kind: 'unknown'; sent: ActionSent; confirming: boolean; notice: ActionNotice }>
+    | Readonly<{ kind: 'refused'; notice: ActionNotice }>
 }>
 
 type Listed =
@@ -86,6 +97,7 @@ export type PluginView = Readonly<{
   closeAsset: (name: string) => void
   setEnabled: (name: string, enabled: boolean) => void
   remove: (name: string) => void
+  confirmAsset: (name: string) => void
   close: () => void
   Row: ComponentType<{ rowKey: string }>
 }>

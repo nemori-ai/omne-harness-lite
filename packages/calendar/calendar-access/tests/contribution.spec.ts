@@ -33,6 +33,7 @@ function world(
   options: {
     refused?: 'denied' | 'basis-unavailable' | 'throws'
     faces?: Partial<{ list: unknown; effective: unknown; answer: unknown }> | null
+    titleOf?: (calendar: string) => string | undefined
   } = {},
 ) {
   const asked: unknown[] = []
@@ -60,6 +61,7 @@ function world(
     },
     faces: () => faces,
     requestId: () => 'r-1',
+    ...(options.titleOf === undefined ? {} : { titleOf: options.titleOf }),
   })
   return { ops: contribution.operations, asked }
 }
@@ -84,6 +86,7 @@ describe('the first three steps', () => {
 describe('answer', () => {
   it('answers on the calendar it was told and names it', async () => {
     const { ops, asked } = world({
+      titleOf: calendar => (calendar === 'cn-legal-holidays' ? '中国法定节假日' : undefined),
       faces: {
         answer: {
           kind: 'ok',
@@ -112,6 +115,7 @@ describe('answer', () => {
       outcome: 'succeeded',
       body: {
         calendar: 'cn-legal-holidays',
+        title: '中国法定节假日',
         version: 'v-1',
         coverageStart: '2020-01-01',
         coverageEnd: '2026-12-31',
@@ -229,6 +233,47 @@ describe('list-calendars and read-environment', () => {
             coverageEnd: null,
           },
         ],
+      },
+    })
+  })
+
+  it('names each calendar the release names, and leaves the name out of one it does not', async () => {
+    const names: Readonly<Record<string, string>> = { 'cn-legal-holidays': '中国法定节假日' }
+    const { ops } = world({
+      titleOf: calendar => names[calendar],
+      faces: {
+        list: {
+          kind: 'ok',
+          value: {
+            items: [info('cn-legal-holidays', 'v-1'), info('kr-holidays', null)],
+            nextCursor: null,
+            observedAt: 'x',
+          },
+        },
+        effective: {
+          kind: 'ok',
+          value: {
+            owner: {},
+            environmentRevision: '3',
+            activeTimezone: 'Asia/Shanghai',
+            calendar: info('cn-legal-holidays', 'v-1'),
+          },
+        },
+      },
+    })
+    const listed = await ops['list-calendars'](call, { tenant: tenantId })
+    expect(
+      listed.outcome === 'succeeded' ? listed.body.calendars.map(item => item.title) : listed,
+    ).toEqual(['中国法定节假日', undefined])
+    const environment = await ops['read-environment'](call, { tenant: tenantId })
+    expect(environment).toEqual({
+      outcome: 'succeeded',
+      body: {
+        calendar: 'cn-legal-holidays',
+        title: '中国法定节假日',
+        timezone: 'Asia/Shanghai',
+        revision: '3',
+        version: 'v-1',
       },
     })
   })

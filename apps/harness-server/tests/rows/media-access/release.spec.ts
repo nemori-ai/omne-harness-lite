@@ -48,7 +48,7 @@ describe('the six media rows', () => {
       ['mediaStores', 'mediaEngines', 'media'],
       ['mediaIndex', 'mediaImage', 'dynamis'],
     ],
-    [mediaStorageLocalRow, 'media-storage-local', [], ['mediaStores']],
+    [mediaStorageLocalRow, 'media-storage-local', [], ['mediaStores', 'storageSync']],
     [mediaSweepRow, 'media-sweep', [], ['media', 'tenantDomains', 'tenantDomainScannerPrincipal']],
     [mediaAccessRow, 'media-access', [], ['accessRegistry', 'principalIssuer']],
   ] as const)(

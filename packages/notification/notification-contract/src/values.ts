@@ -1,3 +1,4 @@
+import { attributesSchema, filterSchema } from './filter.ts'
 import { z } from 'zod'
 
 /** The hard ceiling of a body in UTF-16 code units. A deployment may configure a lower limit. */
@@ -98,6 +99,7 @@ export const causeSchema = z.discriminatedUnion('kind', [
     .strictObject({
       kind: z.literal('subscription'),
       scope: scopeSchema,
+      filter: filterSchema.exactOptional(),
       note: noteSchema.nullable(),
     })
     .readonly(),
@@ -113,10 +115,16 @@ export const marksSchema = z
       .readonly()
       .nullable(),
     supersededBy: sendIdentitySchema.nullable(),
+    snoozedUntil: instantSchema.nullable().default(null),
   })
   .readonly()
 export type Marks = z.infer<typeof marksSchema>
-export const UNMARKED: Marks = { seenAt: null, resolved: null, supersededBy: null }
+export const UNMARKED: Marks = {
+  seenAt: null,
+  resolved: null,
+  supersededBy: null,
+  snoozedUntil: null,
+}
 
 /** Where a click leads: a session, a card, a schedule, a job. Opaque here. */
 export const locatorSchema = z
@@ -143,6 +151,8 @@ export const eventFactsSchema = z
   .strictObject({
     type: eventTypeNameSchema,
     subject: z.string().min(1).max(500).nullable(),
+    alsoAbout: z.array(z.string().min(1).max(500)).max(16).readonly().optional(),
+    attributes: attributesSchema.optional(),
     at: instantSchema,
     content: contentSchema,
     replaceKey: z.string().min(1).max(200).nullable(),

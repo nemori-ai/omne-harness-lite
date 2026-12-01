@@ -427,6 +427,32 @@ it('carries the files scope the integrator gave into the placement and into the 
   })
 })
 
+it('takes several roots on a side as a set: the same roots are the original again, another root is not', async () => {
+  const registry = registryWith([scriptedProvider()])
+  const wanted = want(requirement([host]))
+  const scope = { read: ['/srv/a', '/srv/b'], write: ['/srv/a'] }
+  const rooted = await registry.resolvePlacement(accessA, { ...wanted, filesScope: scope })
+  if (rooted.kind !== 'placement') throw new Error('no placement')
+  expect(rooted.filesScope).toEqual(scope)
+  const first = await registry.acquire(accessA, acquireInput(rooted, 'several'))
+  if (first.kind !== 'acquired') throw new Error(JSON.stringify(first))
+  const reordered: Placement = {
+    ...rooted,
+    filesScope: { read: ['/srv/b', '/srv/a'], write: '/srv/a' },
+  }
+  expect(await registry.acquire(accessA, acquireInput(reordered, 'several'))).toMatchObject({
+    kind: 'acquired',
+    lease: first.lease,
+  })
+  for (const read of [['/srv/a'], ['/srv/a', '/srv/b', '/srv/c'], '/srv/a']) {
+    const other: Placement = { ...rooted, filesScope: { ...scope, read } }
+    expect(await registry.acquire(accessA, acquireInput(other, 'several'))).toEqual({
+      kind: 'rejected',
+      reason: 'acquisitionConflict',
+    })
+  }
+})
+
 it('compares isolation claims as a set, whatever the order', async () => {
   const provider = scriptedProvider({ isolation: ['process', 'network-none'] })
   const registry = registryWith([provider])

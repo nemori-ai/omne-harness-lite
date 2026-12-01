@@ -303,7 +303,7 @@ export const TWO_TENANTS: Suite = {
         server: 'harness-server-lab',
         definition: 'coding',
         model: 'scripted gateway',
-        storage: { backend: 'sqlite', journalMode: 'wal', synchronous: 'full' },
+        storage: { backend: 'sqlite', journalMode: 'wal', synchronous: 'before-effects' },
         compactionTrigger: 'release',
       },
       settings: { journalMode: 'wal', synchronous: 'full' },

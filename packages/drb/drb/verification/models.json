@@ -1,0 +1,86 @@
+{
+  "member": "drb",
+  "model": "models/DrbRelease.tla",
+  "scope": "Two finite models. DrbRelease: one DRB and two or three sessions; at most two member changes and one call through the DRB. Sessions use, leave, subscribe, unsubscribe and archive; the DRB delivers changes to subscribers, starts and settles calls, asks a person to confirm release with the impact seen then (who uses it, who subscribes, how many calls are in flight), and commits release or deletion. Releasing, recording the subscribers, queueing one notice each and ending the subscriptions are one step here; the split across the DRB and notification stores is checked by the architecture model drb-release. DrbGraph: three DRBs and one or two sessions; DRBs add and remove each other as members, a session selects one DRB or none and subscribes to DRBs its selection reaches, DRBs are released and deleted. Sleep, derivation, the record, resource-kind answers and the layer order are not modelled. Safety only. No refinement proof to the implementation.",
+  "workers": 4,
+  "timeoutSeconds": 600,
+  "cases": [
+    {
+      "name": "release-holds",
+      "config": "models/release-holds.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "release-holds-3s",
+      "config": "models/release-holds-3s.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "graph-holds",
+      "model": "models/DrbGraph.tla",
+      "config": "models/graph-holds.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "graph-holds-2s",
+      "model": "models/DrbGraph.tla",
+      "config": "models/graph-holds-2s.cfg",
+      "expected": "complete"
+    }
+  ],
+  "controls": [
+    {
+      "name": "release-bad-no-basis",
+      "config": "models/release-bad-no-basis.cfg",
+      "expected": "ConfirmedImpactHolds"
+    },
+    {
+      "name": "release-bad-notice-uses",
+      "config": "models/release-bad-notice-uses.cfg",
+      "expected": "NoticeToSubscribersAtCommit"
+    },
+    {
+      "name": "release-bad-keep-queue",
+      "config": "models/release-bad-keep-queue.cfg",
+      "expected": "NoOrdinaryAfterRelease"
+    },
+    {
+      "name": "release-bad-archive-keeps",
+      "config": "models/release-bad-archive-keeps.cfg",
+      "expected": "NoDeliveryToArchived"
+    },
+    {
+      "name": "release-bad-sub-after-release",
+      "config": "models/release-bad-sub-after-release.cfg",
+      "expected": "NoSubscriptionsAfterRelease"
+    },
+    {
+      "name": "release-bad-sub-without-use",
+      "config": "models/release-bad-sub-without-use.cfg",
+      "expected": "SubscriptionNeedsUse"
+    },
+    {
+      "name": "release-bad-call-unguarded",
+      "config": "models/release-bad-call-unguarded.cfg",
+      "expected": "NoCallAfterRelease"
+    },
+    {
+      "name": "graph-bad-racy-add",
+      "model": "models/DrbGraph.tla",
+      "config": "models/graph-bad-racy-add.cfg",
+      "expected": "Acyclic"
+    },
+    {
+      "name": "graph-bad-cascade",
+      "model": "models/DrbGraph.tla",
+      "config": "models/graph-bad-cascade.cfg",
+      "expected": "NoCascade"
+    },
+    {
+      "name": "graph-bad-no-prune",
+      "model": "models/DrbGraph.tla",
+      "config": "models/graph-bad-no-prune.cfg",
+      "expected": "SubscriptionsFollowSelection"
+    }
+  ]
+}

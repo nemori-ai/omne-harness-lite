@@ -2,6 +2,7 @@ import type {
   GoalAction,
   GoalAuthority,
   GoalCalls,
+  GoalClosures,
   GoalDecisions,
   GoalExamining,
   GoalHistory,
@@ -24,6 +25,13 @@ export function lateSessions(holder: GoalHolder): GoalSessions {
     asked: (...input) => holder.sessions?.asked(...input) ?? Promise.resolve(UNAVAILABLE),
     wake: (...input) => holder.sessions?.wake(...input) ?? Promise.resolve('unknown'),
     running: (...input) => holder.sessions?.running(...input) ?? Promise.resolve(UNAVAILABLE),
+  }
+}
+
+export function lateClosures(holder: GoalHolder): GoalClosures {
+  return {
+    told: (...input) =>
+      holder.closures?.told(...input) ?? Promise.resolve({ kind: 'unavailable' } as const),
   }
 }
 

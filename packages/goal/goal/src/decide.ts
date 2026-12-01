@@ -204,6 +204,7 @@ export function decideWrite(current: GoalRecord | null, input: WriteInput): Deci
       wake,
       observed: null,
       examination: before === null ? NO_EXAMINATION : revisedOf(before, body, state),
+      closure: null,
     },
   }
 }

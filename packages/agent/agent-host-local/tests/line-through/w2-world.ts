@@ -58,6 +58,7 @@ import {
   type ToolInvocationRef,
   type ToolInvokeRequest,
   type ToolState,
+  type ToolTerminal,
 } from '@omne-harness/tool-contract'
 import {
   decodeToolDeliveryId,
@@ -181,6 +182,8 @@ export type ModelReplyRecord = Readonly<{
 
 export type ToolStep = Readonly<{
   content: readonly ContentBlock[]
+  /** How the call ended; completed when not given. */
+  terminal?: ToolTerminal
   delayMs?: number
   hold?: Promise<unknown>
   /** The call moves to the background: its placeholder is pushed first, its result after `hold`. */
@@ -752,7 +755,7 @@ export async function openW2World(options: W2Options) {
       consumer: request.consumer,
       delivery: ok(decodeToolDeliveryId(`delivery-w2-${index}`)),
       relation: 'original',
-      terminal: { kind: 'completed' },
+      terminal: step.terminal ?? { kind: 'completed' },
       actualTerminal: null,
       effect: { kind: 'not-occurred', evidence: evidenceOf(`w2/tool/effect/${index}`) },
       source: evidenceOf(`w2/tool/result/${index}`),

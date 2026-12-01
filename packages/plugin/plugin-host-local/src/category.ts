@@ -1,4 +1,5 @@
 import {
+  digestBytes,
   heldPoint,
   judgePackageContent,
   readBodyText,
@@ -22,6 +23,7 @@ import {
   judgePackage,
   membersOf,
   readManifest,
+  type OutboundCredential,
   type PlacedMember,
   type PluginManifest,
 } from '@omne-harness/plugin-protocol'
@@ -32,7 +34,7 @@ export const PLUGIN_CATEGORY = 'plugin'
 type Fault = (manifest: PluginManifest) => string | null
 
 export const pluginCategoryDisplay: CategoryDisplay = Object.freeze({
-  title: 'Plugin',
+  title: '插件',
   summary: '一份清单列出若干成员，每个成员是某个拓展点上的一项；装上就一起生效，卸下就一起回来。',
   creation: '一个目录，根下有 plugin.json；清单里写到的文件与目录放在它旁边。',
   authoring: [
@@ -41,7 +43,7 @@ export const pluginCategoryDisplay: CategoryDisplay = Object.freeze({
     'Fill <point>, <key> and the data from OmneExtensionPoints show <point>: it says whether plugins may put there and gives a member to copy.',
     'A manifest reads schema (always 1), name (lower-case letters, digits and hyphens), summary, client and server; kind is written by a skin alone (category skin). Other fields are not read.',
     'A member names a point and a key and gives exactly one of: data (a JSON value); module with export (a .js file in this directory and the name it exports); directory (a directory in this directory).',
-    'Members of the interface go under client, members of the server under server. OmneExtensionPoints show with the name of a point says what that point takes and gives a member to copy.',
+    'Members of the interface go under client, members of the server under server; server.outbound lists the hosts its code may reach and the credentials a person sets for it. OmneExtensionPoints show with the name of a point says what that point takes and gives a member to copy.',
   ].join('\n'),
 })
 
@@ -170,6 +172,18 @@ async function falseImage(
   return null
 }
 
+function notJson(text: string): string | null {
+  try {
+    JSON.parse(text)
+    return null
+  } catch (error) {
+    const at = /position (\d+)/u.exec(error instanceof Error ? error.message : '')?.[1]
+    const line =
+      at === undefined ? '' : ` line ${String(text.slice(0, Number(at)).split('\n').length)}`
+    return `not-json: ${MANIFEST_FILE}${line}`
+  }
+}
+
 async function readPackage(
   pkg: PackageReader,
   fault: Fault,
@@ -177,12 +191,12 @@ async function readPackage(
   const listed = await pkg.manifest()
   if (!('ok' in listed)) return fail({ kind: 'source-failed', failure: listed.failure })
   const entry = listed.ok.entries.find(found => found.path === MANIFEST_FILE)
-  if (entry === undefined) return invalid(`the package has no ${MANIFEST_FILE}`)
+  if (entry === undefined) return invalid(`manifest-missing: the package has no ${MANIFEST_FILE}`)
   const opened = await pkg.open(entry.path, entry.digest)
   if (!('ok' in opened)) return fail({ kind: 'source-failed', failure: opened.failure })
   const text = new TextDecoder().decode(opened.ok)
   const read = readManifest(text)
-  if (read.kind === 'refused') return invalid(read.reason)
+  if (read.kind === 'refused') return invalid(notJson(text) ?? read.reason)
   const held = judgePackage(read.manifest, listed.ok.entries)
   if (!held.ok) return invalid(held.reason)
   const untrue = await falseImage(pkg, listed.ok.entries)
@@ -199,6 +213,7 @@ function layoutOf(categories: CategoryView, namespace: string, fault: Fault): Pa
   return {
     namespace,
     limits: PLUGIN_PACKAGE_LIMITS,
+    nameAt: `${MANIFEST_FILE}#/name`,
     async inspect(pkg) {
       const read = await readPackage(pkg, fault)
       if (!('ok' in read)) return read
@@ -235,9 +250,25 @@ function judged(fault: Fault): BodyContract['judge'] {
       ? { ok: true }
       : {
           ok: false,
-          rejected: `the manifest names ${manifest.name}; it is published as ${published}`,
+          rejected: `name-mismatch: the manifest names ${manifest.name}; it is published as ${published}`,
         }
   }
+}
+
+type Summed = Readonly<{ title: string; description: string }>
+
+const byName = ({ name, summary }: PluginManifest): Summed => ({
+  title: name,
+  description: summary,
+})
+
+const TITLE_ENDS = '：'
+
+function skinSummed(manifest: PluginManifest): Summed {
+  const at = manifest.summary.indexOf(TITLE_ENDS)
+  const title = at < 0 ? '' : manifest.summary.slice(0, at).trim()
+  const rest = at < 0 ? '' : manifest.summary.slice(at + TITLE_ENDS.length).trim()
+  return title === '' || rest === '' ? byName(manifest) : { title, description: rest }
 }
 
 function packageContract(
@@ -245,6 +276,7 @@ function packageContract(
   category: string,
   namespace: string,
   fault: Fault,
+  summed: (manifest: PluginManifest) => Summed = byName,
 ): BodyContract {
   return {
     category,
@@ -253,15 +285,71 @@ function packageContract(
     judge: judged(fault),
     deriveDeclarations: () => ({ entries: [] }),
     references: () => [],
+    summarize(body) {
+      const manifest = manifestOf(body)
+      if (typeof manifest === 'string') throw new Error(manifest)
+      return { ...summed(manifest), facts: [] }
+    },
   }
+}
+
+type SettingDefinitions = NonNullable<Awaited<ReturnType<NonNullable<BodyContract['settings']>>>>
+type SettingItem = SettingDefinitions['items'][number]
+
+const OUTBOUND_SETTINGS = 'plugin.outbound'
+const CREDENTIALS_GROUP = 'credentials'
+
+const credentialItem = ({ name, title, header }: OutboundCredential): SettingItem => ({
+  id: name,
+  groupId: CREDENTIALS_GROUP,
+  category: 'placement-identity',
+  presentation: {
+    title,
+    description: `这份 plugin 向外发请求时带的凭据，放进请求头 ${header}。`,
+    impact: '下一次请求带上新值；没有设时带这份凭据的请求被拒。',
+    clear: '这一层不再提供这份凭据。',
+    adoption: 'next-read',
+  },
+  valueSchema: { type: 'string', minLength: 1 },
+  default: { kind: 'absent' },
+  merge: 'override',
+  sensitivity: 'secret',
+})
+
+function outboundSettings(manifest: PluginManifest): SettingDefinitions | null {
+  const credentials = manifest.server?.outbound?.credentials ?? []
+  if (credentials.length === 0) return null
+  const content = {
+    providerId: OUTBOUND_SETTINGS,
+    definitionId: manifest.name,
+    groups: [
+      {
+        id: CREDENTIALS_GROUP,
+        parentId: null,
+        title: '凭据',
+        description: `plugin ${manifest.name} 向外发请求时由宿主放进请求头的凭据。`,
+        order: 0,
+      },
+    ],
+    items: credentials.map(credentialItem),
+  }
+  const version = digestBytes(new TextEncoder().encode(JSON.stringify(content)))
+  return { ...content, version }
 }
 
 /** Plugin as a category. A manifest that says it is a skin is not held here. */
 export function pluginBodyContract(categories: CategoryView): BodyContract {
-  return packageContract(categories, PLUGIN_CATEGORY, 'plugins', plainFault)
+  return {
+    ...packageContract(categories, PLUGIN_CATEGORY, 'plugins', plainFault),
+    settings(body) {
+      const manifest = manifestOf(body)
+      if (typeof manifest === 'string') throw new Error(manifest)
+      return outboundSettings(manifest)
+    },
+  }
 }
 
 /** Skin as a category: the contract of Plugin, narrowed to a manifest that says it is a skin and writes no server side. */
 export function skinBodyContract(categories: CategoryView): BodyContract {
-  return packageContract(categories, SKIN_CATEGORY, 'skins', skinFault)
+  return packageContract(categories, SKIN_CATEGORY, 'skins', skinFault, skinSummed)
 }

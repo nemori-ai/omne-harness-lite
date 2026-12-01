@@ -3,6 +3,7 @@ import { Admission, PendingIndex } from './admission.ts'
 import { InFlight } from './close.ts'
 import type { SqliteStorageConfig } from './config.ts'
 import { Domains, type Lifecycle } from './domains.ts'
+import { Durability, type SyncLog } from './durability.ts'
 import { clipDiagnostic, scopeKey } from './fields.ts'
 import { ReaderPool } from './reader-pool.ts'
 import { Readings } from './readings.ts'
@@ -13,6 +14,7 @@ export type Core = Readonly<{
   catalog: SqlMaterialCatalog
   lifecycle: Lifecycle
   domains: Domains
+  durability: Durability
   readers: ReaderPool
   barrier: WriteBarrier
   admission: Admission
@@ -26,16 +28,24 @@ export type Core = Readonly<{
 export function createCore(
   config: SqliteStorageConfig,
   catalog: SqlMaterialCatalog,
-  domains: (lifecycle: Lifecycle) => Domains,
+  domains: (lifecycle: Lifecycle, durability: Durability) => Domains,
+  syncLog: SyncLog,
 ): Core {
   const lifecycle: Lifecycle = { closing: false }
-  const owned = domains(lifecycle)
+  const durability: Durability = new Durability({
+    fileOf: domain => owned.fileOf(domain),
+    syncLog,
+    answerWaitMs: 2 * config.lockWaitMs,
+    quarantine: (domain, diagnostic) => owned.quarantineDomain(domain, diagnostic),
+  })
+  const owned: Domains = domains(lifecycle, durability)
   const barrier = new WriteBarrier()
   return {
     config,
     catalog,
     lifecycle,
     domains: owned,
+    durability,
     readers: new ReaderPool(config, owned, lifecycle, barrier),
     barrier,
     admission: new Admission(config),

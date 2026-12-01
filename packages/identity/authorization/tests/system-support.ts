@@ -65,6 +65,16 @@ export const ROWS: readonly MatrixRow[] = [
     fixedArguments: true,
   },
   {
+    purpose: 'session-directory',
+    owner: 'session',
+    name: 'directory.list',
+    branch: 'tenant',
+    resourceOwner: 'session',
+    resourceKind: 'tenant',
+    key: 'tenant-text',
+    fixedArguments: true,
+  },
+  {
     purpose: 'scope-release-receive',
     owner: 'session',
     name: 'receive',

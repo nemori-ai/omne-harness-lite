@@ -1,6 +1,7 @@
 import {
   createModelPreparationResources,
   createModelSendBoundary,
+  type ModelSendBoundaryOptions,
   type SendCoordinator,
   type SupplierPort,
 } from '@omne-harness/model'
@@ -49,6 +50,8 @@ export type LocalModelConfig<P> = Readonly<{
   materialization: PiMaterializationOptions
   requestDisclosure?: PiSendResourcesConfig['requestDisclosure']
   onConnectRetry?: (retry: ConnectRetryReport) => void
+  /** Awaited before a request starts or a live session opens; a rejection keeps it from starting. */
+  beforeStart?: ModelSendBoundaryOptions<P>['beforeStart']
   media?: PiSendResourcesConfig<P>['media']
   preparation: Readonly<{
     maxCitedCalls: number
@@ -136,6 +139,7 @@ export function assembleOver<P, N extends ClosableNetwork>(
       credentials: config.credentials,
       resources,
       maxRetainedAttempts: config.maxRetainedAttempts,
+      ...(config.beforeStart === undefined ? {} : { beforeStart: config.beforeStart }),
     })
   } catch (error) {
     abandon(network, resources)

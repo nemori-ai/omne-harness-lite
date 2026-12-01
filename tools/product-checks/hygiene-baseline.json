@@ -73,7 +73,6 @@
       "packages/execution/execution-environment/src/registry.ts": 1034,
       "packages/identity/identity/src/testing/governance-contract.ts": 2224,
       "packages/mcp/mcp-contract/src/testing-transport.ts": 2328,
-      "packages/model/model-storage-sql/src/commit.ts": 1028,
       "packages/model/model/src/commands/commands.ts": 1025,
       "packages/session/session-adapters/src/cordis/agent-journal.ts": 1509,
       "packages/session/session-adapters/src/cordis/context-holder.ts": 1146,
@@ -100,7 +99,7 @@
       },
       "apps/harness-server/src/rows/governance/tenant-settings-permissions.ts": {
         "count": 1,
-        "longest": 211
+        "longest": 206
       },
       "apps/harness-server/src/rows/session-provider/faces.ts": {
         "count": 1,
@@ -116,7 +115,7 @@
       },
       "packages/access/server-entry/src/pipeline/pipeline.ts": {
         "count": 1,
-        "longest": 168
+        "longest": 158
       },
       "packages/agent/agent-contract/src/testing-journal-core.ts": {
         "count": 1,
@@ -164,7 +163,7 @@
       },
       "packages/assets/settings/src/tenant-settings.ts": {
         "count": 1,
-        "longest": 231
+        "longest": 229
       },
       "packages/calendar/calendar-local/src/runner/index.ts": {
         "count": 1,
@@ -256,7 +255,7 @@
       },
       "packages/execution/execution-environment-host-local/src/host-files.ts": {
         "count": 2,
-        "longest": 615
+        "longest": 614
       },
       "packages/execution/execution-environment-host-local/src/host-paths.ts": {
         "count": 2,
@@ -408,7 +407,7 @@
       },
       "packages/model/model-storage-sql/src/commit.ts": {
         "count": 1,
-        "longest": 281
+        "longest": 277
       },
       "packages/model/model/src/commands/commands.ts": {
         "count": 2,

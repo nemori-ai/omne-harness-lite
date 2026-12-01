@@ -207,3 +207,55 @@ describe('when no intake can take them, one sentence says so', () => {
     )
   })
 })
+
+describe('the spot where files fell keeps out of the companion’s corner', () => {
+  it('moves the shorter way out of the room the status bar leaves at its end, and stays put there', async () => {
+    const world = await opened(canvas([]))
+    await put(world.root, 'media-ui', taking().render)
+    Object.assign(document.querySelector<HTMLElement>('.omne-paper-status')!.style, {
+      paddingLeft: '10px',
+      paddingRight: '100px',
+    })
+    const rect = (left: number, top: number, width: number, height: number): DOMRect =>
+      ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect
+    const real = HTMLElement.prototype.getBoundingClientRect
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains('omne-paper-surface')) return rect(0, 0, 1280, 860)
+      if (!this.classList.contains('canvas-intake-body')) return real.call(this)
+      const at = this.parentElement!.style
+      const x = Number(at.getPropertyValue('--omne-paper-x'))
+      const y = Number(at.getPropertyValue('--omne-paper-y'))
+      return rect(950 + x - 840, 800 + y - 472, 320, 40)
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(320)
+    await drop([PNG])
+    expect(near()).toEqual({ x: 840, y: 382 })
+  })
+
+  it('first comes whole into the paper in view, then out of the corner', async () => {
+    const world = await opened(canvas([]))
+    await put(world.root, 'media-ui', taking().render)
+    Object.assign(document.querySelector<HTMLElement>('.omne-paper-status')!.style, {
+      paddingLeft: '10px',
+      paddingRight: '100px',
+    })
+    const rect = (left: number, top: number, width: number, height: number): DOMRect =>
+      ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect
+    const real = HTMLElement.prototype.getBoundingClientRect
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains('omne-paper-surface')) return rect(0, 0, 1280, 860)
+      if (!this.classList.contains('canvas-intake-body')) return real.call(this)
+      const at = this.parentElement!.style
+      const x = Number(at.getPropertyValue('--omne-paper-x'))
+      const y = Number(at.getPropertyValue('--omne-paper-y'))
+      return rect(1080 + x - 840, 800 + y - 472, 320, 40)
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(320)
+    await drop([PNG])
+    expect(near()).toEqual({ x: 710, y: 382 })
+  })
+})

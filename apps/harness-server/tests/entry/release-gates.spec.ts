@@ -16,7 +16,7 @@ const EXPECTED: Readonly<
     ['run', 'ask', ['create_session', 'execute', 'close_session']],
   ],
   Files: [
-    ['read', 'auto', ['help', 'read', 'open', 'list', 'find', 'info']],
+    ['read', 'auto', ['help', 'read', 'open', 'list', 'find', 'info', 'preview', 'publish']],
     ['write', 'ask', ['write', 'edit', 'patch', 'move', 'copy', 'delete', 'mkdir']],
   ],
   Tools: [
@@ -42,11 +42,15 @@ const EXPECTED: Readonly<
     ['start', 'auto', ['start']],
     ['cancel', 'auto', ['cancel']],
   ],
+  DRB: [
+    ['release', 'ask', ['release']],
+    ['delete', 'ask', ['delete']],
+  ],
   Notifications: [
     ['read', 'auto', ['help', 'sent', 'inbox', 'read', 'sources', 'subscriptions']],
-    ['triage', 'auto', ['done', 'dismiss', 'restore', 'unsubscribe']],
+    ['triage', 'auto', ['done', 'dismiss', 'restore', 'unsubscribe', 'snooze']],
     ['send', 'ask', ['send']],
-    ['subscribe', 'auto', ['subscribe']],
+    ['subscribe', 'auto', ['subscribe', 'strategy']],
   ],
   Canvas: [
     ['read', 'auto', ['help', 'look', 'away', 'kinds']],
@@ -76,6 +80,7 @@ const EXPECTED: Readonly<
     ['read', 'auto', ['help', 'categories', 'list', 'show', 'impact', 'result', 'settings']],
     ['change', 'auto', ['publish', 'enable', 'disable', 'remove']],
     ['run-code', 'auto', ['publish', 'enable']],
+    ['connect-source', 'ask', ['publish', 'enable']],
     ['export', 'auto', ['export']],
     ['configure', 'ask', ['configure']],
     ['clear-data', 'ask', ['clear-data']],
@@ -110,7 +115,25 @@ describe('the gates of the release tools', () => {
   })
 
   it('puts every command under exactly one gate, or under each its arguments choose among, or leaves it ungated only where the release names it', async () => {
-    expect(RELEASE_UNGATED).toEqual({ Ask: ['ask'] })
+    expect(RELEASE_UNGATED).toEqual({
+      Ask: ['ask'],
+      DRB: [
+        'show',
+        'do',
+        'find',
+        'create',
+        'use',
+        'leave',
+        'adjust',
+        'subscribe',
+        'unsubscribe',
+        'handoff',
+        'history',
+        'impact',
+        'derive',
+        'help',
+      ],
+    })
     const catalog = releaseCatalog(release)
     for (const entry of release.manifest.entries) {
       const inspected = await catalog.inspect({ name: entry.asset.name } as never)

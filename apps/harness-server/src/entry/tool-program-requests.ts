@@ -34,8 +34,10 @@ const PROGRAM_INTENT = 'called by a program that Code runs'
 
 type Parent = Pick<ProgramParent<unknown>, 'principal' | 'tenant' | 'request'>
 
+/** The tools whose calls make calls of other tools: Code runs a program, DRB does an operation of a member. */
+export const PROGRAM_PARENTS = ['Code', 'DRB'] as const
 const isCode = (ports: ProgramRequestPorts, parent: Parent): boolean =>
-  isReleaseToolRequest(ports.release(), parent.request, 'Code')
+  PROGRAM_PARENTS.some(name => isReleaseToolRequest(ports.release(), parent.request, name))
 
 /** The trusted source of a program call's request: a listed target, the parent's pins, the target's own limits. */
 export function createProgramTargetRequests(ports: ProgramRequestPorts) {

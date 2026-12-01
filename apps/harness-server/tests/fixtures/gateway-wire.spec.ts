@@ -803,6 +803,7 @@ describe('startModelGateway: the script reads chat, the release gets the interfa
           body: chatRequestOf(RESPONSES, raw),
           rawBody: raw,
           path: '/api/v1/chat/completions',
+          answeredMs: 0,
         },
       ])
       expect((await decode(RESPONSES, reply)).texts).toEqual(['Oslo is further north.'])

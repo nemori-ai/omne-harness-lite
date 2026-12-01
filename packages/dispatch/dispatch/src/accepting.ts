@@ -61,6 +61,7 @@ function candidate(env: Environment, ctx: CallContext, request: DispatchRequest)
     failure: null,
     stop: null,
     delivery: null,
+    notice: null,
     acceptedAt: now,
     changedAt: now,
   })

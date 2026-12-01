@@ -1,6 +1,6 @@
 const RETRY_MS = 2000
 
-export function page({ React, ports }) {
+export function page({ React, ui, ports }) {
   const notes = ports['notes/v1']
   function Notes() {
     const [listed, setListed] = React.useState(undefined)
@@ -19,12 +19,17 @@ export function page({ React, ports }) {
         clearTimeout(timer)
       }
     }, [])
-    if (listed === undefined)
-      return React.createElement('p', null, 'Waiting for the server side of this plugin.')
     return React.createElement(
-      'ul',
+      ui.PageColumn,
       null,
-      listed.map(note => React.createElement('li', { key: note }, note)),
+      React.createElement(ui.PageHeader, { title: 'Notes' }),
+      listed === undefined
+        ? React.createElement(ui.LoadingState, { label: '正在读取笔记……' })
+        : React.createElement(
+            'ul',
+            null,
+            listed.map(note => React.createElement('li', { key: note }, note)),
+          ),
     )
   }
   return { title: 'Notes', order: 60, icon: 'file', render: () => React.createElement(Notes) }

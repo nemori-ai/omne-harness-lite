@@ -6,8 +6,11 @@ import { instantSchema, type Instant } from '@omne-harness/notification-contract
 import {
   CHANNEL_EXAMPLE,
   NOTIFICATION_CHANNELS_POINT,
+  NOTIFICATION_SOURCES_POINT,
+  SOURCE_EXAMPLE,
   notificationCatalogKey,
   notificationChangesKey,
+  notificationDemandKey,
   notificationChannelsKey,
   notificationDestinationsKey,
   notificationInboxKey,
@@ -20,6 +23,7 @@ import { notificationPolicySchema } from '@omne-harness/notification-local'
 import { createNotificationLocalPlugin } from '@omne-harness/notification-local/cordis'
 import { GUEST_FORMS_POINT } from '@omne-harness/plugin-host-local'
 import { CHANNELS_GIVES, channelGuestForm } from './guest-channel.ts'
+import { SOURCES_GIVES, sourceGuestForm } from './guest-source.ts'
 import {
   combinationManifest,
   manifestDigest,
@@ -38,6 +42,7 @@ import {
 } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import { instantTextOf, runTimeOf } from '../../entry/time.ts'
 import { tenantScopePrincipalsKey } from '../../entry/tenant-scope-principals.ts'
+import { NOTIFICATION_PRINCIPAL_KEY } from '../../entry/notification-principal.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { defineRow } from '../../row.ts'
 import {
@@ -50,7 +55,12 @@ import { createNotificationAuthority } from './authority.ts'
 import { subscriptionCreators } from './creators.ts'
 import { createTenantBindings, NOTIFICATION_PARTICIPANTS, type Combination } from './binding.ts'
 import { OWNER_POSTS } from './owner-source.ts'
-import { createStandingItemsReader, standingContribution } from './standing.ts'
+import { zoneOf } from './zone.ts'
+import {
+  createStandingItemsReader,
+  pullTroublesContribution,
+  standingContribution,
+} from './standing.ts'
 
 export const notificationConfig = z.strictObject({ policy: notificationPolicySchema })
 
@@ -83,6 +93,7 @@ export const notificationRow = defineRow({
       notificationSourcesKey,
       notificationChannelsKey,
       notificationChangesKey,
+      notificationDemandKey,
       notificationStandingKey,
     ],
     injects: [
@@ -91,6 +102,7 @@ export const notificationRow = defineRow({
       tenantDomainLookupKey,
       tenantDomainsKey,
       TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
+      NOTIFICATION_PRINCIPAL_KEY,
     ],
     sameProviderGroup: null,
   },
@@ -121,6 +133,8 @@ export const notificationRow = defineRow({
           scope: () => ctx.get(runtimeContextTenantScopeKey),
           principal: async tenant => ctx.get(tenantScopePrincipalsKey)?.forTenant(tenant) ?? null,
         }),
+        zone: zoneOf(ctx),
+        principal: ctx.get(NOTIFICATION_PRINCIPAL_KEY),
       },
       clock: { now: nowOf(ctx) },
       timers: runTimeOf(ctx),
@@ -141,10 +155,20 @@ export const notificationRow = defineRow({
         digest: `${NOTIFICATION_CHANNELS_POINT}@notification`,
         item: { form: channelGuestForm, gives: CHANNELS_GIVES, example: CHANNEL_EXAMPLE },
       },
+      {
+        point: GUEST_FORMS_POINT,
+        key: NOTIFICATION_SOURCES_POINT,
+        id: '',
+        scope: [],
+        rank: 0,
+        digest: `${NOTIFICATION_SOURCES_POINT}@notification`,
+        item: { form: sourceGuestForm, gives: SOURCES_GIVES, example: SOURCE_EXAMPLE },
+      },
     ])
     ctx.inject([runtimeContextTenantBlocksKey, notificationStandingKey], child => {
-      const blocked = child[notificationStandingKey].blocked
+      const { blocked, pullTroubles } = child[notificationStandingKey]
       child[runtimeContextTenantBlocksKey].register(standingContribution(blocked))
+      child[runtimeContextTenantBlocksKey].register(pullTroublesContribution(pullTroubles))
     })
     return {
       async stop() {

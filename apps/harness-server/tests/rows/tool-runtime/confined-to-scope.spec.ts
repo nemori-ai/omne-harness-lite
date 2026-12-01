@@ -52,6 +52,34 @@ describe('the files scope of the release execution environment', () => {
   })
 })
 
+describe('a side with several roots: a path is inside when one of them holds it', () => {
+  const OTHER = resolve('/tool-b-notes')
+  const several = { read: [ROOT, OTHER], write: [OTHER] }
+
+  it('judges each path as the contract does, and a move by both of its paths', async () => {
+    const paths = [ROOT, inside, join(OTHER, 'n.txt'), outside, `${OTHER}2/x`, `${OTHER}/../x`]
+    const operations: Readonly<Record<FileEffect, string>> = { read: 'stat', write: 'write' }
+    for (const path of paths)
+      for (const effect of ['read', 'write'] as const)
+        expect(
+          await confinedToScope(several, 'files', operations[effect], { path }),
+          `${effect} ${path}`,
+        ).toBe(withinScope(several, effect, path))
+    const copy = { path: inside, target: { path: join(OTHER, 'copy.txt') } }
+    expect(await confinedToScope(several, 'files', 'copy', copy)).toBe(true)
+    expect(await confinedToScope(several, 'files', 'move', copy)).toBe(false)
+    expect(await confinedToScope({ read: [], write: [] }, 'files', 'stat', { path: ROOT })).toBe(
+      false,
+    )
+  })
+
+  it('starts a command only where it may write, and resolves a relative path against the root that holds it', async () => {
+    expect(await confinedToScope(several, 'command', 'run', { cwd: OTHER })).toBe(true)
+    expect(await confinedToScope(several, 'command', 'run', { cwd: ROOT })).toBe(false)
+    expect(await confinedToScope(several, 'files', 'read', { path: 'a/b.txt' })).toBe(true)
+  })
+})
+
 describe('the guard checks every path of a facility request by its effect', () => {
   it('reads below the read root and writes below the write root; a side with no root is not limited', async () => {
     expect(await confinedToScope(writeOnly, 'files', 'read', { path: outside })).toBe(true)

@@ -48,7 +48,7 @@ export const deskPage = (app: ElectronApplication): Page => {
 export const blurMain = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
-      .find(each => !/\/(desk|shot)\.html/.test(each.webContents.getURL()))
+      .find(each => !/\/(desk|shot|widget)\.html|^about:blank$/.test(each.webContents.getURL()))
       ?.blur(),
   )
 

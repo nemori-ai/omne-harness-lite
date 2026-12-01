@@ -1,4 +1,5 @@
 import {
+  EXECUTION_ITEM_KEYS_A_READ,
   EXECUTION_RECORD_HANDLERS,
   decodeExecutionRecordItems,
   decodeExecutionRecordOpenItems,
@@ -118,13 +119,14 @@ async function readItemsOnce(
   let published: string | null = null
   const items: ExecutionItem[] = []
   while (rest.length > 0) {
-    const page = await readItemsPage(read, scope, rest)
+    const asked = rest.slice(0, EXECUTION_ITEM_KEYS_A_READ)
+    const page = await readItemsPage(read, scope, asked)
     if (page.kind !== 'page') return page
     if (published !== null && page.published !== published) return null
-    if (page.rest.length >= rest.length) return unread('a page of items read none of its keys')
+    if (page.rest.length >= asked.length) return unread('a page of items read none of its keys')
     published = page.published
     items.push(...page.items)
-    rest = page.rest
+    rest = [...page.rest, ...rest.slice(asked.length)]
   }
   return { kind: 'read', published: Number(published ?? 0), items }
 }

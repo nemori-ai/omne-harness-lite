@@ -1,5 +1,12 @@
 export type * from './types.ts'
 export { shippedCalendarSupplyPolicies, supplyPolicySource } from './policies.ts'
+export {
+  calendarTitleOf,
+  shippedCalendarTitles,
+  shippedSourceTitles,
+  sourceTitleOf,
+} from './titles.ts'
+export type { CalendarTitle } from './titles.ts'
 export { inspectCalendarRelease } from './release.ts'
 export type {
   CalendarReleaseCheck,

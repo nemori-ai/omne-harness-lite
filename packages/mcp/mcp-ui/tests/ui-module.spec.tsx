@@ -12,10 +12,13 @@ beforeAll(stubAnimation)
 
 afterEach(cleanup)
 
-const page = definePoint<Readonly<{ host: string }>>({
+const page = definePoint<Readonly<{ asset?: string }>>({
   title: 'test',
   name: 'test.category-page',
-  subject: { encode: subject => subject.host, decode: host => ({ host }) },
+  subject: {
+    encode: ({ asset }) => asset ?? '',
+    decode: text => (text === '' ? {} : { asset: text }),
+  },
 })
 
 /** The host of these points is not on this tree: the case stands in for it and declares them. */
@@ -27,10 +30,10 @@ async function startShell() {
 const governanceKey = serviceKey<McpGovernance>('test.governance')
 const mcpUiModule = createMcpUiModule({ page, governance: governanceKey })
 
-const entries = (shell: ReferenceShell, scope?: string): AttachedEntry[] => {
+const entries = (shell: ReferenceShell, scope?: string, asset?: string): AttachedEntry[] => {
   shell.tenant = scope
   let laid: readonly AttachedEntry[] = []
-  page.slot(shell, { host: 'assets' }, layout => {
+  page.slot(shell, asset === undefined ? {} : { asset }, layout => {
     laid = layout
     return null
   })

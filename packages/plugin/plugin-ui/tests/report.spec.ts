@@ -232,8 +232,9 @@ describe('what the client tells the server of itself', () => {
     t.source.set(ALICE, [])
     await vi.waitFor(() => expect(t.sent()).toHaveLength(1))
     await t.module.dispose()
+    const left = await t.quiet()
     title.declare(t.notes.shell)
-    expect(await t.quiet()).toBe(1)
+    expect(await t.quiet()).toBe(left)
   })
 })
 

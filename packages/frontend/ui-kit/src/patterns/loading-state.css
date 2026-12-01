@@ -67,6 +67,8 @@
   color: var(--omne-ink-muted);
   font-size: var(--omne-text-ui);
   line-height: var(--omne-leading-ui);
+  animation: omne-fade-up var(--omne-motion-enter) var(--omne-motion-ease-enter)
+    var(--omne-motion-enter) both;
 }
 .omne-loading-state > .omne-loading-indicator {
   color: var(--omne-ink-primary);
