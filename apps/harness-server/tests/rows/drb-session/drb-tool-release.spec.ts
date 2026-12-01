@@ -1,12 +1,14 @@
 // @module-tag slow
 // Starts the release tree; the agent makes, shows, leaves and releases a DRB with the DRB tool.
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { bindDirectoryPath, type DrbServices, type ResourceKind } from '@omne-harness/drb-contract'
 import { drbKey, putResourceKind } from '@omne-harness/drb-cordis-contract/cordis'
 import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
+import { savedLoginProof, savedTenant } from '../../r9/support.ts'
 import { answerCard, pendingCard } from '../authorization/release-flow-support.ts'
 import {
   historyOf,
@@ -327,6 +329,103 @@ describe('an operation the target refuses through the DRB tool', () => {
           readFileSync(file, 'utf8'),
           `${readText}\n---\n${toolResults(fresh.entries).at(-1)}`,
         ).toBe('by the agent')
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+})
+
+type Http = Readonly<{ status: number; json: Reply }>
+/** One operation of drbs/v2 as the person logged in on this machine asks it. */
+function asPerson(tree: ReleaseTree, operation: string, body: unknown): Promise<Http> {
+  const text = JSON.stringify(body)
+  return new Promise<Http>((resolve, reject) => {
+    const req = request(
+      {
+        host: '127.0.0.1',
+        port: tree.port,
+        method: 'POST',
+        path: `/api/drbs/v2/${operation}`,
+        headers: {
+          host: `127.0.0.1:${tree.port}`,
+          authorization: `Bearer ${savedLoginProof(tree.home)}`,
+          'content-type': 'application/json',
+          'content-length': String(Buffer.byteLength(text)),
+          'omne-message-id': `m-${String(Math.random())}`,
+        },
+      },
+      res => {
+        let reply = ''
+        res.setEncoding('utf8')
+        res.on('data', (chunk: string) => (reply += chunk))
+        res.on('end', () =>
+          resolve({ status: res.statusCode ?? 0, json: JSON.parse(reply) as Reply }),
+        )
+      },
+    )
+    req.on('error', reject)
+    req.end(text)
+  })
+}
+
+describe('a person reads the impact of releasing a DRB a session did an operation through', () => {
+  /** The impact as the person logged in reads it through drbs/v2. */
+  const impactOf = async (tree: ReleaseTree) => {
+    const tenant = savedTenant(tree.home)
+    const listed = await asPerson(tree, 'list', { tenant, state: 'open', text: '', limit: 10 })
+    const drbs = listed.json.body['drbs'] as readonly Readonly<{ id: string }>[]
+    const read = await asPerson(tree, 'impact', { tenant, drb: drbs[0]!.id, action: 'release' })
+    const body = read.json.body as Readonly<{ impact?: { unsettled: unknown }; calls?: unknown }>
+    return {
+      status: read.status,
+      outcome: read.json.outcome,
+      unsettled: body.impact?.unsettled,
+      calls: body.calls,
+    }
+  }
+
+  it(
+    'answers the impact, not an unavailable basis, once the call of the session is over',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const directory = realpathSync(mkdtempSync(join(tmpdir(), 'drb-person-impact-')))
+      const exitCode = await onReleaseTree(options, async tree => {
+        const { step } = await inOwnDrb(tree, directory)
+        await step(writing('a.md', 'w1'))
+        expect(await impactOf(tree)).toEqual({
+          status: 200,
+          outcome: 'succeeded',
+          unsettled: [],
+          calls: [],
+        })
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'lists the operation of a session whose call still waits at the gate of its target',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const directory = realpathSync(mkdtempSync(join(tmpdir(), 'drb-person-running-')))
+      const asking = { ...options, permission: 'auto_permission' }
+      const exitCode = await onReleaseTree(asking, async tree => {
+        const { session, send, count } = await inOwnDrb(tree, directory)
+        await send([writing('b.md', 'w3')])
+        const runs = count()
+        const card = await pendingCard(tree, session, 'Files write')
+        expect(await impactOf(tree)).toEqual({
+          status: 200,
+          outcome: 'succeeded',
+          unsettled: [expect.stringMatching(/^operation #\d+$/u)],
+          calls: [],
+        })
+        await answerCard(tree, card, ['--option', 'allow-once'], 'allow-files-write')
+        await pollUntil(
+          'the run of the operation to end',
+          () => historyOf(tree, session),
+          seen => seen.filter(entry => entry.kind === 'run.terminal').length >= runs,
+        )
       })
       expect(exitCode).toBe(0)
     },

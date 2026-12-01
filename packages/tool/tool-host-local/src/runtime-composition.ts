@@ -278,10 +278,14 @@ export function createRuntimeDependencies(
 
 export type RuntimeSourceRecovery = Pick<
   LocalToolControlSubjectsInput<unknown>,
-  'project' | 'resolveSessionWork'
+  'project' | 'resolveSessionWork' | 'resolvePersonCall'
 >
 
-function sourceSession(value: unknown, tenant: CallAccess<unknown>['tenant']): string | null {
+type Source = Readonly<{ kind: 'session'; session: string } | { kind: 'person'; account: string }>
+const SOURCE_OWNERS = { sessionWorkPrincipals: 'session', personCalls: 'harness.person-calls' }
+
+/** The caller a kept principal names: the work of one session, or the person of one account. */
+function sourceOf(value: unknown, tenant: CallAccess<unknown>['tenant']): Source | null {
   if (
     typeof value !== 'object' ||
     value === null ||
@@ -294,19 +298,35 @@ function sourceSession(value: unknown, tenant: CallAccess<unknown>['tenant']): s
     typeof value.actor !== 'object' ||
     value.actor === null ||
     !('component' in value.actor) ||
-    value.actor.component !== 'sessionWorkPrincipals' ||
+    (value.actor.component !== 'sessionWorkPrincipals' &&
+      value.actor.component !== 'personCalls') ||
     ('kind' in value.actor && value.actor.kind !== 'system') ||
     !('work' in value) ||
     typeof value.work !== 'object' ||
     value.work === null ||
     !('owner' in value.work) ||
-    value.work.owner !== 'session' ||
+    value.work.owner !== SOURCE_OWNERS[value.actor.component] ||
     !('work' in value.work) ||
     typeof value.work.work !== 'string' ||
     value.work.work.length === 0
   )
     return null
-  return value.work.work
+  return value.actor.component === 'personCalls'
+    ? { kind: 'person', account: value.work.work }
+    : { kind: 'session', session: value.work.work }
+}
+
+function resolveSource(
+  recovery: RuntimeSourceRecovery,
+  tenant: CallAccess<unknown>['tenant'],
+  source: Source,
+): ReturnType<RuntimeSourceRecovery['resolveSessionWork']> {
+  if (source.kind === 'session')
+    return recovery.resolveSessionWork({ tenant, session: source.session })
+  return (
+    recovery.resolvePersonCall?.({ tenant, account: source.account }) ??
+    runtimeUnavailable('personCalls')
+  )
 }
 
 export function createRuntimeSourceAccess(
@@ -337,21 +357,22 @@ export function createRuntimeSourceAccess(
         request: call.request,
       })
       if ('failure' in binding) return runtimeUnavailable('invocation-source')
-      const session = sourceSession(binding.ok.principal, wake.tenant)
-      if (session === null) return runtimeUnavailable('invocation-source-principal')
-      const resolved = await input.recovery.resolveSessionWork({ tenant: wake.tenant, session })
+      const source = sourceOf(binding.ok.principal, wake.tenant)
+      if (source === null) return runtimeUnavailable('invocation-source-principal')
+      const issuer = source.kind === 'session' ? 'sessionWorkPrincipals' : 'personCalls'
+      const resolved = await resolveSource(input.recovery, wake.tenant, source)
       if ('failure' in resolved)
         return resolved.failure.kind === 'denied'
           ? fail({ kind: 'denied', action: 'recover' })
-          : runtimeUnavailable('sessionWorkPrincipals')
+          : runtimeUnavailable(issuer)
       const projected = await input.recovery.project(resolved.ok)
       if ('failure' in projected)
         return projected.failure.kind === 'denied'
           ? fail({ kind: 'denied', action: 'recover' })
-          : runtimeUnavailable('sessionWorkPrincipals')
+          : runtimeUnavailable(issuer)
       if (
         !tenantCodec.encode(projected.ok.tenant).ok ||
-        sourceSession(projected.ok, wake.tenant) !== session
+        canonicalDigest(sourceOf(projected.ok, wake.tenant)) !== canonicalDigest(source)
       )
         return fail({ kind: 'denied', action: 'recover' })
       const access = { ...wake, principal: resolved.ok }

@@ -385,13 +385,13 @@ export function createReleaseEnvironment(
   const guard: FacilityGuard<unknown> = {
     async authorize(facility, operation, request) {
       try {
-        const work = await identity.sessionWork(request.access.principal, request.access.tenant)
-        if (work.kind === 'unavailable') {
-          unverified('the facility guard', work.diagnostic)
+        const caller = await identity.caller(request.access.principal, request.access.tenant)
+        if (caller.kind === 'unavailable') {
+          unverified('the facility guard', caller.diagnostic)
           return 'unavailable'
         }
         const scope = fences.scopeOf(request.origin)
-        if (work.kind !== 'session' || scope === undefined) return 'notAuthorized'
+        if (caller.kind === 'denied' || scope === undefined) return 'notAuthorized'
         return (await confinedToScope(scope, facility, operation, request))
           ? 'authorized'
           : 'notAuthorized'
@@ -403,12 +403,12 @@ export function createReleaseEnvironment(
 
   const naming: EnvironmentInput['naming'] = {
     async name(input) {
-      const work = await identity.sessionWork(input.principal, input.tenant)
-      if (work.kind === 'unavailable') {
-        unverified('the host object naming', work.diagnostic)
-        return unavailable('principalVerifier', work.diagnostic)
+      const caller = await identity.caller(input.principal, input.tenant)
+      if (caller.kind === 'unavailable') {
+        unverified('the host object naming', caller.diagnostic)
+        return unavailable('principalVerifier', caller.diagnostic)
       }
-      return nameUnder(work.kind === 'session' ? fences.scopeOf(input.origin) : undefined, input)
+      return nameUnder(caller.kind === 'denied' ? undefined : fences.scopeOf(input.origin), input)
     },
   }
 

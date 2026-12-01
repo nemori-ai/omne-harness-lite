@@ -24,17 +24,27 @@ import { callHostDomain } from './host-domains.ts'
 
 type TenantId = LedgerDomain['tenant']
 
-export type LocalToolControlSubject = Readonly<{
-  tenant: TenantId
-  kind: 'acting-for-tenant'
-  actor: Readonly<{ component: 'sessionWorkPrincipals' }>
-  work: Readonly<{ owner: 'session'; work: string }>
-}>
+/** The two subjects a call is controlled by: the work of a session, or a person's own call. */
+type SubjectShape =
+  | Readonly<{
+      kind: 'acting-for-tenant'
+      actor: Readonly<{ component: 'sessionWorkPrincipals' }>
+      work: Readonly<{ owner: 'session'; work: string }>
+    }>
+  | Readonly<{
+      kind: 'acting-for-tenant'
+      actor: Readonly<{ component: 'personCalls' }>
+      work: Readonly<{ owner: 'harness.person-calls'; work: string }>
+    }>
+
+export type LocalToolControlSubject = SubjectShape & Readonly<{ tenant: TenantId }>
 
 export type LocalToolControlSubjectsInput<P> = Readonly<{
   store: ToolLedgerStore
   project(principal: P): Reply<LocalToolControlSubject>
   resolveSessionWork(input: Readonly<{ tenant: TenantId; session: string }>): Reply<P>
+  /** The principal of a person's own call again; absent, such a subject is unavailable. */
+  resolvePersonCall?(input: Readonly<{ tenant: TenantId; account: string }>): Reply<P>
   qualify: ToolAccessGuard<P>['qualify']
   commitAttempts: number
 }>
@@ -45,11 +55,7 @@ type SubjectBody = Readonly<{
   schema: 1
   tenant: readonly [string, string]
   call: ToolCallId
-  subject: Readonly<{
-    kind: 'acting-for-tenant'
-    actor: Readonly<{ component: 'sessionWorkPrincipals' }>
-    work: Readonly<{ owner: 'session'; work: string }>
-  }>
+  subject: SubjectShape
 }>
 type Binding = SubjectBody & Readonly<{ evidence: DurableEvidence }>
 const OWNER = '@omne-harness/tool-host-local'
@@ -79,22 +85,22 @@ function fixContext(input: Context): Outcome<Context, ToolFailure> {
   return 'failure' in decoded ? denied() : succeed(Object.freeze({ tenant, call: decoded.ok }))
 }
 
+const OWNERS = { sessionWorkPrincipals: 'session', personCalls: 'harness.person-calls' } as const
+
 function subjectValue(value: unknown): SubjectBody['subject'] | null {
   if (!isRecord(value) || value.kind !== 'acting-for-tenant') return null
   const { actor, work } = value
-  if (
-    !isRecord(actor) ||
-    !hasKeys(actor, ['component']) ||
-    actor.component !== 'sessionWorkPrincipals'
-  )
-    return null
-  if (!isRecord(work) || !hasKeys(work, ['owner', 'work']) || work.owner !== 'session') return null
+  if (!isRecord(actor) || !hasKeys(actor, ['component'])) return null
+  const component = actor.component
+  if (component !== 'sessionWorkPrincipals' && component !== 'personCalls') return null
+  const owner = OWNERS[component]
+  if (!isRecord(work) || !hasKeys(work, ['owner', 'work']) || work.owner !== owner) return null
   if (typeof work.work !== 'string' || work.work.length === 0) return null
   return Object.freeze({
     kind: 'acting-for-tenant',
-    actor: Object.freeze({ component: 'sessionWorkPrincipals' }),
-    work: Object.freeze({ owner: 'session', work: work.work }),
-  })
+    actor: Object.freeze({ component }),
+    work: Object.freeze({ owner, work: work.work }),
+  }) as SubjectBody['subject']
 }
 
 function bodyOf(context: Context, subject: SubjectBody['subject']): SubjectBody {
@@ -197,7 +203,7 @@ async function guarded<T>(ask: () => Promise<Outcome<T, ToolFailure>>): Reply<T>
 export function createLocalToolControlSubjects<P>(
   input: LocalToolControlSubjectsInput<P>,
 ): ToolControlSubjects<P> {
-  const { store, project, resolveSessionWork, qualify, commitAttempts } = input
+  const { store, project, resolveSessionWork, resolvePersonCall, qualify, commitAttempts } = input
   if (!Number.isSafeInteger(commitAttempts) || commitAttempts <= 0)
     throw new TypeError('commitAttempts: range')
 
@@ -213,16 +219,14 @@ export function createLocalToolControlSubjects<P>(
     if (!isTenantShape(value.tenant) || !tenantEquals(value.tenant, value.tenant))
       return unavailable()
     if (!tenantEquals(context.tenant, value.tenant)) return denied()
+    const component = isRecord(value.actor) ? value.actor.component : undefined
+    const known = component === 'sessionWorkPrincipals' || component === 'personCalls'
+    if (typeof component === 'string' && !known) return denied()
     if (
-      isRecord(value.actor) &&
-      typeof value.actor.component === 'string' &&
-      value.actor.component !== 'sessionWorkPrincipals'
-    )
-      return denied()
-    if (
+      known &&
       isRecord(value.work) &&
       typeof value.work.owner === 'string' &&
-      value.work.owner !== 'session'
+      value.work.owner !== OWNERS[component]
     )
       return denied()
     const subject = subjectValue(value)
@@ -355,12 +359,13 @@ export function createLocalToolControlSubjects<P>(
         if (subject === null) return denied()
         const binding = await load(context.ok, subject)
         if ('failure' in binding) return binding
-        const resolved = callbackReply(
-          await resolveSessionWork({
-            tenant: context.ok.tenant,
-            session: binding.ok.subject.work.work,
-          }),
-        )
+        const { tenant } = context.ok
+        const { actor, work } = binding.ok.subject
+        const again =
+          actor.component === 'sessionWorkPrincipals'
+            ? resolveSessionWork({ tenant, session: work.work })
+            : resolvePersonCall?.({ tenant, account: work.work })
+        const resolved = again === undefined ? unavailable() : callbackReply(await again)
         if ('failure' in resolved) return resolved
         const body = await projectBody(context.ok, resolved.ok)
         if ('failure' in body) return body
