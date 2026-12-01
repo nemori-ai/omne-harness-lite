@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_AGENT_RESULT_POLICY } from '@omne-harness/schedule-contract'
-import { schedulesExecutor } from '@omne-harness/schedule-tools'
+import {
+  DEFAULT_AGENT_RESULT_POLICY,
+  ScheduleCandidateSchema,
+  ScheduleFeatureCatalogSchema,
+  ScheduleSubscriptionSchema,
+  type ScheduleQueries,
+} from '@omne-harness/schedule-contract'
+import {
+  createSchedulesAuthor,
+  schedulesExecutor,
+  schedulesParameterCodec,
+  schedulesToolModule,
+} from '@omne-harness/schedule-tools'
+import { readToolRegistration } from '@omne-harness/tool-contract/binding'
+import { deriveDefinition } from '@omne-harness/tool-contract/provider'
+import { readJsonText } from '@omne-harness/json-text'
 import {
   CALL,
   DEFINITION,
@@ -379,5 +393,229 @@ describe('recover', () => {
     ;(service.commands as any).queryOperation = async () => answer
     expect(await run(parse('recover', { operation: OP }), scope(bound(service)))).toMatch(line)
     expect(service.asked).toEqual([])
+  })
+})
+
+const tree = (value: unknown) => {
+  const read = readJsonText(JSON.stringify(value), {
+    maxBytes: 1024,
+    maxDepth: 4,
+    maxItems: 8,
+    maxMembers: 8,
+    maxStringLength: 64,
+    maxNumberLength: 16,
+  })
+  if (read.kind !== 'ok') throw new Error('tree')
+  return read.value
+}
+
+describe('system features', () => {
+  const catalog = ScheduleFeatureCatalogSchema.parse({
+    features: [
+      {
+        name: 'daily-digest',
+        version: 2,
+        title: '每日摘要',
+        description: '每天早上汇总昨天的事',
+        controllable: true,
+        parameters: { hour: { kind: 'number', title: '几点', default: 9 } },
+        staggerWindowMs: 600000,
+        policyVersion: 'p-1',
+      },
+    ],
+  })
+  const subscription = ScheduleSubscriptionSchema.parse({
+    feature: 'daily-digest',
+    featureVersion: 2,
+    parameters: { hour: 8 },
+    staggerOffsetMs: 250000,
+    policyVersion: 'p-1',
+  })
+  const next = ScheduleCandidateSchema.parse({
+    sourceKeys: ['daily'],
+    originalLocals: ['2026-11-30T08:00:00'],
+    adjustedLocal: '2026-11-30T08:00:00',
+    scheduledAt: '2026-11-30T00:00:00.000Z',
+    dueAt: '2026-11-30T00:04:10.000Z',
+    utcOffset: '+08:00',
+    dstDisposition: 'unique',
+    dateExplanation: [],
+    basis: {
+      calendarId: null,
+      calendarVersionId: null,
+      timezone: 'Asia/Shanghai',
+      tzdbVersion: '2025b',
+      publicationGeneration: null,
+      environmentRevision: null,
+      ruleEngineVersion: 'r1',
+      definitionRevision: 0,
+    },
+    eligibleOrdinal: 1,
+  })
+  const subscribed = view('active', { nextOccurrence: next, subscription })
+  const answered = (command: string) =>
+    `done Schedules ${command}\n${JSON.stringify({
+      schedule: ID,
+      label: '交月报',
+      control: 'active',
+      revision: 1,
+      author: `agent session=session-1 call=${CALL}`,
+      next: {
+        at: '2026-11-30T00:00:00.000Z',
+        local: '2026-11-30T08:00:00',
+        calendar: null,
+        version: null,
+        dueAt: '2026-11-30T00:04:10.000Z',
+      },
+      subscription: {
+        feature: 'daily-digest',
+        featureVersion: 2,
+        parameters: { hour: 8 },
+        staggerOffsetMs: 250000,
+        policyVersion: 'p-1',
+      },
+      operation: 'op-1',
+    })}`
+
+  it('lists the features of the point with their parameters and defaults; a catalog it cannot read fails the call, never an empty list', async () => {
+    const service = services([])
+    const asked: unknown[] = []
+    ;(service.queries as { features: ScheduleQueries['features'] }).features = async (
+      _c,
+      input,
+    ) => {
+      asked.push(input)
+      return { kind: 'ok', value: catalog }
+    }
+    expect(await run(parse('features', {}), scope(bound(service)))).toBe(
+      `done Schedules features\n${JSON.stringify({
+        items: [
+          {
+            name: 'daily-digest',
+            version: 2,
+            title: '每日摘要',
+            description: '每天早上汇总昨天的事',
+            controllable: true,
+            parameters: { hour: { kind: 'number', title: '几点', default: 9 } },
+            staggerWindowMs: 600000,
+            policyVersion: 'p-1',
+          },
+        ],
+      })}`,
+    )
+    expect(asked).toEqual([{}])
+    ;(service.queries as { features: ScheduleQueries['features'] }).features = async () => ({
+      kind: 'error',
+      error: {
+        code: 'provider_failure',
+        message: 'point',
+        retryable: true,
+        requestId: CALL,
+        details: {},
+      },
+    })
+    const failed = await ending(
+      schedulesExecutor.execute(parse('features', {}), null, scope(bound(service)).context),
+    )
+    expect(failed).toEqual({ failed: 'unavailable reason=point code=provider_failure' })
+    expect(service.asked).toEqual([])
+  })
+
+  it('subscribes with the parameters given, the defaults standing for the rest, and answers the schedule it made', async () => {
+    const { service, text } = await once(parse('subscribe', { feature: 'daily-digest' }), [
+      committed(subscribed),
+    ])
+    expect(text).toBe(answered('subscribe'))
+    expect(service.asked).toEqual([
+      {
+        kind: 'subscribe',
+        input: {
+          feature: 'daily-digest',
+          parameters: {},
+          meta: {
+            operationKey: expect.stringMatching(/^tool:[0-9a-f]{48}$/),
+            expectedRevision: null,
+          },
+        },
+      },
+    ])
+  })
+
+  it('changes the parameters of a subscription by its schedule and the revision read', async () => {
+    const { service, text } = await once(
+      parse('subscribe', { schedule: ID, revision: 3, parameters: { hour: 7 } }),
+      [committed(subscribed)],
+    )
+    expect(text).toBe(answered('subscribe'))
+    expect(service.asked).toEqual([
+      {
+        kind: 'changeSubscription',
+        input: {
+          scheduleId: ID,
+          parameters: { hour: 7 },
+          meta: { operationKey: expect.stringMatching(/^tool:[0-9a-f]{48}$/), expectedRevision: 3 },
+        },
+      },
+    ])
+  })
+
+  it.each([
+    [{}],
+    [{ feature: 'daily-digest', schedule: ID, revision: 1 }],
+    [{ feature: 'daily-digest', revision: 1 }],
+    [{ schedule: ID, revision: 1 }],
+    [{ schedule: ID, parameters: { hour: 7 } }],
+    [{ feature: 'daily-digest', parameters: { hour: { at: 7 } } }],
+  ])('refuses subscribe %j before any service is asked', params => {
+    const text = JSON.stringify(params)
+    expect(
+      schedulesParameterCodec('subscribe').parse({
+        original: text,
+        effective: text,
+        complete: true,
+      }),
+    ).toHaveProperty('failure')
+  })
+
+  it.each([
+    ['unknown_feature', 'invalid'],
+    ['invalid_parameters', 'invalid'],
+    ['not_controllable', 'invalid'],
+    ['already_subscribed', 'conflict'],
+    ['feature_unavailable', 'unavailable'],
+  ])('a subscription refused with %s fails the call with one %s line', async (code, kind) => {
+    const service = services([rejected(code)])
+    const ended = await ending(
+      schedulesExecutor.execute(
+        parse('subscribe', { feature: 'daily-digest', parameters: { hour: 8 } }),
+        null,
+        scope(bound(service)).context,
+      ),
+    )
+    expect(ended).toEqual({ failed: `${kind} reason=${code} code=${code}` })
+  })
+
+  it('reads features under the read gate and subscribes under the gate that brings schedules into effect', () => {
+    const created = createSchedulesAuthor(tree({ resultMaxBytes: 4096 }))
+    if ('failure' in created) throw new Error(JSON.stringify(created.failure))
+    if (readToolRegistration(created.ok)?.kind !== 'commands') throw new Error('commands')
+    const definition = deriveDefinition(
+      {
+        asset: { name: 'Schedules', adoption: schedulesToolModule.executor },
+        requiredCapabilities: [],
+      },
+      created.ok.facts,
+    )
+    if (definition.kind !== 'commands') throw new Error('commands')
+    const gateOf = (name: string) => {
+      const release = definition.commands.find(item => item.name === name)?.release
+      return release !== undefined && 'gate' in release ? release.gate : undefined
+    }
+    expect(['features', 'subscribe', 'create', 'list'].map(gateOf)).toEqual([
+      'read',
+      'activate',
+      'activate',
+      'read',
+    ])
   })
 })
