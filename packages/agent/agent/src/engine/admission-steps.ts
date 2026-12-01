@@ -181,7 +181,7 @@ export function guidanceWords(read: LoopRecordRead, last: LoopCard | undefined):
 }
 
 /** The arguments a person chose: admission's card proposed a rewrite and the answer to its last round picked it. */
-export function chosenArguments(read: LoopRecordRead, last: LoopCard | undefined): string | null {
+function chosenArguments(read: LoopRecordRead, last: LoopCard | undefined): string | null {
   if (last?.state !== 'answered') return null
   const rewrite = cardDraftOfRound(read, last.round)?.proposedRewrite
   const answer = handBackOf(repliesOf(read, last.round))?.answer

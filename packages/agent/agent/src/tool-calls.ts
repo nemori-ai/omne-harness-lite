@@ -3,14 +3,9 @@ import {
   toolActionOf,
   type Access,
   type Action,
-  type ActionBatch,
-  type ActionId,
-  type ActionSlot,
   type ActionToolCall,
-  type AgentExecutionId,
   type CardAnswer,
   type CardRemark,
-  type ConsumerRef,
   type DurableEvidence,
   type Material,
   type PendingCall,
@@ -29,7 +24,7 @@ import type { Outcome } from '@omne-harness/operation-result'
 import { canonical } from './canonical.ts'
 import { json, plain } from './receiving-values.ts'
 
-export const fixedToolRequestSchema = {
+const fixedToolRequestSchema = {
   owner: 'agent',
   name: 'fixed-tool-request',
   revision: '1',
@@ -47,7 +42,7 @@ function minted<T>(result: Outcome<T, unknown>): T {
   return result.ok
 }
 
-export function argumentsText(value: ActionToolCall['arguments']): string {
+function argumentsText(value: ActionToolCall['arguments']): string {
   switch (value.kind) {
     case 'null':
       return 'null'
@@ -75,10 +70,6 @@ export function actionOf(step: StepId, original: ActionToolCall, ordinal: number
   }
 }
 
-export function toolConsumer(execution: AgentExecutionId, action: Action): ConsumerRef {
-  return { owner: '@omne-harness/agent', work: execution, position: action.id, purpose: 'action' }
-}
-
 export type HandBack = Readonly<{ card: DurableEvidence; answer: CardAnswer | CardRemark }>
 
 export function fixedRequestOf(material: Material<ContentBlock>): ToolInvokeRequest | null {
@@ -96,15 +87,11 @@ export function fixedRequestOf(material: Material<ContentBlock>): ToolInvokeRequ
 
 export type AssociatedToolCall = Extract<PendingCall, { kind: 'tool'; association: 'associated' }>
 
-export function slotOf(batch: ActionBatch, action: ActionId): ActionSlot | undefined {
-  return batch.slots.find(slot => slot.action === action)
-}
-
 export function toolCallOf<P>(access: Access<P>, pending: AssociatedToolCall): ToolCallId {
   return minted(resolveToolInvocationRef(pending.reference, access.tenant)).call
 }
 
-export const PLACEHOLDER_VERSION = 'placeholder'
+const PLACEHOLDER_VERSION = 'placeholder'
 
 export function toolPlaceholderProduced(
   call: ToolCallId,

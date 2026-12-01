@@ -29,7 +29,7 @@ const WATCHED = [
   [agentReceivedCommitsKey, ['commit', 'query']],
   [agentMaterialsKey, ['read']],
   [agentRequestsKey, ['prepare', 'assessCompaction', 'resume']],
-  [agentJournalKey, ['commit', 'query', 'recordResult', 'recordHandoff']],
+  [agentJournalKey, ['query', 'recordResult']],
   [agentLoopJournalKey, ['openLoop', 'appendLoop', 'loadLoop']],
   [agentToolReceptionTargetsKey, ['resolve']],
   [agentMessageHandoffKey, ['prepare', 'lookup']],

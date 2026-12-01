@@ -1,5 +1,5 @@
 import { describe, it } from 'vitest'
-import type { AgentEvent, EventPage, JournalCommit } from '@omne-harness/agent-contract'
+import type { AgentEvent, EventPage } from '@omne-harness/agent-contract'
 import {
   agentJournalEntriesConformance,
   type AgentJournalEntriesFixture,
@@ -8,14 +8,13 @@ import { createMemoryAgentJournal } from '@omne-harness/agent/testing'
 import {
   acceptedInput,
   access,
-  checkpoint,
   entriesOf,
   evidence,
   instance,
   ok,
-  openInput,
   operation,
   otherTenant,
+  seedInput,
 } from './journal-support.ts'
 
 function fixture() {
@@ -28,18 +27,15 @@ function fixture() {
     otherAccess: otherTenant,
     entries: memory.provider.entries,
     async open(who, execution) {
-      return ok(
-        await journal.open(
-          openInput({
-            ...who,
-            execution,
-            operation: operation(`open-${execution}`),
-            instance: instance(),
-            grant: null,
-            initial: [acceptedInput('initial')],
-            checkpoint: checkpoint(),
-          }),
-        ),
+      return memory.seed(
+        seedInput({
+          ...who,
+          execution,
+          operation: operation(`open-${execution}`),
+          instance: instance(),
+          grant: null,
+          initial: [acceptedInput('initial')],
+        }),
       ).authority
     },
     async supersede(who, execution) {
@@ -56,84 +52,11 @@ function fixture() {
       ).authority
     },
     async end(who, execution) {
-      let snapshot = ok(await journal.load({ ...who, execution }))
-      const authority = snapshot.executionAttachment
-      if (!authority) throw new Error('expected attachment')
-      const inputs = ok(
-        await journal.inputs({ ...who, execution, watermark: snapshot.inputWatermark }),
-      )
-      ok(
-        await journal.commit({
-          ...who,
-          execution,
-          operation: operation(`take-${execution}`),
-          authority,
-          expected: snapshot.revision,
-          checkpoint: { ...snapshot.checkpoint, inputBatch: inputs.batch },
-          state: { kind: 'advancing' },
-          handoff: null,
-          events: [{ kind: 'input-taken', batch: inputs.batch }],
-          effects: [],
-          caller: { kind: 'none' },
-          replyAdmission: null,
-          finish: null,
-        }),
-      )
-      const settling = async (name: string, finish: JournalCommit<string>['finish']) => {
-        snapshot = ok(await journal.load({ ...who, execution }))
-        ok(
-          await journal.commit({
-            ...who,
-            execution,
-            operation: operation(`${name}-${execution}`),
-            authority,
-            expected: snapshot.revision,
-            checkpoint: { ...snapshot.checkpoint, position: name },
-            state: { kind: 'settling' },
-            handoff: null,
-            events: [],
-            effects: [],
-            caller: { kind: 'none' },
-            replyAdmission: null,
-            finish,
-          }),
-        )
-      }
-      await settling('F1', {
-        origin: evidence('origin'),
-        conclusion: { kind: 'complete' },
-        failure: null,
-        inputWatermark: snapshot.inputWatermark,
-        conditions: evidence('conditions'),
-      })
-      await settling('F2', null)
-      snapshot = ok(await journal.load({ ...who, execution }))
-      ok(
-        await journal.prepareFinish({
-          ...who,
-          execution,
-          operation: operation(`prepare-${execution}`),
-          authorization: { kind: 'advancement', authority },
-          expected: snapshot.revision,
-          candidate: snapshot.settlement.candidate?.candidate ?? operation('none'),
-        }),
-      )
-      snapshot = ok(await journal.load({ ...who, execution }))
-      if (snapshot.state.kind !== 'settling') throw new Error('expected settling')
-      ok(
-        await journal.tryFinish({
-          ...who,
-          execution,
-          operation: operation(`finish-${execution}`),
-          authorization: { kind: 'advancement', authority },
-          expected: snapshot.revision,
-          intent: snapshot.state.intent,
-        }),
-      )
+      if (memory.end(execution, { kind: 'complete' }, who.tenant) === undefined)
+        throw new Error('expected an execution that has not ended')
     },
     async detach(who, execution) {
-      const snapshot = ok(await journal.load({ ...who, execution }))
-      const authority = snapshot.executionAttachment
+      const authority = memory.view(execution, who.tenant)?.executionAttachment
       if (!authority) throw new Error('expected attachment')
       ok(
         await journal.detach({
@@ -149,8 +72,9 @@ function fixture() {
       memory.failNext('record', fault)
     },
     async read(who, execution) {
-      const loaded = await journal.load({ ...who, execution })
-      return 'ok' in loaded ? entriesOf(memory.provider.entries, { ...who, execution }) : undefined
+      return memory.view(execution, who.tenant) === undefined
+        ? undefined
+        : entriesOf(memory.provider.entries, { ...who, execution })
     },
     async events(who, execution) {
       const events: AgentEvent[] = []

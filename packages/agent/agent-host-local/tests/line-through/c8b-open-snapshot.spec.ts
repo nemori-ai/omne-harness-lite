@@ -55,8 +55,8 @@ describe('the record the Agent loads holds its open work only', () => {
     journal.loadLoop = async input => {
       const answer = await load(input)
       if ('ok' in answer) {
-        const finishing = answer.ok.state.kind === 'settling' || answer.ok.state.kind === 'ended'
-        if (!finishing) largest.set(round, larger(largest.get(round), heldOf(answer.ok)))
+        if (answer.ok.state.kind !== 'ended')
+          largest.set(round, larger(largest.get(round), heldOf(answer.ok)))
       }
       return answer
     }

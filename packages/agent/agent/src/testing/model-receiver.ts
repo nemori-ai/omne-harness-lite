@@ -5,7 +5,6 @@ import {
   decodeAgentInstanceId,
   decodeAgentOperationId,
   decodeInputId,
-  decodeStepId,
   type Access,
   type AgentExecutionId,
   type AgentInstanceId,
@@ -48,38 +47,16 @@ export type ModelReceiverFixture = Readonly<{
   dependencies: ModelReceiverDependencies<string>
   journal: MemoryAgentJournal<string>
 }>
-function receiverCheckpoint<C>(pending: C) {
-  return {
-    schema: testAdoption('checkpoint'),
-    definition: testAdoption('definition'),
-    step: value(decodeStepId('receiver-step')),
-    position: 'M1',
-    calls: [pending],
-    passages: [],
-    batch: null,
-    inputBatch: null,
-    requestPreparation: null,
-    compaction: null,
-    adoptedContext: null,
-    guard: null,
-    chain: null,
-    priorConditions: null,
-    currentHandoff: null,
-    replyAdmissionRead: { kind: 'unverified' as const },
-    voided: [],
-  }
-}
-
 type ModelPending = Extract<PendingCall, { kind: 'model' }>
 
-// Opens `execution` waiting at M1 on `pending`: the journal takes the call's receiving target from it.
-async function openWithPending<P>(
+// Seeds `execution` waiting on `pending`: the journal takes the call's receiving target from it.
+function openWithPending<P>(
   journal: MemoryAgentJournal<P>,
   access: Access<P>,
   execution: AgentExecutionId,
   instance: AgentInstanceId,
-  pending: ModelPending,
-): Promise<Authority> {
+  calls: readonly PendingCall[],
+): Authority {
   const message = judgeMessage({
     id: `msg_${'a'.repeat(24)}`,
     role: 'user',
@@ -101,7 +78,6 @@ async function openWithPending<P>(
     priority: 'ordinary',
   }
   const invokeEntry = { kind: 'invoke' as const, operation: open, execution, initial }
-  const checkpoint = receiverCheckpoint(pending)
   const handoff = { kind: 'input' as const, execution, entry: open, input: initial.id }
   const runtime = {
     instance,
@@ -109,39 +85,35 @@ async function openWithPending<P>(
     definition: testAdoption('definition'),
     grant: null,
   }
-  const opened = value(
-    await journal.port.open({
-      ...access,
-      execution,
-      operation: open,
-      checkpoint,
-      originals: [
-        {
-          entry: invokeEntry,
-          handoff,
-          outcome: {
-            request: {
-              kind: 'input',
-              reference: handoff,
-              entry: invokeEntry,
-              source: { kind: 'external-input', input: initial.id },
-            },
-            origin: { kind: 'invoke', ...runtime },
-            provider: testAdoption('message-handoff'),
-            qualification: testEvidence('qualification'),
-            record: testEvidence('handoff/receiver-open'),
-            decision: {
-              kind: 'prepared',
-              message: initial.content,
-              admission: testEvidence('admission/receiver-open'),
-            },
+  return journal.seed({
+    ...access,
+    execution,
+    calls,
+    originals: [
+      {
+        entry: invokeEntry,
+        handoff,
+        outcome: {
+          request: {
+            kind: 'input',
+            reference: handoff,
+            entry: invokeEntry,
+            source: { kind: 'external-input', input: initial.id },
+          },
+          origin: { kind: 'invoke', ...runtime },
+          provider: testAdoption('message-handoff'),
+          qualification: testEvidence('qualification'),
+          record: testEvidence('handoff/receiver-open'),
+          decision: {
+            kind: 'prepared',
+            message: initial.content,
+            admission: testEvidence('admission/receiver-open'),
           },
         },
-      ],
-      runtime,
-    }),
-  )
-  return opened.authority
+      },
+    ],
+    runtime,
+  }).authority
 }
 
 export type WaitingModelCall = Readonly<{
@@ -151,7 +123,7 @@ export type WaitingModelCall = Readonly<{
   admission: ModelOperationId
 }>
 
-/** An execution waiting at M1 on one Model call that `calls` admitted, with no loop: what a receiver saves a result for. */
+/** An execution waiting on one Model call that `calls` admitted, with no loop: what a receiver saves a result for. */
 export async function openWaitingModelCall<P>(
   journal: MemoryAgentJournal<P>,
   calls: Pick<ModelCalls<P>, 'admit'>,
@@ -169,7 +141,7 @@ export async function openWaitingModelCall<P>(
     fixed: testEvidence('fixed'),
     reference: mainInvocation(access.tenant, execution, step),
   }
-  const authority = await openWithPending(journal, access, execution, instance, pending)
+  const authority = openWithPending(journal, access, execution, instance, [pending])
   const { call, admission } = invocationParts(pending.reference, access.tenant)
   value(
     await calls.admit({
@@ -186,6 +158,7 @@ export async function openWaitingModelCall<P>(
 export async function assembleModelReceiverFixture(
   tenant: Access<string>['tenant'],
   entry: ReceivedEntry,
+  others: readonly PendingCall[] = [],
 ): Promise<ModelReceiverFixture> {
   const access = { tenant, principal: 'receiver-test' }
   const execution = value(decodeAgentExecutionId('receiver-fixture'))
@@ -213,7 +186,7 @@ export async function assembleModelReceiverFixture(
     reference: delivery.key.reference,
   }
   const journal = createMemoryAgentJournal<string>({ coordination: 'standalone' })
-  await openWithPending(journal, access, execution, instance, pending)
+  openWithPending(journal, access, execution, instance, [pending, ...others])
   const dependencies: ModelReceiverDependencies<string> = {
     provider: journal.provider,
     targets: journal.targets,

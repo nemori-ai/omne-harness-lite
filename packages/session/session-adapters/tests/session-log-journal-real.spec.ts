@@ -1,6 +1,5 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
-import type { AgentJournal } from '@omne-harness/agent-contract'
 import { decodeInputId } from '@omne-harness/agent-contract'
 import {
   assistantMessage,
@@ -10,6 +9,7 @@ import {
 } from '@omne-harness/session-contract/testing'
 import type { SessionEntriesObservation, WorkSnapshot } from '@omne-harness/session-contract'
 import { ok, operation, submitAcceptance } from './fixtures/common-journal.ts'
+import { sayWrite } from './fixtures/loop-writes.ts'
 import { sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
 
 const scenes: SqlScene[] = []
@@ -20,51 +20,33 @@ afterEach(async () => {
 async function opened(name: string) {
   const s = await sqlScene(name, { storage: 'real' })
   scenes.push(s)
-  return { s, open: ok(await s.view.journal.open(s.openInput)) }
+  return { s, open: ok(await s.view.loopJournal.openLoop(s.openInput)) }
 }
 
 const load = async (s: SqlScene) =>
-  ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
+  ok(await s.view.loopJournal.loadLoop({ ...s.access, execution: s.execution }))
 const work = async (s: SqlScene): Promise<WorkSnapshot> =>
   ok(await s.port.readWork(s.sessionAccess))
 
-async function messageRequest(
-  s: SqlScene,
-  authority: Parameters<AgentJournal<string>['commit']>[0]['authority'],
-): Promise<Parameters<AgentJournal<string>['commit']>[0]> {
-  const loaded = await load(s)
+// The hand-off of the message is prepared first: the append that applies it is the joint commit.
+async function messageRequest(s: SqlScene) {
   const message = assistantMessage('answer')
-  return {
-    ...s.access,
-    execution: s.execution,
-    operation: operation('message-tail'),
-    authority,
-    expected: loaded.revision,
-    checkpoint: loaded.checkpoint,
-    state: { kind: 'advancing' },
-    events: [{ kind: 'message', message, source: evidence('message-admission') }],
-    effects: [],
-    caller: {
-      kind: 'message',
-      message,
-      source: evidence('message-source'),
-      admission: evidence('message-admission'),
-    },
-    replyAdmission: null,
-    handoff: null,
-    finish: null,
-  }
+  const source = evidence('message-source')
+  return sayWrite(s, 'message-tail', message, source, evidence('message-admission'))
 }
 
 describe('the first publication point on the real sqlite-provider', () => {
   it('a message commit is one storage commit of both participants; a new provider reads the same records', async () => {
-    const { s, open } = await opened('real-first')
+    const { s } = await opened('real-first')
+    const request = await messageRequest(s)
     const before = (await work(s)).revision
     s.commits.length = 0
-    const receipt = ok(await s.view.journal.commit(await messageRequest(s, open.authority)))
+    const receipt = ok(await s.view.loopJournal.appendLoop(request))
     expect(s.commits).toEqual([['execution-record', 'session', 'session-ordinary-basis']])
     expect(Number((await work(s)).revision)).toBeGreaterThan(Number(before))
-    const reloaded = ok(await s.fresh().journal.load({ ...s.access, execution: s.execution }))
+    const reloaded = ok(
+      await s.fresh().loopJournal.loadLoop({ ...s.access, execution: s.execution }),
+    )
     expect(reloaded.revision).toBe(receipt.revision)
   })
 
@@ -90,7 +72,7 @@ describe('the first publication point on the real sqlite-provider', () => {
         },
       }),
     ).toEqual({ failure: { kind: 'denied', action: 'submit' } })
-    expect(await s.fresh().journal.load({ ...s.access, execution: s.execution })).toEqual({
+    expect(await s.fresh().loopJournal.loadLoop({ ...s.access, execution: s.execution })).toEqual({
       ok: before,
     })
   })
@@ -100,7 +82,7 @@ describe('the combination the Journal commits under', () => {
   it('a manifest digest other than the registered one is a definite failure, and nothing is written (fail closed)', async () => {
     const s = await sqlScene('real-manifest', { storage: 'real', manifest: 'b'.repeat(64) })
     scenes.push(s)
-    expect(await s.view.journal.open(s.openInput)).toMatchObject({
+    expect(await s.view.loopJournal.openLoop(s.openInput)).toMatchObject({
       failure: {
         kind: 'invalid',
         field: 'storage',
@@ -108,8 +90,8 @@ describe('the combination the Journal commits under', () => {
         disclosed: 'manifest_mismatch',
       },
     })
-    const fresh = s.fresh().journal
-    expect(await fresh.load({ ...s.access, execution: s.execution })).toMatchObject({
+    const fresh = s.fresh().loopJournal
+    expect(await fresh.loadLoop({ ...s.access, execution: s.execution })).toMatchObject({
       failure: { kind: 'denied' },
     })
   })
@@ -117,8 +99,8 @@ describe('the combination the Journal commits under', () => {
 
 describe('the later interpretation commit on the real sqlite-provider', () => {
   it('a refused interpretation keeps the Agent records and the progress; an accepted one moves only the progress', async () => {
-    const { s, open } = await opened('real-interpretation')
-    ok(await s.view.journal.commit(await messageRequest(s, open.authority)))
+    const { s } = await opened('real-interpretation')
+    ok(await s.view.loopJournal.appendLoop(await messageRequest(s)))
     const snapshot = await work(s)
     if (snapshot.run.kind !== 'active') throw new Error('active Run expected')
     ok(

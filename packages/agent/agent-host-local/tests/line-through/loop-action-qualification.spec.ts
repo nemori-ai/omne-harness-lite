@@ -10,7 +10,6 @@ import {
 import type { LoopScript } from '@omne-harness/agent-contract/testing'
 import {
   agentJournalEntriesKey,
-  agentJournalKey,
   agentLoopJournalKey,
   agentMaterialsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
@@ -67,7 +66,6 @@ async function askedAndHeld() {
   await w.until(() => asked.length === 1, 15_000)
   const input = asked[0]!
   const sources: Sources = {
-    journal: present(w.ctx.get(agentJournalKey)),
     entries: present(w.ctx.get(agentJournalEntriesKey)),
     materials: present(w.ctx.get(agentMaterialsKey)),
     loops: present(w.ctx.get(agentLoopJournalKey)),
@@ -141,15 +139,6 @@ describe('the qualification of an action a loop record asked (Agent SPEC 70, 343
       materials: { read },
       toolRequests: { describe: read },
     }
-    const refusedLoad = createAgentActionQualification<unknown>({
-      ...sources,
-      ...unread,
-      journal: { load: async () => ({ failure: { kind: 'denied', action: 'load' } }) },
-      loops: { loadLoop: read },
-    })
-    expect(await refusedLoad.qualify(input)).toEqual({
-      failure: { kind: 'denied', action: 'load' },
-    })
     const refusedRecord = createAgentActionQualification<unknown>({
       ...sources,
       ...unread,

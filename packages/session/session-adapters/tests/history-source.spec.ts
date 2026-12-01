@@ -148,7 +148,7 @@ async function world(
     readonly reconciliation = {} as SessionFaces<unknown>['reconciliation']
   }
 
-  const loaded = ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
+  const loaded = ok(await s.view.loopJournal.loadLoop({ ...s.access, execution: s.execution }))
   const head: DurableEvidence = loaded.history
   const ad04 = createSessionHistorySource({
     ...options.historyPorts,
@@ -991,8 +991,8 @@ describe('the narrow adoption source reads the a part of the session', () => {
       if (answer.kind !== 'value' || answer.value === null) throw new Error(JSON.stringify(answer))
       return answer.value
     }
-    const opened = await openHanded(s, c.journal())
-    await adopt(s, c.journal(), opened, target, '1')
+    await openHanded(s, c.ports())
+    await adopt(s, c.ports(), target, '1')
     const live = await read()
     w.provider.state.saved = live
     const before = await source()
@@ -1000,7 +1000,7 @@ describe('the narrow adoption source reads the a part of the session', () => {
       kind: 'value',
       value: { order: live.order, committed: live.fixed },
     })
-    await endAndSettle(s, c.journal(), opened)
+    await endAndSettle(s, c.ports())
     const retained = await read()
     expect(retained).toEqual(live)
     w.provider.state.saved = retained

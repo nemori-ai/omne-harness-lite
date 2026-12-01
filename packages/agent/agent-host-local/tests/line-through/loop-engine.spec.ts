@@ -17,7 +17,6 @@ import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/tes
 import { testEvidence } from '@omne-harness/agent/testing'
 import {
   agentJournalEntriesKey,
-  agentJournalKey,
   agentLoopJournalKey,
   agentMaterialsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
@@ -182,7 +181,6 @@ describe('a session that chose a loop', () => {
     async function observe(input: Admit) {
       const record = await recordOf(w)
       const qualifier = createAgentActionQualification({
-        journal: present(w.ctx.get(agentJournalKey)),
         entries: present(w.ctx.get(agentJournalEntriesKey)),
         materials: present(w.ctx.get(agentMaterialsKey)),
         loops: present(w.ctx.get(agentLoopJournalKey)),

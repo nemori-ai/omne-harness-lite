@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { EXECUTION_RECORD_HANDLERS } from '@omne-harness/session-storage-sql/participants'
 import type { JsonValue } from '@omne-harness/sql-contract'
-import { ok, operation } from './fixtures/common-journal.ts'
+import { ok } from './fixtures/common-journal.ts'
+import { takeLoop, takeWrite } from './fixtures/loop-writes.ts'
 import { handed, sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
 
 const scenes: SqlScene[] = []
@@ -33,50 +34,18 @@ function renamed(output: JsonValue, id: string): JsonValue {
 async function afterEmptyTake(name: string) {
   const s = await sqlScene(name)
   scenes.push(s)
-  const journal = s.view.journal
-  const opened = ok(await journal.open(s.openInput))
+  const opened = ok(await s.view.loopJournal.openLoop(s.openInput))
   ok(await handed(s, String(s.initial.id), opened.receipt.evidence))
-  const take = async (label: string) => {
-    const loaded = ok(await journal.load({ ...s.access, execution: s.execution }))
-    const authority = loaded.executionAttachment
-    if (authority === null) throw new Error('an active attachment is expected')
-    const page = ok(
-      await journal.inputs({
-        ...s.access,
-        execution: s.execution,
-        watermark: loaded.inputWatermark,
-      }),
-    )
-    return {
-      page,
-      commit: async () =>
-        ok(
-          await journal.commit({
-            ...s.access,
-            execution: s.execution,
-            operation: operation(label),
-            authority,
-            expected: loaded.revision,
-            checkpoint: { ...loaded.checkpoint, inputBatch: page.batch },
-            state: { kind: 'advancing' },
-            events: [{ kind: 'input-taken', batch: page.batch }],
-            effects: [],
-            caller: { kind: 'none' },
-            replyAdmission: null,
-            handoff: null,
-            finish: null,
-          }),
-        ),
-    }
-  }
-  await (await take('take-input')).commit()
-  const empty = await take('take-nothing')
-  expect(empty.page.batch.ordered).toHaveLength(0)
-  await empty.commit()
+  await takeLoop(s, 'take-input')
+  const empty = await takeWrite(s, 'take-nothing')
+  const [taken] = empty.events
+  expect(taken?.kind === 'input-taken' && taken.batch.ordered).toHaveLength(0)
+  ok(await s.view.loopJournal.appendLoop(empty))
   return s
 }
 
-const load = (s: SqlScene) => s.fresh().journal.load({ ...s.access, execution: s.execution })
+const load = (s: SqlScene) =>
+  s.fresh().loopJournal.loadLoop({ ...s.access, execution: s.execution })
 
 describe('the range of an empty batch in a rebuilt Journal copy', () => {
   it('is the range its own identity names: a copy rebuilt from the durable records loads', async () => {

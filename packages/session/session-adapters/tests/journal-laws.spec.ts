@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import type { Passage } from '@omne-harness/agent-contract'
 import { EXECUTION_BATCH_MAX_FACTS } from '@omne-harness/session-storage-sql/participants'
 import {
   BATCH_MAX_FACTS,
@@ -8,11 +7,7 @@ import {
   answer,
   batchBytes,
   batchOf,
-  blobsOf,
   bytesOf,
-  checkpointOf,
-  cursorMoved,
-  cursorOf,
   decodeRows,
   emptyExecutionView,
   emptySessionView,
@@ -21,12 +16,8 @@ import {
   fold,
   foldAll,
   foldItems,
-  modelAttempt,
-  movedMembers,
-  refOf,
   viewDigest,
   viewText,
-  voidedFacts,
   type FactBody,
   type FactRow,
   type OperationEntry,
@@ -35,26 +26,13 @@ import {
   type SessionJournalView,
   type Stamp,
 } from '../src/journal/index.ts'
-import { testCancellationPolicyInstallation } from '@omne-harness/agent-contract/testing'
 import {
-  currentObligations,
-  finishingOf,
-  obligationId,
-  settlementOf,
-} from '../src/testing/journal-finishing.ts'
-import {
-  JOURNAL_OWNER,
-  journalEvidence as journalValueEvidence,
-  revisionOf,
-} from '../src/testing/journal-values.ts'
-import {
-  checkpoint as sampleCheckpoint,
-  evidence as journalEvidence,
   ok,
   operation as journalOperation,
   scene as journalScene,
 } from './fixtures/common-journal.ts'
-import { handed, prepareEnd, take } from './fixtures/progression.ts'
+import { handed, take } from './fixtures/progression.ts'
+import { feed, finishLoop, issue } from './fixtures/loop-writes.ts'
 import { toolCall } from './fixtures/tool-call.ts'
 import { bytesOfBatches, evidence, scene } from './fixtures/journal-facts.ts'
 import { forAll, random } from './fixtures/property.ts'
@@ -609,136 +587,16 @@ describe('an open batch carries the attachment that names its Authority', () => 
   })
 })
 
-describe('cursor.moved carries the changed top-level members only; no new fact, no fact row', () => {
-  it('an unchanged checkpoint and state moves nothing and yields an envelope-only batch', () => {
-    const { log } = scene(random(41), { rounds: 1, executions: 1, finish: false })
-    const view = foldAll(log)
-    const execution = view.executions.get(log[0]!.execution)!
-    const checkpoint = sampleCheckpoint()
-    const first = cursorMoved(execution, checkpoint, { kind: 'advancing' })
-    expect(first).not.toBeNull()
-    const moved = fold(view, {
-      execution: execution.execution,
-      envelope: { op: 'exec-1/op/999/commit' as never, digest: 'd', rev: 0, gen: '1', kinds: [] },
-      facts: [first!],
-      pub: log.length + 1,
-    })
-    const again = cursorMoved(moved.executions.get(execution.execution)!, checkpoint, {
-      kind: 'advancing',
-    })
-    expect(again).toBeNull()
-    expect(batchOf(moved.executions.get(execution.execution)!, log[0]!.envelope, [])).toEqual({
-      execution: execution.execution,
-      envelope: log[0]!.envelope,
-      facts: [],
-    })
-  })
+const SCHEMA = { owner: 'laws', name: 'tool-account', revision: '1', digest: 'laws:tool-account' }
 
-  it('moving one member writes that member alone, as a reference when it carries content', () => {
-    const before = cursorOf(sampleCheckpoint(), { kind: 'advancing' })
-    const after = cursorOf(
-      { ...sampleCheckpoint(), position: 'M0', calls: [{ kind: 'model' } as never] },
-      { kind: 'advancing' },
-    )
-    const moved = movedMembers(before, after)
-    // What the checkpoint holds is not a member of the cursor: it changes in facts of its own.
-    expect(Object.keys(moved).sort()).toEqual(['calls', 'position'])
-    expect(moved.calls).toEqual(refOf([{ kind: 'model' }]))
-    expect(bytesOf(moved)).toBeLessThan(256)
-  })
-
-  it('each extension call is its own block that refers to its declaration: a change of one call writes the block of that call and the index, and no other call', () => {
-    const declaration = {
-      name: 'observe',
-      position: 'execution_started' as const,
-      power: 'observe' as const,
-      implementation: { kind: 'builtin' as const, builtinName: 'observe-builtin' },
-    }
-    const call = (id: string, ordinal: number) =>
-      ({
-        id,
-        position: 'execution_started',
-        dimension: null,
-        purpose: null,
-        action: null,
-        ordinal,
-        declaration,
-        implementation: sampleCheckpoint().schema,
-        input: evidence(`${id}-input`),
-        effective: evidence(`${id}-effective`),
-        operations: [],
-        progress: { kind: 'requested', mode: { kind: 'fresh' } },
-      }) as never as Passage
-    const first = call('pass/0', 0)
-    const second = call('pass/1', 1)
-    const before = { ...sampleCheckpoint(), passages: [first, second] }
-    const resolved = {
-      ...second,
-      progress: {
-        kind: 'resolved' as const,
-        rounds: [],
-        conclusion: { kind: 'observed' } as never,
-      },
-    }
-    const after = { ...before, passages: [first, resolved] }
-    const held = new Map(blobsOf(before))
-    const written = blobsOf(after).filter(([digest]) => !held.has(digest))
-    const was = cursorOf(before, { kind: 'advancing' })
-    const members = cursorOf(after, { kind: 'advancing' })
-    const calls = written.filter(([digest]) => digest !== members.passages.digest)
-    const index = new Map(written).get(members.passages.digest) as unknown[]
-    expect(index).toHaveLength(2)
-    expect(index[0]).toEqual((held.get(was.passages.digest) as unknown[])[0])
-    expect(calls).toHaveLength(1)
-    expect(calls[0]![1]).toMatchObject({ id: 'pass/1', progress: { kind: 'resolved' } })
-    expect(JSON.stringify(written)).not.toContain('observe-builtin')
-    expect(bytesOf(movedMembers(was, members))).toBeLessThan(256)
-    const read = checkpointOf(
-      { cursor: members, steps: [], voided: [] },
-      new Map([...held, ...written]),
-    )
-    expect(read.passages).toEqual(after.passages)
-    expect(
-      [...held.values()].filter(value => JSON.stringify(value).includes('observe-builtin')),
-    ).toHaveLength(1)
-  })
-})
-
-type JournalScene = Awaited<ReturnType<typeof journalScene>>
-
-const loadOf = async (s: JournalScene) =>
-  ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
-
+// Tool calls issued one by one, each answered with the account Tool delivered.
 async function withToolCalls(name: string, calls: number) {
   const s = await journalScene(name)
   ok(await handed(s))
   await take(s)
   for (let index = 0; index < calls; index += 1) {
     const tool = toolCall(s.access.tenant, `call-${index}`)
-    const loaded = await loadOf(s)
-    ok(
-      await s.view.journal.commit({
-        ...s.access,
-        execution: s.execution,
-        operation: journalOperation(`intent-${index}`),
-        authority: loaded.executionAttachment ?? s.opened.authority,
-        expected: loaded.revision,
-        checkpoint: { ...loaded.checkpoint, batch: tool.batch },
-        state: { kind: 'advancing' },
-        events: [],
-        effects: [
-          {
-            action: tool.pending.action,
-            pending: tool.pending,
-            authority: loaded.executionAttachment ?? s.opened.authority,
-          },
-        ],
-        caller: { kind: 'none' },
-        replyAdmission: null,
-        handoff: null,
-        finish: null,
-      }),
-    )
+    await issue(s, `intent-${index}`, [tool.pending])
     const { material: _material, ...entry } = tool.entry
     ok(
       await s.view.received.commit({
@@ -748,68 +606,20 @@ async function withToolCalls(name: string, calls: number) {
         entry,
         material: {
           kind: 'facts' as const,
-          schema: loaded.checkpoint.schema,
+          schema: SCHEMA,
           value: { kind: 'string' as const, value: `complete Tool account ${index}` },
         },
       }),
     )
+    ok(await feed(s, `fed-${index}`, tool.pending))
   }
   return s
 }
 
-function batchNamed(s: JournalScene, name: string): PublishedBatch {
-  const found = s.view.controls
-    .facts()
-    .log.find(batch => batch.envelope.op === journalOperation(name))
-  if (found === undefined) throw new Error(`no batch of ${name}`)
-  return found
-}
-
-async function finished(calls: number, options: { reissue?: boolean } = {}) {
+async function finished(calls: number) {
   const s = await withToolCalls(`finish-${calls}`, calls)
-  let ready = await prepareEnd(s)
-  if (ready.state.kind !== 'settling') throw new Error('settling expected')
-  let reissued: PublishedBatch | null = null
-  if (options.reissue === true) {
-    ok(
-      await s.view.journal.prepareFinish({
-        ...s.access,
-        execution: s.execution,
-        operation: journalOperation('end-prepare-again'),
-        authorization: {
-          kind: 'advancement',
-          authority: ready.executionAttachment ?? s.opened.authority,
-        },
-        expected: ready.revision,
-        candidate: ready.state.intent.candidate,
-      }),
-    )
-    reissued = batchNamed(s, 'end-prepare-again')
-    ready = await loadOf(s)
-    if (ready.state.kind !== 'settling') throw new Error('settling expected')
-  }
-  const items = ready.finishObligations?.items ?? []
-  const ended = ok(
-    await s.view.journal.tryFinish({
-      ...s.access,
-      execution: s.execution,
-      operation: journalOperation('end'),
-      expected: ready.revision,
-      authorization: {
-        kind: 'advancement',
-        authority: ready.executionAttachment ?? s.opened.authority,
-      },
-      intent: ready.state.intent,
-    }),
-  )
-  if (ended.kind !== 'ended') throw new Error(`ended expected, got ${JSON.stringify(ended)}`)
-  return {
-    items,
-    prepared: batchNamed(s, 'end-prepare'),
-    reissued,
-    ended: batchNamed(s, 'end'),
-    log: s.view.controls.facts().log,
-  }
+  ok(await finishLoop(s, 'end'))
+  return { log: s.view.controls.facts().log }
 }
 
 describe('a control stage the execution already reached projects no second event', () => {
@@ -851,281 +661,5 @@ describe('no event after the execution ended, as the writer appends none', () =>
     const events = after.executions.get(received.execution)?.events ?? []
     expect(events.at(-1)?.kind).toBe('ended')
     expect(events).toEqual(before.executions.get(received.execution)?.events)
-  })
-})
-
-describe('the issue of obligations does not grow with the Tool calls', () => {
-  it('after 150 Tool calls prepareFinish succeeds, its batch is the size it is after 1, and the end batch too', async () => {
-    const small = await finished(1)
-    const large = await finished(150)
-    expect(large.ended.facts.map(fact => fact.kind)).toEqual(['finish.ended'])
-    expect(Math.abs(batchBytes(large.ended) - batchBytes(small.ended))).toBeLessThanOrEqual(8)
-    expect(large.items.length).toBeGreaterThan(150)
-    expect(large.prepared.facts.map(fact => fact.kind)).toEqual(
-      small.prepared.facts.map(fact => fact.kind),
-    )
-    expect(Math.abs(batchBytes(large.prepared) - batchBytes(small.prepared))).toBeLessThanOrEqual(
-      16,
-    )
-    const perItem = 1024
-    const facts = large.log.flatMap(batch =>
-      batch.facts.filter(fact => fact.kind === 'finish.obligation'),
-    )
-    expect(facts.length).toBeGreaterThanOrEqual(large.items.length - small.items.length)
-    for (const fact of facts) expect(bytesOf(fact)).toBeLessThanOrEqual(perItem)
-    const biggest = Math.max(...large.items.map(item => bytesOf(item)))
-    expect(Math.max(...facts.map(fact => bytesOf(fact)))).toBeLessThan(biggest)
-  })
-
-  it('a second issue for the same candidate appends the close alone: no unchanged obligation again', async () => {
-    const run = await finished(3, { reissue: true })
-    expect(run.reissued!.facts.map(fact => fact.kind)).toEqual(['finish.obligations'])
-  })
-
-  it('past the batch bound (260 calls) the issue still succeeds; written whole it would be refused', async () => {
-    const large = await finished(260)
-    expect(large.items.length + 1).toBeGreaterThan(BATCH_MAX_FACTS)
-    expect(large.prepared.facts.length).toBeLessThan(8)
-    const whole: FactBody[] = large.items.map(item => ({
-      kind: 'finish.obligation',
-      id: obligationId(item),
-      category: item.kind,
-      item: refOf(item),
-      settled: item.disposition.kind === 'settled',
-    }))
-    expect(whole.length + 1).toBeGreaterThan(BATCH_MAX_FACTS)
-    expect(
-      encodeBatch(scope, 1, 0, {
-        execution: large.ended.execution,
-        envelope: large.ended.envelope,
-        facts: whole,
-      }),
-    ).toMatchObject({ failure: { kind: 'too-many' } })
-  }, 30_000)
-})
-
-describe('the finishing records are the projection of the folded facts', () => {
-  it('a cancellation route rebuilt from the view and the blocks is the settlement and the list that load answers', async () => {
-    const s = await journalScene('projection')
-    ok(await handed(s))
-    await take(s)
-    const control = journalOperation('cancel-1')
-    ok(
-      await s.view.journal.control({
-        ...s.access,
-        execution: s.execution,
-        operation: control,
-        command: { kind: 'cancel', reason: journalEvidence('cancel') },
-      }),
-    )
-    ok(
-      await s.view.journal.recordControl({
-        ...s.access,
-        execution: s.execution,
-        operation: journalOperation('intent-cancel'),
-        target: control,
-        stage: 'intent-established',
-        state: 'reached',
-        source: journalEvidence('intent'),
-      }),
-    )
-    const common = async (name: string) => {
-      const snapshot = await loadOf(s)
-      const record = snapshot.controls.find(item => item.operation === control)!
-      return {
-        ...s.access,
-        execution: s.execution,
-        operation: journalOperation(name),
-        authorization: {
-          kind: 'cancel' as const,
-          control,
-          source: record.stages.accepted.source,
-        },
-        expected: snapshot.revision,
-        installation: testCancellationPolicyInstallation.record,
-      }
-    }
-    ok(
-      await s.view.journal.commitSettlement({
-        ...(await common('establish')),
-        kind: 'establish-cancellation',
-        predecessor: null,
-      }),
-    )
-    const established = await loadOf(s)
-    const route = established.settlement.route!
-    ok(
-      await s.view.journal.commitSettlement({
-        ...(await common('judge')),
-        kind: 'judge-cancellation',
-        candidate: route.candidate,
-        route: route.record,
-      }),
-    )
-    const before = await common('prepare')
-    ok(
-      await s.view.journal.prepareFinish({
-        ...s.access,
-        execution: s.execution,
-        operation: journalOperation('prepare'),
-        authorization: before.authorization,
-        expected: before.expected,
-        candidate: route.candidate,
-      }),
-    )
-    const snapshot = await loadOf(s)
-    const { view, blobs, namespace } = s.view.controls.facts()
-    const execution = view.executions.get(s.execution)!
-    const projected = finishingOf(execution, blobs, {
-      receipt: stamp => ({
-        operation: stamp.op,
-        execution: s.execution,
-        revision: revisionOf(stamp.revision),
-        evidence: {
-          owner: JOURNAL_OWNER,
-          record: `${namespace}/${s.execution}/pub/${stamp.pub}`,
-          revision: String(stamp.revision),
-          digest: stamp.digest,
-        },
-        state: 'applied',
-      }),
-      checkpoint: (candidate, revision) =>
-        journalValueEvidence(
-          `${namespace}/${s.execution}/candidate/${candidate}/checkpoint`,
-          revision,
-        ),
-    })
-    expect(snapshot.settlement.judgments).toHaveLength(1)
-    expect(settlementOf(projected)).toEqual(snapshot.settlement)
-    expect(currentObligations(projected)).toEqual(snapshot.finishObligations)
-    const candidate = execution.finish.candidates[0]!
-    expect(candidate).not.toHaveProperty('checkpoint')
-    const cursor = blobs.get(candidate.cursor.digest) as { members: Record<string, unknown> }
-    expect(cursor.members['calls']).toEqual(refOf(snapshot.checkpoint.calls))
-    expect(cursor.members['passages']).toEqual(refOf([]))
-  })
-})
-
-describe('the checkpoint of a folded view takes the input batch and the voided intents from their facts', () => {
-  function voidedScene(
-    cause: 'not-accepted' | 'lost' = 'not-accepted',
-    later: readonly FactBody[] = [],
-  ) {
-    for (let seed = 1; seed < 200; seed += 1) {
-      const { log } = scene(random(seed), { rounds: 1, executions: 1, finish: false })
-      if (!log.some(batch => batch.facts.some(fact => fact.kind === 'intent.voided'))) continue
-      const caused = log.map((batch, index) => ({
-        ...batch,
-        facts: [
-          ...batch.facts.map(fact =>
-            fact.kind === 'intent.voided' && fact.intent === 'model' ? { ...fact, cause } : fact,
-          ),
-          ...(index === log.length - 1 ? later : []),
-        ],
-      }))
-      return foldAll(caused).executions.get(log[0]!.execution)!
-    }
-    throw new Error('no seed below 200 voids a request')
-  }
-
-  it('reads inputBatch from step.begun and voided from intent.voided with its call.intended', () => {
-    const execution = voidedScene()
-    const begun = execution.steps.at(-1)!
-    const request = execution.requests.find(item => item.voided !== null)!
-    // The step has moved on from the voided call: its intent has closed, the voiding names it.
-    const intent = execution.voided.find(
-      item => item.intent === 'model' && item.reference === request.reference,
-    )!
-    const checkpoint = {
-      ...sampleCheckpoint(),
-      step: begun.step,
-      inputBatch: begun.batch,
-      voided: [
-        {
-          kind: 'model' as const,
-          step: request.step,
-          action: intent.action,
-          reference: request.reference,
-          cause: 'not-accepted' as const,
-          basis: request.voided!.basis,
-        },
-      ],
-    }
-    const cursor = cursorOf(checkpoint, { kind: 'advancing' })
-    expect(cursor.inputBatch).toBe(begun.batch.id)
-    expect(JSON.stringify(cursor)).not.toContain('voided')
-    const blobs = new Map(blobsOf(checkpoint))
-    expect(checkpointOf({ ...execution, cursor }, blobs)).toEqual({
-      ...checkpoint,
-      adoptedRequest: null,
-    })
-  })
-
-  it('keeps the cause of a voided intent: a lost call folds and reads back as lost', () => {
-    const execution = voidedScene('lost')
-    const begun = execution.steps.at(-1)!
-    const request = execution.requests.find(item => item.voided !== null)!
-    expect(request.voided?.cause).toBe('lost')
-    expect(execution.adopted?.reference).not.toBe(request.reference)
-    const checkpoint = { ...sampleCheckpoint(), step: begun.step, inputBatch: begun.batch }
-    const cursor = cursorOf(checkpoint, { kind: 'advancing' })
-    const read = checkpointOf({ ...execution, cursor }, new Map(blobsOf(checkpoint)))
-    expect(read.voided).toEqual([
-      expect.objectContaining({
-        reference: request.reference,
-        cause: 'lost',
-        basis: request.voided?.basis,
-      }),
-    ])
-  })
-
-  it('a voided Tool intent folds beside the requests and reads back by its action, in voiding order', () => {
-    const execution = voidedScene()
-    const begun = execution.steps.at(-1)!
-    const refused = {
-      kind: 'tool' as const,
-      step: begun.step,
-      action: [...execution.intents.keys()][0]!,
-      cause: 'not-accepted' as const,
-      basis: evidence('tool/refused'),
-    }
-    const { facts, events } = voidedFacts(execution, [refused]) ?? { facts: [], events: [] }
-    expect(facts).toEqual([
-      {
-        kind: 'intent.voided',
-        intent: 'tool',
-        step: refused.step,
-        action: refused.action,
-        consumption: execution.intents.get(refused.action)?.pending.consumption,
-        cause: 'not-accepted',
-        basis: refused.basis,
-      },
-    ])
-    expect(events).toEqual([
-      {
-        kind: 'voided',
-        consumption: facts[0]?.consumption,
-        cause: 'not-accepted',
-        basis: refused.basis,
-      },
-    ])
-    const after = voidedScene('not-accepted', facts)
-    expect(after.adopted).toEqual(execution.adopted)
-    expect(after.requests).toEqual(execution.requests)
-    const checkpoint = { ...sampleCheckpoint(), step: begun.step, inputBatch: begun.batch }
-    const cursor = cursorOf(checkpoint, { kind: 'advancing' })
-    const read = checkpointOf({ ...after, cursor }, new Map(blobsOf(checkpoint)))
-    expect(read.voided.map(item => item.kind)).toEqual(['model', 'tool'])
-    expect(read.voided[1]).toEqual(refused)
-    expect(modelAttempt({ step: begun.step, voided: read.voided })).toBe(1)
-  })
-
-  it('negative control: a batch without its step.begun throws', () => {
-    const execution = voidedScene()
-    const begun = execution.steps.at(-1)!
-    const checkpoint = { ...sampleCheckpoint(), step: begun.step, inputBatch: begun.batch }
-    const cursor = cursorOf(checkpoint, { kind: 'advancing' })
-    const blobs = new Map(blobsOf(checkpoint))
-    expect(() => checkpointOf({ ...execution, cursor, steps: [] }, blobs)).toThrow(/step\.begun/)
   })
 })

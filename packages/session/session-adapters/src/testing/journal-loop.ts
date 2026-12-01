@@ -16,8 +16,6 @@ import {
   type ExecutionMutation,
   type ExecutionState,
   type Failure,
-  type FailureCandidate,
-  type FinishIntent,
   type InputBatch,
   type LoopJournalCommit,
   type LoopJournalOpen,
@@ -41,7 +39,7 @@ import type { ExecutionView } from '../journal/view.ts'
 import { eventFacts, intendedFacts } from './commit-steps.ts'
 import { loopStep } from './execution-progress.ts'
 import { copy, invalid } from './journal-handoff-checks.ts'
-import type { NewBindings } from './journal-receiving.ts'
+import type { NewBindings } from './binding-targets.ts'
 import { storedLoopEntry } from '../journal/loop-entries.ts'
 import { openedBlobs, openedFacts } from './journal-open.ts'
 import { openLoopKey, revisionOf, semanticKey } from './journal-values.ts'
@@ -59,8 +57,6 @@ import type {
   LoopProgress,
   MemoryExecution,
 } from './journal.ts'
-
-// The writer of a loop execution: it opens with the adoption, appends entries and reads them back.
 
 type Opened = Readonly<{ receipt: CommandReceipt; authority: Authority }>
 
@@ -111,7 +107,7 @@ export type LoopHooks<P> = Readonly<{
   participation(kind: JointCommitKind): Attempt<CommandReceipt> | undefined
   participates(kind: JointCommitKind): boolean
   receiving: Readonly<{
-    newBindings(execution: MemoryExecution, instance: Authority['instance']): NewBindings
+    newBindings(execution: LoopExecution, instance: Authority['instance']): NewBindings
     applyBindings(execution: MemoryExecution, bound: NewBindings): void
   }>
   retained(received: DurableEvidence): Stored | undefined
@@ -318,9 +314,9 @@ function standing<P>(
   const original = hooks.recognized<CommandReceipt>(input, key)
   if (original !== undefined) return { kind: 'answer', value: original }
   const observes = observesEnd(input)
-  if (execution.state.kind === 'ended' && !observes) return refusal({ kind: 'terminal' })
   if (!hooks.holds(execution, input.authority) && !closesCancel(execution, input) && !observes)
     return refusal({ kind: 'stale-advance' })
+  if (execution.state.kind === 'ended' && !observes) return refusal({ kind: 'terminal' })
   return observes || input.expected === revisionOf(execution.revision)
     ? undefined
     : refusal({ kind: 'changed' })
@@ -529,11 +525,11 @@ function batched<P>(
       for (const entry of judge.entries) {
         if (entry.kind !== 'voided') continue
         execution.effects = execution.effects.filter(effect => effect.action !== entry.action)
-        execution.finishing.effectOperations.delete(entry.action)
+        execution.effectOperations.delete(entry.action)
       }
       for (const effect of judge.added) {
         execution.effects.push(copy(effect))
-        execution.finishing.effectOperations.set(effect.action, input.operation)
+        execution.effectOperations.set(effect.action, input.operation)
       }
       for (const effect of [...judge.accepted, ...judge.released]) {
         const at = execution.effects.findIndex(existing => existing.action === effect.action)
@@ -572,24 +568,6 @@ const failureOf = (loop: LoopExecution['loop']) => {
     : null
 }
 
-function loopFailureOf(
-  loop: LoopExecution['loop'],
-  source: DurableEvidence,
-): FailureCandidate | null {
-  const failure = failureOf(loop)
-  if (failure?.kind !== 'node-failed') return null
-  return {
-    kind: failure.kind,
-    node: `loop:${loop.view.adoption.name}`,
-    category: failure.category,
-    failureKind: failure.failureKind,
-    ...(failure.diagnostic === '' ? {} : { diagnostic: failure.diagnostic }),
-    step: null,
-    at: failure.at,
-    source: copy(source),
-  }
-}
-
 export function loopRunFailureOf(loop: LoopExecution['loop']): RunFailure | null {
   const failure = failureOf(loop)
   if (failure === null) return null
@@ -621,29 +599,7 @@ export function loopRunFailureOf(loop: LoopExecution['loop']): RunFailure | null
   }
 }
 
-function intent<P>(
-  hooks: LoopHooks<P>,
-  execution: LoopExecution,
-): Outcome<FinishIntent | null, Failure> {
-  const ended = hooks.viewOf(execution.id).finish.ended
-  if (ended === null || execution.loop.view.state.kind !== 'finished') return succeed(null)
-  if (ended.candidate === null) return fail(hooks.damaged('a loop execution ended by no operation'))
-  const failure = loopFailureOf(execution.loop, ended.disposition)
-  return succeed({
-    candidate: ended.candidate,
-    conclusion: copy(ended.conclusion),
-    inputWatermark: hooks.watermarkOf(execution),
-    obligations: null,
-    beforeTerminal: null,
-    failure,
-  })
-}
-
-function stateOf(execution: LoopExecution): ExecutionState {
-  const { state } = execution
-  if (state.kind === 'settling') throw new TypeError(`loop execution ${execution.id} is settling`)
-  return copy(state)
-}
+const stateOf = (execution: LoopExecution): ExecutionState => copy(execution.state)
 
 export function createLoopJournal<P>(hooks: LoopHooks<P>) {
   const port: AgentLoopJournal<P> = {
@@ -727,5 +683,5 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
     },
   }
 
-  return { port, intent: (execution: LoopExecution) => intent(hooks, execution) }
+  return { port }
 }

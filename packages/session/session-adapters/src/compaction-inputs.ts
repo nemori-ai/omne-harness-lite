@@ -19,7 +19,7 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { canonical } from './testing/canonical.ts'
 
-export type CompactionInputBlob = Readonly<{
+type CompactionInputBlob = Readonly<{
   digest: string
   payload: string
   history?: Readonly<{ entry: string; epoch: string }>

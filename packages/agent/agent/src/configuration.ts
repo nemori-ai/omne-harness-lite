@@ -33,7 +33,7 @@ const NON_NEGATIVE = ['denialBackoffMs'] as const
 const invalid = (field: string, reason: string): Failure => ({ kind: 'invalid', field, reason })
 
 // Fifty steps of the official loop at four calls a step: take, model, act, batch_ready.
-export const DEFAULT_MAX_LOOP_CALLS = 200
+const DEFAULT_MAX_LOOP_CALLS = 200
 
 export function maxLoopCallsOf(configuration: Pick<AgentConfiguration, 'maxLoopCalls'>): number {
   return configuration.maxLoopCalls ?? DEFAULT_MAX_LOOP_CALLS

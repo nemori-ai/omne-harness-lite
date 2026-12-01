@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { createTestAgentDependencies } from '@omne-harness/agent/testing'
-import { failure, load, ok, open, tenantA } from './journal-support.ts'
+import { failure, ok, seed, tenantA } from './journal-support.ts'
 
 it('assembles all 20 dependencies with registration null', () => {
   const { dependencies, durability } = createTestAgentDependencies<string>()
@@ -37,24 +37,14 @@ it('gives the Journal options to the memory Journal and shares no state between 
   const first = createTestAgentDependencies<string>({ journal: { participants: ['message'] } })
   const second = createTestAgentDependencies<string>()
   expect([...first.dependencies.journal.capabilities.participants]).toEqual(['message'])
-  const opened = await open(first.dependencies.journal)
-  ok(
-    await first.dependencies.journal.load({
-      principal: 'alice',
-      tenant: tenantA,
-      execution: opened.execution,
-    }),
-  )
+  const opened = seed(first.controls.journal)
+  const read = { principal: 'alice', tenant: tenantA, execution: opened.execution }
+  ok(await first.dependencies.journal.output.read({ ...read, after: null, limit: 10 }))
   expect(
-    failure(
-      await second.dependencies.journal.load({
-        principal: 'alice',
-        tenant: tenantA,
-        execution: opened.execution,
-      }),
-    ).kind,
+    failure(await second.dependencies.journal.output.read({ ...read, after: null, limit: 10 }))
+      .kind,
   ).toBe('denied')
-  expect((await load(first.dependencies.journal, opened.execution)).revision).toBe(
+  expect(first.controls.journal.view(opened.execution, tenantA)?.revision).toBe(
     opened.receipt.revision,
   )
 })

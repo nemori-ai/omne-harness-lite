@@ -8,10 +8,9 @@ import {
   acceptedInput,
   evidence,
   execution,
-  load,
   ok,
-  open,
   operation,
+  seed,
   type Principal,
 } from './journal-support.ts'
 
@@ -19,7 +18,7 @@ import {
 // the test journal with no loop and no runtime; `over` is what the execution record reads as ended.
 async function opened() {
   const { dependencies, controls } = createTestAgentDependencies<Principal>()
-  await open(dependencies.journal)
+  seed(controls.journal)
   const prepares: Parameters<MessageHandoff<Principal>['prepare']>[0][] = []
   const handoff: MessageHandoff<Principal> = {
     ...dependencies.handoff,
@@ -40,9 +39,11 @@ async function opened() {
   return { dependencies, controls, prepares, state, submit, ports, ended }
 }
 
-const snapshot = (
-  dependencies: ReturnType<typeof createTestAgentDependencies<Principal>>['dependencies'],
-) => load(dependencies.journal, execution())
+function snapshot(controls: ReturnType<typeof createTestAgentDependencies<Principal>>['controls']) {
+  const found = controls.journal.view(execution(), access.tenant)
+  if (found === undefined) throw new Error('the seeded execution is missing')
+  return found
+}
 
 const taken = (events: readonly AgentEvent[]) =>
   events.filter(event => event.body.kind === 'input-taken').length
@@ -68,8 +69,8 @@ function rejectingPrepare(input: Parameters<MessageHandoff<Principal>['prepare']
 
 describe('a later input into an execution', () => {
   it('is saved with the watermark in one revision, with no runtime: the attachment and the state stay, no input is taken', async () => {
-    const { dependencies, submit } = await opened()
-    const before = await snapshot(dependencies)
+    const { dependencies, controls, submit } = await opened()
+    const before = snapshot(controls)
     const events = async () => {
       const read = ok(
         await dependencies.journal.output.read({
@@ -91,7 +92,7 @@ describe('a later input into an execution', () => {
       execution: execution(),
       state: 'accepted',
     })
-    const after = await snapshot(dependencies)
+    const after = snapshot(controls)
     expect(Number(after.revision)).toBe(Number(before.revision) + 1)
     expect(after.executionAttachment).toEqual(before.executionAttachment)
     expect(after.state).toEqual(before.state)
@@ -107,9 +108,9 @@ describe('a later input into an execution', () => {
   })
 
   it('answers the original receipt to the same operation and to a new operation with the same input, and conflict to other content', async () => {
-    const { dependencies, submit } = await opened()
+    const { controls, submit } = await opened()
     const first = ok(await submit('submit-2'))
-    const accepted = await snapshot(dependencies)
+    const accepted = snapshot(controls)
 
     expect(ok(await submit('submit-2'))).toEqual(first)
     expect(ok(await submit('submit-2b'))).toMatchObject({
@@ -119,7 +120,7 @@ describe('a later input into an execution', () => {
     expect(await submit('submit-2c', acceptedInput('input-2', 'other text'))).toEqual(
       fail({ kind: 'conflict', operation: operation('submit-2c') }),
     )
-    expect((await snapshot(dependencies)).revision).toBe(accepted.revision)
+    expect(snapshot(controls).revision).toBe(accepted.revision)
   })
 
   it('after the end answers terminal to a new input without asking admission, and still the original receipt to an operation that succeeded before', async () => {
@@ -134,8 +135,8 @@ describe('a later input into an execution', () => {
   })
 
   it('that admission rejects answers invalid value with the reason, saves nothing, and answers the same to a retry', async () => {
-    const { dependencies, controls, submit } = await opened()
-    const before = await snapshot(dependencies)
+    const { controls, submit } = await opened()
+    const before = snapshot(controls)
     controls.handoff.prepare.always(rejectingPrepare)
 
     const refused = await submit('submit-2')
@@ -149,7 +150,7 @@ describe('a later input into an execution', () => {
       }),
     )
     expect(await submit('submit-2')).toEqual(refused)
-    expect((await snapshot(dependencies)).revision).toBe(before.revision)
+    expect(snapshot(controls).revision).toBe(before.revision)
   })
 
   it('asks message admission with its submit entry: Ki is the execution, the operation and the input', async () => {
@@ -183,8 +184,8 @@ describe('a later input into an execution', () => {
   })
 
   it('hands on a failure of message admission and of the end read, and saves nothing', async () => {
-    const { dependencies, controls, state, submit } = await opened()
-    const before = await snapshot(dependencies)
+    const { controls, state, submit } = await opened()
+    const before = snapshot(controls)
     const busy = fail({ kind: 'unavailable', owner: 'handoff', diagnostic: 'busy' } as const)
     controls.handoff.prepare.always(() => busy)
     expect(await submit('submit-2')).toEqual(busy)
@@ -192,7 +193,7 @@ describe('a later input into an execution', () => {
     const down = fail({ kind: 'unavailable', owner: 'journal', diagnostic: 'down' } as const)
     state.read = down
     expect(await submit('submit-3', acceptedInput('input-3'))).toEqual(down)
-    expect((await snapshot(dependencies)).revision).toBe(before.revision)
+    expect(snapshot(controls).revision).toBe(before.revision)
   })
 
   it('answers commit-unknown for its own operation when the journal submit throws', async () => {

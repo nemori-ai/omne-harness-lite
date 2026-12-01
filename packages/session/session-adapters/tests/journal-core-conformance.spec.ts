@@ -1,51 +1,26 @@
 import { describe, it } from 'vitest'
+import { foldLoopRecord, type LoopRecordEntry } from '@omne-harness/agent-contract'
 import {
   agentJournalCoreConformance,
-  testCancellationPolicyInstallation,
   type AgentJournalCoreFixture,
-  type AgentJournalCoreOpenOptions,
+  type AgentJournalCoreJournal,
   type AgentJournalCoreOpened,
-  type AgentJournalReplyAdmissionControls,
-  type TestHostRecord,
 } from '@omne-harness/agent-contract/testing'
 import { memoryOtherAccess, operationId } from '@omne-harness/session-contract/testing'
 import { scene, ok, operation, evidence, instance } from './fixtures/common-journal.ts'
 import { accept, handed } from './fixtures/progression.ts'
 import { toolCall } from './fixtures/tool-call.ts'
 
-const SETTLEMENT_QUALIFICATIONS: readonly string[] = ['settle', 'migrate-cancellation', 'reconcile']
+const fixture: AgentJournalCoreFixture<string> = { open: name => openScene(name) }
 
-const READS: readonly string[] = ['load', 'readReplyAdmissions', 'query']
-
-const fixture: AgentJournalCoreFixture<string> = {
-  open: (name, options = {}) => openScene(name, options, 'own'),
-}
-
-async function openScene(
-  name: string,
-  options: AgentJournalCoreOpenOptions,
-  tenant: 'own' | 'other',
-): Promise<AgentJournalCoreOpened<string>> {
-  const hostRecords = new Map<string, TestHostRecord>()
-  const installed = options.cancellationPolicy !== 'absent'
-  const held = new Set<string>(SETTLEMENT_QUALIFICATIONS)
-  const reading = { allowed: true }
-  const s = await scene(
-    `core-${name}`,
-    undefined,
-    {
-      agent: action =>
-        (!SETTLEMENT_QUALIFICATIONS.includes(action) || held.has(action)) &&
-        (!READS.includes(action) || reading.allowed),
-      session: true,
-    },
-    { cancellationPolicy: installed ? 'installed' : 'absent', hostRecords },
-    tenant,
-  )
+async function openScene(name: string): Promise<AgentJournalCoreOpened<string>> {
+  const s = await scene(`core-${name}`)
   ok(await handed(s))
+  const at = { ...s.access, execution: s.execution }
   const handedOver = new Set<string>()
-  const journal: typeof s.view.journal = {
+  const journal: AgentJournalCoreJournal<string> = {
     ...s.view.journal,
+    ...s.view.loopJournal,
     async submit(input) {
       const answered = await s.view.journal.submit(input)
       if (
@@ -59,64 +34,39 @@ async function openScene(
       return answered
     },
   }
-  const admissions = s.view.controls.replyAdmissions
-  const replyAdmissions: AgentJournalReplyAdmissionControls<string> = {
-    seed: async count => {
-      if (!admissions.seed(s.execution, count, s.access.tenant))
-        throw new Error('the facts could not be seeded')
-    },
-    damage: async damage => {
-      if (!admissions.damage(s.execution, damage, s.access.tenant))
-        throw new Error(`the damage ${JSON.stringify(damage)} names nothing`)
-    },
-    limitPages: limits => admissions.limitPages(limits),
-    statistics: () => admissions.statistics(),
-    changeRule: async (rule, conversion) => {
-      if (!admissions.changeRule(s.execution, rule, conversion, s.access.tenant))
-        throw new Error('the rule could not be changed')
-    },
-    readable: allowed => {
-      reading.allowed = allowed
-    },
-    sibling: async label => fixture.open(`${name}-${label}`.slice(0, 48)),
-    foreign: async label => openScene(`${name}-${label}`.slice(0, 48), {}, 'other'),
-  }
   return {
-    replyAdmissions,
     journal,
     access: s.access,
     otherAccess: memoryOtherAccess('intruder', `core-${name}`),
     execution: s.execution,
     receipt: s.opened.receipt,
     authority: s.opened.authority,
-    checkpoint: s.checkpoint,
-    installation: installed ? testCancellationPolicyInstallation : null,
-    hostRecord: async record => {
-      const source = evidence(`host/${hostRecords.size + 1}/${record.kind}`)
-      hostRecords.set(source.record, record)
-      return source
-    },
     acceptInput: label => accept(s, `input-${label}`),
+    // A tool call issued with its effect: its placeholder result goes to custody.
     produceResult: async label => {
       const tool = toolCall(s.access.tenant, label)
-      const loaded = ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
-      const attachment = loaded.executionAttachment
-      if (attachment === null) throw new Error('an active attachment is expected')
+      const record = ok(await s.view.loopJournal.loadLoop(at))
+      const authority = record.executionAttachment
+      if (authority === null) throw new Error('an active attachment is expected')
+      const call = ok(foldLoopRecord(record.entries)).calls.length + 1
+      const target = { kind: 'tool' as const, tool: 'tool', action: tool.pending.action }
+      const point = { call, point: 'before_action', action: null } as const
+      const issued: LoopRecordEntry[] = [
+        { kind: 'asked', call, target, request: null },
+        { kind: 'agent-pass', ...point, chain: [] },
+        { kind: 'agent-passed', ...point, outcome: 'go', effect: null },
+        { kind: 'issued', call, target },
+      ]
       ok(
-        await s.view.journal.commit({
-          ...s.access,
-          execution: s.execution,
-          operation: operation(`pending-${label}`),
-          authority: attachment,
-          expected: loaded.revision,
-          checkpoint: { ...loaded.checkpoint, batch: tool.batch },
-          state: { kind: 'advancing' },
+        await s.view.loopJournal.appendLoop({
+          ...at,
+          operation: operation(`issue-${label}`),
+          authority,
+          expected: record.revision,
+          append: issued,
           events: [],
-          effects: [{ action: tool.pending.action, pending: tool.pending, authority: attachment }],
+          effects: [{ action: tool.pending.action, pending: tool.pending, authority }],
           caller: { kind: 'none' },
-          replyAdmission: null,
-          handoff: null,
-          finish: null,
         }),
       )
       return {
@@ -129,16 +79,6 @@ async function openScene(
           retained: evidence(`custody-${label}`),
         },
       }
-    },
-    seedLegacyCandidate: async label => {
-      const candidate = operation(`legacy-${label}`)
-      if (!s.view.controls.seedLegacyCandidate(s.execution, candidate, s.access.tenant))
-        throw new Error(`the legacy candidate ${label} could not be seeded`)
-      return { candidate }
-    },
-    qualify: next => {
-      held.clear()
-      for (const qualification of next) held.add(qualification)
     },
     faultNext: (method, outcome) =>
       s.view.controls.failNext(method, { kind: 'commit-unknown', outcome }),
@@ -165,8 +105,7 @@ async function openScene(
       )
       return ok(
         await s.view.journal.attach({
-          ...s.access,
-          execution: s.execution,
+          ...at,
           operation: operation(`attach-${label}`),
           instance: instance(label),
           grant: claimed.receipt.source,
@@ -178,7 +117,7 @@ async function openScene(
   }
 }
 
-describe('the session-log Journal passes the core conformance suite', () => {
+describe('the session-log Journal passes the core conformance suite on loop executions', () => {
   for (const entry of agentJournalCoreConformance(fixture)) {
     it(entry.name, async () => {
       await entry.run()

@@ -177,19 +177,4 @@ export class AgentAdoptionsImpl extends AgentAdoptionsService<unknown> {
       extensions: read.side.extensions,
     })
   }
-
-  readonly handover: AgentAdoptions<unknown>['handover'] = async input => {
-    for (const field of ['from', 'to'] as const) {
-      const judged = judgeAdoption(input[field])
-      if ('failure' in judged)
-        return fail({ kind: 'invalid', field, reason: judged.failure.reason })
-      if (this.agentSideOf(judged.ok) === undefined)
-        return fail({
-          kind: 'invalid',
-          field,
-          reason: 'not a definition adoption of this deployment',
-        })
-    }
-    return fail({ kind: 'unsupported' })
-  }
 }

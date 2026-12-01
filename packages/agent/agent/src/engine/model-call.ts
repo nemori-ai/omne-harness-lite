@@ -89,7 +89,7 @@ export function fixedModelRequestOf(
 type Seat = Pick<ModelPending, 'consumption' | 'position' | 'reference'>
 
 /** Where the result of model call k is received: fixed by the tenant, the execution, k and its attempt alone. */
-export const modelSeat = (
+const modelSeat = (
   tenant: TenantId,
   execution: AgentExecutionId,
   call: number,
@@ -191,7 +191,7 @@ export async function modelResultOf<P>(
 export type ActCall = LoopToolCall & Readonly<{ action: ActionId; act: Action }>
 
 /** The action a model call proposed under this call id: its tool call as the reply holds it, numbered as the current loop numbers it. */
-export function proposedAction(result: ModelResult, model: number, id: string): ActCall | null {
+function proposedAction(result: ModelResult, model: number, id: string): ActCall | null {
   if (result.kind !== 'reply') return null
   const calls = result.reply.blocks.filter(block => block.kind === 'tool_call')
   const ordinal = calls.findIndex(block => block.callId === id)

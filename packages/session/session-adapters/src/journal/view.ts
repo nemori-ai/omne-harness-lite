@@ -53,7 +53,7 @@ export type Stamp = Readonly<{
 }>
 
 // A voided intent as the view holds it: in the order the batches voided them.
-export type VoidedView = FactOf<'intent.voided'> & Readonly<{ pub: number; ord: number }>
+type VoidedView = FactOf<'intent.voided'> & Readonly<{ pub: number; ord: number }>
 
 export type AttachmentView = Readonly<{
   authority: Authority
@@ -126,7 +126,7 @@ export type ResultView = Readonly<{
 
 export type ReceivedView = NonNullable<ResultView['received']>
 
-export type AdmittedView = Readonly<{
+type AdmittedView = Readonly<{
   consecutive: number
   total: number
   last: DurableEvidence | null
@@ -237,7 +237,7 @@ export type ObligationView = Readonly<{
 
 export const listKey = (candidate: AgentOperationId, list: number): string => `${candidate}/${list}`
 
-export type FinishView = Readonly<{
+type FinishView = Readonly<{
   candidates: readonly CandidateView[]
   lists: ReadonlyMap<string, ObligationListView>
   obligations: ReadonlyMap<string, ObligationView>
@@ -301,7 +301,7 @@ export type RejectionEntry = Readonly<{
   revision: number
 }>
 
-export type LoopEntryView = Readonly<{
+type LoopEntryView = Readonly<{
   index: number
   entry: LoopRecordEntry
   values: Ref | null
@@ -535,7 +535,7 @@ export function loopCompacting(view: ExecutionView, consumption: string): boolea
 
 export const handoffKey = (reference: HandoffReference): string => canonical(reference)
 
-export const custodiesUnder = (reference: HandoffReference): string => `${handoffKey(reference)}/`
+const custodiesUnder = (reference: HandoffReference): string => `${handoffKey(reference)}/`
 export const custodyKey = (reference: HandoffReference, attempt: AgentOperationId): string =>
   `${custodiesUnder(reference)}${attempt}`
 

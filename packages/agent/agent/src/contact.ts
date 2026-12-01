@@ -17,7 +17,7 @@ export type MainContact =
   | Readonly<{ kind: 'journal-failed'; failure: Failure }>
   | Readonly<{ kind: 'model-failed'; failure: M.ModelFailure }>
 
-export async function askModel<P>(
+async function askModel<P>(
   ports: Pick<Ports<P>, 'models'>,
   access: Access<P>,
   pending: ModelPendingCall,
@@ -46,7 +46,7 @@ export async function contactMainCall<P>(
   return 'failure' in asked ? { kind: 'model-failed', failure: asked.failure } : asked.ok
 }
 
-export function toolDown(diagnostic: string): Unavailable {
+function toolDown(diagnostic: string): Unavailable {
   return { kind: 'unavailable', owner: 'toolRuntime', diagnostic }
 }
 

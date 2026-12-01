@@ -8,10 +8,6 @@ import {
   type AgentJournalEntries,
   type AgentJournalEntry,
 } from '@omne-harness/agent-contract'
-import {
-  createTestCancellationPolicy,
-  testCancellationPolicyInstallation,
-} from '@omne-harness/agent-contract/testing'
 import type { BlockId } from '@omne-harness/content-block'
 import {
   decodeDispatchId,
@@ -67,15 +63,7 @@ async function waitingOnModel(given: HostOptions = {}) {
     pushTo: 'host',
     config: { ...hostConfig, reception: { ...RECEPTION, ...given.reception } },
     ...(given.clock === undefined ? {} : { clock: given.clock }),
-    dependencies: {
-      journal: {
-        cancellation: {
-          installation: testCancellationPolicyInstallation,
-          policy: createTestCancellationPolicy(),
-        },
-      },
-      receivingPrincipal: caller('a').principal,
-    },
+    dependencies: { receivingPrincipal: caller('a').principal },
   })
   opened.push(host)
   await host.host

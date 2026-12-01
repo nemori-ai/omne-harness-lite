@@ -5,7 +5,6 @@ import { expect, it } from 'vitest'
 import type { AgentExecutionId } from '@omne-harness/agent-contract'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { memoryAccess } from '@omne-harness/session-contract/testing'
-import { emptyFinishing } from '../src/testing/journal-finishing.ts'
 import type { MemoryExecution } from '../src/testing/journal.ts'
 import { createCell } from '../src/testing/root.ts'
 
@@ -42,8 +41,8 @@ function execution(): MemoryExecution {
     admissions: [],
     entries: [],
     handoffs: [],
-    custodyAttempts: new Map(),
-    finishing: emptyFinishing(),
+    effectOperations: new Map(),
+    loop: null,
   } as unknown as MemoryExecution
 }
 

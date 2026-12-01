@@ -11,13 +11,13 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { blobOf, refOf, type Blob, type FactBody } from '../journal/index.ts'
 import { copy, handoffRecord, invalid, sameValue, undetermined } from './journal-handoff-checks.ts'
 import type { HandoffRecord, MemoryExecution } from './journal.ts'
-import { revisionOf } from './journal-values.ts'
+import { completeEvidence, revisionOf } from './journal-values.ts'
 import { admit, knownAdmission, type AdmissionScope } from './reply-admissions.ts'
 
-// A message a loop execution writes is handed off the way a checkpoint's is: prepared in a commit of its own, judged by
-// message admission, resolved in the commit that applies it; a model reply's admission is recorded with it.
+// A message a loop execution writes is handed off: prepared in a commit of its own, judged by message admission,
+// resolved in the commit that applies it; a model reply's admission is recorded with it.
 
-export type HandoffLanding = Readonly<{
+type HandoffLanding = Readonly<{
   facts: readonly FactBody[]
   blobs: readonly Blob[]
   /** Whether the message events publish themselves; a judged reply publishes its message with its admission. */
@@ -96,7 +96,6 @@ function prepared<P>(
         prepared: evidence,
         resolution: null,
         history: { kind: 'pending' },
-        retirement: null,
       })
     },
   }))
@@ -228,7 +227,9 @@ function replyOf<P>(
       ? succeed(null)
       : fail(invalid('replyAdmission', 'only a model reply has an admission fact'))
   if (fact === undefined || !judges(fact, outcome, request.source))
-    return fail(invalid('replyAdmission', 'the admission fact does not match the H'))
+    return fail(
+      invalid('replyAdmission', 'the admission fact is incomplete or does not match the H'),
+    )
   const known = knownAdmission(execution.admissions, fact)
   if (known !== undefined && known.fact.decision !== fact.decision)
     return fail({ kind: 'conflict', operation: input.operation })
@@ -242,6 +243,8 @@ function judges(
 ): boolean {
   const prepared = decision.kind === 'prepared'
   return (
+    Boolean(fact.step && fact.action) &&
+    completeEvidence(fact.source) &&
     fact.call === source.call &&
     fact.resultVersion === source.result.version &&
     fact.decision === (prepared ? 'admitted' : 'rejected') &&

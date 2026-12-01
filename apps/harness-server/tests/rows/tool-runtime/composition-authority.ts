@@ -58,9 +58,6 @@ class Adoptions extends AgentAdoptionsService<unknown> {
       },
       extensions: [],
     })
-  readonly handover: AgentAdoptionsService<unknown>['handover'] = async () => {
-    throw new Error('The transport fixture does not hand over definitions')
-  }
 }
 
 export const compositionAuthority: EntryObjectModule = {

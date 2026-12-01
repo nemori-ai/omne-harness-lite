@@ -20,7 +20,7 @@ export type DefinitionFacts = Readonly<{
   inert: readonly string[]
 }>
 
-export type DefinitionTold<Line> = Readonly<{ lines: readonly Line[]; advice: string | null }>
+type DefinitionTold<Line> = Readonly<{ lines: readonly Line[]; advice: string | null }>
 
 const inertAdvice = (inert: readonly string[]): string | null =>
   inert.length === 0

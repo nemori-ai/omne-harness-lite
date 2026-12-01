@@ -56,7 +56,7 @@ async function provided(name: string, options: Options = {}) {
   const fiber = await c.mount(createSessionConditionsPlugin<string>({ defaultModes }))
   if (options.selection !== 'absent')
     await change(s, 'model-a', { kind: 'model', name: 'route-a', basis: ROUTE_BASIS })
-  const opened = ok(await c.journal().open(s.openInput))
+  const opened = ok(await c.ports().loopJournal.openLoop(s.openInput))
   const conditions = () => {
     const found = c.ctx.get(agentConditionsKey)
     if (found === undefined) throw new Error('agentConditions is not provided')

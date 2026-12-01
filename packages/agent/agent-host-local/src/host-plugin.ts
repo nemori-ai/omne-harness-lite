@@ -110,7 +110,6 @@ class LocalPublicationAuthority extends AgentPublicationAuthorityService<unknown
 
 class LocalExecutionRecovery extends AgentExecutionRecoveryService<unknown> {
   readonly query: Host['recovery']['query']
-  readonly load: Host['recovery']['load']
   readonly status: Host['recovery']['status']
   readonly reconcile: Host['recovery']['reconcile']
   readonly detach: Host['recovery']['detach']
@@ -119,7 +118,6 @@ class LocalExecutionRecovery extends AgentExecutionRecoveryService<unknown> {
   constructor(ctx: Context, host: Host) {
     super(ctx)
     this.query = host.recovery.query
-    this.load = host.recovery.load
     this.status = host.recovery.status
     this.reconcile = host.recovery.reconcile
     this.detach = host.recovery.detach

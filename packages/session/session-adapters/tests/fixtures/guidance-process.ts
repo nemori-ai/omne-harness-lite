@@ -16,7 +16,7 @@ if (
   throw new Error('expected phase, standing, storageRoot')
 const s = await sqlScene(`os-guidance-${standing}`, { storage: 'real', storageRoot })
 try {
-  if (phase === 'a') ok(await s.view.journal.open(s.openInput))
+  if (phase === 'a') ok(await s.view.loopJournal.openLoop(s.openInput))
   const scope = openContextScope({ ...s.access, snapshot: ok(await s.port.readWork(s.access)) })
   if (!scope) throw new Error('missing scope')
   const judged = judgeMessage({

@@ -36,7 +36,7 @@ const fromSession = (failure: SessionFailure, what: string): Failure =>
 
 // The coordinator asks to cancel the Run the execution advances, with an operation its stop derives, so a second ask
 // is the first one; a Run already ended, or advanced by another execution now, has nothing left to cancel.
-export function createRunCancels<P>(ports: Ports<P>): RunCancels<P> {
+function createRunCancels<P>(ports: Ports<P>): RunCancels<P> {
   return {
     async request(input) {
       const { principal, tenant, execution } = input

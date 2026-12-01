@@ -15,13 +15,13 @@ import { agentEvidence } from './identities.ts'
 
 type Unavailable = Extract<Failure, { kind: 'unavailable' }>
 
-export type CardRoundRequest = Readonly<{
+type CardRoundRequest = Readonly<{
   passage: PassageId
   round: CardRoundId
   original: DurableEvidence
   requests: readonly CardRequest[]
 }>
-export type RoundCards =
+type RoundCards =
   | Readonly<{ kind: 'cards'; cards: readonly DurableEvidence[] }>
   | Readonly<{ kind: 'refused'; failure: DurableEvidence }>
   | Readonly<{ kind: 'unknown'; failure: Unavailable }>

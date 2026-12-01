@@ -29,7 +29,7 @@ export type PassPlace = Readonly<{
 }>
 
 type Output<K extends ExtensionOutput['kind']> = Extract<ExtensionOutput, { kind: K }>
-export type With<K extends ExtensionOutput['kind']> = Conclusion & Readonly<{ output: Output<K> }>
+type With<K extends ExtensionOutput['kind']> = Conclusion & Readonly<{ output: Output<K> }>
 
 /** The positions that run before a protected change; only there an error or an absence may veto. */
 const BEFORE_CHANGE: readonly Position[] = [

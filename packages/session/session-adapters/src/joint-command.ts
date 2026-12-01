@@ -1,5 +1,4 @@
 import type {
-  AgentJournal,
   CallerCommit,
   CommandReceipt,
   ExecutionMutation,
@@ -33,9 +32,8 @@ export type JointState = Readonly<{
 }>
 
 function takenBatch<P>(input: ExecutionMutation<P>, method: JournalWrite): InputBatch | null {
-  if (method !== 'commit' && method !== 'appendLoop') return null
-  for (const event of (input as Parameters<AgentJournal<P>['commit']>[0] | LoopJournalCommit<P>)
-    .events)
+  if (method !== 'appendLoop') return null
+  for (const event of (input as LoopJournalCommit<P>).events)
     if (event.kind === 'input-taken' && event.batch.ordered.length > 0) return event.batch
   return null
 }

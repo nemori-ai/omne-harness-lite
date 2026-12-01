@@ -67,7 +67,9 @@ describe('a Ja writes the real history of its source into the Session log', () =
       const before = (await load(s)).revision
       s.commits.length = 0
       const receipt = ok(
-        await s.view.journal.commit(await applied(s, authority, request, admitted(request))),
+        await s.view.loopJournal.appendLoop(
+          await applied(s, authority, request, admitted(request)),
+        ),
       )
       expect(s.commits).toEqual([['execution-record', 'session', 'session-ordinary-basis']])
       expect(written(s)).toEqual([role])
@@ -77,7 +79,11 @@ describe('a Ja writes the real history of its source into the Session log', () =
     it(`the ${source} row carries the message, the original handoff record and the prepared admission`, async () => {
       const { s, authority } = await opened(`history-${source}-pointers`)
       const request = await prepared(s, authority, source)
-      ok(await s.view.journal.commit(await applied(s, authority, request, admitted(request))))
+      ok(
+        await s.view.loopJournal.appendLoop(
+          await applied(s, authority, request, admitted(request)),
+        ),
+      )
       const entry = await writtenEntry(s, role)
       expect(entry.message).toEqual(request.candidate)
       expect(entry.source).toEqual(proof('record/h'))
@@ -98,12 +104,12 @@ describe('a Ja writes the real history of its source into the Session log', () =
           published: count(s, 'er_operation'),
         }
         s.controls?.failWrite(pattern)
-        expect(await s.view.journal.commit(ja)).toHaveProperty('failure')
+        expect(await s.view.loopJournal.appendLoop(ja)).toHaveProperty('failure')
         expect(count(s, 'sl_entry')).toBe(before.rows)
         expect(count(s, 'er_operation')).toBe(before.published)
         expect((await load(s)).revision).toBe(before.agent)
         expect(written(s)).toEqual([])
-        const receipt = ok(await s.view.journal.commit(ja))
+        const receipt = ok(await s.view.loopJournal.appendLoop(ja))
         expect(Number(receipt.revision)).toBe(Number(before.agent) + 1)
         expect(written(s)).toEqual([role])
       })
@@ -116,11 +122,11 @@ describe('a Ja writes the real history of its source into the Session log', () =
     if (ja.caller.kind !== 'message') throw new Error('fixture: a tool result Ja carries message')
     const foreign = { ...ja, caller: { ...ja.caller, source: proof('record/another') } } as Commit
     const before = { rows: count(s, 'sl_entry'), agent: (await load(s)).revision }
-    const refused = await s.view.journal.commit(foreign)
+    const refused = await s.view.loopJournal.appendLoop(foreign)
     expect(refused).toMatchObject({ failure: { kind: 'invalid', field: 'caller' } })
     expect(count(s, 'sl_entry')).toBe(before.rows)
     expect((await load(s)).revision).toBe(before.agent)
-    ok(await s.view.journal.commit(ja))
+    ok(await s.view.loopJournal.appendLoop(ja))
     expect(written(s)).toEqual(['message.tool'])
   })
 
@@ -133,7 +139,7 @@ describe('a Ja writes the real history of its source into the Session log', () =
       evidence: proof('rejected/h'),
     }
     s.commits.length = 0
-    ok(await s.view.journal.commit(await applied(s, authority, request, rejected)))
+    ok(await s.view.loopJournal.appendLoop(await applied(s, authority, request, rejected)))
     expect(s.commits).toEqual([['execution-record']])
     expect(written(s)).toEqual([])
   })
@@ -142,9 +148,9 @@ describe('a Ja writes the real history of its source into the Session log', () =
     const { s, authority } = await opened('history-retry')
     const request = await prepared(s, authority, 'model-reply')
     const ja = await applied(s, authority, request, admitted(request))
-    const first = ok(await s.view.journal.commit(ja))
-    expect(ok(await s.view.journal.commit(ja))).toEqual(first)
-    expect(ok(await s.fresh().journal.commit(ja))).toEqual(first)
+    const first = ok(await s.view.loopJournal.appendLoop(ja))
+    expect(ok(await s.view.loopJournal.appendLoop(ja))).toEqual(first)
+    expect(ok(await s.fresh().loopJournal.appendLoop(ja))).toEqual(first)
     expect(written(s)).toEqual(['message.assistant'])
   })
 })

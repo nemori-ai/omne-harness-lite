@@ -33,6 +33,7 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import { createSessionModelLogConsumptionPlugin } from '../src/cordis/model-log-consumption.ts'
 import { evidence, ok, operation, operationId, scene } from './fixtures/common-journal.ts'
+import { issue } from './fixtures/loop-writes.ts'
 import { SCHEMA, materialOf, type Draft } from './fixtures/model-delivery.ts'
 import { textOf } from './fixtures/tool-delivery.ts'
 
@@ -50,23 +51,7 @@ async function modelScene(name: string, bind = true) {
     fixed: evidence('request'),
   }
   const waits = [{ kind: 'producer' as const, pending }]
-  ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('pending'),
-      authority: s.opened.authority,
-      expected: s.opened.receipt.revision,
-      checkpoint: { ...s.checkpoint, calls: [pending] },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: [{ pending, action: pending.action, authority: s.opened.authority }],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  await issue(s, 'pending', [pending], { events: [{ kind: 'waiting', waits }] })
   const bindCall = async () =>
     ok(
       await s.backend.controls.interpret({
@@ -322,7 +307,7 @@ describe('after a commit', () => {
         return receivedEverything(snapshot)
       },
       load: async input => {
-        const loaded = await s.view.journal.load(input)
+        const loaded = await s.view.status(input)
         return 'ok' in loaded
           ? succeed({
               ...loaded.ok,
@@ -435,7 +420,7 @@ describe('trigger: the event of the Journal plugin wakes the consumption', () =>
     const f = await assembled(s, {
       load: async input => {
         loads += 1
-        const loaded = await s.view.journal.load(input)
+        const loaded = await s.view.status(input)
         return 'ok' in loaded && loads === 2
           ? succeed({ ...loaded.ok, revision: `${loaded.ok.revision}-moved` as never })
           : loaded
@@ -739,12 +724,14 @@ describe('failures stay failures and commit nothing', () => {
         return s.backend.transactions.commitEntries(input)
       },
     })
-    const agent = ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
+    const agent = ok(await s.view.loopJournal.loadLoop({ ...s.access, execution: s.execution }))
 
     expect(await f.consume()).toEqual({
       failure: { kind: 'unavailable', owner: 'session-storage', diagnostic: 'down' },
     })
-    expect(ok(await s.view.journal.load({ ...s.access, execution: s.execution }))).toEqual(agent)
+    expect(ok(await s.view.loopJournal.loadLoop({ ...s.access, execution: s.execution }))).toEqual(
+      agent,
+    )
     expect(await progressOf(s)).toBeUndefined()
 
     expect(ok(await f.consume())).toMatchObject({ committed: true, progress: { through: '1' } })

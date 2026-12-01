@@ -45,7 +45,7 @@ export function testAdoption(name: string): Adoption {
   }
 }
 
-export function notScripted(owner: string): Failure {
+function notScripted(owner: string): Failure {
   return { kind: 'unavailable', owner, diagnostic: `${owner} has no scripted answer` }
 }
 
@@ -292,7 +292,6 @@ export type TableAdoptions<P> = Readonly<{
   port: AgentAdoptions<P>
   define(adoption: Adoption, resolution: Resolution): void
   resolve: ScriptOf<AgentAdoptions<P>['resolve']>
-  handover: ScriptOf<AgentAdoptions<P>['handover']>
 }>
 
 function adoptionKey(adoption: Adoption): string {
@@ -308,17 +307,12 @@ export function createTableAdoptions<P>(): TableAdoptions<P> {
     const found = table.get(adoptionKey(input.adoption))
     return found === undefined ? fail(notScripted('agentAdoptions')) : succeed(found)
   })
-  const handover = scriptedMethod<
-    In<AgentAdoptions<P>['handover']>,
-    Out<AgentAdoptions<P>['handover']>
-  >(unavailable('agentAdoptions'))
   return {
-    port: { resolve: resolve.call, handover: handover.call },
+    port: { resolve: resolve.call },
     define(adoption, resolution) {
       table.set(adoptionKey(adoption), resolution)
     },
     resolve: resolve.script,
-    handover: handover.script,
   }
 }
 

@@ -13,8 +13,8 @@ import { invalid, sameValue } from './journal-handoff-checks.ts'
 import type { LoopExecution } from './journal.ts'
 import type { Stored } from './material-table.ts'
 
-// A loop execution ends a compaction as a checkpoint does: the history adopts the message of the task its record
-// asked for, or the compact call fails on it. Either way the commit processes the compaction result.
+// A loop execution ends a compaction: the history adopts the message of the task its record asked for, or the
+// compact call fails on it. Either way the commit processes the compaction result.
 
 export type CompactionClose = Readonly<{
   facts(completion: DurableEvidence): readonly FactBody[]

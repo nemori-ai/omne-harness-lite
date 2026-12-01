@@ -9,7 +9,7 @@ import type { CardPlace, MemberAsk } from './card-steps.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import type { MemberCards } from './passes.ts'
 
-export type MemberRead<C> =
+type MemberRead<C> =
   | Readonly<{ kind: 'concluded'; conclusion: C }>
   | Readonly<{ kind: 'pending' }>
   | Readonly<{ kind: 'moved'; step: Step }>

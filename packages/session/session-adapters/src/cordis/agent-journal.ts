@@ -1,6 +1,5 @@
-import { terminalParticipant } from './agent-journal-participant.ts'
 import { createJournalHistoryReadiness } from './agent-journal-history.ts'
-import { historyCaller } from './history-caller.ts'
+import { sessionCaller } from '../testing/factory-values.ts'
 import { jointCommandOf, joinsSession, type JointState } from '../joint-command.ts'
 import { sessionCommitCommands } from '@omne-harness/session-storage-sql/participants'
 import { createHash, randomUUID } from 'node:crypto'
@@ -13,9 +12,7 @@ import type {
   CommandReceipt,
   DurableEvidence,
   ExecutionMutation,
-  ExecutionRevision,
   Failure,
-  FinishResult,
   ModelReceptionTargets,
   ToolReceptionTargets,
 } from '@omne-harness/agent-contract'
@@ -96,16 +93,9 @@ import {
   type JointWrite,
   type JournalWrite,
   type MemoryAgentJournal,
-  type MemoryAgentJournalOptions,
   type MemoryExecution,
 } from '../testing/journal.ts'
-import {
-  JOURNAL_OWNER,
-  named,
-  operationText,
-  revisionOf,
-  targetOf,
-} from '../testing/journal-values.ts'
+import { JOURNAL_OWNER, named, operationText, targetOf } from '../testing/journal-values.ts'
 import { READS, ROUTE_ONLY } from './journal-methods.ts'
 import {
   createCell,
@@ -172,8 +162,6 @@ export type SessionLogJournalOptions<P> = Readonly<{
   tenantDomainLookup: TenantDomainLookup
   sessionAccessCheck: SessionAccessCheck<P>
   combination: JournalCombination
-  cancellation?: MemoryAgentJournalOptions<P>['cancellation']
-  hostRecords?: MemoryAgentJournalOptions<P>['hostRecords']
   fault?: Fault
   report?: (report: JournalPublicationReport) => void
   published?: (tenant: TenantId, session: SessionId, execution: AgentExecutionId) => void
@@ -218,16 +206,12 @@ type Copy<P> = Readonly<{
   core: ReturnType<typeof createJournal<P>>
 }>
 
-type CustodyAttempt =
-  MemoryExecution['custodyAttempts'] extends Map<infer _Operation, infer Attempt> ? Attempt : never
-
 type Held = {
   readonly execution: AgentExecutionId
   readonly operation: AgentOperationId
   readonly key: string
   readonly storageOperation: string
   readonly attempt: number
-  readonly custody: CustodyAttempt | null
   standing: 'unknown' | 'excluded'
 }
 
@@ -260,8 +244,6 @@ type Book<P> = {
 const PARTICIPANTS = ['message', 'context-transition', 'custody', 'processed'] as const
 const OWNER = JOURNAL_PROVIDER
 const BLOBS_WITH_BATCH_BYTES = 256 * 1024
-const unread = <T>(answer: Outcome<T, Failure> | undefined, what: string): Outcome<T, Failure> =>
-  answer ?? fail(unavailable(`the Journal core holds no ${what} read`))
 
 function storageOperation(execution: string, operation: string): string {
   return `aop_${createHash('sha256')
@@ -443,7 +425,6 @@ type Published<P, T> = Readonly<{
   execution: string
   settles: boolean
   written: Written
-  prior: ExecutionRevision | null
   scratch: Scratch
   answer: Outcome<T, Failure>
 }>
@@ -506,13 +487,6 @@ function settleRecordStop<P, T>(
         ),
       }
   }
-}
-
-function finishChanged<P, T>(job: Settling<P, T>): Settled<T> {
-  if (job.prior === null)
-    return { kind: 'answer', value: fail(unavailable('a finish check without its execution')) }
-  const changed: FinishResult = { kind: 'changed', revision: job.prior }
-  return { kind: 'answer', value: succeed(changed) as Outcome<T, Failure> }
 }
 
 async function queryCold<P>(
@@ -698,7 +672,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
       input,
       method,
       receipt,
-      historyCaller(input, method),
+      sessionCaller(input, method),
       jointState(book, cell, input, method),
     )
   }
@@ -769,13 +743,10 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
         joinsSession(
           input,
           method,
-          historyCaller(input, method),
+          sessionCaller(input, method),
           jointState(book, cell, input, method),
         ),
       qualifyParticipation: (input, method, receipt) => qualify(book, cell, input, method, receipt),
-      terminalParticipant: input => terminalParticipant(book, cell, input.execution, input.control),
-      ...(options.cancellation === undefined ? {} : { cancellation: options.cancellation }),
-      ...(options.hostRecords === undefined ? {} : { hostRecords: options.hostRecords }),
     })
     return { cell, core }
   }
@@ -786,15 +757,6 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
       const root = cell.state()
       for (const [at, held] of book.held) {
         if (root.agent.operations.has(at)) continue
-        if (held.custody !== null) {
-          const found = [...root.agent.executions].find(([, item]) => item.id === held.execution)
-          if (found !== undefined) {
-            const [key, execution] = found
-            const custodyAttempts = new Map(execution.custodyAttempts)
-            custodyAttempts.set(held.operation, held.custody)
-            root.agent.executions.set(key, { ...execution, custodyAttempts })
-          }
-        }
         if (held.standing === 'unknown') {
           root.agent.operations.set(at, {
             kind: 'pending',
@@ -970,16 +932,12 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     const at = operationText(book.tenantText, written.execution as AgentExecutionId, operation)
     const record = after.agent.operations.get(at)
     if (record === undefined) return
-    const execution = [...after.agent.executions.values()].find(
-      item => item.id === written.execution,
-    )
     book.held.set(at, {
       execution: written.execution as AgentExecutionId,
       operation,
       key: record.key,
       storageOperation,
       attempt,
-      custody: execution?.custodyAttempts.get(operation) ?? null,
       standing: 'unknown',
     })
   }
@@ -1179,7 +1137,6 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
             execution,
             settles,
             written,
-            prior: prior === undefined ? null : revisionOf(prior.revision),
             scratch,
             answer,
           },
@@ -1316,9 +1273,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
           job.agentOperation,
           job.scratch.commands[0]?.kind,
         )
-        return method === 'tryFinish' && failure.kind === 'changed'
-          ? finishChanged(job)
-          : { kind: 'answer', value: fail(failure) }
+        return { kind: 'answer', value: fail(failure) }
       }
       case 'unsupported':
         return { kind: 'answer', value: fail({ kind: 'unsupported' }) }
@@ -1453,37 +1408,14 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     }
     const journal: AgentJournal<P> = {
       capabilities: { coordination: 'coordinated', participants: new Set(PARTICIPANTS) },
-      open: input => run(input, 'open', core => core.port.open(input)),
       attach: input => run(input, 'attach', core => core.port.attach(input)),
       detach: input => run(input, 'detach', core => core.port.detach(input)),
-      commit: input => run(input, 'commit', core => core.port.commit(input)),
       submit: input => run(input, 'submit', core => core.port.submit(input)),
       control: input => run(input, 'control', core => core.port.control(input)),
       acknowledge: input => run(input, 'acknowledge', core => core.port.acknowledge(input)),
       recordResult: input => run(input, 'recordResult', core => core.port.recordResult(input)),
       recordControl: input => run(input, 'recordControl', core => core.port.recordControl(input)),
-      recordHandoff: input => run(input, 'recordHandoff', core => core.port.recordHandoff(input)),
-      prepareFinish: input => run(input, 'prepareFinish', core => core.port.prepareFinish(input)),
-      tryFinish: input => run(input, 'tryFinish', core => core.port.tryFinish(input)),
-      commitSettlement: input =>
-        run(input, 'commitSettlement', core => core.port.commitSettlement(input)),
-      recordTerminalObservation: input =>
-        run(input, 'recordTerminalObservation', core => core.port.recordTerminalObservation(input)),
-      readCancellationInstallation: input =>
-        run(input, 'readCancellationInstallation', async core =>
-          unread(
-            await core.port.readCancellationInstallation?.(input),
-            'cancellation installation',
-          ),
-        ),
-      load: input => run(input, 'load', core => core.port.load(input)),
       inputs: input => run(input, 'inputs', core => core.port.inputs(input)),
-      readReplyAdmissions: input =>
-        run(input, 'readReplyAdmissions', core => core.port.readReplyAdmissions(input)),
-      readFinish: input =>
-        run(input, 'readFinish', async core =>
-          unread(await core.port.readFinish?.(input), 'finish'),
-        ),
       inputAcceptance: input =>
         run(input, 'inputAcceptance', core => core.port.inputAcceptance(input)),
       query: async input => {

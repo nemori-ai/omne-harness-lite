@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryAgentJournal } from '@omne-harness/agent/testing'
+import { createMemoryAgentJournal, type MemoryAgentJournal } from '@omne-harness/agent/testing'
 import {
   decodeActionId,
   type AgentJournal,
@@ -12,22 +12,15 @@ import { encodeModelInvocationRef, decodeModelOperationId } from '@omne-harness/
 import * as tools from '@omne-harness/tool-contract'
 import {
   access,
-  acceptedInput,
-  afterTerminalPassage,
-  finishInput,
   producedResult,
-  takeInputs,
-  checkpoint,
-  commitAt,
   consumption,
   evidence,
   failure,
-  load,
   modelCall,
   ok,
-  open,
   operation,
   otherTenant,
+  seed,
 } from './journal-support.ts'
 
 const call = ok(tools.decodeToolCallId(modelCall('shared')))
@@ -70,20 +63,27 @@ const model = {
 
 type Recording = Parameters<AgentJournal<string>['recordControl']>[0]
 
+const stores = new WeakMap<AgentJournal<string>, MemoryAgentJournal<string>>()
+
+function memoryJournal(options: Partial<Parameters<typeof createMemoryAgentJournal<string>>[0]>) {
+  const memory = createMemoryAgentJournal<string>({ coordination: 'standalone', ...options })
+  stores.set(memory.port, memory)
+  return memory
+}
+
+function viewOf(journal: AgentJournal<string>, execution: Recording['execution']) {
+  const found = stores.get(journal)?.view(execution, access.tenant)
+  if (found === undefined) throw new Error(`the execution ${execution} is not seeded`)
+  return found
+}
+
 async function setup(
   calls: readonly PendingCall[] = [associated],
   options: Partial<Parameters<typeof createMemoryAgentJournal<string>>[0]> = {},
 ) {
-  const memory = createMemoryAgentJournal<string>({ coordination: 'standalone', ...options })
+  const memory = memoryJournal(options)
   const journal = memory.port
-  const opened = await open(journal)
-  ok(
-    await journal.commit(
-      commitAt(await load(journal, opened.execution), opened.authority, 'calls', {
-        checkpoint: { ...checkpoint(), calls },
-      }),
-    ),
-  )
+  const opened = seed(memory, 'exec-1', 'input-1', calls)
   const control = {
     ...access,
     execution: opened.execution,
@@ -104,7 +104,7 @@ async function setup(
 
 async function observe(journal: AgentJournal<string>, execution: Recording['execution']) {
   return {
-    snapshot: await load(journal, execution),
+    snapshot: viewOf(journal, execution),
     events: ok(await journal.output.read({ ...access, execution, after: null, limit: 100 })),
   }
 }
@@ -131,7 +131,7 @@ async function observeRetained(journal: AgentJournal<string>, execution: Recordi
     if (page.caughtUp) break
     after = page.next
   }
-  return { snapshot: await load(journal, execution), events }
+  return { snapshot: viewOf(journal, execution), events }
 }
 
 describe('public retained invocation faults', () => {
@@ -143,7 +143,7 @@ describe('public retained invocation faults', () => {
         const { memory, journal, opened, control, recording } = await setup([associated], {
           retainedToolInvocationFaults: true,
         })
-        const other = await open(journal, 'other-execution')
+        const other = seed(memory, 'other-execution')
         const otherBefore = await observeRetained(journal, other.execution)
         const otherQuery = {
           ...access,
@@ -446,39 +446,10 @@ describe('pending control operation custody', () => {
 })
 
 describe('shared pending recognition prerequisites', () => {
-  it('checks participant support before pending commit identity', async () => {
-    const memory = createMemoryAgentJournal<string>({ coordination: 'standalone' })
-    const journal = memory.port
-    const opened = await open(journal)
-    const original = commitAt(await load(journal, opened.execution), opened.authority, 'pending')
-    memory.failNext('commit', { kind: 'commit-unknown', outcome: 'pending' })
-    expect(failure(await journal.commit(original)).kind).toBe('commit-unknown')
-    const held = await observe(journal, opened.execution)
-    expect(
-      failure(
-        await journal.commit({
-          ...original,
-          caller: {
-            kind: 'message',
-            message: acceptedInput('caller').content,
-            source: evidence('source'),
-            admission: evidence('admission'),
-          },
-        }),
-      ),
-    ).toEqual({ kind: 'unsupported' })
-    expect(await observe(journal, opened.execution)).toEqual(held)
-    expect(ok(await journal.query(original))).toEqual({ kind: 'unknown' })
-    expect(memory.settle(opened.execution, original.operation, 'applied')).toBe(true)
-    const receipt = ok(await journal.commit(original))
-    expect(ok(await journal.query(original))).toEqual({ kind: 'committed', receipt })
-  })
-
   it('rechecks custody before pending and committed recognition and settlement', async () => {
     let allowed = true
     let qualifyingExecution: Recording['execution'] | undefined
-    const memory = createMemoryAgentJournal<string>({
-      coordination: 'standalone',
+    const memory = memoryJournal({
       custodian: input => {
         expect(input).toEqual({
           principal: access.principal,
@@ -495,7 +466,7 @@ describe('shared pending recognition prerequisites', () => {
       },
     })
     const journal = memory.port
-    const opened = await open(journal)
+    const opened = seed(memory)
     qualifyingExecution = opened.execution
     const original = {
       ...access,
@@ -566,117 +537,6 @@ describe('shared pending recognition prerequisites', () => {
     expect(memory.settle(opened.execution, resumed.operation, 'applied')).toBe(false)
     expect(await observe(journal, opened.execution)).toEqual(settled)
   })
-
-  it('rechecks observation qualification before pending and committed recognition and settlement', async () => {
-    let allowed = true
-    let qualifyingExecution: Recording['execution'] | undefined
-    const memory = createMemoryAgentJournal<string>({
-      coordination: 'standalone',
-      observer: input => {
-        expect(input).toEqual({
-          principal: access.principal,
-          tenant: access.tenant,
-          execution: qualifyingExecution,
-        })
-        expect(input.tenant).toBe(access.tenant)
-        return (
-          allowed &&
-          input.principal === access.principal &&
-          input.tenant === access.tenant &&
-          input.execution === qualifyingExecution
-        )
-      },
-    })
-    const journal = memory.port
-    const opened = await open(journal)
-    qualifyingExecution = opened.execution
-    ok(
-      await journal.commit(
-        commitAt(await load(journal, opened.execution), opened.authority, 'with-passage', {
-          checkpoint: checkpoint('F2', [
-            afterTerminalPassage('observer'),
-            afterTerminalPassage('settlement-observer'),
-          ]),
-        }),
-      ),
-    )
-    ok(await takeInputs(journal, opened))
-    expect(ok(await journal.tryFinish(await finishInput(journal, opened))).kind).toBe('ended')
-    const item = (await load(journal, opened.execution)).terminalObservations[0]
-    if (item === undefined) throw new Error('expected one terminal observation')
-    const original = {
-      ...access,
-      execution: opened.execution,
-      operation: operation('pending-observation'),
-      terminal: item.terminal,
-      passage: item.passage,
-      implementation: item.implementation,
-      observed: evidence('seen'),
-    }
-    const before = await observe(journal, opened.execution)
-    memory.failNext('recordTerminalObservation', { kind: 'commit-unknown', outcome: 'pending' })
-    expect(failure(await journal.recordTerminalObservation(original)).kind).toBe('commit-unknown')
-    const held = await observe(journal, opened.execution)
-    expect(failure(await journal.recordTerminalObservation(original))).toEqual({
-      kind: 'commit-unknown',
-      operation: original.operation,
-    })
-    expect(await observe(journal, opened.execution)).toEqual(held)
-    allowed = false
-    for (const request of [original, { ...original, observed: evidence('other') }]) {
-      expect(failure(await journal.recordTerminalObservation(request))).toEqual({
-        kind: 'denied',
-        action: 'recordTerminalObservation',
-      })
-    }
-    expect(await observe(journal, opened.execution)).toEqual(held)
-    expect(ok(await journal.query(original))).toEqual({ kind: 'unknown' })
-    expect(memory.settle(opened.execution, original.operation, 'applied')).toBe(true)
-    expect(ok(await journal.query(original)).kind).toBe('excluded')
-    expect(await observe(journal, opened.execution)).toEqual(before)
-    allowed = true
-    const separate = { ...original, operation: operation('committed-observation') }
-    const receipt = ok(await journal.recordTerminalObservation(separate))
-    const committed = await observe(journal, opened.execution)
-    expect(ok(await journal.recordTerminalObservation(separate))).toEqual(receipt)
-    expect(await observe(journal, opened.execution)).toEqual(committed)
-    allowed = false
-    expect(failure(await journal.recordTerminalObservation(separate))).toEqual({
-      kind: 'denied',
-      action: 'recordTerminalObservation',
-    })
-    expect(ok(await journal.query(separate))).toEqual({ kind: 'committed', receipt })
-    expect(ok(await journal.query(original)).kind).toBe('excluded')
-    expect(await observe(journal, opened.execution)).toEqual(committed)
-    allowed = true
-    const remaining = (await load(journal, opened.execution)).terminalObservations[1]
-    if (remaining === undefined) throw new Error('expected a second terminal observation')
-    const resumed = {
-      ...original,
-      operation: operation('qualified-settlement'),
-      terminal: remaining.terminal,
-      passage: remaining.passage,
-      implementation: remaining.implementation,
-    }
-    memory.failNext('recordTerminalObservation', { kind: 'commit-unknown', outcome: 'pending' })
-    expect(failure(await journal.recordTerminalObservation(resumed)).kind).toBe('commit-unknown')
-    const pending = await observe(journal, opened.execution)
-    expect(failure(await journal.recordTerminalObservation(resumed))).toEqual({
-      kind: 'commit-unknown',
-      operation: resumed.operation,
-    })
-    expect(memory.settle(opened.execution, resumed.operation, 'applied')).toBe(true)
-    const resumedReceipt = ok(await journal.recordTerminalObservation(resumed))
-    expect(ok(await journal.query(resumed))).toEqual({
-      kind: 'committed',
-      receipt: resumedReceipt,
-    })
-    const settled = await observe(journal, opened.execution)
-    expect(settled.snapshot.unresolved).not.toContain(resumed.operation)
-    expect(Number(settled.snapshot.revision)).toBe(Number(pending.snapshot.revision) + 1)
-    expect(memory.settle(opened.execution, resumed.operation, 'applied')).toBe(false)
-    expect(await observe(journal, opened.execution)).toEqual(settled)
-  })
 })
 
 describe('Tool control association', () => {
@@ -719,7 +579,7 @@ describe('Tool control association', () => {
         command: { ...control.command, kind: 'interrupt-model', call: modelCall('shared') },
       }),
     )
-    const snapshot = await load(journal, opened.execution)
+    const snapshot = viewOf(journal, opened.execution)
     expect(snapshot.controls[0]).toMatchObject({ toolInvocation: invocation, toolOperation: null })
     expect(snapshot.controls[1]?.command).toEqual({
       ...control.command,
@@ -775,7 +635,7 @@ describe('Tool control association', () => {
     const extendedModel = { ...model, association: 'associated' } as const
     const tool = await setup([extendedModel, associated])
     ok(await tool.journal.control(tool.control))
-    expect((await load(tool.journal, tool.opened.execution)).controls[0]).toMatchObject({
+    expect(viewOf(tool.journal, tool.opened.execution).controls[0]).toMatchObject({
       command: tool.control.command,
       toolInvocation: invocation,
     })
@@ -820,41 +680,6 @@ describe('Tool control association', () => {
     const before = await observe(journal, opened.execution)
     expect(failure(await journal.control(control))).toEqual(expected)
     expect(await observe(journal, opened.execution)).toEqual(before)
-  })
-
-  it('keeps the original invocation and recognizes C after the checkpoint removes it', async () => {
-    const { journal, opened, control, recording } = await setup()
-    const receipt = ok(await journal.control(control))
-    ok(
-      await journal.commit(
-        commitAt(await load(journal, opened.execution), opened.authority, 'advance'),
-      ),
-    )
-    const before = await observe(journal, opened.execution)
-    expect(ok(await journal.control(control))).toEqual(receipt)
-    expect(
-      failure(
-        await journal.control({
-          ...control,
-          command: { ...control.command, reason: evidence('changed') },
-        }),
-      ),
-    ).toEqual({ kind: 'conflict', operation: control.operation })
-    expect(ok(await journal.query(control))).toEqual({ kind: 'committed', receipt })
-    expect(await observe(journal, opened.execution)).toEqual(before)
-    expect(failure(await journal.control({ ...control, ...otherTenant }))).toEqual({
-      kind: 'denied',
-      action: 'control',
-    })
-    ok(await journal.recordControl({ ...recording, toolOperation }))
-    expect((await load(journal, opened.execution)).controls[0]).toMatchObject({
-      toolInvocation: invocation,
-      toolOperation,
-    })
-    expect(before.snapshot.controls[0]).toMatchObject({
-      toolInvocation: invocation,
-      toolOperation: null,
-    })
   })
 })
 
@@ -1148,7 +973,7 @@ describe('Tool operation attachment', () => {
         stage: 'physically-stopped',
       }),
     )
-    const after = await load(journal, opened.execution)
+    const after = viewOf(journal, opened.execution)
     expect(after.controls[0]?.toolOperation).toEqual(toolOperation)
     expect(after.revision).toBe(next.revision)
     expect(Number(after.output.emittedThrough)).toBe(
@@ -1277,7 +1102,7 @@ describe('retained Tool operation corruption', () => {
       ok(await journal.control(control))
       const original = { ...recording, toolOperation: stored }
       const receipt = ok(await journal.recordControl(original))
-      expect((await load(journal, opened.execution)).controls[0]?.toolOperation).toBe(stored)
+      expect(viewOf(journal, opened.execution).controls[0]?.toolOperation).toBe(stored)
       vi.spyOn(tools, 'resolveToolOperationRef').mockImplementation((reference, tenant) =>
         reference === stored ? damaged : resolve(reference, tenant),
       )
@@ -1370,15 +1195,14 @@ describe('scripted faults on recordControl', () => {
 
 it('never asks the custodian about an execution for a tenant that does not own it', async () => {
   const asked: tools.ToolInvocationParts['tenant'][] = []
-  const memory = createMemoryAgentJournal<string>({
-    coordination: 'standalone',
+  const memory = memoryJournal({
     custodian: input => {
       asked.push(input.tenant)
       return true
     },
   })
   const journal = memory.port
-  const opened = await open(journal)
+  const opened = seed(memory)
   const input: Parameters<typeof journal.recordResult>[0] = {
     ...access,
     execution: opened.execution,

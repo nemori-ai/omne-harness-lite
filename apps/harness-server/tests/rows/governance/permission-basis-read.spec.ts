@@ -103,6 +103,7 @@ it('reads the basis of a real Agent action without a commit, and reads none once
   let inquiry = await original.session.publishInquiry()
   let advanceAfterQualification = false
   let advanced: { before: string; after: string } | undefined
+  let latest = request
   let commits = 0
   let sessionReads = 0
   let standingReads = 0
@@ -140,17 +141,10 @@ it('reads the basis of a real Agent action without a commit, and reads none once
           async qualify(input) {
             const result = await original.qualifier.qualify(input)
             if (!('failure' in result) && advanceAfterQualification) {
-              const committed = await original.commit(
-                {
-                  ...original.batch,
-                  actions: original.batch.actions.map(action => ({
-                    ...action,
-                    effectiveArguments: CHANGED,
-                  })),
-                },
-                'advance-after-qualified',
-              )
-              advanced = { before: result.ok.revision, after: committed.revision }
+              advanceAfterQualification = false
+              const moved = await original.advance({ changed: true }, 'advance-after-qualified')
+              latest = moved.request
+              advanced = { before: result.ok.revision, after: moved.revision }
             }
             return result
           },
@@ -159,22 +153,22 @@ it('reads the basis of a real Agent action without a commit, and reads none once
       }),
       accepting: () => true,
     })
-    const action = (effectiveArguments = request.effectiveArguments): ToolPermissionContext => ({
+    const action = (from = request): ToolPermissionContext => ({
       inquiry,
       principal: w.principal,
       tenant: w.principal.tenant,
-      operation: agentPermissionOperation(request),
-      capability: { category: 'tool', name: request.definition.name },
-      definition: request.definition,
-      effectiveArguments,
+      operation: agentPermissionOperation(from),
+      capability: { category: 'tool', name: from.definition.name },
+      definition: from.definition,
+      effectiveArguments: from.effectiveArguments,
       gate: RUN,
       origin: {
         kind: 'agent-action',
-        execution: request.execution,
-        passage: request.passage,
-        action: request.action,
-        advance: request.advance,
-        original: request.original,
+        execution: from.execution,
+        passage: from.passage,
+        action: from.action,
+        advance: from.advance,
+        original: from.original,
       },
     })
 
@@ -216,27 +210,27 @@ it('reads the basis of a real Agent action without a commit, and reads none once
     const raced = await read.readCurrent(action())
     expect(advanced?.after).not.toBe(advanced?.before)
     expect(current(raced.reading).evaluation).toEqual(basis.evaluation)
-    advanceAfterQualification = false
-    const changed = await read.readCurrent(action(CHANGED))
+    expect(latest.effectiveArguments).toBe(CHANGED)
+    const changed = await read.readCurrent(action(latest))
     expect(changed.request?.argumentsDigest).toBe(effectiveArgumentsOf(CHANGED).digest)
     expect(current(changed.reading).request).toEqual(changed.request)
 
     const reads = standingReads
     standing = { kind: 'not-member', evidence: { record: 'fixture', revision: '2' } }
-    expect(await read.readCurrent(action(CHANGED))).toEqual({
+    expect(await read.readCurrent(action(latest))).toEqual({
       request: null,
       reading: { kind: 'denied' },
       authorizations: null,
       consumer: null,
     })
     standing = { kind: 'unavailable', diagnostic: 'fixture' }
-    expect(await read.readCurrent(action(CHANGED))).toMatchObject({
+    expect(await read.readCurrent(action(latest))).toMatchObject({
       reading: { kind: 'unavailable' },
     })
     standing = undefined
     expect(standingReads).toBe(reads + 2)
 
-    expect((await read.readCurrent(action(CHANGED))).reading).toMatchObject({ kind: 'current' })
+    expect((await read.readCurrent(action(latest))).reading).toMatchObject({ kind: 'current' })
     expect(commits).toBe(0)
     expect(
       await w.service.withdraw(w.access, {
@@ -244,7 +238,7 @@ it('reads the basis of a real Agent action without a commit, and reads none once
         contribution: complete[0]!.contribution,
       }),
     ).toMatchObject({ kind: 'released' })
-    expect(await read.readCurrent(action(CHANGED))).toMatchObject({
+    expect(await read.readCurrent(action(latest))).toMatchObject({
       reading: { kind: 'unavailable' },
     })
   })

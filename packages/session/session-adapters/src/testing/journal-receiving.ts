@@ -1,11 +1,8 @@
-import { compactionTaskOf, definitionOf } from './execution-progress.ts'
+import { compactionTaskOf } from './execution-progress.ts'
 import { SharedMap } from '../journal/shared-map.ts'
 import { MaterialTable, type Stored } from './material-table.ts'
-import { pendingCalls } from './pending.ts'
 import { createHash } from 'node:crypto'
 import type {
-  PendingCall,
-  Adoption,
   Access,
   AgentExecutionId,
   AgentInstanceId,
@@ -46,10 +43,15 @@ import type {
 import { canonical } from './canonical.ts'
 import { entriesFrom } from './closed-rows.ts'
 import { jsonTree } from './material-value.ts'
-import type { Attempt, JournalWrite, MemoryExecution, OperationRecord } from './journal.ts'
+import type {
+  Attempt,
+  JournalWrite,
+  LoopExecution,
+  MemoryExecution,
+  OperationRecord,
+} from './journal.ts'
 import { JOURNAL_OWNER, semanticKey } from './journal-values.ts'
 import {
-  type Blob,
   type ExecutionView,
   blobOf,
   materialReleased,
@@ -75,9 +77,11 @@ import {
   applyTargets,
   closedPendings,
   modelTarget,
+  newBindingsOf,
   targetKey,
   toolTarget,
   type ClosedBinding,
+  type NewBindings,
 } from './binding-targets.ts'
 export type { Kept } from './received-records.ts'
 export type { Stored } from './material-table.ts'
@@ -944,57 +948,10 @@ export function createJournalReceiving<P>(hooks: Hooks<P>) {
     controls,
     targets: targetPort,
     toolTargets: toolTargetPort,
-    newBindings(
-      execution: Parameters<typeof pendingCalls>[0] & Pick<MemoryExecution, 'id' | 'tenant'>,
-      instance: AgentInstanceId,
-    ): NewBindings {
-      const facts: FactBody[] = []
-      const blobs: Blob[] = []
-      const pendings: PendingCall[] = []
-      const seen = new Set<string>()
-      for (const pending of pendingCalls(execution)) {
-        if (pending.kind === 'tool' && pending.association === 'intent') continue
-        const bindingKey = targetKey(execution, pending.reference)
-        const text = canonical(pending)
-        const prior = hooks.state().pendingBindings.get(bindingKey) ?? []
-        if (
-          seen.has(`${bindingKey}\0${text}`) ||
-          prior.some(item => item.execution === execution.id && canonical(item.pending) === text)
-        )
-          continue
-        seen.add(`${bindingKey}\0${text}`)
-        const value = structuredClone(pending)
-        pendings.push(value)
-        blobs.push(blobOf(value))
-        facts.push({
-          kind: 'target.bound',
-          reference: pending.reference,
-          pending: refOf(value),
-          consumption: pending.consumption,
-          instance,
-          taken: pending.kind === 'tool' && pending.acceptance === 'accepted',
-        })
-      }
-      return {
-        instance,
-        definition: structuredClone(definitionOf(execution)),
-        facts,
-        blobs,
-        pendings,
-        released: [],
-      }
-    },
+    newBindings: (execution: LoopExecution, instance: AgentInstanceId) =>
+      newBindingsOf(hooks.state(), execution, instance),
     applyBindings(execution: Pick<MemoryExecution, 'id' | 'tenant'>, bound: NewBindings) {
       applyTargets(hooks.state(), execution, bound)
     },
   }
 }
-
-export type NewBindings = Readonly<{
-  instance: AgentInstanceId
-  definition: Adoption
-  facts: readonly FactBody[]
-  blobs: readonly Blob[]
-  pendings: readonly PendingCall[]
-  released: readonly string[]
-}>

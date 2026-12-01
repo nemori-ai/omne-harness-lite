@@ -20,10 +20,10 @@ import {
   type AgentAccessTarget,
   type AgentDirectory,
   type AgentExecutionControl,
+  type AgentExecutionId,
   type AgentExecutionRecovery,
   type AgentInstanceHost,
   type AgentInstanceId,
-  type AgentJournal,
   type AgentRegistrationHandle,
   type AgentRegistrationId,
   type AgentState,
@@ -804,8 +804,7 @@ export function createHost(input: HostInput): Host {
     }
   }
 
-  const onExecution = (execution: Parameters<AgentJournal<unknown>['load']>[0]['execution']) =>
-    ({ kind: 'execution', execution }) as const
+  const onExecution = (execution: AgentExecutionId) => ({ kind: 'execution', execution }) as const
 
   function liveRuntimeOf(tenant: TenantId, instance: AgentInstanceId): InstanceRecord | undefined {
     const text = tenantTextOf(tenant)

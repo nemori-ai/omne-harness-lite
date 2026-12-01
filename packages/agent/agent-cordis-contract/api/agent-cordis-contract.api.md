@@ -114,26 +114,16 @@ export interface AgentPublicationAuthority<P> {
 export declare abstract class AgentJournalService<P> extends Service implements AgentJournal<P> {
     static readonly provide = "agentJournal";
     constructor(ctx: Context);
-    abstract readonly open: AgentJournal<P>['open'];
     abstract readonly attach: AgentJournal<P>['attach'];
     abstract readonly detach: AgentJournal<P>['detach'];
-    abstract readonly commit: AgentJournal<P>['commit'];
     abstract readonly submit: AgentJournal<P>['submit'];
     abstract readonly control: AgentJournal<P>['control'];
     abstract readonly acknowledge: AgentJournal<P>['acknowledge'];
     abstract readonly recordResult: AgentJournal<P>['recordResult'];
     abstract readonly recordControl: AgentJournal<P>['recordControl'];
-    abstract readonly recordHandoff: AgentJournal<P>['recordHandoff'];
-    abstract readonly prepareFinish: AgentJournal<P>['prepareFinish'];
-    abstract readonly tryFinish: AgentJournal<P>['tryFinish'];
-    abstract readonly commitSettlement: AgentJournal<P>['commitSettlement'];
-    abstract readonly recordTerminalObservation: AgentJournal<P>['recordTerminalObservation'];
-    abstract readonly load: AgentJournal<P>['load'];
     abstract readonly inputs: AgentJournal<P>['inputs'];
-    abstract readonly readReplyAdmissions: AgentJournal<P>['readReplyAdmissions'];
     abstract readonly query: AgentJournal<P>['query'];
     abstract readonly inputAcceptance: AgentJournal<P>['inputAcceptance'];
-    abstract readonly readFinish?: NonNullable<AgentJournal<P>['readFinish']>;
     abstract readonly output: AgentJournal<P>['output'];
     abstract readonly capabilities: AgentJournal<P>['capabilities'];
 }
@@ -210,7 +200,6 @@ export declare abstract class AgentAdoptionsService<P> extends Service implement
     static readonly provide = "agentAdoptions";
     constructor(ctx: Context);
     abstract readonly resolve: AgentAdoptions<P>['resolve'];
-    abstract readonly handover: AgentAdoptions<P>['handover'];
 }
 export declare const agentAdoptionsKey = "agentAdoptions";
 export declare abstract class CurrentConditionsService<P> extends Service implements CurrentConditions<P> {
@@ -291,7 +280,6 @@ export declare abstract class AgentExecutionRecoveryService<P> extends Service i
     static readonly provide = "agentExecutionRecovery";
     constructor(ctx: Context);
     abstract readonly query: AgentExecutionRecovery<P>['query'];
-    abstract readonly load: AgentExecutionRecovery<P>['load'];
     abstract readonly status: AgentExecutionRecovery<P>['status'];
     abstract readonly reconcile: AgentExecutionRecovery<P>['reconcile'];
     abstract readonly detach: AgentExecutionRecovery<P>['detach'];

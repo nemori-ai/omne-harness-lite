@@ -1,6 +1,5 @@
 import type { AgentDependencies } from '@omne-harness/agent'
 import type {
-  AgentCheckpoint,
   DurableEvidence,
   EnabledExtension,
   ExtensionInput,
@@ -131,46 +130,6 @@ export function implementations() {
 }
 
 export type Implementations = ReturnType<typeof implementations>
-
-export type SavedPass = Readonly<{
-  node: string
-  position: string
-  chain: AgentCheckpoint['chain']
-  calls: readonly Readonly<{ id: string; state: string; output: string | null }>[]
-}>
-
-/** Every commit that changed the open chain or its calls, in order, as the Journal took it. */
-export function recordingPasses(dependencies: Dependencies) {
-  const commits: SavedPass[] = []
-  const total = { commits: 0, trace: [] as string[] }
-  let before = JSON.stringify([null, []])
-  const journal: Dependencies['journal'] = {
-    ...dependencies.journal,
-    async commit(input) {
-      const committed = await dependencies.journal.commit(input)
-      if ('failure' in committed) return committed
-      total.commits += 1
-      const { chain, passages, position } = input.checkpoint
-      const calls = passages.map(passage => ({
-        id: String(passage.id),
-        state: passage.progress.kind,
-        output:
-          passage.progress.kind === 'resolved' || passage.progress.kind === 'applied'
-            ? (passage.progress.conclusion.skipped ??
-              passage.progress.conclusion.output?.kind ??
-              null)
-            : null,
-      }))
-      const now = JSON.stringify([chain?.pass ?? null, calls])
-      const node = String(input.operation).split('/')[0] ?? ''
-      total.trace.push(`${node}>${position}:${input.state.kind}`)
-      if (now !== before) commits.push({ node, position, chain, calls })
-      before = now
-      return committed
-    },
-  }
-  return { commits, total, dependencies: { ...dependencies, journal } }
-}
 
 export function reminder(text: string) {
   return {

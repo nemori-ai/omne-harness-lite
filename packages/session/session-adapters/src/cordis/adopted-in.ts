@@ -10,7 +10,7 @@ import type { ExecutionView, RequestView } from '../journal/index.ts'
 import { blobRowDigest } from './journal-batch.ts'
 import { readBlob, type Reader, type Scope } from './journal-read.ts'
 
-export type AdoptedPart = Readonly<{
+type AdoptedPart = Readonly<{
   order: string
   execution: string
   reference: string
@@ -31,7 +31,7 @@ export type ChoicesRead =
 const unread = (diagnostic: string): Unread => ({ kind: 'unavailable', diagnostic })
 
 /** The request adopted last in the session, or the one adopted for the named model call. */
-export function adoptedIn(
+function adoptedIn(
   executions: Iterable<ExecutionView>,
   reference: string | undefined,
 ): Readonly<{ execution: string; request: RequestView }> | null {

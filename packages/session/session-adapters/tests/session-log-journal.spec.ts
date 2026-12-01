@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { AgentJournal } from '@omne-harness/agent-contract'
+import type { AgentJournal, LoopJournalCommit } from '@omne-harness/agent-contract'
 import { decodeInputId } from '@omne-harness/agent-contract'
 import {
   assistantMessage,
@@ -16,6 +16,7 @@ import {
 } from '../src/cordis/agent-journal.ts'
 import { ok, operation } from './fixtures/common-journal.ts'
 import { sqlScene, type SqlScene, type SqlSceneOptions } from './fixtures/sql-scene.ts'
+import { askedOf, commitOf, nextCall, sayWrite, takeLoop } from './fixtures/loop-writes.ts'
 
 const storageRefused = (said: string) =>
   ({ kind: 'invalid', field: 'storage', reason: said, disclosed: said }) as const
@@ -24,72 +25,33 @@ const CALL = 'journal-call-1'
 
 async function opened(name: string, options: SqlSceneOptions = {}) {
   const s = await sqlScene(name, options)
-  const open = ok(await s.view.journal.open(s.openInput))
+  const open = ok(await s.view.loopJournal.openLoop(s.openInput))
   return { s, open }
 }
 
 async function load(s: SqlScene) {
-  return ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
+  return ok(await s.view.loopJournal.loadLoop({ ...s.access, execution: s.execution }))
 }
 
-async function take(
-  s: SqlScene,
-  authority: Parameters<AgentJournal<string>['commit']>[0]['authority'],
-) {
-  const loaded = await load(s)
-  const page = ok(
-    await s.view.journal.inputs({
-      ...s.access,
-      execution: s.execution,
-      watermark: loaded.inputWatermark,
-    }),
-  )
-  return ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('take'),
-      authority,
-      expected: loaded.revision,
-      checkpoint: { ...loaded.checkpoint, inputBatch: page.batch },
-      state: { kind: 'advancing' },
-      events: [{ kind: 'input-taken', batch: page.batch }],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+async function take(s: SqlScene, _authority?: unknown) {
+  return takeLoop(s)
 }
 
+type Commit = LoopJournalCommit<string>
+
+/** Prepares the hand-off of an assistant message alone; answers the append that applies it. */
 async function messageRequest(
   s: SqlScene,
-  authority: Parameters<AgentJournal<string>['commit']>[0]['authority'],
+  _authority: unknown,
   name = 'message-tail',
-): Promise<Parameters<AgentJournal<string>['commit']>[0]> {
-  const loaded = await load(s)
-  const message = assistantMessage('answer')
-  return {
-    ...s.access,
-    execution: s.execution,
-    operation: operation(name),
-    authority,
-    expected: loaded.revision,
-    checkpoint: loaded.checkpoint,
-    state: { kind: 'advancing' },
-    events: [{ kind: 'message', message, source: evidence('message-admission') }],
-    effects: [],
-    caller: {
-      kind: 'message',
-      message,
-      source: evidence('message-source'),
-      admission: evidence('message-admission'),
-    },
-    replyAdmission: null,
-    handoff: null,
-    finish: null,
-  }
+  message = assistantMessage('answer'),
+): Promise<Commit> {
+  return sayWrite(s, name, message, evidence('message-source'), evidence('message-admission'))
+}
+
+/** A write that obliges nothing, one revision on. */
+async function laterRequest(s: SqlScene, name: string): Promise<Commit> {
+  return commitOf(s, name, { append: [askedOf(nextCall(await load(s)), name)] })
 }
 
 function refusedBy(s: SqlScene, reason: CommitRejectReason) {
@@ -114,7 +76,7 @@ function refusedBy(s: SqlScene, reason: CommitRejectReason) {
         Promise.resolve({ kind: 'allowed', evidence: evidence(`access/${request.operation}`) }),
     },
     combination: s.combination,
-  }).forSession(s.access).journal
+  }).forSession(s.access)
 }
 
 function over(s: SqlScene, storage: Partial<SqlStorage>) {
@@ -133,7 +95,7 @@ function over(s: SqlScene, storage: Partial<SqlStorage>) {
         Promise.resolve({ kind: 'allowed', evidence: evidence(`access/${request.operation}`) }),
     },
     combination: s.combination,
-  }).forSession(s.access).journal
+  }).forSession(s.access)
 }
 
 function rolledBackBelow(
@@ -179,9 +141,10 @@ describe('the first publication point', () => {
   it('a message commit saves the Agent records and the Session message in one storage commit', async () => {
     const { s, open } = await opened('first-joint')
     await take(s, open.authority)
+    const request = await messageRequest(s, open.authority)
     const before = { session: count(s, 'sl_entry'), agent: (await load(s)).revision }
     s.commits.length = 0
-    const receipt = ok(await s.view.journal.commit(await messageRequest(s, open.authority)))
+    const receipt = ok(await s.view.loopJournal.appendLoop(request))
     expect(s.commits).toEqual([['execution-record', 'session', 'session-ordinary-basis']])
     expect(count(s, 'sl_entry')).toBeGreaterThan(before.session)
     expect((await load(s)).revision).toBe(receipt.revision)
@@ -202,12 +165,12 @@ describe('the first publication point', () => {
         published: count(s, 'er_operation'),
       }
       s.controls?.failWrite(pattern)
-      const failed = await s.view.journal.commit(request)
+      const failed = await s.view.loopJournal.appendLoop(request)
       expect(failed).toHaveProperty('failure')
       expect(count(s, 'sl_entry')).toBe(before.session)
       expect(count(s, 'er_operation')).toBe(before.published)
       expect((await load(s)).revision).toBe(before.agent)
-      const receipt = ok(await s.view.journal.commit(request))
+      const receipt = ok(await s.view.loopJournal.appendLoop(request))
       expect(Number(receipt.revision)).toBe(Number(before.agent) + 1)
       expect(count(s, 'er_operation')).toBe(before.published + 1)
     })
@@ -275,7 +238,7 @@ async function bound(s: SqlScene) {
 describe('the later interpretation commit', () => {
   it('is a Session commit alone: its failure keeps the Agent records and the progress, its success moves only the progress', async () => {
     const { s, open } = await opened('interpretation')
-    ok(await s.view.journal.commit(await messageRequest(s, open.authority)))
+    ok(await s.view.loopJournal.appendLoop(await messageRequest(s, open.authority)))
     const input = await bound(s)
     const agent = await load(s)
     const progress = (await work(s)).entriesProgress
@@ -333,8 +296,8 @@ describe('the Session side reaches the Journal as the commit participant answer 
     })
     const request = await messageRequest(s, open.authority)
     const before = { commits: s.commits.length, agent: (await load(s)).revision }
-    expect(await s.view.journal.commit(request)).toEqual({
-      failure: { kind: 'denied', action: 'commit' },
+    expect(await s.view.loopJournal.appendLoop(request)).toEqual({
+      failure: { kind: 'denied', action: 'appendLoop' },
     })
     expect(s.commits.length).toBe(before.commits)
     expect((await load(s)).revision).toBe(before.agent)
@@ -349,11 +312,11 @@ describe('the Session side reaches the Journal as the commit participant answer 
           : { kind: 'allowed', evidence: evidence(`access/${request.operation}`) },
     })
     const request = await messageRequest(s, open.authority)
-    expect(await s.view.journal.commit(request)).toMatchObject({
+    expect(await s.view.loopJournal.appendLoop(request)).toMatchObject({
       failure: { kind: 'unavailable' },
     })
     refuse = false
-    expect(await s.view.journal.commit(request)).toHaveProperty('ok')
+    expect(await s.view.loopJournal.appendLoop(request)).toHaveProperty('ok')
   })
 })
 
@@ -363,13 +326,13 @@ describe('unknown, tenancy and registration', () => {
     const request = await messageRequest(s, open.authority)
     const before = (await load(s)).revision
     s.controls?.loseNextReply()
-    expect(await s.view.journal.commit(request)).toEqual({
+    expect(await s.view.loopJournal.appendLoop(request)).toEqual({
       failure: { kind: 'commit-unknown', operation: request.operation },
     })
-    const recalled = ok(await s.view.journal.commit(request))
+    const recalled = ok(await s.view.loopJournal.appendLoop(request))
     expect(Number(recalled.revision)).toBe(Number(before) + 1)
     expect((await load(s)).revision).toBe(recalled.revision)
-    const again = ok(await s.fresh().journal.commit(request))
+    const again = ok(await s.fresh().loopJournal.appendLoop(request))
     expect(again).toEqual(recalled)
   })
 
@@ -378,7 +341,7 @@ describe('unknown, tenancy and registration', () => {
     const request = await messageRequest(s, open.authority)
     const before = { agent: (await load(s)).revision, published: count(s, 'er_operation') }
     const refusing = refusedBy(s, 'queue_full')
-    const answer = await refusing.commit(request)
+    const answer = await refusing.loopJournal.appendLoop(request)
     expect(answer).toMatchObject({
       failure: {
         kind: 'unavailable',
@@ -386,18 +349,18 @@ describe('unknown, tenancy and registration', () => {
         diagnostic: expect.stringContaining('queue_full'),
       },
     })
-    expect(ok(await refusing.load({ ...s.access, execution: s.execution })).revision).toBe(
-      before.agent,
-    )
+    expect(
+      ok(await refusing.loopJournal.loadLoop({ ...s.access, execution: s.execution })).revision,
+    ).toBe(before.agent)
     expect(count(s, 'er_operation')).toBe(before.published)
-    const receipt = ok(await s.view.journal.commit(request))
+    const receipt = ok(await s.view.loopJournal.appendLoop(request))
     expect(Number(receipt.revision)).toBe(Number(before.agent) + 1)
   })
 
   it('a writer that is not current leaves the outcome unknown, not unavailable, and names the operation', async () => {
     const { s, open } = await opened('writer-not-current')
     const request = await messageRequest(s, open.authority)
-    expect(await refusedBy(s, 'writer_not_current').commit(request)).toEqual({
+    expect(await refusedBy(s, 'writer_not_current').loopJournal.appendLoop(request)).toEqual({
       failure: { kind: 'commit-unknown', operation: request.operation },
     })
   })
@@ -413,7 +376,7 @@ describe('unknown, tenancy and registration', () => {
       const { s, open } = await opened(`refused-definite-${reason}`)
       const request = await messageRequest(s, open.authority)
       const before = { agent: (await load(s)).revision, published: count(s, 'er_operation') }
-      expect(await refusedBy(s, reason).commit(request)).toEqual({ failure })
+      expect(await refusedBy(s, reason).loopJournal.appendLoop(request)).toEqual({ failure })
       expect((await load(s)).revision).toBe(before.agent)
       expect(count(s, 'er_operation')).toBe(before.published)
     },
@@ -424,7 +387,7 @@ describe('unknown, tenancy and registration', () => {
     async reason => {
       const { s, open } = await opened(`refused-temporary-${reason}`)
       const request = await messageRequest(s, open.authority)
-      expect(await refusedBy(s, reason).commit(request)).toMatchObject({
+      expect(await refusedBy(s, reason).loopJournal.appendLoop(request)).toMatchObject({
         failure: { kind: 'unavailable', diagnostic: expect.stringContaining(reason) },
       })
     },
@@ -436,7 +399,7 @@ describe('unknown, tenancy and registration', () => {
     const before = (await load(s)).revision
     const asked: string[] = []
     const journal = rolledBackBelow(s, 12, asked)
-    const receipt = ok(await journal.commit(request))
+    const receipt = ok(await journal.loopJournal.appendLoop(request))
     expect(Number(receipt.revision)).toBe(Number(before) + 1)
     expect(asked.at(-1)).toMatch(/#12$/)
   })
@@ -446,9 +409,9 @@ describe('unknown, tenancy and registration', () => {
     const request = await messageRequest(s, open.authority)
     const asked: string[] = []
     const journal = rolledBackBelow(s, 10, asked, 'rolled back')
-    expect(await journal.commit(request)).toMatchObject({ failure: {} })
+    expect(await journal.loopJournal.appendLoop(request)).toMatchObject({ failure: {} })
     const first = asked.length
-    expect(await journal.commit(request)).toMatchObject({ failure: {} })
+    expect(await journal.loopJournal.appendLoop(request)).toMatchObject({ failure: {} })
     expect(asked.length - first).toBe(2)
     expect(asked.slice(first)).toEqual([
       expect.stringMatching(/#10$/),
@@ -475,21 +438,28 @@ describe('unknown, tenancy and registration', () => {
         return s.storage.commit(input, options)
       },
     })
-    expect(await journal.commit(request)).toMatchObject({
+    expect(await journal.loopJournal.appendLoop(request)).toMatchObject({
       failure: { kind: 'unavailable', diagnostic: expect.stringContaining('domain_unavailable') },
     })
     expect(
-      ok(await journal.query({ ...s.access, execution: s.execution, operation: request.operation }))
-        .kind,
+      ok(
+        await journal.journal.query({
+          ...s.access,
+          execution: s.execution,
+          operation: request.operation,
+        }),
+      ).kind,
     ).not.toBe('excluded')
-    const receipt = ok(await journal.commit(request))
+    const receipt = ok(await journal.loopJournal.appendLoop(request))
     expect(Number(receipt.revision)).toBe(Number(before) + 1)
   })
 
   it('a read the storage refuses keeps the storage reason in the diagnostic', async () => {
     const { s } = await opened('read-refused')
     const journal = readRefusedBy(s, 'queue_full')
-    expect(await journal.load({ ...s.access, execution: s.execution })).toMatchObject({
+    expect(
+      await journal.loopJournal.loadLoop({ ...s.access, execution: s.execution }),
+    ).toMatchObject({
       failure: {
         kind: 'unavailable',
         owner: 'session-log-journal',
@@ -529,23 +499,34 @@ describe('unknown, tenancy and registration', () => {
   it('a write the storage never ran is excluded; it stays excluded in the durable records after another write, and its retry commits once', async () => {
     const { s, open } = await opened('dropped-write')
     const dropped = await messageRequest(s, open.authority, 'message-dropped')
+    const published = count(s, 'er_operation')
     const query = (journal: AgentJournal<string>, name: string) =>
       journal.query({ ...s.access, execution: s.execution, operation: operation(name) })
     s.controls?.dropNext()
-    expect(await s.view.journal.commit(dropped)).toEqual({
+    expect(await s.view.loopJournal.appendLoop(dropped)).toEqual({
       failure: { kind: 'commit-unknown', operation: dropped.operation },
     })
     const excluded = ok(await query(s.view.journal, 'message-dropped'))
     expect(excluded).toMatchObject({ kind: 'excluded', evidence: { record: expect.any(String) } })
-    expect(count(s, 'er_operation')).toBe(1)
+    expect(count(s, 'er_operation')).toBe(published)
     expect(ok(await query(s.view.journal, 'never-sent'))).toEqual({ kind: 'unknown' })
 
-    const next = await messageRequest(s, open.authority, 'message-next')
-    ok(await s.view.journal.commit(next))
+    const next = await laterRequest(s, 'message-next')
+    ok(await s.view.loopJournal.appendLoop(next))
     expect(ok(await query(s.fresh().journal, 'message-dropped'))).toEqual(excluded)
 
     const loaded = await load(s)
-    const retry = ok(await s.view.journal.commit({ ...dropped, expected: loaded.revision }))
+    // The retry is made on the head the other write moved: its call is the next one there.
+    const [asked] = dropped.append
+    if (asked?.kind !== 'asked') throw new Error('the message asks a call')
+    const again = { ...asked, call: nextCall(loaded) }
+    const retry = ok(
+      await s.view.loopJournal.appendLoop({
+        ...dropped,
+        expected: loaded.revision,
+        append: [again],
+      }),
+    )
     expect(ok(await query(s.fresh().journal, 'message-dropped'))).toEqual({
       kind: 'committed',
       receipt: retry,
@@ -555,6 +536,7 @@ describe('unknown, tenancy and registration', () => {
   it('a write whose outcome is still undecided is unknown to a query, and is decided when the storage decides', async () => {
     const { s, open } = await opened('undecided-write')
     const request = await messageRequest(s, open.authority, 'message-held')
+    const published = count(s, 'er_operation')
     let decided = false
     let sent = false
     const unknownUntilDecided: SqlStorage = {
@@ -582,17 +564,17 @@ describe('unknown, tenancy and registration', () => {
           Promise.resolve({ kind: 'allowed', evidence: evidence(`access/${check.operation}`) }),
       },
       combination: s.combination,
-    }).forSession(s.access).journal
-    expect(await journal.commit(request)).toEqual({
+    }).forSession(s.access)
+    expect(await journal.loopJournal.appendLoop(request)).toEqual({
       failure: { kind: 'commit-unknown', operation: request.operation },
     })
     const ask = () =>
-      journal.query({ ...s.access, execution: s.execution, operation: request.operation })
+      journal.journal.query({ ...s.access, execution: s.execution, operation: request.operation })
     expect(ok(await ask())).toEqual({ kind: 'unknown' })
-    expect(await journal.commit(request)).toEqual({
+    expect(await journal.loopJournal.appendLoop(request)).toEqual({
       failure: { kind: 'commit-unknown', operation: request.operation },
     })
-    expect(count(s, 'er_operation')).toBe(1)
+    expect(count(s, 'er_operation')).toBe(published)
     decided = true
     expect(ok(await ask())).toMatchObject({ kind: 'excluded' })
   })
@@ -600,27 +582,26 @@ describe('unknown, tenancy and registration', () => {
   it('two providers that race on the same operation give one revision and the same answer', async () => {
     const { s, open } = await opened('race')
     const request = await messageRequest(s, open.authority)
+    const published = count(s, 'er_operation')
     const [left, right] = await Promise.all([
-      s.fresh().journal.commit(request),
-      s.fresh().journal.commit(request),
+      s.fresh().loopJournal.appendLoop(request),
+      s.fresh().loopJournal.appendLoop(request),
     ])
     expect(ok(left)).toEqual(ok(right))
-    expect(count(s, 'er_operation')).toBe(2)
-    const other = await s
-      .fresh()
-      .journal.commit({ ...request, checkpoint: { ...request.checkpoint, position: 'E9' } })
+    expect(count(s, 'er_operation')).toBe(published + 1)
+    const other = await s.fresh().loopJournal.appendLoop({ ...request, append: [] })
     expect(other).toEqual({ failure: { kind: 'conflict', operation: request.operation } })
   })
 
   it('two providers that keep their copies take turns: each one sees the writes of the other', async () => {
-    const { s, open } = await opened('turns')
-    const left = s.fresh().journal
-    const right = s.fresh().journal
-    const first = ok(await left.commit(await messageRequest(s, open.authority, 'turn-1')))
-    const loaded = ok(await right.load({ ...s.access, execution: s.execution }))
+    const { s } = await opened('turns')
+    const left = s.fresh().loopJournal
+    const right = s.fresh().loopJournal
+    const first = ok(await left.appendLoop(await laterRequest(s, 'turn-1')))
+    const loaded = ok(await right.loadLoop({ ...s.access, execution: s.execution }))
     expect(loaded.revision).toBe(first.revision)
-    const second = ok(await right.commit(await messageRequest(s, open.authority, 'turn-2')))
-    expect(ok(await left.load({ ...s.access, execution: s.execution })).revision).toBe(
+    const second = ok(await right.appendLoop(await laterRequest(s, 'turn-2')))
+    expect(ok(await left.loadLoop({ ...s.access, execution: s.execution })).revision).toBe(
       second.revision,
     )
     expect(Number(second.revision)).toBe(Number(first.revision) + 1)
@@ -629,13 +610,13 @@ describe('unknown, tenancy and registration', () => {
   it('another tenant is denied on reads and writes, and nothing is committed', async () => {
     const { s, open } = await opened('tenancy')
     const other = memoryOtherAccess('intruder', 'tenancy')
-    const commits = s.commits.length
-    expect(await s.view.journal.load({ ...other, execution: s.execution })).toEqual({
-      failure: { kind: 'denied', action: 'load' },
-    })
     const request = await messageRequest(s, open.authority)
-    expect(await s.view.journal.commit({ ...request, ...other })).toEqual({
-      failure: { kind: 'denied', action: 'commit' },
+    const commits = s.commits.length
+    expect(await s.view.loopJournal.loadLoop({ ...other, execution: s.execution })).toEqual({
+      failure: { kind: 'denied', action: 'loadLoop' },
+    })
+    expect(await s.view.loopJournal.appendLoop({ ...request, ...other })).toEqual({
+      failure: { kind: 'denied', action: 'appendLoop' },
     })
     expect(s.commits.length).toBe(commits)
   })
@@ -643,7 +624,7 @@ describe('unknown, tenancy and registration', () => {
   it('a tenant without a transaction domain is unavailable; nothing is read, committed or registered', async () => {
     const s = await sqlScene('unregistered', { registered: 'none' })
     const commits = s.commits.length
-    expect(await s.view.journal.open(s.openInput)).toMatchObject({
+    expect(await s.view.loopJournal.openLoop(s.openInput)).toMatchObject({
       failure: { kind: 'unavailable' },
     })
     expect(s.commits.length).toBe(commits)
@@ -677,7 +658,7 @@ function reporting(
     },
     combination: s.combination,
     report: report => reports.push(report),
-  }).forSession(s.access).journal
+  }).forSession(s.access)
 }
 
 const refusing =
@@ -722,7 +703,7 @@ function lateLanding(s: SqlScene) {
         Promise.resolve({ kind: 'allowed', evidence: evidence(`access/${check.operation}`) }),
     },
     combination: s.combination,
-  }).forSession(s.access).journal
+  }).forSession(s.access)
   const faultNext = (fault: 'late' | 'drop') => {
     next = fault
   }
@@ -736,16 +717,20 @@ describe('an unknown write is decided from the execution record once the storage
     const request = await messageRequest(s, open.authority, 'message-landed')
     const before = count(s, 'er_operation')
     landing.faultNext('late')
-    expect(await landing.journal.commit(request)).toEqual({
+    expect(await landing.journal.loopJournal.appendLoop(request)).toEqual({
       failure: { kind: 'commit-unknown', operation: request.operation },
     })
     expect(count(s, 'er_operation')).toBe(before)
     const ask = () =>
-      landing.journal.query({ ...s.access, execution: s.execution, operation: request.operation })
+      landing.journal.journal.query({
+        ...s.access,
+        execution: s.execution,
+        operation: request.operation,
+      })
     expect(ok(await ask())).toMatchObject({ kind: 'committed' })
     expect(landing.queries).toEqual(['never settled'])
     expect(count(s, 'er_operation')).toBe(before + 1)
-    const recalled = ok(await landing.journal.commit(request))
+    const recalled = ok(await landing.journal.loopJournal.appendLoop(request))
     expect(ok(await ask())).toEqual({ kind: 'committed', receipt: recalled })
     expect(count(s, 'er_operation')).toBe(before + 1)
   })
@@ -756,16 +741,20 @@ describe('an unknown write is decided from the execution record once the storage
     const request = await messageRequest(s, open.authority, 'message-never-ran')
     const before = count(s, 'er_operation')
     landing.faultNext('drop')
-    expect(await landing.journal.commit(request)).toEqual({
+    expect(await landing.journal.loopJournal.appendLoop(request)).toEqual({
       failure: { kind: 'commit-unknown', operation: request.operation },
     })
     const ask = () =>
-      landing.journal.query({ ...s.access, execution: s.execution, operation: request.operation })
+      landing.journal.journal.query({
+        ...s.access,
+        execution: s.execution,
+        operation: request.operation,
+      })
     expect(ok(await ask())).toMatchObject({ kind: 'excluded' })
     expect(landing.queries).toEqual(['never settled'])
     expect(count(s, 'er_operation')).toBe(before)
     const loaded = await load(s)
-    ok(await landing.journal.commit({ ...request, expected: loaded.revision }))
+    ok(await landing.journal.loopJournal.appendLoop({ ...request, expected: loaded.revision }))
     expect(count(s, 'er_operation')).toBe(before + 1)
   })
 })
@@ -776,18 +765,23 @@ describe('the publication report (SPEC 发布观测)', () => {
     const reports: JournalPublicationReport[] = []
     const sent: number[] = []
     const request = await messageRequest(s, open.authority)
-    ok(await reporting(s, reports, sent).commit(request))
+    ok(await reporting(s, reports, sent).loopJournal.appendLoop(request))
     expect(reports).toHaveLength(1)
     expect(reports[0]).toMatchObject({
       session: s.access.session,
-      method: 'commit',
+      method: 'appendLoop',
       operation: request.operation,
       outcome: 'committed',
       diagnostic: null,
       recordBytes: sent[0],
     })
     expect(reports[0]!.bytes).toBeGreaterThan(reports[0]!.recordBytes)
-    ok(await reporting(s, reports, sent).load({ ...s.access, execution: s.execution }))
+    ok(
+      await reporting(s, reports, sent).loopJournal.loadLoop({
+        ...s.access,
+        execution: s.execution,
+      }),
+    )
     expect(reports).toHaveLength(1)
   })
 
@@ -797,7 +791,7 @@ describe('the publication report (SPEC 发布观测)', () => {
     const reports: JournalPublicationReport[] = []
     const said = 'command_limit: maxCommandBytes 2100000 > 1048576 (participant execution-record)'
     const storage = refusing('command_limit', said)
-    expect(await reporting(s, reports, [], storage).commit(request)).toEqual({
+    expect(await reporting(s, reports, [], storage).loopJournal.appendLoop(request)).toEqual({
       failure: storageRefused(said),
     })
     expect(reports).toEqual([
@@ -807,15 +801,16 @@ describe('the publication report (SPEC 发布观测)', () => {
 
   it('content blocks the storage refuses to store are reported too, in the words of the storage', async () => {
     const { s, open } = await opened('report-refused-blocks')
-    const base = await messageRequest(s, open.authority)
     const message = assistantMessage('x'.repeat(300_000))
+    const request = await messageRequest(s, open.authority, 'message-tail', message)
     const reports: JournalPublicationReport[] = []
     const said = 'command_limit: maxCommandBytes 1238542 > 1048576 (participant execution-record)'
-    const refused = await reporting(s, reports, [], refusing('command_limit', said)).commit({
-      ...base,
-      events: [{ kind: 'message', message, source: evidence('message-admission') }],
-      caller: { ...base.caller, message } as typeof base.caller,
-    })
+    const refused = await reporting(
+      s,
+      reports,
+      [],
+      refusing('command_limit', said),
+    ).loopJournal.appendLoop(request)
     expect(refused).toEqual({ failure: storageRefused(said) })
     expect(reports).toMatchObject([
       {
@@ -832,7 +827,12 @@ describe('the publication report (SPEC 发布观测)', () => {
     const request = await messageRequest(s, open.authority)
     const reports: JournalPublicationReport[] = []
     const sent: number[] = []
-    const refused = await reporting(s, reports, sent, refusing('command_limit')).commit(request)
+    const refused = await reporting(
+      s,
+      reports,
+      sent,
+      refusing('command_limit'),
+    ).loopJournal.appendLoop(request)
     expect(refused).toEqual({
       failure: storageRefused('command_limit'),
     })
@@ -845,9 +845,12 @@ describe('the publication report (SPEC 发布观测)', () => {
         execution: s.execution,
       }),
     ])
-    const unknown = await reporting(s, reports, sent, refusing('writer_not_current')).commit(
-      request,
-    )
+    const unknown = await reporting(
+      s,
+      reports,
+      sent,
+      refusing('writer_not_current'),
+    ).loopJournal.appendLoop(request)
     expect(unknown).toEqual({ failure: { kind: 'commit-unknown', operation: request.operation } })
     expect(reports.slice(1)).toEqual([
       expect.objectContaining({ outcome: 'commit-unknown', diagnostic: expect.any(String) }),
@@ -868,8 +871,8 @@ describe('the publication report (SPEC 发布观测)', () => {
       report: () => {
         throw new Error('the observer failed')
       },
-    }).forSession(s.access).journal
-    const receipt = ok(await journal.commit(request))
+    }).forSession(s.access)
+    const receipt = ok(await journal.loopJournal.appendLoop(request))
     expect(Number(receipt.revision)).toBe(Number((await load(s)).revision))
   })
 })

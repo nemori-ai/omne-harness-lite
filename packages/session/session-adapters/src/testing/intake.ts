@@ -24,7 +24,7 @@ const source = (
 ): InputSourceDeclaration => ({ name: inputSourceName(name), label, accepts, wake })
 
 /** The same declarations as the testing sources of session-contract; a test holds them equal. */
-export const DOUBLE_SOURCES: readonly InputSourceDeclaration[] = [
+const DOUBLE_SOURCES: readonly InputSourceDeclaration[] = [
   source('test.person', 'Test person', { subject: 'member' }, 'always'),
   source('test.system', 'Test system', SYSTEM, 'always'),
   source('test.quiet', 'Test quiet system', SYSTEM, 'never'),

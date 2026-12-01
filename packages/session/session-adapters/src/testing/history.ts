@@ -5,16 +5,14 @@ import { itemText, peekClosed } from './closed-items.ts'
 import { ASSOCIATION_FAMILY, ORIGIN_FAMILY } from './closed-rows.ts'
 export { HistoryFailure, corrupt, unavailable } from './history-failure.ts'
 import { normalizeControl } from './control.ts'
-import { captureHuman, captureLoopHuman, humanWaiting } from './human.ts'
+import { captureLoopHuman, humanWaiting } from './human.ts'
 import type {
   AgentEvent,
   Authority,
   CommandReceipt,
-  FailureCandidate,
   PendingCall,
   ProducedResult as AgentResult,
 } from '@omne-harness/agent-contract'
-import { intentOf } from './journal-finishing.ts'
 import { loopRunFailureOf } from './journal-loop.ts'
 import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { resolveToolInvocationRef } from '@omne-harness/tool-contract'
@@ -32,7 +30,6 @@ import type {
   CallBinding,
   ProducedResult,
   RunEnd,
-  RunFailure,
   WorkSnapshot,
   DurableEvidence,
   SessionBatchRecord,
@@ -80,7 +77,7 @@ export function authorityAttempt(
   if (attachment === undefined) unavailable('original Authority to grant relationship')
   return grantAttempt(root, execution, attachment.grant)
 }
-export function originalPending(
+function originalPending(
   root: CommonRoot,
   execution: MemoryExecution,
   pending: PendingCall,
@@ -244,61 +241,11 @@ function takenConsequences(
   ]
 }
 
-type Candidate<K extends FailureCandidate['kind']> = Extract<FailureCandidate, { kind: K }>
-
-const nodeFailureOf = (failure: Candidate<'node-failed'>): RunFailure => ({
-  kind: failure.kind,
-  node: failure.node,
-  category: failure.category,
-  failureKind: failure.failureKind,
-  ...(failure.diagnostic === undefined ? {} : { diagnostic: failure.diagnostic }),
-})
-
-const noReplyOf = ({ kind, fault }: Candidate<'no-reply'>): RunFailure => ({
-  kind,
-  cause: fault?.cause ?? null,
-  upstreamStatus: fault?.upstreamStatus ?? null,
-  diagnostic: fault?.diagnostic ?? null,
-  ...(fault?.throttled === true ? { throttled: true as const } : {}),
-})
-
-function runFailureOf(failure: FailureCandidate): RunFailure {
-  switch (failure.kind) {
-    case 'node-failed':
-      return nodeFailureOf(failure)
-    case 'model-refused':
-      return { kind: failure.kind, failure: failure.failure.kind }
-    case 'no-reply':
-      return noReplyOf(failure)
-    case 'cannot-fit':
-      return { kind: failure.kind, reason: failure.reason }
-    case 'request-rejected':
-    case 'compaction-invalid':
-    case 'compaction-failed':
-    case 'message-rejected':
-    case 'extension-stop':
-    case 'guard':
-      return { kind: failure.kind }
-    default: {
-      const exhaustive: never = failure
-      return exhaustive
-    }
-  }
-}
-
 function runEndOf(execution: MemoryExecution): RunEnd | null {
-  if (execution.loop !== null) {
-    if (execution.state.kind !== 'ended') return null
-    return {
-      conclusion: execution.state.conclusion.kind,
-      failure: loopRunFailureOf(execution.loop),
-    }
-  }
-  const intent = intentOf(execution.finishing)
-  if (intent === undefined) return null
+  if (execution.state.kind !== 'ended') return null
   return {
-    conclusion: intent.conclusion.kind,
-    failure: intent.failure === null ? null : runFailureOf(intent.failure),
+    conclusion: execution.state.conclusion.kind,
+    failure: execution.loop === null ? null : loopRunFailureOf(execution.loop),
   }
 }
 
@@ -500,16 +447,18 @@ export function captureEventOriginal(
   const pending = pendingOf(root, execution, event)
   root.agent.pendingEvents.set(`${execution.id}\0${event.sequence}`, pending)
   for (const value of pending) rememberCallOrigin(root, execution, event, value)
-  if (event.body.kind === 'waiting' && event.body.waits.some(wait => wait.kind === 'human'))
+  if (
+    execution.loop !== null &&
+    event.body.kind === 'waiting' &&
+    event.body.waits.some(wait => wait.kind === 'human')
+  )
     root.agent.human.set(
       `${execution.id}\0${event.sequence}`,
-      execution.loop === null
-        ? captureHuman(event, execution.checkpoint, receipt)
-        : captureLoopHuman(event, execution.loop.entries, receipt),
+      captureLoopHuman(event, execution.loop.entries, receipt),
     )
 }
 const normalized = new WeakMap<AgentEvent, readonly SessionLogConsequence[]>()
-export function normalize(
+function normalize(
   root: CommonRoot,
   execution: MemoryExecution,
   event: AgentEvent,

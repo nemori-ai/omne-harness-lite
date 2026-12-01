@@ -38,7 +38,7 @@ import {
 } from '../src/testing/journal-records.ts'
 import { JOURNAL_OWNER } from '../src/testing/journal-values.ts'
 
-const loopScene = (name: string) => scene(name, undefined, undefined, undefined, undefined, 'loop')
+const loopScene = (name: string) => scene(name)
 type Scene = Awaited<ReturnType<typeof loopScene>>
 type Write = Pick<LoopJournalCommit<string>, 'append'> &
   Partial<
@@ -104,7 +104,7 @@ const finishing = (call: number): LoopRecordEntry => ({
 })
 
 describe('a loop execution in the Session log', () => {
-  it('opens with the adoption as its first entry; the checkpoint reads and writes refuse it', async () => {
+  it('opens with the adoption as its first entry', async () => {
     const s = await loopScene('loop-open')
     const loaded = await read(s)
     expect(loaded.entries).toEqual([{ kind: 'adopted', adoption: LOOP_ADOPTION }])
@@ -112,9 +112,6 @@ describe('a loop execution in the Session log', () => {
     expect(loaded.definition).toEqual(s.input.runtime.definition)
     expect(loaded.executionAttachment).toEqual(s.opened.authority)
     expect(loaded.history.revision).toBe(loaded.revision)
-    expect(await s.view.journal.load(at(s))).toMatchObject({
-      failure: { kind: 'invalid', field: 'execution' },
-    })
     expect(ok(await s.view.status(at(s)))).toEqual({
       revision: loaded.revision,
       output: { emittedThrough: null, acknowledgedThrough: null },
@@ -222,7 +219,7 @@ describe('a loop execution in the Session log', () => {
     expect(await append(s, 'early', { append: [finishing(3), ends] })).toMatchObject({
       failure: { kind: 'invalid', field: 'append' },
     })
-    expect(await s.view.journal.readFinish?.(at(s))).toEqual({ ok: null })
+    expect((await read(s)).state.kind).not.toBe('ended')
     ok(
       await append(s, 'background', {
         append: [
@@ -232,12 +229,10 @@ describe('a loop execution in the Session log', () => {
       }),
     )
     ok(await append(s, 'finish', { append: [finishing(3), ends] }))
-    expect(ok(await s.view.journal.readFinish!(at(s)))).toMatchObject({
-      candidate: operation('finish'),
-      conclusion: { kind: 'complete' },
-      obligations: null,
-      failure: null,
-    })
+    expect((await read(s)).state).toMatchObject({ kind: 'ended', conclusion: { kind: 'complete' } })
+    expect(ok(await s.view.journal.query({ ...at(s), operation: operation('finish') })).kind).toBe(
+      'committed',
+    )
     const page = ok(await s.view.journal.output.read({ ...at(s), after: null, limit: 20 }))
     expect(page.kind === 'page' && page.events.at(-1)?.body.kind).toBe('ended')
     expect(
@@ -320,18 +315,7 @@ describe('a loop execution in the Session log', () => {
         append: [{ kind: 'finished', outcome: { kind: 'fail', failure } }],
       }),
     )
-    expect(ok(await s.view.journal.readFinish!(at(s)))).toMatchObject({
-      conclusion: { kind: 'fail' },
-      failure: {
-        kind: 'node-failed',
-        node: 'loop:careful',
-        category: 'rejected',
-        failureKind: 'invalid',
-        diagnostic: 'call 3 is not the one recorded',
-        at: failure.at,
-        step: null,
-      },
-    })
+    expect((await read(s)).state).toMatchObject({ kind: 'ended', conclusion: { kind: 'fail' } })
     const events = ok(await s.view.journal.output.read({ ...at(s), after: null, limit: 10 }))
     if (events.kind !== 'page') throw new Error('the events are unavailable')
     for (const event of events.events)
@@ -465,9 +449,11 @@ describe("the observers of a loop execution's end", () => {
     )
     const kept = await read(s)
     expect(kept.entries.at(-1)).toEqual({ kind: 'finished', outcome })
+    // Session revoked the advancement with the Run's end: the holder is refused before the end is.
     expect(await append(s, 'late', (await taking(s, 3)).write)).toEqual({
-      failure: { kind: 'terminal' },
+      failure: { kind: 'stale-advance' },
     })
+    expect(await read(s)).toEqual(kept)
     ok(
       await s.view.loopJournal.appendLoop({
         ...ended,
@@ -500,8 +486,7 @@ describe("the observers of a loop execution's end", () => {
 describe('what the writer refuses of a loop execution', () => {
   it('opens once: a repeat is the original open whatever time, seed and instance it chose afresh, the instance its inputs were admitted under included; another loop under its operation conflicts', async () => {
     const s = await loopScene('loop-open-again')
-    const { checkpoint: _opening, ...looped } = s.input
-    const again = { ...looped, adoption: LOOP_ADOPTION }
+    const again = s.input
     expect(ok(await s.view.loopJournal.openLoop(again))).toEqual(s.opened)
     const elsewhere = 'agent-instance-elsewhere' as typeof again.runtime.instance
     const afresh = {
@@ -520,13 +505,6 @@ describe('what the writer refuses of a loop execution', () => {
     expect(
       await s.view.loopJournal.openLoop({ ...again, adoption: { ...LOOP_ADOPTION, version: '2' } }),
     ).toMatchObject({ failure: { kind: 'conflict' } })
-  })
-
-  it('keeps a loop record for a loop execution only', async () => {
-    const s = await scene('checkpoint-keeps-no-loop')
-    expect(await s.view.loopJournal.loadLoop(at(s))).toMatchObject({
-      failure: { kind: 'invalid', field: 'execution' },
-    })
   })
 
   it('refuses a stale authority, the event bodies it allocates itself and a caller that compacts', async () => {
@@ -799,7 +777,7 @@ describe('what the writer refuses of a loop execution', () => {
     expect(await append(s, 'finish', { append: [finishing(2), ends] })).toMatchObject({
       failure: { kind: 'changed' },
     })
-    expect(await s.view.journal.readFinish?.(at(s))).toEqual({ ok: null })
+    expect((await read(s)).state.kind).not.toBe('ended')
   })
 
   it('records that Tool accepted an issued call: only the association moves, and it reads back', async () => {

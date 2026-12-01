@@ -6,7 +6,7 @@ import { ok, scene } from './fixtures/common-journal.ts'
 
 async function minted() {
   const s = await scene('history-session-decoder')
-  const loaded = ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
+  const loaded = ok(await s.view.loopJournal.loadLoop({ ...s.access, execution: s.execution }))
   const tenant = tenantCodec.encode(s.access.tenant)
   if (!tenant.ok) throw new Error('fixture: tenant')
   return { head: loaded.history, tenant: tenant.value, session: s.access.session, s }

@@ -17,7 +17,6 @@ export type {
   LoopPointDeclaration,
 } from './loop-definition.ts'
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts'
-export { endsWithUntakenInput, obligationCategoryOf } from './finishing.ts'
 export {
   AGENT_TYPES,
   ATTRIBUTE_ITEMS,
@@ -97,7 +96,7 @@ export {
   compactionRequestText,
   compactionInputText,
 } from './compaction.ts'
-export { acceptanceIn, openItems, type OpenScope } from './snapshot.ts'
+export { acceptanceIn } from './snapshot.ts'
 export {
   encodeCompactionRequest,
   decodeCompactionRequest,

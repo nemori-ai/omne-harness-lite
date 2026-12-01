@@ -1,10 +1,10 @@
-import type { Failure, LoopFacts, ProducedResult } from '@omne-harness/agent-contract'
+import type { Failure, ProducedResult } from '@omne-harness/agent-contract'
+import type { Message } from '@omne-harness/message'
 import type * as M from '@omne-harness/model-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { replyMessageId } from './identities.ts'
 
-type Message = LoopFacts['inputs'][number]
-export type ModelOutcome = Readonly<{
+type ModelOutcome = Readonly<{
   produced: ProducedResult
   settlement: Pick<M.Settlement, 'termination' | 'source' | 'replay'>
 }> &

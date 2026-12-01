@@ -23,7 +23,7 @@ import type {
 import type { LoopAdoptionPin, LoopRecordEntry } from './loop-record.ts'
 import type { InvokeRuntimeContext, PendingHandoff } from './passages.ts'
 
-/** The format of a loop execution record: an execution opened with it keeps no checkpoint, and `load` answers `invalid` on `execution` for it. */
+/** The format of a loop execution record: the schema an execution opened with `openLoop` is adopted under. */
 export const LOOP_RECORD_SCHEMA: Adoption = Object.freeze({
   owner: 'packages/agent/agent-contract',
   name: 'loop-record',
@@ -74,6 +74,6 @@ export interface AgentLoopJournal<P> {
     input: LoopJournalOpen<P>,
   ): Reply<Readonly<{ receipt: CommandReceipt; authority: Authority }>>
   appendLoop(input: LoopJournalCommit<P>): Reply<CommandReceipt>
-  /** A checkpoint execution keeps no loop record: it answers `invalid` on `execution`. */
+  /** An execution that keeps no loop record answers `invalid` on `execution`. */
   loadLoop(input: Access<P> & Readonly<{ execution: AgentExecutionId }>): Reply<LoopRecordRead>
 }

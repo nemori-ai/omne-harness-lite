@@ -17,7 +17,6 @@ import type { LoopScript } from '@omne-harness/agent-contract/testing'
 import {
   agentExecutionRecoveryKey,
   agentJournalEntriesKey,
-  agentJournalKey,
   agentLoopJournalKey,
   agentMaterialsKey,
   agentNestedActionsKey,
@@ -171,7 +170,6 @@ describe('a program that asks for an action under a waiting call of the batch', 
       return value
     }
     const qualifier = createAgentActionQualification({
-      journal: port(w.ctx.get(agentJournalKey)),
       entries: port(w.ctx.get(agentJournalEntriesKey)),
       materials: port(w.ctx.get(agentMaterialsKey)),
       loops: port(w.ctx.get(agentLoopJournalKey)),

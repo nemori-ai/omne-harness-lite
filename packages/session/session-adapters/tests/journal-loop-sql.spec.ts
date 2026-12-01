@@ -12,8 +12,7 @@ afterEach(async () => {
 async function opened(name: string) {
   const s = await sqlScene(name, { storage: 'real' })
   scenes.push(s)
-  const { checkpoint: _opening, ...looped } = s.openInput
-  const receipt = ok(await s.view.loopJournal.openLoop({ ...looped, adoption: LOOP_ADOPTION }))
+  const receipt = ok(await s.view.loopJournal.openLoop(s.openInput))
   ok(await handed(s, String(s.initial.id), receipt.receipt.evidence))
   return { s, authority: receipt.authority }
 }
@@ -118,10 +117,12 @@ describe('a loop execution on SQL storage', () => {
   it('opens only with an adoption the record can keep, and a refused open leaves no execution', async () => {
     const s = await sqlScene('loop-sql-adoption', { storage: 'real' })
     scenes.push(s)
-    const { checkpoint: _opening, ...looped } = s.openInput
     const at = { ...s.access, execution: s.execution }
     expect(
-      await s.view.loopJournal.openLoop({ ...looped, adoption: { ...LOOP_ADOPTION, seed: 0.5 } }),
+      await s.view.loopJournal.openLoop({
+        ...s.openInput,
+        adoption: { ...LOOP_ADOPTION, seed: 0.5 },
+      }),
     ).toMatchObject({ failure: { kind: 'invalid', field: 'adoption' } })
     expect(await s.view.loopJournal.loadLoop(at)).toMatchObject({ failure: { kind: 'denied' } })
   })
@@ -136,8 +137,7 @@ describe('a loop execution on SQL storage', () => {
   it('settles an execution whose end has observers only once they concluded', async () => {
     const s = await sqlScene('loop-sql-observed')
     scenes.push(s)
-    const { checkpoint: _opening, ...looped } = s.openInput
-    const receipt = ok(await s.view.loopJournal.openLoop({ ...looped, adoption: LOOP_ADOPTION }))
+    const receipt = ok(await s.view.loopJournal.openLoop(s.openInput))
     ok(await handed(s, String(s.initial.id), receipt.receipt.evidence))
     const at = { ...s.access, execution: s.execution }
     const failure = {

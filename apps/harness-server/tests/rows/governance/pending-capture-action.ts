@@ -1,163 +1,174 @@
-import { expect } from 'vitest'
 import { testToolDefinition } from '@omne-harness/agent/testing'
 import {
-  decodeActionId,
-  decodeActionBatchId,
-  decodePassageId,
-  type ActionBatch,
+  admissionPassageOf,
+  type AcceptedInput,
   type ActionQualificationRequest,
-  type PendingCall,
-  type AgentCheckpoint,
   type AgentExecutionId,
-  type AgentJournal,
+  type AgentInstanceId,
+  type AgentOperationId,
   type Adoption,
+  type DurableEvidence,
+  type LoopJournalOpen,
+  type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import type { createSessionLogJournal } from '@omne-harness/session-adapters/cordis'
 import type { SessionAccess } from '@omne-harness/session-contract'
-import { sampleReceivedModelResult } from '@omne-harness/agent-contract/testing'
-import { judgeBlockIdentity } from '@omne-harness/content-block'
-import {
-  decodeOutputCursor,
-  resolveModelInvocationRef,
-  type ModelDelivery,
-} from '@omne-harness/model-contract'
+import { evidence } from '@omne-harness/session-contract/testing'
 import {
   ok,
   operation,
 } from '../../../../../packages/session/session-adapters/tests/fixtures/common-journal.ts'
-import { mainConsumption } from '../../../../../packages/agent/agent/src/identities.ts'
 import {
-  modelDeliveryMaterial,
-  modelReceivedDraft,
-} from '../../../../../packages/agent/agent/src/receiving-material.ts'
+  loopAction,
+  loopToolCall,
+} from '../../../../../packages/agent/agent/src/engine/requests.ts'
 
-export async function pendingCaptureAction<P>(
-  scene: {
+type View<P> = ReturnType<ReturnType<typeof createSessionLogJournal<P>>['forSession']>
+
+const HANDOFF = { owner: 'test', name: 'message-handoff', revision: '1', digest: 'test:handoff' }
+const LOOP = {
+  name: 'careful',
+  version: 'sha256:careful-v1',
+  startedAt: 1_700_000_000_000,
+  seed: 7,
+}
+
+/** The open of a loop execution with these initial inputs, as Session hands it to Agent. */
+export function loopOpen<P>(
+  fields: Readonly<{
     access: SessionAccess<P>
     execution: AgentExecutionId
-    view: ReturnType<ReturnType<typeof createSessionLogJournal<P>>['forSession']>
-    openInput: Parameters<AgentJournal<P>['open']>[0]
-    checkpoint: AgentCheckpoint
-  },
+    operation: AgentOperationId
+    instance: AgentInstanceId
+    grant: DurableEvidence | null
+    initial: readonly [AcceptedInput, ...AcceptedInput[]]
+    definition: Adoption
+  }>,
+): LoopJournalOpen<P> {
+  const { access, execution, operation: entry } = fields
+  const runtime = {
+    instance: fields.instance,
+    scope: evidence(`scope/${execution}`),
+    definition: fields.definition,
+    grant: fields.grant,
+  }
+  const acceptanceOf = (initial: AcceptedInput, at: number) => {
+    const invoke = { kind: 'invoke' as const, operation: entry, execution, initial }
+    const handoff = { kind: 'input' as const, execution, entry, input: initial.id }
+    const named = at === 0 ? entry : `${entry}/${initial.id}`
+    return {
+      entry: invoke,
+      handoff,
+      outcome: {
+        request: {
+          kind: 'input' as const,
+          reference: handoff,
+          entry: invoke,
+          source: { kind: 'external-input' as const, input: initial.id },
+        },
+        origin: { kind: 'invoke' as const, ...runtime },
+        provider: HANDOFF,
+        qualification: evidence(`qualification/${named}`),
+        record: evidence(`record/${named}`),
+        decision: {
+          kind: 'prepared' as const,
+          message: initial.content,
+          admission: evidence(`admission/${named}`),
+        },
+      },
+    }
+  }
+  const [first, ...rest] = fields.initial.map(acceptanceOf)
+  if (first === undefined) throw new Error('an open needs an initial input')
+  return {
+    ...access,
+    execution,
+    operation: entry,
+    originals: [first, ...rest],
+    runtime,
+    adoption: LOOP,
+  }
+}
+
+// A tool the loop asked for itself, past its before-call pass: the action admission holds.
+const asking = (call: number, toolArguments: Readonly<Record<string, boolean>>) => {
+  const target = { kind: 'tool' as const, tool: 'Shell', action: loopAction(call) }
+  const request = { name: 'Shell', arguments: toolArguments }
+  const entries: LoopRecordEntry[] = [
+    { kind: 'asked', call, target, request },
+    { kind: 'agent-pass', call, point: 'before_action', action: null, chain: [] },
+    {
+      kind: 'agent-passed',
+      call,
+      point: 'before_action',
+      action: null,
+      outcome: 'go',
+      effect: null,
+    },
+  ]
+  return { target, request, entries }
+}
+
+/** Opens the execution and asks one tool action held in admission; `advance` refuses it and asks another. */
+export async function pendingCaptureAction<P>(
+  scene: { access: SessionAccess<P>; execution: AgentExecutionId; view: View<P> },
+  open: LoopJournalOpen<P>,
   definition: Adoption,
 ) {
   const { access, execution, view } = scene
-  const opened = ok(await view.journal.open(scene.openInput))
-  const accessToExecution = { ...access, execution }
-  const received = sampleReceivedModelResult(access.tenant, 'qualification')
-  if (received.delivery.producer !== 'model' || received.delivery.key.kind !== 'result')
-    throw new Error('wrong result fixture')
-  const source = {
-    owner: 'qualification-test',
-    record: 'model-result',
-    revision: '1',
-    digest: 'fixture:model-result',
-  }
-  const identity = judgeBlockIdentity({
-    id: 'block-qualification',
-    visibility: { toHuman: true, toModel: true },
-  })
-  if ('rejected' in identity) throw new Error(identity.rejected)
-  const original = {
-    ...identity.ok,
-    kind: 'tool_call' as const,
-    callId: 'call-qualification',
-    name: 'Shell',
-    arguments: { kind: 'object' as const, entries: [] },
-  }
-  const action = ok(decodeActionId('action-qualification'))
-  const passage = ok(decodePassageId('passage-qualification'))
-  const consumption = mainConsumption(execution, scene.checkpoint.step)
-  const pending: PendingCall = {
-    kind: 'model',
-    purpose: 'main',
-    action,
-    reference: received.delivery.key.reference,
-    consumption,
-    position: received.consumer,
-    fixed: source,
-  }
-  const commit = async (batch: ActionBatch | null, name: string) => {
-    const current = ok(await view.journal.load(accessToExecution))
-    return ok(
-      await view.journal.commit({
-        ...accessToExecution,
+  const loops = view.loopJournal
+  const opened = ok(await loops.openLoop(open))
+  const at = { ...access, execution }
+  let call = 1
+  const ask = async (
+    toolArguments: Readonly<Record<string, boolean>>,
+    before: readonly LoopRecordEntry[],
+    name: string,
+  ) => {
+    const asked = asking(call, toolArguments)
+    const current = ok(await loops.loadLoop(at))
+    const receipt = ok(
+      await loops.appendLoop({
+        ...at,
         operation: operation(name),
         authority: opened.authority,
         expected: current.revision,
-        checkpoint: { ...current.checkpoint, calls: [pending], batch },
-        state: { kind: 'advancing' },
+        append: [...before, ...asked.entries],
         events: [],
-        effects: batch === null ? [{ pending, action, authority: opened.authority }] : [],
+        effects: [],
         caller: { kind: 'none' },
-        replyAdmission: null,
-        handoff: null,
-        finish: null,
       }),
     )
+    const tool = loopToolCall(call, asked.target, asked.request)
+    if (tool === null) throw new Error('the asked tool reads back no call')
+    const request: ActionQualificationRequest<P> = {
+      ...at,
+      action: asked.target.action,
+      passage: ok(admissionPassageOf(asked.target.action)),
+      advance: opened.authority,
+      original: tool.original,
+      definition,
+      effectiveArguments: tool.effectiveArguments,
+    }
+    return { request, target: asked.target, receipt }
   }
-  await commit(null, 'pending-model')
-  const delivery: Extract<ModelDelivery, { kind: 'result' }> = {
-    kind: 'result',
-    key: received.delivery.key,
-    consumer: received.consumer,
-    accounts: [],
-    settlement: {
-      version: received.delivery.key.result,
-      termination: { kind: 'completed', reason: 'tool-suggestions' },
-      cursor: ok(decodeOutputCursor('1')),
-      source,
-    },
-    parts: [{ kind: 'sealed', trims: [], block: original }],
-  }
-  const saved = ok(
-    await view.received.commit({
-      ...accessToExecution,
-      operation: operation('receive-model'),
-      entry: modelReceivedDraft(delivery, consumption),
-      material: modelDeliveryMaterial(access, delivery),
-    }),
-  )
-  expect(saved.kind).toBe('committed')
-  const batch: ActionBatch = {
-    id: ok(decodeActionBatchId('batch-qualification')),
-    source: {
-      producer: {
-        kind: 'model',
-        call: ok(resolveModelInvocationRef(delivery.key.reference, access.tenant)).call,
-      },
-      version: delivery.key.result,
-      delivery: null,
-      source,
-    },
-    actions: [
-      {
-        id: action,
-        original: { callId: original.callId },
-        effectiveArguments: '{}',
-        judgment: { kind: 'pending', passage },
-        call: null,
-      },
-    ],
-    barrier: { kind: 'closed', judging: [action], asked: [] },
-    slots: [],
-    beforePass: null,
-    batchPass: null,
-  }
-  await commit(batch, 'pending-action')
-  const request: ActionQualificationRequest<P> = {
-    ...accessToExecution,
-    action,
-    passage,
-    advance: opened.authority,
-    original,
-    definition,
-    effectiveArguments: '{}',
+  let held = await ask({}, [], 'pending-action')
+  const advance = async (toolArguments: Readonly<Record<string, boolean>>, name: string) => {
+    const refused: LoopRecordEntry = {
+      kind: 'blocked',
+      call,
+      target: held.target,
+      by: 'admission',
+      reason: 'changed',
+    }
+    call += 1
+    held = await ask(toolArguments, [refused], name)
+    return { request: held.request, revision: held.receipt.revision }
   }
   const toolRequests = {
     describe: async () => ({
       ok: { kind: 'tool' as const, definition: testToolDefinition(definition) },
     }),
   }
-  return { request, toolRequests, commit, batch }
+  return { request: held.request, toolRequests, advance }
 }

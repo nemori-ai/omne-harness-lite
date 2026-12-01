@@ -2,7 +2,6 @@ import type { Context } from '@deepseek-ai/cordis'
 import { createAgentActionQualification } from '@omne-harness/agent'
 import {
   agentAdoptionsKey,
-  agentJournalKey,
   agentJournalEntriesKey,
   agentLoopJournalKey,
   agentMaterialsKey,
@@ -22,16 +21,15 @@ export function permissionOriginsOf(ctx: Context): PermissionOrigins {
   return {
     action: {
       async qualify(input) {
-        const journal = ctx.get(agentJournalKey)
+        const loops = ctx.get(agentLoopJournalKey)
         const entries = ctx.get(agentJournalEntriesKey)
         const materials = ctx.get(agentMaterialsKey)
-        if (!journal || !entries || !materials) return unavailable()
+        if (!loops || !entries || !materials) return unavailable()
         return createAgentActionQualification({
-          journal,
+          loops,
           entries,
           materials,
           toolRequests: releaseToolRequestsOf(ctx),
-          loops: ctx.get(agentLoopJournalKey),
         }).qualify(input)
       },
     },

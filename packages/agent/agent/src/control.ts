@@ -379,7 +379,7 @@ export function releaseCommand<P>(
 ): Outcome<ExecutionControl | null, Failure> {
   const unresolved = fail({
     kind: 'invalid' as const,
-    field: 'checkpoint.calls',
+    field: 'effects',
     reason: 'a pending call reference does not resolve',
   })
   if (pending.kind === 'model') {

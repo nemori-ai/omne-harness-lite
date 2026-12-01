@@ -9,7 +9,6 @@ import type {
   AgentOperationId,
   CommandReceipt,
   DurableEvidence,
-  ExecutionState,
   HandoffOutcome,
   HandoffReference,
   HandoffResolution,
@@ -17,17 +16,13 @@ import type {
   PendingCall,
   ReceivedEntry,
   ResultResponsibility,
-  TerminalObservation,
 } from '@omne-harness/agent-contract'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { canonical } from './canonical.ts'
-import { needClosed, needUnder, peekClosed, type ClosedTable } from './closed-items.ts'
+import { needClosed, peekClosed, type ClosedTable } from './closed-items.ts'
 import {
-  checkpointOf,
-  custodiesUnder,
   handoffKey,
   materialReleased,
-  type CustodyView,
   receivedBy,
   receivedViews,
   type ProducerCall,
@@ -46,12 +41,11 @@ import {
 } from '../journal/index.ts'
 import type { HandoffRecord, MemoryExecution, OperationRecord } from './journal.ts'
 import type { AdmissionLedger, AdmissionProjection, AdmissionRecord } from './reply-admissions.ts'
-import { finishingOf } from './journal-finishing.ts'
 import { emptyReceivingState, type ReceivingState } from './journal-receiving.ts'
 import { bindTarget } from './binding-targets.ts'
 import { controlRecordOf } from './control-records.ts'
 import { journalEvidence, operationText, revisionOf, semanticKey } from './journal-values.ts'
-import { captureHuman, captureLoopHuman } from './human.ts'
+import { captureLoopHuman } from './human.ts'
 import { newAssociation } from './pending.ts'
 import { receivedRecord, stampReceipt } from './received-records.ts'
 import type { CommonRoot } from './root.ts'
@@ -61,7 +55,6 @@ export const EXECUTION_FIELDS = [
   'tenant',
   'revision',
   'state',
-  'checkpoint',
   'attachments',
   'inputs',
   'inputRevisions',
@@ -73,15 +66,12 @@ export const EXECUTION_FIELDS = [
   'results',
   'resultRevisions',
   'effects',
-  'observations',
   'stageReceipts',
-  'observed',
   'admissions',
   'admissionLedger',
   'entries',
   'handoffs',
-  'custodyAttempts',
-  'finishing',
+  'effectOperations',
   'serial',
 ] as const satisfies readonly (keyof MemoryExecution)[]
 
@@ -94,8 +84,6 @@ export type ProjectionContext = Readonly<{
   eventSchema: Adoption
   admissionRule: Adoption
 }>
-
-type CustodyAttempt = MemoryExecution['custodyAttempts'] extends Map<unknown, infer V> ? V : never
 
 function pubOf(evidence: DurableEvidence): number | null {
   const found = /\/pub\/(\d+)$/u.exec(evidence.record)
@@ -184,21 +172,16 @@ function stateOf(view: ExecutionView, blobs: BlobStore): MemoryExecution['state'
   const last = view.attachments.at(-1)
   if (last?.status === 'detached' && last.handoff !== null)
     return { kind: 'suspended', handoff: last.handoff }
-  const candidate = view.finish.candidates.find(item => item.candidate === view.finish.current)
-  const settled = candidate === undefined ? 0 : candidate.pub
   const moved = view.cursorMoved.state ?? 0
   const attached = last !== undefined && view.attachments.length > 1 ? last.pub : 0
-  const latest = Math.max(settled, moved, attached)
+  const latest = Math.max(moved, attached)
   if (latest === 0) return { kind: 'advancing' }
   if (latest === attached) return { kind: 'reconciling' }
-  if (latest === settled && settled > moved) return { kind: 'settling' }
   switch (view.cursor.state) {
     case 'waiting':
       return view.waits === null
         ? { kind: 'advancing' }
         : { kind: 'waiting', waits: blob(blobs, view.waits.waits) }
-    case 'settling':
-      return { kind: 'settling' }
     case 'reconciling':
       return { kind: 'reconciling' }
     case 'suspended':
@@ -210,7 +193,6 @@ function stateOf(view: ExecutionView, blobs: BlobStore): MemoryExecution['state'
   }
 }
 
-// A prepared H whose resolution carries no history was rejected: nothing entered the history.
 function historyOf(item: HandoffView, ended: DurableEvidence | null): HandoffRecord['history'] {
   if (item.retired !== null) return { kind: 'not-applicable' }
   if (item.resolved === null)
@@ -283,7 +265,7 @@ export function handoffParts(item: HandoffView, blobs: BlobStore) {
   return { outcome, excluded, request }
 }
 
-export function handoffRecordOf(
+function handoffRecordOf(
   item: HandoffView,
   blobs: BlobStore,
   ended: DurableEvidence | null,
@@ -296,33 +278,7 @@ export function handoffRecordOf(
     prepared: item.prepared?.prepared ?? null,
     resolution: outcome !== null ? { kind: 'recorded', outcome } : excluded,
     history: historyOf(item, ended),
-    retirement:
-      item.retired === null
-        ? null
-        : {
-            operation: item.retired.op,
-            revision: revisionOf(item.retired.revision),
-            reason: item.retired.reason,
-          },
   }
-}
-
-export const custodyAttemptOf = (item: CustodyView, blobs: BlobStore): CustodyAttempt => ({
-  handoff: item.handoff,
-  original: blob(blobs, item.outcome),
-  custody: item.custody === null ? null : blob(blobs, item.custody),
-})
-
-export function closedCustodyAttempts(
-  table: ClosedTable & Readonly<{ blobs: BlobStore }>,
-  execution: AgentExecutionId,
-  reference: HandoffReference,
-): (readonly [AgentOperationId, CustodyAttempt])[] {
-  const under = { execution, family: 'custody', item: custodiesUnder(reference) }
-  return [...needUnder(table, under).values()]
-    .map(body => body as CustodyView)
-    .sort((left, right) => left.pub - right.pub)
-    .map(item => [item.op, custodyAttemptOf(item, table.blobs)] as const)
 }
 
 // A handoff the core no longer holds open, read back by its reference.
@@ -357,7 +313,7 @@ export function eventRecord(
   }
 }
 
-export function entryRecord(
+function entryRecord(
   event: EventView,
   blobs: BlobStore,
 ): MemoryExecution['entries'][number] | null {
@@ -424,13 +380,6 @@ export function projectExecution(
           : { kind: 'confirmed', receipt: item.stages.released },
     })),
     effects,
-    observations: view.observations.map((item): TerminalObservation => ({
-      terminal: item.terminal,
-      passage: item.passage,
-      implementation: item.implementation,
-      observed: item.observed,
-    })),
-    observed: new Map(view.observations.map(item => [item.passage, receipt(item)])),
     stageReceipts: new Map(
       [...view.controls.values()].flatMap(control =>
         Object.entries(control.stages).flatMap(([stage, fact]) => {
@@ -453,8 +402,7 @@ export function projectExecution(
   }
   const loop = loopProgressOf(view, context.blobs)
   projected.loop = loop
-  if (loop !== null) {
-    projected.checkpoint = null
+  if (loop !== null)
     projected.effects = effects.map(effect => {
       const bound = view.bindings.find(
         item => item.consumption === effect.pending.consumption && item.unbound === undefined,
@@ -463,36 +411,10 @@ export function projectExecution(
         ? effect
         : { ...effect, pending: blob(context.blobs, bound.pending) }
     })
-  } else
-    try {
-      projected.checkpoint = checkpointOf(view, context.blobs)
-    } catch (error) {
-      if (
-        !(error instanceof TypeError && error.message.startsWith('the folded cursor has no member'))
-      )
-        throw error
-    }
-  const ended = view.finish.ended
-  if (ended !== null && projected.checkpoint != null) {
-    const recorded = new Map(view.observations.map(item => [item.passage, item]))
-    projected.observations = projected.checkpoint.passages
-      .filter(passage => passage.position === 'after_terminal')
-      .map(passage => ({
-        terminal: ended.disposition,
-        passage: passage.id,
-        implementation: passage.implementation,
-        observed: recorded.get(passage.id)?.observed ?? null,
-      }))
-  }
   projected.events = eventRecords(view, context)
-  projected.finishing = finishingOf(view, context.blobs, {
-    receipt: stamp => ({ ...receipt(stamp), state: 'applied' }),
-    checkpoint: (candidate, revision) =>
-      journalEvidence(
-        `${context.mint.session}/${view.execution}/candidate/${candidate}/checkpoint`,
-        revision,
-      ),
-  })
+  projected.effectOperations = new Map(
+    [...view.intents.values()].map(intent => [intent.action, intent.op]),
+  )
   projected.resultRevisions = new Map(
     [...view.results.values()].filter(responsible).flatMap(item => {
       const latest = Object.values(item.stages)
@@ -524,12 +446,9 @@ export function projectExecution(
   const ledger: AdmissionLedger = { origin, retainedFrom: 1, rangesFrom: 0, projection }
   projected.admissionLedger = ledger
   projected.handoffs = [...view.handoffs.values()].flatMap(item => {
-    const record = handoffRecordOf(item, context.blobs, ended?.disposition ?? null)
+    const record = handoffRecordOf(item, context.blobs, view.finish.ended?.disposition ?? null)
     return record === undefined ? [] : [record]
   })
-  projected.custodyAttempts = new Map(
-    [...view.custodies.values()].map(item => [item.op, custodyAttemptOf(item, context.blobs)]),
-  )
   projected.serial = view.opened === null ? 0 : view.opened.pub
   return projected
 }
@@ -588,14 +507,12 @@ export function fieldTexts(
   return { expected: text(expected[field]), actual: text(actual[field]) }
 }
 
-export type { ExecutionState }
-
 export type EventFragments = Pick<
   CommonRoot['agent'],
   'eventReceipts' | 'pendingEvents' | 'callOrigins' | 'human' | 'indexedEvents'
 >
 
-export const emptyFragments = (): EventFragments => ({
+const emptyFragments = (): EventFragments => ({
   eventReceipts: new SharedMap(),
   pendingEvents: new SharedMap(),
   callOrigins: new SharedMap(),
@@ -639,13 +556,13 @@ function originOf(
   })
 }
 
-export function admissionRecords(view: ExecutionView): (AdmissionRecord | undefined)[] {
+function admissionRecords(view: ExecutionView): (AdmissionRecord | undefined)[] {
   const records: (AdmissionRecord | undefined)[] = Array.from({ length: view.admitted.sequence })
   for (const item of view.admissions) records[item.sequence - 1] = admissionRecord(item)
   return records
 }
 
-export const admissionRecord = (item: AdmissionView): AdmissionRecord => ({
+const admissionRecord = (item: AdmissionView): AdmissionRecord => ({
   fact: item.fact,
   publication: item.publication,
   basis: item.basis,
@@ -670,12 +587,8 @@ export function projectFragments(
     for (const value of pending) originOf(out.callOrigins, execution, event, value)
     if (event.body.kind === 'waiting' && event.body.waits.some(wait => wait.kind === 'human')) {
       try {
-        out.human.set(
-          key,
-          execution.loop === null
-            ? captureHuman(event, execution.checkpoint, receipt)
-            : captureLoopHuman(event, execution.loop.entries, receipt),
-        )
+        if (execution.loop !== null)
+          out.human.set(key, captureLoopHuman(event, execution.loop.entries, receipt))
       } catch {}
     }
   }

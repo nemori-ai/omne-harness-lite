@@ -17,8 +17,6 @@ import type {
   ExecutionAttachmentId,
   ExecutionControl,
   ExtensionChain,
-  FinishCandidateContent,
-  FinishRoute,
   HandoffReference,
   InputBatch,
   InputId,
@@ -59,7 +57,7 @@ export type Ref<X = unknown> = Readonly<{ digest: string; size: number }> & {
   readonly [refTag]?: X
 }
 
-export type ContentType =
+type ContentType =
   | Message
   | ProducedResult
   | ToolInvokeRequest
@@ -100,14 +98,14 @@ export type ProducerCall = (
     source: DurableEvidence
   }>
 
-export type PassageBlock = Omit<Passage, 'declaration'> &
+type PassageBlock = Omit<Passage, 'declaration'> &
   Readonly<{ declaration: Ref<LoopExtensionDeclaration> }>
-export type ChainBlock = Omit<ExtensionChain, 'members'> &
+type ChainBlock = Omit<ExtensionChain, 'members'> &
   Readonly<{
     members: readonly (Omit<ChainMember, 'declaration'> &
       Readonly<{ declaration: Ref<LoopExtensionDeclaration> }>)[]
   }>
-export type PassageIndex = readonly Ref<PassageBlock>[]
+type PassageIndex = readonly Ref<PassageBlock>[]
 
 export type CursorMembers = Readonly<{
   position: string
@@ -128,15 +126,14 @@ export type CursorMembers = Readonly<{
   definition: Adoption
   adoptedRequest: Ref | null
   state: 'reconciling' | 'advancing' | 'waiting' | 'settling' | 'suspended'
-  // The sequence of the reply admission prefix the checkpoint has verified (0: none).
+  // The sequence of the reply admission prefix an old checkpoint commit verified (0: none).
   admissionsFrom: number
 }>
 
-// One thing a checkpoint holds open, by its kind and identity: the fold reads holds, not blocks.
+// One thing an old checkpoint commit held open, by its kind and identity: the fold reads holds, not blocks.
 export type HoldKind = 'action' | 'consumption' | 'handoff' | 'material'
 export type HoldRef = readonly [kind: HoldKind, id: string]
 export const holdText = ([kind, id]: HoldRef): string => `${kind}/${id}`
-export type CursorMember = keyof CursorMembers
 
 export type ResultStage = 'recorded' | 'custody' | 'processed' | 'released'
 
@@ -316,11 +313,10 @@ export type FactBody =
   | Readonly<{
       kind: 'finish.candidate'
       candidate: AgentOperationId
-      claim: Omit<FinishCandidateContent, 'failure'> &
-        Readonly<{ failure: Readonly<{ kind: string; detail: Ref }> | null }>
+      claim: Readonly<Record<string, unknown>>
       cursor: Ref<CursorMembers>
       route: DurableEvidence
-      path: Ref<FinishRoute>
+      path: Ref
       supersedes: AgentOperationId | null
     }>
   | Readonly<{ kind: 'finish.proved'; route: DurableEvidence; beforeTerminal: DurableEvidence }>
@@ -394,7 +390,7 @@ export type FactBody =
       fence: DurableEvidence
     }>
   | Readonly<{ kind: 'cursor.moved'; step: StepId; members: Partial<CursorMembers> }>
-  // What a commit's checkpoint newly holds and what it let go: the change only, so no bound.
+  // What an old checkpoint commit newly held and let go: the change only, so no bound.
   | Readonly<{
       kind: 'hold.changed'
       step: StepId
@@ -402,10 +398,10 @@ export type FactBody =
       released: readonly HoldRef[]
     }>
 
-export type FactKind = FactBody['kind']
+type FactKind = FactBody['kind']
 export type FactOf<K extends FactKind> = Extract<FactBody, { kind: K }>
 
-export const FACT_KINDS: readonly FactKind[] = Object.freeze([
+const FACT_KINDS: readonly FactKind[] = Object.freeze([
   'exec.opened',
   'exec.attached',
   'exec.detached',
@@ -444,7 +440,7 @@ export const FACT_KINDS: readonly FactKind[] = Object.freeze([
   'loop.entry',
 ])
 
-export const EVENT_OF: Readonly<Partial<Record<FactKind, string>>> = Object.freeze({
+const EVENT_OF: Readonly<Partial<Record<FactKind, string>>> = Object.freeze({
   'step.begun': 'input-taken',
   'result.received': 'entry',
   'fence.started': 'entry',
@@ -740,7 +736,7 @@ function envelopeOf(value: unknown, kinds: string): BatchEnvelope | null {
   }
 }
 
-export function decodeBatch(rows: readonly FactRow[]): Outcome<PublishedBatch, FactFailure> {
+function decodeBatch(rows: readonly FactRow[]): Outcome<PublishedBatch, FactFailure> {
   const [head] = rows
   if (head === undefined) return fail({ kind: 'invalid', field: 'rows', reason: 'empty' })
   if (head.ord !== 0 || head.kind !== 'batch' || head.op === null)

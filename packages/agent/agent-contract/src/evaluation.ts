@@ -1,9 +1,8 @@
-import type { CompactionTaskIdentity, PreparedCompactionCommit } from './compaction.ts'
+import type { CompactionTaskIdentity } from './compaction.ts'
 import type { Outcome } from '@omne-harness/operation-result'
-import type { Message, ToolCallPart } from '@omne-harness/message'
+import type { ToolCallPart } from '@omne-harness/message'
 import type * as M from '@omne-harness/model-contract'
 import type * as T from '@omne-harness/tool-contract'
-import type { ControlRecord, ResultResponsibility } from './execution.ts'
 import type {
   Adoption,
   ActionBatchId,
@@ -22,8 +21,7 @@ import type {
   StepId,
 } from './identity.ts'
 import type { JsonValue } from '@omne-harness/json-text'
-import type { ExtensionChain, HandoffReference, MessageSource, Passage } from './passages.ts'
-import type { CompactionState, Preparation, SavedPreparation } from './request.ts'
+import type { HandoffReference, MessageSource } from './passages.ts'
 
 export type ProducedResult = Readonly<{
   producer:
@@ -304,28 +302,6 @@ export type VoidedIntent =
       cause: 'not-accepted'
       basis: DurableEvidence
     }>
-export type AgentCheckpoint = Readonly<{
-  schema: Adoption
-  definition: Adoption
-  step: StepId
-  position: string
-  calls: readonly PendingCall[]
-  passages: readonly Passage[]
-  batch: ActionBatch | null
-  inputBatch: InputBatch | null
-  requestPreparation: SavedPreparation | null
-  compaction: CompactionState | null
-  adoptedContext: DurableEvidence | null
-  adoptedRequest?: AdoptedRequest | null
-  guard: GuardFact | null
-  /** The extension chain of the pass that is open, or null. */
-  chain: ExtensionChain | null
-  priorConditions: DurableEvidence | null
-  /** The H of the current source position; set by P, cleared or moved only by a Ja, never by Rh. */
-  currentHandoff: HandoffReference | null
-  replyAdmissionRead: ReplyAdmissionRead
-  voided: readonly VoidedIntent[]
-}>
 export type RuntimeConditions = Readonly<{
   source: DurableEvidence
   configuration: Adoption
@@ -375,36 +351,3 @@ export type AdvancementFact = Readonly<{
   kind: 'current' | 'stopping' | 'ended' | 'superseded'
   source: DurableEvidence
 }>
-export type LoopFacts = Readonly<{
-  advancement: AdvancementFact
-  checkpoint: AgentCheckpoint
-  conditions: RuntimeConditions
-  batch: InputBatch
-  inputs: readonly Message[]
-  producers: readonly ProducerDecisionView[]
-  consumption: readonly ResultResponsibility[]
-  replyAdmissions: ReplyAdmissionProjection
-  controls: readonly ControlRecord[]
-}>
-export type Next =
-  | Readonly<{ kind: 'reconcile'; calls: readonly PendingCall[] }>
-  | Readonly<{ kind: 'take-inputs'; position: string }>
-  | Readonly<{ kind: 'prepare-request'; step: StepId; previous: Preparation | null }>
-  | Readonly<{
-      kind: 'compact'
-      original: Extract<Preparation, { kind: 'needs-compaction' }>
-    }>
-  | Readonly<{ kind: 'commit-transition'; value: PreparedCompactionCommit }>
-  | Readonly<{
-      kind: 'resume-request'
-      original: Extract<Preparation, { kind: 'needs-compaction' }>
-      transition: DurableEvidence
-    }>
-  | Readonly<{ kind: 'extension'; passage: PassageId }>
-  | Readonly<{ kind: 'admit-model'; preparation: Extract<Preparation, { kind: 'ready' }> }>
-  | Readonly<{ kind: 'admit-message'; source: MessageSource; candidate: Message }>
-  | Readonly<{ kind: 'admit-tools'; batch: ActionBatch }>
-  | Readonly<{ kind: 'consume'; consumption: ConsumptionId; result: ProducedResult }>
-  | Readonly<{ kind: 'wait'; waiting: readonly Waiting[] }>
-  | Readonly<{ kind: 'try-finish'; conclusion: AgentConclusion; failure: FailureCandidate | null }>
-  | Readonly<{ kind: 'stop'; reason: 'cancelled' | 'terminal' | 'superseded' | 'suspended' }>

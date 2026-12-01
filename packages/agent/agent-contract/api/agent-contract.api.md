@@ -36,7 +36,6 @@
 - `AgentAccessTarget` · `execution.d.ts`
 - `AgentActionQualification` · `action-qualification.d.ts`
 - `AgentAdoptions` · `execution.d.ts`
-- `AgentCheckpoint` · `evaluation.d.ts`
 - `AgentClock` · `execution.d.ts`
 - `AgentConclusion` · `evaluation.d.ts`
 - `AgentDefinition` · `definition.d.ts`
@@ -59,8 +58,6 @@
 - `AgentJournalAttachment` · `journal.d.ts`
 - `AgentJournalEntries` · `receiving.d.ts`
 - `AgentJournalEntry` · `receiving.d.ts`
-- `AgentJournalFinishing` · `journal.d.ts`
-- `AgentJournalObservation` · `journal.d.ts`
 - `AgentJournalReading` · `journal.d.ts`
 - `AgentJournalRecording` · `journal.d.ts`
 - `AgentLoopJournal` · `loop-journal.d.ts`
@@ -87,19 +84,10 @@
 - `COMPACTION_FAILURES` · `compaction.d.ts`
 - `CallNo` · `loop-record.d.ts`
 - `CallerCommit` · `journal.d.ts`
-- `CancellationBlock` · `finishing.d.ts`
-- `CancellationDecision` · `finishing.d.ts`
-- `CancellationJudgmentInput` · `finishing.d.ts`
-- `CancellationJudgmentRecord` · `finishing.d.ts`
-- `CancellationPolicy` · `finishing.d.ts`
-- `CancellationPolicyInstallation` · `finishing.d.ts`
-- `CancellationUnknown` · `finishing.d.ts`
-- `CandidateSupersession` · `finishing.d.ts`
 - `CapabilityRef` · `definition.d.ts`
 - `CapturedRead` · `passages.d.ts`
 - `CardAnswer` · `passages.d.ts`
 - `CardOption` · `extensions.d.ts`
-- `CardReconciliationRecord` · `finishing.d.ts`
 - `CardRemark` · `passages.d.ts`
 - `CardReply` · `passages.d.ts`
 - `CardRequest` · `passages.d.ts`
@@ -136,11 +124,9 @@
 - `ConsumptionId` · `identity.d.ts`
 - `ContextCompaction` · `compaction.d.ts`
 - `Continuation` · `identity.d.ts`
-- `ContinuationRequest` · `finishing.d.ts`
 - `ControlRecord` · `execution.d.ts`
 - `ControlStage` · `execution.d.ts`
 - `ControlStageFact` · `execution.d.ts`
-- `CoverageFacet` · `finishing.d.ts`
 - `CurrentConditions` · `request.d.ts`
 - `DECISION_CARD_DRAFT_SCHEMA` · `judge-output.d.ts`
 - `DecisionCardDraft` · `extensions.d.ts`
@@ -154,14 +140,11 @@
 - `EnabledExtensions` · `passages.d.ts`
 - `ErrorPolicy` · `extensions.d.ts`
 - `EventPage` · `execution.d.ts`
-- `ExcludedPredecessor` · `finishing.d.ts`
 - `ExecutionAttachmentId` · `identity.d.ts`
 - `ExecutionControl` · `execution.d.ts`
 - `ExecutionHandoff` · `journal.d.ts`
 - `ExecutionMutation` · `execution.d.ts`
 - `ExecutionRevision` · `identity.d.ts`
-- `ExecutionSettlement` · `finishing.d.ts`
-- `ExecutionSnapshot` · `execution.d.ts`
 - `ExecutionState` · `execution.d.ts`
 - `ExecutionStatusSnapshot` · `execution.d.ts`
 - `ExtensionChain` · `passages.d.ts`
@@ -177,32 +160,18 @@
 - `Failure` · `evaluation.d.ts`
 - `FailureCandidate` · `evaluation.d.ts`
 - `FinalRequest` · `request.d.ts`
-- `FinishAuthorization` · `execution.d.ts`
-- `FinishCandidate` · `finishing.d.ts`
-- `FinishCandidateContent` · `finishing.d.ts`
-- `FinishIntent` · `execution.d.ts`
-- `FinishObligation` · `finishing.d.ts`
-- `FinishObligations` · `finishing.d.ts`
-- `FinishResult` · `execution.d.ts`
-- `FinishRoute` · `finishing.d.ts`
 - `GuardFact` · `evaluation.d.ts`
 - `GuardLevel` · `evaluation.d.ts`
 - `HandoffChange` · `journal.d.ts`
-- `HandoffCustody` · `journal.d.ts`
-- `HandoffCustodyAttempt` · `journal.d.ts`
 - `HandoffDecision` · `passages.d.ts`
-- `HandoffExclusionRecord` · `journal.d.ts`
-- `HandoffFactSource` · `journal.d.ts`
 - `HandoffHistory` · `journal.d.ts`
 - `HandoffLookup` · `passages.d.ts`
 - `HandoffOutcome` · `passages.d.ts`
 - `HandoffPosition` · `passages.d.ts`
 - `HandoffPrepare` · `passages.d.ts`
-- `HandoffRecordMaterial` · `finishing.d.ts`
 - `HandoffReference` · `passages.d.ts`
 - `HandoffRequest` · `passages.d.ts`
 - `HandoffResolution` · `passages.d.ts`
-- `HandoffRetirement` · `journal.d.ts`
 - `INSTRUCTION_LIMITS` · `definition.d.ts`
 - `IdentityFailure` · `identity.d.ts`
 - `InitialInputs` · `execution.d.ts`
@@ -216,8 +185,6 @@
 - `InvocationUnresolved` · `extensions.d.ts`
 - `InvokeRuntimeContext` · `passages.d.ts`
 - `JournalCapabilities` · `journal.d.ts`
-- `JournalCommit` · `journal.d.ts`
-- `JournalCommitState` · `journal.d.ts`
 - `JournalEntryItem` · `receiving.d.ts`
 - `JournalEntryPage` · `receiving.d.ts`
 - `JournalEntryRecord` · `receiving.d.ts`
@@ -228,8 +195,6 @@
 - `LOOP_POINT_ALLOWS` · `loop-definition.d.ts`
 - `LOOP_RECORD_SCHEMA` · `loop-journal.d.ts`
 - `LOOP_SCRIPT` · `loop-definition.d.ts`
-- `LegacyF2Entry` · `finishing.d.ts`
-- `LegacyInvocationReturn` · `finishing.d.ts`
 - `LoopAct` · `loop-act.d.ts`
 - `LoopActTarget` · `loop-record.d.ts`
 - `LoopAdmissionAnswer` · `loop-act.d.ts`
@@ -250,7 +215,6 @@
 - `LoopEffectTarget` · `loop-record.d.ts`
 - `LoopExtensionDeclaration` · `extensions.d.ts`
 - `LoopExtensionImplementation` · `extensions.d.ts`
-- `LoopFacts` · `evaluation.d.ts`
 - `LoopFailure` · `loop-outcome.d.ts`
 - `LoopFailureCause` · `loop-outcome.d.ts`
 - `LoopFinishTarget` · `loop-record.d.ts`
@@ -287,7 +251,6 @@
 - `MaterialReaders` · `passages.d.ts`
 - `MessageHandoff` · `passages.d.ts`
 - `MessageSource` · `passages.d.ts`
-- `MigrationRecord` · `finishing.d.ts`
 - `ModelPurpose` · `evaluation.d.ts`
 - `ModelReceptionTarget` · `receiving.d.ts`
 - `ModelReceptionTargets` · `receiving.d.ts`
@@ -301,10 +264,6 @@
 - `NestedActionAdmission` · `passages.d.ts`
 - `NestedActionTarget` · `passages.d.ts`
 - `NestedActionVerdict` · `passages.d.ts`
-- `Next` · `evaluation.d.ts`
-- `ObligationCategory` · `finishing.d.ts`
-- `ObligationDisposition` · `finishing.d.ts`
-- `OpenScope` · `snapshot.d.ts`
 - `OriginalInputAcceptance` · `journal.d.ts`
 - `OutputRefusalReason` · `judgment.d.ts`
 - `POSITIONS` · `extensions.d.ts`
@@ -336,8 +295,6 @@
 - `ReceivedDelivery` · `receiving.d.ts`
 - `ReceivedEntry` · `receiving.d.ts`
 - `ReceptionSettled` · `receiving.d.ts`
-- `RecoveryAction` · `finishing.d.ts`
-- `RecoveryContinuation` · `finishing.d.ts`
 - `RefusalReason` · `judgment.d.ts`
 - `RegisteredReads` · `passages.d.ts`
 - `Registration` · `execution.d.ts`
@@ -357,7 +314,6 @@
 - `ResidentSegmentText` · `evaluation.d.ts`
 - `ResidentTool` · `effect.d.ts`
 - `ResolvedLoop` · `loop-ports.d.ts`
-- `ResponsibilityCoverage` · `finishing.d.ts`
 - `ResultResponsibility` · `execution.d.ts`
 - `RunCancelAnswer` · `loop-ports.d.ts`
 - `RunCancels` · `loop-ports.d.ts`
@@ -365,8 +321,6 @@
 - `SUMMARY_LIMITS` · `definition.d.ts`
 - `SavedPreparation` · `request.d.ts`
 - `SelectedModel` · `request.d.ts`
-- `SettlementRequest` · `finishing.d.ts`
-- `SettlementResult` · `finishing.d.ts`
 - `StartFenceEntry` · `receiving.d.ts`
 - `StepId` · `identity.d.ts`
 - `StructureFailure` · `identity.d.ts`
@@ -374,11 +328,7 @@
 - `SubmitDelivery` · `passages.d.ts`
 - `SystemExtensions` · `passages.d.ts`
 - `TerminalObservation` · `execution.d.ts`
-- `TerminalParticipantFact` · `finishing.d.ts`
-- `TerminalParticipantFacts` · `finishing.d.ts`
 - `ToolAcceptance` · `evaluation.d.ts`
-- `ToolAssociationRecord` · `finishing.d.ts`
-- `ToolIntentKey` · `finishing.d.ts`
 - `ToolReceptionTarget` · `receiving.d.ts`
 - `ToolReceptionTargets` · `receiving.d.ts`
 - `UnavailabilityPolicy` · `extensions.d.ts`
@@ -429,7 +379,6 @@
 - `encodeCompactionRequest` · `compaction-codec.d.ts`
 - `encodeCompactionTaskRef` · `compaction-codec.d.ts`
 - `encodeCompactionTaskState` · `compaction-codec.d.ts`
-- `endsWithUntakenInput` · `finishing.d.ts`
 - `extendLoopRecord` · `loop-record.d.ts`
 - `foldLoopRecord` · `loop-record.d.ts`
 - `isLoopPointPosition` · `loop-definition.d.ts`
@@ -455,8 +404,6 @@
 - `loopSendable` · `loop-record.d.ts`
 - `nestedActionOf` · `identity.d.ts`
 - `nestedPositionOf` · `identity.d.ts`
-- `obligationCategoryOf` · `finishing.d.ts`
-- `openItems` · `snapshot.d.ts`
 - `pointObjectProblem` · `loop-definition.d.ts`
 - `stepOfToolAction` · `identity.d.ts`
 - `toolActionOf` · `identity.d.ts`
@@ -464,40 +411,24 @@
 ## 入口 `./testing` · `testing.d.ts`
 
 - `AgentJournalCoreFixture` · `testing-journal-helpers.d.ts`
-- `AgentJournalCoreOpenOptions` · `testing-journal-helpers.d.ts`
+- `AgentJournalCoreJournal` · `testing-journal-helpers.d.ts`
 - `AgentJournalCoreOpened` · `testing-journal-helpers.d.ts`
 - `AgentJournalEntriesFixture` · `testing-journal-entries.d.ts`
-- `AgentJournalReplyAdmissionControls` · `testing-journal-helpers.d.ts`
 - `ConformanceCase` · `testing-case.d.ts`
-- `JournalReplayState` · `testing-journal-replay.d.ts`
-- `JournalReplayStep` · `testing-journal-replay.d.ts`
-- `JournalReplayTrace` · `testing-journal-replay.d.ts`
 - `LoopScript` · `testing-loops.d.ts`
 - `MemoryAgentJournalEntries` · `testing-journal-entries.d.ts`
 - `ReceivedCommitFixture` · `testing-received-fixture.d.ts`
 - `RecordFault` · `testing-journal-entries.d.ts`
-- `ReplyAdmissionDamage` · `testing-journal-helpers.d.ts`
-- `ReplyAdmissionReadStatistics` · `testing-journal-helpers.d.ts`
 - `RequiredReceivedCommits` · `testing-received-fixture.d.ts`
-- `SettlementQualification` · `testing-journal-helpers.d.ts`
-- `TEST_CANCELLATION_IMPLEMENTATION` · `testing-cancellation.d.ts`
-- `TEST_CANCELLATION_INPUT_SCHEMA` · `testing-cancellation.d.ts`
-- `TEST_CANCELLATION_POLICY` · `testing-cancellation.d.ts`
-- `TestHostRecord` · `testing-cancellation.d.ts`
 - `agentJournalCoreConformance` · `testing-journal-core.d.ts`
 - `agentJournalEntriesConformance` · `testing-journal-entries.d.ts`
-- `agentJournalReplayConformance` · `testing-journal-replay.d.ts`
-- `agentJournalReplayTraces` · `testing-journal-replay.d.ts`
-- `agentJournalViolatingTraces` · `testing-journal-replay.d.ts`
 - `createMemoryAgentJournalEntries` · `testing-journal-entries.d.ts`
-- `createTestCancellationPolicy` · `testing-cancellation.d.ts`
 - `describeMaterial` · `testing-journal-reads.d.ts`
 - `entryPage` · `testing-journal-reads.d.ts`
 - `materialDigest` · `testing-journal-reads.d.ts`
 - `memoryAgentJournalEntriesFixture` · `testing-journal-entries.d.ts`
 - `memoryReceivedCommitFixture` · `testing-received-memory.d.ts`
 - `receivedEntriesOf` · `testing-journal-reads.d.ts`
-- `replayJournalTrace` · `testing-journal-replay.d.ts`
 - `sampleCompactionAdoption` · `testing-compaction.d.ts`
 - `sampleCompactionInput` · `testing-compaction.d.ts`
 - `sampleReceivedModelAccount` · `testing-journal-samples.d.ts`
@@ -505,7 +436,6 @@
 - `sampleReceivedToolAccount` · `testing-journal-samples.d.ts`
 - `sampleStartFence` · `testing-journal-samples.d.ts`
 - `scriptedLoops` · `testing-loops.d.ts`
-- `testCancellationPolicyInstallation` · `testing-cancellation.d.ts`
 - `unchosenLoops` · `testing-loops.d.ts`
 
 ## 声明文件 `action-qualification.d.ts`
@@ -896,7 +826,7 @@ export type DefinitionFacts = Readonly<{
     residents: readonly ResidentTool[];
     inert: readonly string[];
 }>;
-export type DefinitionTold<Line> = Readonly<{
+type DefinitionTold<Line> = Readonly<{
     lines: readonly Line[];
     advice: string | null;
 }>;
@@ -905,21 +835,20 @@ export declare function definitionPlaces(point: string, toolPoint: string, stand
     places: readonly PlacedLine[];
     advice: string | null;
 }>;
+export {};
 ```
 
 ## 声明文件 `evaluation.d.ts`
 
 ```ts
-import type { CompactionTaskIdentity, PreparedCompactionCommit } from './compaction.ts';
+import type { CompactionTaskIdentity } from './compaction.ts';
 import type { Outcome } from '@omne-harness/operation-result';
-import type { Message, ToolCallPart } from '@omne-harness/message';
+import type { ToolCallPart } from '@omne-harness/message';
 import type * as M from '@omne-harness/model-contract';
 import type * as T from '@omne-harness/tool-contract';
-import type { ControlRecord, ResultResponsibility } from './execution.ts';
 import type { Adoption, ActionBatchId, ActionId, AgentInstant, AgentOperationId, CardRoundId, ConsumerRef, ConsumptionId, DurableEvidence, InputBatchId, InputId, PassageId, ReplyAdmissionPageCursor, ReplyAdmissionSequence, StepId } from './identity.ts';
 import type { JsonValue } from '@omne-harness/json-text';
-import type { ExtensionChain, HandoffReference, MessageSource, Passage } from './passages.ts';
-import type { CompactionState, Preparation, SavedPreparation } from './request.ts';
+import type { HandoffReference, MessageSource } from './passages.ts';
 export type ProducedResult = Readonly<{
     producer: Readonly<{
         kind: 'model';
@@ -1239,26 +1168,6 @@ export type VoidedIntent = Readonly<{
     cause: 'not-accepted';
     basis: DurableEvidence;
 }>;
-export type AgentCheckpoint = Readonly<{
-    schema: Adoption;
-    definition: Adoption;
-    step: StepId;
-    position: string;
-    calls: readonly PendingCall[];
-    passages: readonly Passage[];
-    batch: ActionBatch | null;
-    inputBatch: InputBatch | null;
-    requestPreparation: SavedPreparation | null;
-    compaction: CompactionState | null;
-    adoptedContext: DurableEvidence | null;
-    adoptedRequest?: AdoptedRequest | null;
-    guard: GuardFact | null;
-    chain: ExtensionChain | null;
-    priorConditions: DurableEvidence | null;
-    currentHandoff: HandoffReference | null;
-    replyAdmissionRead: ReplyAdmissionRead;
-    voided: readonly VoidedIntent[];
-}>;
 export type RuntimeConditions = Readonly<{
     source: DurableEvidence;
     configuration: Adoption;
@@ -1320,71 +1229,6 @@ export type AdvancementFact = Readonly<{
     kind: 'current' | 'stopping' | 'ended' | 'superseded';
     source: DurableEvidence;
 }>;
-export type LoopFacts = Readonly<{
-    advancement: AdvancementFact;
-    checkpoint: AgentCheckpoint;
-    conditions: RuntimeConditions;
-    batch: InputBatch;
-    inputs: readonly Message[];
-    producers: readonly ProducerDecisionView[];
-    consumption: readonly ResultResponsibility[];
-    replyAdmissions: ReplyAdmissionProjection;
-    controls: readonly ControlRecord[];
-}>;
-export type Next = Readonly<{
-    kind: 'reconcile';
-    calls: readonly PendingCall[];
-}> | Readonly<{
-    kind: 'take-inputs';
-    position: string;
-}> | Readonly<{
-    kind: 'prepare-request';
-    step: StepId;
-    previous: Preparation | null;
-}> | Readonly<{
-    kind: 'compact';
-    original: Extract<Preparation, {
-        kind: 'needs-compaction';
-    }>;
-}> | Readonly<{
-    kind: 'commit-transition';
-    value: PreparedCompactionCommit;
-}> | Readonly<{
-    kind: 'resume-request';
-    original: Extract<Preparation, {
-        kind: 'needs-compaction';
-    }>;
-    transition: DurableEvidence;
-}> | Readonly<{
-    kind: 'extension';
-    passage: PassageId;
-}> | Readonly<{
-    kind: 'admit-model';
-    preparation: Extract<Preparation, {
-        kind: 'ready';
-    }>;
-}> | Readonly<{
-    kind: 'admit-message';
-    source: MessageSource;
-    candidate: Message;
-}> | Readonly<{
-    kind: 'admit-tools';
-    batch: ActionBatch;
-}> | Readonly<{
-    kind: 'consume';
-    consumption: ConsumptionId;
-    result: ProducedResult;
-}> | Readonly<{
-    kind: 'wait';
-    waiting: readonly Waiting[];
-}> | Readonly<{
-    kind: 'try-finish';
-    conclusion: AgentConclusion;
-    failure: FailureCandidate | null;
-}> | Readonly<{
-    kind: 'stop';
-    reason: 'cancelled' | 'terminal' | 'superseded' | 'suspended';
-}>;
 export {};
 ```
 
@@ -1397,20 +1241,15 @@ import type * as M from '@omne-harness/model-contract';
 import type { Outcome } from '@omne-harness/operation-result';
 import type * as T from '@omne-harness/tool-contract';
 import type { AgentDefinition } from './definition.ts';
-import type { AgentCheckpoint, AgentConclusion, Failure, FailureCandidate, InputBatch, ProducedResult, Reply, ReplyAdmissionProjection, Waiting } from './evaluation.ts';
+import type { AgentConclusion, Failure, InputBatch, ProducedResult, Reply, Waiting } from './evaluation.ts';
 import type { LoopExtensionDeclaration } from './extensions.ts';
-import type { Access, Adoption, AgentExecutionId, AgentInstanceId, AgentInstant, AgentOperationId, AgentRegistrationId, Authority, ConsumptionId, Continuation, DurableEvidence, ExecutionAttachmentId, ExecutionRevision, InputId, PassageId } from './identity.ts';
-import type { ExecutionSettlement, FinishObligations } from './finishing.ts';
-import type { EffectIntent, ExecutionHandoff } from './journal.ts';
+import type { Access, Adoption, AgentExecutionId, AgentInstanceId, AgentInstant, AgentOperationId, AgentRegistrationId, Authority, ConsumptionId, DurableEvidence, ExecutionAttachmentId, ExecutionRevision, InputId, PassageId } from './identity.ts';
 import type { AgentJournalEntry } from './receiving.ts';
 export type ExecutionState = Readonly<{
     kind: 'reconciling' | 'advancing';
 }> | Readonly<{
     kind: 'waiting';
     waits: readonly Waiting[];
-}> | Readonly<{
-    kind: 'settling';
-    intent: FinishIntent;
 }> | Readonly<{
     kind: 'suspended';
     handoff: DurableEvidence;
@@ -1419,29 +1258,13 @@ export type ExecutionState = Readonly<{
     conclusion: AgentConclusion;
     disposition: DurableEvidence;
 }>;
-export type ExecutionSnapshot = Readonly<{
+export type ExecutionStatusSnapshot = Readonly<{
     execution: AgentExecutionId;
     revision: ExecutionRevision;
     state: ExecutionState;
-    checkpoint: AgentCheckpoint;
-    inputWatermark: DurableEvidence;
     history: DurableEvidence;
-    replyAdmissions: ReplyAdmissionProjection;
     executionAttachment: Authority | null;
-    unresolved: readonly AgentOperationId[];
-    controls: readonly ControlRecord[];
-    results: readonly ResultResponsibility[];
-    effects: readonly EffectIntent[];
-    terminalObservations: readonly TerminalObservation[];
-    handoffs: readonly ExecutionHandoff[];
-    finishObligations: FinishObligations | null;
-    settlement: ExecutionSettlement;
-    output: Readonly<{
-        emittedThrough: string | null;
-        acknowledgedThrough: string | null;
-    }>;
 }>;
-export type ExecutionStatusSnapshot = Pick<ExecutionSnapshot, 'execution' | 'revision' | 'state' | 'history' | 'executionAttachment'>;
 export type AgentState = Readonly<{
     kind: 'idle';
     instance: AgentInstanceId;
@@ -1476,33 +1299,6 @@ export type TerminalObservation = Readonly<{
     passage: PassageId;
     implementation: Adoption;
     observed: DurableEvidence | null;
-}>;
-export type FinishIntent = Readonly<{
-    candidate: AgentOperationId;
-    conclusion: AgentConclusion;
-    inputWatermark: DurableEvidence;
-    obligations: DurableEvidence | null;
-    beforeTerminal: DurableEvidence | null;
-    failure: FailureCandidate | null;
-}>;
-export type FinishResult = Readonly<{
-    kind: 'ended';
-    receipt: CommandReceipt;
-}> | Readonly<{
-    kind: 'changed';
-    revision: ExecutionRevision;
-}> | Readonly<{
-    kind: 'blocked';
-    reason: 'inputs' | 'controls' | 'operations' | 'passages' | 'custody';
-    source: DurableEvidence;
-}>;
-export type FinishAuthorization = Readonly<{
-    kind: 'advancement';
-    authority: Authority;
-}> | Readonly<{
-    kind: 'cancel';
-    control: AgentOperationId;
-    source: DurableEvidence;
 }>;
 export type ExecutionControl = Readonly<{
     kind: 'interrupt-model';
@@ -1715,9 +1511,6 @@ export interface AgentExecutionRecovery<P> {
     }> | Readonly<{
         kind: 'unknown';
     }>>;
-    load(input: Access<P> & Readonly<{
-        execution: AgentExecutionId;
-    }>): Reply<ExecutionSnapshot>;
     status(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
     }>): Reply<ExecutionStatusSnapshot>;
@@ -1751,15 +1544,6 @@ export interface AgentAdoptions<P> {
     }>): Reply<Readonly<{
         definition: AgentDefinition;
         extensions: readonly LoopExtensionDeclaration[];
-    }>>;
-    handover(input: Access<P> & Readonly<{
-        from: Adoption;
-        to: Adoption;
-        snapshot: ExecutionSnapshot;
-        original: Continuation;
-    }>): Reply<Readonly<{
-        continuation: Continuation;
-        evidence: DurableEvidence;
     }>>;
 }
 export type RegistrationState = 'published' | 'withdrawing' | 'withdrawn';
@@ -2123,575 +1907,7 @@ export interface LoopExtensionImplementation {
 ## 声明文件 `finishing.d.ts`
 
 ```ts
-import type * as T from '@omne-harness/tool-contract';
-import type { AcceptedInput, AgentAccessOperation, ControlRecord, ExecutionMutation, CommandReceipt, FinishAuthorization, ResultResponsibility, TerminalObservation } from './execution.ts';
-import type { AgentCheckpoint, AgentConclusion, FailureCandidate, PendingCall } from './evaluation.ts';
-import type { ExtensionInvocationMode, ExtensionInvocationResult } from './extensions.ts';
-import type { Access, ActionId, Adoption, AgentExecutionId, AgentOperationId, CardRoundId, ConsumerRef, ConsumptionId, DurableEvidence, ExecutionRevision, InputBatchId, InputId, PassageId } from './identity.ts';
-import type { ExecutionHandoff, HandoffCustody } from './journal.ts';
-import type { CardRound, HandoffLookup, HandoffReference, HandoffResolution, Passage, PendingHandoff } from './passages.ts';
-import type { ProducedResult } from './evaluation.ts';
-export type FinishCandidateContent = Readonly<{
-    origin: DurableEvidence;
-    conclusion: AgentConclusion;
-    failure: FailureCandidate | null;
-    inputWatermark: DurableEvidence;
-    conditions: DurableEvidence;
-}>;
-export type FinishCandidate = Readonly<{
-    candidate: AgentOperationId;
-    origin: DurableEvidence;
-    conclusion: AgentConclusion;
-    failure: FailureCandidate | null;
-    inputWatermark: DurableEvidence;
-    checkpoint: AgentCheckpoint;
-    conditions: DurableEvidence;
-}>;
-export type LegacyF2Entry = Readonly<{
-    kind: 'not-started';
-    ordinal: number;
-    declaration: DurableEvidence;
-    implementation: Adoption;
-    passage: PassageId | null;
-    exclusion: DurableEvidence;
-}> | Readonly<{
-    kind: 'recorded';
-    passage: Passage;
-    version: DurableEvidence;
-}>;
-export type FinishRoute = Readonly<{
-    kind: 'author';
-    record: DurableEvidence;
-    candidate: AgentOperationId;
-    policy: Adoption;
-    plan: readonly LegacyF2Entry[];
-    beforeTerminal: DurableEvidence | null;
-}> | Readonly<{
-    kind: 'cancellation';
-    record: DurableEvidence;
-    candidate: AgentOperationId;
-    control: AgentOperationId;
-    policy: Adoption;
-    installation: DurableEvidence;
-    origin: Readonly<{
-        kind: 'native';
-        operation: AgentOperationId;
-    }> | Readonly<{
-        kind: 'migration';
-        operation: AgentOperationId;
-    }>;
-}>;
-export type CandidateSupersession = Readonly<{
-    from: AgentOperationId;
-    to: AgentOperationId;
-    control: AgentOperationId | null;
-    revision: ExecutionRevision;
-    route: FinishRoute;
-}>;
 export type PendingReason = 'input-disposition' | 'cancel-intent' | 'qualification-revocation' | 'operation-resolution' | 'call-custody' | 'required-judgment' | 'passage-custody' | 'card-custody' | 'result-custody' | 'material-custody' | 'output-custody' | 'observation-custody' | 'handoff-history';
-export type RecoveryAction = 'original-operation-query' | 'original-invoke-recovery' | 'tool-association-retain' | 'producer-query' | 'producer-receive' | 'producer-release' | 'card-lookup' | 'card-read' | 'card-invalidate' | 'material-read' | 'input-read' | 'output-read-ack' | 'terminal-observe' | 'restore-source' | 'handoff-lookup' | 'handoff-exclude' | 'handoff-record' | 'handoff-source-recovery';
-export type ContinuationRequest<Parameters> = Readonly<{
-    kind: 'parameters';
-    value: Parameters;
-}> | Readonly<{
-    kind: 'record';
-    schema: Adoption;
-    record: DurableEvidence;
-}> | Readonly<{
-    kind: 'unresolved';
-    key: string;
-    missing: DurableEvidence;
-}>;
-type ContinuationHead<K extends RecoveryAction, Parameters, Purpose extends AgentAccessOperation = AgentAccessOperation> = Readonly<{
-    kind: K;
-    request: ContinuationRequest<Parameters>;
-    owner: string;
-    custodian: ConsumerRef | null;
-    purpose: Purpose;
-}>;
-export type HandoffRecordMaterial = Readonly<{
-    kind: 'source-bound-request';
-}> | Readonly<{
-    kind: 'observed-operation';
-    originalCall: DurableEvidence;
-}>;
-export type RecoveryContinuation = ContinuationHead<'original-operation-query', Readonly<{
-    execution: AgentExecutionId;
-    operation: AgentOperationId;
-}>, 'query'> | ContinuationHead<'original-invoke-recovery', Readonly<{
-    intent: ToolIntentKey;
-    fixed: DurableEvidence;
-}>> | ContinuationHead<'tool-association-retain', Readonly<{
-    intent: ToolIntentKey;
-    request: DurableEvidence;
-    source: DurableEvidence;
-    priorExcluded: ExcludedPredecessor | null;
-}>, 'reconcile'> | ContinuationHead<'producer-query', Readonly<{
-    pending: PendingCall;
-}>> | ContinuationHead<'producer-receive', Readonly<{
-    result: ProducedResult;
-    consumption: ConsumptionId;
-}>> | ContinuationHead<'producer-release', Readonly<{
-    result: ProducedResult;
-    consumption: ConsumptionId;
-}>> | ContinuationHead<'card-lookup', Readonly<{
-    passage: PassageId;
-    round: CardRoundId;
-}>> | ContinuationHead<'card-read', Readonly<{
-    passage: PassageId;
-    round: CardRoundId;
-}>> | ContinuationHead<'card-invalidate', Readonly<{
-    passage: PassageId;
-    round: CardRoundId;
-    reason: DurableEvidence;
-}>> | ContinuationHead<'material-read', Readonly<{
-    identity: string;
-    consumer: ConsumerRef;
-}>> | ContinuationHead<'input-read', Readonly<{
-    input: InputId;
-}>> | ContinuationHead<'output-read-ack', Readonly<{
-    after: string | null;
-    through: string | null;
-}>> | ContinuationHead<'terminal-observe', Readonly<{
-    passage: PassageId;
-    terminal: DurableEvidence;
-    implementation: Adoption;
-}>, 'record-terminal-observation'> | ContinuationHead<'restore-source', Readonly<{
-    source: DurableEvidence;
-}>> | ContinuationHead<'handoff-lookup', Readonly<{
-    lookup: HandoffLookup;
-    provider: Adoption;
-}>, 'read-message-handoff'> | ContinuationHead<'handoff-exclude', Readonly<{
-    request: PendingHandoff;
-    prepared: DurableEvidence;
-    control: AgentOperationId;
-}>, 'exclude-message-handoff'> | ContinuationHead<'handoff-record', Readonly<{
-    operation: AgentOperationId;
-    handoff: HandoffReference;
-    original: Extract<HandoffResolution, {
-        kind: 'recorded' | 'excluded';
-    }>;
-    provider: Adoption;
-    material: HandoffRecordMaterial;
-    custody: HandoffCustody | null;
-}>, 'record-message-handoff'> | ContinuationHead<'handoff-source-recovery', Readonly<{
-    handoff: Extract<HandoffReference, {
-        kind: 'execution';
-    }>;
-    prepare: AgentOperationId;
-    apply: AgentOperationId | null;
-    request: PendingHandoff;
-    material: DurableEvidence | null;
-}>, 'query'>;
-export type CancellationUnknown = Readonly<{
-    owner: string;
-    key: string;
-    position: DurableEvidence;
-    reason: 'original-operation-unknown' | 'source-unavailable' | 'source-not-authenticated' | 'coverage-incomplete' | 'policy-unavailable' | 'qualification-unavailable';
-}>;
-export type ObligationDisposition = Readonly<{
-    kind: 'settled';
-    completion: DurableEvidence;
-}> | Readonly<{
-    kind: 'held';
-    custodian: ConsumerRef;
-    acceptance: DurableEvidence;
-    retained: DurableEvidence;
-    continuation: RecoveryContinuation;
-}> | Readonly<{
-    kind: 'pending';
-    reason: PendingReason;
-    required: RecoveryContinuation;
-}> | Readonly<{
-    kind: 'unknown';
-    question: CancellationUnknown;
-    required: RecoveryContinuation;
-}>;
-export type ObligationCategory = 'inputs' | 'controls' | 'operations' | 'passages' | 'custody';
-type ObligationHead<K extends string> = Readonly<{
-    kind: K;
-    key: string;
-    source: DurableEvidence;
-    version: DurableEvidence;
-    position: ConsumerRef | null;
-    disposition: ObligationDisposition;
-}>;
-export type FinishObligation = (ObligationHead<'accepted-input'> & Readonly<{
-    input: InputId;
-    value: AcceptedInput;
-    acceptance: AgentOperationId;
-    origin: DurableEvidence;
-    taken: InputBatchId | null;
-}>) | (ObligationHead<'control'> & Readonly<{
-    control: AgentOperationId;
-}>) | (ObligationHead<'operation'> & Readonly<{
-    operation: AgentOperationId;
-    method: string;
-    request: DurableEvidence;
-    resolution: 'committed' | 'rejected' | 'excluded' | 'unknown';
-    result: DurableEvidence | null;
-}>) | (ObligationHead<'handoff'> & Readonly<{
-    handoff: HandoffReference;
-    record: ExecutionHandoff;
-}>) | (ObligationHead<'call'> & Readonly<{
-    action: ActionId;
-    intent: AgentOperationId;
-    pending: PendingCall;
-    started: DurableEvidence | null;
-    outcome: DurableEvidence | null;
-    interruptions: readonly AgentOperationId[];
-    custodian: ConsumerRef | null;
-}>) | (ObligationHead<'passage'> & Readonly<{
-    passage: Passage;
-    candidate: AgentOperationId;
-    route: DurableEvidence;
-    implementation: Adoption;
-    superseded: boolean;
-}>) | (ObligationHead<'card-round'> & Readonly<{
-    passage: PassageId;
-    round: CardRound;
-    present: DurableEvidence | null;
-    lookups: readonly AgentOperationId[];
-    invalidate: Readonly<{
-        operation: AgentOperationId;
-        reason: DurableEvidence;
-    }> | null;
-}>) | (ObligationHead<'result'> & Readonly<{
-    responsibility: ResultResponsibility;
-    material: DurableEvidence | null;
-}>) | (ObligationHead<'material'> & Readonly<{
-    identity: string;
-    consumer: ConsumerRef;
-    schema: Adoption;
-    resultVersion: DurableEvidence;
-    material: DurableEvidence;
-    custodian: ConsumerRef | null;
-    acceptance: DurableEvidence | null;
-}>) | (ObligationHead<'output'> & Readonly<{
-    emittedThrough: string | null;
-    acknowledgedThrough: string | null;
-    retention: DurableEvidence;
-}>) | (ObligationHead<'terminal-observation'> & Readonly<{
-    observation: TerminalObservation;
-    terminal: DurableEvidence | null;
-}>);
-export declare function endsWithUntakenInput(candidate: Pick<FinishCandidateContent, 'conclusion' | 'failure'>): boolean;
-export declare function obligationCategoryOf(kind: FinishObligation['kind']): ObligationCategory;
-export type CoverageFacet = Readonly<{
-    owner: string;
-    version: DurableEvidence;
-    read: DurableEvidence;
-}>;
-export type ResponsibilityCoverage = Readonly<{
-    readRevision: ExecutionRevision;
-    inputWatermark: DurableEvidence;
-    operations: CoverageFacet;
-    candidates: CoverageFacet;
-    passages: CoverageFacet;
-    results: CoverageFacet;
-    materials: CoverageFacet;
-    output: CoverageFacet;
-    controls: CoverageFacet;
-    observations: CoverageFacet;
-    handoffs: CoverageFacet;
-}>;
-export type TerminalParticipantFact = Readonly<{
-    owner: string;
-    protocol: Adoption;
-    source: DurableEvidence;
-    version: DurableEvidence;
-    condition: Readonly<{
-        kind: 'ready' | 'changed' | 'unknown';
-    }> | Readonly<{
-        kind: 'blocked';
-        category: ObligationCategory;
-        source: DurableEvidence;
-    }>;
-    purpose: DurableEvidence;
-}>;
-export type TerminalParticipantFacts = Readonly<{
-    kind: 'standalone';
-    basis: DurableEvidence;
-}> | Readonly<{
-    kind: 'coordinated';
-    association: DurableEvidence;
-    participants: readonly TerminalParticipantFact[];
-}>;
-export type FinishObligations = Readonly<{
-    operation: AgentOperationId;
-    revision: ExecutionRevision;
-    evidence: DurableEvidence;
-    candidate: AgentOperationId;
-    conclusion: AgentConclusion;
-    failure: FailureCandidate | null;
-    inputWatermark: DurableEvidence;
-    checkpoint: DurableEvidence;
-    conditions: DurableEvidence;
-    items: readonly FinishObligation[];
-    coverage: ResponsibilityCoverage;
-}>;
-export type CancellationPolicyInstallation = Readonly<{
-    record: DurableEvidence;
-    decision: DurableEvidence;
-    policy: Adoption;
-    inputSchema: Adoption;
-    implementation: Adoption;
-    legacyProtocols: readonly Readonly<{
-        protocol: Adoption;
-        checkpointSchema: Adoption;
-        recognition: DurableEvidence;
-    }>[];
-    admission: DurableEvidence;
-}>;
-export type CancellationJudgmentInput = Readonly<{
-    tenant: Access<unknown>['tenant'];
-    execution: AgentExecutionId;
-    candidate: FinishCandidate;
-    control: ControlRecord;
-    route: Extract<FinishRoute, {
-        kind: 'cancellation';
-    }>;
-    readRevision: ExecutionRevision;
-    coverage: ResponsibilityCoverage;
-    items: readonly FinishObligation[];
-    participants: TerminalParticipantFacts;
-}>;
-export type CancellationBlock = Readonly<{
-    category: ObligationCategory;
-    key: string;
-    reason: PendingReason;
-    source: DurableEvidence;
-    required: RecoveryContinuation;
-}>;
-export type CancellationDecision = Readonly<{
-    kind: 'allowed';
-    basis: readonly DurableEvidence[];
-}> | Readonly<{
-    kind: 'blocked';
-    reasons: readonly [
-        CancellationBlock,
-        ...CancellationBlock[]
-    ];
-}> | Readonly<{
-    kind: 'unknown';
-    questions: readonly [
-        CancellationUnknown,
-        ...CancellationUnknown[]
-    ];
-    knownBlocked: readonly CancellationBlock[];
-}>;
-export interface CancellationPolicy {
-    readonly policy: Adoption;
-    readonly implementation: Adoption;
-    judge(input: CancellationJudgmentInput): CancellationDecision;
-}
-export type CancellationJudgmentRecord = Readonly<{
-    operation: AgentOperationId;
-    receipt: CommandReceipt;
-    evidence: DurableEvidence;
-    policy: Adoption;
-    implementation: Adoption;
-    inputSchema: Adoption;
-    installation: DurableEvidence;
-    qualification: DurableEvidence;
-    candidate: AgentOperationId;
-    control: AgentOperationId;
-    route: DurableEvidence;
-    input: CancellationJudgmentInput;
-    decision: CancellationDecision;
-    revision: ExecutionRevision;
-    supersedes: AgentOperationId | null;
-}>;
-export type ExcludedPredecessor = Readonly<{
-    operation: AgentOperationId;
-    request: DurableEvidence;
-    exclusion: DurableEvidence;
-    chain: readonly AgentOperationId[];
-}>;
-export type MigrationRecord = Readonly<{
-    operation: AgentOperationId;
-    receipt: CommandReceipt;
-    evidence: DurableEvidence;
-    candidate: AgentOperationId;
-    control: AgentOperationId;
-    from: Readonly<{
-        route: Extract<FinishRoute, {
-            kind: 'author';
-        }>;
-        policy: Adoption;
-        definition: Adoption;
-        schema: Adoption;
-        beforeTerminal: DurableEvidence | null;
-        extensions: readonly Adoption[];
-    }>;
-    progress: readonly LegacyF2Entry[];
-    to: Readonly<{
-        policy: Adoption;
-        implementation: Adoption;
-        inputSchema: Adoption;
-        installation: DurableEvidence;
-        admission: DurableEvidence;
-    }>;
-    qualification: Readonly<{
-        attribution: DurableEvidence;
-        target: AgentExecutionId;
-        issuer: DurableEvidence;
-        check: DurableEvidence;
-    }>;
-    fence: DurableEvidence;
-    coverage: ResponsibilityCoverage;
-    obligations: readonly FinishObligation[];
-    supersession: Readonly<{
-        from: DurableEvidence;
-        to: DurableEvidence;
-        candidate: CandidateSupersession | null;
-    }>;
-    priorExcluded: ExcludedPredecessor | null;
-}>;
-export type LegacyInvocationReturn = Readonly<{
-    operation: AgentOperationId;
-    receipt: CommandReceipt;
-    passage: PassageId;
-    candidate: AgentOperationId;
-    route: DurableEvidence;
-    input: DurableEvidence;
-    mode: ExtensionInvocationMode;
-    implementation: Adoption;
-    source: DurableEvidence;
-    result: ExtensionInvocationResult;
-    received: DurableEvidence;
-    custody: DurableEvidence;
-    revision: ExecutionRevision;
-}>;
-export type ToolIntentKey = Readonly<{
-    intent: AgentOperationId;
-    action: ActionId;
-    position: ConsumerRef;
-}>;
-export type ToolAssociationRecord = Readonly<{
-    operation: AgentOperationId;
-    receipt: CommandReceipt;
-    intent: ToolIntentKey;
-    request: DurableEvidence;
-    source: DurableEvidence;
-    association: Readonly<{
-        kind: 'no-proven-reference';
-    }> | Readonly<{
-        kind: 'commit-unknown';
-        reference: T.ToolInvocationRef;
-    }> | Readonly<{
-        kind: 'accepted';
-        reference: T.ToolInvocationRef;
-        receipt: DurableEvidence;
-    }>;
-    obligation: FinishObligation;
-    priorExcluded: ExcludedPredecessor | null;
-    revision: ExecutionRevision;
-}>;
-export type CardReconciliationRecord = Readonly<{
-    operation: AgentOperationId;
-    receipt: CommandReceipt;
-    passage: PassageId;
-    round: CardRoundId;
-    candidate: AgentOperationId;
-    route: DurableEvidence;
-    original: DurableEvidence;
-    obligation: Extract<FinishObligation, {
-        kind: 'card-round';
-    }>;
-    revision: ExecutionRevision;
-}>;
-export type ExecutionSettlement = Readonly<{
-    candidate: FinishCandidate | null;
-    route: FinishRoute | null;
-    currentJudgment: AgentOperationId | null;
-    candidates: readonly FinishCandidate[];
-    routes: readonly FinishRoute[];
-    supersessions: readonly CandidateSupersession[];
-    migrations: readonly MigrationRecord[];
-    judgments: readonly CancellationJudgmentRecord[];
-    cardReconciliations: readonly CardReconciliationRecord[];
-    legacyReturns: readonly LegacyInvocationReturn[];
-    toolAssociations: readonly ToolAssociationRecord[];
-}>;
-type CancelAuthorization = Extract<FinishAuthorization, {
-    kind: 'cancel';
-}>;
-export type SettlementRequest<P> = ExecutionMutation<P> & (Readonly<{
-    kind: 'establish-cancellation';
-    authorization: CancelAuthorization;
-    expected: ExecutionRevision;
-    installation: DurableEvidence;
-    predecessor: AgentOperationId | null;
-}> | Readonly<{
-    kind: 'migrate-cancellation';
-    authorization: CancelAuthorization;
-    expected: ExecutionRevision;
-    candidate: AgentOperationId;
-    originalRoute: DurableEvidence;
-    installation: DurableEvidence;
-    priorExcluded: ExcludedPredecessor | null;
-}> | Readonly<{
-    kind: 'judge-cancellation';
-    authorization: CancelAuthorization;
-    expected: ExecutionRevision;
-    candidate: AgentOperationId;
-    route: DurableEvidence;
-    installation: DurableEvidence;
-}> | Readonly<{
-    kind: 'record-card-reconciliation';
-    passage: PassageId;
-    round: CardRoundId;
-    candidate: AgentOperationId;
-    route: DurableEvidence;
-    original: DurableEvidence;
-}> | Readonly<{
-    kind: 'record-legacy-return';
-    passage: PassageId;
-    candidate: AgentOperationId;
-    route: DurableEvidence;
-    request: DurableEvidence;
-    source: DurableEvidence;
-}> | Readonly<{
-    kind: 'record-tool-association';
-    intent: ToolIntentKey;
-    request: DurableEvidence;
-    source: DurableEvidence;
-    priorExcluded: ExcludedPredecessor | null;
-}>);
-export type SettlementResult = Readonly<{
-    kind: 'establish-cancellation';
-    receipt: CommandReceipt;
-    candidate: FinishCandidate;
-    route: Extract<FinishRoute, {
-        kind: 'cancellation';
-    }>;
-    supersession: CandidateSupersession | null;
-}> | Readonly<{
-    kind: 'migrate-cancellation';
-    receipt: CommandReceipt;
-    migration: MigrationRecord;
-    route: Extract<FinishRoute, {
-        kind: 'cancellation';
-    }>;
-}> | Readonly<{
-    kind: 'judge-cancellation';
-    receipt: CommandReceipt;
-    judgment: CancellationJudgmentRecord;
-}> | Readonly<{
-    kind: 'record-card-reconciliation';
-    receipt: CommandReceipt;
-    reconciliation: CardReconciliationRecord;
-}> | Readonly<{
-    kind: 'record-legacy-return';
-    receipt: CommandReceipt;
-    legacyReturn: LegacyInvocationReturn;
-}> | Readonly<{
-    kind: 'record-tool-association';
-    receipt: CommandReceipt;
-    association: ToolAssociationRecord;
-}>;
-export {};
 ```
 
 ## 声明文件 `frontmatter.d.ts`
@@ -2809,7 +2025,6 @@ export { agentBodyContract, agentDefinitionCategoryDisplay } from './body-contra
 export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_SCRIPT, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
 export type { LoopDefinition, LoopDefinitionProblem, LoopDefinitionRefusal, LoopPointAllow, LoopPointDeclaration, } from './loop-definition.ts';
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts';
-export { endsWithUntakenInput, obligationCategoryOf } from './finishing.ts';
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
 export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POSITIONS, POWERS, } from './extensions.ts';
 export { judgeAgentDefinition } from './judge-definition.ts';
@@ -2822,7 +2037,7 @@ export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, stepOfToolAction, toolAct
 export type * from './evaluation.ts';
 export type * from './compaction.ts';
 export { COMPACTION_FAILURES, compactionGeneration, compactionRequestText, compactionInputText, } from './compaction.ts';
-export { acceptanceIn, openItems, type OpenScope } from './snapshot.ts';
+export { acceptanceIn } from './snapshot.ts';
 export { encodeCompactionRequest, decodeCompactionRequest, encodeCompactionInput, decodeCompactionInput, encodeCompactionTaskState, decodeCompactionTaskState, encodeCompactionTaskRef, decodeCompactionTaskRef, decodeCompactionHandoff, decodeCompactionOutcome, } from './compaction-codec.ts';
 export type * from './execution.ts';
 export type * from './extensions.ts';
@@ -2853,11 +2068,10 @@ export { definitionImpact, definitionPlaces, type DefinitionFacts, type Resident
 import type { PreparedCompactionCommit } from './compaction.ts';
 import type { ToolOperationRef } from '@omne-harness/tool-contract';
 import type { Message } from '@omne-harness/message';
-import type { AgentCheckpoint, InputBatch, ModelReplyAdmission, PendingCall, ProducedResult, Reply, ReplyAdmissionFrom, ReplyAdmissionPage } from './evaluation.ts';
+import type { InputBatch, PendingCall, ProducedResult, Reply } from './evaluation.ts';
 import type { HandoffOutcome, HandoffReference, HandoffRequest, HandoffResolution, InputEntry, InvokeRuntimeContext, PendingHandoff } from './passages.ts';
-import type { AgentEventBody, AgentExecutionControl, AgentExecutionEvents, AgentExecutionInput, AgentExecutionRecovery, CommandReceipt, ControlStage, ExecutionMutation, ExecutionSnapshot, ExecutionState, FinishAuthorization, FinishIntent, FinishResult } from './execution.ts';
-import type { Access, ActionId, InputId, Adoption, AgentExecutionId, AgentOperationId, Authority, ConsumptionId, DurableEvidence, ExecutionRevision, PassageId, ReplyAdmissionPageCursor } from './identity.ts';
-import type { FinishCandidateContent, SettlementRequest, SettlementResult } from './finishing.ts';
+import type { AgentExecutionControl, AgentExecutionEvents, AgentExecutionInput, AgentExecutionRecovery, CommandReceipt, ControlStage, ExecutionMutation } from './execution.ts';
+import type { Access, ActionId, InputId, AgentExecutionId, AgentOperationId, Authority, ConsumptionId, DurableEvidence, ExecutionRevision } from './identity.ts';
 export type CallerCommit = Readonly<{
     kind: 'none';
 }> | Readonly<{
@@ -2891,31 +2105,6 @@ export type HandoffChange = Readonly<{
 }> | Readonly<{
     kind: 'resolve';
     outcome: HandoffOutcome;
-}> | Readonly<{
-    kind: 'retire';
-    excluded: Extract<HandoffResolution, {
-        kind: 'excluded';
-    }>;
-    reason: DurableEvidence;
-}>;
-export type JournalCommitState = Exclude<ExecutionState, {
-    kind: 'ended' | 'settling';
-}> | Readonly<{
-    kind: 'settling';
-}>;
-export type JournalCommit<P> = ExecutionMutation<P> & Readonly<{
-    authority: Authority;
-    expected: ExecutionRevision;
-    checkpoint: AgentCheckpoint;
-    state: JournalCommitState;
-    finish: FinishCandidateContent | null;
-    events: readonly Exclude<AgentEventBody, {
-        kind: 'ended' | 'entry';
-    }>[];
-    effects: readonly EffectIntent[];
-    caller: CallerCommit;
-    replyAdmission: ModelReplyAdmission | null;
-    handoff: HandoffChange | null;
 }>;
 export type HandoffHistory = Readonly<{
     kind: 'pending';
@@ -2929,16 +2118,6 @@ export type HandoffHistory = Readonly<{
     kind: 'retained';
     disposition: DurableEvidence;
 }>;
-export type HandoffRetirement = Readonly<{
-    operation: AgentOperationId;
-    revision: ExecutionRevision;
-    reason: DurableEvidence;
-}>;
-export type HandoffCustodyAttempt = Readonly<{
-    operation: AgentOperationId;
-    predecessor: AgentOperationId | null;
-    state: 'committed' | 'excluded';
-}>;
 export type ExecutionHandoff = Readonly<{
     handoff: HandoffReference;
     request: HandoffRequest;
@@ -2947,12 +2126,6 @@ export type ExecutionHandoff = Readonly<{
         kind: 'recorded' | 'excluded';
     }> | null;
     history: HandoffHistory;
-    retirement: HandoffRetirement | null;
-    custody: Readonly<{
-        root: AgentOperationId;
-        chain: readonly HandoffCustodyAttempt[];
-        committed: AgentOperationId | null;
-    }> | null;
 }>;
 export type OriginalInputAcceptance = Readonly<{
     entry: InputEntry;
@@ -2968,43 +2141,7 @@ export type JournalSubmitLineage = Readonly<{
     kind: 'recognize-input';
     original: OriginalInputAcceptance;
 }>;
-export type HandoffFactSource = Readonly<{
-    owner: string;
-    adoption: Adoption;
-    record: string;
-    version: string;
-}>;
-export type HandoffExclusionRecord = Readonly<{
-    operation: AgentOperationId;
-    method: 'recordHandoff';
-    request: DurableEvidence;
-    predecessor: AgentOperationId | null;
-    authority: DurableEvidence;
-    fence: DurableEvidence;
-}>;
-export type HandoffCustody = Readonly<{
-    protocol: 'hand-off-custody-successor/1';
-    custodyRoot: AgentOperationId;
-    rootRequest: DurableEvidence;
-    factSource: HandoffFactSource;
-    predecessor: Readonly<{
-        operation: AgentOperationId;
-        request: DurableEvidence;
-    }>;
-    priorExcluded: readonly HandoffExclusionRecord[];
-}>;
 export interface AgentJournalAttachment<P> {
-    open(input: ExecutionMutation<P> & Readonly<{
-        originals: readonly [
-            OriginalInputAcceptance,
-            ...OriginalInputAcceptance[]
-        ];
-        runtime: InvokeRuntimeContext;
-        checkpoint: AgentCheckpoint;
-    }>): Reply<Readonly<{
-        receipt: CommandReceipt;
-        authority: Authority;
-    }>>;
     attach(input: ExecutionMutation<P> & Readonly<{
         instance: InvokeRuntimeContext['instance'];
         grant: DurableEvidence | null;
@@ -3017,7 +2154,6 @@ export interface AgentJournalAttachment<P> {
     detach(input: Parameters<AgentExecutionRecovery<P>['detach']>[0]): Reply<DurableEvidence>;
 }
 export interface AgentJournalRecording<P> {
-    commit(input: JournalCommit<P>): Reply<CommandReceipt>;
     submit(input: Parameters<AgentExecutionInput<P>['submit']>[0] & Readonly<{
         lineage: JournalSubmitLineage;
     }>): Reply<CommandReceipt>;
@@ -3045,44 +2181,8 @@ export interface AgentJournalRecording<P> {
         state: 'reached' | 'unresolved';
         source: DurableEvidence;
     }>): Reply<CommandReceipt>;
-    recordHandoff(input: ExecutionMutation<P> & Readonly<{
-        original: Extract<HandoffResolution, {
-            kind: 'recorded' | 'excluded';
-        }>;
-        custody: HandoffCustody | null;
-    }>): Reply<CommandReceipt>;
-}
-export interface AgentJournalFinishing<P> {
-    prepareFinish(input: ExecutionMutation<P> & Readonly<{
-        authorization: FinishAuthorization;
-        expected: ExecutionRevision;
-        candidate: AgentOperationId;
-    }>): Reply<Readonly<{
-        receipt: CommandReceipt;
-        obligations: DurableEvidence;
-    }>>;
-    tryFinish(input: ExecutionMutation<P> & Readonly<{
-        authorization: FinishAuthorization;
-        expected: ExecutionRevision;
-        intent: FinishIntent;
-    }>): Reply<FinishResult>;
-    commitSettlement(input: SettlementRequest<P>): Reply<SettlementResult>;
-}
-export interface AgentJournalObservation<P> {
-    recordTerminalObservation(input: ExecutionMutation<P> & Readonly<{
-        terminal: DurableEvidence;
-        passage: PassageId;
-        implementation: Adoption;
-        observed: DurableEvidence;
-    }>): Reply<CommandReceipt>;
 }
 export interface AgentJournalReading<P> {
-    load(input: Access<P> & Readonly<{
-        execution: AgentExecutionId;
-    }>): Reply<ExecutionSnapshot>;
-    readCancellationInstallation?(input: Access<P> & Readonly<{
-        execution: AgentExecutionId;
-    }>): Reply<DurableEvidence>;
     inputs(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
         watermark: DurableEvidence;
@@ -3090,28 +2190,18 @@ export interface AgentJournalReading<P> {
         batch: InputBatch;
         messages: readonly Message[];
     }>>;
-    readReplyAdmissions(input: Access<P> & Readonly<{
-        execution: AgentExecutionId;
-        from: ReplyAdmissionFrom;
-        through: DurableEvidence;
-        after: ReplyAdmissionPageCursor | null;
-        limit: number;
-    }>): Reply<ReplyAdmissionPage>;
     query(input: ExecutionMutation<P>): ReturnType<AgentExecutionRecovery<P>['query']>;
     inputAcceptance(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
         input: InputId;
     }>): Reply<OriginalInputAcceptance | null>;
-    readFinish?(input: Access<P> & Readonly<{
-        execution: AgentExecutionId;
-    }>): Reply<FinishIntent | null>;
     readonly output: Pick<AgentExecutionEvents<P>, 'read' | 'events'>;
 }
 export type JournalCapabilities = Readonly<{
     coordination: 'standalone' | 'coordinated';
     participants: ReadonlySet<Exclude<CallerCommit['kind'], 'none'>>;
 }>;
-export interface AgentJournal<P> extends AgentJournalAttachment<P>, AgentJournalRecording<P>, AgentJournalFinishing<P>, AgentJournalObservation<P>, AgentJournalReading<P> {
+export interface AgentJournal<P> extends AgentJournalAttachment<P>, AgentJournalRecording<P>, AgentJournalReading<P> {
     readonly capabilities: JournalCapabilities;
 }
 ```
@@ -3121,7 +2211,6 @@ export interface AgentJournal<P> extends AgentJournalAttachment<P>, AgentJournal
 ```ts
 import { type AgentDefinition } from './definition.ts';
 import { type Judgment } from './judgment.ts';
-export declare function utf8Length(text: string): number;
 export declare function instructionsProblem(sections: readonly Readonly<{
     id: string;
     text: string;
@@ -4809,23 +3898,8 @@ export interface CurrentConditions<P> {
 ## 声明文件 `snapshot.d.ts`
 
 ```ts
-import type { AgentCheckpoint } from './evaluation.ts';
-import type { ExecutionSnapshot, ExecutionState, ResultResponsibility } from './execution.ts';
 import type { InputId } from './identity.ts';
-import type { EffectIntent, ExecutionHandoff, OriginalInputAcceptance } from './journal.ts';
-import type { HandoffReference } from './passages.ts';
-type OpenItems = Pick<ExecutionSnapshot, 'results' | 'effects' | 'handoffs'>;
-export type OpenScope = Readonly<{
-    state: ExecutionState;
-    checkpoint: AgentCheckpoint;
-    inputOpen(input: InputId): boolean;
-}>;
-export declare function finishingState(state: ExecutionState): boolean;
-export declare function openResult(result: ResultResponsibility): boolean;
-export declare function openEffect(checkpoint: AgentCheckpoint, effect: EffectIntent): boolean;
-export declare function sameHandoff(left: HandoffReference, right: HandoffReference): boolean;
-export declare function openHandoff(scope: OpenScope, record: ExecutionHandoff): boolean;
-export declare function openItems(scope: OpenScope, items: OpenItems): OpenItems;
+import type { ExecutionHandoff, OriginalInputAcceptance } from './journal.ts';
 type HandoffFacts = Pick<ExecutionHandoff, 'handoff' | 'request' | 'resolution' | 'history'>;
 export declare function acceptanceIn(records: readonly HandoffFacts[], input: InputId): OriginalInputAcceptance | null;
 export {};
@@ -4847,72 +3921,12 @@ export declare function unknownMember(members: OwnMembers, known: readonly strin
 export declare function identityMember<T extends AgentIdentity<string>>(members: OwnMembers, name: string, decode: (value: unknown) => Outcome<T, IdentityFailure>): Outcome<T, StructureFailure>;
 ```
 
-## 声明文件 `testing-cancellation.d.ts`
-
-```ts
-import type { TenantId } from '@omne-harness/legal-identity';
-import type * as T from '@omne-harness/tool-contract';
-import type { CancellationPolicy, CancellationPolicyInstallation, CancellationUnknown, ToolIntentKey } from './finishing.ts';
-import type { ExtensionInvocationMode, ExtensionInvocationResult } from './extensions.ts';
-import type { Adoption, AgentExecutionId, AgentOperationId, CardRoundId, DurableEvidence, PassageId } from './identity.ts';
-export declare const TEST_CANCELLATION_POLICY: Adoption;
-export declare const TEST_CANCELLATION_INPUT_SCHEMA: Adoption;
-export declare const TEST_CANCELLATION_IMPLEMENTATION: Adoption;
-export declare const testCancellationPolicyInstallation: CancellationPolicyInstallation;
-export declare function createTestCancellationPolicy(): CancellationPolicy;
-export type TestHostRecord = Readonly<{
-    kind: 'legacy-return';
-    tenant: TenantId;
-    execution: AgentExecutionId;
-    passage: PassageId;
-    input: DurableEvidence;
-    mode: ExtensionInvocationMode;
-    implementation: Adoption;
-    started: DurableEvidence;
-    result: ExtensionInvocationResult;
-    received: DurableEvidence;
-    custody: DurableEvidence;
-}> | Readonly<{
-    kind: 'tool-return';
-    intent: ToolIntentKey;
-    request: DurableEvidence;
-    returned: Readonly<{
-        kind: 'commit-unknown';
-        reference: T.ToolInvocationRef;
-    }> | Readonly<{
-        kind: 'accepted';
-        reference: T.ToolInvocationRef;
-        receipt: DurableEvidence;
-    }>;
-    received: DurableEvidence;
-    custody: DurableEvidence;
-}> | Readonly<{
-    kind: 'card-reconciliation';
-    tenant: TenantId;
-    execution: AgentExecutionId;
-    passage: PassageId;
-    round: CardRoundId;
-    result: Readonly<{
-        kind: 'known';
-        present: DurableEvidence | null;
-        lookups: readonly AgentOperationId[];
-        invalidate: Readonly<{
-            operation: AgentOperationId;
-            reason: DurableEvidence;
-        }> | null;
-    }> | Readonly<{
-        kind: 'unknown';
-        reason: CancellationUnknown['reason'];
-    }>;
-}>;
-```
-
 ## 声明文件 `testing-case.d.ts`
 
 ```ts
 import { type TenantId } from '@omne-harness/legal-identity';
 import type { AgentEvent, CommandReceipt } from './execution.ts';
-import type { Adoption, Authority, DurableEvidence } from './identity.ts';
+import type { Authority, DurableEvidence } from './identity.ts';
 import type { AgentJournalEntry } from './receiving.ts';
 export type ConformanceCase = Readonly<{
     name: string;
@@ -4923,7 +3937,6 @@ export type ConformanceCase = Readonly<{
     run: () => Promise<never>;
 }>;
 export declare function uncoveredCase(name: string, capability: string): ConformanceCase;
-export declare const DOUBLE_EVENT_SCHEMA: Adoption;
 export type ProjectingExecution = Readonly<{
     authority: Authority;
     ended: boolean;
@@ -4953,7 +3966,7 @@ export declare function sampleCompactionInput(): CompactionInput;
 ```ts
 import { type ConformanceCase } from './testing-case.ts';
 import { type AgentJournalCoreFixture } from './testing-journal-helpers.ts';
-export type { AgentJournalCoreFixture, AgentJournalCoreOpenOptions, AgentJournalCoreOpened, AgentJournalReplyAdmissionControls, ReplyAdmissionDamage, ReplyAdmissionReadStatistics, SettlementQualification, } from './testing-journal-helpers.ts';
+export type { AgentJournalCoreFixture, AgentJournalCoreJournal, AgentJournalCoreOpened, } from './testing-journal-helpers.ts';
 export declare function agentJournalCoreConformance<P>(fixture: AgentJournalCoreFixture<P>): readonly ConformanceCase[];
 ```
 
@@ -5024,92 +4037,39 @@ export declare function memoryAgentJournalEntriesFixture<P>(access: Access<P>, o
 }>;
 ```
 
-## 声明文件 `testing-journal-finishing.d.ts`
-
-```ts
-import { type ConformanceCase } from './testing-case.ts';
-import { type AgentJournalCoreFixture } from './testing-journal-helpers.ts';
-export declare function finishingCases<P>(fixture: AgentJournalCoreFixture<P>): readonly ConformanceCase[];
-```
-
 ## 声明文件 `testing-journal-helpers.d.ts`
 
 ```ts
 import { type Message } from '@omne-harness/message';
 import type { Outcome } from '@omne-harness/operation-result';
-import type { AgentCheckpoint, Failure, ProducedResult, Reply } from './evaluation.ts';
-import type { AcceptedInput, AgentEvent, CommandReceipt, ControlRecord, ExecutionSnapshot, FinishAuthorization, FinishIntent } from './execution.ts';
-import type { CancellationPolicyInstallation, FinishCandidateContent, SettlementRequest, SettlementResult } from './finishing.ts';
-import { type Access, type Adoption, type AgentExecutionId, type AgentOperationId, type Authority, type ConsumptionId, type DurableEvidence } from './identity.ts';
-import type { AgentJournal, ExecutionHandoff, JournalCommit, OriginalInputAcceptance } from './journal.ts';
-import type { HandoffOutcome, HandoffReference, HandoffResolution, Passage, PendingHandoff } from './passages.ts';
-import type { TestHostRecord } from './testing-cancellation.ts';
+import type { Failure, ProducedResult, Reply } from './evaluation.ts';
+import type { AcceptedInput, AgentEvent, CommandReceipt } from './execution.ts';
+import { type Access, type AgentExecutionId, type AgentOperationId, type Authority, type ConsumptionId, type DurableEvidence } from './identity.ts';
+import type { AgentJournal, OriginalInputAcceptance } from './journal.ts';
+import type { AgentLoopJournal, LoopJournalCommit, LoopRecordRead } from './loop-journal.ts';
+import { type LoopRecordEntry } from './loop-record.ts';
+import type { HandoffOutcome, HandoffReference, PendingHandoff } from './passages.ts';
+export type AgentJournalCoreJournal<P> = AgentJournal<P> & AgentLoopJournal<P>;
 export interface AgentJournalCoreOpened<P> {
-    readonly journal: AgentJournal<P>;
+    readonly journal: AgentJournalCoreJournal<P>;
     readonly access: Access<P>;
     readonly execution: AgentExecutionId;
     readonly receipt: CommandReceipt;
     readonly authority: Authority;
-    readonly checkpoint: AgentCheckpoint;
     readonly acceptInput: (name: string) => Promise<AcceptedInput>;
     readonly produceResult?: (name: string) => Promise<Readonly<{
         result: ProducedResult;
         consumption: ConsumptionId;
         transfer: Parameters<AgentJournal<P>['recordResult']>[0]['transfer'];
     }>>;
-    readonly faultNext?: (method: 'recordControl' | 'submit' | 'recordHandoff' | 'commit' | 'prepareFinish' | 'tryFinish' | 'commitSettlement', outcome: 'applied' | 'dropped' | 'pending') => void;
+    readonly faultNext?: (method: 'recordControl' | 'submit' | 'appendLoop', outcome: 'applied' | 'dropped' | 'pending') => void;
     readonly otherAccess?: Access<P>;
     readonly takeover?: (name: string) => Promise<Authority>;
-    readonly installation?: CancellationPolicyInstallation | null;
-    readonly hostRecord?: (record: TestHostRecord) => Promise<DurableEvidence>;
-    readonly seedLegacyCandidate?: (name: string) => Promise<Readonly<{
-        candidate: AgentOperationId;
-    }>>;
-    readonly qualify?: (held: readonly SettlementQualification[]) => void;
-    readonly replyAdmissions?: AgentJournalReplyAdmissionControls<P>;
 }
-export type ReplyAdmissionDamage = Readonly<{
-    kind: 'missing-fact';
-    sequence: number;
-}> | Readonly<{
-    kind: 'missing-basis';
-    sequence: number;
-}> | Readonly<{
-    kind: 'retention';
-    from: number;
-}> | Readonly<{
-    kind: 'range-unavailable';
-    below: number;
-}>;
-export type ReplyAdmissionReadStatistics = Readonly<{
-    seeks: number;
-    scanned: number;
-    decoded: number;
-    pages: number;
-    folds: number;
-    loads: number;
-    checkpointWrites: number;
-}>;
-export interface AgentJournalReplyAdmissionControls<P> {
-    seed(count: number): Promise<void>;
-    damage(damage: ReplyAdmissionDamage): Promise<void>;
-    limitPages(limits: Readonly<{
-        items: number | null;
-        bytes: number | null;
-    }>): void;
-    statistics(): ReplyAdmissionReadStatistics;
-    changeRule(rule: Adoption, conversion: 'rebuild' | 'none'): Promise<void>;
-    readable(allowed: boolean): void;
-    sibling(name: string): Promise<AgentJournalCoreOpened<P>>;
-    foreign(name: string): Promise<AgentJournalCoreOpened<P>>;
-}
-export type SettlementQualification = 'settle' | 'migrate-cancellation' | 'reconcile';
-export type AgentJournalCoreOpenOptions = Readonly<{
-    cancellationPolicy?: 'installed' | 'absent';
-}>;
 export interface AgentJournalCoreFixture<P> {
-    open(name: string, options?: AgentJournalCoreOpenOptions): Promise<AgentJournalCoreOpened<P>>;
+    open(name: string): Promise<AgentJournalCoreOpened<P>>;
 }
+type Opened<P> = AgentJournalCoreOpened<P>;
 export declare function identity<T>(decoded: Outcome<T, unknown>, what: string): T;
 export declare const operation: (name: string) => AgentOperationId;
 export declare const evidence: (record: string) => DurableEvidence;
@@ -5119,15 +4079,13 @@ export declare const PROVIDER: {
     revision: string;
     digest: string;
 };
-export declare function message(text: string, suffix: string, role?: 'user' | 'assistant'): Message;
 export declare function input(id: string, text?: string): AcceptedInput;
 export declare function ok<T>(reply: Reply<T>, what: string): Promise<T>;
 export declare function refused<T>(reply: Reply<T>, kind: Failure['kind'], what: string): Promise<Failure>;
 export declare function notSuccessful<T>(reply: Reply<T>, what: string): Promise<void>;
-export declare function load<P>(opened: AgentJournalCoreOpened<P>): Promise<ExecutionSnapshot>;
-export declare function revision<P>(opened: AgentJournalCoreOpened<P>): Promise<number>;
-export declare function events<P>(opened: AgentJournalCoreOpened<P>): Promise<readonly AgentEvent[]>;
-export declare function query<P>(opened: AgentJournalCoreOpened<P>, id: AgentOperationId): Promise<Readonly<{
+export declare function read<P>(opened: Opened<P>): Promise<LoopRecordRead>;
+export declare function events<P>(opened: Opened<P>): Promise<readonly AgentEvent[]>;
+export declare function query<P>(opened: Opened<P>, id: AgentOperationId): Promise<Readonly<{
     kind: 'committed';
     receipt: CommandReceipt;
 }> | Readonly<{
@@ -5143,9 +4101,16 @@ export declare function query<P>(opened: AgentJournalCoreOpened<P>, id: AgentOpe
 }> | Readonly<{
     kind: 'unknown';
 }>>;
-export declare function commitAt<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, name: string, authority?: Authority, overrides?: Partial<JournalCommit<P>>): JournalCommit<P>;
-export declare function submitAcceptance<P>(opened: AgentJournalCoreOpened<P>, name: string, value: AcceptedInput, decision?: HandoffOutcome['decision']): OriginalInputAcceptance;
-export declare function newSubmit<P>(opened: AgentJournalCoreOpened<P>, name: string, value: AcceptedInput): {
+export declare function nextCall(record: LoopRecordRead): number;
+export declare function commitAt<P>(opened: Opened<P>, record: LoopRecordRead, name: string, authority?: Authority, overrides?: Partial<LoopJournalCommit<P>>): LoopJournalCommit<P>;
+export declare function asked(call: number, name: string): LoopRecordEntry;
+export declare function takeWrite<P>(opened: Opened<P>, name?: string): Promise<LoopJournalCommit<P>>;
+export declare function take<P>(opened: Opened<P>, name?: string): Promise<CommandReceipt>;
+export declare function finishWrite<P>(opened: Opened<P>, record: LoopRecordRead, name: string, authority?: Authority): LoopJournalCommit<P>;
+export declare function end<P>(opened: Opened<P>, name?: string, authority?: Authority): Promise<CommandReceipt>;
+export declare function endCancelled<P>(opened: Opened<P>, control: AgentOperationId, name?: string): Promise<CommandReceipt>;
+export declare function submitAcceptance<P>(opened: Opened<P>, name: string, value: AcceptedInput, decision?: HandoffOutcome['decision']): OriginalInputAcceptance;
+export declare function newSubmit<P>(opened: Opened<P>, name: string, value: AcceptedInput): {
     principal: P;
     tenant: import("@omne-harness/legal-identity").TenantId;
     execution: AgentExecutionId;
@@ -5167,7 +4132,7 @@ export declare function newSubmit<P>(opened: AgentJournalCoreOpened<P>, name: st
         }>;
     };
 };
-export declare function recognizingSubmit<P>(opened: AgentJournalCoreOpened<P>, name: string, value: AcceptedInput, original: OriginalInputAcceptance): {
+export declare function recognizingSubmit<P>(opened: Opened<P>, name: string, value: AcceptedInput, original: OriginalInputAcceptance): {
     principal: P;
     tenant: import("@omne-harness/legal-identity").TenantId;
     execution: AgentExecutionId;
@@ -5189,17 +4154,12 @@ export declare function recognizingSubmit<P>(opened: AgentJournalCoreOpened<P>, 
         }>;
     };
 };
-export declare function pendingHandoff<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, name: string, predecessorHandoff?: PendingHandoff['predecessorHandoff']): PendingHandoff;
+export declare function pendingHandoff<P>(opened: Opened<P>, record: LoopRecordRead, name: string, node?: string): PendingHandoff;
 export declare function outcomeOf(request: PendingHandoff, decision: HandoffOutcome['decision']): HandoffOutcome;
 export declare function prepared(request: PendingHandoff): HandoffOutcome;
-export declare function excluded(request: PendingHandoff): Extract<HandoffResolution, {
-    kind: 'excluded';
-}>;
-export declare function prepareCommit<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, name: string, request: PendingHandoff): JournalCommit<P>;
-export declare function resolveCommit<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, name: string, outcome: HandoffOutcome, overrides?: Partial<JournalCommit<P>>): JournalCommit<P>;
-export declare function handoffOf(snapshot: ExecutionSnapshot, reference: HandoffReference): ExecutionHandoff;
-export declare function takeInputs<P>(opened: AgentJournalCoreOpened<P>, name?: string): Promise<void>;
-export declare function cancelControl<P>(opened: AgentJournalCoreOpened<P>, name?: string): {
+export declare function prepareWrite<P>(opened: Opened<P>, record: LoopRecordRead, name: string, request: PendingHandoff): LoopJournalCommit<P>;
+export declare function resolveWrite<P>(opened: Opened<P>, record: LoopRecordRead, name: string, outcome: HandoffOutcome, overrides?: Partial<LoopJournalCommit<P>>): LoopJournalCommit<P>;
+export declare function cancelControl<P>(opened: Opened<P>, name?: string): {
     principal: P;
     tenant: import("@omne-harness/legal-identity").TenantId;
     execution: AgentExecutionId;
@@ -5214,7 +4174,7 @@ export declare function cancelControl<P>(opened: AgentJournalCoreOpened<P>, name
         }>;
     };
 };
-export declare function stage<P>(opened: AgentJournalCoreOpened<P>, name: string, target: AgentOperationId, which: 'intent-established' | 'qualification-revoked' | 'producer-confirmed' | 'physically-stopped' | 'duty-released', state?: 'reached' | 'unresolved', source?: Readonly<{
+export declare function stage<P>(opened: Opened<P>, name: string, target: AgentOperationId, which: 'intent-established' | 'qualification-revoked' | 'producer-confirmed' | 'physically-stopped' | 'duty-released', state?: 'reached' | 'unresolved', source?: Readonly<{
     owner: string;
     record: string;
     revision: string;
@@ -5239,81 +4199,21 @@ export declare function controlEvents(all: readonly AgentEvent[]): (readonly [
     import("./execution.ts").ControlStage,
     "reached" | "unresolved"
 ])[];
-export declare function afterTerminalPassage(name: string): Passage;
-export declare function advances<P>(opened: AgentJournalCoreOpened<P>, write: () => Promise<unknown>): Promise<readonly [
+export declare function advances<P>(opened: Opened<P>, write: () => Promise<unknown>): Promise<readonly [
     number,
     number
 ]>;
-export declare function candidateContent(snapshot: ExecutionSnapshot, name: string, overrides?: Partial<FinishCandidateContent>): FinishCandidateContent;
-export declare function f1Commit<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, name: string, authority?: Authority, finish?: FinishCandidateContent): JournalCommit<P>;
-export declare function f2Commit<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, name: string, authority?: Authority): JournalCommit<P>;
-export declare function intentOf(snapshot: ExecutionSnapshot): FinishIntent;
-export declare function candidateOf(snapshot: ExecutionSnapshot): AgentOperationId;
-export declare function advancement(authority: Authority): FinishAuthorization;
-export declare function cancelAuthorization(snapshot: ExecutionSnapshot, control: AgentOperationId): Extract<FinishAuthorization, {
-    kind: 'cancel';
-}>;
-export declare function controlOf(snapshot: ExecutionSnapshot, control: AgentOperationId): ControlRecord;
-export declare function prepareInput<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, name: string, authorization?: FinishAuthorization, candidate?: AgentOperationId): {
-    principal: P;
-    tenant: import("@omne-harness/legal-identity").TenantId;
-    execution: AgentExecutionId;
-    operation: AgentOperationId;
-    authorization: FinishAuthorization;
-    expected: import("./identity.ts").ExecutionRevision;
-    candidate: AgentOperationId;
-};
-export declare function finishInput<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, name: string, authorization?: FinishAuthorization, intent?: FinishIntent): {
-    principal: P;
-    tenant: import("@omne-harness/legal-identity").TenantId;
-    execution: AgentExecutionId;
-    operation: AgentOperationId;
-    authorization: FinishAuthorization;
-    expected: import("./identity.ts").ExecutionRevision;
-    intent: Readonly<{
-        candidate: AgentOperationId;
-        conclusion: import("./evaluation.ts").AgentConclusion;
-        inputWatermark: DurableEvidence;
-        obligations: DurableEvidence | null;
-        beforeTerminal: DurableEvidence | null;
-        failure: import("./evaluation.ts").FailureCandidate | null;
-    }>;
-};
-export declare function failedContent(name: string): Partial<FinishCandidateContent>;
-export declare function nodeFailedContent(name: string): Partial<FinishCandidateContent>;
-export declare function untakenInputContent(kind: 'node-failed' | 'extension-stop' | 'ordinary-fail' | 'complete'): Partial<FinishCandidateContent>;
-export declare function prepareOrdinaryEnd<P>(opened: AgentJournalCoreOpened<P>, name: string, authority?: Authority, content?: Partial<FinishCandidateContent>): Promise<ExecutionSnapshot>;
-export declare function end<P>(opened: AgentJournalCoreOpened<P>, name?: string, authority?: Authority, content?: Partial<FinishCandidateContent>): Promise<CommandReceipt>;
-export declare function settlement<P, K extends SettlementRequest<P>['kind']>(opened: AgentJournalCoreOpened<P>, name: string, body: Omit<Extract<SettlementRequest<P>, {
-    kind: K;
-}>, keyof Access<P> | 'execution' | 'operation'>): Extract<SettlementRequest<P>, {
-    kind: K;
-}>;
-export declare function installationOf<P>(opened: AgentJournalCoreOpened<P>): CancellationPolicyInstallation;
-export declare function requireInstallation<P>(opened: AgentJournalCoreOpened<P>): Promise<boolean>;
-export declare function effectiveCancel<P>(opened: AgentJournalCoreOpened<P>, name?: string): Promise<AgentOperationId>;
-export declare function establish<P>(opened: AgentJournalCoreOpened<P>, control: AgentOperationId, name?: string): Promise<Extract<SettlementResult, {
-    kind: 'establish-cancellation';
-}>>;
-export declare function judge<P>(opened: AgentJournalCoreOpened<P>, control: AgentOperationId, name?: string): Promise<Extract<SettlementResult, {
-    kind: 'judge-cancellation';
-}>>;
-export declare function endCancelled<P>(opened: AgentJournalCoreOpened<P>, control: AgentOperationId, name?: string, options?: Readonly<{
-    establish?: boolean;
-}>): Promise<CommandReceipt>;
 export declare const MISSING_EXECUTION: AgentExecutionId;
-export declare function requireOtherAccess<P>(opened: AgentJournalCoreOpened<P>): Promise<Access<P> | undefined>;
-export declare function foreignDenied<P>(opened: AgentJournalCoreOpened<P>, other: Access<P>, method: Parameters<NonNullable<AgentJournalCoreOpened<P>['faultNext']>>[0], id: AgentOperationId, call: (access: Access<P>, execution: AgentExecutionId) => Reply<unknown>): Promise<void>;
-export declare function replyRequest<P>(opened: AgentJournalCoreOpened<P>, snapshot: ExecutionSnapshot, index: number, call?: string): PendingHandoff;
-export declare function admitReply<P>(opened: AgentJournalCoreOpened<P>, index: number, decision?: 'admitted' | 'rejected', call?: string): Promise<CommandReceipt>;
+export declare function requireOtherAccess<P>(opened: Opened<P>): Promise<Access<P> | undefined>;
+export {};
 ```
 
-## 声明文件 `testing-journal-open.d.ts`
+## 声明文件 `testing-journal-loop.d.ts`
 
 ```ts
 import type { ConformanceCase } from './testing-case.ts';
 import { type AgentJournalCoreFixture } from './testing-journal-helpers.ts';
-export declare function openSnapshotCases<P>(fixture: AgentJournalCoreFixture<P>): readonly ConformanceCase[];
+export declare function loopRecordCases<P>(fixture: AgentJournalCoreFixture<P>): readonly ConformanceCase[];
 ```
 
 ## 声明文件 `testing-journal-reads.d.ts`
@@ -5327,46 +4227,6 @@ export declare function entryPage(entries: readonly AgentJournalEntry[], after: 
 export declare function receivedEntriesOf(entries: readonly AgentJournalEntry[], consumption: ConsumptionId): readonly ReceivedEntry[];
 export declare function materialDigest<B extends ContentBlock>(value: Material<B>): string;
 export declare function describeMaterial<B extends ContentBlock>(value: Material<B>): MaterialDescription;
-```
-
-## 声明文件 `testing-journal-replay.d.ts`
-
-```ts
-import { AssertionError } from 'node:assert/strict';
-import type { ConformanceCase } from './testing-case.ts';
-import { type AgentJournalCoreFixture } from './testing-journal-helpers.ts';
-export type JournalReplayState = Readonly<{
-    status: 'advancing' | 'settling' | 'ended';
-    conclusion: 'none' | 'complete' | 'failed' | 'cancelled';
-    route: 'none' | 'author' | 'cancellation';
-    handoff: boolean;
-}>;
-export type JournalReplayStep = Readonly<{
-    action: string;
-    reply: string;
-    state: JournalReplayState;
-}>;
-export type JournalReplayTrace = Readonly<{
-    name: string;
-    origin: string;
-    steps: readonly JournalReplayStep[];
-}>;
-export type JournalReplayObservation = Readonly<{
-    reply: string;
-    state: JournalReplayState;
-}>;
-export declare class JournalReplayMismatch extends AssertionError {
-    readonly step: number;
-    constructor(trace: JournalReplayTrace, step: number, observed: JournalReplayObservation);
-}
-export declare function checkJournalTrace(trace: JournalReplayTrace, perform: (step: JournalReplayStep, index: number) => Promise<JournalReplayObservation>): Promise<void>;
-export declare function replayJournalTrace<P>(fixture: AgentJournalCoreFixture<P>, trace: JournalReplayTrace): Promise<void>;
-export declare function agentJournalReplayConformance<P>(fixture: AgentJournalCoreFixture<P>, traces?: Readonly<{
-    conforming: readonly JournalReplayTrace[];
-    violating: readonly JournalReplayTrace[];
-}>): readonly ConformanceCase[];
-export declare const agentJournalReplayTraces: readonly JournalReplayTrace[];
-export declare const agentJournalViolatingTraces: readonly JournalReplayTrace[];
 ```
 
 ## 声明文件 `testing-journal-samples.d.ts`
@@ -5493,7 +4353,7 @@ import { type Authority, type AgentExecutionId, type DurableEvidence } from './i
 import type { Material } from './passages.ts';
 import type { AgentJournalEntry, ReceivedCommitInput, ReceivedCommitValue, ReceivedEntry } from './receiving.ts';
 import type { RecordFault } from './testing-journal-entries.ts';
-export type KeptOperation = {
+type KeptOperation = {
     kind: 'record';
     text: string;
     receipt: CommandReceipt;
@@ -5541,6 +4401,7 @@ export declare function receiptOf<P>(state: MemoryExecution, input: ExecutionMut
 export declare function sourceOf<P, B extends ContentBlock>(input: ReceivedCommitInput<P, B>): DurableEvidence;
 export declare function mutationFailure<P>(input: ExecutionMutation<P>): Failure | null;
 export declare function receivedFailure<P, B extends ContentBlock>(input: ReceivedCommitInput<P, B>): Failure | null;
+export {};
 ```
 
 ## 声明文件 `testing.d.ts`
@@ -5548,11 +4409,9 @@ export declare function receivedFailure<P, B extends ContentBlock>(input: Receiv
 ```ts
 export type { ConformanceCase } from './testing-case.ts';
 export { agentJournalEntriesConformance, createMemoryAgentJournalEntries, memoryAgentJournalEntriesFixture, sampleReceivedModelAccount, sampleReceivedModelResult, sampleReceivedToolAccount, sampleStartFence, type AgentJournalEntriesFixture, type MemoryAgentJournalEntries, type RecordFault, } from './testing-journal-entries.ts';
-export { agentJournalCoreConformance, type AgentJournalCoreFixture, type AgentJournalCoreOpenOptions, type AgentJournalCoreOpened, type AgentJournalReplyAdmissionControls, type ReplyAdmissionDamage, type ReplyAdmissionReadStatistics, type SettlementQualification, } from './testing-journal-core.ts';
-export { createTestCancellationPolicy, TEST_CANCELLATION_IMPLEMENTATION, TEST_CANCELLATION_INPUT_SCHEMA, TEST_CANCELLATION_POLICY, testCancellationPolicyInstallation, type TestHostRecord, } from './testing-cancellation.ts';
+export { agentJournalCoreConformance, type AgentJournalCoreFixture, type AgentJournalCoreJournal, type AgentJournalCoreOpened, } from './testing-journal-core.ts';
 export { memoryReceivedCommitFixture } from './testing-received-memory.ts';
 export type { ReceivedCommitFixture, RequiredReceivedCommits } from './testing-received-fixture.ts';
-export { agentJournalReplayConformance, agentJournalReplayTraces, agentJournalViolatingTraces, replayJournalTrace, type JournalReplayState, type JournalReplayStep, type JournalReplayTrace, } from './testing-journal-replay.ts';
 export { describeMaterial, entryPage, materialDigest, receivedEntriesOf, } from './testing-journal-reads.ts';
 export { sampleCompactionInput, sampleCompactionAdoption } from './testing-compaction.ts';
 export { scriptedLoops, unchosenLoops, type LoopScript } from './testing-loops.ts';

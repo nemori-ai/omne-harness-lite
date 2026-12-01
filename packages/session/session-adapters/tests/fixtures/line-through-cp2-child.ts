@@ -1,14 +1,13 @@
-import { messageCommit, openCp2, own, seedCp2 } from './line-through-cp2.ts'
+import { messageCommit, openCp2, seedCp2 } from './line-through-cp2.ts'
 import { ok } from './common-journal.ts'
 
 const root = process.argv[2]
 if (root === undefined) throw new Error('usage: line-through-cp2-child.ts <root>')
 const world = await openCp2(root)
 const { execution, open } = await seedCp2(world)
-const opened = ok(await world.journal().open(open))
-const loaded = ok(await world.journal().load({ ...own, execution }))
-const request = messageCommit(execution, opened.authority, loaded)
-const receipt = ok(await world.journal().commit(request))
+ok(await world.loopJournal().openLoop(open))
+const request = await messageCommit(world, execution)
+const receipt = ok(await world.loopJournal().appendLoop(request))
 const line = {
   execution,
   request,

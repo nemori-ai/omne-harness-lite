@@ -278,7 +278,7 @@ export type World = Readonly<{
   dispose(): Promise<void>
 }>
 
-export type JournalCall = Readonly<{ method: 'load' | 'recordControl'; principal: unknown }>
+export type JournalCall = Readonly<{ method: 'recordControl'; principal: unknown }>
 
 export type QuiesceScript = 'drained' | 'unresolved' | 'hang' | 'throw' | 'drained-kept'
 
@@ -425,10 +425,6 @@ export async function openWorld(options: WorldOptions = {}): Promise<World> {
   const base = controls.journal.port
   const logged: typeof base = {
     ...base,
-    load(input) {
-      journalCalls.push({ method: 'load', principal: input.principal })
-      return base.load(input)
-    },
     recordControl(input) {
       journalCalls.push({ method: 'recordControl', principal: input.principal })
       return base.recordControl(input)

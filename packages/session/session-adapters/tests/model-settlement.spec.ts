@@ -3,12 +3,18 @@ import {
   decodeActionId,
   decodeStepId,
   type PendingCall,
+  type PendingHandoff,
   type ModelReplyAdmission,
 } from '@omne-harness/agent-contract'
 import { sampleReceivedModelResult } from '@omne-harness/agent-contract/testing'
 import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { deriveDriveOperation } from '@omne-harness/session-contract'
+import { assistantMessage } from '@omne-harness/session-contract/testing'
 import { scene, ok, operation, operationId, evidence } from './fixtures/common-journal.ts'
+import { append, askedOf, issue, nextCall, read } from './fixtures/loop-writes.ts'
+import { resultsOf } from './fixtures/progression.ts'
+
+const PROVIDER = { owner: 'test', name: 'message-handoff', revision: '1', digest: 'test:handoff' }
 
 async function modelScene(name: string) {
   const s = await scene(name),
@@ -31,23 +37,7 @@ async function modelScene(name: string) {
       source: evidence('settlement-source'),
     },
     waits = [{ kind: 'producer' as const, pending }]
-  let receipt = ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('pending'),
-      authority: s.opened.authority,
-      expected: s.opened.receipt.revision,
-      checkpoint: { ...s.checkpoint, calls: [pending] },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: [{ pending, action: pending.action, authority: s.opened.authority }],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  let receipt = await issue(s, 'pending', [pending], { events: [{ kind: 'waiting', waits }] })
   ok(
     await s.backend.controls.interpret({
       ...s.access,
@@ -68,29 +58,67 @@ async function modelScene(name: string) {
     }),
   )
   const admission: ModelReplyAdmission = {
-    step: s.checkpoint.step,
+    step: ok(decodeStepId('loop-take-0')),
     action: pending.action,
     call,
     resultVersion: result.version,
     decision: 'admitted',
     source: evidence('admission-source'),
   }
+  // A reply admission is recorded with the outcome of the hand-off of the reply it judges, prepared first.
   async function admit(value: ModelReplyAdmission) {
-    const loaded = ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
-    return s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('admission'),
-      authority: s.opened.authority,
-      expected: loaded.revision,
-      checkpoint: s.checkpoint,
-      state: { kind: 'advancing' },
-      events: [],
-      effects: [],
-      caller: { kind: 'none' },
+    const before = await read(s)
+    const candidate = assistantMessage('reply')
+    const request: PendingHandoff = {
+      kind: 'execution',
+      reference: { kind: 'execution', execution: s.execution, operation: operation('reply-h') },
+      predecessor: before.revision,
+      position: { step: value.step, node: 'loop', slot: 'reply' },
+      source: {
+        kind: 'model-reply',
+        step: value.step,
+        action: value.action,
+        call: value.call,
+        result: {
+          producer: { kind: 'model', call: value.call },
+          version: value.resultVersion,
+          delivery: null,
+          source: evidence('reply-result'),
+        },
+      },
+      candidate,
+      originalAdvance: s.opened.authority,
+      predecessorHandoff: null,
+    }
+    ok(await append(s, 'admission-prepare', { append: [], handoff: { kind: 'prepare', request } }))
+    const record = evidence('admission-record')
+    const admitted = value.decision === 'admitted'
+    const decision = admitted
+      ? { kind: 'prepared' as const, message: candidate, admission: value.source }
+      : { kind: 'rejected' as const, reason: 'malformed', evidence: value.source }
+    const outcome = {
+      request,
+      origin: null,
+      provider: PROVIDER,
+      qualification: record,
+      record,
+      decision,
+    }
+    return append(s, 'admission', {
+      append: [askedOf(nextCall(await read(s)), 'admission')],
+      handoff: { kind: 'resolve', outcome },
       replyAdmission: value,
-      handoff: null,
-      finish: null,
+      ...(admitted
+        ? {
+            events: [{ kind: 'message' as const, message: candidate, source: value.source }],
+            caller: {
+              kind: 'message' as const,
+              message: candidate,
+              source: record,
+              admission: value.source,
+            },
+          }
+        : {}),
     })
   }
   async function stop() {
@@ -151,10 +179,7 @@ for (const decision of ['admitted', 'rejected'] as const)
       pending: [],
       state: 'reconciled',
     })
-    expect(
-      ok(await s.view.journal.load({ ...s.access, execution: s.execution })).results[0]?.release
-        .kind,
-    ).toBe('pending')
+    expect(resultsOf(s)[0]?.release.kind).toBe('pending')
   })
 for (const variant of [
   'none',

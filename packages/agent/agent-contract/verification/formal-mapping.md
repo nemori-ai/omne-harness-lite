@@ -1,6 +1,6 @@
 # 形式模型的规模上限与映射
 
-本页说明本包的两个形式模型怎样对应 Agent 的应然设计（[包组规格](../../SPEC.md#应然设计)），模型在什么规模上限内检查，以及哪些实现由轨迹回放支持。下文引号里的条款名是这些规则原来所在的小节名。[Finishing.tla](models/Finishing.tla) 是 Journal 收尾协议的模型，见本页从“结论的边界”到“模型取的读法”的各节。[CardRounds.tla](models/CardRounds.tla) 是 Agent 循环等人状态点的模型，见“[等人状态点模型](#等人状态点模型)”。每份配置的预期见末节“[配置的预期](#配置的预期)”。
+本页说明本包的两个形式模型怎样对应 Agent 的应然设计（[包组规格](../../SPEC.md#应然设计)），以及模型在什么规模上限内检查。下文引号里的条款名是这些规则原来所在的小节名。[Finishing.tla](models/Finishing.tla) 是 Journal 收尾协议的模型，见本页从“结论的边界”到“模型取的读法”的各节。[CardRounds.tla](models/CardRounds.tla) 是 Agent 循环等人状态点的模型，见“[等人状态点模型](#等人状态点模型)”。每份配置的预期见末节“[配置的预期](#配置的预期)”。
 
 ## 结论的边界
 
@@ -12,7 +12,6 @@ TLC 对有限状态做穷举。本页的任何结论只在下文的规模上限�
 | ------------------------ | --------------------------------------------------------------------- |
 | 正控（TLC 完成且无反例） | 在所列配置的全部可达状态中，所列性质都成立                            |
 | 负控（故意改坏的配置）   | 所列性质能检出对应的错误，并给出反例轨迹                              |
-| 轨迹回放                 | 两份内存 Journal 在回放过的轨迹上，每一步的答复与状态投影都与模型相同 |
 | 未覆盖                   | 下文“未覆盖”一节列出的状态、动作与实现                                |
 
 探针不是证据的第五种。探针只记录一条性质在一种未采用的读法下是否成立，不参与通过判定。
@@ -59,7 +58,7 @@ TLC 对有限状态做穷举。本页的任何结论只在下文的规模上限�
 | `endc`、`final`             | 终态结论与终局清单各项的处置                                                                                                                                            |
 | `act`、`reply`              | 最近一步的动作与答复。只供监视器、`PointerByJa` 与轨迹导出使用                                                                                                          |
 
-`call` 与 `pcopy` 的保管路径：SPEC 规定 Model 结果经“接收共同提交”一次保存完整材料、条目和原消费责任，不走 recordResult 的 custody 路径（“持久性与交付责任”，“提交与保管”）。Tool 结果走 recordResult 的 custody 或 processed 路径。模型的 `Custody` 动作把这两条路径抽象成同一个“Journal 取得保管”的步骤。`OneCustodian` 的结论不依赖选哪一条路径，但模型也不能区分两条路径各自的错误。回放把 `RecordNone` 与 `Custody` 映射到 recordResult，见“回放映射”。
+`call` 与 `pcopy` 的保管路径：SPEC 规定 Model 结果经“接收共同提交”一次保存完整材料、条目和原消费责任，不走 recordResult 的 custody 路径（“持久性与交付责任”，“提交与保管”）。Tool 结果走 recordResult 的 custody 或 processed 路径。模型的 `Custody` 动作把这两条路径抽象成同一个“Journal 取得保管”的步骤。`OneCustodian` 的结论不依赖选哪一条路径，但模型也不能区分两条路径各自的错误。
 
 ## 责任闭包与处置的出处
 
@@ -164,7 +163,7 @@ tryFinish 的判定次序按 SPEC“判定次序与失败映射”与“条件�
 
 S4 与 S5 复述 `TryFinishReply` 中的守卫：status 不是 settling 时答 changed，判断输入与当前闭包不同时答 changed。所以它们的正控只说明模型中没有别的路径绕过这两个守卫。它们的证据力主要来自负控：去掉守卫后性质被违反。
 
-S8 的正控按定义成立。没有故意错误时，`Retry` 把答复直接定义为原答复，所以 `okReplay` 恒真。S8 的证据只有两个来源：负控 `bad-recheck-before-recognize` 区分出一种错误的判定次序，以及轨迹回放中的违规轨迹 `recheck-before-recognize`。S8 只覆盖 tryFinish、prepareFinish 与 judge-cancellation 三种写入的重试。保管写入的重试（`RetryCustody`）不更新 `okReplay`。其余写入没有回执丢失的状态，见“规模上限”。
+S8 的正控按定义成立。没有故意错误时，`Retry` 把答复直接定义为原答复，所以 `okReplay` 恒真。S8 的证据只有负控 `bad-recheck-before-recognize`：它区分出一种错误的判定次序。S8 只覆盖 tryFinish、prepareFinish 与 judge-cancellation 三种写入的重试。保管写入的重试（`RetryCustody`）不更新 `okReplay`。其余写入没有回执丢失的状态，见“规模上限”。
 
 ### S4 的含义与依据
 
@@ -200,43 +199,6 @@ SPEC 写明三件事：业务前提真正变化时建立新候选并保存替代
 4. 所以取 FALSE 的每个行为删去这些停顿后，是取 TRUE 的一个行为，经过的 `View` 状态相同。八个不变量只读 `View` 中的变量。`PointerByJa` 只约束改变 `ptr` 的步，返回 invalid 的那一步不改变 `ptr`。
 
 因此，取 TRUE 的安全正控在同一规模上限内的结论对 FALSE 也成立。配置 `valid-keep-cancelled` 用 valid-cancel 的范围取 FALSE，作为这一推理的机器核对。这一推理不覆盖读法乙，因为乙改变 tryFinish 的答复，不只是 `Establish`。
-
-## 回放映射
-
-回放驱动在 [src/testing-journal-replay.ts](../src/testing-journal-replay.ts)，经 `./testing` 导出为 `agentJournalReplayConformance`。轨迹由 `TraceSpec` 生成：它只含下表中有 Journal 调用对应的步骤。轨迹配置取 `SupersedeStaleCancelled = FALSE`，与内存 Journal 的读法相同。
-
-| 模型步骤                          | 回放的 Journal 调用                                                                                                                                    |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Load`                            | `load`，更新协调者手中的快照                                                                                                                           |
-| `TakeInputs`                      | `inputs` 加 I0 的 `commit`，expected 取手中快照                                                                                                        |
-| `F1-complete`、`F1-failed`、`F2`  | settling `commit`，expected 取手中快照                                                                                                                 |
-| `Prepare`、`TryFinish`            | `prepareFinish`、`tryFinish`。授权按候选结论选择推进授权或取消授权。tryFinish 的 intent 取最近一次 settling 快照的投影                                 |
-| `Establish`、`Judge`              | `commitSettlement` 的 establish-cancellation 与 judge-cancellation                                                                                     |
-| `Lose-*` 与 `Retry-*`             | 夹具的 `faultNext(method, 'applied')` 后调用一次，再以同一请求重试                                                                                     |
-| `Cancel`、`Intent-*`              | `control` 与 `recordControl` 的 intent-established 阶段                                                                                                |
-| `Submit`                          | 夹具受理一项输入后 `submit`                                                                                                                            |
-| `Effect`                          | 夹具的 `produceResult`：在当前挂接下提交 effect intent                                                                                                 |
-| `RecordNone`、`Custody`           | `recordResult`，transfer 为 none 或夹具给出的 custody、processed。这是 Tool 结果的保管路径。Model 结果在 SPEC 中经接收共同提交保存，回放不检查那条路径 |
-| `P-h1`、`Ja-h1`                   | 带 `handoff.prepare` 或 `handoff.resolve` 的 `commit`，挂接取当前挂接                                                                                  |
-| `Takeover`、`StaleWrite`          | 夹具的 `takeover`，以及用被取代的挂接提交一次 `commit`                                                                                                 |
-| `Produce`、`Provider-prepared-h1` | 无 Journal 调用：生产者与准入提供者在 Journal 之外行动                                                                                                 |
-
-协调者手中的快照对应模型的 `fresh`：`Load` 与自己成功的写入更新快照，其他写入方的写入、接管与重试不更新。tryFinish 返回 changed 或 blocked 时没有写入，快照不变。
-
-每一步之后，驱动核对两件事：答复，以及 `load` 的投影（状态种类、当前候选的结论、当前路线的种类、`currentHandoff` 是否非空）。违规轨迹是三个负控（`skip-pending`、`unknown-as-pending`、`recheck-before-recognize`）在 `TraceSpec` 上的最短反例，它的最后一步是协议禁止的答复。选这三个，是因为它们的错误只改变最后一步的答复，前面各步与遵守协议的 Journal 相同。回放到遵守协议的 Journal 时，驱动必须在最后一步报告不一致。
-
-下列步骤不回放，只由模型检查：
-
-| 步骤                                                                                 | 不回放的原因                                                                                               |
-| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `Migrate`、`RecordLegacyReturn`、`RecordToolAssociation`、`RecordCardReconciliation` | 当前的回放驱动没有映射它们。夹具接口已有可选控制 `seedLegacyCandidate` 与 `hostRecord`，扩展驱动后可以回放 |
-| `Rh`、`JaRetire`、第二个 H                                                           | 当前的回放驱动没有映射它们。`JaRetire` 与第二个 H 都要先经 `Exclude`                                       |
-| `Exclude`、`ProviderPrepare` 的 rejected                                             | 提供者一侧的动作，没有 Journal 调用。prepared 只作为无调用的步骤出现在轨迹中                               |
-| `Hold`、`Decide`                                                                     | 挂起写入在模型中是抽象的未定推进写入，没有对应的单一 Journal 调用                                          |
-| `ParticipantAccept`、`Deliver`、`ParticipantTerminal`                                | 轨迹配置取 standalone 绑定（`Coordinated = FALSE`），回放驱动没有映射参加者的步骤                          |
-| `LoseCustody`、`RetryCustody`                                                        | 夹具的 `faultNext` 不支持 recordResult，回放不能注入保管写入的回执丢失                                     |
-| `Release`                                                                            | 生产者一侧的动作，没有 Journal 调用                                                                        |
-| `NewRun`                                                                             | Run 槽位属于 Session，没有 Journal 调用                                                                    |
 
 ## 未覆盖
 
@@ -412,7 +374,7 @@ SPEC 写明三件事：业务前提真正变化时建立新候选并保存替代
 | `bad-new-run-blocks-cancel`    | 负控 | 时序性质 `CancelSettles` 违反                                  |
 | `probe-keep-cancelled`         | 探针 | 记录：`CancelSettles` 在 FALSE 下不成立                        |
 
-轨迹配置 `trace-ordinary`、`trace-complete`、`trace-cancelled` 用模拟导出符合轨迹，`trace-bad-skip-pending`、`trace-bad-unknown-as-pending`、`trace-bad-recheck-before-recognize` 求最短违规轨迹；导出的轨迹在 `models/finishing-traces.json`，回放驱动内嵌同一份内容。
+轨迹配置 `trace-ordinary`、`trace-complete`、`trace-cancelled` 用模拟导出符合轨迹，`trace-bad-skip-pending`、`trace-bad-unknown-as-pending`、`trace-bad-recheck-before-recognize` 求最短违规轨迹；导出的轨迹在 `models/finishing-traces.json`。
 
 ### CardRounds.tla
 

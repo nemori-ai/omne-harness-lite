@@ -9,14 +9,8 @@ import {
 } from '@omne-harness/session-contract/testing'
 import { createMemorySessionJournal } from '../src/testing.ts'
 import { originalScope } from './fixtures/original-scope.ts'
-import {
-  ok,
-  operation,
-  instance,
-  checkpoint,
-  evidence,
-  openInput,
-} from './fixtures/common-journal.ts'
+import { ok, operation, instance, evidence, openInput } from './fixtures/common-journal.ts'
+import { read, takeLoop } from './fixtures/loop-writes.ts'
 
 it('keeps identical original execution, input and operation IDs isolated in three roots of one backend', async () => {
   const initialization = createMemoryInitializationSource(),
@@ -40,7 +34,6 @@ it('keeps identical original execution, input and operation IDs isolated in thre
     ok(backend.controls.loadHistory(seed))
     const initial = seed.command.input.creation.initial!
     const view = backend.forSession(access)
-    const opening = checkpoint()
     const input = openInput({
       access,
       execution,
@@ -53,45 +46,26 @@ it('keeps identical original execution, input and operation IDs isolated in thre
         source: initial.origin,
         priority: 'ordinary' as const,
       },
-      checkpoint: opening,
     })
-    const opened = ok(await view.journal.open(input))
-    views.push({ access, view, input, opened, checkpoint: opening })
+    const opened = ok(await view.loopJournal.openLoop(input))
+    views.push({ access, view, input, opened })
   }
   const before = views.map(item => item.view.controls.root()),
     first = views[0]!
-  const watermark = ok(
-      await first.view.journal.load({ ...first.access, execution }),
-    ).inputWatermark,
-    page = ok(await first.view.journal.inputs({ ...first.access, execution, watermark }))
-  ok(
-    await first.view.journal.commit({
-      ...first.access,
-      execution,
-      operation: operation('same-commit'),
-      authority: first.opened.authority,
-      expected: first.opened.receipt.revision,
-      checkpoint: { ...first.checkpoint, inputBatch: page.batch },
-      state: { kind: 'advancing' },
-      events: [{ kind: 'input-taken', batch: page.batch }],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  const firstScene = { access: first.access, execution, view: first.view }
+  const watermark = (await read(firstScene)).inputWatermark
+  await takeLoop(firstScene, 'same-commit')
   for (const [i, item] of views.entries())
     if (i !== 0) {
       expect(item.view.controls.root()).toBe(before[i])
       expect(
-        ok(await item.view.journal.load({ ...item.access, execution })).output.emittedThrough,
+        ok(await item.view.status({ ...item.access, execution })).output.emittedThrough,
       ).toBeNull()
       expect(
         await item.view.journal.inputs({ ...item.access, execution, watermark }),
       ).toMatchObject({ failure: { kind: 'invalid' } })
     }
-  expect(await first.view.journal.load({ ...scopes[1]!, execution })).toMatchObject({
+  expect(await first.view.loopJournal.loadLoop({ ...scopes[1]!, execution })).toMatchObject({
     failure: { kind: 'denied' },
   })
   expect(new Set(views.map(item => item.opened.receipt.evidence.record)).size).toBe(3)
@@ -152,26 +126,25 @@ it('a preselected evidence strategy is bound to full input and scope before actu
           source: original.origin,
           priority: 'ordinary' as const,
         },
-        checkpoint: checkpoint(),
       },
       input = openInput(fields),
       proof = evidence('same-preselected-text')
-    ok(view.controls.planEvidence(input, 'open', proof))
+    ok(view.controls.planEvidence(input, 'openLoop', proof))
     expect(
-      view.controls.planEvidence({ ...input, operation: operation('other') }, 'open', proof),
+      view.controls.planEvidence({ ...input, operation: operation('other') }, 'openLoop', proof),
     ).toMatchObject({ failure: { kind: 'conflict' } })
     const changed = openInput({
       ...fields,
       initial: { ...fields.initial, source: evidence('different') },
     })
-    expect(view.controls.planEvidence(changed, 'open', proof)).toMatchObject({
+    expect(view.controls.planEvidence(changed, 'openLoop', proof)).toMatchObject({
       failure: { kind: 'conflict' },
     })
-    const opened = ok(await view.journal.open(input))
+    const opened = ok(await view.loopJournal.openLoop(input))
     expect(opened.receipt.evidence).toEqual(proof)
-    expect(view.controls.planEvidence(input, 'open', evidence('replacement'))).toMatchObject({
+    expect(view.controls.planEvidence(input, 'openLoop', evidence('replacement'))).toMatchObject({
       failure: { kind: 'conflict' },
     })
-    expect(ok(await view.journal.open(input))).toEqual(opened)
+    expect(ok(await view.loopJournal.openLoop(input))).toEqual(opened)
   }
 })

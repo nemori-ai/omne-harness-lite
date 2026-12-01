@@ -1,24 +1,21 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import type {
-  ActionBatch,
-  AgentCheckpoint,
   AgentEventBody,
   AgentJournal,
   DurableEvidence,
   EventPage,
-  JournalCommit,
   Material,
   PendingCall,
 } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { canonical } from '../src/testing/canonical.ts'
 import { evidence, ok, operation } from './fixtures/common-journal.ts'
+import { append, callOf, issue, nextCall, read } from './fixtures/loop-writes.ts'
 import { sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
 import { toolCall } from './fixtures/tool-call.ts'
 
 type Associated = Extract<PendingCall, { kind: 'tool'; association: 'associated' }>
-type Commit = JournalCommit<string>
 
 const requestOf = (name: string): Material<ContentBlock> => ({
   kind: 'facts',
@@ -70,8 +67,7 @@ async function events(journal: AgentJournal<string>, s: SqlScene) {
 
 async function dispatching(name: string) {
   const s = await sqlScene(name)
-  const journal = s.view.journal
-  const { authority } = ok(await journal.open(s.openInput))
+  ok(await s.view.loopJournal.openLoop(s.openInput))
   const tool = toolCall(s.access.tenant, name)
   const value = requestOf(name)
   const request = ok(
@@ -91,79 +87,38 @@ async function dispatching(name: string) {
     fixed: request,
     acceptance,
   })
-  const [action] = tool.batch.actions
-  if (action === undefined) throw new Error('fixture: one action')
-  const batchWith = (call: PendingCall | null): ActionBatch => ({
-    ...tool.batch,
-    actions: [
-      {
-        ...action,
-        judgment: { kind: 'allowed', evidence: evidence('allowed'), request },
-        call,
-      },
-    ],
-    slots: call?.kind === 'tool' && call.association === 'associated' ? tool.batch.slots : [],
-  })
-  const commit = async (
-    step: string,
-    checkpoint: Partial<AgentCheckpoint>,
-    more: Partial<Pick<Commit, 'state' | 'events' | 'effects' | 'finish'>> = {},
-  ) => {
-    const loaded = ok(await journal.load({ ...s.access, execution: s.execution }))
-    return ok(
-      await journal.commit({
-        ...s.access,
-        execution: s.execution,
-        operation: operation(step),
-        authority,
-        expected: loaded.revision,
-        checkpoint: { ...loaded.checkpoint, ...checkpoint },
-        state: { kind: 'advancing' },
-        events: [],
-        effects: [],
-        caller: { kind: 'none' },
-        replyAdmission: null,
-        handoff: null,
-        finish: null,
-        ...more,
-      } as Commit),
+  const waits = [{ kind: 'producer' as const, pending: intent }]
+  await issue(s, 'intent', [intent], { events: [{ kind: 'waiting', waits }] })
+  const authority = (await read(s)).executionAttachment ?? (null as never)
+  // Tool took the call: only the association of its effect moves.
+  const associate = async (acceptance: Associated['acceptance']) =>
+    ok(
+      await append(s, 'associate', {
+        append: [],
+        effects: [{ action: intent.action, pending: associated(acceptance), authority }],
+      }),
     )
+  const ended = async (step: string) => {
+    const call = await callOf(s, intent.action)
+    const fed = { kind: 'fed', call, answer: { kind: 'inline', value: null } } as const
+    ok(await append(s, step, { append: [fed] }))
   }
-  await commit('judged', { batch: batchWith(null), calls: [] })
-  await commit(
-    'intent',
-    { batch: batchWith(intent), calls: [intent] },
-    {
-      state: { kind: 'waiting', waits: [{ kind: 'producer', pending: intent }] },
-      events: [{ kind: 'waiting', waits: [{ kind: 'producer', pending: intent }] }],
-      effects: [{ pending: intent, action: intent.action, authority }],
-    },
-  )
-  const associate = (acceptance: Associated['acceptance']) =>
-    commit('associate', {
-      batch: batchWith(associated(acceptance)),
-      calls: [associated(acceptance)],
-    })
-  const settle = (step: 'F1' | 'F2', checkpoint: Partial<AgentCheckpoint>) =>
-    commit(
-      `settle-${step}`,
-      { ...checkpoint, position: step },
-      {
-        state: { kind: 'settling' },
-        finish:
-          step === 'F1'
-            ? {
-                origin: evidence('end-origin'),
-                conclusion: { kind: 'complete' },
-                failure: null,
-                inputWatermark: evidence('replaced'),
-                conditions: evidence('end-conditions'),
-              }
-            : null,
-      },
-    )
-  const read = (view = s.view) => view.materials.read({ ...s.access, source: request })
-  return { s, value, request, intent, batchWith, associate, settle, commit, read }
+  // A Run cancelled before it sent the request: the cancel first, then the call handed over.
+  const control = operation('cancel')
+  const settle = async (step: 'cancelled' | 'handed-over') => {
+    if (step === 'cancelled') {
+      const command = { kind: 'cancel' as const, reason: evidence('cancel') }
+      const at = { ...s.access, execution: s.execution }
+      ok(await s.view.journal.control({ ...at, operation: control, command }))
+      ok(await append(s, 'settle-cancelled', { append: [{ kind: 'cancelled', control }] }))
+      return
+    }
+    const call = await callOf(s, intent.action)
+    const handed = { kind: 'custody', call, action: null, why: 'cancel' } as const
+    ok(await append(s, 'settle-handed-over', { append: [handed] }))
+  }
+  const readRequest = (view = s.view) => view.materials.read({ ...s.access, source: request })
+  return { s, value, request, intent, associate, settle, ended, read: readRequest }
 }
 
 describe('the request of a Tool action, preserved with no reader once its holding ends', () => {
@@ -199,7 +154,7 @@ describe('the request of a Tool action, preserved with no reader once its holdin
       expect(contents(d.s, d.request)).toBe(1)
       expect(open(d.s, d.request)).toBe(1)
       expect(ok(await d.read(d.s.fresh()))).toEqual(d.value)
-      await d.commit('call-ended', { batch: null, calls: [] })
+      await d.ended('call-ended')
       expect(contents(d.s, d.request)).toBe(0)
     } finally {
       await d.s.close()
@@ -210,7 +165,7 @@ describe('the request of a Tool action, preserved with no reader once its holdin
     const d = await dispatching('request-association-unknown')
     try {
       const fresh = d.s.fresh()
-      ok(await fresh.journal.load({ ...d.s.access, execution: d.s.execution }))
+      ok(await fresh.loopJournal.loadLoop({ ...d.s.access, execution: d.s.execution }))
       expect(ok(await d.read(fresh))).toEqual(d.value)
       expect(contents(d.s, d.request)).toBe(1)
     } finally {
@@ -218,15 +173,15 @@ describe('the request of a Tool action, preserved with no reader once its holdin
     }
   })
 
-  it('goes when the Run settles without sending it, also when the holding ends after settling began', async () => {
+  it('goes when the Run is cancelled without sending it, once the call is handed over after the cancel', async () => {
     const d = await dispatching('request-cancelled')
     try {
-      await d.settle('F1', {})
+      await d.settle('cancelled')
       expect(contents(d.s, d.request)).toBe(1)
-      await d.settle('F2', { batch: null, calls: [] })
+      await d.settle('handed-over')
       expect(contents(d.s, d.request)).toBe(0)
       const fresh = d.s.fresh()
-      ok(await fresh.journal.load({ ...d.s.access, execution: d.s.execution }))
+      ok(await fresh.loopJournal.loadLoop({ ...d.s.access, execution: d.s.execution }))
       expect(await d.read(fresh)).toEqual({ failure: { kind: 'reclaimed' } })
     } finally {
       await d.s.close()
@@ -257,17 +212,21 @@ describe('the request of a Tool action, preserved with no reader once its holdin
     }
   })
 
-  it('leaves the events as they were, and a Run that settles after the Tool accepted loads cold', async () => {
+  it('leaves the events as they were, and a Run that asks to finish after the Tool accepted loads cold', async () => {
     const d = await dispatching('request-events')
     try {
       const before = await events(d.s.fresh().journal, d.s)
       expect(before.length).toBeGreaterThan(0)
       await d.associate('accepted')
       expect(await events(d.s.fresh().journal, d.s)).toEqual(before)
-      await d.settle('F1', {})
+      const finish = { kind: 'finish', outcome: { kind: 'complete' } } as const
+      const call = nextCall(await read(d.s))
+      ok(await append(d.s, 'asks-finish', { append: [{ kind: 'issued', call, target: finish }] }))
       const fresh = d.s.fresh()
-      const loaded = ok(await fresh.journal.load({ ...d.s.access, execution: d.s.execution }))
-      expect(loaded.state.kind).toBe('settling')
+      const loaded = ok(
+        await fresh.loopJournal.loadLoop({ ...d.s.access, execution: d.s.execution }),
+      )
+      expect(loaded.entries.at(-1)).toMatchObject({ kind: 'issued', target: finish })
       expect(await events(fresh.journal, d.s)).toEqual(before)
       expect(await d.read(fresh)).toEqual({ failure: { kind: 'reclaimed' } })
     } finally {
@@ -282,7 +241,7 @@ describe('the request of a Tool action, preserved with no reader once its holdin
         `DELETE FROM er_item_content WHERE item = ${quoted(canonical(d.request))}`,
       )
       const fresh = d.s.fresh()
-      const loaded = await fresh.journal.load({ ...d.s.access, execution: d.s.execution })
+      const loaded = await fresh.loopJournal.loadLoop({ ...d.s.access, execution: d.s.execution })
       expect(loaded).toMatchObject({ failure: { kind: 'unavailable' } })
       expect(await d.read(fresh)).toMatchObject({ failure: { kind: 'unavailable' } })
     } finally {

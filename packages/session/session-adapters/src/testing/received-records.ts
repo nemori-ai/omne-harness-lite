@@ -39,7 +39,7 @@ export type Kept = { entry: ReceivedEntry; receipt: CommandReceipt; saved: Durab
 
 const methodOf = (key: string): string => key.split(':')[0] ?? ''
 
-export const savedOf = (received: ReceivedView): DurableEvidence | null =>
+const savedOf = (received: ReceivedView): DurableEvidence | null =>
   methodOf(received.digest) === 'received' ? received.saved : null
 
 export function stampReceipt(
@@ -68,7 +68,7 @@ export type RecordScope = Readonly<{
   blobs: BlobStore
 }>
 
-export function scopeOf(
+function scopeOf(
   tenant: TenantId,
   execution: AgentExecutionId,
   mint: Mint,

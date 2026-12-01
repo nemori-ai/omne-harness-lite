@@ -14,17 +14,16 @@ import type {
 import { blobOf, type Blob } from '../journal/decide.ts'
 import { refOf, type FactBody } from '../journal/facts.ts'
 import { copy, invalid, sameValue } from './journal-handoff-checks.ts'
-import { emptyFinishing } from './journal-finishing.ts'
 import { revisionOf } from './journal-values.ts'
 import type { ExecutionProgress, HandoffRecord, MemoryExecution } from './journal.ts'
 
 type Originals = readonly OriginalInputAcceptance[]
 
 /** The writes that bring the grant an execution was opened or attached under. */
-export const GRANTING: ReadonlySet<string> = new Set(['open', 'openLoop', 'attach'])
+export const GRANTING: ReadonlySet<string> = new Set(['openLoop', 'attach'])
 
 export function grantOf<P>(
-  input: Parameters<AgentJournal<P>['open' | 'attach']>[0] | LoopJournalOpen<P>,
+  input: Parameters<AgentJournal<P>['attach']>[0] | LoopJournalOpen<P>,
 ): DurableEvidence | null {
   return 'runtime' in input ? input.runtime.grant : input.grant
 }
@@ -96,13 +95,12 @@ export function inputHandoff(
     prepared: null,
     resolution: { kind: 'recorded', outcome: copy(acceptance.outcome) },
     history: { kind: 'committed', operation, revision: revisionOf(revision) },
-    retirement: null,
   }
 }
 
 /** The execution an open writes: attached once, holding its initial inputs, nothing else yet. */
 export function openedExecution<P>(
-  input: Parameters<AgentJournal<P>['open']>[0] | LoopJournalOpen<P>,
+  input: LoopJournalOpen<P>,
   authority: Authority,
   revision: number,
   serial: number,
@@ -135,9 +133,7 @@ export function openedExecution<P>(
     results: [],
     resultRevisions: new Map(),
     effects: [],
-    observations: [],
     stageReceipts: new Map(),
-    observed: new Map(),
     admissions: [],
     admissionLedger,
     entries: [],
@@ -145,8 +141,7 @@ export function openedExecution<P>(
     handoffs: input.originals.map(acceptance =>
       inputHandoff(acceptance, input.operation, revision),
     ),
-    custodyAttempts: new Map(),
-    finishing: emptyFinishing(),
+    effectOperations: new Map(),
     serial,
   }
 }

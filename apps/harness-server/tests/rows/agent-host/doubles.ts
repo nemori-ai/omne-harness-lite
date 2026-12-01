@@ -5,12 +5,7 @@ import {
   type Access,
   type AgentLoopJournal,
 } from '@omne-harness/agent-contract'
-import {
-  createTestCancellationPolicy,
-  scriptedLoops,
-  unchosenLoops,
-  testCancellationPolicyInstallation,
-} from '@omne-harness/agent-contract/testing'
+import { scriptedLoops, unchosenLoops } from '@omne-harness/agent-contract/testing'
 import {
   ActionAdmissionService,
   AgentAccessCheckService,
@@ -201,10 +196,6 @@ export function hostDoubles(omit: Inject | null): HostDoubles {
       coordination: 'coordinated',
       participants: ['message', 'context-transition', 'custody', 'processed'],
       coordinator: { grant: () => true, source: () => true },
-      cancellation: {
-        installation: testCancellationPolicyInstallation,
-        policy: createTestCancellationPolicy(),
-      },
     },
     receivingPrincipal: caller.principal,
   })
@@ -214,14 +205,9 @@ export function hostDoubles(omit: Inject | null): HostDoubles {
   }))
   const loads: unknown[] = []
   const loops = scriptedLoops<string>({})
+  const opening = openingOnly()
   const ports: Readonly<Record<ServiceInject, object>> = {
-    agentJournal: {
-      ...controls.journal.port,
-      load(input: Parameters<typeof controls.journal.port.load>[0]) {
-        loads.push(input.principal)
-        return controls.journal.port.load(input)
-      },
-    },
+    agentJournal: controls.journal.port,
     agentJournalEntries: controls.journal.provider.entries,
     agentMaterials: controls.materials.port,
     agentReceivedCommits: controls.journal.provider.received ?? {},
@@ -236,7 +222,13 @@ export function hostDoubles(omit: Inject | null): HostDoubles {
     agentMessageHandoff: controls.handoff.port,
     modelRuntime: dependencies.models,
     agentClock: controls.clock.port,
-    agentLoopJournal: openingOnly(),
+    agentLoopJournal: {
+      ...opening,
+      loadLoop(input: Parameters<typeof opening.loadLoop>[0]) {
+        loads.push(input.principal)
+        return opening.loadLoop(input)
+      },
+    },
     agentLoopSelection: loops.selection,
     agentLoopDefinitions: loops.definitions,
     agentLoopPrograms: loops.programs,

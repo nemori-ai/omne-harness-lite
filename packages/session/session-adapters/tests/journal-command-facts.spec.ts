@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { AgentCheckpoint } from '@omne-harness/agent-contract'
 import {
   advances,
   batchOf,
-  checkpointOf,
   emptyExecutionView,
   fold,
   foldAll,
@@ -12,75 +10,43 @@ import {
   type FactBody,
   type PublishedBatch,
 } from '../src/journal/index.ts'
-import { canonical } from '../src/testing/canonical.ts'
-import { evidence, ok, operation, scene } from './fixtures/common-journal.ts'
+import { evidence, ok, scene } from './fixtures/common-journal.ts'
+import { askedOf, commitOf, nextCall } from './fixtures/loop-writes.ts'
 
 type Scene = Awaited<ReturnType<typeof scene>>
-
-const shape = (value: AgentCheckpoint) =>
-  canonical({ ...value, adoptedRequest: value.adoptedRequest ?? null })
 
 async function agree(s: Scene) {
   const facts = s.view.controls.facts()
   expect(viewDigest(foldAll(facts.log))).toBe(viewDigest(facts.view))
-  const loaded = ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
+  const loaded = ok(await s.view.loopJournal.loadLoop({ ...s.access, execution: s.execution }))
   const folded = facts.view.executions.get(s.execution)!
   expect(String(folded.revision)).toBe(loaded.revision)
-  expect(shape(checkpointOf(folded, facts.blobs))).toBe(shape(loaded.checkpoint))
+  expect(folded.loop.map(item => item.entry)).toEqual(loaded.entries)
   return { facts, loaded }
 }
 
-async function commit(
-  s: Scene,
-  label: string,
-  change: Partial<Parameters<Scene['view']['journal']['commit']>[0]>,
-) {
-  const loaded = ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
-  return ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation(label),
-      authority: s.opened.authority,
-      expected: loaded.revision,
-      checkpoint: loaded.checkpoint,
-      state: { kind: 'advancing' },
-      events: [],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-      ...change,
-    }),
-  )
-}
-
 describe('the commands of the memory Journal append their facts', () => {
-  it('each write is one batch; the log folds to the held view, its revision and checkpoint', async () => {
+  it('each write is one batch; the log folds to the held view, its revision and record; an append that adds nothing writes no batch', async () => {
     const s = await scene('command-facts')
     const opened = await agree(s)
     expect(opened.facts.log).toHaveLength(1)
 
-    const moved = await commit(s, 'move', {
-      checkpoint: { ...opened.loaded.checkpoint, position: 'moved' },
-    })
+    const move = await commitOf(s, 'move', { append: [askedOf(nextCall(opened.loaded), 'move')] })
+    const moved = ok(await s.view.loopJournal.appendLoop(move))
     const afterMove = await agree(s)
     expect(afterMove.facts.log).toHaveLength(2)
     const batch = afterMove.facts.log.at(-1)!
     expect(batch.envelope.op).toBe(moved.operation)
-    expect(batch.facts.map(fact => fact.kind)).toEqual(['cursor.moved'])
+    expect(batch.facts.map(fact => fact.kind)).toEqual(['loop.entry'])
     expect(moved.evidence.record.endsWith(`/${s.execution}/pub/${batch.pub}`)).toBe(true)
 
-    const same = await commit(s, 'same', {})
-    const afterSame = await agree(s)
-    expect(afterSame.facts.log).toHaveLength(3)
-    expect(afterSame.facts.log.at(-1)!.facts).toEqual([])
-    expect(same.revision).toBe(moved.revision)
-
-    const again = await commit(s, 'same', {})
-    expect(again).toEqual(same)
-    expect(s.view.controls.facts().log).toHaveLength(3)
+    const same = await commitOf(s, 'same', { append: [] })
+    expect(await s.view.loopJournal.appendLoop(same)).toMatchObject({
+      failure: { kind: 'invalid', field: 'append' },
+    })
+    expect((await agree(s)).facts.log).toHaveLength(2)
+    expect(ok(await s.view.loopJournal.appendLoop(move))).toEqual(moved)
+    expect(s.view.controls.facts().log).toHaveLength(2)
   })
 })
 

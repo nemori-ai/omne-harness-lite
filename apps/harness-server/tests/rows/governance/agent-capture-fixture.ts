@@ -3,15 +3,13 @@ import { createAgentActionQualification } from '@omne-harness/agent'
 import { decodeAgentExecutionId, decodeInputId, type Adoption } from '@omne-harness/agent-contract'
 import { creation, evidence, guard, operationId } from '@omne-harness/session-contract/testing'
 import {
-  checkpoint,
   instance,
   ok,
-  openInput,
   operation,
 } from '../../../../../packages/session/session-adapters/tests/fixtures/common-journal.ts'
 import type { settingsPreparationWorld } from './settings-preparation-world.ts'
 import { createCaptureSession } from './session-capture-fixture.ts'
-import { pendingCaptureAction } from './pending-capture-action.ts'
+import { loopOpen, pendingCaptureAction } from './pending-capture-action.ts'
 
 export async function createCaptureAgent(
   w: Pick<
@@ -43,20 +41,21 @@ export async function createCaptureAgent(
   if (work.run.kind !== 'active') throw new Error('No active capture Run')
   const execution = ok(decodeAgentExecutionId(work.run.execution.execution))
   const admitted = ok(await port.readInput({ ...access, input: work.run.initial[0] }))
-  const opening = { ...checkpoint(), definition }
-  const seed = openInput({
-    access: { ...access, principal: 'capture-initial-handoff-fixture' },
+  const open = loopOpen({
+    access: { ...access, principal: w.principal },
     execution,
     operation: operation('capture-agent-open'),
     instance: instance(),
     grant: started.receipt.source,
-    initial: {
-      id: ok(decodeInputId(admitted.input)),
-      content: admitted.message,
-      source: started.receipt.source,
-      priority: 'ordinary',
-    },
-    checkpoint: opening,
+    initial: [
+      {
+        id: ok(decodeInputId(admitted.input)),
+        content: admitted.message,
+        source: started.receipt.source,
+        priority: 'ordinary',
+      },
+    ],
+    definition,
   })
   const reopen = () =>
     createSessionLogJournal({
@@ -77,13 +76,8 @@ export async function createCaptureAgent(
     }).forSession(access)
   const view = reopen()
   const pending = await pendingCaptureAction(
-    {
-      access,
-      execution,
-      view,
-      checkpoint: opening,
-      openInput: { ...seed, principal: w.principal },
-    },
+    { access, execution, view },
+    open,
     w.entry.asset.adoption,
   )
   return {
@@ -91,6 +85,11 @@ export async function createCaptureAgent(
     session,
     view,
     reopen,
-    qualifier: createAgentActionQualification({ ...view, toolRequests: pending.toolRequests }),
+    qualifier: createAgentActionQualification({
+      entries: view.entries,
+      materials: view.materials,
+      loops: view.loopJournal,
+      toolRequests: pending.toolRequests,
+    }),
   }
 }

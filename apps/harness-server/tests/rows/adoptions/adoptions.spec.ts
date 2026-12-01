@@ -274,31 +274,11 @@ describe('an unknown definition produces no business write', () => {
     })
   })
 
-  test('a malformed adoption is invalid and a handover has no target in wave 1', async () => {
-    const { value } = await withLiveTree(mappingConfig(), async ({ agent }) => {
-      const snapshot = {} as never
-      const original = {} as never
-      return {
-        malformed: await agent.resolve({ ...access, adoption: { owner: '' } as never }),
-        handoverUnknown: await agent.handover({
-          ...access,
-          from: candidateOf('alpha'),
-          to: candidateOf('missing'),
-          snapshot,
-          original,
-        }),
-        handoverKnown: await agent.handover({
-          ...access,
-          from: candidateOf('alpha'),
-          to: candidateOf('beta'),
-          snapshot,
-          original,
-        }),
-      }
-    })
+  test('a malformed adoption is invalid', async () => {
+    const { value } = await withLiveTree(mappingConfig(), async ({ agent }) => ({
+      malformed: await agent.resolve({ ...access, adoption: { owner: '' } as never }),
+    }))
     expect(failureOf(value.malformed)).toMatchObject({ kind: 'invalid', field: 'adoption' })
-    expect(failureOf(value.handoverUnknown)).toMatchObject({ kind: 'invalid', field: 'to' })
-    expect(failureOf(value.handoverKnown)).toEqual({ kind: 'unsupported' })
   })
 })
 

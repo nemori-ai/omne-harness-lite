@@ -14,10 +14,6 @@ import {
   type ReceivedEntry,
   type Reply,
 } from '@omne-harness/agent-contract'
-import {
-  createTestCancellationPolicy,
-  testCancellationPolicyInstallation,
-} from '@omne-harness/agent-contract/testing'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { Message } from '@omne-harness/message'
 import { tenantEquals } from '@omne-harness/legal-identity'
@@ -408,13 +404,9 @@ export async function openW2World(options: W2Options) {
       return options.wrapStorage === undefined ? counted : options.wrapStorage(counted)
     },
     journalPlugin: combination => [
-      createSessionAgentJournalPlugin({
-        cancellation: {
-          installation: testCancellationPolicyInstallation,
-          policy: createTestCancellationPolicy(),
-        },
-        ...(options.report === undefined ? {} : { report: options.report }),
-      }),
+      createSessionAgentJournalPlugin(
+        options.report === undefined ? {} : { report: options.report },
+      ),
       combination,
     ],
     ...(options.report === undefined ? {} : { journalReport: options.report }),
@@ -846,7 +838,12 @@ export async function openW2World(options: W2Options) {
   }
 
   async function createSession(name: string): Promise<void> {
-    await w.probeLog.load({ ...agentAccess, execution: executionOf('exec-w2-probe-opening') })
+    await w.probeLog.output.read({
+      ...agentAccess,
+      execution: executionOf('exec-w2-probe-opening'),
+      after: null,
+      limit: 1,
+    })
     w.bindings.controls.bind(TENANT, sessionId(SESSION))
     ok(
       await w.intake.management.create({

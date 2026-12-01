@@ -31,7 +31,7 @@ import type { MemberCards } from './passes.ts'
 
 export type CardPlace = Readonly<{ call: number; action: ActionId | null; point: string }>
 export type RoundRequest = Readonly<{ original: DurableEvidence; requests: readonly CardRequest[] }>
-export type CardResponse = Exclude<CardReply, { kind: 'pending' }>
+type CardResponse = Exclude<CardReply, { kind: 'pending' }>
 export type Replied = Readonly<{ identity: string; card: DurableEvidence; response: CardResponse }>
 export type MemberAsk = Readonly<{ card: DecisionCardDraft; passage: PassageId; ask: LoopData }>
 export type Withdrawn = Readonly<{ answered: readonly Replied[] | null }>

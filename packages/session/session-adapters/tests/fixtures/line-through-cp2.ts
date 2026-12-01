@@ -7,12 +7,14 @@ import {
   type AgentExecutionId,
   type AgentAccessCheck,
   type AgentJournal,
-  type ExecutionSnapshot,
+  type AgentLoopJournal,
+  type LoopJournalCommit,
   type MessageHandoff,
 } from '@omne-harness/agent-contract'
 import {
   AgentAccessCheckService,
   agentJournalKey,
+  agentLoopJournalKey,
   agentMessageHandoffKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
@@ -68,7 +70,8 @@ import { createSqliteStorage } from '@omne-harness/sqlite-provider'
 import { sessionScopeEvidence } from '../../src/cordis/agent-drive.ts'
 import { SessionLogAgentJournalProvider } from '../../src/cordis/agent-journal-provider.ts'
 import { createSessionMessageHandoffPlugin } from '../../src/cordis/message-handoff.ts'
-import { checkpoint, instance, ok, openInput, operation } from './common-journal.ts'
+import { instance, ok, openInput, operation } from './common-journal.ts'
+import { sayWrite } from './loop-writes.ts'
 import { realConfig } from './sql-real-config.ts'
 
 const COMBINATION = 'c1'
@@ -210,6 +213,11 @@ export async function openCp2(root: string) {
     if (found === undefined) throw new Error('agentJournal is not provided')
     return found as AgentJournal<string>
   }
+  const loopJournal = (): AgentLoopJournal<string> => {
+    const found = ctx.get(agentLoopJournalKey)
+    if (found === undefined) throw new Error('agentLoopJournal is not provided')
+    return found as AgentLoopJournal<string>
+  }
 
   async function published(): Promise<{ agent: string; session: string }> {
     const read = async (handler: string, protocol: string) => {
@@ -272,6 +280,7 @@ export async function openCp2(root: string) {
     port,
     commits,
     journal,
+    loopJournal,
     handoff,
     published,
     async sessionRevision(): Promise<string> {
@@ -347,39 +356,27 @@ export async function seedCp2(world: Cp2World) {
       instance: instance(),
       grant: started.receipt.source,
       initial,
-      checkpoint: checkpoint(),
     }),
   }
 }
 
-export type JournalCommitRequest = Parameters<AgentJournal<string>['commit']>[0]
+export type JournalCommitRequest = LoopJournalCommit<string>
 
-export function messageCommit(
-  execution: AgentExecutionId,
-  authority: JournalCommitRequest['authority'],
-  loaded: ExecutionSnapshot,
-): JournalCommitRequest {
-  const message = assistantMessage('answer from the checkpoint')
-  return {
-    ...own,
+/** Prepares the hand-off of an assistant message alone; answers the append that applies it. */
+export function messageCommit(world: Cp2World, execution: AgentExecutionId) {
+  const scene = {
+    access: own,
     execution,
-    operation: operation('cp2-message'),
-    authority,
-    expected: loaded.revision,
-    checkpoint: loaded.checkpoint,
-    state: { kind: 'advancing' },
-    events: [{ kind: 'message', message, source: evidence('cp2-message-admission') }],
-    effects: [],
-    caller: {
-      kind: 'message',
-      message,
-      source: evidence('cp2-message-source'),
-      admission: evidence('cp2-message-admission'),
-    },
-    replyAdmission: null,
-    handoff: null,
-    finish: null,
+    view: { journal: world.journal(), loopJournal: world.loopJournal() },
   }
+  const message = assistantMessage('answer from the loop record')
+  return sayWrite(
+    scene,
+    'cp2-message',
+    message,
+    evidence('cp2-message-source'),
+    evidence('cp2-message-admission'),
+  )
 }
 
 export function invokePrepare(

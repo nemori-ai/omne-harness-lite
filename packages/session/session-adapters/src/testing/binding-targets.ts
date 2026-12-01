@@ -13,7 +13,11 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { canonical } from './canonical.ts'
 import type { MemoryExecution } from './journal.ts'
-import type { NewBindings, ReceivingState } from './journal-receiving.ts'
+import type { ReceivingState } from './journal-receiving.ts'
+import type { LoopExecution } from './journal.ts'
+import { blobOf, refOf, type Blob, type FactBody } from '../journal/index.ts'
+import { definitionOf } from './execution-progress.ts'
+import { pendingCalls } from './pending.ts'
 
 // What a call binding makes reachable: the pending call by its reference, the execution of its
 // consumer, and the reception target of a Model or Tool call.
@@ -117,14 +121,12 @@ export function closedBindingOf(
   return { execution, instance, definition, pending: structuredClone(pending) as PendingCall }
 }
 
-export const modelTargetOf = (
-  closed: ClosedBinding | undefined,
-): ModelReceptionTarget | undefined =>
+const modelTargetOf = (closed: ClosedBinding | undefined): ModelReceptionTarget | undefined =>
   closed?.pending.kind === 'model'
     ? { execution: closed.execution, instance: closed.instance, pending: closed.pending }
     : undefined
 
-export const toolTargetOf = (closed: ClosedBinding | undefined): ToolReceptionTarget | undefined =>
+const toolTargetOf = (closed: ClosedBinding | undefined): ToolReceptionTarget | undefined =>
   closed?.pending.kind === 'tool' && closed.pending.association === 'associated'
     ? { ...closed, pending: closed.pending }
     : undefined
@@ -169,3 +171,54 @@ export const modelTarget = <P>(reads: BindingReads<P>, input: TargetQuery<P>, ca
 export const toolTarget = <P>(reads: BindingReads<P>, input: TargetQuery<P>) =>
   reads.state().toolTargets.get(targetKey(input.access, input.reference)) ??
   toolTargetOf(closedTarget(reads, input))
+
+export type NewBindings = Readonly<{
+  instance: AgentInstanceId
+  definition: Adoption
+  facts: readonly FactBody[]
+  blobs: readonly Blob[]
+  pendings: readonly PendingCall[]
+  released: readonly string[]
+}>
+
+export function newBindingsOf(
+  state: ReceivingState,
+  execution: LoopExecution,
+  instance: AgentInstanceId,
+): NewBindings {
+  const facts: FactBody[] = []
+  const blobs: Blob[] = []
+  const pendings: PendingCall[] = []
+  const seen = new Set<string>()
+  for (const pending of pendingCalls(execution)) {
+    if (pending.kind === 'tool' && pending.association === 'intent') continue
+    const bindingKey = targetKey(execution, pending.reference)
+    const text = canonical(pending)
+    const prior = state.pendingBindings.get(bindingKey) ?? []
+    if (
+      seen.has(`${bindingKey}\0${text}`) ||
+      prior.some(item => item.execution === execution.id && canonical(item.pending) === text)
+    )
+      continue
+    seen.add(`${bindingKey}\0${text}`)
+    const value = structuredClone(pending)
+    pendings.push(value)
+    blobs.push(blobOf(value))
+    facts.push({
+      kind: 'target.bound',
+      reference: pending.reference,
+      pending: refOf(value),
+      consumption: pending.consumption,
+      instance,
+      taken: pending.kind === 'tool' && pending.acceptance === 'accepted',
+    })
+  }
+  return {
+    instance,
+    definition: structuredClone(definitionOf(execution)),
+    facts,
+    blobs,
+    pendings,
+    released: [],
+  }
+}

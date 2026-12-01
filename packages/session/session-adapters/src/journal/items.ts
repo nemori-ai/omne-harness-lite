@@ -43,7 +43,7 @@ type List = Readonly<{
   order(entry: never): readonly number[]
 }>
 
-export type ItemFamily = Readonly<{
+type ItemFamily = Readonly<{
   family: string
   holder: Table | List
   open: (entry: never, view: ExecutionView, item: string) => boolean
@@ -136,7 +136,7 @@ const fallbackRequest = (view: ExecutionView): RequestView | undefined =>
 
 const heldSets = new WeakMap<readonly HoldView[], ReadonlySet<string>>()
 
-export function held(view: ExecutionView, kind: HoldKind, id: string): boolean {
+function held(view: ExecutionView, kind: HoldKind, id: string): boolean {
   let set = heldSets.get(view.holds)
   if (set === undefined) {
     set = new Set(
@@ -206,7 +206,7 @@ const owed = (item: ResultView): boolean =>
 const resultOpen = (item: ResultView, view: ExecutionView): boolean =>
   owed(item) || callHeld(item.consumption, view)
 
-export function sourceOpen(id: string, view: ExecutionView): boolean {
+function sourceOpen(id: string, view: ExecutionView): boolean {
   const [kind, key] = JSON.parse(id) as [string, string]
   if (kind === 'call') {
     const intent = view.intents.get(key as never)
@@ -220,7 +220,7 @@ export function sourceOpen(id: string, view: ExecutionView): boolean {
 
 export const EXEC_FAMILY = 'exec'
 
-export const ITEM_FAMILIES: readonly ItemFamily[] = [
+const ITEM_FAMILIES: readonly ItemFamily[] = [
   {
     family: 'attachment',
     holder: list(at('attachments'), item => item.authority.executionAttachment, byPub),
@@ -381,7 +381,7 @@ const EXEC_MEMBERS = [
 type ExecBody = Pick<ExecutionView, 'execution' | (typeof EXEC_MEMBERS)[number]> &
   Readonly<{ finish: Pick<ExecutionView['finish'], 'current' | 'ended'> }>
 
-export function execBody(view: ExecutionView): ExecBody {
+function execBody(view: ExecutionView): ExecBody {
   const { finish } = view
   return {
     execution: view.execution,

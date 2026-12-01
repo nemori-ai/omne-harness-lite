@@ -10,11 +10,11 @@ import {
   type ConsumerRef,
   type ConsumptionId,
   type DurableEvidence,
-  type LoopFacts,
   type PassageId,
   type StepId,
 } from '@omne-harness/agent-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
+import type { Message } from '@omne-harness/message'
 import {
   decodeModelCallId,
   decodeModelOperationId,
@@ -29,7 +29,7 @@ import type { Outcome } from '@omne-harness/operation-result'
 
 export const AGENT_OWNER = '@omne-harness/agent'
 
-export function minted<T>(outcome: Outcome<T, unknown>, text: string): T {
+function minted<T>(outcome: Outcome<T, unknown>, text: string): T {
   if ('failure' in outcome) throw new Error(`minted identity ${text} was refused`)
   return outcome.ok
 }
@@ -76,13 +76,13 @@ export function stepOf(ordinal: number): StepId {
   return minted(decodeStepId(text), text)
 }
 
-export function ordinalOf(step: StepId): number {
+function ordinalOf(step: StepId): number {
   const match = STEP.exec(step)
   if (match?.[1] === undefined) throw new Error(`step ${step} was not minted by this coordinator`)
   return Number(match[1])
 }
 
-export function attemptSuffix(attempt: number, separator: string): string {
+function attemptSuffix(attempt: number, separator: string): string {
   if (!Number.isSafeInteger(attempt) || attempt < 0)
     throw new Error(`attempt ${attempt} is not a count of voided intents`)
   return attempt === 0 ? '' : `${separator}a${attempt}`
@@ -121,12 +121,12 @@ function modelBody(execution: AgentExecutionId, step: StepId, attempt = 0): stri
   return `${digest(execution).slice(0, 40)}_${ordinalOf(step)}${attemptSuffix(attempt, '_')}`
 }
 
-export function mainCall(execution: AgentExecutionId, step: StepId, attempt = 0): ModelCallId {
+function mainCall(execution: AgentExecutionId, step: StepId, attempt = 0): ModelCallId {
   const text = `mcall_${modelBody(execution, step, attempt)}`
   return minted(decodeModelCallId(text), text)
 }
 
-export function modelOperation(
+function modelOperation(
   execution: AgentExecutionId,
   step: StepId,
   what: 'admit' | 'read' | 'ack' | `read_${number}`,
@@ -136,7 +136,7 @@ export function modelOperation(
   return minted(decodeModelOperationId(text), text)
 }
 
-export type Message = LoopFacts['inputs'][number]
+export type { Message }
 
 export function mainInvocation(
   tenant: TenantId,

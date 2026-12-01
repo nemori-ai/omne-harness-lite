@@ -1,9 +1,9 @@
 import { decideCreation } from './intake.ts'
 import { toolReleases } from './result-release.ts'
 import { captureModelSettlement } from './model-settlement.ts'
+import { captureCallSettlements } from './call-settlements.ts'
 import { resultPreparation, preparationOperation } from './result-preparation.ts'
 import { publicationHooks } from './publication.ts'
-import { captureBackground } from './background.ts'
 import { normalizeControls } from './control.ts'
 import { createFrontier, commandScope, defaultBudget, runStartInputs } from './frontier.ts'
 import { emptyHistory } from './empty-history.ts'
@@ -16,16 +16,15 @@ import {
   type AgentLoopJournal,
   type AgentExecutionId,
   type LoopJournalCommit,
+  type LoopJournalOpen,
   type DurableEvidence,
   type ExecutionMutation,
   type Failure,
   type CommandReceipt,
-  type TerminalParticipantFact,
 } from '@omne-harness/agent-contract'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
-  cancellationDriveOf,
   commandDigest,
   reduce,
   judgeCompletion,
@@ -56,11 +55,11 @@ import {
 } from './root.ts'
 import {
   createJournal,
+  keepsLoop,
   outrunParticipation,
   type JointDecision,
   type JointWrite,
   type JournalWrite,
-  type MemoryAgentJournalOptions,
   type MemoryExecution,
   type OperationRecord,
 } from './journal.ts'
@@ -76,12 +75,12 @@ import {
   HistoryFailure,
 } from './history.ts'
 import { canonical, digestOf, materializeModelView, rowData } from './session-values.ts'
-import { journalEvidence, operationText } from './journal-values.ts'
+import { operationText } from './journal-values.ts'
 import type { SessionDirectory } from './session-directory.ts'
 import { admittedBy, cancelBatchRow, recordAdmissions, sessionCaller } from './factory-values.ts'
 import { jointCommandOf, joinsSession, type JointState } from '../joint-command.ts'
 
-type OpenInput<P> = Parameters<AgentJournal<P>['open']>[0]
+type OpenInput<P> = LoopJournalOpen<P>
 type AttachInput<P> = Parameters<AgentJournal<P>['attach']>[0]
 
 export type MemorySessionJournalOptions<P> = Readonly<{
@@ -89,16 +88,8 @@ export type MemorySessionJournalOptions<P> = Readonly<{
   accessCheck: SessionAccessCheck<P>
   authorize(input: SessionAccess<P>, action: string): 'allowed' | 'denied' | 'unavailable'
   budget?: Readonly<{ entries: number; bytes: number; capacityBytes: number }>
-  cancellation?: MemoryAgentJournalOptions<P>['cancellation']
-  hostRecords?: MemoryAgentJournalOptions<P>['hostRecords']
 }>
 const denied = (action: string): Failure => ({ kind: 'denied', action })
-const PA02_PROTOCOL = Object.freeze({
-  owner: '@omne-harness/session-contract',
-  name: 'pa-02-terminal-participation',
-  revision: '1',
-  digest: 'memory:pa-02-terminal-participation',
-})
 function agentFailure(
   failure: SessionFailure,
   operation: ExecutionMutation<unknown>['operation'],
@@ -207,13 +198,11 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
         try {
           const records = cell.state().agent.originals.get(input.execution) ?? []
           const { principal: _principal, tenant: _tenant, ...fixed } = input
-          const original =
-            'checkpoint' in fixed ? (({ checkpoint: _checkpoint, ...rest }) => rest)(fixed) : fixed
           cell.state().agent.originals.set(input.execution, [
             ...records,
             {
               method,
-              input: { ...structuredClone(original), tenant },
+              input: { ...structuredClone(fixed), tenant },
               semantic: operationSemantic(input),
               receipt,
             },
@@ -231,8 +220,8 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
               normalizedResult(root, execution, value.consumption, value.result)
           }
           if (execution && run) {
-            if (method === 'commit' || method === 'appendLoop') {
-              const value = input as Parameters<AgentJournal<P>['commit']>[0] | LoopJournalCommit<P>
+            if (method === 'appendLoop' && keepsLoop(execution)) {
+              const value = input as LoopJournalCommit<P>
               for (const effect of value.effects) {
                 const key = `${execution.id}\0${effect.action}`
                 if (!root.agent.effectSteps.has(key))
@@ -247,13 +236,13 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
                   ...(root.agent.modelSettlements.get(execution.id) ?? []),
                   ...fragments,
                 ])
+              const settled = captureCallSettlements(root, execution, receipt, value.append)
+              if (settled.length)
+                root.agent.callSettlements.set(execution.id, [
+                  ...(root.agent.callSettlements.get(execution.id) ?? []),
+                  ...settled,
+                ])
             }
-            const background = captureBackground(root, execution, receipt)
-            if (background.length)
-              root.agent.background.set(execution.id, [
-                ...(root.agent.background.get(execution.id) ?? []),
-                ...background,
-              ])
             const old = root.agent.indexedEvents.get(input.execution) ?? 0
             const batches = [...(root.agent.batches.get(input.execution) ?? [])]
             for (const event of execution.events.slice(old)) {
@@ -296,7 +285,7 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
             root.agent.batches.set(input.execution, batches)
             root.agent.indexedEvents.set(input.execution, execution.events.length)
           }
-          if (method === 'open' || method === 'openLoop' || method === 'submit') {
+          if (method === 'openLoop' || method === 'submit') {
             const admitted =
               method === 'submit'
                 ? [(input as Parameters<AgentJournal<P>['submit']>[0]).value]
@@ -411,7 +400,7 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
     root: CommonRoot,
     execution: AgentExecutionId,
     grant: DurableEvidence | null,
-    method: 'open' | 'openLoop' | 'attach',
+    method: 'openLoop' | 'attach',
   ): boolean {
     const state = root.session
     if (!state || grant === null) return false
@@ -448,58 +437,6 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
     return true
   }
 
-  function terminalParticipant(
-    cell: JournalCell<P>,
-    execution: AgentExecutionId,
-    control: string,
-  ): TerminalParticipantFact {
-    const fact = (
-      source: DurableEvidence,
-      condition: TerminalParticipantFact['condition'],
-    ): TerminalParticipantFact => ({
-      owner: 'session',
-      protocol: PA02_PROTOCOL,
-      source,
-      version: cell.state().session?.lastCommit?.source ?? source,
-      condition,
-      purpose: journalEvidence(`${cell.namespace}/participant/judge-cancellation`, 0),
-    })
-    const unread = journalEvidence(`${cell.namespace}/participant/unread`, 0)
-    try {
-      const state = cell.state().session
-      if (!state) return fact(unread, { kind: 'unknown' })
-      const read = state.lastCommit?.source ?? unread
-      const judged = judgeCompletion(state.snapshot, execution)
-      switch (judged.kind) {
-        case 'allowed':
-          return fact(read, { kind: 'ready' })
-        case 'blocked': {
-          const first = judged.pendingInputs[0]
-          const admitted = first === undefined ? undefined : state.inputs.get(first)
-          if (admitted === undefined) return fact(read, { kind: 'unknown' })
-          return fact(admitted.origin, {
-            kind: 'blocked',
-            category: 'inputs',
-            source: admitted.origin,
-          })
-        }
-        case 'cancelled':
-          return fact(judged.terminal.evidence, {
-            kind: cancellationDriveOf(judged.terminal, execution) === control ? 'ready' : 'changed',
-          })
-        case 'terminal':
-          return fact(judged.terminal.evidence, { kind: 'changed' })
-        default: {
-          const _exhaustive: never = judged
-          return _exhaustive
-        }
-      }
-    } catch (error) {
-      if (error instanceof HistoryFailure) return fact(unread, { kind: 'unknown' })
-      throw error
-    }
-  }
-
   function participant(
     cell: JournalCell<P>,
     input: ExecutionMutation<P>,
@@ -509,7 +446,7 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
   ): Failure | undefined {
     const state = cell.state().session
     if (!state) return denied(method)
-    if (method === 'open' || method === 'openLoop' || method === 'attach') {
+    if (method === 'openLoop' || method === 'attach') {
       const value = input as OpenInput<P> | AttachInput<P>
       if (!grantHoldsFor(cell.state(), input.execution, grantOf(value), method))
         return denied(method)
@@ -734,9 +671,6 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
           qualifyJoint(cell, input, method, receipt),
         participants: ['message', 'context-transition', 'custody', 'processed'],
         grant: input => grantHoldsFor(cell.state(), input.execution, input.grant, input.method),
-        terminalParticipant: input => terminalParticipant(cell, input.execution, input.control),
-        ...(options.cancellation === undefined ? {} : { cancellation: options.cancellation }),
-        ...(options.hostRecords === undefined ? {} : { hostRecords: options.hostRecords }),
       })
       views.set(key, view)
     }
@@ -789,7 +723,6 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
     }
     const journal: AgentJournal<P> = {
       ...view.provider.journal,
-      open: input => admitted(input, initialInputs(input.originals), () => view!.port.open(input)),
       submit: input => admitted(input, [input.value], () => view!.port.submit(input)),
     }
     return {
@@ -821,8 +754,6 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
         applyRetention: view.applyRetention,
         failNext: view.failNext,
         settle: view.settle,
-        seedLegacyCandidate: view.seedLegacyCandidate,
-        replyAdmissions: view.replyAdmissions,
         respond: view.respond,
         planEvidence: cell.planEvidence,
         pauseWrite: cell.pause,

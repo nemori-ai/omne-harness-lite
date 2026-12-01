@@ -68,7 +68,7 @@ export function stampOfReceipt(receipt: CommandReceipt): Stamp | undefined {
 
 // The revision a batch answers: the recognized operation's, else the one its envelope reached (an
 // envelope without one is answered just after it landed, at the revision of the view).
-export function answeredRevision(view: SessionJournalView, batch: PublishedBatch): number {
+function answeredRevision(view: SessionJournalView, batch: PublishedBatch): number {
   const recognition = batch.facts.find(fact => fact.kind === 'op.recognized')
   if (recognition?.kind === 'op.recognized') return recognition.at.revision
   if (batch.envelope.rev >= 1) return batch.envelope.rev
