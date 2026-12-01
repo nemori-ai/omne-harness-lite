@@ -70,7 +70,7 @@ describe('the summary widget writes what is unknown as unknown, never as zero', 
 
   it('reads the known figures', async () => {
     expect(await summaryOf(measures(1))).toEqual([
-      '费用0.0123 USD1 笔未知',
+      '费用0.0123 USD1 笔费用不知道',
       'Token（输入与输出）1,200',
       '模型请求0',
       '缓存命中率25%',
@@ -88,7 +88,7 @@ describe('the summary widget writes what is unknown as unknown, never as zero', 
       duration: { ...base.duration, toFirstContent: { count: 0, p50: null, p90: null } },
     })
     expect(figures).toEqual([
-      '费用—2 笔未知',
+      '费用—2 笔费用不知道',
       'Token（输入与输出）—',
       '模型请求0',
       '缓存命中率—',

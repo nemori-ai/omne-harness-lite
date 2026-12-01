@@ -116,11 +116,9 @@ function TypeRowView({
             driver.write({ kind: 'subscription', source, type, scope: ALL, level, note: null })
           }
         />
-        {row.fromDefault ? (
-          <span className="notification-subscriptions-quiet">缺省</span>
-        ) : (
+        {row.fromDefault ? null : (
           <IconButton
-            label={`${row.label}回到缺省`}
+            label={`${row.label}恢复默认`}
             size="icon-compact"
             onClick={() => driver.write({ kind: 'unsubscribe', source, type, scope: ALL })}
           >
@@ -179,24 +177,31 @@ function TypeRowView({
   )
 }
 
+const MINE_LEVEL: Readonly<Record<Level, string>> = {
+  off: '不收',
+  weak: '弱通知',
+  strong: '强通知',
+}
+
 const termText = (term: Subscription['term']): ReactNode =>
-  term.kind === 'standing' ? (
-    '一直'
-  ) : term.kind === 'once' ? (
-    '一次'
+  term.kind === 'standing' ? null : term.kind === 'once' ? (
+    ' · 只提醒一次'
   ) : (
     <>
-      到 <Ago at={encodeInstant(term.at)} />
+      {' · 到 '}
+      <Ago at={encodeInstant(term.at)} />
     </>
   )
 
 const creatorName = (props: PaneProps, creator: Subscription['creator']): ReactNode =>
-  creator.kind === 'human' ? (
-    '你'
-  ) : creator.kind === 'system' ? (
-    '系统'
+  creator.kind === 'human' ? null : creator.kind === 'system' ? (
+    ' · 系统订的'
   ) : (
-    <>agent {objectName(props, AGENT_POSTS_SOURCE, '', creator.session)}</>
+    <>
+      {' · '}
+      {objectName(props, AGENT_POSTS_SOURCE, '', creator.session)}
+      {' 订的'}
+    </>
   )
 
 function MineRow({
@@ -221,7 +226,14 @@ function MineRow({
         <div className="notification-subscriptions-facts">
           <span className="notification-subscriptions-name">{named}</span>
           <span className="notification-subscriptions-quiet">
-            {scopeName(props, item)} · {LEVEL_WORDS[item.level]} · {termText(item.term)} ·{' '}
+            {item.scope.kind === 'all' ? null : (
+              <>
+                {scopeName(props, item)}
+                {' · '}
+              </>
+            )}
+            {MINE_LEVEL[item.level]}
+            {termText(item.term)}
             {creatorName(props, item.creator)}
             {item.note === null ? null : ` · ${item.note}`}
           </span>
@@ -269,10 +281,8 @@ function Subscriptions({
           </Section>
         )
       })}
-      <Section id="notification-subscriptions-mine" title="你的订阅">
-        {mine.length === 0 ? (
-          <p className="notification-subscriptions-quiet">还没有订阅</p>
-        ) : (
+      {mine.length === 0 ? null : (
+        <Section id="notification-subscriptions-mine" title="你的订阅">
           <ul className="notification-subscriptions-list">
             {mine.map(item => (
               <MineRow
@@ -284,8 +294,8 @@ function Subscriptions({
               />
             ))}
           </ul>
-        )}
-      </Section>
+        </Section>
+      )}
     </div>
   )
 }

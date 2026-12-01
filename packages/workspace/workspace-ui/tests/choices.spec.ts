@@ -115,11 +115,11 @@ describe('the instances a tenant can work in', () => {
     })
     expect(await client({ outcome: 'odd' }).choices.list(TENANT)).toEqual({
       kind: 'unavailable',
-      reason: 'odd',
+      reason: '原因不明',
     })
     expect(await client('throw').choices.list(TENANT)).toEqual({
       kind: 'unavailable',
-      reason: '没有送达',
+      reason: '连不上服务',
     })
   })
 
@@ -127,7 +127,7 @@ describe('the instances a tenant can work in', () => {
     const { asked, choices } = client(listed)
     expect(await choices.list('not a tenant')).toEqual({
       kind: 'unavailable',
-      reason: '租户读不懂',
+      reason: '读不出当前账户',
     })
     expect(asked).toEqual([])
   })

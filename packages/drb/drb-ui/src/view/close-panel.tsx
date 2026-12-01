@@ -2,7 +2,7 @@ import type { DrbImpactBody, DrbProtocol } from '@omne-harness/drb-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { Checkbox, ImpactPanel, InlineNotice, Label, LoadingState } from '@omne-harness/ui-kit'
-import { useEffect, useState, type JSX } from 'react'
+import { Fragment, useEffect, useState, type JSX } from 'react'
 import { readOnce, UNREADABLE_TEXT, type Reading } from '../model/reading.ts'
 import { refusalText, type SessionNaming } from '../model/words.ts'
 
@@ -26,16 +26,27 @@ export type ClosePanelProps = Readonly<{
   onCancel: () => void
 }>
 
-const lines = (items: readonly string[], empty: string) =>
-  items.length === 0 ? (
-    <p>{empty}</p>
-  ) : (
+const lines = (items: readonly string[]) =>
+  items.length === 0 ? null : (
     <ul>
-      {items.map(item => (
-        <li key={item}>{item}</li>
+      {items.map((item, at) => (
+        <li key={at}>{item}</li>
       ))}
     </ul>
   )
+
+/** The groups an action changes, each only when it has something: none changed says nothing. */
+function affectedOf(groups: readonly (readonly [string, readonly string[]])[]) {
+  const some = groups.filter(([, items]) => items.length > 0)
+  return some.length === 0
+    ? null
+    : some.map(([title, items]) => (
+        <Fragment key={title}>
+          <p>{title}</p>
+          {lines(items)}
+        </Fragment>
+      ))
+}
 
 /** The impact is read first; the person confirms on its basis. When it changed meanwhile, the new impact replaces it. */
 export function ClosePanel(props: ClosePanelProps): JSX.Element {
@@ -66,9 +77,8 @@ export function ClosePanel(props: ClosePanelProps): JSX.Element {
         setRound(value => value + 1)
       } else if (answer.outcome === 'invalid' || answer.outcome === 'not-found')
         setError(refusalText(answer.body))
-      else if (answer.outcome === 'unknown')
-        setError('不知道生效了没有：关掉之后看它的状态，不要换一个依据再确认。')
-      else setError('这次没有生效：服务端暂时取不到依据。')
+      else if (answer.outcome === 'unknown') setError('不知道成没成：关掉之后看它的状态再决定。')
+      else setError('这次没有成：服务暂时不可用，稍后再试。')
     } catch {
       setError('请求没有发出。')
     } finally {
@@ -90,22 +100,17 @@ export function ClosePanel(props: ClosePanelProps): JSX.Element {
       {...(read === null
         ? {}
         : {
-            affected: (
-              <>
-                <p>在用它的会话</p>
-                {lines(read.impact.users.map(props.say), '没有。')}
-                <p>订了它的</p>
-                {lines(read.impact.subscribers, '没有。')}
-                <p>打算用它的日程</p>
-                {lines(read.impact.schedules, '没有。')}
-              </>
-            ),
-            kept: lines(read.stays, '没有写明。'),
-            unfinished: lines(read.impact.unsettled, '没有没收场的操作。'),
+            affected: affectedOf([
+              ['在用它的会话', read.impact.users.map(props.say)],
+              ['订了它的', read.impact.subscribers],
+              ['打算用它的日程', read.impact.schedules],
+            ]),
+            kept: lines(read.stays),
+            unfinished: lines(read.impact.unsettled),
           })}
       error={error === null ? undefined : <InlineNotice tone="caution">{error}</InlineNotice>}
     >
-      {impact.kind === 'reading' ? <LoadingState label="读取影响" /> : null}
+      {impact.kind === 'reading' ? <LoadingState label="正在读取影响" /> : null}
       {impact.kind === 'unreadable' ? (
         <InlineNotice tone="caution">{`读不出影响：${UNREADABLE_TEXT[impact.reason]}`}</InlineNotice>
       ) : null}

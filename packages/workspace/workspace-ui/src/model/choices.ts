@@ -66,7 +66,7 @@ export function createWorkspaceChoices(client: Client): WorkspaceChoices & { tou
     },
     async list(tenant) {
       const owner = readTenantText(tenant)
-      if (owner === undefined) return unavailable('租户读不懂')
+      if (owner === undefined) return unavailable('读不出当前账户')
       try {
         const listed = await client.list({ tenant: owner })
         if (listed.outcome !== 'succeeded') return unavailable(readRefusal(listed.outcome))
@@ -78,7 +78,7 @@ export function createWorkspaceChoices(client: Client): WorkspaceChoices & { tou
         }
         return { kind: 'listed', choices: named(choices) }
       } catch {
-        return unavailable('没有送达')
+        return unavailable('连不上服务')
       }
     },
   }

@@ -48,5 +48,5 @@ it('draws the widget and the presentation another module brings once the layout 
   )
   expect(
     document.querySelector('.usage-card[data-widget="example.weekdays"]')?.textContent,
-  ).toContain('这张卡片不可用')
+  ).toContain('这张卡片现在用不了')
 })

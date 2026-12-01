@@ -68,7 +68,7 @@ class CardBoundary extends Component<
   }
   override render(): ReactNode {
     return this.state.failed ? (
-      <InlineNotice tone="danger">这张卡片出错了，别的卡片不受影响。</InlineNotice>
+      <InlineNotice tone="danger">这张卡片出错了。</InlineNotice>
     ) : (
       this.props.children
     )
@@ -104,7 +104,7 @@ function PresentationChoice({
           value={value ?? DEFAULT_PRESENTATION}
           onValueChange={picked => onChange(picked === DEFAULT_PRESENTATION ? null : picked)}
         >
-          <DropdownMenuRadioItem value={DEFAULT_PRESENTATION}>缺省</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value={DEFAULT_PRESENTATION}>默认</DropdownMenuRadioItem>
           {entries.map(entry => (
             <DropdownMenuRadioItem key={entry.id} value={entry.id}>
               {entry.label ?? entry.id}
@@ -221,7 +221,7 @@ function CardSlot({
         />
       ) : null}
       {missing ? (
-        <CardNote onDrop={item.remove}>这张卡片不可用：带来它的模块不在了。</CardNote>
+        <CardNote onDrop={item.remove}>这张卡片现在用不了：提供它的功能已不在。</CardNote>
       ) : (
         <ItemContext.Provider value={item}>
           <CardBoundary>{entry.node}</CardBoundary>
@@ -259,11 +259,11 @@ function EditBar({
       )}
       <InlineConfirm
         tone="default"
-        confirmLabel="恢复缺省"
-        consequence="你摆的卡片、宽度与画法都会丢掉，回到缺省。"
+        confirmLabel="恢复默认"
+        consequence="你摆的卡片、宽度与画法都会丢掉，回到默认。"
         onConfirm={() => save(undefined)}
       >
-        恢复缺省
+        恢复默认
       </InlineConfirm>
     </footer>
   )
@@ -303,8 +303,6 @@ function keysOf(layout: Layout): readonly string[] {
     return `${item.widget}#${String(count)}`
   })
 }
-
-export const USAGE_PAGE_DESCRIPTION = '这个租户用掉的 token、费用、模型请求与工具执行，按时间段看。'
 
 export function Panel({
   shell,
@@ -396,7 +394,7 @@ export function Panel({
     <PanelContext.Provider value={panel}>
       {position === 'tenant' ? (
         <PageColumn className="usage-panel" {...own}>
-          <PageHeader title="用量" description={USAGE_PAGE_DESCRIPTION} actions={bar} />
+          <PageHeader title="用量" actions={bar} />
           {cards}
         </PageColumn>
       ) : (

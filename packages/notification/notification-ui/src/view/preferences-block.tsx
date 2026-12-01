@@ -41,7 +41,7 @@ export function PreferencesBlock(props: PreferencesBlockProps): JSX.Element {
       {...notificationPreferences.props}
     >
       <RailPane
-        label="订阅与提醒的三格"
+        label="订阅、提醒与去处"
         selected={shown}
         onSelect={id => setShown(id as Pane)}
         railData={notificationPreferencesTabs.props}

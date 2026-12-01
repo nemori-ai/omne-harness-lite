@@ -67,15 +67,15 @@ describe('the picker of the session whose posts a person subscribes to', () => {
     expect(screen.queryByRole('radio')).toBeNull()
   })
 
-  it('names the session picked, by its id until the list answers and when the list does not have it', async () => {
+  it('names the session picked once the list answers, never by its id', async () => {
     const known = drawn(LISTED, 'ses_1')
-    expect(known.container.textContent).toBe('ses_1')
+    expect(known.container.textContent).toBe('')
     await settle()
     expect(known.container.textContent).toBe('写日报的')
     cleanup()
     const gone = drawn(LISTED, 'ses_9')
     await settle()
-    expect(gone.container.textContent).toBe('ses_9')
+    expect(gone.container.textContent).toBe('已不在的会话')
     expect(gone.picks).toEqual([])
   })
 
@@ -86,9 +86,9 @@ describe('the picker of the session whose posts a person subscribes to', () => {
     expect(screen.getByText('连不上服务端，读不到会话。')).toBeTruthy()
   })
 
-  it('without the session interface it draws no way to pick, and names a picked session by its id', async () => {
+  it('without the session interface it draws no way to pick, and names a picked session only as a session', async () => {
     expect(drawn(undefined, null).container.textContent).toBe('')
     cleanup()
-    expect(drawn(undefined, 'ses_1').container.textContent).toBe('ses_1')
+    expect(drawn(undefined, 'ses_1').container.textContent).toBe('一个会话')
   })
 })

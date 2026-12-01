@@ -424,8 +424,8 @@ describe('one write, the same way for every kind', () => {
       '这样设不能用：two batches have one name',
     )
     expect(said(strategy, reason('not-usable', ''))).toBe('这样设不能用')
-    expect(said(strategy, reason('unknown-kind', ''))).toBe('这一种策略现在不可用')
-    expect(said(strategy, reason('request', ''))).toBe('这个值服务端不收')
+    expect(said(strategy, reason('unknown-kind', ''))).toBe('这种提醒方式现在不可用')
+    expect(said(strategy, reason('request', ''))).toBe('这个值不能用')
     expect(said(add, reason('address'))).toBe('这个渠道不收这样的地址')
     expect(said(change, { outcome: 'not-found' })).toBe('这个去处已经不在了')
     expect(said(remove, { outcome: 'not-writable' })).toBe('这个去处不能删')
@@ -688,8 +688,8 @@ describe('what the machine keeps to itself', () => {
       body: { reason: value, why },
     })
     expect(said(strategy, reason('not-usable'))).toBe('这样设不能用')
-    expect(said(strategy, reason('unknown-kind', 'x'))).toBe('这一种策略现在不可用')
-    expect(said(set, reason('denied'))).toBe('这个值服务端不收')
-    expect(said(set, reason(''))).toBe('这个值服务端不收')
+    expect(said(strategy, reason('unknown-kind', 'x'))).toBe('这种提醒方式现在不可用')
+    expect(said(set, reason('denied'))).toBe('这个值不能用')
+    expect(said(set, reason(''))).toBe('这个值不能用')
   })
 })

@@ -17,9 +17,9 @@ export type Loaded<T> =
 export const TENANT_UNREADABLE = 'tenant-unreadable'
 
 const REFUSALS: Readonly<Partial<Record<string, string>>> = {
-  [TENANT_UNREADABLE]: '外壳给的租户读不懂。',
+  [TENANT_UNREADABLE]: '读不出当前账户，这一页打不开。重新登录再试。',
   denied: '没有权限，或登录已失效。',
-  'basis-unavailable': '服务端暂时读不出用量，稍后再试。',
+  'basis-unavailable': '用量暂时读不出，稍后再试。',
   'not-found': '没有这个会话。',
   invalid: '这次查询的条件不对。',
   limited: '这段时间的数据太多，换一个短一些的时间段。',
@@ -28,7 +28,7 @@ const REFUSALS: Readonly<Partial<Record<string, string>>> = {
   uncertain: '结果不确定，稍后刷新。',
 }
 
-/** A refusal in words; an outcome outside the protocol is said plainly, its name kept for the detail. */
+/** A refusal in words; an outcome outside the protocol is said plainly. */
 export const refusalOf = (outcome: string): string => REFUSALS[outcome] ?? '读取没有成功。'
 
 export const refused = (outcome: string): Loaded<never> => ({

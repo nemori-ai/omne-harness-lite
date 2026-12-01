@@ -199,7 +199,7 @@ describe('the commands of a person', () => {
     await driver.command(PAUSE)
     expect(namesOf(calls)).toEqual(['command-goal', 'read-goal'])
     expect(driver.getState()).toMatchObject({
-      notice: '会话已经换了一个目标，面板重读了。',
+      notice: '会话已经换了一个目标，现在显示的是新的。',
       goal: { state: { generation: 2 } },
     })
   })
@@ -214,17 +214,17 @@ describe('the commands of a person', () => {
     await driver.command(PAUSE)
     expect(namesOf(calls)).toEqual(['command-goal', 'read-goal'])
     expect(driver.getState()).toMatchObject({
-      notice: '结果不知道。面板重读了目标，以读到的为准。',
+      notice: '不知道改没改上，已重新读取，以现在显示的为准。',
       goal: { state: { status: 'paused' } },
     })
   })
 
   it.each([
     [{ outcome: 'denied' }, '你现在不能对这个会话的目标做这件事。'],
-    [{ outcome: 'basis-unavailable' }, '服务端现在答不了，目标没有变。'],
-    [new Error('offline'), '没有送到服务端，目标没有变。'],
+    [{ outcome: 'basis-unavailable' }, '服务暂时不可用，目标没有变。'],
+    [new Error('offline'), '没有发出去，目标没有变。'],
     [{ outcome: 'not-found' }, '找不到这个会话。'],
-    [{ outcome: 'protocol-rejected' }, '服务端不认这次请求，目标没有变。'],
+    [{ outcome: 'protocol-rejected' }, '这一页与服务的版本对不上，目标没有变。'],
   ] as const)('says what happened and leaves the goal as shown: %#', async (answer, notice) => {
     const { driver, script } = await shown()
     script.command = answer
@@ -326,7 +326,7 @@ describe('a direct edit', () => {
     script.query = { outcome: 'basis-unavailable' }
     expect(await driver.revise(CHANGES)).toBe(false)
     expect(namesOf(calls)).toEqual(['write-goal', 'query-write-goal', 'read-goal'])
-    expect(driver.getState().notice).toBe('结果不知道。面板重读了目标，以读到的为准。')
+    expect(driver.getState().notice).toBe('不知道改没改上，已重新读取，以现在显示的为准。')
   })
 
   it('is not sent while no goal is shown, while another thing is under way, or when it cannot be carried', async () => {
@@ -436,10 +436,10 @@ describe('the decision model a session chose for itself', () => {
     expect(driver.getState()).toMatchObject({ busy: null, notice: '这个型号不在可选的里面。' })
     judge.choose = { outcome: 'basis-unavailable' }
     await driver.chooseJudge('typesafe/jev-1.14')
-    expect(driver.getState().notice).toBe('服务端现在答不了，目标没有变。')
+    expect(driver.getState().notice).toBe('服务暂时不可用，目标没有变。')
     judge.choose = { outcome: 'unknown' }
     await driver.chooseJudge('typesafe/jev-1.14')
-    expect(driver.getState().notice).toBe('结果不知道。面板重读了目标，以读到的为准。')
+    expect(driver.getState().notice).toBe('不知道改没改上，已重新读取，以现在显示的为准。')
     judge.calls.length = 0
     script.command = new Promise(() => {}) as never
     void driver.command(PAUSE)

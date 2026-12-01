@@ -40,13 +40,13 @@ const INITIAL: PanelState = {
   notice: null,
   issues: [],
 }
-const UNSENT = '没有送到服务端，目标没有变。'
-const UNKNOWN = '结果不知道。面板重读了目标，以读到的为准。'
+const UNSENT = '没有发出去，目标没有变。'
+const UNKNOWN = '不知道改没改上，已重新读取，以现在显示的为准。'
 const WORDS: Readonly<Record<string, string>> = {
   denied: '你现在不能对这个会话的目标做这件事。',
   'not-found': '找不到这个会话。',
-  'basis-unavailable': '服务端现在答不了，目标没有变。',
-  'protocol-rejected': '服务端不认这次请求，目标没有变。',
+  'basis-unavailable': '服务暂时不可用，目标没有变。',
+  'protocol-rejected': '这一页与服务的版本对不上，目标没有变。',
 }
 
 const timeout: Schedule = (delayMs, run) => {

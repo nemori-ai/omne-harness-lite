@@ -81,7 +81,7 @@ describe('the reads of the usage protocol within one refresh', () => {
     ]
     expect(outcomes.map(refusalOf)).toEqual([
       '没有权限，或登录已失效。',
-      '服务端暂时读不出用量，稍后再试。',
+      '用量暂时读不出，稍后再试。',
       '没有这个会话。',
       '这次查询的条件不对。',
       '这段时间的数据太多，换一个短一些的时间段。',
@@ -102,7 +102,7 @@ describe('the reads of the usage protocol within one refresh', () => {
     const unreadable = {
       kind: 'refused',
       outcome: 'tenant-unreadable',
-      text: '外壳给的租户读不懂。',
+      text: '读不出当前账户，这一页打不开。重新登录再试。',
     }
     expect(await reads.query('not a tenant', shape([]))).toEqual(unreadable)
     expect(await reads.occupancy('not a tenant', 's1')).toEqual(unreadable)

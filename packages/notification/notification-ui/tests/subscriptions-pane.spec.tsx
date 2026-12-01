@@ -83,8 +83,10 @@ describe('the pane of subscriptions', () => {
     expect(levelOf('类型 done的强度')).toBe('弱')
     expect(levelOf('类型 waiting的强度')).toBe('不收')
     expect(screen.queryByRole('group', { name: '类型 agents-only的强度' })).toBeNull()
-    expect(screen.getAllByText('缺省')).toHaveLength(1)
-    expect(screen.getByRole('button', { name: '类型 waiting回到缺省' })).toBeTruthy()
+    expect(screen.queryByText('缺省')).toBeNull()
+    expect(
+      screen.getAllByRole('button', { name: /恢复默认$/ }).map(b => b.getAttribute('aria-label')),
+    ).toEqual(['类型 waiting恢复默认'])
   })
 
   it('changing the level of a type sends it, the control waits, and it stays when it succeeds', async () => {
@@ -121,18 +123,18 @@ describe('the pane of subscriptions', () => {
 
   it('back to the default removes the subscription to all of the type', async () => {
     const fake = await shown([subscription('waiting', ALL, 'off')])
-    fireEvent.click(screen.getByRole('button', { name: '类型 waiting回到缺省' }))
+    fireEvent.click(screen.getByRole('button', { name: '类型 waiting恢复默认' }))
     const call = await fake.next('remove-subscription')
     expect(call.body).toEqual({ ...target, source: 'demo.things', type: 'waiting', scope: ALL })
     call.answer(ok({}))
     await settle()
     expect(levelOf('类型 waiting的强度')).toBe('强')
-    expect(screen.getAllByText('缺省')).toHaveLength(2)
+    expect(screen.queryAllByRole('button', { name: /恢复默认$/ })).toHaveLength(0)
   })
 
   it('when back to the default fails, the row says why and the level stays the chosen one', async () => {
     const fake = await shown([subscription('waiting', ALL, 'off')])
-    fireEvent.click(screen.getByRole('button', { name: '类型 waiting回到缺省' }))
+    fireEvent.click(screen.getByRole('button', { name: '类型 waiting恢复默认' }))
     ;(await fake.next('remove-subscription')).answer(denied)
     await settle()
     expect(levelOf('类型 waiting的强度')).toBe('不收')
@@ -211,9 +213,9 @@ describe('the pane of subscriptions', () => {
       ),
     ].map(row => row.textContent)
     expect(rows).toEqual([
-      '演示的来源 · 类型 done全部 · 强 · 一直 · 你 · 要紧',
-      '演示的来源 · 类型 done以 ses_ 开头 · 弱 · 一次 · agent 「ses_9」',
-      '演示的来源 · 类型 waiting「x」 · 不收 · 一直 · 系统已过期',
+      '演示的来源 · 类型 done强通知 · 要紧',
+      '演示的来源 · 类型 done以 ses_ 开头 · 弱通知 · 只提醒一次 · 「ses_9」 订的',
+      '演示的来源 · 类型 waiting「x」 · 不收 · 系统订的已过期',
     ])
   })
 
@@ -252,8 +254,9 @@ describe('the pane of subscriptions', () => {
     expect(screen.getAllByRole('group')).toHaveLength(2)
   })
 
-  it('with no subscriptions it says so', async () => {
+  it('with no subscriptions there is no section for them', async () => {
     await shown()
-    expect(screen.getByText('还没有订阅')).toBeTruthy()
+    expect(screen.queryByText('你的订阅')).toBeNull()
+    expect(screen.queryByText('还没有订阅')).toBeNull()
   })
 })

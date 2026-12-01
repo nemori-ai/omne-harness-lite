@@ -14,15 +14,7 @@ import {
   type HistoryRow,
 } from '../model/jobs.ts'
 import { READING, readOnce, useReading, type Answer, type Reading } from '../model/reading.ts'
-import {
-  calendarText,
-  localText,
-  sameBasis,
-  unplannedText,
-  type ScheduleCard,
-  type Succeeded,
-  type Upcoming,
-} from '../model/words.ts'
+import { localText, unplannedText, type ScheduleCard, type Succeeded } from '../model/words.ts'
 import { scheduleHappened, scheduleRun, scheduleUpcoming } from '../parts.ts'
 import { shown } from './shown.ts'
 import type { OpenedJob } from './job-detail.tsx'
@@ -71,46 +63,55 @@ export type RunsProps = Readonly<{
   reasons: readonly string[] | undefined
   /** The control of the schedule once its record is read: one not in effect has no planned times. */
   control: ScheduleCard['control'] | undefined
-  blocked: Upcoming | undefined
   count: number
   round: number
   onOpen: (row: OpenedJob) => void
 }>
 
-/** The runs of one schedule: a notice when it is blocked, the next times as planned, then what happened, newest first. */
-export function ScheduleRuns(props: RunsProps): JSX.Element {
-  const { preview, rereadPreview, reasons, control, count } = props
+/** The runs of one schedule: a blocked notice, the next times, what happened; a part with nothing in it is not drawn. */
+export function ScheduleRuns(props: RunsProps): JSX.Element | null {
+  const { client, tenant, schedule, round, preview, rereadPreview, reasons, control, count } = props
+  const readPage: ReadPage = (cursor, signal) =>
+    client['list-jobs'](
+      { tenant, schedule, cursor, limit: PAGE_LIMIT },
+      signal === undefined ? {} : { signal },
+    )
+  const [first, reread] = useReading<Page>(schedule, signal => readPage(null, signal), round)
   const unplanned = control === undefined ? undefined : unplannedText(control)
-  const basis = preview.kind === 'read' ? preview.value.upcoming[0] : undefined
-  const basisText = basis === undefined ? undefined : calendarText(basis)
   const room: CSSProperties =
     preview.kind === 'reading'
       ? { minBlockSize: `calc(${count} * (1lh + var(--spacing)) - var(--spacing))` }
       : {}
+  const blocked = reasons !== undefined && reasons.length > 0
+  const noUpcoming =
+    unplanned === undefined && preview.kind === 'read' && preview.value.upcoming.length === 0
+  const noneHappened = first.kind === 'read' && first.value.items.length === 0
+  if (!blocked && noUpcoming && noneHappened) return null
   return (
     <Section id="schedule-runs" title="执行">
       {reasons !== undefined && reasons.length > 0 && (
         <InlineNotice tone="caution">{blockedText(reasons)}</InlineNotice>
       )}
-      <h3 className="schedule-runs-heading">
-        接下来
-        {unplanned === undefined && (
-          <span className="schedule-runs-aside">
-            {basisText === undefined ? '' : `按 ${basisText}；`}到点时按当时的定义重新核
-          </span>
-        )}
-      </h3>
-      {unplanned === undefined ? (
-        <div style={room}>
-          <ReadBlock read={shown(preview, previewRefusal)} onRetry={rereadPreview}>
-            {value => <UpcomingList preview={value} />}
-          </ReadBlock>
-        </div>
-      ) : (
-        <p className="schedule-note">{unplanned}</p>
+      {noUpcoming ? null : (
+        <>
+          <h3 className="schedule-runs-heading">接下来</h3>
+          {unplanned === undefined ? (
+            <div style={room}>
+              <ReadBlock read={shown(preview, previewRefusal)} onRetry={rereadPreview}>
+                {value => <UpcomingList preview={value} />}
+              </ReadBlock>
+            </div>
+          ) : (
+            <p className="schedule-note">{unplanned}</p>
+          )}
+        </>
       )}
-      <h3 className="schedule-runs-heading">已发生</h3>
-      <Happened {...props} />
+      {noneHappened ? null : (
+        <>
+          <h3 className="schedule-runs-heading">已发生</h3>
+          <Happened first={first} reread={reread} readPage={readPage} onOpen={props.onOpen} />
+        </>
+      )}
     </Section>
   )
 }
@@ -118,30 +119,15 @@ export function ScheduleRuns(props: RunsProps): JSX.Element {
 function previewRefusal(outcome: string): string {
   if (outcome === 'not-visible') return '看不到这条日程。'
   if (outcome === 'unsupported') return '当前日历答不了接下来几次。'
-  return '服务端不认这次预览请求。'
-}
-
-function Time({ item, basis }: Readonly<{ item: Upcoming; basis: Upcoming }>): JSX.Element {
-  const calendar = sameBasis(item, basis) ? undefined : calendarText(item)
-  return (
-    <>
-      {localText(item.local)}
-      {calendar !== undefined && <span className="schedule-calendar">（{calendar}）</span>}
-    </>
-  )
+  return '接下来几次现在算不出。'
 }
 
 function UpcomingList({ preview }: Readonly<{ preview: Preview }>): JSX.Element {
-  const [basis] = preview.upcoming
-  if (basis === undefined) return <p className="schedule-note">没有接下来的时间。</p>
   return (
     <>
       <ol className="schedule-upcoming" aria-label="时间表" {...scheduleUpcoming.props}>
         {preview.upcoming.map(item => (
-          <li key={encodeInstant(item.at)}>
-            <Time item={item} basis={basis} />
-            <span className="schedule-run-word">计划中</span>
-          </li>
+          <li key={encodeInstant(item.at)}>{localText(item.local)}</li>
         ))}
       </ol>
       {!preview.complete && <p className="schedule-note">只列出了能确定的几次。</p>}
@@ -150,20 +136,23 @@ function UpcomingList({ preview }: Readonly<{ preview: Preview }>): JSX.Element 
 }
 
 /** What happened, newest first: the first page on open and on each change, earlier ones once the end is in view. */
-function Happened({ client, tenant, schedule, round, blocked, onOpen }: RunsProps): JSX.Element {
-  const readPage: ReadPage = (cursor, signal) =>
-    client['list-jobs'](
-      { tenant, schedule, cursor, limit: PAGE_LIMIT },
-      signal === undefined ? {} : { signal },
-    )
-  const [first, reread] = useReading<Page>(schedule, signal => readPage(null, signal), round)
+function Happened({
+  first,
+  reread,
+  readPage,
+  onOpen,
+}: Readonly<{
+  first: Reading<Page>
+  reread: () => void
+  readPage: ReadPage
+  onOpen: RunsProps['onOpen']
+}>): JSX.Element {
   const earlier = useEarlier(readPage, first)
   return (
     <ReadBlock read={shown(first, () => '看不到这条日程。')} onRetry={reread}>
       {page => {
         const pages = [page, ...earlier.pages]
         const items = pages.flatMap(each => each.items)
-        if (items.length === 0) return <p className="schedule-note">{quietText(blocked)}</p>
         const { tail } = earlier
         return (
           <>
@@ -214,11 +203,6 @@ function useEarlier(readPage: ReadPage, first: Reading<Page>) {
   return { pages, tail, ask }
 }
 
-function quietText(blocked: Upcoming | undefined): string {
-  if (blocked === undefined) return '还没有到点。'
-  return `${localText(blocked.local)} 这一次受阻；接上之后，受阻的这一段按漏过处理。`
-}
-
 function RunRow({
   row,
   onOpen,
@@ -242,7 +226,7 @@ function RunRow({
   const body = (
     <>
       <span className="schedule-run-time">{shown.time}</span>
-      <JobWord word={shown.word} />
+      {shown.word === undefined ? null : <JobWord word={shown.word} />}
       <span className="schedule-run-fact">{shown.fact}</span>
     </>
   )

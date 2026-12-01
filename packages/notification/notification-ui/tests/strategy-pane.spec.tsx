@@ -303,10 +303,10 @@ describe('the pane of reminders', () => {
 
   it('going back to the default sends no choice, and is offered only while one is chosen', async () => {
     const fake = await opened()
-    fireEvent.click(screen.getByRole('button', { name: '改回缺省' }))
+    fireEvent.click(screen.getByRole('button', { name: '改回默认' }))
     ;(await sent(fake, null)).answer(ok(strategyBody()))
     await settle()
-    expect(screen.queryByRole('button', { name: '改回缺省' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '改回默认' })).toBeNull()
   })
 
   it('another kind is read only, with the way back to the default', async () => {
@@ -315,10 +315,8 @@ describe('the pane of reminders', () => {
         effective: { kind: 'demo.other', params: treeOf({}), revision: 2, since: AT },
       }),
     )
-    expect(pane().querySelector('fieldset')?.textContent).toBe(
-      '你选的是另一种策略：demo.other，这里不能改',
-    )
-    expect(screen.getByRole('button', { name: '改回缺省' })).toBeTruthy()
+    expect(pane().querySelector('fieldset')?.textContent).toBe('你在用另一种提醒方式，这里改不了。')
+    expect(screen.getByRole('button', { name: '改回默认' })).toBeTruthy()
     expect(screen.queryByRole('group', { name: '强通知怎样来' })).toBeNull()
   })
 
@@ -328,7 +326,7 @@ describe('the pane of reminders', () => {
         failure: { kind: 'notification.tiered', reason: '时区读不到', at: AT },
       }),
     )
-    expect(alerts()).toEqual(['你选的策略这一次答不出，照缺省提醒：时区读不到'])
+    expect(alerts()).toEqual(['你选的提醒方式这次没算出来，先按默认提醒：时区读不到'])
   })
 
   it('assignments are listed and one can be removed', async () => {

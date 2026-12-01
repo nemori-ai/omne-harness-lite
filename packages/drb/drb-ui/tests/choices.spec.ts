@@ -30,11 +30,11 @@ it('a list it cannot read is said with why, never as no DRBs', async () => {
   const away = scriptedClient({ list: () => ({ outcome: 'unavailable' }) })
   expect(await createDrbChoices(away.client).list(TENANT)).toEqual({
     kind: 'unavailable',
-    reason: '连不上服务端。',
+    reason: '连不上服务。',
   })
   expect(await createDrbChoices(away.client).list('not a tenant')).toEqual({
     kind: 'unavailable',
-    reason: '读不懂当前的租户。',
+    reason: '读不出当前账户。',
   })
 })
 
