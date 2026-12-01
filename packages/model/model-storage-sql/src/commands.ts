@@ -50,20 +50,14 @@ function assertScanPage(limits: ModelCommandsCoreOptions<unknown>['limits']): vo
     throw new RangeError(`scanPageCalls is above the model.pending page of ${PENDING_PAGE_MAX}`)
 }
 
-function parsedNow(clock: SqlModelCommandsOptions<unknown>['clock']): number {
-  try {
-    return Date.parse(clock.now())
-  } catch {
-    return Number.NaN
-  }
-}
-
 function millisOf(clock: SqlModelCommandsOptions<unknown>['clock']): () => number {
   return () => {
-    const at = parsedNow(clock)
-    return Number.isFinite(at)
-      ? at
-      : /* wall-clock: operation-timing -- Age the unlisted request chunks when the model clock gives no instant. */ Date.now()
+    try {
+      const at = Date.parse(clock.now())
+      return Number.isFinite(at) ? at : Date.now()
+    } catch {
+      return Date.now()
+    }
   }
 }
 

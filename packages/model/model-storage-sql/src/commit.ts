@@ -64,7 +64,7 @@ import {
 import { AdmittedBodies, refOf, type AdmittedBody } from './admitted-bodies.ts'
 import { callViewOf, type CallViewBounds } from './call-view.ts'
 import { chunkDigest, discardBody, putChunk, writeBody } from './body-facts.ts'
-import { RequestBodies, type BodyLimits, type RequestPiece } from './request-body.ts'
+import { requestChunks, StoredChunks, type RequestPiece } from './request-body.ts'
 import { DISPATCH_FACT_KEPT_COLUMNS, dispatchFactRows } from './dispatch-facts.ts'
 import { DISPATCH_FACT_WRITTEN } from './fact-effort-schema.ts'
 import { insert, updateCells, upsertRows } from './rows.ts'
@@ -590,11 +590,7 @@ const generationsKey = (domain: DomainRef, operation: ModelOperationId): string 
     operation,
   ])
 
-const bodyLimits = (options: SqlModelStorageOptions): BodyLimits => ({
-  bytes: options.limits.requestChunkBytes,
-  graceMs: options.limits.requestChunkGraceMs ?? DEFAULT_REQUEST_CHUNK_GRACE_MS,
-  clock: options.clock ?? Date.now,
-})
+const sweepTimes = (at: number, grace: number) => ({ at, staleBefore: Math.max(0, at - grace) })
 
 const releasedBy = (tenant: string, staged: Staged) =>
   stagedCall(staged)?.request === null ? { tenant, call: stagedCallId(staged) } : null
@@ -607,7 +603,9 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
   const generations = new Generations()
   const swept = new Set<string>()
   const admittedBodies = new AdmittedBodies()
-  const bodies = new RequestBodies(bodyLimits(options), chunkDigest)
+  const storedChunks = new StoredChunks()
+  const now = options.clock ?? Date.now
+  const grace = limits.requestChunkGraceMs ?? DEFAULT_REQUEST_CHUNK_GRACE_MS
   let current: Attempt | null = null
 
   const active = (): Attempt => {
@@ -709,18 +707,33 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     // Before a tenant's first admission in this process, delete the chunk lists no call owns: one
     // process writes the database, so none is in flight. A sweep that did not commit runs again.
     const sweep = !swept.has(tenant)
-    const { uploads, manifest } = bodies.plan(tenant, admitted, sweep)
-    const total = manifest.chunks.length
-    const written =
-      uploads.length === 0 ? null : await putBody(domain, admitted, total, uploads, sweep)
+    const pieces = requestChunks(admitted.request, limits.requestChunkBytes).map((text, seq) => ({
+      seq,
+      text,
+      chunk: chunkDigest(text),
+    }))
+    const chunks = pieces.map(piece => piece.chunk)
+    const missing = storedChunks.missing(tenant, pieces)
+    const inline = missing.length <= 1
+    const written = inline ? null : await putBody(domain, admitted, pieces.length, missing, sweep)
+    const carried = inline ? missing.map(({ seq, text }) => ({ seq, text })) : []
     const step: Step =
       written !== null
         ? { kind: 'done', failure: written }
-        : await commitFacts(domain, tenant, staged, read, manifest)
-    const committed = step.kind === 'done' && step.failure === null
-    bodies.settled(tenant, manifest.chunks, committed)
-    if (committed) swept.add(tenant)
-    else if (uploads.length > 0)
+        : await commitFacts(domain, tenant, staged, read, {
+            digest: admitted.digest,
+            chunks,
+            carried,
+            sweep: sweep && inline,
+            ...sweepTimes(now(), grace),
+          })
+    if (step.kind === 'done' && step.failure === null) {
+      swept.add(tenant)
+      storedChunks.keep(tenant, chunks)
+      return step
+    }
+    storedChunks.forget(tenant)
+    if (!inline)
       await bodyCommit(domain, tenant, admitted.call, {
         intent: 'body-discard',
         ...refOf(admitted),

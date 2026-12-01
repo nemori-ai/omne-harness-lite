@@ -213,6 +213,7 @@ type ChosenMessage = Readonly<{
   needs: readonly Need[]
 }>
 
+// What a frozen message chose under one policy and one capability: the same choose the same (CX-48).
 const chosenFor = new WeakMap<Message, Readonly<{ key: string; chosen: ChosenMessage }>>()
 
 function chooseMessage(
