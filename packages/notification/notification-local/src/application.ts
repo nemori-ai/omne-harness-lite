@@ -305,7 +305,7 @@ export async function createNotificationLocalApplication(
     catalog: createCatalog({ authority, sources, channels }),
   }
 
-  const demand = createDemand({ store, clock })
+  const demand = createDemand({ store, clock, sources })
   const pulls = pullHostOf({ demand, store, clock, report, sources }, faces.sending, options.ports)
   let closing: Promise<void> | undefined
   await scan()

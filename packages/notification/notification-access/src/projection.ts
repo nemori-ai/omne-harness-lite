@@ -9,7 +9,9 @@ import { encodeInstant, parseInstant, type Instant } from '@omne-harness/utc-ins
 import type {
   CatalogChannel,
   CatalogSource,
+  Cause,
   DestinationView,
+  Filter,
   Marks,
   NotificationSummary,
   StandingEntry,
@@ -20,6 +22,7 @@ import type {
 import type {
   NotificationChannelBody,
   NotificationDestinationBody,
+  NotificationFilterBody,
   NotificationSourceBody,
   NotificationStandingBody,
   NotificationStrategyBody,
@@ -61,6 +64,32 @@ export function marksOf(marks: Marks): NotificationSummaryBody['marks'] {
   }
 }
 
+/** The protocol lists a filter's conditions one per attribute; the domain keys them by attribute. */
+export function filterBodyOf(filter: Filter): NotificationFilterBody {
+  return Object.entries(filter)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([attribute, condition]) =>
+      'equals' in condition
+        ? { attribute, equals: condition.equals }
+        : { attribute, in: [...condition.in] },
+    )
+}
+
+/** Null when one attribute has two conditions: the protocol cannot say which one is meant. */
+export function filterOf(body: NotificationFilterBody): Filter | null {
+  if (new Set(body.map(each => each.attribute)).size !== body.length) return null
+  return Object.fromEntries(body.map(({ attribute, ...condition }) => [attribute, condition]))
+}
+
+const withFilter = (filter: Filter | undefined): { filter?: NotificationFilterBody } =>
+  filter === undefined ? {} : { filter: filterBodyOf(filter) }
+
+function causeOf(cause: Cause): NotificationSummaryBody['cause'] {
+  if (cause.kind !== 'subscription') return cause
+  const { scope, filter, note } = cause
+  return { kind: 'subscription', scope, ...withFilter(filter), note }
+}
+
 export function summaryOf(summary: NotificationSummary): NotificationSummaryBody {
   const { identity, recipient, sequence, type, title, level, cause, acceptedAt, marks, external } =
     summary
@@ -72,7 +101,7 @@ export function summaryOf(summary: NotificationSummary): NotificationSummaryBody
     type,
     title,
     level,
-    cause,
+    cause: causeOf(cause),
     acceptedAt: instantOf(acceptedAt),
     marks: marksOf(marks),
     external,
@@ -97,9 +126,10 @@ function creatorOf(creator: Subscription['creator']): NotificationSubscriptionBo
 }
 
 export function subscriptionOf(subscription: Subscription): NotificationSubscriptionBody {
-  const { term } = subscription
+  const { term, filter, ...rest } = subscription
   return {
-    ...subscription,
+    ...rest,
+    ...withFilter(filter),
     term: term.kind === 'until' ? { kind: 'until', at: instantOf(term.at) } : term,
     creator: creatorOf(subscription.creator),
   }
@@ -124,6 +154,15 @@ export function sourceOf(source: CatalogSource): NotificationSourceBody {
       nameable: [...type.nameable],
       defaults: { person: type.defaults.person, agent: type.defaults.agent },
       external: type.external,
+      ...(type.attributes === undefined
+        ? {}
+        : {
+            attributes: type.attributes.map(({ name, label, atSource }) => ({
+              name,
+              label,
+              atSource,
+            })),
+          }),
     })),
   }
 }

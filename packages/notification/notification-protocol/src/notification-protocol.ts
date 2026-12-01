@@ -49,9 +49,20 @@ const creator = oneOf(
   object({ kind: kind('agent'), session: { rule: text } }),
   object({ kind: kind('system') }),
 )
+const filter = array(
+  oneOf(
+    object({ attribute: { rule: text }, equals: { rule: text } }),
+    object({ attribute: { rule: text }, in: { rule: array(text) } }),
+  ),
+)
 const cause = oneOf(
   object({ kind: kind('named') }),
-  object({ kind: kind('subscription'), scope: { rule: scope }, note: { rule: nullable(text) } }),
+  object({
+    kind: kind('subscription'),
+    scope: { rule: scope },
+    filter: { rule: filter, optional: true, since: 4 },
+    note: { rule: nullable(text) },
+  }),
   object({ kind: kind('type-default') }),
 )
 const sendRef = { source: { rule: text }, event: { rule: text } } as const
@@ -100,6 +111,7 @@ const subscriptionKey = {
   source: { rule: text },
   type: { rule: text },
   scope: { rule: scope },
+  filter: { rule: filter, optional: true, since: 4 },
 } as const
 const subscriptionChange = {
   ...subscriptionKey,
@@ -162,6 +174,13 @@ const eventType = object({
   nameable: { rule: array(recipientKind) },
   defaults: { rule: object({ person: { rule: level }, agent: { rule: level } }) },
   external: { rule: boolean },
+  attributes: {
+    rule: array(
+      object({ name: { rule: text }, label: { rule: text }, atSource: { rule: boolean } }),
+    ),
+    optional: true,
+    since: 4,
+  },
 })
 const source = object({
   name: { rule: text },
@@ -322,7 +341,14 @@ export const notificationProtocol = defineProtocol({
       outcomes: {
         succeeded: ruleCodec(subscription),
         'no-change': ruleCodec(subscription),
-        invalid: invalid('term-in-past', 'not-subscribable', 'scope-does-not-fit'),
+        invalid: ruleCodec(
+          object({
+            reason: {
+              rule: literal('request', 'term-in-past', 'not-subscribable', 'scope-does-not-fit'),
+            },
+            why: { rule: literal('filter-does-not-fit'), optional: true, since: 4 },
+          }),
+        ),
       },
     },
     'remove-subscription': {
@@ -472,3 +498,4 @@ export type NotificationDestinationBody = RuleValue<typeof destination>
 export type NotificationSourceBody = RuleValue<typeof source>
 export type NotificationChannelBody = RuleValue<typeof channel>
 export type NotificationStrategyBody = RuleValue<typeof strategy>
+export type NotificationFilterBody = RuleValue<typeof filter>

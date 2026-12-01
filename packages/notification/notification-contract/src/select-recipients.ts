@@ -1,4 +1,5 @@
 import type { EventTypeFacts } from './declarations.ts'
+import { filterKey } from './filter.ts'
 import {
   filterMatches,
   isLive,
@@ -58,7 +59,10 @@ export type Addressing = Pick<
 function causeOf(named: boolean, subscription: Subscription | null): Cause {
   if (named) return { kind: 'named' }
   if (subscription === null) return { kind: 'type-default' }
-  return { kind: 'subscription', scope: subscription.scope, note: subscription.note }
+  const { scope, filter, note } = subscription
+  return filter === undefined || filterKey(filter) === ''
+    ? { kind: 'subscription', scope, note }
+    : { kind: 'subscription', scope, filter, note }
 }
 
 /** One recipient's answer: selected with a level and a cause, or not selected. */
