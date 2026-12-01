@@ -1,0 +1,289 @@
+// @module-tag slow
+// Starts the release tree: sessions subscribe to a DRB with the DRB tool and hear what is done through it and that it was released.
+import { mkdtempSync, realpathSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import {
+  bindDirectoryPath,
+  type DrbId,
+  type DrbServices,
+  type ResourceKind,
+} from '@omne-harness/drb-contract'
+import { drbKey, putResourceKind } from '@omne-harness/drb-cordis-contract/cordis'
+import { tenantIdSchema } from '@omne-harness/notification-contract'
+import { notificationInboxKey } from '@omne-harness/notification-cordis-contract/cordis'
+import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
+import {
+  historyOf,
+  onReleaseTreeRuns,
+  pollUntil,
+  toolCallsByRequest,
+  toolResults,
+  type ReleaseTree,
+} from '../../support/release-tree.ts'
+
+type Call = Readonly<{ tool: string; command: string; params: Record<string, unknown> }>
+type Message = Readonly<{ role: string; content: unknown; tool_calls?: readonly unknown[] }>
+type Reply = { outcome: string; body: Record<string, unknown> }
+
+const plan = (...steps: readonly (readonly Call[])[]) => `PLAN ${JSON.stringify(steps)} END`
+const textOf = (message: Message): string =>
+  typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
+
+// The model makes the calls of the step it is at: one step for each of its earlier turns with calls.
+const planned = toolCallsByRequest(body => {
+  const { messages } = JSON.parse(body) as { messages: readonly Message[] }
+  const at = messages.findLastIndex(
+    message => message.role === 'user' && /PLAN /u.test(textOf(message)),
+  )
+  const found = at < 0 ? null : /PLAN (.*) END/su.exec(textOf(messages[at]!))?.[1]
+  if (found === null || found === undefined) return []
+  const text =
+    typeof messages[at]!.content === 'string' ? found : (JSON.parse(`"${found}"`) as string)
+  const steps = JSON.parse(text) as readonly (readonly Call[])[]
+  const done = messages
+    .slice(at + 1)
+    .filter(message => message.role === 'assistant' && (message.tool_calls?.length ?? 0) > 0).length
+  return (steps[done] ?? []).map((call, index) => ({
+    id: `call_${String(at)}_${String(done)}_${String(index)}`,
+    tool: call.tool,
+    arguments: JSON.stringify({ command: call.command, intent: 'test call', params: call.params }),
+  }))
+})
+
+const KIND = 'test.directory'
+/** A kind for this test only: a member is a directory on this machine with one operation, write. */
+const directoryKind: ResourceKind = {
+  title: 'Test directory',
+  reference: 'a directory on this machine by its absolute path',
+  resolve: async ref => ({ state: 'found', title: ref.identity, describe: 'a directory' }),
+  availability: async () => ({ state: 'ready' }),
+  operations: async ref => ({
+    state: 'supported',
+    value: [
+      {
+        name: 'write',
+        summary: 'write a new file in this directory',
+        parameters: { type: 'object' },
+        target: { tool: 'Files', command: 'write' },
+        effect: 'internal',
+        bind(input) {
+          const { path, text } = input as { path: string; text: string }
+          const bound = bindDirectoryPath(ref.identity, path)
+          return bound.ok
+            ? { ok: true, arguments: { path: bound.path, text, mode: 'create' } }
+            : { ok: false, reason: bound.reason }
+        },
+      },
+    ],
+  }),
+  changes: async () => ({ state: 'unsupported', reason: 'not in this test' }),
+  contributes: async ref => ({
+    roots: [{ directory: ref.identity, scope: { read: [ref.identity], write: [ref.identity] } }],
+    layer: [],
+  }),
+  settle: async () => ({ state: 'done' }),
+}
+
+const drbCall = (command: string, params: Record<string, unknown>): Call => ({
+  tool: 'DRB',
+  command,
+  params,
+})
+
+async function ok(tree: ReleaseTree, args: readonly string[]): Promise<Reply> {
+  const ran = await tree.cli(args)
+  expect(ran.status, ran.stderr).toBe(0)
+  return JSON.parse(ran.stdout) as Reply
+}
+
+/** A session of the coding definition and its steps: each step is one input whose run ends. */
+async function sessionOf(tree: ReleaseTree) {
+  const created = await ok(tree, ['create-session', '--definition', 'coding'])
+  const session = String(created.body['session'])
+  let runs = 0
+  const step = async (...calls: readonly Call[]) => {
+    await ok(tree, ['send-input', '--session', session, '--text', plan(calls)])
+    runs += 1
+    const entries = await pollUntil(
+      `${String(runs)} runs of ${session} end`,
+      () => historyOf(tree, session),
+      seen => seen.filter(entry => entry.kind === 'run.terminal').length >= runs,
+    )
+    return toolResults(entries).join('\n')
+  }
+  return { session, step }
+}
+
+const askerOf = (tree: ReleaseTree) => {
+  const { tenant, principal } = tree.registrar()
+  return { tenant: drbTenantOf(tenant)!, principal }
+}
+
+/** What a session's agent holds from DRB, oldest first: the identity, the type and the title. */
+async function heard(tree: ReleaseTree, session: string) {
+  const recipient = { kind: 'agent', ref: session } as const
+  const ctx = {
+    tenant: tenantIdSchema.parse(askerOf(tree).tenant),
+    subject: null,
+    actor: { kind: 'agent', recipient },
+  } as const
+  const page = await tree.scope
+    .get(notificationInboxKey)
+    ?.list(ctx, { recipient, filter: 'all', after: null, limit: 50 })
+  if (page?.kind !== 'done') return page?.kind ?? 'absent'
+  return page.value.entries
+    .filter(entry => entry.source === 'drb.drbs')
+    .map(entry => [entry.identity.eventId, entry.type, entry.title])
+}
+
+/** A, subscribed, makes and uses a DRB of one directory; B uses it, and subscribes too when asked; A writes once through it when asked. */
+async function subscribedAndUsing(
+  tree: ReleaseTree,
+  directory: string,
+  then: Readonly<{ writes: boolean; bSubscribes: boolean }>,
+) {
+  putResourceKind(tree.scope, KIND, directoryKind)
+  const a = await sessionOf(tree)
+  const b = await sessionOf(tree)
+  const made = await a.step(
+    drbCall('create', {
+      title: 'poster',
+      purpose: 'a poster for the spring event',
+      scope: '',
+      members: [
+        { ref: { kind: KIND, identity: directory }, role: { name: 'drafts', purpose: 'drafts' } },
+      ],
+      request: 'make-poster',
+      use: true,
+    }),
+  )
+  expect(made).toContain('done DRB create')
+  const services = tree.scope.get(drbKey) as DrbServices
+  const listed = await services.manage.list(askerOf(tree), { state: 'open', text: '', limit: 10 })
+  if (listed.kind !== 'done') throw new Error(JSON.stringify(listed))
+  const id = listed.value[0]!.id
+  expect(await a.step(drbCall('subscribe', {}))).toContain('done DRB subscribe')
+  expect(await b.step(drbCall('use', { drb: id }))).toContain('done DRB use')
+  if (then.bSubscribes)
+    expect(await b.step(drbCall('subscribe', {}))).toContain('done DRB subscribe')
+  if (then.writes) {
+    const write = {
+      operation: 'drafts.write',
+      input: { path: 'a.md', text: 'first' },
+      request: 'w1',
+    }
+    expect(await a.step(drbCall('do', write))).toContain('done DRB do')
+  }
+  return { a: a.session, b: b.session, id, services }
+}
+
+const options = { script: planned, permission: 'bypass-permissions' }
+const operationOf = (id: DrbId, session: string, seq: number) => [
+  `operation:${id}:${String(seq)}`,
+  'drb.operation',
+  `agent（会话 ${session}）做了 m1.write`,
+]
+
+describe('DRB as a source of notification, on the release tree', () => {
+  it(
+    'tells the session subscribed what was done through the DRB, and nothing to a session that only uses it',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const directory = realpathSync(mkdtempSync(join(tmpdir(), 'drb-source-')))
+      const exitCodes = await onReleaseTreeRuns(options, [
+        async tree => {
+          const { a, b, id, services } = await subscribedAndUsing(tree, directory, {
+            writes: true,
+            bSubscribes: false,
+          })
+          const seen = await pollUntil(
+            'the operation reaches A',
+            () => heard(tree, a),
+            all => Array.isArray(all) && all.length >= 1,
+          )
+          const shown = await services.manage.show(askerOf(tree), id)
+          if (shown.kind !== 'done') throw new Error(JSON.stringify(shown))
+          expect([seen, await heard(tree, b), shown.value.subscribers]).toEqual([
+            [operationOf(id, a, 4)],
+            [],
+            { kind: 'read', value: [a] },
+          ])
+        },
+      ])
+      expect(exitCodes).toEqual([0])
+    },
+  )
+
+  it(
+    'closes the DRB once for each subscriber when the process stopped after the release committed and before it was handed, and admits no subscription after',
+    { tags: ['slow'], timeout: 600_000 },
+    async () => {
+      const directory = realpathSync(mkdtempSync(join(tmpdir(), 'drb-close-')))
+      const facts: { a: string; b: string; id: DrbId } = { a: '', b: '', id: '' as DrbId }
+      const exitCodes = await onReleaseTreeRuns(
+        { ...options, withoutRows: run => (run === 1 ? ['drb-notification'] : []) },
+        [
+          async tree => {
+            const { a, b, id } = await subscribedAndUsing(tree, directory, {
+              writes: false,
+              bSubscribes: true,
+            })
+            Object.assign(facts, { a, b, id })
+          },
+          async tree => {
+            const services = tree.scope.get(drbKey) as DrbServices
+            const impact = await services.close.impact(askerOf(tree), facts.id, 'release')
+            if (impact.kind !== 'done') throw new Error(JSON.stringify(impact))
+            const person = { kind: 'person', principal: 'owner' } as const
+            const released = await services.close.release(
+              askerOf(tree),
+              person,
+              facts.id,
+              impact.value.basis,
+            )
+            expect(released.kind).toBe('done')
+            const pending = await services.outbox.pending(askerOf(tree).tenant)
+            expect(pending.kind === 'read' && pending.value.map(item => item.id)).toEqual([
+              `closed:${facts.id}`,
+            ])
+          },
+          async tree => {
+            const services = tree.scope.get(drbKey) as DrbServices
+            const closing = [`closed:${facts.id}`, 'drb.released', 'DRB 已释放：poster']
+            const seen = await pollUntil(
+              'the closing reaches A and B',
+              async () => [await heard(tree, facts.a), await heard(tree, facts.b)],
+              all => all.every(each => Array.isArray(each) && each.length >= 1),
+            )
+            const again = await services.use.subscribe(askerOf(tree), facts.a, facts.id, null)
+            await services.manage.create(
+              askerOf(tree),
+              { kind: 'person', principal: 'owner' },
+              {
+                title: 'another',
+                purpose: '',
+                scope: '',
+                members: [],
+                request: 'another',
+              },
+            )
+            await pollUntil(
+              'nothing owed',
+              () => services.outbox.pending(askerOf(tree).tenant),
+              read => read.kind === 'read' && read.value.length === 0,
+            )
+            expect([
+              seen,
+              await heard(tree, facts.a),
+              await heard(tree, facts.b),
+              again.kind === 'refused' && again.refusal.code,
+            ]).toEqual([[[closing], [closing]], [closing], [closing], 'released'])
+          },
+        ],
+      )
+      expect(exitCodes).toEqual([0, 0, 0])
+    },
+  )
+})

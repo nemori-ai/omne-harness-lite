@@ -116,6 +116,7 @@
     "drb",
     "drb-session",
     "drb-resources",
+    "drb-notification",
     "server-entry",
     "identity-access",
     "session-access",
@@ -611,6 +612,12 @@
       "names": [
         "drbPrincipal",
         "sessionWorkPrincipals"
+      ]
+    },
+    {
+      "row": "drb-notification",
+      "names": [
+        "tenantDomainScannerPrincipal"
       ]
     },
     {

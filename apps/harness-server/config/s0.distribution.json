@@ -576,6 +576,11 @@
       "config": {}
     },
     {
+      "id": "drb-notification",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "server-entry",
       "plugin": "stubPlugin",
       "config": {}
