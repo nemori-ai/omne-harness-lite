@@ -199,6 +199,14 @@ const operationOf = (id: DrbId, session: string, seq: number) => [
   `poster：agent（会话 ${shortOf(session)}）在「drafts」做了 write`,
 ]
 
+/** Lets the given time go by a second at a time, as a clock does: the periodic scans of the tree finish between ticks. */
+async function pass(time: ReturnType<typeof simulatedTime>, ms: number): Promise<void> {
+  for (let gone = 0; gone < ms; gone += 1_000) {
+    time.advance(Math.min(1_000, ms - gone))
+    await new Promise(resolve => setTimeout(resolve, 20))
+  }
+}
+
 describe('DRB as a source of notification, on the release tree', () => {
   it(
     'tells the session subscribed what was done through the DRB, and nothing to a session that only uses it',
@@ -430,7 +438,7 @@ describe('DRB as a source of notification, on the release tree', () => {
           expect(await w.step(drbCall('use', { drb: inner }))).toContain('done DRB use')
           expect(await i.step(drbCall('use', { drb: inner }))).toContain('done DRB use')
           expect(await i.step(drbCall('subscribe', {}))).toContain('done DRB subscribe')
-          time.advance(61_000)
+          await pass(time, 61_000)
           await idleCheck(tree)
           const asleep = await standingOf(services, tree, outer)
           const write = { operation: 'drafts.write', input: { path: 'a.md', text: 'x' } }
@@ -485,7 +493,7 @@ describe('DRB as a source of notification, on the release tree', () => {
           const id = await (await madeBy(tree))('alone', [{ kind: KIND, identity: directory }], 1)
           await idleCheck(tree)
           const early = await standingOf(services, tree, id)
-          time.advance(61_000)
+          await pass(time, 61_000)
           await idleCheck(tree)
           await idleCheck(tree)
           expect([

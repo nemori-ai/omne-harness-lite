@@ -13,7 +13,7 @@ import {
 } from '@omne-harness/session-contract'
 import type { SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import { refusalOf } from '../session-input-sources/port.ts'
-import { unarchived } from './consumers.ts'
+import { answered, unarchived } from './consumers.ts'
 
 export const DRB_HANDOFF_SOURCE = parseInputSourceName('drb.handoff') as InputSourceName
 
@@ -87,7 +87,10 @@ async function archived(
       titleContains: null,
     })
     if ('failure' in page)
-      return { kind: 'unavailable', reason: `the session directory answered ${page.failure.kind}` }
+      return {
+        kind: 'unavailable',
+        reason: `the session directory answered ${answered(page.failure)}`,
+      }
     if (page.ok.items.some(item => item.session === session)) return true
     after = page.ok.next
   } while (after !== null)
