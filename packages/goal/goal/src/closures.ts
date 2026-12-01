@@ -27,9 +27,11 @@ export interface GoalClosures {
   told(tenant: string, closure: GoalClosure): Promise<ClosureAnswer>
 }
 
-/** The write that settles a goal owes its closure in the same record. An implied goal, or one already settled, owes none anew. */
+/** The write that settles a goal owes its closure in the same record. An implied goal, one already settled, or one its
+ * establisher owns (a Job's: whoever set it tells of its own outcome) owes none. */
 export function withClosure(before: GoalRecord | null, next: GoalRecord, at: string): GoalRecord {
   if (next.state.status !== 'settled' || isImpliedKey(next.session)) return next
+  if (next.state.attendance !== 'attended') return next
   const same = before !== null && before.state.generation === next.state.generation
   if (same && before.state.status === 'settled') return next
   return { ...next, closure: { at } }

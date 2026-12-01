@@ -24,6 +24,11 @@ const settled = (outcome: Extract<GoalRecord['state'], { status: 'settled' }>['o
     },
   })
 const CANCELLED = settled({ kind: 'cancelled' })
+/** A goal whose owner is not the person in the session: a Job's, set through the direct entry. */
+const ESTABLISHED = {
+  ...CANCELLED,
+  state: { ...CANCELLED.state, attendance: 'unattended' as const },
+}
 
 describe('which write owes a closure', () => {
   it('only the write that settles a set goal owes one, once', () => {
@@ -36,6 +41,7 @@ describe('which write owes a closure', () => {
       ['settled to a new live goal', withClosure(CANCELLED, next, AT).closure],
       ['live to live', withClosure(live, live, AT).closure],
       ['implied settles', withClosure(live, implied, AT).closure],
+      ['a goal its establisher owns settles', withClosure(live, ESTABLISHED, AT).closure],
     ]
     expect(table).toEqual([
       ['live to settled', { at: AT }],
@@ -44,6 +50,7 @@ describe('which write owes a closure', () => {
       ['settled to a new live goal', null],
       ['live to live', null],
       ['implied settles', null],
+      ['a goal its establisher owns settles', null],
     ])
   })
 

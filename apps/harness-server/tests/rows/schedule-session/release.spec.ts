@@ -3,6 +3,8 @@ import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { tenantIdSchema } from '@omne-harness/notification-contract'
+import { notificationInboxKey } from '@omne-harness/notification-cordis-contract/cordis'
 import { identitiesOf } from '@omne-harness/schedule-session'
 import {
   scheduleCarriersKey,
@@ -24,6 +26,22 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { count, DRAFT, goalsOf, WRITE } from '../goal/journey.ts'
+
+/** The source and type of each notification in the owner's inbox, oldest first. */
+async function inboxSources(tree: ReleaseTree): Promise<(readonly [string, string])[]> {
+  const tenant = tenantCodec.encode(tree.registrar().tenant)
+  if (!tenant.ok) throw new Error('fixture: the tenant')
+  const asOwner = {
+    tenant: tenantIdSchema.parse(tenant.value),
+    subject: null,
+    actor: { kind: 'owner' },
+  } as const
+  const page = await tree.scope
+    .get(notificationInboxKey)
+    ?.list(asOwner, { recipient: { kind: 'person' }, filter: 'all', after: null, limit: 50 })
+  if (page?.kind !== 'done') return []
+  return page.value.entries.map(entry => [entry.source, entry.type] as const)
+}
 
 /** A carrier of deliverables, so that agent work with a result policy is not blocked for lack of one. */
 const PUBLICATION: AddedRow = {
@@ -282,6 +300,13 @@ describe('agent work in a new session on the release tree', () => {
                 run: started?.payload['run'],
               },
             })
+            // The goal is the Job's: its outcome reaches the owner as the Job's event, not also as a closure of a goal.
+            const told = await pollUntil(
+              'the success of the Job in the inbox of the owner',
+              () => inboxSources(tree),
+              seen => seen.length > 0,
+            )
+            expect(told).toEqual([['schedule.jobs', 'succeeded']])
           },
         ],
       )
