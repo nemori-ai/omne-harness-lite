@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readRetryDelayMs, readRetryPolicy } from '../src/page/read-retry.ts'
+import { readRetryDelayMs, readRetryPolicy } from '../src/shared/read-retry.ts'
 
 describe('页面对读不到的再问策略', () => {
   it('failures 1 到 7 各给一个不超过表里对应间隔的非负毫秒数', () => {

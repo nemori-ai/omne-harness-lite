@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { identityProtocol } from '@omne-harness/identity-protocol'
 import { pageBundlesProtocol } from '@omne-harness/page-bundle-protocol'
 import { accessProtocol } from '@omne-harness/public-contract'
-import type { CallReport } from '@omne-harness/sdk/core'
+import type { CallReport, ReadRetry } from '@omne-harness/sdk/core'
 import { parseInstant } from '@omne-harness/utc-instant'
 import { createForwarding, type Forwarding } from '../src/forwarding/app.ts'
 import { LOGIN_COOKIE } from '../src/forwarding/login-cookie.ts'
@@ -41,6 +41,12 @@ function written(
   return { kind: 'answered', outcome: 'succeeded', body: out.value }
 }
 
+/** Asks again at once, up to five times: the rules' own policy waits between asks. */
+const promptly: ReadRetry = {
+  delayMs: failures => (failures < 5 ? 0 : null),
+  wait: async () => {},
+}
+
 async function start() {
   const server = fakeServer()
   const seen: Seen[] = []
@@ -48,6 +54,7 @@ async function start() {
     rules: createForwardingRules({
       connect: server.connect,
       contracts: [accessProtocol, identityProtocol],
+      readRetry: promptly,
     }),
     log: () => undefined,
   })
@@ -118,6 +125,19 @@ describe('the bridge the main process downloads page bundles through', () => {
     expect((await t.get('/bridge/page-bundles', false)).status).toBe(401)
     expect((await t.get('/bridge/page-bundles/0.2.0/index.html', false)).status).toBe(401)
     expect(t.seen).toEqual([])
+  })
+
+  it('a list the server cannot give now is asked for again: the page gets it', async () => {
+    const t = await start()
+    let asked = 0
+    t.record('page-bundles/v1 list', () =>
+      (asked += 1) <= 2
+        ? { kind: 'not-sent' }
+        : written(pageBundlesProtocol.operations.list.outcomes.succeeded, { versions: [] }),
+    )
+    const answer = await t.get('/bridge/page-bundles')
+    expect(answer.status).toBe(200)
+    expect(asked).toBe(3)
   })
 
   it('a version the server does not have is 404; a server that cannot answer is 503', async () => {
