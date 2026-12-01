@@ -566,6 +566,31 @@ describe('describe-asset with a category that tells its effect', () => {
     })
   })
 
+  it('tells the hosts it reaches when the category names them, and leaves them out when it names none', async () => {
+    const effectWith = async (reaches: readonly string[] | undefined) => {
+      const placed = placement('placed')
+      const world = setup(
+        categoriesWith({
+          placement: {
+            of: async input => {
+              const told = await placed.of(input)
+              return told.kind === 'placed' && reaches !== undefined ? { ...told, reaches } : told
+            },
+          },
+          impact,
+        }),
+      )
+      world.state.answer = asset
+      const answer = await world.call('describe-asset')
+      expect(writes('describe-asset', answer)).toBe(true)
+      return 'body' in answer ? (answer.body as { effect?: object }).effect : undefined
+    }
+    const hosts = ['feeds.example.com', '127.0.0.1:8080']
+    const without = await effectWith(undefined)
+    expect(await effectWith(hosts)).toStrictEqual({ ...without, reaches: hosts })
+    expect(without !== undefined && 'reaches' in without).toBe(false)
+  })
+
   it('leaves the effect out when where it is placed cannot be read now, or the category tells none', async () => {
     for (const categories of [
       categoriesWith({ placement: placement('unavailable'), impact }),

@@ -2039,6 +2039,7 @@ export declare const assetsProtocol: {
                             readonly standing: string;
                             readonly title?: string;
                         }[];
+                        readonly reaches?: readonly string[];
                         readonly remove: readonly {
                             readonly id: string | null;
                             readonly key: string;

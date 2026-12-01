@@ -225,7 +225,9 @@ export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
             ...(clients === undefined ? [] : clientPoints(clients)),
           ],
         })
-        return { kind: 'placed', ...told, advice: joined([told.advice, wornAdvice(mine.manifest)]) }
+        const hosts = mine.manifest.server?.outbound?.hosts ?? []
+        const advice = joined([told.advice, wornAdvice(mine.manifest)])
+        return { kind: 'placed', ...told, advice, ...(hosts.length > 0 && { reaches: hosts }) }
       },
     },
   }
