@@ -21,6 +21,7 @@ import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createDomainBindings, type Combination } from '../storage/tenant-bindings.ts'
 import { liveCallOrigin } from '../tool-bindings/live-calls.ts'
 import { createCanvasAuthority } from './authority.ts'
+import { canvasHolder } from './holder.ts'
 import { canvasMovers } from './movers.ts'
 
 export const canvasConfig = z.strictObject({ policy: canvasPolicySchema })
@@ -64,6 +65,7 @@ export const canvasRow = defineRow({
       PARTICIPANTS,
       text => tenantIdSchema.parse(text),
     )
+    const holder = canvasHolder(ctx)
     const provider = ctx.plugin(createCanvasLocalPlugin(), {
       policy,
       sql: bindings,
@@ -71,6 +73,11 @@ export const canvasRow = defineRow({
         authority: createCanvasAuthority(),
         movers: canvasMovers(liveCallOrigin(ctx)),
         scopeOf: tenant => scopeOfLayer('tenant', tenant),
+        // Read at each telling: while canvas-notification is not started the events stay kept.
+        pileChanges: {
+          told: (tenant, event) =>
+            holder.pileChanges?.told(tenant, event) ?? Promise.resolve({ kind: 'unavailable' }),
+        },
       },
     })
     await provider.await()

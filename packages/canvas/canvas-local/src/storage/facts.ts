@@ -1,6 +1,7 @@
 import type { CanvasFacts } from '@omne-harness/canvas'
 import {
   itemSchema,
+  pileEventSchema,
   pileSchema,
   type CanvasId,
   type Item,
@@ -165,6 +166,25 @@ export function sqlFacts(port: SqlPort, tenant: string): CanvasFacts {
         sessionOf(pile.by),
         pile.when,
       ])
+    },
+    recordPileEvent(event) {
+      port.execute(
+        'INSERT INTO canvas_pile_events (tenant, canvas, revision, pile, event) VALUES (?, ?, ?, ?, ?)',
+        [tenant, event.canvas, event.revision, event.pile, JSON.stringify(event)],
+      )
+    },
+    pileEvents: limit =>
+      port
+        .execute('SELECT event FROM canvas_pile_events WHERE tenant = ? ORDER BY rowid LIMIT ?', [
+          tenant,
+          Math.min(limit, ROW_LIMIT),
+        ])
+        .rows.map(([event]) => pileEventSchema.parse(JSON.parse(String(event)))),
+    settlePileEvent(event) {
+      port.execute(
+        'DELETE FROM canvas_pile_events WHERE tenant = ? AND canvas = ? AND revision = ? AND pile = ?',
+        [tenant, event.canvas, event.revision, event.pile],
+      )
     },
     dropPile(canvas, id) {
       port.execute('DELETE FROM canvas_pile WHERE tenant = ? AND canvas = ? AND id = ?', [

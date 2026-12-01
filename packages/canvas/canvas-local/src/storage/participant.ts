@@ -4,6 +4,7 @@ import {
   pileItems,
   placeReference,
   scatterPile,
+  settlePileEvents,
   takeItems,
   type CanvasFacts,
 } from '@omne-harness/canvas'
@@ -20,6 +21,7 @@ const RUN: Record<ScriptName, (facts: CanvasFacts, command: never) => unknown> =
   pile: pileItems,
   scatter: scatterPile,
   lock: lockItems,
+  settle: settlePileEvents,
 }
 
 /** The participant that owns the tables. Each write is one script of the domain, in one transaction. */

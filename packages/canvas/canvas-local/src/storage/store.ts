@@ -91,5 +91,7 @@ export function createSqlCanvasStore(options: CanvasSqlOptions): CanvasStore {
     pile: (tenant, command) => commit(tenant, 'pile', command),
     scatter: (tenant, command) => commit(tenant, 'scatter', command),
     lock: (tenant, command) => commit(tenant, 'lock', command),
+    pendingPileEvents: (tenant, limit) => read(tenant, { read: 'pending', tenant, limit }),
+    settlePileEvents: (tenant, command) => commit(tenant, 'settle', command),
   }
 }
