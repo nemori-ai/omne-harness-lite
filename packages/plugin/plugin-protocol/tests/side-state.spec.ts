@@ -21,6 +21,12 @@ const held = (version: string): SideState => ({ kind: 'held', version })
 const listed = (version: string): SideEvent => ({ kind: 'listed', version })
 const UNLISTED: SideEvent = { kind: 'unlisted' }
 const RESTARTED: SideEvent = { kind: 'restarted' }
+const RENEWED: SideEvent = { kind: 'renewed' }
+const waiting = (version: string): SideState => ({
+  kind: 'waiting',
+  version,
+  lacks: [{ kind: 'point', name: 'shell.pages' }],
+})
 const load = (version: string) => ({ kind: 'load', version }) as const
 const unload = (version: string) => ({ kind: 'unload', version }) as const
 
@@ -201,5 +207,33 @@ describe('the floor stops one version for its calls', () => {
     ['unwanted', UNWANTED, stopped('v1'), UNWANTED, []],
   ] as const)('%s', (_name, state, event, next, effects) => {
     expect(stepSide(state, event)).toEqual({ state: next, effects })
+  })
+})
+
+describe('one plugin on one side: the list came again over a connection made anew', () => {
+  it.each([
+    ['unwanted: nothing to load', UNWANTED, UNWANTED, []],
+    [
+      'loading: the load in flight decides',
+      loading('v1', { next: { load: 'v2' } }),
+      loading('v1', { next: { load: 'v2' } }),
+      [],
+    ],
+    ['loaded: it stays, the connection did not unload it', loaded('v1'), loaded('v1'), []],
+    [
+      'failed: loaded again in the same version, the failure may have come from the lost connection',
+      failed('v1'),
+      loading('v1'),
+      [load('v1')],
+    ],
+    [
+      'waiting: it waits for what it lacks, not for the connection',
+      waiting('v1'),
+      waiting('v1'),
+      [],
+    ],
+    ['held: the floor holds it on purpose', held('v1'), held('v1'), []],
+  ] as const)('%s', (_name, state, next, effects) => {
+    expect(stepSide(state, RENEWED)).toStrictEqual({ state: next, effects })
   })
 })

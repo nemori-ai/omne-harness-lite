@@ -261,6 +261,7 @@ export type Loader = Readonly<{
     states(): ReadonlyMap<string, Kept>;
     held(): ReadonlyMap<string, string>;
     appeared(name: string): void;
+    renewed(): void;
     lost(name: string, lacks: readonly Absent[]): void;
     halt(name: string, version: string, reason: string): void;
     watch(listener: () => void): () => void;
@@ -1077,6 +1078,8 @@ export type SideEvent = Readonly<{
     kind: 'unlisted';
 }> | Readonly<{
     kind: 'restarted';
+}> | Readonly<{
+    kind: 'renewed';
 }> | Readonly<{
     kind: 'done';
 }> | Readonly<{

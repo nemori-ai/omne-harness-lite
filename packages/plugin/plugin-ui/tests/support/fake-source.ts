@@ -48,6 +48,7 @@ export function fakeSource() {
   let delivering = true
   let knowsWaiting = true
   const pushes = new Set<() => void>()
+  const drops = new Set<() => void>()
   const accountOf = (body: unknown): string => {
     try {
       return encodeTenantText((body as { tenant: TenantId }).tenant)
@@ -80,22 +81,30 @@ export function fakeSource() {
       ) {
         opened.push(open)
         let pending = 1
+        let dropped = false
         let wake: (() => void) | undefined
         const push = (): void => {
           pending += 1
           wake?.()
         }
+        const drop = (): void => {
+          dropped = true
+          wake?.()
+        }
         pushes.add(push)
+        drops.add(drop)
         options.signal.addEventListener('abort', push)
         try {
           for (;;) {
-            if (pending === 0) await new Promise<void>(resolve => (wake = resolve))
+            if (pending === 0 && !dropped) await new Promise<void>(resolve => (wake = resolve))
             if (options.signal.aborted) return { kind: 'aborted' as const }
+            if (dropped) return { kind: 'unavailable' as const }
             pending -= 1
             yield { kind: 'changed' as const }
           }
         } finally {
           pushes.delete(push)
+          drops.delete(drop)
         }
       },
     },
@@ -110,6 +119,10 @@ export function fakeSource() {
     },
     knowWaiting(next: boolean): void {
       knowsWaiting = next
+    },
+    /** The connection is lost: every observation open now ends; the client opens one again. */
+    drop(): void {
+      for (const drop of drops) drop()
     },
     set(tenant: string, plugins: readonly Given[] | 'unavailable'): void {
       lists.set(tenant, plugins)
