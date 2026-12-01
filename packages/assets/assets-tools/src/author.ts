@@ -41,6 +41,7 @@ const GATES: readonly ToolGate[] = [
   { id: 'read', title: '查看', default: 'auto' },
   { id: 'change', title: '改动', default: 'auto' },
   { id: 'run-code', title: '装上会运行的代码', default: 'auto' },
+  { id: 'connect-source', title: '接入一个信源', default: 'ask' },
   { id: 'export', title: '取到工作区', default: 'auto' },
   { id: 'configure', title: '改设置', default: 'ask' },
   { id: 'clear-data', title: '清数据', default: 'ask' },
@@ -56,17 +57,21 @@ const GATE_OF: Readonly<Partial<Record<ExtensionsCommandName, WritingGate>>> = {
   configure: 'configure',
   'clear-data': 'clear-data',
 }
-/** A plugin may bring code that runs; which it brings the arguments cannot tell, so publishing or enabling one is its own gate (AS-31). */
-const CODE_OR_CHANGE: ToolCommandRelease = {
-  gates: ['run-code', 'change'],
+/** A publish or an enable goes through the gate of what brings says it brings; unsaid, the strictest, written first (AS-31). */
+const BY_BRINGS: ToolCommandRelease = {
+  gates: ['connect-source', 'run-code', 'change'],
   select: {
-    field: 'category',
-    cases: [{ value: 'plugin', gate: 'run-code' }],
-    otherwise: 'change',
+    field: 'brings',
+    cases: [
+      { value: 'source', gate: 'connect-source' },
+      { value: 'code', gate: 'run-code' },
+      { value: 'data', gate: 'change' },
+    ],
+    otherwise: 'connect-source',
   },
 }
 const RELEASE_OF = (name: ExtensionsCommandName, gate: string): ToolCommandRelease =>
-  name === 'publish' || name === 'enable' ? CODE_OR_CHANGE : { gate }
+  name === 'publish' || name === 'enable' ? BY_BRINGS : { gate }
 const ENCODING = 'wrapped' as const
 const encoder = new TextEncoder()
 const utf8 = (text: string) => encoder.encode(text)
@@ -78,6 +83,7 @@ const guide = [
   'Give every publish, enable, disable and remove an id of your own. After a failure that says unknown, send the same command with the same id, or ask result: what took effect is recalled, not done twice.',
   'Categories come and go while the system runs. They are not listed in this text; categories reads what exists now.',
   'Ask impact before you publish: a new holding is enabled when it is made, so publishing takes effect at once.',
+  'Give publish and enable brings, what this one brings: source for a notification source (a member at notification.sources, or an MCP endpoint), code for code that runs, data for neither. Without brings it counts as source, and the user is asked first, unless the user chose otherwise. A brings below what it brings is refused.',
   'To change an extension that is already held: export it to a directory, edit the files there, ask impact with that directory, then publish from it. The held version is the source; the directory is your working copy.',
   'dir is a path from the working directory of this session, or an absolute path. It reaches as far as the file tools of this call do.',
   'You act for the acting tenant: what you publish is held by this tenant and changes only what this tenant sees.',

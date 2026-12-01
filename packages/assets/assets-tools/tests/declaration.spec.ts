@@ -25,8 +25,8 @@ const MENU = [
   'show {category, name} - Read one held extension: version, enabled, origin, summary, what it places and whether each is in effect, with the reason when it is not.',
   'export {category, name, dir} - Write the files of a held extension into a directory, so they can be edited and published again. Changes nothing that is held.',
   'impact {category, dir?, name?, change?=publish|enable|disable|remove} - What would change if this were done: which contributions would appear, go away, or stop being in effect. Changes nothing. Give dir for a directory not yet published, or name for a held one.',
-  'publish {id, category, name, dir?, data?} - Publish a new version and hold it. A new holding is enabled, so it takes effect at once; a held one that follows the latest moves to the new version at once.',
-  'enable {id, category, name} - Enable a held extension. It takes effect at once.',
+  'publish {id, category, name, dir?, data?, brings?=source|code|data} - Publish a new version and hold it. A new holding is enabled, so it takes effect at once; a held one that follows the latest moves to the new version at once.',
+  'enable {id, category, name, brings?=source|code|data} - Enable a held extension. It takes effect at once.',
   'disable {id, category, name} - Disable a held extension and keep it. It stops taking effect at once; what it had replaced comes back.',
   'remove {id, category, name} - Remove the holding.',
   'result {id} - Recall what the publish, enable, disable or remove with this id did.',
@@ -38,6 +38,7 @@ const GUIDE = [
   'Give every publish, enable, disable and remove an id of your own. After a failure that says unknown, send the same command with the same id, or ask result: what took effect is recalled, not done twice.',
   'Categories come and go while the system runs. They are not listed in this text; categories reads what exists now.',
   'Ask impact before you publish: a new holding is enabled when it is made, so publishing takes effect at once.',
+  'Give publish and enable brings, what this one brings: source for a notification source (a member at notification.sources, or an MCP endpoint), code for code that runs, data for neither. Without brings it counts as source, and the user is asked first, unless the user chose otherwise. A brings below what it brings is refused.',
   'To change an extension that is already held: export it to a directory, edit the files there, ask impact with that directory, then publish from it. The held version is the source; the directory is your working copy.',
   'dir is a path from the working directory of this session, or an absolute path. It reaches as far as the file tools of this call do.',
   'You act for the acting tenant: what you publish is held by this tenant and changes only what this tenant sees.',
@@ -100,13 +101,14 @@ describe('the OmneExtensions declaration', () => {
       { id: 'read', title: '查看', default: 'auto' },
       { id: 'change', title: '改动', default: 'auto' },
       { id: 'run-code', title: '装上会运行的代码', default: 'auto' },
+      { id: 'connect-source', title: '接入一个信源', default: 'ask' },
       { id: 'export', title: '取到工作区', default: 'auto' },
       { id: 'configure', title: '改设置', default: 'ask' },
       { id: 'clear-data', title: '清数据', default: 'ask' },
     ])
   })
 
-  it('publishing or enabling a plugin goes through installing code that runs; any other category, and disabling or removing, through change (AS-31)', () => {
+  it('publishing or enabling goes through the gate brings names, whatever the category; without brings, or with another value, through connecting a source; disabling or removing through change (AS-31)', () => {
     const { definition } = author()
     if (definition.kind !== 'commands') throw new Error('commands')
     const gate = (command: string, params: string) => {
@@ -118,11 +120,24 @@ describe('the OmneExtensions declaration', () => {
       )
       return found.kind === 'gate' ? found.gate.id : found.kind
     }
-    expect(gate('publish', '{"id":"a","category":"plugin","name":"w","dir":"w"}')).toBe('run-code')
-    expect(gate('enable', '{"id":"a","category":"plugin","name":"w"}')).toBe('run-code')
-    expect(gate('publish', '{"id":"a","category":"skin","name":"s","data":{}}')).toBe('change')
-    expect(gate('enable', '{"id":"a","category":"skill","name":"k"}')).toBe('change')
-    expect(gate('publish', 'not json')).toBe('run-code')
+    const named = { source: 'connect-source', code: 'run-code', data: 'change' } as const
+    const said = { ...named, none: 'connect-source', other: 'connect-source' } as const
+    const table: Record<string, string> = {}
+    const expected: Record<string, string> = {}
+    for (const command of ['publish', 'enable'])
+      for (const category of ['plugin', 'mcp', 'skin'])
+        for (const brings of Object.keys(said) as (keyof typeof said)[]) {
+          const written = brings === 'none' ? '' : `,"brings":"${brings}"`
+          const body = command === 'publish' ? ',"data":{}' : ''
+          const at = `${command} ${category} ${brings}`
+          table[at] = gate(
+            command,
+            `{"id":"a","category":"${category}","name":"w"${body}${written}}`,
+          )
+          expected[at] = said[brings]
+        }
+    expect(table).toEqual(expected)
+    expect(gate('publish', 'not json')).toBe('connect-source')
     expect(gate('disable', '{"id":"a","category":"plugin","name":"w"}')).toBe('change')
     expect(gate('remove', '{"id":"a","category":"plugin","name":"w"}')).toBe('change')
   })
