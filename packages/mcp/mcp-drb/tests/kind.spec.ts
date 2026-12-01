@@ -152,7 +152,7 @@ describe('the operations of a member', () => {
   it('offers the actions that take every parameter of the scope, bound to it, with an outside effect', async () => {
     const offered = await world().kind.operations(member({ thread: 't-42' }), ROLE, ASKER)
     if (offered.state !== 'supported') throw new Error('expected operations')
-    expect(offered.value.map(({ bind: _, ...rest }) => rest)).toEqual([
+    expect(offered.value.map(({ bind: _bind, ...rest }) => rest)).toEqual([
       {
         name: 'send_reply',
         summary: 'Replies in a thread.',

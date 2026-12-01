@@ -865,6 +865,9 @@ importers:
       '@omne-harness/dispatch-cordis-contract':
         specifier: workspace:*
         version: link:../../packages/dispatch/dispatch-cordis-contract
+      '@omne-harness/dispatch-drb':
+        specifier: workspace:*
+        version: link:../../packages/dispatch/dispatch-drb
       '@omne-harness/dispatch-local':
         specifier: workspace:*
         version: link:../../packages/dispatch/dispatch-local
@@ -1021,6 +1024,9 @@ importers:
       '@omne-harness/mcp-cordis-contract':
         specifier: workspace:*
         version: link:../../packages/mcp/mcp-cordis-contract
+      '@omne-harness/mcp-drb':
+        specifier: workspace:*
+        version: link:../../packages/mcp/mcp-drb
       '@omne-harness/mcp-host-local':
         specifier: workspace:*
         version: link:../../packages/mcp/mcp-host-local

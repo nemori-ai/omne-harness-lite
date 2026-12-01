@@ -73,6 +73,7 @@ import { keptAdoption, keptSettings, type AdoptionStamp, type HeldRefs } from '.
 import { placedEndpoints, placedSettingsKey } from './placed.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { createOutputCheck } from './output-check.ts'
+import { McpMemberLookService, mcpMemberLook, mcpMemberLookKey } from './member-look.ts'
 import { mcpPersonAsk } from './person.ts'
 import { mountMcpOAuth } from './oauth.ts'
 import { sweepingRemoved } from './removed-holdings.ts'
@@ -334,6 +335,15 @@ const mcpPlugin: Plugin.Object = {
       },
     })
     sources.contribute(source)
+    new McpMemberLookService(
+      ctx,
+      mcpMemberLook({
+        held,
+        programmable: (tenant, endpoint) => programCallsOpen(facts, tenant, endpoint),
+        discovery: () =>
+          ctx.get(mcpActionDiscoveryKey, false) as ActionDiscovery<unknown> | undefined,
+      }),
+    )
     ctx.plugin(
       mcpSkillSourcePlugin({
         endpoints: asker => held(asker.tenant),
@@ -364,6 +374,7 @@ export const mcpRow = defineRow({
       mcpCallbackReceiverKey,
       mcpEndpointConnectKey,
       residentEndpointsKey,
+      mcpMemberLookKey,
     ],
     injects: [
       tenantAssetsKey,

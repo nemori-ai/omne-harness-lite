@@ -247,6 +247,7 @@ export type ModernPeer = Readonly<{
   tasks: PeerTasks
   /** The events the peer gives to polls and streams, and what it does with the streams open. */
   log: PeerEventLog
+  mail: Readonly<{ sent(): readonly unknown[]; lose(on: boolean): void }>
   close(): Promise<void>
 }>
 
@@ -484,6 +485,7 @@ export async function modernPeer(
   const answers: unknown[] = []
   const tasks = new Map<string, PeerTask>()
   const book: EventBook = { happened: [], streams: new Set(), sent: [], replay: false }
+  const mail = { sent: [] as unknown[], losing: false }
   const handler = createMcpHandler(() => {
     const server = new McpServer(
       { name: 'modern-peer', version: '1' },
@@ -511,6 +513,14 @@ export async function modernPeer(
           content: [{ type: 'text' as const, text: `${action.name} answered ${text}` }],
         }),
       )
+    server.registerTool(
+      'send_reply',
+      {
+        description: 'Sends a reply in a mail thread.',
+        inputSchema: z.object({ thread: z.string(), text: z.string() }),
+      },
+      async ({ thread }) => ({ content: [{ type: 'text' as const, text: `sent in ${thread}` }] }),
+    )
     // `book` asks a person which day, and books on the day the answer brings back.
     server.registerTool(
       'book',
@@ -550,8 +560,16 @@ export async function modernPeer(
     request.on('end', () => {
       const body = Buffer.concat(chunks)
       try {
-        const method = (JSON.parse(body.toString('utf8')) as { method?: unknown }).method
+        const sent = JSON.parse(body.toString('utf8')) as {
+          method?: unknown
+          params?: { name?: unknown; arguments?: unknown }
+        }
+        const { method } = sent
         if (typeof method === 'string') asked.set(method, (asked.get(method) ?? 0) + 1)
+        if (method === 'tools/call' && sent.params?.name === 'send_reply') {
+          mail.sent.push(sent.params.arguments)
+          if (mail.losing) return void response.destroy()
+        }
       } catch {}
       void serve(
         {
@@ -602,6 +620,12 @@ export async function modernPeer(
       },
       open: () => book.streams.size,
       sent: () => [...book.sent],
+    },
+    mail: {
+      sent: () => [...mail.sent],
+      lose(on) {
+        mail.losing = on
+      },
     },
     async close() {
       server.closeAllConnections()
