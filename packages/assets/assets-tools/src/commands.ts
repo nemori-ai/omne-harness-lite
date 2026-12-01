@@ -439,7 +439,6 @@ function publishRefusal(categories: AskedCategories, category: string, reason: s
 }
 
 const SOURCES = 'notification.sources'
-const MCP = 'mcp'
 const BROUGHT: Readonly<Record<Brings, string>> = {
   source: 'a notification source',
   code: 'code that runs',
@@ -452,9 +451,11 @@ type Bringing = Readonly<{
   content?: PublishContent
 }>
 
-async function broughtBy({ source, scope }: Ready, asked: Bringing): Promise<Brings> {
+async function broughtBy({ source, scope, faces }: Ready, asked: Bringing): Promise<Brings> {
   const { category, ...input } = asked
-  if (category === MCP) return 'source'
+  const listed = faces.categories.describe(category)
+  if (listed !== undefined && 'brings' in listed && listed.brings !== undefined)
+    return listed.brings
   const told = await settle(() => source.impact.of({ tenant: scope.tenant, ...input }))
   if (told === undefined || told.kind !== 'changes') return category === PLUGIN ? 'source' : 'data'
   const code = told.code ?? []

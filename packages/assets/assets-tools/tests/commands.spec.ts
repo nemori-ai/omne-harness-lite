@@ -1239,6 +1239,7 @@ describe('what a publish or an enable brings, held against brings (AS-31)', () =
       ...NOTE,
       contract: { ...NOTE.contract, category: 'mcp' },
       point: 'mcp.items',
+      brings: 'source',
     })
     return bound(w)
   }

@@ -284,6 +284,7 @@ const mcpPlugin: Plugin.Object = {
           gates: [...mcpEndpointGates.gates],
         }),
         display: mcpCategoryDisplay,
+        brings: 'source',
       },
       mcpEndpointsPoint,
     )
