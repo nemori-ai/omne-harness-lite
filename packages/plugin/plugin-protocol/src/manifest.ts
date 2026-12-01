@@ -25,7 +25,21 @@ export type Member = DataMember | DirectoryMember | ModuleMember
 export type SideName = 'client' | 'server'
 /** What a plugin says it is. One that says nothing is a plain plugin. */
 export type PluginKind = 'skin'
-export type Side = Readonly<{ needs?: readonly string[]; members: readonly Member[] }>
+export type OutboundCredential = Readonly<{
+  name: string
+  title: string
+  header: string
+  format: string
+}>
+export type Outbound = Readonly<{
+  hosts: readonly string[]
+  credentials?: readonly OutboundCredential[]
+}>
+export type Side = Readonly<{
+  needs?: readonly string[]
+  members: readonly Member[]
+  outbound?: Outbound
+}>
 
 /** What a plugin puts where, as data: nothing of it has to run to know what it puts. */
 export type PluginManifest = Readonly<{

@@ -1,4 +1,5 @@
 import type { DeliveryResult, DeliveryUnit } from './delivery-model.ts'
+import type { SourcePull } from './pull.ts'
 import type {
   ChannelName,
   EventTypeName,
@@ -35,6 +36,8 @@ export type SourceDeclaration = Readonly<{
   name: SourceName
   label: string
   types: readonly EventTypeDeclaration[]
+  pull?: SourcePull
+  pullEveryMs?: number
 }>
 
 export type SourceLookup =
