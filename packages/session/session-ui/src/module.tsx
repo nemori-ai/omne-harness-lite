@@ -374,9 +374,26 @@ function archivesOf(client: Given[1]['session']) {
   return { archive, archived, standing: archivedStanding(archive, archived) }
 }
 
-function providedWorkspaces(client: Given[1]['session'], provide: Given[2]): SessionWorkspaces {
+function readOnReturn(workspaces: SessionWorkspaces): () => void {
+  const back = (): void => {
+    if (document.visibilityState === 'visible') workspaces.cameBack()
+  }
+  window.addEventListener('focus', back)
+  document.addEventListener('visibilitychange', back)
+  return () => {
+    window.removeEventListener('focus', back)
+    document.removeEventListener('visibilitychange', back)
+  }
+}
+
+function providedWorkspaces(
+  client: Given[1]['session'],
+  provide: Given[2],
+  taken: (() => void)[],
+): SessionWorkspaces {
   const workspaces = new SessionWorkspaces({ client })
   provide(sessionRunsEndedKey, runsEndedOf(workspaces))
+  taken.push(readOnReturn(workspaces))
   return workspaces
 }
 
@@ -408,7 +425,7 @@ const apply = (
     attachWhile(drbChoices, source => places.attachDrbs(source)),
     attachWhile(blockReads, source => reads.attach(source)),
   ]
-  const workspaces = providedWorkspaces(client, provide)
+  const workspaces = providedWorkspaces(client, provide, taken)
   const background = new BackgroundCallsStore(client)
   const modes = new PermissionModeStore(client)
   const held = new SessionWorkStore(client)

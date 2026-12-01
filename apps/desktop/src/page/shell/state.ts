@@ -68,6 +68,7 @@ export type PageLeft = Readonly<{
 export type PageChoice = Watched<string | undefined> & {
   readonly focus: Watched<PageFocus | undefined>
   readonly left: Watched<PageLeft | undefined>
+  readonly choices: Watched<number>
   choose(pageId: string, subject?: string): void
   forget(): void
 }
@@ -269,6 +270,7 @@ function pageChoice(
   const shown = cell<string | undefined>(undefined)
   const focus = cell<PageFocus | undefined>(undefined)
   const left = cell<PageLeft | undefined>(undefined)
+  const choices = cell(0)
   const pages = () => slots.items('pages')
   let seen: PageLeft | undefined
   let grace: ReturnType<typeof setTimeout> | undefined
@@ -308,12 +310,14 @@ function pageChoice(
     subscribe: shown.subscribe,
     focus: { get: focus.get, subscribe: focus.subscribe },
     left: { get: left.get, subscribe: left.subscribe },
+    choices: { get: choices.get, subscribe: choices.subscribe },
     choose(pageId, subject) {
       if (!pages().some(page => page.id === pageId)) return
       chosen.set(pageId)
       left.set(undefined)
       focus.set(subject === undefined ? undefined : { page: pageId, subject })
       settle()
+      choices.set(choices.get() + 1)
     },
     forget() {
       left.set(undefined)

@@ -233,6 +233,10 @@ export const ALREADY_DECIDED: ClosedReason = {
   kind: 'done',
   text: '已在别处答了，这次的答复没有采用。',
 }
+export const DECIDED_ELSEWHERE: ClosedReason = {
+  kind: 'done',
+  text: '已在别处答了。你写的字还在，按「知道了」收起。',
+}
 const INVALIDATED_OTHER = '这次提问已经关掉。'
 const CLOSED_ELSEWHERE: ClosedReason = { kind: 'done', text: INVALIDATED_OTHER }
 export const CONFIRMING: Notice = { kind: 'unknown', text: '结果未知，正在确认。' }
@@ -308,7 +312,7 @@ function cardRead(state: State, key: string, answer: CardAnswer): Step {
   const card = answer.body.item.card
   const notice =
     card.kind === 'decided'
-      ? ALREADY_DECIDED
+      ? DECIDED_ELSEWHERE
       : card.kind === 'invalidated'
         ? { kind: 'done' as const, text: INVALIDATED[card.reason] ?? INVALIDATED_OTHER }
         : held.notice

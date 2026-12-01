@@ -9,6 +9,7 @@ import { listed, listPage, page } from './fixtures/frames.ts'
 import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
 import { providedOn } from '@omne-harness/shell-contract/testing'
 import { sessionModelChoiceKey } from '../src/module.tsx'
+import { BACK_SETTLE_MS } from '../src/model/session-driver.ts'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -165,6 +166,80 @@ it('归档打开的会话：留在这一页，转写照读；输入框换成一�
   ;(await fake.next('list-sessions')).answer(listPage([listed(LONG, 'say hello')]))
   await settle()
   expect(document.activeElement).toBe(composer())
+})
+
+const archivedHere = {
+  outcome: 'succeeded',
+  body: {
+    sessions: [
+      {
+        session: LONG,
+        createdAt: null,
+        lastActivityAt: null,
+        lifecycle: 'archived',
+        title: 'say hello',
+        archivedAt: null,
+        archivedBy: 'person',
+      },
+    ],
+    next: null,
+    completeness: 'complete',
+  },
+}
+
+it('别处归档了打开的会话：回到前台重读的列表里没有它，就读已归档的行，输入框换成「这段会话已归档。」加「恢复」（UR-0709）', async () => {
+  const fake = createFakeClient()
+  await openLong(fake)
+  act(() => void window.dispatchEvent(new Event('focus')))
+  await act(() => new Promise(resolve => setTimeout(resolve, BACK_SETTLE_MS * 2)))
+  ;(await fake.next('list-sessions')).answer(listPage([]))
+  await settle()
+  ;(await fake.next('list-archived-sessions')).answer(archivedHere)
+  await settle()
+  expect(screen.queryByRole('textbox', { name: '输入消息' })).toBeNull()
+  const line = screen.getByText('这段会话已归档。', { exact: false })
+  expect(within(line).getByRole('button', { name: '恢复' })).toBeTruthy()
+})
+
+it('别处又恢复了：回到前台重读的列表里又有它，再读已归档的行，输入框回来（UR-0709）', async () => {
+  const fake = createFakeClient()
+  await openLong(fake)
+  const comeBack = async () => {
+    act(() => void window.dispatchEvent(new Event('focus')))
+    await act(() => new Promise(resolve => setTimeout(resolve, BACK_SETTLE_MS * 2)))
+  }
+  await comeBack()
+  ;(await fake.next('list-sessions')).answer(listPage([]))
+  await settle()
+  ;(await fake.next('list-archived-sessions')).answer(archivedHere)
+  await settle()
+  expect(screen.queryByRole('textbox', { name: '输入消息' })).toBeNull()
+  await comeBack()
+  ;(await fake.next('list-sessions')).answer(listPage([listed(LONG, 'say hello')]))
+  await settle()
+  ;(await fake.next('list-archived-sessions')).answer({
+    outcome: 'succeeded',
+    body: { sessions: [], next: null, completeness: 'complete' },
+  })
+  await settle()
+  expect(screen.queryByText('这段会话已归档。', { exact: false })).toBeNull()
+  expect(screen.getByRole('textbox', { name: '输入消息' })).toBeTruthy()
+})
+
+it('发一句被拒为已归档：重读列表，同样换成已归档的那一行（UR-0709）', async () => {
+  const fake = createFakeClient()
+  await openLong(fake)
+  const box = screen.getByRole<HTMLTextAreaElement>('textbox', { name: '输入消息' })
+  fireEvent.change(box, { target: { value: '还在吗' } })
+  fireEvent.keyDown(box, { key: 'Enter' })
+  ;(await fake.next('send-input')).answer({ outcome: 'archived' })
+  await settle()
+  ;(await fake.next('list-sessions')).answer(listPage([]))
+  await settle()
+  ;(await fake.next('list-archived-sessions')).answer(archivedHere)
+  await settle()
+  expect(screen.queryByRole('textbox', { name: '输入消息' })).toBeNull()
+  expect(screen.getByText('这段会话已归档。', { exact: false })).toBeTruthy()
 })
 
 it('恢复没有成：那一行还在，写明原因，输入框不回来', async () => {
