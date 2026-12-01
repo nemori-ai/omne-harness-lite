@@ -7,11 +7,6 @@
     "sourceMap": false,
     "rewriteRelativeImportExtensions": true
   },
-  "include": [
-    "tests/**/*.ts",
-    "verification/*/guards/**/*.ts",
-    "acceptance/**/*.ts",
-    "vitest.acceptance.config.ts"
-  ],
+  "include": ["tests/**/*.ts", "verification/*/guards/**/*.ts"],
   "exclude": ["**/*.legacy/**"]
 }

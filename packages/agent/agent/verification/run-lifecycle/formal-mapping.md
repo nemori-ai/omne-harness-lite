@@ -2,7 +2,7 @@
 
 [RunLifecycle.tla](RunLifecycle.tla) 检查一个 Run 的驱动在一步里怎样发起 Model 调用和 Tool 动作、怎样等待结果、怎样在上限处停下，以及节点提交被确定拒绝时怎样停下。它与崩溃、答复丢失、准入不可用和接收方缺席交错。
 
-模型检查只说明有限范围内的设计性质。它不证明产品实现符合模型。无界推广见[手写证明](proofs/run-lifecycle.md)。机读守卫 [guards/](guards/run-lifecycle.spec.ts) 经 `tests/loop-support.ts` 的 `createAgentRuntime` 驱动 `src/provider.ts`，不经引擎，以 `maxRunSteps` 为参数；引擎上没有对应的机读守卫，引擎上的契约测试见本页末尾。
+模型检查只说明有限范围内的设计性质。它不证明产品实现符合模型。无界推广见[手写证明](proofs/run-lifecycle.md)。没有机读守卫，引擎上的契约测试见本页末尾。
 
 下文的路径：`engine/` 指 `packages/agent/agent/src/engine/`；`loop-record.ts` 指 `packages/agent/agent-contract/src/loop-record.ts`（执行记录的折叠规则）；`journal-loop.ts` 指 `packages/session/session-adapters/src/testing/journal-loop.ts`（执行记录的写入者）；测试路径相对 `packages/`。
 

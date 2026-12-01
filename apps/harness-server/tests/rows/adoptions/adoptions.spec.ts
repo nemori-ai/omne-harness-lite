@@ -1,4 +1,3 @@
-import { agentEvaluator } from '@omne-harness/agent'
 import type { AdoptionEvidenceCommand } from '@omne-harness/session-contract'
 import { modesAdoptionOf } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
 import { describe, expect, test } from 'vitest'
@@ -273,7 +272,6 @@ describe('an unknown definition produces no business write', () => {
       },
       extensions: [],
     })
-    expect(value.known.ok.evaluator).toBe(agentEvaluator)
   })
 
   test('a malformed adoption is invalid and a handover has no target in wave 1', async () => {

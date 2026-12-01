@@ -7,7 +7,6 @@ import type { AgentDefinition } from './definition.ts'
 import type {
   AgentCheckpoint,
   AgentConclusion,
-  AgentEvaluator,
   Failure,
   FailureCandidate,
   InputBatch,
@@ -308,7 +307,6 @@ export interface AgentAdoptions<P> {
   resolve(input: Access<P> & Readonly<{ adoption: Adoption }>): Reply<
     Readonly<{
       definition: AgentDefinition
-      evaluator: AgentEvaluator
       extensions: readonly LoopExtensionDeclaration[]
     }>
   >

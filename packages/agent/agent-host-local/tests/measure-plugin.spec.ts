@@ -1,4 +1,4 @@
-import { OFFICIAL_LOOP, agentEvaluator, type AgentMeasureEvent } from '@omne-harness/agent'
+import { OFFICIAL_LOOP, type AgentMeasureEvent } from '@omne-harness/agent'
 import {
   decodeAgentExecutionId,
   decodeAgentOperationId,
@@ -89,7 +89,6 @@ async function invokeThrough(plugin: ReturnType<typeof createAgentHostLocalPlugi
       summary: 'Works on what the person asks for.',
       name: 'test',
     } as never,
-    evaluator: agentEvaluator,
     extensions: [],
   })
   made.controls.conditions.define(execution, conditions)

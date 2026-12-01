@@ -16,7 +16,7 @@ import type {
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { judgeModelRequest } from '@omne-harness/model-contract/provider'
-import { succeed, type Outcome } from '@omne-harness/operation-result'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonical } from '../canonical.ts'
 import type { AgentDependencies } from '../construction.ts'
 import {
@@ -170,7 +170,11 @@ export async function modelResultOf<P>(
   if ('failure' in material) return material
   const delivery = readModelDeliveryMaterial({ principal, tenant }, material.ok, expected)
   if (delivery?.kind !== 'result')
-    throw new TypeError(`the model result of call ${call} is not readable`)
+    return fail({
+      kind: 'invalid',
+      field: 'result',
+      reason: `the model result of call ${call} is not readable`,
+    })
   const { call: model } = invocationParts(delivery.key.reference, tenant)
   return consumeModelResult([execution, stepOf(call)], {
     produced: {

@@ -29,7 +29,6 @@ import type {
   AgentClock,
   AgentConclusion,
   AgentDirectory,
-  AgentEvaluator,
   AgentEvent,
   AgentEventBody,
   AgentExecutionControl,
@@ -233,7 +232,6 @@ type Landed = {
   AdvancementFact: AdvancementFact
   AgentCheckpoint: AgentCheckpoint
   AgentConclusion: AgentConclusion
-  AgentEvaluator: AgentEvaluator
   AgentExecutionId: AgentExecutionId
   AgentIdentity: AgentIdentity<'k'>
   AgentInstanceId: AgentInstanceId
@@ -595,14 +593,6 @@ describe('the discriminants of the evaluation chapter', () => {
 
   it('Reply resolves to an Outcome of the value or a Failure', () => {
     expectTypeOf<Reply<number>>().toEqualTypeOf<Promise<Outcome<number, Failure>>>()
-  })
-
-  it('AgentEvaluator speaks Outcome and Continuation', () => {
-    expectTypeOf<ReturnType<AgentEvaluator['next']>>().toEqualTypeOf<Outcome<Next, Failure>>()
-    expectTypeOf<ReturnType<AgentEvaluator['encode']>>().toEqualTypeOf<Continuation>()
-    expectTypeOf<ReturnType<AgentEvaluator['decode']>>().toEqualTypeOf<
-      Outcome<AgentCheckpoint, Failure>
-    >()
   })
 })
 

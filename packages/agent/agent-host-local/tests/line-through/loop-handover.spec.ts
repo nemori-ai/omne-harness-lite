@@ -7,6 +7,7 @@ import type { AgentExecutionId, AgentOperationId } from '@omne-harness/agent-con
 import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
 import {
   agentExecutionRecoveryKey,
+  agentJournalKey,
   agentRequestsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import { decodeToolDeliveryId, decodeToolResultVersion } from '@omne-harness/tool-contract/provider'
@@ -167,7 +168,7 @@ describe('a loop execution taken up when the loop it adopted is held at another 
   it('stops failed at its take-up, saying which version it adopted (Agent SPEC 167)', async () => {
     const waiter: LoopScript = async call => {
       await call('take')
-      await call('take')
+      await call('take', { wait: true })
       return call('finish', 'done')
     }
     const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-version-')))
@@ -317,5 +318,38 @@ describe('a loop execution driven by a runtime', () => {
     const bound = creation().definition.candidate
     expect(prepared).not.toEqual([])
     expect(prepared).toEqual(prepared.map(() => bound))
+  })
+})
+
+describe('a loop execution whose handover the Journal does not take', () => {
+  it('answers the reload the failure and keeps waiting: the attachment stays and the run goes on (Agent SPEC 173)', async () => {
+    const gate = Promise.withResolvers<void>()
+    const w = await openLoop(worlds, reader, {
+      model: silent,
+      tool: () => ({ content: [replyText('read', 'read')], hold: gate.promise }),
+    })
+    await w.createSession('loop-handover-refused')
+    await w.accept('in-1', 'read it')
+    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    const execution = await w.execution()
+    const held = await attachmentOf(w, execution)
+    if (held === null) throw new Error('the execution has no attachment')
+    const journal = w.ctx.get(agentJournalKey) as { detach: (input: never) => Promise<unknown> }
+    const detach = journal.detach.bind(journal)
+    let refused = 0
+    journal.detach = input => {
+      if (refused > 0) return detach(input)
+      refused += 1
+      return Promise.resolve({
+        failure: { kind: 'unavailable', owner: 'journal', diagnostic: 'not now' },
+      })
+    }
+    expect(await reload(w, execution, held)).toMatchObject({ failure: { kind: 'unavailable' } })
+    expect(refused).toBe(1)
+    expect(await attachmentOf(w, execution)).toEqual(held)
+    gate.resolve()
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    expect(w.tools.invoke.calls).toHaveLength(1)
   })
 })

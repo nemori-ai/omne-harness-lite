@@ -1,4 +1,3 @@
-import { agentEvaluator } from '@omne-harness/agent'
 import {
   decodeAgentExecutionId,
   decodeAgentOperationId,
@@ -71,7 +70,6 @@ it('the loop engine keeps an opening slot out of idle reclamation, then releases
       references: [],
       attributes: [],
     },
-    evaluator: agentEvaluator,
     extensions: [],
   })
   const { instance } = ok(await host.provision.acquire(slotOf('a')))
@@ -131,7 +129,6 @@ it('the loop engine keeps the slot of an opening whose commit is unknown, and su
       references: [],
       attributes: [],
     },
-    evaluator: agentEvaluator,
     extensions: [],
   })
   const { instance } = ok(await host.provision.acquire(slotOf('a')))
@@ -182,7 +179,6 @@ async function loopHost(entries: readonly LoopRecordEntry[]) {
       references: [],
       attributes: [],
     },
-    evaluator: agentEvaluator,
     extensions: [],
   })
   const { instance } = ok(await host.provision.acquire(slotOf('a')))

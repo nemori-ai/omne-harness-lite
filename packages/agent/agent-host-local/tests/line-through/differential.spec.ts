@@ -998,7 +998,7 @@ describe('where the official loop differs from the current one, as the specifica
       name: 'takes three steps',
       prepare: () => ({
         model: byIndex(calls('call-a'), calls('call-b'), reply('done', 'all read')),
-        options: { tool: readme, maxRunSteps: 2 },
+        options: { tool: readme },
         async drive(w) {
           await w.createSession('diff-steps')
           await w.accept('in-1', 'read three times')

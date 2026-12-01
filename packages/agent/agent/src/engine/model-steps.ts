@@ -269,7 +269,7 @@ export class ModelSteps<P, B extends ContentBlock> {
         const effect = read.effects.find(item => item.action === owed.action)
         if (effect?.pending.kind !== 'model')
           throw new TypeError(`call ${owed.call} was issued without its model effect`)
-        return this.feed(read, owed.call, effect.pending, standing.entry)
+        return this.feed(read, owed.call, effect.pending, standing.entry, stance)
       }
       case 'placeholder':
         throw new TypeError(`call ${owed.call}: a model call does not move to the background`)
@@ -445,10 +445,12 @@ export class ModelSteps<P, B extends ContentBlock> {
     call: number,
     pending: ModelPending,
     entry: ReceivedEntry,
+    stance: Stance,
   ): Promise<Step> {
     const result = await modelResultOf(this.host.deps, this.host.at(), call, entry)
     if ('failure' in result) return this.host.unless(result.failure)
     const { producer } = result.ok.produced
+    let stopped = false
     if (result.ok.kind === 'reply' && producer.kind === 'model') {
       const model = producer.call
       const place = {
@@ -468,6 +470,7 @@ export class ModelSteps<P, B extends ContentBlock> {
       }
       const passed = await this.host.pass(read, call, null, place, subject)
       if (typeof passed !== 'object' || !('effect' in passed)) return passed
+      stopped = stance === 'closing' && passed.effect.stops.length > 0
     }
     const { termination } = result.ok.settlement
     if (termination.kind === 'failed' && producer.kind === 'model') {
@@ -499,7 +502,7 @@ export class ModelSteps<P, B extends ContentBlock> {
         `the model call gave no usable reply (${noReplyReason(result.ok)})`,
       )
     const message =
-      result.ok.kind === 'reply' && producer.kind === 'model'
+      !stopped && result.ok.kind === 'reply' && producer.kind === 'model'
         ? {
             message: result.ok.reply,
             at: {

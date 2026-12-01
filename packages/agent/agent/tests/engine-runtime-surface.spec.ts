@@ -1,0 +1,441 @@
+import { describe, expect, it } from 'vitest'
+import { createLoopRuntime, type AgentMeasureEvent } from '@omne-harness/agent'
+import { createTestAgentDependencies } from '@omne-harness/agent/testing'
+import type {
+  AgentExecutionHandle,
+  AgentExecutionId,
+  Failure,
+  LoopFailure,
+  LoopRecordEntry,
+  LoopRecordRead,
+} from '@omne-harness/agent-contract'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { options, registrationHandle } from './factory-support.ts'
+import {
+  access,
+  acceptedInput,
+  attachment,
+  evidence,
+  execution,
+  failure,
+  instance,
+  ok,
+  operation,
+  otherTenant,
+  type Principal,
+} from './journal-support.ts'
+
+const FAILURE: LoopFailure = {
+  kind: 'node-failed',
+  category: 'exception',
+  failureKind: 'invalid',
+  diagnostic: 'boom',
+  at: '2026-01-01T00:00:00.000Z',
+  cause: evidence('stopped'),
+}
+const ENDED_FAILED: readonly LoopRecordEntry[] = [
+  { kind: 'adopted', adoption: { name: 'default', version: 'v1', startedAt: 0, seed: 1 } },
+  { kind: 'finished', outcome: { kind: 'fail', failure: FAILURE } },
+]
+const PAGE = { kind: 'page', events: [], next: null } as const
+const loose = (value: unknown) => value as never
+const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+
+type Reports = Parameters<typeof createLoopRuntime>[2]
+type Loaded = () => Promise<Outcome<LoopRecordRead, Failure>>
+type Opened = (execution: AgentExecutionId) => Promise<Outcome<unknown, Failure>>
+
+const authorityOf = (of: AgentExecutionId) => ({
+  execution: of,
+  executionAttachment: attachment(),
+  instance: instance(),
+  generation: '1',
+  source: evidence('attached'),
+})
+const opens: Opened = async of => succeed({ receipt: {}, authority: authorityOf(of) })
+const gone: Loaded = async () => fail({ kind: 'terminal' })
+
+type Of = Readonly<{
+  reports?: Partial<Reports>
+  loaded?: Loaded
+  opened?: Opened
+  submitted?: () => Promise<Outcome<unknown, Failure>>
+  delaysMs?: readonly number[]
+}>
+
+// An engine runtime over the test dependencies and a loop journal it opens on and reads as `loaded` says.
+function runtimeOf(of: Of = {}) {
+  const assembly = createTestAgentDependencies<Principal>()
+  const { dependencies, controls } = assembly
+  const journalReads: string[] = []
+  const appended: unknown[] = []
+  const withdrawn: string[] = []
+  const inputs: string[] = []
+  const runs: AgentMeasureEvent[] = []
+  const output = {
+    ...dependencies.journal.output,
+    read: async () => {
+      journalReads.push('read')
+      return succeed(loose(PAGE))
+    },
+    async *events() {
+      journalReads.push('events')
+      yield succeed(loose(PAGE))
+    },
+  }
+  const loops = loose({
+    journal: {
+      openLoop: (input: Readonly<{ execution: AgentExecutionId }>) =>
+        (of.opened ?? opens)(input.execution),
+      loadLoop: of.loaded ?? gone,
+      appendLoop: async (input: unknown) => {
+        appended.push(input)
+        return succeed({})
+      },
+    },
+    definitions: {},
+    programs: {},
+    runs: {},
+  })
+  const journal = {
+    ...dependencies.journal,
+    output,
+    inputAcceptance: async () => {
+      inputs.push('inputAcceptance')
+      return succeed(null)
+    },
+    submit: async () => {
+      inputs.push('submit')
+      return loose(of.submitted === undefined ? succeed({}) : await of.submitted())
+    },
+  }
+  const measure = (event: AgentMeasureEvent) => {
+    if (event.pass === 'run' && event.phase === 'start') runs.push(event)
+  }
+  const reports = { stopped() {}, endedFailed() {}, waiting() {}, measure, ...of.reports }
+  const configured = of.delaysMs === undefined ? {} : { reconciliationDelaysMs: of.delaysMs }
+  const created = createLoopRuntime(
+    {
+      ...dependencies,
+      journal,
+      registration: registrationHandle(instance(), withdrawn),
+      loops,
+    },
+    options(configured),
+    reports,
+  )
+  return { runtime: ok(created), controls, journalReads, appended, withdrawn, inputs, runs }
+}
+
+type Runtime = ReturnType<typeof runtimeOf>['runtime']
+
+const invoke = (runtime: Runtime, id = 'exec-1') =>
+  runtime.invoke({
+    ...access,
+    execution: execution(id),
+    operation: operation(`invoke-${id}`),
+    initial: [acceptedInput(`input-${id}`, `hello ${id}`)],
+    grant: null,
+    loop: 'default',
+  })
+
+const quiesce = (runtime: Runtime) =>
+  runtime.quiesce({ ...access, operation: operation('quiesce-1'), reason: evidence('stop') })
+
+type Who = typeof access | typeof otherTenant
+
+const readOf = (
+  handle: AgentExecutionHandle<Principal>,
+  who: Who = access,
+  id = handle.execution,
+) => handle.output.read({ ...who, execution: id, after: null, limit: 10 })
+
+async function firstEvents(
+  handle: AgentExecutionHandle<Principal>,
+  who: Who = access,
+  id = handle.execution,
+) {
+  const controller = new AbortController()
+  for await (const page of handle.output.events({
+    ...who,
+    execution: id,
+    after: null,
+    signal: controller.signal,
+  })) {
+    controller.abort()
+    return page
+  }
+  throw new Error('events yielded nothing')
+}
+
+const foreign = { kind: 'invalid', field: 'execution', reason: 'not the execution of this handle' }
+
+describe('the read eligibility of an engine handle (Agent SPEC 139, 140, 329)', () => {
+  it('answers a read and the events of another tenant denied, and reads nothing', async () => {
+    const { runtime, journalReads } = runtimeOf()
+    const handle = ok(await invoke(runtime))
+    expect(failure(await readOf(handle, otherTenant))).toEqual({ kind: 'denied', action: 'read' })
+    expect(failure(await firstEvents(handle, otherTenant))).toEqual({
+      kind: 'denied',
+      action: 'events',
+    })
+    expect(journalReads).toEqual([])
+  })
+
+  it.each(['denied', 'unavailable'] as const)(
+    'answers a read and the events %s when the access check answers so, and reads nothing',
+    async answer => {
+      const { runtime, controls, journalReads } = runtimeOf()
+      const handle = ok(await invoke(runtime))
+      controls.access.check.always(input =>
+        input.operation === 'read' || input.operation === 'events'
+          ? answer === 'denied'
+            ? { kind: 'denied' }
+            : { kind: 'unavailable', diagnostic: 'authorization offline' }
+          : { kind: 'allowed', evidence: evidence('allowed') },
+      )
+      const expected = (action: string) =>
+        answer === 'denied'
+          ? { kind: 'denied', action }
+          : { kind: 'unavailable', owner: 'agentAccessCheck', diagnostic: 'authorization offline' }
+      expect(failure(await readOf(handle))).toEqual(expected('read'))
+      expect(failure(await firstEvents(handle))).toEqual(expected('events'))
+      expect(journalReads).toEqual([])
+    },
+  )
+
+  it('answers a read and the events of another execution invalid, and reads nothing', async () => {
+    const { runtime, journalReads } = runtimeOf()
+    const handle = ok(await invoke(runtime))
+    const other = execution('exec-other')
+    expect(failure(await readOf(handle, access, other))).toEqual(foreign)
+    expect(failure(await firstEvents(handle, access, other))).toEqual(foreign)
+    expect(journalReads).toEqual([])
+  })
+
+  it('negative control: its own tenant, an allowed check and its own execution read the Journal', async () => {
+    const { runtime, journalReads } = runtimeOf()
+    const handle = ok(await invoke(runtime))
+    expect(ok(await readOf(handle))).toEqual(PAGE)
+    expect(ok(await firstEvents(handle))).toEqual(PAGE)
+    expect(journalReads).toEqual(['read', 'events'])
+  })
+})
+
+// A drive that sleeps on its wait: its first read is stale, every later one an open record under its own attachment.
+function sleeping(submitted?: Of['submitted']) {
+  const read = loose({
+    revision: '1',
+    entries: ENDED_FAILED.slice(0, 1),
+    controls: [],
+    effects: [],
+    executionAttachment: authorityOf(execution()),
+  })
+  let reads = 0
+  const loaded: Loaded = async () =>
+    (reads += 1) === 1 ? fail({ kind: 'stale-advance' }) : succeed(read)
+  return runtimeOf({ loaded, delaysMs: [60_000], ...(submitted ? { submitted } : {}) })
+}
+
+const turns = async (count: number) => {
+  for (let turn = 0; turn < count; turn += 1) await settle()
+}
+
+const submitOf = (
+  handle: AgentExecutionHandle<Principal>,
+  who: Who = access,
+  id = handle.execution,
+) =>
+  handle.input.submit({
+    ...who,
+    execution: id,
+    operation: operation('submit-2'),
+    value: acceptedInput('input-2', 'second'),
+  })
+
+describe('the submit of an engine handle (Agent SPEC 139, 140)', () => {
+  it('answers another tenant denied before it reads anything, and wakes nothing', async () => {
+    const { runtime, controls, inputs, runs } = sleeping()
+    const handle = ok(await invoke(runtime))
+    await turns(20)
+    const slept = runs.length
+    const prepared = controls.handoff.prepare.calls.length
+    expect(failure(await submitOf(handle, otherTenant))).toEqual({
+      kind: 'denied',
+      action: 'submit',
+    })
+    await turns(20)
+    expect(inputs).toEqual([])
+    expect(controls.handoff.prepare.calls).toHaveLength(prepared)
+    expect(runs).toHaveLength(slept)
+  })
+
+  it('answers a check that denies submit before it reads or saves anything', async () => {
+    const { runtime, controls, inputs } = sleeping()
+    const handle = ok(await invoke(runtime))
+    const prepared = controls.handoff.prepare.calls.length
+    controls.access.check.always(input =>
+      input.operation === 'submit'
+        ? { kind: 'denied' }
+        : { kind: 'allowed', evidence: evidence('allowed') },
+    )
+    expect(failure(await submitOf(handle))).toEqual({ kind: 'denied', action: 'submit' })
+    expect(inputs).toEqual([])
+    expect(controls.handoff.prepare.calls).toHaveLength(prepared)
+  })
+
+  it('answers the identity of another execution invalid, and reads nothing', async () => {
+    const { runtime, controls, inputs } = sleeping()
+    const handle = ok(await invoke(runtime))
+    const prepared = controls.handoff.prepare.calls.length
+    expect(failure(await submitOf(handle, access, execution('exec-other')))).toEqual(foreign)
+    expect(inputs).toEqual([])
+    expect(controls.handoff.prepare.calls).toHaveLength(prepared)
+  })
+
+  it('wakes the drive on its wait once the submit is accepted', async () => {
+    const { runtime, inputs, runs } = sleeping()
+    const handle = ok(await invoke(runtime))
+    await turns(20)
+    const slept = runs.length
+    expect(slept).toBeGreaterThan(0)
+    ok(await submitOf(handle))
+    expect(inputs).toEqual(['inputAcceptance', 'submit'])
+    await turns(20)
+    expect(runs.length).toBeGreaterThan(slept)
+  })
+
+  it('wakes nothing when the submit is refused', async () => {
+    const refusal = { kind: 'conflict', operation: operation('submit-2') } as const
+    const { runtime, inputs, runs } = sleeping(async () => fail(refusal))
+    const handle = ok(await invoke(runtime))
+    await turns(20)
+    const slept = runs.length
+    expect(failure(await submitOf(handle))).toEqual(refusal)
+    expect(inputs).toEqual(['inputAcceptance', 'submit'])
+    await turns(20)
+    expect(runs).toHaveLength(slept)
+  })
+})
+
+describe('the control and the acknowledge of an engine handle', () => {
+  it('answer another tenant denied, and their own tenant unsupported after the check', async () => {
+    const { runtime, controls } = runtimeOf()
+    const handle = ok(await invoke(runtime))
+    const asked = (who: Who) => ({
+      ...who,
+      execution: handle.execution,
+      operation: operation('later'),
+    })
+    const control = (who: Who) =>
+      handle.control.control({
+        ...asked(who),
+        command: { kind: 'suspend', reason: evidence('pause') },
+      } as never)
+    const acknowledge = (who: Who) =>
+      handle.output.acknowledge({ ...asked(who), through: '1', receipt: null } as never)
+    expect(failure(await control(otherTenant))).toEqual({ kind: 'denied', action: 'control' })
+    expect(failure(await acknowledge(otherTenant))).toEqual({
+      kind: 'denied',
+      action: 'acknowledge',
+    })
+    const checked = controls.access.check.calls.length
+    expect(failure(await control(access))).toEqual({ kind: 'unsupported' })
+    expect(failure(await acknowledge(access))).toEqual({ kind: 'unsupported' })
+    expect(controls.access.check.calls.slice(checked).map(call => call.operation)).toEqual([
+      'control',
+      'acknowledge',
+    ])
+  })
+})
+
+describe('a quiesce over an opening whose commit is unknown (Agent SPEC 172)', () => {
+  it('waits for the opening under way, keeps it in the slot and answers unresolved naming it; nothing is withdrawn', async () => {
+    const gate = Promise.withResolvers<void>()
+    let opening = 0
+    const { runtime, withdrawn } = runtimeOf({
+      opened: async () => {
+        opening += 1
+        await gate.promise
+        return fail({ kind: 'commit-unknown', operation: operation('invoke-exec-1') })
+      },
+    })
+    const first = invoke(runtime)
+    while (opening === 0) await settle()
+    const quiesced = quiesce(runtime)
+    await settle()
+    gate.resolve()
+    expect(failure(await first)).toMatchObject({ kind: 'commit-unknown' })
+    expect(ok(await quiesced)).toMatchObject({ kind: 'unresolved', remaining: [execution()] })
+    expect(runtime.state()).toEqual({ kind: 'reserved', instance: instance() })
+    expect(withdrawn).toEqual([])
+  })
+
+  it('answers unresolved naming it when the opening was already unknown before the quiesce', async () => {
+    const { runtime, withdrawn } = runtimeOf({
+      opened: async () => fail({ kind: 'commit-unknown', operation: operation('invoke-exec-1') }),
+    })
+    expect(failure(await invoke(runtime))).toMatchObject({ kind: 'commit-unknown' })
+    expect(ok(await quiesce(runtime))).toMatchObject({
+      kind: 'unresolved',
+      remaining: [execution()],
+    })
+    expect(withdrawn).toEqual([])
+  })
+})
+
+describe('a receiver of the factory that throws (Agent SPEC 183, 189)', () => {
+  it('changes nothing for a drive that stopped: the slot is given back, the retry gets the handle, the next execution is taken, a quiesce drains', async () => {
+    const thrown: unknown[] = []
+    const escaped: unknown[] = []
+    const onEscape = (reason: unknown) => escaped.push(reason)
+    process.on('unhandledRejection', onEscape)
+    try {
+      const { runtime, withdrawn } = runtimeOf({
+        loaded: async () => fail({ kind: 'denied', action: 'loadLoop' }),
+        reports: {
+          stopped(stopped, failed) {
+            thrown.push([stopped, failed?.kind])
+            throw new Error('the log is gone')
+          },
+        },
+      })
+      const handle = ok(await invoke(runtime))
+      while (thrown.length === 0) await settle()
+      await settle()
+      expect(thrown).toEqual([[execution(), 'denied']])
+      expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
+      expect(ok(await invoke(runtime)).execution).toBe(handle.execution)
+      expect(ok(await invoke(runtime, 'exec-2')).execution).toBe(execution('exec-2'))
+      while (runtime.state().kind !== 'idle') await settle()
+      expect(ok(await quiesce(runtime))).toMatchObject({ kind: 'drained', remaining: [] })
+      expect(withdrawn).toEqual(['registration.withdraw'])
+      await settle()
+      expect(escaped).toEqual([])
+    } finally {
+      process.off('unhandledRejection', onEscape)
+    }
+  })
+
+  it('changes nothing for a run that ended failed: the end is reported once, the drive leaves as ended, nothing more is written', async () => {
+    const ended: LoopFailure[] = []
+    const stopped: unknown[] = []
+    const read = loose({ revision: '2', entries: ENDED_FAILED, controls: [], effects: [] })
+    const { runtime, appended } = runtimeOf({
+      loaded: async () => succeed(read),
+      reports: {
+        endedFailed(_, failed) {
+          ended.push(failed)
+          throw new Error('receiver broke')
+        },
+        stopped: (at, failed) => stopped.push([at, failed]),
+      },
+    })
+    ok(await invoke(runtime))
+    while (stopped.length === 0) await settle()
+    expect(ended).toEqual([FAILURE])
+    expect(stopped).toEqual([[execution(), null]])
+    expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
+    expect(appended).toEqual([])
+  })
+})

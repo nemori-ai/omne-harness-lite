@@ -1,5 +1,5 @@
 import { Context, type Fiber } from '@deepseek-ai/cordis'
-import { createAgentRuntime, createLoopRuntime, type AgentProvider } from '@omne-harness/agent'
+import { createLoopRuntime } from '@omne-harness/agent'
 import {
   createTestAgentDependencies,
   type TestAgentControls,
@@ -142,8 +142,6 @@ export function ok<T>(outcome: Outcome<T, unknown>): T {
   return outcome.ok
 }
 
-type Runtime = AgentProvider<unknown>['runtime']
-
 function present<T>(value: T | undefined, key: string): T {
   if (value === undefined) throw new Error(`the world provides no ${key}`)
   return value
@@ -275,8 +273,6 @@ export type World = Readonly<{
   quiesceAnswers: QuiesceScript[]
   plugin: AgentHostPlugin
   receivers: ModelResultReceiverTable<unknown>
-  /** The current loop's runtime over the dependencies the factory got for `instance`, invoked past the host. */
-  currentRuntime(instance: AgentInstanceId): Promise<Runtime>
   refuseNext(operation: string, principal?: Principal): void
   advance(ms: number): void
   dispose(): Promise<void>
@@ -503,20 +499,10 @@ export async function openWorld(options: WorldOptions = {}): Promise<World> {
   const handles = new Map<AgentInstanceId, AgentRegistrationHandle<unknown>>()
   const quiesced: AgentInstanceId[] = []
   const quiesceAnswers: QuiesceScript[] = []
-  const made: RuntimeFactory =
+  const factory: RuntimeFactory =
     options.factory === 'duties'
       ? withRuntimeDuties({ handles, quiesced, quiesceAnswers })
       : async (deps, opts, reports) => createLoopRuntime(deps, opts, reports)
-  // The current loop's runtime of an instance, made on the side over the same dependencies until segment C removes it:
-  // the receiver tests start their checkpoint executions on it, since this host has no Session to record a loop execution in.
-  const currents = new Map<string, () => Promise<Runtime>>()
-  const factory: RuntimeFactory = (deps, opts, reports) => {
-    currents.set(
-      String(opts.binding.instance),
-      async () => ok(await createAgentRuntime(deps, opts)).runtime,
-    )
-    return made(deps, opts, reports)
-  }
   const configured = 'config' in options
   const plugin =
     options.plugin ??
@@ -566,9 +552,6 @@ export async function openWorld(options: WorldOptions = {}): Promise<World> {
     quiesceAnswers,
     plugin,
     receivers,
-    currentRuntime(instance) {
-      return present(currents.get(String(instance)), `the current runtime of ${instance}`)()
-    },
     refuseNext(operation, principal) {
       refusals.push({ operation, principal })
     },

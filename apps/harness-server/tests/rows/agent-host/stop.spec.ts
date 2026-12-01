@@ -1,7 +1,7 @@
 // @module-tag slow
 import type { Plugin } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
-import { agentEvaluator, createLoopRuntime } from '@omne-harness/agent'
+import { createLoopRuntime } from '@omne-harness/agent'
 import {
   decodeAgentExecutionId,
   decodeAgentOperationId,
@@ -188,7 +188,6 @@ describe('the agent-host row: ordered stop with the Agent factory of this releas
           references: [],
           attributes: [],
         },
-        evaluator: agentEvaluator,
         extensions: [],
       })
       const loops = started.tree.service<AgentLoopJournal<string>>(agentLoopJournalKey)!

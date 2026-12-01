@@ -85,6 +85,7 @@ export {
   createTableAdoptions,
   createTableConditions,
   readyPreparation,
+  testModelRequest,
   testAdoption,
   testEvidence,
   TEST_OWNER,
@@ -269,7 +270,8 @@ function defaultModelInstance(): ModelInstanceId {
   return decoded.ok
 }
 
-export type { ModelReceiverFixture } from './model-receiver.ts'
+export type { ModelReceiverFixture, WaitingModelCall } from './model-receiver.ts'
+export { openWaitingModelCall } from './model-receiver.ts'
 
 export function createModelReceiverFixture(): Promise<ModelReceiverFixture> {
   const { tenant } = createScriptedConformanceSubject()

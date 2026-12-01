@@ -2,6 +2,7 @@ import {
   agentToolDeliverySchema,
   createLoopRuntime,
   type AgentDependencies,
+  type AgentMeasureEvent,
 } from '@omne-harness/agent'
 import { testAdoption, testToolDefinition } from '@omne-harness/agent/testing'
 import {
@@ -290,7 +291,6 @@ export type W2Options = Readonly<{
   receiverRecords?: number
   root?: string
   storageLimits?: LineWorldOptions['storageLimits']
-  maxRunSteps?: number
   maxLoopCalls?: number
   /** The check times of the engine's waits; a delay past the driver's horizon is never released by a save. */
   reconciliationDelaysMs?: readonly number[]
@@ -301,6 +301,8 @@ export type W2Options = Readonly<{
   handoff?: 'scripted' | 'external'
   compaction?: LineWorldOptions['compaction']
   measure?: LineWorldOptions['measure']
+  /** What the Agent of the host measures, as the host's observer gets it. */
+  agentMeasure?: (event: AgentMeasureEvent) => void
   progression?: 'evaluate-completion' | 'continue'
   /** Without it the host is given no trusted Tool request source. */
   toolSource?: false
@@ -421,7 +423,6 @@ export async function openW2World(options: W2Options) {
     ...(options.measure === undefined ? {} : { measure: options.measure }),
     hostConfig: {
       instanceIdleMs: options.instanceIdleMs ?? 2_000_000_000,
-      ...(options.maxRunSteps === undefined ? {} : { maxRunSteps: options.maxRunSteps }),
       ...(options.maxLoopCalls === undefined ? {} : { maxLoopCalls: options.maxLoopCalls }),
       ...(options.reconciliationDelaysMs === undefined
         ? {}
@@ -1079,7 +1080,7 @@ export async function openW2World(options: W2Options) {
 
 // The host the world runs: the production runtime with the doubles' tool requests, and every host receiver kept.
 function observedHost(
-  options: Pick<W2Options, 'lostContact'>,
+  options: Pick<W2Options, 'lostContact' | 'agentMeasure'>,
   supplied: Pick<Dependencies, 'toolRequests' | 'enabledExtensions' | 'systemExtensions'>,
   observe: (event: unknown) => void,
 ) {
@@ -1088,7 +1089,10 @@ function observedHost(
       createLoopRuntime(dependencies, runtimeOptions, reports),
     {
       supplied,
-      measure: observe,
+      measure: event => {
+        observe(event)
+        options.agentMeasure?.(event)
+      },
       ...(options.lostContact === undefined ? {} : { lostContact: options.lostContact }),
     },
   )

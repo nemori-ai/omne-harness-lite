@@ -351,6 +351,12 @@ export class LoopDrive<P, B extends ContentBlock> {
       throw new TypeError(`the record is cancelled by ${state.control}, a control it does not hold`)
     const released = await this.controls.release(read.ok, view)
     if (released !== null) return released
+    if (this.stopped === null) {
+      const aside = asideOf(read.ok.entries)
+      if (aside !== null) return this.stop(aside)
+      const asked = closing === null ? await this.controls.askStop(read.ok) : null
+      if (asked !== null) return asked
+    }
     const owed = view.calls.flatMap(call =>
       call.kind === 'issued' && call.target.kind !== 'finish' && !call.fed && !call.held
         ? [{ ...call, target: call.target }]
@@ -362,27 +368,24 @@ export class LoopDrive<P, B extends ContentBlock> {
     for (const item of owed) {
       const { call, target } = item
       const outside = { call, kind: target.kind, action: target.action }
-      const settled =
+      const settled = await this.life.readable(read.ok, view, outside, stance, () =>
         target.kind === 'model'
-          ? await this.models.settle(read.ok, view, outside, stance)
+          ? this.models.settle(read.ok, view, outside, stance)
           : target.kind === 'compact'
-            ? await this.compacts.settle(read.ok, view, call)
-            : await this.settle(read.ok, view, { ...item, target }, stance)
+            ? this.compacts.settle(read.ok, view, call)
+            : this.settle(read.ok, view, { ...item, target }, stance),
+      )
       if (settled !== 'idle') return settled
     }
     for (const act of out) {
       const outside = { call: act.call, kind: 'act' as const, action: act.action }
-      const settled = await this.batches.settle(read.ok, view, act, outside, stance)
+      const settled = await this.life.readable(read.ok, view, outside, stance, () =>
+        this.batches.settle(read.ok, view, act, outside, stance),
+      )
       if (settled !== 'idle') return settled
     }
     const reminder = owedReminder(view, read.ok.entries)
     if (reminder !== null) return this.remind(read.ok, reminder)
-    if (this.stopped === null) {
-      const aside = asideOf(read.ok.entries)
-      if (aside !== null) return this.stop(aside)
-      const asked = closing === null ? await this.controls.askStop(read.ok) : null
-      if (asked !== null) return asked
-    }
     if (this.stopped !== null) {
       const outcome = { kind: 'fail', failure: this.stopped } as const
       return this.ends.close(read.ok, view, { kind: 'fault', outcome })
@@ -936,8 +939,10 @@ export class LoopDrive<P, B extends ContentBlock> {
         return 'ended'
       // The Agent's own refusal is no node fault: the drive stops and the execution waits for a later attachment.
       case 'denied':
-      case 'reclaimed':
         return { kind: 'lost', failure }
+      case 'reclaimed':
+        if (this.stopped !== null) return { kind: 'lost', failure }
+        return this.halt('invariant', disclosedOf(failure), failure.kind)
       case 'invalid':
       case 'conflict':
       case 'unsupported':

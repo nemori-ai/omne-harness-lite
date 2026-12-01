@@ -32,13 +32,7 @@ const NON_NEGATIVE = ['denialBackoffMs'] as const
 
 const invalid = (field: string, reason: string): Failure => ({ kind: 'invalid', field, reason })
 
-export const DEFAULT_MAX_RUN_STEPS = 50
-
-export function maxRunStepsOf(configuration: Pick<AgentConfiguration, 'maxRunSteps'>): number {
-  return configuration.maxRunSteps ?? DEFAULT_MAX_RUN_STEPS
-}
-
-// The current loop's 50 steps at the official loop's four calls a step: take, model, act, batch_ready.
+// Fifty steps of the official loop at four calls a step: take, model, act, batch_ready.
 export const DEFAULT_MAX_LOOP_CALLS = 200
 
 export function maxLoopCallsOf(configuration: Pick<AgentConfiguration, 'maxLoopCalls'>): number {
@@ -100,9 +94,11 @@ function judgeConfiguration(configuration: AgentConfiguration): Failure | undefi
     if (!isNonNegativeInteger(configuration[key])) return invalid(`configuration.${key}`, 'range')
   if (!isDelaySequence(configuration.reconciliationDelaysMs))
     return invalid('configuration.reconciliationDelaysMs', 'range')
-  for (const key of ['maxRunSteps', 'maxLoopCalls'] as const)
-    if (configuration[key] !== undefined && !isPositiveSafeInteger(configuration[key]))
-      return invalid(`configuration.${key}`, 'range')
+  if (
+    configuration.maxLoopCalls !== undefined &&
+    !isPositiveSafeInteger(configuration.maxLoopCalls)
+  )
+    return invalid('configuration.maxLoopCalls', 'range')
   if (!COORDINATION_MODES.includes(configuration.coordination))
     return invalid('configuration.coordination', 'unknown-mode')
   return (

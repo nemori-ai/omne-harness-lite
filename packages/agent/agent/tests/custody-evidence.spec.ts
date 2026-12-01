@@ -3,55 +3,18 @@ import {
   createAgentCustodyEvidence,
   createAgentModelReceiver,
   createModelReceiverState,
-  agentEvaluator,
   type AgentCustodyQuestion,
   type ModelReceiverDependencies,
 } from '@omne-harness/agent'
-import {
-  decodeResultVersion,
-  resolveModelInvocationRef,
-  type DurableEvidence,
-} from '@omne-harness/model-contract'
+import { decodeResultVersion, type DurableEvidence } from '@omne-harness/model-contract'
 import type { AgentReceivedRecords } from '@omne-harness/agent-contract'
-import { createExecutionCoordinator } from '../src/loop/coordinator.ts'
-import { acceptedInput, evidence, execution, ok, operation, tenantB } from './journal-support.ts'
-import { alice, loopAssembly } from './loop-support.ts'
-import { options } from './factory-support.ts'
+import { ok, tenantB } from './journal-support.ts'
+import { alice } from './loop-support.ts'
+import { settledModelResult } from './model-call-support.ts'
 
 async function setup() {
-  const assembly = await loopAssembly([execution()])
-  assembly.controls.access.check.always(input =>
-    input.operation === 'receive-result'
-      ? { kind: 'denied' }
-      : { kind: 'allowed', evidence: evidence('access') },
-  )
-  const coordinator = createExecutionCoordinator({
-    ports: assembly.dependencies,
-    binding: options().binding,
-    compactionProvider: options().configuration.compactionProvider,
-    evaluator: agentEvaluator,
-    access: alice,
-    execution: execution(),
-    operation: operation('invoke-custody'),
-    initial: [acceptedInput('input-custody')],
-    grant: null,
-    idle() {},
-  })
-  ok(await coordinator.accept())
-  assembly.release.open()
-  ok(await coordinator.runExecution())
-  const snapshot = ok(
-    await assembly.dependencies.journal.load({ ...alice, execution: execution() }),
-  )
-  const pending = snapshot.checkpoint.calls[0]
-  if (!pending || pending.kind !== 'model') throw new Error('model pending expected')
-  const pusher = assembly.controls.pusher
-  if (!pusher) throw new Error('public pusher required')
-  const reference = ok(resolveModelInvocationRef(pending.reference, alice.tenant))
-  const pushed = await pusher.settled({ tenant: alice.tenant, call: reference.call })
-  const delivery = pushed.delivery
-  if (delivery === null || delivery.kind !== 'result') throw new Error('frozen result required')
-  assembly.controls.access.check.always(() => ({ kind: 'allowed', evidence: evidence('access') }))
+  const { assembly, waiting, delivery } = await settledModelResult()
+  if (delivery.kind !== 'result') throw new Error('frozen result required')
   const provider = assembly.controls.journal.provider
   const dependencies: ModelReceiverDependencies<string> = {
     provider,
@@ -67,7 +30,7 @@ async function setup() {
   const question = (custody: DurableEvidence): AgentCustodyQuestion<string> => ({
     principal: alice.principal,
     tenant: alice.tenant,
-    call: reference.call,
+    call: waiting.call,
     consumer: delivery.consumer,
     reference: delivery.key.reference,
     result: delivery.key.result,

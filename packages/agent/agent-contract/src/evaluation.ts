@@ -13,7 +13,6 @@ import type {
   CardRoundId,
   ConsumerRef,
   ConsumptionId,
-  Continuation,
   DurableEvidence,
   InputBatchId,
   InputId,
@@ -409,11 +408,3 @@ export type Next =
   | Readonly<{ kind: 'wait'; waiting: readonly Waiting[] }>
   | Readonly<{ kind: 'try-finish'; conclusion: AgentConclusion; failure: FailureCandidate | null }>
   | Readonly<{ kind: 'stop'; reason: 'cancelled' | 'terminal' | 'superseded' | 'suspended' }>
-export interface AgentEvaluator {
-  initial(
-    input: Readonly<{ definition: Adoption; step: StepId }>,
-  ): Outcome<AgentCheckpoint, Failure>
-  next(input: LoopFacts): Outcome<Next, Failure>
-  encode(value: AgentCheckpoint): Continuation
-  decode(value: Continuation): Outcome<AgentCheckpoint, Failure>
-}

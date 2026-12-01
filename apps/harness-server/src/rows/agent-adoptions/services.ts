@@ -7,7 +7,6 @@ import {
   MAX_ASSET_PAGE,
 } from '@omne-harness/assets'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import { agentEvaluator } from '@omne-harness/agent'
 import {
   definitionListing,
   judgeAdoption,
@@ -175,7 +174,6 @@ export class AgentAdoptionsImpl extends AgentAdoptionsService<unknown> {
       return fail({ kind: 'invalid', field: 'adoption', reason: read.reason })
     return succeed({
       definition: read.side.definition,
-      evaluator: agentEvaluator,
       extensions: read.side.extensions,
     })
   }

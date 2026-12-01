@@ -113,7 +113,7 @@ async function tiersOf(name: string, scenario: Scenario): Promise<Counts[]> {
     },
     defaultDelayMs: 0,
     earlier: 'session',
-    maxRunSteps: 1000,
+    maxLoopCalls: 4000,
     wrapStorage: inner => {
       storage = inner
       return inner

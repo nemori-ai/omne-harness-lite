@@ -4,7 +4,6 @@ import type {
   ExtensionChain,
   ExtensionInvocationResult,
   LoopExtensionDeclaration,
-  Passage,
   Position,
   Subject,
 } from '@omne-harness/agent-contract'
@@ -16,7 +15,6 @@ import {
   requestedCall,
   vetoes,
 } from '../src/extension-chain.ts'
-import { callsOf, chainState, closedPass, nextOrdinal } from '../src/loop/extension-pass.ts'
 import { adoption, evidence } from './journal-support.ts'
 import { declare, reminder } from './extension-support.ts'
 
@@ -201,64 +199,6 @@ describe('what an invocation result means for its call', () => {
     ],
   ] as const)('%s forms no conclusion: unknown is not unavailable', (_name, result, mode) => {
     expect(conclude(veto, result as ExtensionInvocationResult, mode).kind).toBe('unresolved')
-  })
-})
-
-describe('the state of a chain', () => {
-  const chain = chainOf(
-    'before_model_call',
-    declare('a', 'before_model_call'),
-    declare('b', 'before_model_call'),
-  )
-  const first = requestedCall(chain, 0, null, evidence('in'))
-  const second = requestedCall(chain, 1, null, evidence('in'))
-  const resolved = (call: Passage, output: unknown): Passage => ({
-    ...call,
-    progress: {
-      kind: 'resolved',
-      rounds: [],
-      conclusion: finalOf(
-        concludeCall(
-          call,
-          { mode: 'fresh', subject, trigger: null, at },
-          { kind: 'output', value: output },
-        ),
-      ),
-    },
-  })
-
-  it('the first call without a final conclusion is pending, with the conclusions before it', () => {
-    const state = chainState(callsOf(chain, [resolved(first, { kind: 'observed' }), second], null))
-    expect(state).toMatchObject({
-      kind: 'pending',
-      call: { id: second.id },
-      earlier: [{ extension: 'a' }],
-    })
-  })
-
-  it('a veto ends the chain: no member after it starts', () => {
-    const vetoed = resolved(first, { kind: 'veto', reason: 'no' })
-    const conclusion = (vetoed.progress as { conclusion: Conclusion }).conclusion
-    expect(nextOrdinal(chain, vetoed, conclusion)).toBeNull()
-    expect(chainState(callsOf(chain, [vetoed], null))).toMatchObject({ kind: 'ended' })
-    const passed = resolved(first, { kind: 'observed' })
-    expect(
-      nextOrdinal(chain, passed, (passed.progress as { conclusion: Conclusion }).conclusion),
-    ).toBe(1)
-    const last = resolved(second, { kind: 'observed' })
-    expect(
-      nextOrdinal(chain, last, (last.progress as { conclusion: Conclusion }).conclusion),
-    ).toBeNull()
-  })
-
-  it('only the calls of this chain are its calls, and an adopted pass leaves none of them', () => {
-    const foreign = { ...first, id: 'step-1/tool/0/admission' } as Passage
-    expect(callsOf(chain, [foreign, first], null).map(call => call.id)).toEqual([first.id])
-    expect(closedPass({ chain, passages: [foreign, first, second] })).toEqual({
-      chain: null,
-      passages: [foreign],
-    })
-    expect(closedPass({ chain: null, passages: [foreign] })).toEqual({})
   })
 })
 

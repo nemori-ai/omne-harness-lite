@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   createAgentModelReceiver as assembleReceiver,
   createModelReceiverState,
-  agentEvaluator,
   type ModelReceiverDependencies,
   type ModelReceiverState,
   readModelDeliveryMaterial,
@@ -20,7 +19,6 @@ import {
 import { decodeAgentExecutionId } from '@omne-harness/agent-contract'
 import { canonical } from '../src/canonical.ts'
 import { modelDeliveryMaterial, modelReceivedDraft } from '../src/receiving-material.ts'
-import { createExecutionCoordinator } from '../src/loop/coordinator.ts'
 import {
   acceptedInput,
   checkpoint,
@@ -35,8 +33,8 @@ import {
   tenantB,
   loadWithEntries,
 } from './journal-support.ts'
-import { alice, loopAssembly } from './loop-support.ts'
-import { options } from './factory-support.ts'
+import { alice } from './loop-support.ts'
+import { settledModelResult } from './model-call-support.ts'
 
 function createAgentModelReceiver<P>(
   dependencies: ModelReceiverDependencies<P>,
@@ -46,40 +44,8 @@ function createAgentModelReceiver<P>(
 }
 
 async function setup() {
-  const assembly = await loopAssembly([execution()])
-  assembly.controls.access.check.always(input =>
-    input.operation === 'receive-result'
-      ? { kind: 'denied' }
-      : { kind: 'allowed', evidence: evidence('access') },
-  )
-  const coordinator = createExecutionCoordinator({
-    ports: assembly.dependencies,
-    binding: options().binding,
-    compactionProvider: options().configuration.compactionProvider,
-    evaluator: agentEvaluator,
-    access: alice,
-    execution: execution(),
-    operation: operation('invoke-receiver'),
-    initial: [acceptedInput('input-receiver')],
-    grant: null,
-    idle() {},
-  })
-  const authority = ok(await coordinator.accept())
-  assembly.release.open()
-  ok(await coordinator.runExecution())
-  const snapshot = await loadWithEntries(assembly.dependencies, {
-    ...alice,
-    execution: execution(),
-  })
-  const pending = snapshot.checkpoint.calls[0]
-  if (!pending || pending.kind !== 'model') throw new Error('model pending expected')
-  const pusher = assembly.controls.pusher
-  if (!pusher) throw new Error('public pusher required')
-  const { resolveModelInvocationRef } = await import('@omne-harness/model-contract')
-  const reference = ok(resolveModelInvocationRef(pending.reference, alice.tenant))
-  const pushed = await pusher.settled({ tenant: alice.tenant, call: reference.call })
-  if (pushed.delivery === null) throw new Error('frozen envelope required')
-  assembly.controls.access.check.always(() => ({ kind: 'allowed', evidence: evidence('access') }))
+  const { assembly, waiting, delivery } = await settledModelResult()
+  const { pending, authority } = waiting
   const dependencies: ModelReceiverDependencies<string> = {
     provider: assembly.controls.journal.provider,
     access: assembly.controls.access.port,
@@ -89,15 +55,13 @@ async function setup() {
   }
   const state = createModelReceiverState<string>()
   const receiver = createAgentModelReceiver(dependencies, state)
-  const delivery = pushed.delivery
   const push = () =>
     receiver.push({ access: alice, delivery, signal: new AbortController().signal })
   return {
     assembly,
-    coordinator,
     authority,
     pending,
-    delivery: pushed.delivery,
+    delivery,
     dependencies,
     state,
     receiver,

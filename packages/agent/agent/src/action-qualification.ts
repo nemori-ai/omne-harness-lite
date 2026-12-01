@@ -256,7 +256,9 @@ export function createAgentActionQualification<P>(
         const input = { ...fixed, principal, tenant }
         const loaded = await sources.journal.load(input)
         if ('failure' in loaded)
-          return keepsNoCheckpoint(loaded.failure) ? qualifyLoop(sources, input, fixed) : loaded
+          return keepsNoCheckpoint(loaded.failure)
+            ? await qualifyLoop(sources, input, fixed)
+            : loaded
         const place = nestedPositionOf(action)
         const current =
           place === null

@@ -150,6 +150,22 @@ describe('the slot of a runtime', () => {
     )
   })
 
+  it('a quiesce of another operation while one drains joins that drain: the drive is handed over once, under the first', async () => {
+    const slot = slotOf()
+    const a = fakeDrive(A)
+    const gate = Promise.withResolvers<Attempt<SlotDrive, string>>()
+    const admitting = slot.admit(admitted(), () => gate.promise)
+    const first = slot.quiesce(passes, QUIESCE, evidence('reason'), withdrawn)
+    const second = slot.quiesce(passes, operation('quiesce-2'), evidence('other'), withdrawn)
+    await settle()
+    gate.resolve({ kind: 'driven', drive: a.drive })
+    await admitting
+    const [drained, joined] = await Promise.all([first, second])
+    expect(drained).toMatchObject({ ok: { kind: 'drained', remaining: [] } })
+    expect(joined).toEqual(drained)
+    expect(a.asked).toEqual([{ operation: QUIESCE, reason: evidence('reason') }])
+  })
+
   it('a drained slot withdraws its registration before it answers drained; a withdrawal that fails is answered and the next quiesce tries again', async () => {
     const slot = slotOf()
     const away = { kind: 'unavailable', owner: 'agentRegistration', diagnostic: 'away' } as const

@@ -1,10 +1,5 @@
 import type { AgentExecutionId } from '@omne-harness/agent-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type {
-  AgentRunEndedFailedReceiver,
-  AgentRunFailedReceiver,
-  AgentRunWaitingReceiver,
-} from './run-failure.ts'
 
 export type AgentSegmentEvent =
   | Readonly<{
@@ -31,13 +26,6 @@ export type AgentMeasureEvent = AgentSegmentEvent
 
 /** Receives each event synchronously. It must not call back into the runtime. */
 export type AgentMeasure = (event: AgentMeasureEvent) => void
-
-export type AgentRuntimeExtras = Readonly<{
-  measure?: AgentMeasure
-  failed?: AgentRunFailedReceiver
-  endedFailed?: AgentRunEndedFailedReceiver
-  waiting?: AgentRunWaitingReceiver
-}>
 
 export type AgentMeasurer = Readonly<{
   segment<T>(

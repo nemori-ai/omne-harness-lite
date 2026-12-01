@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Context, Fiber } from '@deepseek-ai/cordis'
 import {
-  advanceControl,
   type AgentConfiguration,
   type AgentDependencies,
   type AgentRuntimeOptions,
@@ -59,7 +58,7 @@ import type { AgentHostConfig } from './host-config.ts'
 import { recoveryEntry } from './recovery-entry.ts'
 import { deadlineOf, nestedEntry } from './nested-entry.ts'
 import { stagePort } from './stage-ports.ts'
-import { heldByLoop, routingHold, withLoopControls, withLoops } from './loop-routing.ts'
+import { routingHold, withEngineControls, withLoops } from './loop-routing.ts'
 import type { EngineHost, RoutedRuntime } from './loop-routing.ts'
 
 /** Makes the runtime of an instance: the loop engine, over the instance's dependencies and the host's reports. */
@@ -816,29 +815,6 @@ export function createHost(input: HostInput): Host {
       : undefined
   }
 
-  async function advanceHeld(
-    request: Parameters<AgentExecutionControl<unknown>['control']>[0],
-  ): Reply<void> {
-    const access: Access<unknown> = { principal: request.principal, tenant: request.tenant }
-    try {
-      const loaded = await statics.journal.load({ ...access, execution: request.execution })
-      if ('failure' in loaded) return await heldByLoop(statics.loops, request, loaded)
-      const attachment = loaded.ok.executionAttachment
-      const entry =
-        attachment === null ? undefined : liveRuntimeOf(request.tenant, attachment.instance)
-      if (entry === undefined) return succeed(undefined)
-      return await advanceControl(
-        dependenciesOf(entry),
-        access,
-        request.execution,
-        request.operation,
-      )
-    } catch (error) {
-      record('error', `the control ${request.operation} could not be advanced: ${describe(error)}`)
-      return fail(unavailable(OWNER, `the control ${request.operation} could not be advanced`))
-    }
-  }
-
   const recovery = recoveryEntry({
     through: throughJournal,
     qualify,
@@ -849,18 +825,11 @@ export function createHost(input: HostInput): Host {
     lostContact: input.lostContact,
   })
 
-  const control = withLoopControls(statics.loops, {
-    async control(request) {
-      const accepted = await throughJournal(
-        request,
-        'control',
-        onExecution(request.execution),
-        () => statics.journal.control(request),
-      )
-      if ('failure' in accepted) return accepted
-      const advanced = await advanceHeld(request)
-      return 'failure' in advanced ? advanced : accepted
-    },
+  const control = withEngineControls({
+    control: request =>
+      throughJournal(request, 'control', onExecution(request.execution), () =>
+        statics.journal.control(request),
+      ),
   })
 
   const nested = nestedEntry({

@@ -39,7 +39,8 @@ function driveOn(entries: readonly LoopRecordEntry[], commits: Outcome<unknown, 
     loadLoop: async () => succeed(read),
     appendLoop: async () => commits.shift() ?? succeed({}),
   }
-  const deps = { loops: { journal } } as unknown as LoopEngineDependencies<string, never>
+  const clock = { now: async () => succeed('2026-01-01T00:00:00.000Z') }
+  const deps = { loops: { journal }, clock } as unknown as LoopEngineDependencies<string, never>
   const of = {
     access: alice,
     execution: execution(),
@@ -95,5 +96,21 @@ describe('what a drive of the loop engine reports to the runtime', () => {
       [DOWN, 0],
       [again, 0],
     ])
+  })
+})
+
+describe('how a drive takes the answer of a port', () => {
+  const reclaimed = { kind: 'reclaimed' } as Failure
+
+  it('takes a material reclaimed while the loop still needs it as a node fault and goes on to close: no lost attachment (Agent SPEC 186)', async () => {
+    const { drive } = driveOn([ADOPTED])
+    expect(await drive.unless(reclaimed)).toBe('progress')
+    expect(await drive.unless(reclaimed)).toEqual({ kind: 'lost', failure: reclaimed })
+  })
+
+  it('negative control: its own refusal loses the attachment and is no node fault', async () => {
+    const denied = { kind: 'denied', action: 'commit' } as Failure
+    const { drive } = driveOn([ADOPTED])
+    expect(await drive.unless(denied)).toEqual({ kind: 'lost', failure: denied })
   })
 })

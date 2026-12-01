@@ -56,7 +56,7 @@ const MODEL_ANSWERS = {
 
 export class CallLife<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
-  /** The tool calls this drive asked Tool about: a hint, asked again at each quiet check, gone with the drive. */
+  /** The tool calls this drive asked Tool about or Tool just took from it: asked again at each quiet check only. */
   readonly asked = new Set<ActionId>()
   /** The tool intents this drive wrote and has not lost track of: only their refusal is final (Agent SPEC 255). */
   private readonly made = new Set<ActionId>()
@@ -89,6 +89,27 @@ export class CallLife<P, B extends ContentBlock> {
     const result = delivered('result')
     if (result !== undefined) return { kind: 'arrived', entry: result }
     return this.contact(read, view, owed, effect, pending, stance)
+  }
+
+  async readable(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+    owed: OutsideCall,
+    stance: Stance,
+    settle: () => Promise<Step>,
+  ): Promise<Step> {
+    try {
+      const step = await settle()
+      const unreadable =
+        typeof step === 'object' &&
+        step.kind === 'lost' &&
+        (step.failure.kind === 'invalid' || step.failure.kind === 'reclaimed')
+      if (stance !== 'closing' || !unreadable) return step
+    } catch (error) {
+      if (stance !== 'closing') throw error
+    }
+    const reason = `the result of call ${owed.call} cannot be read`
+    return this.unanswered(read, view, owed, { kind: 'unanswered', why: 'refused', reason })
   }
 
   unanswered(
@@ -175,7 +196,11 @@ export class CallLife<P, B extends ContentBlock> {
       if (pending.association !== 'associated' || !this.asked.has(action)) continue
       const answer = await askTool(host.deps, host.access, pending)
       asked += 1
-      if ('failure' in answer || answer.ok === 'holding' || answer.ok === 'unknown') continue
+      if ('failure' in answer) {
+        if (answer.failure.kind === 'unavailable') host.waits(answer.failure)
+        return false
+      }
+      if (answer.ok === 'holding' || answer.ok === 'unknown') continue
       if (answer.ok === 'not-accepted') this.asked.delete(action)
       return false
     }
@@ -235,10 +260,18 @@ export class CallLife<P, B extends ContentBlock> {
     if (invoked === 'idle') return { kind: 'unknown' }
     if (typeof invoked !== 'object' || invoked.kind === 'lost')
       return { kind: 'moved', step: invoked }
-    const made = this.made.delete(effect.action)
+    const made = this.made.has(effect.action)
     if (invoked.kind === 'rejected' && stance === 'advancing' && !made) return { kind: 'unknown' }
     if (invoked.kind === 'rejected')
       return { kind: 'unanswered', why: 'refused', reason: JSON.stringify(invoked.failure) }
+    this.made.delete(effect.action)
+    const taken = invoked.accepted.pending
+    if (
+      taken.kind === 'tool' &&
+      taken.association === 'associated' &&
+      taken.acceptance === 'accepted'
+    )
+      this.asked.add(effect.action)
     const at = owed.kind === 'act' ? `-${slotIndex(view, owed)}` : ''
     const phase = `accepted${at}-${read.revision}`
     const open = openActions(view)

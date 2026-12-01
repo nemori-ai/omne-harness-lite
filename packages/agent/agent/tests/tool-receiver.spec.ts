@@ -552,6 +552,29 @@ it('checks the consuming tenant separately from decoding and rejects unknown sch
   ).toBeNull()
 })
 
+it('keeps the label of a placeholder as given, and refuses a label that is not one line', async () => {
+  const s = await setup()
+  const placeholder: Extract<ToolDelivery<ContentBlock>, { kind: 'placeholder' }> = {
+    kind: 'placeholder',
+    key: { kind: 'placeholder', producer: 'tool', reference: s.delivery.key.reference },
+    consumer: s.delivery.consumer,
+    delivery: ok(decodeToolDeliveryId('d0')),
+    source: { kind: 'launched' },
+    label: {
+      intent: 'wait for the build',
+      tool: 'Shell',
+      command: 'execute',
+      preview: 'pnpm build',
+    },
+    evidence: evidence('tool-placeholder'),
+  }
+  expect(
+    decodeAgentToolDeliveryMaterial(toolDeliveryMaterial(access, placeholder))?.delivery,
+  ).toEqual(placeholder)
+  const broken = { ...placeholder, label: { ...placeholder.label, intent: 'one\ntwo' } }
+  expect(decodeAgentToolDeliveryMaterial(toolDeliveryMaterial(access, broken))).toBeNull()
+})
+
 it('treats a second push of a key that is still being written as unknown without a second commit', async () => {
   const s = await setup(),
     entered = Promise.withResolvers<void>(),

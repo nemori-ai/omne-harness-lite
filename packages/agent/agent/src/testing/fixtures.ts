@@ -193,8 +193,45 @@ function providerOf(route: string): ProviderName {
   return decoded.ok
 }
 
+/** A Model request to the scripted Model of `route`: no messages, no tools. */
+export function testModelRequest(
+  route = 'route-1',
+  profile: Adoption = testAdoption('profile'),
+  parameters: ReadyPreparation['request']['parameters'] = [],
+): ReadyPreparation['request'] {
+  return {
+    kind: 'llm',
+    profile,
+    suppliers: [
+      {
+        adoption: profile,
+        provider: providerOf(route),
+        model: 'test-model',
+        credential: { layer: 'official' },
+      },
+    ],
+    fallback: false,
+    retryPolicy: testAdoption('retry-policy'),
+    parameters,
+    system: [],
+    messages: [],
+    tools: [],
+    toolChoice: 'auto',
+    declarations: [
+      {
+        produces: `${route}/test-model`,
+        accepts: [`${route}/test-model`],
+        foreignThinking: 'omit',
+      },
+    ],
+    representation: testAdoption('representation'),
+    parameterAdoptions: [],
+    source: testAdoption('request-source'),
+  }
+}
+
 export function readyPreparation<P>(input: PrepareInput<P>): ReadyPreparation {
-  const profile = input.selection.recipient.profile
+  const { recipient, parameters } = input.selection
   return {
     kind: 'ready',
     id: input.action,
@@ -203,35 +240,7 @@ export function readyPreparation<P>(input: PrepareInput<P>): ReadyPreparation {
     source: testEvidence(`preparation/${input.action}`),
     state: { kind: 'null' },
     schema: testAdoption('preparation-state'),
-    request: {
-      kind: 'llm',
-      profile,
-      suppliers: [
-        {
-          adoption: profile,
-          provider: providerOf(input.selection.recipient.route),
-          model: 'test-model',
-          credential: { layer: 'official' },
-        },
-      ],
-      fallback: false,
-      retryPolicy: testAdoption('retry-policy'),
-      parameters: input.selection.parameters,
-      system: [],
-      messages: [],
-      tools: [],
-      toolChoice: 'auto',
-      declarations: [
-        {
-          produces: `${input.selection.recipient.route}/test-model`,
-          accepts: [`${input.selection.recipient.route}/test-model`],
-          foreignThinking: 'omit',
-        },
-      ],
-      representation: testAdoption('representation'),
-      parameterAdoptions: [],
-      source: testAdoption('request-source'),
-    },
+    request: testModelRequest(recipient.route, recipient.profile, parameters),
     budget: testEvidence(`budget/${input.action}`),
     recipient: input.selection.recipient,
     coverage: testEvidence(`coverage/${input.position.work}`),

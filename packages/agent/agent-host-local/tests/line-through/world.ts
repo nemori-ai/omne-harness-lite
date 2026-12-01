@@ -3,7 +3,6 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context, Service, type Fiber } from '@deepseek-ai/cordis'
-import { agentEvaluator } from '@omne-harness/agent'
 import {
   createManualAgentClock,
   createScriptedAccessCheck,
@@ -735,7 +734,6 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
       summary: 'Works on what the person asks for.',
       name: 'assistant',
     } as never,
-    evaluator: agentEvaluator,
     extensions: [],
   })
   const clock = createManualAgentClock('2026-01-01T00:00:00Z')

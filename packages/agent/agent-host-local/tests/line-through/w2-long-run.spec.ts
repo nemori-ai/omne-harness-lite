@@ -17,7 +17,7 @@ it('a Run of 40 tool rounds completes when the receivers write through the route
     tool: index => ({ content: [replyText(`tool-${index}`, `the content of file ${index}`)] }),
     defaultDelayMs: 0,
     earlier: 'session',
-    maxRunSteps: 1000,
+    maxLoopCalls: 4000,
   })
   worlds.push(w)
   await w.createSession('long-run')

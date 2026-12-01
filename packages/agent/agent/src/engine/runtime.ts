@@ -31,7 +31,7 @@ import { acceptanceOf, nextInitialHandoff, nonEmpty, rejectedInput } from '../in
 import { createAgentMeasurer, type AgentMeasure, type AgentMeasurer } from '../measure.ts'
 import { nestedInbox } from '../nested-inbox.ts'
 import { withdrawRegistration } from '../registration.ts'
-import { creationRefusal } from '../runtime.ts'
+import { creationRefusal } from '../creation.ts'
 import { submitAccepting, type Ended } from '../submit.ts'
 import { resolveLoop } from '../official-loop/index.ts'
 import { releaseWaits } from './control-steps.ts'
@@ -260,11 +260,29 @@ async function attemptOpen<P, B extends ContentBlock>(
   return { kind: 'driven', drive }
 }
 
+// A receiver that throws changes no outcome and leaves no rejection behind (Agent SPEC 183, 189).
+function heard(reports: LoopRuntimeReports): LoopRuntimeReports {
+  const quiet =
+    <A extends unknown[]>(report: (...args: A) => void) =>
+    (...args: A) => {
+      try {
+        report(...args)
+      } catch {}
+    }
+  return {
+    ...reports,
+    stopped: quiet(reports.stopped),
+    endedFailed: quiet(reports.endedFailed),
+    waiting: quiet(reports.waiting),
+  }
+}
+
 export function createLoopRuntime<P, B extends ContentBlock>(
   deps: LoopRuntimeDependencies<P, B>,
   options: AgentRuntimeOptions,
-  reports: LoopRuntimeReports,
+  given: LoopRuntimeReports,
 ): Outcome<LoopRuntime<P>, Failure> {
+  const reports = heard(given)
   const refusal = creationRefusal(deps, options)
   if (refusal !== undefined) return fail(refusal)
   const { binding } = options

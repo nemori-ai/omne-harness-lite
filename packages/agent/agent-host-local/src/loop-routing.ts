@@ -1,6 +1,5 @@
 import {
   OFFICIAL_LOOP,
-  type AgentProvider,
   type AgentRuntimeOptions,
   type LoopEnginePorts,
   type AgentMeasure,
@@ -10,6 +9,10 @@ import {
 import type {
   AgentExecutionId,
   AgentExecutionControl,
+  AgentHandle,
+  AgentRuntime,
+  AgentRuntimeControl,
+  NestedActionAdmission,
   AgentState,
   ExecutionControl,
   Failure,
@@ -51,20 +54,7 @@ export function routingHold<
   }
 }
 
-type LoopAt = Parameters<HostLoops['journal']['loadLoop']>[0]
-
-/** A control the host cannot advance on a checkpoint is done when the execution keeps a loop record: its engine reads controls off the record. */
-export async function heldByLoop<F>(
-  loops: HostLoops,
-  { principal, tenant, execution }: LoopAt,
-  failure: Readonly<{ failure: F }>,
-): Promise<Readonly<{ ok: undefined }> | Readonly<{ failure: F }>> {
-  return 'ok' in (await loops.journal.loadLoop({ principal, tenant, execution }))
-    ? { ok: undefined }
-    : failure
-}
-
-const LOOP_CONTROLS: ReadonlySet<ExecutionControl['kind']> = new Set([
+const ENGINE_CONTROLS: ReadonlySet<ExecutionControl['kind']> = new Set([
   'cancel',
   'background-tool',
   'interrupt-tool',
@@ -72,18 +62,15 @@ const LOOP_CONTROLS: ReadonlySet<ExecutionControl['kind']> = new Set([
   'withdraw-tool',
 ])
 
-/** A control a loop execution does not take is answered before the Journal accepts it. */
-export function withLoopControls(
-  loops: HostLoops,
+/** The engine takes every control but a suspend (Agent SPEC「不支持的控制」): a suspend is answered before the Journal accepts it. */
+export function withEngineControls(
   current: AgentExecutionControl<unknown>,
 ): AgentExecutionControl<unknown> {
   return {
-    async control(request) {
-      if (LOOP_CONTROLS.has(request.command.kind)) return current.control(request)
-      const { principal, tenant, execution } = request
-      const kept = await loops.journal.loadLoop({ principal, tenant, execution })
-      return 'ok' in kept ? fail({ kind: 'unsupported' }) : current.control(request)
-    },
+    control: request =>
+      ENGINE_CONTROLS.has(request.command.kind)
+        ? current.control(request)
+        : Promise.resolve(fail({ kind: 'unsupported' })),
   }
 }
 
@@ -136,7 +123,12 @@ export function engineReports(
   }
 }
 
-export type RoutedRuntime = Omit<AgentProvider<unknown>, 'recovery'>
+export type RoutedRuntime = Readonly<{
+  runtime: AgentRuntime<unknown>
+  observation: AgentHandle<unknown>
+  control: AgentRuntimeControl<unknown>
+  nested: NestedActionAdmission<unknown>
+}>
 
 /** Every execution runs on the engine the factory made: an invoke goes to the loop the session chose, `default` when none; a resume goes to it unless the execution stopped the limit of times. */
 export async function withLoops(

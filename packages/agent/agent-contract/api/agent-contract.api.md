@@ -42,7 +42,6 @@
 - `AgentDefinition` · `definition.d.ts`
 - `AgentDefinitionListing` · `definition.d.ts`
 - `AgentDirectory` · `execution.d.ts`
-- `AgentEvaluator` · `evaluation.d.ts`
 - `AgentEvent` · `execution.d.ts`
 - `AgentEventBody` · `execution.d.ts`
 - `AgentExecutionControl` · `execution.d.ts`
@@ -917,7 +916,7 @@ import type { Message, ToolCallPart } from '@omne-harness/message';
 import type * as M from '@omne-harness/model-contract';
 import type * as T from '@omne-harness/tool-contract';
 import type { ControlRecord, ResultResponsibility } from './execution.ts';
-import type { Adoption, ActionBatchId, ActionId, AgentInstant, AgentOperationId, CardRoundId, ConsumerRef, ConsumptionId, Continuation, DurableEvidence, InputBatchId, InputId, PassageId, ReplyAdmissionPageCursor, ReplyAdmissionSequence, StepId } from './identity.ts';
+import type { Adoption, ActionBatchId, ActionId, AgentInstant, AgentOperationId, CardRoundId, ConsumerRef, ConsumptionId, DurableEvidence, InputBatchId, InputId, PassageId, ReplyAdmissionPageCursor, ReplyAdmissionSequence, StepId } from './identity.ts';
 import type { JsonValue } from '@omne-harness/json-text';
 import type { ExtensionChain, HandoffReference, MessageSource, Passage } from './passages.ts';
 import type { CompactionState, Preparation, SavedPreparation } from './request.ts';
@@ -1386,15 +1385,6 @@ export type Next = Readonly<{
     kind: 'stop';
     reason: 'cancelled' | 'terminal' | 'superseded' | 'suspended';
 }>;
-export interface AgentEvaluator {
-    initial(input: Readonly<{
-        definition: Adoption;
-        step: StepId;
-    }>): Outcome<AgentCheckpoint, Failure>;
-    next(input: LoopFacts): Outcome<Next, Failure>;
-    encode(value: AgentCheckpoint): Continuation;
-    decode(value: Continuation): Outcome<AgentCheckpoint, Failure>;
-}
 export {};
 ```
 
@@ -1407,7 +1397,7 @@ import type * as M from '@omne-harness/model-contract';
 import type { Outcome } from '@omne-harness/operation-result';
 import type * as T from '@omne-harness/tool-contract';
 import type { AgentDefinition } from './definition.ts';
-import type { AgentCheckpoint, AgentConclusion, AgentEvaluator, Failure, FailureCandidate, InputBatch, ProducedResult, Reply, ReplyAdmissionProjection, Waiting } from './evaluation.ts';
+import type { AgentCheckpoint, AgentConclusion, Failure, FailureCandidate, InputBatch, ProducedResult, Reply, ReplyAdmissionProjection, Waiting } from './evaluation.ts';
 import type { LoopExtensionDeclaration } from './extensions.ts';
 import type { Access, Adoption, AgentExecutionId, AgentInstanceId, AgentInstant, AgentOperationId, AgentRegistrationId, Authority, ConsumptionId, Continuation, DurableEvidence, ExecutionAttachmentId, ExecutionRevision, InputId, PassageId } from './identity.ts';
 import type { ExecutionSettlement, FinishObligations } from './finishing.ts';
@@ -1760,7 +1750,6 @@ export interface AgentAdoptions<P> {
         adoption: Adoption;
     }>): Reply<Readonly<{
         definition: AgentDefinition;
-        evaluator: AgentEvaluator;
         extensions: readonly LoopExtensionDeclaration[];
     }>>;
     handover(input: Access<P> & Readonly<{

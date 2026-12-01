@@ -1,6 +1,6 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
-import { agentEvaluator, type AgentMeasureEvent } from '@omne-harness/agent'
+import { type AgentMeasureEvent } from '@omne-harness/agent'
 import { testAdoption } from '@omne-harness/agent/testing'
 import {
   decodeAgentExecutionId,
@@ -153,9 +153,9 @@ describe('the agent-host row: declaration and configuration', () => {
     expect(accepts({ ...hostConfig, jointCommits: ['message', 'message'] })).toBe(false)
   })
 
-  it('accepts the optional step limit `maxRunSteps` and refuses a zero one', () => {
-    expect(accepts({ ...hostConfig, maxRunSteps: 50 })).toBe(true)
-    expect(accepts({ ...hostConfig, maxRunSteps: 0 })).toBe(false)
+  it('accepts the optional call limit `maxLoopCalls` and refuses a zero one', () => {
+    expect(accepts({ ...hostConfig, maxLoopCalls: 50 })).toBe(true)
+    expect(accepts({ ...hostConfig, maxLoopCalls: 0 })).toBe(false)
   })
 
   it('refuses `jointCommits` without `message`, which the member schema alone accepts', () => {
@@ -285,7 +285,6 @@ async function invoke(row: Plugin, execution: AgentExecutionId) {
       references: [],
       attributes: [],
     },
-    evaluator: agentEvaluator,
     extensions: [],
   })
   controls.conditions.define(execution, conditions)

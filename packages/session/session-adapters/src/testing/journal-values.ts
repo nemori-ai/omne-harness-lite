@@ -72,15 +72,30 @@ export function openKey(input: Readonly<{ runtime: object }>): string {
   return semanticKey('open', { ...input, runtime })
 }
 
-// A repeated loop open chose its instance, start time and seed afresh: it is the original open all the same.
-export function openLoopKey(input: Readonly<{ runtime: object; adoption: object }>): string {
-  const runtime = Object.fromEntries(
-    Object.entries(input.runtime).filter(([key]) => key !== 'instance'),
-  )
+const withoutInstance = (value: object): object =>
+  Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'instance'))
+
+// A repeated loop open chose its instance, start time and seed afresh: it is the original open all the same, whichever
+// instance asks again, the one its inputs were admitted under included (Agent SPEC 109).
+export function openLoopKey(
+  input: Readonly<{ runtime: object; adoption: object; originals: readonly object[] }>,
+): string {
   const adoption = Object.fromEntries(
     Object.entries(input.adoption).filter(([key]) => key !== 'startedAt' && key !== 'seed'),
   )
-  return semanticKey('openLoop', { ...input, runtime, adoption })
+  const originals = input.originals.map(original => {
+    const { outcome } = original as { outcome?: { origin?: object | null } }
+    const origin = outcome?.origin
+    return typeof origin === 'object' && origin !== null
+      ? { ...original, outcome: { ...outcome, origin: withoutInstance(origin) } }
+      : original
+  })
+  return semanticKey('openLoop', {
+    ...input,
+    runtime: withoutInstance(input.runtime),
+    adoption,
+    originals,
+  })
 }
 
 function minted<T>(decoded: Outcome<T, unknown>, text: string): T {

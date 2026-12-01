@@ -47,7 +47,7 @@ it.each([
       tool: index => ({ content: [replyText(`tool-${index}`, `the content of file ${index}`)] }),
       defaultDelayMs: delay,
       earlier: 'session',
-      maxRunSteps: 1000,
+      maxLoopCalls: 4000,
     })
     worlds.push(w)
     await w.createSession(`early-result-${delay}`)

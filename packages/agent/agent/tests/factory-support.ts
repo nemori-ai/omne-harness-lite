@@ -1,11 +1,8 @@
-import {
-  createAgentRuntime,
-  type AgentConfiguration,
-  type AgentDependencies,
-  type AgentProvider,
-  type AgentRuntimeOptions,
+import type {
+  AgentConfiguration,
+  AgentDependencies,
+  AgentRuntimeOptions,
 } from '@omne-harness/agent'
-import { createTestAgentDependencies } from '@omne-harness/agent/testing'
 import type {
   AgentInstanceId,
   AgentObservation,
@@ -13,7 +10,7 @@ import type {
 } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { succeed } from '@omne-harness/operation-result'
-import { adoption, evidence, instance, ok, tenantA, type Principal } from './journal-support.ts'
+import { adoption, evidence, instance, tenantA, type Principal } from './journal-support.ts'
 
 export type Dependencies = AgentDependencies<Principal, ContentBlock>
 
@@ -87,12 +84,6 @@ export function registrationHandle(
       return Promise.resolve(succeed(null))
     },
   }
-}
-
-export async function createdProvider(
-  dependencies: Dependencies = createTestAgentDependencies<Principal>().dependencies,
-): Promise<AgentProvider<Principal>> {
-  return ok(await createAgentRuntime(dependencies, options()))
 }
 
 export async function take(
