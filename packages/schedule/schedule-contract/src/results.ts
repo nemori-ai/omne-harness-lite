@@ -24,6 +24,11 @@ export const ScheduleErrorCodeSchema = z.enum([
   'search_limit',
   'capacity_exceeded',
   'provider_failure',
+  'unknown-feature',
+  'not-controllable',
+  'invalid-parameters',
+  'already-subscribed',
+  'feature-unavailable',
 ])
 export const ScheduleDomainErrorSchema = z.strictObject({
   code: ScheduleErrorCodeSchema,

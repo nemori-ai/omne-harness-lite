@@ -65,6 +65,7 @@ export const ScheduleCandidateSchema = z
     ...sources,
     adjustedLocal: ScheduleCivilSchema,
     scheduledAt: ScheduleInstantSchema,
+    dueAt: ScheduleInstantSchema.optional(),
     utcOffset: z.string().regex(/^[+-](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/),
     dstDisposition: z.enum(['unique', 'foldEarlier']),
     dateExplanation: z.array(ScheduleDateExplanationSchema),

@@ -10,6 +10,7 @@ import {
 } from './values.ts'
 import { ScheduleDefinitionSchema } from './definition.ts'
 import { ScheduleCandidateSchema } from './candidates.ts'
+import { ScheduleSubscriptionSchema } from './features.ts'
 export const ScheduleAuthorSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('human'), actorRef: ref }),
   z.strictObject({
@@ -73,6 +74,7 @@ export const ScheduleViewSchema = z.strictObject({
   discardedBy: ref.nullable(),
   discardedAt: ScheduleInstantSchema.nullable(),
   sourceScheduleKey: ref.nullable(),
+  subscription: ScheduleSubscriptionSchema.nullable().default(null),
   eligibleConsumed: z.int().nonnegative(),
   acceptedJobCount: z.int().nonnegative(),
   observedAt: ScheduleInstantSchema,
