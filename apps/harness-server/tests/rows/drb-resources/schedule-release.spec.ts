@@ -288,9 +288,9 @@ describe('S-DRB16 a schedule whose Jobs work in a DRB, on the release tree', () 
           paused: of(paused),
           resumed: of(resumed),
           shown: [...of(shown), (shown['definition'] as { label?: unknown }).label],
-          direct: (job.body?.['items'] as readonly Record<string, Record<string, unknown>>[]).map(
-            row => [row['kind'], row['job']?.['job'], row['job']?.['origin']],
-          ),
+          direct: (
+            (job.body?.['items'] ?? []) as readonly Record<string, Record<string, unknown>>[]
+          ).map(row => [row['kind'], row['job']?.['job'], row['job']?.['origin']]),
         }).toEqual({
           ran: ['accepted', null, definition.purpose.work],
           paused: [schedule, 'paused', 2],
@@ -367,7 +367,7 @@ describe('S-DRB16 a schedule whose Jobs work in a DRB, on the release tree', () 
           const member = await drb.withSchedule(schedule)
           expect({
             availability: member?.['availability'],
-            operations: (member?.['operations'] as readonly { name: string }[]).map(
+            operations: ((member?.['operations'] ?? []) as readonly { name: string }[]).map(
               each => each.name,
             ),
             changes: member?.['changes'],
