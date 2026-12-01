@@ -80,6 +80,7 @@ export type Attachment =
   | Readonly<{ kind: 'pending'; write: Write }>
   | Readonly<{ kind: 'settled' }>
   | Readonly<{ kind: 'failed'; text: string }>
+  | Readonly<{ kind: 'told'; text: string }>
 
 export type State = Readonly<{
   open: boolean
@@ -400,6 +401,7 @@ export const TEXTS = {
   'not-subscribable': '这一类不许订',
   'scope-does-not-fit': '范围与这一类的对象不合',
   'filter-does-not-fit': '条件与这一类能筛的属性不合',
+  'scope-closed': '这一份已经关了，不再收订阅',
   address: '这个渠道不收这样的地址',
   'not-found': '这个去处已经不在了',
   'not-writable': '这个去处不能删',
@@ -436,6 +438,15 @@ function textOf(answer: Written['answer']): string {
   }
 }
 
+const closed = (answer: Written['answer']): boolean =>
+  answer.outcome === 'invalid' &&
+  (answer as { body: { detail?: string } }).body.detail === 'scope-closed'
+
+const landedOf = (answer: Written['answer']): Attachment =>
+  closed(answer)
+    ? { kind: 'told', text: TEXTS['scope-closed'] }
+    : { kind: 'failed', text: textOf(answer) }
+
 function written(state: State, event: Written): Step {
   const held = state.attachments[event.landing]
   if (held?.kind !== 'pending') return still(state)
@@ -449,10 +460,7 @@ function written(state: State, event: Written): Step {
   }
   const failed: State = {
     ...state,
-    attachments: {
-      ...state.attachments,
-      [event.landing]: { kind: 'failed', text: textOf(event.answer) },
-    },
+    attachments: { ...state.attachments, [event.landing]: landedOf(event.answer) },
   }
   if (outcome !== 'unknown' && outcome !== 'uncertain') return still(failed)
   return readAgain(failed, held.write)

@@ -2133,6 +2133,7 @@ export declare const notificationProtocol: {
                     readonly type: string;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly detail?: "scope-closed";
                     readonly reason: "not-subscribable" | "request" | "scope-does-not-fit" | "term-in-past";
                     readonly why?: "filter-does-not-fit";
                 }>;

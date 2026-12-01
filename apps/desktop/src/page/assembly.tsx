@@ -230,7 +230,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         modelChoice: sessionModelChoiceKey,
       }),
       workspaceUiModule,
-      createDrbUiModule({ sessions: sessionPickerKey }),
+      createDrbUiModule({ sessions: sessionPickerKey, objectPickers: notificationObjectPicker }),
       createUsageUiModule({
         sessionSide,
         sessionStatus,
