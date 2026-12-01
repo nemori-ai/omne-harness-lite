@@ -1,7 +1,7 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentClock, AgentLoopJournal, Failure } from '@omne-harness/agent-contract'
-import { agentClockKey, agentMaterialsKey } from '@omne-harness/agent-cordis-contract/cordis'
+import { agentClockKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { operationId } from '@omne-harness/session-contract/testing'
 import { intakeAccess, ok } from './world.ts'
 import { loopJournal } from './loop-world.ts'
@@ -183,8 +183,6 @@ describe('11c: each kind of failure a port answers has one handling (G1, G2)', (
   })
 })
 
-type Preserving = Record<'preserve', (input: Readonly<{ identity: string }>) => Promise<unknown>>
-
 describe('11c: a revoked advance whose attachment another drive took over (G1-3)', () => {
   it('this drive yields: it reports no stop and counts none', async () => {
     let revoked = false
@@ -219,10 +217,11 @@ describe('11c: a cancel established after a pass read is met where the pass writ
     })
     worlds.push(w)
     let cancelled: string | null = null
-    const materials = w.ctx.get(agentMaterialsKey) as unknown as Preserving
-    const preserve = materials.preserve.bind(materials)
-    materials.preserve = async input => {
-      if (cancelled === null && input.identity.endsWith('/request')) {
+    const landed: string[] = []
+    const journal = loopJournal(w) as Journal
+    const append = journal.appendLoop.bind(journal)
+    journal.appendLoop = async input => {
+      if (cancelled === null && input.adopted != null) {
         const { run } = ok(await w.transactions.readWork(intakeAccess))
         if (run.kind !== 'active') throw new Error(`the Run is ${run.kind}`)
         cancelled = String(run.run)
@@ -230,12 +229,6 @@ describe('11c: a cancel established after a pass read is met where the pass writ
         const cancel = { ...intakeAccess, operation, run: run.run, urgency: 'graceful' } as const
         ok(await w.intake.work.cancelRun(cancel))
       }
-      return preserve(input)
-    }
-    const landed: string[] = []
-    const journal = loopJournal(w) as Journal
-    const append = journal.appendLoop.bind(journal)
-    journal.appendLoop = async input => {
       const answer = await append(input)
       if (!('failure' in answer)) landed.push(String(input.operation))
       return answer

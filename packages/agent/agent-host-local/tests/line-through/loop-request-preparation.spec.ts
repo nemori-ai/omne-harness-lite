@@ -128,21 +128,18 @@ describe('the context a main request read (Agent SPEC 200)', () => {
       ready += 1
       return { ok: { ...answer.ok, coverage: testEvidence(`coverage/ready-${ready}`) } }
     }
-    // The first ready request is not sent: keeping it answers unavailable once, and it is prepared again.
-    const materials = w.ctx.get(agentMaterialsKey) as Dependencies['materials'] | undefined
-    if (materials === undefined) throw new Error('no materials are assembled')
-    const preserve = materials.preserve.bind(materials)
-    let refused = false
-    materials.preserve = input => {
-      if (refused || !input.identity.endsWith('/request')) return preserve(input)
-      refused = true
-      const failure = { kind: 'unavailable', owner: 'test-materials', diagnostic: 'away' } as const
-      return Promise.resolve({ failure })
-    }
+    // The first ready request is not sent: the commit that would send it answers unavailable once and does
+    // not land, and the call is prepared again.
     const journal = loopJournal(w) as Pick<AgentLoopJournal<unknown>, 'appendLoop'>
     const append = journal.appendLoop.bind(journal)
     const adopted: Readonly<{ operation: string; coverage: unknown }>[] = []
+    let refused = false
     journal.appendLoop = async input => {
+      if (!refused && input.adopted != null) {
+        refused = true
+        const failure = { kind: 'unavailable', owner: 'test-journal', diagnostic: 'away' } as const
+        return { failure }
+      }
       const answer = await append(input)
       if ('ok' in answer && input.adopted != null)
         adopted.push({ operation: String(input.operation), coverage: input.adopted.coverage })

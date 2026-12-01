@@ -103,7 +103,8 @@ describe('the materials an execution keeps (Agent SPEC 186)', () => {
       if ('failure' in read) throw new Error(`the record is not readable: ${read.failure.kind}`)
       const referenced = named(read.ok)
       const mine = kept.filter(item => item.identity.startsWith(`${execution}/`))
-      expect(mine.length).toBeGreaterThanOrEqual(ROUNDS * 3)
+      // Each round keeps the Tool request and its allowed form; the model request lives with its adoption.
+      expect(mine.length).toBeGreaterThanOrEqual(ROUNDS * 2)
       const orphans: string[] = []
       for (const item of mine) {
         const answer = await materials.read({ ...access, source: item.source })
