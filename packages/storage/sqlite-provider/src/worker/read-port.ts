@@ -5,6 +5,7 @@ import { isStrictJson, utf8Length, writeJson } from '../json.ts'
 import { MaterialMismatch, type ModuleCache } from './modules.ts'
 import { BASE_FUNCTIONS, compiledOnce, type Decision, readPolicy, SqlGateway } from './ports.ts'
 import type { HandlerSpec, ReaderReply } from './reader-protocol.ts'
+import type { StatementTally } from './statements.ts'
 
 export function readDecision(readTables: readonly string[]): Decision {
   const tables = new Set(readTables)
@@ -45,7 +46,11 @@ class HandlerPort implements ReadPort {
   }
 }
 
-export type ReaderState = { db: DatabaseSync | null; readonly modules: ModuleCache }
+export type ReaderState = {
+  db: DatabaseSync | null
+  readonly modules: ModuleCache
+  readonly tally: StatementTally | null
+}
 
 type Settled = ReaderReply & { fatal?: boolean }
 
@@ -110,6 +115,7 @@ export async function runRead(
       gateway = new SqlGateway(db, readDecision(spec.readTables), {
         maxRows: spec.maxRowsRead,
         policy: readPolicy(spec.readTables),
+        ...(state.tally === null ? {} : { counted: { tally: state.tally, owner: spec.handler } }),
       })
       const port = new HandlerPort(gateway)
       let outcome: unknown

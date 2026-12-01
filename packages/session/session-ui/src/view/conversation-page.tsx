@@ -36,6 +36,7 @@ import type { SessionBlockSubject } from '../points.ts'
 import { OpenPreview } from './open-preview.tsx'
 import { PreviewBoundary, PreviewContext, type WebPreviewProps } from './preview.tsx'
 import type { ArchivedStanding } from '../model/archive.ts'
+import type { ReadsPoint } from '../model/block-reads.ts'
 import type { ComposerAssistant } from '../model/composer-assistant.ts'
 import {
   EMPTY_CONTENT,
@@ -56,6 +57,7 @@ import {
 } from '../model/conversation.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
 import { sessionName, shownBy, type SessionList } from '../model/session-list.ts'
+import type { Older } from '../model/older-pages.ts'
 import { underWay, type Open, type PendingInput, type State } from '../model/session-machine.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import type { Cause, Waiting } from '../model/waiting.ts'
@@ -79,7 +81,8 @@ import {
 import { useModelChoiceAsked, usePermissionChoiceAsked } from '../model/model-choice-ask.ts'
 import { PartDrawContext } from './part-draw.ts'
 import { ItemView, speakerOf } from './parts.tsx'
-import { useFollowBottom } from './scroll.ts'
+import { useReadsPoint } from './read-block.tsx'
+import { useFollowBottom, useOlderAbove } from './scroll.ts'
 import { FigureControl, SideFrameContext, useSideFrame } from './side-frame.tsx'
 import { TranscriptRow, usePublication } from './transcript-arrivals.tsx'
 import { useSession } from './use-session.ts'
@@ -205,12 +208,12 @@ type Parts = Readonly<{
     kind: string,
     source: BlockSource,
     fallback: ReactNode,
-    revision: string | null,
+    point: ReadsPoint,
     preview?: Pick<SessionBlockSubject, 'preview' | 'openPreview' | 'openWeb'>,
   ) => ReactNode
   fileName: (session: string, source: BlockSource, fallback: string) => ReactNode
   toolCall: (session: string, part: ToolCallPart, generic: () => ReactNode) => ReactNode
-  reply: (session: string, run: string, revision: string | null) => ReactNode
+  reply: (session: string, run: string, point: ReadsPoint) => ReactNode
   work: (
     session: string,
     revision: string | null,
@@ -246,6 +249,7 @@ function Page({
   const open = state.kind === 'open' ? state.session : null
   const drawer = useContext(PartDrawContext)
   const outOfTouch = useBackInTouch(driver)
+  const point = useReadsPoint(state)
   if (state.kind === 'none')
     return (
       <div className="omne-session-page" data-empty="" ref={setPage}>
@@ -296,14 +300,10 @@ function Page({
         renderFile={(source, openWeb) =>
           known === null
             ? null
-            : parts.block(
-                known,
-                'file',
-                source,
-                <p>此文件没有可用的预览。</p>,
-                state.kind === 'open' ? state.revision : null,
-                { preview: true, openWeb },
-              )
+            : parts.block(known, 'file', source, <p>此文件没有可用的预览。</p>, point, {
+                preview: true,
+                openWeb,
+              })
         }
         renderTitle={(source, fallback) =>
           known === null ? fallback : parts.fileName(known, source, fallback)
@@ -581,7 +581,7 @@ function OpenSession({
   const preview = useContext(PreviewContext)
   const lined = useMemo(() => inLine(state.content.entries), [state.content.entries])
   const { session } = state
-  const { revision } = state
+  const point = useReadsPoint(state)
   const drawn = useMemo(
     () => (kind: string, source: BlockSource, fallback: ReactNode) =>
       block(
@@ -589,7 +589,7 @@ function OpenSession({
         kind,
         source,
         fallback,
-        revision,
+        point,
         kind === 'file' && preview !== null
           ? {
               openPreview: () => preview.openFile(source),
@@ -599,15 +599,15 @@ function OpenSession({
             }
           : undefined,
       ),
-    [block, session, revision, preview],
+    [block, session, point, preview],
   )
   const called = useMemo(
     () => (part: ToolCallPart, generic: () => ReactNode) => toolCall(session, part, generic),
     [toolCall, session],
   )
   const replied = useMemo(
-    () => (run: string) => reply(session, run, revision),
-    [reply, session, revision],
+    () => (run: string) => reply(session, run, point),
+    [reply, session, point],
   )
   return (
     <BlockSlotContext.Provider value={drawn}>
@@ -615,9 +615,11 @@ function OpenSession({
         <ReplySlotContext.Provider value={replied}>
           {state.notice === null ? null : <NoticeLine notice={state.notice} />}
           {state.history.failure === null ? null : <NoticeLine notice={state.history.failure} />}
+          {state.older.failure === null ? null : <NoticeLine notice={state.older.failure} />}
           <Conversation
             epoch={state.session}
             content={state.content}
+            older={state.older}
             runActive={underWay(state.run)}
             inputs={state.inputs}
             waiting={state.waiting}
@@ -774,6 +776,7 @@ const saysSomething = (item: Item): boolean =>
 function Conversation({
   epoch,
   content,
+  older,
   runActive,
   inputs,
   waiting,
@@ -784,6 +787,7 @@ function Conversation({
 }: {
   readonly epoch: string
   readonly content: Open['content']
+  readonly older?: Older
   readonly runActive: boolean
   readonly inputs: readonly PendingInput[]
   readonly waiting: Waiting | null
@@ -818,14 +822,18 @@ function Conversation({
   )
   const loaded = content.readThrough !== null && !holding
   const shownInputs = runActive ? inputs.filter(input => !waitsInLine(input)) : inputs
-  const { scroller, onScroll, onClickCapture } = useFollowBottom(
-    sentLast(inputs),
-    committed,
-    live,
-    shownInputs,
-    waiting,
-    holding,
+  const follow = useFollowBottom(sentLast(inputs), committed, live, shownInputs, waiting, holding)
+  const { scroller, onScroll: followScroll, onClickCapture } = follow
+  const further = older !== undefined && !older.exhausted
+  const loadOlder = useMemo(
+    () => (further && older.reading === null && loaded ? () => driver.loadOlder(epoch) : null),
+    [further, older, loaded, driver, epoch],
   )
+  const checkAbove = useOlderAbove(scroller, committed[0]?.key ?? null, loadOlder)
+  const onScroll = useCallback(() => {
+    followScroll()
+    checkAbove()
+  }, [followScroll, checkAbove])
   const keys = [
     ...committed.map(rowKey),
     ...shownInputs.map(input => sentKey(input.messageId)),
@@ -844,7 +852,10 @@ function Conversation({
     },
     [content.entries, committed],
   )
-  const found = useShownEntry(epoch, scroller, entries, loaded, startOf)
+  const found = useShownEntry(epoch, scroller, entries, loaded, startOf, {
+    further,
+    load: loadOlder,
+  })
   const shown = useShownOnce(loaded)
   const notice = (
     <WaitingNotice

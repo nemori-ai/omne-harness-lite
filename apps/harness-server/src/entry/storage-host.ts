@@ -115,14 +115,14 @@ async function closeAll(state: AdapterState, deadlineMonotonicMs: number): Promi
   }
 }
 
-type Counted = Readonly<Record<string, string | number>>
+type Counted = Readonly<Record<string, unknown>>
 
-/** The lists of several providers as one: rows of the same names add up. */
+/** The lists of several providers as one: rows of the same names add up; what is not a number is kept as first seen. */
 function summed<T extends Counted>(
   lists: readonly (readonly T[])[],
   names: readonly string[],
 ): T[] {
-  const rows = new Map<string, Record<string, string | number>>()
+  const rows = new Map<string, Record<string, unknown>>()
   for (const row of lists.flat()) {
     const key = JSON.stringify(names.map(name => row[name]))
     const kept = rows.get(key)
@@ -143,7 +143,12 @@ export class StorageHostAdapter extends StorageHostService {
   /** What the providers attached to this host counted so far. */
   readings(): StorageReadings {
     const all = this.state.controls.map(control => control.readings())
+    const statements = summed(
+      all.map(one => one.statements ?? []),
+      ['domain', 'owner', 'sql'],
+    )
     return {
+      ...(statements.length === 0 ? {} : { statements }),
       reads: summed(
         all.map(one => one.reads),
         ['domain', 'handler'],

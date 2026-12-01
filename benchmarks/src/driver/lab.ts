@@ -24,12 +24,31 @@ export type CommitCount = Readonly<{
   bytes: number
 }>
 
+export type StatementCount = Readonly<{
+  domain: string
+  owner: string
+  sql: string
+  executed: number
+  micros: number
+  rows: number
+  changes: number
+  fullscanSteps: number
+  vmSteps: number
+  plan: readonly string[]
+}>
+
 export type Readings = Readonly<{
   reads: readonly ReadCount[]
   commits: readonly CommitCount[]
-  participants: readonly Readonly<{ domain: string; participant: string; committed: number }>[]
+  participants: readonly Readonly<{
+    domain: string
+    participant: string
+    committed: number
+    bytes?: number
+  }>[]
   queries: readonly Readonly<{ domain: string; answered: number; unknown: number }>[]
   syncs?: readonly Readonly<{ domain: string; synced: number; failed: number }>[]
+  statements?: readonly StatementCount[]
 }>
 
 export type StepLine = Readonly<{

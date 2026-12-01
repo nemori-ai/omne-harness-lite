@@ -2,30 +2,80 @@ import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionDiagnosticsProtocol } from '@omne-harness/session-diagnostics-protocol'
 
-/** Which representation of a block the model read in its latest request. */
 export type BlockRead = 'original' | 'fitted' | 'derived' | 'transcript'
-export type ReadsOfBlocks = ReadonlyMap<string, BlockRead>
-export type SessionReads = Readonly<{ blocks: ReadsOfBlocks; replies: ReadonlyMap<string, string> }>
 
-/** What the session interface needs from whoever knows the reads. It does not know who that is. */
+/** One run: where it started, whether it is open, its reply line, its block reads in call order (a later one wins). */
+export type RunReads = Readonly<{
+  run: string
+  position: bigint
+  open: boolean
+  said: string | null
+  reads: readonly (readonly [string, BlockRead])[]
+}>
+
 export interface BlockReadsSource {
-  readsOf(tenant: string, session: string): Promise<SessionReads | null>
+  /** Every run of the session, or only the one named; null when they could not be read. It does not reject. */
+  runsOf(tenant: string, session: string, run: string | null): Promise<readonly RunReads[] | null>
 }
-/** Where the application assembly hands such a source to the session interface. */
 export interface BlockReadsHolder {
   attach(source: BlockReadsSource): () => void
 }
 
+export type ReadsPoint = Readonly<{ revision: string | null; run: string | null }>
+
 export const blockKey = (message: string, block: string): string => `${message}\n${block}`
 
-type Known = Readonly<{ revision: string | null; reads: SessionReads }>
+type RunFacts = Readonly<{ open: boolean; said: string | null }>
+type Known = Readonly<{
+  revision: string | null
+  reads: ReadonlyMap<string, BlockRead>
+  replies: ReadonlyMap<string, string>
+  /** In the order the runs started: the first read brings every run, a later one only the newest. */
+  runs: ReadonlyMap<string, RunFacts>
+}>
 
-/** The reads of the blocks of each open session, read again when its log moves. */
+/** Said once: under the first reply, and again only where the model or the effort changed. */
+function repliesOf(runs: ReadonlyMap<string, RunFacts>): Map<string, string> {
+  const replies = new Map<string, string>()
+  let before: string | null = null
+  for (const [run, { said }] of runs) {
+    if (said === null || said === before) continue
+    replies.set(run, said)
+    before = said
+  }
+  return replies
+}
+
+function merged(
+  known: Known | undefined,
+  read: readonly RunReads[],
+  revision: string | null,
+): Known {
+  const reads = new Map(known?.reads)
+  const runs = new Map(known?.runs)
+  for (const run of [...read].sort((left, right) => Number(left.position - right.position))) {
+    runs.set(run.run, { open: run.open, said: run.said })
+    for (const [block, each] of run.reads) reads.set(block, each)
+  }
+  return { revision, reads, replies: repliesOf(runs), runs }
+}
+
+/** The newest known run while it was open, and the run the page names when new or open: an ended run stays as read. */
+function changedRuns(known: Known, point: ReadsPoint): string[] {
+  const runs = new Set<string>()
+  const newest = [...known.runs].at(-1)
+  if (newest?.[1].open === true) runs.add(newest[0])
+  if (point.run !== null && known.runs.get(point.run)?.open !== false) runs.add(point.run)
+  return [...runs]
+}
+
+/** Every run at first, then the runs that may have moved; one read at a time, then one more if the page moved on. */
 export class BlockReads implements BlockReadsHolder {
   #source: BlockReadsSource | null = null
   #version = 0
   readonly #known = new Map<string, Known>()
-  readonly #asking = new Set<string>()
+  readonly #latest = new Map<string, ReadsPoint>()
+  readonly #reading = new Map<string, object>()
   readonly #listeners = new Set<() => void>()
 
   attach(source: BlockReadsSource): () => void {
@@ -46,32 +96,39 @@ export class BlockReads implements BlockReadsHolder {
   version = (): number => this.#version
 
   readOf(tenant: string, session: string, message: string, block: string): BlockRead | undefined {
-    return this.#known.get(blockKey(tenant, session))?.reads.blocks.get(blockKey(message, block))
+    return this.#known.get(blockKey(tenant, session))?.reads.get(blockKey(message, block))
   }
 
   replyOf(tenant: string, session: string, run: string): string | undefined {
-    return this.#known.get(blockKey(tenant, session))?.reads.replies.get(run)
+    return this.#known.get(blockKey(tenant, session))?.replies.get(run)
   }
 
-  want(tenant: string, session: string, revision: string | null): void {
+  want(tenant: string, session: string, point: ReadsPoint): void {
     const source = this.#source
+    if (source === null) return
     const at = blockKey(tenant, session)
-    if (source === null || this.#known.get(at)?.revision === revision) return
-    const asked = `${at}\n${String(revision)}`
-    if (this.#asking.has(asked)) return
-    this.#asking.add(asked)
-    void source
-      .readsOf(tenant, session)
-      .then(reads => {
-        if (this.#source !== source || reads === null) return
-        this.#known.set(at, { revision, reads })
+    this.#latest.set(at, point)
+    const known = this.#known.get(at)
+    if (this.#reading.has(at) || known?.revision === point.revision) return
+    const runs = known === undefined ? [null] : changedRuns(known, point)
+    if (runs.length === 0) return
+    const flight = {}
+    this.#reading.set(at, flight)
+    void Promise.all(runs.map(run => source.runsOf(tenant, session, run))).then(answers => {
+      if (this.#reading.get(at) !== flight) return
+      if (answers.every(answer => answer !== null)) {
+        this.#known.set(at, merged(this.#known.get(at), answers.flat(), point.revision))
         this.#bump()
-      })
-      .finally(() => this.#asking.delete(asked))
+      }
+      this.#reading.delete(at)
+      const latest = this.#latest.get(at) ?? point
+      if (latest !== point) this.want(tenant, session, latest)
+    })
   }
 
   #forget(): void {
     this.#known.clear()
+    this.#reading.clear()
     this.#bump()
   }
 
@@ -85,10 +142,11 @@ type Client = Pick<ClientOf<SessionDiagnosticsProtocol>, 'read-session-diagnosti
 type Body = Parameters<Client['read-session-diagnostics']>[0]
 type Answer = Awaited<ReturnType<Client['read-session-diagnostics']>>
 type Page = Extract<Answer, { outcome: 'succeeded' }>
+type Diagnosed = Page['body']['runs'][number]
 const PAGE_BYTES = '65536'
 const PAGES = 16
 
-type Dispatch = Page['body']['runs'][number]['modelCalls'][number]['dispatches'][number]
+type Dispatch = Diagnosed['modelCalls'][number]['dispatches'][number]
 
 const BASIS: Readonly<Record<string, string>> = {
   selection: '会话选择',
@@ -101,50 +159,40 @@ function replyText({ profile, effort }: Dispatch): string | null {
   return `${profile.name} · ${String(effort.value)}（${BASIS[effort.basis]}）`
 }
 
-function apply(
-  reads: Map<string, BlockRead>,
-  replies: Map<string, string>,
-  page: Page['body'],
-  before: { said: string | null },
-): void {
-  const runs = [...page.runs].sort((left, right) =>
-    Number(BigInt(left.started.position) - BigInt(right.started.position)),
-  )
-  for (const run of runs) {
-    for (const call of run.modelCalls)
-      for (const each of call.reads) reads.set(blockKey(each.message, each.block), each.read)
-    const last = run.modelCalls.flatMap(call => call.dispatches).at(-1)
-    const said = last === undefined ? null : replyText(last)
-    // Said once: under the first reply, and again only where the model or the effort changed.
-    if (said !== null && said !== before.said) replies.set(run.run, said)
-    if (said !== null) before.said = said
+function runReadsOf(run: Diagnosed): RunReads {
+  const last = run.modelCalls.flatMap(call => call.dispatches).at(-1)
+  return {
+    run: run.run,
+    position: BigInt(run.started.position),
+    open: run.terminal === null,
+    said: last === undefined ? null : replyText(last),
+    reads: run.modelCalls.flatMap(call =>
+      call.reads.map(each => [blockKey(each.message, each.block), each.read] as const),
+    ),
   }
 }
 
-/** The reads as the session diagnostics give them: every page, a later run standing for a block. */
 export function diagnosticsReads(client: Client): BlockReadsSource {
   return {
-    async readsOf(tenant, session) {
+    async runsOf(tenant, session, run) {
       const owner = readTenantText(tenant)
       if (owner === undefined) return null
-      const reads = new Map<string, BlockRead>()
-      const replies = new Map<string, string>()
-      const before: { said: string | null } = { said: null }
+      const runs: RunReads[] = []
       let cursor: string | null = null
       for (let page = 0; page < PAGES; page += 1) {
         const body: Body =
           cursor === null
-            ? { tenant: owner, session, cursor: null, run: null, pageBytes: PAGE_BYTES }
+            ? { tenant: owner, session, cursor: null, run, pageBytes: PAGE_BYTES }
             : { tenant: owner, session, cursor }
         const answer: Answer | null = await client['read-session-diagnostics'](body).catch(
           () => null,
         )
         if (answer?.outcome !== 'succeeded') return null
-        apply(reads, replies, answer.body, before)
-        if (answer.body.next === null) return { blocks: reads, replies }
+        runs.push(...answer.body.runs.map(runReadsOf))
+        if (answer.body.next === null) return runs
         cursor = answer.body.next
       }
-      return { blocks: reads, replies }
+      return runs
     },
   }
 }

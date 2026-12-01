@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads'
+import type { StatementDelta } from './worker/statements.ts'
 import type {
   WalState,
   WorkerEnv,
@@ -47,6 +48,7 @@ export class WriterClient {
     onUnexpectedExit: () => void,
     onWalState: (state: WalState) => void = () => undefined,
     onWrite: (answered: Promise<unknown>) => void = () => undefined,
+    onStatements: (deltas: readonly StatementDelta[]) => void = () => undefined,
   ) {
     this.onWrite = onWrite
     this.generation = env.generation
@@ -61,6 +63,7 @@ export class WriterClient {
         onWalState(envelope.state)
         return
       }
+      if (envelope.statements !== undefined) onStatements(envelope.statements)
       const waiter = this.waiting.get(envelope.id)
       this.waiting.delete(envelope.id)
       waiter?.resolve(envelope.reply)

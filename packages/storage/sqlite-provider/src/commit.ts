@@ -28,6 +28,7 @@ type Judged =
       identity: SqlIdentity
       share: string
       requestBytes: number
+      commandBytes: readonly number[]
       inputDigest: string
     }>
 
@@ -138,6 +139,7 @@ function judge(
     identity,
     share,
     requestBytes,
+    commandBytes: bytes,
     inputDigest: commands.every(onlyParticipantAndFacts)
       ? inputDigestV2Written(input, texts)
       : inputDigestV2(input),
@@ -146,11 +148,16 @@ function judge(
 
 const tally =
   (core: Core, input: CommitRequestV2, identity: SqlIdentity | null) =>
-  (result: CommitResultV2, bytes: number): CommitResultV2 => {
+  (result: CommitResultV2, bytes: number, commandBytes: readonly number[] = []): CommitResultV2 => {
     const commands = (input as Partial<CommitRequestV2> | null)?.commands
     core.readings.commit(
       identity?.transactionDomain ?? '',
-      Array.isArray(commands) ? commands.map(command => String(command.participant)) : [],
+      Array.isArray(commands)
+        ? commands.map((command, at) => ({
+            participant: String(command.participant),
+            bytes: commandBytes[at] ?? 0,
+          }))
+        : [],
       bytes,
       result,
     )
@@ -178,7 +185,7 @@ export function createCommit(core: Core): SqlStorage['commit'] {
       return Promise.resolve(
         counted(rejection(judged.reason, decoded.identity, judged.measured), 0),
       )
-    const { identity, requestBytes, inputDigest } = judged
+    const { identity, requestBytes, commandBytes, inputDigest } = judged
     const key = identityKey(identity)
     core.pending.add(key)
     const answer = (acquired: Acquired): Promise<CommitResultV2> => {
@@ -190,7 +197,7 @@ export function createCommit(core: Core): SqlStorage['commit'] {
     const flow = { domain: identity.transactionDomain, share: judged.share }
     const acquired = core.admission.reserveWrite(flow, requestBytes, signal)
     const settled = acquired instanceof Promise ? acquired.then(answer) : answer(acquired)
-    return settled.then(result => counted(result, requestBytes))
+    return settled.then(result => counted(result, requestBytes, commandBytes))
   }
 
   function admitted(grant: Granted, sent: Sent): Promise<CommitResultV2> {
